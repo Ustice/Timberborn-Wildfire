@@ -143,6 +143,8 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             return ExecutorStatus.Running;
         }
         if (!_field.ObservationAvailable) return Finish(WardenResponseReason.Unavailable, "Fire observations unavailable; water retained");
+        if (_sortie.Phase == WardenPhase.Returning && _needs.AnyNeedIsInCriticalState())
+            return Finish(WardenResponseReason.Interrupted, "Critical needs; water retained");
         if (!_field.Ready && _sortie.Phase != WardenPhase.Returning) return Retreat(WardenResponseReason.Disabled, "Wildfire disabled");
         if (_sortie.Phase != WardenPhase.Returning &&
             (_station is null || !_station || !_station.Operational || !_station.Enabled ||
