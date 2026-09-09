@@ -176,6 +176,8 @@ Key source hashes:
 
 ## Recommended generator boundary
 
+The next implementation now exists as the bounded [Warden clearing authoring profile](../qa/generated-warden-scenario.md). That page records generation and native acceptance status. The analysis and historical statements below describe the earlier checkpoint-selection generator.
+
 The current generator copies archives and selects **existing, unmoved** entity checkpoints. Its `generated` report field does not mean it created entities. The inspector and this analysis add the foundation for actual authoring; terrain and building mutation are not activated by this change.
 
 Implement the next generator slice around a current healthy Ironteeth save, same map dimensions, a versioned scenario definition, and a limited catalog: Warden station, Path, native water storage, and selected trees. Generate fresh entity IDs, explicit placement/configuration, and a manifest of expected native survivors. Use native load/save to prove sparse default initialization before broadening the catalog. Include one real water-supply connection and allow native staffing/hauling to occur during acceptance.

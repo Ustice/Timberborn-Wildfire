@@ -109,6 +109,8 @@ The preflight was introduced for #17, #43, #44, #45, and #60; these issue refere
 
 ## Generated Scenario Profiles
 
+For actual building and bounded terrain creation, use the [generated Warden clearing](qa/generated-warden-scenario.md). It includes a native-save survivor verifier and an explicit fresh-incident policy. Its live acceptance status is recorded separately from the offline tests.
+
 Use the scenario-save generator to create blocker-focused scenario shapes from a known-good template archive:
 
 ```bash

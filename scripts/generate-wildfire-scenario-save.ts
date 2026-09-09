@@ -360,7 +360,7 @@ const dosDateTime = (date: Date): { date: number; time: number } => ({
   time: (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2),
 });
 
-const writeZip = (path: string, entries: ZipEntry[]): void => {
+export const writeZip = (path: string, entries: ZipEntry[]): void => {
   const now = dosDateTime(new Date());
   const localRecords = entries.reduce<{ chunks: Buffer[]; central: Buffer[]; offset: number }>(
     (state, entry) => {
