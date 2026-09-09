@@ -46,16 +46,24 @@ Native acceptance sequence:
 3. Ignite the isolated pine. Correlate actor movement, Warden phases, station/equipment stock, committed Water application and simulator readback. A heat/water delta alone does not establish a completed response.
 4. Save/reload an actual active response when available, and inspect the return. Then test the separate grove for spread/reaction timing.
 
-## September 9 execution status
+## September 9 executed validation
 
 Generated archive: `ExperimentalSaves/QA Generated Warden 2026-09-09/QA-Warden-clearing-v1.timber`.
 
 - Source SHA256: `fec30ceac28ef8aad07e3e32795e0ddabc5aae11e01c47d456514d15e33cf8cd`.
 - Generated SHA256: `a9c4d48f804f318e38746d7c8ee3de2ef6ed662ba7e2c4782bb6ef5966c4100d`.
-- 21 focused Bun tests and TypeScript checking pass.
+- 22 focused Bun tests and TypeScript checking pass, including the native Path alias regression.
 - 140 focused Warden/native-serialization assembly tests pass. These do not run the game.
 - Current Release DLLs/data deployed with a complete previous-installation backup. All four bundles and their manifests match the recorded September 8 Unity build; shader/asset inputs match that build. `UnityComputeFireSimulator.cs` changed subsequently and was rebuilt as managed code.
-- Native launch is waiting at Steam's `ShowGameArgs` confirmation for the one-shot QA argument. The computer-use API cannot attach to Steam (`AXError.illegalArgument` for its running bundle; timeout for the launcher bundle). No Timberborn process has started. The user was asked to accept that launch dialog.
-- Native load, save/reload, natural supply, committed suppression, and new performance measurements remain **pending**. No gameplay pass is claimed.
+- After the user accepted Steam's launch dialog, attached to PID77371 without relaunching. Fresh bridge access was `development`. The earlier obstacle was tool attachment to Steam, not missing authorization to accept the dialog.
+- Native load, save and reload preserve all 42 authored objects, the four terrain voxels and all 13 beavers. The Warden staffs itself and naturally fills from zero to Water20.
+- The native loader canonicalizes the accepted `Path.IronTeeth` alias to `Path`. The generator now emits `Path`; the verifier admits the documented native migration for the first generated archive's manifest. A failing regression test preceded the correction.
+- The isolated-tree test proves physical approach, committed application, carried Water1→0, and target-cell Water0→2 / burning level5→0. Native approaching and returning checkpoints both reload and continue successfully.
+- Gameplay limitations remain: the target tree died before water arrived; an upper tree cell remained burning after the ground-cell application. A separate single-burning-cell test burned out before application, with safe withdrawals and retained Water. It did not spread to either neighboring tree.
+- Quiet updates cost median27.414ms, including15.403ms readback. A 12-update active incident cost median27.436ms. These are instrumented fire-update timings, not a whole-frame profiler or a large-settlement benchmark.
 
-Local artifacts, installed-mod backup, manifest, test/deployment logs, and bundle provenance are under `qa-evidence/generated-warden-scenario-2026-09-09/`. The sole controller holds the session for this bounded task; the older paused completion automation remains paused.
+See the [full native validation report](warden-generated-scenario-live.md) for the experiment boundaries, phase evidence, timing table and remaining gameplay questions.
+
+The game is left paused on the clean supplied setup. `QA-Ready-Warden.timber` is a fresh native copy in the same settlement, with Water20, all original beavers alive, and zero burning cells.
+
+Local artifacts, installed-mod backup, manifests, native checkpoints, test/deployment logs, and bundle provenance are under `qa-evidence/generated-warden-scenario-2026-09-09/` and the named ExperimentalSaves settlement. The older paused completion automation remains paused.

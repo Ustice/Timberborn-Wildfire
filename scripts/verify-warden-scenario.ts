@@ -17,7 +17,9 @@ export function verifyWardenWorld(world: World, manifest: Manifest) {
   for (const expected of manifest.expected) {
     const entity = entities.get(expected.id);
     if (!entity) { failures.push(`missing ${expected.label} (${expected.id})`); continue; }
-    if (entity.Template !== expected.template) failures.push(`template changed: ${expected.label}`);
+    // Native Path.blueprint explicitly migrates the first draft's faction alias to Path.
+    const template = expected.template === "Path.IronTeeth" ? "Path" : expected.template;
+    if (entity.Template !== template) failures.push(`template changed: ${expected.label}`);
     const p = object(object(entity.Components.BlockObject).Coordinates);
     if (["X", "Y", "Z"].some(axis => p[axis] !== object(expected.coordinates)[axis])) failures.push(`position changed: ${expected.label}`);
     if (object(entity.Components.BlockObjectState).Finished === false) failures.push(`unfinished: ${expected.label}`);

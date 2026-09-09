@@ -65,6 +65,17 @@ describe("bounded Warden save authoring", () => {
     expect(report.survivingExpectedEntities).toBe(manifest.expected.length - 1);
   });
 
+  test("accepts the native Path alias migration while rejecting unrelated template changes", () => {
+    const { world, manifest } = createWardenWorld(source());
+    const expected = manifest.expected.find(e => e.label.startsWith("path-"))!;
+    expected.template = "Path.IronTeeth";
+    const path = world.Entities.find(e => e.Id === expected.id)!;
+    path.Template = "Path";
+    expect(verifyWardenWorld(world, manifest).passed).toBe(true);
+    path.Template = "Slope";
+    expect(verifyWardenWorld(world, manifest).passed).toBe(false);
+  });
+
   test("refuses referenced vegetation and nonvegetation obstacles", () => {
     const referenced = source(); referenced.Entities[2].Components.TestJob = { Target: treeId };
     expect(() => createWardenWorld(referenced)).toThrow("referenced vegetation");

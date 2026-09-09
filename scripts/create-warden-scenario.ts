@@ -70,7 +70,7 @@ export function createWardenWorld(source: World) {
   for (let x = 32; x <= 35; x++) path(x, 27);
   for (const key of paths) {
     const [x, y] = key.split(",").map(Number);
-    add(`path-${key}`, "Path.IronTeeth", at(x, y));
+    add(`path-${key}`, "Path", at(x, y));
   }
   for (const [label, x, y] of [["isolated-pine", 27, 10], ["grove-1", 22, 10], ["grove-2", 23, 10], ["grove-3", 23, 11]] as const)
     add(label, "Pine", at(x, y), at(1, 1, 3), {
