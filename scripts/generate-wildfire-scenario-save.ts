@@ -422,7 +422,7 @@ const writeZip = (path: string, entries: ZipEntry[]): void => {
   writeFileSync(path, Buffer.concat([...localRecords.chunks, centralDirectory, eocd]));
 };
 
-const inspectArchive = (templatePath: string): ArchiveInspection => {
+export const inspectArchive = (templatePath: string): ArchiveInspection => {
   const entries = readZip(templatePath);
   const jsonFiles = entries
     .filter((entry) => entry.name.endsWith(".json"))
