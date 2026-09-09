@@ -37,7 +37,7 @@ describe("Timberborn scenario serialization inspection", () => {
     const report = summarizeWorld(parseWorld(source()));
     expect(report.dimensions).toEqual({ width: 2, height: 2, terrainDepth: 3 });
     expect(report.arrays.find(array => array.path.includes("WaterColumns"))).toMatchObject({
-      tokens: 8, planes: 2, tokenArities: { "1": 7, "5": 1 }, examples: ["0.3:0:0:2:0.3"],
+      tokens: 8, planes: 2, declaredPlanes: 2, tokenArities: { "1": 7, "5": 1 }, examples: ["0.3:0:0:2:0.3"],
     });
     expect(report.wildfireSnapshot).toMatchObject({ stringLength: 12 });
     expect(JSON.stringify(report)).not.toContain("opaque-state");

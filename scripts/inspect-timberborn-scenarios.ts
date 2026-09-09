@@ -76,7 +76,7 @@ export function referenceCandidates(world: World) {
 }
 
 function arraySummaries(singletons: ObjectValue, area: number | null) {
-  const arrays: { path: string; tokens: number; planes: number | null; tokenArities: Record<string, number>; examples: string[]; sha256: string }[] = [];
+  const arrays: { path: string; tokens: number; planes: number | null; declaredPlanes: number | null; tokenArities: Record<string, number>; examples: string[]; sha256: string }[] = [];
   visit(singletons, "Singletons", (value, path) => {
     if (typeof value !== "string" || !path.endsWith(".Array")) return;
     const tokens = value.trim() ? value.trim().split(/\s+/u) : [];
@@ -85,9 +85,12 @@ function arraySummaries(singletons: ObjectValue, area: number | null) {
     for (const token of tokens) {
       increment(arities, String(token.split(":").length));
       // Numeric samples only: opaque strings and arbitrary mod data stay private.
-      if (examples.size < 4 && token !== "0" && /^[0-9eE+:.\-]+$/u.test(token)) examples.add(token);
+      if (examples.size < 4 && token !== "0" && /^[0-9eE+:.|\-]+$/u.test(token)) examples.add(token);
     }
+    const owner = path.split(".")[1];
+    const declaredPlanes = at(singletons, owner, "Levels") ?? at(singletons, owner, "Size");
     arrays.push({ path, tokens: tokens.length, planes: area && tokens.length % area === 0 ? tokens.length / area : null,
+      declaredPlanes: typeof declaredPlanes === "number" ? declaredPlanes : null,
       tokenArities: arities, examples: [...examples], sha256: sha256(value) });
   });
   return arrays;
@@ -178,7 +181,7 @@ function load(path: string) {
   const versionEntry = archive.entries.find(entry => entry.name === "version.txt");
   return { world, report: {
     path: absolutePath, sha256: sha256(readFileSync(absolutePath)),
-    entries: archive.entries.map(entry => ({ name: entry.name, uncompressedBytes: entry.uncompressedSize })),
+    entries: archive.entries.map(entry => ({ name: entry.name, uncompressedBytes: entry.uncompressedSize, sha256: sha256(entry.data) })),
     archiveKind: "save_metadata.json" in archive.jsonFiles ? "save" : "map_metadata.json" in archive.jsonFiles ? "map" : "unknown",
     versionFile: versionEntry?.data.toString("utf8").trim() ?? null,
     ...summarizeWorld(world),
