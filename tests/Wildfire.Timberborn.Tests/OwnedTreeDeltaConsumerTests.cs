@@ -219,7 +219,8 @@ public sealed class OwnedTreeDeltaConsumerTests
         internal readonly TimberbornNativeMaterialRegistry Registry = new(Grid, []);
         internal readonly TimberbornBurnDamageService Damage = new(new TimberbornBurnDamageDescriptorCatalog(
             [new("Tree.Pine", TimberbornBurnDamageTargetKind.Tree, TimberbornBurnMaterialKind.Wood,
-                resourceYields: [new("Log", 10)])]));
+                resourceYields: [new("Log", 10)],
+                burnableProfile: new("Tree.Pine", "tree", 15, 4, 3, false, false, true))]));
         internal readonly RecordingNative Native = new();
         internal readonly TimberbornOwnedTreeDeltaConsumer Consumer;
         internal Fixture(bool registerB = true)

@@ -252,7 +252,7 @@ public sealed class TimberbornTreeBurnConsequenceTests
     }
 
     [Fact]
-    public void TreeSwitchesToBurnedDeadOnlyWhenPackedFuelFallsBelowEightyPercent()
+    public void TreeSwitchesToBurnedDeadOnlyAtConfiguredDamageThreshold()
     {
         FireGrid grid = new(1, 1, 1);
         TimberbornBurnDamageService burnDamageService = CreateService(
@@ -585,7 +585,8 @@ public sealed class TimberbornTreeBurnConsequenceTests
             specId,
             TimberbornBurnDamageTargetKind.Tree,
             TimberbornBurnMaterialKind.Wood,
-            resourceYields: [new TimberbornBurnDamageResourceStack(resourceId, amount)]);
+            resourceYields: [new TimberbornBurnDamageResourceStack(resourceId, amount)],
+            burnableProfile: new(specId, "tree", 15, 4, 3, false, false, true));
     }
 
     private static TimberbornBurnDamageDescriptor CropDescriptor(string specId, string resourceId, int amount)

@@ -57,6 +57,12 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         return _states.TryGetValue(targetKey, out state!);
     }
 
+    // Native yield capacity accounts for goods; the registered material profile sets bodily destruction.
+    internal int GetDestructionThreshold(TimberbornBurnDamageTargetKey targetKey) =>
+        _registrations[targetKey].Descriptor.BurnableProfile is { Known: true } profile
+            ? profile.DamageCapacity
+            : _states[targetKey].DamageCapacity;
+
     public bool TryGetAppliedEvent(
         TimberbornBurnDamageTargetKey targetKey,
         out TimberbornBurnDamageAppliedEvent appliedEvent)

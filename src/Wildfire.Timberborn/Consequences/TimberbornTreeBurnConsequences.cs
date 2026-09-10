@@ -10,7 +10,6 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
     private readonly HashSet<TimberbornBurnDamageTargetKey> _killedTargets = new();
     private readonly HashSet<TimberbornBurnDamageTargetKey> _burnedVisualTargets = new();
     private readonly HashSet<TimberbornBurnDamageTargetKey> _leftoverTargets = new();
-    private const int BurnedDeadFuelThreshold = 12;
     private const int BurnedLeftoverFuelThreshold = 0;
     private const int DryWaterThreshold = 0;
 
@@ -153,11 +152,11 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
             ? appliedYieldLoss
             : 0;
         int incrementalYieldLoss = Math.Max(0, targetYieldLost - alreadyAppliedYieldLoss);
-        // Imported healthy trees can start below the packed-fuel death cutoff (Pine starts at 8).
         // Moisture loss is a drying signal, never evidence that the tree has burned.
         bool hasBurnDamage = state.DamageTaken > 0;
         bool shouldMarkBurnedLeftover = hasBurnDamage && ShouldMarkBurnedLeftover(currentFuel);
-        bool shouldKillTree = hasBurnDamage && (shouldMarkBurnedLeftover || ShouldMarkBurnedDead(currentFuel));
+        bool shouldKillTree = hasBurnDamage && (shouldMarkBurnedLeftover ||
+            state.DamageTaken >= _burnDamageService.GetDestructionThreshold(state.TargetKey));
         bool shouldDryTree = ShouldDryTree(currentFuel, currentWater);
         int displayedTargetYieldLost = shouldMarkBurnedLeftover ? initialYield : targetYieldLost;
         TimberbornTreeBurnTargetOutcome dryingOutcome =
@@ -380,11 +379,6 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
     private static bool ShouldDryTree(int currentFuel, int currentWater)
     {
         return currentWater <= DryWaterThreshold && currentFuel > BurnedLeftoverFuelThreshold;
-    }
-
-    private static bool ShouldMarkBurnedDead(int currentFuel)
-    {
-        return currentFuel < BurnedDeadFuelThreshold;
     }
 
     private static bool ShouldMarkBurnedLeftover(int currentFuel)
