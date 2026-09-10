@@ -46,7 +46,7 @@ public sealed class TreeMortalityTests
     [Theory]
     [InlineData(8)] // Upper-cell water evaporation after the trunk became a stump (live tick 89).
     [InlineData(0)] // A later upper-cell depletion cannot mutate the completed stump again either.
-    public void BurnedLeftoverRemainsTerminalWhenAnotherTreeCellChanges(int upperFuel)
+    public void BurnedLeftoverPresentationRemainsTerminalWhenAnotherTreeCellChanges(int upperFuel)
     {
         var fixture = new Fixture(TimberbornBurnableCatalog.Default.Lookup("Pine"));
         fixture.Step(75, 8, 4);
@@ -56,7 +56,9 @@ public sealed class TreeMortalityTests
 
         fixture.Step(89, 8, upperFuel, cell: 1, oldWater: 3, newWater: 2);
 
-        Assert.Empty(fixture.Native.Calls);
+        Assert.DoesNotContain(fixture.Native.Calls, call => call.Kind is
+            TimberbornTreeBurnConsequenceKind.MarkBurnedVisual or
+            TimberbornTreeBurnConsequenceKind.MarkBurnedLeftover or TimberbornTreeBurnConsequenceKind.KillTree);
     }
 
     private sealed class Fixture

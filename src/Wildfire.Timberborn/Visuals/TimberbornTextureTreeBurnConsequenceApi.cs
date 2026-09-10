@@ -170,6 +170,9 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
 
         string textureLabel = TextureLabel(consequence, blockObject);
         int updatedMaterialCount = ApplyBurnedTextures(blockObject, textureLabel);
+        // Reload may already have restored the charred materials before the first consequence retry.
+        if (updatedMaterialCount == 0 && HasBurnedMaterial(blockObject))
+            return new TimberbornTreeBurnConsequenceResult(TimberbornTreeBurnConsequenceStatus.AlreadySatisfied);
         if (updatedMaterialCount == 0)
         {
             throw new InvalidOperationException(
@@ -564,4 +567,3 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
             $"Tree burn consequence requires {componentName} for {consequence.TargetKey.StableId} ({consequence.SpecId}).");
     }
 }
-

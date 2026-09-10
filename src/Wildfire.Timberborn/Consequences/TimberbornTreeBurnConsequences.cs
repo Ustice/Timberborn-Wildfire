@@ -173,7 +173,8 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
                     state,
                     initialYield,
                     displayedTargetYieldLost,
-                    markBurnedDeadVisual: !shouldMarkBurnedLeftover)
+                    // A later canopy delta must not regress a completed stump to a dead-tree model.
+                    markBurnedDeadVisual: !shouldMarkBurnedLeftover && !_leftoverTargets.Contains(state.TargetKey))
                 : TimberbornTreeBurnTargetOutcome.BurnableNoChange;
         TimberbornTreeBurnTargetOutcome leftoverOutcome =
             shouldMarkBurnedLeftover
