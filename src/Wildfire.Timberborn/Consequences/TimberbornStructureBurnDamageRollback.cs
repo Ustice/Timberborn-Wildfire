@@ -1,3 +1,4 @@
+using Timberborn.Workshops;
 using System.Runtime.CompilerServices;
 using System.Reflection;
 using Timberborn.BlockSystem;
@@ -1657,15 +1658,11 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
 
     private static StructureRuntimeSettingsSnapshot CaptureRuntimeSettings(BlockObject blockObject)
     {
-        object[] manufactorySnapshots = blockObject.AllComponents
-            .Where(static component => component.GetType().FullName == "Timberborn.Workshops.Manufactory")
-            .Select(ManufactoryRuntimeSettingsSnapshot.Capture)
-            .Where(static snapshot => snapshot.HasSettings)
-            .Cast<object>()
-            .ToArray();
+        var manufactory = blockObject.AllComponents.OfType<Manufactory>().SingleOrDefault();
+        var manufactorySnapshot = manufactory is null ? null : TimberbornRebuildManufactorySnapshot.Capture(manufactory);
         TimberbornRebuildInventorySnapshot[] inventorySnapshots =
             TimberbornRebuildInventorySnapshot.CaptureAll(blockObject.AllComponents.OfType<Inventory>());
-        return new StructureRuntimeSettingsSnapshot(manufactorySnapshots, inventorySnapshots);
+        return new StructureRuntimeSettingsSnapshot(manufactorySnapshot, inventorySnapshots);
     }
 
     private static bool TryInvokeNoArgumentMethod(object target, string methodName)
@@ -1693,92 +1690,18 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
     }
 
     private readonly record struct StructureRuntimeSettingsSnapshot(
-        object[] ManufactorySnapshots,
+        TimberbornRebuildManufactorySnapshot? ManufactorySnapshot,
         TimberbornRebuildInventorySnapshot[] InventorySnapshots)
     {
-        public bool HasSettings => ManufactorySnapshots.Length > 0 || InventorySnapshots.Length > 0;
+        public bool HasSettings => ManufactorySnapshot is not null || InventorySnapshots.Length > 0;
 
         public void ApplyTo(BlockObject blockObject)
         {
-            ManufactorySnapshots
-                .OfType<ManufactoryRuntimeSettingsSnapshot>()
-                .ToList()
-                .ForEach(snapshot => snapshot.ApplyTo(blockObject));
+            var manufactory = blockObject.AllComponents.OfType<Manufactory>().SingleOrDefault();
+            if ((manufactory is null) != (ManufactorySnapshot is null))
+                throw new InvalidOperationException("Rebuilt manufactory does not match the captured batch state.");
+            if (manufactory is not null) ManufactorySnapshot!.ApplyTo(manufactory);
             TimberbornRebuildInventorySnapshot.ApplyAll(InventorySnapshots, blockObject);
-        }
-    }
-
-    private readonly record struct ManufactoryRuntimeSettingsSnapshot(
-        object? CurrentRecipe,
-        float? FuelRemaining,
-        float? ProductionProgress)
-    {
-        public bool HasSettings => CurrentRecipe is not null || FuelRemaining.HasValue || ProductionProgress.HasValue;
-
-        public static ManufactoryRuntimeSettingsSnapshot Capture(object manufactory)
-        {
-            Type type = manufactory.GetType();
-            return new ManufactoryRuntimeSettingsSnapshot(
-                CurrentRecipe: type.GetProperty("CurrentRecipe", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                    ?.GetValue(manufactory),
-                FuelRemaining: TryGetFloatProperty(manufactory, type, "FuelRemaining"),
-                ProductionProgress: TryGetFloatProperty(manufactory, type, "ProductionProgress"));
-        }
-
-        public void ApplyTo(BlockObject blockObject)
-        {
-            object? manufactory = blockObject.AllComponents
-                .FirstOrDefault(static component => component.GetType().FullName == "Timberborn.Workshops.Manufactory");
-            if (manufactory is null)
-            {
-                return;
-            }
-
-            Type type = manufactory.GetType();
-            if (CurrentRecipe is not null)
-            {
-                MethodInfo? setRecipeMethod = type.GetMethod(
-                    "SetRecipe",
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                setRecipeMethod?.Invoke(manufactory, new[] { CurrentRecipe });
-            }
-
-            TrySetFloatProperty(manufactory, type, "FuelRemaining", FuelRemaining);
-            TrySetFloatProperty(manufactory, type, "ProductionProgress", ProductionProgress);
-        }
-
-        private static float? TryGetFloatProperty(object target, Type type, string propertyName)
-        {
-            try
-            {
-                object? value = type.GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                    ?.GetValue(target);
-                return value is null ? null : Convert.ToSingle(value);
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        private static void TrySetFloatProperty(object target, Type type, string propertyName, float? value)
-        {
-            if (!value.HasValue)
-            {
-                return;
-            }
-
-            try
-            {
-                PropertyInfo? property = type.GetProperty(
-                    propertyName,
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                property?.SetValue(target, value.Value);
-            }
-            catch
-            {
-                // Best-effort state preservation; failed settings should not block fire aftermath.
-            }
         }
     }
 
