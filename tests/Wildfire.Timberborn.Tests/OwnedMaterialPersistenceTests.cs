@@ -39,6 +39,24 @@ public sealed class OwnedMaterialPersistenceTests
     }
 
     [Fact]
+    public void PendingIgnitionUsesAnExplicitEnvelopeExtensionAndRoundtripsInOrder()
+    {
+        var source = Fixture();
+        var owned = source.OwnedMaterial!;
+        var simulation = owned.CaptureSimulation() with
+        {
+            PendingChanges = [new FireSimChange(0, Ignite: true), new FireSimChange(0, AddWater: 1)]
+        };
+        source = source with { OwnedMaterial = new(simulation, owned.Bindings, owned.History) };
+        var encoded = TimberbornWildfirePersistenceCodec.Encode(source);
+        int envelope = BitConverter.ToInt32(Convert.FromBase64String(encoded.Split('\n')[1].Split('\t')[1]));
+        Assert.Equal(257, envelope);
+        var restored = TimberbornWildfirePersistenceCodec.Decode(encoded);
+        Assert.Equal(simulation.PendingChanges, restored.OwnedMaterial!.CaptureSimulation().PendingChanges);
+        Assert.Equal(encoded, TimberbornWildfirePersistenceCodec.Encode(restored));
+    }
+
+    [Fact]
     public void CrossValidationRejectsMissingArchivedSlotAndTokenAliasingBeforeFactory()
     {
         var owned = Fixture().OwnedMaterial!;

@@ -50,6 +50,8 @@ public static class FireSimGpuProtocol
                 throw new ArgumentException("Material batch marker cannot share an ordinary command.", nameof(change));
             return FireSimMaterialHandoffProtocol.EncodeMarker(material);
         }
+        if (change.Ignite && change with { Ignite = false } != new FireSimChange(change.CellIndex))
+            throw new ArgumentException("Conditional ignition cannot share an ordinary command.", nameof(change));
         ValidateCollection(change);
         ValidateApplication(change);
         return new FireSimGpuChange(
@@ -58,6 +60,8 @@ public static class FireSimGpuProtocol
             GetAddFields(change),
             GetSetValues(change));
     }
+
+    public const uint IgniteMask = 1u << 13;
 
     public const uint ApplyCleanAshMask = 1u << 12;
     public const uint ApplicationReceiptMask = CollectionReceiptMask | (3u << 30);
@@ -111,6 +115,7 @@ public static class FireSimGpuProtocol
     {
         uint mask = change.CollectCleanAsh.HasValue ? CollectCleanAshMask : 0u;
         mask |= change.ApplyCleanAshLimit.HasValue ? ApplyCleanAshMask : 0u;
+        mask |= change.Ignite ? IgniteMask : 0u;
         mask |= change.SetCell.HasValue ? SetCellMask : 0u;
         mask |= change.SetWater.HasValue ? SetWaterMask : 0u;
         mask |= change.SetFuel.HasValue ? SetFuelMask : 0u;

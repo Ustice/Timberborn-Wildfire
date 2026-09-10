@@ -6,6 +6,15 @@ public sealed class NaturalIgnitionTests
         PackedCell.Pack(8, 0, 3, 0, 1, 0), 0, true);
 
     [Fact]
+    public void ConditionalIgnitionHasAnExclusiveCommandWithoutMaterialOverrides()
+    {
+        var words = FireSimGpuProtocol.EncodeWords([new FireSimChange(31, Ignite: true)], 1);
+        Assert.Equal(new uint[] { 31, 8192, 0, 0 }, words);
+        Assert.Throws<ArgumentException>(() => FireSimGpuProtocol.EncodeChange(new FireSimChange(31, Ignite: true, AddHeat: 1)));
+        Assert.Throws<ArgumentException>(() => FireSimGpuProtocol.EncodeChange(new FireSimChange(31, Ignite: true, SetCell: 0)));
+    }
+
+    [Fact]
     public void ReplayAndCandidateOrderPreserveDecision()
     {
         var candidates = Enumerable.Range(0, 64).Select(Dry).ToArray();

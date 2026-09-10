@@ -7,6 +7,9 @@
 
 #define CHANGE_COLLECT_CLEAN_ASH 2048u
 #define CHANGE_APPLY_CLEAN_ASH 4096u
+#define CHANGE_IGNITE 8192u
+// Transient within one admitted step; never emitted, persisted, or copied to NextCells.
+#define IGNITION_REQUEST 65536u
 #define APPLICATION_RECEIPT_MASK ((3u << 27) | (1u << 29) | (3u << 30))
 #define COLLECTION_RECEIPT_VALID (1u << 29)
 #define COLLECTION_RECEIPT_MASK ((3u << 27) | COLLECTION_RECEIPT_VALID)
@@ -1527,6 +1530,11 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
         water -= 1u;
     }
 
+    // Spontaneous ignition is a local spark after diffusion, not a pre-diffusion
+    // heat packet. Recheck simulator water/material before normal combustion.
+    if ((CurrentCells[index] & IGNITION_REQUEST) != 0u && fuel > 0u && water == 0u && terrain == 1u)
+        heat = max(heat, sustainingHeat);
+
     uint lockedFuel = min(fuel, water * FireWaterFuelLock);
     uint effectiveFuel = fuel - lockedFuel;
     bool canBurn = terrain == 1u && effectiveFuel > 0u;
@@ -1677,7 +1685,7 @@ void ApplyMaterialBatch(uint changeIndex, FireSimChangeGpu marker)
         bool validCell = request.CellIndex < CellCount;
         receipt.PriorTarget = validCell ? MaterialTargetIds[request.CellIndex] : 0u;
         receipt.PriorSlot = validCell ? MaterialSlotIds[request.CellIndex] : 0u;
-        receipt.PriorCell = validCell ? CurrentCells[request.CellIndex] : 0u;
+        receipt.PriorCell = validCell ? (CurrentCells[request.CellIndex] & 0xFFFFu) : 0u;
         receipt.PriorCompanion = validCell ? CompanionFields[request.CellIndex] : 0u;
         receipt.AppliedTarget = receipt.PriorTarget;
         receipt.AppliedSlot = receipt.PriorSlot;
@@ -1755,6 +1763,15 @@ void ApplyExternalChanges(uint3 id : SV_DispatchThreadID)
         }
         if (change.CellIndex >= CellCount)
         {
+            continue;
+        }
+
+        if (change.SetMask == CHANGE_IGNITE && change.AddFields == 0u && change.SetValues == 0u)
+        {
+            uint candidate = CurrentCells[change.CellIndex] & 0xFFFFu;
+            if (Fuel(candidate) > 0u && Water(candidate) == 0u && Heat(candidate) == 0u &&
+                BurningLevel(candidate) == 0u && Terrain(candidate) == 1u)
+                CurrentCells[change.CellIndex] = candidate | IGNITION_REQUEST;
             continue;
         }
 

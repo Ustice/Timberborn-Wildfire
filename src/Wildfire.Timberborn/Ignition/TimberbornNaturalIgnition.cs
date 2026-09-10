@@ -76,7 +76,7 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
                 int index = grid.ToIndex(cell.x, cell.y, cell.z);
                 if (PackedCell.Fuel(field.Cells[index]) == 0) continue;
                 candidates.Add(new(index, source.Kind, field.Cells[index], moisture, source.Active));
-                owners.TryAdd(index, source.Block.Name);
+                owners.TryAdd(index, source.TemplateName);
                 foundMaterial = true;
                 break;
             }
@@ -90,7 +90,7 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
             $"drought={drought.ToString().ToLowerInvariant()} drought_multiplier={(drought ? 4 : 1)} " +
             $"interval={parameters.IntervalTicks} roll={decision.Roll} chance={decision.Chance}/64 selected={decision.CellIndex?.ToString() ?? "none"}");
         if (decision.CellIndex is not { } selected) return;
-        system.RegisterChange(new FireSimChange(selected, AddHeat: 15), "natural_ignition");
+        system.RegisterChange(new FireSimChange(selected, Ignite: true), "natural_ignition");
         _pending = new(tick, selected, decision.Kind, owners[selected]);
     }
 

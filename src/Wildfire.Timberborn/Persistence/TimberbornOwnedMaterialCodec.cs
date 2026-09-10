@@ -12,7 +12,10 @@ internal static partial class TimberbornOwnedMaterialCodec
         var simulation = owned.CaptureSimulation();
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
-        writer.Write(owned.History is null ? 1 : owned.History.NativeDefinitions is null ? 2 : owned.History.NativeDefinitions.HasInventoryDeclarations ? 4 : 3); // Paired native envelope schema.
+        int envelope = owned.History is null ? 1 : owned.History.NativeDefinitions is null ? 2 : owned.History.NativeDefinitions.HasInventoryDeclarations ? 4 : 3;
+        bool ignitionInputs = simulation.PendingChanges.Any(change => change.Ignite);
+        // Bit 8 extends pending commands with an ignition flag; older readers reject it.
+        writer.Write(envelope | (ignitionInputs ? 256 : 0));
         writer.Write(simulation.Version);
         writer.Write(simulation.Grid.Width); writer.Write(simulation.Grid.Height); writer.Write(simulation.Grid.Depth);
         writer.Write(simulation.Tick); writer.Write(simulation.Seed);
@@ -27,7 +30,8 @@ internal static partial class TimberbornOwnedMaterialCodec
             WriteIdentity(output, archive.Identity); output.Write(archive.CaptureToken); output.Write(archive.SourceCellIndex);
             output.Write(archive.PackedCell); output.Write(archive.Companion);
         });
-        WriteArray(writer, simulation.PendingChanges, WriteChange);
+        WriteArray(writer, simulation.PendingChanges, (output, change) =>
+        { WriteChange(output, change); if (ignitionInputs) output.Write(change.Ignite); });
         writer.Write(owned.Bindings.Version); writer.Write(owned.Bindings.NextTargetId);
         WriteArray(writer, owned.Bindings.Entities, (output, entity) =>
         {
@@ -49,6 +53,8 @@ internal static partial class TimberbornOwnedMaterialCodec
             using var stream = new MemoryStream(Convert.FromBase64String(encoded), writable: false);
             using var reader = new BinaryReader(stream);
             int envelope = reader.ReadInt32();
+            bool ignitionInputs = (envelope & 256) != 0;
+            envelope &= ~256;
             if (envelope is not (1 or 2 or 3 or 4)) throw new FormatException("Unsupported owned-material envelope schema.");
             int version = reader.ReadInt32();
             var grid = new FireGrid(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
@@ -65,7 +71,7 @@ internal static partial class TimberbornOwnedMaterialCodec
             var known = ReadArray(reader, ReadIdentity, 8);
             var archives = ReadArray(reader, input => new FireSimMaterialArchiveSnapshot(ReadIdentity(input), input.ReadUInt32(),
                 input.ReadInt32(), input.ReadUInt32(), input.ReadUInt32()), 24, known.Length);
-            var changes = ReadArray(reader, ReadChange, 20);
+            var changes = ReadArray(reader, input => ReadChange(input) with { Ignite = ignitionInputs && ReadPresence(input) }, 20);
             int bindingVersion = reader.ReadInt32();
             uint nextTarget = reader.ReadUInt32();
             var entities = ReadArray(reader, input => new TimberbornMaterialEntityBinding(new Guid(input.ReadBytes(16)),

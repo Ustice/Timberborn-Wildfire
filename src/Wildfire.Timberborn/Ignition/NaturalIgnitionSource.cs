@@ -4,6 +4,7 @@ using Timberborn.EntitySystem;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.Workshops;
 using Timberborn.WorkSystem;
+using Timberborn.TemplateSystem;
 using Wildfire.Core;
 using Wildfire.Timberborn.Runtime;
 
@@ -20,6 +21,7 @@ public sealed class NaturalIgnitionSource : BaseComponent, IPostInitializableEnt
     internal Guid Id { get; private set; }
     internal NaturalIgnitionKind Kind { get; private set; }
     internal BlockObject Block => _block;
+    internal string TemplateName { get; private set; } = string.Empty;
 
     public NaturalIgnitionSource(NaturalIgnitionRegistry registry) => _registry = registry;
 
@@ -27,10 +29,11 @@ public sealed class NaturalIgnitionSource : BaseComponent, IPostInitializableEnt
     {
         _block = GetComponent<BlockObject>();
         if (_block.IsPreview) return;
+        TemplateName = GetComponent<TemplateSpec>().TemplateName;
         _living = GetComponent<LivingNaturalResource>();
         if (_living is not null && (TimberbornEntityComponentCells.IsTreeName(_block.Name) ||
             TimberbornEntityComponentCells.IsVegetationName(_block.Name))) Kind = NaturalIgnitionKind.DeadVegetation;
-        else if (IsFireUsingTemplate(_block.Name))
+        else if (IsFireUsingTemplate(TemplateName))
         {
             Kind = NaturalIgnitionKind.FireUsingBuilding;
             _factory = GetComponent<Manufactory>();
