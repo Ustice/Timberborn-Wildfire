@@ -24,16 +24,20 @@ const hash = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 const natural = new Set(["Pine", "Oak", "Birch", "BlueberryBush", "Succulent"]);
 const at = (X: number, Y: number, Z = 4): Position => ({ X, Y, Z });
 
-export function createWardenWorld(source: World) {
+export const createWardenWorld = (source: World) => createResponseWorld(source, "IronTeeth");
+export const createFolktailsWorld = (source: World) => createResponseWorld(source, "Folktails");
+
+function createResponseWorld(source: World, faction: "IronTeeth" | "Folktails") {
   const world = structuredClone(source);
   const size = record(record(world.Singletons.MapSize).Size);
   if (!world.GameVersion.startsWith("1.1.2.4-") || size.X !== 100 || size.Y !== 50)
-    throw new Error("This profile requires the current 1.1.2.4 100x50 healthy Iron Teeth QA base.");
-  const center = world.Entities.find(e => e.Id === "fd6deb9f-d87d-423e-b9f0-be747fdd6da2");
-  if (center?.Template !== "DistrictCenter.IronTeeth" || JSON.stringify(position(center)) !== JSON.stringify(at(34, 28)))
+    throw new Error("This profile requires a current 1.1.2.4 100x50 healthy faction QA base.");
+  const centerId = faction === "IronTeeth" ? "fd6deb9f-d87d-423e-b9f0-be747fdd6da2" : "7f569de1-dcbe-4761-a086-93260b3e46b4";
+  const center = world.Entities.find(e => e.Id === centerId);
+  if (center?.Template !== `DistrictCenter.${faction}` || JSON.stringify(position(center)) !== JSON.stringify(at(34, 28)))
     throw new Error("Expected healthy-base district at 34,28,4.");
-  if (world.Entities.some(e => e.Template.includes("WardenStation") || Object.keys(e.Components).some(k => k.includes("WardenExecutor"))))
-    throw new Error("Active/previous Warden worlds are not fresh-scenario inputs.");
+  if (world.Entities.some(e => e.Template.includes("WardenStation") || Object.keys(e.Components).some(k => k.includes("WardenExecutor") || k.includes("BorrowedDutyExecutor"))))
+    throw new Error("Active/previous responder worlds are not fresh-scenario inputs.");
 
   const terrain = record(record(world.Singletons.TerrainMap).Voxels);
   const voxels = String(terrain.Array).trim().split(/\s+/u);
@@ -48,15 +52,20 @@ export function createWardenWorld(source: World) {
     const entity = { Id: randomUUID(), Template: template, Components: { BlockObject: { Coordinates: p }, ...components } };
     created.push({ label, entity, size: footprint });
   };
-  add("warden", "Wildfire.WardenStation.IronTeeth", at(24, 14), at(3, 3, 3), {
-    Workplace: { DesiredWorkers: 1 }, WorkplaceWorkerType: { WorkerType: "Beaver", WasSet: false },
-  });
-  add("barrack-west", "Barrack.IronTeeth", at(20, 18), at(3, 2, 2));
-  add("barrack-south", "Barrack.IronTeeth", at(20, 21), at(3, 2, 2));
+  const workplace = { Workplace: { DesiredWorkers: 1 }, WorkplaceWorkerType: { WorkerType: "Beaver", WasSet: false } };
+  if (faction === "IronTeeth") {
+    add("warden", "Wildfire.WardenStation.IronTeeth", at(24, 14), at(3, 3, 3), workplace);
+    add("barrack-west", "Barrack.IronTeeth", at(20, 18), at(3, 2, 2));
+    add("barrack-south", "Barrack.IronTeeth", at(20, 21), at(3, 2, 2));
+  } else {
+    add("donor", "LumberjackFlag.Folktails", at(25, 16), at(1, 1, 2), workplace);
+    add("lodge-west", "Lodge.Folktails", at(20, 18), at(2, 2, 1));
+    add("lodge-south", "Lodge.Folktails", at(20, 21), at(2, 2, 1));
+  }
   for (const [label, x, y, good] of [
     ["water-west", 23, 18, "Water"], ["water-east", 26, 18, "Water"],
     ["food-east", 27, 18, "Berries"],
-  ] as const) add(label, good === "Water" ? "SmallTank.IronTeeth" : "SmallWarehouse.IronTeeth", at(x, y), at(1, 1, good === "Water" ? 2 : 1), {
+  ] as const) add(label, `${good === "Water" ? "SmallTank" : "SmallWarehouse"}.${faction}`, at(x, y), at(1, 1, good === "Water" ? 2 : 1), {
     SingleGoodAllower: { AllowedGood: good }, StockpileVisualizers: { CurrentGood: good },
     "Inventory:Stockpile": { Storage: { Goods: [{ Good: good, Amount: 30 }] } },
   });
@@ -68,6 +77,7 @@ export function createWardenWorld(source: World) {
   for (let x = 23; x <= 31; x++) path(x, 23);
   for (let y = 24; y <= 27; y++) path(31, y);
   for (let x = 32; x <= 35; x++) path(x, 27);
+  if (faction === "Folktails") { path(25, 15); path(26, 15); path(26, 16); }
   for (const key of paths) {
     const [x, y] = key.split(",").map(Number);
     add(`path-${key}`, "Path", at(x, y));
@@ -124,7 +134,7 @@ export function createWardenWorld(source: World) {
   const unresolved = referenceCandidates(world).filter(r => !r.targetExists);
   if (unresolved.length) throw new Error(`Unresolved candidate references: ${JSON.stringify(unresolved)}`);
   return { world, manifest: {
-    profile: "warden-clearing-v1", initialization: "fresh-fire-preserve-native-population-and-water",
+    profile: faction === "IronTeeth" ? "warden-clearing-v1" : "folktails-clearing-v1", initialization: "fresh-fire-preserve-native-population-and-water",
     expected: created.map(({ label, entity }) => ({ label, id: entity.Id, template: entity.Template, coordinates: position(entity) })),
     removedVegetation: removed.map(e => e.Id), terrainAdded: terrainChanges,
     populationIds: world.Entities.filter(e => e.Template.startsWith("Beaver")).map(e => e.Id),
@@ -132,13 +142,15 @@ export function createWardenWorld(source: World) {
   } };
 }
 
-export function generateWardenScenario(sourcePath: string, outputPath: string) {
+export const generateWardenScenario = (sourcePath: string, outputPath: string) => generateResponseScenario(sourcePath, outputPath, createWardenWorld);
+
+export function generateResponseScenario(sourcePath: string, outputPath: string, createWorld: typeof createWardenWorld) {
   if (existsSync(outputPath) || existsSync(`${outputPath}.manifest.json`)) throw new Error("Refusing to overwrite an existing scenario or manifest.");
   const sourceBytes = readFileSync(sourcePath);
   const archive = inspectArchive(sourcePath);
   if (!archive.jsonFiles["save_metadata.json"]) throw new Error("A native save archive is required.");
   const root = record(archive.jsonFiles["world.json"]);
-  const { world, manifest } = createWardenWorld(parseWorld(root));
+  const { world, manifest } = createWorld(parseWorld(root));
   const data = Buffer.from(JSON.stringify({ ...root, ...world }));
   mkdirSync(dirname(outputPath), { recursive: true });
   // The ZIP writer replaces output, so reserve a unique path before the write.

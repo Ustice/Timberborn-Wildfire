@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createWardenWorld } from "../scripts/create-warden-scenario";
+import { createFolktailsWorld, createWardenWorld } from "../scripts/create-warden-scenario";
 import { type World } from "../scripts/inspect-timberborn-scenarios";
 import { verifyWardenWorld } from "../scripts/verify-warden-scenario";
 
@@ -21,6 +21,21 @@ const source = (): World => ({
 });
 
 describe("bounded Warden save authoring", () => {
+  test("Folktails preserves actual citizens and jobs while adding native donor and return storage", () => {
+    const before = source();
+    const center = before.Entities[0];
+    center.Id = "7f569de1-dcbe-4761-a086-93260b3e46b4";
+    center.Template = "DistrictCenter.Folktails";
+    before.Entities[2].Components = { Citizen: { AssignedDistrict: center.Id }, Worker: { Workplace: center.Id }, BehaviorManager: { NativeJob: "preserved" } };
+    const { world, manifest } = createFolktailsWorld(before);
+    expect(world.Entities.find(e => e.Id === before.Entities[2].Id)).toEqual(before.Entities[2]);
+    expect(world.Singletons.WaterMapNew).toEqual(before.Singletons.WaterMapNew);
+    expect(manifest.profile).toBe("folktails-clearing-v1");
+    expect(world.Entities.some(e => e.Template.includes("IronTeeth") || e.Template.includes("WardenStation"))).toBe(false);
+    expect(world.Entities.filter(e => e.Template === "SmallTank.Folktails")).toHaveLength(2);
+    expect(verifyWardenWorld(world, manifest).passed).toBe(true);
+    expect(() => createWardenWorld(before)).toThrow("Expected healthy-base district");
+  });
   test("creates fresh identities, supplies and real voxels while preserving native population and water", () => {
     const before = source();
     const original = JSON.stringify(before);

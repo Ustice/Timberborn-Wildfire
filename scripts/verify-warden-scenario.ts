@@ -31,7 +31,7 @@ export function verifyWardenWorld(world: World, manifest: Manifest) {
   for (const p of manifest.terrainAdded) if (voxels[p.X + 100 * p.Y + 5000 * p.Z] !== "1") failures.push(`missing authored terrain ${JSON.stringify(p)}`);
   const unresolved = referenceCandidates(world).filter(r => !r.targetExists);
   if (unresolved.length) failures.push(`${unresolved.length} unresolved GUID candidates`);
-  const stationId = manifest.expected.find(e => e.label === "warden")!.id;
+  const stationId = manifest.expected.find(e => e.label === "warden" || e.label === "donor")!.id;
   const workers = world.Entities.filter(e => object(e.Components.Worker).Workplace === stationId);
   const stores = world.Entities.filter(e => manifest.expected.some(expected => expected.id === e.Id))
     .flatMap(e => Object.entries(e.Components).filter(([k]) => k.startsWith("Inventory:")).map(([component, data]) => ({
@@ -43,7 +43,7 @@ export function verifyWardenWorld(world: World, manifest: Manifest) {
     survivingExpectedEntities: manifest.expected.filter(e => entities.has(e.id)).length,
     survivingOriginalBeavers: manifest.populationIds.filter(id => entities.has(id)).length,
     nativeFireSnapshotPresent: typeof snapshot === "string" && snapshot.startsWith("WF\t1"),
-    assignedWardenWorkers: workers.map(e => ({ id: e.Id, executor: e.Components["Wildfire.WardenExecutor"] ?? null,
+    assignedWorkers: workers.map(e => ({ id: e.Id, executor: e.Components["Wildfire.WardenExecutor"] ?? e.Components["Wildfire.BorrowedDutyExecutor"] ?? null,
       behavior: e.Components.BehaviorManager ?? null, equipment: e.Components["Inventory:Wildfire.WardenEquipment"] ?? null })),
     stores,
   };
@@ -53,8 +53,8 @@ if (import.meta.main) {
   const [manifestPath, savePath] = process.argv.slice(2);
   if (!manifestPath || !savePath) throw new Error("Usage: bun scripts/verify-warden-scenario.ts MANIFEST.json NATIVE-SAVE.timber");
   const manifest: Manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  if (manifest.profile !== "warden-clearing-v1" || !Array.isArray(manifest.expected) || !Array.isArray(manifest.populationIds))
-    throw new Error("Expected a warden-clearing-v1 manifest.");
+  if (!["warden-clearing-v1", "folktails-clearing-v1"].includes(manifest.profile) || !Array.isArray(manifest.expected) || !Array.isArray(manifest.populationIds))
+    throw new Error("Expected a supported response-clearing manifest.");
   const report = verifyWardenWorld(parseWorld(inspectArchive(savePath).jsonFiles["world.json"]), manifest);
   console.log(JSON.stringify(report, null, 2));
   if (!report.passed) process.exitCode = 1;
