@@ -62,13 +62,20 @@ function createResponseWorld(source: World, faction: "IronTeeth" | "Folktails") 
     add("lodge-west", "Lodge.Folktails", at(20, 18), at(2, 2, 1));
     add("lodge-south", "Lodge.Folktails", at(20, 21), at(2, 2, 1));
   }
-  for (const [label, x, y, good] of [
-    ["water-west", 23, 18, "Water"], ["water-east", 26, 18, "Water"],
-    ["food-east", 27, 18, "Berries"],
-  ] as const) add(label, `${good === "Water" ? "SmallTank" : "SmallWarehouse"}.${faction}`, at(x, y), at(1, 1, good === "Water" ? 2 : 1), {
-    SingleGoodAllower: { AllowedGood: good }, StockpileVisualizers: { CurrentGood: good },
-    "Inventory:Stockpile": { Storage: { Goods: [{ Good: good, Amount: 30 }] } },
-  });
+  const store = (label: string, template: string, x: number, y: number, good: string, footprint: Position) =>
+    add(label, `${template}.${faction}`, at(x, y), footprint, {
+      SingleGoodAllower: { AllowedGood: good }, StockpileVisualizers: { CurrentGood: good },
+      "Inventory:Stockpile": { Storage: { Goods: [{ Good: good, Amount: 30 }] } },
+    });
+  store("water-west", "SmallTank", 23, 18, "Water", at(1, 1, 2));
+  if (faction === "Folktails") {
+    // Native capacity 300 leaves room for return cargo even after the starting district stock is hauled.
+    store("water-east", "MediumTank", 25, 18, "Water", at(2, 2, 3));
+    store("food-east", "SmallWarehouse", 27, 18, "Berries", at(1, 1, 1));
+  } else {
+    store("water-east", "SmallTank", 26, 18, "Water", at(1, 1, 2));
+    store("food-east", "SmallWarehouse", 27, 18, "Berries", at(1, 1, 1));
+  }
   const paths = new Set<string>();
   const path = (x: number, y: number) => paths.add(`${x},${y}`);
   for (let y = 17; y <= 23; y++) path(24, y);

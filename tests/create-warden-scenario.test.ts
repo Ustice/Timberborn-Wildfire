@@ -32,7 +32,8 @@ describe("bounded Warden save authoring", () => {
     expect(world.Singletons.WaterMapNew).toEqual(before.Singletons.WaterMapNew);
     expect(manifest.profile).toBe("folktails-clearing-v1");
     expect(world.Entities.some(e => e.Template.includes("IronTeeth") || e.Template.includes("WardenStation"))).toBe(false);
-    expect(world.Entities.filter(e => e.Template === "SmallTank.Folktails")).toHaveLength(2);
+    expect(world.Entities.filter(e => e.Template === "SmallTank.Folktails")).toHaveLength(1);
+    expect(world.Entities.filter(e => e.Template === "MediumTank.Folktails")).toHaveLength(1);
     expect(verifyWardenWorld(world, manifest).passed).toBe(true);
     expect(() => createWardenWorld(before)).toThrow("Expected healthy-base district");
   });
