@@ -18,7 +18,7 @@ Completion requires evidence from the packaged mod in the target game version:
 - Interrupted Folktails responders can recover an unused bucket through native work arbitration, including after reload. Retaining water without a way to return or reuse it is incomplete recovery. Missing or full return storage preserves the cargo and permits a later recovery attempt; cancellation does not automatically resume the abandoned fire application.
 - Save/reload during response and aftermath preserves accepted durable state without duplicating water, goods, ash, or consequences. Disable/re-enable behavior is recoverable and documented.
 - Reload reconciles fuel and occupancy against the current native world while preserving residual heat and wetness, including in cells whose former fuel owner has been removed.
-- Visuals and alerts explain fire, smoke, danger, response, and aftermath at ordinary play scales. Performance is measured on representative populated maps, including quiet and aftermath states.
+- Visuals and alerts explain fire, smoke, danger, response, and aftermath at ordinary play scales. Player notifications describe consequences in ordinary language; internal event counts, cell indices and packed heat values remain diagnostics. Source-event counts must not be presented as counts of distinct incidents or damaged entities. Performance is measured on representative populated maps, including quiet and aftermath states.
 - A clean macOS installation of the release package passes the gameplay and persistence checks; player documentation, settings, diagnostics, attribution, and Workshop metadata match the verified artifact.
 
 Publishing the public Workshop item is a separate approval from preparing and verifying the release.

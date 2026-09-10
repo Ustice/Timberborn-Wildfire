@@ -15,7 +15,7 @@ public sealed class TimberbornPlayerFireAlertTests
         sink.PublishAlert(new TimberbornFireAlertEvent(5, 12, TimberbornFireAlertKind.FuelSpent, Heat: 9));
         sink.CompleteAlertDispatch(12);
 
-        Assert.Equal(["Wildfire alert: 2 new fires, 1 burned-out cell. Max heat 15."], notificationSink.WarningMessages);
+        Assert.Equal(["Wildfire: fire has started; some fuel has burned away."], notificationSink.WarningMessages);
         Assert.Equal([3], notificationSink.FocusCellIndices);
         Assert.Equal(12u, sink.Counters.LastAlertTick);
         Assert.Equal(2, sink.Counters.LastFireStartedCount);
@@ -49,7 +49,7 @@ public sealed class TimberbornPlayerFireAlertTests
         Assert.Equal([3], notificationSink.FocusCellIndices);
         Assert.Equal(12u, sink.Counters.LastAlertTick);
         Assert.Equal(1, sink.Counters.TotalNotificationCount);
-        Assert.Equal("Wildfire alert: 1 new fire. Max heat 11.", sink.Counters.LastMessage);
+        Assert.Equal("Wildfire: fire has started.", sink.Counters.LastMessage);
         Assert.Equal(3, sink.Counters.LastFocusCellIndex);
         Assert.Single(logSink.InfoMessages);
     }
@@ -93,11 +93,7 @@ public sealed class TimberbornPlayerFireAlertTests
         sink.CompleteAlertDispatch(21);
 
         string message = Assert.Single(notificationSink.WarningMessages);
-        Assert.Contains("Wildfire consequence: building damage/closure", message);
-        Assert.Contains("active fire: 1", message);
-        Assert.Contains("building damage/closure: 3", message);
-        Assert.Contains("plant/crop/resource loss: 8", message);
-        Assert.Contains("ash aftermath: 5", message);
+        Assert.Equal("Wildfire: buildings damaged; fire has started; plants or resources lost; ash has settled on the ground.", message);
         Assert.Equal([6], notificationSink.FocusCellIndices);
         Assert.Equal(17, sink.Counters.TotalSourceEventCount);
         Assert.Equal(16, sink.Counters.TotalCoalescedEventCount);
@@ -123,7 +119,7 @@ public sealed class TimberbornPlayerFireAlertTests
             [Event(TimberbornWorldConsequenceFeedbackClass.StructureOnFire, 4, 2, 9, "2 structures on fire")]));
         sink.CompleteAlertDispatch(24);
 
-        Assert.Equal(["Wildfire alert: 2 structures on fire."], notificationSink.WarningMessages);
+        Assert.Equal(["Wildfire: 2 structures on fire."], notificationSink.WarningMessages);
         Assert.Equal([9], notificationSink.FocusCellIndices);
         Assert.Equal(4, sink.Counters.StructureOnFireEventCount);
         Assert.Equal(2, sink.Counters.StructureOnFireCoalescedEventCount);
@@ -222,7 +218,7 @@ public sealed class TimberbornPlayerFireAlertTests
         sink.PublishBeaverBehavior(40, BeaverCounters(tracked: 2, coughingSlowdowns: 1, chokingSlowdowns: 1));
 
         string message = Assert.Single(notificationSink.WarningMessages);
-        Assert.Contains("Wildfire consequence: beaver danger/death", message);
+        Assert.Contains("Wildfire: beavers in danger", message);
         Assert.Equal(2, sink.Counters.BeaverDangerDeathEventCount);
         Assert.Equal(1, sink.Counters.BeaverDangerDeathNotificationCount);
         Assert.Equal(TimberbornWorldConsequenceFeedbackClass.BeaverDangerDeath, sink.Counters.LastPrimaryClass);

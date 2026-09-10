@@ -107,7 +107,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         }
 
         TimberbornWorldConsequenceFeedbackClass primaryClass = SelectPrimaryClass(events);
-        string message = FormatMessage(events, primaryClass);
+        string message = FormatMessage(events);
         bool suppressedByThrottle = ShouldSuppressByThrottle(tick);
         bool notificationSent = false;
         bool presentationFailed = false;
@@ -212,7 +212,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
                 SourceEventCount: alertCount,
                 AffectedCellCount: alertCount,
                 FocusCellIndex: _currentFocusCellIndex,
-                Detail: FormatActiveFireDetail(fireStartedCount, fuelSpentCount, _currentMaxHeat));
+                Detail: FormatActiveFireDetail(fireStartedCount, fuelSpentCount));
     }
 
     private TimberbornWorldConsequenceFeedbackEvent? CreateBeaverFeedbackEvent(
@@ -293,86 +293,43 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
             .FirstOrDefault(static cellIndex => cellIndex is not null);
     }
 
-    private static string FormatMessage(
-        IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> events,
-        TimberbornWorldConsequenceFeedbackClass primaryClass)
+    private static string FormatMessage(IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> events)
     {
-        TimberbornWorldConsequenceFeedbackEvent[] orderedEvents = events
+        // Source counts describe simulation events, not distinct trees, buildings or incidents.
+        // Keep those counts in diagnostics; player feedback describes what happened.
+        string summary = string.Join("; ", events
             .GroupBy(static feedbackEvent => feedbackEvent.EventClass)
             .Select(static group => group.Aggregate(static (left, right) => left.Combine(right)))
             .OrderByDescending(static feedbackEvent => Priority(feedbackEvent.EventClass))
             .ThenBy(static feedbackEvent => feedbackEvent.EventClass.ToString())
-            .ToArray();
-        TimberbornWorldConsequenceFeedbackEvent? activeFire =
-            orderedEvents.SingleOrDefault(static feedbackEvent =>
-                feedbackEvent.EventClass == TimberbornWorldConsequenceFeedbackClass.ActiveFire);
-
-        if (orderedEvents.Length == 1 &&
-            primaryClass == TimberbornWorldConsequenceFeedbackClass.ActiveFire &&
-            activeFire is { Detail.Length: > 0 })
-        {
-            return activeFire.Value.Detail;
-        }
-
-        TimberbornWorldConsequenceFeedbackEvent? structureOnFire =
-            orderedEvents.SingleOrDefault(static feedbackEvent =>
-                feedbackEvent.EventClass == TimberbornWorldConsequenceFeedbackClass.StructureOnFire);
-        if (orderedEvents.Length == 1 &&
-            primaryClass == TimberbornWorldConsequenceFeedbackClass.StructureOnFire &&
-            structureOnFire is { Detail.Length: > 0 })
-        {
-            return $"Wildfire alert: {structureOnFire.Value.Detail}.";
-        }
-
-        string classSummary = string.Join(
-            "; ",
-            orderedEvents.Select(static feedbackEvent =>
-                $"{FormatClassName(feedbackEvent.EventClass)}: {feedbackEvent.SourceEventCount}"));
-        string regionSummary = FormatRegion(orderedEvents);
-        if (primaryClass == TimberbornWorldConsequenceFeedbackClass.StructureOnFire &&
-            structureOnFire is { Detail.Length: > 0 })
-        {
-            return $"Wildfire alert: {structureOnFire.Value.Detail}. {classSummary}{regionSummary}.";
-        }
-
-        return $"Wildfire consequence: {FormatClassName(primaryClass)}. {classSummary}{regionSummary}.";
+            .Select(static feedbackEvent => DescribeConsequence(feedbackEvent)));
+        return $"Wildfire: {summary}.";
     }
 
-    private static string FormatActiveFireDetail(int fireStartedCount, int fuelSpentCount, int maxHeat)
+    private static string FormatActiveFireDetail(int fireStartedCount, int fuelSpentCount)
     {
         string[] parts =
         {
-            FormatCount(fireStartedCount, "new fire", "new fires"),
-            FormatCount(fuelSpentCount, "burned-out cell", "burned-out cells"),
+            fireStartedCount > 0 ? "fire has started" : string.Empty,
+            fuelSpentCount > 0 ? "some fuel has burned away" : string.Empty,
         };
-        string summary = string.Join(", ", parts.Where(static part => part.Length > 0));
-
-        return $"Wildfire alert: {summary}. Max heat {maxHeat}.";
+        return string.Join("; ", parts.Where(static part => part.Length > 0));
     }
 
-    private static string FormatRegion(IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> events)
+    private static string DescribeConsequence(TimberbornWorldConsequenceFeedbackEvent feedbackEvent)
     {
-        int affectedCellCount = events.Sum(static feedbackEvent => feedbackEvent.AffectedCellCount);
-        int? focusCellIndex = SelectFocusCell(events);
-        string affectedCells = affectedCellCount > 0
-            ? $" across {FormatCount(affectedCellCount, "affected cell", "affected cells")}"
-            : string.Empty;
-        return focusCellIndex is null
-            ? affectedCells
-            : $"{affectedCells} near cell {focusCellIndex.Value}";
-    }
-
-    private static string FormatClassName(TimberbornWorldConsequenceFeedbackClass eventClass)
-    {
-        return eventClass switch
+        return feedbackEvent.EventClass switch
         {
-            TimberbornWorldConsequenceFeedbackClass.ActiveFire => "active fire",
-            TimberbornWorldConsequenceFeedbackClass.StructureOnFire => "structure on fire",
-            TimberbornWorldConsequenceFeedbackClass.BuildingDamageClosure => "building damage/closure",
-            TimberbornWorldConsequenceFeedbackClass.PlantCropResourceLoss => "plant/crop/resource loss",
-            TimberbornWorldConsequenceFeedbackClass.BeaverDangerDeath => "beaver danger/death",
-            TimberbornWorldConsequenceFeedbackClass.AshAftermath => "ash aftermath",
-            _ => eventClass.ToString(),
+            TimberbornWorldConsequenceFeedbackClass.ActiveFire or
+                TimberbornWorldConsequenceFeedbackClass.StructureOnFire when feedbackEvent.Detail.Length > 0
+                => feedbackEvent.Detail,
+            TimberbornWorldConsequenceFeedbackClass.ActiveFire => "fire spotted",
+            TimberbornWorldConsequenceFeedbackClass.StructureOnFire => "buildings are on fire",
+            TimberbornWorldConsequenceFeedbackClass.BuildingDamageClosure => "buildings damaged",
+            TimberbornWorldConsequenceFeedbackClass.PlantCropResourceLoss => "plants or resources lost",
+            TimberbornWorldConsequenceFeedbackClass.BeaverDangerDeath => "beavers in danger",
+            TimberbornWorldConsequenceFeedbackClass.AshAftermath => "ash has settled on the ground",
+            _ => "fire damage reported",
         };
     }
 
