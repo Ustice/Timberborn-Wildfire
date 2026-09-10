@@ -4,6 +4,8 @@ Source `67c34f7` retains valid pending offers for their intended employees and c
 
 This report establishes bounded recruitment in a four-workplace fixture, finite shared-intake pickup, keeper interruption, unused-water return and persistence. **The four-workplace incident was not contained in time.** The original [single-worker positive](firebell-mobilization-live.md) still succeeds on the final build. Reaction timing across incident start ticks, routes and colony conditions remains an acceptance gate.
 
+The subsequent [reaction-timing follow-up](fire-response-timing-live.md) diagnoses two-roll fuel exhaustion and verifies containment of this incident on `c16c66e`, plus an adverse starting phase and a matched unprotected loss. The results below retain their original build boundaries.
+
 ## Ordinary preparation and bounded recruitment
 
 Starting from the previously staffed bell save, three additional ordinary Lumberjack Flags were placed and built through native controls. An initial orientation faced their entrances away from the existing path; those new copied-world sites were removed and rebuilt facing the path. The final flags at native `(25,22,4)`, `(25,21,4)` and `(25,20,4)` have `Cw90` orientation. Native builders completed construction, native staffing assigned employees, and each workplace was opted in through its checkbox. No command assigned workers or finished construction.
