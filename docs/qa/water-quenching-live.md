@@ -2,6 +2,8 @@
 
 Source `4217366`, local Release on macOS / Apple M2 Pro, Timberborn `1.1.2.4-52e959e-xsm`. The corrected shader lets the prepared Warden extinguish both cells of the test pine and keep it alive through the measured incident. A separate native drying/reload inconsistency still prevents recovery acceptance.
 
+Follow-up: [native drought ownership](native-drought-ownership-live.md) records the correction and a same-build matched incident plus healthy before/after reload verification on `88318c7`.
+
 ## Cause and correction
 
 The previous [containment comparison](warden-reactable-incident-live.md) stopped the partially depleted lower cell but failed to stop the fuller upper cell. In `StepCell`, the heat floor for an already-burning cell used the wet ignition threshold. Adding water therefore raised the minimum heat, which could evaporate that water and sustain combustion. The same wet threshold was used again after cooling.

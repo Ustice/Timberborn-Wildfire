@@ -23,6 +23,7 @@ Use the entry point that matches the work. Source and fresh validation establish
 - [Tree evaporation survival](qa/tree-evaporation-survival-live.md): fixes and verifies undamaged pine death on water loss; mortality after actual fuel loss still precedes the Warden response.
 - [Reactable Warden comparison](qa/warden-reactable-incident-live.md): material-based tree mortality, bounded elevated response, and a fixed native stump crash; matched containment preserves some fuel and delays death, but whole-tree rescue remains open.
 - [Water quenching](qa/water-quenching-live.md): fixes wetting-induced sustaining heat; the prepared pine survives the measured incident while its control dies, but native drying differs before and after reload.
+- [Native drought ownership](qa/native-drought-ownership-live.md): removes the artificial fire-triggered drought timer; the Warden-saved pine remains Healthy before and after reload, while the matched control dies.
 - [Warden charge and return](qa/warden-native-charge-return-live.md): earlier Water pickup, unsafe-route withdrawal, retained-charge saves and return to ordinary activity.
 - [Warden behavior save owner](qa/warden-behavior-save-owner.md): the worker owns new sortie behaviors so station deletion cannot orphan their saved executor; native reference/load tests pass, with live demolition/reload still pending.
 - [Shared fire walking](qa/shared-owned-fire-walk.md): three jobs share native path monitoring while preserving their phase, resource and save decisions; the extraction awaits live acceptance.
