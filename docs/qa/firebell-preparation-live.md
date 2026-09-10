@@ -26,7 +26,9 @@ Source revocation requests cancellation of an already borrowed worker while leav
 
 Ordinary logging exposed stale live simulator fuel. Five harvested native pines retain fifteen fuel-8 simulator cells in the tick-841 pre-reload checkpoint, despite their native cutting state. Reload removes that stale fuel by reconciling the current world. The original incident pine at `(27,10,4)` is among those owners; its live cells 21027 and 26027 retain fuel 8 before reload and become fuel 0 afterward. No fire stimulus was applied during this preparation run.
 
-This is distinct from the corrected [residual-heat reload defect](residual-heat-reload-live.md): native harvest changes must update material occupancy during ordinary play, without waiting for a reload. Correct that lifecycle before enabling automatic brigade target selection. The older active-fire and loaded-bucket fixtures remain separate, unchanged saves.
+Follow-up `2497558` [corrects harvested-tree retirement during ordinary play](tree-fuel-retirement-live.md), with three changed cells and exact subsequent reload parity. Broader native material lifecycle integration remains open.
+
+This is distinct from the corrected [residual-heat reload defect](residual-heat-reload-live.md): native harvest changes must update material occupancy during ordinary play, without waiting for a reload. The follow-up closes this harvest defect; automatic brigade target selection remains a separate integration gate. The older active-fire and loaded-bucket fixtures remain separate, unchanged saves.
 
 ## Validation and remaining work
 
