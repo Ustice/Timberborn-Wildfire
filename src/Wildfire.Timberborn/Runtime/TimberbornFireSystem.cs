@@ -279,41 +279,37 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
         IReadOnlyList<ushort> currentImportCells,
         ReadOnlySpan<WildfireMaterialField> currentMaterialFields)
     {
-        WildfireMaterialField[] currentMaterialFieldValues = currentMaterialFields.ToArray();
-        ushort[] sanitizedCells = snapshot.Cells
-            .Select((savedCell, index) => ShouldRestoreSavedCell(
-                savedCell,
-                currentImportCells[index],
-                currentMaterialFieldValues[index])
-                ? savedCell
-                : currentImportCells[index])
-            .ToArray();
+        ushort[] sanitizedCells = new ushort[snapshot.Cells.Count];
+        for (int index = 0; index < sanitizedCells.Length; index++)
+        {
+            sanitizedCells[index] = ReconcilePersistentCell(
+                snapshot.Cells[index], currentImportCells[index], currentMaterialFields[index]);
+        }
 
         return snapshot with { Cells = sanitizedCells };
     }
 
-    private static bool ShouldRestoreSavedCell(
+    private static ushort ReconcilePersistentCell(
         ushort savedCell,
         ushort currentImportCell,
         WildfireMaterialField currentMaterialField)
     {
-        if (!IsLiveFuelMaterial(currentMaterialField.State.MaterialClass) ||
-            PackedCell.Fuel(currentImportCell) == 0 ||
-            PackedCell.Flammability(currentImportCell) == 0 ||
-            PackedCell.Terrain(currentImportCell) == 0)
+        if (IsLiveFuelMaterial(currentMaterialField.State.MaterialClass) &&
+            PackedCell.Fuel(currentImportCell) > 0 &&
+            PackedCell.Flammability(currentImportCell) > 0 &&
+            PackedCell.Terrain(currentImportCell) > 0)
         {
-            return !HasActiveFireState(savedCell);
+            return savedCell;
         }
 
-        return true;
-    }
-
-    private static bool HasActiveFireState(ushort cell)
-    {
-        return PackedCell.Fuel(cell) > 0 ||
-            PackedCell.Heat(cell) > 0 ||
-            PackedCell.Flammability(cell) > 0 ||
-            PackedCell.BurningLevel(cell) > 0;
+        // Native occupancy owns fuel, while residual heat and wetness survive independently.
+        return PackedCell.Pack(
+            PackedCell.Fuel(currentImportCell),
+            PackedCell.Heat(savedCell),
+            PackedCell.Flammability(currentImportCell),
+            PackedCell.Water(savedCell),
+            PackedCell.Terrain(currentImportCell),
+            burningLevel: 0);
     }
 
     private static bool IsLiveFuelMaterial(WildfireMaterialClass materialClass)
