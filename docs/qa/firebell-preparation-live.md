@@ -2,7 +2,7 @@
 
 Source `be08657` adds normal Fire Bell construction, native keeper work and saved workplace volunteer controls. Source `134352c` adds native checkbox styling. Both were installed as local development Release builds on macOS / Apple M2 Pro, Timberborn `1.1.2.4-52e959e-xsm`. Both launches used no command-line arguments.
 
-This is a verified preparation slice. **The bell does not dispatch brigades yet**, and its description and panel say so. The existing finite-water responder remains an explicit prototype. The proposed one-keeper, workplace-opt-in policy is being developed toward the accepted community response; the three-worker limit and response coverage are not established gameplay evidence.
+This records the preparation slice at those revisions. Follow-up `0cbb0c1` [verifies normal mobilization, physical river-water response and live consent cancellation](firebell-mobilization-live.md). The proposed one-keeper, workplace-opt-in policy is being developed toward the accepted community response; the three-worker limit and response coverage are not established gameplay evidence.
 
 ## Normal construction and staffing
 
@@ -36,4 +36,4 @@ The full native suite passed **1,853 tests, zero failures or skips** after the p
 
 Local evidence lives in `qa-evidence/firebell-preparation-2026-09-10/`: deployment and test logs, installed hashes, exclusive native-save receipts, extracted checkpoint state, keeper and inventory comparison, fifteen-cell reload difference and all five harvested native owners. Timberborn was closed and the controller lock released afterward.
 
-Remaining work includes the harvested-material lifecycle, normal bell mobilization, bounded donor selection, natural-water discovery and stored-water policy, elevated working reach, repeated targeting, cancellation feedback, range display and the complete two-faction release acceptance. This checkpoint does not certify brigade dispatch or package readiness.
+This preparation checkpoint does not certify brigade dispatch or package readiness. Follow-ups cover live harvested-tree retirement and the first normal river-water trip; the mobilization report tracks the remaining policy, lifecycle, visual and two-faction acceptance gates.
