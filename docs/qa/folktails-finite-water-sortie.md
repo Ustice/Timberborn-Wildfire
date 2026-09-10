@@ -2,6 +2,8 @@
 
 Source `c8dfd88`, finite-command transport `2599d5f`; save/pause transport `6b8164f`. This connects the explicit borrowed-workplace offer, native fixed water source, private equipment inventory, shared water dispatch and return recovery. It is a QA-admitted playable prototype awaiting its physical game proof. The Fire Bell remains an art preview: no shipping bell placement, coverage, donor selection, alarms or recurrence is implied.
 
+Follow-up: [physical native water-trip verification](folktails-physical-water-trip-live.md) records successful pickup, one application and loaded-bucket recovery on `88318c7`, plus an active-fire reload heat-loss defect. Normal Fire Bell controls remain open. The launch-argument route below is historical; this machine now uses normal launches without CLI arguments.
+
 Dependencies: shared water producer/settled collector `9d2d5fb` / `eb04563`; native source factory `e4cbab9` / `c739dd4`; native conversion `131ba4c` / `3847807`. Their native and CPU engine limits remain recorded in [factory/restore proof](native-water-source-factory.md) and [conversion proof](warden-natural-source-fill.md).
 
 ## Connected ownership
