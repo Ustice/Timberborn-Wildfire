@@ -42,9 +42,11 @@ public sealed class NativeNaturalWaterSourceQaTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ActualNativeTemplateClosureAddsOwnedSourceOnlyForExplicitMarker(bool marked)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void ActualNativeTemplateClosureAddsOwnedSourceOnlyForExplicitMarker(bool marked, bool production)
     {
         using var native = new NativeManagedTestContext();
         Type T(string assembly, string name) => native.LoadNative(assembly).GetType(assembly + "." + name)!;
@@ -60,7 +62,8 @@ public sealed class NativeNaturalWaterSourceQaTests
             modules.SetValue(type.GetMethod("ProvideTemplateModule", BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance)!
                 .Invoke(RuntimeHelpers.GetUninitializedObject(type), null), i + 1);
         }
-        var json = JsonDocument.Parse(File.ReadAllText(BlueprintPath()));
+        var path = production ? BlueprintPath().Replace("NaturalWaterSource.QA.blueprint.json", "NaturalWaterIntake.blueprint.json") : BlueprintPath();
+        var json = JsonDocument.Parse(File.ReadAllText(path));
         var names = new[] { ("Timberborn.BlockSystem", "BlockObjectSpec"), ("Timberborn.TemplateSystem", "TemplateSpec"),
             ("Timberborn.WaterBuildings", "WaterInputSpec"), ("Timberborn.WaterBuildings", "WaterInputFixedSpec") };
         var specs = Array.CreateInstance(T("Timberborn.BlueprintSystem", "ComponentSpec"), marked ? 5 : 4);
@@ -68,7 +71,14 @@ public sealed class NativeNaturalWaterSourceQaTests
             .GetMethod("DeserializeObject", [typeof(string), typeof(Type)])!;
         for (int i = 0; i < names.Length; i++) specs.SetValue(deserialize.Invoke(null,
             [json.RootElement.GetProperty(names[i].Item2).GetRawText(), T(names[i].Item1, names[i].Item2)]), i);
-        if (marked) specs.SetValue(Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.NaturalWaterSourceQaSpec")!), 4);
+        if (marked) specs.SetValue(Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell." +
+            (production ? "NaturalWaterIntakeSpec" : "NaturalWaterSourceQaSpec"))!), 4);
+        if (production)
+        {
+            var blocks = (IEnumerable)specs.GetValue(0)!.GetType().GetProperty("Blocks")!.GetValue(specs.GetValue(0))!;
+            foreach (var block in blocks)
+                Assert.Equal(0, Convert.ToInt32(block.GetType().GetProperty("Occupations")!.GetValue(block)));
+        }
         var blueprintType = T("Timberborn.BlueprintSystem", "Blueprint");
         var children = typeof(System.Collections.Immutable.ImmutableArray<>).MakeGenericType(blueprintType).GetField("Empty")!.GetValue(null)!;
         var blueprint = Activator.CreateInstance(blueprintType, "Fixture.Source", specs, children)!;
@@ -89,7 +99,7 @@ public sealed class NativeNaturalWaterSourceQaTests
     public void NativeFactoryChecksProcessAccessBeforeUsingItsDependencies()
     {
         using var native = new NativeManagedTestContext();
-        var type = native.LoadMod().GetType("Wildfire.Timberborn.FireBell.NaturalWaterSourceQaFactory")!;
+        var type = native.LoadMod().GetType("Wildfire.Timberborn.FireBell.NaturalWaterSourceFactory")!;
         var grid = native.LoadNative("UnityEngine.CoreModule").GetType("UnityEngine.Vector3Int")!;
         var vector = native.LoadNative("UnityEngine.CoreModule").GetType("UnityEngine.Vector3")!;
         var exception = Assert.Throws<TargetInvocationException>(() => type.GetMethod("Create", Private)!.Invoke(
@@ -109,7 +119,7 @@ public sealed class NativeNaturalWaterSourceQaTests
         var retrieverType = native.LoadNative("Bindito.Core").GetType("Bindito.Core.Internal.ConstructorRetriever")!;
         var retriever = Activator.CreateInstance(retrieverType)!;
         var mod = native.LoadMod();
-        foreach (string name in new[] { "NaturalWaterSourceQaFactory", "NaturalWaterSourceShore", "TimberbornNaturalWaterSource", "TimberbornWaterCreditBoundary" })
+        foreach (string name in new[] { "NaturalWaterSourceFactory", "NaturalWaterSourceShore", "TimberbornNaturalWaterSource", "TimberbornWaterCreditBoundary" })
         {
             var type = mod.GetType("Wildfire.Timberborn.FireBell." + name)!;
             var selected = Assert.IsAssignableFrom<ConstructorInfo>(retrieverType.GetMethod("GetEligibleConstructor")!.Invoke(retriever, [type]));

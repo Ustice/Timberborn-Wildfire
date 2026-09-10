@@ -15,8 +15,8 @@ internal sealed class BorrowedDutyQaApi : ITimberbornQaBorrowedDuty
     private readonly EntityRegistry _entities;
     private readonly MapSize _map;
     private readonly FireSafetyField _field;
-    private readonly NaturalWaterSourceQaFactory _sources;
-    public BorrowedDutyQaApi(BorrowedDutyFixture fixture, EntityRegistry entities, MapSize map, FireSafetyField field, NaturalWaterSourceQaFactory sources)
+    private readonly NaturalWaterSourceFactory _sources;
+    public BorrowedDutyQaApi(BorrowedDutyFixture fixture, EntityRegistry entities, MapSize map, FireSafetyField field, NaturalWaterSourceFactory sources)
     { _fixture = fixture; _entities = entities; _map = map; _field = field; _sources = sources; }
 
     public BorrowedDutyQaStatus Arm(BorrowedDutyQaArmRequest request)

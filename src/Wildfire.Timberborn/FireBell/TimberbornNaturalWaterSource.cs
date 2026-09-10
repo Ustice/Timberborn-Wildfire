@@ -10,7 +10,7 @@ using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.FireBell;
 
-// Created only by explicit QA source setup; persistent native ownership is not a public responder policy.
+// Fixed native intake ownership shared by normal brigades and retained QA fixtures.
 internal sealed class TimberbornNaturalWaterSource : BaseComponent,
     IAwakableComponent, IPersistentEntity, IDeletableEntity, IPrePlacementChangeListener
 {

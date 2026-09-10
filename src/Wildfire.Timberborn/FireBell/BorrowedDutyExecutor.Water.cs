@@ -29,7 +29,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
 
     internal bool TryLaunchWater(Workplace donor, BorrowedWaterTrip trip)
     {
-        if (Phase != BorrowedDutyPhase.Idle || !_returnBehavior.RecoveryPrepared || !_equipment.Inventory.Enabled || _equipment.Inventory.Stock.Any(good => good.Amount > 0) || !CanBorrow(donor) || !trip.SourceUsable || !trip.TargetUsable(_field) ||
+        if (Phase != BorrowedDutyPhase.Idle || !trip.Authorized || !_returnBehavior.RecoveryPrepared || !_equipment.Inventory.Enabled || _equipment.Inventory.Stock.Any(good => good.Amount > 0) || !CanBorrow(donor) || !trip.SourceUsable || !trip.TargetUsable(_field) ||
             !UsableReturnInventory(trip.ReturnInventory, requireCapacity: true)) return false;
         TimberbornOwnedWalker.Verify();
         var origin = _navigator.CurrentAccessOrPosition();
@@ -37,7 +37,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
             !_field.SafeRoute(origin, trip.Shore)) return false;
         // The native workplace has not yet transferred executor ownership. Install recovery before any pickup.
         _returnBehavior.BindReturn(trip.ReturnInventory);
-        if (!CanBorrow(donor) || !trip.SourceUsable || !trip.TargetUsable(_field) || !_returnBehavior.RecoveryReady ||
+        if (!trip.Authorized || !CanBorrow(donor) || !trip.SourceUsable || !trip.TargetUsable(_field) || !_returnBehavior.RecoveryReady ||
             !ReferenceEquals(_returnBehavior.ReturnDestination, trip.ReturnInventory)) return false;
         _origin = origin; _donor = donor; _waterTrip = trip;
         _waterIntent = true; _waterRoutePending = false; _restored = false;
@@ -59,7 +59,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     }
 
     private bool CurrentWaterActor(BorrowedWaterTrip trip) => _entity && _entity.Initialized && !_entity.Deleted &&
-        _waterIntent && ReferenceEquals(_waterTrip, trip) && !_restored && NativeExecutionOwned &&
+        _waterIntent && trip.Authorized && ReferenceEquals(_waterTrip, trip) && !_restored && NativeExecutionOwned &&
         !_resources.IsIndeterminate && !_mortal.Dead && !_mortal.ShouldDie && !_needs.AnyNeedIsInCriticalState() &&
         !_carrier.IsCarrying && !HasReservations && !_progress.CancellationRequested && _progress.Hours < 2 &&
         _donor is not null && _donor && _donor.Enabled && _worker.Employed && ReferenceEquals(_worker.Workplace, _donor) &&

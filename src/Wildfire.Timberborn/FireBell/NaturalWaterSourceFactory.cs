@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace Wildfire.Timberborn.FireBell;
 
-internal sealed class NaturalWaterSourceQaFactory
+internal sealed class NaturalWaterSourceFactory
 {
     internal const string TemplateName = "Wildfire.NaturalWaterSource.QA";
     private readonly ISpecService _specs;
@@ -22,7 +22,7 @@ internal sealed class NaturalWaterSourceQaFactory
     private readonly BlockValidator _validator;
     private readonly IBlockService _blocks;
 
-    internal NaturalWaterSourceQaFactory(ISpecService specs, BlockObjectFactory factory, EntityRegistry entities,
+    internal NaturalWaterSourceFactory(ISpecService specs, BlockObjectFactory factory, EntityRegistry entities,
         EntityService entityService, NaturalWaterSourceShore shore, NativeResourceCoordinator resources,
         Ticker ticker, TimberbornWaterCreditBoundary boundary, BlockValidator validator, IBlockService blocks)
     {
@@ -36,12 +36,34 @@ internal sealed class NaturalWaterSourceQaFactory
     {
         if (TimberbornQaCommandPolicy.FromProcessArguments(Environment.GetCommandLineArgs()) != TimberbornQaCommandAccess.Development)
             throw new InvalidOperationException("qa_mutations_disabled");
+        return CreateOwnedIntake(_specs.GetSingleSpec<NaturalWaterSourceQaSpec>().Blueprint, inputCoordinate, shorelinePoint);
+    }
+
+    // Player response uses a non-occupying native intake, shared by every brigade using this column.
+    internal bool TryGetOrCreate(Vector3Int inputCoordinate, Vector3 shorelinePoint, out TimberbornNaturalWaterSource source)
+    {
+        source = null!;
+        foreach (var entity in _entities.Entities)
+            if (entity.GetComponent<TimberbornNaturalWaterSource>() is { } existing && existing.Coordinate == inputCoordinate)
+            {
+                if (!IsUsable(existing, shorelinePoint)) return false;
+                source = existing;
+                return true;
+            }
+        var blueprint = _specs.GetSingleSpec<NaturalWaterIntakeSpec>().Blueprint;
+        if (!_shore.IsUsable(inputCoordinate, shorelinePoint) || _blocks.AnyObjectAt(inputCoordinate) ||
+            !_validator.BlocksValid(blueprint.Specs.OfType<BlockObjectSpec>().Single(), new Placement(inputCoordinate))) return false;
+        source = CreateOwnedIntake(blueprint, inputCoordinate, shorelinePoint);
+        return true;
+    }
+
+    private TimberbornNaturalWaterSource CreateOwnedIntake(Blueprint blueprint, Vector3Int inputCoordinate, Vector3 shorelinePoint)
+    {
         _resources.ThrowIfSaveUnsafe();
         _ticker.FinishFullTick();
         _resources.ThrowIfSaveUnsafe();
         if (!_shore.IsUsable(inputCoordinate, shorelinePoint))
             throw new InvalidOperationException("No clean fixed water input beside the exact dry native shore.");
-        var blueprint = _specs.GetSingleSpec<NaturalWaterSourceQaSpec>().Blueprint;
         var placement = new Placement(inputCoordinate);
         if (_blocks.AnyObjectAt(inputCoordinate) || !_validator.BlocksValid(blueprint.Specs.OfType<BlockObjectSpec>().Single(), placement))
             throw new InvalidOperationException("Native intake placement is occupied or unsupported.");
@@ -73,6 +95,6 @@ internal sealed class NaturalWaterSourceQaFactory
         source && source.Entity && source.Entity.Initialized && !source.Entity.Deleted &&
         ReferenceEquals(_entities.GetEntity(source.Entity.EntityId), source.Entity) &&
         ReferenceEquals(source.Entity.GetComponent<TimberbornNaturalWaterSource>(), source) &&
-        source.GetComponent<NaturalWaterSourceQaSpec>() is not null && source.Ready &&
+        (source.GetComponent<NaturalWaterSourceQaSpec>() is not null || source.GetComponent<NaturalWaterIntakeSpec>() is not null) && source.Ready &&
         source.Input.Coordinates == source.Coordinate && _shore.IsUsable(source.Coordinate, shorelinePoint);
 }

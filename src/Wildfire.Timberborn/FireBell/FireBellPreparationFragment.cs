@@ -26,7 +26,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _status = new Label();
         _status.style.whiteSpace = WhiteSpace.Normal;
         _root.Add(_status);
-        _volunteers = new Toggle(_loc.T("Wildfire.FireBell.Volunteers"));
+        _volunteers = new Toggle { text = _loc.T("Wildfire.FireBell.Volunteers") };
         _volunteers.AddToClassList("game-toggle");
         _volunteers.AddToClassList("entity-panel__text");
         _volunteers.AddToClassList("entity-panel__toggle");
@@ -63,6 +63,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
             _status.text = !station.Finished ? _loc.T("Wildfire.FireBell.Construction") :
                 !station.Operational ? _loc.T("Wildfire.FireBell.Paused") :
                 _loc.T("Wildfire.FireBell.Keepers", station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers);
+            _status.text += "\n" + station.ResponseStatus;
             return;
         }
         _volunteers.SetValueWithoutNotify(_donor!.Volunteers);

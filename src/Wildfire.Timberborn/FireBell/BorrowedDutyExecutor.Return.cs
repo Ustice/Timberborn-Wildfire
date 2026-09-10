@@ -18,6 +18,21 @@ public sealed partial class BorrowedDutyExecutor
         !_mortal.Dead && !_mortal.ShouldDie && !_needs.AnyNeedIsInCriticalState() &&
         _citizen.HasAssignedDistrict && !_carrier.IsCarrying && BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory) && _field.ObservationAvailable;
     internal bool HasReservations => _reserver.StockReservation.Inventory is not null || _reserver.CapacityReservation.Inventory is not null;
+    internal Vector3 ResponseOrigin => _navigator.CurrentAccessOrPosition();
+
+    internal Inventory? FindReturnInventory(Vector3 origin)
+    {
+        if (!_citizen.HasAssignedDistrict) return null;
+        var inventories = new List<Inventory>();
+        foreach (var inventory in _citizen.AssignedDistrict.GetComponent<DistrictInventoryRegistry>()
+            .ActiveInventoriesWithCapacity(WardenEquipment.WaterId)) inventories.Add(inventory);
+        return inventories
+            .Where(inventory => UsableReturnInventory(inventory, requireCapacity: true))
+            .SelectMany(inventory => ReturnAccesses(inventory).Select(point => (Inventory: inventory, Point: point)))
+            .OrderBy(candidate => (candidate.Point - origin).sqrMagnitude)
+            .Where(candidate => _field.SafeRoute(origin, candidate.Point))
+            .Select(candidate => candidate.Inventory).FirstOrDefault();
+    }
 
     internal bool TryLaunchReturn(Inventory? inventory)
     {

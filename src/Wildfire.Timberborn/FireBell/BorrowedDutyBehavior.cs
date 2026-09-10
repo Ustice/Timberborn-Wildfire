@@ -54,7 +54,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
         try { BorrowedDutyRecoveryOrder.Install(_manager, this); UnsupportedReason = null; }
         catch (Exception exception) { UnsupportedReason = exception.Message; }
     }
-    // QA prepares current employees outside native root enumeration. An unassigned root stays inert.
+    // Admission prepares employees outside native root enumeration. An unassigned root stays inert.
     internal void PrepareRecovery()
     {
         if (!_initialized) throw new InvalidOperationException("Borrowed recovery preparation requires an initialized actor.");

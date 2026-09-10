@@ -5,9 +5,9 @@ using Timberborn.TemplateInstantiation;
 namespace Wildfire.Timberborn.FireBell;
 
 public sealed record NaturalWaterSourceQaSpec : ComponentSpec;
+public sealed record NaturalWaterIntakeSpec : ComponentSpec;
 
-// Always load the exact template/ownership decorators so existing QA saves can restore.
-// Only explicit process-opted-in creation can introduce a new source.
+// Register production intakes and preserve the older QA template for copied saves.
 [Context("Game")]
 public sealed class NaturalWaterSourceQaConfigurator : Configurator
 {
@@ -16,7 +16,7 @@ public sealed class NaturalWaterSourceQaConfigurator : Configurator
         Bind<TimberbornWaterCreditBoundary>().AsSingleton();
         Bind<TimberbornNaturalWaterSource>().AsTransient();
         Bind<NaturalWaterSourceShore>().AsSingleton();
-        Bind<NaturalWaterSourceQaFactory>().AsSingleton();
+        Bind<NaturalWaterSourceFactory>().AsSingleton();
         MultiBind<TemplateModule>().ToProvider<Module>().AsSingleton();
     }
 
@@ -26,6 +26,7 @@ public sealed class NaturalWaterSourceQaConfigurator : Configurator
         {
             TemplateModule.Builder builder = new();
             builder.AddDecorator<NaturalWaterSourceQaSpec, TimberbornNaturalWaterSource>();
+            builder.AddDecorator<NaturalWaterIntakeSpec, TimberbornNaturalWaterSource>();
             return builder.Build();
         }
     }

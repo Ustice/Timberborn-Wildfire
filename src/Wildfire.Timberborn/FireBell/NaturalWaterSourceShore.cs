@@ -26,6 +26,25 @@ internal sealed class NaturalWaterSourceShore
         return float.IsFinite(contamination) && contamination == 0 && _navigation.IsOnNavMesh(point);
     }
 
+    internal IEnumerable<(Vector3Int Input, Vector3 Shore)> Candidates(Vector3 origin, int range)
+    {
+        var size = _map.TotalSize;
+        var candidates = new List<(Vector3Int Input, Vector3 Shore)>();
+        for (int x = Math.Max(0, (int)origin.x - range); x <= Math.Min(size.x - 1, (int)origin.x + range); x++)
+        for (int y = Math.Max(0, (int)origin.z - range); y <= Math.Min(size.y - 1, (int)origin.z + range); y++)
+        foreach (var input in _terrain.GetAllHeightsInCell(new Vector2Int(x, y)))
+        foreach (var offset in Cardinal)
+        {
+            int sx = x + offset.x, sy = y + offset.y;
+            if (sx < 0 || sy < 0 || sx >= size.x || sy >= size.y) continue;
+            var point = new Vector3(sx + .5f, _terrain.GetTerrainHeight(new Vector3Int(sx, sy, 0)), sy + .5f);
+            if ((point - origin).sqrMagnitude <= range * range && IsUsable(input, point)) candidates.Add((input, point));
+        }
+        return candidates.OrderBy(candidate => (candidate.Shore - origin).sqrMagnitude);
+    }
+
+    private static readonly Vector2Int[] Cardinal = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
+
     internal static bool TryGetShore(Vector3Int input, Vector3 point, Vector3Int size, out Vector3Int shore)
     {
         shore = default;

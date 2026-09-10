@@ -17,13 +17,16 @@ public sealed class WardenTargetSelector
     private readonly List<(int Index, Vector3 Position)> _burning = new();
     public WardenTargetSelector(FireSafetyField field) => _field = field;
 
-    public bool TryFindTarget(Vector3 start, Vector3 station, out WardenTarget target)
+    public bool TryFindTarget(Vector3 start, Vector3 station, out WardenTarget target) =>
+        TryFindTargetInRange(start, station, ResponseRange, out target);
+
+    internal bool TryFindTargetInRange(Vector3 start, Vector3 station, int range, out WardenTarget target)
     {
         target = default;
         if (!_field.TryObserve(out var field)) return false;
         RefreshFireTargets(field);
         var burning = _burning
-            .Where(item => (item.Position - station).sqrMagnitude <= ResponseRange * ResponseRange)
+            .Where(item => (item.Position - station).sqrMagnitude <= range * range)
             .OrderBy(item => (item.Position - start).sqrMagnitude).Take(32);
         foreach (var fire in burning)
         foreach (var approach in WorkingPositions(fire.Position))
@@ -38,7 +41,12 @@ public sealed class WardenTargetSelector
     {
         if (!_field.TryObserve(out var field) || cellIndex < 0 || cellIndex >= field.Cells.Count) return false;
         var coordinates = new FireGrid(field.Width, field.Height, field.Depth).FromIndex(cellIndex);
-        var difference = new Vector3(coordinates.X + .5f, coordinates.Z, coordinates.Y + .5f) - position;
+        return InReach(new Vector3(coordinates.X + .5f, coordinates.Z, coordinates.Y + .5f), position);
+    }
+
+    internal static bool InReach(Vector3 target, Vector3 position)
+    {
+        var difference = target - position;
         return difference.y >= -StoppingTolerance && difference.y <= VerticalReach + StoppingTolerance &&
             difference.x * difference.x + difference.z * difference.z <= (2 + StoppingTolerance) * (2 + StoppingTolerance);
     }

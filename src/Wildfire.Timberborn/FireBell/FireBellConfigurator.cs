@@ -11,6 +11,7 @@ public sealed class FireBellConfigurator : Configurator
     protected override void Configure()
     {
         Bind<FireBellStation>().AsTransient();
+        Bind<FireBellMobilization>().AsSingleton();
         Bind<FireBrigadeWorkplace>().AsTransient();
         Bind<FireBellPreparationFragment>().AsSingleton();
         MultiBind<TemplateModule>().ToProvider<Module>().AsSingleton();

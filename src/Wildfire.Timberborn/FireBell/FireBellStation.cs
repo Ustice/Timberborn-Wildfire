@@ -4,6 +4,7 @@ using Timberborn.BlueprintSystem;
 using Timberborn.Buildings;
 using Timberborn.Navigation;
 using Timberborn.WorkSystem;
+using Timberborn.EnterableSystem;
 
 namespace Wildfire.Timberborn.FireBell;
 
@@ -18,6 +19,11 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     public Accessible Access { get; private set; } = null!;
     public bool Finished { get; private set; }
     public bool Operational => Finished && Workplace.Enabled;
+    public bool HasKeeper => Operational && Workplace.AssignedWorkers.Any(worker =>
+        worker.Employed && ReferenceEquals(worker.Workplace, Workplace) &&
+        worker.GetComponent<WorkerWorkingHours>().AreWorkingHours &&
+        ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, GetComponent<Enterable>()));
+    public string ResponseStatus { get; internal set; } = "Waiting for keeper";
 
     public void Awake()
     {
