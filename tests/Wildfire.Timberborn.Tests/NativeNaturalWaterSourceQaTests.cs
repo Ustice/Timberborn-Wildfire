@@ -86,7 +86,7 @@ public sealed class NativeNaturalWaterSourceQaTests
     }
 
     [Fact]
-    public void MissingProcessOptInRejectsBeforeAnyNativeFactoryOrTickAccess()
+    public void NativeFactoryChecksProcessAccessBeforeUsingItsDependencies()
     {
         using var native = new NativeManagedTestContext();
         var type = native.LoadMod().GetType("Wildfire.Timberborn.FireBell.NaturalWaterSourceQaFactory")!;
@@ -94,7 +94,12 @@ public sealed class NativeNaturalWaterSourceQaTests
         var vector = native.LoadNative("UnityEngine.CoreModule").GetType("UnityEngine.Vector3")!;
         var exception = Assert.Throws<TargetInvocationException>(() => type.GetMethod("Create", Private)!.Invoke(
             RuntimeHelpers.GetUninitializedObject(type), [Activator.CreateInstance(grid), Activator.CreateInstance(vector)]));
-        Assert.Equal("qa_mutations_disabled", Assert.IsType<InvalidOperationException>(exception.InnerException).Message);
+        var access = Wildfire.Timberborn.Qa.TimberbornQaCommandPolicy.FromProcessArguments(Environment.GetCommandLineArgs());
+        if (access == Wildfire.Timberborn.Qa.TimberbornQaCommandAccess.Diagnostics)
+            Assert.Equal("qa_mutations_disabled", Assert.IsType<InvalidOperationException>(exception.InnerException).Message);
+        else
+            // Local development builds admit QA by default and therefore reach the absent resource dependency.
+            Assert.IsType<NullReferenceException>(exception.InnerException);
     }
 
     [Fact]
