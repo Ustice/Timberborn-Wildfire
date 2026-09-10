@@ -6,13 +6,14 @@ public sealed partial class TimberbornFireRuntime
 {
     private readonly TimberbornVacatedFuelCells _vacatedTreeCells = new();
 
-    internal void AttachTreeFuelLifecycle(Func<IEnumerable<TimberbornCellSource>> observeSources)
+    internal void AttachNativeFireInputs(Func<IEnumerable<TimberbornCellSource>> observeSources)
     {
         var system = RequireFireSystem();
         system.PrepareNativeInputs = () =>
         {
             if (_vacatedTreeCells.HasPending)
                 _vacatedTreeCells.Flush(system.RequireInitializedGrid(), observeSources(), system);
+            PreparingFireTick?.Invoke(system);
         };
     }
 

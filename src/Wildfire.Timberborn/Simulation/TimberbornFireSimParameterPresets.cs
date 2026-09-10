@@ -7,18 +7,22 @@ public sealed record TimberbornFireSimParameterPreset(
     FireSimParameters Parameters,
     int SustainedIgnitionDispatchTicks = 12)
 {
+    public NaturalIgnitionParameters NaturalIgnition { get; init; } = NaturalIgnitionParameters.Default;
+
     public string StatusToken =>
         $"fire_sim_preset={TimberbornQaCommandBridge.FormatToken(Name)} " +
         $"fire_ignition_point={Parameters.IgnitionPoint} " +
         $"fire_water_ignition_penalty={Parameters.FireWaterIgnitionPenalty} " +
         $"fire_fuel_heat_weight={Parameters.FireFuelHeatWeight} " +
         $"fire_fuel_burn_down={Parameters.FireFuelBurnDownPressureNumerator}/{Parameters.FireFuelBurnDownPressureDenominator} " +
-        $"sustained_ignition_dispatch_ticks={SustainedIgnitionDispatchTicks}";
+        $"sustained_ignition_dispatch_ticks={SustainedIgnitionDispatchTicks} " +
+        $"natural_ignition_interval={NaturalIgnition.IntervalTicks} natural_ignition_chance={NaturalIgnition.ChanceOutOf64}/64";
 }
 
 public static class TimberbornFireSimParameterPresets
 {
     public const string DefaultName = "default";
+    public const string NaturalIgnitionTestName = "natural-ignition-test";
     public const string SlowReactableName = "slow-reactable";
     public const string HarshName = "harsh";
     public const string WildfireName = "wildfire";
@@ -28,6 +32,7 @@ public static class TimberbornFireSimParameterPresets
     private static readonly TimberbornFireSimParameterPreset[] Presets =
     {
         new(DefaultName, FireSimParameters.Default),
+        new(NaturalIgnitionTestName, FireSimParameters.Default) { NaturalIgnition = NaturalIgnitionParameters.Test },
         new(
             SlowReactableName,
             FireSimParameters.Default with

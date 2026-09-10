@@ -266,6 +266,7 @@ public sealed partial class TimberbornFireRuntime :
                 SyncAshReadModelFromSimulator(tick);
                 TryApplyAshWorldEffects(tick);
                 TryDispatchBeaverFieldBehavior(tick);
+                if (result.Step is { } step) CompletedFireTick?.Invoke(step);
                 awaitingFollowups = false;
                 _logSink.Info(
                     $"wildfire_timberborn_runtime_dispatched game_update_id={update.GameUpdateId} tick={result.Step?.Tick} delta_count={result.Step?.Deltas.Count}");

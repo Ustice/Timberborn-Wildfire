@@ -27,6 +27,14 @@ Publishing the public Workshop item is a separate approval from preparing and ve
 
 The Fire Bell displays its existing 16-tile potential response sphere during placement and selection; Warden stations display 20 tiles. Each uses the native entrance access and visible ground or stackable surfaces. Native range groups combine buildings of the same faction. Coverage shows geometric reach; actual response still requires staffing, authorized volunteers where applicable, finite water and safe routes.
 
+## Natural ignition
+
+Core selects rare spontaneous heat inputs from native observations. The first building allowlist is Grill and Bakery (Folktails), and Smelter (both factions), with native fuel and production readiness plus working staff. Living trees, ordinary buildings, paused/unready workshops and removed owners are ineligible. Dead standing trees and bushes can qualify while they retain simulator fuel.
+
+One settlement-wide opportunity occurs every 480 fire dispatch ticks. Its default chance is 1/64, increased to 4/64 during native drought; candidate count does not multiply this chance. At most one owner contributes one cell per opportunity. A stable Guid-ordered registry rotates through at most 64 potential owners, avoiding a new map scan. Positive native soil moisture or packed-cell wetness prevents ignition, as do absent fuel and existing heat/fire. Pending external changes take priority and expire that opportunity.
+
+The selected source queues heat through the existing simulator input protocol. It does not refill fuel, alter water or force a burning flag. A cause notification is emitted only when the completed GPU step reports fire at that cell. The persisted simulation tick and seed determine opportunities after reload; no new unsaved random stream or catch-up batch is introduced. The explicit `natural-ignition-test` behavior preset raises opportunities to every eight ticks with a guaranteed roll while retaining source, moisture and fuel checks. These initial rates require native balance evidence and are not release acceptance by themselves.
+
 ## Simulation model
 
 The simulator uses full-grid compute dispatch with double-buffered cell and transport state. It uses deterministic hash inputs keyed by cell, tick, and seed for stochastic decisions. Reproducibility claims require the same fixture, parameters, shader, and execution environment; deterministic C# fixture tests alone do not prove GPU results.

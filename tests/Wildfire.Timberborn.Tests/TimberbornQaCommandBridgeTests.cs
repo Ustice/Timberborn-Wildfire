@@ -3320,7 +3320,7 @@ public sealed partial class TimberbornQaCommandBridgeTests
             .Select(static preset => preset.Name)
             .ToArray();
 
-        Assert.Equal(["default", "slow-reactable", "harsh", "wildfire", "conservative", "high-threshold-high-bonus"], names);
+        Assert.Equal(["default", "natural-ignition-test", "slow-reactable", "harsh", "wildfire", "conservative", "high-threshold-high-bonus"], names);
         Assert.True(TimberbornFireSimParameterPresets.TryGet("slow-reactable", out TimberbornFireSimParameterPreset? preset));
         Assert.Equal(5u, preset.Parameters.IgnitionPoint);
         Assert.Equal(1u, preset.Parameters.FireFuelBurnDownPressureNumerator);
@@ -3332,6 +3332,9 @@ public sealed partial class TimberbornQaCommandBridgeTests
         Assert.Equal(0u, highPreset.Parameters.FireWaterIgnitionPenalty);
         Assert.Equal(2u, highPreset.Parameters.FireFuelBurnDownPressureNumerator);
         Assert.Equal(1u, highPreset.Parameters.FireFuelBurnDownPressureDenominator);
+        Assert.True(TimberbornFireSimParameterPresets.TryGet("natural-ignition-test", out var ignitionTest));
+        Assert.Equal(NaturalIgnitionParameters.Test, ignitionTest.NaturalIgnition);
+        Assert.Equal(NaturalIgnitionParameters.Default, TimberbornFireSimParameterPresets.Default.NaturalIgnition);
         Assert.False(TimberbornFireSimParameterPresets.TryGet("IgnitionPoint=1", out _));
     }
 

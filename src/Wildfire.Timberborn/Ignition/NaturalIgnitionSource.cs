@@ -1,0 +1,55 @@
+using Timberborn.BaseComponentSystem;
+using Timberborn.BlockSystem;
+using Timberborn.EntitySystem;
+using Timberborn.NaturalResourcesLifecycle;
+using Timberborn.Workshops;
+using Timberborn.WorkSystem;
+using Wildfire.Core;
+using Wildfire.Timberborn.Runtime;
+
+namespace Wildfire.Timberborn.Ignition;
+
+/// <summary>Register potential owners once; observe current native eligibility at an opportunity.</summary>
+public sealed class NaturalIgnitionSource : BaseComponent, IPostInitializableEntity, IDeletableEntity
+{
+    private readonly NaturalIgnitionRegistry _registry;
+    private BlockObject _block = null!;
+    private LivingNaturalResource? _living;
+    private Manufactory? _factory;
+    private Workplace? _workplace;
+    internal Guid Id { get; private set; }
+    internal NaturalIgnitionKind Kind { get; private set; }
+    internal BlockObject Block => _block;
+
+    public NaturalIgnitionSource(NaturalIgnitionRegistry registry) => _registry = registry;
+
+    public void PostInitializeEntity()
+    {
+        _block = GetComponent<BlockObject>();
+        if (_block.IsPreview) return;
+        _living = GetComponent<LivingNaturalResource>();
+        if (_living is not null && (TimberbornEntityComponentCells.IsTreeName(_block.Name) ||
+            TimberbornEntityComponentCells.IsVegetationName(_block.Name))) Kind = NaturalIgnitionKind.DeadVegetation;
+        else if (IsFireUsingTemplate(_block.Name))
+        {
+            Kind = NaturalIgnitionKind.FireUsingBuilding;
+            _factory = GetComponent<Manufactory>();
+            _workplace = GetComponent<Workplace>();
+        }
+        else return;
+        Id = GetComponent<EntityComponent>().EntityId;
+        _registry.Add(this);
+    }
+
+    internal bool Active => this && _block && _block.Positioned && _block.IsFinished &&
+        (Kind == NaturalIgnitionKind.DeadVegetation ? _living is not null && _living.IsDead :
+            _factory is not null && _factory.HasFuel && _factory.IsReadyToProduce &&
+            _workplace is not null && _workplace.Enabled && _workplace.AssignedWorkers.Any(worker =>
+                worker.Employed && worker.GetComponent<WorkerWorkingHours>().AreWorkingHours));
+
+    // Exact native templates with fuel-burning production; ordinary buildings are excluded.
+    internal static bool IsFireUsingTemplate(string name) => name is
+        "Grill.Folktails" or "Bakery.Folktails" or "Smelter.Folktails" or "Smelter.IronTeeth";
+
+    public void DeleteEntity() => _registry.Remove(this);
+}

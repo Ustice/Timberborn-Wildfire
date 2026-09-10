@@ -1,0 +1,109 @@
+using Timberborn.HazardousWeatherSystem;
+using Timberborn.MapIndexSystem;
+using Timberborn.SingletonSystem;
+using Timberborn.SoilMoistureSystem;
+using Timberborn.WeatherSystem;
+using UnityEngine;
+using Wildfire.Core;
+using Wildfire.Timberborn.Runtime;
+using Wildfire.Timberborn.Simulation;
+
+namespace Wildfire.Timberborn.Ignition;
+
+/// <summary>Translate bounded native owner/weather observations into Core-selected heat inputs.</summary>
+public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableSingleton
+{
+    private readonly TimberbornFireRuntime _runtime;
+    private readonly NaturalIgnitionRegistry _registry;
+    private readonly ISoilMoistureService _moisture;
+    private readonly MapIndexService _indices;
+    private readonly WeatherService _weather;
+    private readonly HazardousWeatherService _hazard;
+    private readonly TimberbornFireSimParameterPresetState _presets;
+    private readonly ITimberbornFireLogSink _log = new UnityTimberbornFireLogSink();
+    private Pending? _pending;
+
+    public TimberbornNaturalIgnition(TimberbornFireRuntime runtime, NaturalIgnitionRegistry registry,
+        ISoilMoistureService moisture, MapIndexService indices, WeatherService weather,
+        HazardousWeatherService hazard, TimberbornFireSimParameterPresetState presets)
+    { _runtime = runtime; _registry = registry; _moisture = moisture; _indices = indices;
+        _weather = weather; _hazard = hazard; _presets = presets; }
+
+    public void Load()
+    {
+        _runtime.PreparingFireTick += Prepare;
+        _runtime.CompletedFireTick += Complete;
+    }
+
+    public void Unload()
+    {
+        _runtime.PreparingFireTick -= Prepare;
+        _runtime.CompletedFireTick -= Complete;
+        _pending = null;
+    }
+
+    private void Prepare(TimberbornFireSystem system)
+    {
+        uint tick = checked((system.LastTick ?? 0) + 1);
+        var parameters = _presets.CurrentPreset.NaturalIgnition;
+        if (!parameters.IsDue(tick)) return;
+        // Never compete with queued suppression, occupancy changes or QA stimuli.
+        // The opportunity expires rather than overwriting or delaying those inputs.
+        if (system.RegisteredChangeCountSinceLastDispatch > 0 ||
+            system.Simulator is not IFireSimSnapshotBackend backend || !_runtime.TryObserveFireField(out var field))
+        {
+            _log.Info($"wildfire_natural_ignition_skipped tick={tick} reason=pending_input_or_unavailable_field");
+            return;
+        }
+        var grid = new FireGrid(field.Width, field.Height, field.Depth);
+        var candidates = new List<NaturalIgnitionCandidate>();
+        var owners = new Dictionary<int, string>();
+        int sampled = 0, noMaterial = 0;
+        foreach (var source in _registry.Observe(tick / parameters.IntervalTicks))
+        {
+            if (!source || !source.Block || !source.Block.Positioned) continue;
+            sampled++;
+            var root = source.Block.Coordinates;
+            if (!TimberbornEntityComponentCells.IsInsideGrid(root, grid)) continue;
+            float moisture = _moisture.SoilMoisture(_indices.CellToIndex(new Vector2Int(root.x, root.y)));
+            // One root/lowest material cell per owner; tall entities receive no extra lottery tickets.
+            var occupied = TimberbornEntityComponentCells.OccupiedCoordinates(source.Block)
+                .Where(cell => TimberbornEntityComponentCells.IsInsideGrid(cell, grid))
+                .OrderBy(cell => cell.z).ThenBy(cell => cell.y).ThenBy(cell => cell.x);
+            bool foundMaterial = false;
+            foreach (var cell in occupied)
+            {
+                int index = grid.ToIndex(cell.x, cell.y, cell.z);
+                if (PackedCell.Fuel(field.Cells[index]) == 0) continue;
+                candidates.Add(new(index, source.Kind, field.Cells[index], moisture, source.Active));
+                owners.TryAdd(index, source.Block.Name);
+                foundMaterial = true;
+                break;
+            }
+            if (!foundMaterial) noMaterial++;
+        }
+        bool drought = _weather.IsHazardousWeather && _hazard.CurrentCycleHazardousWeather is DroughtWeather;
+        var decision = NaturalIgnition.Evaluate(candidates.ToArray(), tick, backend.SnapshotSeed, drought, parameters);
+        _log.Info($"wildfire_natural_ignition_opportunity tick={tick} seed={backend.SnapshotSeed} " +
+            $"registered={_registry.Count} sampled={sampled} no_material={noMaterial} observed={candidates.Count} buildings={decision.Buildings} dead_vegetation={decision.Vegetation} " +
+            $"inactive={decision.Inactive} wet={decision.Wet} spent_or_hot={decision.SpentOrHot} " +
+            $"drought={drought.ToString().ToLowerInvariant()} drought_multiplier={(drought ? 4 : 1)} " +
+            $"interval={parameters.IntervalTicks} roll={decision.Roll} chance={decision.Chance}/64 selected={decision.CellIndex?.ToString() ?? "none"}");
+        if (decision.CellIndex is not { } selected) return;
+        system.RegisterChange(new FireSimChange(selected, AddHeat: 15), "natural_ignition");
+        _pending = new(tick, selected, decision.Kind, owners[selected]);
+    }
+
+    private void Complete(GpuFireStepResult step)
+    {
+        if (_pending is not { } pending || step.Tick != pending.Tick) return;
+        _pending = null;
+        bool started = step.Deltas.Any(delta => delta.CellIndex == pending.Cell &&
+            PackedCell.BurningLevel(delta.OldCell) == 0 && PackedCell.BurningLevel(delta.NewCell) > 0);
+        _log.Info($"wildfire_natural_ignition_result tick={step.Tick} cell={pending.Cell} kind={pending.Kind} " +
+            $"template={pending.Template} started={started.ToString().ToLowerInvariant()}");
+        if (started) _runtime.PublishNaturalIgnition(pending.Cell, pending.Kind);
+    }
+
+    private sealed record Pending(uint Tick, int Cell, NaturalIgnitionKind Kind, string Template);
+}

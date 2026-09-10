@@ -39,6 +39,10 @@ The [protocol](../src/Wildfire.Core/FireSimGpuProtocol.cs) encodes all supported
 
 [TimberbornComputeFireSimulator](../src/Wildfire.Timberborn/Simulation/TimberbornComputeFireSimulator.cs) implements the native backend. [ComputeBufferGrid](../src/Wildfire.Unity/ComputeBufferGrid.cs) supports the portable Unity backend. Changes to bindings also need the [batchmode runner](../src/Wildfire.Unity/UnityBatchmodeProject/Assets/Editor/FireSimBatchmodeRunner.cs) checked against the shared format.
 
+## Natural ignition inputs
+
+[Core natural ignition](../src/Wildfire.Core/NaturalIgnition.cs) owns deterministic selection, wetness exclusions and the settlement-wide hazard bound. [The native source registry](../src/Wildfire.Timberborn/Ignition/NaturalIgnitionRegistry.cs) registers potential owners through entity lifecycle callbacks, then samples at most 64 in stable order. The adapter reads current native activity, drought and soil moisture alongside the shared simulator observation. Before a due fire tick it submits one ordinary heat input only if no external input is pending. Completed-step deltas gate the player-facing cause notification. The GPU remains responsible for combustion; ignition creates no alternate packed-state writer or persistent random stream.
+
 ## Material ownership and native consequences
 
 [FireSimMaterialHandoffSession](../src/Wildfire.Core/FireSimMaterialHandoffSession.cs) owns accepted active slots, known identities, inactive GPU archives and attempted transaction tokens. Whole-batch validation and GPU receipts govern material changes; a desired native projection is not an accepted simulator state. Hidden material retains its actual fuel and companion fields. Administrative handoffs do not create burn-damage deltas. See [the handoff protocol and executed proof](qa/material-handoff-prototype.md).

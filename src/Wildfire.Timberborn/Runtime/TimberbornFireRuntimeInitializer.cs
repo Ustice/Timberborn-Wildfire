@@ -198,7 +198,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             PowerFire: new TimberbornPowerInfrastructureFireTargetApi(grid, _blockService),
             WaterFire: new TimberbornWaterInfrastructureFireTargetApi(grid, _blockService));
         _runtime.Initialize(grid, sources, importResult.MaterialFields, importResult.Summary, _simulatorFactory, bindings);
-        _runtime.AttachTreeFuelLifecycle(() => providers.SelectMany(provider => provider.Import(grid).Sources));
+        _runtime.AttachNativeFireInputs(() => providers.SelectMany(provider => provider.Import(grid).Sources));
     }
 
     private IEnumerable<ITimberbornWorldCellSourceProvider> CreateLiveWorldCellSourceProviders()
