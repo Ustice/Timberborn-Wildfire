@@ -108,8 +108,7 @@ public sealed class TimberbornTreeBurnConsequenceTests
             static consequence => consequence.Kind == TimberbornTreeBurnConsequenceKind.KillTree);
         Assert.DoesNotContain(
             treeApi.Consequences,
-            static consequence => consequence.Tick == 23 &&
-                consequence.Kind == TimberbornTreeBurnConsequenceKind.DryTree);
+            static consequence => consequence.Tick == 23);
         Assert.Equal(0, waterSummary.KilledTreeCount);
     }
 
@@ -207,9 +206,6 @@ public sealed class TimberbornTreeBurnConsequenceTests
         burnDamageService.ApplyDamage(22, [burnStep]);
         TimberbornTreeBurnConsequenceSummary summary = treeSink.ApplyConsequences(22, [burnStep]);
 
-        Assert.DoesNotContain(
-            treeApi.Consequences,
-            static consequence => consequence.Kind == TimberbornTreeBurnConsequenceKind.DryTree);
         Assert.Contains(
             treeApi.Consequences,
             static consequence => consequence.Kind == TimberbornTreeBurnConsequenceKind.KillTree);
@@ -232,9 +228,6 @@ public sealed class TimberbornTreeBurnConsequenceTests
         burnDamageService.ApplyDamage(23, [spentFuel]);
         TimberbornTreeBurnConsequenceSummary summary = treeSink.ApplyConsequences(23, [spentFuel]);
 
-        Assert.DoesNotContain(
-            treeApi.Consequences,
-            static consequence => consequence.Kind == TimberbornTreeBurnConsequenceKind.DryTree);
         Assert.Contains(
             treeApi.Consequences,
             static consequence => consequence.Kind == TimberbornTreeBurnConsequenceKind.KillTree);

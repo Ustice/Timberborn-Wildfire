@@ -6,12 +6,10 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
     private readonly ITimberbornTreeBurnConsequenceApi _consequenceApi;
     private readonly ITimberbornFireLogSink _logSink;
     private readonly Dictionary<TimberbornBurnDamageTargetKey, int> _appliedYieldLossByTarget = new();
-    private readonly HashSet<TimberbornBurnDamageTargetKey> _driedTargets = new();
     private readonly HashSet<TimberbornBurnDamageTargetKey> _killedTargets = new();
     private readonly HashSet<TimberbornBurnDamageTargetKey> _burnedVisualTargets = new();
     private readonly HashSet<TimberbornBurnDamageTargetKey> _leftoverTargets = new();
     private const int BurnedLeftoverFuelThreshold = 0;
-    private const int DryWaterThreshold = 0;
 
     public TimberbornTreeBurnConsequenceSink(
         TimberbornBurnDamageService burnDamageService,
@@ -56,15 +54,13 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
             .GroupBy(static hit => hit.State.TargetKey)
             .Select(static group => new TreeCandidateTarget(
                 group.First().State,
-                group.Min(static hit => hit.CurrentFuel),
-                group.Min(static hit => hit.CurrentWater)))
+                group.Min(static hit => hit.CurrentFuel)))
             .ToArray();
         TimberbornTreeBurnTargetOutcome[] outcomes = consideredTreeTargets
             .Select(target => ApplyTreeTargetConsequence(
                 tick,
                 target.State,
-                target.CurrentFuel,
-                target.CurrentWater))
+                target.CurrentFuel))
             .ToArray();
         TimberbornBurnDamageTargetState[] consideredTreeTargetStates = consideredTreeTargets
             .Select(static target => target.State)
@@ -119,14 +115,13 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
             return null;
         }
 
-        return new TreeCandidateHit(decision.CellIndex, state, decision.NewFuel, decision.NewWater);
+        return new TreeCandidateHit(decision.CellIndex, state, decision.NewFuel);
     }
 
     private TimberbornTreeBurnTargetOutcome ApplyTreeTargetConsequence(
         uint tick,
         TimberbornBurnDamageTargetState state,
-        int currentFuel,
-        int currentWater)
+        int currentFuel)
     {
         if (!TimberbornTreeBurnTargetClassifier.IsTreeOrCuttable(state))
         {
@@ -152,17 +147,12 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
             ? appliedYieldLoss
             : 0;
         int incrementalYieldLoss = Math.Max(0, targetYieldLost - alreadyAppliedYieldLoss);
-        // Moisture loss is a drying signal, never evidence that the tree has burned.
+        // Moisture loss alone does not establish burn damage. Native soil owns drought mortality.
         bool hasBurnDamage = state.DamageTaken > 0;
         bool shouldMarkBurnedLeftover = hasBurnDamage && ShouldMarkBurnedLeftover(currentFuel);
         bool shouldKillTree = hasBurnDamage && (shouldMarkBurnedLeftover ||
             state.DamageTaken >= _burnDamageService.GetDestructionThreshold(state.TargetKey));
-        bool shouldDryTree = ShouldDryTree(currentFuel, currentWater);
         int displayedTargetYieldLost = shouldMarkBurnedLeftover ? initialYield : targetYieldLost;
-        TimberbornTreeBurnTargetOutcome dryingOutcome =
-            !shouldDryTree || shouldKillTree || _killedTargets.Contains(state.TargetKey)
-                ? TimberbornTreeBurnTargetOutcome.BurnableNoChange
-                : ApplyDryingConsequences(tick, state, initialYield, targetYieldLost);
         TimberbornTreeBurnTargetOutcome yieldOutcome = incrementalYieldLoss > 0
             ? ApplyYieldLoss(tick, state, incrementalYieldLoss, initialYield, targetYieldLost)
             : TimberbornTreeBurnTargetOutcome.BurnableNoChange;
@@ -182,38 +172,8 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
                 : TimberbornTreeBurnTargetOutcome.BurnableNoChange;
 
         return TimberbornTreeBurnTargetOutcome.Combine(
-            TimberbornTreeBurnTargetOutcome.Combine(
-                TimberbornTreeBurnTargetOutcome.Combine(dryingOutcome, yieldOutcome),
-                deathOutcome),
+            TimberbornTreeBurnTargetOutcome.Combine(yieldOutcome, deathOutcome),
             leftoverOutcome);
-    }
-
-    private TimberbornTreeBurnTargetOutcome ApplyDryingConsequences(
-        uint tick,
-        TimberbornBurnDamageTargetState state,
-        int initialYield,
-        int targetYieldLost)
-    {
-        if (_driedTargets.Contains(state.TargetKey))
-        {
-            return TimberbornTreeBurnTargetOutcome.BurnableNoChange;
-        }
-
-        TimberbornTreeBurnConsequenceResult result = _consequenceApi.ApplyConsequence(CreateConsequence(
-            tick,
-            state,
-            TimberbornTreeBurnConsequenceKind.DryTree,
-            targetYieldLost,
-            Math.Max(0, initialYield - targetYieldLost)));
-
-        if (!result.Satisfied)
-        {
-            ThrowIfFailed(result, TimberbornTreeBurnConsequenceKind.DryTree, state);
-            return Unapplied(result);
-        }
-
-        _driedTargets.Add(state.TargetKey);
-        return TimberbornTreeBurnTargetOutcome.BurnableNoChange;
     }
 
     private TimberbornTreeBurnTargetOutcome ApplyYieldLoss(
@@ -377,11 +337,6 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
         return Math.Clamp(state.DamageTaken / fuelValuePerYield, 0, initialYield);
     }
 
-    private static bool ShouldDryTree(int currentFuel, int currentWater)
-    {
-        return currentWater <= DryWaterThreshold && currentFuel > BurnedLeftoverFuelThreshold;
-    }
-
     private static bool ShouldMarkBurnedLeftover(int currentFuel)
     {
         return currentFuel <= BurnedLeftoverFuelThreshold;
@@ -408,13 +363,11 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
     private readonly record struct TreeCandidateHit(
         int CellIndex,
         TimberbornBurnDamageTargetState State,
-        int CurrentFuel,
-        int CurrentWater);
+        int CurrentFuel);
 
     private readonly record struct TreeCandidateTarget(
         TimberbornBurnDamageTargetState State,
-        int CurrentFuel,
-        int CurrentWater);
+        int CurrentFuel);
 
     private readonly record struct TimberbornTreeBurnTargetOutcome(
         bool Burnable,

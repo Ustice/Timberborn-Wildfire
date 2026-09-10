@@ -2,13 +2,15 @@ namespace Wildfire.Timberborn.Consequences;
 
 public sealed partial class TimberbornCropBurnConsequenceSink
 {
+    // Round-trip old OWNED4 history without replaying the retired drought action.
+    private readonly HashSet<TimberbornBurnDamageTargetKey> _legacyDryRequests = new();
     private readonly Dictionary<TimberbornBurnDamageTargetKey, OwnedCharredPresentation> _restoredPresentation = new();
     internal OwnedNaturalProgress CaptureProgress(OwnedConsequenceOwner owner)
     {
         var key = owner.TargetKey;
         var presentation = _leftoverTargets.Contains(key) ? OwnedCharredPresentation.BurnedLeftover :
             _burnedVisualTargets.Contains(key) ? OwnedCharredPresentation.BurnedBody : _restoredPresentation.GetValueOrDefault(key);
-        return new(owner.EntityId, _appliedYieldLossByTarget.GetValueOrDefault(key), _driedTargets.Contains(key),
+        return new(owner.EntityId, _appliedYieldLossByTarget.GetValueOrDefault(key), _legacyDryRequests.Contains(key),
             _killedTargets.Contains(key), _leftoverTargets.Contains(key), presentation);
     }
     internal void RecordRehydratedPresentation(OwnedConsequenceOwner owner, OwnedPresentationResult result)
@@ -20,7 +22,7 @@ public sealed partial class TimberbornCropBurnConsequenceSink
     {
         var key = owner.TargetKey;
         if (progress.AppliedYieldLoss > 0) _appliedYieldLossByTarget.Add(key, progress.AppliedYieldLoss);
-        if (progress.DryRequestSatisfied) _driedTargets.Add(key);
+        if (progress.DryRequestSatisfied) _legacyDryRequests.Add(key);
         if (progress.DeathRequestSatisfied) _killedTargets.Add(key);
         if (progress.LeftoverRequestSatisfied) _leftoverTargets.Add(key);
         _restoredPresentation.Add(key, progress.DesiredPresentation);

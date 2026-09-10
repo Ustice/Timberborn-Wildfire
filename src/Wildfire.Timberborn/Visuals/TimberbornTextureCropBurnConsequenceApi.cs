@@ -7,7 +7,6 @@ using Timberborn.GoodStackSystem;
 using Timberborn.Goods;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.NaturalResourcesModelSystem;
-using Timberborn.NaturalResourcesMoisture;
 using Timberborn.Yielding;
 using UnityEngine;
 
@@ -44,7 +43,6 @@ public sealed partial class TimberbornTextureCropBurnConsequenceApi : ITimberbor
         return consequence.Kind switch
         {
             TimberbornCropBurnConsequenceKind.ReduceYield => new(TimberbornCropBurnConsequenceStatus.Unavailable),
-            TimberbornCropBurnConsequenceKind.DryCrop => Dry(crop),
             TimberbornCropBurnConsequenceKind.KillCrop => Kill(crop),
             TimberbornCropBurnConsequenceKind.MarkBurnedVisual => BurnVisual(crop),
             TimberbornCropBurnConsequenceKind.MarkBurnedLeftover => BurnWhole(consequence, crop),
@@ -91,15 +89,6 @@ public sealed partial class TimberbornTextureCropBurnConsequenceApi : ITimberbor
         if (!entity.TryGetComponent(out crop) || !IsCropOrHarvestableName(crop.Name))
             throw new InvalidOperationException("Native crop origin has a different component family.");
         return true;
-    }
-
-    private static TimberbornCropBurnConsequenceResult Dry(BlockObject crop)
-    {
-        if (!crop.TryGetComponent(out LivingNaturalResource living) ||
-            !crop.TryGetComponent(out WateredNaturalResource watered)) return new(TimberbornCropBurnConsequenceStatus.Unavailable);
-        if (living.IsDead || watered.DyingProgress.IsDying) return new(TimberbornCropBurnConsequenceStatus.AlreadySatisfied);
-        Invoke(watered, "StartDryingOut");
-        return new(TimberbornCropBurnConsequenceStatus.Applied);
     }
 
     private static TimberbornCropBurnConsequenceResult Kill(BlockObject crop)

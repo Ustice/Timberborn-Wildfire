@@ -100,7 +100,7 @@ public sealed class OwnedTreeDeltaConsumerTests
     {
         var fixture = new Fixture(registerB: false);
         fixture.Consumer.RegisterTree(B);
-        fixture.Consumer.Consume(12, [Delta(fixture.Token(B), 0, 15, 13)]);
+        fixture.Consumer.Consume(12, [Delta(fixture.Token(B), 0, 15, 11)]);
         Assert.All(fixture.Native.Calls, call => Assert.Equal(B, call.EntityId));
         Assert.NotEmpty(fixture.Native.Calls);
     }
@@ -158,7 +158,7 @@ public sealed class OwnedTreeDeltaConsumerTests
         var fixture = new Fixture();
         fixture.Native.AfterApply = _ => fixture.Consumer.RegisterTree(B);
         Assert.Throws<InvalidOperationException>(() => fixture.Consumer.Consume(16,
-            [Delta(fixture.Token(A), 0, 15, 13)]));
+            [Delta(fixture.Token(A), 0, 15, 11)]));
     }
 
     [Fact]

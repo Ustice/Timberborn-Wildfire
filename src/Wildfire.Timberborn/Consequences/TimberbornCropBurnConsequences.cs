@@ -6,7 +6,6 @@ public sealed partial class TimberbornCropBurnConsequenceSink : ITimberbornCropB
     private readonly ITimberbornCropBurnConsequenceApi _consequenceApi;
     private readonly ITimberbornFireLogSink _logSink;
     private readonly Dictionary<TimberbornBurnDamageTargetKey, int> _appliedYieldLossByTarget = new();
-    private readonly HashSet<TimberbornBurnDamageTargetKey> _driedTargets = new();
     private readonly HashSet<TimberbornBurnDamageTargetKey> _killedTargets = new();
     private readonly HashSet<TimberbornBurnDamageTargetKey> _burnedVisualTargets = new();
     private readonly HashSet<TimberbornBurnDamageTargetKey> _leftoverTargets = new();
@@ -176,12 +175,11 @@ public sealed partial class TimberbornCropBurnConsequenceSink : ITimberbornCropB
         TimberbornBurnDamageTargetState state,
         TimberbornCropBurnPlan plan)
     {
-        TimberbornCropBurnTargetOutcome dryingOutcome = ApplyDryingConsequences(tick, state, plan);
         TimberbornCropBurnTargetOutcome yieldOutcome = plan.IncrementalYieldLoss > 0
             ? ApplyYieldLoss(tick, state, plan)
             : TimberbornCropBurnTargetOutcome.BurnableNoChange;
 
-        return TimberbornCropBurnTargetOutcome.Combine(dryingOutcome, yieldOutcome);
+        return yieldOutcome;
     }
 
     private TimberbornCropBurnTargetOutcome ApplyDeadBurnedConsequences(
@@ -199,17 +197,6 @@ public sealed partial class TimberbornCropBurnConsequenceSink : ITimberbornCropB
             markBurnedDeadVisual: true);
 
         return TimberbornCropBurnTargetOutcome.Combine(yieldOutcome, deathOutcome);
-    }
-
-    private TimberbornCropBurnTargetOutcome ApplyDryingConsequences(uint tick, TimberbornBurnDamageTargetState state,
-        TimberbornCropBurnPlan plan)
-    {
-        if (_driedTargets.Contains(state.TargetKey)) return TimberbornCropBurnTargetOutcome.BurnableNoChange;
-        var result = _consequenceApi.ApplyConsequence(CreateConsequence(tick, state, TimberbornCropBurnConsequenceKind.DryCrop,
-            plan.TargetYieldLost, plan.RemainingYield));
-        ThrowIfFailed(result, TimberbornCropBurnConsequenceKind.DryCrop, state);
-        if (result.Satisfied) _driedTargets.Add(state.TargetKey);
-        return FromResult(result);
     }
 
     private TimberbornCropBurnTargetOutcome ApplyYieldLoss(uint tick, TimberbornBurnDamageTargetState state, TimberbornCropBurnPlan plan)

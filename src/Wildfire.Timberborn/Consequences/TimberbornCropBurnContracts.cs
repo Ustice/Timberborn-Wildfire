@@ -2,8 +2,8 @@ namespace Wildfire.Timberborn.Consequences;
 
 public enum TimberbornCropBurnConsequenceKind
 {
-    DryCrop,
-    ReduceYield,
+    // Value 0 was the retired fire-induced drought action.
+    ReduceYield = 1,
     KillCrop,
     MarkBurnedVisual,
     MarkBurnedLeftover,

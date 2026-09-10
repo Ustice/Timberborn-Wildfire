@@ -147,10 +147,10 @@ public sealed class OwnedCropDeltaConsumerTests
         var f = new Fixture();
         var cause = new ApplicationException("native mutation callback");
         f.Api.Apply = _ => throw cause;
-        Assert.Same(cause, Assert.Throws<ApplicationException>(() => f.Consumer.Consume(13, [Delta(f.Token(A), 0, 15, 13)])));
+        Assert.Same(cause, Assert.Throws<ApplicationException>(() => f.Consumer.Consume(13, [Delta(f.Token(A), 0, 15, 0)])));
         Assert.True(f.Guard.IsIndeterminate);
-        Assert.Equal(2, f.Damage.States[Key(A)].DamageTaken);
-        Assert.Throws<InvalidOperationException>(() => f.Consumer.Consume(13, [Delta(f.Token(A), 0, 15, 13)]));
+        Assert.Equal(15, f.Damage.States[Key(A)].DamageTaken);
+        Assert.Throws<InvalidOperationException>(() => f.Consumer.Consume(13, [Delta(f.Token(A), 0, 15, 0)]));
         Assert.Single(f.Api.Calls);
     }
 

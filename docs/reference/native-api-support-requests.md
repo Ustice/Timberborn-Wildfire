@@ -111,16 +111,16 @@ This catalog lists Wildfire calls into Timberborn native APIs that are currently
 
 ### Drive Native Natural-Resource Lifecycle And Model Refresh
 
-- Code: `src/Wildfire.Timberborn/Visuals/TimberbornRuntimeBurnedTextures.cs:94`
-- Current call: invokes `WateredNaturalResource.StartDryingOut()` with public-or-non-public binding flags for trees and crops.
 - Code: `src/Wildfire.Timberborn/Visuals/TimberbornRuntimeBurnedTextures.cs:216`
 - Current call: invokes `GoodStack.DisableGoodStack()` with public-or-non-public binding flags after taking stack inventory.
 - Code: `src/Wildfire.Timberborn/Visuals/TimberbornRuntimeBurnedTextures.cs:320`
 - Current call: finds `Timberborn.NaturalResourcesModelSystem.NaturalResourceModel` by full type name and invokes `ShowCurrentModel()` with public-or-non-public binding flags.
 - Code: `src/Wildfire.Timberborn/Visuals/TimberbornRuntimeBurnedTextures.cs:849`
 - Current call: invokes `GatherableYieldGrower.RemoveYield()` with public-or-non-public binding flags.
-- Why Wildfire uses it: when fire kills, dries, scorches, or leaves behind crops/trees, native visual models must refresh so the player sees the right state.
-- Requested support: public lifecycle and refresh methods for drying, disabling stacks, removing yield, and showing the current natural-resource/crop model after external lifecycle changes.
+- Why Wildfire uses it: when fire kills, scorches, or leaves behind crops/trees, native visual models must refresh so the player sees the right state.
+- Requested support: public lifecycle and refresh methods for disabling stacks, removing yield, and showing the current natural-resource/crop model after external lifecycle changes.
+
+The former private `WateredNaturalResource.StartDryingOut()` calls were removed. Native soil moisture owns drought timers; fire damage must not create an independent drought death countdown.
 
 ## Beaver Smoke Exposure
 

@@ -7,7 +7,6 @@ using Timberborn.GoodStackSystem;
 using Timberborn.Goods;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.NaturalResourcesModelSystem;
-using Timberborn.NaturalResourcesMoisture;
 using Timberborn.Yielding;
 using UnityEngine;
 
@@ -69,7 +68,6 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
             return new TimberbornTreeBurnConsequenceResult(TimberbornTreeBurnConsequenceStatus.NotLive);
         return consequence.Kind switch
         {
-            TimberbornTreeBurnConsequenceKind.DryTree => ApplyDryTree(consequence, blockObject),
             TimberbornTreeBurnConsequenceKind.ReduceYield => ApplyYieldLoss(consequence),
             TimberbornTreeBurnConsequenceKind.KillTree => ApplyKillTree(consequence, blockObject),
             TimberbornTreeBurnConsequenceKind.MarkBurnedVisual => ApplyBurnedVisual(consequence, blockObject),
@@ -94,28 +92,6 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
         if (!ReferenceEquals(cuttable.Yielder, yielder))
             throw new InvalidOperationException("Native cuttable points at another named yielder.");
         return TimberbornPartialYieldLoss.Apply(yielder, name, consequence.YieldResourceId, consequence.YieldLost);
-    }
-
-    private TimberbornTreeBurnConsequenceResult ApplyDryTree(TimberbornTreeBurnConsequence consequence, BlockObject blockObject)
-    {
-
-        if (!TryGetTreeComponent(
-                blockObject,
-                consequence.TargetKey.StableId,
-                consequence.SpecId,
-                "WateredNaturalResource",
-                out WateredNaturalResource wateredNaturalResource))
-        {
-            throw MissingTreeComponent(consequence, "WateredNaturalResource");
-        }
-
-        InvokeNoArgumentMethod(wateredNaturalResource, "StartDryingOut");
-        _logSink.Info(
-            "wildfire_timberborn_tree_dried_by_fire " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(consequence.TargetKey.StableId)} " +
-            $"target={TimberbornQaCommandBridge.FormatToken(TextureLabel(consequence, blockObject))} " +
-            $"damage_taken={consequence.DamageTaken} damage_capacity={consequence.DamageCapacity}");
-        return new TimberbornTreeBurnConsequenceResult(TimberbornTreeBurnConsequenceStatus.Applied);
     }
 
     private TimberbornTreeBurnConsequenceResult ApplyYieldLoss(TimberbornTreeBurnConsequence consequence)

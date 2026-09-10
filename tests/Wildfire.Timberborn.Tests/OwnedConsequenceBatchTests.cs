@@ -19,7 +19,7 @@ public sealed class OwnedConsequenceBatchTests
     public void MixedFamiliesShareOneBodyPassAndKeepSubsetTelemetry()
     {
         var f = new Fixture();
-        var result = f.Consumer.Consume(1, [f.Delta(Tree, 3), f.Delta(Crop, 3), f.Delta(Stock, 2),
+        var result = f.Consumer.Consume(1, [f.Delta(Tree, 15), f.Delta(Crop, 15), f.Delta(Stock, 2),
             f.Delta(Stock, 4, 6), f.Delta(Structure, 2)]);
         Assert.Equal(1, f.Native.DamagePasses);
         Assert.Equal(4, result.Damage.DamageAppliedTargetCount);

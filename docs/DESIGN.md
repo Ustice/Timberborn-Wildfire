@@ -78,6 +78,8 @@ The GPU output reserves capacity for both external-change and simulation records
 
 Timberborn owns world import, entity identities, inventory operations, construction and vegetation consequences, beaver exposure, alerts, settings, and save integration. Those services consume simulation results and queue further inputs. Damage to a multi-cell structure must be reconciled at the entity level rather than multiplied by footprint size.
 
+Native soil moisture owns drought mortality for trees and crops. Losing simulator wetness or taking partial fire damage does not start a separate native drought timer. Fire mortality follows accumulated burn damage and depletion; a survivor on moist soil must not require save/reload to clear an artificial drying state.
+
 Ash quantity and contamination belong to simulator transport. The adapter maintains a derived read model for collection, application, status, and fertility. Uncontaminated ash can become the `FertileAsh` good; contaminated ash is hazardous. Steam is clean and transient. Fire and suppression do not cleanse badwater or soil contamination. See [ash decisions](ash-simulation-model.md) and [steam decisions](steam-simulation-model.md) for the detailed rationale and intended behavior.
 
 The repository contains consequence implementations and live QA tools, but their presence does not establish game-version compatibility, visual quality, or release readiness. Use the [validation runbook](TEST_PLAN.md) for the relevant proof.
