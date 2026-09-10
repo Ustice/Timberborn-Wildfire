@@ -10,6 +10,8 @@ public readonly record struct WardenTarget(int CellIndex, Vector3 Approach);
 public sealed class WardenTargetSelector
 {
     public const int ResponseRange = 20;
+    private const int VerticalReach = 2;
+    private const float StoppingTolerance = .25f;
     private readonly FireSafetyField _field;
     private IReadOnlyList<ushort>? _observedCells;
     private readonly List<(int Index, Vector3 Position)> _burning = new();
@@ -24,13 +26,29 @@ public sealed class WardenTargetSelector
             .Where(item => (item.Position - station).sqrMagnitude <= ResponseRange * ResponseRange)
             .OrderBy(item => (item.Position - start).sqrMagnitude).Take(32);
         foreach (var fire in burning)
-        foreach (var offset in ApproachOffsets)
+        foreach (var approach in WorkingPositions(fire.Position))
         {
-            var approach = fire.Position + offset;
             if (_field.SafeRoute(start, approach))
             { target = new WardenTarget(fire.Index, approach); return true; }
         }
         return false;
+    }
+
+    internal bool InWorkingReach(int cellIndex, Vector3 position)
+    {
+        if (!_field.TryObserve(out var field) || cellIndex < 0 || cellIndex >= field.Cells.Count) return false;
+        var coordinates = new FireGrid(field.Width, field.Height, field.Depth).FromIndex(cellIndex);
+        var difference = new Vector3(coordinates.X + .5f, coordinates.Z, coordinates.Y + .5f) - position;
+        return difference.y >= -StoppingTolerance && difference.y <= VerticalReach + StoppingTolerance &&
+            difference.x * difference.x + difference.z * difference.z <= (2 + StoppingTolerance) * (2 + StoppingTolerance);
+    }
+
+    private static IEnumerable<Vector3> WorkingPositions(Vector3 fire)
+    {
+        // Native navigation still has to accept the exact endpoint. Never walk toward a cell in midair.
+        for (int below = 0; below <= VerticalReach; below++)
+            foreach (var offset in ApproachOffsets)
+                yield return fire + offset - new Vector3(0, below, 0);
     }
 
     private void RefreshFireTargets(FireFieldObservation field)

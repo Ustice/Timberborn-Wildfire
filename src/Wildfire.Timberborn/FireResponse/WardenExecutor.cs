@@ -166,7 +166,8 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         if (_sortie.HoursInPhase > 2) return Finish(WardenResponseReason.TimedOut, "Response timed out; water retained");
         if (_sortie.Phase is WardenPhase.Applying or WardenPhase.AwaitingApplication)
         {
-            if (!At(_target.Approach) || !_field.SafePosition(_navigator.CurrentAccessOrPosition()) ||
+            if (!At(_target.Approach) || !_targets.InWorkingReach(_target.CellIndex, _navigator.CurrentAccessOrPosition()) ||
+                !_field.SafePosition(_navigator.CurrentAccessOrPosition()) ||
                 !_field.IsBurning(_target.CellIndex) || !_equipment.Loaded) return Retreat(WardenResponseReason.TargetUnavailable, "Target no longer eligible");
             Status = _sortie.AwaitingApplication ? "Applying water" : "Preparing spray";
             return ExecutorStatus.Running;
@@ -201,7 +202,8 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             _station is null || !_station || !_station.Operational || !_station.Enabled ||
             !_worker.Employed || _worker.Workplace != _station.Workplace ||
             _mortal.Dead || _mortal.ShouldDie || _needs.AnyNeedIsInCriticalState() ||
-            !At(_target.Approach) || !_field.SafePosition(_target.Approach) || !_field.IsBurning(_target.CellIndex)) return false;
+            !At(_target.Approach) || !_targets.InWorkingReach(_target.CellIndex, _navigator.CurrentAccessOrPosition()) ||
+            !_field.SafePosition(_navigator.CurrentAccessOrPosition()) || !_field.IsBurning(_target.CellIndex)) return false;
         input = new FireSimChange(_target.CellIndex, AddWater: 3);
         commit = () =>
         {

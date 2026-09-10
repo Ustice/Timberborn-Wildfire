@@ -33,6 +33,19 @@ public sealed class WardenElevatedTargetTests
         Assert.False(fixture.Find(out _));
     }
 
+    [Theory]
+    [InlineData(2.5f, 1f, 4.5f, true)]
+    [InlineData(2.4f, 1f, 4.5f, true)] // Ordinary stopping tolerance.
+    [InlineData(2f, 1f, 4.5f, false)]
+    [InlineData(2.5f, .5f, 4.5f, false)]
+    [InlineData(4.5f, 4f, 4.5f, false)]
+    [InlineData(float.NaN, 1f, 4.5f, false)]
+    public void ApplicationReachUsesActualPositionAndBoundedHeight(float x, float y, float z, bool expected)
+    {
+        var fixture = new Fixture(3);
+        Assert.Equal(expected, fixture.InReach(x, y, z));
+    }
+
     // Real selector and FireSafetyField with supplied native navigation and field readback.
     // This establishes admission geometry, not native NavMesh availability or physical application.
     private sealed class Fixture
@@ -89,6 +102,9 @@ public sealed class WardenElevatedTargetTests
             target = args[2];
             return found;
         }
+        internal bool InReach(float x, float y, float z) => (bool)_selector.GetType()
+            .GetMethod("InWorkingReach", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(_selector, [FireIndex, Vector(x, y, z)])!;
         internal float Coordinate(object vector, string name) => (float)vector.GetType().GetField(name)!.GetValue(vector)!;
         private Type T(string assembly, string name) => _native.LoadNative(assembly).GetType(assembly + "." + name)!;
         private Type Mod(string name) => _mod.GetType("Wildfire.Timberborn." + name)!;
