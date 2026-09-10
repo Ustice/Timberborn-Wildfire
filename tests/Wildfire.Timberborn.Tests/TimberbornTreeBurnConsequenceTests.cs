@@ -4,6 +4,29 @@ namespace Wildfire.Core.Tests;
 
 public sealed class TimberbornTreeBurnConsequenceTests
 {
+    [Theory]
+    [InlineData(8)] // The generated live Pine starts here, below the old absolute death cutoff.
+    [InlineData(11)]
+    [InlineData(12)]
+    [InlineData(15)]
+    public void EvaporatingWaterDoesNotKillAnUndamagedTree(int fuel)
+    {
+        var damage = CreateService(TreeDescriptor("Tree.Pine", "Log", amount: 2));
+        damage.RegisterTargets(new FireGrid(1, 1, 1),
+            [Registration("pine", "Tree.Pine", [new TimberbornCellCoordinates(0, 0, 0)])]);
+        RecordingTreeBurnConsequenceApi native = new();
+        TimberbornTreeBurnConsequenceSink trees = new(damage, native);
+        var evaporation = Decision(0, oldFuel: fuel, newFuel: fuel, oldWater: 1, newWater: 0);
+
+        var damageSummary = damage.ApplyDamage(66, [evaporation]);
+        var treeSummary = trees.ApplyConsequences(66, [evaporation]);
+
+        Assert.Equal(0, damageSummary.TotalDamageApplied);
+        Assert.Equal(0, treeSummary.KilledTreeCount);
+        Assert.Equal([TimberbornTreeBurnConsequenceKind.DryTree],
+            native.Consequences.Select(consequence => consequence.Kind).ToArray());
+    }
+
     [Fact]
     public void TreeBurnConsequenceReducesCuttableYieldFromAppliedBurnDamage()
     {
