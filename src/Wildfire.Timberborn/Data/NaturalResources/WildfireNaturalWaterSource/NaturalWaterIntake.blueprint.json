@@ -14,7 +14,7 @@
     "Blocks": [
       {
         "MatterBelow": "Ground",
-        "Occupations": "None",
+        "Occupations": "Bottom",
         "Stackable": "None",
         "OccupyAllBelow": false,
         "Underground": false
@@ -29,7 +29,7 @@
       }
     },
     "BaseZ": 0,
-    "Overridable": false,
+    "Overridable": true,
     "Flippable": false
   },
   "WaterInputSpec": {
@@ -40,5 +40,10 @@
     }
   },
   "WaterInputFixedSpec": {},
-  "NaturalWaterIntakeSpec": {}
+  "NaturalWaterIntakeSpec": {},
+  "LabeledEntitySpec": {
+    "DisplayNameLocKey": "Wildfire.FireBell.IntakeName",
+    "DescriptionLocKey": "Wildfire.FireBell.IntakeDescription",
+    "Icon": "Sprites/StatusIcons/BuildingNeedsWater"
+  }
 }

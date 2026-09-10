@@ -39,7 +39,7 @@ internal sealed class NaturalWaterSourceFactory
         return CreateOwnedIntake(_specs.GetSingleSpec<NaturalWaterSourceQaSpec>().Blueprint, inputCoordinate, shorelinePoint);
     }
 
-    // Player response uses a non-occupying native intake, shared by every brigade using this column.
+    // Player response shares a native intake per column; ordinary construction can override its footprint.
     internal bool TryGetOrCreate(Vector3Int inputCoordinate, Vector3 shorelinePoint, out TimberbornNaturalWaterSource source)
     {
         source = null!;

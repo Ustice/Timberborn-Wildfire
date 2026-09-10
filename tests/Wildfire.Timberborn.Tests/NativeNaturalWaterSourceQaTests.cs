@@ -77,7 +77,8 @@ public sealed class NativeNaturalWaterSourceQaTests
         {
             var blocks = (IEnumerable)specs.GetValue(0)!.GetType().GetProperty("Blocks")!.GetValue(specs.GetValue(0))!;
             foreach (var block in blocks)
-                Assert.Equal(0, Convert.ToInt32(block.GetType().GetProperty("Occupations")!.GetValue(block)));
+                Assert.Equal("Bottom", block.GetType().GetProperty("Occupations")!.GetValue(block)!.ToString());
+            Assert.Equal(true, specs.GetValue(0)!.GetType().GetProperty("Overridable")!.GetValue(specs.GetValue(0)));
         }
         var blueprintType = T("Timberborn.BlueprintSystem", "Blueprint");
         var children = typeof(System.Collections.Immutable.ImmutableArray<>).MakeGenericType(blueprintType).GetField("Empty")!.GetValue(null)!;
