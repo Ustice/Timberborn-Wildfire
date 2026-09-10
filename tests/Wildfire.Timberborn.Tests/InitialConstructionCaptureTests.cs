@@ -9,6 +9,7 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class InitialConstructionCaptureTests
 {
     [Theory]
+    [InlineData("Buildings/Food/Grill/Grill.Folktails.blueprint.json", "Log", 25)]
     [InlineData("Buildings/Storage/SmallWarehouse/SmallWarehouse.Folktails.blueprint.json", "Log", 3)]
     [InlineData("Buildings/Wood/LumberMill/LumberMill.Folktails.blueprint.json", "Log", 15)]
     [InlineData("Buildings/Wood/GearWorkshop/GearWorkshop.Folktails.blueprint.json", "Plank", 25)]
@@ -67,8 +68,8 @@ public sealed class InitialConstructionCaptureTests
             method.GetParameters().Length == 1 && method.GetParameters()[0].ParameterType.IsGenericType &&
             method.GetParameters()[0].ParameterType.GetGenericTypeDefinition() == typeof(IEnumerable<>)).MakeGenericMethod(amountType).Invoke(null, [values]);
         var spec = Activator.CreateInstance(specType)!; specType.GetProperty("BuildingCost")!.SetValue(spec, immutable);
-        var helper = native.LoadMod().GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!
-            .GetMethod("CaptureBuildingCost", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var helper = native.LoadMod().GetType("Wildfire.Timberborn.Compatibility.TimberbornConstructionMaterials")!
+            .GetMethod("Read", BindingFlags.Static | BindingFlags.NonPublic)!;
         return (spec, helper);
     }
     private static TimberbornBurnDamageResourceStack[] Read(MethodInfo helper, object spec) =>

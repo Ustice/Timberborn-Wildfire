@@ -178,16 +178,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (!entity.TryGetComponent<Building>(out var building)) return null;
         if (!ReferenceEquals(building.GetComponent<EntityComponent>(), entity))
             throw new InvalidOperationException("Construction definition belongs to another native entity.");
-        return CaptureBuildingCost(building.Spec);
+        return TimberbornConstructionMaterials.Read(building.Spec);
     }
 
-    private static IReadOnlyList<TimberbornBurnDamageResourceStack> CaptureBuildingCost(BuildingSpec spec)
-    {
-        if (spec is null || spec.BuildingCost.IsDefault)
-            throw new InvalidOperationException("Native building has no settled construction definition.");
-        return spec.BuildingCost.Select(cost => new TimberbornBurnDamageResourceStack(cost.Id, cost.Amount))
-            .OrderBy(cost => cost.ResourceId, StringComparer.Ordinal).ToArray();
-    }
+
 
     private static TimberbornInitialCaptureExclusion? Exclusion(EntityComponent entity, BlockObject block)
     {

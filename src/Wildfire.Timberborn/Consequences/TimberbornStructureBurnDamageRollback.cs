@@ -502,7 +502,7 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
         (int x, int y, int z) = _grid.FromIndex(consequence.CellIndex);
         Vector3Int coordinates = new(x, y, z);
         BlockObject? blockObject = ResolveStructureBlockObject(coordinates);
-        if (blockObject is null)
+        if (blockObject is null || !blockObject.TryGetComponent<Building>(out var building))
         {
             return null;
         }
@@ -514,7 +514,7 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
             StableId: $"structure:{RuntimeHelpers.GetHashCode(blockObject)}",
             SpecId: blockObject.Name,
             CellIndex: consequence.CellIndex,
-            ConstructionResources: TimberbornBurnDamageResourceGuesses.ForStructure(blockObject.Name),
+            ConstructionResources: TimberbornConstructionMaterials.Read(building.Spec),
             CanClose: canClose,
             CanApplyRollbackVisual: true,
             CanUseNativeConstructionRollback: canUseNativeConstructionRollback,
@@ -1663,10 +1663,8 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
             .Where(static snapshot => snapshot.HasSettings)
             .Cast<object>()
             .ToArray();
-        InventoryRuntimeSettingsSnapshot[] inventorySnapshots = blockObject.AllComponents
-            .OfType<Inventory>()
-            .Select(InventoryRuntimeSettingsSnapshot.Capture)
-            .ToArray();
+        TimberbornRebuildInventorySnapshot[] inventorySnapshots =
+            TimberbornRebuildInventorySnapshot.CaptureAll(blockObject.AllComponents.OfType<Inventory>());
         return new StructureRuntimeSettingsSnapshot(manufactorySnapshots, inventorySnapshots);
     }
 
@@ -1696,7 +1694,7 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
 
     private readonly record struct StructureRuntimeSettingsSnapshot(
         object[] ManufactorySnapshots,
-        InventoryRuntimeSettingsSnapshot[] InventorySnapshots)
+        TimberbornRebuildInventorySnapshot[] InventorySnapshots)
     {
         public bool HasSettings => ManufactorySnapshots.Length > 0 || InventorySnapshots.Length > 0;
 
@@ -1706,7 +1704,7 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
                 .OfType<ManufactoryRuntimeSettingsSnapshot>()
                 .ToList()
                 .ForEach(snapshot => snapshot.ApplyTo(blockObject));
-            InventoryRuntimeSettingsSnapshot.ApplyAll(InventorySnapshots, blockObject);
+            TimberbornRebuildInventorySnapshot.ApplyAll(InventorySnapshots, blockObject);
         }
     }
 
@@ -1780,102 +1778,6 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
             catch
             {
                 // Best-effort state preservation; failed settings should not block fire aftermath.
-            }
-        }
-    }
-
-    private readonly record struct InventoryRuntimeSettingsSnapshot(
-        string ComponentName,
-        int Capacity,
-        bool PublicInput,
-        bool PublicOutput,
-        bool IgnorableCapacity,
-        object? GoodDisallower,
-        StorableGoodAmount[] AllowedGoods)
-    {
-        public static InventoryRuntimeSettingsSnapshot Capture(Inventory inventory)
-        {
-            return new InventoryRuntimeSettingsSnapshot(
-                inventory.ComponentName,
-                inventory.Capacity,
-                inventory.PublicInput,
-                inventory.PublicOutput,
-                IgnorableCapacity: TryGetPrivateBoolField(inventory, "_ignorableCapacity"),
-                GoodDisallower: TryGetPrivateField<object>(inventory, "_goodDisallower"),
-                AllowedGoods: inventory.AllowedGoods.ToArray());
-        }
-
-        public static void ApplyAll(InventoryRuntimeSettingsSnapshot[] snapshots, BlockObject blockObject)
-        {
-            Inventory[] inventories = blockObject.AllComponents.OfType<Inventory>().ToArray();
-            snapshots
-                .Select(snapshot => (
-                    Snapshot: snapshot,
-                    Inventory: inventories.FirstOrDefault(inventory =>
-                        string.Equals(inventory.ComponentName, snapshot.ComponentName, StringComparison.Ordinal))))
-                .Where(static pair => pair.Inventory is not null)
-                .ToList()
-                .ForEach(static pair => pair.Snapshot.ApplyTo(pair.Inventory!));
-        }
-
-        private void ApplyTo(Inventory inventory)
-        {
-            if (AllowedGoods.Length == 0)
-            {
-                return;
-            }
-
-            try
-            {
-                MethodInfo? initializeMethod = typeof(Inventory).GetMethod(
-                    "Initialize",
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                initializeMethod?.Invoke(
-                    inventory,
-                    new object?[]
-                    {
-                        ComponentName,
-                        Capacity,
-                        AllowedGoods,
-                        PublicInput,
-                        PublicOutput,
-                        IgnorableCapacity,
-                        GoodDisallower,
-                    });
-            }
-            catch
-            {
-                // Best-effort storage policy preservation; stock burning/removal must remain authoritative.
-            }
-        }
-
-        private static T? TryGetPrivateField<T>(object target, string fieldName)
-        {
-            try
-            {
-                object? value = target.GetType()
-                    .GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic)
-                    ?.GetValue(target);
-                return value is T typedValue ? typedValue : default;
-            }
-            catch
-            {
-                return default;
-            }
-        }
-
-        private static bool TryGetPrivateBoolField(object target, string fieldName)
-        {
-            try
-            {
-                object? value = target.GetType()
-                    .GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic)
-                    ?.GetValue(target);
-                return value is bool typedValue && typedValue;
-            }
-            catch
-            {
-                return false;
             }
         }
     }
