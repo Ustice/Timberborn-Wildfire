@@ -27,6 +27,9 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _status.style.whiteSpace = WhiteSpace.Normal;
         _root.Add(_status);
         _volunteers = new Toggle(_loc.T("Wildfire.FireBell.Volunteers"));
+        _volunteers.AddToClassList("game-toggle");
+        _volunteers.AddToClassList("entity-panel__text");
+        _volunteers.AddToClassList("entity-panel__toggle");
         _volunteers.RegisterValueChangedCallback(change => _donor?.SetVolunteers(change.newValue));
         _root.Add(_volunteers);
         ClearFragment();
