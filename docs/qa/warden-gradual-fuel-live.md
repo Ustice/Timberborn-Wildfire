@@ -38,6 +38,8 @@ Reloading the cooled tick-348 forest save preserved every nonempty native goods 
 
 The complete packed fire field was **not byte-identical**: 36 cells changed from `0x1300` to `0x1000`, clearing flammability three to zero while retaining zero fuel/heat/water/burning and terrain one. Every changed cell belonged to an original blueberry bush already removed before the save. No bush returned and no fuel or good was refilled. These fixtures use the legacy fire save representation. The exact differences are recorded for a focused check of live material cleanup versus reload reconciliation; this report does not classify them as a demonstrated gameplay failure or claim complete persistence parity.
 
+A subsequent source check confirms that the legacy reload path imports current native flammability for absent material, while the shader retains flammability after fuel exhaustion. Its combustion gate requires positive effective fuel, so these recorded zero-fuel differences cannot ignite by themselves. The tree-only live vacancy listener does not cover removed blueberry bushes. This narrows the observation to legacy material metadata reconciliation; it does not prove the broader removed-owner lifecycle complete.
+
 ## Timing and acceptance limits
 
 Native dispatch timings were measured without video recording or transcoding during either sample:
