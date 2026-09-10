@@ -12,7 +12,7 @@ public sealed class TreeMortalityTests
         Assert.Equal(8, fixture.Profile.FuelValue);
 
         fixture.Step(75, 8, 4);
-        Assert.DoesNotContain(fixture.Native.Calls, call => call.Kind == TimberbornTreeBurnConsequenceKind.KillTree);
+        Assert.Empty(fixture.Native.Calls); // Partial fire damage must not start an unrelated drought death timer.
         fixture.Step(76, 4, 3);
         Assert.DoesNotContain(fixture.Native.Calls, call => call.Kind == TimberbornTreeBurnConsequenceKind.KillTree);
         fixture.Step(77, 3, 2);

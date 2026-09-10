@@ -23,7 +23,6 @@ public sealed class TimberbornCropBurnConsequenceTests
 
         Assert.Equal(
             [
-                TimberbornCropBurnConsequenceKind.DryCrop,
                 TimberbornCropBurnConsequenceKind.ReduceYield,
             ],
             cropApi.Consequences.Select(static consequence => consequence.Kind).ToArray());

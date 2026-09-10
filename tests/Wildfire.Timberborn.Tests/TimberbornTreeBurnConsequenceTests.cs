@@ -9,7 +9,7 @@ public sealed class TimberbornTreeBurnConsequenceTests
     [InlineData(11)]
     [InlineData(12)]
     [InlineData(15)]
-    public void EvaporatingWaterDoesNotKillAnUndamagedTree(int fuel)
+    public void EvaporatingWaterDoesNotStartNativeMortalityForAnUndamagedTree(int fuel)
     {
         var damage = CreateService(TreeDescriptor("Tree.Pine", "Log", amount: 2));
         damage.RegisterTargets(new FireGrid(1, 1, 1),
@@ -23,8 +23,7 @@ public sealed class TimberbornTreeBurnConsequenceTests
 
         Assert.Equal(0, damageSummary.TotalDamageApplied);
         Assert.Equal(0, treeSummary.KilledTreeCount);
-        Assert.Equal([TimberbornTreeBurnConsequenceKind.DryTree],
-            native.Consequences.Select(consequence => consequence.Kind).ToArray());
+        Assert.Empty(native.Consequences);
     }
 
     [Fact]
@@ -64,7 +63,7 @@ public sealed class TimberbornTreeBurnConsequenceTests
     }
 
     [Fact]
-    public void TreeBurnConsequenceDriesTreeFromMoistureEvaporationWithoutFuelLoss()
+    public void TreeMoistureEvaporationDoesNotCreateNativeDroughtConsequences()
     {
         FireGrid grid = new(1, 1, 1);
         TimberbornBurnDamageService burnDamageService = CreateService(
@@ -79,9 +78,7 @@ public sealed class TimberbornTreeBurnConsequenceTests
         burnDamageService.ApplyDamage(21, [waterDrop]);
         TimberbornTreeBurnConsequenceSummary treeSummary = treeSink.ApplyConsequences(21, [waterDrop]);
 
-        Assert.Equal([TimberbornTreeBurnConsequenceKind.DryTree], treeApi.Consequences
-            .Select(static consequence => consequence.Kind)
-            .ToArray());
+        Assert.Empty(treeApi.Consequences);
         Assert.Equal(1, treeSummary.ConsideredTreeTargetCount);
         Assert.Equal(0, treeSummary.YieldLost);
         Assert.Equal(0, treeSummary.KilledTreeCount);
