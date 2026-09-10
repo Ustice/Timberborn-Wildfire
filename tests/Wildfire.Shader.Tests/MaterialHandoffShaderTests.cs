@@ -50,7 +50,7 @@ public sealed class MaterialHandoffShaderTests
         Assert.Equal(new uint[] { 1, 1, 1 }, deltas.Select(delta => delta.TargetId));
         Assert.Equal(new uint[] { 11, 11, 13 }, deltas.Select(delta => delta.SlotId));
         Assert.Equal(new[] { 8, 6, 3 }, deltas.Select(delta => delta.OldCell & 15));
-        Assert.Equal(new[] { 6, 2, 0 }, deltas.Select(delta => delta.NewCell & 15));
+        Assert.Equal(new[] { 6, 2, 2 }, deltas.Select(delta => delta.NewCell & 15));
         Assert.Equal(deltas[0].NewCell, deltas[1].OldCell); // Same slot's ordered ordinary commands chain.
         Assert.NotEqual(deltas[1].NewCell, deltas[2].OldCell); // Different material slot starts at its own definition.
     }

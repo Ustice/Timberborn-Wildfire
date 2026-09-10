@@ -73,6 +73,8 @@ Some shader bindings retain `AtmosphericFields` and `CompanionFields` names for 
 
 Existing combustion maintains a dry ignition heat floor through neighbor exchange. Moisture raises the heat needed to burn; it does not raise that sustaining heat floor. This lets water quench an isolated burning cell while sufficiently strong surrounding heat can still evaporate the water and sustain or restart combustion.
 
+An accepted fuel-loss event consumes one fuel band. Heat and flammability affect the probability of that event; burning intensity does not also multiply its size. This gives physical responders a more gradual damage window while retaining stochastic combustion and eventual depletion. It does not guarantee that a distant or delayed response can save a target.
+
 The GPU output reserves capacity for both external-change and simulation records. A cell can appear more than once in a tick. A `CellDelta` contains an index, old/new packed cell values, and the originating material target and local-slot ids. These distinguish separate material parts even when they belong to the same native entity. Owned consequences must resolve that retained identity rather than whichever entity currently occupies the cell. It is not a complete transport snapshot. Consumers needing ash, smoke, or steam read the corresponding simulation fields. Renderers may smooth or aggregate these fields for presentation without authoring gameplay state.
 
 ## Gameplay ownership

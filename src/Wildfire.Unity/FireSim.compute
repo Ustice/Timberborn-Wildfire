@@ -1552,8 +1552,10 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
 
             if (fuelRoll < fuelBurnDownChance)
             {
-                uint fuelBurnAmount = max(1u, burningLevel);
-                fuel = fuel > fuelBurnAmount ? fuel - fuelBurnAmount : 0u;
+                // Heat and flammability already increase the probability of fuel loss.
+                // Consume one band per accepted event so intensity cannot erase a
+                // normal fuel load in two rolls before a physical response can arrive.
+                fuel -= 1u;
             }
 
             lockedFuel = min(fuel, water * FireWaterFuelLock);
