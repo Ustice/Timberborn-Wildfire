@@ -100,7 +100,7 @@ public sealed class TimberbornWildfirePersistenceTests
     }
 
     [Fact]
-    public void FireSystemRestoreClearsPersistedFireFromCurrentNoFuelCells()
+    public void FireSystemRestoreRemovesStaleFuelAndFlamesWithoutErasingHeat()
     {
         FireGrid grid = new(2, 1, 1);
         RecordingPersistenceSimulator simulator = new(grid.Width, grid.Height, grid.Depth);
@@ -147,10 +147,48 @@ public sealed class TimberbornWildfirePersistenceTests
         Assert.Equal(12u, simulator.RestoredSnapshot.Tick);
         Assert.Equal(validTreeBurningCell, simulator.RestoredSnapshot.Cells[0]);
         Assert.Equal(
-            PackedCell.Pack(fuel: 0, heat: 0, flammability: 0, water: 0, terrain: 1, burningLevel: 0),
+            PackedCell.Pack(fuel: 0, heat: 15, flammability: 0, water: 0, terrain: 1, burningLevel: 0),
             simulator.RestoredSnapshot.Cells[1]);
         Assert.Equal([4u, 5u], simulator.RestoredSnapshot.TransportFields);
         Assert.Equal(1, fireSystem.LastPersistentRestoreNoLiveFuelCellsCleared);
+    }
+
+    [Theory]
+    [InlineData(false, 1, 0, 0)]
+    [InlineData(true, 2, 0, 1)]
+    [InlineData(false, 7, 3, 0)]
+    [InlineData(true, 0, 3, 1)]
+    public void FireSystemRestorePreservesHeatAndWetnessWithoutFuel(bool solid, int heat, int water, byte importedWater)
+    {
+        FireGrid grid = new(1, 1, 1);
+        RecordingPersistenceSimulator simulator = new(1, 1, 1);
+        TimberbornFireCellMapper mapper = new();
+        TimberbornFireSystem system = new(new RecordingPersistenceSimulatorFactory(simulator), mapper, NullTimberbornFireLogSink.Instance);
+        TimberbornCellSource[] sources = [new TimberbornTerrainAdapter().CreateSource(0, 0, 0, solid, importedWater)];
+        var saved = PackedCell.Pack(0, heat, 0, water, solid ? 1 : 0, 0);
+        var snapshot = new TimberbornFireSimPersistenceSnapshot(1, 1, 1, Tick: 228, Cells: [saved], TransportFields: [37u]);
+
+        system.InitializeFromPersistentFireSimState(grid, sources, mapper.CreateMaterialFields(grid, sources), snapshot);
+
+        Assert.Equal(saved, Assert.Single(simulator.RestoredSnapshot.Cells));
+        Assert.Equal(snapshot.TransportFields, simulator.RestoredSnapshot.TransportFields);
+        Assert.Equal(0, system.LastPersistentRestoreNoLiveFuelCellsCleared);
+    }
+
+    [Fact]
+    public void FireSystemRestoreKeepsCurrentEmptyOccupancyAfterFuelOwnerWasRemoved()
+    {
+        FireGrid grid = new(1, 1, 1);
+        RecordingPersistenceSimulator simulator = new(1, 1, 1);
+        TimberbornFireCellMapper mapper = new();
+        TimberbornFireSystem system = new(new RecordingPersistenceSimulatorFactory(simulator), mapper, NullTimberbornFireLogSink.Instance);
+        var saved = PackedCell.Pack(8, 15, 3, 2, 1, 4);
+        var snapshot = new TimberbornFireSimPersistenceSnapshot(1, 1, 1, Tick: 228, Cells: [saved], TransportFields: [37u]);
+
+        system.InitializeFromPersistentFireSimState(grid, [], mapper.CreateMaterialFields(grid, []), snapshot);
+
+        Assert.Equal(PackedCell.Pack(0, 15, 0, 2, 0, 0), Assert.Single(simulator.RestoredSnapshot.Cells));
+        Assert.Equal(1, system.LastPersistentRestoreNoLiveFuelCellsCleared);
     }
 
     [Fact]
