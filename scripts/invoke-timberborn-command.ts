@@ -69,7 +69,7 @@ Commands:
                             Stock allowlisted fixture goods into live Timberborn inventory targets.
   qa-stored-material-stimulus <explosive|contaminated|all>
                             Queue heat on stocked explosive or contaminated inventory target occupied cells.
-  qa-delta-stimulus [burnable|tree|contaminated-tree|beaver-exposure|toxic-beaver-exposure|vegetation|crop|storage|building|lodge|district-center]
+  qa-delta-stimulus [burnable|tree|selected-tree|contaminated-tree|beaver-exposure|toxic-beaver-exposure|vegetation|crop|storage|building|lodge|district-center]
                             Queue heat on an imported burnable field target or allowlisted burn-damage target.
   qa-building-burnout-stimulus
                             Queue heat and fuel depletion on a real pausable building target.
