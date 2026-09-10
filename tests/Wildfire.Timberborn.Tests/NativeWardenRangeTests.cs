@@ -16,7 +16,7 @@ public sealed class NativeWardenRangeTests
     public void SurfaceCentersMatchSelectorSphereWithoutHalfTileOrHeightShift(int x, int y, int z, bool expected)
     {
         using var f = new Fixture();
-        var actual = f.Range.GetMethod("Contains", Static)!.Invoke(null, [f.Vector(.5f, 3, .5f), f.Grid(x, y, z)]);
+        var actual = f.Coverage.GetMethod("Contains", Static)!.Invoke(null, [f.Vector(.5f, 3, .5f), f.Grid(x, y, z), 20]);
         Assert.Equal(expected, actual);
     }
 
@@ -25,12 +25,12 @@ public sealed class NativeWardenRangeTests
     {
         using var f = new Fixture();
         var access = f.Vector(1.5f, 7, 3.5f);
-        var columns = ((IEnumerable)f.Range.GetMethod("Columns", Static)!.Invoke(null, [access, f.Grid(32, 27, 33)])!)
+        var columns = ((IEnumerable)f.Coverage.GetMethod("Columns", Static)!.Invoke(null, [access, f.Grid(32, 27, 33), 20])!)
             .Cast<object>().Select(v => (f.Int(v, "x"), f.Int(v, "y"))).ToHashSet();
         Assert.All(columns, v => { Assert.InRange(v.Item1, 0, 31); Assert.InRange(v.Item2, 0, 26); });
         for (int y = 0; y < 27; y++)
         for (int x = 0; x < 32; x++)
-            if ((bool)f.Range.GetMethod("Contains", Static)!.Invoke(null, [access, f.Grid(x, y, 7)])!)
+            if ((bool)f.Coverage.GetMethod("Contains", Static)!.Invoke(null, [access, f.Grid(x, y, 7), 20])!)
                 Assert.Contains((x, y), columns);
     }
 
@@ -103,6 +103,7 @@ public sealed class NativeWardenRangeTests
         private readonly NativeManagedTestContext _native = new();
         internal readonly Assembly Mod;
         internal readonly Type Range;
+        internal Type Coverage => Mod.GetType("Wildfire.Timberborn.FireResponse.FireResponseCoverage")!;
         internal Fixture() { Mod = _native.LoadMod(); Range = Mod.GetType("Wildfire.Timberborn.FireResponse.WardenStationRange")!; }
         internal Type T(string assembly, string name) => _native.LoadNative(assembly).GetType(assembly + "." + name)!;
         internal object Vector(float x, float y, float z) => Activator.CreateInstance(_native.LoadNative("UnityEngine.CoreModule").GetType("UnityEngine.Vector3")!, x, y, z)!;

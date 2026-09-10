@@ -28,12 +28,9 @@ public sealed class WardenStationRange : BaseComponent, IAwakableComponent, IBui
         _buildingAccessible = GetComponent<BuildingAccessible>();
     }
 
-    public IEnumerable<Vector3Int> GetBlocksInRange()
-    {
-        if (!TryGetAnchor(out var access)) yield break;
-        foreach (var surface in _surfaces.GetGroundOrStackableBlocks(Columns(access, _mapSize.TotalSize), true))
-            if (Contains(access, surface)) yield return surface;
-    }
+    public IEnumerable<Vector3Int> GetBlocksInRange() => TryGetAnchor(out var access)
+        ? FireResponseCoverage.Surfaces(_surfaces, _mapSize.TotalSize, access, WardenTargetSelector.ResponseRange)
+        : Array.Empty<Vector3Int>();
 
     public IEnumerable<BaseComponent> GetObjectsInRange() => Array.Empty<BaseComponent>();
 
@@ -51,21 +48,5 @@ public sealed class WardenStationRange : BaseComponent, IAwakableComponent, IBui
         if (!_station.Finished || _station.Access.Accesses.Count == 0) return false;
         access = _station.Access.Accesses[0];
         return true;
-    }
-
-    internal static bool Contains(Vector3 access, Vector3Int surface) =>
-        (new Vector3(surface.x + .5f, surface.z, surface.y + .5f) - access).sqrMagnitude <=
-        WardenTargetSelector.ResponseRange * WardenTargetSelector.ResponseRange;
-
-    internal static IEnumerable<Vector2Int> Columns(Vector3 access, Vector3Int size)
-    {
-        int radius = WardenTargetSelector.ResponseRange;
-        int minX = Math.Max(0, (int)Math.Floor(access.x - radius));
-        int maxX = Math.Min(size.x - 1, (int)Math.Floor(access.x + radius));
-        int minY = Math.Max(0, (int)Math.Floor(access.z - radius));
-        int maxY = Math.Min(size.y - 1, (int)Math.Floor(access.z + radius));
-        for (int y = minY; y <= maxY; y++)
-        for (int x = minX; x <= maxX; x++)
-            yield return new(x, y);
     }
 }

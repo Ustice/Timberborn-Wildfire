@@ -11,6 +11,7 @@ public sealed class FireBellConfigurator : Configurator
     protected override void Configure()
     {
         Bind<FireBellStation>().AsTransient();
+        Bind<FireBellRange>().AsTransient();
         Bind<FireBellMobilization>().AsSingleton();
         Bind<FireBrigadeWorkplace>().AsTransient();
         Bind<FireBellPreparationFragment>().AsSingleton();
@@ -24,6 +25,7 @@ public sealed class FireBellConfigurator : Configurator
         {
             TemplateModule.Builder builder = new();
             builder.AddDecorator<WildfireFireBellSpec, FireBellStation>();
+            builder.AddDecorator<FireBellStation, FireBellRange>();
             builder.AddDecorator<FireBellStation, WaitInsideIdlyWorkplaceBehavior>();
             builder.AddDecorator<Workplace, FireBrigadeWorkplace>();
             return builder.Build();

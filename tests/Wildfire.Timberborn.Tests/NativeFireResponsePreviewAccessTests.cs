@@ -5,12 +5,14 @@ using System.Text.Json;
 
 namespace Wildfire.Timberborn.Tests;
 
-public sealed class NativeWardenPreviewAccessTests
+public sealed class NativeFireResponsePreviewAccessTests
 {
-    [Fact]
-    public void PreviewMatchesNativeEntranceAndFinishedAccessAcrossPlacementChanges()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PreviewMatchesNativeEntranceAndFinishedAccessAcrossPlacementChanges(bool fireBell)
     {
-        using var f = new Fixture();
+        using var f = new Fixture(fireBell);
         int cases = 0, staleLists = 0;
         foreach (var origin in new[] { f.Grid(10, 20, 3), f.Grid(21, 7, 12) })
         foreach (var rotation in Enum.GetValues(f.Orientation))
@@ -51,9 +53,12 @@ public sealed class NativeWardenPreviewAccessTests
         internal readonly bool ShippingFlippable;
         private readonly MethodInfo _centered;
 
-        internal Fixture()
+        private readonly bool _fireBell;
+
+        internal Fixture(bool fireBell)
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(FindStationBlueprint()));
+            _fireBell = fireBell;
+            using var document = JsonDocument.Parse(File.ReadAllText(FindStationBlueprint(fireBell)));
             var blockData = document.RootElement.GetProperty("BlockObjectSpec");
             var accessData = document.RootElement.GetProperty("BuildingAccessibleSpec");
             ShippingFlippable = blockData.GetProperty("Flippable").GetBoolean();
@@ -85,8 +90,8 @@ public sealed class NativeWardenPreviewAccessTests
             _state = Blank("Timberborn.BlockSystem", "BlockObjectState");
             Set(_block, "_blockObjectState", _state);
             var mod = _native.LoadMod();
-            _range = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireResponse.WardenStationRange")!, new object?[] { null, null })!;
-            _station = RuntimeHelpers.GetUninitializedObject(mod.GetType("Wildfire.Timberborn.FireResponse.WardenStation")!);
+            _range = Activator.CreateInstance(mod.GetType(fireBell ? "Wildfire.Timberborn.FireBell.FireBellRange" : "Wildfire.Timberborn.FireResponse.WardenStationRange")!, new object?[] { null, null })!;
+            _station = RuntimeHelpers.GetUninitializedObject(mod.GetType(fireBell ? "Wildfire.Timberborn.FireBell.FireBellStation" : "Wildfire.Timberborn.FireResponse.WardenStation")!);
             Set(_station, "<Access>k__BackingField", _accessible);
             Set(_range, "_blockObject", _block);
             Set(_range, "_buildingAccessible", Building);
@@ -102,7 +107,7 @@ public sealed class NativeWardenPreviewAccessTests
             Set(_block, "<PositionedBlocks>k__BackingField", T("Timberborn.BlockSystem", "PositionedBlocks")
                 .GetMethod("From")!.Invoke(null, [_blocks, Get(_block, "Placement")])!);
         }
-        internal void MarkFinished() { SetState("Finished"); Set(_station, "_finished", true); }
+        internal void MarkFinished() { SetState("Finished"); Set(_station, _fireBell ? "<Finished>k__BackingField" : "_finished", true); }
         internal object[] Accesses() => ((IEnumerable)Get(_accessible, "Accesses")).Cast<object>().ToArray();
         internal object RangeAnchor()
         {
@@ -144,11 +149,11 @@ public sealed class NativeWardenPreviewAccessTests
     private static void Set(object owner, string field, object value) => owner.GetType().GetField(field, Flags)!.SetValue(owner, value);
     private static object Get(object owner, string property) => owner.GetType().GetProperty(property, Flags)!.GetValue(owner)!;
     private static object Call(object owner, string method, params object[] args) => owner.GetType().GetMethod(method, Flags)!.Invoke(owner, args)!;
-    private static string FindStationBlueprint()
+    private static string FindStationBlueprint(bool fireBell)
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            string path = Path.Combine(directory.FullName, "src/Wildfire.Timberborn/Data/Buildings/FireResponse/WardenStation.IronTeeth.blueprint.json");
+            string path = Path.Combine(directory.FullName, "src/Wildfire.Timberborn/Data/Buildings/FireResponse/" + (fireBell ? "FireBell.Folktails.blueprint.json" : "WardenStation.IronTeeth.blueprint.json"));
             if (File.Exists(path)) return path;
         }
         throw new FileNotFoundException("Station blueprint not found.");

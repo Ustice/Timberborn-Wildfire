@@ -23,6 +23,10 @@ Completion requires evidence from the packaged mod in the target game version:
 
 Publishing the public Workshop item is a separate approval from preparing and verifying the release.
 
+## Response coverage
+
+The Fire Bell displays its existing 16-tile potential response sphere during placement and selection; Warden stations display 20 tiles. Each uses the native entrance access and visible ground or stackable surfaces. Native range groups combine buildings of the same faction. Coverage shows geometric reach; actual response still requires staffing, authorized volunteers where applicable, finite water and safe routes.
+
 ## Simulation model
 
 The simulator uses full-grid compute dispatch with double-buffered cell and transport state. It uses deterministic hash inputs keyed by cell, tick, and seed for stochastic decisions. Reproducibility claims require the same fixture, parameters, shader, and execution environment; deterministic C# fixture tests alone do not prove GPU results.
