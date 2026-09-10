@@ -38,6 +38,8 @@ One application does not save this whole pine: the upper cell burns out and the 
 
 ## Loaded-bucket recovery and persistence finding
 
+Follow-up: [source `2477d43` corrects the residual-heat loss](residual-heat-reload-live.md), with exact native FIRE parity and repeated loaded-bucket recovery. The findings below describe the original `88318c7` run.
+
 Reloading the exact bucket-228 save preserves Water1 and its return binding. On the first owned tick, fire intent is cancelled; native status changes to Returning with `water_intent_false`. Recovery completes at 232. At 250 there is no equipment Water or retained assignment, the worker has resumed ordinary work, and total native Water remains 311. Both fire cells burn out without the prior suppression being replayed. The focused application and reload logs contain no exception or dispatch failure.
 
 This is **not complete active-fire persistence acceptance**. Comparing the native before/after reload snapshots shows 24 non-burning cells lose residual heat; three also reacquire imported wetness. Other serialized FIRE fields are identical. Four derived ash entries refresh their timestamps without changing amount. `TimberbornFireSystem.SanitizePersistentFireSimState` replaces cells with their current import when they lack live fuel and contain heat or another active fire field. That explains the observed loss of heat from empty air and terrain cells and needs correction without restoring removed fuel or burning entities.
