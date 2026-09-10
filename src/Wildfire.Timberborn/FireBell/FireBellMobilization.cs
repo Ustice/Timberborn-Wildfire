@@ -38,11 +38,12 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         }
         if (_failed || Time.unscaledTime < _nextRefresh) return;
         _nextRefresh = Time.unscaledTime + .5f;
-        _offers.Clear();
         var bells = _entities.Entities.Select(entity => entity.GetComponent<FireBellStation>())
             .Where(bell => bell is not null && bell).ToArray();
         try
         {
+            foreach (var pair in _offers.ToArray())
+                if (!OfferUsable(pair.Value)) _offers.Remove(pair.Key);
             foreach (var bell in bells) Prepare(bell!);
         }
         catch (Exception failure)
@@ -69,6 +70,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
             .Where(donor => donor is not null && Authorized(bell, donor)).ToArray();
         foreach (var donor in donors)
         {
+            if (active + PendingCount(bell) >= FireBellStation.BrigadeLimit) break;
             if (_offers.ContainsKey(donor!.Workplace)) continue;
             foreach (var worker in donor.Workplace.AssignedWorkers.ToArray())
             {
@@ -85,7 +87,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                     if (!_sources.TryGetOrCreate(candidate.Input, candidate.Shore, out var source)) continue;
                     var trip = new BorrowedWaterTrip(_sources, source, candidate.Shore, target.CellIndex, target.Approach,
                         storage, () => Authorized(bell, donor));
-                    _offers.Add(donor.Workplace, new Offer(bell, donor, trip));
+                    _offers.Add(donor.Workplace, new Offer(bell, donor, actor, trip));
                     bell.ResponseStatus = $"Mobilizing volunteers: {active}/{FireBellStation.BrigadeLimit}";
                     break;
                 }
@@ -93,6 +95,8 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                 bell.ResponseStatus = "No clean reachable shore; drinking water protected";
             }
         }
+        if (PendingCount(bell) > 0)
+            bell.ResponseStatus = $"Mobilizing volunteers: {active}/{FireBellStation.BrigadeLimit}";
     }
 
     private bool Authorized(FireBellStation bell, FireBrigadeWorkplace donor) =>
@@ -101,6 +105,12 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         ReferenceEquals(donor.GetComponent<DistrictBuilding>()?.District, district);
 
     private int ActiveCount(FireBellStation bell) => _active.Count(pair => ReferenceEquals(pair.Value, bell));
+    private int PendingCount(FireBellStation bell) => _offers.Values.Count(offer => ReferenceEquals(offer.Bell, bell));
+
+    private bool OfferUsable(Offer offer) => Authorized(offer.Bell, offer.Donor) && offer.Actor &&
+        offer.Bell.Access.Accesses.Count > 0 &&
+        (offer.Actor.ResponseOrigin - offer.Bell.Access.Accesses[0]).sqrMagnitude <= FireBellStation.ResponseRange * FireBellStation.ResponseRange &&
+        offer.Actor.WaterOfferUsable(offer.Donor.Workplace, offer.Trip);
 
     internal bool IsArmedAt(Workplace workplace) => _offers.TryGetValue(workplace, out var offer) &&
         Authorized(offer.Bell, offer.Donor) && ActiveCount(offer.Bell) < FireBellStation.BrigadeLimit;
@@ -109,6 +119,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
     {
         if (!IsArmedAt(workplace) || _active.ContainsKey(actor)) return false;
         var offer = _offers[workplace];
+        if (!ReferenceEquals(offer.Actor, actor) || !OfferUsable(offer)) return false;
         _active.Add(actor, offer.Bell);
         bool launched = false;
         try { launched = actor.TryLaunchWater(workplace, offer.Trip); }
@@ -119,5 +130,5 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         return true;
     }
 
-    private sealed record Offer(FireBellStation Bell, FireBrigadeWorkplace Donor, BorrowedWaterTrip Trip);
+    private sealed record Offer(FireBellStation Bell, FireBrigadeWorkplace Donor, BorrowedDutyExecutor Actor, BorrowedWaterTrip Trip);
 }

@@ -27,14 +27,23 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         return true;
     }
 
+    // A busy worker can retain an offer; current native work eligibility is checked only on acceptance.
+    internal bool WaterOfferUsable(Workplace donor, BorrowedWaterTrip trip)
+    {
+        if (!_entity || !_entity.Initialized || _entity.Deleted || !_worker.Employed || !ReferenceEquals(_worker.Workplace, donor) ||
+            Phase != BorrowedDutyPhase.Idle || !trip.Authorized || !_equipment.Inventory.Enabled ||
+            _equipment.Inventory.Stock.Any(good => good.Amount > 0) || !trip.SourceUsable || !trip.TargetUsable(_field) ||
+            !UsableReturnInventory(trip.ReturnInventory, requireCapacity: true)) return false;
+        var origin = _navigator.CurrentAccessOrPosition();
+        return (trip.Shore - origin).sqrMagnitude <= 16 * 16 && (trip.Approach - origin).sqrMagnitude <= 16 * 16 &&
+            _field.SafeRoute(origin, trip.Shore) && _field.SafeRoute(trip.Shore, trip.Approach);
+    }
+
     internal bool TryLaunchWater(Workplace donor, BorrowedWaterTrip trip)
     {
-        if (Phase != BorrowedDutyPhase.Idle || !trip.Authorized || !_returnBehavior.RecoveryPrepared || !_equipment.Inventory.Enabled || _equipment.Inventory.Stock.Any(good => good.Amount > 0) || !CanBorrow(donor) || !trip.SourceUsable || !trip.TargetUsable(_field) ||
-            !UsableReturnInventory(trip.ReturnInventory, requireCapacity: true)) return false;
+        if (!WaterOfferUsable(donor, trip) || !_returnBehavior.RecoveryPrepared || !CanBorrow(donor)) return false;
         TimberbornOwnedWalker.Verify();
         var origin = _navigator.CurrentAccessOrPosition();
-        if ((trip.Shore - origin).sqrMagnitude > 16 * 16 || (trip.Approach - origin).sqrMagnitude > 16 * 16 ||
-            !_field.SafeRoute(origin, trip.Shore)) return false;
         // The native workplace has not yet transferred executor ownership. Install recovery before any pickup.
         _returnBehavior.BindReturn(trip.ReturnInventory);
         if (!trip.Authorized || !CanBorrow(donor) || !trip.SourceUsable || !trip.TargetUsable(_field) || !_returnBehavior.RecoveryReady ||
