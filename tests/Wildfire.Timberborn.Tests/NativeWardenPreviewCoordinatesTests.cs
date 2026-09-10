@@ -7,6 +7,18 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeWardenPreviewCoordinatesTests
 {
     [Fact]
+    public void FireBellComposesTheSameNativePreviewAsAnOrdinaryTwoByTwoBuilding()
+    {
+        using var f = new Fixture();
+        using var bell = JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(StationPath())!, "FireBell.Folktails.blueprint.json")));
+        using var zip = ZipFile.OpenRead(Path.Combine(f.ManagedPath, "../StreamingAssets/Modding/Blueprints.zip"));
+        using var stream = zip.GetEntry("Buildings/Housing/Lodge/Lodge.Folktails.blueprint.json")!.Open();
+        using var ordinary = JsonDocument.Parse(stream);
+        object Compose(JsonElement root) => f.Compose(f.Spec(root, "PlaceableBlockObjectSpec"), f.Spec(root, "BlockObjectSpec"));
+        Assert.Equal(f.Coordinate(Compose(ordinary.RootElement)), f.Coordinate(Compose(bell.RootElement)));
+    }
+
+    [Fact]
     public void PackagedStationComposesNativeGroundPreviewUsingOrdinaryCenteredPivot()
     {
         using var f = new Fixture();
