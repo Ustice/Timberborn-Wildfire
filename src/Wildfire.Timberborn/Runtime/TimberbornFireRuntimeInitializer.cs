@@ -153,7 +153,8 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             $"entity_count={TimberbornEntityComponentCells.EntityCount(_entityRegistry)} " +
             $"block_object_count={blockObjects.Length} " +
             $"sample_block_objects={TimberbornQaCommandBridge.FormatToken(TimberbornEntityComponentCells.FormatSampleBlockObjectNames(blockObjects))}");
-        TimberbornWorldCellImporter importer = new(CreateLiveWorldCellSourceProviders());
+        var providers = CreateLiveWorldCellSourceProviders().ToArray();
+        TimberbornWorldCellImporter importer = new(providers);
         TimberbornWorldCellImportResult importResult = importer.Import(grid);
         TimberbornCellSource[] sources = importResult.Sources.ToArray();
 
@@ -197,6 +198,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             PowerFire: new TimberbornPowerInfrastructureFireTargetApi(grid, _blockService),
             WaterFire: new TimberbornWaterInfrastructureFireTargetApi(grid, _blockService));
         _runtime.Initialize(grid, sources, importResult.MaterialFields, importResult.Summary, _simulatorFactory, bindings);
+        _runtime.AttachTreeFuelLifecycle(() => providers.SelectMany(provider => provider.Import(grid).Sources));
     }
 
     private IEnumerable<ITimberbornWorldCellSourceProvider> CreateLiveWorldCellSourceProviders()

@@ -14,6 +14,7 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
     private TimberbornImportedFieldTarget[] _importedTargets = Array.Empty<TimberbornImportedFieldTarget>();
     private int _registeredChangeCountSinceLastDispatch;
     internal ITimberbornFireDispatchHost? HostDispatch { get; set; }
+    internal Action? PrepareNativeInputs { get; set; }
     public TimberbornQaController Qa { get; }
 
     public TimberbornSustainedIgnitionScheduler SustainedIgnition { get; }
@@ -348,6 +349,7 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
         ITimberbornFireDispatchHost? host = HostDispatch;
         host?.ThrowIfStepUnsafe(); // Before QA/input preparation; normal Runtime also excludes saves.
         IGpuFireSimulator fireSimulator = RequireSimulator();
+        PrepareNativeInputs?.Invoke();
         Qa.PrepareTick();
         string? sustainedInputSource = SustainedIgnition.BeforeTick();
         Qa.CompleteTickPreparation(sustainedInputSource);
