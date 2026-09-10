@@ -78,14 +78,31 @@ public sealed partial class TimberbornQaCommandBridgeTests(Xunit.Abstractions.IT
     [InlineData("--wildfire-enable-qa-mutations extra", TimberbornQaCommandAccess.Diagnostics)]
     public void DevelopmentAccessRequiresExactProcessArgument(string argument, TimberbornQaCommandAccess expected)
     {
-        Assert.Equal(expected, TimberbornQaCommandPolicy.FromProcessArguments(["Timberborn", argument]));
+        Assert.Equal(expected, TimberbornQaCommandPolicy.FromProcessArguments(["Timberborn", argument], TimberbornQaCommandAccess.Diagnostics));
     }
 
     [Fact]
     public void MissingOptInAndUnclassifiedFixtureCommandsFailClosed()
     {
-        Assert.Equal(TimberbornQaCommandAccess.Diagnostics, TimberbornQaCommandPolicy.FromProcessArguments([]));
+        Assert.Equal(TimberbornQaCommandAccess.Diagnostics, TimberbornQaCommandPolicy.FromProcessArguments([], TimberbornQaCommandAccess.Diagnostics));
         Assert.False(TimberbornQaCommandPolicy.CanExecute(TimberbornQaCommandAccess.Diagnostics, "qa-fixture-readiness"));
         Assert.False(TimberbornQaCommandPolicy.CanExecute((TimberbornQaCommandAccess)42, "qa-adjust-inventory"));
+    }
+
+    [Fact]
+    public void NoArgumentsUseTheCompiledBuildDefault()
+    {
+        Assert.Equal(TimberbornQaCommandPolicy.BuildDefault, TimberbornQaCommandPolicy.FromProcessArguments([]));
+    }
+
+    [Theory]
+    [InlineData(TimberbornQaCommandAccess.Development)]
+    [InlineData(TimberbornQaCommandAccess.Diagnostics)]
+    public void ExplicitDisableOverridesBothBuildDefaultAndEnableArgument(TimberbornQaCommandAccess buildDefault)
+    {
+        Assert.Equal(TimberbornQaCommandAccess.Diagnostics, TimberbornQaCommandPolicy.FromProcessArguments(
+            [TimberbornQaCommandPolicy.DevelopmentArgument, TimberbornQaCommandPolicy.DiagnosticsArgument], buildDefault));
+        Assert.Equal(buildDefault, TimberbornQaCommandPolicy.FromProcessArguments(
+            ["--wildfire-disable-qa-mutations=false"], buildDefault));
     }
 }

@@ -27,6 +27,7 @@ type DeployOptions = {
   remove: boolean;
   skipAssetBundle: boolean;
   skipBuild: boolean;
+  releaseQaPolicy: boolean;
   unityExecutable: string;
   targetFramework: string;
 };
@@ -122,6 +123,7 @@ Options:
   --plan-only               Print a hosted-CI-safe plan without building, validating artifacts, or writing files.
   --apply                   Write the deployed mod folder. Refuses while Timberborn is open unless --allow-open-game is set.
   --skip-build              Reuse existing build output instead of running dotnet build.
+  --release-qa-policy       Build with QA mutations opt-in; required by release packagers. Cannot skip build.
   --skip-asset-bundle       Reuse existing FireSim and diagnostic AssetBundles instead of running Unity batchmode.
   --unity-executable <path> Unity Editor executable. Default: WILDFIRE_UNITY_EXECUTABLE or Unity Hub 6000.3.6f1.
   --configuration <name>    Build configuration. Default: Debug.
@@ -155,6 +157,7 @@ const parseArgs = (args: string[]): DeployOptions => {
     remove: false,
     skipAssetBundle: false,
     skipBuild: false,
+    releaseQaPolicy: false,
     unityExecutable: defaultUnityExecutable,
     targetFramework: "netstandard2.1",
   };
@@ -204,6 +207,8 @@ const parseArgs = (args: string[]): DeployOptions => {
       options.skipAssetBundle = true;
     } else if (arg === "--skip-build") {
       options.skipBuild = true;
+    } else if (arg === "--release-qa-policy") {
+      options.releaseQaPolicy = true;
     } else if (arg === "--unity-executable") {
       options.unityExecutable = resolve(requireValue(args, ++index, arg));
     } else if (arg.startsWith("--unity-executable=")) {
@@ -215,6 +220,9 @@ const parseArgs = (args: string[]): DeployOptions => {
 
   if (!options.configuration.trim()) {
     fail("Build configuration must not be empty.");
+  }
+  if (options.releaseQaPolicy && options.skipBuild) {
+    fail("--release-qa-policy requires a fresh build; cannot combine with --skip-build or --plan-only.");
   }
 
   if (!options.targetFramework.trim()) {
@@ -583,7 +591,8 @@ const main = (): void => {
     }
 
     if (!options.skipBuild && !options.remove) {
-      run("dotnet", ["build", "Wildfire.slnx", "--configuration", options.configuration]);
+      run("dotnet", ["build", "Wildfire.slnx", "--configuration", options.configuration,
+        `-p:WildfireDevelopmentQa=${!options.releaseQaPolicy}`]);
     }
 
     if (!options.remove) {

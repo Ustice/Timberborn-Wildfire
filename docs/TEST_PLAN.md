@@ -83,7 +83,7 @@ The [deploy runbook](reference/timberborn-deploy-pipeline.md) describes build, s
 bun scripts/invoke-timberborn-command.ts qa-readiness --wait=6 --require-advanced-tick
 ```
 
-The bridge defaults to diagnostics, including in Debug builds. Forced stimuli, inventory changes, and preset changes require the exact process argument `--wildfire-enable-qa-mutations` when starting Timberborn on a copied/disposable save. Confirm `command_access=development` in the fresh bridge startup log first. Relaunch without the argument for a release rejection check: a mutation request must return `message=qa_mutations_disabled`. See [command access and the complete inventory](release/qa-command-access.md) for the launch route and file transport boundary.
+Local development builds enable QA mutations by default in Debug and Release. Packaged releases default to diagnostics and require the exact process argument `--wildfire-enable-qa-mutations` for forced stimuli, inventory changes, and preset changes. Use a copied/disposable save and confirm `command_access=development` in the fresh bridge startup log. For rejection checks, use `--wildfire-disable-qa-mutations`, or launch a packaged build without arguments: a mutation request must return `message=qa_mutations_disabled`. See [command access and the complete inventory](release/qa-command-access.md) for build defaults, overrides and the file transport boundary.
 
 Choose stimuli from the bridge's supported commands and the relevant issue's acceptance criteria. One suppression example is:
 

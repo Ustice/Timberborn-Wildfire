@@ -300,6 +300,7 @@ const main = (): void => {
     "60",
     "--allow-open-game",
     ...options.deployArgs,
+    "--release-qa-policy",
   ]);
 
   requireDirectory(stagingModDir);

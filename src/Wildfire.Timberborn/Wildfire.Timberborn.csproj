@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../../build/Timberborn.Managed.props" />
 
+  <PropertyGroup>
+    <WildfireDevelopmentQa Condition="'$(WildfireDevelopmentQa)' == ''">true</WildfireDevelopmentQa>
+    <DefineConstants Condition="'$(WildfireDevelopmentQa)' == 'true'">$(DefineConstants);WILDFIRE_DEVELOPMENT_QA</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Wildfire.Core\Wildfire.Core.csproj" />
   </ItemGroup>

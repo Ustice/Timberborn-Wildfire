@@ -121,6 +121,7 @@ async function main(): Promise<void> {
     "60",
     "--allow-open-game",
     ...options.deployArgs,
+    "--release-qa-policy",
   ]);
 
   validateTimberbornModArtifact(stagingWildfirePath, modFolderName);

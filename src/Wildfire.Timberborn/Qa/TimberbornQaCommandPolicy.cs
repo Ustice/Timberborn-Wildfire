@@ -9,6 +9,12 @@ public enum TimberbornQaCommandAccess
 public static class TimberbornQaCommandPolicy
 {
     public const string DevelopmentArgument = "--wildfire-enable-qa-mutations";
+    public const string DiagnosticsArgument = "--wildfire-disable-qa-mutations";
+#if WILDFIRE_DEVELOPMENT_QA
+    public const TimberbornQaCommandAccess BuildDefault = TimberbornQaCommandAccess.Development;
+#else
+    public const TimberbornQaCommandAccess BuildDefault = TimberbornQaCommandAccess.Diagnostics;
+#endif
 
     private static readonly string[] DiagnosticCommands =
     {
@@ -21,10 +27,13 @@ public static class TimberbornQaCommandPolicy
         TimberbornQaCommandBridge.QaSaveStatusCommand,
     };
 
-    public static TimberbornQaCommandAccess FromProcessArguments(IEnumerable<string> arguments) =>
-        arguments.Contains(DevelopmentArgument, StringComparer.Ordinal)
-            ? TimberbornQaCommandAccess.Development
-            : TimberbornQaCommandAccess.Diagnostics;
+    public static TimberbornQaCommandAccess FromProcessArguments(
+        IEnumerable<string> arguments, TimberbornQaCommandAccess defaultAccess = BuildDefault)
+    {
+        var flags = new HashSet<string>(arguments, StringComparer.Ordinal);
+        if (flags.Contains(DiagnosticsArgument)) return TimberbornQaCommandAccess.Diagnostics;
+        return flags.Contains(DevelopmentArgument) ? TimberbornQaCommandAccess.Development : defaultAccess;
+    }
 
     public static string Mode(TimberbornQaCommandAccess access) =>
         access == TimberbornQaCommandAccess.Development ? "development" : "diagnostics";

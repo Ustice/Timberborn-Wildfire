@@ -1,6 +1,8 @@
 # QA command access in release
 
-The native file bridge defaults to diagnostics in every build configuration. Debug builds do not implicitly grant mutation access. The command policy is selected from the game process arguments when the bridge is constructed; it is not a player setting or saved-world field.
+Local development builds enable QA mutations by default, in both Debug and Release configurations. No launch argument or keyboard shortcut is needed. The command policy uses the compiled build default and exact process-argument overrides when the bridge is constructed; it is not a player setting or saved-world field.
+
+Release and Workshop packagers pass `--release-qa-policy` to the deploy script, which builds with `-p:WildfireDevelopmentQa=false`. Those packages default to diagnostics. Packaging cannot combine that policy with `--skip-build`: it must rebuild rather than accidentally reuse a development DLL. Direct local builds default `WildfireDevelopmentQa` to `true`.
 
 ## Available commands
 
@@ -9,24 +11,25 @@ The native file bridge defaults to diagnostics in every build configuration. Deb
 | Diagnostics | `help`, `status`, `qa-readiness` | Report registered commands, runtime state, and loaded-world readiness. `qa-readiness` does not prepare a fixture. |
 | Diagnostics | `qa-soil-moisture-range`, `qa-ash-cell <index>` | Inspect native soil moisture or one simulator ash cell without changing the world. |
 | Diagnostics | `qa-borrowed-duty-status` | Report an explicit development offer and current borrowed executor ownership; no recruitment. |
+| Diagnostics | `qa-save-status <request-guid>` | Read the result of a native QA save request. |
 | Development | `qa-borrowed-duty-arm <donor-guid> <x> <y> <z>`, `qa-borrowed-duty-cancel` | Arm one explicit workplace offer or request its cancellation. Arm also requires `--wildfire-enable-borrowed-duty`; [controller semantics](../qa/borrowed-duty-native-prototype.md). |
 | Development | `qa-delta-stimulus`, `qa-building-burnout-stimulus`, `qa-burn-duration-stimulus`, `qa-stored-material-stimulus` | Force heat, burn, or stored-material consequence scenarios. |
 | Development | `qa-water-suppression-stimulus`, `qa-ash-water-stimulus` | Force water/ash suppression or washout inputs. |
 | Development | `qa-fire-preset`, `qa-adjust-inventory` | Change simulator tuning or native inventories. |
 
-Only the six diagnostic commands are allowlisted. Newly registered commands require development access unless their read-only behavior is explicitly reviewed and added to the allowlist. The historical `qa-fixture-readiness` command is not implemented or registered in the current bridge; it must not be treated as safe merely because of its name.
+Only the seven diagnostic commands are allowlisted. Newly registered commands require development access unless their read-only behavior is explicitly reviewed and added to the allowlist. The historical `qa-fixture-readiness` command is not implemented or registered in the current bridge; it must not be treated as safe merely because of its name.
 
 Disabled mutation requests return `status=failure` and `message=qa_mutations_disabled` before querying runtime state or invoking a handler. They are omitted from `help` and `known_commands`. Unknown commands still return an unknown-command failure. `help` and the `wildfire_command_bridge_ready` startup log disclose `command_access=diagnostics` or `command_access=development`.
 
 ## Deliberate development access
 
-On a copied or disposable save, start Timberborn with this exact standalone process argument:
+Local development builds already have access. To enable it in a packaged build, use a copied or disposable save and start Timberborn with this exact standalone process argument:
 
 ```text
 --wildfire-enable-qa-mutations
 ```
 
-There is no inbox command, environment variable, settings toggle, or saved-world value that enables it. Similar spellings and `--wildfire-enable-qa-mutations=false` do not enable access. Relaunch without the argument to return to diagnostics.
+There is no inbox command, environment variable, settings toggle, or saved-world value that enables it. Similar spellings and `--wildfire-enable-qa-mutations=false` are ignored; they do not override the compiled default. To force diagnostics in either build, launch with `--wildfire-disable-qa-mutations`. Disable wins if both exact arguments are present. Relaunching a packaged build without arguments also returns it to diagnostics.
 
 For Steam, add the argument to Timberborn's Launch Options for the QA session and remove it afterward. Valve also documents the `steam://run/<appid>//<command line>/` launch format; a controller can request a single launch without changing saved Launch Options:
 
