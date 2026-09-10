@@ -1,0 +1,101 @@
+using System.Collections;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Wildfire.Core;
+
+namespace Wildfire.Timberborn.Tests;
+
+public sealed class WardenElevatedTargetTests
+{
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    [InlineData(4, false)]
+    public void UpperFireCanBeTargetedFromAReachableGroundPosition(int height, bool expected)
+    {
+        var fixture = new Fixture(height);
+        var found = fixture.Find(out var target);
+        Assert.Equal(expected, found);
+        if (!found) return;
+        Assert.Equal(fixture.FireIndex, target!.GetType().GetProperty("CellIndex")!.GetValue(target));
+        var approach = target.GetType().GetProperty("Approach")!.GetValue(target)!;
+        Assert.Equal(1f, fixture.Coordinate(approach, "y"));
+        Assert.True(fixture.PathQueries > 0);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void UpperFireDoesNotBypassBlockedPathsOrUnsafeGround(bool blockPaths, bool unsafeGround)
+    {
+        var fixture = new Fixture(2, blockPaths, unsafeGround);
+        Assert.False(fixture.Find(out _));
+    }
+
+    // Real selector and FireSafetyField with supplied native navigation and field readback.
+    // This establishes admission geometry, not native NavMesh availability or physical application.
+    private sealed class Fixture
+    {
+        private readonly NativeManagedTestContext _native = NativeManagedTestContext.ProxyContracts;
+        private readonly Assembly _mod;
+        private readonly object _selector;
+        internal readonly int FireIndex;
+        internal int PathQueries;
+        internal Fixture(int height, bool blockPaths = false, bool unsafeGround = false)
+        {
+            _mod = _native.LoadMod();
+            var grid = new FireGrid(9, 9, 5);
+            var cells = new ushort[grid.CellCount];
+            FireIndex = grid.ToIndex(4, 4, height);
+            cells[FireIndex] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+            if (unsafeGround)
+                foreach (var (x, y) in new[] { (2, 4), (6, 4), (4, 2), (4, 6) })
+                    cells[grid.ToIndex(x, y, 1)] = PackedCell.Pack(1, 3, 0, 0, 1, 0);
+            var navigation = NativePersistenceProxy.Create(T("Timberborn.Navigation", "INavigationService"), (method, args) =>
+            {
+                if (method.Name != "FindPath") throw new NotSupportedException(method.Name);
+                PathQueries++;
+                if (blockPaths || Coordinate(args[1]!, "y") != 1) return false;
+                var path = (IList)args[2]!;
+                path.Add(Activator.CreateInstance(T("Timberborn.Navigation", "PathCorner"), args[1], 1f, 0));
+                return true;
+            });
+            var runtime = RuntimeHelpers.GetUninitializedObject(Mod("Runtime.TimberbornFireRuntime"));
+            var initialization = New("Runtime.TimberbornRuntimeInitialization");
+            var store = NativePersistenceProxy.Create(Mod("Settings.IWildfireReleaseSettingsStore"),
+                (method, _) => method.Name == "get_SourceName" ? "fixture" : method.ReturnType.GetMethod("Missing")!.Invoke(null, null));
+            Set(runtime, "_releaseSettings", New("Settings.WildfireReleaseSettings", store));
+            Set(runtime, "_resources", New("Resources.NativeResourceCoordinator"));
+            Set(runtime, "<Initialization>k__BackingField", initialization);
+            initialization.GetType().GetMethod("Load")!.Invoke(initialization, null);
+            initialization.GetType().GetMethod("Update")!.Invoke(initialization,
+                [(Func<FireGrid>)(() => grid), (Func<bool>)(() => true), (Action<FireGrid>)(_ => { })]);
+            var simulator = NativePersistenceProxy.Create(typeof(IGpuFireSimulator), (method, _) => method.Name switch
+            {
+                "get_Width" => grid.Width, "get_Height" => grid.Height, "get_Depth" => grid.Depth,
+                _ => throw new NotSupportedException(method.Name)
+            });
+            Set(runtime, "_fireSystem", New("Runtime.TimberbornFireSystem", simulator));
+            Set(runtime, "_observedCellsReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornCellFieldReader"), (_, _) => cells));
+            Set(runtime, "_observedTransportReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornTransportFieldReader"), (_, _) => new uint[grid.CellCount]));
+            _selector = New("FireResponse.WardenTargetSelector", New("FireSafety.FireSafetyField", runtime, navigation));
+        }
+        internal bool Find(out object? target)
+        {
+            var start = Vector(1.5f, 1, 1.5f);
+            object?[] args = [start, start, null];
+            var found = (bool)_selector.GetType().GetMethod("TryFindTarget")!.Invoke(_selector, args)!;
+            target = args[2];
+            return found;
+        }
+        internal float Coordinate(object vector, string name) => (float)vector.GetType().GetField(name)!.GetValue(vector)!;
+        private Type T(string assembly, string name) => _native.LoadNative(assembly).GetType(assembly + "." + name)!;
+        private Type Mod(string name) => _mod.GetType("Wildfire.Timberborn." + name)!;
+        private object New(string name, params object?[] args) => Activator.CreateInstance(Mod(name), args)!;
+        private object Vector(float x, float y, float z) => Activator.CreateInstance(
+            _native.LoadNative("UnityEngine.CoreModule").GetType("UnityEngine.Vector3")!, x, y, z)!;
+        private static void Set(object owner, string field, object value) => owner.GetType()
+            .GetField(field, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.SetValue(owner, value);
+    }
+}
