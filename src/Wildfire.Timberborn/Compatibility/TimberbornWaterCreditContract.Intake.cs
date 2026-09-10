@@ -33,7 +33,8 @@ internal sealed partial class TimberbornWaterCreditContract
         if (_inputWaterService.GetValue(input) is not IWaterService service || service.GetType() != _waterServiceType ||
             _inputMap.GetValue(input) is not IThreadSafeWaterMap map || map.GetType() != _mapType) return false;
         var candidate = new CleanIntake(input, service, map, this);
-        if (!MatchesCleanIntake(candidate, creditService)) return false;
+        if (!MatchesCleanIntake(candidate, creditService) ||
+            (!input.IsUnderwater && Buffer(input).Clean < WaterUnit)) return false;
         intake = candidate;
         return true;
     }
@@ -44,8 +45,10 @@ internal sealed partial class TimberbornWaterCreditContract
             !ReferenceEquals(_inputWaterService.GetValue(intake.Input), intake.Service) ||
             !ReferenceEquals(_inputMap.GetValue(intake.Input), intake.Map) ||
             !ReferenceEquals(_serviceChanges.GetValue(intake.Service), _removal.GetValue(creditService)) || !ValidBuffer(intake.Input)) return false;
-        // Prototype common positive case only. This does not choose the shipping mixed-water policy.
+        // The credited buffer remains owned after its withdrawal drains the native column.
+        // Availability gates capture, not post-debit identity: spending the last full unit is valid.
+        // Current contaminated water remains outside this clean-only prototype policy.
         float contamination = intake.Input.ContaminationPercentage;
-        return intake.Input.IsUnderwater && float.IsFinite(contamination) && contamination == 0;
+        return float.IsFinite(contamination) && contamination == 0;
     }
 }

@@ -53,6 +53,7 @@ internal sealed class TimberbornNaturalWaterSource : BaseComponent,
     internal bool Active => _block.IsFinished && _block.AddedToService;
     internal bool Ready => _armed && !_tainted && boundary.CanRead && boundary.Installed &&
         Active && MatchesIdentity(boundary.Contract!) && boundary.Exclusive(this, _coordinate);
+    internal bool HasCleanBucketCredit => Ready && boundary.Contract!.Buffer(Input).Clean >= boundary.Contract.WaterUnit;
     internal bool TryCaptureCleanIntake(NativeResourceCoordinator resources, out TimberbornWaterCreditContract.CleanIntake intake)
     {
         intake = default;

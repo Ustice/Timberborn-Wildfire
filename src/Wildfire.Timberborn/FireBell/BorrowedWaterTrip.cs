@@ -11,7 +11,8 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
     Vector3 Shore, int FireCell, Vector3 Approach, Inventory ReturnInventory, Func<bool>? Authorization = null)
 {
     internal bool Authorized => Authorization?.Invoke() ?? true; // Explicit QA trips have their separate admission gate.
-    internal bool SourceUsable => Sources.IsUsable(Source, Shore);
+    // Waiting actors may use credited water after the river column drains; pickup enforces actual availability.
+    internal bool SourceUsable => Sources.IsAccessible(Source, Shore);
     internal bool TargetUsable(FireSafetyField field)
     {
         if (!field.Ready || !field.TryObserve(out var observation) || !field.IsBurning(FireCell)) return false;

@@ -7,6 +7,37 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeWardenNaturalFillTests
 {
     [Fact]
+    public void CreditedCleanWaterRemainsCollectibleAfterItsNativeColumnDries()
+    {
+        using var f = new F(); f.AttachNativeMap(depth: 0);
+        f.Credited(.280022532f, 0);
+        Assert.False((bool)f.Native.Get(f.Input, "IsUnderwater")!);
+        object?[] capture = [f.Input, f.CreditService, null];
+        Assert.True((bool)f.Native.Call(f.Contract, "TryCaptureCleanIntake", capture)!);
+        var intake = capture[2]!;
+        void Validate() => Assert.True((bool)f.Native.Call(f.Contract, "MatchesCleanIntake", intake, f.CreditService)!);
+        Assert.Equal("Filled", f.Fill(validate: Validate));
+        Validate(); // Debiting the last full quantum must not invalidate its completed transaction.
+        Assert.Equal((.280022532f - f.Quantum, 0f), f.Buffer);
+        Assert.Equal(1, f.Native.Quantity(f.Native.Source)); Assert.Equal(0, f.Pending);
+        object?[] second = [f.Input, f.CreditService, null];
+        Assert.False((bool)f.Native.Call(f.Contract, "TryCaptureCleanIntake", second)!);
+        Assert.False(f.Native.Poisoned);
+    }
+
+    [Theory]
+    [InlineData(0f, 0f, 0f, false)]
+    [InlineData(0f, 0f, .19999999f, false)]
+    [InlineData(1f, 0f, 0f, true)]
+    [InlineData(1f, .5f, .4f, false)]
+    public void NativeIntakeAdmissionStillRequiresCollectibleCreditOrCleanRiver(float depth, float contamination, float credit, bool expected)
+    {
+        using var f = new F(); f.AttachNativeMap(depth, contamination); f.Credited(credit, 0);
+        object?[] capture = [f.Input, f.CreditService, null];
+        Assert.Equal(expected, f.Native.Call(f.Contract, "TryCaptureCleanIntake", capture));
+        Assert.Equal((credit, 0f), f.Buffer); Assert.Equal(0, f.Pending);
+    }
+    [Fact]
     public void ActualConverterAndNativeProducedAccountingConsumeOnlyCleanQuantum()
     {
         using var f = new F();
@@ -147,6 +178,28 @@ public sealed class NativeWardenNaturalFillTests
             var fixedInput = RuntimeHelpers.GetUninitializedObject(Native.T("Timberborn.WaterBuildings.WaterInputFixedCoordinates"));
             NativeWardenReturnFixture.Set(fixedInput, "<Coordinates>k__BackingField", Native.New("UnityEngine.Vector3Int", 1, 2, 3));
             NativeWardenReturnFixture.Set(Input, "_inputCoordinates", fixedInput);
+        }
+        internal void AttachNativeMap(float depth, float contamination = 0)
+        {
+            var size = Native.New("Timberborn.MapStateSystem.MapSize", null, null);
+            NativeWardenReturnFixture.Set(size, "<TerrainSize>k__BackingField", Native.New("UnityEngine.Vector3Int", 4, 4, 8));
+            var index = Native.New("Timberborn.MapIndexSystem.MapIndexService", size);
+            Native.Call(index, "Load");
+            var terrain = Native.New("Timberborn.TerrainSystem.TerrainService", size, null, null, index);
+            var retriever = Native.New("Timberborn.WaterSystem.WaterColumnRetriever");
+            var map = Native.New("Timberborn.WaterSystem.ThreadSafeWaterMap", index, terrain, retriever, null, null);
+            var column = Native.New("Timberborn.WaterSystem.ReadOnlyWaterColumn");
+            NativeWardenReturnFixture.Set(column, "<Floor>k__BackingField", (byte)3);
+            NativeWardenReturnFixture.Set(column, "<Ceiling>k__BackingField", byte.MaxValue);
+            NativeWardenReturnFixture.Set(column, "<WaterDepth>k__BackingField", depth);
+            NativeWardenReturnFixture.Set(column, "<Contamination>k__BackingField", contamination);
+            int count = (int)Native.Get(index, "VerticalStride")!;
+            var columns = Array.CreateInstance(column.GetType(), count);
+            for (int i = 0; i < count; i++) columns.SetValue(column, i);
+            NativeWardenReturnFixture.Set(map, "_verticalStride", count);
+            NativeWardenReturnFixture.Set(map, "_threadSafeColumnCounts", Enumerable.Repeat((byte)1, count).ToArray());
+            NativeWardenReturnFixture.Set(map, "_threadSafeWaterColumns", columns);
+            NativeWardenReturnFixture.Set(Input, "_threadSafeWaterMap", map);
         }
         // Explicit already-credited precondition for this arithmetic seam; no fake receipt dictionary or fluid-production claim.
         internal void Credited(float clean, float dirty) => Native.Call(Input, "AddWater", clean, dirty);

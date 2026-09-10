@@ -92,9 +92,12 @@ internal sealed class NaturalWaterSourceFactory
     }
 
     internal bool IsUsable(TimberbornNaturalWaterSource source, Vector3 shorelinePoint) =>
+        IsAccessible(source, shorelinePoint) && (source.HasCleanBucketCredit || _shore.IsUsable(source.Coordinate, shorelinePoint));
+
+    internal bool IsAccessible(TimberbornNaturalWaterSource source, Vector3 shorelinePoint) =>
         source && source.Entity && source.Entity.Initialized && !source.Entity.Deleted &&
         ReferenceEquals(_entities.GetEntity(source.Entity.EntityId), source.Entity) &&
         ReferenceEquals(source.Entity.GetComponent<TimberbornNaturalWaterSource>(), source) &&
         (source.GetComponent<NaturalWaterSourceQaSpec>() is not null || source.GetComponent<NaturalWaterIntakeSpec>() is not null) && source.Ready &&
-        source.Input.Coordinates == source.Coordinate && _shore.IsUsable(source.Coordinate, shorelinePoint);
+        source.Input.Coordinates == source.Coordinate && _shore.IsSafeAccess(source.Coordinate, shorelinePoint);
 }

@@ -16,12 +16,15 @@ internal sealed class NaturalWaterSourceShore
     internal NaturalWaterSourceShore(ITerrainService terrain, IThreadSafeWaterMap water, INavigationService navigation, MapSize map)
     { _terrain = terrain; _water = water; _navigation = navigation; _map = map; }
 
-    internal bool IsUsable(Vector3Int input, Vector3 point)
+    internal bool IsUsable(Vector3Int input, Vector3 point) => IsSafeAccess(input, point) && _water.CellIsUnderwater(input);
+
+    // River availability may change between native withdrawal and credit. Dry, valid footing must not.
+    internal bool IsSafeAccess(Vector3Int input, Vector3 point)
     {
         if (!TryGetShore(input, point, _map.TotalSize, out var shore) ||
             !_terrain.OnGround(input) || !_terrain.OnGround(shore) ||
             !_water.TryGetColumnFloor(input, out int floor) || floor != input.z ||
-            !_water.CellIsUnderwater(input) || _water.CellIsUnderwater(shore)) return false;
+            _water.CellIsUnderwater(shore)) return false;
         float contamination = _water.ColumnContamination(input);
         return float.IsFinite(contamination) && contamination == 0 && _navigation.IsOnNavMesh(point);
     }
