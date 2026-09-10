@@ -1,6 +1,6 @@
 # Natural ignition reload and native irrigation — September 10, 2026
 
-The `785b942` natural-ignition build passed native reload and a controlled dry/irrigated-ground comparison. **All 18 evidence checks passed.** This verifies the adapter's use of Timberborn soil moisture, including moisture below the simulator's packed-water threshold. Default long-run pacing and workshop ignition remain open.
+The `785b942` natural-ignition build passed native reload and a controlled dry/irrigated-ground comparison. **All 18 evidence checks passed.** This verifies the adapter's use of Timberborn soil moisture, including moisture below the simulator's packed-water threshold. Default long-run pacing remains open. The [workshop follow-up](natural-workshop-ignition-live.md) verifies native Grill activation, pause controls and ignition.
 
 ## Burning checkpoint and aftermath
 
