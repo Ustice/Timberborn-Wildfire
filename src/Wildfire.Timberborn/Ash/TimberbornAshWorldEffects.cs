@@ -206,13 +206,16 @@ public static class TimberbornAshWaterContactClassifier
             throw new ArgumentNullException(nameof(importedTargets));
         }
 
-        HashSet<int> contaminatedWaterCells = importedTargets
+        var liquidTargets = importedTargets.Where(static target => target.MaterialClass is
+            WildfireMaterialClass.Water or WildfireMaterialClass.Badwater).ToArray();
+        HashSet<int> liquidCells = liquidTargets.Select(static target => target.CellIndex).ToHashSet();
+        HashSet<int> contaminatedWaterCells = liquidTargets
             .Where(static target => target.MaterialClass == WildfireMaterialClass.Badwater)
             .Select(static target => target.CellIndex)
             .ToHashSet();
         return cells
             .Select(static (cell, index) => (CellIndex: index, Water: PackedCell.Water(cell)))
-            .Where(static item => item.Water > 0)
+            .Where(item => item.Water > 0 && liquidCells.Contains(item.CellIndex))
             .ToDictionary(
                 static item => item.CellIndex,
                 item => new TimberbornAshWaterContact(
@@ -328,10 +331,6 @@ public sealed class TimberbornAshWaterWashoutService
             .Select(static removal => removal!.Value)
             .ToArray();
 
-        removals
-            .ToList()
-            .ForEach(removal => onWashedCell?.Invoke(removal));
-
         int noOpCells = entries.Values
             .Count(entry => entry.Strength > 0 &&
                 (entry.IsActiveSource || !waterContacts.ContainsKey(entry.CellIndex)));
@@ -346,9 +345,13 @@ public sealed class TimberbornAshWaterWashoutService
             .Where(static removal => removal.Quality == WildfireAshQuality.Tainted)
             .ToArray();
 
-        LastSummary = taintedWashouts.Length == 0
+        var completed = taintedWashouts.Length == 0
             ? washoutSummary
             : _waterTaintAdapter.ApplyWaterTaint(tick, taintedWashouts, washoutSummary);
+        if (completed.WaterTaintSuccessCount != taintedWashouts.Length)
+            throw new InvalidOperationException("Ash washout cannot remove contaminated ash without confirmed water taint.");
+        foreach (var removal in removals) onWashedCell?.Invoke(removal);
+        LastSummary = completed;
         if (LastSummary.CleanAshWashedCellCount > 0 ||
             LastSummary.TaintedAshWashedCellCount > 0 ||
             LastSummary.WaterTaintAttemptCount > 0)

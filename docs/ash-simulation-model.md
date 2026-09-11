@@ -11,6 +11,10 @@ Ash amount and contamination belong to simulator transport state. Timberborn gam
 - External collection, application, washing, and decay requests use the queued change path. They do not write native buffers directly.
 - Fire and washing do not cleanse contamination. Water-taint effects belong at the Timberborn API boundary and require evidence for that native operation.
 
+## Native growth and washout
+
+Clean ash at a live plant's native soil base adds up to 10% to elapsed growth (three units); contaminated ash adds no bonus. The native late tick applies this only while Wildfire is enabled. Loading grants no catch-up growth. Liquid washout uses the settled native water map: irrigation moisture alone does not wash ash away. Contaminated ash removal requires a confirmed water-taint handoff, whose native adapter remains unavailable. See [native growth and washout evidence](qa/ash-growth-water-live.md) for verified behavior and remaining boundaries.
+
 ## Implementation anchors
 
 [WildfireTransportFieldState](../src/Wildfire.Core/WildfireTransportFieldState.cs) defines the packed ash lanes. [FireSim.compute](../src/Wildfire.Unity/FireSim.compute) implements ash production and transport. [TimberbornAshFieldService](../src/Wildfire.Timberborn/Ash/TimberbornAshFieldService.cs) maintains the derived read model used by gameplay consumers.

@@ -406,7 +406,7 @@ public sealed class TimberbornAshFieldServiceTests
             [
                 PackedCell.Pack(fuel: 0, heat: 0, flammability: 0, water: 1, terrain: 1, burningLevel: 0),
                 PackedCell.Pack(fuel: 0, heat: 0, flammability: 0, water: 2, terrain: 1, burningLevel: 0),
-                PackedCell.Pack(fuel: 0, heat: 0, flammability: 0, water: 0, terrain: 1, burningLevel: 0),
+                PackedCell.Pack(fuel: 0, heat: 0, flammability: 0, water: 1, terrain: 1, burningLevel: 0),
             ],
             TransportFields: []);
         TimberbornImportedFieldTarget[] importedTargets =
@@ -463,9 +463,7 @@ public sealed class TimberbornAshFieldServiceTests
             },
             removals.Add));
 
-        TimberbornAshWaterWashoutRemoval removal = Assert.Single(removals);
-        Assert.Equal(WildfireAshQuality.Tainted, removal.Quality);
-        Assert.Equal(TimberbornAshWaterContactKind.BadwaterOrContaminatedWater, removal.WaterKind);
+        Assert.Empty(removals);
         Assert.Contains("Ash water taint adapter is unavailable", exception.Message);
     }
 

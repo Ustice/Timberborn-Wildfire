@@ -3,7 +3,7 @@ using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Timberborn.Ash;
 
-// Unbound. Construct on the native thread and pass Read to the existing late ticker when adopted.
+// Constructed on the native thread by the game-context growth provider.
 internal sealed class TimberbornAshGrowthReadiness
 {
     private readonly int _nativeThreadId = Environment.CurrentManagedThreadId;

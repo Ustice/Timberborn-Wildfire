@@ -5,7 +5,7 @@ using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.Ash;
 
-// Intentionally unbound: native planted-cell mapping and current-world readiness still need engine proof.
+// The native late singleton tick owns elapsed time; loading a snapshot grants no growth.
 internal sealed class TimberbornAshGrowthTick : ITickableSingleton, ILateTickable
 {
     private readonly IDayNightCycle _clock;

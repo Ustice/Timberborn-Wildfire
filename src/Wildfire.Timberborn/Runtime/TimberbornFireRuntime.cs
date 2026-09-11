@@ -71,6 +71,8 @@ public sealed partial class TimberbornFireRuntime :
     private bool _isLoaded;
     private readonly TimberbornRuntimePersistence _persistence = new();
     private readonly Dictionary<int, uint> _fertileAshHarvestWalkFailures = new();
+    private readonly TimberbornAshWaterContactProvider _ashWaterContacts;
+    private uint? _lastAshWaterTick;
 
     public TimberbornFireRuntime(
         ITimberbornGpuVisualFieldSurface visualFieldSurface,
@@ -88,9 +90,11 @@ public sealed partial class TimberbornFireRuntime :
         MapIndexService mapIndexService,
         IDayNightCycle dayNightCycle,
         ISingletonLoader singletonLoader,
-        NativeResourceCoordinator resources)
+        NativeResourceCoordinator resources,
+        TimberbornAshWaterContactProvider ashWaterContacts)
     {
         _resources = resources;
+        _ashWaterContacts = ashWaterContacts;
         _visualFieldSurface = visualFieldSurface ?? throw new ArgumentNullException(nameof(visualFieldSurface));
         _releaseSettings = releaseSettings ?? throw new ArgumentNullException(nameof(releaseSettings));
         _fireSimParameterPresetState = fireSimParameterPresetState ??
@@ -189,6 +193,7 @@ public sealed partial class TimberbornFireRuntime :
         _ashFieldService.Clear();
         _taintedAshSoilPoisoningService.Clear();
         _ashWaterWashoutService.Clear();
+        _lastAshWaterTick = null;
         _fertileAshCollectionService.Clear();
         _dispatcher = null;
         _fireSystem = null;
@@ -320,11 +325,13 @@ public sealed partial class TimberbornFireRuntime :
         }
     }
 
-    private void TryApplyAshWorldEffects(uint tick)
+    internal void ApplySettledAshWaterEffects()
     {
+        if (!IsWildfireEnabled() || _fireSystem?.LastTick is not { } tick || _lastAshWaterTick == tick) return;
+        _lastAshWaterTick = tick;
         try
         {
-            IReadOnlyDictionary<int, TimberbornAshWaterContact> waterContacts = CurrentAshWaterContacts();
+            var waterContacts = _resources.CaptureAtRest(CurrentAshWaterContacts);
             _ashWaterWashoutService.Apply(tick, _ashFieldService.Entries, waterContacts, QueueWashedAshRemoval);
         }
         catch (Exception exception)
@@ -332,7 +339,10 @@ public sealed partial class TimberbornFireRuntime :
             _logSink.Warning(
                 $"wildfire_timberborn_ash_water_washout_failed tick={tick} message={TimberbornQaCommandBridge.FormatToken(exception.Message)}");
         }
+    }
 
+    private void TryApplyAshWorldEffects(uint tick)
+    {
         try
         {
             _taintedAshSoilPoisoningService.Apply(tick, _ashFieldService.Entries);
@@ -1562,10 +1572,11 @@ public sealed partial class TimberbornFireRuntime :
 
     private IReadOnlyDictionary<int, TimberbornAshWaterContact> CurrentAshWaterContacts()
     {
-        TimberbornFireSystem? fireSystem = _fireSystem;
-        return TimberbornAshWaterContactClassifier.FromFireSimState(
-            fireSystem?.CapturePersistentFireSimState(),
-            fireSystem?.ImportedTargets ?? Array.Empty<TimberbornImportedFieldTarget>());
+        if (_ashFieldService.Entries.Count == 0 || InitializedGrid is not { } grid)
+            return new Dictionary<int, TimberbornAshWaterContact>();
+        return _ashWaterContacts.Read(grid, _ashFieldService.Entries.Values
+            .Where(entry => entry.Strength > 0 && !entry.IsActiveSource)
+            .Select(entry => entry.CellIndex));
     }
 
     private static byte StrengthToAshUnits(int strength)
