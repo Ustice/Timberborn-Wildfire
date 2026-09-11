@@ -5,11 +5,12 @@ using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
 using Timberborn.RecoverableGoodSystem;
 using Timberborn.TerrainPhysics;
+using Timberborn.TemplateSystem;
 using UnityEngine;
 
 namespace Wildfire.Timberborn.FireSafety;
 
-/// <summary>First paid-rebuild slice: empty Hauling Posts without structural dependents or material salvage.</summary>
+/// <summary>Full-cost rebuild of supported empty buildings without structural dependents or material salvage.</summary>
 internal sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructureRebuildApi
 {
     private readonly EntityRegistry _entities;
@@ -26,16 +27,13 @@ internal sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStruc
         var entity = Resolve(request.EntityId);
         var block = entity.GetComponent<BlockObject>();
         var building = entity.GetComponent<Building>();
-        if (block.Name is not ("HaulingPost.Folktails(Clone)" or "HaulingPost.IronTeeth(Clone)" or
-            "HaulingPost.Folktails" or "HaulingPost.IronTeeth"))
-            throw new NotSupportedException("Owned paid rebuild currently supports Hauling Posts only.");
         if (request.Profile.SpecId != block.Name || !TimberbornConstructionMaterials.Read(building.Spec)
                 .SequenceEqual(request.Profile.ConstructionResources) || request.Profile.ConstructionResources.Count == 0)
             throw new InvalidOperationException("Native rebuild cost differs from the retained original construction definition.");
         RequireEmptyStandalone(block);
         var rebuild = TimberbornConstructionRebuild.Prepare(block);
         var placement = block.Placement;
-        var settings = TimberbornRebuildWorkplaceSettings.Capture(block);
+        var restoreSettings = CaptureSettings(block);
         var recovery = block.AllComponents.OfType<RecoverableGoodProvider>().ToArray();
         if (recovery.Length == 0) throw new InvalidOperationException("Native construction recovery provider is missing.");
         bool attempted = false;
@@ -52,10 +50,17 @@ internal sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStruc
             var site = replacement.GetComponent<ConstructionSite>();
             if (!site.Inventory.IsEmpty || replacement.AllComponents.OfType<Inventory>().Any(inventory => !inventory.IsEmpty))
                 throw new InvalidOperationException("New full-cost reconstruction unexpectedly contains materials.");
-            settings.ApplyTo(replacement);
+            restoreSettings(replacement);
             return replacement.GetComponent<EntityComponent>().EntityId;
         };
     }
+
+    private static Action<BlockObject> CaptureSettings(BlockObject source) => source.GetComponent<TemplateSpec>().TemplateName switch
+    {
+        "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => TimberbornRebuildWorkplaceSettings.Capture(source).ApplyTo,
+        "SmallWarehouse.Folktails" or "SmallWarehouse.IronTeeth" => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
+        _ => throw new NotSupportedException("Owned full-cost reconstruction does not yet support this building's state."),
+    };
 
     private EntityComponent Resolve(Guid id)
     {

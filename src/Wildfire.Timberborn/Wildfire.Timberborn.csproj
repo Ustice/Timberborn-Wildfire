@@ -14,6 +14,8 @@
     <Reference Include="Timberborn.GameSaveRuntimeSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.GameSaveRuntimeSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.RecoverableGoodSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.RecoverableGoodSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.PrioritySystem"><HintPath>$(TimberbornManagedPath)/Timberborn.PrioritySystem.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Timberborn.Hauling"><HintPath>$(TimberbornManagedPath)/Timberborn.Hauling.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Timberborn.StockpilePrioritySystem"><HintPath>$(TimberbornManagedPath)/Timberborn.StockpilePrioritySystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.GameSaveRepositorySystem"><HintPath>$(TimberbornManagedPath)/Timberborn.GameSaveRepositorySystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="System.Collections.Immutable">
       <HintPath>$(TimberbornManagedPath)/System.Collections.Immutable.dll</HintPath>
