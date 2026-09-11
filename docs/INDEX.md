@@ -13,6 +13,7 @@ Use the entry point that matches the work. Source and fresh validation establish
 
 ## Release validation evidence
 
+- [Replacement return storage](qa/borrowed-return-replacement.md): current-district fallback for cancelled buckets; native refusal tests pass, positive live verification pending.
 - [Player settings recovery](qa/player-settings-recovery-live.md): native controls, normal-restart persistence, exact fire/inventory recovery and resumed simulation.
 
 - [Current-build live baseline](qa/live-current-build-baseline.md): verified deployment, ordinary GPU ticks, and tick-33 save/reload at `8cbeb19`.

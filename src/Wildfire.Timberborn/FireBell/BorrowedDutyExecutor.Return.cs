@@ -20,7 +20,19 @@ public sealed partial class BorrowedDutyExecutor
     internal bool HasReservations => _reserver.StockReservation.Inventory is not null || _reserver.CapacityReservation.Inventory is not null;
     internal Vector3 ResponseOrigin => _navigator.CurrentAccessOrPosition();
 
-    internal Inventory? FindReturnInventory(Vector3 origin)
+    internal bool TryRecoverWater()
+    {
+        if (!string.IsNullOrEmpty(_manager.RunningExecutor.Name) || !ReturnEligible || HasReservations) return false;
+        var previous = _returnBehavior.ReturnDestination;
+        if (previous is not null && TryLaunchReturn(previous)) return true;
+        // A missing/full/unsafe old tank must not strand a cancelled bucket forever.
+        // Search current district storage; this never restores the abandoned fire intent.
+        var replacement = FindReturnInventory(ResponseOrigin, escaping: true);
+        return replacement is not null && !ReferenceEquals(replacement, previous) &&
+            _returnBehavior.TryReplaceReturnDestination(previous, replacement) && TryLaunchReturn(replacement);
+    }
+
+    internal Inventory? FindReturnInventory(Vector3 origin, bool escaping = false)
     {
         if (!_citizen.HasAssignedDistrict) return null;
         var inventories = new List<Inventory>();
@@ -30,7 +42,7 @@ public sealed partial class BorrowedDutyExecutor
             .Where(inventory => UsableReturnInventory(inventory, requireCapacity: true))
             .SelectMany(inventory => ReturnAccesses(inventory).Select(point => (Inventory: inventory, Point: point)))
             .OrderBy(candidate => (candidate.Point - origin).sqrMagnitude)
-            .Where(candidate => _field.SafeRoute(origin, candidate.Point))
+            .Where(candidate => _field.SafeRoute(origin, candidate.Point, escaping))
             .Select(candidate => candidate.Inventory).FirstOrDefault();
     }
 

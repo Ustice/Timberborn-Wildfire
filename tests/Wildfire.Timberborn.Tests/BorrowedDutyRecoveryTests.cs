@@ -135,7 +135,41 @@ public sealed partial class BorrowedDutyRecoveryTests
         Set(executor, "_manager", f.Roots.Manager);
         Set(f.Roots.Manager, "_runningExecutor", f.Wait);
         Assert.False((bool)f.Call(executor, "TryLaunchReturn", new object?[] { null })!);
+        Assert.False((bool)f.Call(executor, "TryRecoverWater")!);
         Assert.Same(f.Wait, Get(f.Roots.Manager, "_runningExecutor"));
+    }
+
+    [Fact]
+    public void ReturnReplacementCannotCreateAssignmentOrOverwriteANewerBinding()
+    {
+        using var f = new Fixture();
+        using var water = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
+        var old = water.Bucket();
+        var newer = water.Bucket();
+        var replacement = water.Bucket();
+        // Missing assignment rejects before touching Unity liveness, route, cargo or reservations.
+        Assert.False((bool)f.Call(f.Behavior, "TryReplaceReturnDestination", null, replacement)!);
+        Assert.False((bool)f.Call(f.Behavior, "get_ReturnAssigned")!);
+        f.AssignMissingDestination();
+        Set(f.Behavior, "<ReturnDestination>k__BackingField", newer);
+        Assert.False((bool)f.Call(f.Behavior, "TryReplaceReturnDestination", old, replacement)!);
+        Assert.Same(newer, f.Call(f.Behavior, "get_ReturnDestination"));
+        f.Call(Get(f.Behavior, "_resources")!, "ThrowIfSaveUnsafe");
+    }
+
+    [Fact]
+    public void ReturnReplacementCannotStealAnActiveNativeExecutor()
+    {
+        using var f = new Fixture();
+        using var water = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
+        var replacement = water.Bucket();
+        f.AssignMissingDestination();
+        f.Call(f.Behavior, "PostInitializeEntity");
+        Set(f.Roots.Manager, "_runningExecutor", f.Wait);
+        Assert.False((bool)f.Call(f.Behavior, "TryReplaceReturnDestination", null, replacement)!);
+        Assert.Null(f.Call(f.Behavior, "get_ReturnDestination"));
+        Assert.Same(f.Wait, Get(f.Roots.Manager, "_runningExecutor"));
+        Assert.True((bool)f.Call(f.Behavior, "get_ReturnAssigned")!);
     }
 
     [Fact]

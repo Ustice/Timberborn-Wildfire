@@ -79,7 +79,22 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
         if (!ReturnAssigned || !RecoveryReady || !HasReturnWater(_equipment.Inventory) || _clock.PartialDayNumber < _retryAfterDay ||
             !string.IsNullOrEmpty(_manager.RunningExecutor.Name)) return Decision.ReleaseNow();
         Defer();
-        return _executor.TryLaunchReturn(ReturnDestination) ? Decision.ReleaseWhenFinished(_executor) : Decision.ReleaseNow();
+        return _executor.TryRecoverWater() ? Decision.ReleaseWhenFinished(_executor) : Decision.ReleaseNow();
+    }
+    internal bool TryReplaceReturnDestination(Inventory? expected, Inventory replacement)
+    {
+        bool CanReplace() => ReturnAssigned && ReferenceEquals(ReturnDestination, expected) && RecoveryReady &&
+            string.IsNullOrEmpty(_manager.RunningExecutor.Name) && _executor.Phase == BorrowedDutyPhase.Idle &&
+            !_executor.HasReservations && HasReturnWater(_equipment.Inventory);
+        if (!CanReplace() || !replacement || ReferenceEquals(replacement, _equipment.Inventory)) return false;
+        bool replaced = false;
+        _resources.TransferInventory(() =>
+        {
+            if (!CanReplace() || !replacement) return;
+            ReturnDestination = replacement;
+            replaced = true;
+        });
+        return replaced;
     }
     internal static bool HasReturnWater(Inventory inventory) => inventory.Enabled &&
         inventory.AmountInStock(WardenEquipment.WaterId) == 1 && inventory.Stock.Sum(good => good.Amount) == 1 &&
