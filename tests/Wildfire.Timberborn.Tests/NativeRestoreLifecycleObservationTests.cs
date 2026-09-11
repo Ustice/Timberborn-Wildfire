@@ -41,6 +41,8 @@ public sealed class NativeRestoreLifecycleObservationTests
         var living = Activator.CreateInstance(livingType)!;
         indices[livingType] = values.Count;
         values.Add(living);
+        indices[entity.GetType()] = 0;
+        components.GetType("Timberborn.BaseComponentSystem.BaseComponent")!.GetField("_componentCache", Flags)!.SetValue(living, cache);
         Assert.Equal(false, Read());
         livingType.GetProperty("IsDead")!.SetValue(living, true);
         Assert.Equal(true, Read());
@@ -67,6 +69,20 @@ public sealed class NativeRestoreLifecycleObservationTests
         f.AttachCache(other, f.Growable, f.Living, f.Dying);
         Assert.IsType<InvalidOperationException>(Assert.Throws<TargetInvocationException>(() =>
             method.Invoke(null, [entity, Shape("Tree")])).InnerException);
+    }
+
+    [Fact]
+    public void DeathObservationRequiresTheExactNativeBody()
+    {
+        var f = new NativeAshGrowthFixture();
+        var entity = f.New("Timberborn.EntitySystem", "EntityComponent");
+        f.AttachCache(entity, f.Living);
+        var method = f.Native.LoadMod().GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!
+            .GetMethod("ReadDeathState", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var shape = Enum.Parse(f.Native.LoadMod().GetType("Wildfire.Timberborn.Mapping.TimberbornInitialBodyShape")!, "Crop");
+        Assert.Equal(false, method.Invoke(null, [entity, shape]));
+        f.AttachCache(f.New("Timberborn.EntitySystem", "EntityComponent"), f.Living);
+        Assert.IsType<InvalidOperationException>(Assert.Throws<TargetInvocationException>(() => method.Invoke(null, [entity, shape])).InnerException);
     }
 
     [Fact]

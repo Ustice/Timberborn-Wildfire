@@ -287,6 +287,32 @@ public sealed class OwnedWorldAdvancementTests
         f.AssertCompleteRestore(empty);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void VerifiedDeadCropRetainsSpentMaterialAndAccountingThroughAdvanceAndRestore(byte fuel)
+    {
+        using var f = new Fixture();
+        var crop = new TimberbornInitialMaterialBody(C, "Canola", TimberbornInitialBodyShape.Crop,
+            [new(new(0, 0, 0), 5)], [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "CanolaSeeds", 3, "CanolaSeeds", 3, true, true)], [], null);
+        f.Native.Live.Add(C); f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), crop]); f.LifecycleStep();
+        f.Session.Simulator.RegisterChange(new(5, SetFuel: fuel)); f.LifecycleStep();
+        var before = f.Save();
+        var deadCrop = new TimberbornInitialMaterialBody(C, "Canola", TimberbornInitialBodyShape.Crop, crop.Footprint,
+            [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "CanolaSeeds", 0, "CanolaSeeds", 3, true, false)], [], null);
+        var current = ObserveBodies([Tree(A, 3), Tree(B, 4), deadCrop]);
+        f.Current = new(current.CurrentWorld, current.RetainedBodies, current.States.Select(state =>
+            state.EntityId == C ? new TimberbornRetainedBodyObservation(C, null, true, false, [], supportsRetainedCropMaterial: true) : state));
+        Assert.DoesNotContain(C, f.Current.CaptureFreshEligibleOwners([A, B, C]));
+        Assert.NotNull(f.LifecycleStep());
+        var after = f.SaveCurrent();
+        Assert.Equal(fuel, PackedCell.Fuel(after.OwnedMaterial!.CaptureSimulation().Cells[5]));
+        Assert.Equal(before.Consequences.BurnDamageStates, after.Consequences.BurnDamageStates);
+        f.AssertCompleteRestore(after);
+        f.Native.Live.Remove(C); f.Current = Observe(); f.LifecycleStep();
+        Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, f.SaveCurrent().OwnedMaterial!.History!.Owners.Single(owner => owner.EntityId == C).Retention);
+    }
+
     [Fact]
     public void CurrentWorldCapturePreservesExactStateWithoutAdvancingOrPublishing()
     {

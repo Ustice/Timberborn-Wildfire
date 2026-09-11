@@ -33,7 +33,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var dead = ReadDeathState(entity, body.Shape);
             var inventories = TimberbornNativeInventoryRoles.Capture(entity);
             return new TimberbornRetainedBodyObservation(body.EntityId, Exclusion(entity, block), dead,
-                TimberbornRetainedTreeMaterialEvidence.Observe(entity, body), inventories.Select(inventory => inventory.Declaration), ReadInitialGrowth(entity, body.Shape));
+                TimberbornRetainedTreeMaterialEvidence.Observe(entity, body), inventories.Select(inventory => inventory.Declaration), ReadInitialGrowth(entity, body.Shape),
+                TimberbornRetainedCropMaterialEvidence.Observe(entity, body));
         }).ToArray();
         return new(world, retained, states);
     }
@@ -49,7 +50,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private static bool? ReadDeathState(EntityComponent entity, TimberbornInitialBodyShape shape)
     {
-        if (entity.TryGetComponent<LivingNaturalResource>(out var living)) return living.IsDead;
+        if (entity.TryGetComponent<LivingNaturalResource>(out var living))
+        {
+            if (!ReferenceEquals(living.GetComponent<EntityComponent>(), entity))
+                throw new InvalidOperationException("Native lifecycle belongs to another body.");
+            return living.IsDead;
+        }
         // Installed natural templates carry NaturalResourceSpec, whose native decorator supplies
         // LivingNaturalResource. Missing it is incomplete observation, not evidence of a live body.
         if (shape is TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation)

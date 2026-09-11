@@ -4,13 +4,14 @@ namespace Wildfire.Timberborn.Mapping;
 internal sealed class TimberbornRetainedBodyObservation
 {
     internal TimberbornRetainedBodyObservation(Guid entityId, TimberbornInitialCaptureExclusion? exclusion,
-        bool? isDead, bool supportsRetainedTreeMaterial, IEnumerable<TimberbornInventoryDeclaration> inventories, float? initialGrowthProgress = null)
+        bool? isDead, bool supportsRetainedTreeMaterial, IEnumerable<TimberbornInventoryDeclaration> inventories, float? initialGrowthProgress = null, bool supportsRetainedCropMaterial = false)
     {
         if (entityId == Guid.Empty || exclusion is { } reason && !Enum.IsDefined(typeof(TimberbornInitialCaptureExclusion), reason))
             throw new ArgumentException("Retained observation requires an exact native identity and known state.");
         if (initialGrowthProgress is { } progress && (float.IsNaN(progress) || float.IsInfinity(progress) || progress < 0 || progress > 1))
             throw new ArgumentException("Native initial growth must be a finite fraction.");
         InitialGrowthProgress = initialGrowthProgress;
+        SupportsRetainedCropMaterial = supportsRetainedCropMaterial;
         var roles = inventories.OrderBy(role => role.Role).ToArray();
         if (roles.Select(role => role.Role).Distinct().Count() != roles.Length ||
             roles.Select(role => role.ComponentName).Distinct(StringComparer.Ordinal).Count() != roles.Length)
@@ -26,10 +27,12 @@ internal sealed class TimberbornRetainedBodyObservation
     internal bool? IsDead { get; }
     internal float? InitialGrowthProgress { get; }
     internal bool SupportsRetainedTreeMaterial { get; }
+    internal bool SupportsRetainedCropMaterial { get; }
     internal IReadOnlyList<TimberbornInventoryDeclaration> Inventories { get; }
     internal bool SameReadings(TimberbornRetainedBodyObservation other) => EntityId == other.EntityId &&
         Exclusion == other.Exclusion && IsDead == other.IsDead && InitialGrowthProgress == other.InitialGrowthProgress &&
-        SupportsRetainedTreeMaterial == other.SupportsRetainedTreeMaterial && Inventories.SequenceEqual(other.Inventories);
+        SupportsRetainedTreeMaterial == other.SupportsRetainedTreeMaterial && SupportsRetainedCropMaterial == other.SupportsRetainedCropMaterial &&
+        Inventories.SequenceEqual(other.Inventories);
 }
 
 /// <summary>One settled native observation, separate from saved accounting and GPU material history.</summary>
@@ -98,6 +101,8 @@ internal sealed class TimberbornOwnedRestoreObservation
                 state.IsDead == false && body.BodyProfile.Known &&
                 body.Yields.All(yield => yield.Role != TimberbornCapturedYieldRole.Unclassified))
                 continue; // A living physical plant survives unavailable harvest. Preserve saved material; never reconstruct its quantity.
+            if (body.Shape == TimberbornInitialBodyShape.Crop && state.IsDead == true && state.SupportsRetainedCropMaterial)
+                continue; // Native Crop disables its yielder on death; exact saved body material remains until explicit removal.
             // Disabled inventories still contain physical Stock; logistics eligibility belongs to
             // the mutation sink. Disabled Yielder publicly reports zero and needs separate evidence.
             if ((state.IsDead == true || body.Yields.Any(yield => !yield.YieldEnabled)) &&

@@ -20,6 +20,7 @@
     <Reference Include="Timberborn.TemplateAttachmentSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.TemplateAttachmentSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.CharacterModelSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.CharacterModelSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.Planting"><HintPath>$(TimberbornManagedPath)/Timberborn.Planting.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Timberborn.Fields"><HintPath>$(TimberbornManagedPath)/Timberborn.Fields.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.BuildingsNavigation"><HintPath>$(TimberbornManagedPath)/Timberborn.BuildingsNavigation.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.Demolishing"><HintPath>$(TimberbornManagedPath)/Timberborn.Demolishing.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.WeatherSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.WeatherSystem.dll</HintPath><Private>false</Private></Reference>
