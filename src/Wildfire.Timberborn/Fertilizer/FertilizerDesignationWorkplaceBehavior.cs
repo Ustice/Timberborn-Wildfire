@@ -8,6 +8,7 @@ using Timberborn.BuildingsNavigation;
 using Wildfire.Timberborn.FireBell;
 using Timberborn.WorkSystem;
 using Timberborn.TimeSystem;
+using Timberborn.EntitySystem;
 using UnityEngine;
 using Wildfire.Timberborn.Compatibility;
 using Wildfire.Timberborn.Tools;
@@ -24,6 +25,7 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
     private readonly TimberbornAshWorkplaceOrder _order = new();
     private Workplace _workplace = null!;
     private float _nextSearchDay;
+    private string? _lastWait;
     public FertilizerDesignationWorkplaceBehavior(TimberbornFertilizeDesignationService designations,
         TimberbornFireRuntime runtime, IBlockService blocks, IDayNightCycle clock) =>
         (_designations, _runtime, _blocks, _clock) = (designations, runtime, blocks, clock);
@@ -31,7 +33,8 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
     public void Update()
     {
         // Emergency borrowing owns first refusal while it is armed.
-        if (_workplace.WorkplaceBehaviors.FirstOrDefault() is BorrowedDutyWorkplaceBehavior) return;
+        var emergency = _workplace.GetComponent<BorrowedDutyWorkplaceBehavior>();
+        if (emergency?.IsArmed == true) return;
         _order.EnsureFirst(_workplace, this);
     }
     public override Decision Decide(BehaviorAgent agent)
@@ -42,14 +45,16 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
             _workplace.GetComponent<DistrictBuilding>()?.District is not { } district)
             return Decision.ReleaseNow();
         _nextSearchDay = _clock.PartialDayNumber + .25f / 24f;
+        if (_designations.FertilizeDesignationCount == 0) return Decision.ReleaseNow();
         var executor = agent.GetComponent<FertilizerExecutor>();
-        if (executor is null) return Decision.ReleaseNow();
+        if (executor is null) return Wait("no_executor");
         var sources = new List<Inventory>();
         foreach (var source in district.GetComponent<DistrictInventoryRegistry>().Inventories)
             if (source.Enabled && source.PublicOutput && source.Gives(FertilizerSatchelStock.GoodId) &&
                 source.HasUnreservedStock(FertilizerSatchelStock.Unit)) sources.Add(source);
-        if (sources.Count == 0) return Decision.ReleaseNow();
+        if (sources.Count == 0) return Wait("no_source_stock");
         var range = _workplace.GetComponent<BuildingTerrainRange>().GetRange();
+        string reason = "no_eligible_plant_in_range";
         foreach (int cell in _designations.Orders.Cells)
         {
             if ((uint)cell >= grid.CellCount || !_runtime.CanAcceptFertileAsh(cell)) continue;
@@ -68,11 +73,21 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
                     try
                     {
                         launched = executor.TryLaunch(_workplace, plant, source, 3, lease);
-                        if (launched) return agent.GetComponent<FertilizerBehavior>().Own(executor);
+                        if (launched) { _lastWait = null; return agent.GetComponent<FertilizerBehavior>().Own(executor); }
+                        reason = executor.AdmissionStatus;
                     }
                     finally { if (!launched) lease.Dispose(); }
                 }
             }
+        }
+        return Wait(reason);
+    }
+    private Decision Wait(string reason)
+    {
+        if (_lastWait != reason)
+        {
+            _lastWait = reason;
+            Debug.Log($"wildfire_fertilizer_wait workplace={GetComponent<EntityComponent>().EntityId:D} reason={reason}");
         }
         return Decision.ReleaseNow();
     }

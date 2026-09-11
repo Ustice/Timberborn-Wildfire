@@ -72,6 +72,7 @@ public sealed partial class TimberbornFireRuntime :
     private readonly TimberbornRuntimePersistence _persistence = new();
     private readonly Dictionary<int, uint> _fertileAshHarvestWalkFailures = new();
     private readonly TimberbornAshWaterContactProvider _ashWaterContacts;
+    private readonly IBlockService _blocks;
     private uint? _lastAshWaterTick;
 
     public TimberbornFireRuntime(
@@ -94,6 +95,7 @@ public sealed partial class TimberbornFireRuntime :
         TimberbornAshWaterContactProvider ashWaterContacts)
     {
         _resources = resources;
+        _blocks = blockService;
         _ashWaterContacts = ashWaterContacts;
         _visualFieldSurface = visualFieldSurface ?? throw new ArgumentNullException(nameof(visualFieldSurface));
         _releaseSettings = releaseSettings ?? throw new ArgumentNullException(nameof(releaseSettings));
@@ -565,6 +567,8 @@ public sealed partial class TimberbornFireRuntime :
                 candidate.Coordinates.Z,
                 grid.Value,
                 TimberbornGathererPostFertileAshCollectionAdapter.MaxCollectionRangeCells))
+            .Where(candidate => !TimberbornAshHarvestPlantProtection.IsProtected(_blocks,
+                new Vector3Int(candidate.Coordinates.X, candidate.Coordinates.Y, candidate.Coordinates.Z)))
             .OrderBy(candidate => TimberbornBoundedCellRange.DistanceSquared(
                 gridCenter.X,
                 gridCenter.Y,
@@ -612,7 +616,9 @@ public sealed partial class TimberbornFireRuntime :
     {
         if (!TryObserveFireField(out var field) || cellIndex < 0 || cellIndex >= field.TransportFields.Count) return false;
         var state = WildfireTransportFieldState.Unpack(field.TransportFields[cellIndex]);
-        return state.Ash > 0 && state.AshContamination == 0;
+        if (state.Ash == 0 || state.AshContamination != 0) return false;
+        var (x,y,z) = new FireGrid(field.Width, field.Height, field.Depth).FromIndex(cellIndex);
+        return !TimberbornAshHarvestPlantProtection.IsProtected(_blocks, new Vector3Int(x,y,z));
     }
 
     private static (int X, int Y, int Z) ToFireGridCoordinates(Vector3Int timberbornCoordinates)

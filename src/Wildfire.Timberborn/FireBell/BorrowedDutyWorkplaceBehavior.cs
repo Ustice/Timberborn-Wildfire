@@ -13,7 +13,8 @@ public sealed class BorrowedDutyWorkplaceBehavior : WorkplaceBehavior, IAwakable
     public BorrowedDutyWorkplaceBehavior(BorrowedDutyFixture fixture, FireBellMobilization mobilization)
     { _fixture = fixture; _mobilization = mobilization; }
     public void Awake() => _workplace = GetComponent<Workplace>();
-    public void Update() => _order.Update(_workplace, this, _fixture.IsArmedAt(_workplace) || _mobilization.IsArmedAt(_workplace));
+    internal bool IsArmed => _fixture.IsArmedAt(_workplace) || _mobilization.IsArmedAt(_workplace);
+    public void Update() => _order.Update(_workplace, this, IsArmed);
     public override Decision Decide(BehaviorAgent agent)
     {
         var executor = agent.GetComponent<BorrowedDutyExecutor>();

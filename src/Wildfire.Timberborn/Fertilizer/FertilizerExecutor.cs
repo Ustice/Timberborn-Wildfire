@@ -64,6 +64,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool _launchApproach, _restored, _exited, _disposed;
     private float _elapsedHours;
     internal FertilizerJobPhase Phase { get; private set; }
+    internal string AdmissionStatus { get; private set; } = "idle";
     public FireSimAshApplicationOutcome? LastOutcome { get; private set; }
 
     public FertilizerExecutor(NativeResourceCoordinator resources, FireSafetyField field, INavigationService navigation,
@@ -110,14 +111,21 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
 
     internal bool TryLaunch(Workplace employer, BlockObject plant, Inventory source, byte limit, FertilizerOrders.Lease? order = null)
     {
-        if (Phase != FertilizerJobPhase.Idle || !Eligible || !_field.Ready || _resources.IsIndeterminate ||
-            !_satchel.Inventory.IsEmpty || !NoReservations || !string.IsNullOrEmpty(_manager.RunningExecutor.Name) ||
-            !ReferenceEquals(_worker.Workplace, employer) || !_field.TryObserve(out var observation) ||
-            !FertilizerJobTarget.TryCreate(employer, plant, source, limit, observation, _indices, _columns, out var target)) return false;
+        if (Phase != FertilizerJobPhase.Idle) return Refuse("already_active");
+        if (!Eligible) return Refuse($"ineligible_recovery={_recovery.RecoveryReady}_work={_hours.AreWorkingHours}_refusal={_refuser.RefusesWork}");
+        if (!_field.Ready) return Refuse("field_not_ready");
+        if (_resources.IsIndeterminate) return Refuse("resources_indeterminate");
+        if (!_satchel.Inventory.IsEmpty) return Refuse("satchel_occupied");
+        if (!NoReservations) return Refuse("reservation_occupied");
+        if (!string.IsNullOrEmpty(_manager.RunningExecutor.Name)) return Refuse("executor_occupied_" + _manager.RunningExecutor.Name);
+        if (!ReferenceEquals(_worker.Workplace, employer)) return Refuse("employment_changed");
+        if (!_field.TryObserve(out var observation)) return Refuse("no_observation");
+        if (!FertilizerJobTarget.TryCreate(employer, plant, source, limit, observation, _indices, _columns, out var target)) return Refuse("invalid_target");
         _target = target;
         _order = order;
         _source = source;
-        if (!CurrentJob || !SourceValid() || !source.HasUnreservedStock(FertilizerSatchelStock.Unit)) return AbandonOffer();
+        if (!CurrentJob || !SourceValid() || !source.HasUnreservedStock(FertilizerSatchelStock.Unit))
+        { AdmissionStatus = $"offer_job={CurrentJob}_source={SourceValid()}_stock={source.HasUnreservedStock(FertilizerSatchelStock.Unit)}"; return AbandonOffer(); }
         foreach (var point in SourceAccesses().ToArray())
         {
             if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), point)) continue;
@@ -133,13 +141,15 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
                 LastOutcome = null;
             });
             if (Phase != FertilizerJobPhase.Fetching) return AbandonOffer();
-            try { if (_walk.Launch(point)) return true; }
+            try { if (_walk.Launch(point)) { AdmissionStatus = "launched"; return true; } }
             catch { Finish(); throw; }
             Finish();
             return false;
         }
+        AdmissionStatus = "no_safe_source_access";
         return AbandonOffer();
     }
+    private bool Refuse(string reason) { AdmissionStatus = reason; return false; }
     private bool AbandonOffer() { _order?.Dispose(); _order = null; _target = null; _source = null; return false; }
     private bool SourceValid()
     {
