@@ -1,0 +1,96 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace Wildfire.UnityBatchmode
+{
+    // Runs the actual smoothing/append/count-copy protocol on the licensed Unity GPU.
+    public static class VisualCompactionProbe
+    {
+        private const int Count = 1025; // Includes a partial final thread group.
+        public static void Run()
+        {
+            try
+            {
+                string source = Path.GetFullPath(Path.Combine(Application.dataPath, "../../WildfireSmoothing.compute"));
+                const string asset = "Assets/WildfireGenerated/WildfireSmoothing.compute";
+                Directory.CreateDirectory(Path.GetDirectoryName(asset));
+                File.Copy(source, asset, true);
+                AssetDatabase.ImportAsset(asset, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+                var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>(asset);
+                if (!SystemInfo.supportsComputeShaders || shader == null) throw new Exception("Compute shader unavailable");
+                Verify(shader);
+                Debug.Log("wildfire_visual_compaction_probe passed=thresholds,fade,empty-reset,all-active,tail-cell,indirect-count");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
+        }
+
+        private static void Verify(ComputeShader shader)
+        {
+            using (var visual = new ComputeBuffer(Count, 16))
+            using (var transport = new ComputeBuffer(Count, 4))
+            using (var smoothed = new ComputeBuffer(Count, 16))
+            using (var flame = new ComputeBuffer(Count, 4, ComputeBufferType.Append))
+            using (var smoke = new ComputeBuffer(Count, 4, ComputeBufferType.Append))
+            using (var steam = new ComputeBuffer(Count, 4, ComputeBufferType.Append))
+            using (var args = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments))
+            {
+                int kernel = shader.FindKernel("SmoothFields");
+                shader.SetBuffer(kernel, "_VisualFields", visual);
+                shader.SetBuffer(kernel, "_AtmosphericFields", transport);
+                shader.SetBuffer(kernel, "_SmoothedFields", smoothed);
+                shader.SetBuffer(kernel, "_VisibleFlameCells", flame);
+                shader.SetBuffer(kernel, "_VisibleSmokeCells", smoke);
+                shader.SetBuffer(kernel, "_VisibleSteamCells", steam);
+                shader.SetInt("_CellCount", Count);
+                shader.SetFloat("_FireUpSpeed", 4); shader.SetFloat("_FireDownSpeed", 2);
+                shader.SetFloat("_SmokeUpSpeed", 2.8f); shader.SetFloat("_SmokeDownSpeed", .72f);
+                shader.SetFloat("_SteamUpSpeed", 3.1f); shader.SetFloat("_SteamDownSpeed", .7f);
+                visual.SetData(new Vector4[Count]); transport.SetData(new uint[Count]);
+                var values = new Vector4[Count];
+                values[0] = new Vector4(.014f, .010f, 0, .014f);
+                values[1] = new Vector4(.016f, .012f, 0, .016f);
+                values[Count - 1] = new Vector4(1, 1, .5f, 1);
+                smoothed.SetData(values);
+                Dispatch(shader, kernel, 0, flame, smoke, steam);
+                Expect(flame, args, 180, new uint[] { 1, Count - 1 });
+                Expect(smoke, args, 48, new uint[] { 1, Count - 1 });
+                Expect(steam, args, 48, new uint[] { 1, Count - 1 });
+                Dispatch(shader, kernel, .1f, flame, smoke, steam);
+                Expect(flame, args, 180, new uint[] { Count - 1 });
+                Expect(smoke, args, 48, new uint[] { 1, Count - 1 });
+                Expect(steam, args, 48, new uint[] { Count - 1 });
+                Dispatch(shader, kernel, 2, flame, smoke, steam);
+                foreach (var buffer in new[] { flame, smoke, steam }) Expect(buffer, args, 48, Array.Empty<uint>());
+                visual.SetData(Enumerable.Repeat(new Vector4(1, 0, 0, 0), Count).ToArray());
+                transport.SetData(Enumerable.Repeat(63u, Count).ToArray());
+                Dispatch(shader, kernel, 1, flame, smoke, steam);
+                var all = Enumerable.Range(0, Count).Select(x => (uint)x).ToArray();
+                foreach (var buffer in new[] { flame, smoke, steam }) Expect(buffer, args, 48, all);
+            }
+        }
+
+        private static void Dispatch(ComputeShader shader, int kernel, float elapsed, params ComputeBuffer[] lists)
+        {
+            foreach (var list in lists) list.SetCounterValue(0);
+            shader.SetFloat("_DeltaTime", elapsed);
+            shader.Dispatch(kernel, (Count + 63) / 64, 1, 1);
+        }
+
+        private static void Expect(ComputeBuffer list, ComputeBuffer args, uint vertices, uint[] expected)
+        {
+            args.SetData(new uint[] { vertices, 0, 0, 0 });
+            ComputeBuffer.CopyCount(list, args, sizeof(uint));
+            var counts = new uint[4]; args.GetData(counts);
+            if (!counts.SequenceEqual(new uint[] { vertices, (uint)expected.Length, 0, 0 }))
+                throw new Exception("Indirect argument/count mismatch: " + string.Join(",", counts));
+            if (expected.Length == 0) return;
+            var actual = new uint[expected.Length]; list.GetData(actual, 0, 0, actual.Length);
+            Array.Sort(actual);
+            if (!actual.SequenceEqual(expected)) throw new Exception("Visible cell identity mismatch");
+        }
+    }
+}

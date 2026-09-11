@@ -431,8 +431,8 @@ public sealed class TimberbornGpuFieldRendererTests
         Assert.Contains("private const float SteamHeightOffset = 0.08f;", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("private const float SteamMaxHeight = 2.85f;", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("private const float SteamMaxOpacity = 0.72f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("(uint)(cellCount * SmokePuffsPerCell)", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("(uint)(cellCount * SteamPuffsPerCell)", indirectRenderer, StringComparison.Ordinal);
+        Assert.Contains("(uint)(VertsPerCloud * SmokePuffsPerCell)", indirectRenderer, StringComparison.Ordinal);
+        Assert.Contains("(uint)(VertsPerCloud * SteamPuffsPerCell)", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("_smokeMaterial.SetColor(\"_BaseColor\",   new Color(0.34f, 0.35f, 0.34f));", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("_smokeMaterial.SetFloat(\"_Radius\",        SmokeRadius);", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("_smokeMaterial.SetFloat(\"_HeightOffset\",  SmokeHeightOffset);", indirectRenderer, StringComparison.Ordinal);

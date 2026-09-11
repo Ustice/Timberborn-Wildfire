@@ -1,7 +1,7 @@
 // GPU-driven smoke / steam billboard shader.
 // Smoke: _PuffsPerCell staggered puffs per cell with deterministic jitter and noisy breakup.
 // Steam: _PuffsPerCell staggered rising puffs per cell with lighter vertical vapor.
-//        instanceID = cellIndex * PuffsPerCell + puffSlot.
+//        Each instance selects one GPU-compacted cell; vertexID encodes its puffs.
 // Intensity is read from _SmoothedFields (temporally smoothed, no popping).
 // Toxic smoke uses burgundy (not green): contamination lerps base color toward (0.35, 0.05, 0.10).
 // Blend: SrcAlpha OneMinusSrcAlpha (standard alpha).
@@ -44,6 +44,7 @@ Shader "Wildfire/Cloud"
 
             // _SmoothedFields per cell: float4(fire, smoke, smokeContam, steam).
             StructuredBuffer<float4> _SmoothedFields;
+            StructuredBuffer<uint> _VisibleCells;
             StructuredBuffer<float3> _CellWorldPositions;
 
             float4 _BaseColor;
@@ -116,8 +117,9 @@ Shader "Wildfire/Cloud"
                 v2f o;
 
                 uint puffsPerCell = max(1u, (uint)_PuffsPerCell);
-                uint cellIndex    = instanceID / puffsPerCell;
-                uint puffSlot     = instanceID % puffsPerCell;
+                uint cellIndex    = _VisibleCells[instanceID];
+                uint puffSlot     = vertexID / 6u;
+                vertexID %= 6u;
 
                 float4 smoothed   = _SmoothedFields[cellIndex];
                 float  smoke      = smoothed.y;

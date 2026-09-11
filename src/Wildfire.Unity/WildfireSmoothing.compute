@@ -8,6 +8,9 @@
 StructuredBuffer<float4>   _VisualFields;       // fire sim output
 StructuredBuffer<uint>     _AtmosphericFields;  // packed: bits 0-2=steam 3-5=smoke 6-8=smokeContam
 RWStructuredBuffer<float4> _SmoothedFields;
+AppendStructuredBuffer<uint> _VisibleFlameCells;
+AppendStructuredBuffer<uint> _VisibleSmokeCells;
+AppendStructuredBuffer<uint> _VisibleSteamCells;
 
 float _FireUpSpeed;
 float _FireDownSpeed;
@@ -42,5 +45,11 @@ void SmoothFields(uint3 id : SV_DispatchThreadID)
     float4 rate     = current < target ? upRate : downRate;
     float4 alpha    = saturate(rate * _DeltaTime);
 
-    _SmoothedFields[i] = lerp(current, target, alpha);
+    float4 smoothed = lerp(current, target, alpha);
+    _SmoothedFields[i] = smoothed;
+    // Match vertex-stage visibility, including smoke's presentation gain. Fading
+    // cells remain in the draw list until their existing cutoff is reached.
+    if (smoothed.x >= 0.015) _VisibleFlameCells.Append(i);
+    if (saturate(smoothed.y * 1.35) >= 0.015) _VisibleSmokeCells.Append(i);
+    if (smoothed.w >= 0.015) _VisibleSteamCells.Append(i);
 }

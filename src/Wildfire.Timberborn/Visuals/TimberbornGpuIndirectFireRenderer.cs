@@ -27,12 +27,13 @@ public sealed class TimberbornGpuIndirectFireRendererOptions
 // Renders fire, smoke, and steam directly from the GPU simulation buffers via
 // Graphics.DrawProceduralIndirect — no CPU readback, no mesh rebuilds per frame.
 //
-// Flame:  5 tongue slots per cell, each a bent 4-faced pyramid (36 verts).  Additive blend.
-// Smoke:  SmokePuffsPerCell staggered billboard quads per cell drawn with alpha blend.
-// Steam:  SteamPuffsPerCell rising billboard quads per cell drawn with alpha blend.
+// Flame:  5 tongue slots per visible cell, each a bent 4-faced pyramid (36 verts). Additive blend.
+// Smoke:  SmokePuffsPerCell staggered billboard quads per visible cell, alpha blended.
+// Steam:  SteamPuffsPerCell rising billboard quads per visible cell, alpha blended.
 //
 // A smoothing compute pass runs each frame, lerping a _SmoothedFields buffer toward
-// the live sim values so intensities ramp up/down rather than popping.
+// the live sim values so intensities ramp up/down rather than popping. That pass
+// also appends visible cell indices for each effect and drives the indirect counts.
 //
 // Initialize() is called once after the simulator is created with a valid grid.
 // OnUpdate() is called every game frame to run the smoothing pass and issue draw calls.
@@ -75,6 +76,9 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 
     private ComputeBuffer? _cellPositionsBuffer;
     private ComputeBuffer? _smoothedFieldsBuffer;
+    private ComputeBuffer? _visibleFlameCells;
+    private ComputeBuffer? _visibleSmokeCells;
+    private ComputeBuffer? _visibleSteamCells;
     private ComputeBuffer? _flameArgsBuffer;
     private ComputeBuffer? _smokeArgsBuffer;
     private ComputeBuffer? _steamArgsBuffer;
@@ -186,7 +190,15 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 
         // Smooth visual intensities toward live sim values (ramp-up/ramp-down).
         int threadGroups = (_grid.CellCount + 63) / 64;
+        _visibleFlameCells!.SetCounterValue(0);
+        _visibleSmokeCells!.SetCounterValue(0);
+        _visibleSteamCells!.SetCounterValue(0);
         _smoothingShader.Dispatch(_smoothingKernel, threadGroups, 1, 1);
+        // GPU count writes only the instance-count word. Each instance is one visible
+        // cell; its vertices contain all tongue/puff slots. No CPU readback is needed.
+        ComputeBuffer.CopyCount(_visibleFlameCells, _flameArgsBuffer!, sizeof(uint));
+        ComputeBuffer.CopyCount(_visibleSmokeCells, _smokeArgsBuffer!, sizeof(uint));
+        ComputeBuffer.CopyCount(_visibleSteamCells, _steamArgsBuffer!, sizeof(uint));
 
         BindWind();
 
@@ -306,18 +318,20 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         // Starts at zero; the smoothing compute fills it each frame.
         _smoothedFieldsBuffer = new ComputeBuffer(_grid.CellCount, sizeof(float) * 4, ComputeBufferType.Structured);
         _smoothedFieldsBuffer.name = "wildfire.smoothed_fields";
+        _smoothedFieldsBuffer.SetData(new Vector4[_grid.CellCount]);
+        _visibleFlameCells = new ComputeBuffer(_grid.CellCount, sizeof(uint), ComputeBufferType.Append);
+        _visibleSmokeCells = new ComputeBuffer(_grid.CellCount, sizeof(uint), ComputeBufferType.Append);
+        _visibleSteamCells = new ComputeBuffer(_grid.CellCount, sizeof(uint), ComputeBufferType.Append);
     }
 
     private void BuildIndirectArgsBuffers()
     {
-        int cellCount = _grid.CellCount;
-
         // DrawProceduralIndirect non-indexed args: [vertexCount, instanceCount, startVertex, startInstance]
         _flameArgsBuffer = new ComputeBuffer(4, sizeof(uint), ComputeBufferType.IndirectArguments);
         _flameArgsBuffer.SetData(new uint[]
         {
-            (uint)VertsPerTongue,
-            (uint)(cellCount * MaxTonguesPerCell),
+            (uint)(VertsPerTongue * MaxTonguesPerCell),
+            0u,
             0u,
             0u,
         });
@@ -326,8 +340,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _smokeArgsBuffer = new ComputeBuffer(4, sizeof(uint), ComputeBufferType.IndirectArguments);
         _smokeArgsBuffer.SetData(new uint[]
         {
-            (uint)VertsPerCloud,
-            (uint)(cellCount * SmokePuffsPerCell),
+            (uint)(VertsPerCloud * SmokePuffsPerCell),
+            0u,
             0u,
             0u,
         });
@@ -336,8 +350,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _steamArgsBuffer = new ComputeBuffer(4, sizeof(uint), ComputeBufferType.IndirectArguments);
         _steamArgsBuffer.SetData(new uint[]
         {
-            (uint)VertsPerCloud,
-            (uint)(cellCount * SteamPuffsPerCell),
+            (uint)(VertsPerCloud * SteamPuffsPerCell),
+            0u,
             0u,
             0u,
         });
@@ -350,10 +364,12 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         Shader cloudShader = LoadShader("WildfireCloud");
 
         _flameMaterial = new Material(flameShader) { name = "wildfire_flame" };
+        _flameMaterial.SetBuffer("_VisibleCells", _visibleFlameCells!);
         _flameMaterial.SetBuffer("_SmoothedFields",     _smoothedFieldsBuffer!);
         _flameMaterial.SetBuffer("_CellWorldPositions", _cellPositionsBuffer!);
 
         _smokeMaterial = new Material(cloudShader) { name = "wildfire_smoke" };
+        _smokeMaterial.SetBuffer("_VisibleCells", _visibleSmokeCells!);
         _smokeMaterial.SetBuffer("_SmoothedFields",     _smoothedFieldsBuffer!);
         _smokeMaterial.SetBuffer("_CellWorldPositions", _cellPositionsBuffer!);
         _smokeMaterial.SetColor("_BaseColor",   new Color(0.34f, 0.35f, 0.34f));
@@ -365,6 +381,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _smokeMaterial.SetFloat("_PuffsPerCell",  (float)SmokePuffsPerCell);
 
         _steamMaterial = new Material(cloudShader) { name = "wildfire_steam" };
+        _steamMaterial.SetBuffer("_VisibleCells", _visibleSteamCells!);
         _steamMaterial.SetBuffer("_SmoothedFields",     _smoothedFieldsBuffer!);
         _steamMaterial.SetBuffer("_CellWorldPositions", _cellPositionsBuffer!);
         _steamMaterial.SetColor(
@@ -393,6 +410,9 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 
         _smoothingShader.SetBuffer(_smoothingKernel, "_VisualFields",   _simulator.VisualFieldsBuffer);
         _smoothingShader.SetBuffer(_smoothingKernel, "_SmoothedFields", _smoothedFieldsBuffer!);
+        _smoothingShader.SetBuffer(_smoothingKernel, "_VisibleFlameCells", _visibleFlameCells!);
+        _smoothingShader.SetBuffer(_smoothingKernel, "_VisibleSmokeCells", _visibleSmokeCells!);
+        _smoothingShader.SetBuffer(_smoothingKernel, "_VisibleSteamCells", _visibleSteamCells!);
         _smoothingShader.SetInt(   "_CellCount",   _grid.CellCount);
         _smoothingShader.SetFloat( "_FireUpSpeed",   FireUpSpeed);
         _smoothingShader.SetFloat( "_FireDownSpeed", FireDownSpeed);
@@ -460,6 +480,12 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     {
         _cellPositionsBuffer?.Dispose();
         _smoothedFieldsBuffer?.Dispose();
+        _visibleFlameCells?.Dispose();
+        _visibleSmokeCells?.Dispose();
+        _visibleSteamCells?.Dispose();
+        _visibleFlameCells = null;
+        _visibleSmokeCells = null;
+        _visibleSteamCells = null;
         _flameArgsBuffer?.Dispose();
         _smokeArgsBuffer?.Dispose();
         _steamArgsBuffer?.Dispose();

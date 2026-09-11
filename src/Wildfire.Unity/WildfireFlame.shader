@@ -5,7 +5,7 @@
 // so it leans and ripples rather than rocking rigidly like a traffic cone.
 // Masking noise in the fragment shader breaks up the silhouette into irregular tongues.
 //
-// instanceID = cellIndex * 5 + tongueSlot.
+// Each instance selects one GPU-compacted cell; vertexID encodes its five tongues.
 // Intensity read from _SmoothedFields.x (temporally smoothed, no popping).
 // Blend: SrcAlpha One (additive).
 // Requires #pragma target 4.5 for StructuredBuffer in vertex stage.
@@ -39,6 +39,7 @@ Shader "Wildfire/Flame"
             #include "UnityCG.cginc"
 
             StructuredBuffer<float4> _SmoothedFields;
+            StructuredBuffer<uint> _VisibleCells;
             StructuredBuffer<float3> _CellWorldPositions;
 
             float _MaxTongueHeight;
@@ -92,8 +93,9 @@ Shader "Wildfire/Flame"
             v2f vert(uint instanceID : SV_InstanceID, uint vertexID : SV_VertexID)
             {
                 v2f o;
-                uint cellIndex = instanceID / 5u;
-                uint slot      = instanceID % 5u;
+                uint cellIndex = _VisibleCells[instanceID];
+                uint slot      = vertexID / 36u;
+                vertexID %= 36u;
                 float fire = _SmoothedFields[cellIndex].x;
 
                 uint activeTongues = min(5u, max(1u, (uint)ceil(fire * 5.0)));
