@@ -15,7 +15,7 @@ namespace Wildfire.Timberborn.Qa;
 
 // One read-only development probe per loaded world. No simulator, bindings, inventory or
 // consequence history is published. Release-policy builds omit this probe entirely.
-public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton
+public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton, IUnloadableSingleton
 {
     private readonly TimberbornFireRuntime _runtime;
     private readonly MapSize _map;
@@ -24,6 +24,9 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton
     private readonly TimberbornOwnedStorageInventoryApi _inventory;
     private readonly ITimberbornFireLogSink _log;
     private readonly Action<TimberbornWorldDomain> _verifySession;
+    private readonly Func<TimberbornOwnedQaSession> _startSession;
+    private TimberbornOwnedQaSession? _qaSession;
+    internal static readonly string[] SessionCommands = { "qa-owned-start", "qa-owned-step", "qa-owned-status", "qa-owned-verify", "qa-owned-stop" };
     private bool _attempted;
 
     public TimberbornOwnedImportDiagnostics(TimberbornFireRuntime runtime, MapSize map,
@@ -37,7 +40,37 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton
             map, terrain, indices, columns, moisture, contamination, water, ticks), guard);
         _inventory = new(entities);
         _verifySession = domain => TimberbornOwnedSessionDiagnostics.Verify(domain.WorldGrid, _capture, guard, entities, entityService, _log);
+        _startSession = () => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log);
     }
+
+    internal TimberbornQaCommandResult ExecuteSession(string command)
+    {
+        if (_runtime.InitializationState != TimberbornRuntimeInitializationState.Ready ||
+            _ticks.IsStartingParallelTick || !_ticks.ParalleTicklIsFinished)
+            throw new InvalidOperationException("Native world is not settled for owned session QA.");
+        string detail;
+        if (command == "qa-owned-start")
+        {
+            if (_qaSession is not null) throw new InvalidOperationException("Stop the existing owned QA session before starting another.");
+            _qaSession = _startSession(); detail = _qaSession.Describe("started");
+        }
+        else if (command == "qa-owned-stop") { Unload(); detail = "owned_status=stopped"; }
+        else
+        {
+            var session = _qaSession ?? throw new InvalidOperationException("Start an owned QA session first.");
+            detail = command switch
+            {
+                "qa-owned-step" => session.Step(),
+                "qa-owned-status" => session.Describe(),
+                "qa-owned-verify" => session.VerifyRestore(),
+                _ => throw new ArgumentException("Unknown owned session QA command."),
+            };
+        }
+        _log.Info($"wildfire_owned_qa command={command} {detail}");
+        return TimberbornQaCommandResult.CreateSuccess(command, TimberbornQaCommandState.Placeholder, SessionCommands, detail);
+    }
+
+    public void Unload() { _qaSession?.Dispose(); _qaSession = null; }
 
     public void UpdateSingleton()
     {

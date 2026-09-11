@@ -10,6 +10,7 @@ public sealed class OwnedWorldAdvancementTests
 {
     private static readonly Guid A = new("00000000-0000-0000-0000-000000000001");
     private static readonly Guid B = new("00000000-0000-0000-0000-000000000002");
+    private static readonly Guid C = new("00000000-0000-0000-0000-000000000003");
     private static readonly FireGrid Grid = new(3, 1, 2);
 
     [Fact]
@@ -92,11 +93,89 @@ public sealed class OwnedWorldAdvancementTests
         Assert.NotNull(f.Step());
     }
 
+    [Fact]
+    public void BuildingBirthAndRemovalRevealTheOriginalSpentTreeWithoutRefillingIt()
+    {
+        using var f = new Fixture();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 5));
+        f.Step();
+        var original = f.Save();
+        f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 3)]);
+        Assert.Equal(2u, f.LifecycleStep()!.Value.Step.Tick);
+        var covered = f.Save();
+        Assert.Equal(3, covered.OwnedMaterial!.History!.Owners.Count);
+        Assert.Equal(5, PackedCell.Fuel((ushort)Assert.Single(covered.OwnedMaterial.CaptureSimulation().MaterialAuthority.Archives).PackedCell));
+        f.Native.Live.Remove(C); f.Current = Observe();
+        Assert.Equal(3u, f.LifecycleStep()!.Value.Step.Tick);
+        var revealed = f.Save();
+        Assert.Equal(5, PackedCell.Fuel(revealed.OwnedMaterial!.CaptureSimulation().Cells[3]));
+        Assert.Equal(original.Consequences.BurnDamageStates, revealed.Consequences.BurnDamageStates);
+        var retired = revealed.OwnedMaterial.History!.Owners.Single(owner => owner.EntityId == C);
+        Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, retired.Retention); Assert.Null(retired.Profile);
+        Assert.Equal(3, revealed.OwnedMaterial.History.NativeDefinitions!.Definitions.Count);
+        f.AssertCompleteRestore(revealed);
+    }
+
+    [Fact]
+    public void ReplacementRetiresOnlyTheAbsentIdentityAndKeepsItsArchiveAndWitness()
+    {
+        using var f = new Fixture();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 5)); f.Step();
+        f.Native.Live.Remove(A); f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(B, 4), Building(C, 3)]);
+        Assert.Throws<InvalidOperationException>(() => f.Save()); // Removal must settle before a witnessed save.
+        Assert.NotNull(f.LifecycleStep());
+        var saved = f.Save();
+        Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, saved.OwnedMaterial!.History!.Owners.Single(owner => owner.EntityId == A).Retention);
+        Assert.DoesNotContain(saved.Consequences.BurnDamageStates, state => state.TargetKey == new TimberbornBurnDamageTargetKey(TimberbornBurnDamageIdentity.ForEntity(A, NativeBurnTargetFamily.Tree)).StableId);
+        Assert.Equal(5, PackedCell.Fuel((ushort)Assert.Single(saved.OwnedMaterial.CaptureSimulation().MaterialAuthority.Archives).PackedCell));
+        f.AssertCompleteRestore(saved);
+        f.Native.Live.Add(A); f.Current = ObserveBodies([Tree(A, 5), Tree(B, 4), Building(C, 3)]);
+        Assert.Throws<NotSupportedException>(() => f.LifecycleStep());
+        Assert.False(f.Guard.IsIndeterminate);
+    }
+
+    [Theory]
+    [InlineData(TimberbornOwnedBodyPresence.Deleted)]
+    [InlineData(TimberbornOwnedBodyPresence.Uninitialized)]
+    [InlineData(TimberbornOwnedBodyPresence.InvalidNativeReference)]
+    public void PartialNativeRemovalCannotRetireBodyAccounting(TimberbornOwnedBodyPresence presence)
+    {
+        using var f = new Fixture();
+        var registry = f.Session.Registry;
+        Assert.Throws<NotSupportedException>(() => f.Session.AdvanceNativeWorld((_, ids) => new(f.Current,
+            ids.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, id == A ? presence : TimberbornOwnedBodyPresence.Live)))));
+        Assert.Same(registry, f.Session.Registry); Assert.Equal(2, f.Session.Damage.States.Count);
+        Assert.Equal(0, f.Session.Simulator.Simulations); Assert.False(f.Guard.IsIndeterminate);
+    }
+
+    [Fact]
+    public void NewUnreadyMaterialRejectsWithoutPublishingFreshAccounting()
+    {
+        using var f = new Fixture(); f.Native.Live.Add(C);
+        var registry = f.Session.Registry;
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Tree(C, 5, enabled: false)]);
+        Assert.Throws<NotSupportedException>(() => f.LifecycleStep());
+        Assert.Same(registry, f.Session.Registry); Assert.Equal(2, f.Session.Damage.States.Count);
+        Assert.Equal(0, f.Session.Simulator.Simulations); Assert.False(f.Guard.IsIndeterminate);
+    }
+
     private static TimberbornOwnedRestoreObservation Observe(bool move = false, string? mutation = null)
     {
         TimberbornInitialMaterialBody Body(Guid id, int cell) => new(id, "Pine", TimberbornInitialBodyShape.Tree,
             [new(new(0, 0, 0), cell)], [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "Log", 2, "Log", mutation == "definition" ? 3 : 2, false, true)], [], null);
         var bodies = mutation == "membership" ? new[] { Body(A, 3) } : new[] { Body(A, move ? 5 : 3), Body(B, 4) };
+        return ObserveBodies(bodies);
+    }
+
+    private static TimberbornInitialMaterialBody Tree(Guid id, int cell, bool enabled = true) => new(id, "Pine", TimberbornInitialBodyShape.Tree,
+        [new(new(0, 0, 0), cell)], [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "Log", enabled ? 2 : 0, "Log", 2, false, enabled)], [], null);
+    private static TimberbornInitialMaterialBody Building(Guid id, int cell) => new(id, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile,
+        [new(new(0, 0, 0), cell)], [], [], [new("Log", 3)]);
+
+    private static TimberbornOwnedRestoreObservation ObserveBodies(TimberbornInitialMaterialBody[] bodies)
+    {
         var world = new TimberbornInitialWorldCapture(Grid, bodies, [], [],
             TimberbornInitialEnvironmentCapture.ForOwnedDomain(new(Grid, new(3, 1, 1)), [0, 1, 2],
                 [new(3, 0, 0, false, false), new(4, 0, 0, false, false), new(5, 0, 0, false, false)], []),
@@ -112,11 +191,25 @@ public sealed class OwnedWorldAdvancementTests
         internal Action? AfterCapture;
         internal TimberbornOwnedNativeEffects Effects => new(Native, Native, Native, Native, Native);
         internal readonly TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture> Session;
-        internal Fixture() => Session = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareInitial(Grid,
-            _ => Current.CurrentWorld, capture => TimberbornNativeInitialAccounting.Compose(capture, FireSimParameters.Default, 0),
-            snapshot => new(snapshot), Effects, Guard);
+        internal Fixture()
+        {
+            Native.Live.Clear(); Native.Live.UnionWith([A, B]);
+            Session = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareInitial(Grid,
+                _ => Current.CurrentWorld, capture => TimberbornNativeInitialAccounting.Compose(capture, FireSimParameters.Default, 0),
+                snapshot => new(snapshot), Effects, Guard);
+        }
         internal TimberbornOwnedStepDelivery? Step() => Session.AdvanceRetainedWorld((_, _) =>
         { var observed = Current; AfterCapture?.Invoke(); return observed; });
+        internal TimberbornOwnedStepDelivery? LifecycleStep() => Session.AdvanceNativeWorld((_, ids) =>
+            new(Current, ids.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, Native.ObservePresence(id)))));
+        internal void AssertCompleteRestore(TimberbornWildfirePersistenceSnapshot saved)
+        {
+            using var restored = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareCompleteRestore(saved,
+                snapshot => new(snapshot), (_, _) => Current, Effects, Guard);
+            var empty = TimberbornWildfirePersistenceSnapshot.Empty;
+            Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(saved),
+                TimberbornWildfirePersistenceCodec.Encode(restored.Capture(empty.AshField, empty.BeaverBehavior)));
+        }
         internal TimberbornWildfirePersistenceSnapshot Save()
         {
             var empty = TimberbornWildfirePersistenceSnapshot.Empty;

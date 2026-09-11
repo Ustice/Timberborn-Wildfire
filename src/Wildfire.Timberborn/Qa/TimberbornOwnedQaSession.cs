@@ -1,0 +1,100 @@
+#if WILDFIRE_DEVELOPMENT_QA
+using System.Security.Cryptography;
+using System.Text;
+using Timberborn.EntitySystem;
+using UnityEngine;
+using Wildfire.Core;
+using Wildfire.Timberborn.Resources;
+
+namespace Wildfire.Timberborn.Qa;
+
+/// <summary>Explicit development-only owned session for copied-world lifecycle verification.</summary>
+internal sealed class TimberbornOwnedQaSession : IDisposable
+{
+    private readonly TimberbornInitialWorldProjectionProvider _capture;
+    private readonly NativeResourceCoordinator _guard;
+    private readonly TimberbornOwnedNativeEffects _effects;
+    private readonly ITimberbornFireLogSink _log;
+    private readonly TimberbornComputeShaderLoader _loader;
+    private readonly List<ComputeShader> _shaders = new();
+    private TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? _session;
+
+    internal TimberbornOwnedQaSession(FireGrid grid, TimberbornInitialWorldProjectionProvider capture,
+        NativeResourceCoordinator guard, EntityRegistry entities, EntityService entityService, ITimberbornFireLogSink log)
+    {
+        _capture = capture; _guard = guard; _log = log; _loader = new(log);
+        _effects = new(new TimberbornOwnedBodyLiveness(entities), TimberbornTextureTreeBurnConsequenceApi.CreateOwned(entities, log),
+            new TimberbornTextureCropBurnConsequenceApi(entities, entityService, log), new TimberbornOwnedStorageInventoryApi(entities), new RejectHazards());
+        try
+        {
+            _session = TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareInitial(grid, capture.CaptureDuringScope,
+                world => TimberbornNativeInitialAccounting.Compose(world, FireSimParameters.Default, 0), Create, _effects, guard);
+        }
+        catch { Dispose(); throw; }
+    }
+
+    internal string Step()
+    {
+        var step = RequireSession().AdvanceNativeWorld(_capture.CaptureForLifecycleDuringScope);
+        return step is null ? "owned_status=deferred" : Describe($"stepped deltas={step.Value.Step.Deltas.Count} damage_targets={step.Value.Consequences.Damage.DamageAppliedTargetCount}");
+    }
+
+    internal string VerifyRestore()
+    {
+        var expected = Snapshot();
+        var encoded = TimberbornWildfirePersistenceCodec.Encode(expected);
+        int firstTemporary = _shaders.Count;
+        try
+        {
+            using var restored = TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareCompleteRestore(
+                TimberbornWildfirePersistenceCodec.Decode(encoded), Create, _capture.CaptureForRestoreDuringScope, _effects, _guard);
+            var actual = TimberbornWildfirePersistenceCodec.Encode(restored.Capture(expected.AshField, expected.BeaverBehavior));
+            if (!string.Equals(encoded, actual, StringComparison.Ordinal)) throw new InvalidOperationException("Owned lifecycle restore changed complete saved authority.");
+            return Describe("restored_exact");
+        }
+        finally
+        {
+            foreach (var shader in _shaders.Skip(firstTemporary)) UnityEngine.Object.Destroy(shader);
+            _shaders.RemoveRange(firstTemporary, _shaders.Count - firstTemporary);
+        }
+    }
+
+    internal string Describe(string status = "ready")
+    {
+        var snapshot = Snapshot();
+        var owned = snapshot.OwnedMaterial!; var simulation = owned.CaptureSimulation();
+        var encoded = TimberbornWildfirePersistenceCodec.Encode(snapshot);
+        using var sha = SHA256.Create();
+        var hash = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(encoded))).Replace("-", "").ToLowerInvariant();
+        return $"owned_status={status} tick={simulation.Tick} owners={owned.History!.Owners.Count} " +
+            $"retired={owned.History.Owners.Count(owner => owner.Retention == OwnedBodyRetention.RetiredNativeOwner)} " +
+            $"archives={simulation.MaterialAuthority.Archives.Length} known_slots={simulation.MaterialAuthority.KnownSlots.Length} " +
+            $"damage={snapshot.Consequences.BurnDamageStates.Sum(entry => entry.DamageTaken)} sha256={hash} gameplay_published=false";
+    }
+
+    private TimberbornWildfirePersistenceSnapshot Snapshot()
+    {
+        var empty = TimberbornWildfirePersistenceSnapshot.Empty;
+        return RequireSession().Capture(empty.AshField, empty.BeaverBehavior);
+    }
+    private TimberbornOwnedWorldSession<TimberbornComputeFireSimulator> RequireSession() =>
+        _session ?? throw new InvalidOperationException("No development owned session is active.");
+    private TimberbornComputeFireSimulator Create(FireSimSnapshot snapshot)
+    {
+        var shader = UnityEngine.Object.Instantiate(_loader.Load()); _shaders.Add(shader);
+        return TimberbornComputeFireSimulator.CreateFromSnapshot(snapshot, shader, _log);
+    }
+    public void Dispose()
+    {
+        _session?.Dispose(); _session = null;
+        foreach (var shader in _shaders) UnityEngine.Object.Destroy(shader);
+        _shaders.Clear(); _loader.Dispose();
+    }
+    private sealed class RejectHazards : ITimberbornStoredGoodHazardConsequenceSink
+    {
+        public TimberbornStoredGoodHazardConsequenceResult ApplyHazards(TimberbornStoredGoodBurnTarget target,
+            TimberbornStoredGoodBurnConsequence consequence, IReadOnlyList<TimberbornStoredGoodHazardStack> hazardStacks) =>
+            throw new InvalidOperationException("Owned lifecycle QA has no hazardous-stock delivery binding.");
+    }
+}
+#endif

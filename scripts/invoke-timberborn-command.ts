@@ -29,6 +29,11 @@ const knownCommands = [
   "qa-save-copy",
   "qa-save-status",
   "qa-game-speed",
+  "qa-owned-start",
+  "qa-owned-step",
+  "qa-owned-status",
+  "qa-owned-verify",
+  "qa-owned-stop",
   "qa-borrowed-duty-cancel",
   "qa-borrowed-duty-status",
   "qa-building-burnout-stimulus",
@@ -62,6 +67,11 @@ Commands:
   qa-save-status <request-guid>
                             Read the result of that exact save request.
   qa-game-speed <0|1>       Pause or resume the native game through the QA service.
+  qa-owned-start           Start an isolated owned session in a copied world (development build only).
+  qa-owned-step            Reconcile native membership and advance that owned session once.
+  qa-owned-status          Read its material identities and complete snapshot digest.
+  qa-owned-verify          Require exact complete restore against the current native world.
+  qa-owned-stop            Dispose the isolated owned session.
   qa-ash-cell <cell-index>  Read-only simulator transport/read-model ash state for one cell.
   qa-ash-water-stimulus <clean|tainted>
                             Queue simulator-owned ash plus water contact on one imported burnable field target.

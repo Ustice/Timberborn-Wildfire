@@ -18,6 +18,9 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
     private readonly TimberbornQaSession _session;
     private readonly string _inboxPath;
     private readonly string _outboxPath;
+#if WILDFIRE_DEVELOPMENT_QA
+    private readonly TimberbornOwnedImportDiagnostics _owned;
+#endif
 
     public TimberbornQaCommandFileBridge(
         TimberbornFireRuntime fireRuntime,
@@ -26,7 +29,11 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
         ISoilMoistureService soilMoistureService,
         MapIndexService mapIndexService,
         ITimberbornQaBorrowedDuty borrowedDuty,
-        TimberbornQaSession session)
+        TimberbornQaSession session
+#if WILDFIRE_DEVELOPMENT_QA
+        , TimberbornOwnedImportDiagnostics owned
+#endif
+        )
     {
         if (fireRuntime is null)
         {
@@ -34,6 +41,9 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
         }
 
         _session = session;
+#if WILDFIRE_DEVELOPMENT_QA
+        _owned = owned;
+#endif
         string qaDirectory = Path.Combine(Application.persistentDataPath, QaDirectoryName);
         _inboxPath = Path.Combine(qaDirectory, InboxFileName);
         _outboxPath = Path.Combine(qaDirectory, OutboxFileName);
@@ -83,7 +93,17 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
         {
             string commandText = File.ReadAllText(_inboxPath).Trim();
             File.Delete(_inboxPath);
-            TimberbornQaCommandResult result = _commandBridge.Execute(commandText);
+            TimberbornQaCommandResult result;
+#if WILDFIRE_DEVELOPMENT_QA
+            if (TimberbornOwnedImportDiagnostics.SessionCommands.Contains(commandText, StringComparer.Ordinal))
+            {
+                if (!TimberbornQaCommandPolicy.CanExecute(_commandBridge.Access, commandText))
+                    throw new InvalidOperationException("qa_mutations_disabled");
+                result = _owned.ExecuteSession(commandText);
+            }
+            else
+#endif
+                result = _commandBridge.Execute(commandText);
             WriteOutbox(result);
         }
         catch (Exception exception)

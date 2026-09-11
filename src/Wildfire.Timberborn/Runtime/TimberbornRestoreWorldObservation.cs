@@ -10,6 +10,20 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     internal TimberbornOwnedRestoreObservation CaptureForRestoreDuringScope(FireGrid grid, IReadOnlyList<Guid> requiredRetainedIds)
     {
         var world = CaptureDuringScope(grid);
+        return ObserveRetained(world, requiredRetainedIds);
+    }
+
+    internal TimberbornOwnedLifecycleObservation CaptureForLifecycleDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
+    {
+        var world = CaptureDuringScope(grid);
+        var current = ObserveRetained(world, world.Bodies.Select(body => body.EntityId).ToArray());
+        var liveness = new TimberbornOwnedBodyLiveness(_entities);
+        return new(current, historicalIds.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, liveness.ObservePresence(id))));
+    }
+
+    private TimberbornOwnedRestoreObservation ObserveRetained(TimberbornInitialWorldCapture world, IReadOnlyList<Guid> requiredRetainedIds)
+    {
+        var grid = world.Grid;
         var retained = CaptureRetainedBodies(grid, requiredRetainedIds);
         var states = retained.Select(body =>
         {

@@ -9,17 +9,23 @@ public sealed partial class TimberbornOwnedDeltaConsumer
     public TimberbornOwnedConsequenceSnapshot CaptureHistory() => _guard.CaptureAtRest(CopyHistoryDuringCapture);
 
     // Called only under this consumer's same runtime guard, including complete world capture.
-    internal TimberbornOwnedConsequenceSnapshot CopyHistoryDuringCapture()
+    internal TimberbornOwnedConsequenceSnapshot CopyHistoryDuringCapture() => CopyHistory(requireNativePresence: true);
+
+    // Candidate input for explicit lifecycle planning only. It cannot be published or saved until
+    // settled native membership is revalidated and every absent retained owner is retired.
+    internal TimberbornOwnedConsequenceSnapshot CopyHistoryForLifecycleDuringCapture() => CopyHistory(requireNativePresence: false);
+
+    private TimberbornOwnedConsequenceSnapshot CopyHistory(bool requireNativePresence)
     {
         if (_consuming) throw new InvalidOperationException("Cannot capture consequence history during delivery.");
         _consuming = true;
         try
         {
             var owners = _origins.Capture(_damage);
-            if (owners.Any(owner => owner.Retention == OwnedBodyRetention.RetiredNativeOwner &&
+            if (requireNativePresence && owners.Any(owner => owner.Retention == OwnedBodyRetention.RetiredNativeOwner &&
                 _bodies.ObservePresence(owner.EntityId) != TimberbornOwnedBodyPresence.Absent))
                 throw new InvalidOperationException("A native registry entry remains for a retired owner; it cannot be saved as a tombstone.");
-            if (_nativeDefinitions is not null && owners.Any(owner => owner.Retention == OwnedBodyRetention.RetainedBody &&
+            if (requireNativePresence && _nativeDefinitions is not null && owners.Any(owner => owner.Retention == OwnedBodyRetention.RetainedBody &&
                 _bodies.ObservePresence(owner.EntityId) != TimberbornOwnedBodyPresence.Live))
                 throw new InvalidOperationException("Cannot capture a witnessed retained body whose native entity is missing; removal must settle first.");
             var natural = owners.Where(owner => owner.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)

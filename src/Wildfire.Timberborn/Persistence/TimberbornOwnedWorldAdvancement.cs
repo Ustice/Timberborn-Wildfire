@@ -9,15 +9,27 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     internal TimberbornOwnedStepDelivery? AdvanceRetainedWorld(
         Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedRestoreObservation> captureDuringScope)
     {
-        RequireUsable();
         if (captureDuringScope is null) throw new ArgumentNullException(nameof(captureDuringScope));
+        return Advance(() => PrepareRetainedWorld(captureDuringScope));
+    }
+
+    internal TimberbornOwnedStepDelivery? AdvanceNativeWorld(
+        Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleObservation> captureDuringScope)
+    {
+        if (captureDuringScope is null) throw new ArgumentNullException(nameof(captureDuringScope));
+        return Advance(() => PrepareNativeLifecycle(captureDuringScope));
+    }
+
+    private TimberbornOwnedStepDelivery? Advance(Func<PreparedRetainedWorld> prepare)
+    {
+        RequireUsable();
         if (DesiredWorldCapability != TimberbornDesiredWorldCapability.CompleteStaged ||
             Simulator is not IFireSimMaterialHandoffSimulator handoff)
             throw new NotSupportedException("Advancement requires complete desired-world and material-handoff capabilities.");
         _advancing = true;
         try
         {
-            var prepared = _guard.CaptureAtRest(() => PrepareRetainedWorld(captureDuringScope));
+            var prepared = _guard.CaptureAtRest(prepare);
             // This publication is synchronous and invokes no native callback. GPU state remains its
             // existing authority until the admitted handoff, including when the queue defers it.
             Registry = prepared.Registry; Damage = prepared.Damage; Consumer = prepared.Consumer;
