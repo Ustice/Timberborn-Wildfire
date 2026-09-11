@@ -1,0 +1,34 @@
+using Wildfire.Core;
+
+namespace Wildfire.Timberborn.Mapping;
+
+/// <summary>One-time body capacity policy for a new owned world, never a restore or stock refresh policy.</summary>
+internal static class TimberbornNativeInitialAccounting
+{
+    internal static TimberbornInitialOwnedPlan Compose(TimberbornInitialWorldCapture capture,
+        FireSimParameters parameters, uint seed) => new(capture.Bodies.Select(Select), parameters, seed);
+
+    internal static TimberbornInitialBodySelection Select(TimberbornInitialMaterialBody body)
+    {
+        bool passive = body.Family == NativeBurnTargetFamily.Passive;
+        bool catalog = !passive && (body.PhysicalBodyKind == TimberbornBurnDamageTargetKind.Structure || !body.BodyProfile.Known);
+        var primary = catalog || passive ? null : PrimaryYield(body);
+        return new(body.EntityId, catalog ? TimberbornInitialAccountingBasis.CatalogBodyProfile : TimberbornInitialAccountingBasis.NativeResourceAmounts,
+            body.Yields.Select(yield => new TimberbornInitialYieldSelection(yield.ComponentName, yield.Role,
+                ReferenceEquals(yield, primary) ? TimberbornInitialYieldUse.Declared : TimberbornInitialYieldUse.Excluded)),
+            body.Inventories.Select(inventory => new TimberbornInitialInventorySelection(inventory.Declaration,
+                TimberbornInitialInventoryUse.Excluded)));
+    }
+
+    private static TimberbornNamedYieldMaterial PrimaryYield(TimberbornInitialMaterialBody body)
+    {
+        // Capacity describes the body once. Seasonal fruit/resin and stored harvest are not more wood.
+        // A declared native yield is an explicit capacity choice, not a replacement for actual stock.
+        var cuttable = body.Yields.Where(yield => yield.Role == TimberbornCapturedYieldRole.Cuttable).ToArray();
+        var candidates = body.Shape == TimberbornInitialBodyShape.Tree || cuttable.Length != 0 ? cuttable :
+            body.Yields.Where(yield => yield.Role == TimberbornCapturedYieldRole.Gatherable).ToArray();
+        if (candidates.Length != 1 || candidates[0].DeclaredAmount <= 0)
+            throw new NotSupportedException($"Native body {body.SpecId} requires one positive primary yield for initial capacity.");
+        return candidates[0];
+    }
+}

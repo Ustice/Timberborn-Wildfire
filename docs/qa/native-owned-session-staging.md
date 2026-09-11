@@ -1,0 +1,21 @@
+# Native owned session staging
+
+The development-only probe constructs an unpublished owned session from a complete native colony capture, reads its actual GPU buffers, serializes the complete owned snapshot, constructs a second GPU backend through complete restore, and requires byte-identical re-encoding. Each backend owns a cloned ComputeShader so its buffer bindings cannot replace those of the running legacy simulator. Both sessions and shader clones are disposed after verification. Neither session steps or publishes into gameplay; the hazard sink rejects any accidental delivery.
+
+Initial native accounting explicitly chooses catalog capacity for constructed bodies and zero catalog capacity for unknown material. Known natural bodies use one positive declared primary yield as their one-time body capacity: Cuttable for trees, and Cuttable or otherwise Gatherable for other plants. Auxiliary seasonal yields and every inventory role are excluded from body capacity. Material projection still represents known physical stock separately. This declared-capacity choice does not replace actual native yield or authorize later reconstruction of spent fuel.
+
+## Native failure and fix
+
+The first real GPU session constructed successfully, but complete restore rejected living `BlueberryBush(Clone)` owner `00685db2-2596-477d-af63-01809fc3809d` with disabled Gatherable yield. The native save showed growth progress `0.584767342` and zero currently exposed Berries. The physical plant was still present. Existing restoration treated unavailable harvest on a living plant as unsupported terminal material.
+
+Complete restore now accepts known living crops and vegetation with classified named yields while retaining exact saved GPU and body-accounting authority. It does not infer actual harvest from the declared yield. Disabled-yield plants remain ineligible for fresh material activation; dead plants still require their separate lifecycle route. Supplied-world regressions cover active/archived history with zero or three archived fuel bands, complete codec equivalence, unchanged capacity, no native effects and rejected dead-state admission.
+
+## Verification on September 11
+
+All **1,968 native-assembly tests** pass and all **45 deployed artifacts** match. Timberborn launched normally without arguments. `QA-Owned-StagingFixed` was a byte-identical copy of the same tick-six fixture used to reproduce the failure.
+
+The native probe completed for **165,000 cells and 953 owners**, using two real GPU backends and complete native rereads. The **4,512,697-byte** encoded snapshot was identical after restore, with SHA-256 `9037d984e51bc09e549c94b1c3b23c1d9adb6966add4cf8e19499df4b3a41b3a`. This colony also contains 189 dead Pines, 114 dead Oaks and 87 dead Birches; their retained tree material passed the complete observation route.
+
+The running legacy game then saved `QA-Owned-StagingFixedCaptured` at tick eight with 835 legacy targets and zero burning cells. Native entity membership and every inventory matched the source fixture. Evidence is in ignored `qa-evidence/owned-native-staging-2026-09-11/`, including the initial failure, native source inspection, exact final log, tests, deploy and parity.
+
+This proves native/GPU construction and complete in-memory codec restore. It is not yet an owned gameplay step, native owned save-file activation, live owner birth/retirement proof, or structural repair integration.

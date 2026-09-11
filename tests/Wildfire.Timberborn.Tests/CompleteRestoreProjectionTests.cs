@@ -139,7 +139,6 @@ public sealed class CompleteRestoreProjectionTests
     [InlineData("membership")]
     [InlineData("excluded")]
     [InlineData("state")]
-    [InlineData("disabled")]
     [InlineData("new-role")]
     public void UnsupportedCurrentStateCannotBecomeSuspensionFreshMaterialOrNewOwner(string mutation)
     {
@@ -148,6 +147,33 @@ public sealed class CompleteRestoreProjectionTests
         Assert.Throws<NotSupportedException>(() => f.Restore());
         Assert.Null(f.Backend);
         f.Guard.ThrowIfSaveUnsafe();
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 3)]
+    [InlineData(true, 0)]
+    [InlineData(true, 3)]
+    public void LivingPlantWithDisabledHarvestRestoresSavedAuthorityWithoutFreshFuel(bool bush, int archivedFuel)
+    {
+        var f = new Fixture(bush: bush);
+        f.Current = f.Observe("disabled");
+        var material = f.Saved.OwnedMaterial!;
+        var simulation = material.CaptureSimulation();
+        var archive = Assert.Single(simulation.MaterialAuthority.Archives);
+        simulation = simulation with { MaterialAuthority = simulation.MaterialAuthority with
+            { Archives = [archive with { PackedCell = (uint)archivedFuel }] } };
+        f.Saved = f.Saved with { OwnedMaterial = new(simulation, material.Bindings, material.History) };
+        var expected = TimberbornWildfirePersistenceCodec.Encode(f.Saved);
+        Assert.Empty(f.Current.CaptureFreshEligibleOwners(f.Current.RetainedBodies.Select(body => body.EntityId).ToArray()));
+        using var restored = f.Restore();
+        var empty = TimberbornWildfirePersistenceSnapshot.Empty;
+        Assert.Equal(expected, TimberbornWildfirePersistenceCodec.Encode(restored.Capture(empty.AshField, empty.BeaverBehavior)));
+        Assert.All(f.Current.RetainedBodies, body => Assert.Equal(0, body.Yields[0].ActualAmount));
+        Assert.All(restored.Damage.States.Values, state => Assert.Equal(15, state.DamageCapacity));
+        Assert.Empty(f.Native.CropCalls); Assert.Empty(f.Native.InventoryCalls);
+        f.Current = f.Observe("state");
+        Assert.Throws<NotSupportedException>(() => f.Restore());
     }
 
     [Fact]
@@ -246,10 +272,12 @@ public sealed class CompleteRestoreProjectionTests
         internal Action? AfterCreate, DuringCapture;
         private readonly bool _withDisabledStock;
         private readonly bool _tree;
-        internal Fixture(bool withDisabledStock = false, bool tree = false)
+        private readonly bool _bush;
+        internal Fixture(bool withDisabledStock = false, bool tree = false, bool bush = false)
         {
             _withDisabledStock = withDisabledStock;
             _tree = tree;
+            _bush = bush;
             var original = Observe(actual: 5);
             var compiled = TimberbornInitialBodyCompiler.Compile(original.CurrentWorld, original.RetainedBodies.Select(body =>
                 new TimberbornInitialBodySelection(body.EntityId, TimberbornInitialAccountingBasis.NativeResourceAmounts,
@@ -274,12 +302,13 @@ public sealed class CompleteRestoreProjectionTests
         }
         internal TimberbornOwnedRestoreObservation Observe(string? mutation = null, int actual = 3)
         {
-            TimberbornInitialMaterialBody Body(Guid id) => new(id, _tree ? "Pine" : "Carrot", _tree ? TimberbornInitialBodyShape.Tree : TimberbornInitialBodyShape.Crop,
+            TimberbornInitialMaterialBody Body(Guid id) => new(id, _tree ? "Pine" : _bush ? "BlueberryBush" : "Carrot",
+                _tree ? TimberbornInitialBodyShape.Tree : _bush ? TimberbornInitialBodyShape.Vegetation : TimberbornInitialBodyShape.Crop,
                 [new(new(0, 0, 0), mutation == "placement" && id == B ? 1 : 0)],
                 [new(_tree ? TimberbornCapturedYieldRole.Cuttable : TimberbornCapturedYieldRole.Gatherable,
-                    _tree ? "Cuttable" : "Gatherable", _tree ? "Log" : "Carrot",
-                    _tree && mutation == "disabled" ? 0 : mutation == "quantity" ? 2 : actual,
-                    _tree ? "Log" : "Carrot", 5, false, mutation != "disabled")],
+                    _tree ? "Cuttable" : "Gatherable", _tree ? "Log" : _bush ? "Berries" : "Carrot",
+                    mutation == "disabled" ? 0 : mutation == "quantity" ? 2 : actual,
+                    _tree ? "Log" : _bush ? "Berries" : "Carrot", 5, false, mutation != "disabled")],
                 _withDisabledStock ? [new(new(TimberbornNativeInventoryRole.GoodStack, "HarvestStack"), false, [new("Carrot", 2)])] : [], null);
             var bodies = new[] { Body(A), Body(B) };
             var states = bodies.Select(body => new TimberbornRetainedBodyObservation(body.EntityId, null, mutation is "state" or "tree-evidence", _tree && mutation != "tree-evidence",

@@ -23,10 +23,11 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton
     private readonly TimberbornInitialWorldProjectionProvider _capture;
     private readonly TimberbornOwnedStorageInventoryApi _inventory;
     private readonly ITimberbornFireLogSink _log;
+    private readonly Action<TimberbornWorldDomain> _verifySession;
     private bool _attempted;
 
     public TimberbornOwnedImportDiagnostics(TimberbornFireRuntime runtime, MapSize map,
-        EntityRegistry entities, ITerrainService terrain, MapIndexService indices,
+        EntityRegistry entities, EntityService entityService, ITerrainService terrain, MapIndexService indices,
         IThreadSafeColumnTerrainMap columns, ISoilMoistureService moisture,
         ISoilContaminationService contamination, IThreadSafeWaterMap water,
         ITickableSingletonService ticks, NativeResourceCoordinator guard)
@@ -35,6 +36,7 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton
         _capture = new(entities, TimberbornInitialEnvironmentCaptureProvider.ForOwnedWorld(
             map, terrain, indices, columns, moisture, contamination, water, ticks), guard);
         _inventory = new(entities);
+        _verifySession = domain => TimberbornOwnedSessionDiagnostics.Verify(domain.WorldGrid, _capture, guard, entities, entityService, _log);
     }
 
     public void UpdateSingleton()
@@ -76,6 +78,7 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton
                 _log.Info($"wildfire_owned_import_gap count={group.Count()} " +
                     $"reason={TimberbornQaCommandBridge.FormatToken(group.Key)} " +
                     $"specs={TimberbornQaCommandBridge.FormatToken(string.Join("|", group.Select(item => item.Spec).Distinct().OrderBy(name => name)))}");
+            if (failures.Count == 0) _verifySession(domain);
         }
         catch (Exception error)
         {

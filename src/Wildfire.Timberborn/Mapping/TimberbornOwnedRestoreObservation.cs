@@ -88,11 +88,17 @@ internal sealed class TimberbornOwnedRestoreObservation
                 if (state.IsDead == true) throw new NotSupportedException("Terminal passive body needs explicit native lifecycle admission.");
                 continue; // Disabled inert yields do not hide a burnable quantity or authorize a native effect.
             }
+            if (body.Shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation &&
+                state.IsDead == false && body.BodyProfile.Known &&
+                body.Yields.All(yield => yield.Role != TimberbornCapturedYieldRole.Unclassified))
+                continue; // A living physical plant survives unavailable harvest. Preserve saved material; never reconstruct its quantity.
             // Disabled inventories still contain physical Stock; logistics eligibility belongs to
             // the mutation sink. Disabled Yielder publicly reports zero and needs separate evidence.
             if ((state.IsDead == true || body.Yields.Any(yield => !yield.YieldEnabled)) &&
                 (body.Shape != TimberbornInitialBodyShape.Tree || !state.SupportsRetainedTreeMaterial))
-                throw new NotSupportedException("Terminal or disabled native yield lacks verified retained-tree material evidence.");
+                throw new NotSupportedException($"Native body {body.SpecId} ({body.EntityId}) has dead={state.IsDead} " +
+                    $"disabled_yields={string.Join(",", body.Yields.Where(yield => !yield.YieldEnabled).Select(yield => yield.ComponentName))} " +
+                    $"without supported retained material evidence (tree={state.SupportsRetainedTreeMaterial}).");
         }
     }
 
