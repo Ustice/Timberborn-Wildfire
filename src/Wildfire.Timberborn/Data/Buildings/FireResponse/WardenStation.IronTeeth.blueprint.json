@@ -3,9 +3,18 @@
     "TemplateName": "Wildfire.WardenStation.IronTeeth"
   },
   "BuildingSpec": {
-    "BuildingCost": [],
+    "BuildingCost": [
+      {
+        "Id": "Log",
+        "Amount": 20
+      },
+      {
+        "Id": "Plank",
+        "Amount": 10
+      }
+    ],
     "ScienceCost": 0,
-    "PlaceFinished": true
+    "PlaceFinished": false
   },
   "BuildingModelSpec": {
     "FinishedModelName": "#Finished",
@@ -179,7 +188,7 @@
         "Z": 0.0
       }
     },
-    "DevModeTool": true
+    "DevModeTool": false
   },
   "LabeledEntitySpec": {
     "DisplayNameLocKey": "Wildfire.WardenStation.Name",
