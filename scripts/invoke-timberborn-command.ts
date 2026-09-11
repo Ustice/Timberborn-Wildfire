@@ -40,6 +40,8 @@ const knownCommands = [
   "qa-owned-rebuild",
   "qa-owned-checkpoint",
   "qa-owned-resume",
+  "qa-native-water-cell",
+  "qa-native-water-taint",
   "qa-borrowed-duty-cancel",
   "qa-borrowed-duty-status",
   "qa-building-burnout-stimulus",
@@ -80,6 +82,8 @@ Commands:
   qa-owned-stop            Dispose the isolated session and explicitly discard its QA checkpoint.
   qa-owned-checkpoint      Include validated owned state in subsequent native QA saves.
   qa-owned-resume          Restore that state from the loaded native save; never initialize fresh.
+  qa-native-water-cell INDEX  Read the authoritative native water column (development only).
+  qa-native-water-taint INDEX Convert 0.02 native clean volume to contamination without changing volume (development only).
   qa-owned-cell <index>    Read actual owned GPU material and identity at one cell.
   qa-owned-ignite <index>  Queue ignition in the isolated owned session.
   qa-owned-dry <index>     Prepare one dry owned GPU cell for a controlled fixture.

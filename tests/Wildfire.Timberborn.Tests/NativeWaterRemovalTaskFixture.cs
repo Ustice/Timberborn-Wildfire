@@ -60,6 +60,11 @@ internal sealed class NativeWaterRemovalTaskFixture : IDisposable
         var service = New("Timberborn.WaterSystem.WaterService", null, Shore.Changes, null, null);
         Call(service, dirty ? "RemoveContaminatedWater" : "RemoveCleanWater", New("UnityEngine.Vector3Int", 4, 5, z), amount);
     }
+    internal void Add(float amount, bool dirty = false, int z = 4)
+    {
+        var service = New("Timberborn.WaterSystem.WaterService", null, Shore.Changes, null, null);
+        Call(service, dirty ? "AddContaminatedWater" : "AddCleanWater", New("UnityEngine.Vector3Int", 4, 5, z), amount);
+    }
     internal (float Clean, float Dirty) Complete(int z = 4)
     {
         Call(Shore.Changes, "Tick");

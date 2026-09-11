@@ -20,6 +20,7 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
     private readonly string _outboxPath;
 #if WILDFIRE_DEVELOPMENT_QA
     private readonly TimberbornOwnedImportDiagnostics _owned;
+    private readonly TimberbornNativeWaterTaintDiagnostics _nativeWater;
 #endif
 
     public TimberbornQaCommandFileBridge(
@@ -31,7 +32,7 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
         ITimberbornQaBorrowedDuty borrowedDuty,
         TimberbornQaSession session
 #if WILDFIRE_DEVELOPMENT_QA
-        , TimberbornOwnedImportDiagnostics owned
+        , TimberbornOwnedImportDiagnostics owned, TimberbornNativeWaterTaintDiagnostics nativeWater
 #endif
         )
     {
@@ -43,6 +44,7 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
         _session = session;
 #if WILDFIRE_DEVELOPMENT_QA
         _owned = owned;
+        _nativeWater = nativeWater;
 #endif
         string qaDirectory = Path.Combine(Application.persistentDataPath, QaDirectoryName);
         _inboxPath = Path.Combine(qaDirectory, InboxFileName);
@@ -96,7 +98,13 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
             TimberbornQaCommandResult result;
 #if WILDFIRE_DEVELOPMENT_QA
             var commandName = commandText.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-            if (TimberbornOwnedImportDiagnostics.SessionCommands.Contains(commandName, StringComparer.Ordinal))
+            if (TimberbornNativeWaterTaintDiagnostics.Commands.Contains(commandName, StringComparer.Ordinal))
+            {
+                if (!TimberbornQaCommandPolicy.CanExecute(_commandBridge.Access, commandText))
+                    throw new InvalidOperationException("qa_mutations_disabled");
+                result = _nativeWater.Execute(commandText);
+            }
+            else if (TimberbornOwnedImportDiagnostics.SessionCommands.Contains(commandName, StringComparer.Ordinal))
             {
                 if (!TimberbornQaCommandPolicy.CanExecute(_commandBridge.Access, commandText))
                     throw new InvalidOperationException("qa_mutations_disabled");
