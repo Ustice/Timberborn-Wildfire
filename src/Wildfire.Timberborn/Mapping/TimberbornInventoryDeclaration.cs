@@ -13,4 +13,7 @@ public sealed record TimberbornInventoryDeclaration
     }
     public TimberbornNativeInventoryRole Role { get; }
     public string ComponentName { get; }
+    // Native retains paid building costs here after completion. They belong to structural
+    // accounting, not an additional stored-good material or ordinary stock withdrawal.
+    public bool IsConstructionStock => Role == TimberbornNativeInventoryRole.ConstructionSite;
 }

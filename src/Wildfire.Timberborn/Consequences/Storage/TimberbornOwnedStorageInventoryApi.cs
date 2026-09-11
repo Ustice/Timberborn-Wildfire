@@ -15,9 +15,7 @@ public sealed class TimberbornOwnedStorageInventoryApi : ITimberbornOwnedStorage
     {
         var bindings = Resolve(owner, out var status);
         return new(status, bindings is null ? Array.Empty<TimberbornOwnedInventoryRow>() :
-            bindings.Select(binding => new TimberbornOwnedInventoryRow(binding.Declaration,
-                binding.Inventory.Enabled ? TimberbornOwnedInventoryStatus.Available : TimberbornOwnedInventoryStatus.Unavailable,
-                binding.Inventory.Enabled ? ReadStock(binding.Inventory) : Array.Empty<TimberbornStoredGoodStack>())).ToArray());
+            bindings.Select(ReadInventory).ToArray());
     }
 
     public TimberbornOwnedInventoryRemoval Consume(TimberbornOwnedStorageRegistration owner,
@@ -31,7 +29,21 @@ public sealed class TimberbornOwnedStorageInventoryApi : ITimberbornOwnedStorage
         // Native callbacks may change topology, reservations, availability or entity liveness between withdrawals.
         var bindings = Resolve(owner, out var status);
         if (bindings is null) return new(status, 0);
-        var inventory = bindings.Single(binding => binding.Declaration == declaration).Inventory;
+        return ConsumeInventory(bindings.Single(binding => binding.Declaration == declaration), requested);
+    }
+
+    private static TimberbornOwnedInventoryRow ReadInventory(TimberbornDeclaredInventory binding)
+    {
+        var status = binding.Declaration.IsConstructionStock ? TimberbornOwnedInventoryStatus.Excluded :
+            binding.Inventory.Enabled ? TimberbornOwnedInventoryStatus.Available : TimberbornOwnedInventoryStatus.Unavailable;
+        return new(binding.Declaration, status, status == TimberbornOwnedInventoryStatus.Available ?
+            ReadStock(binding.Inventory) : Array.Empty<TimberbornStoredGoodStack>());
+    }
+
+    private static TimberbornOwnedInventoryRemoval ConsumeInventory(TimberbornDeclaredInventory binding, TimberbornStoredGoodStack requested)
+    {
+        if (binding.Declaration.IsConstructionStock) return new(TimberbornOwnedInventoryStatus.Excluded, 0);
+        var inventory = binding.Inventory;
         if (!inventory.Enabled) return new(TimberbornOwnedInventoryStatus.Unavailable, 0);
         return new(TimberbornOwnedInventoryStatus.Available, ConsumeUnreserved(inventory, requested));
     }
@@ -58,7 +70,8 @@ public sealed class TimberbornOwnedStorageInventoryApi : ITimberbornOwnedStorage
         RequireOriginalDeclarations(owner, bindings.Select(binding => binding.Declaration).ToArray());
         status = TimberbornOwnedInventoryStatus.Unavailable;
         if (owner.Declarations.Any(declaration => declaration.Role is not (TimberbornNativeInventoryRole.Stockpile or
-            TimberbornNativeInventoryRole.SimpleOutput or TimberbornNativeInventoryRole.FertileAshOutput or TimberbornNativeInventoryRole.Manufactory))) return null;
+            TimberbornNativeInventoryRole.SimpleOutput or TimberbornNativeInventoryRole.FertileAshOutput or TimberbornNativeInventoryRole.Manufactory or
+            TimberbornNativeInventoryRole.ConstructionSite))) return null;
         status = TimberbornOwnedInventoryStatus.Available;
         return bindings;
     }

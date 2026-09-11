@@ -6,6 +6,18 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class MaterialProjectionCompilerTests
 {
     [Fact]
+    public void PaidConstructionStockDoesNotCreateASecondMaterialPart()
+    {
+        var body = new TimberbornInitialMaterialBody(Guid.NewGuid(), "SmallWarehouse.Folktails",
+            TimberbornInitialBodyShape.Stockpile, [new(new(0, 0, 0), 0)], [],
+            [new(new(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite"), false, [new("Log", 3)]),
+             new(new(TimberbornNativeInventoryRole.Stockpile, "Stockpile"), true, [new("Explosives", 3)])], [new("Log", 3)]);
+        var projection = TimberbornMaterialProjectionCompiler.Compile(body);
+        Assert.Equal(new[] { TimberbornMaterialPart.Building(body.SpecId), TimberbornMaterialPart.StoredGood("Explosives") }, projection.Parts);
+        Assert.Equal(3, body.Inventories.Single(inventory => inventory.Declaration.Role == TimberbornNativeInventoryRole.ConstructionSite).Stock[0].Amount);
+    }
+
+    [Fact]
     public void RemainingYieldAndAccountingAvailabilityDoNotReconstructMaterialDefinition()
     {
         var id = Guid.NewGuid();

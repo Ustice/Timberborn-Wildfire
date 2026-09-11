@@ -72,6 +72,8 @@ internal static class TimberbornInitialBodyCompiler
         {
             var native = body.Inventories.SingleOrDefault(item => item.Declaration == selected.Declaration)
                 ?? throw new ArgumentException("Selected inventory role does not belong to this exact body.");
+            if (native.Declaration.IsConstructionStock && selected.Accounting != TimberbornInitialInventoryUse.Excluded)
+                throw new NotSupportedException("Construction stock is already represented by structural costs and cannot supply stored-good accounting.");
             if (selected.Accounting == TimberbornInitialInventoryUse.PhysicalStock)
                 foreach (var good in native.Stock) { RequireGood(good.ResourceId); Add(good.ResourceId, good.Amount); }
         }

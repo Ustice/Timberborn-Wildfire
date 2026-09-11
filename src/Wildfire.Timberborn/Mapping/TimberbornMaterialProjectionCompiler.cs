@@ -22,7 +22,8 @@ internal static class TimberbornMaterialProjectionCompiler
             body.Inventories.Select(inventory => inventory.Declaration).ToArray());
         // Material denotes each present good type once; selected accounting retains exact named quantities.
         var parts = new List<TimberbornMaterialPart> { bodyPart };
-        foreach (var goodId in body.Inventories.SelectMany(inventory => inventory.Stock).Select(good => good.ResourceId)
+        foreach (var goodId in body.Inventories.Where(inventory => !inventory.Declaration.IsConstructionStock)
+            .SelectMany(inventory => inventory.Stock).Select(good => good.ResourceId)
             .Distinct(StringComparer.Ordinal).OrderBy(goodId => goodId, StringComparer.Ordinal))
         {
             RequireGood(goodId);

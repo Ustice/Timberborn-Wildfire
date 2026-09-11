@@ -8,6 +8,36 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeOwnedStorageTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConstructionInventoryIsNeverAnOrdinaryStockWithdrawal(bool enabled)
+    {
+        using var f = new NativeInventoryRoleFixture(input: true);
+        f.InitializeNamedInventory("ConstructionSite");
+        f.Call(f.Inventory, "Enable");
+        f.Stock.Reserve(capacity: false); f.Give();
+        if (!enabled) f.Call(f.Inventory, "Disable");
+        var reserved = f.Stock.Reserved(stock: true);
+        int unreserved = f.Unreserved;
+        var mod = f.Stock.Resources.GetType().Assembly;
+        var declaration = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Mapping.TimberbornInventoryDeclaration")!,
+            Enum.Parse(mod.GetType("Wildfire.Timberborn.Mapping.TimberbornNativeInventoryRole")!, "ConstructionSite"), "ConstructionSite");
+        var binding = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Runtime.TimberbornDeclaredInventory")!, declaration, f.Inventory);
+        var api = mod.GetType("Wildfire.Timberborn.Consequences.TimberbornOwnedStorageInventoryApi")!;
+        var row = api.GetMethod("ReadInventory", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [binding])!;
+        Assert.Equal("Excluded", f.Property(row, "Status")!.ToString());
+        Assert.Empty((IEnumerable)f.Property(row, "Stacks")!);
+        var requested = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Consequences.TimberbornStoredGoodStack")!, "Log", 99);
+        object? receipt = null;
+        f.Stock.Transfer(() => receipt = api.GetMethod("ConsumeInventory", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [binding, requested]));
+        Assert.Equal("Excluded", f.Property(receipt!, "Status")!.ToString());
+        Assert.Equal(0, f.Property(receipt!, "RemovedAmount"));
+        Assert.Equal(2, f.Physical); Assert.Equal(unreserved, f.Unreserved);
+        Assert.Equal(reserved, f.Stock.Reserved(stock: true));
+        Assert.Equal(0, f.Consumption); Assert.Equal(0, f.Production);
+    }
+
+    [Theory]
     [InlineData("Stockpile")]
     [InlineData("SimpleOutput")]
     public void ExactNativeRegistryLookupSkipsMissingDeletedOrUninitializedOwner(string role)

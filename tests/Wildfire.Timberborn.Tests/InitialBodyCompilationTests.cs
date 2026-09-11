@@ -13,6 +13,19 @@ public sealed class InitialBodyCompilationTests
     private static readonly FireGrid Grid = new(2, 1, 1);
 
     [Fact]
+    public void ConstructionStockCannotBeCountedAgainAsStoredGoods()
+    {
+        var site = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite");
+        var body = Building([new(site, false, [new("Log", 3)])]);
+        var compiled = Compile([body], [new(A, Basis.NativeResourceAmounts, [], [new(site, InventoryUse.Excluded)])]);
+        Assert.Single(compiled.Projections[0].Parts);
+        Assert.Empty(compiled.Registrations[0].DescriptorOverride!.ResourceYields);
+        Assert.Equal(3 * 12, compiled.CreateDamage(Grid).States[BuildingKey()].DamageCapacity);
+        Assert.Throws<NotSupportedException>(() => Compile([body],
+            [new(A, Basis.NativeResourceAmounts, [], [new(site, InventoryUse.PhysicalStock)])]));
+    }
+
+    [Fact]
     public void SameSpecActualAndDeclaredUsePerOwnerAccountingWithoutChangingCapturedYield()
     {
         var actual = Tree(A, 0, 3); var declared = Tree(B, 1, 3);

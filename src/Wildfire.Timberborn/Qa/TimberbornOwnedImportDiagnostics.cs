@@ -21,6 +21,7 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton
     private readonly MapSize _map;
     private readonly ITickableSingletonService _ticks;
     private readonly TimberbornInitialWorldProjectionProvider _capture;
+    private readonly TimberbornOwnedStorageInventoryApi _inventory;
     private readonly ITimberbornFireLogSink _log;
     private bool _attempted;
 
@@ -33,6 +34,7 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton
         _runtime = runtime; _map = map; _ticks = ticks; _log = new UnityTimberbornFireLogSink();
         _capture = new(entities, TimberbornInitialEnvironmentCaptureProvider.ForOwnedWorld(
             map, terrain, indices, columns, moisture, contamination, water, ticks), guard);
+        _inventory = new(entities);
     }
 
     public void UpdateSingleton()
@@ -45,13 +47,27 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton
             var domain = TimberbornNativeWorldDomain.Read(_map);
             var captured = _capture.Capture(domain.WorldGrid);
             var failures = new List<(string Spec, string Reason)>();
+            int constructionRows = 0;
             foreach (var body in captured.Bodies)
             {
-                try { _ = TimberbornMaterialProjectionCompiler.Compile(body); }
+                try
+                {
+                    _ = TimberbornMaterialProjectionCompiler.Compile(body);
+                    if (body.Shape is not (TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile)) continue;
+                    var owner = new TimberbornOwnedStorageRegistration(body.EntityId, body.Family!.Value,
+                        body.Inventories.Select(inventory => inventory.Declaration).ToArray());
+                    var inventory = _inventory.Read(owner);
+                    foreach (var row in inventory.Inventories.Where(row => row.Declaration.IsConstructionStock))
+                    {
+                        if (row.Status != TimberbornOwnedInventoryStatus.Excluded || row.Stacks.Count != 0)
+                            throw new InvalidOperationException("Construction stock escaped into ordinary inventory readback.");
+                        constructionRows++;
+                    }
+                }
                 catch (NotSupportedException error) { failures.Add((body.SpecId, error.Message)); }
             }
             _log.Info($"wildfire_owned_import_diagnostics status=captured cells={domain.WorldGrid.CellCount} " +
-                $"bodies={captured.Bodies.Count} excluded={captured.Excluded.Count} material_failures={failures.Count}");
+                $"bodies={captured.Bodies.Count} excluded={captured.Excluded.Count} material_failures={failures.Count} construction_rows_excluded={constructionRows}");
             foreach (var group in failures.GroupBy(item => item.Reason))
                 _log.Info($"wildfire_owned_import_gap count={group.Count()} " +
                     $"reason={TimberbornQaCommandBridge.FormatToken(group.Key)} " +

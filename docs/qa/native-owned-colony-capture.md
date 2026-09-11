@@ -16,10 +16,20 @@ A regression failed before the fix and passes at three placement heights, all fo
 
 ## Complete native observation
 
-Construction inventories remain attached after native building completion. Capture now declares them through the exact `ConstructionSite.Inventory` reference, preserving their role and physical quantities separately from warehouse/output stock. They remain unsupported for owned material composition until construction-material accounting and effects are integrated; this declaration does not count them twice or authorize consumption.
+Construction inventories remain attached after native building completion. Capture now declares them through the exact `ConstructionSite.Inventory` reference, preserving their role and physical quantities separately from warehouse/output stock. The declaration first exposed these inventories without admitting them as ordinary stock. The subsequent separation below admits their topology while keeping structural stock distinct.
 
 All 1,923 native tests pass. All 45 deployed files matched. Normal GUI loading and three native ticks completed capture: **165,000 cells, 953 bodies**, with no excluded bodies. The read-only compiler probe reports **188 material composition failures**: 178 unknown body profiles and 10 unsupported inventory compositions. `owned-construction-role-native.log` records exact grouped specs. `QA-OwnedCapture-ConstructionRole` saved at tick 12 with 835 existing damage targets and no burning cells.
 
+## Construction accounting separation
+
+`ConstructionSite` declarations are now supported on constructed bodies. Their native stock remains captured for exact observation and restore evidence, but it adds no stored-good material part. Initial body accounting must explicitly exclude that stock because construction costs already supply structural accounting; selecting it again as physical stored stock rejects.
+
+The owned inventory adapter returns a distinct excluded row for construction stock, independently of enabled state, and refuses ordinary withdrawals from it. The shared storage sink requires that exclusion to match the construction role exactly, preserves the complete declaration topology, and does not report intentional exclusion as unavailable stock. Other inventory rows retain normal withdrawal behavior.
+
+All **1,930 native tests** pass. Regression cases cover material duplication, structural cost accounting, enabled/disabled actual native inventory reads and attempted withdrawals, unchanged reservations/stock/counters, and forged or missing exclusions rejected before withdrawal. The first disabled-inventory fixture failed during native reservation setup; its corrected setup reserves while enabled before exercising actual native Disable.
+
+All 45 deployed files matched. Normal GUI loading and three native ticks completed full colony capture again: **953 bodies, 178 remaining material failures, 10 construction rows explicitly excluded**. The six construction inventories serialized by this save remained exactly unchanged before/after observation. Native templates also instantiate construction inventories not represented as saved rows, so the live and serialized counts are intentionally distinct. `QA-OwnedCapture-ConstructionAccounting` saved at tick 15. Evidence: `construction-accounting-final-tests.log`, `construction-accounting-native.log`, `construction-accounting-checks.json`, and `construction-accounting-parity.json`.
+
 ## Current boundary
 
-Complete native observation is verified for this copied Iron Teeth colony. This is not owned simulator activation or complete consequence delivery. The unknown profiles and unsupported construction/station inventory routes remain explicit integration gaps. The production initializer still uses its existing legacy dispatch.
+Complete native observation is verified for this copied Iron Teeth colony. This is not owned simulator activation or complete consequence delivery. Unknown body profiles, station inventory integration and owned structural repair remain explicit integration gaps. The construction readback proof does not claim live owned fire withdrawal or repair. The production initializer still uses its existing legacy dispatch.

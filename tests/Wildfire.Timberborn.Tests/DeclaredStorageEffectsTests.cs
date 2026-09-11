@@ -25,6 +25,34 @@ public sealed class DeclaredStorageEffectsTests
     }
 
     [Fact]
+    public void ConstructionStockRemainsDeclaredWithoutFundingOrdinaryBurnWithdrawals()
+    {
+        var site = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite");
+        var owner = new TimberbornOwnedStorageRegistration(Id, NativeBurnTargetFamily.Structure, [Output, Input, site]);
+        var api = new Api(); api.Stock[site] = 30; api.Excluded.Add(site);
+        var sink = new TimberbornOwnedStorageBurnSink(api, api, Catalog, _ => owner);
+        sink.Preflight([Decision(10)]);
+        var result = sink.ApplyOwnedConsequences(1, [Decision(10)]);
+        Assert.Equal(3, result.Removed); Assert.Equal(0, result.Unavailable);
+        Assert.Equal(30, api.Stock[site]);
+        Assert.DoesNotContain(api.Calls, call => call.Declaration == site);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExcludedRowsMustMatchConstructionRole(bool wronglyExcludeOrdinaryStock)
+    {
+        var site = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite");
+        var owner = new TimberbornOwnedStorageRegistration(Id, NativeBurnTargetFamily.Structure, [Output, Input, site]);
+        var api = new Api(); api.Stock[site] = 30;
+        if (wronglyExcludeOrdinaryStock) { api.Excluded.Add(site); api.Excluded.Add(Output); }
+        var sink = new TimberbornOwnedStorageBurnSink(api, api, Catalog, _ => owner);
+        Assert.Throws<InvalidOperationException>(() => sink.Preflight([Decision(10)]));
+        Assert.Empty(api.Calls); Assert.Equal(30, api.Stock[site]);
+    }
+
+    [Fact]
     public void FractionalOwnerCreditSurvivesHistoryAndIsNotDuplicatedPerRole()
     {
         var api = new Api(); var sink = Sink(api); sink.ApplyOwnedConsequences(1, [Decision(1)]);
@@ -159,6 +187,7 @@ public sealed class DeclaredStorageEffectsTests
     {
         internal readonly Dictionary<TimberbornInventoryDeclaration, int> Stock = new() { [Output] = 1, [Input] = 2 };
         internal readonly HashSet<TimberbornInventoryDeclaration> Disabled = [];
+        internal readonly HashSet<TimberbornInventoryDeclaration> Excluded = [];
         internal readonly List<(TimberbornInventoryDeclaration Declaration, int Amount)> Calls = [];
         internal IReadOnlyList<TimberbornStoredGoodHazardStack> Hazards = [];
         internal TimberbornOwnedInventoryRemoval? ReceiptOverride;
@@ -168,8 +197,9 @@ public sealed class DeclaredStorageEffectsTests
         {
             Reads++;
             return new(TimberbornOwnedInventoryStatus.Available, (WrongTopology ? owner.Declarations.Take(1) : owner.Declarations)
-                .Select(d => new TimberbornOwnedInventoryRow(d, Disabled.Contains(d) ? TimberbornOwnedInventoryStatus.Unavailable : TimberbornOwnedInventoryStatus.Available,
-                    !Disabled.Contains(d) && Stock[d] > 0 ? [new(Good, Stock[d])] : [])).ToArray());
+                .Select(d => new TimberbornOwnedInventoryRow(d, Excluded.Contains(d) ? TimberbornOwnedInventoryStatus.Excluded :
+                    Disabled.Contains(d) ? TimberbornOwnedInventoryStatus.Unavailable : TimberbornOwnedInventoryStatus.Available,
+                    !Excluded.Contains(d) && !Disabled.Contains(d) && Stock[d] > 0 ? [new(Good, Stock[d])] : [])).ToArray());
         }
         public TimberbornOwnedInventoryRemoval Consume(TimberbornOwnedStorageRegistration owner, TimberbornInventoryDeclaration declaration, TimberbornStoredGoodStack requested)
         {

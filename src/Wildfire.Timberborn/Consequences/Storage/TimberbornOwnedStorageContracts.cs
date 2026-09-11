@@ -1,6 +1,6 @@
 namespace Wildfire.Timberborn.Consequences;
 
-public enum TimberbornOwnedInventoryStatus { Available, NotLive, Unavailable }
+public enum TimberbornOwnedInventoryStatus { Available, NotLive, Unavailable, Excluded }
 
 /// <summary>One canonical body and its complete original native inventory declarations.</summary>
 public sealed record TimberbornOwnedStorageRegistration

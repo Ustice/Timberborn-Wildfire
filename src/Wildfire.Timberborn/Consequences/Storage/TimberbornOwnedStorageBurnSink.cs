@@ -53,12 +53,13 @@ internal sealed class TimberbornOwnedStorageBurnSink
         var plan = TimberbornOwnedStoredGoodPlan.Create(owner, stacks, consequence.BurnBudget, _credit, _catalog);
         var withdrawals = SplitWithdrawals(plan.Requested, available);
         var actual = new List<TimberbornStoredGoodStack>();
-        int notLive = 0, unavailable = inventory.Inventories.Count(row => row.Status != TimberbornOwnedInventoryStatus.Available);
+        int notLive = 0, unavailable = inventory.Inventories.Count(row => row.Status == TimberbornOwnedInventoryStatus.Unavailable);
         foreach (var withdrawal in withdrawals)
         {
             var requested = withdrawal.Stack;
             var removal = _inventory.Consume(owner, withdrawal.Declaration, requested);
-            if (!Enum.IsDefined(typeof(TimberbornOwnedInventoryStatus), removal.Status) || removal.RemovedAmount < 0 || removal.RemovedAmount > requested.Amount ||
+            if (removal.Status is not (TimberbornOwnedInventoryStatus.Available or TimberbornOwnedInventoryStatus.NotLive or TimberbornOwnedInventoryStatus.Unavailable) ||
+                removal.RemovedAmount < 0 || removal.RemovedAmount > requested.Amount ||
                 (removal.Status != TimberbornOwnedInventoryStatus.Available && removal.RemovedAmount != 0))
                 throw new InvalidOperationException("Native storage returned an inconsistent consumption receipt.");
             if (removal.RemovedAmount > 0) actual.Add(requested with { Amount = removal.RemovedAmount });
@@ -81,12 +82,13 @@ internal sealed class TimberbornOwnedStorageBurnSink
     private TimberbornOwnedInventorySnapshot ReadOwner(TimberbornOwnedStorageRegistration owner)
     {
         var snapshot = _inventory.Read(owner);
-        if (!Enum.IsDefined(typeof(TimberbornOwnedInventoryStatus), snapshot.Status) ||
+        if (snapshot.Status is not (TimberbornOwnedInventoryStatus.Available or TimberbornOwnedInventoryStatus.NotLive or TimberbornOwnedInventoryStatus.Unavailable) ||
             (snapshot.Status != TimberbornOwnedInventoryStatus.Available && snapshot.Inventories.Count != 0))
             throw new InvalidOperationException("Native inventory returned an invalid owner status.");
         if (snapshot.Status != TimberbornOwnedInventoryStatus.Available) return snapshot;
         if (!owner.Declarations.SequenceEqual(snapshot.Inventories.Select(row => row.Declaration)) ||
-            snapshot.Inventories.Any(row => row.Status is not (TimberbornOwnedInventoryStatus.Available or TimberbornOwnedInventoryStatus.Unavailable) ||
+            snapshot.Inventories.Any(row => row.Status is not (TimberbornOwnedInventoryStatus.Available or TimberbornOwnedInventoryStatus.Unavailable or TimberbornOwnedInventoryStatus.Excluded) ||
+                (row.Status == TimberbornOwnedInventoryStatus.Excluded) != row.Declaration.IsConstructionStock ||
                 (row.Status != TimberbornOwnedInventoryStatus.Available && row.Stacks.Count != 0) ||
                 row.Stacks.Any(stack => string.IsNullOrWhiteSpace(stack.ResourceId) || stack.Amount <= 0) ||
                 row.Stacks.Select(stack => stack.ResourceId).Distinct(StringComparer.Ordinal).Count() != row.Stacks.Count))

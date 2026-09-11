@@ -8,7 +8,7 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeInventoryDiscoveryTests
 {
     [Fact]
-    public void RetainedConstructionInventoryIsASeparateDeclaredRoleWithoutMaterialAdmission()
+    public void RetainedConstructionInventoryIsASeparateDeclaredRole()
     {
         using var f = new Fixture();
         f.Native.InitializeNamedInventory("ConstructionSite");
@@ -21,8 +21,8 @@ public sealed class NativeInventoryDiscoveryTests
         Assert.Equal(false, f.Native.Property(f.Inventory, "Enabled"));
         Assert.Equal(0, f.Native.Physical);
         Assert.Equal(7, (int)TimberbornNativeInventoryRole.ConstructionSite);
-        Assert.Throws<NotSupportedException>(() => TimberbornInventoryDeclarationCapture.RequireMaterialSupport(
-            TimberbornInitialBodyShape.Structure, [new(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite")]));
+        TimberbornInventoryDeclarationCapture.RequireMaterialSupport(
+            TimberbornInitialBodyShape.Structure, [new(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite")]);
     }
 
     [Fact]
