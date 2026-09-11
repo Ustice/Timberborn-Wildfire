@@ -20,7 +20,7 @@ Local evidence: `qa-evidence/fertilizer-designations-2026-09-11/`. Timberborn 1.
 - `QA-Fertilizer-Applied`, tick 979: order empty; satchel empty; output 2; target clean ash 1; forester returned to native work/needs.
 - The protection build normally reloaded that application checkpoint. `QA-Fertilizer-ProtectedGrowth`, tick 1014, retained clean ash 1, output 2, and zero orders across 0.076822937 native days. Treated growth gain was 0.0113418102; control gain was 0.0109747052; ratio 1.0334501, within native timer precision of the expected 1.0333333. `fertilizer-protected-growth-checks.json` checks those values.
 
-This proves one ordinary forester application and its continuing growth effect. Crop-worker application, explicit designation cancellation, generic hauling, and additional player presentation remain separate acceptance work.
+This proves one ordinary forester application and its continuing growth effect. The following sections add farmer application, player panels, cancellation, cargo recovery and ordinary hauling evidence.
 
 ## Reload and paused-workplace recovery
 
@@ -34,3 +34,37 @@ A second player designation targeted the adjacent birch at `(14,28,4)`. Native b
 Thus the three collected units remain conserved across application, loaded cargo and independent recovery: one applied, one in gatherer output, one returned to storage. Pausing the workplace does not apply fertilizer or complete its pending designation.
 
 The full runtime was not identical across this reload: the newly built warehouse acquired one fuel unit at cell 22421, and six newly eligible native resources/buildings acquired previously missing damage rows. Those differences are preserved as a separate live-world registration defect in the same check file; they are not included in the passing cargo/ash persistence claim.
+
+## Native farmer application
+
+The copied `QA-Fertilizer-FarmSupply` fixture adds 30 construction Logs to the district center (7 to 37); `farm-supply-fixture.json` records the source/target hashes and sole edited value. Fertilizer, crops, workers and application state are unchanged. Native builders subsequently paid 20 Logs for Farmhouse `d9d9f073-e8d9-4b65-8e1a-3e8d27c071e2` at `(17,27,4)`.
+
+Its two native workers planted kohlrabi `d1e2380a-b99a-40ba-b5db-2120f3013c40` at `(20,26,4)` and control `c8868c36-3180-482e-8912-a554054ca912` at `(21,26,4)`. The normal fertilizer tool marked only the first crop.
+
+- `QA-Fertilizer-CropOrder`, tick 2621: warehouse 2, satchel 0, both crop ash values 0.
+- `QA-Fertilizer-CropPickup`, tick 2624: farmer Valja (`93a7c7ba-8fb5-42c6-8a9c-90820490a19f`) runs native `FertilizerBehavior`, Fetching phase, with one exact warehouse stock reservation and a native destination at its entrance.
+- `QA-Fertilizer-CropCarried`, tick 2628: Approaching phase, satchel 1, warehouse 1, position `(22.0979843,4,25.5)`. The crop order remains pending.
+- `QA-Fertilizer-CropApplied`, tick 2633: satchel 0, warehouse 1, target clean ash 1, control ash 0; the crop order is gone. The unrelated paused-forester order remains pending.
+- `QA-Fertilizer-CropGrowth`, tick 2670: no further stock consumed, target ash retained. Growth gains 0.0273578754 and 0.0264756083 give ratio 1.03332377, matching the expected 1.03333333 within native timer precision.
+
+`crop-application-checks.json` checks conservation across all five saves: original tree ash 1 plus warehouse, satchel and crop ash always totals the three originally collected units. This proves one normal farmer application from hauled warehouse stock and its continuing growth effect.
+
+## Player panels, cancellation and missing storage
+
+The bound beaver panel now displays actual satchel stock and delivery/return status. Selecting a marked native plant shows its pending application and a cancellation button. The previous tool text tied removal to native `Cancel`, whose installed binding is Escape; the tool now documents the explicit plant-panel action. The native alternate-action modifier also removes designations. Modifier-driven bulk removal is not included in the live UI proof below.
+
+The panel build passed all 1,914 native tests; all 45 deployed files matched (`fertilizer-panel-native.log`, `fertilizer-panel-parity.json`). Native screenshots show the loaded satchel, pending crop/cancel button and retained-cargo message. `QA-Fertilizer-PanelLoaded2628` retained the previously recorded farmer satchel; canceling the selected crop removed its order at the same tick. After eight native ticks its unused unit returned to the warehouse without applying ash.
+
+A fresh native order was then painted twice while paused. The save retained exactly one crop order. The farmer fetched one unit again in `QA-Fertilizer-FreshCarried`, tick 2642. This fresh delivery was canceled through the plant panel, and the warehouse's normal goods selector was cleared before advancing. In `QA-Fertilizer-RetainedNoStorage`, tick 2663, the crop remained untreated, its order remained canceled, and the farmer retained one unit while returning to ordinary native workplace behavior. The selected-beaver panel explained that the unused ash was waiting to return.
+
+Restoring the warehouse's FertileAsh allowance through its native goods selector permitted recovery. `QA-Fertilizer-ReturnResumed`, tick 2671, has warehouse 2, satchel 0, no crop ash, and only the unrelated paused-forester order. `cancel-repaint-recovery-checks.json` checks nine saves: all three original units remain conserved, including the original applied tree ash. This establishes cancellation of a fresh live trip, idempotent repainting, missing-input-storage retention and later physical return. It does not rely solely on reload canceling the old intent.
+
+## Full storage, a second farmer and active-return reload
+
+A separate copied fixture changes only the existing ash warehouse allowance and raises its stock from 1 to its native capacity of 30. `full-return-storage-fixture.json` discloses those 29 authored units; this case accounts for 32 total units including the original applied tree ash and retained satchel. It does not claim that those additional units were harvested.
+
+`QA-Fertilizer-FullLoaded2663` and `QA-Fertilizer-FullRetained`, ticks 2663–2683, retain warehouse 30 and Valja's satchel 1 with no crop order or crop ash. Painting a new crop order lets the second farmer, Zunabar, fetch a unit. `QA-Fertilizer-FullSlotFreed` is an early checkpoint: its warehouse is still full because Zunabar is still Fetching, not because the first farmer blocks admission.
+
+By `QA-Fertilizer-FullCapacityReturn`, tick 2698, Zunabar has applied the new crop unit. Warehouse stock is 29; Valja runs native `FertilizerRecoveryRoot`, carrying 1 and holding exactly one native capacity reservation at that warehouse. The player panel displays the return status. Normal UI reload to `QA-Fertilizer-FullRecoveryReload2698` preserves the exact satchel, recovery metadata, capacity reservation, character, orders and entire fire runtime (`full-recovery-reload-checks.json`).
+
+After eight more ticks, `QA-Fertilizer-FullReturned` has warehouse 30, both satchels empty, crop ash 1 and original tree ash 1. Both farmers have returned to ordinary workplace behavior. `full-storage-recovery-checks.json` verifies conservation across all seven checkpoints. No scheduling change was needed: the second worker opened capacity through normal consumption, and the first worker independently returned the retained unit.

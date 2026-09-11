@@ -83,7 +83,7 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
     public ToolDescription DescribeTool()
     {
         return new ToolDescription.Builder("Fertilize with fertile ash")
-            .AddSection("Mark growing crops, trees, or bushes for one unit of FertileAsh each. Farmers and foresters fetch ash from district storage and carry it to plants in their working range. Re-mark after completion to add another unit, up to three. Hold Cancel to remove a pending order.")
+            .AddSection("Mark growing crops, trees, or bushes for one unit of FertileAsh each. Farmers and foresters fetch ash from district storage and carry it to plants in their working range. Re-mark after completion to add another unit, up to three. Select a marked plant to cancel its pending order.")
             .Build();
     }
 
@@ -108,7 +108,7 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
         try
         {
             FireGrid grid = GetFireGrid();
-            bool remove = _inputService.IsKeyHeld("Cancel");
+            bool remove = _inputService.IsKeyHeld("AlternateClickableAction");
             int count = ApplyDesignations(grid, blockObjects, remove);
 
             if (count > 0)

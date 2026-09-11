@@ -1,5 +1,6 @@
 using Bindito.Core;
 using Timberborn.Beavers;
+using Timberborn.EntityPanelSystem;
 using Timberborn.InventorySystem;
 using Timberborn.Planting;
 using Timberborn.TemplateInstantiation;
@@ -18,7 +19,24 @@ public sealed class FertilizerConfigurator : Configurator
         Bind<FertilizerRecoveryRoot>().AsTransient();
         Bind<FertilizerRecoveryExecutor>().AsTransient();
         Bind<FertilizerSatchelInventoryInitializer>().AsSingleton();
+        Bind<FertilizerFragment>().AsSingleton();
+        Bind<FertilizerDesignationFragment>().AsSingleton();
+        MultiBind<EntityPanelModule>().ToProvider<PanelModule>().AsSingleton();
         MultiBind<TemplateModule>().ToProvider<Module>().AsSingleton();
+    }
+    private sealed class PanelModule : IProvider<EntityPanelModule>
+    {
+        private readonly FertilizerFragment _fragment;
+        private readonly FertilizerDesignationFragment _orders;
+        public PanelModule(FertilizerFragment fragment, FertilizerDesignationFragment orders)
+        { _fragment = fragment; _orders = orders; }
+        public EntityPanelModule Get()
+        {
+            EntityPanelModule.Builder builder = new();
+            builder.AddMiddleFragment(_fragment, 0);
+            builder.AddMiddleFragment(_orders, 0);
+            return builder.Build();
+        }
     }
     private sealed class Module : IProvider<TemplateModule>
     {
