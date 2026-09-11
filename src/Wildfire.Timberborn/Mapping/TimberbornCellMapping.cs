@@ -214,7 +214,11 @@ public sealed class TimberbornBuildingAdapter
         TimberbornBurnableProfile profile = _burnableCatalog.Lookup(specId);
         if (!profile.Known)
         {
-            return CreateWoodLikeSource(x, y, z) with { CompanionTargetId = materialTargetId };
+            return CreateNonBurnableSource(x, y, z) with
+            {
+                CompanionTargetId = materialTargetId,
+                MaterialClass = WildfireMaterialClass.Unknown,
+            };
         }
 
         TimberbornBuildingMaterialKind kind = profile.IsBurnable
@@ -317,7 +321,7 @@ public sealed class TimberbornResourceAdapter
             profile.FuelValue,
             profile.Flammability,
             TimberbornResourceKind.StockpileResource,
-            WildfireMaterialClass.Storage,
+            profile.Known ? WildfireMaterialClass.Storage : WildfireMaterialClass.Unknown,
             materialTargetId);
     }
 
@@ -370,7 +374,7 @@ public sealed class TimberbornResourceAdapter
                 TimberbornResourceKind.Vegetation,
                 WildfireMaterialClass.Tree,
                 materialTargetId)
-            : CreateTreeSource(x, y, z, materialTargetId);
+            : CreateUnknownSource(x, y, z, materialTargetId);
     }
 
     public TimberbornCellSource CreateCropSource(int x, int y, int z, uint materialTargetId = 0)
@@ -400,8 +404,12 @@ public sealed class TimberbornResourceAdapter
                 TimberbornResourceKind.Vegetation,
                 WildfireMaterialClass.Crop,
                 materialTargetId)
-            : CreateCropSource(x, y, z, materialTargetId);
+            : CreateUnknownSource(x, y, z, materialTargetId);
     }
+
+    private TimberbornCellSource CreateUnknownSource(int x, int y, int z, uint materialTargetId) =>
+        CreateSource(x, y, z, 0, 0, TimberbornResourceKind.Vegetation,
+            WildfireMaterialClass.Unknown, materialTargetId);
 
     public TimberbornCellSource CreateSource(
         int x,

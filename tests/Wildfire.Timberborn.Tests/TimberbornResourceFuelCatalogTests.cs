@@ -19,12 +19,12 @@ public sealed class TimberbornResourceFuelCatalogTests
     }
 
     [Fact]
-    public void LookupDefaultsUnknownResourcesToConservativeLowFuel()
+    public void LookupDefaultsUnknownResourcesToZeroFuel()
     {
         TimberbornResourceFuelProfile profile = TimberbornResourceFuelCatalog.Default.Lookup("MysteryResource");
 
         Assert.Equal("MysteryResource", profile.ResourceId);
-        Assert.Equal(1, profile.FuelValue);
+        Assert.Equal(0, profile.FuelValue);
         Assert.Equal(0, profile.Flammability);
         Assert.False(profile.Explosive);
         Assert.False(profile.Contaminated);
@@ -37,7 +37,7 @@ public sealed class TimberbornResourceFuelCatalogTests
         TimberbornResourceFuelProfile profile = TimberbornResourceFuelCatalog.Default.Lookup(" ");
 
         Assert.Equal("", profile.ResourceId);
-        Assert.Equal(1, profile.FuelValue);
+        Assert.Equal(0, profile.FuelValue);
         Assert.Equal(0, profile.Flammability);
         Assert.False(profile.Known);
     }
@@ -234,7 +234,7 @@ public sealed class TimberbornResourceFuelCatalogTests
     }
 
     [Fact]
-    public void ResourceAdapterMapsUnknownResourceIdsToConservativeLowFuelStockpileSources()
+    public void ResourceAdapterMapsUnknownResourceIdsToZeroFuelStockpileSources()
     {
         TimberbornResourceAdapter resourceAdapter = new();
         TimberbornFireCellMapper mapper = new();
@@ -244,6 +244,6 @@ public sealed class TimberbornResourceFuelCatalogTests
             grid,
             [resourceAdapter.CreateStockpileResourceSource(0, 0, 0, "MysteryResource")]);
 
-        Assert.Equal(PackedCell.Pack(fuel: 1, heat: 0, flammability: 0, water: 0, terrain: 1, burningLevel: 0), cells[0]);
+        Assert.Equal(PackedCell.Pack(fuel: 0, heat: 0, flammability: 0, water: 0, terrain: 1, burningLevel: 0), cells[0]);
     }
 }

@@ -191,6 +191,29 @@ public sealed class TimberbornWildfirePersistenceTests
         Assert.Equal(1, system.LastPersistentRestoreNoLiveFuelCellsCleared);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void UnknownBuildingWithKnownPhysicalStockDoesNotRefillBurnedFuelOnReload(int remainingFuel)
+    {
+        FireGrid grid = new(1, 1, 1);
+        RecordingPersistenceSimulator simulator = new(1, 1, 1);
+        TimberbornFireCellMapper mapper = new();
+        TimberbornFireSystem system = new(new RecordingPersistenceSimulatorFactory(simulator), mapper, NullTimberbornFireLogSink.Instance);
+        TimberbornCellSource[] sources =
+        [
+            new TimberbornBuildingAdapter().CreateBuildingSource(0, 0, 0, "DistrictCenter.IronTeeth", 42),
+            new TimberbornResourceAdapter().CreateStockpileResourceSource(0, 0, 0, "Log", 42),
+            new TimberbornResourceAdapter().CreateStockpileResourceSource(0, 0, 0, "Plank", 42),
+        ];
+        Assert.Equal(3, PackedCell.Fuel(Assert.Single(mapper.CreateInitialCells(grid, sources))));
+        var saved = PackedCell.Pack(remainingFuel, 7, 2, 2, 1, 0);
+        var snapshot = new TimberbornFireSimPersistenceSnapshot(1, 1, 1, Tick: 228, Cells: [saved], TransportFields: [37u]);
+        system.InitializeFromPersistentFireSimState(grid, sources, mapper.CreateMaterialFields(grid, sources), snapshot);
+        Assert.Equal(saved, Assert.Single(simulator.RestoredSnapshot.Cells));
+        Assert.Equal(snapshot.TransportFields, simulator.RestoredSnapshot.TransportFields);
+    }
+
     [Fact]
     public void FireSystemRestorePreservesPersistedFireOnCurrentVegetationFuelCells()
     {

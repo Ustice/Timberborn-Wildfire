@@ -319,7 +319,10 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
             WildfireMaterialClass.Vegetation or
             WildfireMaterialClass.Crop or
             WildfireMaterialClass.Building or
-            WildfireMaterialClass.Storage;
+            WildfireMaterialClass.Storage or
+            // An unknown body contributes zero, but known goods in its output inventory can
+            // supply the packed fuel checked above. Reload must not refill that spent stock.
+            WildfireMaterialClass.Unknown;
     }
 
     public IReadOnlyList<uint>? ReadTransportFields()

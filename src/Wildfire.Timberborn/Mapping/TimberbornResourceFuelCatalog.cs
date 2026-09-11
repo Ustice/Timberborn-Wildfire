@@ -33,7 +33,7 @@ public sealed class TimberbornResourceFuelCatalog
 
     public static readonly TimberbornResourceFuelProfile UnknownResourceProfile = new(
         ResourceId: "",
-        FuelValue: 1,
+        FuelValue: 0,
         Flammability: 0,
         Explosive: false,
         Contaminated: false,
