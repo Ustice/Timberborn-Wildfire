@@ -63,6 +63,8 @@ These owned components are implemented and independently exercised, but the prod
 
 Production damage membership now refreshes after coalesced native creation, finished-state, cutting and deletion notifications. The staged observation preserves existing accounting descriptors and damage while adding new identities and retiring deleted ones. [Native warehouse, birch and canola checks](qa/native-damage-membership-live.md) verify registration without reload. This does not yet initialize material fuel for newly created bodies.
 
+The legacy storage importer includes the warehouse's catalogued body plus each known good type physically present in native stock. Allowed-good filters contribute no material. [Fresh native import and reload checks](qa/native-storage-material-import.md) cover empty, nonburnable-stock and burnable-stock warehouses. Later stock changes still require a retained-material transition; an initial import is not permission to replenish an existing cell.
+
 ## Runtime lifecycle
 
 [TimberbornRuntimeInitialization](../src/Wildfire.Timberborn/Runtime/TimberbornRuntimeInitialization.cs) owns `Unloaded`, `WaitingForWorld`, `Initializing`, `Ready`, `Unsupported`, and `Failed` states. Only readiness waits retry automatically. Unsupported dimensions and initialization failures remain terminal until explicit load/reset; size is checked before expensive world import.
