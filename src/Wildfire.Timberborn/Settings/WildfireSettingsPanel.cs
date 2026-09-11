@@ -1,5 +1,5 @@
 using Timberborn.Localization;
-using Bindito.Core;
+using Timberborn.SettingsSystemUI;
 using Timberborn.SingletonSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -9,15 +9,15 @@ namespace Wildfire.Timberborn.Settings;
 /// <summary>Adds player controls after the native settings box has loaded.</summary>
 public sealed class WildfireSettingsPanel : IUpdatableSingleton, IUnloadableSingleton
 {
-    private readonly IContainer _container;
+    private readonly ISettingsController _controller;
     private readonly WildfirePlayerSettings _settings;
     private readonly ILoc _loc;
     private VisualElement? _section;
     private int _updates;
 
-    public WildfireSettingsPanel(IContainer container, WildfirePlayerSettings settings, ILoc loc)
+    public WildfireSettingsPanel(ISettingsController controller, WildfirePlayerSettings settings, ILoc loc)
     {
-        _container = container;
+        _controller = controller;
         _settings = settings;
         _loc = loc;
     }
@@ -25,7 +25,8 @@ public sealed class WildfireSettingsPanel : IUpdatableSingleton, IUnloadableSing
     public void UpdateSingleton()
     {
         if (_section is not null || ++_updates < 2) return;
-        var content = TimberbornSettingsPanelAccess.GetContent(_container);
+        var content = _controller.GetPanel().Q<ScrollView>("Content") ??
+            throw new InvalidOperationException("Timberborn settings content is unavailable.");
         _section = CreateSection();
         content.contentContainer.Insert(0, _section);
         Debug.Log("wildfire_player_settings_installed");
