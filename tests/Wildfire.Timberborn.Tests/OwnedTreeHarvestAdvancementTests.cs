@@ -8,6 +8,52 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void InitialHarvestStockOwnsOnlyPresentWoodWithoutInventingPriorTreeFuelOrDamage()
+    {
+        using var f = new Fixture([HarvestTree(true, 4)]);
+        f.Current = HarvestObservation(4); f.Native.InventoryAvailable.Add(A); f.Native.Amounts[A] = 4;
+        var initial = f.SaveCurrent(); var owned = initial.OwnedMaterial!; var simulation = owned.CaptureSimulation();
+        Assert.Equal(0, owned.History!.Owners.Single().Profile!.Capacity);
+        Assert.Empty(owned.History.Owners.Single().Profile!.ResourceYields);
+        Assert.Empty(simulation.MaterialAuthority.Archives);
+        Assert.Single(simulation.MaterialAuthority.KnownSlots);
+        Assert.Equal(4, owned.Bindings.Entities.Single().Slots.Count);
+        Assert.Equal(2, PackedCell.Fuel(simulation.Cells[3]));
+        Assert.Equal(0u, simulation.TargetIds[4]); Assert.Equal(0u, simulation.TargetIds[5]);
+        f.AssertCompleteRestore(initial);
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 0)); Assert.NotNull(f.LifecycleStep());
+        Assert.Equal(3, f.Native.Amounts[A]); Assert.Empty(f.Native.TreeCalls);
+        f.Current = HarvestObservation(3);
+        var burned = f.SaveCurrent(); Assert.Equal(initial.Consequences.BurnDamageStates, burned.Consequences.BurnDamageStates);
+        f.AssertCompleteRestore(burned);
+        f.Current = HarvestObservation(0); f.Native.Amounts[A] = 0; Assert.NotNull(f.LifecycleStep());
+        var collected = f.SaveCurrent();
+        Assert.Single(collected.OwnedMaterial!.CaptureSimulation().MaterialAuthority.Archives);
+        Assert.Equal(0u, collected.OwnedMaterial.CaptureSimulation().TargetIds[3]);
+        f.AssertCompleteRestore(collected);
+    }
+
+    [Fact]
+    public void NewlyObservedHarvestStockGetsOnlyStockMaterialAndZeroTreeCapacity()
+    {
+        using var f = new Fixture([Tree(A, 3)]);
+        var source = HarvestTree(true, 4);
+        var harvest = new TimberbornInitialMaterialBody(C, source.SpecId, source.Shape,
+            [new(new(0, 0, 0), 5), new(new(0, 0, 1), 1), new(new(0, 0, 2), 2)],
+            source.Yields, source.Inventories, null, isHarvestedTree: true);
+        var current = ObserveBodies([Tree(A, 3), harvest]);
+        f.Current = new(current.CurrentWorld, current.RetainedBodies, current.States.Select(state => state.EntityId == C ?
+            new(C, TimberbornInitialCaptureExclusion.TreeLeftover, true, true, [HarvestInventory], supportsHarvestedTreeStock: true) : state));
+        f.Native.Live.Add(C); Assert.NotNull(f.LifecycleStep());
+        var saved = f.SaveCurrent(); var owned = saved.OwnedMaterial!;
+        Assert.Equal(0, owned.History!.Owners.Single(owner => owner.EntityId == C).Profile!.Capacity);
+        Assert.Equal(2, PackedCell.Fuel(owned.CaptureSimulation().Cells[5]));
+        Assert.Equal(4, owned.Bindings.Entities.Single(binding => binding.EntityId == C).Slots.Count);
+        Assert.Empty(owned.CaptureSimulation().MaterialAuthority.Archives);
+        f.AssertCompleteRestore(saved);
+    }
+
+    [Fact]
     public void HarvestStockGetsDistinctGroundMaterialAndBurnsInventoryWithoutChangingOriginalTreeHistory()
     {
         var original = HarvestTree(false, 0);
@@ -73,7 +119,7 @@ public sealed partial class OwnedWorldAdvancementTests
 
     private static TimberbornInitialMaterialBody HarvestTree(bool harvested, int stock) => new(A, "Pine", TimberbornInitialBodyShape.Tree,
         ThreeCellTree().Footprint, [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "Log", harvested ? 0 : 2, "Log", 2, false, !harvested)],
-        [new(HarvestInventory, true, stock > 0 ? [new("Log", stock)] : [])], null);
+        [new(HarvestInventory, true, stock > 0 ? [new("Log", stock)] : [])], null, isHarvestedTree: harvested);
 
     private static TimberbornOwnedRestoreObservation HarvestObservation(int stock)
     {

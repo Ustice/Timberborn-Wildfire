@@ -23,6 +23,7 @@ public sealed class TimberbornNativeMaterialRegistry
     private uint _nextTargetId = 1;
 
     internal FireGrid Grid => _grid;
+    internal bool HasEntityBinding(Guid id) => _entries.ContainsKey(id);
     // Reconcile publishes a new dictionary; the returned read view remains stable for a guarded plan.
     internal IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> DesiredCells => _cells;
     internal FireSimBaselineDefinition GetBaselineDefinition(int cellIndex) => _baseline.GetCell(cellIndex);

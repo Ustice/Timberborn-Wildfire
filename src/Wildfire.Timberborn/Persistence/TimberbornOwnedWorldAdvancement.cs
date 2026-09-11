@@ -77,6 +77,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var environment = TimberbornInitialEnvironmentProjection.Project(current.CurrentWorld.Environment);
         var registry = new TimberbornNativeMaterialRegistry(environment.MaterialBaseline);
         registry.RestoreBindings(checkpoint.Bindings);
+        TimberbornHarvestedTreeMaterial.BindInitialFootprints(registry, current.RetainedBodies);
         registry.Reconcile(projection.Projections, Array.Empty<Guid>());
         var nextBindings = registry.CaptureBindings();
         if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);

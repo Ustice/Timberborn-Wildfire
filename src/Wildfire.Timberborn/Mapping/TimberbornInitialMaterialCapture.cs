@@ -66,6 +66,12 @@ public sealed class TimberbornInitialMaterialBody
     public TimberbornInitialMaterialBody(Guid entityId, string specId, TimberbornInitialBodyShape shape,
         IEnumerable<TimberbornMaterialFootprintSlot> footprint, IEnumerable<TimberbornNamedYieldMaterial> yields,
         IEnumerable<TimberbornInventoryMaterial> inventories, IEnumerable<TimberbornBurnDamageResourceStack>? constructionResources)
+        : this(entityId, specId, shape, footprint, yields, inventories, constructionResources, false) { }
+
+    public TimberbornInitialMaterialBody(Guid entityId, string specId, TimberbornInitialBodyShape shape,
+        IEnumerable<TimberbornMaterialFootprintSlot> footprint, IEnumerable<TimberbornNamedYieldMaterial> yields,
+        IEnumerable<TimberbornInventoryMaterial> inventories, IEnumerable<TimberbornBurnDamageResourceStack>? constructionResources,
+        bool isHarvestedTree)
     {
         if (entityId == Guid.Empty || string.IsNullOrWhiteSpace(specId) || !Enum.IsDefined(typeof(TimberbornInitialBodyShape), shape))
             throw new ArgumentException("Initial material capture requires an exact native body identity.");
@@ -82,6 +88,11 @@ public sealed class TimberbornInitialMaterialBody
             inventoryParts.Select(inventory => inventory.Declaration.ComponentName).Distinct(StringComparer.Ordinal).Count() != inventoryParts.Length)
             throw new ArgumentException("Initial body contains ambiguous native component roles.");
         EntityId = entityId; SpecId = specId; Shape = shape;
+        if (isHarvestedTree && (shape != TimberbornInitialBodyShape.Tree ||
+            yieldParts.Count(yield => yield.Role == TimberbornCapturedYieldRole.Cuttable) != 1 ||
+            yieldParts.Any(yield => yield.Role == TimberbornCapturedYieldRole.Cuttable && (yield.ActualAmount != 0 || yield.RemoveOnCut))))
+            throw new ArgumentException("Harvested-tree evidence requires its exact removed native wood yield.");
+        IsHarvestedTree = isHarvestedTree;
         Footprint = Array.AsReadOnly(slots.OrderBy(slot => slot.LocalCoordinates.Z).ThenBy(slot => slot.LocalCoordinates.Y).ThenBy(slot => slot.LocalCoordinates.X).ToArray());
         Yields = Array.AsReadOnly(yieldParts); Inventories = Array.AsReadOnly(inventoryParts);
         BodyProfile = TimberbornBurnableCatalog.Default.Lookup(specId);
@@ -95,6 +106,8 @@ public sealed class TimberbornInitialMaterialBody
     public Guid EntityId { get; }
     public string SpecId { get; }
     public TimberbornInitialBodyShape Shape { get; }
+    /// <summary>Settled native removed-wood evidence, not evidence of any previous owned fuel or damage.</summary>
+    public bool IsHarvestedTree { get; }
     public NativeBurnTargetFamily? Family { get; }
     public TimberbornBurnDamageTargetKind PhysicalBodyKind { get; }
     public TimberbornBurnableProfile BodyProfile { get; }
@@ -106,7 +119,7 @@ public sealed class TimberbornInitialMaterialBody
 
     // Compare one staging operation's native reads, never current quantities against saved accounting.
     internal bool SameReadings(TimberbornInitialMaterialBody other) =>
-        EntityId == other.EntityId && SpecId == other.SpecId && Shape == other.Shape &&
+        EntityId == other.EntityId && SpecId == other.SpecId && Shape == other.Shape && IsHarvestedTree == other.IsHarvestedTree &&
         Footprint.SequenceEqual(other.Footprint) && Yields.SequenceEqual(other.Yields) &&
         (ConstructionResources is null ? other.ConstructionResources is null :
             other.ConstructionResources is not null && ConstructionResources.SequenceEqual(other.ConstructionResources)) &&

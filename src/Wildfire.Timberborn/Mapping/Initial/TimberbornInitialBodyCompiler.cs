@@ -19,7 +19,11 @@ internal static class TimberbornInitialBodyCompiler
         foreach (var body in capture.Bodies)
         {
             var choice = byId[body.EntityId];
-            var projection = TimberbornMaterialProjectionCompiler.Compile(body);
+            var projection = body.IsHarvestedTree ? TimberbornHarvestedTreeMaterial.Compile(body) : TimberbornMaterialProjectionCompiler.Compile(body);
+            if (body.IsHarvestedTree && (choice.Accounting != TimberbornInitialAccountingBasis.NativeResourceAmounts ||
+                choice.Yields.Any(yield => yield.Use != TimberbornInitialYieldUse.Excluded) ||
+                choice.Inventories.Any(inventory => inventory.Accounting != TimberbornInitialInventoryUse.Excluded)))
+                throw new NotSupportedException("An initially harvested tree has no remaining tree-body accounting.");
             var resources = SelectResources(body, choice);
             var costs = body.ConstructionResources ?? Array.Empty<TimberbornBurnDamageResourceStack>();
             foreach (var cost in costs) RequireGood(cost.ResourceId);
@@ -29,7 +33,7 @@ internal static class TimberbornInitialBodyCompiler
                 choice.Inventories.Any(inventory => inventory.Accounting != TimberbornInitialInventoryUse.Excluded) || costs.Count != 0))
                 throw new NotSupportedException("Inert native body requires explicit zero body accounting with every resource role excluded.");
             bool constructed = body.PhysicalBodyKind == TimberbornBurnDamageTargetKind.Structure;
-            if (!passive && !body.BodyProfile.Known &&
+            if (!passive && !body.IsHarvestedTree && !body.BodyProfile.Known &&
                 (choice.Accounting != TimberbornInitialAccountingBasis.CatalogBodyProfile ||
                  choice.Yields.Any(yield => yield.Use != TimberbornInitialYieldUse.Excluded) ||
                  choice.Inventories.Any(inventory => inventory.Accounting != TimberbornInitialInventoryUse.Excluded)))

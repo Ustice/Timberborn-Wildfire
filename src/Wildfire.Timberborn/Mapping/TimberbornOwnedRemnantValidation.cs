@@ -28,21 +28,8 @@ internal static class TimberbornOwnedRemnantValidation
             observation.RetainedBodies.Single(body => body.EntityId == state.EntityId).Inventories.Any(inventory => inventory.Stock.Count != 0))
             .Select(state => state.EntityId).ToHashSet();
         return new(observation.RetainedBodies.Where(body => !detached.Contains(body.EntityId))
-            .Select(body => harvested.Contains(body.EntityId) ? CompileHarvest(body) : TimberbornMaterialProjectionCompiler.Compile(body)).ToArray(),
+            .Select(body => harvested.Contains(body.EntityId) ? TimberbornHarvestedTreeMaterial.Compile(body) : TimberbornMaterialProjectionCompiler.Compile(body)).ToArray(),
             detached, harvested);
-    }
-
-    private static TimberbornMaterialProjection CompileHarvest(TimberbornInitialMaterialBody body)
-    {
-        var ground = body.Footprint.Where(slot => slot.LocalCoordinates.Z == 0).ToArray();
-        if (ground.Length != 1 || body.Inventories.Count != 1 || body.Inventories[0].Declaration.Role != TimberbornNativeInventoryRole.GoodStack)
-            throw new NotSupportedException("Harvested tree stock requires one native ground cell and its exact ground inventory.");
-        var parts = body.Inventories[0].Stock.Select(good => good.ResourceId).Distinct(StringComparer.Ordinal).Select(good =>
-        {
-            TimberbornMaterialProjectionCompiler.RequireGood(good);
-            return TimberbornMaterialPart.StoredGood(good);
-        }).ToArray();
-        return new(body.EntityId, ground, parts, HarvestedStockGeneration);
     }
 
     private static HashSet<Guid> CaptureDetachedHarvests(TimberbornOwnedRestoreObservation observation,
@@ -57,10 +44,10 @@ internal static class TimberbornOwnedRemnantValidation
         foreach (var remnant in remnants)
         {
             if (!owners.TryGetValue(remnant.EntityId, out var owner) || owner.Family != NativeBurnTargetFamily.Tree ||
-                owner.Retention != OwnedBodyRetention.RetainedBody || owner.Profile is not { Capacity: > 0 } profile ||
+                owner.Retention != OwnedBodyRetention.RetainedBody || owner.Profile is not { } profile ||
                 !natural.TryGetValue(remnant.EntityId, out var progress))
                 throw new NotSupportedException("Native tree remnant requires its original retained tree accounting.");
-            bool completedBurn = damage.TryGetValue(owner.TargetKey.StableId, out var entry) && entry.DamageTaken == profile.Capacity &&
+            bool completedBurn = profile.Capacity > 0 && damage.TryGetValue(owner.TargetKey.StableId, out var entry) && entry.DamageTaken == profile.Capacity &&
                 progress.DeathRequestSatisfied && progress.LeftoverRequestSatisfied &&
                 progress.DesiredPresentation == OwnedCharredPresentation.BurnedLeftover;
             var body = observation.RetainedBodies.Single(value => value.EntityId == remnant.EntityId);

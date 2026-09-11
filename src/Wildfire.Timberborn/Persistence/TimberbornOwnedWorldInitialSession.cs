@@ -29,6 +29,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             var compiled = TimberbornInitialBodyCompiler.Compile(capture, plan.Bodies);
             var environment = TimberbornInitialEnvironmentProjection.Project(capture.Environment);
             var registry = new TimberbornNativeMaterialRegistry(environment.MaterialBaseline);
+            TimberbornHarvestedTreeMaterial.BindInitialFootprints(registry, capture.Bodies);
             registry.Reconcile(compiled.Projections, Array.Empty<Guid>());
             var damage = compiled.CreateDamage(grid);
             var consumer = TimberbornOwnedDeltaConsumer.CreateWithCompleteNativeDefinitionsDuringCapture(registry, damage, effects, guard, capture.Bodies, inventories);

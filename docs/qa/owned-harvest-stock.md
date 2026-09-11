@@ -20,4 +20,12 @@ At tick 31, after reload, the second fuel loss consumed exactly one native Log. 
 
 Ordinary hauling then cleared the ground stack. Tick 33 detached slot 4, retaining its spent archive beside the three unchanged original tree archives. By tick 34 the flag contained nine Logs and the worker carried none: the flag's two original Logs plus seven surviving Oak Logs. `QA-Owned-OakStockDelivered` contained 4,530,327 bytes (`09e1b50fc28190864a2dd4674b3f6c31976e5ee1537a194d5b306d7fff81d80b`). A second normal UI reload and explicit resume preserved that entire checkpoint and every inventory exactly.
 
-All 45 deployed files matched. Evidence is under `qa-evidence/owned-native-staging-2026-09-11/oak-stock-*`, the `QA-Owned-OakStock*` native copies, and the direct codec inspector. Production owned dispatch, initial admission of an already nonempty unowned harvest remnant, general stock epochs, and structural repair remain separate work.
+All 45 deployed files matched. Evidence is under `qa-evidence/owned-native-staging-2026-09-11/oak-stock-*`, the `QA-Owned-OakStock*` native copies, and the direct codec inspector. Production owned dispatch, general stock epochs, and structural repair remain separate work.
+
+## Initial or newly observed harvest stock
+
+Starting a fresh session in `QA-Owned-InitialStockFixture`, which already held four uncollected Logs, reproduced the original exclusion failure. Native capture now admits an unowned nonempty harvest only after verifying removed native wood, dead lifecycle, exact inventory ownership, and physical stock. These dynamic facts are reread before publication and are separate from original static definition witnesses. Already empty unowned remnants remain excluded.
+
+Initial harvested owners have zero tree-body capacity and exclude every former yield and inventory from body accounting. Their complete native footprint receives never-active generation-zero bindings; only the actual ground stock receives active generation-one material. No original tree fuel, damage, or archive is invented. The same rule handles a harvested owner first observed during a lifecycle update. Once known, normal retained accounting and GPU history remain authoritative.
+
+All 2,048 native tests pass, including initial and newly observed stock, exact restore, zero body accounting, no invented tree archives, actual stock consumption, and later empty collection. Native startup verification of this additional admission rule is in progress.

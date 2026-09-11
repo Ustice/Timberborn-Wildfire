@@ -80,7 +80,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 continue;
             }
             if (reason is { } omission &&
-                !(omission == TimberbornInitialCaptureExclusion.TreeLeftover && historicalIds.Contains(id)))
+                !(omission == TimberbornInitialCaptureExclusion.TreeLeftover &&
+                  (historicalIds.Contains(id) || HasUnownedHarvestStock(entity, block, grid))))
             {
                 var excludedName = block.Name;
                 var classified = omission;
@@ -101,6 +102,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var blocks = block.Blocks;
             var declared = TimberbornNativeInventoryRoles.Capture(entity);
             var body = CaptureBodyFacts(entity, block, grid, declared);
+            if (reason == TimberbornInitialCaptureExclusion.TreeLeftover && !historicalIds.Contains(id) &&
+                (!body.IsHarvestedTree || !body.Inventories.Any(inventory => inventory.Stock.Count != 0)))
+                throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
             bodies.Add(body);
             declarations.Add(new(id, declared.Select(inventory => inventory.Declaration)));
             validate.Add(() =>
@@ -196,9 +200,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     }
 
     private static TimberbornInitialMaterialBody CaptureBodyFacts(EntityComponent entity, BlockObject block, FireGrid grid,
-        IReadOnlyList<TimberbornDeclaredInventory> declared) =>
-        new(entity.EntityId, block.Name, Shape(entity, block.Name), TimberbornNativeMaterialFootprint.Project(block.Blocks, block.Placement, grid),
+        IReadOnlyList<TimberbornDeclaredInventory> declared)
+    {
+        var body = new TimberbornInitialMaterialBody(entity.EntityId, block.Name, Shape(entity, block.Name), TimberbornNativeMaterialFootprint.Project(block.Blocks, block.Placement, grid),
             CaptureYields(entity), CaptureInventories(declared), CaptureConstruction(entity));
+        if (!TimberbornHarvestedTreeEvidence.ObserveHarvest(entity, body) || ReadDeathState(entity, body.Shape) != true) return body;
+        return new(body.EntityId, body.SpecId, body.Shape, body.Footprint, body.Yields, body.Inventories, body.ConstructionResources, isHarvestedTree: true);
+    }
+
+    private static bool HasUnownedHarvestStock(EntityComponent entity, BlockObject block, FireGrid grid)
+    {
+        var body = CaptureBodyFacts(entity, block, grid, TimberbornNativeInventoryRoles.Capture(entity));
+        return body.IsHarvestedTree && body.Inventories.Any(inventory => inventory.Stock.Count != 0);
+    }
 
     private static IReadOnlyList<TimberbornBurnDamageResourceStack>? CaptureConstruction(EntityComponent entity)
     {
