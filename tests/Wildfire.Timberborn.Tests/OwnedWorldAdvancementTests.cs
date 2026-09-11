@@ -161,6 +161,56 @@ public sealed class OwnedWorldAdvancementTests
         Assert.Equal(0, f.Session.Simulator.Simulations); Assert.False(f.Guard.IsIndeterminate);
     }
 
+    [Fact]
+    public void NewPendingConstructionCanWaitAndRestoreUntilTheFinishedBodyIsAdmittedOnce()
+    {
+        using var f = new Fixture(); f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4)], excluded:
+            [new(C, "SmallWarehouse.IronTeeth", TimberbornInitialCaptureExclusion.PendingConstruction)]);
+        Assert.NotNull(f.LifecycleStep());
+        var waiting = f.Save();
+        Assert.Equal(2, waiting.OwnedMaterial!.History!.Owners.Count);
+        Assert.Equal(0u, waiting.OwnedMaterial.CaptureSimulation().TargetIds[5]);
+        f.AssertCompleteRestore(waiting);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
+        Assert.NotNull(f.LifecycleStep());
+        var built = f.Save();
+        Assert.Equal(3, built.OwnedMaterial!.History!.Owners.Count);
+        Assert.Equal(2, PackedCell.Fuel(built.OwnedMaterial.CaptureSimulation().Cells[5]));
+        f.AssertCompleteRestore(built);
+        f.Session.Simulator.RegisterChange(new(5, SetFuel: 1)); Assert.NotNull(f.LifecycleStep());
+        Assert.NotNull(f.LifecycleStep());
+        Assert.Equal(1, PackedCell.Fuel(f.Save().OwnedMaterial!.CaptureSimulation().Cells[5]));
+    }
+
+    [Fact]
+    public void CancelingAnUnadmittedConstructionSiteDoesNotInventMaterialHistory()
+    {
+        using var f = new Fixture(); f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4)], excluded:
+            [new(C, "SmallWarehouse.IronTeeth", TimberbornInitialCaptureExclusion.PendingConstruction)]);
+        Assert.NotNull(f.LifecycleStep()); f.Native.Live.Remove(C); f.Current = Observe();
+        Assert.NotNull(f.LifecycleStep());
+        var saved = f.Save();
+        Assert.Equal(2, saved.OwnedMaterial!.History!.Owners.Count);
+        Assert.Empty(saved.OwnedMaterial.CaptureSimulation().MaterialAuthority.Archives);
+        f.AssertCompleteRestore(saved);
+    }
+
+    [Fact]
+    public void AnExistingBodyEnteringConstructionCannotBeDroppedOrReadmittedAsNew()
+    {
+        using var f = new Fixture(); f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]); Assert.NotNull(f.LifecycleStep());
+        var before = f.Save(); var registry = f.Session.Registry;
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4)], excluded:
+            [new(C, "SmallWarehouse.IronTeeth", TimberbornInitialCaptureExclusion.PendingConstruction)]);
+        Assert.Throws<NotSupportedException>(() => f.LifecycleStep()); Assert.Same(registry, f.Session.Registry);
+        Assert.Equal(before.Consequences.BurnDamageStates, f.Save().Consequences.BurnDamageStates);
+        Assert.Equal(before.OwnedMaterial!.CaptureSimulation().Tick, f.Session.Simulator.CaptureSnapshot().Tick);
+        Assert.False(f.Guard.IsIndeterminate);
+    }
+
     [Theory]
     [InlineData(TimberbornInitialBodyShape.Tree, "Pine", "Log", TimberbornCapturedYieldRole.Cuttable)]
     [InlineData(TimberbornInitialBodyShape.Crop, "Carrot", "Carrot", TimberbornCapturedYieldRole.Cuttable)]
@@ -250,9 +300,9 @@ public sealed class OwnedWorldAdvancementTests
     private static TimberbornInitialMaterialBody Building(Guid id, int cell) => new(id, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile,
         [new(new(0, 0, 0), cell)], [], [], [new("Log", 3)]);
 
-    private static TimberbornOwnedRestoreObservation ObserveBodies(TimberbornInitialMaterialBody[] bodies, IReadOnlyDictionary<Guid, float>? growth = null)
+    private static TimberbornOwnedRestoreObservation ObserveBodies(TimberbornInitialMaterialBody[] bodies, IReadOnlyDictionary<Guid, float>? growth = null, TimberbornInitialExcludedEntity[]? excluded = null)
     {
-        var world = new TimberbornInitialWorldCapture(Grid, bodies, [], [],
+        var world = new TimberbornInitialWorldCapture(Grid, bodies, excluded ?? [], [],
             TimberbornInitialEnvironmentCapture.ForOwnedDomain(new(Grid, new(3, 1, 1)), [0, 1, 2],
                 [new(3, 0, 0, false, false), new(4, 0, 0, false, false), new(5, 0, 0, false, false)], []),
             new(bodies.Select(body => new TimberbornBodyInventoryDeclarations(body.EntityId, body.Inventories.Select(inventory => inventory.Declaration)))));

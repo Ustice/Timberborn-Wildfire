@@ -1,6 +1,7 @@
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.Cutting;
+using Timberborn.ConstructionSites;
 using Timberborn.EntitySystem;
 using Timberborn.Forestry;
 using Timberborn.Gathering;
@@ -190,12 +191,21 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (!entity.Initialized) return TimberbornInitialCaptureExclusion.Uninitialized;
         if (block.IsPreview) return TimberbornInitialCaptureExclusion.Preview;
         if (!block.Positioned) return TimberbornInitialCaptureExclusion.Unpositioned;
-        if (!block.IsFinished) return TimberbornInitialCaptureExclusion.Unfinished;
+        if (!block.IsFinished) return HasPendingConstruction(entity)
+            ? TimberbornInitialCaptureExclusion.PendingConstruction : TimberbornInitialCaptureExclusion.Unfinished;
         if (TimberbornEntityComponentCells.IsWaterSourceName(block.Name) || TimberbornEntityComponentCells.IsBadwaterSourceName(block.Name))
             return TimberbornInitialCaptureExclusion.EnvironmentalWaterSource;
         if (TimberbornEntityComponentCells.IsTreeName(block.Name) && !TimberbornEntityComponentCells.IsTreeFuelSource(block))
             return TimberbornInitialCaptureExclusion.TreeLeftover;
         return null;
+    }
+
+    private static bool HasPendingConstruction(EntityComponent entity)
+    {
+        if (!entity.TryGetComponent<ConstructionSite>(out var site)) return false;
+        if (!ReferenceEquals(site.GetComponent<EntityComponent>(), entity))
+            throw new InvalidOperationException("Native construction site belongs to another body.");
+        return true;
     }
 
     private static TimberbornInitialBodyShape Shape(EntityComponent entity, string name)

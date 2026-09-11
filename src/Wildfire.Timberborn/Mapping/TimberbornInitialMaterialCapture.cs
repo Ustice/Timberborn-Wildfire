@@ -159,7 +159,7 @@ public sealed class TimberbornInitialWaterSource
     public IReadOnlyList<TimberbornMaterialFootprintSlot> Footprint { get; }
 }
 
-public enum TimberbornInitialCaptureExclusion { Uninitialized, Deleted, Unpositioned, Unfinished, Preview, TreeLeftover, EnvironmentalWaterSource }
+public enum TimberbornInitialCaptureExclusion { Uninitialized, Deleted, Unpositioned, Unfinished, Preview, TreeLeftover, EnvironmentalWaterSource, PendingConstruction }
 public sealed record TimberbornInitialExcludedEntity(Guid EntityId, string SpecId, TimberbornInitialCaptureExclusion Reason);
 public sealed class TimberbornInitialWorldCapture
 {

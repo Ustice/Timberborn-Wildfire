@@ -257,7 +257,8 @@ public sealed class OwnedConsequenceBatchTests
         {
             DuringInventoryRead?.Invoke();
             return !IsLive(owner.EntityId)
-            ? new(TimberbornOwnedInventoryStatus.NotLive, []) : !InventoryAvailable.Contains(owner.EntityId)
+            ? new(TimberbornOwnedInventoryStatus.NotLive, []) : owner.Declarations.Count == 0
+                ? new(TimberbornOwnedInventoryStatus.Available, []) : !InventoryAvailable.Contains(owner.EntityId)
                 ? new(TimberbornOwnedInventoryStatus.Unavailable, []) : new(TimberbornOwnedInventoryStatus.Available, [new(owner.Declarations.Single(), TimberbornOwnedInventoryStatus.Available, Amounts[owner.EntityId]>0 ? [new("Log", Amounts[owner.EntityId])] : [])]);
         }
         public TimberbornOwnedInventoryRemoval Consume(TimberbornOwnedStorageRegistration owner, TimberbornInventoryDeclaration declaration, TimberbornStoredGoodStack requested)

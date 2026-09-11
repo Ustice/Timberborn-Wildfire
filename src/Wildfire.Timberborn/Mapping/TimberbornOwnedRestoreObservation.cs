@@ -68,9 +68,11 @@ internal sealed class TimberbornOwnedRestoreObservation
             throw new ArgumentException("Restore requires exact saved retained native membership.");
         if (!ids.SequenceEqual(CurrentWorld.Bodies.Select(body => body.EntityId)))
             throw new NotSupportedException("Current material membership needs explicit new-owner or retained-state admission.");
-        // Unfinished/leftover/deleted exclusions can still represent physical material. No automatic
-        // omission policy is established here, even for an unregistered native owner.
-        if (CurrentWorld.Excluded.Count != 0 || States.Any(state => state.Exclusion is not null))
+        // New verified construction sites have no finished body material yet. A retained owner
+        // becoming unfinished still fails exact membership/state validation; it cannot disappear
+        // from saved accounting as if repair were a new building.
+        if (CurrentWorld.Excluded.Any(entity => entity.Reason != TimberbornInitialCaptureExclusion.PendingConstruction) ||
+            States.Any(state => state.Exclusion is not null))
             throw new NotSupportedException("Excluded or terminal native body state needs an explicit material lifecycle decision.");
         if (!RetainedBodies.Zip(CurrentWorld.Bodies, (a, b) => a.SameReadings(b)).All(equal => equal))
             throw new ArgumentException("Required native facts differ from the full-world observation.");
