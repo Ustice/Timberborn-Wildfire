@@ -21,6 +21,11 @@ internal static class TimberbornPassiveMaterialPolicy
         if (!IsPassiveShape(body.Shape) || body.ConstructionResources is not null || body.BodyProfile.FuelValue != 0 || body.BodyProfile.Flammability != 0 ||
             body.BodyProfile.DamageCapacity != 0)
             throw new NotSupportedException("Passive native occupancy cannot contain a burnable body definition.");
+        RequireInertContents(body);
+    }
+
+    internal static void RequireInertContents(TimberbornInitialMaterialBody body)
+    {
         foreach (var yield in body.Yields) RequireInertGood(yield.DeclaredGoodId);
         foreach (var good in body.Inventories.SelectMany(inventory => inventory.Stock)) RequireInertGood(good.ResourceId);
     }

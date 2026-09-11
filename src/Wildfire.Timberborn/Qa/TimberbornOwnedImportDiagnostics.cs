@@ -58,6 +58,8 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton
                     var owner = new TimberbornOwnedStorageRegistration(body.EntityId, body.Family!.Value,
                         body.Inventories.Select(inventory => inventory.Declaration).ToArray());
                     var inventory = _inventory.Read(owner);
+                    if (inventory.Status != TimberbornOwnedInventoryStatus.Available)
+                        throw new NotSupportedException("Constructed owner has no complete original inventory readback.");
                     foreach (var row in inventory.Inventories.Where(row => row.Declaration.IsConstructionStock))
                     {
                         if (row.Status != TimberbornOwnedInventoryStatus.Excluded || row.Stacks.Count != 0)

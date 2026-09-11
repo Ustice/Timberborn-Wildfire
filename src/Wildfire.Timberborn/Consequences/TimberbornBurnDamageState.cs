@@ -188,6 +188,11 @@ public sealed class TimberbornBurnDamageCapacityCalculator
             throw new ArgumentNullException(nameof(descriptor));
         }
 
+        // An explicitly selected unknown profile is authoritative zero material. Null still
+        // means that the caller chose native resource accounting instead of a catalog profile.
+        if (descriptor.BurnableProfile is { Known: false })
+            return new(0, 0, 0, Array.Empty<string>(), Array.Empty<string>());
+
         if (descriptor.BurnableProfile is { } burnableProfile &&
             burnableProfile.Known &&
             descriptor.TargetKind is not TimberbornBurnDamageTargetKind.Tree and

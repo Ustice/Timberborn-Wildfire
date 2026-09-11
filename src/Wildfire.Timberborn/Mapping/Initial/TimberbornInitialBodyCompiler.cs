@@ -29,7 +29,12 @@ internal static class TimberbornInitialBodyCompiler
                 choice.Inventories.Any(inventory => inventory.Accounting != TimberbornInitialInventoryUse.Excluded) || costs.Count != 0))
                 throw new NotSupportedException("Passive native occupancy requires explicit zero body accounting with every resource role excluded.");
             bool constructed = body.PhysicalBodyKind == TimberbornBurnDamageTargetKind.Structure;
-            if (!constructed && choice.Accounting == TimberbornInitialAccountingBasis.CatalogBodyProfile)
+            if (!passive && !body.BodyProfile.Known &&
+                (choice.Accounting != TimberbornInitialAccountingBasis.CatalogBodyProfile ||
+                 choice.Yields.Any(yield => yield.Use != TimberbornInitialYieldUse.Excluded) ||
+                 choice.Inventories.Any(inventory => inventory.Accounting != TimberbornInitialInventoryUse.Excluded)))
+                throw new NotSupportedException("Unknown material requires its explicit zero catalog profile and excluded resource accounting.");
+            if (!constructed && body.BodyProfile.Known && choice.Accounting == TimberbornInitialAccountingBasis.CatalogBodyProfile)
                 throw new NotSupportedException("Natural accounting requires explicit native yield selections; catalog capacity is not supported.");
             var descriptor = new TimberbornBurnDamageDescriptor(body.SpecId, body.PhysicalBodyKind,
                 passive ? TimberbornBurnMaterialKind.NonBurnable : constructed ? TimberbornBurnMaterialKind.Constructed : body.Shape == TimberbornInitialBodyShape.Tree

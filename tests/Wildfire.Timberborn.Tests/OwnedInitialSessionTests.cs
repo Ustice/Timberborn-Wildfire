@@ -227,6 +227,71 @@ public sealed class OwnedInitialSessionTests
         Assert.False(f.Guard.IsIndeterminate);
     }
 
+    [Fact]
+    public void UnknownConstructedBodyRestoresSpentFuelAndOriginalCostWithoutInventingCapacity()
+    {
+        var declaration = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.SimpleOutput, "SimpleOutputInventory");
+        TimberbornInitialMaterialBody Body(int amount) => new(A, "DistrictCenter.IronTeeth", TimberbornInitialBodyShape.Structure,
+            [new(new(0, 0, 0), 2)], [], [new(declaration, true, [new("Log", amount)])], [new("Log", 20)]);
+        TimberbornInitialWorldCapture World(int amount) => new(Grid, [Body(amount)], [], [], Capture().Environment, new([new(A, [declaration])]));
+        var f = new Fixture
+        {
+            Current = World(4),
+            Compose = _ => new([new(A, TimberbornInitialAccountingBasis.CatalogBodyProfile, [],
+                [new(declaration, TimberbornInitialInventoryUse.Excluded)])], FireSimParameters.Default, 17),
+        };
+        using var session = f.Prepare();
+        // Supplied completed GPU history: spent fuel remains zero although native stock still exists.
+        var state = session.Simulator.CaptureSnapshot();
+        state.Cells[2] = PackedCell.Pack(0, 7, 1, 2, 1, 0);
+        var empty = TimberbornWildfirePersistenceSnapshot.Empty;
+        var saved = session.Capture(empty.AshField, empty.BeaverBehavior);
+        f.Current = World(3);
+        var decoded = TimberbornWildfirePersistenceCodec.Decode(TimberbornWildfirePersistenceCodec.Encode(saved));
+        using var restored = TimberbornOwnedWorldSession<Simulator>.PrepareCompleteRestore(decoded, value => new(value),
+            (_, _) => new(f.Current, f.Current.Bodies, [new(A, null, null, false, [declaration])]), f.Effects, f.Guard);
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(saved),
+            TimberbornWildfirePersistenceCodec.Encode(restored.Capture(empty.AshField, empty.BeaverBehavior)));
+        var profile = Assert.Single(restored.Consumer.CaptureHistory().Owners).Profile!;
+        Assert.Equal(0, profile.Capacity); Assert.False(profile.BurnableProfile!.Value.Known);
+        Assert.Equal(20, Assert.Single(profile.ConstructionResources).Amount);
+        Assert.Equal(0, PackedCell.Fuel(restored.Simulator.CaptureSnapshot().Cells[2]));
+        Assert.Empty(f.Native.InventoryCalls); Assert.Empty(f.Native.TreeCalls); Assert.Empty(f.Native.CropCalls);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    public void NativeSucculentRemainsATreeWithWaterYieldAndNoInventedWoodFuel(bool dead, bool enabled)
+    {
+        TimberbornInitialMaterialBody Body(int amount, string good = "Water", bool yieldEnabled = true) => new(A, "Succulent", TimberbornInitialBodyShape.Tree,
+            [new(new(0, 0, 0), 2)], [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", amount == 0 ? "" : good, amount, good, 2, false, yieldEnabled)], [], null);
+        TimberbornInitialWorldCapture World(int amount, bool yieldEnabled = true) => new(Grid, [Body(amount, yieldEnabled: yieldEnabled)], [], [], Capture().Environment, new([new(A, [])]));
+        var f = new Fixture
+        {
+            Current = World(2),
+            Compose = _ => new([new(A, TimberbornInitialAccountingBasis.CatalogBodyProfile,
+                [new("Cuttable", TimberbornCapturedYieldRole.Cuttable, TimberbornInitialYieldUse.Excluded)], [])], FireSimParameters.Default, 17),
+        };
+        using var session = f.Prepare();
+        var simulation = session.Simulator.CaptureSnapshot();
+        Assert.Equal(0, PackedCell.Fuel(simulation.Cells[2]));
+        Assert.Equal(0, session.Damage.States[Key(A)].DamageCapacity);
+        session.Consumer.Consume(1, [new(2, simulation.Cells[2], PackedCell.Pack(0, 7, 0, 2, 1, 0), simulation.TargetIds[2], simulation.SlotIds[2])]);
+        var empty = TimberbornWildfirePersistenceSnapshot.Empty;
+        var saved = session.Capture(empty.AshField, empty.BeaverBehavior);
+        f.Current = World(enabled ? 1 : 0, enabled);
+        using var restored = TimberbornOwnedWorldSession<Simulator>.PrepareCompleteRestore(
+            TimberbornWildfirePersistenceCodec.Decode(TimberbornWildfirePersistenceCodec.Encode(saved)), value => new(value),
+            (_, _) => new(f.Current, f.Current.Bodies, [new(A, null, dead, false, [])]), f.Effects, f.Guard);
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(saved),
+            TimberbornWildfirePersistenceCodec.Encode(restored.Capture(empty.AshField, empty.BeaverBehavior)));
+        Assert.Equal(NativeBurnTargetFamily.Tree, Assert.Single(restored.Consumer.CaptureHistory().Owners).Family);
+        Assert.Empty(f.Native.TreeCalls); Assert.Empty(f.Native.CropCalls); Assert.Empty(f.Native.InventoryCalls);
+        Assert.Throws<NotSupportedException>(() => TimberbornMaterialProjectionCompiler.Compile(Body(2, "Log")));
+    }
+
     private sealed class Fixture
     {
         internal readonly NativeResourceTransaction Guard = new();

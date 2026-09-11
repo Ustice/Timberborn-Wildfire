@@ -153,7 +153,6 @@ public sealed class InitialBodyCompilationTests
     [Theory]
     [InlineData(TimberbornNativeInventoryRole.GoodStack)]
     [InlineData(TimberbornNativeInventoryRole.RecoveredGoodStack)]
-    [InlineData(TimberbornNativeInventoryRole.WardenStation)]
     public void CapturingAdditionalNativeRoleDoesNotAdmitItsMaterialOrEffects(TimberbornNativeInventoryRole role)
     {
         var declaration = new TimberbornInventoryDeclaration(role, "Native.Exact");

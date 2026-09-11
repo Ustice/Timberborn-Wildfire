@@ -77,6 +77,11 @@ internal sealed class TimberbornOwnedRestoreObservation
         {
             var body = RetainedBodies[index];
             var state = States[index];
+            if (body.Shape == TimberbornInitialBodyShape.Tree && !body.BodyProfile.Known)
+            {
+                TimberbornPassiveMaterialPolicy.RequireInertContents(body);
+                continue; // An inert unknown tree retains zero material even when its native yield is disabled or dead.
+            }
             if (body.Family == NativeBurnTargetFamily.Passive)
             {
                 TimberbornPassiveMaterialPolicy.RequireInert(body);
@@ -102,6 +107,7 @@ internal sealed class TimberbornOwnedRestoreObservation
 
     private static bool IsFreshEligible(TimberbornInitialMaterialBody body, TimberbornRetainedBodyObservation state)
     {
+        if (body.Shape == TimberbornInitialBodyShape.Tree && !body.BodyProfile.Known) return true;
         if (body.Family == NativeBurnTargetFamily.Passive) return state.IsDead != true;
         if (body.Shape != TimberbornInitialBodyShape.Tree)
             return state.IsDead != true && body.Yields.All(yield => yield.YieldEnabled);

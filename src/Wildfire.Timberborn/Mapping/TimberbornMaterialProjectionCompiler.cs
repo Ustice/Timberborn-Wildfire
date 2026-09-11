@@ -10,7 +10,10 @@ internal static class TimberbornMaterialProjectionCompiler
     {
         if (body is null) throw new ArgumentNullException(nameof(body));
         bool passive = TimberbornPassiveMaterialPolicy.IsPassiveShape(body.Shape);
-        if (!passive && !body.BodyProfile.Known)
+        bool unknownInertTree = body.Shape == TimberbornInitialBodyShape.Tree && !body.BodyProfile.Known;
+        if (unknownInertTree) TimberbornPassiveMaterialPolicy.RequireInertContents(body);
+        if (!passive && !unknownInertTree && !body.BodyProfile.Known &&
+            body.Shape is not (TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile))
             throw new NotSupportedException("Native body has no known material profile.");
         var bodyPart = body.Shape switch
         {
