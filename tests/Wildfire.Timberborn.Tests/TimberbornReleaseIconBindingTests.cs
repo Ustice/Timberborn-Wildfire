@@ -5,7 +5,7 @@ public sealed class TimberbornReleaseIconBindingTests
     [Fact]
     public void FertilizeToolbarButtonsRegisterWildfireOwnedEmbeddedIconResource()
     {
-        string[] resourceNames = typeof(TimberbornFertilizeDesignationRules)
+        string[] resourceNames = typeof(TimberbornFertilizeToolButtonResources)
             .Assembly
             .GetManifestResourceNames();
 

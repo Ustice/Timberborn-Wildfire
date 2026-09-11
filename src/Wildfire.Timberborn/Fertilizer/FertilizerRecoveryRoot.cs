@@ -6,7 +6,7 @@ using Timberborn.TimeSystem;
 
 namespace Wildfire.Timberborn.Fertilizer;
 
-/// <summary>Inactive prototype. Existing satchel stock requests deposit only, independent of employment.</summary>
+/// <summary>Existing satchel stock requests deposit only, independent of employment.</summary>
 public sealed class FertilizerRecoveryRoot : RootBehavior, IAwakableComponent, IPostInitializableEntity
 {
     private readonly IDayNightCycle _clock;

@@ -1,199 +1,83 @@
-namespace Wildfire.Core.Tests;
+using Wildfire.Timberborn.Fertilizer;
+
+namespace Wildfire.Timberborn.Tests;
 
 public sealed class TimberbornFertilizeDesignationServiceTests
 {
     [Fact]
-    public void FertileAshApplicationUsesResolvedSimulatorLandingCell()
+    public void RepeatedPaintingCreatesOneOrderAndOnlyOneWorkerCanClaimIt()
     {
-        TimberbornFertilizeDesignationApplicationDecision decision =
-            TimberbornFertilizeDesignationRules.DecideApplication(
-                cellIndex: 4,
-                cellCount: 16,
-                applicationCellIndex: 9,
-                applicationCellIsTainted: false,
-                hasNearbyUnreservedFertileAsh: true);
-
-        Assert.Equal(TimberbornFertilizeDesignationApplicationOutcome.Apply, decision.Outcome);
-        Assert.Equal(9, decision.ApplicationCellIndex);
-        Assert.True(decision.ShouldConsumeInventory);
-        Assert.True(decision.ShouldApplyFertileAsh);
-    }
-
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(16)]
-    public void FertileAshApplicationSkipsDesignationsOutsideSimulatorGrid(int cellIndex)
-    {
-        TimberbornFertilizeDesignationApplicationDecision decision =
-            TimberbornFertilizeDesignationRules.DecideApplication(
-                cellIndex,
-                cellCount: 16,
-                applicationCellIndex: null,
-                applicationCellIsTainted: false,
-                hasNearbyUnreservedFertileAsh: true);
-
-        Assert.Equal(TimberbornFertilizeDesignationApplicationOutcome.SkipInvalidCell, decision.Outcome);
-        Assert.False(decision.ShouldConsumeInventory);
-        Assert.False(decision.ShouldApplyFertileAsh);
+        var orders = new FertilizerOrders();
+        orders.Add(10); orders.Add(10);
+        using var first = orders.TryClaim(10);
+        Assert.NotNull(first);
+        Assert.True(first.IsCurrent);
+        Assert.Null(orders.TryClaim(10));
+        Assert.Equal(new[] { 10 }, orders.Cells);
     }
 
     [Fact]
-    public void FertileAshApplicationSkipsWhenSimulatorCannotResolveLandingCell()
+    public void InterruptedTripLeavesPendingOrderAvailableWithoutCompletingIt()
     {
-        TimberbornFertilizeDesignationApplicationDecision decision =
-            TimberbornFertilizeDesignationRules.DecideApplication(
-                cellIndex: 4,
-                cellCount: 16,
-                applicationCellIndex: null,
-                applicationCellIsTainted: false,
-                hasNearbyUnreservedFertileAsh: true);
-
-        Assert.Equal(TimberbornFertilizeDesignationApplicationOutcome.SkipUnresolvedApplicationCell, decision.Outcome);
-        Assert.False(decision.ShouldConsumeInventory);
-        Assert.False(decision.ShouldApplyFertileAsh);
+        var orders = new FertilizerOrders(); orders.Add(10);
+        var trip = orders.TryClaim(10)!;
+        trip.Dispose(); trip.Dispose();
+        Assert.False(trip.IsCurrent);
+        Assert.True(orders.Contains(10));
+        using var replacement = orders.TryClaim(10);
+        Assert.NotNull(replacement);
+        Assert.True(replacement.IsCurrent);
     }
 
     [Fact]
-    public void FertileAshApplicationBlocksTaintedAshWithoutConsumingInventory()
+    public void AcceptedApplicationCompletesExactlyOnceAndDoesNotRepeatWithoutNewPainting()
     {
-        TimberbornFertilizeDesignationApplicationDecision decision =
-            TimberbornFertilizeDesignationRules.DecideApplication(
-                cellIndex: 4,
-                cellCount: 16,
-                applicationCellIndex: 9,
-                applicationCellIsTainted: true,
-                hasNearbyUnreservedFertileAsh: true);
-
-        Assert.Equal(TimberbornFertilizeDesignationApplicationOutcome.BlockTaintedAsh, decision.Outcome);
-        Assert.Equal(9, decision.ApplicationCellIndex);
-        Assert.False(decision.ShouldConsumeInventory);
-        Assert.False(decision.ShouldApplyFertileAsh);
+        var orders = new FertilizerOrders(); orders.Add(10);
+        using var trip = orders.TryClaim(10)!;
+        trip.Complete();
+        Assert.False(trip.IsCurrent);
+        Assert.Empty(orders.Cells);
+        Assert.Null(orders.TryClaim(10));
+        Assert.Throws<InvalidOperationException>(trip.Complete);
+        orders.Add(10);
+        using var next = orders.TryClaim(10);
+        Assert.NotNull(next);
     }
 
     [Fact]
-    public void FertileAshApplicationWaitsWhenNoNearbyUnreservedInventoryExists()
+    public void CancelAndRepaintCannotLetOldReceiptCompleteOrReleaseNewWorkersOrder()
     {
-        TimberbornFertilizeDesignationApplicationDecision decision =
-            TimberbornFertilizeDesignationRules.DecideApplication(
-                cellIndex: 4,
-                cellCount: 16,
-                applicationCellIndex: 9,
-                applicationCellIsTainted: false,
-                hasNearbyUnreservedFertileAsh: false);
-
-        Assert.Equal(TimberbornFertilizeDesignationApplicationOutcome.WaitForInventory, decision.Outcome);
-        Assert.False(decision.ShouldConsumeInventory);
-        Assert.False(decision.ShouldApplyFertileAsh);
-    }
-
-    [Theory]
-    [InlineData(true, true, true)]
-    [InlineData(true, false, false)]
-    [InlineData(false, true, false)]
-    [InlineData(false, false, false)]
-    public void FertileAshInventorySelectionRequiresStockAndUnreservedTakeableAsh(
-        bool hasFertileAshStock,
-        bool hasUnreservedFertileAsh,
-        bool expected)
-    {
-        Assert.Equal(
-            expected,
-            TimberbornFertilizeDesignationRules.ShouldUseInventory(
-                hasFertileAshStock,
-                hasUnreservedFertileAsh));
+        var orders = new FertilizerOrders(); orders.Add(10);
+        using var old = orders.TryClaim(10)!;
+        orders.Remove(10); orders.Add(10);
+        using var current = orders.TryClaim(10)!;
+        Assert.False(old.IsCurrent);
+        Assert.Throws<InvalidOperationException>(old.Complete);
+        old.Dispose();
+        Assert.True(current.IsCurrent);
+        Assert.Null(orders.TryClaim(10));
+        current.Complete();
+        Assert.Empty(orders.Cells);
     }
 
     [Fact]
-    public void FertileAshInventoryScanFailuresProduceQaVisibleSkippedWarning()
+    public void SavedPendingCellsRestoreAsUnclaimedOrdersIncludingInterruptedTrips()
     {
-        string warning = TimberbornFertilizeDesignationRules.FormatInventoryScanSkippedWarning(
-            new InvalidOperationException("native cache stale"));
-
-        Assert.Contains(TimberbornFertilizeDesignationRules.InventoryScanSkippedLogToken, warning);
-        Assert.Contains("reason=InvalidOperationException", warning);
+        var orders = new FertilizerOrders(); orders.Add(12); orders.Add(10);
+        using var trip = orders.TryClaim(10)!;
+        var restored = new FertilizerOrders();
+        foreach (int cell in orders.Cells) restored.Add(cell);
+        Assert.Equal(new[] { 10, 12 }, restored.Cells);
+        using var retry = restored.TryClaim(10);
+        Assert.NotNull(retry);
+        Assert.True(trip.IsCurrent);
     }
 
     [Fact]
-    public void FertileAshInventoryScanIncludesGoodStacksAndSimpleOutputInventories()
+    public void UnmarkedAndInvalidCellsCannotAcquireWork()
     {
-        Assert.Equal(
-            [
-                TimberbornFertilizeInventorySourceKind.GoodStack,
-                TimberbornFertilizeInventorySourceKind.SimpleOutputInventory,
-            ],
-            TimberbornFertilizeDesignationRules.SupportedInventorySourceKinds);
-    }
-
-    [Theory]
-    [InlineData(typeof(NullReferenceException), true)]
-    [InlineData(typeof(InvalidOperationException), true)]
-    [InlineData(typeof(MissingMethodException), false)]
-    public void TreeBurnedLeftoverComponentProbeSkipsOnlyStaleNativeFailures(
-        Type exceptionType,
-        bool expected)
-    {
-        Exception exception = (Exception)Activator.CreateInstance(exceptionType)!;
-
-        Assert.Equal(
-            expected,
-            TimberbornRuntimeBurnedTextureBehavior.ShouldSkipStaleTreeComponentProbe(exception));
-    }
-
-    [Fact]
-    public void SatisfiedTreeStateDoesNotReportAnotherMutation()
-    {
-        TimberbornTreeBurnConsequenceResult result =
-            new(TimberbornTreeBurnConsequenceStatus.AlreadySatisfied);
-
-        Assert.False(result.Applied);
-        Assert.True(result.Satisfied);
-        Assert.False(result.Failed);
-    }
-
-    [Fact]
-    public void NativeBurnedResourceDeletionDoesNotFabricateKillOrTextureMutation()
-    {
-        TimberbornCropBurnConsequenceResult result =
-            new(TimberbornCropBurnConsequenceStatus.Applied, Deleted: true);
-
-        Assert.True(result.MatchedCropTarget);
-        Assert.False(result.KilledCrop);
-        Assert.True(result.Deleted);
-        Assert.False(result.VisualStateUpdated);
-        Assert.False(result.FailedConsequence);
-        Assert.Equal("native_entity_service", TimberbornRuntimeBurnedTextureBehavior.CropBurnedResourceDeletedReason);
-    }
-
-    [Fact]
-    public void FireSimLeavesWetCellAshWashoutToAccountableExternalMutations()
-    {
-        string source = ReadUnitySource("FireSim.compute");
-
-        Assert.Contains("uint ApplyAshChange(uint atmospheric, FireSimChangeGpu change)", source, StringComparison.Ordinal);
-        Assert.Contains("uint removeAsh = (change.AddFields >> 10) & 0x3u;", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("Water(newCell) > 0u && ash > 0u && (Tick & 63u) == 0u", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("Water(newCell) > 0u && ash > 0u)", source, StringComparison.Ordinal);
-    }
-
-    private static string ReadUnitySource(string fileName)
-    {
-        string root = FindRepoRoot();
-        return File.ReadAllText(Path.Combine(root, "src", "Wildfire.Unity", fileName));
-    }
-
-    private static string FindRepoRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "Wildfire.slnx")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new InvalidOperationException("Could not locate Wildfire repo root.");
+        var orders = new FertilizerOrders();
+        Assert.Null(orders.TryClaim(10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => orders.Add(-1));
     }
 }

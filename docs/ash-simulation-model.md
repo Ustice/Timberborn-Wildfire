@@ -15,6 +15,10 @@ Ash amount and contamination belong to simulator transport state. Timberborn gam
 
 Clean ash at a live plant's native soil base adds up to 10% to elapsed growth (three units); contaminated ash adds no bonus. The native late tick applies this only while Wildfire is enabled. Loading grants no catch-up growth. Liquid washout uses the settled native water map: irrigation moisture alone does not wash ash away. Contaminated ash removal requires a confirmed water-taint handoff, whose native adapter remains unavailable. See [native growth and washout evidence](qa/ash-growth-water-live.md) for verified behavior and remaining boundaries.
 
+## Fertilizer orders
+
+The fertilizer tool marks existing growing plants for one physical application per marked soil cell. A farmer or forester in range claims one order, fetches one `FertileAsh` from valid district output storage, and travels to the plant. The accepted simulator receipt consumes the carried good and completes the order. Repainting a pending order does not multiply it; completing and repainting can add another unit up to the three-unit field limit. Interrupted or canceled trips retain their native cargo for return, and reload restores pending cells without restoring application intent. The old recurring nearby-inventory consumption loop has been removed. Shipping bindings are under native gameplay verification; component and order tests alone do not prove the trip.
+
 ## Implementation anchors
 
 [WildfireTransportFieldState](../src/Wildfire.Core/WildfireTransportFieldState.cs) defines the packed ash lanes. [FireSim.compute](../src/Wildfire.Unity/FireSim.compute) implements ash production and transport. [TimberbornAshFieldService](../src/Wildfire.Timberborn/Ash/TimberbornAshFieldService.cs) maintains the derived read model used by gameplay consumers.

@@ -1481,65 +1481,6 @@ public sealed partial class TimberbornFireRuntime :
             ReadModelQuality: null);
     }
 
-    public bool ApplyPlayerFertileAshDesignation(int cellIndex, int strength)
-    {
-        byte ashAmount = StrengthToAshUnits(strength);
-        if (ashAmount == 0)
-        {
-            return false;
-        }
-
-        _fireSystem?.RegisterChange(
-            new FireSimChange(
-                CellIndex: cellIndex,
-                AddAsh: ashAmount,
-                SetAshContamination: 0),
-            "fertile_ash_application");
-        _logSink.Info(
-            "wildfire_timberborn_fertile_ash_application_queued " +
-            $"cell_index={cellIndex} " +
-            $"ash_amount={ashAmount}");
-        return true;
-    }
-
-    public bool TryResolveFertileAshApplicationCell(int cellIndex, out int applicationCellIndex)
-    {
-        applicationCellIndex = cellIndex;
-        if (_fireSystem is not { IsInitialized: true } fireSystem ||
-            fireSystem.Width is null ||
-            fireSystem.Height is null ||
-            fireSystem.Depth is null)
-        {
-            return false;
-        }
-
-        FireGrid grid = new(fireSystem.Width.Value, fireSystem.Height.Value, fireSystem.Depth.Value);
-        if (cellIndex < 0 || cellIndex >= grid.CellCount)
-        {
-            return false;
-        }
-
-        TimberbornFireSimPersistenceSnapshot? snapshot = fireSystem.CapturePersistentFireSimState();
-        if (snapshot?.Cells is not { Count: > 0 } cells || cells.Count != grid.CellCount)
-        {
-            return false;
-        }
-
-        (int x, int y, int z) = grid.FromIndex(cellIndex);
-        int? landingCellIndex = Enumerable.Range(0, z + 1)
-            .Select(offset => grid.ToIndex(x, y, z - offset))
-            .Where(candidate => PackedCell.Terrain(cells[candidate]) == 1)
-            .Select(static candidate => (int?)candidate)
-            .FirstOrDefault();
-        if (landingCellIndex is null)
-        {
-            return false;
-        }
-
-        applicationCellIndex = landingCellIndex.Value;
-        return true;
-    }
-
     private void QueueDecayedAshRemoval(TimberbornAshFieldCollectionRemoval removal)
     {
         byte ashAmount = StrengthToAshUnits(removal.StrengthRemoved);
@@ -1597,6 +1538,10 @@ public sealed partial class TimberbornFireRuntime :
     {
         return Math.Max(0, _dayNightCycle.DayNumber);
     }
+
+    internal bool CanAcceptFertileAsh(int cellIndex) =>
+        !_ashFieldService.TryGetEntry(cellIndex, out var entry) ||
+        (entry.Quality == WildfireAshQuality.Fertile && !entry.IsActiveSource && entry.Strength < 3);
 
     public bool IsCellTaintedAsh(int cellIndex)
     {
@@ -1771,7 +1716,7 @@ public sealed partial class TimberbornFireRuntime :
         return false;
     }
 
-    private bool IsWildfireEnabled()
+    internal bool IsWildfireEnabled()
     {
         return _releaseSettings.GetSnapshot().IsWildfireEnabled;
     }

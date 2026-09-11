@@ -2,6 +2,8 @@ using Timberborn.AreaSelectionSystem;
 using Timberborn.AreaSelectionSystemUI;
 using Timberborn.BlockSystem;
 using Timberborn.InputSystem;
+using Timberborn.Growing;
+using Timberborn.Planting;
 using Timberborn.QuickNotificationSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.ToolSystem;
@@ -81,7 +83,7 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
     public ToolDescription DescribeTool()
     {
         return new ToolDescription.Builder("Fertilize with fertile ash")
-            .AddSection("Drag over soil to designate cells for fertile ash application beneath crops, trees, and bushes. Nearby storage with FertileAsh will be consumed by workers.")
+            .AddSection("Mark growing crops, trees, or bushes for one unit of FertileAsh each. Farmers and foresters fetch ash from district storage and carry it to plants in their working range. Re-mark after completion to add another unit, up to three. Hold Cancel to remove a pending order.")
             .Build();
     }
 
@@ -107,7 +109,7 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
         {
             FireGrid grid = GetFireGrid();
             bool remove = _inputService.IsKeyHeld("Cancel");
-            int count = ApplyDesignations(grid, start, end, remove);
+            int count = ApplyDesignations(grid, blockObjects, remove);
 
             if (count > 0)
             {
@@ -136,39 +138,17 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
         GetBlockObjectSelectionDrawer().StopDrawing();
     }
 
-    private int ApplyDesignations(FireGrid grid, Vector3Int start, Vector3Int end, bool remove)
+    private int ApplyDesignations(FireGrid grid, IEnumerable<BlockObject> blocks, bool remove)
     {
-        int minX = Math.Min(start.x, end.x);
-        int maxX = Math.Max(start.x, end.x);
-        int minY = Math.Min(start.y, end.y);
-        int maxY = Math.Max(start.y, end.y);
-        int z = start.z;
-
-        int count = 0;
-        for (int x = minX; x <= maxX; x++)
-        {
-            for (int y = minY; y <= maxY; y++)
-            {
-                if (x < 0 || x >= grid.Width || y < 0 || y >= grid.Height || z < 0 || z >= grid.Depth)
-                {
-                    continue;
-                }
-
-                int cellIndex = grid.ToIndex(x, y, z);
-                if (remove)
-                {
-                    _designationService.RemoveFertilizeDesignation(cellIndex);
-                }
-                else
-                {
-                    _designationService.AddFertilizeDesignation(cellIndex);
-                }
-
-                count++;
-            }
-        }
-
-        return count;
+        var cells = blocks.Where(block => block.GetComponent<Plantable>() is not null &&
+                (remove || block.GetComponent<Growable>()?.GrowthInProgress == true))
+            .Select(block => block.CoordinatesAtBaseZ)
+            .Where(p => (uint)p.x < grid.Width && (uint)p.y < grid.Height && (uint)p.z < grid.Depth)
+            .Select(p => grid.ToIndex(p.x, p.y, p.z)).Distinct().ToArray();
+        foreach (int cell in cells)
+            if (remove) _designationService.RemoveFertilizeDesignation(cell);
+            else _designationService.AddFertilizeDesignation(cell);
+        return cells.Length;
     }
 
     private FireGrid GetFireGrid()

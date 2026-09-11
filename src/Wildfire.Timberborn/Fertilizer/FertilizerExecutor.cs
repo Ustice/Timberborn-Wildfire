@@ -28,7 +28,7 @@ namespace Wildfire.Timberborn.Fertilizer;
 
 internal enum FertilizerJobPhase { Idle, Fetching, Approaching, Ready, Ending }
 
-/// <summary>Inactive finite native job. Reload cancels intent; native inventory independently requests recovery.</summary>
+/// <summary>Finite native job. Reload cancels intent; native inventory independently requests recovery.</summary>
 public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComponent, IDeletableEntity
 {
     private static readonly ComponentKey Key = new("Wildfire.FertilizerJob");
@@ -58,6 +58,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private Demolisher _demolisher = null!;
     private TimberbornFireWalk _walk = null!;
     private FertilizerJobTarget? _target;
+    private FertilizerOrders.Lease? _order;
     private Inventory? _source;
     private Vector3 _destination;
     private bool _launchApproach, _restored, _exited, _disposed;
@@ -101,19 +102,20 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         _worker.Employed && _hours.AreWorkingHours && !_refuser.RefusesWork && !_needs.AnyNeedIsInCriticalState() &&
         _citizen.HasAssignedDistrict && !_carrier.IsCarrying && !_planter.PlantingCoordinates.HasValue &&
         !_demolisher.HasReservedDemolishable;
-    private bool CurrentJob => Eligible && _target is not null &&
+    private bool CurrentJob => Eligible && (_order?.IsCurrent ?? true) && _target is not null &&
         ReferenceEquals(_worker.Workplace, _target.Employer) &&
         ReferenceEquals(_target.Employer.GetComponent<DistrictBuilding>()?.District, _citizen.AssignedDistrict) &&
         _target.IsCurrent(_indices, _columns);
     private bool NoReservations => _reserver.StockReservation.Inventory is null && _reserver.CapacityReservation.Inventory is null;
 
-    internal bool TryLaunch(Workplace employer, BlockObject plant, Inventory source, byte limit)
+    internal bool TryLaunch(Workplace employer, BlockObject plant, Inventory source, byte limit, FertilizerOrders.Lease? order = null)
     {
         if (Phase != FertilizerJobPhase.Idle || !Eligible || !_field.Ready || _resources.IsIndeterminate ||
             !_satchel.Inventory.IsEmpty || !NoReservations || !string.IsNullOrEmpty(_manager.RunningExecutor.Name) ||
             !ReferenceEquals(_worker.Workplace, employer) || !_field.TryObserve(out var observation) ||
             !FertilizerJobTarget.TryCreate(employer, plant, source, limit, observation, _indices, _columns, out var target)) return false;
         _target = target;
+        _order = order;
         _source = source;
         if (!CurrentJob || !SourceValid() || !source.HasUnreservedStock(FertilizerSatchelStock.Unit)) return AbandonOffer();
         foreach (var point in SourceAccesses().ToArray())
@@ -138,7 +140,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         }
         return AbandonOffer();
     }
-    private bool AbandonOffer() { _target = null; _source = null; return false; }
+    private bool AbandonOffer() { _order?.Dispose(); _order = null; _target = null; _source = null; return false; }
     private bool SourceValid()
     {
         if (_source is null || !FertilizerJobTarget.Live(_source) || !_source.Enabled || !_source.PublicOutput ||
@@ -220,6 +222,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
                 RequirePreparedActor(target);
                 if (!CurrentJob || !ReferenceEquals(_target, target) || !AtTarget(target) || !NoReservations)
                     throw new InvalidOperationException("Fertilizer job changed during consumption.");
+                _order?.Complete();
                 Complete(receipt.Outcome);
             });
         };
@@ -251,6 +254,8 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
             _walk.Stop();
             ReleaseSource();
             Phase = FertilizerJobPhase.Idle;
+            _order?.Dispose();
+            _order = null;
             _target = null;
             _source = null;
             _restored = false;
