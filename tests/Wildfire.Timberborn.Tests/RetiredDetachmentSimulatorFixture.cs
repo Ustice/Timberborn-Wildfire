@@ -61,6 +61,12 @@ internal sealed class RetiredDetachmentSimulatorFixture : IFireSimMaterialHandof
                 _cells[cell] = (ushort)((previous & ~15) | fuel);
                 _deltas.Add(new(cell, previous, _cells[cell], _targets[cell], _slots[cell]));
             }
+            if (change.SetHeat is { } heat)
+            {
+                int cell = change.CellIndex; ushort previous = _cells[cell];
+                _cells[cell] = PackedCell.SetHeat(previous, heat);
+                _deltas.Add(new(cell, previous, _cells[cell], _targets[cell], _slots[cell]));
+            }
         }
     }
     private void ApplyMaterial()

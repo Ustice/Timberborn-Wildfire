@@ -5,6 +5,7 @@ using Timberborn.EntitySystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Resources;
+using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.Qa;
 
@@ -15,6 +16,7 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
     private readonly NativeResourceCoordinator _guard;
     private readonly TimberbornOwnedNativeEffects _effects;
     private readonly TimberbornOwnedPresentationApi _presentation;
+    private readonly TimberbornOwnedStructureClosureApi _structures;
     private readonly ITimberbornFireLogSink _log;
     private readonly TimberbornComputeShaderLoader _loader;
     private readonly List<ComputeShader> _shaders = new();
@@ -24,6 +26,7 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
         NativeResourceCoordinator guard, EntityRegistry entities, EntityService entityService, ITimberbornFireLogSink log, TimberbornWildfirePersistenceSnapshot? saved = null)
     {
         _capture = capture; _guard = guard; _log = log; _loader = new(log);
+        _structures = new(entities);
         var trees = TimberbornTextureTreeBurnConsequenceApi.CreateOwned(entities, log);
         var crops = new TimberbornTextureCropBurnConsequenceApi(entities, entityService, log);
         _presentation = new(trees, crops);
@@ -43,9 +46,11 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
     internal string Step()
     {
         var step = RequireSession().AdvanceNativeWorld(_capture.CaptureForLifecycleDuringScope);
+        var structures = step is null ? default : RequireSession().SynchronizeStructureClosure(_structures);
         return step is null ? "owned_status=deferred" : $"owned_status=stepped tick={step.Value.Step.Tick} " +
             $"deltas={step.Value.Step.Deltas.Count} damage_targets={step.Value.Consequences.Damage.DamageAppliedTargetCount} " +
-            $"stored_items_destroyed={step.Value.Consequences.Storage.DestroyedItems} gameplay_published=false";
+            $"stored_items_destroyed={step.Value.Consequences.Storage.DestroyedItems} structures_closed={structures.Closed} " +
+            $"structure_closure_unavailable={structures.Unavailable} gameplay_published=false";
     }
 
     internal string ReadCell(int index) => _guard.CaptureAtRest(() =>
@@ -56,7 +61,8 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
         uint target = simulation.TargetIds[index];
         var owner = RequireSession().Registry.CaptureBindings().Entities.SingleOrDefault(entity => entity.TargetId == target);
         return $"owned_status=cell tick={simulation.Tick} index={index} packed={cell} fuel={PackedCell.Fuel(cell)} " +
-            $"heat={PackedCell.Heat(cell)} water={PackedCell.Water(cell)} target={target} slot={simulation.SlotIds[index]} entity={owner?.EntityId.ToString() ?? "none"}";
+            $"heat={PackedCell.Heat(cell)} water={PackedCell.Water(cell)} target={target} slot={simulation.SlotIds[index]} entity={owner?.EntityId.ToString() ?? "none"} " +
+            (owner is null ? "structure_closure_available=false" : _structures.Describe(owner.EntityId));
     });
 
     // Deliberate fixture preparation only; this does not change native soil moisture or refuel material.
@@ -127,10 +133,12 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
     internal string RestorePresentation()
     {
         var results = RequireSession().Consumer.RehydratePresentation(_presentation);
+        var structures = RequireSession().SynchronizeStructureClosure(_structures);
         return $"presentation_applied={results.Count(result => result == OwnedPresentationResult.Applied)} " +
             $"presentation_already_satisfied={results.Count(result => result == OwnedPresentationResult.AlreadySatisfied)} " +
             $"presentation_unavailable={results.Count(result => result == OwnedPresentationResult.Unavailable)} " +
-            $"presentation_not_live={results.Count(result => result == OwnedPresentationResult.NotLive)}";
+            $"presentation_not_live={results.Count(result => result == OwnedPresentationResult.NotLive)} " +
+            $"structures_closed={structures.Closed} structure_closure_unavailable={structures.Unavailable}";
     }
 
     private TimberbornWildfirePersistenceSnapshot Snapshot()
@@ -147,6 +155,7 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
     }
     public void Dispose()
     {
+        if (!_guard.IsIndeterminate) _guard.TransferInventory(_structures.Release);
         _session?.Dispose(); _session = null;
         foreach (var shader in _shaders) UnityEngine.Object.Destroy(shader);
         _shaders.Clear(); _loader.Dispose();

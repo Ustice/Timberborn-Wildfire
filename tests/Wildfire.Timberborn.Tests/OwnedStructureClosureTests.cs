@@ -1,0 +1,89 @@
+using Wildfire.Core;
+using Wildfire.Timberborn.Consequences;
+using Wildfire.Timberborn.Mapping;
+using Wildfire.Timberborn.Persistence;
+
+namespace Wildfire.Timberborn.Tests;
+
+public sealed partial class OwnedWorldAdvancementTests
+{
+    private static TimberbornInitialMaterialBody ClosureBuilding(Guid id, int cell) => new(id,
+        "LumberMill.Folktails", TimberbornInitialBodyShape.Structure,
+        [new(new(0, 0, 0), cell)], [], [], [new("Log", 3)]);
+
+    [Fact]
+    public void OwnedStructureClosureRetainsDamageAcrossColdStepsAndExactRestore()
+    {
+        using var f = new Fixture([ClosureBuilding(A, 3)]);
+        var api = new ClosureApi();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 1)); f.LifecycleStep();
+        var saved = f.SaveCurrent();
+        Assert.True(saved.Consequences.BurnDamageStates.Single().DamageTaken > 0);
+        Assert.Equal(1, f.Session.SynchronizeStructureClosure(api).Closed);
+        Assert.Equal(new(A, true, false), Assert.Single(api.Requests));
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(saved), TimberbornWildfirePersistenceCodec.Encode(f.SaveCurrent()));
+        using var restored = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareCompleteRestore(saved,
+            snapshot => new(snapshot), (_, _) => f.Current, f.Effects, f.Guard);
+        Assert.Equal(1, api.Calls); // Staging neither blocks nor releases native buildings.
+        Assert.Equal(1, restored.SynchronizeStructureClosure(api).Closed);
+        Assert.Equal(new(A, true, false), Assert.Single(api.Requests));
+    }
+
+    [Fact]
+    public void UndamagedStructureReopensOnlyAfterEveryOwnedCellCools()
+    {
+        var source = ClosureBuilding(A, 3);
+        var body = new TimberbornInitialMaterialBody(A, source.SpecId, source.Shape,
+            [new(new(0, 0, 0), 3), new(new(1, 0, 0), 4)], [], [], source.ConstructionResources);
+        using var f = new Fixture([body]); var api = new ClosureApi();
+        f.Session.Simulator.RegisterChange(new(3, SetHeat: 5)); f.LifecycleStep();
+        Assert.Equal(1, f.Session.SynchronizeStructureClosure(api).Closed);
+        f.Session.Simulator.RegisterChange(new(3, SetHeat: 0));
+        f.Session.Simulator.RegisterChange(new(4, SetHeat: 5)); f.LifecycleStep();
+        Assert.Equal(1, f.Session.SynchronizeStructureClosure(api).Closed);
+        f.Session.Simulator.RegisterChange(new(4, SetHeat: 4)); f.LifecycleStep();
+        Assert.Equal(1, f.Session.SynchronizeStructureClosure(api).Open);
+        Assert.Equal(0, f.Session.Damage.States.Values.Single().DamageTaken);
+    }
+
+    [Fact]
+    public void ReplacementAtSameCellDoesNotInheritRetiredOwnersClosure()
+    {
+        using var f = new Fixture([ClosureBuilding(A, 3)]); var api = new ClosureApi();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 1)); f.LifecycleStep();
+        f.Session.SynchronizeStructureClosure(api);
+        f.Native.Live.Remove(A); f.Native.Live.Add(B); f.Current = ObserveBodies([ClosureBuilding(B, 3)]);
+        f.LifecycleStep();
+        Assert.Equal(1, f.Session.SynchronizeStructureClosure(api).Open);
+        Assert.Equal(new(B, false, false), Assert.Single(api.Requests));
+    }
+
+    [Fact]
+    public void ClosureCallbackCannotReenterOrSaveAndFailurePreventsReplay()
+    {
+        using var f = new Fixture([ClosureBuilding(A, 3)]); var api = new ClosureApi();
+        api.Callback = () =>
+        {
+            Assert.Throws<InvalidOperationException>(() => f.Save());
+            Assert.Throws<InvalidOperationException>(() => f.Session.SynchronizeStructureClosure(api));
+            throw new ApplicationException("native callback failed after blocking");
+        };
+        Assert.Throws<ApplicationException>(() => f.Session.SynchronizeStructureClosure(api));
+        Assert.True(f.Guard.IsIndeterminate);
+        Assert.Throws<InvalidOperationException>(() => f.Session.SynchronizeStructureClosure(api));
+        Assert.Throws<InvalidOperationException>(() => f.Save());
+        Assert.Equal(1, api.Calls);
+    }
+
+    private sealed class ClosureApi : ITimberbornOwnedStructureClosureApi
+    {
+        internal IReadOnlyList<TimberbornOwnedStructureClosure> Requests = [];
+        internal int Calls;
+        internal Action? Callback;
+        public TimberbornOwnedStructureClosureResult Synchronize(IReadOnlyList<TimberbornOwnedStructureClosure> structures)
+        {
+            Requests = structures.ToArray(); Calls++; Callback?.Invoke();
+            return new(structures.Count(item => item.Closed), structures.Count(item => !item.Closed), 0);
+        }
+    }
+}
