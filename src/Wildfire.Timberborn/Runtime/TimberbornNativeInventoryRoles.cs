@@ -1,4 +1,5 @@
 using Timberborn.BaseComponentSystem;
+using Timberborn.ConstructionSites;
 using Timberborn.EntitySystem;
 using Timberborn.GoodStackSystem;
 using Timberborn.InventorySystem;
@@ -32,6 +33,7 @@ internal static class TimberbornNativeInventoryRoles
         Add(entity.GetComponentsAllocating<RecoveredGoodStack>(), TimberbornNativeInventoryRole.RecoveredGoodStack, role => role.Inventory);
         Add(entity.GetComponentsAllocating<WardenStation>(), TimberbornNativeInventoryRole.WardenStation, role => role.Inventory);
         Add(entity.GetComponentsAllocating<FertileAshOutput>(), TimberbornNativeInventoryRole.FertileAshOutput, role => role.Inventory);
+        Add(entity.GetComponentsAllocating<ConstructionSite>(), TimberbornNativeInventoryRole.ConstructionSite, role => role.Inventory);
         var result = ValidateClaims(inventories, claims);
         foreach (var inventory in inventories)
             if (!inventory || !ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity))

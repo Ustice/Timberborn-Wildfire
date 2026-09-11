@@ -8,6 +8,24 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeInventoryDiscoveryTests
 {
     [Fact]
+    public void RetainedConstructionInventoryIsASeparateDeclaredRoleWithoutMaterialAdmission()
+    {
+        using var f = new Fixture();
+        f.Native.InitializeNamedInventory("ConstructionSite");
+        var site = RuntimeHelpers.GetUninitializedObject(f.Native.T("Timberborn.ConstructionSites", "ConstructionSite"));
+        f.Native.Call(site, "InitializeInventory", f.Inventory);
+        var warehouse = f.InventoryNamed("Stockpile");
+        var result = f.Validate([f.Inventory, warehouse],
+            [("ConstructionSite", f.Native.Property(site, "Inventory")), ("Stockpile", warehouse)]);
+        Assert.Equal(new[] { "Stockpile", "ConstructionSite" }, f.Names(result));
+        Assert.Equal(false, f.Native.Property(f.Inventory, "Enabled"));
+        Assert.Equal(0, f.Native.Physical);
+        Assert.Equal(7, (int)TimberbornNativeInventoryRole.ConstructionSite);
+        Assert.Throws<NotSupportedException>(() => TimberbornInventoryDeclarationCapture.RequireMaterialSupport(
+            TimberbornInitialBodyShape.Structure, [new(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite")]));
+    }
+
+    [Fact]
     public void GathererFruitAndSimulatedAshHaveSeparateDeclaredOutputs()
     {
         using var f = new Fixture();
