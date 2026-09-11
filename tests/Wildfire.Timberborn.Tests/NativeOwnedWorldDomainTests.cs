@@ -56,6 +56,21 @@ public sealed class NativeOwnedWorldDomainTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeEmptyBaseSentinelIsNotSolidOrSoil(bool keepUpperTerrain)
+    {
+        // Native ColumnTerrainMap.LoadColumns emits (0, 0) when voxel z0 is empty,
+        // including below floating terrain. It is a storage sentinel, not a soil face.
+        var f = new NativeOwnedWorldDomainFixture(); f.PutEmptyBaseColumn(keepUpperTerrain);
+        var captured = f.Capture(f.Grid("WorldGrid"));
+        Assert.Equal(keepUpperTerrain ? new[] { 3 } : Array.Empty<int>(), captured.SolidVoxelIndices);
+        Assert.Equal(keepUpperTerrain ? new[] { 4 } : Array.Empty<int>(), captured.SoilSurfaces.Select(sample => sample.CellIndex));
+        Assert.Equal(2, captured.WaterColumns.Count);
+        var raw = f.CaptureRaw(f.Grid("WorldGrid")); f.RequireUnchanged(raw);
+    }
+
+    [Theory]
     [InlineData(5, 7, 4)] // Above the terrain domain, even though still inside world air.
     [InlineData(5, 6, 0)] // Native world has no air cell at this ceiling.
     [InlineData(3, 3, 4)] // Empty or inverted terrain column.

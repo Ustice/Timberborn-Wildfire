@@ -54,6 +54,15 @@ internal sealed class NativeOwnedWorldDomainFixture
     }
     internal void AlterColumn(int floor, int ceiling) => ((Array)Field(_columns, "_terrainColumns"))
         .SetValue(Activator.CreateInstance(T("Timberborn.TerrainSystem.ReadOnlyTerrainColumn"), floor, ceiling), 13);
+    internal void PutEmptyBaseColumn(bool keepUpperTerrain)
+    {
+        Terrain.SolidVoxels[4] = false;
+        ((Array)Field(_columns, "_terrainColumns")).SetValue(
+            Activator.CreateInstance(T("Timberborn.TerrainSystem.ReadOnlyTerrainColumn"), 0, 0), 4);
+        if (keepUpperTerrain) return;
+        Terrain.SolidVoxels[31] = false;
+        AlterColumnCount(1);
+    }
     internal void AlterColumnCount(byte count) => ((byte[])Field(_columns, "_columnCounts"))[4] = count;
     internal void TruncateColumns() => Set(_columns, "_terrainColumns", Array.CreateInstance(T("Timberborn.TerrainSystem.ReadOnlyTerrainColumn"), 5));
     internal void AlterTotal(int width, int depth) => Set(_map, "<TotalSize>k__BackingField", Activator.CreateInstance(T("UnityEngine.Vector3Int"), width, 1, depth)!);

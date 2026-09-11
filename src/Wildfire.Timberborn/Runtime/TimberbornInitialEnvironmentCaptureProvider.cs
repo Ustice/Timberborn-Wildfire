@@ -101,8 +101,13 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
             if ((uint)index >= (uint)_columns.TerrainColumns.AsSpan.Length)
                 throw new InvalidOperationException("Native terrain column index is outside its storage.");
             int floor = _columns.GetColumnFloor(index), ceiling = _columns.GetColumnCeiling(index);
+            // Native LoadColumns starts with an empty base sentinel when z0 is air.
+            // It has no supporting voxel and therefore contributes no soil surface.
+            if (ordinal == 0 && floor == 0 && ceiling == 0) continue;
             if (floor < previousCeiling || ceiling <= floor || ceiling > domain.TerrainGrid.Depth || ceiling >= domain.WorldGrid.Depth)
-                throw new InvalidOperationException("Native terrain column ceiling is outside the owned soil domain.");
+                throw new InvalidOperationException($"Native terrain column ceiling is outside the owned soil domain: " +
+                    $"x={xy.x} y={xy.y} ordinal={ordinal} floor={floor} ceiling={ceiling} " +
+                    $"previousCeiling={previousCeiling} terrainDepth={domain.TerrainGrid.Depth} worldDepth={domain.WorldGrid.Depth}.");
             if (!_columns.TryGetIndexAtCeiling(horizontal, ceiling, out int resolved) || resolved != index)
                 throw new InvalidOperationException("Native terrain column ceiling does not resolve its original index.");
             var surface = new Vector3Int(xy.x, xy.y, ceiling);
