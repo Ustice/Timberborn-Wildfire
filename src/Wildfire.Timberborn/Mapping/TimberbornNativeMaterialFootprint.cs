@@ -34,7 +34,17 @@ public static class TimberbornNativeMaterialFootprint
             throw new InvalidOperationException("Native footprint did not transform bijectively.");
         var positioned = PositionedBlocks.From(blocks, placement).GetOccupiedCoordinates()
             .Select(world => grid.ToIndex(world.x, world.y, world.z)).ToHashSet();
-        if (!positioned.SetEquals(slots.Select(slot => slot.CellIndex)))
+        var expectedOccupation = slots.Select(slot => slot.CellIndex).ToHashSet();
+        // Native PositionBlocks also reserves all cells below an OccupyAllBelow block,
+        // even when that authored block has no occupation. These placement constraints
+        // must match native occupancy, but do not add material or placement-dependent slots.
+        foreach (var block in blocks.GetAllBlocks().Where(block => block.OccupyAllBelow))
+        {
+            var world = blocks.Transform(block.Coordinates, placement);
+            for (int z = world.z - 1; z >= 0; z--)
+                expectedOccupation.Add(grid.ToIndex(world.x, world.y, z));
+        }
+        if (!positioned.SetEquals(expectedOccupation))
             throw new InvalidOperationException("Local slot projection differs from native positioned occupied blocks.");
         return Array.AsReadOnly(slots);
     }

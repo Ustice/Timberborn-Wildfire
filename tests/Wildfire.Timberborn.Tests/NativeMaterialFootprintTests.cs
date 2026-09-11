@@ -9,6 +9,25 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeMaterialFootprintTests
 {
     [Fact]
+    public void NativeBelowGroundReservationsDoNotCreateMaterialSlots()
+    {
+        using var fixture = new NativeFootprintFixture(occupyAllBelow: true);
+        var grid = new FireGrid(20, 20, 10);
+        foreach (string rotation in new[] { "Cw0", "Cw90", "Cw180", "Cw270" })
+        foreach (bool flipped in new[] { false, true })
+        foreach (int height in new[] { 0, 2, 7 })
+        {
+            var slots = fixture.Project(rotation, flipped, grid, z: height);
+            Assert.Equal(4, slots.Count);
+            Assert.All(slots, slot =>
+            {
+                Assert.Equal(0, slot.LocalCoordinates.Z);
+                Assert.Equal(height, grid.FromIndex(slot.CellIndex).Z);
+            });
+        }
+    }
+
+    [Fact]
     public void NativeSparseFootprintPreservesLocalIdentityThroughAllRotationsAndFlips()
     {
         using var fixture = new NativeFootprintFixture();
@@ -51,7 +70,7 @@ public sealed class NativeMaterialFootprintTests
         private readonly Type _orientation;
         private readonly Type _flip;
         private readonly MethodInfo _project;
-        internal NativeFootprintFixture()
+        internal NativeFootprintFixture(bool occupyAllBelow = false)
         {
             var blockAssembly = _native.LoadNative("Timberborn.BlockSystem");
             var coordinateAssembly = _native.LoadNative("Timberborn.Coordinates");
@@ -69,6 +88,7 @@ public sealed class NativeMaterialFootprintTests
                 var block = Activator.CreateInstance(blockSpecType)!;
                 var occupations = blockSpecType.GetProperty("Occupations")!;
                 occupations.SetValue(block, Enum.Parse(occupations.PropertyType, index is 1 or 4 ? "None" : "All"));
+                blockSpecType.GetProperty("OccupyAllBelow")!.SetValue(block, occupyAllBelow);
                 entries.SetValue(block, index);
             }
             var createRange = typeof(ImmutableArray).GetMethods().Single(method => method.Name == "CreateRange" && method.GetParameters().Length == 1 &&
