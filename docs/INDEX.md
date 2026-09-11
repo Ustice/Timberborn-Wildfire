@@ -4,6 +4,7 @@ Use the entry point that matches the work. Source and fresh validation establish
 
 ## Current guides
 
+- [Visible effect performance](qa/visible-effect-compaction-live.md): GPU compaction, populated-map counterfactual and active forest verification.
 - [Player settings](player-settings.md): master switch, visual intensity and verified recovery limits.
 - [Design](DESIGN.md): simulation model, packed formats, and gameplay boundaries.
 - [Architecture](ARCHITECTURE.md): project ownership, actual execution paths, and compatibility seams.
