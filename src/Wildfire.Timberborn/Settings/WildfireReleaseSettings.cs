@@ -66,6 +66,8 @@ public sealed class WildfireReleaseSettings
         return new WildfireReleaseSettings(store);
     }
 
+    public bool IsWildfireEnabled => ReadWildfireEnabled().Value;
+
     public WildfireReleaseSettingsSnapshot GetSnapshot()
     {
         WildfireReleaseSettingsIntValue schemaVersion = ReadSchemaVersion();

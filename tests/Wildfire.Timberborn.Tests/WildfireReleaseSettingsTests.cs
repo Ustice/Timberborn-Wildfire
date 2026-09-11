@@ -8,6 +8,38 @@ namespace Wildfire.Core.Tests;
 public sealed class WildfireReleaseSettingsTests
 {
     [Fact]
+    public void PlayerControlsPersistThroughNativeStoreAndFreshReader()
+    {
+        var store = new TypedTimberbornSettingsStore(new Dictionary<string, int>());
+        WildfireReleaseSettings Read() => new(new TimberbornSettingsSystemWildfireReleaseSettingsStore(store));
+        var controls = new WildfirePlayerSettings(store, Read());
+        controls.SetEnabled(false);
+        controls.SetVisualIntensity(73);
+        Assert.False(Read().IsWildfireEnabled);
+        Assert.Equal(73, Read().GetSnapshot().VisualIntensityPercent);
+        controls.SetEnabled(true);
+        Assert.True(Read().IsWildfireEnabled);
+        Assert.Equal(1, store.GetInt(WildfireReleaseSettings.WildfireEnabledKey, -1));
+        controls.SetVisualIntensity(0);
+        Assert.Equal(25, Read().GetSnapshot().VisualIntensityPercent);
+        controls.SetVisualIntensity(999);
+        Assert.Equal(150, Read().GetSnapshot().VisualIntensityPercent);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void FastEnabledReadKeepsNormalizationAndReadsOnlyTheMasterKey(int raw, bool enabled)
+    {
+        var store = new TypedTimberbornSettingsStore(new Dictionary<string, int>
+        { [WildfireReleaseSettings.WildfireEnabledKey] = raw });
+        var settings = new WildfireReleaseSettings(new TimberbornSettingsSystemWildfireReleaseSettingsStore(store));
+        Assert.Equal(enabled, settings.IsWildfireEnabled);
+        Assert.Equal([WildfireReleaseSettings.WildfireEnabledKey], store.SafeIntReads);
+    }
+
+    [Fact]
     public void BinditoBoundReleaseSettingTypesHaveOneParameterfulConstructor()
     {
         Type[] types =

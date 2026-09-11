@@ -24,6 +24,8 @@ public sealed class WildfireConfigurator : Configurator
             .AsSingleton();
         Bind<WildfireReleaseSettings>().AsSingleton();
         Bind<WildfireReleaseSettingsInitializer>().AsSingleton();
+        Bind<WildfirePlayerSettings>().AsSingleton();
+        Bind<WildfireSettingsPanel>().AsSingleton();
         Bind<TimberbornFireSimParameterPresetState>().AsSingleton();
         Bind<ITimberbornWindProvider>().To<TimberbornWindProvider>().AsSingleton();
         Bind<ITimberbornGpuVisualFieldSurface>().To<TimberbornLiveGpuVisualFieldSurface>().AsSingleton();

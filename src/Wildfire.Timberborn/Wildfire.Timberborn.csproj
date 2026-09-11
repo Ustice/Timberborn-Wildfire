@@ -48,6 +48,7 @@
       <HintPath>$(TimberbornManagedPath)/Timberborn.SingletonSystem.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Timberborn.CoreUI"><HintPath>$(TimberbornManagedPath)/Timberborn.CoreUI.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.SettingsSystem">
       <HintPath>$(TimberbornManagedPath)/Timberborn.SettingsSystem.dll</HintPath>
       <Private>false</Private>
