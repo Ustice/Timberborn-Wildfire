@@ -24,3 +24,11 @@ The forester and gatherer were placed and completed through native controls. Ear
 `harvest-conservation-checks.json` verifies all six checkpoints; `carrier-reload-checks.json` verifies exact reload state. Native `GoodCarrier` holds the returning unit, and `GoodReserver` identifies the exact dedicated output inventory. The first deposit increased the visible colony resource total by one.
 
 This proves collection of authored clean field ash on a reachable ground path. It does not establish natural deposition balance, contaminated-water mutation, generic hauling, or physical fertilizer application; those require their own evidence.
+
+## Ordinary hauling and warehouse reload
+
+Native builders paid 20 Logs and 10 Planks for an Ironteeth Hauling Post at `(11,26,4)`, entity `42c27595-04d0-4a11-867f-4475f6b57971`. Normal path placement connected its entrance; five native workers then joined it. The forester remained paused and its private satchel empty.
+
+`QA-Ash-HaulerConnected`, tick 1978, has gatherer output 1, warehouse 1 and the original plant's applied ash 1. In `QA-Ash-NativeHauling`, tick 2279, gatherer output is empty and the warehouse holds 2. Native haulers were the newly enabled transport mechanism; this interval verifies the ordinary transfer by endpoint inventory changes, without claiming a captured intermediate hauler cargo frame. All three units remain accounted for.
+
+Normal UI reload to `QA-Ash-HauledReload2279` retained those values, all native stockpile inventories and five hauling employees. `generic-hauling-checks.json` records the checks. The corresponding fertilizer [recovery evidence](fertilizer-native-application-live.md) distinguishes the earlier returned satchel unit from this subsequent generic transfer. Full fire-runtime equality is not claimed because newly constructed building registration still reconciles on reload.

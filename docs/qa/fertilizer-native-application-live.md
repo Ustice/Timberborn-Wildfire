@@ -20,4 +20,17 @@ Local evidence: `qa-evidence/fertilizer-designations-2026-09-11/`. Timberborn 1.
 - `QA-Fertilizer-Applied`, tick 979: order empty; satchel empty; output 2; target clean ash 1; forester returned to native work/needs.
 - The protection build normally reloaded that application checkpoint. `QA-Fertilizer-ProtectedGrowth`, tick 1014, retained clean ash 1, output 2, and zero orders across 0.076822937 native days. Treated growth gain was 0.0113418102; control gain was 0.0109747052; ratio 1.0334501, within native timer precision of the expected 1.0333333. `fertilizer-protected-growth-checks.json` checks those values.
 
-This proves one ordinary forester application and its continuing growth effect. Crop-worker application, interrupted satchel recovery, generic hauling, and additional player presentation remain separate acceptance work.
+This proves one ordinary forester application and its continuing growth effect. Crop-worker application, explicit designation cancellation, generic hauling, and additional player presentation remain separate acceptance work.
+
+## Reload and paused-workplace recovery
+
+A second player designation targeted the adjacent birch at `(14,28,4)`. Native builders also completed a Small Warehouse, entity `4c8e395c-7386-46f1-ae90-d94d754664c5`, using three Logs; its native goods selector accepted FertileAsh. No recovery inventory or cargo was authored.
+
+- `QA-Fertilizer-ReturnPickup`, tick 1341: the forester approached the second birch with satchel 1 and gatherer output 1. The original birch retained applied ash 1; the second had none and its order remained pending.
+- `QA-Fertilizer-SatchelReload1341`: normal UI reload retained the exact satchel, job, character position, reservations, pending order, transport, ash entries and tick. `satchel-reload-checks.json` checks those eight boundaries.
+- The player then paused the forester workplace, removing its worker. `QA-Fertilizer-PausedCargo` captures the interruption before advancing.
+- `QA-Fertilizer-RecoveryWalk`, tick 1345: native behavior history records `FertilizerRecoveryRoot` at day 4.46 followed by an ordinary inventory need. The satchel is empty and the warehouse holds the returned unit. Gatherer output remains 1, original applied ash remains 1, and the second birch still has no ash and a pending order. The workplace remains paused with zero workers.
+
+Thus the three collected units remain conserved across application, loaded cargo and independent recovery: one applied, one in gatherer output, one returned to storage. Pausing the workplace does not apply fertilizer or complete its pending designation.
+
+The full runtime was not identical across this reload: the newly built warehouse acquired one fuel unit at cell 22421, and six newly eligible native resources/buildings acquired previously missing damage rows. Those differences are preserved as a separate live-world registration defect in the same check file; they are not included in the passing cargo/ash persistence claim.
