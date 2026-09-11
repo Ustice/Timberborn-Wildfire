@@ -1,10 +1,10 @@
 # Native structure closure proof
 
-Test-only investigation of a same-entity alternative to immediate native reconstruction. This does not activate a new damage threshold, closure component, repair behavior or material lifecycle route.
+Managed native investigation of independent closure ownership. The original proof did not activate a same-entity alternative to reconstruction. Construction safety now uses this native blocker contract through `FireConstructionSite`; it does not change the finished-building damage threshold or material lifecycle route.
 
 The installed `BlockableObject.Block(object)`/`Unblock(object)` APIs track independent owner tokens. They mutate the token set before invoking ObjectBlocked/ObjectUnblocked, emitting events only for the first blocker and final release. A wildfire-owned token can therefore coexist with native player pause without writing the player's persisted Paused field.
 
-Six actual managed native test cases prove:
+Actual managed native test cases prove:
 
 - Repeated Block/Unblock is idempotent; one owner cannot remove another owner's closure.
 - Actual PausableBuilding.Pause/Resume methods coexist with a separate fire token in both release orders.
@@ -12,7 +12,7 @@ Six actual managed native test cases prove:
 - The actual Workplace.OnObjectBlocked → UnassignAllWorkers → Worker.Unemploy chain clears native employment and emits unemployment. Closure is not employment preservation.
 - ConstructionSite.IsOn remains false until all blockers release.
 
-Full native suite at this proof: **827 passed**, zero failed/skipped. These fixtures use actual installed managed methods and callbacks; they do not create GameObjects, fake Unity liveness, or prove native world registration, live movement, positive scene resolution or actual builders.
+Full native suite at the original proof: **827 passed**, zero failed/skipped. The construction-safety extension also checks the actual mod-owned token against native `ConstructionSite.IsOn` and tests flames and residual heat separately from cold fuel. These fixtures use actual installed managed methods and callbacks; they do not create GameObjects, fake Unity liveness, or prove native world registration, live movement, positive scene resolution or actual builders.
 
 Closure is separate from repair. Reopening cannot heal structural damage or mint construction materials. The existing rollback selects Unfinished for every positive damage; its 10% helper is unused. No alternative threshold is adopted here. Moving reconstruction later can reduce disruptive lifecycle work while preserving the need for material-funded repair; a subthreshold scorch policy would still need a conserved minor-repair path.
 

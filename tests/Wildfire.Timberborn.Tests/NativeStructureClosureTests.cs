@@ -111,13 +111,34 @@ public sealed class NativeStructureClosureTests
             assembly.GetType("Timberborn.ConstructionSites.IConstructionSiteValidator")!))!);
         bool IsOn() => (bool)type.GetProperty("IsOn")!.GetValue(site)!;
         Assert.True(IsOn());
-        var fire = new object(); var user = new object();
-        f.Block(fire); f.Block(user);
+        var helper = f.Native.LoadMod().GetType("Wildfire.Timberborn.FireSafety.ConstructionFireBlock")!;
+        var fire = Activator.CreateInstance(helper, BindingFlags.Instance | BindingFlags.NonPublic,
+            binder: null, [f.Blockable], culture: null)!;
+        void SetFire(bool blocked) => helper.GetMethod("SetBlocked", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(fire, [blocked]);
+        var user = new object();
+        SetFire(true); SetFire(true); f.Block(user);
         Assert.False(IsOn());
-        f.Unblock(fire);
+        SetFire(false); SetFire(false);
         Assert.False(IsOn());
         f.Unblock(user);
         Assert.True(IsOn());
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0, false)]
+    [InlineData(15, 0, 0, false)] // Intact cold fuel never blocks ordinary construction.
+    [InlineData(0, 4, 0, false)]
+    [InlineData(0, 5, 0, true)] // Residual heat blocks even after fuel is exhausted.
+    [InlineData(0, 0, 1, true)] // Flames block even below the heat threshold.
+    [InlineData(3, 4, 3, true)] // The actual unsafe native-repair fixture.
+    public void ConstructionDangerIncludesFlamesAndResidualHeat(int fuel, int heat, int burning, bool expected)
+    {
+        using var native = new NativeManagedTestContext();
+        var helper = native.LoadMod().GetType("Wildfire.Timberborn.FireSafety.ConstructionFireBlock")!;
+        ushort cell = (ushort)(fuel | heat << 4 | burning << 13);
+        Assert.Equal(expected, helper.GetMethod("Dangerous", BindingFlags.Static | BindingFlags.NonPublic)!
+            .Invoke(null, [cell]));
     }
 
     private static void Set(object target, string field, object value) => target.GetType()
