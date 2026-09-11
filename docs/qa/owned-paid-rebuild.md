@@ -23,3 +23,11 @@ Builders then completed the same replacement Guid with the full 20 Logs and 10 P
 `QA-Owned-RebuildFinished` contained a 4,533,825-byte payload (`8e9941628e325d9f979fb5eaac537b563314c29f590dfefeede19b54d4328168`). A second normal UI reload and explicit resume into `QA-Owned-RebuildFinishedReloaded` preserved that payload, every inventory, and the complete replacement entity exactly. Native readback confirmed the new identity, fuel five in cell 32611, no fire blocker, and player pause off. Evidence is under `qa-evidence/owned-native-staging-2026-09-11/structure-rebuild-*` and the `QA-Owned-Rebuild*` saves.
 
 This proves the full-cost empty-Hauling-Post route. Other building families, stock conservation across reconstruction, partial repair, structural dependents, and automatic production dispatch remain open.
+
+## Nondefault workplace preferences
+
+The follow-up settings build passed all 2,057 native tests and all 45 deployed files matched. `QA-Owned-RebuildSettingsFixture` copied the cold damaged original with three workers requested, VeryHigh workplace priority, and player pause enabled. Worker type remained Beaver and Iron Teeth volunteer consent remained false.
+
+Native reconstruction created `c746b496-7539-4d3d-9d75-6d0305813ac4`. `QA-Owned-SettingsBefore` and `QA-Owned-SettingsPending` had identical Workplace, WorkplaceWorkerType, WorkplacePriority, PausableBuilding and Wildfire.FireBrigadeWorkplace fields across the replacement. The native panel showed Workers 0/3, highest workplace priority, Paused, and zero supplied construction materials.
+
+Normal UI reload/resume into `QA-Owned-SettingsReloaded` preserved the complete replacement entity, every inventory, and the 4,530,425-byte owned checkpoint (`49307c294aeb0177eec64f41f935a7b87739e0ffc67cd2c0428fe2852f2cac2a`). After explicitly using the native Resume control and prioritizing construction, ordinary builders completed the full 20-Log/10-Plank cost. `QA-Owned-SettingsFinished` retained three requested and assigned workers, VeryHigh workplace priority, Beaver worker type and volunteer consent false. Its actual GPU restore was exact. Evidence is under `qa-evidence/owned-native-staging-2026-09-11/structure-settings-*`. Bot selection and affirmative Folktails volunteer consent remain outside this live fixture.
