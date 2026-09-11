@@ -35,7 +35,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     public TimberbornInitialWorldCapture Capture(FireGrid grid) => _guard.CaptureAtRest(() => CaptureDuringScope(grid));
 
     // Initial session composition owns the same guard through capture, backend staging and final reread.
-    internal TimberbornInitialWorldCapture CaptureDuringScope(FireGrid grid)
+    internal TimberbornInitialWorldCapture CaptureDuringScope(FireGrid grid) => CaptureWorldDuringScope(grid, Array.Empty<Guid>());
+
+    private TimberbornInitialWorldCapture CaptureWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
         var environment = _environment.Capture(grid);
         var entities = _entities.Entities.ToArray(); // Native property is a view of a mutable instantiation list.
@@ -77,7 +79,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 });
                 continue;
             }
-            if (reason is { } omission)
+            if (reason is { } omission &&
+                !(omission == TimberbornInitialCaptureExclusion.TreeLeftover && historicalIds.Contains(id)))
             {
                 var excludedName = block.Name;
                 excluded.Add(new(id, excludedName, omission));
@@ -100,7 +103,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             {
                 if (!ReferenceEquals(_entities.GetEntity(id), entity) || entity.EntityId != id ||
                     !entity.TryGetComponent<BlockObject>(out var currentBlock) || !ReferenceEquals(currentBlock, block) ||
-                    Exclusion(entity, block) is not null || !block.Placement.Equals(placement) || !ReferenceEquals(block.Blocks, blocks) ||
+                    Exclusion(entity, block) != reason || !block.Placement.Equals(placement) || !ReferenceEquals(block.Blocks, blocks) ||
                     !SameBodyInventoryReadings(entity, block, grid, body, declared))
                     throw new InvalidOperationException("Native body changed during initial capture; no projection was published.");
             });

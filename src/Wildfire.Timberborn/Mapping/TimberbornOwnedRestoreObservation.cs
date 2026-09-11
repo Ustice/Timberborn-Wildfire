@@ -75,7 +75,9 @@ internal sealed class TimberbornOwnedRestoreObservation
         // becoming unfinished still fails exact membership/state validation; it cannot disappear
         // from saved accounting as if repair were a new building.
         if (CurrentWorld.Excluded.Any(entity => entity.Reason != TimberbornInitialCaptureExclusion.PendingConstruction) ||
-            States.Any(state => state.Exclusion is not null))
+            States.Where((state, index) => state.Exclusion is not null &&
+                !(state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover && state.IsDead == true &&
+                  state.SupportsRetainedTreeMaterial && RetainedBodies[index].Shape == TimberbornInitialBodyShape.Tree)).Any())
             throw new NotSupportedException("Excluded or terminal native body state needs an explicit material lifecycle decision.");
         if (!RetainedBodies.Zip(CurrentWorld.Bodies, (a, b) => a.SameReadings(b)).All(equal => equal))
             throw new ArgumentException("Required native facts differ from the full-world observation.");
@@ -138,6 +140,7 @@ internal sealed class TimberbornOwnedRestoreObservation
 
     private static bool IsFreshEligible(TimberbornInitialMaterialBody body, TimberbornRetainedBodyObservation state)
     {
+        if (state.Exclusion is not null) return false;
         if (body.Shape == TimberbornInitialBodyShape.Tree && !body.BodyProfile.Known) return true;
         if (body.Family == NativeBurnTargetFamily.Passive) return state.IsDead != true;
         if (HasInitialGrowthEvidence(body, state)) return true;

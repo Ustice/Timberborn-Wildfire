@@ -314,6 +314,100 @@ public sealed class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void FullyBurnedTreeRemnantPreservesSpentMaterialThroughSaveRestoreAndRetirement()
+    {
+        using var f = new Fixture([ThreeCellTree()]);
+        f.Native.TreeYieldReceipt = 2;
+        for (int cell = 3; cell <= 5; cell++) f.Session.Simulator.RegisterChange(new(cell, SetFuel: 0));
+        Assert.NotNull(f.LifecycleStep());
+        var burned = f.Save();
+        Assert.Equal(24, Assert.Single(burned.Consequences.BurnDamageStates).DamageTaken);
+        Assert.True(Assert.Single(burned.OwnedMaterial!.History!.Natural).LeftoverRequestSatisfied);
+        f.Current = ObserveTreeRemnant();
+        Assert.Empty(f.Current.CaptureFreshEligibleOwners([A]));
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(burned), TimberbornWildfirePersistenceCodec.Encode(f.SaveCurrent()));
+        f.AssertCompleteRestore(burned);
+        int nativeCalls = f.Native.TreeCalls.Count;
+        Assert.NotNull(f.LifecycleStep());
+        var after = f.SaveCurrent();
+        Assert.Equal(nativeCalls, f.Native.TreeCalls.Count);
+        Assert.All(after.OwnedMaterial!.CaptureSimulation().Cells.Skip(3), cell => Assert.Equal(0, PackedCell.Fuel(cell)));
+        f.Native.Live.Remove(A); f.Current = ObserveBodies([]);
+        Assert.NotNull(f.LifecycleStep());
+        var retired = f.SaveCurrent();
+        Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, Assert.Single(retired.OwnedMaterial!.History!.Owners).Retention);
+        Assert.Empty(retired.Consequences.BurnDamageStates);
+        f.AssertCompleteRestore(retired);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HarvestedTreeRemnantCannotEraseUnspentOwnedMaterial(bool partialBurn)
+    {
+        using var f = new Fixture([ThreeCellTree()]);
+        if (partialBurn)
+        {
+            f.Session.Simulator.RegisterChange(new(3, SetFuel: 0));
+            f.LifecycleStep();
+        }
+        var before = f.Save();
+        f.Current = ObserveTreeRemnant();
+        Assert.Throws<NotSupportedException>(() => f.LifecycleStep());
+        Assert.Throws<NotSupportedException>(() => f.SaveCurrent());
+        Assert.Throws<NotSupportedException>(() => f.AssertCompleteRestore(before));
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(before), TimberbornWildfirePersistenceCodec.Encode(f.Save()));
+        Assert.False(f.Guard.IsIndeterminate);
+    }
+
+    [Fact]
+    public void RemnantNativeStateChangingDuringCaptureRejectsWithoutPublishing()
+    {
+        using var f = new Fixture([ThreeCellTree()]);
+        for (int cell = 3; cell <= 5; cell++) f.Session.Simulator.RegisterChange(new(cell, SetFuel: 0));
+        f.LifecycleStep();
+        f.Current = ObserveTreeRemnant();
+        var before = f.Save();
+        f.AfterCapture = () => f.Current = ObserveBodies([ThreeCellTree()]);
+        Assert.ThrowsAny<ArgumentException>(() => f.SaveCurrent());
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(before), TimberbornWildfirePersistenceCodec.Encode(f.Save()));
+        Assert.False(f.Guard.IsIndeterminate);
+    }
+
+    private static TimberbornInitialMaterialBody ThreeCellTree() => new(A, "Pine", TimberbornInitialBodyShape.Tree,
+        [new(new(0, 0, 0), 3), new(new(0, 0, 1), 4), new(new(0, 0, 2), 5)],
+        [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "Log", 2, "Log", 2, false, true)], [], null);
+
+    [Theory]
+    [InlineData("death")]
+    [InlineData("leftover")]
+    [InlineData("presentation")]
+    public void FullBodyDamageAloneCannotAuthorizeAnUnreceiptedNativeRemnant(string missing)
+    {
+        using var f = new Fixture([ThreeCellTree()]);
+        for (int cell = 3; cell <= 5; cell++) f.Session.Simulator.RegisterChange(new(cell, SetFuel: 0));
+        f.LifecycleStep();
+        var saved = f.Save(); var history = saved.OwnedMaterial!.History!;
+        var progress = Assert.Single(history.Natural);
+        var incomplete = new TimberbornOwnedConsequenceSnapshot(history.Owners,
+            [new(A, progress.AppliedYieldLoss, progress.DryRequestSatisfied, missing != "death",
+                missing != "leftover", missing == "presentation" ? OwnedCharredPresentation.None : OwnedCharredPresentation.BurnedLeftover)],
+            history.StorageCredits, history.NativeDefinitions);
+        Assert.Throws<NotSupportedException>(() => TimberbornOwnedRemnantValidation.RequireSupported(
+            ObserveTreeRemnant(), incomplete, saved.Consequences));
+    }
+
+    private static TimberbornOwnedRestoreObservation ObserveTreeRemnant()
+    {
+        var body = ThreeCellTree();
+        var remnant = new TimberbornInitialMaterialBody(A, body.SpecId, body.Shape, body.Footprint,
+            [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "Log", 0, "Log", 2, false, false)], [], null);
+        var observed = ObserveBodies([remnant]);
+        return new(observed.CurrentWorld, observed.RetainedBodies,
+            [new(A, TimberbornInitialCaptureExclusion.TreeLeftover, true, true, [])]);
+    }
+
+    [Fact]
     public void CurrentWorldCapturePreservesExactStateWithoutAdvancingOrPublishing()
     {
         using var f = new Fixture();
@@ -394,9 +488,10 @@ public sealed class OwnedWorldAdvancementTests
         internal Action? AfterCapture;
         internal TimberbornOwnedNativeEffects Effects => new(Native, Native, Native, Native, Native);
         internal readonly TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture> Session;
-        internal Fixture()
+        internal Fixture(TimberbornInitialMaterialBody[]? bodies = null)
         {
-            Native.Live.Clear(); Native.Live.UnionWith([A, B]);
+            if (bodies is not null) Current = ObserveBodies(bodies);
+            Native.Live.Clear(); Native.Live.UnionWith(Current.RetainedBodies.Select(body => body.EntityId));
             Session = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareInitial(Grid,
                 _ => Current.CurrentWorld, capture => TimberbornNativeInitialAccounting.Compose(capture, FireSimParameters.Default, 0),
                 snapshot => new(snapshot), Effects, Guard);

@@ -36,7 +36,7 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
             .Select(static hit => hit!.Value)
             .ToArray();
         return ApplyTreeHits(tick, treeHits, treeHits.Length - treeHits.Select(hit => hit.State.TargetKey).Distinct().Count(),
-            _burnDamageService.LastApplySummary.UnresolvedCellCount);
+            _burnDamageService.LastApplySummary.UnresolvedCellCount, ownedBodyAccounting: false);
     }
 
     internal TimberbornTreeBurnConsequenceSummary ApplyOwnedConsequences(
@@ -44,11 +44,11 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
     {
         var hits = decisions.Select(item => CreateTreeCandidateHit(item.Decision, item.TargetKey))
             .Where(hit => hit.HasValue).Select(hit => hit!.Value).ToArray();
-        return ApplyTreeHits(tick, hits, hits.Length - hits.Select(hit => hit.State.TargetKey).Distinct().Count(), 0);
+        return ApplyTreeHits(tick, hits, hits.Length - hits.Select(hit => hit.State.TargetKey).Distinct().Count(), 0, ownedBodyAccounting: true);
     }
 
     private TimberbornTreeBurnConsequenceSummary ApplyTreeHits(uint tick, TreeCandidateHit[] treeHits,
-        int coalescedCells, int unmappedTargets)
+        int coalescedCells, int unmappedTargets, bool ownedBodyAccounting)
     {
         TreeCandidateTarget[] consideredTreeTargets = treeHits
             .GroupBy(static hit => hit.State.TargetKey)
@@ -60,7 +60,7 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
             .Select(target => ApplyTreeTargetConsequence(
                 tick,
                 target.State,
-                target.CurrentFuel))
+                target.CurrentFuel, ownedBodyAccounting))
             .ToArray();
         TimberbornBurnDamageTargetState[] consideredTreeTargetStates = consideredTreeTargets
             .Select(static target => target.State)
@@ -121,7 +121,7 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
     private TimberbornTreeBurnTargetOutcome ApplyTreeTargetConsequence(
         uint tick,
         TimberbornBurnDamageTargetState state,
-        int currentFuel)
+        int currentFuel, bool ownedBodyAccounting)
     {
         if (!TimberbornTreeBurnTargetClassifier.IsTreeOrCuttable(state))
         {
@@ -149,7 +149,10 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
         int incrementalYieldLoss = Math.Max(0, targetYieldLost - alreadyAppliedYieldLoss);
         // Moisture loss alone does not establish burn damage. Native soil owns drought mortality.
         bool hasBurnDamage = state.DamageTaken > 0;
-        bool shouldMarkBurnedLeftover = hasBurnDamage && ShouldMarkBurnedLeftover(currentFuel);
+        // A single depleted slot is not the whole owned tree. Its other active or archived
+        // slots retain material; only the canonical body's exhausted accounting authorizes cutting.
+        bool shouldMarkBurnedLeftover = hasBurnDamage &&
+            (ownedBodyAccounting ? state.IsFullyDamaged : ShouldMarkBurnedLeftover(currentFuel));
         bool shouldKillTree = hasBurnDamage && (shouldMarkBurnedLeftover ||
             state.DamageTaken >= _burnDamageService.GetDestructionThreshold(state.TargetKey));
         int displayedTargetYieldLost = shouldMarkBurnedLeftover ? initialYield : targetYieldLost;

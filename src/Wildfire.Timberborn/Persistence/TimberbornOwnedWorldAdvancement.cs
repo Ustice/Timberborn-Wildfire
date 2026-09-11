@@ -70,6 +70,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         TimberbornOwnedRestoreObservation current, bool requireExistingBindings)
     {
         var history = checkpoint.History;
+        TimberbornOwnedRemnantValidation.RequireSupported(current, history, checkpoint.Consequences);
         var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(checkpoint.Simulation.Grid,
             history, checkpoint.Consequences, current.RetainedBodies, current.InventoryDeclarations);
         var environment = TimberbornInitialEnvironmentProjection.Project(current.CurrentWorld.Environment);

@@ -35,6 +35,20 @@ public sealed class OwnedConsequenceBatchTests
         Assert.False(result.Capabilities.StructureRollbackSupported);
     }
 
+    [Fact]
+    public void ExhaustedCellCannotCutTheOwnedTreeBeforeItsWholeBodyAccountingIsSpent()
+    {
+        var f = new Fixture(); f.Native.TreeYieldReceipt = 10;
+        Assert.Equal(120, f.Damage.States[Key(Tree)].DamageCapacity);
+        for (uint tick = 1; tick <= 8; tick++)
+        {
+            f.Consumer.Consume(tick, [f.Delta(Tree, 15)]);
+            if (tick < 8) Assert.DoesNotContain(f.Native.TreeCalls, call => call.Kind == TimberbornTreeBurnConsequenceKind.MarkBurnedLeftover);
+        }
+        Assert.Single(f.Native.TreeCalls, call => call.Kind == TimberbornTreeBurnConsequenceKind.MarkBurnedLeftover);
+        Assert.True(f.Damage.States[Key(Tree)].IsFullyDamaged);
+    }
+
     [Theory]
     [InlineData(2)] // Stockpile role retains its physical constructed Structure body.
     [InlineData(3)] // SimpleOutput belongs to the same kind of physical body.
@@ -188,7 +202,8 @@ public sealed class OwnedConsequenceBatchTests
             Registry.Reconcile(Ids.Select((id, i) => new TimberbornMaterialProjection(id,
                 [new(new(0, 0, 0), i), new(new(1, 0, 0), i + 4)], [parts[i]])), []);
             Damage = new(new TimberbornBurnDamageDescriptorCatalog([
-                new("Pine", TimberbornBurnDamageTargetKind.Tree, TimberbornBurnMaterialKind.Wood, resourceYields: [new("Log", 10)]),
+                new("Pine", TimberbornBurnDamageTargetKind.Tree, TimberbornBurnMaterialKind.Wood, resourceYields: [new("Log", 10)],
+                    burnableProfile: new("Pine", "tree", 8, 6, 3, false, false, true)),
                 new("Carrot", TimberbornBurnDamageTargetKind.Crop, TimberbornBurnMaterialKind.Organic, resourceYields: [new("Carrot", 10)]),
                 new("SmallWarehouse.Folktails", TimberbornBurnDamageTargetKind.Structure, TimberbornBurnMaterialKind.Constructed, constructionResources: [new("Log", 20)]),
                 new("LumberMill.Folktails", TimberbornBurnDamageTargetKind.Structure, TimberbornBurnMaterialKind.Constructed, constructionResources: [new("Log", 20)])]), logSink: Native);

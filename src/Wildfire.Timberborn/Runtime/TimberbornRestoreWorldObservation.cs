@@ -10,13 +10,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     /// <summary>Caller holds the session's same CaptureAtRest guard through staging and the final full reread.</summary>
     internal TimberbornOwnedRestoreObservation CaptureForRestoreDuringScope(FireGrid grid, IReadOnlyList<Guid> requiredRetainedIds)
     {
-        var world = CaptureDuringScope(grid);
+        var world = CaptureWorldDuringScope(grid, requiredRetainedIds);
         return ObserveRetained(world, requiredRetainedIds);
     }
 
     internal TimberbornOwnedLifecycleObservation CaptureForLifecycleDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
-        var world = CaptureDuringScope(grid);
+        var world = CaptureWorldDuringScope(grid, historicalIds);
         var current = ObserveRetained(world, world.Bodies.Select(body => body.EntityId).ToArray());
         var liveness = new TimberbornOwnedBodyLiveness(_entities);
         return new(current, historicalIds.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, liveness.ObservePresence(id))));
