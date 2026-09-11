@@ -14,6 +14,7 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
     private readonly TimberbornInitialWorldProjectionProvider _capture;
     private readonly NativeResourceCoordinator _guard;
     private readonly TimberbornOwnedNativeEffects _effects;
+    private readonly TimberbornOwnedPresentationApi _presentation;
     private readonly ITimberbornFireLogSink _log;
     private readonly TimberbornComputeShaderLoader _loader;
     private readonly List<ComputeShader> _shaders = new();
@@ -23,8 +24,11 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
         NativeResourceCoordinator guard, EntityRegistry entities, EntityService entityService, ITimberbornFireLogSink log, TimberbornWildfirePersistenceSnapshot? saved = null)
     {
         _capture = capture; _guard = guard; _log = log; _loader = new(log);
-        _effects = new(new TimberbornOwnedBodyLiveness(entities), TimberbornTextureTreeBurnConsequenceApi.CreateOwned(entities, log),
-            new TimberbornTextureCropBurnConsequenceApi(entities, entityService, log), new TimberbornOwnedStorageInventoryApi(entities), new RejectHazards());
+        var trees = TimberbornTextureTreeBurnConsequenceApi.CreateOwned(entities, log);
+        var crops = new TimberbornTextureCropBurnConsequenceApi(entities, entityService, log);
+        _presentation = new(trees, crops);
+        _effects = new(new TimberbornOwnedBodyLiveness(entities), trees, crops,
+            new TimberbornOwnedStorageInventoryApi(entities), new RejectHazards());
         try
         {
             _session = saved is null
@@ -119,6 +123,15 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
     }
 
     internal string EncodeCurrentSnapshot() => TimberbornWildfirePersistenceCodec.Encode(Snapshot());
+
+    internal string RestorePresentation()
+    {
+        var results = RequireSession().Consumer.RehydratePresentation(_presentation);
+        return $"presentation_applied={results.Count(result => result == OwnedPresentationResult.Applied)} " +
+            $"presentation_already_satisfied={results.Count(result => result == OwnedPresentationResult.AlreadySatisfied)} " +
+            $"presentation_unavailable={results.Count(result => result == OwnedPresentationResult.Unavailable)} " +
+            $"presentation_not_live={results.Count(result => result == OwnedPresentationResult.NotLive)}";
+    }
 
     private TimberbornWildfirePersistenceSnapshot Snapshot()
     {

@@ -49,11 +49,14 @@ public sealed partial class TimberbornOwnedImportDiagnostics
         {
             if (!string.Equals(encoded, restored.EncodeCurrentSnapshot(), StringComparison.Ordinal))
                 throw new InvalidOperationException("Native checkpoint restore changed complete owned authority.");
+            var presentation = restored.RestorePresentation();
+            if (!string.Equals(encoded, restored.EncodeCurrentSnapshot(), StringComparison.Ordinal))
+                throw new InvalidOperationException("Presentation restoration changed complete owned authority.");
             var detail = restored.Describe("restored_from_native_save");
             _qaSession = restored;
             _pendingCheckpoint = null;
             _persistSession = true;
-            return detail;
+            return $"{detail} {presentation}";
         }
         catch { restored.Dispose(); throw; }
     }

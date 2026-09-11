@@ -23,6 +23,7 @@ public sealed partial class OwnedWorldSessionTests
         var results = restored.Consumer.RehydratePresentation(new PresentationFake());
         Assert.Contains(OwnedPresentationResult.Applied, results);
         Assert.Empty(native.Native.TreeCalls);
+        Assert.Equal(reencoded, TimberbornWildfirePersistenceCodec.Encode(restored.Capture(saved.AshField, saved.BeaverBehavior)));
         restored.Consumer.Consume(38, [original.Delta(tree,15), original.Delta(stock,1)]);
         Assert.Equal(9,native.Native.Amounts[stock]); // Saved one-band credit plus new band buys one cost-two Log.
         Assert.Single(native.Native.TreeCalls); // Only new incremental yield loss; no death/leftover replay.
