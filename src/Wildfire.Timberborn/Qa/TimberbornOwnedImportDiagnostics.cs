@@ -9,13 +9,14 @@ using Timberborn.SoilMoistureSystem;
 using Timberborn.TerrainSystem;
 using Timberborn.TickSystem;
 using Timberborn.WaterSystem;
+using Timberborn.WorldPersistence;
 using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.Qa;
 
-// One read-only development probe per loaded world. No simulator, bindings, inventory or
-// consequence history is published. Release-policy builds omit this probe entirely.
-public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton, IUnloadableSingleton
+// Automatic read-only probe plus explicit development sessions for copied-world verification.
+// These sessions never replace production dispatch. Release-policy builds omit this service.
+public sealed partial class TimberbornOwnedImportDiagnostics : IUpdatableSingleton, IUnloadableSingleton, ILoadableSingleton, ISaveableSingleton
 {
     private readonly TimberbornFireRuntime _runtime;
     private readonly MapSize _map;
@@ -26,28 +27,36 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton, IUnl
     private readonly Action<TimberbornWorldDomain> _verifySession;
     private readonly Func<TimberbornOwnedQaSession> _startSession;
     private TimberbornOwnedQaSession? _qaSession;
-    internal static readonly string[] SessionCommands = { "qa-owned-start", "qa-owned-step", "qa-owned-status", "qa-owned-verify", "qa-owned-stop", "qa-owned-cell", "qa-owned-ignite", "qa-owned-dry" };
+    internal static readonly string[] SessionCommands = { "qa-owned-start", "qa-owned-step", "qa-owned-status", "qa-owned-verify", "qa-owned-stop", "qa-owned-cell", "qa-owned-ignite", "qa-owned-dry", "qa-owned-checkpoint", "qa-owned-resume" };
     private bool _attempted;
 
     public TimberbornOwnedImportDiagnostics(TimberbornFireRuntime runtime, MapSize map,
         EntityRegistry entities, EntityService entityService, ITerrainService terrain, MapIndexService indices,
         IThreadSafeColumnTerrainMap columns, ISoilMoistureService moisture,
         ISoilContaminationService contamination, IThreadSafeWaterMap water,
-        ITickableSingletonService ticks, NativeResourceCoordinator guard)
+        ITickableSingletonService ticks, NativeResourceCoordinator guard, ISingletonLoader singletonLoader)
     {
+        _singletonLoader = singletonLoader;
         _runtime = runtime; _map = map; _ticks = ticks; _log = new UnityTimberbornFireLogSink();
         _capture = new(entities, TimberbornInitialEnvironmentCaptureProvider.ForOwnedWorld(
             map, terrain, indices, columns, moisture, contamination, water, ticks), guard);
         _inventory = new(entities);
         _verifySession = domain => TimberbornOwnedSessionDiagnostics.Verify(domain.WorldGrid, _capture, guard, entities, entityService, _log);
         _startSession = () => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log);
+        _restoreSession = snapshot => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log, snapshot);
     }
 
     internal TimberbornQaCommandResult ExecuteSession(string commandText)
     {
+        // Pausing leaves the last scheduled parallel tick outstanding. Native save uses this
+        // same public barrier; QA resume must not require another save to obtain a settled read.
+        if (_runtime.InitializationState == TimberbornRuntimeInitializationState.Ready &&
+            !_ticks.IsStartingParallelTick && !_ticks.ParalleTicklIsFinished)
+            _ticks.ForceFinishParallelTick();
         if (_runtime.InitializationState != TimberbornRuntimeInitializationState.Ready ||
             _ticks.IsStartingParallelTick || !_ticks.ParalleTicklIsFinished)
-            throw new InvalidOperationException("Native world is not settled for owned session QA.");
+            throw new InvalidOperationException($"Native world is not settled for owned session QA: state={_runtime.InitializationState} " +
+                $"starting={_ticks.IsStartingParallelTick} finished={_ticks.ParalleTicklIsFinished}.");
         var arguments = commandText.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
         string command = arguments[0];
         bool cellCommand = command is "qa-owned-cell" or "qa-owned-ignite" or "qa-owned-dry";
@@ -57,9 +66,12 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton, IUnl
         string detail;
         if (command == "qa-owned-start")
         {
+            if (_pendingCheckpoint is not null) throw new InvalidOperationException("Resume or explicitly stop the saved owned checkpoint before starting a new session.");
             if (_qaSession is not null) throw new InvalidOperationException("Stop the existing owned QA session before starting another.");
             _qaSession = _startSession(); detail = _qaSession.Describe("started");
         }
+        else if (command == "qa-owned-resume") detail = ResumeCheckpoint();
+        else if (command == "qa-owned-checkpoint") detail = EnableCheckpoint();
         else if (command == "qa-owned-stop") { Unload(); detail = "owned_status=stopped"; }
         else
         {
@@ -79,7 +91,7 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton, IUnl
         return TimberbornQaCommandResult.CreateSuccess(command, TimberbornQaCommandState.Placeholder, SessionCommands, detail);
     }
 
-    public void Unload() { _qaSession?.Dispose(); _qaSession = null; }
+    public void Unload() { _qaSession?.Dispose(); _qaSession = null; _pendingCheckpoint = null; _persistSession = false; }
 
     public void UpdateSingleton()
     {

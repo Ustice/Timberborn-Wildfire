@@ -20,15 +20,18 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
     private TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? _session;
 
     internal TimberbornOwnedQaSession(FireGrid grid, TimberbornInitialWorldProjectionProvider capture,
-        NativeResourceCoordinator guard, EntityRegistry entities, EntityService entityService, ITimberbornFireLogSink log)
+        NativeResourceCoordinator guard, EntityRegistry entities, EntityService entityService, ITimberbornFireLogSink log, TimberbornWildfirePersistenceSnapshot? saved = null)
     {
         _capture = capture; _guard = guard; _log = log; _loader = new(log);
         _effects = new(new TimberbornOwnedBodyLiveness(entities), TimberbornTextureTreeBurnConsequenceApi.CreateOwned(entities, log),
             new TimberbornTextureCropBurnConsequenceApi(entities, entityService, log), new TimberbornOwnedStorageInventoryApi(entities), new RejectHazards());
         try
         {
-            _session = TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareInitial(grid, capture.CaptureDuringScope,
-                world => TimberbornNativeInitialAccounting.Compose(world, FireSimParameters.Default, 0), Create, _effects, guard);
+            _session = saved is null
+                ? TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareInitial(grid, capture.CaptureDuringScope,
+                    world => TimberbornNativeInitialAccounting.Compose(world, FireSimParameters.Default, 0), Create, _effects, guard)
+                : TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareCompleteRestore(saved,
+                    Create, capture.CaptureForRestoreDuringScope, _effects, guard);
         }
         catch { Dispose(); throw; }
     }
@@ -114,6 +117,8 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
             $"archives={simulation.MaterialAuthority.Archives.Length} known_slots={simulation.MaterialAuthority.KnownSlots.Length} " +
             $"damage={snapshot.Consequences.BurnDamageStates.Sum(entry => entry.DamageTaken)} sha256={hash} gameplay_published=false";
     }
+
+    internal string EncodeCurrentSnapshot() => TimberbornWildfirePersistenceCodec.Encode(Snapshot());
 
     private TimberbornWildfirePersistenceSnapshot Snapshot()
     {
