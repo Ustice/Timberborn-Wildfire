@@ -83,7 +83,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 !(omission == TimberbornInitialCaptureExclusion.TreeLeftover && historicalIds.Contains(id)))
             {
                 var excludedName = block.Name;
-                excluded.Add(new(id, excludedName, omission));
+                var classified = omission;
+                if (omission == TimberbornInitialCaptureExclusion.TreeLeftover &&
+                    CaptureEmptyRemnant(entity, block, grid, validate))
+                    classified = TimberbornInitialCaptureExclusion.EmptyTreeRemnant;
+                excluded.Add(new(id, excludedName, classified));
                 validate.Add(() =>
                 {
                     if (!ReferenceEquals(_entities.GetEntity(id), entity) || entity.EntityId != id ||
@@ -114,6 +118,24 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (current.Count != entities.Length || current.Where((entity, index) => !ReferenceEquals(entity, entities[index])).Any())
             throw new InvalidOperationException("Native entity membership changed during initial capture.");
         return new TimberbornInitialWorldCapture(grid, bodies, excluded, waterSources, environment, new(declarations));
+    }
+
+    private static bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, List<Action> validate)
+    {
+        var inventories = TimberbornNativeInventoryRoles.Capture(entity);
+        var body = CaptureBodyFacts(entity, block, grid, inventories);
+        if (ReadDeathState(entity, body.Shape) != true || !TimberbornEmptyTreeRemnantEvidence.Observe(entity, body))
+            return false;
+        var placement = block.Placement;
+        var blocks = block.Blocks;
+        validate.Add(() =>
+        {
+            if (!block.Placement.Equals(placement) || !ReferenceEquals(block.Blocks, blocks) ||
+                !SameBodyInventoryReadings(entity, block, grid, body, inventories) ||
+                ReadDeathState(entity, body.Shape) != true || !TimberbornEmptyTreeRemnantEvidence.Observe(entity, body))
+                throw new InvalidOperationException("Empty native tree remnant changed during initial capture.");
+        });
+        return true;
     }
 
     private static bool SameInventories(IReadOnlyList<TimberbornDeclaredInventory> before, IReadOnlyList<TimberbornDeclaredInventory> after) =>

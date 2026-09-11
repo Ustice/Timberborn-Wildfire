@@ -78,7 +78,8 @@ internal sealed class TimberbornOwnedRestoreObservation
         // New verified construction sites have no finished body material yet. A retained owner
         // becoming unfinished still fails exact membership/state validation; it cannot disappear
         // from saved accounting as if repair were a new building.
-        if (CurrentWorld.Excluded.Any(entity => entity.Reason != TimberbornInitialCaptureExclusion.PendingConstruction) ||
+        if (CurrentWorld.Excluded.Any(entity => entity.Reason is not (TimberbornInitialCaptureExclusion.PendingConstruction or
+                TimberbornInitialCaptureExclusion.EmptyTreeRemnant)) ||
             States.Where((state, index) => state.Exclusion is not null &&
                 !(state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover && state.IsDead == true &&
                   state.SupportsRetainedTreeMaterial && RetainedBodies[index].Shape == TimberbornInitialBodyShape.Tree)).Any())

@@ -197,6 +197,45 @@ public sealed class OwnedWorldAdvancementTests
         f.AssertCompleteRestore(saved);
     }
 
+    [Theory]
+    [InlineData(TimberbornInitialCaptureExclusion.EmptyTreeRemnant, true)]
+    [InlineData(TimberbornInitialCaptureExclusion.TreeLeftover, false)]
+    public void UnownedTreeRemnantRequiresExplicitEmptyEvidence(TimberbornInitialCaptureExclusion reason, bool supported)
+    {
+        using var f = new Fixture(); f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4)], excluded: [new(C, "Pine", reason)]);
+        if (!supported)
+        {
+            Assert.Throws<NotSupportedException>(() => f.LifecycleStep());
+            Assert.Equal(0, f.Session.Simulator.Uploads);
+            return;
+        }
+        Assert.NotNull(f.LifecycleStep());
+        var saved = f.SaveCurrent();
+        Assert.Equal(2, saved.OwnedMaterial!.History!.Owners.Count);
+        Assert.Equal(0u, saved.OwnedMaterial.CaptureSimulation().TargetIds[5]);
+        Assert.Empty(saved.OwnedMaterial.CaptureSimulation().MaterialAuthority.Archives);
+        f.AssertCompleteRestore(saved);
+        f.Native.Live.Remove(C); f.Current = Observe();
+        Assert.NotNull(f.LifecycleStep());
+        Assert.Equal(2, f.Save().OwnedMaterial!.History!.Owners.Count);
+    }
+
+    [Fact]
+    public void EmptyRemnantEvidenceChangingDuringPreflightCannotPublish()
+    {
+        using var f = new Fixture(); f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4)], excluded:
+            [new(C, "Pine", TimberbornInitialCaptureExclusion.EmptyTreeRemnant)]);
+        var before = TimberbornWildfirePersistenceCodec.Encode(f.Save());
+        f.AfterCapture = () => f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4)], excluded:
+            [new(C, "Pine", TimberbornInitialCaptureExclusion.TreeLeftover)]);
+        Assert.Throws<ArgumentException>(() => f.LifecycleStep());
+        Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.Save()));
+        Assert.Equal(0, f.Session.Simulator.Uploads);
+        Assert.False(f.Guard.IsIndeterminate);
+    }
+
     [Fact]
     public void AnExistingBodyEnteringConstructionCannotBeDroppedOrReadmittedAsNew()
     {
