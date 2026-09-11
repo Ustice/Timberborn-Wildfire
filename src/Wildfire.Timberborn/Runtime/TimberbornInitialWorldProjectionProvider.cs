@@ -124,7 +124,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         var inventories = TimberbornNativeInventoryRoles.Capture(entity);
         var body = CaptureBodyFacts(entity, block, grid, inventories);
-        if (ReadDeathState(entity, body.Shape) != true || !TimberbornEmptyTreeRemnantEvidence.Observe(entity, body))
+        if (ReadDeathState(entity, body.Shape) != true || !TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body))
             return false;
         var placement = block.Placement;
         var blocks = block.Blocks;
@@ -132,7 +132,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (!block.Placement.Equals(placement) || !ReferenceEquals(block.Blocks, blocks) ||
                 !SameBodyInventoryReadings(entity, block, grid, body, inventories) ||
-                ReadDeathState(entity, body.Shape) != true || !TimberbornEmptyTreeRemnantEvidence.Observe(entity, body))
+                ReadDeathState(entity, body.Shape) != true || !TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body))
                 throw new InvalidOperationException("Empty native tree remnant changed during initial capture.");
         });
         return true;

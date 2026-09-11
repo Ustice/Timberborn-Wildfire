@@ -34,7 +34,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var inventories = TimberbornNativeInventoryRoles.Capture(entity);
             return new TimberbornRetainedBodyObservation(body.EntityId, Exclusion(entity, block), dead,
                 TimberbornRetainedTreeMaterialEvidence.Observe(entity, body), inventories.Select(inventory => inventory.Declaration), ReadInitialGrowth(entity, body.Shape),
-                TimberbornRetainedCropMaterialEvidence.Observe(entity, body), TimberbornEmptyTreeRemnantEvidence.Observe(entity, body));
+                TimberbornRetainedCropMaterialEvidence.Observe(entity, body), TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body),
+                TimberbornHarvestedTreeEvidence.ObserveHarvest(entity, body));
         }).ToArray();
         return new(world, retained, states);
     }

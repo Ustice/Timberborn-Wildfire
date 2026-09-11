@@ -8,9 +8,12 @@ public sealed record TimberbornOwnedStorageRegistration
     public TimberbornOwnedStorageRegistration(Guid entityId, NativeBurnTargetFamily family,
         IReadOnlyList<TimberbornInventoryDeclaration> declarations)
     {
-        if (family is not (NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.RecoveredStock))
+        if (family is not (NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.RecoveredStock or NativeBurnTargetFamily.Tree))
             throw new ArgumentException("Storage effects require a supported constructed body or recovered stock.", nameof(family));
         var original = new TimberbornBodyInventoryDeclarations(entityId, declarations);
+        if (family == NativeBurnTargetFamily.Tree && (original.Declarations.Count != 1 ||
+            original.Declarations[0].Role != TimberbornNativeInventoryRole.GoodStack))
+            throw new ArgumentException("Harvested tree storage requires its exact single native ground inventory.", nameof(declarations));
         EntityId = entityId; Family = family; Declarations = original.Declarations;
         TargetKey = new(TimberbornBurnDamageIdentity.ForEntity(entityId, family));
     }

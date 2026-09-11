@@ -3,7 +3,10 @@ using Wildfire.Core;
 namespace Wildfire.Timberborn.Consequences;
 
 internal readonly record struct TimberbornOwnedBurnDecision(TimberbornFireCellDeltaDecision Decision,
-    Guid EntityId, TimberbornBurnDamageTargetKey TargetKey, NativeBurnTargetFamily Family);
+    Guid EntityId, TimberbornBurnDamageTargetKey TargetKey, NativeBurnTargetFamily Family, uint MaterialGeneration = 0)
+{
+    internal bool IsHarvestedStock => Family == NativeBurnTargetFamily.Tree && MaterialGeneration == TimberbornOwnedRemnantValidation.HarvestedStockGeneration;
+}
 internal sealed record TimberbornOwnedBurnBatch(int UnownedCount, int ReplaySuppressedCount, TimberbornOwnedBurnDecision[] Decisions);
 
 /// <summary>One canonical body identity per Guid; validates an entire delta batch before any family effects.</summary>
@@ -86,7 +89,10 @@ internal sealed class TimberbornOwnedBurnOrigins
             if (!_bindings.TryGetValue(id, out var binding))
                 throw new NotSupportedException($"Native material origin {id:D} is not registered for owned consequences.");
             if (!transitions.Accept(delta)) continue;
-            resolved.Add(new TimberbornOwnedBurnDecision(decision, id, binding.Key, binding.Family));
+            uint generation = _origins.GetMaterialGeneration(decision.TargetId, decision.SlotId);
+            if (generation != 0 && (binding.Family != NativeBurnTargetFamily.Tree || generation != TimberbornOwnedRemnantValidation.HarvestedStockGeneration))
+                throw new NotSupportedException("Material generation has no native consequence route.");
+            resolved.Add(new TimberbornOwnedBurnDecision(decision, id, binding.Key, binding.Family, generation));
         }
         return new TimberbornOwnedBurnBatch(unowned, transitions.ReplaySuppressedCount, resolved.ToArray());
     }

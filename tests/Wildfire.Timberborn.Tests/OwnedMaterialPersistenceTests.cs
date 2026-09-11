@@ -57,6 +57,24 @@ public sealed class OwnedMaterialPersistenceTests
     }
 
     [Fact]
+    public void MaterialGenerationsRoundtripWithoutAliasingOriginalLocalSlots()
+    {
+        var source = Fixture(); var owned = source.OwnedMaterial!;
+        var binding = owned.Bindings.Entities.Single();
+        var slots = binding.Slots.ToArray();
+        slots[1] = slots[1] with { LocalCoordinates = slots[0].LocalCoordinates, MaterialGeneration = 1 };
+        var bindings = owned.Bindings with { Version = 2, Entities = [binding with { Slots = slots }] };
+        source = source with { OwnedMaterial = new(owned.CaptureSimulation(), bindings) };
+        var encoded = TimberbornWildfirePersistenceCodec.Encode(source);
+        var restored = TimberbornWildfirePersistenceCodec.Decode(encoded);
+        Assert.Equal(slots, restored.OwnedMaterial!.Bindings.Entities.Single().Slots);
+        Assert.Equal(encoded, TimberbornWildfirePersistenceCodec.Encode(restored));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedMaterialSnapshot(owned.CaptureSimulation(), bindings with { Version = 1 }));
+        slots[1] = slots[1] with { MaterialGeneration = 0 };
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedMaterialSnapshot(owned.CaptureSimulation(), bindings));
+    }
+
+    [Fact]
     public void CrossValidationRejectsMissingArchivedSlotAndTokenAliasingBeforeFactory()
     {
         var owned = Fixture().OwnedMaterial!;

@@ -40,6 +40,7 @@ internal static partial class TimberbornOwnedMaterialCodec
             {
                 slotOutput.Write(slot.LocalCoordinates.X); slotOutput.Write(slot.LocalCoordinates.Y); slotOutput.Write(slot.LocalCoordinates.Z);
                 slotOutput.Write(slot.SlotId);
+                if (owned.Bindings.Version >= 2) slotOutput.Write(slot.MaterialGeneration);
             });
         });
         if (owned.History is { } history) WriteHistory(writer, history);
@@ -73,10 +74,12 @@ internal static partial class TimberbornOwnedMaterialCodec
                 input.ReadInt32(), input.ReadUInt32(), input.ReadUInt32()), 24, known.Length);
             var changes = ReadArray(reader, input => ReadChange(input) with { Ignite = ignitionInputs && ReadPresence(input) }, 20);
             int bindingVersion = reader.ReadInt32();
+            if (bindingVersion is not (1 or 2)) throw new FormatException("Unsupported material binding schema.");
             uint nextTarget = reader.ReadUInt32();
             var entities = ReadArray(reader, input => new TimberbornMaterialEntityBinding(new Guid(input.ReadBytes(16)),
                 input.ReadUInt32(), input.ReadUInt32(), ReadArray(input, slotInput => new TimberbornMaterialSlotBinding(
-                    new(slotInput.ReadInt32(), slotInput.ReadInt32(), slotInput.ReadInt32()), slotInput.ReadUInt32()), 16)), 28);
+                    new(slotInput.ReadInt32(), slotInput.ReadInt32(), slotInput.ReadInt32()), slotInput.ReadUInt32(),
+                    bindingVersion >= 2 ? slotInput.ReadUInt32() : 0), bindingVersion >= 2 ? 20 : 16)), 28);
             var history = envelope >= 2 ? ReadHistory(reader, envelope) : null;
             if (stream.Position != stream.Length) throw new FormatException("Trailing data in owned-material payload.");
             return new TimberbornOwnedMaterialSnapshot(new FireSimSnapshot(version, grid, tick, parameters, seed, cells,

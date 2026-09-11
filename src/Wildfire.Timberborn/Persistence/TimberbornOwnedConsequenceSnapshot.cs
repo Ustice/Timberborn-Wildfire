@@ -129,9 +129,14 @@ public sealed class TimberbornOwnedConsequenceSnapshot
             throw new ArgumentException("Natural history needs a unique canonical natural owner.");
         var fractions = credits.OrderBy(item => item.EntityId).ThenBy(item => item.ResourceId, StringComparer.Ordinal).ToArray();
         if (fractions.Select(item => (item.EntityId, item.ResourceId)).Distinct().Count() != fractions.Length || fractions.Any(item =>
-            !map.TryGetValue(item.EntityId, out var owner) || owner.Family is not (NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.RecoveredStock)))
+            !map.TryGetValue(item.EntityId, out var owner) || owner.Family is not (NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.RecoveredStock or NativeBurnTargetFamily.Tree)))
             throw new ArgumentException("Storage history needs a unique canonical inventory owner.");
         Owners = Array.AsReadOnly(all); Natural = Array.AsReadOnly(progress); StorageCredits = Array.AsReadOnly(fractions);
+        foreach (var credit in fractions.Where(credit => map[credit.EntityId].Family == NativeBurnTargetFamily.Tree))
+            if (nativeDefinitions?.HasInventoryDeclarations != true ||
+                nativeDefinitions.Get(credit.EntityId).InventoryDeclarations is not { Count: 1 } declarations ||
+                declarations[0].Role != TimberbornNativeInventoryRole.GoodStack)
+                throw new ArgumentException("Tree storage credit requires its original ground-inventory witness.");
         nativeDefinitions?.Validate(Owners); NativeDefinitions=nativeDefinitions;
     }
     internal void ValidateAssociation(FireSimSnapshot simulation, TimberbornMaterialBindingSnapshot bindings,
@@ -139,6 +144,21 @@ public sealed class TimberbornOwnedConsequenceSnapshot
     {
         var entities = bindings.Entities.ToDictionary(item => item.EntityId);
         var owners = Owners.ToDictionary(item => item.EntityId);
+        foreach (var binding in bindings.Entities.Where(binding => binding.Slots.Any(slot => slot.MaterialGeneration != 0)))
+        {
+            if (!owners.TryGetValue(binding.EntityId, out var owner) || owner.Family != NativeBurnTargetFamily.Tree ||
+                NativeDefinitions?.HasInventoryDeclarations != true ||
+                NativeDefinitions.Get(binding.EntityId).InventoryDeclarations is not { Count: 1 } declarations ||
+                declarations[0].Role != TimberbornNativeInventoryRole.GoodStack ||
+                binding.Slots.Count(slot => slot.MaterialGeneration != 0) != 1 ||
+                binding.Slots.Any(slot => slot.MaterialGeneration != 0 &&
+                    (slot.MaterialGeneration != TimberbornOwnedRemnantValidation.HarvestedStockGeneration || slot.LocalCoordinates.Z != 0)))
+                throw new ArgumentException("Noninitial material generation requires exact harvested-tree ground-stock history.");
+        }
+        foreach (var credit in StorageCredits.Where(credit => owners[credit.EntityId].Family == NativeBurnTargetFamily.Tree))
+            if (!entities[credit.EntityId].Slots.Any(slot => slot.MaterialGeneration == TimberbornOwnedRemnantValidation.HarvestedStockGeneration &&
+                simulation.MaterialAuthority.KnownSlots.Contains(new FireSimMaterialIdentity(entities[credit.EntityId].TargetId, slot.SlotId))))
+                throw new ArgumentException("Harvest stock credit requires a previously activated stock generation.");
         if(NativeDefinitions is {} definitions)
             foreach(var witness in definitions.Definitions)
                 if(!entities.TryGetValue(witness.EntityId,out var binding) ||

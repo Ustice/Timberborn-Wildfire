@@ -36,6 +36,30 @@ public sealed class NativeMaterialRegistryTests
     }
 
     [Fact]
+    public void NewMaterialGenerationKeepsOriginalOriginAndAllocatesDistinctDurableSlots()
+    {
+        var registry = new TimberbornNativeMaterialRegistry(Grid, []);
+        registry.Reconcile([Project(TreeId, 10, TimberbornMaterialPart.Tree("Pine"))], []);
+        var original = registry.ResolveCell(10).Owner!.Value;
+        var oldBindings = registry.CaptureBindings();
+        var harvest = new TimberbornMaterialProjection(TreeId, [Slot(0, 10)], [TimberbornMaterialPart.StoredGood("Log")], 1);
+        registry.Reconcile([harvest], []);
+        var next = registry.ResolveCell(10).Owner!.Value;
+        Assert.Equal(original.TargetId, next.TargetId);
+        Assert.NotEqual(original.SlotId, next.SlotId);
+        Assert.Equal(0u, registry.GetMaterialGeneration(original.TargetId, original.SlotId));
+        Assert.Equal(1u, registry.GetMaterialGeneration(next.TargetId, next.SlotId));
+        Assert.True(registry.IsSlotBound(original.TargetId, original.SlotId));
+        Assert.Equal(1, oldBindings.Version);
+        Assert.Equal(2, registry.CaptureBindings().Version);
+        var restored = new TimberbornNativeMaterialRegistry(Grid, []);
+        restored.RestoreBindings(registry.CaptureBindings());
+        restored.Reconcile([new(TreeId, [Slot(0, 11)], harvest.Parts, 1)], []);
+        Assert.Equal(next, restored.ResolveCell(11).Owner);
+        Assert.Equal(registry.CaptureBindings().Entities.Single().Slots, restored.CaptureBindings().Entities.Single().Slots);
+    }
+
+    [Fact]
     public void CompositePreservesInitialStorageAdditionWithoutChangingStructureProfile()
     {
         var registry = new TimberbornNativeMaterialRegistry(Grid, Array.Empty<int>());

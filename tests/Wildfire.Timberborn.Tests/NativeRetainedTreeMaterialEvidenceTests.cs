@@ -43,6 +43,7 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         if (state == "blocked-leftover") f.Cuttable.GetType().GetMethod("BlockLeftoverModel")!.Invoke(f.Cuttable, null);
         if (state == "foreign-inventory") f.GiveForeignOwner(inventory);
         Assert.Equal(supported, f.ObserveEmptyRemnant());
+        Assert.Equal(state is "empty" or "stock", f.ObserveHarvest());
     }
 
     [Theory]
@@ -136,8 +137,10 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         }
 
         internal bool Observe() => (bool)_observe.Invoke(null, [Entity, _body])!;
-        internal bool ObserveEmptyRemnant() => (bool)Native.ModType("Wildfire.Timberborn.Runtime.TimberbornEmptyTreeRemnantEvidence")
-            .GetMethod("Observe", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body])!;
+        internal bool ObserveEmptyRemnant() => (bool)Native.ModType("Wildfire.Timberborn.Runtime.TimberbornHarvestedTreeEvidence")
+            .GetMethod("ObserveEmpty", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body])!;
+        internal bool ObserveHarvest() => (bool)Native.ModType("Wildfire.Timberborn.Runtime.TimberbornHarvestedTreeEvidence")
+            .GetMethod("ObserveHarvest", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body])!;
 
         internal object AttachStack()
         {

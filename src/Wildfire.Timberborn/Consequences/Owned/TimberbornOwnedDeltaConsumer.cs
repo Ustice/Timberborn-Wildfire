@@ -76,24 +76,26 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         if (live.Any(item => item.Family == NativeBurnTargetFamily.Passive &&
             (item.Decision.OldFuel != 0 || item.Decision.NewFuel != 0 || item.Decision.WasBurning || item.Decision.IsBurning)))
             throw new InvalidOperationException("Passive native material cannot deliver combustion or fuel transitions.");
-        _storage.Preflight(live.Where(item => item.Family is NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.RecoveredStock));
+        _storage.Preflight(live.Where(HasInventoryEffects));
         return new(batch.UnownedCount, batch.ReplaySuppressedCount, bodyLive.Count(pair => !pair.Value), live);
     }
 
     private TimberbornOwnedConsequenceBatchResult ApplyDelivery(uint tick, PreparedDelivery batch)
     {
         var live = batch.Live;
-        var damage = _damage.ApplyOwnedDamage(tick, live, batch.ReplaySuppressedCount);
-        var trees = _trees.ApplyOwnedConsequences(tick, live.Where(item => item.Family == NativeBurnTargetFamily.Tree).ToArray());
+        var damage = _damage.ApplyOwnedDamage(tick, live.Where(item => !item.IsHarvestedStock).ToArray(), batch.ReplaySuppressedCount);
+        var trees = _trees.ApplyOwnedConsequences(tick, live.Where(item => item.Family == NativeBurnTargetFamily.Tree && !item.IsHarvestedStock).ToArray());
         var crops = _crops.ApplyOwnedConsequences(tick, live.Where(item => item.Family == NativeBurnTargetFamily.Crop).ToArray());
-        var storage = _storage.ApplyOwnedConsequences(tick, live.Where(item =>
-            item.Family is NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.RecoveredStock).ToArray());
+        var storage = _storage.ApplyOwnedConsequences(tick, live.Where(HasInventoryEffects).ToArray());
         return new(batch.UnownedCount, batch.NotLiveOwners, damage, trees, crops,
             new(storage.NotLive, storage.Unavailable, storage.Removed, storage.Hazardous, storage.Blasts,
                 storage.Pulses, storage.Unknown, storage.NonBurnable),
             live.Where(item => item.Family is NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile).Select(item => item.EntityId).Distinct().Count(),
             Capabilities);
     }
+
+    private static bool HasInventoryEffects(TimberbornOwnedBurnDecision item) => item.IsHarvestedStock ||
+        item.Family is NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.RecoveredStock;
 
     private TimberbornOwnedStorageRegistration? StorageOwner(TimberbornOwnedBurnDecision item)
     {

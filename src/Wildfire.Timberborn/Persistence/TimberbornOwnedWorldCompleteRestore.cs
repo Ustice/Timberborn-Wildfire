@@ -32,6 +32,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             if (observation.CurrentWorld.Grid != simulation.Grid)
                 throw new ArgumentException("Native observation belongs to a different restored grid.");
             observation.RequireSupported(ids);
+            TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(material.Bindings, observation);
             var projection = TimberbornOwnedRemnantValidation.CreatePlan(observation, history, snapshot.Consequences);
             var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(simulation.Grid, history,
                 snapshot.Consequences, observation.RetainedBodies, observation.InventoryDeclarations);

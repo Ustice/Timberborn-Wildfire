@@ -1,6 +1,8 @@
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
+using Timberborn.Cutting;
+using Timberborn.NaturalResourcesLifecycle;
 
 namespace Wildfire.Timberborn.Consequences;
 
@@ -69,9 +71,16 @@ public sealed class TimberbornOwnedStorageInventoryApi : ITimberbornOwnedStorage
         var bindings = TimberbornNativeInventoryRoles.Capture(entity);
         RequireOriginalDeclarations(owner, bindings.Select(binding => binding.Declaration).ToArray());
         status = TimberbornOwnedInventoryStatus.Unavailable;
+        if (owner.Family == NativeBurnTargetFamily.Tree &&
+            (!entity.TryGetComponent<Cuttable>(out var cuttable) || !cuttable.CanShowLeftoverModel || !cuttable.Yielder.IsYieldRemoved ||
+             !ReferenceEquals(cuttable.GetComponent<EntityComponent>(), entity) ||
+             !ReferenceEquals(cuttable.Yielder.GetComponent<EntityComponent>(), entity) ||
+             !entity.TryGetComponent<LivingNaturalResource>(out var living) || !living.IsDead ||
+             !ReferenceEquals(living.GetComponent<EntityComponent>(), entity))) return null;
         if (owner.Declarations.Any(declaration => declaration.Role is not (TimberbornNativeInventoryRole.Stockpile or
             TimberbornNativeInventoryRole.SimpleOutput or TimberbornNativeInventoryRole.FertileAshOutput or TimberbornNativeInventoryRole.Manufactory or
-            TimberbornNativeInventoryRole.WardenStation or TimberbornNativeInventoryRole.ConstructionSite or TimberbornNativeInventoryRole.RecoveredGoodStack))) return null;
+            TimberbornNativeInventoryRole.WardenStation or TimberbornNativeInventoryRole.ConstructionSite or TimberbornNativeInventoryRole.RecoveredGoodStack) &&
+            !(owner.Family == NativeBurnTargetFamily.Tree && declaration.Role == TimberbornNativeInventoryRole.GoodStack))) return null;
         status = TimberbornOwnedInventoryStatus.Available;
         return bindings;
     }

@@ -6,7 +6,7 @@ using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.Tests;
 
-public sealed class OwnedWorldAdvancementTests
+public sealed partial class OwnedWorldAdvancementTests
 {
     private static readonly Guid A = new("00000000-0000-0000-0000-000000000001");
     private static readonly Guid B = new("00000000-0000-0000-0000-000000000002");

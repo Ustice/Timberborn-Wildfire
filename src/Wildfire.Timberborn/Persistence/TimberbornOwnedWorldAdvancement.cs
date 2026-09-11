@@ -70,6 +70,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         TimberbornOwnedRestoreObservation current, bool requireExistingBindings)
     {
         var history = checkpoint.History;
+        TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(checkpoint.Bindings, current);
         var projection = TimberbornOwnedRemnantValidation.CreatePlan(current, history, checkpoint.Consequences);
         var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(checkpoint.Simulation.Grid,
             history, checkpoint.Consequences, current.RetainedBodies, current.InventoryDeclarations);
@@ -83,7 +84,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var consumer = TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, damage, _effects, _guard, history);
         var batch = TimberbornDesiredMaterialReconciliation.Plan(registry,
             history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
-            current.CaptureFreshEligibleOwners(current.RetainedBodies.Select(body => body.EntityId).ToArray()), projection.DetachedHarvests);
+            current.CaptureFreshEligibleOwners(current.RetainedBodies.Select(body => body.EntityId).ToArray())
+                .Concat(projection.FreshHarvests).Distinct().ToArray(), projection.DetachedHarvests);
         consumer.CopyHistoryDuringCapture().ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
         return new(registry, damage, consumer, batch);
     }

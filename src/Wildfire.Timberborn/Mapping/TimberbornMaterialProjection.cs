@@ -51,10 +51,11 @@ public sealed record TimberbornMaterialPart
 public sealed class TimberbornMaterialProjection
 {
     public TimberbornMaterialProjection(Guid entityId, IEnumerable<TimberbornMaterialFootprintSlot> footprint,
-        IEnumerable<TimberbornMaterialPart> parts)
+        IEnumerable<TimberbornMaterialPart> parts, uint materialGeneration = 0)
     {
         if (entityId == Guid.Empty) throw new ArgumentException("Native entity identity is required.", nameof(entityId));
         EntityId = entityId;
+        MaterialGeneration = materialGeneration;
         var slots = footprint.ToArray();
         var definitions = parts.ToArray();
         if (slots.Length == 0 || slots.Select(slot => slot.LocalCoordinates).Distinct().Count() != slots.Length ||
@@ -68,6 +69,7 @@ public sealed class TimberbornMaterialProjection
         Parts = Array.AsReadOnly(definitions);
     }
     public Guid EntityId { get; }
+    public uint MaterialGeneration { get; }
     public IReadOnlyList<TimberbornMaterialFootprintSlot> Footprint { get; }
     public IReadOnlyList<TimberbornMaterialPart> Parts { get; }
 }

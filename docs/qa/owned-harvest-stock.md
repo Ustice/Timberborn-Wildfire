@@ -1,0 +1,13 @@
+# Owned harvested tree stock
+
+Ordinary native cutting can leave goods in the tree's own `GoodStack`. A copied native Oak fixture reproduced the unsupported state: after a normal worker cut, four Logs remained in `Inventory:GoodStack`, two were carried, and the next owned step rejected the remnant. The fixture changed one already empty stump into a mature Oak before loading; the cut and logistics were ordinary native gameplay. Its exact edit is recorded in `qa-evidence/owned-native-staging-2026-09-11/oak-harvest-fixture.json`.
+
+The staged route retains the original native Guid, body accounting, natural receipts, and all original material slots. Verified harvested stock uses material generation one at the tree's single ground cell. It allocates a distinct slot and archives the original tree material through the existing atomic handoff. Known stock slots retain their actual GPU fuel; current stock quantity never refills them. Empty collection detaches this stock slot too. A harvested tree cannot return to generation zero through ordinary observation.
+
+Binding schema one remains byte-compatible for worlds containing only generation zero. Schema two records the generation beside each local slot. Local coordinates are unique within a generation, and every historical slot keeps its original token. Complete owned history accepts the new generation only for a Tree with its exact original GoodStack declaration and one ground slot. This is an explicit harvest transition, not a general repair or refill policy.
+
+Delta routing uses the saved originating slot generation. Harvested-stock deltas consume the original native ground inventory and preserve fractional burn credit; they do not deliver tree damage, dry/death requests, yield loss, or charred presentation. Native withdrawals recheck removed yield, dead lifecycle, exact entity ownership, inventory topology, current enabled state, and unreserved stock. Completed burned trees cannot invent harvested stock.
+
+Managed verification covers generation identity and paired codec roundtrip; tree-slot archives; ground-only stock; one-Log consumption; fractional credit and exact restore; no tree damage or natural receipts; no refill; empty detachment; rejected return to tree material; and missing or changing native harvest evidence. The complete suite passed 2,044 tests, followed by 16 focused tests including two additional rejection cases. Native getter tests distinguish removed wood from disabled backing wood, foreign inventory, and blocked leftover presentation.
+
+Native gameplay verification of this build is in progress. Production owned dispatch, initial admission of an already nonempty unowned harvest remnant, general stock epochs, and structural repair remain separate work.
