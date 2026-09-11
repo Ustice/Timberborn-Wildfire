@@ -5,7 +5,6 @@ using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
 using Timberborn.RecoverableGoodSystem;
 using Timberborn.TerrainPhysics;
-using Timberborn.WorkSystem;
 using UnityEngine;
 
 namespace Wildfire.Timberborn.FireSafety;
@@ -36,8 +35,7 @@ internal sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStruc
         RequireEmptyStandalone(block);
         var rebuild = TimberbornConstructionRebuild.Prepare(block);
         var placement = block.Placement;
-        var workers = entity.GetComponent<Workplace>().DesiredWorkers;
-        bool paused = entity.GetComponent<PausableBuilding>().Paused;
+        var settings = TimberbornRebuildWorkplaceSettings.Capture(block);
         var recovery = block.AllComponents.OfType<RecoverableGoodProvider>().ToArray();
         if (recovery.Length == 0) throw new InvalidOperationException("Native construction recovery provider is missing.");
         bool attempted = false;
@@ -54,10 +52,7 @@ internal sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStruc
             var site = replacement.GetComponent<ConstructionSite>();
             if (!site.Inventory.IsEmpty || replacement.AllComponents.OfType<Inventory>().Any(inventory => !inventory.IsEmpty))
                 throw new InvalidOperationException("New full-cost reconstruction unexpectedly contains materials.");
-            var workplace = replacement.GetComponent<Workplace>();
-            while (workplace.DesiredWorkers < workers) workplace.IncreaseDesiredWorkers();
-            while (workplace.DesiredWorkers > workers) workplace.DecreaseDesiredWorkers();
-            if (paused) replacement.GetComponent<PausableBuilding>().Pause();
+            settings.ApplyTo(replacement);
             return replacement.GetComponent<EntityComponent>().EntityId;
         };
     }
