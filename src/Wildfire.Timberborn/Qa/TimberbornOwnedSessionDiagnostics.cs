@@ -8,7 +8,7 @@ using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.Qa;
 
-/// <summary>Unpublished native/GPU staging proof. Never steps or installs a session into gameplay.</summary>
+/// <summary>Unpublished native/GPU staging and cold-step proof. Never installs a session into gameplay.</summary>
 internal static class TimberbornOwnedSessionDiagnostics
 {
     internal static void Verify(FireGrid grid, TimberbornInitialWorldProjectionProvider capture,
@@ -39,6 +39,17 @@ internal static class TimberbornOwnedSessionDiagnostics
             log.Info($"wildfire_owned_session_diagnostics status=staged_restored_exact cells={grid.CellCount} " +
                 $"owners={saved.OwnedMaterial!.History!.Owners.Count} encoded_bytes={Encoding.UTF8.GetByteCount(encoded)} sha256={hash} " +
                 "gpu_backends=2 gameplay_published=false steps=0");
+            var step = restored.AdvanceRetainedWorld(capture.CaptureForRestoreDuringScope)
+                ?? throw new InvalidOperationException("Unchanged cold owned world unexpectedly deferred its first step.");
+            if (step.Step.Tick != 1 || step.Consequences.Damage.DamageAppliedTargetCount != 0)
+                throw new InvalidOperationException("Cold owned step produced unexpected time or native damage.");
+            var stepped = TimberbornWildfirePersistenceCodec.Encode(restored.Capture(empty.AshField, empty.BeaverBehavior));
+            using var afterStep = TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareCompleteRestore(
+                TimberbornWildfirePersistenceCodec.Decode(stepped), Create, capture.CaptureForRestoreDuringScope, effects, guard);
+            if (!string.Equals(stepped, TimberbornWildfirePersistenceCodec.Encode(afterStep.Capture(empty.AshField, empty.BeaverBehavior)), StringComparison.Ordinal))
+                throw new InvalidOperationException("Owned cold-step authority changed across complete restore.");
+            log.Info($"wildfire_owned_session_diagnostics status=cold_step_restored_exact tick={step.Step.Tick} " +
+                $"deltas={step.Step.Deltas.Count} gpu_backends=3 gameplay_published=false damage_targets=0");
         }
         finally
         {

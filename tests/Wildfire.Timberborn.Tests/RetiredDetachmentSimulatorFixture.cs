@@ -4,7 +4,7 @@ namespace Wildfire.Timberborn.Tests;
 
 // Scripted managed backend, not a CPU fire implementation. Real Core queue/receipt/authority code executes.
 internal sealed class RetiredDetachmentSimulatorFixture : IFireSimMaterialHandoffSimulator, IFireSimSnapshotSimulator,
-    IFireSimMaterialHandoffBackend, IFireSimSnapshotBackend
+    IFireSimMaterialHandoffBackend, IFireSimSnapshotBackend, IDisposable
 {
     internal readonly FireSimStepCoordinator Coordinator;
     private readonly FireSimSnapshot _initial;
@@ -14,6 +14,7 @@ internal sealed class RetiredDetachmentSimulatorFixture : IFireSimMaterialHandof
     private uint[] _receipt = [];
     private readonly List<CellDelta> _deltas = [];
     internal int Uploads, Applies, Simulations, Delivered;
+    public void Dispose() { }
     internal bool Accepted = true;
     internal FireSimChange[] AppliedChanges = [];
     internal string? FailAt;

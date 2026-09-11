@@ -8,20 +8,24 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator> : IDisposabl
     where TSimulator : class, IGpuFireSimulator, IFireSimSnapshotSimulator, IDisposable
 {
     private readonly INativeResourceMutationGuard _guard;
+    private readonly TimberbornOwnedNativeEffects _effects;
     private bool _disposed;
+    private bool _advancing;
     public TimberbornDesiredWorldCapability DesiredWorldCapability { get; }
     public TSimulator Simulator { get; }
-    public TimberbornNativeMaterialRegistry Registry { get; }
-    public TimberbornBurnDamageService Damage { get; }
-    public TimberbornOwnedDeltaConsumer Consumer { get; }
+    public TimberbornNativeMaterialRegistry Registry { get; private set; }
+    public TimberbornBurnDamageService Damage { get; private set; }
+    public TimberbornOwnedDeltaConsumer Consumer { get; private set; }
     private TimberbornOwnedWorldSession(TSimulator simulator, TimberbornNativeMaterialRegistry registry,
-        TimberbornBurnDamageService damage, TimberbornOwnedDeltaConsumer consumer, INativeResourceMutationGuard guard, TimberbornDesiredWorldCapability desiredWorldCapability)
+        TimberbornBurnDamageService damage, TimberbornOwnedDeltaConsumer consumer, INativeResourceMutationGuard guard,
+        TimberbornOwnedNativeEffects effects, TimberbornDesiredWorldCapability desiredWorldCapability)
     {
         Simulator = simulator;
         Registry = registry;
         Damage = damage;
         Consumer = consumer;
         _guard = guard;
+        _effects = effects;
         DesiredWorldCapability = desiredWorldCapability;
     }
 
@@ -79,7 +83,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator> : IDisposabl
                 throw new ArgumentException("Native body facts changed during restore staging.");
             TimberbornOwnedSimulationValidation.RequireUnchanged(simulation,
                 FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
-            return new(simulator, registry, damage, consumer, guard, TimberbornDesiredWorldCapability.DiagnosticOnly);
+            return new(simulator, registry, damage, consumer, guard, effects, TimberbornDesiredWorldCapability.DiagnosticOnly);
         }
         catch
         {
@@ -91,12 +95,14 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator> : IDisposabl
     {
         if (_disposed)
             throw new ObjectDisposedException(nameof(TimberbornOwnedWorldSession<TSimulator>));
+        if (_advancing) throw new InvalidOperationException("Owned world advancement cannot reenter or be captured mid-step.");
         _guard.ThrowIfSaveUnsafe();
     }
     public void Dispose()
     {
         if (_disposed)
             return;
+        if (_advancing) throw new InvalidOperationException("Cannot dispose an owned world during advancement.");
         _disposed = true;
         Simulator.Dispose();
     }

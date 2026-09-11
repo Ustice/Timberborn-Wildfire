@@ -55,7 +55,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 if (!capture.SameReadings(final)) throw new ArgumentException("Native world changed during initial staging; no session was published.");
                 TimberbornOwnedSimulationValidation.RequireUnchanged(initial,
                     FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
-                return new TimberbornOwnedWorldSession<TSimulator>(simulator, registry, damage, consumer, guard, TimberbornDesiredWorldCapability.CompleteStaged);
+                return new TimberbornOwnedWorldSession<TSimulator>(simulator, registry, damage, consumer, guard, effects, TimberbornDesiredWorldCapability.CompleteStaged);
             }
             catch
             {

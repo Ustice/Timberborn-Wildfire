@@ -15,14 +15,15 @@ internal static class TimberbornDesiredMaterialReconciliation
     private const uint StaticCellMask = 0x1300u;
     private const uint StaticCompanionMask = FireSimMaterialHandoffProtocol.CompanionMaterialMask & ~0xf000u;
 
-    internal static FireSimMaterialHandoffBatch? Plan<TSimulator>(TimberbornNativeMaterialRegistry registry,
-        IReadOnlyDictionary<Guid, OwnedBodyRetention> canonicalOwners, TSimulator simulator,
+    internal static FireSimMaterialHandoffBatch? Plan(TimberbornNativeMaterialRegistry registry,
+        IReadOnlyDictionary<Guid, OwnedBodyRetention> canonicalOwners, IFireSimSnapshotSimulator simulator,
         IReadOnlyCollection<Guid> freshEligibleOwners)
-        where TSimulator : IFireSimMaterialHandoffSimulator, IFireSimSnapshotSimulator
     {
         if (registry is null) throw new ArgumentNullException(nameof(registry));
         if (canonicalOwners is null) throw new ArgumentNullException(nameof(canonicalOwners));
         if (simulator is null) throw new ArgumentNullException(nameof(simulator));
+        if (simulator is not IFireSimMaterialHandoffSimulator handoff)
+            throw new NotSupportedException("Desired material planning requires handoff capability on the same snapshot simulator.");
         if (freshEligibleOwners is null) throw new ArgumentNullException(nameof(freshEligibleOwners));
         var owners = canonicalOwners.ToDictionary(pair => pair.Key, pair => pair.Value);
         var freshOwners = freshEligibleOwners.ToArray();
@@ -33,7 +34,7 @@ internal static class TimberbornDesiredMaterialReconciliation
         if (simulator.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
             throw new NotSupportedException("Desired material planning requires complete GPU history.");
         var snapshot = FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot());
-        if (registry.Grid != snapshot.Grid || snapshot.Grid != new FireGrid(simulator.Width, simulator.Height, simulator.Depth))
+        if (registry.Grid != snapshot.Grid || snapshot.Grid != new FireGrid(handoff.Width, handoff.Height, handoff.Depth))
             throw new ArgumentException("Desired native and actual simulator grids must have identical dimensions.");
         var bindings = registry.CaptureBindings();
         // Registry already validated its immutable published bindings. Check the association without
@@ -48,7 +49,7 @@ internal static class TimberbornDesiredMaterialReconciliation
                 (Identity: new FireSimMaterialIdentity(target, snapshot.SlotIds[cell]), Cell: cell))
             .Where(pair => pair.Identity.IsOwned).ToDictionary(pair => pair.Identity, pair => pair.Cell);
         var known = snapshot.MaterialAuthority.KnownSlots.ToHashSet();
-        var archives = ReadAgreedArchives(bindings, snapshot, simulator, known);
+        var archives = ReadAgreedArchives(bindings, snapshot, handoff, known);
         var desired = registry.DesiredCells;
         ValidateDesired(desired.Values, owners, registry);
 
@@ -82,7 +83,7 @@ internal static class TimberbornDesiredMaterialReconciliation
             {
                 if (!freshEligible.Contains(owner.EntityId))
                     throw new NotSupportedException("Never-activated native material lacks current first-activation evidence.");
-                requests.Add(cell, registry.CreateFirstActivationRequest(cell, expected, simulator));
+                requests.Add(cell, registry.CreateFirstActivationRequest(cell, expected, handoff));
             }
             else if (archives.TryGetValue(incoming, out var archive))
                 requests.Add(cell, FireSimMaterialHandoffRequest.RestoreArchived(cell, expected, archive));

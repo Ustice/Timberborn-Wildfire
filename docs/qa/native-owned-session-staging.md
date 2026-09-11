@@ -19,3 +19,13 @@ The native probe completed for **165,000 cells and 953 owners**, using two real 
 The running legacy game then saved `QA-Owned-StagingFixedCaptured` at tick eight with 835 legacy targets and zero burning cells. Native entity membership and every inventory matched the source fixture. Evidence is in ignored `qa-evidence/owned-native-staging-2026-09-11/`, including the initial failure, native source inspection, exact final log, tests, deploy and parity.
 
 This proves native/GPU construction and complete in-memory codec restore. It is not yet an owned gameplay step, native owned save-file activation, live owner birth/retirement proof, or structural repair integration.
+
+## Retained-owner advancement
+
+`AdvanceRetainedWorld` now stages current native definitions, placement and baseline against exact saved accounting and GPU history. The final full native reread must agree before managed registry/consumer publication. A whole material handoff then precedes the step when needed, and a completed accepted receipt is mandatory before consequence delivery. A deferred handoff does not run an ordinary step. Preflight failure leaves published managed state and the GPU untouched; indeterminate/rejected execution prevents saving. Reentrant advancement, capture and disposal are excluded.
+
+Seven managed coordinator cases cover movement of spent fuel with unchanged body history and complete restore, changed membership/definition or late native movement before execution, deferred handoff and retry, rejected receipt poisoning, and a not-applied upload failure with reentry checks. The full native suite passes **1,975 tests**.
+
+The 45-file matching local build loaded `QA-Owned-AdvanceFixture`, copied from the previous tick-eight native capture. The development probe constructed and restored the complete owned session, executed one cold owned step at tick one with **zero deltas and zero damage targets**, and required exact complete codec restore into a third real GPU backend. The legacy game then saved `QA-Owned-AdvanceCaptured` at tick ten; every native inventory and entity identity matched the source.
+
+This is a bounded cold owned step inside the loaded game, with isolated shader bindings and no gameplay publication. Native birth/retirement, burning effect delivery, structural repair, production scheduling and performance remain separate work. The full-world preflight is a correctness implementation and has not been accepted as a per-frame production schedule.
