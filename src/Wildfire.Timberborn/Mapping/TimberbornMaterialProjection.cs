@@ -20,6 +20,13 @@ public sealed record TimberbornMaterialPart
     public static TimberbornMaterialPart Crop(string specId) => From("crop", new TimberbornResourceAdapter().CreateCropSource(0, 0, 0, specId));
     public static TimberbornMaterialPart StoredGood(string goodId) => From("stored:" + goodId, new TimberbornResourceAdapter().CreateStockpileResourceSource(0, 0, 0, goodId));
 
+    internal static TimberbornMaterialPart Passive(TimberbornInitialMaterialBody body)
+    {
+        TimberbornPassiveMaterialPolicy.RequireInert(body);
+        return new("passive", body.Shape == TimberbornInitialBodyShape.Infrastructure ? 3 : 2, 0, 0,
+            body.BodyProfile.Known ? WildfireMaterialClass.Infrastructure : WildfireMaterialClass.Unknown);
+    }
+
     public static TimberbornMaterialPart Vegetation(string specId)
     {
         var profile = TimberbornBurnableCatalog.Default.Lookup(specId);

@@ -73,6 +73,9 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         // Revalidate every required state before ANY body mutation, including zero-damage rows.
         if (live.Any(item => _origins.IsRetired(item.EntityId) || !_damage.TryGetState(item.TargetKey, out var state) || !MatchesFamily(item.Family, state)))
             throw new InvalidOperationException("A live owned body lost its supported canonical registration after preflight.");
+        if (live.Any(item => item.Family == NativeBurnTargetFamily.Passive &&
+            (item.Decision.OldFuel != 0 || item.Decision.NewFuel != 0 || item.Decision.WasBurning || item.Decision.IsBurning)))
+            throw new InvalidOperationException("Passive native material cannot deliver combustion or fuel transitions.");
         _storage.Preflight(live.Where(item => item.Family is NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure));
         return new(batch.UnownedCount, batch.ReplaySuppressedCount, bodyLive.Count(pair => !pair.Value), live);
     }
@@ -111,6 +114,10 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         NativeBurnTargetFamily.Crop => TimberbornCropBurnTargetClassifier.IsCropOrHarvestable(state),
         NativeBurnTargetFamily.Stockpile => state.TargetKind == TimberbornBurnDamageTargetKind.Structure,
         NativeBurnTargetFamily.Structure => state.TargetKind == TimberbornBurnDamageTargetKind.Structure,
+        NativeBurnTargetFamily.Passive => state.TargetKind is TimberbornBurnDamageTargetKind.Unknown or
+            TimberbornBurnDamageTargetKind.Infrastructure or TimberbornBurnDamageTargetKind.Storage &&
+            state.MaterialKind == TimberbornBurnMaterialKind.NonBurnable && state.DamageCapacity == 0 &&
+            state.FuelValue == 0 && state.Flammability == 0 && state.DamageTaken == 0,
         _ => false, // No SelectedCrop alias or unmigrated owner family may silently fall back.
     };
 }

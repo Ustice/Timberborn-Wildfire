@@ -118,12 +118,12 @@ public sealed class InitialNativeMaterialCaptureTests
     {
         var inventory = new TimberbornInventoryMaterial(new(TimberbornNativeInventoryRole.GoodStack, "GoodStack"), true, [new("ModGood", 1)]);
         var stack = Body("GoodStack.ModGood", TimberbornInitialBodyShape.GoodStack, [], [inventory]);
-        Assert.Null(stack.Family);
-        Assert.Contains(TimberbornInitialCompositionGap.UnsupportedBodyFamily, stack.CompositionGaps);
+        Assert.Equal(NativeBurnTargetFamily.Passive, stack.Family);
         Assert.Contains(TimberbornInitialCompositionGap.UnknownGoodProfile, stack.CompositionGaps);
+        Assert.Throws<NotSupportedException>(() => TimberbornMaterialProjectionCompiler.Compile(stack));
         var infrastructure = Body("Path.Folktails", TimberbornInitialBodyShape.Infrastructure, [], []);
-        Assert.Equal(NativeBurnTargetFamily.PathInfrastructure, infrastructure.Family);
-        Assert.Contains(TimberbornInitialCompositionGap.UnsupportedBodyFamily, infrastructure.CompositionGaps);
+        Assert.Equal(NativeBurnTargetFamily.Passive, infrastructure.Family);
+        Assert.Equal(0, Assert.Single(TimberbornMaterialProjectionCompiler.Compile(infrastructure).Parts).InitialFuel);
         var supported = Body("SmallWarehouse.Folktails", TimberbornInitialBodyShape.Stockpile, [], [
             new(new(TimberbornNativeInventoryRole.Stockpile, "Stockpile"), true, []), new(new(TimberbornNativeInventoryRole.SimpleOutput, "SimpleOutput"), true, [])]);
         Assert.DoesNotContain(TimberbornInitialCompositionGap.MultipleInventoryRoles, supported.CompositionGaps);

@@ -85,12 +85,7 @@ public sealed class TimberbornInitialMaterialBody
         Footprint = Array.AsReadOnly(slots.OrderBy(slot => slot.LocalCoordinates.Z).ThenBy(slot => slot.LocalCoordinates.Y).ThenBy(slot => slot.LocalCoordinates.X).ToArray());
         Yields = Array.AsReadOnly(yieldParts); Inventories = Array.AsReadOnly(inventoryParts);
         BodyProfile = TimberbornBurnableCatalog.Default.Lookup(specId);
-        Family = shape switch { TimberbornInitialBodyShape.Structure => NativeBurnTargetFamily.Structure,
-            TimberbornInitialBodyShape.Stockpile => NativeBurnTargetFamily.Stockpile, TimberbornInitialBodyShape.Tree => NativeBurnTargetFamily.Tree,
-            TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation => NativeBurnTargetFamily.Crop,
-            TimberbornInitialBodyShape.Infrastructure => TimberbornInfrastructureNameClassifier.IsPowerInfrastructureName(specId) ? NativeBurnTargetFamily.PowerInfrastructure :
-                TimberbornInfrastructureNameClassifier.IsWaterInfrastructureName(specId) ? NativeBurnTargetFamily.WaterInfrastructure : NativeBurnTargetFamily.PathInfrastructure,
-            _ => (NativeBurnTargetFamily?)null };
+        Family = TimberbornPassiveMaterialPolicy.Family(shape);
         PhysicalBodyKind = shape switch { TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile => TimberbornBurnDamageTargetKind.Structure,
             TimberbornInitialBodyShape.Tree => TimberbornBurnDamageTargetKind.Tree, TimberbornInitialBodyShape.Crop => TimberbornBurnDamageTargetKind.Crop,
             TimberbornInitialBodyShape.Vegetation => TimberbornBurnDamageTargetKind.Resource, TimberbornInitialBodyShape.Infrastructure => TimberbornBurnDamageTargetKind.Infrastructure,
@@ -131,7 +126,6 @@ public sealed class TimberbornInitialMaterialBody
     private IEnumerable<TimberbornInitialCompositionGap> FindGaps()
     {
         if (!BodyProfile.Known) yield return TimberbornInitialCompositionGap.UnknownBodyProfile;
-        if (Family is null || Shape == TimberbornInitialBodyShape.Infrastructure) yield return TimberbornInitialCompositionGap.UnsupportedBodyFamily;
         if (TimberbornInventoryDeclarationCapture.MaterialSupportGap(Shape, Inventories.Select(inventory => inventory.Declaration).ToArray()) is { } inventoryGap)
             yield return inventoryGap;
         if (Yields.Count > 0) yield return TimberbornInitialCompositionGap.NaturalBudgetUnresolved;

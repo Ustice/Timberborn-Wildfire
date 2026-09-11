@@ -49,11 +49,13 @@ public sealed class OwnedNativeDefinitionWitness
         IEnumerable<TimberbornInventoryDeclaration>? inventoryDeclarations, bool inventoryEvidence)
     {
         if (entityId == Guid.Empty || string.IsNullOrWhiteSpace(specId) ||
-            shape is not (TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation or
-                TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile) ||
+            !Enum.IsDefined(typeof(TimberbornInitialBodyShape), shape) ||
             string.IsNullOrWhiteSpace(bodyProfile.SpecId) || string.IsNullOrWhiteSpace(bodyProfile.Type) ||
             bodyProfile.FuelValue > 15 || bodyProfile.Flammability > 3 || bodyProfile.DestructionThreshold < 0)
             throw new ArgumentException("Witness requires one exact supported static native body.");
+        if (TimberbornPassiveMaterialPolicy.IsPassiveShape(shape) &&
+            (bodyProfile.FuelValue != 0 || bodyProfile.Flammability != 0 || bodyProfile.DamageCapacity != 0))
+            throw new ArgumentException("Passive native witness cannot assert a burnable body definition.");
         bool building = shape is TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile;
         if (building != (buildingCost is not null))
             throw new ArgumentException("Building witness requires its exact static cost, including empty cost.");
@@ -90,13 +92,7 @@ public sealed class OwnedNativeDefinitionWitness
     public IReadOnlyList<TimberbornCellCoordinates> LocalFootprint { get; }
     public IReadOnlyList<OwnedNamedYieldDefinition> Yields { get; }
     public IReadOnlyList<TimberbornBurnDamageResourceStack>? BuildingCost { get; }
-    public NativeBurnTargetFamily Family => Shape switch
-    {
-        TimberbornInitialBodyShape.Tree => NativeBurnTargetFamily.Tree,
-        TimberbornInitialBodyShape.Structure => NativeBurnTargetFamily.Structure,
-        TimberbornInitialBodyShape.Stockpile => NativeBurnTargetFamily.Stockpile,
-        _ => NativeBurnTargetFamily.Crop,
-    };
+    public NativeBurnTargetFamily Family => TimberbornPassiveMaterialPolicy.Family(Shape);
     internal static OwnedNativeDefinitionWitness Capture(TimberbornInitialMaterialBody body) => new(body.EntityId, body.SpecId, body.Shape,
         body.BodyProfile, body.Footprint.Select(slot => slot.LocalCoordinates), body.Yields.Select(y => new OwnedNamedYieldDefinition(
             y.Role, y.ComponentName, y.DeclaredGoodId, y.DeclaredAmount, y.RemoveOnCut)), body.ConstructionResources);

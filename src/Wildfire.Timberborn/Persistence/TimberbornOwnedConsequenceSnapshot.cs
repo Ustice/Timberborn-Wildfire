@@ -63,9 +63,16 @@ public sealed class OwnedConsequenceOwner
     public OwnedConsequenceOwner(Guid entityId, NativeBurnTargetFamily family, OwnedBodyRetention retention, OwnedBodyAccountingProfile? profile)
     {
         if (entityId == Guid.Empty || family is not (NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop or
-            NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure) ||
+            NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Passive) ||
             !Enum.IsDefined(typeof(OwnedBodyRetention), retention) || (retention == OwnedBodyRetention.RetainedBody) != (profile is not null))
             throw new ArgumentException("Owned retention requires exactly its supported family and retained body profile.");
+        if (family == NativeBurnTargetFamily.Passive && profile is not null &&
+            (profile.Capacity != 0 || profile.FuelValue != 0 || profile.Flammability != 0 ||
+             profile.MaterialKind != TimberbornBurnMaterialKind.NonBurnable ||
+             profile.ResourceYields.Count != 0 || profile.ConstructionResources.Count != 0 || profile.BurnableProfile is not null ||
+             profile.MissingResources.Count != 0 || profile.AccountedResources.Count != 0 ||
+             profile.TargetKind is not (TimberbornBurnDamageTargetKind.Unknown or TimberbornBurnDamageTargetKind.Infrastructure or TimberbornBurnDamageTargetKind.Storage)))
+            throw new ArgumentException("Passive retained body must have zero nonburnable accounting.");
         EntityId = entityId; Family = family; Retention = retention; Profile = profile;
     }
 }

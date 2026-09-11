@@ -47,12 +47,13 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton
             var domain = TimberbornNativeWorldDomain.Read(_map);
             var captured = _capture.Capture(domain.WorldGrid);
             var failures = new List<(string Spec, string Reason)>();
-            int constructionRows = 0;
+            int constructionRows = 0, passiveBodies = 0;
             foreach (var body in captured.Bodies)
             {
                 try
                 {
                     _ = TimberbornMaterialProjectionCompiler.Compile(body);
+                    if (body.Family == NativeBurnTargetFamily.Passive) passiveBodies++;
                     if (body.Shape is not (TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile)) continue;
                     var owner = new TimberbornOwnedStorageRegistration(body.EntityId, body.Family!.Value,
                         body.Inventories.Select(inventory => inventory.Declaration).ToArray());
@@ -67,7 +68,8 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton
                 catch (NotSupportedException error) { failures.Add((body.SpecId, error.Message)); }
             }
             _log.Info($"wildfire_owned_import_diagnostics status=captured cells={domain.WorldGrid.CellCount} " +
-                $"bodies={captured.Bodies.Count} excluded={captured.Excluded.Count} material_failures={failures.Count} construction_rows_excluded={constructionRows}");
+                $"bodies={captured.Bodies.Count} excluded={captured.Excluded.Count} material_failures={failures.Count} " +
+                $"passive_bodies={passiveBodies} construction_rows_excluded={constructionRows}");
             foreach (var group in failures.GroupBy(item => item.Reason))
                 _log.Info($"wildfire_owned_import_gap count={group.Count()} " +
                     $"reason={TimberbornQaCommandBridge.FormatToken(group.Key)} " +

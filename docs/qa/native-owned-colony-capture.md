@@ -32,4 +32,6 @@ All 45 deployed files matched. Normal GUI loading and three native ticks complet
 
 ## Current boundary
 
+The subsequent [inert-owner route](passive-owned-material.md) admits 78 native bodies with zero material and no effect budget. The same 953-body colony now reports 100 material failures, all unknown profiles in the remaining building/vegetation routes. Its complete existing legacy snapshot and inventories survived reload unchanged.
+
 Complete native observation is verified for this copied Iron Teeth colony. This is not owned simulator activation or complete consequence delivery. Unknown body profiles, station inventory integration and owned structural repair remain explicit integration gaps. The construction readback proof does not claim live owned fire withdrawal or repair. The production initializer still uses its existing legacy dispatch.

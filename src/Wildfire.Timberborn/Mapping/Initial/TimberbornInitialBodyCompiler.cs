@@ -23,11 +23,16 @@ internal static class TimberbornInitialBodyCompiler
             var resources = SelectResources(body, choice);
             var costs = body.ConstructionResources ?? Array.Empty<TimberbornBurnDamageResourceStack>();
             foreach (var cost in costs) RequireGood(cost.ResourceId);
+            bool passive = body.Family == NativeBurnTargetFamily.Passive;
+            if (passive && (choice.Accounting != TimberbornInitialAccountingBasis.NativeResourceAmounts ||
+                choice.Yields.Any(yield => yield.Use != TimberbornInitialYieldUse.Excluded) ||
+                choice.Inventories.Any(inventory => inventory.Accounting != TimberbornInitialInventoryUse.Excluded) || costs.Count != 0))
+                throw new NotSupportedException("Passive native occupancy requires explicit zero body accounting with every resource role excluded.");
             bool constructed = body.PhysicalBodyKind == TimberbornBurnDamageTargetKind.Structure;
             if (!constructed && choice.Accounting == TimberbornInitialAccountingBasis.CatalogBodyProfile)
                 throw new NotSupportedException("Natural accounting requires explicit native yield selections; catalog capacity is not supported.");
             var descriptor = new TimberbornBurnDamageDescriptor(body.SpecId, body.PhysicalBodyKind,
-                constructed ? TimberbornBurnMaterialKind.Constructed : body.Shape == TimberbornInitialBodyShape.Tree
+                passive ? TimberbornBurnMaterialKind.NonBurnable : constructed ? TimberbornBurnMaterialKind.Constructed : body.Shape == TimberbornInitialBodyShape.Tree
                     ? TimberbornBurnMaterialKind.Wood : TimberbornBurnMaterialKind.Organic,
                 resources, costs, choice.Accounting == TimberbornInitialAccountingBasis.CatalogBodyProfile ? body.BodyProfile : null);
             var capacity = new TimberbornBurnDamageCapacityCalculator().Calculate(descriptor);

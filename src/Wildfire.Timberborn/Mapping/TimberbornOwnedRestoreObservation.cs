@@ -77,6 +77,12 @@ internal sealed class TimberbornOwnedRestoreObservation
         {
             var body = RetainedBodies[index];
             var state = States[index];
+            if (body.Family == NativeBurnTargetFamily.Passive)
+            {
+                TimberbornPassiveMaterialPolicy.RequireInert(body);
+                if (state.IsDead == true) throw new NotSupportedException("Terminal passive body needs explicit native lifecycle admission.");
+                continue; // Disabled inert yields do not hide a burnable quantity or authorize a native effect.
+            }
             // Disabled inventories still contain physical Stock; logistics eligibility belongs to
             // the mutation sink. Disabled Yielder publicly reports zero and needs separate evidence.
             if ((state.IsDead == true || body.Yields.Any(yield => !yield.YieldEnabled)) &&
@@ -96,6 +102,7 @@ internal sealed class TimberbornOwnedRestoreObservation
 
     private static bool IsFreshEligible(TimberbornInitialMaterialBody body, TimberbornRetainedBodyObservation state)
     {
+        if (body.Family == NativeBurnTargetFamily.Passive) return state.IsDead != true;
         if (body.Shape != TimberbornInitialBodyShape.Tree)
             return state.IsDead != true && body.Yields.All(yield => yield.YieldEnabled);
         if (state.IsDead != false || !state.SupportsRetainedTreeMaterial) return false;

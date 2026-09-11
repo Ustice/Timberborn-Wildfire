@@ -162,6 +162,71 @@ public sealed class OwnedInitialSessionTests
         Assert.Equal(0, f.Created); f.Guard.ThrowIfSaveUnsafe();
     }
 
+    [Theory]
+    [InlineData(TimberbornInitialBodyShape.Infrastructure, "Path")]
+    [InlineData(TimberbornInitialBodyShape.Unknown, "RuinColumnH3")]
+    [InlineData(TimberbornInitialBodyShape.GoodStack, "LooseScrap")]
+    public void PassiveNativeOwnerRoundTripsAndDeliversOnlyAmbientChanges(TimberbornInitialBodyShape shape, string spec)
+    {
+        var declaration = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.GoodStack, "GoodStack");
+        var body = new TimberbornInitialMaterialBody(A, spec, shape, [new(new(0, 0, 0), 2)],
+            [new(TimberbornCapturedYieldRole.Unclassified, "Scrap", "", 0, "ScrapMetal", 200, false, false)], [], null);
+        var f = new Fixture
+        {
+            Current = new(Grid, [body], [], [], Capture().Environment, new([new(A, [declaration])])),
+            Compose = _ => new([new(A, TimberbornInitialAccountingBasis.NativeResourceAmounts,
+                [new("Scrap", TimberbornCapturedYieldRole.Unclassified, TimberbornInitialYieldUse.Excluded)], [])], FireSimParameters.Default, 17),
+        };
+        using var session = f.Prepare();
+        var simulation = session.Simulator.CaptureSnapshot();
+        var owner = Assert.Single(session.Consumer.CaptureHistory().Owners);
+        Assert.Equal(NativeBurnTargetFamily.Passive, owner.Family);
+        Assert.Equal(0, owner.Profile!.Capacity);
+        var result = session.Consumer.Consume(1, [new(2, PackedCell.Pack(0, 0, 0, 3, 1, 0),
+            PackedCell.Pack(0, 7, 0, 2, 1, 0), simulation.TargetIds[2], simulation.SlotIds[2])]);
+        Assert.Equal(0, result.Damage.DamageAppliedTargetCount);
+        Assert.Empty(f.Native.TreeCalls); Assert.Empty(f.Native.CropCalls); Assert.Empty(f.Native.InventoryCalls);
+        Assert.Throws<InvalidOperationException>(() => session.Consumer.Consume(2, [new(2,
+            PackedCell.Pack(1, 7, 1, 0, 1, 0), PackedCell.Pack(0, 7, 1, 0, 1, 0), simulation.TargetIds[2], simulation.SlotIds[2])]));
+        Assert.Equal(0, session.Damage.States[owner.TargetKey].DamageTaken);
+        var empty = TimberbornWildfirePersistenceSnapshot.Empty;
+        var saved = session.Capture(empty.AshField, empty.BeaverBehavior);
+        var decoded = TimberbornWildfirePersistenceCodec.Decode(TimberbornWildfirePersistenceCodec.Encode(saved));
+        using var restored = TimberbornOwnedWorldSession<Simulator>.PrepareCompleteRestore(decoded, value => new(value),
+            (_, _) => new(f.Current, [body], [new(A, null, null, false, [declaration])]), f.Effects, f.Guard);
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(saved),
+            TimberbornWildfirePersistenceCodec.Encode(restored.Capture(empty.AshField, empty.BeaverBehavior)));
+        f.Native.Live.Remove(A);
+        Assert.True(restored.Consumer.RetireNativeOwner(A));
+        var retired = Assert.Single(restored.Consumer.CaptureHistory().Owners);
+        Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, retired.Retention);
+        Assert.Equal(NativeBurnTargetFamily.Passive, retired.Family);
+        Assert.Null(retired.Profile);
+    }
+
+    [Fact]
+    public void ImpossiblePassiveFuelAfterATreeDeltaRejectsBeforeAnyBodyOrNativeEffect()
+    {
+        var tree = Capture().Bodies.Single(body => body.EntityId == B);
+        var passive = new TimberbornInitialMaterialBody(A, "MediumRelic", TimberbornInitialBodyShape.Unknown,
+            [new(new(0, 0, 0), 2)], [], [], null);
+        var f = new Fixture
+        {
+            Current = new(Grid, [passive, tree], [], [], Capture().Environment, new([new(A, []), new(B, [])])),
+            Compose = _ => new([new(A, TimberbornInitialAccountingBasis.NativeResourceAmounts, [], []),
+                new(B, TimberbornInitialAccountingBasis.NativeResourceAmounts,
+                    [new("Cuttable", TimberbornCapturedYieldRole.Cuttable, TimberbornInitialYieldUse.Declared)], [])], FireSimParameters.Default, 17),
+        };
+        using var session = f.Prepare();
+        var snapshot = session.Simulator.CaptureSnapshot();
+        CellDelta Delta(int cell, int oldFuel, int newFuel) => new(cell, PackedCell.Pack(oldFuel, 7, 1, 0, 1, 0),
+            PackedCell.Pack(newFuel, 7, 1, 0, 1, 0), snapshot.TargetIds[cell], snapshot.SlotIds[cell]);
+        Assert.Throws<InvalidOperationException>(() => session.Consumer.Consume(1, [Delta(3, 2, 0), Delta(2, 1, 0)]));
+        Assert.All(session.Damage.States.Values, state => Assert.Equal(0, state.DamageTaken));
+        Assert.Empty(f.Native.TreeCalls); Assert.Empty(f.Native.CropCalls); Assert.Empty(f.Native.InventoryCalls);
+        Assert.False(f.Guard.IsIndeterminate);
+    }
+
     private sealed class Fixture
     {
         internal readonly NativeResourceTransaction Guard = new();

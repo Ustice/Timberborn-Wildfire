@@ -96,16 +96,16 @@ public sealed class InitialVegetationCompilationTests
         Assert.Throws<ArgumentException>(() => TimberbornMaterialPart.Vegetation(spec));
 
     [Fact]
-    public void ExistingInfrastructurePrototypesAreNotRekeyedAsConstructedBodies()
+    public void InfrastructurePrototypeWithConstructionCostsCannotBecomePassiveOwnedMaterial()
     {
         var id = Guid.NewGuid();
         var grid = new FireGrid(1, 1, 1);
         var body = new TimberbornInitialMaterialBody(id, "PowerShaft.Folktails", TimberbornInitialBodyShape.Infrastructure,
             [new(new(0, 0, 0), 0)], [], [], [new("Log", 1)]);
-        Assert.Equal(NativeBurnTargetFamily.PowerInfrastructure, body.Family);
+        Assert.Equal(NativeBurnTargetFamily.Passive, body.Family);
         Assert.Throws<NotSupportedException>(() => TimberbornInitialBodyCompiler.Compile(new(grid, [body], [], [], new(grid, [], [], [])),
             [new(id, TimberbornInitialAccountingBasis.CatalogBodyProfile, [], [])]));
         Assert.Throws<ArgumentException>(() => OwnedNativeDefinitionWitness.Capture(body));
-        Assert.Equal(NativeBurnTargetFamily.PowerInfrastructure, body.Family);
+        Assert.Equal(NativeBurnTargetFamily.Passive, body.Family);
     }
 }
