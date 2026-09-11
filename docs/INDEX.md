@@ -4,6 +4,7 @@ Use the entry point that matches the work. Source and fresh validation establish
 
 ## Current guides
 
+- [Player settings](player-settings.md): master switch, visual intensity and verified recovery limits.
 - [Design](DESIGN.md): simulation model, packed formats, and gameplay boundaries.
 - [Architecture](ARCHITECTURE.md): project ownership, actual execution paths, and compatibility seams.
 - [Source map](source-map.md): concepts mapped to code and tests.
@@ -11,6 +12,8 @@ Use the entry point that matches the work. Source and fresh validation establish
 - [GitHub Issues](https://github.com/Ustice/Timberborn-Wildfire/issues): active backlog and acceptance state.
 
 ## Release validation evidence
+
+- [Player settings recovery](qa/player-settings-recovery-live.md): native controls, normal-restart persistence, exact fire/inventory recovery and resumed simulation.
 
 - [Current-build live baseline](qa/live-current-build-baseline.md): verified deployment, ordinary GPU ticks, and tick-33 save/reload at `8cbeb19`.
 - [Fresh faction startup](qa/live-faction-startup.md): populated Folktails success and the Iron Teeth Warden preview failure on that build.
