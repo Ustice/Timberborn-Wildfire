@@ -1688,15 +1688,7 @@ public sealed partial class TimberbornFireRuntime :
             _logSink.Warning("wildfire_legacy_damage_identity_unrestorable " +
                 $"targets={consequenceRestore.LegacyUnmatchedDamagedTargets} policy=skip_unmatched_damage " +
                 "reason=runtime_object_hashes_cannot_identify_reloaded_entities");
-        if (snapshot.FireSim?.TransportFields is { Count: > 0 } atmosphericFields &&
-            atmosphericFields.Any(static packed => WildfireTransportFieldState.Unpack(packed).Ash > 0))
-        {
-            _ashFieldService.SyncFromTransportFields(snapshot.FireSim.Tick, atmosphericFields, CurrentDayNumber());
-        }
-        else
-        {
-            _ashFieldService.RestoreSnapshot(snapshot.FireSim?.Tick ?? 0, snapshot.AshField, CurrentDayNumber());
-        }
+        TimberbornWildfirePersistenceCodec.RestoreAshState(_ashFieldService, snapshot, CurrentDayNumber());
         _beaverFieldBehaviorDispatcher.RestoreState(snapshot.BeaverBehavior);
         _logSink.Info(
             "wildfire_timberborn_persistence_runtime_state_restored " +
