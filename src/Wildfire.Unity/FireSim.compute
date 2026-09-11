@@ -839,6 +839,9 @@ uint SteamWindMovedOutContribution(
 uint SmokeMovedOutAmount(uint3 sourceCoordinate)
 {
     uint sourceSmoke = DecayBy(AtmosphericSmoke(NeighborAtmospheric(sourceCoordinate)), 1u);
+    // The final moved amount is capped by this source. Avoid searching all
+    // candidate routes (and their weights) when nothing can move.
+    if (sourceSmoke == 0u) return 0u;
     uint movedOut = 0u;
     for (int z = -1; z <= 1; z++)
     {
@@ -901,6 +904,7 @@ uint SteamMoveAmount(uint3 sourceCoordinate, uint3 targetCoordinate)
 uint SteamMovedOutAmount(uint3 sourceCoordinate)
 {
     uint sourceSteam = DecayBy(AtmosphericSteam(NeighborAtmospheric(sourceCoordinate)), 2u);
+    if (sourceSteam == 0u) return 0u;
     uint sourceIndex = ToIndex(sourceCoordinate);
     uint movedOut = SmokeMoveRollPasses(sourceIndex, sourceSteam, SmokeMoveWeightTotal(sourceCoordinate)) ? 1u : 0u;
     movedOut += SteamWindMovedOutContribution(sourceCoordinate, sourceSteam, sourceIndex, int3(0, 0, -1), 0.0f, 0.0f, 1u, 0x5e2a6d51u);

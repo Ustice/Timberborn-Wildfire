@@ -36,3 +36,13 @@ Run the GPU probe with a licensed Unity editor, after closing other operations o
 ```
 
 These arguments are for the Unity editor. Timberborn was launched normally without arguments.
+
+## Empty-source transport optimization
+
+A subsequent shader change returns zero immediately from outgoing smoke and steam calculations when the decayed source is empty. The original result was already capped by that source; the change avoids searching candidate routes that cannot move anything. The full licensed shader suite passed all **50 tests**. All 45 rebuilt/deployed artifact hashes matched.
+
+On the same populated-colony baseline, 30 quiet steps measured **50.772 ms median**, 56.420 ms p95 and 30.001 ms median readback. The first dispatch took 1,607.912 ms (1,580.913 ms readback), so startup compilation remains a separate cost. A warmed 30–60 interval measured 52.180 ms median but 260.868 ms p95: ticks 37, 47 and 57 had CPU-side spikes while GPU readback remained about 29 ms. Those spikes remain under investigation; this is not whole-frame performance acceptance.
+
+The active forest loaded from the previous build's canonical tick-96 checkpoint. Its complete Wildfire snapshot matched exactly both on load and after 20 native ticks at tick 116, including fire, smoke, transport and consequence records. The cooled forest loaded at tick 348 with an exact complete snapshot; another 30 native ticks retained all fire and transport cells exactly, with zero heated or burning cells. Those smaller-map aftermath steps measured 16.420 ms median, 19.941 ms p95 and 21.122 ms maximum.
+
+Evidence: `empty-source-shader-final.log`, `empty-source-parity.json`, `empty-source-timing.json`, `empty-source-forest-comparison.json`, and `empty-source-aftermath-comparison.json` in the same local evidence directory.
