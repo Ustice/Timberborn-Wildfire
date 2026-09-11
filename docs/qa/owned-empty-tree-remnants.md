@@ -16,7 +16,7 @@ Owned tick 25 detached target 926's cells 21027, 26027 and 31027. Their active i
 
 At tick 25, complete restore into another actual GPU backend was exact: `13b58863f5c3bb4e90dd2b212a8211c7c54fa4f0972f18d355709a548dea1518`. The delivered native save at owned tick 26 contains 4,517,201 bytes, SHA-256 `e13eb016986cb4bf294dc940ed52653d6ff98391f5d98b1a416c79b7e988eabc`. Normal UI reload of `QA-Owned-HarvestReloadFixture` resumed that exact payload. `QA-Owned-HarvestReloaded` preserved it, every inventory (including the two delivered Logs), and the complete harvested-Pine entity. No harvested-tree fire presentation was invented.
 
-Evidence: `qa-evidence/owned-native-staging-2026-09-11/harvest-remnant-*`, `QA-Owned-Harvest*` captures, and the local `inspect-owned` codec reader. This remains development owned-session verification. A nonempty harvest stack still needs inventory/material lifecycle handling; this slice does not activate production owned dispatch or establish stock refill epochs.
+Evidence: `qa-evidence/owned-native-staging-2026-09-11/harvest-remnant-*`, `QA-Owned-Harvest*` captures, and the local `inspect-owned` codec reader. This remains development owned-session verification. The subsequent [harvested ground-stock route](owned-harvest-stock.md) covers nonempty stacks, burning, collection, and two native reloads. These slices do not activate production owned dispatch or establish general stock refill epochs.
 
 ## Starting with an existing empty stump
 

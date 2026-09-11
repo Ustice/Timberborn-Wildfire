@@ -10,4 +10,14 @@ Delta routing uses the saved originating slot generation. Harvested-stock deltas
 
 Managed verification covers generation identity and paired codec roundtrip; tree-slot archives; ground-only stock; one-Log consumption; fractional credit and exact restore; no tree damage or natural receipts; no refill; empty detachment; rejected return to tree material; and missing or changing native harvest evidence. The complete suite passed 2,044 tests, followed by 16 focused tests including two additional rejection cases. Native getter tests distinguish removed wood from disabled backing wood, foreign inventory, and blocked leftover presentation.
 
-Native gameplay verification of this build is in progress. Production owned dispatch, initial admission of an already nonempty unowned harvest remnant, general stock epochs, and structural repair remain separate work.
+## Native gameplay and two reloads
+
+The replay used `QA-Owned-OakStockReplay`, copied from the pre-harvest native checkpoint. Oak `db30c040-f7e1-4462-b52e-ec3329a9cd65` at (27,10,4) retained target 836 and original capacity 96. At owned tick two, normal cutting left four Logs in its ground inventory. Slots 1–3 were archived exactly, each with fuel 15; ground slot 4 was generation one with fuel two. Complete restore into a second actual GPU backend was exact (`bb110927f98cce19474ffbc864f67ecd69dfdf88aaff8e6be63d490f7b265cc6`).
+
+After explicitly drying and igniting the ground cell, tick 28 left fuel one and fractional Log credit one; all four native Logs remained. `QA-Owned-OakStockPartial` contained a 4,530,331-byte checkpoint (`01c2ebcc28d9895fd32a207ea7828bed9c3b43c88d3fdea2337e9ddbfe63602b`). Normal native UI reload, explicit resume, and a second native save preserved that payload and every inventory exactly. No tree fire presentation was applied.
+
+At tick 31, after reload, the second fuel loss consumed exactly one native Log. The only inventory difference was the Oak's `Inventory:GoodStack`, four Logs to three. The native Oak panel displayed three Logs. Its original profile, damage zero, and all natural receipts were unchanged; fractional credit was spent. Tick 32 retained zero fuel despite three surviving Logs.
+
+Ordinary hauling then cleared the ground stack. Tick 33 detached slot 4, retaining its spent archive beside the three unchanged original tree archives. By tick 34 the flag contained nine Logs and the worker carried none: the flag's two original Logs plus seven surviving Oak Logs. `QA-Owned-OakStockDelivered` contained 4,530,327 bytes (`09e1b50fc28190864a2dd4674b3f6c31976e5ee1537a194d5b306d7fff81d80b`). A second normal UI reload and explicit resume preserved that entire checkpoint and every inventory exactly.
+
+All 45 deployed files matched. Evidence is under `qa-evidence/owned-native-staging-2026-09-11/oak-stock-*`, the `QA-Owned-OakStock*` native copies, and the direct codec inspector. Production owned dispatch, initial admission of an already nonempty unowned harvest remnant, general stock epochs, and structural repair remain separate work.
