@@ -287,6 +287,56 @@ public sealed class OwnedWorldAdvancementTests
         f.AssertCompleteRestore(empty);
     }
 
+    [Fact]
+    public void CurrentWorldCapturePreservesExactStateWithoutAdvancingOrPublishing()
+    {
+        using var f = new Fixture();
+        var before = f.Save(); var registry = f.Session.Registry; var consumer = f.Session.Consumer;
+        var captured = f.SaveCurrent();
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(before), TimberbornWildfirePersistenceCodec.Encode(captured));
+        Assert.Same(registry, f.Session.Registry); Assert.Same(consumer, f.Session.Consumer);
+        Assert.Equal(0, f.Session.Simulator.Uploads); Assert.Empty(f.Native.TreeCalls); Assert.Empty(f.Native.InventoryCalls);
+        f.AssertCompleteRestore(captured);
+    }
+
+    [Theory]
+    [InlineData("membership")]
+    [InlineData("definition")]
+    [InlineData("pending-retained")]
+    [InlineData("late-movement")]
+    public void CurrentWorldCaptureRejectsUnrestorableNativeStateWithoutPublication(string mutation)
+    {
+        using var f = new Fixture();
+        var before = TimberbornWildfirePersistenceCodec.Encode(f.Save());
+        var registry = f.Session.Registry; var consumer = f.Session.Consumer;
+        f.Current = mutation == "pending-retained" ? ObserveBodies([Tree(B, 4)], excluded:
+            [new(A, "Pine", TimberbornInitialCaptureExclusion.PendingConstruction)]) :
+            Observe(mutation: mutation == "late-movement" ? null : mutation);
+        if (mutation == "late-movement") f.AfterCapture = () => f.Current = Observe(move: true);
+        Assert.ThrowsAny<ArgumentException>(() => f.SaveCurrent());
+        Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.Save()));
+        Assert.Same(registry, f.Session.Registry); Assert.Same(consumer, f.Session.Consumer);
+        Assert.Equal(0, f.Session.Simulator.Uploads); Assert.Empty(f.Native.TreeCalls); Assert.Empty(f.Native.InventoryCalls);
+        f.Current = Observe(); f.AfterCapture = null;
+        Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.SaveCurrent()));
+    }
+
+    [Fact]
+    public void CurrentWorldCaptureExcludesReentrantOperationsAndAllowsRetry()
+    {
+        using var f = new Fixture();
+        f.AfterCapture = () =>
+        {
+            Assert.Throws<InvalidOperationException>(() => f.Save());
+            Assert.Throws<InvalidOperationException>(() => f.SaveCurrent());
+            Assert.Throws<InvalidOperationException>(() => f.Step());
+            Assert.Throws<InvalidOperationException>(() => f.Session.Dispose());
+        };
+        Assert.NotNull(f.SaveCurrent());
+        f.AfterCapture = null;
+        Assert.NotNull(f.Step()); Assert.NotNull(f.SaveCurrent());
+    }
+
     private static TimberbornOwnedRestoreObservation Observe(bool move = false, string? mutation = null)
     {
         TimberbornInitialMaterialBody Body(Guid id, int cell) => new(id, "Pine", TimberbornInitialBodyShape.Tree,
@@ -340,6 +390,12 @@ public sealed class OwnedWorldAdvancementTests
             var empty = TimberbornWildfirePersistenceSnapshot.Empty;
             Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(saved),
                 TimberbornWildfirePersistenceCodec.Encode(restored.Capture(empty.AshField, empty.BeaverBehavior)));
+        }
+        internal TimberbornWildfirePersistenceSnapshot SaveCurrent()
+        {
+            var empty = TimberbornWildfirePersistenceSnapshot.Empty;
+            return Session.CaptureCurrentWorld(empty.AshField, empty.BeaverBehavior, (_, _) =>
+            { var observed = Current; AfterCapture?.Invoke(); return observed; });
         }
         internal TimberbornWildfirePersistenceSnapshot Save()
         {

@@ -118,7 +118,7 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
     private TimberbornWildfirePersistenceSnapshot Snapshot()
     {
         var empty = TimberbornWildfirePersistenceSnapshot.Empty;
-        return RequireSession().Capture(empty.AshField, empty.BeaverBehavior);
+        return RequireSession().CaptureCurrentWorld(empty.AshField, empty.BeaverBehavior, _capture.CaptureForRestoreDuringScope);
     }
     private TimberbornOwnedWorldSession<TimberbornComputeFireSimulator> RequireSession() =>
         _session ?? throw new InvalidOperationException("No development owned session is active.");

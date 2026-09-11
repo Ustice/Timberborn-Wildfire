@@ -10,7 +10,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator> : IDisposabl
     private readonly INativeResourceMutationGuard _guard;
     private readonly TimberbornOwnedNativeEffects _effects;
     private bool _disposed;
-    private bool _advancing;
+    private bool _operationActive;
     public TimberbornDesiredWorldCapability DesiredWorldCapability { get; }
     public TSimulator Simulator { get; }
     public TimberbornNativeMaterialRegistry Registry { get; private set; }
@@ -32,15 +32,41 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator> : IDisposabl
     public TimberbornWildfirePersistenceSnapshot Capture(TimberbornAshFieldSnapshot ash, TimberbornBeaverFieldBehaviorSnapshot beavers)
     {
         RequireUsable();
-        return _guard.CaptureAtRest(() =>
+        return _guard.CaptureAtRest(() => CaptureDuringScope(ash, beavers));
+    }
+
+    /// <summary>Accept a snapshot only after exact current native facts pass complete restore staging.</summary>
+    internal TimberbornWildfirePersistenceSnapshot CaptureCurrentWorld(TimberbornAshFieldSnapshot ash,
+        TimberbornBeaverFieldBehaviorSnapshot beavers,
+        Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedRestoreObservation> captureDuringScope)
+    {
+        if (captureDuringScope is null) throw new ArgumentNullException(nameof(captureDuringScope));
+        RequireUsable();
+        if (DesiredWorldCapability != TimberbornDesiredWorldCapability.CompleteStaged)
+            throw new NotSupportedException("Current-world capture requires complete desired-world evidence.");
+        _operationActive = true;
+        try
         {
-            var simulation = Simulator.CaptureSnapshot();
-            var history = Consumer.CopyHistoryDuringCapture();
-            var result = new TimberbornWildfirePersistenceSnapshot(2, null, ash, beavers,
-                TimberbornWildfirePersistenceCodec.CaptureConsequences(Damage), new(simulation, Registry.CaptureBindings(), history));
-            history.ValidateAssociation(simulation, result.OwnedMaterial!.Bindings, result.Consequences);
-            return result;
-        });
+            return _guard.CaptureAtRest(() =>
+            {
+                // Validate staged definitions and exact rereads without publishing, uploading or
+                // ticking. Native lifecycle changes must be admitted by advancement first.
+                PrepareRetainedWorld(captureDuringScope);
+                return CaptureDuringScope(ash, beavers);
+            });
+        }
+        finally { _operationActive = false; }
+    }
+
+    private TimberbornWildfirePersistenceSnapshot CaptureDuringScope(TimberbornAshFieldSnapshot ash,
+        TimberbornBeaverFieldBehaviorSnapshot beavers)
+    {
+        var simulation = Simulator.CaptureSnapshot();
+        var history = Consumer.CopyHistoryDuringCapture();
+        var result = new TimberbornWildfirePersistenceSnapshot(2, null, ash, beavers,
+            TimberbornWildfirePersistenceCodec.CaptureConsequences(Damage), new(simulation, Registry.CaptureBindings(), history));
+        history.ValidateAssociation(simulation, result.OwnedMaterial!.Bindings, result.Consequences);
+        return result;
     }
 
     /// <summary>Restores saved authority for diagnosis only; desired projections/environment are unavailable.</summary>
@@ -95,14 +121,14 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator> : IDisposabl
     {
         if (_disposed)
             throw new ObjectDisposedException(nameof(TimberbornOwnedWorldSession<TSimulator>));
-        if (_advancing) throw new InvalidOperationException("Owned world advancement cannot reenter or be captured mid-step.");
+        if (_operationActive) throw new InvalidOperationException("Owned world operations cannot reenter or be captured before completion.");
         _guard.ThrowIfSaveUnsafe();
     }
     public void Dispose()
     {
         if (_disposed)
             return;
-        if (_advancing) throw new InvalidOperationException("Cannot dispose an owned world during advancement.");
+        if (_operationActive) throw new InvalidOperationException("Cannot dispose an owned world during an active operation.");
         _disposed = true;
         Simulator.Dispose();
     }

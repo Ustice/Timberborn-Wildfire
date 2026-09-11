@@ -26,7 +26,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (DesiredWorldCapability != TimberbornDesiredWorldCapability.CompleteStaged ||
             Simulator is not IFireSimMaterialHandoffSimulator handoff)
             throw new NotSupportedException("Advancement requires complete desired-world and material-handoff capabilities.");
-        _advancing = true;
+        _operationActive = true;
         try
         {
             var prepared = _guard.CaptureAtRest(prepare);
@@ -43,7 +43,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 return step;
             });
         }
-        finally { _advancing = false; }
+        finally { _operationActive = false; }
     }
 
     private PreparedWorld PrepareRetainedWorld(
