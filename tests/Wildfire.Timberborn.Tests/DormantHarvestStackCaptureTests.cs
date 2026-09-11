@@ -21,6 +21,7 @@ public sealed class DormantHarvestStackCaptureTests
         var typeIndices = Activator.CreateInstance(components.GetType("Timberborn.BaseComponentSystem.TypeIndexMap")!)!;
         var lookup = (System.Collections.IDictionary)typeIndices.GetType().GetField("_typeIndex", Flags)!.GetValue(typeIndices)!;
         foreach (var (assembly, type) in new[] { ("Timberborn.Stockpiles", "Timberborn.Stockpiles.Stockpile"),
+            ("Timberborn.RecoveredGoodSystem", "Timberborn.RecoveredGoodSystem.RecoveredGoodStack"),
             ("Timberborn.Buildings", "Timberborn.Buildings.Building"), ("Timberborn.Forestry", "Timberborn.Forestry.TreeComponent") })
             lookup.Add(native.LoadNative(assembly).GetType(type)!, null);
         lookup.Add(stack.GetType(), 1);

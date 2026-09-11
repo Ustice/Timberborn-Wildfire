@@ -27,6 +27,8 @@ public sealed record TimberbornMaterialPart
             body.BodyProfile.Known ? WildfireMaterialClass.Infrastructure : WildfireMaterialClass.Unknown);
     }
 
+    internal static TimberbornMaterialPart RecoveredStock() => new("recovered-stock", 2, 0, 0, WildfireMaterialClass.Unknown);
+
     public static TimberbornMaterialPart Vegetation(string specId)
     {
         var profile = TimberbornBurnableCatalog.Default.Lookup(specId);

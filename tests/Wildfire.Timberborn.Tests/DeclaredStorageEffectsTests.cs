@@ -25,6 +25,26 @@ public sealed class DeclaredStorageEffectsTests
     }
 
     [Fact]
+    public void RecoveredPileSpendsExactNamedStockAndPreservesFractionalCreditAcrossRestore()
+    {
+        var declaration = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.RecoveredGoodStack, "GoodStack");
+        var owner = new TimberbornOwnedStorageRegistration(Id, NativeBurnTargetFamily.RecoveredStock, [declaration]);
+        var api = new Api(); api.Stock.Clear(); api.Stock[declaration] = 3;
+        var sink = new TimberbornOwnedStorageBurnSink(api, api, Catalog, _ => owner);
+        var decision = Decision(1) with { TargetKey = owner.TargetKey, Family = owner.Family };
+        Assert.Equal(0, sink.ApplyOwnedConsequences(1, [decision]).Removed);
+        // A retired owner still retains its credit record; no fresh material is inferred from it.
+        var historyOwner = new OwnedConsequenceOwner(Id, owner.Family, OwnedBodyRetention.RetiredNativeOwner, null);
+        var credit = Assert.Single(sink.CaptureCredit([historyOwner]));
+        var restored = new TimberbornOwnedStorageBurnSink(api, api, Catalog, _ => owner);
+        restored.RestoreCredit(new([historyOwner], [], [credit]));
+        Assert.Equal(1, restored.ApplyOwnedConsequences(2, [decision]).Removed);
+        Assert.Equal(2, api.Stock[declaration]);
+        Assert.Equal(declaration, Assert.Single(api.Calls).Declaration);
+        Assert.Empty(restored.CaptureCredit([historyOwner]));
+    }
+
+    [Fact]
     public void ConstructionStockRemainsDeclaredWithoutFundingOrdinaryBurnWithdrawals()
     {
         var site = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite");

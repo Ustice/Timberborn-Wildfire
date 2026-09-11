@@ -34,6 +34,9 @@ const knownCommands = [
   "qa-owned-status",
   "qa-owned-verify",
   "qa-owned-stop",
+  "qa-owned-cell",
+  "qa-owned-ignite",
+  "qa-owned-dry",
   "qa-borrowed-duty-cancel",
   "qa-borrowed-duty-status",
   "qa-building-burnout-stimulus",
@@ -72,6 +75,9 @@ Commands:
   qa-owned-status          Read its material identities and complete snapshot digest.
   qa-owned-verify          Require exact complete restore against the current native world.
   qa-owned-stop            Dispose the isolated owned session.
+  qa-owned-cell <index>    Read actual owned GPU material and identity at one cell.
+  qa-owned-ignite <index>  Queue ignition in the isolated owned session.
+  qa-owned-dry <index>     Prepare one dry owned GPU cell for a controlled fixture.
   qa-ash-cell <cell-index>  Read-only simulator transport/read-model ash state for one cell.
   qa-ash-water-stimulus <clean|tainted>
                             Queue simulator-owned ash plus water contact on one imported burnable field target.

@@ -10,13 +10,16 @@ internal static class TimberbornMaterialProjectionCompiler
     {
         if (body is null) throw new ArgumentNullException(nameof(body));
         bool passive = TimberbornPassiveMaterialPolicy.IsPassiveShape(body.Shape);
+        bool recoveredStock = body.Shape == TimberbornInitialBodyShape.RecoveredGoodStack;
+        if (recoveredStock) TimberbornRecoveredStockPolicy.RequireSupported(body);
         bool unknownInertTree = body.Shape == TimberbornInitialBodyShape.Tree && !body.BodyProfile.Known;
         if (unknownInertTree) TimberbornPassiveMaterialPolicy.RequireInertContents(body);
-        if (!passive && !unknownInertTree && !body.BodyProfile.Known &&
+        if (!passive && !recoveredStock && !unknownInertTree && !body.BodyProfile.Known &&
             body.Shape is not (TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile))
             throw new NotSupportedException("Native body has no known material profile.");
         var bodyPart = body.Shape switch
         {
+            TimberbornInitialBodyShape.RecoveredGoodStack => TimberbornMaterialPart.RecoveredStock(),
             TimberbornInitialBodyShape.Tree => TimberbornMaterialPart.Tree(body.SpecId),
             TimberbornInitialBodyShape.Crop => TimberbornMaterialPart.Crop(body.SpecId),
             TimberbornInitialBodyShape.Vegetation => TimberbornMaterialPart.Vegetation(body.SpecId),

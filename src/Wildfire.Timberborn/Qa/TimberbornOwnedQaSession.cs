@@ -36,7 +36,50 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
     internal string Step()
     {
         var step = RequireSession().AdvanceNativeWorld(_capture.CaptureForLifecycleDuringScope);
-        return step is null ? "owned_status=deferred" : Describe($"stepped deltas={step.Value.Step.Deltas.Count} damage_targets={step.Value.Consequences.Damage.DamageAppliedTargetCount}");
+        return step is null ? "owned_status=deferred" : $"owned_status=stepped tick={step.Value.Step.Tick} " +
+            $"deltas={step.Value.Step.Deltas.Count} damage_targets={step.Value.Consequences.Damage.DamageAppliedTargetCount} " +
+            $"stored_items_destroyed={step.Value.Consequences.Storage.DestroyedItems} gameplay_published=false";
+    }
+
+    internal string ReadCell(int index) => _guard.CaptureAtRest(() =>
+    {
+        var simulation = RequireSession().Simulator.CaptureSnapshot();
+        if (index < 0 || index >= simulation.Grid.CellCount) throw new ArgumentOutOfRangeException(nameof(index));
+        ushort cell = simulation.Cells[index];
+        uint target = simulation.TargetIds[index];
+        var owner = RequireSession().Registry.CaptureBindings().Entities.SingleOrDefault(entity => entity.TargetId == target);
+        return $"owned_status=cell tick={simulation.Tick} index={index} packed={cell} fuel={PackedCell.Fuel(cell)} " +
+            $"heat={PackedCell.Heat(cell)} water={PackedCell.Water(cell)} target={target} slot={simulation.SlotIds[index]} entity={owner?.EntityId.ToString() ?? "none"}";
+    });
+
+    // Deliberate fixture preparation only; this does not change native soil moisture or refuel material.
+    internal string Dry(int index)
+    {
+        var session = RequireSession();
+        _guard.CaptureAtRest(() =>
+        {
+            var simulation = session.Simulator.CaptureSnapshot();
+            if (index < 0 || index >= simulation.Grid.CellCount || simulation.TargetIds[index] == 0)
+                throw new ArgumentException("Owned drying requires an active material cell.");
+            session.Simulator.RegisterChange(new(index, SetWater: 0));
+            return true;
+        });
+        return $"owned_status=drying_queued index={index}";
+    }
+
+    internal string Ignite(int index)
+    {
+        var session = RequireSession();
+        _guard.CaptureAtRest(() =>
+        {
+            var simulation = session.Simulator.CaptureSnapshot();
+            if (index < 0 || index >= simulation.Grid.CellCount || simulation.TargetIds[index] == 0 ||
+                PackedCell.Fuel(simulation.Cells[index]) == 0)
+                throw new ArgumentException("Owned ignition requires an active fueled material cell.");
+            session.Simulator.RegisterChange(new(index, Ignite: true));
+            return true;
+        });
+        return $"owned_status=ignition_queued index={index}";
     }
 
     internal string VerifyRestore()

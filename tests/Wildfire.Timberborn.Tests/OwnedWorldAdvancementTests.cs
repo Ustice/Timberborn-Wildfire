@@ -161,6 +161,38 @@ public sealed class OwnedWorldAdvancementTests
         Assert.Equal(0, f.Session.Simulator.Simulations); Assert.False(f.Guard.IsIndeterminate);
     }
 
+    [Fact]
+    public void DemolitionRecoveryGetsOnlyPhysicalStockMaterialAndRetiresWithoutLosingOriginalHistory()
+    {
+        using var f = new Fixture();
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
+        f.Native.Live.Add(C);
+        Assert.NotNull(f.LifecycleStep());
+        var pile = Guid.Parse("00000000-0000-0000-0000-000000000004");
+        var stock = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.RecoveredGoodStack, "GoodStack");
+        var recovered = new TimberbornInitialMaterialBody(pile, "RecoveredGoodStack", TimberbornInitialBodyShape.RecoveredGoodStack,
+            [new(new(0, 0, 0), 5)], [], [new(stock, true, [new("Log", 3)])], null);
+        f.Native.Live.Remove(C); f.Native.Live.Add(pile);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), recovered]);
+        Assert.NotNull(f.LifecycleStep());
+        var saved = f.Save();
+        var history = saved.OwnedMaterial!.History!;
+        var owner = Assert.Single(history.Owners, value => value.EntityId == pile);
+        Assert.Equal(NativeBurnTargetFamily.RecoveredStock, owner.Family);
+        Assert.Equal(0, owner.Profile!.Capacity);
+        Assert.Empty(owner.Profile.AccountedResources);
+        Assert.Equal(TimberbornResourceFuelCatalog.Default.Lookup("Log").FuelValue,
+            PackedCell.Fuel(saved.OwnedMaterial.CaptureSimulation().Cells[5]));
+        Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, Assert.Single(history.Owners, value => value.EntityId == C).Retention);
+        f.AssertCompleteRestore(saved);
+        f.Native.Live.Remove(pile); f.Current = Observe();
+        Assert.NotNull(f.LifecycleStep());
+        var empty = f.Save();
+        Assert.Equal(0, PackedCell.Fuel(empty.OwnedMaterial!.CaptureSimulation().Cells[5]));
+        Assert.Equal(2, empty.OwnedMaterial.History!.Owners.Count(owner => owner.Retention == OwnedBodyRetention.RetiredNativeOwner));
+        f.AssertCompleteRestore(empty);
+    }
+
     private static TimberbornOwnedRestoreObservation Observe(bool move = false, string? mutation = null)
     {
         TimberbornInitialMaterialBody Body(Guid id, int cell) => new(id, "Pine", TimberbornInitialBodyShape.Tree,
@@ -179,8 +211,8 @@ public sealed class OwnedWorldAdvancementTests
         var world = new TimberbornInitialWorldCapture(Grid, bodies, [], [],
             TimberbornInitialEnvironmentCapture.ForOwnedDomain(new(Grid, new(3, 1, 1)), [0, 1, 2],
                 [new(3, 0, 0, false, false), new(4, 0, 0, false, false), new(5, 0, 0, false, false)], []),
-            new(bodies.Select(body => new TimberbornBodyInventoryDeclarations(body.EntityId, []))));
-        return new(world, bodies, bodies.Select(body => new TimberbornRetainedBodyObservation(body.EntityId, null, false, true, [])));
+            new(bodies.Select(body => new TimberbornBodyInventoryDeclarations(body.EntityId, body.Inventories.Select(inventory => inventory.Declaration)))));
+        return new(world, bodies, bodies.Select(body => new TimberbornRetainedBodyObservation(body.EntityId, null, false, true, body.Inventories.Select(inventory => inventory.Declaration))));
     }
 
     private sealed class Fixture : IDisposable

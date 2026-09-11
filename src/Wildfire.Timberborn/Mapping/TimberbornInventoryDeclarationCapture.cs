@@ -54,6 +54,9 @@ public sealed class TimberbornInventoryDeclarationCapture
     internal static TimberbornInitialCompositionGap? MaterialSupportGap(TimberbornInitialBodyShape shape,
         IReadOnlyList<TimberbornInventoryDeclaration> declarations)
     {
+        if (shape == TimberbornInitialBodyShape.RecoveredGoodStack)
+            return declarations.Count == 1 && declarations[0].Role == TimberbornNativeInventoryRole.RecoveredGoodStack
+                ? null : TimberbornInitialCompositionGap.UnsupportedInventoryRole;
         if (declarations.Count == 0) return null;
         if ((shape is TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile) &&
             declarations.All(declaration => declaration.Role is TimberbornNativeInventoryRole.Stockpile or

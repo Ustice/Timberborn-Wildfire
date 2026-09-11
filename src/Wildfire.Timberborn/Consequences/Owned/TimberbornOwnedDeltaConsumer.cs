@@ -76,7 +76,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         if (live.Any(item => item.Family == NativeBurnTargetFamily.Passive &&
             (item.Decision.OldFuel != 0 || item.Decision.NewFuel != 0 || item.Decision.WasBurning || item.Decision.IsBurning)))
             throw new InvalidOperationException("Passive native material cannot deliver combustion or fuel transitions.");
-        _storage.Preflight(live.Where(item => item.Family is NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure));
+        _storage.Preflight(live.Where(item => item.Family is NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.RecoveredStock));
         return new(batch.UnownedCount, batch.ReplaySuppressedCount, bodyLive.Count(pair => !pair.Value), live);
     }
 
@@ -87,7 +87,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         var trees = _trees.ApplyOwnedConsequences(tick, live.Where(item => item.Family == NativeBurnTargetFamily.Tree).ToArray());
         var crops = _crops.ApplyOwnedConsequences(tick, live.Where(item => item.Family == NativeBurnTargetFamily.Crop).ToArray());
         var storage = _storage.ApplyOwnedConsequences(tick, live.Where(item =>
-            item.Family is NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure).ToArray());
+            item.Family is NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.RecoveredStock).ToArray());
         return new(batch.UnownedCount, batch.NotLiveOwners, damage, trees, crops,
             new(storage.NotLive, storage.Unavailable, storage.Removed, storage.Hazardous, storage.Blasts,
                 storage.Pulses, storage.Unknown, storage.NonBurnable),
@@ -114,6 +114,9 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         NativeBurnTargetFamily.Crop => TimberbornCropBurnTargetClassifier.IsCropOrHarvestable(state),
         NativeBurnTargetFamily.Stockpile => state.TargetKind == TimberbornBurnDamageTargetKind.Structure,
         NativeBurnTargetFamily.Structure => state.TargetKind == TimberbornBurnDamageTargetKind.Structure,
+        NativeBurnTargetFamily.RecoveredStock => state.TargetKind == TimberbornBurnDamageTargetKind.Storage &&
+            state.MaterialKind == TimberbornBurnMaterialKind.NonBurnable && state.DamageCapacity == 0 &&
+            state.FuelValue == 0 && state.Flammability == 0 && state.DamageTaken == 0,
         NativeBurnTargetFamily.Passive => state.TargetKind is TimberbornBurnDamageTargetKind.Unknown or
             TimberbornBurnDamageTargetKind.Infrastructure or TimberbornBurnDamageTargetKind.Storage &&
             state.MaterialKind == TimberbornBurnMaterialKind.NonBurnable && state.DamageCapacity == 0 &&

@@ -71,7 +71,7 @@ public sealed class TimberbornOwnedStorageInventoryApi : ITimberbornOwnedStorage
         status = TimberbornOwnedInventoryStatus.Unavailable;
         if (owner.Declarations.Any(declaration => declaration.Role is not (TimberbornNativeInventoryRole.Stockpile or
             TimberbornNativeInventoryRole.SimpleOutput or TimberbornNativeInventoryRole.FertileAshOutput or TimberbornNativeInventoryRole.Manufactory or
-            TimberbornNativeInventoryRole.WardenStation or TimberbornNativeInventoryRole.ConstructionSite))) return null;
+            TimberbornNativeInventoryRole.WardenStation or TimberbornNativeInventoryRole.ConstructionSite or TimberbornNativeInventoryRole.RecoveredGoodStack))) return null;
         status = TimberbornOwnedInventoryStatus.Available;
         return bindings;
     }

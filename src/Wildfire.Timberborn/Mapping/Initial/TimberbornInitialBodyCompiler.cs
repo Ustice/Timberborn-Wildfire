@@ -23,11 +23,11 @@ internal static class TimberbornInitialBodyCompiler
             var resources = SelectResources(body, choice);
             var costs = body.ConstructionResources ?? Array.Empty<TimberbornBurnDamageResourceStack>();
             foreach (var cost in costs) RequireGood(cost.ResourceId);
-            bool passive = body.Family == NativeBurnTargetFamily.Passive;
+            bool passive = body.Family is NativeBurnTargetFamily.Passive or NativeBurnTargetFamily.RecoveredStock;
             if (passive && (choice.Accounting != TimberbornInitialAccountingBasis.NativeResourceAmounts ||
                 choice.Yields.Any(yield => yield.Use != TimberbornInitialYieldUse.Excluded) ||
                 choice.Inventories.Any(inventory => inventory.Accounting != TimberbornInitialInventoryUse.Excluded) || costs.Count != 0))
-                throw new NotSupportedException("Passive native occupancy requires explicit zero body accounting with every resource role excluded.");
+                throw new NotSupportedException("Inert native body requires explicit zero body accounting with every resource role excluded.");
             bool constructed = body.PhysicalBodyKind == TimberbornBurnDamageTargetKind.Structure;
             if (!passive && !body.BodyProfile.Known &&
                 (choice.Accounting != TimberbornInitialAccountingBasis.CatalogBodyProfile ||

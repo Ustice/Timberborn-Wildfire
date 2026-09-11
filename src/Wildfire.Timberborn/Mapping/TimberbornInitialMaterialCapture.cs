@@ -3,7 +3,7 @@ using Wildfire.Core;
 namespace Wildfire.Timberborn.Mapping;
 
 public enum TimberbornCapturedYieldRole { Cuttable, Gatherable, Unclassified }
-public enum TimberbornInitialBodyShape { Structure, Stockpile, Tree, Crop, Vegetation, Infrastructure, GoodStack, Unknown }
+public enum TimberbornInitialBodyShape { Structure, Stockpile, Tree, Crop, Vegetation, Infrastructure, GoodStack, Unknown, RecoveredGoodStack }
 public enum TimberbornInitialCompositionGap
 {
     UnknownBodyProfile, UnknownGoodProfile, UnsupportedBodyFamily, MultipleInventoryRoles,
@@ -89,7 +89,7 @@ public sealed class TimberbornInitialMaterialBody
         PhysicalBodyKind = shape switch { TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile => TimberbornBurnDamageTargetKind.Structure,
             TimberbornInitialBodyShape.Tree => TimberbornBurnDamageTargetKind.Tree, TimberbornInitialBodyShape.Crop => TimberbornBurnDamageTargetKind.Crop,
             TimberbornInitialBodyShape.Vegetation => TimberbornBurnDamageTargetKind.Resource, TimberbornInitialBodyShape.Infrastructure => TimberbornBurnDamageTargetKind.Infrastructure,
-            TimberbornInitialBodyShape.GoodStack => TimberbornBurnDamageTargetKind.Storage, _ => TimberbornBurnDamageTargetKind.Unknown };
+            TimberbornInitialBodyShape.GoodStack or TimberbornInitialBodyShape.RecoveredGoodStack => TimberbornBurnDamageTargetKind.Storage, _ => TimberbornBurnDamageTargetKind.Unknown };
         CompositionGaps = Array.AsReadOnly(FindGaps().Distinct().ToArray());
     }
     public Guid EntityId { get; }

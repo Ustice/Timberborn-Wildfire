@@ -95,7 +95,8 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
             File.Delete(_inboxPath);
             TimberbornQaCommandResult result;
 #if WILDFIRE_DEVELOPMENT_QA
-            if (TimberbornOwnedImportDiagnostics.SessionCommands.Contains(commandText, StringComparer.Ordinal))
+            var commandName = commandText.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            if (TimberbornOwnedImportDiagnostics.SessionCommands.Contains(commandName, StringComparer.Ordinal))
             {
                 if (!TimberbornQaCommandPolicy.CanExecute(_commandBridge.Access, commandText))
                     throw new InvalidOperationException("qa_mutations_disabled");

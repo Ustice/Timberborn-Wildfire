@@ -10,6 +10,7 @@ internal static class TimberbornPassiveMaterialPolicy
     {
         TimberbornInitialBodyShape.Structure => NativeBurnTargetFamily.Structure,
         TimberbornInitialBodyShape.Stockpile => NativeBurnTargetFamily.Stockpile,
+        TimberbornInitialBodyShape.RecoveredGoodStack => NativeBurnTargetFamily.RecoveredStock,
         TimberbornInitialBodyShape.Tree => NativeBurnTargetFamily.Tree,
         TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation => NativeBurnTargetFamily.Crop,
         _ when IsPassiveShape(shape) => NativeBurnTargetFamily.Passive,

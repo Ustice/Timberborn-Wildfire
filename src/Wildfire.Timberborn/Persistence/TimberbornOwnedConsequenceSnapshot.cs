@@ -63,10 +63,10 @@ public sealed class OwnedConsequenceOwner
     public OwnedConsequenceOwner(Guid entityId, NativeBurnTargetFamily family, OwnedBodyRetention retention, OwnedBodyAccountingProfile? profile)
     {
         if (entityId == Guid.Empty || family is not (NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop or
-            NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Passive) ||
+            NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Passive or NativeBurnTargetFamily.RecoveredStock) ||
             !Enum.IsDefined(typeof(OwnedBodyRetention), retention) || (retention == OwnedBodyRetention.RetainedBody) != (profile is not null))
             throw new ArgumentException("Owned retention requires exactly its supported family and retained body profile.");
-        if (family == NativeBurnTargetFamily.Passive && profile is not null &&
+        if (family is (NativeBurnTargetFamily.Passive or NativeBurnTargetFamily.RecoveredStock) && profile is not null &&
             (profile.Capacity != 0 || profile.FuelValue != 0 || profile.Flammability != 0 ||
              profile.MaterialKind != TimberbornBurnMaterialKind.NonBurnable ||
              profile.ResourceYields.Count != 0 || profile.ConstructionResources.Count != 0 || profile.BurnableProfile is not null ||
@@ -129,7 +129,7 @@ public sealed class TimberbornOwnedConsequenceSnapshot
             throw new ArgumentException("Natural history needs a unique canonical natural owner.");
         var fractions = credits.OrderBy(item => item.EntityId).ThenBy(item => item.ResourceId, StringComparer.Ordinal).ToArray();
         if (fractions.Select(item => (item.EntityId, item.ResourceId)).Distinct().Count() != fractions.Length || fractions.Any(item =>
-            !map.TryGetValue(item.EntityId, out var owner) || owner.Family is not (NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure)))
+            !map.TryGetValue(item.EntityId, out var owner) || owner.Family is not (NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.RecoveredStock)))
             throw new ArgumentException("Storage history needs a unique canonical inventory owner.");
         Owners = Array.AsReadOnly(all); Natural = Array.AsReadOnly(progress); StorageCredits = Array.AsReadOnly(fractions);
         nativeDefinitions?.Validate(Owners); NativeDefinitions=nativeDefinitions;

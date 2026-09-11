@@ -5,6 +5,7 @@ using Timberborn.EntitySystem;
 using Timberborn.Forestry;
 using Timberborn.Gathering;
 using Timberborn.GoodStackSystem;
+using Timberborn.RecoveredGoodSystem;
 using Timberborn.InventorySystem;
 using Timberborn.Stockpiles;
 using Timberborn.Yielding;
@@ -207,6 +208,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var profile = TimberbornBurnableCatalog.Default.Lookup(name);
         if (profile.Known && profile.Type == "crop") return TimberbornInitialBodyShape.Crop;
         if (profile.Known && profile.Type == "bush") return TimberbornInitialBodyShape.Vegetation;
+        if (entity.TryGetComponent<RecoveredGoodStack>(out _)) return TimberbornInitialBodyShape.RecoveredGoodStack;
         if (entity.TryGetComponent<GoodStack>(out _)) return TimberbornInitialBodyShape.GoodStack;
         return TimberbornInitialBodyShape.Unknown;
     }

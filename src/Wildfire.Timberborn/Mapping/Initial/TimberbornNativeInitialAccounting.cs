@@ -10,7 +10,7 @@ internal static class TimberbornNativeInitialAccounting
 
     internal static TimberbornInitialBodySelection Select(TimberbornInitialMaterialBody body)
     {
-        bool passive = body.Family == NativeBurnTargetFamily.Passive;
+        bool passive = body.Family is NativeBurnTargetFamily.Passive or NativeBurnTargetFamily.RecoveredStock;
         bool catalog = !passive && (body.PhysicalBodyKind == TimberbornBurnDamageTargetKind.Structure || !body.BodyProfile.Known);
         var primary = catalog || passive ? null : PrimaryYield(body);
         return new(body.EntityId, catalog ? TimberbornInitialAccountingBasis.CatalogBodyProfile : TimberbornInitialAccountingBasis.NativeResourceAmounts,

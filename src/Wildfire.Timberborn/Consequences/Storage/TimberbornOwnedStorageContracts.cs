@@ -8,8 +8,8 @@ public sealed record TimberbornOwnedStorageRegistration
     public TimberbornOwnedStorageRegistration(Guid entityId, NativeBurnTargetFamily family,
         IReadOnlyList<TimberbornInventoryDeclaration> declarations)
     {
-        if (family is not (NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure))
-            throw new ArgumentException("Storage effects require a supported constructed body.", nameof(family));
+        if (family is not (NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.RecoveredStock))
+            throw new ArgumentException("Storage effects require a supported constructed body or recovered stock.", nameof(family));
         var original = new TimberbornBodyInventoryDeclarations(entityId, declarations);
         EntityId = entityId; Family = family; Declarations = original.Declarations;
         TargetKey = new(TimberbornBurnDamageIdentity.ForEntity(entityId, family));

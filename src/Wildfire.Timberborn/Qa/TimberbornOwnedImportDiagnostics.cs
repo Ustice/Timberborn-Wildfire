@@ -26,7 +26,7 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton, IUnl
     private readonly Action<TimberbornWorldDomain> _verifySession;
     private readonly Func<TimberbornOwnedQaSession> _startSession;
     private TimberbornOwnedQaSession? _qaSession;
-    internal static readonly string[] SessionCommands = { "qa-owned-start", "qa-owned-step", "qa-owned-status", "qa-owned-verify", "qa-owned-stop" };
+    internal static readonly string[] SessionCommands = { "qa-owned-start", "qa-owned-step", "qa-owned-status", "qa-owned-verify", "qa-owned-stop", "qa-owned-cell", "qa-owned-ignite", "qa-owned-dry" };
     private bool _attempted;
 
     public TimberbornOwnedImportDiagnostics(TimberbornFireRuntime runtime, MapSize map,
@@ -43,11 +43,17 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton, IUnl
         _startSession = () => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log);
     }
 
-    internal TimberbornQaCommandResult ExecuteSession(string command)
+    internal TimberbornQaCommandResult ExecuteSession(string commandText)
     {
         if (_runtime.InitializationState != TimberbornRuntimeInitializationState.Ready ||
             _ticks.IsStartingParallelTick || !_ticks.ParalleTicklIsFinished)
             throw new InvalidOperationException("Native world is not settled for owned session QA.");
+        var arguments = commandText.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        string command = arguments[0];
+        bool cellCommand = command is "qa-owned-cell" or "qa-owned-ignite" or "qa-owned-dry";
+        int cell = -1;
+        if (cellCommand ? arguments.Length != 2 || !int.TryParse(arguments[1], out cell) : arguments.Length != 1)
+            throw new ArgumentException("Owned command requires its exact arguments; cell commands take one integer index.");
         string detail;
         if (command == "qa-owned-start")
         {
@@ -63,6 +69,9 @@ public sealed class TimberbornOwnedImportDiagnostics : IUpdatableSingleton, IUnl
                 "qa-owned-step" => session.Step(),
                 "qa-owned-status" => session.Describe(),
                 "qa-owned-verify" => session.VerifyRestore(),
+                "qa-owned-cell" => session.ReadCell(cell),
+                "qa-owned-ignite" => session.Ignite(cell),
+                "qa-owned-dry" => session.Dry(cell),
                 _ => throw new ArgumentException("Unknown owned session QA command."),
             };
         }
