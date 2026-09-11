@@ -20,7 +20,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         return Advance(() => PrepareNativeLifecycle(captureDuringScope));
     }
 
-    private TimberbornOwnedStepDelivery? Advance(Func<PreparedRetainedWorld> prepare)
+    private TimberbornOwnedStepDelivery? Advance(Func<PreparedWorld> prepare)
     {
         RequireUsable();
         if (DesiredWorldCapability != TimberbornDesiredWorldCapability.CompleteStaged ||
@@ -46,7 +46,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         finally { _advancing = false; }
     }
 
-    private PreparedRetainedWorld PrepareRetainedWorld(
+    private PreparedWorld PrepareRetainedWorld(
         Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedRestoreObservation> capture)
     {
         var simulation = FireSimSnapshotValidation.ValidateAndClone(Simulator.CaptureSnapshot());
@@ -58,24 +58,38 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             .Select(owner => owner.EntityId).OrderBy(id => id).ToArray());
         var observation = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No settled native world observation returned.");
         observation.RequireSupported(ids);
-        var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(simulation.Grid, history,
-            consequences, observation.RetainedBodies, observation.InventoryDeclarations);
-        var environment = TimberbornInitialEnvironmentProjection.Project(observation.CurrentWorld.Environment);
-        var registry = new TimberbornNativeMaterialRegistry(environment.MaterialBaseline);
-        registry.RestoreBindings(bindings);
-        registry.Reconcile(observation.RetainedBodies.Select(TimberbornMaterialProjectionCompiler.Compile), Array.Empty<Guid>());
-        RequireUnchangedBindings(bindings, registry.CaptureBindings());
-        var consumer = TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, damage, _effects, _guard, history);
-        var batch = TimberbornDesiredMaterialReconciliation.Plan(registry,
-            history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
-            observation.CaptureFreshEligibleOwners(ids));
-        consumer.CopyHistoryDuringCapture().ValidateAssociation(simulation, bindings, consequences);
+        var prepared = StageCurrentWorld(new(simulation, bindings, history, consequences), observation,
+            requireExistingBindings: true);
         var final = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No final native world observation returned.");
         if (!observation.SameReadings(final)) throw new ArgumentException("Native world changed during retained material planning.");
         TimberbornOwnedSimulationValidation.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
+        return prepared;
+    }
+
+    private PreparedWorld StageCurrentWorld(OwnedWorldCheckpoint checkpoint,
+        TimberbornOwnedRestoreObservation current, bool requireExistingBindings)
+    {
+        var history = checkpoint.History;
+        var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(checkpoint.Simulation.Grid,
+            history, checkpoint.Consequences, current.RetainedBodies, current.InventoryDeclarations);
+        var environment = TimberbornInitialEnvironmentProjection.Project(current.CurrentWorld.Environment);
+        var registry = new TimberbornNativeMaterialRegistry(environment.MaterialBaseline);
+        registry.RestoreBindings(checkpoint.Bindings);
+        registry.Reconcile(current.RetainedBodies.Select(TimberbornMaterialProjectionCompiler.Compile), Array.Empty<Guid>());
+        var nextBindings = registry.CaptureBindings();
+        if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);
+        history.ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
+        var consumer = TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, damage, _effects, _guard, history);
+        var batch = TimberbornDesiredMaterialReconciliation.Plan(registry,
+            history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
+            current.CaptureFreshEligibleOwners(current.RetainedBodies.Select(body => body.EntityId).ToArray()));
+        consumer.CopyHistoryDuringCapture().ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
         return new(registry, damage, consumer, batch);
     }
 
-    private sealed record PreparedRetainedWorld(TimberbornNativeMaterialRegistry Registry,
+    private sealed record OwnedWorldCheckpoint(FireSimSnapshot Simulation, TimberbornMaterialBindingSnapshot Bindings,
+        TimberbornOwnedConsequenceSnapshot History, TimberbornConsequencePersistenceSnapshot Consequences);
+
+    private sealed record PreparedWorld(TimberbornNativeMaterialRegistry Registry,
         TimberbornBurnDamageService Damage, TimberbornOwnedDeltaConsumer Consumer, FireSimMaterialHandoffBatch? Handoff);
 }
