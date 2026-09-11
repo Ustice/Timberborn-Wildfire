@@ -37,6 +37,7 @@ const knownCommands = [
   "qa-owned-cell",
   "qa-owned-ignite",
   "qa-owned-dry",
+  "qa-owned-rebuild",
   "qa-owned-checkpoint",
   "qa-owned-resume",
   "qa-borrowed-duty-cancel",
@@ -82,6 +83,7 @@ Commands:
   qa-owned-cell <index>    Read actual owned GPU material and identity at one cell.
   qa-owned-ignite <index>  Queue ignition in the isolated owned session.
   qa-owned-dry <index>     Prepare one dry owned GPU cell for a controlled fixture.
+  qa-owned-rebuild <index> Rebuild a cold fully destroyed supported structure at full native cost.
   qa-ash-cell <cell-index>  Read-only simulator transport/read-model ash state for one cell.
   qa-ash-water-stimulus <clean|tainted>
                             Queue simulator-owned ash plus water contact on one imported burnable field target.

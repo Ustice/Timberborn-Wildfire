@@ -2,6 +2,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using Timberborn.EntitySystem;
+using Timberborn.ConstructionSites;
+using Timberborn.TerrainPhysics;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Resources;
@@ -17,16 +19,19 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
     private readonly TimberbornOwnedNativeEffects _effects;
     private readonly TimberbornOwnedPresentationApi _presentation;
     private readonly TimberbornOwnedStructureClosureApi _structures;
+    private readonly TimberbornOwnedStructureRebuildApi _rebuild;
     private readonly ITimberbornFireLogSink _log;
     private readonly TimberbornComputeShaderLoader _loader;
     private readonly List<ComputeShader> _shaders = new();
     private TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? _session;
 
     internal TimberbornOwnedQaSession(FireGrid grid, TimberbornInitialWorldProjectionProvider capture,
-        NativeResourceCoordinator guard, EntityRegistry entities, EntityService entityService, ITimberbornFireLogSink log, TimberbornWildfirePersistenceSnapshot? saved = null)
+        NativeResourceCoordinator guard, EntityRegistry entities, EntityService entityService, ITimberbornFireLogSink log,
+        ConstructionFactory construction, ITerrainPhysicsService physics, TimberbornWildfirePersistenceSnapshot? saved = null)
     {
         _capture = capture; _guard = guard; _log = log; _loader = new(log);
         _structures = new(entities);
+        _rebuild = new(entities, entityService, construction, physics);
         var trees = TimberbornTextureTreeBurnConsequenceApi.CreateOwned(entities, log);
         var crops = new TimberbornTextureCropBurnConsequenceApi(entities, entityService, log);
         _presentation = new(trees, crops);
@@ -51,6 +56,15 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
             $"deltas={step.Value.Step.Deltas.Count} damage_targets={step.Value.Consequences.Damage.DamageAppliedTargetCount} " +
             $"stored_items_destroyed={step.Value.Consequences.Storage.DestroyedItems} structures_closed={structures.Closed} " +
             $"structure_closure_unavailable={structures.Unavailable} gameplay_published=false";
+    }
+
+    internal string Rebuild(int index)
+    {
+        // Full current native definition/placement reread before preparing this exact owner.
+        Snapshot();
+        var replacement = RequireSession().RebuildDestroyedStructure(index, _rebuild);
+        return $"owned_status=reconstruction_created replacement={replacement} material_salvage=0 " +
+            "full_native_cost_required=true reconciliation_required=true gameplay_published=false";
     }
 
     internal string ReadCell(int index) => _guard.CaptureAtRest(() =>

@@ -1,6 +1,8 @@
 #if WILDFIRE_DEVELOPMENT_QA
 using Bindito.Core;
 using Timberborn.EntitySystem;
+using Timberborn.ConstructionSites;
+using Timberborn.TerrainPhysics;
 using Timberborn.MapIndexSystem;
 using Timberborn.MapStateSystem;
 using Timberborn.SingletonSystem;
@@ -27,14 +29,15 @@ public sealed partial class TimberbornOwnedImportDiagnostics : IUpdatableSinglet
     private readonly Action<TimberbornWorldDomain> _verifySession;
     private readonly Func<TimberbornOwnedQaSession> _startSession;
     private TimberbornOwnedQaSession? _qaSession;
-    internal static readonly string[] SessionCommands = { "qa-owned-start", "qa-owned-step", "qa-owned-status", "qa-owned-verify", "qa-owned-stop", "qa-owned-cell", "qa-owned-ignite", "qa-owned-dry", "qa-owned-checkpoint", "qa-owned-resume" };
+    internal static readonly string[] SessionCommands = { "qa-owned-start", "qa-owned-step", "qa-owned-status", "qa-owned-verify", "qa-owned-stop", "qa-owned-cell", "qa-owned-ignite", "qa-owned-dry", "qa-owned-checkpoint", "qa-owned-resume", "qa-owned-rebuild" };
     private bool _attempted;
 
     public TimberbornOwnedImportDiagnostics(TimberbornFireRuntime runtime, MapSize map,
         EntityRegistry entities, EntityService entityService, ITerrainService terrain, MapIndexService indices,
         IThreadSafeColumnTerrainMap columns, ISoilMoistureService moisture,
         ISoilContaminationService contamination, IThreadSafeWaterMap water,
-        ITickableSingletonService ticks, NativeResourceCoordinator guard, ISingletonLoader singletonLoader)
+        ITickableSingletonService ticks, NativeResourceCoordinator guard, ISingletonLoader singletonLoader,
+        ConstructionFactory construction, ITerrainPhysicsService physics)
     {
         _singletonLoader = singletonLoader;
         _runtime = runtime; _map = map; _ticks = ticks; _log = new UnityTimberbornFireLogSink();
@@ -42,8 +45,8 @@ public sealed partial class TimberbornOwnedImportDiagnostics : IUpdatableSinglet
             map, terrain, indices, columns, moisture, contamination, water, ticks), guard);
         _inventory = new(entities);
         _verifySession = domain => TimberbornOwnedSessionDiagnostics.Verify(domain.WorldGrid, _capture, guard, entities, entityService, _log);
-        _startSession = () => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log);
-        _restoreSession = snapshot => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log, snapshot);
+        _startSession = () => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log, construction, physics);
+        _restoreSession = snapshot => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log, construction, physics, snapshot);
     }
 
     internal TimberbornQaCommandResult ExecuteSession(string commandText)
@@ -59,7 +62,7 @@ public sealed partial class TimberbornOwnedImportDiagnostics : IUpdatableSinglet
                 $"starting={_ticks.IsStartingParallelTick} finished={_ticks.ParalleTicklIsFinished}.");
         var arguments = commandText.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
         string command = arguments[0];
-        bool cellCommand = command is "qa-owned-cell" or "qa-owned-ignite" or "qa-owned-dry";
+        bool cellCommand = command is "qa-owned-cell" or "qa-owned-ignite" or "qa-owned-dry" or "qa-owned-rebuild";
         int cell = -1;
         if (cellCommand ? arguments.Length != 2 || !int.TryParse(arguments[1], out cell) : arguments.Length != 1)
             throw new ArgumentException("Owned command requires its exact arguments; cell commands take one integer index.");
@@ -84,6 +87,7 @@ public sealed partial class TimberbornOwnedImportDiagnostics : IUpdatableSinglet
                 "qa-owned-cell" => session.ReadCell(cell),
                 "qa-owned-ignite" => session.Ignite(cell),
                 "qa-owned-dry" => session.Dry(cell),
+                "qa-owned-rebuild" => session.Rebuild(cell),
                 _ => throw new ArgumentException("Unknown owned session QA command."),
             };
         }
