@@ -61,6 +61,8 @@ Owned initial formation and complete restore require explicit native world dimen
 
 These owned components are implemented and independently exercised, but the production initializer still uses legacy world import and dispatch. Activation requires coherent native lifecycle publication and consequence-history restoration; neither the material registry nor complete GPU saves alone fulfills those requirements. [The aggregate's proof and limits](qa/owned-consequence-batch.md) describe this boundary.
 
+Production damage membership now refreshes after coalesced native creation, finished-state, cutting and deletion notifications. The staged observation preserves existing accounting descriptors and damage while adding new identities and retiring deleted ones. [Native warehouse, birch and canola checks](qa/native-damage-membership-live.md) verify registration without reload. This does not yet initialize material fuel for newly created bodies.
+
 ## Runtime lifecycle
 
 [TimberbornRuntimeInitialization](../src/Wildfire.Timberborn/Runtime/TimberbornRuntimeInitialization.cs) owns `Unloaded`, `WaitingForWorld`, `Initializing`, `Ready`, `Unsupported`, and `Failed` states. Only readiness waits retry automatically. Unsupported dimensions and initialization failures remain terminal until explicit load/reset; size is checked before expensive world import.

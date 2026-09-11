@@ -480,6 +480,7 @@ public static class TimberbornLiveCropBurnDamageTargetCollector
     private static TargetBuildResult? TryCreateCandidate(BaseComponent entity, FireGrid grid)
     {
         if (!entity.TryGetComponent(out BlockObject blockObject) ||
+            !blockObject.Positioned || blockObject.IsPreview ||
             !TrySelectLiveYield(entity, blockObject, out TimberbornLiveYieldSnapshot yield))
         {
             return null;
@@ -649,7 +650,8 @@ public static class TimberbornLiveCropBurnDamageTargetCollector
             new TimberbornBurnDamageTargetKey(candidate.StableId),
             specId,
             ownedCells,
-            OwnershipPriority);
+            OwnershipPriority,
+            descriptor);
 
         return new TargetBuildResult(descriptor, registration);
     }

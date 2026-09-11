@@ -34,7 +34,9 @@ public sealed class TimberbornTreeFuelLifecycle : BaseComponent,
 
     private void Notify()
     {
-        if (_block is { Positioned: true }) _runtime.QueueVacatedTreeCells(_block);
+        if (_block is not { Positioned: true }) return;
+        _runtime.QueueVacatedTreeCells(_block);
+        _runtime.NotifyNativeMembershipChanged();
     }
 
     public void DeleteEntity()

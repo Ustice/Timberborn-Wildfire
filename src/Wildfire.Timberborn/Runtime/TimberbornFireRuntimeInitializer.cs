@@ -198,7 +198,13 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             PowerFire: new TimberbornPowerInfrastructureFireTargetApi(grid, _blockService),
             WaterFire: new TimberbornWaterInfrastructureFireTargetApi(grid, _blockService));
         _runtime.Initialize(grid, sources, importResult.MaterialFields, importResult.Summary, _simulatorFactory, bindings);
-        _runtime.AttachNativeFireInputs(() => providers.SelectMany(provider => provider.Import(grid).Sources));
+        _runtime.AttachNativeFireInputs(() => providers.SelectMany(provider => provider.Import(grid).Sources), () =>
+        {
+            var bodies = TimberbornLiveBurnDamageTargetCollector.Collect(_entityRegistry, grid);
+            var plants = TimberbornLiveCropBurnDamageTargetCollector.Collect(_entityRegistry, grid);
+            if (burnDamageService.ReconcileNativeMembership(grid, bodies.Registrations.Concat(plants.Registrations)))
+                _logSink.Info($"wildfire_native_damage_membership_refreshed targets={burnDamageService.States.Count}");
+        });
     }
 
     private IEnumerable<ITimberbornWorldCellSourceProvider> CreateLiveWorldCellSourceProviders()

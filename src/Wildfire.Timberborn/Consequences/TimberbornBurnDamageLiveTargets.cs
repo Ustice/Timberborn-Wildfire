@@ -121,9 +121,12 @@ public static class TimberbornLiveBurnDamageTargetCollector
             targets.Select(static target => target.Registration).ToArray());
     }
 
+    private static bool IsPlaced(BlockObject block) => block.Positioned && !block.IsPreview;
+
     private static IEnumerable<TargetBuildResult> CollectTargets(EntityRegistry entityRegistry, FireGrid grid)
     {
         IEnumerable<TargetBuildResult> storage = TimberbornEntityComponentCells.ComponentBlockObjects<Stockpile>(entityRegistry)
+            .Where(static item => IsPlaced(item.BlockObject))
             .Select(item => BuildTarget(
                 TimberbornBurnDamageIdentity.ForEntity(item.Component.GetComponent<EntityComponent>().EntityId, NativeBurnTargetFamily.Stockpile),
                 item.BlockObject.Name,
@@ -135,6 +138,7 @@ public static class TimberbornLiveBurnDamageTargetCollector
                 ownershipPriority: 80));
 
         IEnumerable<TargetBuildResult> structures = TimberbornEntityComponentCells.ComponentBlockObjects<Building>(entityRegistry)
+            .Where(static item => IsPlaced(item.BlockObject))
             .Where(static item => !TimberbornEntityComponentCells.IsInfrastructureName(item.BlockObject.Name))
             .Where(static item => !item.Component.TryGetComponent(out Stockpile _))
             .Select(item => BuildTarget(
@@ -148,6 +152,7 @@ public static class TimberbornLiveBurnDamageTargetCollector
                 ownershipPriority: 50));
 
         IEnumerable<TargetBuildResult> infrastructure = TimberbornEntityComponentCells.BlockObjects(entityRegistry)
+            .Where(IsPlaced)
             .Where(static blockObject => TimberbornEntityComponentCells.IsInfrastructureName(blockObject.Name))
             .Select(blockObject => BuildTarget(
                 StableInfrastructureId(blockObject),
@@ -169,6 +174,7 @@ public static class TimberbornLiveBurnDamageTargetCollector
     {
         TimberbornEntityComponentCells.TimberbornEntityComponentBlockObject<Cuttable>[] cuttableTrees =
             TimberbornEntityComponentCells.ComponentBlockObjects<Cuttable>(entityRegistry)
+                .Where(static item => IsPlaced(item.BlockObject))
                 .Where(static item => TimberbornEntityComponentCells.IsTreeFuelSource(item.BlockObject))
                 .ToArray();
         HashSet<Guid> cuttableEntityIds = cuttableTrees
@@ -185,6 +191,7 @@ public static class TimberbornLiveBurnDamageTargetCollector
                 YieldResources(item.Component.Yielder),
                 ownershipPriority: 90));
         IEnumerable<TargetBuildResult> fallbackTargets = TimberbornEntityComponentCells.BlockObjects(entityRegistry)
+            .Where(IsPlaced)
             .Where(TimberbornEntityComponentCells.IsTreeFuelSource)
             .Where(blockObject => !cuttableEntityIds.Contains(
                 blockObject.GetComponent<EntityComponent>().EntityId))
@@ -230,7 +237,8 @@ public static class TimberbornLiveBurnDamageTargetCollector
             new TimberbornBurnDamageTargetKey(stableId),
             specId,
             ownedCells,
-            ownershipPriority);
+            ownershipPriority,
+            descriptor);
 
         return new TargetBuildResult(descriptor, registration);
     }

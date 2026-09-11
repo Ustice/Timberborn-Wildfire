@@ -181,6 +181,50 @@ public sealed class TimberbornBurnDamageRegistrationTests
         Assert.Equal(0, service.LastRegistrationSummary.DuplicateOwnedCellCount);
     }
 
+    [Fact]
+    public void NativeMembershipAddsNewSpecsWithoutHealingOrRepricingExistingBodies()
+    {
+        var service = CreateService();
+        service.RegisterTargets(Grid, [Target(First, [0]), Target(Second, [2])]);
+        service.ApplyDamage(9, [Hit(0), Hit(2)]);
+        var original = service.States[First];
+        var originalEvent = service.LastAppliedEventsByTargetKey[First];
+
+        Assert.True(service.ReconcileNativeMembership(Grid,
+            [Target(First, [0], descriptor: Profile(logs: 20)),
+             Target(Replacement, [2], descriptor: Profile("NewBuilding", logs: 3))]));
+
+        Assert.Same(original, service.States[First]);
+        Assert.Same(originalEvent, service.LastAppliedEventsByTargetKey[First]);
+        Assert.False(service.States.ContainsKey(Second));
+        Assert.Equal(0, service.States[Replacement].DamageTaken);
+        Assert.Equal("NewBuilding", service.States[Replacement].SpecId);
+        Assert.Equal(Replacement, service.TargetKeyByCellIndex[2]);
+        service.ApplyDamage(10, [Hit(2)]);
+        Assert.Equal(2, service.States[Replacement].DamageTaken);
+        Assert.False(service.ReconcileNativeMembership(Grid,
+            [Target(First, [0]), Target(Replacement, [2], descriptor: Profile("NewBuilding"))]));
+        Assert.Equal(2, service.States[Replacement].DamageTaken);
+    }
+
+    [Fact]
+    public void InvalidNativeMembershipCannotPartiallyDeleteOrReplaceBodies()
+    {
+        var service = CreateService();
+        service.RegisterTargets(Grid, [Target(First, [0]), Target(Second, [1])]);
+        service.ApplyDamage(9, [Hit(0)]);
+        var original = service.States[First];
+        Assert.Throws<ArgumentOutOfRangeException>(() => service.ReconcileNativeMembership(Grid,
+            [Target(Replacement, [2]), Target(First, [4])]));
+        Assert.Throws<InvalidOperationException>(() => service.ReconcileNativeMembership(Grid,
+            [Target(First, [0], descriptor: Profile("OtherSpec"))]));
+        Assert.Throws<ArgumentException>(() => service.ReconcileNativeMembership(Grid,
+            [Target(First, [0]), Target(First, [1])]));
+        Assert.Same(original, service.States[First]);
+        Assert.Equal(2, service.States.Count);
+        Assert.Equal(Second, service.TargetKeyByCellIndex[1]);
+    }
+
     private static TimberbornBurnDamageService CreateService() => new(new TimberbornBurnDamageDescriptorCatalog([Profile()]));
 
     private static TimberbornBurnDamageDescriptor Profile(string spec = "House", int logs = 2, int water = 7) => new(
