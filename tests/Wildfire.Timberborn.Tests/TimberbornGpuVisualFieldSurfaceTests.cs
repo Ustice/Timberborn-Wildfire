@@ -78,8 +78,9 @@ public sealed class TimberbornGpuVisualFieldSurfaceTests
         Assert.Equal(16, surface.State.StrideBytes);
         Assert.Equal(TimberbornGpuVisualFieldChannels.All, surface.State.Channels);
         Assert.Equal(17u, surface.State.LastUpdatedTick);
-        Assert.Equal(telemetry, surface.State.SmokeHeightTelemetry);
+        Assert.Null(surface.State.SmokeHeightTelemetry);
         Assert.Equal(telemetry, surface.SnapshotSmokeHeight());
+        Assert.Equal(telemetry, surface.State.SmokeHeightTelemetry);
         Assert.True(surface.TryGetBinding(out TimberbornGpuVisualFieldSurfaceBinding binding));
         Assert.Same(visualFieldsBuffer, binding.VisualFieldsBuffer);
         Assert.Contains(
@@ -91,6 +92,33 @@ public sealed class TimberbornGpuVisualFieldSurfaceTests
         Assert.Contains(
             "wildfire_timberborn_smoke_height_sampled tick=17 smoke_cells=12 ground_contact_smoke_cells=4 absolute_ground_smoke_cells=1 near_bottom_smoke_cells=3 lowest_smoke_z=1 highest_smoke_z=4 peak_smoke=6 smoke_cells_at_lowest_z=2 contaminated_smoke_cells=5 source_smoke_cells=3 non_source_smoke_cells=9 non_source_ground_contact_smoke_cells=2 max_non_source_smoke_distance_from_source=6",
             logSink.InfoMessages);
+    }
+
+    [Fact]
+    public void SmokeDiagnosticsReadOnlyOnRequestAndInvalidateWithTheBindingOrTick()
+    {
+        RecordingVisualFieldDataReader reader = new(_ => throw new InvalidOperationException());
+        TimberbornGpuVisualFieldSurface surface = new(new RecordingFireLogSink(), reader);
+        TimberbornGpuVisualFieldSurfaceBinding binding = new(new object(), 1, 1, 1, 1, 16, TimberbornGpuVisualFieldChannels.All);
+        surface.Bind(binding);
+        surface.MarkUpdated(17);
+        Assert.Null(surface.State.SmokeHeightTelemetry);
+        Assert.Equal(0, reader.SmokeReads);
+
+        Assert.Equal(17u, surface.SnapshotSmokeHeight().Tick);
+        Assert.Equal(17u, surface.SnapshotSmokeHeight().Tick);
+        Assert.Equal(1, reader.SmokeReads);
+        surface.MarkUpdated(18);
+        Assert.Null(surface.State.SmokeHeightTelemetry);
+        Assert.Equal(18u, surface.SnapshotSmokeHeight().Tick);
+        Assert.Equal(2, reader.SmokeReads);
+
+        surface.Bind(binding);
+        Assert.Null(surface.SnapshotSmokeHeight().Tick);
+        Assert.Equal(3, reader.SmokeReads);
+        surface.Unbind();
+        Assert.Equal(TimberbornSmokeHeightTelemetry.Empty, surface.SnapshotSmokeHeight());
+        Assert.Equal(3, reader.SmokeReads);
     }
 
     [Fact]
@@ -422,6 +450,8 @@ public sealed class TimberbornGpuVisualFieldSurfaceTests
     {
         public TimberbornGpuVisualFieldSurfaceBinding? LastBinding { get; private set; }
 
+        public int SmokeReads { get; private set; }
+
         public int[] LastCellIndices { get; private set; } = [];
 
         public uint? LastTick { get; private set; }
@@ -441,6 +471,7 @@ public sealed class TimberbornGpuVisualFieldSurfaceTests
             TimberbornGpuVisualFieldSurfaceBinding binding,
             uint? tick)
         {
+            SmokeReads++;
             return smokeHeightTelemetry ?? (TimberbornSmokeHeightTelemetry.Empty with { Tick = tick });
         }
     }

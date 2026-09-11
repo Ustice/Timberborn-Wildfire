@@ -310,7 +310,7 @@ public class TimberbornGpuVisualFieldSurface : ITimberbornGpuVisualFieldSurface
             StrideBytes: binding.StrideBytes,
             Channels: binding.Channels,
             LastUpdatedTick: null,
-            SmokeHeightTelemetry: State.SmokeHeightTelemetry);
+            SmokeHeightTelemetry: null);
         _logSink.Info(
             "wildfire_timberborn_gpu_visual_field_surface_bound " +
             $"width={binding.Width} " +
@@ -328,33 +328,16 @@ public class TimberbornGpuVisualFieldSurface : ITimberbornGpuVisualFieldSurface
             return;
         }
 
-        TimberbornSmokeHeightTelemetry smokeHeightTelemetry = _dataReader.ReadSmokeHeightTelemetry(_binding, tick);
         State = State with
         {
             LastUpdatedTick = tick,
-            SmokeHeightTelemetry = smokeHeightTelemetry,
+            SmokeHeightTelemetry = null,
         };
         _logSink.Info(
             "wildfire_timberborn_gpu_visual_field_surface_updated " +
             $"tick={tick} " +
             $"cell_count={_binding.CellCount} " +
             $"channels={string.Join(",", _binding.Channels)}");
-        _logSink.Info(
-            "wildfire_timberborn_smoke_height_sampled " +
-            $"tick={tick} " +
-            $"smoke_cells={smokeHeightTelemetry.SmokeCellCount} " +
-            $"ground_contact_smoke_cells={smokeHeightTelemetry.GroundContactSmokeCellCount} " +
-            $"absolute_ground_smoke_cells={smokeHeightTelemetry.AbsoluteGroundSmokeCellCount} " +
-            $"near_bottom_smoke_cells={smokeHeightTelemetry.NearBottomSmokeCellCount} " +
-            $"lowest_smoke_z={smokeHeightTelemetry.LowestSmokeZ} " +
-            $"highest_smoke_z={smokeHeightTelemetry.HighestSmokeZ} " +
-            $"peak_smoke={smokeHeightTelemetry.PeakSmoke} " +
-            $"smoke_cells_at_lowest_z={smokeHeightTelemetry.SmokeCellCountAtLowestZ} " +
-            $"contaminated_smoke_cells={smokeHeightTelemetry.ContaminatedSmokeCellCount} " +
-            $"source_smoke_cells={smokeHeightTelemetry.SourceSmokeCellCount} " +
-            $"non_source_smoke_cells={smokeHeightTelemetry.NonSourceSmokeCellCount} " +
-            $"non_source_ground_contact_smoke_cells={smokeHeightTelemetry.NonSourceGroundContactSmokeCellCount} " +
-            $"max_non_source_smoke_distance_from_source={smokeHeightTelemetry.MaxNonSourceSmokeDistanceFromSource}");
     }
 
     public IReadOnlyList<TimberbornGpuVisualFieldSample> InspectCells(IReadOnlyList<int> cellIndices)
@@ -394,9 +377,31 @@ public class TimberbornGpuVisualFieldSurface : ITimberbornGpuVisualFieldSurface
         return _dataReader.ReadSamples(_binding, requestedCellIndices, State.LastUpdatedTick);
     }
 
+    // Whole-map diagnostic readback is intentionally outside the ordinary fire step.
     public TimberbornSmokeHeightTelemetry SnapshotSmokeHeight()
     {
-        return State.SmokeHeightTelemetry ?? TimberbornSmokeHeightTelemetry.Empty;
+        if (_binding is null) return TimberbornSmokeHeightTelemetry.Empty;
+        if (State.SmokeHeightTelemetry is { } cached) return cached;
+        uint? tick = State.LastUpdatedTick;
+        TimberbornSmokeHeightTelemetry smokeHeightTelemetry = _dataReader.ReadSmokeHeightTelemetry(_binding, tick);
+        State = State with { SmokeHeightTelemetry = smokeHeightTelemetry };
+        _logSink.Info(
+            "wildfire_timberborn_smoke_height_sampled " +
+            $"tick={tick} " +
+            $"smoke_cells={smokeHeightTelemetry.SmokeCellCount} " +
+            $"ground_contact_smoke_cells={smokeHeightTelemetry.GroundContactSmokeCellCount} " +
+            $"absolute_ground_smoke_cells={smokeHeightTelemetry.AbsoluteGroundSmokeCellCount} " +
+            $"near_bottom_smoke_cells={smokeHeightTelemetry.NearBottomSmokeCellCount} " +
+            $"lowest_smoke_z={smokeHeightTelemetry.LowestSmokeZ} " +
+            $"highest_smoke_z={smokeHeightTelemetry.HighestSmokeZ} " +
+            $"peak_smoke={smokeHeightTelemetry.PeakSmoke} " +
+            $"smoke_cells_at_lowest_z={smokeHeightTelemetry.SmokeCellCountAtLowestZ} " +
+            $"contaminated_smoke_cells={smokeHeightTelemetry.ContaminatedSmokeCellCount} " +
+            $"source_smoke_cells={smokeHeightTelemetry.SourceSmokeCellCount} " +
+            $"non_source_smoke_cells={smokeHeightTelemetry.NonSourceSmokeCellCount} " +
+            $"non_source_ground_contact_smoke_cells={smokeHeightTelemetry.NonSourceGroundContactSmokeCellCount} " +
+            $"max_non_source_smoke_distance_from_source={smokeHeightTelemetry.MaxNonSourceSmokeDistanceFromSource}");
+        return smokeHeightTelemetry;
     }
 
     public void Unbind()

@@ -62,6 +62,7 @@ public sealed partial class TimberbornFireRuntime :
     private TimberbornFixedCadenceFireDispatcher? _dispatcher;
     private TimberbornGpuIndirectFireRenderer? _gpuIndirectRenderer;
     private TimberbornWorldCellImportSummary? _lastWorldImportSummary;
+    private readonly ITimberbornGpuVisualFieldSurface _visualFieldSurface;
     private readonly TimberbornAshFieldSynchronizer _ashFieldSynchronizer;
     private TimberbornCompatibilityReport _compatibilityReport = TimberbornCompatibilityReport.Placeholder;
     private bool _compatibilityProbesRan;
@@ -90,6 +91,7 @@ public sealed partial class TimberbornFireRuntime :
         NativeResourceCoordinator resources)
     {
         _resources = resources;
+        _visualFieldSurface = visualFieldSurface ?? throw new ArgumentNullException(nameof(visualFieldSurface));
         _releaseSettings = releaseSettings ?? throw new ArgumentNullException(nameof(releaseSettings));
         _fireSimParameterPresetState = fireSimParameterPresetState ??
             throw new ArgumentNullException(nameof(fireSimParameterPresetState));
@@ -1011,8 +1013,7 @@ public sealed partial class TimberbornFireRuntime :
         TimberbornContaminationFireConsequenceSummary contaminationFireSummary =
             fireSystem.ContaminationFireSummary;
         TimberbornGpuVisualFieldSurfaceState visualFieldSurfaceState = fireSystem.VisualFieldSurfaceState;
-        TimberbornSmokeHeightTelemetry smokeHeightTelemetry =
-            visualFieldSurfaceState.SmokeHeightTelemetry ?? TimberbornSmokeHeightTelemetry.Empty;
+        TimberbornSmokeHeightTelemetry smokeHeightTelemetry = _visualFieldSurface.SnapshotSmokeHeight();
         TimberbornGpuFieldRendererCounters gpuFieldRendererCounters = _gpuFieldRenderer.Counters;
         TimberbornPlayerFireAlertCounters alertCounters = _playerFireAlerts.Counters;
         TimberbornQaBurnDurationProofState burnDurationProof = fireSystem.Qa.BurnDurationProofState;
@@ -1617,6 +1618,9 @@ public sealed partial class TimberbornFireRuntime :
             _logSink.Info($"wildfire_timberborn_delta_consequence_sink_bound lane={lane}");
         }
     }
+
+    internal FireGrid? InitializedGrid => _fireSystem is { IsInitialized: true } fireSystem
+        ? fireSystem.RequireInitializedGrid() : null;
 
     private FireGrid? CurrentGrid()
     {

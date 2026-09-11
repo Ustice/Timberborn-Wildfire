@@ -169,7 +169,7 @@ public sealed class TimberbornFertilizeDesignationService : ILoadableSingleton, 
 
     public void Load()
     {
-        TimberbornQaCommandState state = _fireRuntime.GetState();
+        FireGrid? grid = _fireRuntime.InitializedGrid;
         if (!_singletonLoader.TryGetSingleton(
                 TimberbornFertilizeDesignationPersistenceKeys.Singleton,
                 out IObjectLoader loader))
@@ -182,7 +182,7 @@ public sealed class TimberbornFertilizeDesignationService : ILoadableSingleton, 
             RestoreDesignations(
                 loader.Get(TimberbornFertilizeDesignationPersistenceKeys.CropDesignations),
                 _cropDesignations,
-                state);
+                grid);
         }
 
         if (loader.Has(TimberbornFertilizeDesignationPersistenceKeys.ForestryDesignations))
@@ -190,7 +190,7 @@ public sealed class TimberbornFertilizeDesignationService : ILoadableSingleton, 
             RestoreDesignations(
                 loader.Get(TimberbornFertilizeDesignationPersistenceKeys.ForestryDesignations),
                 _forestryDesignations,
-                state);
+                grid);
         }
 
         Debug.Log(
@@ -219,13 +219,7 @@ public sealed class TimberbornFertilizeDesignationService : ILoadableSingleton, 
 
         _nextProcessTime = Time.time + ProcessIntervalSeconds;
 
-        TimberbornQaCommandState state = _fireRuntime.GetState();
-        if (!state.IsSimulatorIntegrated || state.Width is null || state.Height is null || state.Depth is null)
-        {
-            return;
-        }
-
-        FireGrid grid = new(state.Width.Value, state.Height.Value, state.Depth.Value);
+        if (_fireRuntime.InitializedGrid is not { } grid) return;
         InventoryTarget[] inventories = CollectFertileAshInventories();
 
         int applied = 0;
@@ -478,16 +472,14 @@ public sealed class TimberbornFertilizeDesignationService : ILoadableSingleton, 
     private static void RestoreDesignations(
         string serialized,
         HashSet<int> target,
-        TimberbornQaCommandState state)
+        FireGrid? grid)
     {
         if (string.IsNullOrWhiteSpace(serialized))
         {
             return;
         }
 
-        int? maxCellIndex = state.IsSimulatorIntegrated && state.Width.HasValue && state.Height.HasValue && state.Depth.HasValue
-            ? state.Width.Value * state.Height.Value * state.Depth.Value - 1
-            : null;
+        int? maxCellIndex = grid?.CellCount - 1;
 
         foreach (string part in serialized.Split(','))
         {
