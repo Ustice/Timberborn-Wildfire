@@ -21,7 +21,8 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             ReferenceEquals(binding.Entity, entity) && binding.Token.Blocked;
         bool playerPaused = entity.TryGetComponent<PausableBuilding>(out var pause) && pause.Paused;
         return $"structure_closure_available=true fire_blocked={fireBlocked} " +
-            $"native_unblocked={entity.GetComponent<BlockableObject>().IsUnblocked} player_paused={playerPaused}";
+            $"native_unblocked={entity.GetComponent<BlockableObject>().IsUnblocked} player_paused={playerPaused} " +
+            entity.GetComponent<OwnedStructureFireStatus>().Describe();
     }
 
     public TimberbornOwnedStructureClosureResult Synchronize(IReadOnlyList<TimberbornOwnedStructureClosure> structures)
@@ -49,6 +50,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
                 _bindings.Add(item.Request.EntityId, binding);
             }
             binding?.Token.SetBlocked(item.Request.Closed);
+            entity.GetComponent<OwnedStructureFireStatus>().Apply(item.Request.Damaged, item.Request.Dangerous);
             if (item.Request.Closed) closed++; else open++;
         }
         // Deleted owners need no release; retaining their tokens would keep the dead native graphs alive.
@@ -60,7 +62,11 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
     public void Release()
     {
         foreach (var pair in _bindings)
-            if (ReferenceEquals(Resolve(pair.Key), pair.Value.Entity)) pair.Value.Token.SetBlocked(false);
+            if (ReferenceEquals(Resolve(pair.Key), pair.Value.Entity))
+            {
+                pair.Value.Token.SetBlocked(false);
+                pair.Value.Entity.GetComponent<OwnedStructureFireStatus>().Apply(false, false);
+            }
         _bindings.Clear();
     }
 
@@ -70,8 +76,11 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
         if (entity is null || !entity || entity.Deleted || !entity.Initialized) return null;
         if (entity.EntityId != id) throw new InvalidOperationException("Native registry returned the wrong structure identity.");
         if (!entity.TryGetComponent<Building>(out var building) || !entity.TryGetComponent<BlockableObject>(out var blockable)) return null;
+        if (!entity.TryGetComponent<OwnedStructureFireStatus>(out var status))
+            throw new InvalidOperationException("Owned structure status component is missing.");
         if (!ReferenceEquals(building.GetComponent<EntityComponent>(), entity) ||
-            !ReferenceEquals(blockable.GetComponent<EntityComponent>(), entity))
+            !ReferenceEquals(blockable.GetComponent<EntityComponent>(), entity) ||
+            !ReferenceEquals(status.GetComponent<EntityComponent>(), entity))
             throw new InvalidOperationException("Structure closure components belong to another native body.");
         return entity;
     }

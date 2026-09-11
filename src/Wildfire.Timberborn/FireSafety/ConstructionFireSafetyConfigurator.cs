@@ -1,4 +1,5 @@
 using Bindito.Core;
+using Timberborn.Buildings;
 using Timberborn.ConstructionSites;
 using Timberborn.TemplateInstantiation;
 
@@ -11,6 +12,7 @@ public sealed class ConstructionFireSafetyConfigurator : Configurator
     {
         Bind<ConstructionFireSafety>().AsSingleton();
         Bind<FireConstructionSite>().AsTransient();
+        Bind<OwnedStructureFireStatus>().AsTransient();
         MultiBind<TemplateModule>().ToProvider<Module>().AsSingleton();
     }
 
@@ -20,6 +22,7 @@ public sealed class ConstructionFireSafetyConfigurator : Configurator
         {
             TemplateModule.Builder builder = new();
             builder.AddDecorator<ConstructionSite, FireConstructionSite>();
+            builder.AddDecorator<Building, OwnedStructureFireStatus>();
             return builder.Build();
         }
     }
