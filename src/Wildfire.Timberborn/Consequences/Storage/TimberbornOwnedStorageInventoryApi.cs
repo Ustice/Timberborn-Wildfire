@@ -58,7 +58,7 @@ public sealed class TimberbornOwnedStorageInventoryApi : ITimberbornOwnedStorage
         RequireOriginalDeclarations(owner, bindings.Select(binding => binding.Declaration).ToArray());
         status = TimberbornOwnedInventoryStatus.Unavailable;
         if (owner.Declarations.Any(declaration => declaration.Role is not (TimberbornNativeInventoryRole.Stockpile or
-            TimberbornNativeInventoryRole.SimpleOutput or TimberbornNativeInventoryRole.Manufactory))) return null;
+            TimberbornNativeInventoryRole.SimpleOutput or TimberbornNativeInventoryRole.FertileAshOutput or TimberbornNativeInventoryRole.Manufactory))) return null;
         status = TimberbornOwnedInventoryStatus.Available;
         return bindings;
     }

@@ -8,6 +8,17 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeInventoryDiscoveryTests
 {
     [Fact]
+    public void GathererFruitAndSimulatedAshHaveSeparateDeclaredOutputs()
+    {
+        using var f = new Fixture();
+        f.Native.InitializeNamedInventory("SimpleOutputInventory");
+        var ash = f.InventoryNamed("Wildfire.FertileAshOutput");
+        var result = f.Validate([f.Inventory, ash], [("SimpleOutput", f.Inventory), ("FertileAshOutput", ash)]);
+        Assert.Equal(new[] { "SimpleOutputInventory", "Wildfire.FertileAshOutput" }, f.Names(result));
+        Assert.Equal(6, (int)TimberbornNativeInventoryRole.FertileAshOutput);
+    }
+
+    [Fact]
     public void DormantActualGoodStackAndEmptyManufactoryRemainDeclaredWithoutStockReads()
     {
         using var f = new Fixture();

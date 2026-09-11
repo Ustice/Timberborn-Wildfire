@@ -188,6 +188,16 @@ internal sealed class NativeFertilizerSatchelFixture : IDisposable
         Call(restored, "Load", Activator.CreateInstance(T("Timberborn.WorldPersistence", "EntityLoader"), serialized));
         return restored;
     }
+    internal (object Output, object Inventory) CreateAshOutput()
+    {
+        var inventory = NewInventory();
+        var assembly = _native.LoadMod();
+        var output = Activator.CreateInstance(assembly.GetType("Wildfire.Timberborn.Ash.FertileAshOutput")!)!;
+        var factory = Activator.CreateInstance(T("Timberborn.InventorySystem", "InventoryInitializerFactory"), _goods)!;
+        var initializer = Activator.CreateInstance(assembly.GetType("Wildfire.Timberborn.Ash.FertileAshOutputInitializer")!, factory)!;
+        Call(initializer, "Initialize", output, inventory);
+        return (output, inventory);
+    }
     private object NewInventory()
     {
         var inventory = RuntimeHelpers.GetUninitializedObject(T("Timberborn.InventorySystem", "Inventory"));

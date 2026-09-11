@@ -57,7 +57,7 @@ public sealed class TimberbornInventoryDeclarationCapture
         if (declarations.Count == 0) return null;
         if ((shape is TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile) &&
             declarations.All(declaration => declaration.Role is TimberbornNativeInventoryRole.Stockpile or
-                TimberbornNativeInventoryRole.SimpleOutput or TimberbornNativeInventoryRole.Manufactory)) return null;
+                TimberbornNativeInventoryRole.SimpleOutput or TimberbornNativeInventoryRole.FertileAshOutput or TimberbornNativeInventoryRole.Manufactory)) return null;
         // Existing single natural harvest-stack representation; this does not create a new effect route.
         if ((shape is TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation) &&
             declarations.Count == 1 && declarations[0].Role == TimberbornNativeInventoryRole.GoodStack) return null;

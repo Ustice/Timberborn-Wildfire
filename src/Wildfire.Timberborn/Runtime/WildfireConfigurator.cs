@@ -42,6 +42,8 @@ public sealed class WildfireConfigurator : Configurator
         Bind<TimberbornDeferredToolButtonInstaller>().AsSingleton();
         Bind<TimberbornFertileAshFieldWorkplaceBehavior>().AsTransient();
         Bind<AshHarvestExecutor>().AsTransient();
+        Bind<FertileAshOutput>().AsTransient();
+        Bind<FertileAshOutputInitializer>().AsSingleton();
         Bind<AshHarvestBehavior>().AsTransient();
         Bind<AshHarvestFragment>().AsSingleton();
         Bind<TimberbornAshWaterContactProvider>().AsSingleton();
@@ -126,9 +128,13 @@ public sealed class WildfireConfigurator : Configurator
 
     private sealed class FertileAshFieldGatheringTemplateModuleProvider : IProvider<TemplateModule>
     {
+        private readonly FertileAshOutputInitializer _output;
+        public FertileAshFieldGatheringTemplateModuleProvider(FertileAshOutputInitializer output) => _output = output;
         public TemplateModule Get()
         {
             TemplateModule.Builder builder = new();
+            builder.AddDecorator<GathererFlag, FertileAshOutput>();
+            builder.AddDedicatedDecorator<FertileAshOutput, Inventory>(_output);
             builder.AddDecorator<GathererFlag, TimberbornFertileAshFieldWorkplaceBehavior>();
             builder.AddDecorator<AdultSpec, AshHarvestExecutor>();
             builder.AddDecorator<AdultSpec, AshHarvestBehavior>();

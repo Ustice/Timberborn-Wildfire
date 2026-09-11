@@ -3,9 +3,9 @@ using Timberborn.BehaviorSystem;
 using Timberborn.BlockSystem;
 using Timberborn.Gathering;
 using Timberborn.InventorySystem;
-using Timberborn.SimpleOutputBuildings;
 using Timberborn.TemplateSystem;
 using Timberborn.WorkSystem;
+using Timberborn.EntitySystem;
 using UnityEngine;
 
 namespace Wildfire.Timberborn.Ash;
@@ -18,11 +18,12 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
     private Inventory _inventory = null!;
     private Workplace _workplace = null!;
     private BlockObject _block = null!;
+    private string? _lastWait;
     public TimberbornFertileAshFieldWorkplaceBehavior(TimberbornFireRuntime runtime) => _runtime = runtime;
     public void Awake()
     {
         _prioritizer = GetComponent<GatherablePrioritizer>();
-        _inventory = GetComponent<SimpleOutputInventory>().Inventory;
+        _inventory = GetComponent<FertileAshOutput>().Inventory;
         _workplace = GetComponent<Workplace>();
         _block = GetComponent<BlockObject>();
     }
@@ -31,14 +32,25 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
     {
         if (_prioritizer.PrioritizedGatherable?.GetSpec<TemplateSpec>().TemplateName != TimberbornFireRuntime.FertileAshFieldGatherableTemplateName)
             return Decision.ReleaseNow();
-        if (!_workplace.Enabled || !_inventory.Enabled || !_inventory.HasUnreservedCapacity(AshHarvestCargo.Unit)) return Decision.ReleaseNextTick();
+        if (!_workplace.Enabled) return Wait("workplace_disabled");
+        if (!_inventory.Enabled) return Wait("inventory_disabled");
+        if (!_inventory.HasUnreservedCapacity(AshHarvestCargo.Unit)) return Wait("no_ash_capacity");
         var occupied = _block.PositionedBlocks?.GetOccupiedCoordinates().ToArray();
-        if (occupied is null || occupied.Length == 0) return Decision.ReleaseNextTick();
+        if (occupied is null || occupied.Length == 0) return Wait("no_occupied_blocks");
         Vector3Int center = occupied.OrderBy(position => position.x).ThenBy(position => position.y).ThenBy(position => position.z).ElementAt(occupied.Length / 2);
-        if (!_runtime.TryFindFertileAshFieldHarvestTarget(center, out var target)) return Decision.ReleaseNextTick();
+        if (!_runtime.TryFindFertileAshFieldHarvestTarget(center, out var target)) return Wait("no_clean_ash_target");
         var executor = agent.GetComponent<AshHarvestExecutor>();
         return executor.TryLaunch(_workplace, _inventory, target)
             ? agent.GetComponent<AshHarvestBehavior>().Own(executor)
-            : Decision.ReleaseNextTick();
+            : Wait(executor.AdmissionStatus);
+    }
+    private Decision Wait(string reason)
+    {
+        if (_lastWait != reason)
+        {
+            _lastWait = reason;
+            Debug.Log($"wildfire_ash_harvest_wait workplace={GetComponent<EntityComponent>().EntityId:D} reason={reason}");
+        }
+        return Decision.ReleaseNextTick();
     }
 }

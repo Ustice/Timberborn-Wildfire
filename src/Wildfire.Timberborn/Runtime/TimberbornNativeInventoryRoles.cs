@@ -7,6 +7,7 @@ using Timberborn.SimpleOutputBuildings;
 using Timberborn.Stockpiles;
 using Timberborn.Workshops;
 using Wildfire.Timberborn.FireResponse;
+using Wildfire.Timberborn.Ash;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -30,6 +31,7 @@ internal static class TimberbornNativeInventoryRoles
         Add(entity.GetComponentsAllocating<Manufactory>(), TimberbornNativeInventoryRole.Manufactory, role => role.Inventory);
         Add(entity.GetComponentsAllocating<RecoveredGoodStack>(), TimberbornNativeInventoryRole.RecoveredGoodStack, role => role.Inventory);
         Add(entity.GetComponentsAllocating<WardenStation>(), TimberbornNativeInventoryRole.WardenStation, role => role.Inventory);
+        Add(entity.GetComponentsAllocating<FertileAshOutput>(), TimberbornNativeInventoryRole.FertileAshOutput, role => role.Inventory);
         var result = ValidateClaims(inventories, claims);
         foreach (var inventory in inventories)
             if (!inventory || !ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity))

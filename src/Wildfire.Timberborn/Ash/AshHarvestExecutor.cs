@@ -11,7 +11,6 @@ using Timberborn.MortalSystem;
 using Timberborn.Navigation;
 using Timberborn.NeedSystem;
 using Timberborn.Persistence;
-using Timberborn.SimpleOutputBuildings;
 using Timberborn.WorkSystem;
 using Timberborn.WorldPersistence;
 using UnityEngine;
@@ -51,6 +50,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool _replan;
     private bool _restored;
     public AshHarvestPhase Phase => _cycle.Phase;
+    internal string AdmissionStatus { get; private set; } = "idle";
     public string StatusKey { get; private set; } = "Wildfire.Ash.Ready";
 
     public AshHarvestExecutor(TimberbornFireRuntime runtime, FireSafetyField field,
@@ -74,18 +74,24 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
 
     public bool TryLaunch(Workplace workplace, Inventory inventory, TimberbornFertileAshFieldHarvestTarget target)
     {
-        if (Phase != AshHarvestPhase.Idle || !_field.Ready || _resources.IsIndeterminate || !_cargo.Empty || _cargo.HasAnyReservation)
-            return false;
+        if (Phase != AshHarvestPhase.Idle) return Refuse("already_active");
+        if (!_field.Ready) return Refuse("field_not_ready");
+        if (_resources.IsIndeterminate) return Refuse("resources_indeterminate");
+        if (!_cargo.Empty) return Refuse("hands_occupied");
+        if (_cargo.HasAnyReservation) return Refuse("reservation_occupied");
         TimberbornOwnedWalker.Verify();
-        if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), target.WalkPosition)) return false;
+        if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), target.WalkPosition)) return Refuse("unsafe_route");
         _workplace = workplace;
         _cell = target.CellIndex;
         _target = target.WalkPosition;
-        if (!_cargo.TryReserve(inventory, _cycle.Begin)) return false;
-        if (!LaunchWalk(_target)) { CancelBeforeReceipt(); return false; }
+        if (!_cargo.TryReserve(inventory, _cycle.Begin)) return Refuse("capacity_reservation_failed");
+        if (!LaunchWalk(_target)) { CancelBeforeReceipt(); return Refuse("unreachable_target"); }
+        AdmissionStatus = "launched";
         StatusKey = "Wildfire.Ash.Approaching";
         return true;
     }
+
+    private bool Refuse(string reason) { AdmissionStatus = reason; return false; }
 
     public ExecutorStatus Tick(float hours)
     {
@@ -176,7 +182,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         StatusKey = "Wildfire.Ash.Returning";
         if (LiveDestination && TryWalkToInventory(_cargo.Destination!)) return true;
         _resources.TransferInventory(_cargo.ReleaseReservation);
-        Inventory? candidate = _workplace is not null && _workplace ? _workplace.GetComponent<SimpleOutputInventory>().Inventory : null;
+        Inventory? candidate = _workplace is not null && _workplace ? _workplace.GetComponent<FertileAshOutput>().Inventory : null;
         if (TryReserveAndWalk(candidate)) return true;
         if (!_citizen.HasAssignedDistrict) return false;
         var picker = _citizen.AssignedDistrict.GetComponent<DistrictInventoryPicker>();

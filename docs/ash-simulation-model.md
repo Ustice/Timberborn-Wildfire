@@ -17,6 +17,8 @@ Clean ash at a live plant's native soil base adds up to 10% to elapsed growth (t
 
 ## Fertilizer orders
 
+Gatherers prioritized for fertile ash collect clean field ash one unit per trip into a dedicated 20-unit public output. Their ordinary fruit output keeps its native nearby-yield restrictions. The ash output supplies district consumers without inventing a native plant yielder. See [native collection and carried reload evidence](qa/ash-harvest-native-live.md).
+
 The fertilizer tool marks existing growing plants for one physical application per marked soil cell. A farmer or forester in range claims one order, fetches one `FertileAsh` from valid district output storage, and travels to the plant. The accepted simulator receipt consumes the carried good and completes the order. Repainting a pending order does not multiply it; completing and repainting can add another unit up to the three-unit field limit. Interrupted or canceled trips retain their native cargo for return, and reload restores pending cells without restoring application intent. The old recurring nearby-inventory consumption loop has been removed. Shipping bindings are under native gameplay verification; component and order tests alone do not prove the trip.
 
 ## Implementation anchors
