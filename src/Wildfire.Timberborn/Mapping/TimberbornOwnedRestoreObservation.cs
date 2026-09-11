@@ -4,7 +4,8 @@ namespace Wildfire.Timberborn.Mapping;
 internal sealed class TimberbornRetainedBodyObservation
 {
     internal TimberbornRetainedBodyObservation(Guid entityId, TimberbornInitialCaptureExclusion? exclusion,
-        bool? isDead, bool supportsRetainedTreeMaterial, IEnumerable<TimberbornInventoryDeclaration> inventories, float? initialGrowthProgress = null, bool supportsRetainedCropMaterial = false)
+        bool? isDead, bool supportsRetainedTreeMaterial, IEnumerable<TimberbornInventoryDeclaration> inventories, float? initialGrowthProgress = null, bool supportsRetainedCropMaterial = false,
+        bool supportsEmptyTreeRemnant = false)
     {
         if (entityId == Guid.Empty || exclusion is { } reason && !Enum.IsDefined(typeof(TimberbornInitialCaptureExclusion), reason))
             throw new ArgumentException("Retained observation requires an exact native identity and known state.");
@@ -12,6 +13,7 @@ internal sealed class TimberbornRetainedBodyObservation
             throw new ArgumentException("Native initial growth must be a finite fraction.");
         InitialGrowthProgress = initialGrowthProgress;
         SupportsRetainedCropMaterial = supportsRetainedCropMaterial;
+        SupportsEmptyTreeRemnant = supportsEmptyTreeRemnant;
         var roles = inventories.OrderBy(role => role.Role).ToArray();
         if (roles.Select(role => role.Role).Distinct().Count() != roles.Length ||
             roles.Select(role => role.ComponentName).Distinct(StringComparer.Ordinal).Count() != roles.Length)
@@ -28,10 +30,12 @@ internal sealed class TimberbornRetainedBodyObservation
     internal float? InitialGrowthProgress { get; }
     internal bool SupportsRetainedTreeMaterial { get; }
     internal bool SupportsRetainedCropMaterial { get; }
+    internal bool SupportsEmptyTreeRemnant { get; }
     internal IReadOnlyList<TimberbornInventoryDeclaration> Inventories { get; }
     internal bool SameReadings(TimberbornRetainedBodyObservation other) => EntityId == other.EntityId &&
         Exclusion == other.Exclusion && IsDead == other.IsDead && InitialGrowthProgress == other.InitialGrowthProgress &&
         SupportsRetainedTreeMaterial == other.SupportsRetainedTreeMaterial && SupportsRetainedCropMaterial == other.SupportsRetainedCropMaterial &&
+        SupportsEmptyTreeRemnant == other.SupportsEmptyTreeRemnant &&
         Inventories.SequenceEqual(other.Inventories);
 }
 

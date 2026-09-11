@@ -32,7 +32,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             if (observation.CurrentWorld.Grid != simulation.Grid)
                 throw new ArgumentException("Native observation belongs to a different restored grid.");
             observation.RequireSupported(ids);
-            TimberbornOwnedRemnantValidation.RequireSupported(observation, history, snapshot.Consequences);
+            var projection = TimberbornOwnedRemnantValidation.CreatePlan(observation, history, snapshot.Consequences);
             var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(simulation.Grid, history,
                 snapshot.Consequences, observation.RetainedBodies, observation.InventoryDeclarations);
             // Only current baseline material and definition parts are reconstructed. Saved ambient
@@ -40,8 +40,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             var environment = TimberbornInitialEnvironmentProjection.Project(observation.CurrentWorld.Environment);
             var registry = new TimberbornNativeMaterialRegistry(environment.MaterialBaseline);
             registry.RestoreBindings(material.Bindings);
-            var projections = observation.RetainedBodies.Select(TimberbornMaterialProjectionCompiler.Compile).ToArray();
-            registry.Reconcile(projections, Array.Empty<Guid>());
+            registry.Reconcile(projection.Projections, Array.Empty<Guid>());
             RequireUnchangedBindings(material.Bindings, registry.CaptureBindings());
             TSimulator? simulator = null;
             try

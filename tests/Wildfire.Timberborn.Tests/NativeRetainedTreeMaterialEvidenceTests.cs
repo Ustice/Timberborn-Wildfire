@@ -24,6 +24,28 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
     }
 
     [Theory]
+    [InlineData("disabled-wood", false)]
+    [InlineData("empty", true)]
+    [InlineData("stock", false)]
+    [InlineData("blocked-leftover", false)]
+    [InlineData("foreign-inventory", false)]
+    public void EmptyRemnantRequiresRemovedWoodAndItsOwnEmptyNativeStack(string state, bool supported)
+    {
+        using var f = new Fixture();
+        var inventory = f.AttachStack();
+        if (state == "disabled-wood") f.Native.EnabledField.SetValue(f.Yielder, false);
+        else f.Native.YielderType.GetMethod("RemoveRemainingYield")!.Invoke(f.Yielder, null);
+        if (state == "stock")
+        {
+            var storage = NativePartialYieldFixture.Get(inventory, "_storage");
+            storage.GetType().GetMethod("Add", [f.Native.AmountType])!.Invoke(storage, [Activator.CreateInstance(f.Native.AmountType, "Log", 1)]);
+        }
+        if (state == "blocked-leftover") f.Cuttable.GetType().GetMethod("BlockLeftoverModel")!.Invoke(f.Cuttable, null);
+        if (state == "foreign-inventory") f.GiveForeignOwner(inventory);
+        Assert.Equal(supported, f.ObserveEmptyRemnant());
+    }
+
+    [Theory]
     [InlineData("spec-only")]
     [InlineData("component-only")]
     [InlineData("remove-on-cut")]
@@ -114,6 +136,36 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         }
 
         internal bool Observe() => (bool)_observe.Invoke(null, [Entity, _body])!;
+        internal bool ObserveEmptyRemnant() => (bool)Native.ModType("Wildfire.Timberborn.Runtime.TimberbornEmptyTreeRemnantEvidence")
+            .GetMethod("Observe", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body])!;
+
+        internal object AttachStack()
+        {
+            var stack = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.GoodStackSystem", "Timberborn.GoodStackSystem.GoodStack"));
+            var inventory = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.InventorySystem", "Timberborn.InventorySystem.Inventory"));
+            NativePartialYieldFixture.Set(inventory, "_storage", Activator.CreateInstance(Native.Type("Timberborn.Goods", "Timberborn.Goods.GoodRegistry"))!);
+            NativePartialYieldFixture.Set(stack, "<Inventory>k__BackingField", inventory);
+            var baseType = Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.BaseComponent");
+            var field = baseType.GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var cache = field.GetValue(Cuttable);
+            foreach (var component in new[] { stack, inventory })
+            {
+                Indices.Add(component.GetType(), Components.Count); Components.Add(component);
+                field.SetValue(component, cache);
+            }
+            return inventory;
+        }
+        internal void GiveForeignOwner(object component)
+        {
+            var baseType = Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.BaseComponent");
+            var field = baseType.GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var original = field.GetValue(component)!;
+            var foreign = RuntimeHelpers.GetUninitializedObject(original.GetType());
+            var components = new List<object>(Components) { [0] = RuntimeHelpers.GetUninitializedObject(Entity.GetType()) };
+            NativePartialYieldFixture.Set(foreign, "_components", components);
+            NativePartialYieldFixture.Set(foreign, "_typeIndexMap", NativePartialYieldFixture.Get(original, "_typeIndexMap"));
+            field.SetValue(component, foreign);
+        }
         private static Array ArrayOf(object value) { var array = Array.CreateInstance(value.GetType(), 1); array.SetValue(value, 0); return array; }
         public void Dispose() => Native.Dispose();
     }

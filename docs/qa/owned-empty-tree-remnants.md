@@ -1,0 +1,19 @@
+# Empty harvested tree remnants
+
+An ordinary native cut is separate from fire exhaustion. Timberborn first moves remaining Cuttable wood into the tree's `GoodStack`; only an empty remnant can leave active tree material through this route. The current observation requires supported retained-tree composition, native `Cuttable.CanShowLeftoverModel`, `Yielder.IsYieldRemoved`, the exact body-owned GoodStack/Inventory, and an empty native inventory. Disabled public harvesting with backing wood remaining is insufficient.
+
+For that verified empty remnant, reconciliation omits its desired material contribution with an explicit, current detachment permission. The material handoff archives its original GPU slots. It preserves canonical body accounting, consequence receipts, original bindings and exact material; it neither burns the harvested wood nor resets damage. Fresh activation remains forbidden. The native stump remains an observed body until later actual removal retires it. Completed owned burns retain their separately verified remnant route.
+
+Missing desired projections still reject without explicit permission. Detached owners must be unique, retained, absent from current contributions, and excluded from fresh activation; the permission is copied before backend callbacks. It is derived again from the settled native observation and is not saved as a reusable permission list.
+
+The complete native suite passes **2,033 tests**. Five additional planner rejection cases pass within **32 focused planner tests**. Actual native getter fixtures distinguish removed wood and an empty stack from disabled wood, remaining stock, a blocked leftover model, and a foreign inventory. Managed advancement covers intact/partially burned material, exact archives, unchanged damage/history, save/restore and later native removal. All **45 deployed files** match.
+
+## Native harvest
+
+In the copied `QA-Owned-HarvestFixture`, normal builders completed Lumberjack Flag `1de65745-dff5-46e3-ab19-9ee788345def` at (25,22,4), facing its existing path. The worker stayed idle for the first forest designation; a closer Pine was marked through the normal tree-cutting tool. Beaver Chikyil walked to and cut Pine `f77ac7c6-0b1d-4096-83fb-4be6fa38e263` at (27,10,4). `QA-Owned-HarvestProgress3` captures the native dead leftover with zero Cuttable yield and the worker carrying two actual Logs. `QA-Owned-HarvestDelivered` records those two Logs in the flag's `SimpleOutputInventory`.
+
+Owned tick 25 detached target 926's cells 21027, 26027 and 31027. Their active identities are now zero. All three original slot records, each with fuel eight, were archived byte-exactly for packed cell and companion data. The original capacity 24, zero damage, natural consequence receipts and target id remain identical. The complete codec inspector reads the native archives directly; this is not inferred from a zero cell readback. The world also contains two unrelated retirements from normal fixture activity.
+
+At tick 25, complete restore into another actual GPU backend was exact: `13b58863f5c3bb4e90dd2b212a8211c7c54fa4f0972f18d355709a548dea1518`. The delivered native save at owned tick 26 contains 4,517,201 bytes, SHA-256 `e13eb016986cb4bf294dc940ed52653d6ff98391f5d98b1a416c79b7e988eabc`. Normal UI reload of `QA-Owned-HarvestReloadFixture` resumed that exact payload. `QA-Owned-HarvestReloaded` preserved it, every inventory (including the two delivered Logs), and the complete harvested-Pine entity. No harvested-tree fire presentation was invented.
+
+Evidence: `qa-evidence/owned-native-staging-2026-09-11/harvest-remnant-*`, `QA-Owned-Harvest*` captures, and the local `inspect-owned` codec reader. This remains development owned-session verification. A nonempty harvest stack still needs inventory/material lifecycle handling; this slice does not activate production owned dispatch or establish stock refill epochs.

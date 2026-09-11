@@ -17,7 +17,13 @@ internal static class TimberbornDesiredMaterialReconciliation
 
     internal static FireSimMaterialHandoffBatch? Plan(TimberbornNativeMaterialRegistry registry,
         IReadOnlyDictionary<Guid, OwnedBodyRetention> canonicalOwners, IFireSimSnapshotSimulator simulator,
-        IReadOnlyCollection<Guid> freshEligibleOwners)
+        IReadOnlyCollection<Guid> freshEligibleOwners) => Plan(registry, canonicalOwners, simulator, freshEligibleOwners, Array.Empty<Guid>());
+
+    // This permission is derived from the same settled native observation as desired projections,
+    // never inferred from missing projection, empty public yield, or a saved caller-supplied list.
+    internal static FireSimMaterialHandoffBatch? Plan(TimberbornNativeMaterialRegistry registry,
+        IReadOnlyDictionary<Guid, OwnedBodyRetention> canonicalOwners, IFireSimSnapshotSimulator simulator,
+        IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners)
     {
         if (registry is null) throw new ArgumentNullException(nameof(registry));
         if (canonicalOwners is null) throw new ArgumentNullException(nameof(canonicalOwners));
@@ -31,6 +37,11 @@ internal static class TimberbornDesiredMaterialReconciliation
                 id == Guid.Empty || !owners.TryGetValue(id, out var retention) || retention != OwnedBodyRetention.RetainedBody))
             throw new ArgumentException("Fresh eligibility must be an explicit unique subset of current retained owners.");
         var freshEligible = freshOwners.ToHashSet();
+        if (detachedHarvestOwners is null) throw new ArgumentNullException(nameof(detachedHarvestOwners));
+        var detachedHarvests = detachedHarvestOwners.ToHashSet();
+        if (detachedHarvests.Count != detachedHarvestOwners.Count || detachedHarvests.Any(id =>
+            !owners.TryGetValue(id, out var retention) || retention != OwnedBodyRetention.RetainedBody || freshEligible.Contains(id)))
+            throw new ArgumentException("Detached harvest requires unique retained owners without first-activation permission.");
         if (simulator.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
             throw new NotSupportedException("Desired material planning requires complete GPU history.");
         var snapshot = FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot());
@@ -51,7 +62,7 @@ internal static class TimberbornDesiredMaterialReconciliation
         var known = snapshot.MaterialAuthority.KnownSlots.ToHashSet();
         var archives = ReadAgreedArchives(bindings, snapshot, handoff, known);
         var desired = registry.DesiredCells;
-        ValidateDesired(desired.Values, owners, registry);
+        ValidateDesired(desired.Values, owners, registry, detachedHarvests);
 
         var pending = new Queue<int>();
         for (int cell = 0; cell < snapshot.Grid.CellCount; cell++)
@@ -102,7 +113,7 @@ internal static class TimberbornDesiredMaterialReconciliation
         (snapshot.CompanionFields[cell] & StaticCompanionMask) == (baseline.CompanionMaterial & StaticCompanionMask);
 
     private static void ValidateDesired(IEnumerable<TimberbornResolvedMaterialCell> cells,
-        IReadOnlyDictionary<Guid, OwnedBodyRetention> owners, TimberbornNativeMaterialRegistry registry)
+        IReadOnlyDictionary<Guid, OwnedBodyRetention> owners, TimberbornNativeMaterialRegistry registry, HashSet<Guid> detachedHarvests)
     {
         var seen = new HashSet<FireSimMaterialIdentity>();
         var contributingOwners = new HashSet<Guid>();
@@ -120,7 +131,7 @@ internal static class TimberbornDesiredMaterialReconciliation
             if (cell.Owner is { } selected && !seen.Add(new(selected.TargetId, selected.SlotId)))
                 throw new InvalidOperationException("A desired material slot cannot occupy two cells.");
         }
-        if (!contributingOwners.SetEquals(owners.Where(pair => pair.Value == OwnedBodyRetention.RetainedBody).Select(pair => pair.Key)))
+        if (!contributingOwners.SetEquals(owners.Where(pair => pair.Value == OwnedBodyRetention.RetainedBody && !detachedHarvests.Contains(pair.Key)).Select(pair => pair.Key)))
             throw new InvalidOperationException("Every retained native owner requires a desired projection, including wholly hidden owners; absence cannot imply suspension.");
     }
 

@@ -397,14 +397,42 @@ public sealed class OwnedWorldAdvancementTests
             ObserveTreeRemnant(), incomplete, saved.Consequences));
     }
 
-    private static TimberbornOwnedRestoreObservation ObserveTreeRemnant()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void VerifiedEmptyHarvestDetachesTreeMaterialWithoutErasingItsHistory(bool partialBurn)
+    {
+        using var f = new Fixture([ThreeCellTree()]);
+        if (partialBurn) { f.Session.Simulator.RegisterChange(new(3, SetFuel: 5)); f.LifecycleStep(); }
+        var before = f.Save();
+        f.Current = ObserveTreeRemnant(emptyHarvest: true);
+        Assert.NotNull(f.LifecycleStep());
+        var saved = f.SaveCurrent(); var simulation = saved.OwnedMaterial!.CaptureSimulation();
+        Assert.All(simulation.TargetIds, target => Assert.Equal(0u, target));
+        Assert.Equal(3, simulation.MaterialAuthority.Archives.Length);
+        Assert.Equal(partialBurn ? 21 : 24, simulation.MaterialAuthority.Archives.Sum(value => PackedCell.Fuel((ushort)value.PackedCell)));
+        Assert.Equal(before.Consequences.BurnDamageStates, saved.Consequences.BurnDamageStates);
+        Assert.True(Assert.Single(before.OwnedMaterial!.History!.Owners).Profile!.Matches(Assert.Single(saved.OwnedMaterial.History!.Owners).Profile!));
+        Assert.False(Assert.Single(saved.OwnedMaterial.History.Natural).LeftoverRequestSatisfied);
+        Assert.Empty(f.Native.TreeCalls); // Native harvest itself never becomes a fire consequence.
+        f.AssertCompleteRestore(saved);
+        Assert.NotNull(f.LifecycleStep());
+        Assert.Equal(simulation.MaterialAuthority.Archives, f.SaveCurrent().OwnedMaterial!.CaptureSimulation().MaterialAuthority.Archives);
+        f.Native.Live.Remove(A); f.Current = ObserveBodies([]); f.LifecycleStep();
+        var retired = f.SaveCurrent();
+        Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, Assert.Single(retired.OwnedMaterial!.History!.Owners).Retention);
+        Assert.Equal(simulation.MaterialAuthority.Archives, retired.OwnedMaterial.CaptureSimulation().MaterialAuthority.Archives);
+        f.AssertCompleteRestore(retired);
+    }
+
+    private static TimberbornOwnedRestoreObservation ObserveTreeRemnant(bool emptyHarvest = false)
     {
         var body = ThreeCellTree();
         var remnant = new TimberbornInitialMaterialBody(A, body.SpecId, body.Shape, body.Footprint,
             [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "Log", 0, "Log", 2, false, false)], [], null);
         var observed = ObserveBodies([remnant]);
         return new(observed.CurrentWorld, observed.RetainedBodies,
-            [new(A, TimberbornInitialCaptureExclusion.TreeLeftover, true, true, [])]);
+            [new(A, TimberbornInitialCaptureExclusion.TreeLeftover, true, true, [], supportsEmptyTreeRemnant: emptyHarvest)]);
     }
 
     [Fact]

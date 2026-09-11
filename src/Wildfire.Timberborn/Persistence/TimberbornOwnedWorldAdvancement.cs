@@ -70,20 +70,20 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         TimberbornOwnedRestoreObservation current, bool requireExistingBindings)
     {
         var history = checkpoint.History;
-        TimberbornOwnedRemnantValidation.RequireSupported(current, history, checkpoint.Consequences);
+        var projection = TimberbornOwnedRemnantValidation.CreatePlan(current, history, checkpoint.Consequences);
         var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(checkpoint.Simulation.Grid,
             history, checkpoint.Consequences, current.RetainedBodies, current.InventoryDeclarations);
         var environment = TimberbornInitialEnvironmentProjection.Project(current.CurrentWorld.Environment);
         var registry = new TimberbornNativeMaterialRegistry(environment.MaterialBaseline);
         registry.RestoreBindings(checkpoint.Bindings);
-        registry.Reconcile(current.RetainedBodies.Select(TimberbornMaterialProjectionCompiler.Compile), Array.Empty<Guid>());
+        registry.Reconcile(projection.Projections, Array.Empty<Guid>());
         var nextBindings = registry.CaptureBindings();
         if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);
         history.ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
         var consumer = TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, damage, _effects, _guard, history);
         var batch = TimberbornDesiredMaterialReconciliation.Plan(registry,
             history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
-            current.CaptureFreshEligibleOwners(current.RetainedBodies.Select(body => body.EntityId).ToArray()));
+            current.CaptureFreshEligibleOwners(current.RetainedBodies.Select(body => body.EntityId).ToArray()), projection.DetachedHarvests);
         consumer.CopyHistoryDuringCapture().ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
         return new(registry, damage, consumer, batch);
     }

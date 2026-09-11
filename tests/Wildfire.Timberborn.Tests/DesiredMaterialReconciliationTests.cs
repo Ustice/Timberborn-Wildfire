@@ -336,6 +336,36 @@ public sealed class DesiredMaterialReconciliationTests
     private static void Apply(RetiredDetachmentSimulatorFixture simulator, FireSimMaterialHandoffBatch plan) =>
         Assert.NotNull(simulator.TryHandoffMaterial(plan, receipt => Assert.True(receipt.Accepted)));
 
+    [Theory]
+    [InlineData("duplicate")]
+    [InlineData("unknown")]
+    [InlineData("retired")]
+    [InlineData("fresh")]
+    public void InvalidHarvestDetachmentRejectsBeforeBackendRead(string kind)
+    {
+        var registry = Registry(1); registry.Reconcile([Projection(A, 0)], []);
+        var simulator = Sim(1, [3], [Tree], [1], [1], [new(1, 1)]);
+        var probe = new DesiredMaterialAuthorityProbe(simulator); var owners = Owners(A);
+        if (kind == "retired") owners[A] = OwnedBodyRetention.RetiredNativeOwner;
+        Guid[] detached = kind == "duplicate" ? [A, A] : kind == "unknown" ? [B] : [A];
+        Assert.Throws<ArgumentException>(() => Planner.Plan(registry, owners, probe, kind == "fresh" ? [A] : [], detached));
+        Assert.Equal(0, probe.Captures);
+    }
+
+    [Fact]
+    public void HarvestDetachmentCannotKeepAContributorOrGainPermissionDuringBackendCallbacks()
+    {
+        var registry = Registry(1); registry.Reconcile([Projection(A, 0)], []);
+        var simulator = Sim(1, [3], [Tree], [1], [1], [new(1, 1)]);
+        Assert.Throws<InvalidOperationException>(() => Planner.Plan(registry, Owners(A), simulator, [], [A]));
+        registry.Reconcile([], [A]);
+        var detached = new List<Guid>();
+        var probe = new DesiredMaterialAuthorityProbe(simulator)
+        { TransformSnapshot = snapshot => { detached.Add(A); return snapshot; } };
+        Assert.Throws<InvalidOperationException>(() => Planner.Plan(registry, Owners(A), probe, [], detached));
+        Assert.Equal(0, simulator.Uploads);
+    }
+
     private static TimberbornNativeMaterialRegistry Registry(int cells,
         KeyValuePair<int, FireSimBaselineDefinition>[]? baseline = null) => new(new TimberbornMaterialBaseline(new(cells, 1, 1), baseline ?? []));
     private static Dictionary<Guid, OwnedBodyRetention> Owners(params Guid[] ids) => ids.ToDictionary(id => id, _ => OwnedBodyRetention.RetainedBody);
