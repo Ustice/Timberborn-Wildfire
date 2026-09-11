@@ -51,7 +51,7 @@ WILDFIRE_UNITY_EXECUTABLE=/path/to/Unity \
 dotnet test tests/Wildfire.Shader.Tests/Wildfire.Shader.Tests.csproj
 ```
 
-The shader project has no Timberborn assembly dependency. Disabled cases report skipped with an opt-in reason; enabled cases must execute Unity and assert the capture. Check compile, buffer, dispatch, and readback results, and retain fixture/capture output. Snapshot changes need a behavioral explanation, not automatic acceptance of newly generated values.
+The shader project has no Timberborn assembly dependency. Disabled cases report skipped with an opt-in reason; enabled cases must execute Unity and assert the capture. Check compile, buffer, dispatch, and readback results, and retain fixture/capture output. The runner checks `ComputeShader.IsSupported` for both required kernels before reporting compilation success. Unity can otherwise exit successfully with an invalid kernel and unchanged output. A deliberately invalid shader must fail before writing a capture; a valid shader must still dispatch and produce the expected deltas. Snapshot changes need a behavioral explanation, not automatic acceptance of newly generated values.
 
 Fixture execution serializes the current Core simulation parameters instead of maintaining separate runner tuning. A fixture may supply a complete `parameters` override. Older files without that object receive Core defaults when loaded and serialized; CLI fixture exports include the parameters required by the direct Unity runner.
 

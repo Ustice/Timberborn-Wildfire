@@ -60,7 +60,12 @@ namespace Wildfire.UnityBatchmode
                 throw new InvalidOperationException("Unity imported FireSim.compute but did not load a ComputeShader asset.");
             }
 
-            shader.FindKernel("SimulateFullGrid");
+            foreach (string kernelName in new[] { "ApplyExternalChanges", "SimulateFullGrid" })
+            {
+                int kernel = shader.FindKernel(kernelName);
+                if (!shader.IsSupported(kernel))
+                    throw new InvalidOperationException("Compute kernel is not executable on this device: " + kernelName);
+            }
             LogPhase("compile", "ok", "asset=" + GeneratedShaderAssetPath);
             return shader;
         }
