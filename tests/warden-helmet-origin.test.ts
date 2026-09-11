@@ -80,7 +80,7 @@ function authoredPoints(): Point[] {
   return result;
 }
 
-test("native attachment pose restores every exported helmet vertex to its authored local origin", () => {
+test("native attachment keeps the authored origin at the measured adult head scale", () => {
   const authored = authoredPoints();
   const model = inflateSync(read("src/Wildfire.Timberborn/Data/Equipment/FireResponse/WardenHelmet.IronTeeth.timbermesh"));
   const nodes = fields(model, 3);
@@ -97,13 +97,19 @@ test("native attachment pose restores every exported helmet vertex to its author
   const attachment = blueprint.TemplateAttachmentsSpec["Attachments#append"][0];
   expect(attachment.Parent).toBe("#Head");
   expect(attachment.Rotation).toEqual({ X: 0, Y: 0, Z: 0 });
-  expect(attachment.Scale).toEqual({ X: 1, Y: 1, Z: 1 });
+  // Native headwear is 0.224–0.260 units wide. The live-verified fire helmet
+  // retains a wider 0.300-unit brim, instead of the original 0.600-unit brim.
+  const fitScale = 0.5;
+  expect(attachment.Scale).toEqual({ X: fitScale, Y: fitScale, Z: fitScale });
   const pose: Point = [attachment.Position.X, attachment.Position.Y, attachment.Position.Z];
   expect(vertices.length / 12).toBeGreaterThan(4000);
   let maximumError = 0;
   for (let offset = 0; offset < vertices.length; offset += 12) {
-    const point: Point = [vertices.readFloatLE(offset) + pose[0], vertices.readFloatLE(offset + 4) + pose[1],
-      vertices.readFloatLE(offset + 8) + pose[2]];
+    // Undo the fit scale after applying the actual native scale-then-position
+    // transform. A stale, unscaled export-origin correction fails this check.
+    const point: Point = [vertices.readFloatLE(offset) + pose[0] / fitScale,
+      vertices.readFloatLE(offset + 4) + pose[1] / fitScale,
+      vertices.readFloatLE(offset + 8) + pose[2] / fitScale];
     let nearest = Infinity;
     for (const other of authored) nearest = Math.min(nearest,
       Math.max(Math.abs(point[0] - other[0]), Math.abs(point[1] - other[1]), Math.abs(point[2] - other[2])));

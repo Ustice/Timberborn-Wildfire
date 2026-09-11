@@ -1,6 +1,6 @@
 # Warden helmet authored-origin correction
 
-The helmet's attachment position now reverses the building-preview export translation: `(-0.5, -0.18444548547267914, -0.5)`. Rotation remains zero, scale remains one, and the native parent remains `#Head`. Mesh bytes, atlas assignments, native prefab ownership and visibility are unchanged. This corrects a proved asset-origin error; final native head fit and animated orientation still require the controller's live check.
+The original origin correction reverses the building-preview export translation: `(-0.5, -0.18444548547267914, -0.5)` at unit scale. The subsequent [native head-fit verification](warden-helmet-native-fit.md) established uniform half scale, so the shipping blueprint now multiplies that position by `0.5` as well. Rotation remains zero and the native parent remains `#Head`. Mesh bytes, atlas assignments, native prefab ownership and visibility remain unchanged. The evidence below records the original translation proof; the linked report supplies the later live-fit evidence.
 
 ## Geometry and native contract
 

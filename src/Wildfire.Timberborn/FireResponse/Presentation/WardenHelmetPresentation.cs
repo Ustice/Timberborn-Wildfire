@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace Wildfire.Timberborn.FireResponse.Presentation;
 
-/// <summary>One additive helmet. Pose is provisional pending native adult fit validation.</summary>
+/// <summary>One additive helmet, fitted to the native animated adult head.</summary>
 public sealed class WardenHelmetPresentation : BaseComponent, IAwakableComponent,
     IPostInitializableEntity, ILateUpdatableComponent, IDeletableEntity
 {
