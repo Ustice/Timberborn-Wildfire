@@ -161,6 +161,50 @@ public sealed class OwnedWorldAdvancementTests
         Assert.Equal(0, f.Session.Simulator.Simulations); Assert.False(f.Guard.IsIndeterminate);
     }
 
+    [Theory]
+    [InlineData(TimberbornInitialBodyShape.Tree, "Pine", "Log", TimberbornCapturedYieldRole.Cuttable)]
+    [InlineData(TimberbornInitialBodyShape.Crop, "Carrot", "Carrot", TimberbornCapturedYieldRole.Cuttable)]
+    [InlineData(TimberbornInitialBodyShape.Crop, "Canola", "CanolaSeeds", TimberbornCapturedYieldRole.Cuttable)]
+    [InlineData(TimberbornInitialBodyShape.Vegetation, "BlueberryBush", "Berries", TimberbornCapturedYieldRole.Gatherable)]
+    public void VerifiedInitialGrowthAdmitsBodyOnceAndMaturityKeepsSpentFuel(TimberbornInitialBodyShape shape,
+        string spec, string good, TimberbornCapturedYieldRole role)
+    {
+        using var f = new Fixture(); f.Native.Live.Add(C);
+        TimberbornInitialMaterialBody Plant(bool mature) => new(C, spec, shape, [new(new(0, 0, 0), 5)],
+            [new(role, role.ToString(), good, mature ? 2 : 0, good, 2, false, mature)], [], null);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Plant(false)], new Dictionary<Guid, float> { [C] = 0.1f });
+        Assert.NotNull(f.LifecycleStep());
+        var first = f.Save();
+        int initialFuel = TimberbornBurnableCatalog.Default.Lookup(spec).FuelValue;
+        Assert.Equal(initialFuel, PackedCell.Fuel(first.OwnedMaterial!.CaptureSimulation().Cells[5]));
+        Assert.NotEqual(0u, first.OwnedMaterial.CaptureSimulation().TargetIds[5]);
+        var profile = first.OwnedMaterial.History!.Owners.Single(owner => owner.EntityId == C).Profile!;
+        Assert.True(profile.Capacity > 0);
+        Assert.Equal(0, f.Current.RetainedBodies.Single(body => body.EntityId == C).Yields[0].ActualAmount);
+        f.AssertCompleteRestore(first);
+        int spent = Math.Min(1, initialFuel);
+        f.Session.Simulator.RegisterChange(new(5, SetFuel: (byte)spent)); Assert.NotNull(f.LifecycleStep());
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Plant(true)], new Dictionary<Guid, float> { [C] = 1f });
+        Assert.NotNull(f.LifecycleStep());
+        var mature = f.Save();
+        Assert.Equal(spent, PackedCell.Fuel(mature.OwnedMaterial!.CaptureSimulation().Cells[5]));
+        Assert.True(profile.Matches(mature.OwnedMaterial.History!.Owners.Single(owner => owner.EntityId == C).Profile!));
+        f.AssertCompleteRestore(mature);
+    }
+
+    [Fact]
+    public void ChangedInitialGrowthDuringPreflightCannotPublishAPlantOrAdvanceGpu()
+    {
+        using var f = new Fixture(); f.Native.Live.Add(C);
+        TimberbornOwnedRestoreObservation Growing(float progress) => ObserveBodies(
+            [Tree(A, 3), Tree(B, 4), Tree(C, 5, enabled: false)], new Dictionary<Guid, float> { [C] = progress });
+        f.Current = Growing(0.1f); f.AfterCapture = () => f.Current = Growing(0.2f);
+        var registry = f.Session.Registry;
+        Assert.Throws<ArgumentException>(() => f.LifecycleStep());
+        Assert.Same(registry, f.Session.Registry); Assert.Equal(2, f.Session.Damage.States.Count);
+        Assert.Equal(0u, f.Session.Simulator.CaptureSnapshot().Tick); Assert.False(f.Guard.IsIndeterminate);
+    }
+
     [Fact]
     public void DemolitionRecoveryGetsOnlyPhysicalStockMaterialAndRetiresWithoutLosingOriginalHistory()
     {
@@ -206,13 +250,14 @@ public sealed class OwnedWorldAdvancementTests
     private static TimberbornInitialMaterialBody Building(Guid id, int cell) => new(id, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile,
         [new(new(0, 0, 0), cell)], [], [], [new("Log", 3)]);
 
-    private static TimberbornOwnedRestoreObservation ObserveBodies(TimberbornInitialMaterialBody[] bodies)
+    private static TimberbornOwnedRestoreObservation ObserveBodies(TimberbornInitialMaterialBody[] bodies, IReadOnlyDictionary<Guid, float>? growth = null)
     {
         var world = new TimberbornInitialWorldCapture(Grid, bodies, [], [],
             TimberbornInitialEnvironmentCapture.ForOwnedDomain(new(Grid, new(3, 1, 1)), [0, 1, 2],
                 [new(3, 0, 0, false, false), new(4, 0, 0, false, false), new(5, 0, 0, false, false)], []),
             new(bodies.Select(body => new TimberbornBodyInventoryDeclarations(body.EntityId, body.Inventories.Select(inventory => inventory.Declaration)))));
-        return new(world, bodies, bodies.Select(body => new TimberbornRetainedBodyObservation(body.EntityId, null, false, true, body.Inventories.Select(inventory => inventory.Declaration))));
+        return new(world, bodies, bodies.Select(body => new TimberbornRetainedBodyObservation(body.EntityId, null, false, true, body.Inventories.Select(inventory => inventory.Declaration),
+            growth is not null && growth.TryGetValue(body.EntityId, out var progress) ? progress : null)));
     }
 
     private sealed class Fixture : IDisposable
@@ -233,7 +278,11 @@ public sealed class OwnedWorldAdvancementTests
         internal TimberbornOwnedStepDelivery? Step() => Session.AdvanceRetainedWorld((_, _) =>
         { var observed = Current; AfterCapture?.Invoke(); return observed; });
         internal TimberbornOwnedStepDelivery? LifecycleStep() => Session.AdvanceNativeWorld((_, ids) =>
-            new(Current, ids.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, Native.ObservePresence(id)))));
+            {
+                var observed = new TimberbornOwnedLifecycleObservation(Current,
+                    ids.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, Native.ObservePresence(id))));
+                AfterCapture?.Invoke(); return observed;
+            });
         internal void AssertCompleteRestore(TimberbornWildfirePersistenceSnapshot saved)
         {
             using var restored = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareCompleteRestore(saved,

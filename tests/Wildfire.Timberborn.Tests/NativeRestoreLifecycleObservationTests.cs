@@ -48,6 +48,28 @@ public sealed class NativeRestoreLifecycleObservationTests
     }
 
     [Fact]
+    public void InitialGrowthReadsTheActualNativeTimerAndRequiresExactBodyOwnership()
+    {
+        var f = new NativeAshGrowthFixture();
+        var entity = f.New("Timberborn.EntitySystem", "EntityComponent");
+        f.AttachCache(entity, f.Growable, f.Living, f.Dying);
+        var mod = f.Native.LoadMod();
+        var method = mod.GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!
+            .GetMethod("ReadInitialGrowth", BindingFlags.Static | BindingFlags.NonPublic)!;
+        object Shape(string name) => Enum.Parse(mod.GetType("Wildfire.Timberborn.Mapping.TimberbornInitialBodyShape")!, name);
+        Assert.Null(method.Invoke(null, [entity, Shape("Structure")]));
+        foreach (float progress in new[] { 0f, 0.5f, 1f })
+        {
+            f.Call(f.Trigger, "FastForwardProgress", progress);
+            Assert.Equal(progress, (float)method.Invoke(null, [entity, Shape("Tree")])!);
+        }
+        var other = f.New("Timberborn.EntitySystem", "EntityComponent");
+        f.AttachCache(other, f.Growable, f.Living, f.Dying);
+        Assert.IsType<InvalidOperationException>(Assert.Throws<TargetInvocationException>(() =>
+            method.Invoke(null, [entity, Shape("Tree")])).InnerException);
+    }
+
+    [Fact]
     public void InstalledNaturalShapeTemplatesCarryTheSpecThatSuppliesNativeLifecycle()
     {
         using var native = new NativeManagedTestContext();

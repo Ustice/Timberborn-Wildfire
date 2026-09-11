@@ -4,10 +4,13 @@ namespace Wildfire.Timberborn.Mapping;
 internal sealed class TimberbornRetainedBodyObservation
 {
     internal TimberbornRetainedBodyObservation(Guid entityId, TimberbornInitialCaptureExclusion? exclusion,
-        bool? isDead, bool supportsRetainedTreeMaterial, IEnumerable<TimberbornInventoryDeclaration> inventories)
+        bool? isDead, bool supportsRetainedTreeMaterial, IEnumerable<TimberbornInventoryDeclaration> inventories, float? initialGrowthProgress = null)
     {
         if (entityId == Guid.Empty || exclusion is { } reason && !Enum.IsDefined(typeof(TimberbornInitialCaptureExclusion), reason))
             throw new ArgumentException("Retained observation requires an exact native identity and known state.");
+        if (initialGrowthProgress is { } progress && (float.IsNaN(progress) || float.IsInfinity(progress) || progress < 0 || progress > 1))
+            throw new ArgumentException("Native initial growth must be a finite fraction.");
+        InitialGrowthProgress = initialGrowthProgress;
         var roles = inventories.OrderBy(role => role.Role).ToArray();
         if (roles.Select(role => role.Role).Distinct().Count() != roles.Length ||
             roles.Select(role => role.ComponentName).Distinct(StringComparer.Ordinal).Count() != roles.Length)
@@ -21,10 +24,11 @@ internal sealed class TimberbornRetainedBodyObservation
     internal Guid EntityId { get; }
     internal TimberbornInitialCaptureExclusion? Exclusion { get; }
     internal bool? IsDead { get; }
+    internal float? InitialGrowthProgress { get; }
     internal bool SupportsRetainedTreeMaterial { get; }
     internal IReadOnlyList<TimberbornInventoryDeclaration> Inventories { get; }
     internal bool SameReadings(TimberbornRetainedBodyObservation other) => EntityId == other.EntityId &&
-        Exclusion == other.Exclusion && IsDead == other.IsDead &&
+        Exclusion == other.Exclusion && IsDead == other.IsDead && InitialGrowthProgress == other.InitialGrowthProgress &&
         SupportsRetainedTreeMaterial == other.SupportsRetainedTreeMaterial && Inventories.SequenceEqual(other.Inventories);
 }
 
@@ -111,10 +115,25 @@ internal sealed class TimberbornOwnedRestoreObservation
             .Select(body => body.EntityId).ToArray());
     }
 
+    private static bool HasInitialGrowthEvidence(TimberbornInitialMaterialBody body, TimberbornRetainedBodyObservation state)
+    {
+        if (state.IsDead != false || state.InitialGrowthProgress is not (>= 0 and < 1) || !body.BodyProfile.Known ||
+            body.Shape is not (TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation) ||
+            body.Yields.Any(yield => yield.Role == TimberbornCapturedYieldRole.Unclassified)) return false;
+        if (body.Shape == TimberbornInitialBodyShape.Tree && !state.SupportsRetainedTreeMaterial) return false;
+        var cuttable = body.Yields.Where(yield => yield.Role == TimberbornCapturedYieldRole.Cuttable).ToArray();
+        var primary = body.Shape == TimberbornInitialBodyShape.Tree || cuttable.Length != 0 ? cuttable :
+            body.Yields.Where(yield => yield.Role == TimberbornCapturedYieldRole.Gatherable).ToArray();
+        // Growable tracks initial body growth, unlike seasonal GatherableYieldGrower. Initial
+        // capacity uses its declared primary yield once; neither cycle refills a known GPU slot.
+        return primary.Length == 1 && !primary[0].YieldEnabled && primary[0].DeclaredAmount > 0;
+    }
+
     private static bool IsFreshEligible(TimberbornInitialMaterialBody body, TimberbornRetainedBodyObservation state)
     {
         if (body.Shape == TimberbornInitialBodyShape.Tree && !body.BodyProfile.Known) return true;
         if (body.Family == NativeBurnTargetFamily.Passive) return state.IsDead != true;
+        if (HasInitialGrowthEvidence(body, state)) return true;
         if (body.Shape != TimberbornInitialBodyShape.Tree)
             return state.IsDead != true && body.Yields.All(yield => yield.YieldEnabled);
         if (state.IsDead != false || !state.SupportsRetainedTreeMaterial) return false;

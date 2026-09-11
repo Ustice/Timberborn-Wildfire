@@ -1,4 +1,5 @@
 using Timberborn.EntitySystem;
+using Timberborn.Growing;
 using Timberborn.NaturalResourcesLifecycle;
 using Wildfire.Core;
 
@@ -32,9 +33,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var dead = ReadDeathState(entity, body.Shape);
             var inventories = TimberbornNativeInventoryRoles.Capture(entity);
             return new TimberbornRetainedBodyObservation(body.EntityId, Exclusion(entity, block), dead,
-                TimberbornRetainedTreeMaterialEvidence.Observe(entity, body), inventories.Select(inventory => inventory.Declaration));
+                TimberbornRetainedTreeMaterialEvidence.Observe(entity, body), inventories.Select(inventory => inventory.Declaration), ReadInitialGrowth(entity, body.Shape));
         }).ToArray();
         return new(world, retained, states);
+    }
+
+    private static float? ReadInitialGrowth(EntityComponent entity, TimberbornInitialBodyShape shape)
+    {
+        if (shape is not (TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation) ||
+            !entity.TryGetComponent<Growable>(out var growable)) return null;
+        if (!ReferenceEquals(growable.GetComponent<EntityComponent>(), entity))
+            throw new InvalidOperationException("Native initial growth belongs to another body.");
+        return growable.GrowthProgress;
     }
 
     private static bool? ReadDeathState(EntityComponent entity, TimberbornInitialBodyShape shape)
