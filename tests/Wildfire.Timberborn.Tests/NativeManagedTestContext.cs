@@ -17,7 +17,8 @@ internal sealed class NativeManagedTestContext : AssemblyLoadContext, IDisposabl
     public Assembly LoadNative(string name) => LoadFromAssemblyPath(Path.Combine(ManagedPath, name + ".dll"));
     protected override Assembly? Load(AssemblyName name)
     {
-        if (name.Name is null || !(name.Name.StartsWith("Timberborn.") || name.Name.StartsWith("UnityEngine.") || name.Name.StartsWith("Bindito."))) return null;
+        if (name.Name is null || !(name.Name.StartsWith("Timberborn.") || name.Name.StartsWith("UnityEngine.") ||
+            name.Name.StartsWith("Unity.RenderPipelines.") || name.Name.StartsWith("Bindito."))) return null;
         string path = Path.Combine(ManagedPath, name.Name + ".dll");
         return File.Exists(path) ? LoadFromAssemblyPath(path) : null;
     }
