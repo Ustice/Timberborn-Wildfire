@@ -50,6 +50,38 @@ public sealed class InitialEnvironmentCaptureTests
     }
 
     [Fact]
+    public void FinalEnvironmentReadKeepsEachCheckpointIndependentAndRejectsRemovedColumns()
+    {
+        var fixture = new NativeEnvironmentFixture();
+        var first = fixture.Capture();
+        fixture.SetWaterDepth(13, 2);
+        var second = fixture.Capture();
+        fixture.RequireUnchanged(second);
+        Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(first));
+        fixture.SetWaterDepth(13, 1.5f);
+        fixture.RequireUnchanged(first);
+        Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(second));
+        fixture.SetWaterColumnCount(1);
+        Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(first));
+        fixture.SetWaterColumnCount(2);
+        fixture.RequireUnchanged(first);
+    }
+
+    [Fact]
+    public void CanonicalWaterValidationKeepsColumnsSeparateAfterSorting()
+    {
+        var grid = new FireGrid(2, 2, 6);
+        TimberbornWaterColumnSample[] columns = [new(1, 1, 4, 255, 1, 0, 0), new(0, 0, 1, 5, 2, 0, 0),
+            new(1, 1, 0, 4, 1, 0, 0), new(1, 0, 0, 255, 3, 0, 0)];
+        var capture = new TimberbornInitialEnvironmentCapture(grid, [], [], columns);
+        Assert.Equal(new[] { columns[1], columns[3], columns[2], columns[0] }, capture.WaterColumns);
+        Assert.Throws<ArgumentException>(() => new TimberbornInitialEnvironmentCapture(grid, [], [],
+            columns.Append(new(1, 1, 3, 5, 0, 0, 0))));
+        Assert.Throws<ArgumentException>(() => new TimberbornInitialEnvironmentCapture(grid, [0],
+            [new(4, 1, 0, true, false), new(4, 1, 0, true, false)], []));
+    }
+
+    [Fact]
     public void UnsettledNativeTickAndInvalidQuantitiesRejectCapture()
     {
         var fixture = new NativeEnvironmentFixture { TickFinished = false };
@@ -155,6 +187,9 @@ internal sealed class NativeEnvironmentFixture
     internal void RequireUnchanged(TimberbornInitialEnvironmentCapture capture) => _providerType.GetMethod("RequireUnchanged")!.Invoke(_provider, [_captures[capture]]);
     private static IEnumerable<object> Values(object target, string name) => Get<System.Collections.IEnumerable>(target, name).Cast<object>();
     private static T Get<T>(object target, string name) => (T)target.GetType().GetProperty(name)!.GetValue(target)!;
+    internal void SetWaterColumnCount(byte count) =>
+        ((byte[])_water.GetType().GetField("_threadSafeColumnCounts", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_water)!)[4] = count;
+
     internal void SetWaterDepth(int index, float depth)
     {
         var array = (Array)_water.GetType().GetField("_threadSafeWaterColumns", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_water)!;
