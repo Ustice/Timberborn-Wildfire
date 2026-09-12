@@ -322,7 +322,7 @@ public sealed partial class TimberbornFireRuntime :
     {
         try
         {
-            _taintedAshSoilPoisoningService.Apply(tick, _ashFieldService.Entries);
+            if (_nativeAshSoil is null) _taintedAshSoilPoisoningService.Apply(tick, _ashFieldService.Entries);
         }
         catch (Exception exception)
         {
@@ -1025,8 +1025,7 @@ public sealed partial class TimberbornFireRuntime :
             _selectedCropTargetProvider.LastDiagnostics;
         SyncAshReadModelFromSimulator(fireSystem.LastTick ?? 0);
         TimberbornAshFieldSummary ashFieldSummary = _ashFieldService.LastSummary;
-        TimberbornTaintedAshSoilPoisoningSummary taintedAshSummary =
-            _taintedAshSoilPoisoningService.LastSummary;
+        TimberbornTaintedAshSoilPoisoningSummary taintedAshSummary = AshSoilSummary;
         TimberbornAshWaterWashoutSummary ashWaterWashoutSummary =
             _ashWaterWashoutSummary;
         TimberbornFertileAshCollectionSummary fertileAshCollectionSummary =

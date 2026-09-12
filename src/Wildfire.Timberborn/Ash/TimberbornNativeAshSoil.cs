@@ -34,17 +34,34 @@ public sealed class TimberbornNativeAshSoil : IPostLoadableSingleton, IUnloadabl
     public void PostLoad()
     {
         if (_contract is not null) throw new InvalidOperationException("Ash soil source cannot be installed twice.");
-        var contract = new TimberbornNativeSoilContract(_soil, _ticks, _indices, _columns);
-        var sources = new TimberbornAshSoilSourceMap(_indices, _columns, contract.Tasks.Maximum);
-        contract.Replace(contract.Original, _tick);
+        TimberbornNativeSoilContract contract;
+        TimberbornAshSoilSourceMap sources;
+        try
+        {
+            contract = new(_soil, _ticks, _indices, _columns);
+            sources = new(_indices, _columns, contract.Tasks.Maximum);
+            contract.Replace(contract.Original, _tick);
+        }
+        catch (NotSupportedException exception)
+        {
+            Debug.LogWarning("Wildfire native ash soil source unavailable: " + exception.Message);
+            return;
+        }
         _contract = contract; _sources = sources;
+        _runtime.RegisterNativeAshSoil(this);
     }
 
     public void Unload()
     {
         if (_contract is { } contract && contract.Contains(_tick)) contract.Replace(_tick, contract.Original);
+        _runtime.UnregisterNativeAshSoil(this);
         _contract = null; _sources = null; SourceSchedules = 0; LastSourceCount = 0;
     }
+
+    // Scheduling is not a claim that native level equalization or plant publication has already run.
+    internal TimberbornTaintedAshSoilPoisoningSummary Summary => LastSourceCount == 0
+        ? TimberbornTaintedAshSoilPoisoningSummary.Empty
+        : new(LastSourceCount, 0, TimberbornTaintedAshSoilPoisoningOutcome.SourceScheduled);
 
     internal string Describe(Vector3Int coordinates)
     {
@@ -104,10 +121,8 @@ public sealed class TimberbornNativeAshSoil : IPostLoadableSingleton, IUnloadabl
     }
 }
 
-#if WILDFIRE_DEVELOPMENT_QA
 [Context("Game")]
 public sealed class TimberbornNativeAshSoilConfigurator : Configurator
 {
     protected override void Configure() => Bind<TimberbornNativeAshSoil>().AsSingleton();
 }
-#endif

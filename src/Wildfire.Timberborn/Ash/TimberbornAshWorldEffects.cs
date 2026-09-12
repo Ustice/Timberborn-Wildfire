@@ -70,6 +70,7 @@ public enum TimberbornTaintedAshSoilPoisoningOutcome
     NoCandidates,
     Applied,
     Unavailable,
+    SourceScheduled,
 }
 
 public readonly record struct TimberbornTaintedAshSoilPoisoningSummary(

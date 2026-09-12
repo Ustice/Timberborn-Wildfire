@@ -43,7 +43,7 @@ internal sealed class TimberbornNativeSoilContract
         var entries = (ImmutableArray<IParallelTickableSingleton>)_entries.GetValue(_scheduler)!;
         if (entries.IsDefault || entries.Count(value => ReferenceEquals(value, before)) != 1 ||
             entries.Any(value => ReferenceEquals(value, after)))
-            throw new InvalidOperationException("Native soil scheduling must contain exactly one original entry.");
+            throw new NotSupportedException("Native soil scheduling must contain exactly one original entry.");
         _entries.SetValue(_scheduler, entries.SetItem(entries.IndexOf(before), after));
     }
 
@@ -55,7 +55,9 @@ internal sealed class TimberbornNativeSoilContract
         var directory = Path.GetDirectoryName(typeof(ISoilContaminationService).Assembly.Location)!;
         foreach (var pair in Fingerprints)
         {
-            using var stream = File.OpenRead(Path.Combine(directory, pair.Key + ".dll"));
+            var path = Path.Combine(directory, pair.Key + ".dll");
+            if (!File.Exists(path)) throw new NotSupportedException("A required native ash soil assembly is unavailable.");
+            using var stream = File.OpenRead(path);
             using var sha = SHA256.Create();
             if (BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant() != pair.Value)
                 throw new NotSupportedException("Native ash soil source requires its verified Timberborn assembly versions.");

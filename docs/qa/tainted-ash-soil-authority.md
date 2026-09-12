@@ -1,5 +1,7 @@
 # Tainted ash soil authority and unavailable capability
 
+This records the rejected rendering-only hook and the unavailable implementation that replaced it. A subsequent [native soil source](native-ash-soil-source.md) now enters the actual native task sequence, with live contamination, plant effects, reload and recovery proof. The failed hook below remains a counterexample; its capability status does not describe the current source adapter.
+
 Source `e63faad` removes the rendering-only native hook and reports the soil effect as unavailable. Full validation on base `683a506`: **228 Core / 1,515 native tests passed, zero skipped**. No Unity/game launch, deployment or lasting soil-source implementation is included.
 
 ## Reproduced defect and proof limit
