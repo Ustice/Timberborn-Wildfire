@@ -1,0 +1,19 @@
+# Native water contamination prototype
+
+The development-only `qa-native-water-taint INDEX` probe converts 0.02 units of existing clean native water volume into contaminated volume. It consumes no ash and is not bound to automatic washout. `qa-native-water-cell INDEX` reads the authoritative column. Commands run through the inbox after a normal game launch, without Timberborn launch arguments.
+
+Two executed native-task counterexamples show that pairing a clean-water removal with a contaminated-water addition can create net water when the removal clips, in either order. A zero-volume contaminated-water addition changes nothing. The prototype therefore edits only the native authoritative column's contamination field, preserving depth, overflow, floor, ceiling and old depth. A generic adapter closes over the native WaterColumn struct and uses public TickOnlyArray.GetSpan, retaining the native access gate. It does not write a cached map or bypass the array's private storage. The world binding verifies three native assembly fingerprints, exact services and arrays, the settled main thread, underwater column selection, available clean volume, unchanged preparation state, single-use mutation and native readback. Native ThreadSafeWaterMap.Tick publishes the changed authority through its own cache path. Mutation and publication use the shared resource guard.
+
+All 2,066 native tests and 70 script tests pass. The focused cases cover physical and pressurized columns, preservation of every other native column field, changed columns, a closed native edit window, dry/saturated/insufficient volume and replay refusal. All 45 deployed files matched.
+
+## Live mutation, native save and fluid flow
+
+`QA-Native-WaterTaintFixture` copies `QA-Owned-StorageFinishedReloaded` and removes only the isolated owned-session enrollment. It changes no native terrain, water, entity, inventory or legacy fire state. Fixture hashes and exact world comparison are in `native-water-taint-fixture.json`.
+
+At (32,13,2), native depth was 0.2745376, overflow zero and contamination zero. The probe produced contamination 0.0728497654, with the native cache agreeing immediately. `QA-Native-WaterBefore` versus `QA-Native-WaterAfter` differed in exactly one water column and only its contamination field. Every other water-column value, all column outflows and every native entity remained identical; the only other changed singleton was native DateSaltService. The native serialized contamination is 0.07284977, reflecting the game's normal float formatting.
+
+Normal UI reload into `QA-Native-WaterReloaded` preserved the complete serialized WaterMapNew singleton, every inventory and the WildfireRuntime snapshot exactly. Native readback reported the retained contamination; no mutation was replayed.
+
+Two seconds at normal native game speed spread contamination into the previously clean western water region (x below 45): zero contaminated columns before the probe, one immediately afterward, and 22 in `QA-Native-WaterFlowed`. Contaminated physical volume in that region changed from 0 to 0.020000001 and then 0.019977308 during ordinary fluid simulation. The directly targeted column diluted to 0.000426604674. The world already contains separate badwater farther east, so whole-map contamination counts are not evidence of this dose. The local and western-region comparisons retain that distinction.
+
+Evidence is under `qa-evidence/owned-native-staging-2026-09-11/native-water-*`. This proves native column mutation, cache publication, native persistence and normal fluid participation for the fixture. Production ash coupling still needs a confirmed GPU ash-removal receipt, a declared dose policy, save-safe pairing and master-off behavior. The existing automatic taint adapter remains unavailable and retains contaminated ash. Native soil effects and visual quality are separate checks.

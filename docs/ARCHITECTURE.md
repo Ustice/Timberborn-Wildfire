@@ -168,3 +168,5 @@ Legacy reconstruction now captures surviving non-construction stock after burn c
 Portable tests exercise the actual shared queue, encoder, and coordinator, plus fake-backend integration. Native tests exercise adapter contracts against installed assemblies. Enabled shader tests execute HLSL; disabled cases report skipped. Native API effects and rendered quality still need targeted game validation. See [TEST_PLAN.md](TEST_PLAN.md).
 
 Keep this map synchronized with ownership changes. The [previous architecture record](history/2026-09-04/ARCHITECTURE.md) preserves superseded plans and execution descriptions.
+
+A [native water contamination prototype](qa/native-water-taint-prototype.md) now verifies volume-preserving authoritative column mutation, native map publication, save/reload and ordinary fluid spread. It remains separate from automatic ash washout until confirmed ash-removal and native-water effects are paired safely.
