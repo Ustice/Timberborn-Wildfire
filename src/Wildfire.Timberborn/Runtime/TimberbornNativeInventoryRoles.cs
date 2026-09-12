@@ -24,57 +24,74 @@ internal static class TimberbornNativeInventoryRoles
     internal static IReadOnlyList<TimberbornDeclaredInventory> Capture(EntityComponent entity)
     {
         if (entity is null || !entity) throw new InvalidOperationException("Native inventory discovery requires a live entity reference.");
-        var inventories = entity.GetComponentsAllocating<Inventory>().ToArray();
+        var inventories = entity.GetComponentsAllocating<Inventory>();
         var claims = new List<Claim>();
-        Add(entity.GetComponentsAllocating<Stockpile>(), TimberbornNativeInventoryRole.Stockpile, role => role.Inventory);
-        Add(entity.GetComponentsAllocating<SimpleOutputInventory>(), TimberbornNativeInventoryRole.SimpleOutput, role => role.Inventory);
-        Add(entity.GetComponentsAllocating<GoodStack>(), TimberbornNativeInventoryRole.GoodStack, role => role.Inventory);
-        Add(entity.GetComponentsAllocating<Manufactory>(), TimberbornNativeInventoryRole.Manufactory, role => role.Inventory);
-        Add(entity.GetComponentsAllocating<RecoveredGoodStack>(), TimberbornNativeInventoryRole.RecoveredGoodStack, role => role.Inventory);
-        Add(entity.GetComponentsAllocating<WardenStation>(), TimberbornNativeInventoryRole.WardenStation, role => role.Inventory);
-        Add(entity.GetComponentsAllocating<FertileAshOutput>(), TimberbornNativeInventoryRole.FertileAshOutput, role => role.Inventory);
-        Add(entity.GetComponentsAllocating<ConstructionSite>(), TimberbornNativeInventoryRole.ConstructionSite, role => role.Inventory);
+        Add<Stockpile>(TimberbornNativeInventoryRole.Stockpile, role => role.Inventory);
+        Add<SimpleOutputInventory>(TimberbornNativeInventoryRole.SimpleOutput, role => role.Inventory);
+        Add<GoodStack>(TimberbornNativeInventoryRole.GoodStack, role => role.Inventory);
+        Add<Manufactory>(TimberbornNativeInventoryRole.Manufactory, role => role.Inventory);
+        Add<RecoveredGoodStack>(TimberbornNativeInventoryRole.RecoveredGoodStack, role => role.Inventory);
+        Add<WardenStation>(TimberbornNativeInventoryRole.WardenStation, role => role.Inventory);
+        Add<FertileAshOutput>(TimberbornNativeInventoryRole.FertileAshOutput, role => role.Inventory);
+        Add<ConstructionSite>(TimberbornNativeInventoryRole.ConstructionSite, role => role.Inventory);
         var result = ValidateClaims(inventories, claims);
         foreach (var inventory in inventories)
             if (!inventory || !ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity))
                 throw new InvalidOperationException("Native inventory does not belong to the exact live body.");
         return result;
 
-        void Add<T>(IEnumerable<T> components, TimberbornNativeInventoryRole role, Func<T, Inventory> inventory) where T : BaseComponent
+        void Add<T>(TimberbornNativeInventoryRole role, Func<T, Inventory> inventory) where T : BaseComponent
         {
-            foreach (var component in components)
-            {
-                if (component is null || !component || !ReferenceEquals(component.GetComponent<EntityComponent>(), entity))
-                    throw new InvalidOperationException("Native inventory role does not belong to the exact live body.");
-                claims.Add(new(role, inventory(component)));
-            }
+            // Native cached lookup rejects multiple components of the same role. Missing
+            // roles allocate nothing; quantities and enabled state are still read separately.
+            var component = entity.GetComponent<T>();
+            if (component is null) return;
+            if (!component || !ReferenceEquals(component.GetComponent<EntityComponent>(), entity))
+                throw new InvalidOperationException("Native inventory role does not belong to the exact live body.");
+            claims.Add(new(role, inventory(component)));
         }
+
     }
 
     // Validate the entire declared topology before a consumer is allowed to sum any physical material.
     internal static IReadOnlyList<TimberbornDeclaredInventory> ValidateClaims(IReadOnlyList<Inventory> inventories, IReadOnlyList<Claim> claims)
     {
-        var owned = inventories.ToArray(); var declared = claims.ToArray();
-        for (int i = 0; i < owned.Length; ++i)
-            if (owned[i] is null || owned.Take(i).Any(value => ReferenceEquals(value, owned[i])))
-                throw new InvalidOperationException("Native body contains a missing or repeated inventory reference.");
-        var roles = new HashSet<TimberbornNativeInventoryRole>();
-        var references = new List<Inventory>();
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        var result = new List<TimberbornDeclaredInventory>();
-        foreach (var claim in declared)
+        for (int index = 0; index < inventories.Count; index++)
         {
-            if (claim is null || !roles.Add(claim.Role)) throw new InvalidOperationException("Native body has an ambiguous inventory role.");
-            var inventory = claim.Inventory;
-            if (inventory is null || !owned.Any(value => ReferenceEquals(value, inventory)))
-                throw new InvalidOperationException("Native role lacks an inventory in its body's declared components.");
-            if (references.Any(value => ReferenceEquals(value, inventory)))
-                throw new InvalidOperationException("Native inventory is aliased by multiple roles.");
-            var identity = new TimberbornInventoryDeclaration(claim.Role, inventory.ComponentName);
-            if (!names.Add(identity.ComponentName)) throw new InvalidOperationException("Native body has duplicate inventory component names.");
-            references.Add(inventory); result.Add(new(identity, inventory));
+            if (inventories[index] is null) throw new InvalidOperationException("Native body contains a missing or repeated inventory reference.");
+            for (int previous = 0; previous < index; previous++)
+                if (ReferenceEquals(inventories[index], inventories[previous]))
+                    throw new InvalidOperationException("Native body contains a missing or repeated inventory reference.");
         }
-        if (references.Count != owned.Length) throw new InvalidOperationException("Native body has an inventory with no supported owning role.");
-        return Array.AsReadOnly(result.OrderBy(binding => binding.Declaration.Role).ToArray());
+        if (claims.Count == 0 && inventories.Count == 0) return Array.Empty<TimberbornDeclaredInventory>();
+        var result = new TimberbornDeclaredInventory[claims.Count];
+        for (int index = 0; index < claims.Count; index++)
+        {
+            var claim = claims[index];
+            if (claim is null) throw new InvalidOperationException("Native body has an ambiguous inventory role.");
+            var inventory = claim.Inventory;
+            bool owned = false;
+            for (int owner = 0; owner < inventories.Count; owner++)
+                if (ReferenceEquals(inventories[owner], inventory)) { owned = true; break; }
+            if (inventory is null || !owned)
+                throw new InvalidOperationException("Native role lacks an inventory in its body's declared components.");
+            var identity = new TimberbornInventoryDeclaration(claim.Role, inventory.ComponentName);
+            // Native bodies have only a few roles. Compare those exact bindings directly,
+            // avoiding multiple temporary sets and lists for the common one-inventory body.
+            for (int previous = 0; previous < index; previous++)
+            {
+                var earlier = result[previous];
+                if (earlier.Declaration.Role == claim.Role)
+                    throw new InvalidOperationException("Native body has an ambiguous inventory role.");
+                if (ReferenceEquals(earlier.Inventory, inventory))
+                    throw new InvalidOperationException("Native inventory is aliased by multiple roles.");
+                if (earlier.Declaration.ComponentName == identity.ComponentName)
+                    throw new InvalidOperationException("Native body has duplicate inventory component names.");
+            }
+            result[index] = new(identity, inventory);
+        }
+        if (result.Length != inventories.Count) throw new InvalidOperationException("Native body has an inventory with no supported owning role.");
+        Array.Sort(result, (a, b) => a.Declaration.Role.CompareTo(b.Declaration.Role));
+        return Array.AsReadOnly(result);
     }
 }

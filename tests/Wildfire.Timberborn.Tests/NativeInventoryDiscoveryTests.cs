@@ -7,6 +7,34 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeInventoryDiscoveryTests
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void NativeCachedRoleLookupRejectsMultiplicityInsteadOfChoosingTheFirst(int count)
+    {
+        using var native = new NativeManagedTestContext();
+        var assembly = native.LoadNative("Timberborn.BaseComponentSystem");
+        var roleType = native.LoadNative("Timberborn.GoodStackSystem").GetType("Timberborn.GoodStackSystem.GoodStack")!;
+        var cache = RuntimeHelpers.GetUninitializedObject(assembly.GetType("Timberborn.BaseComponentSystem.ComponentCache")!);
+        var roles = Enumerable.Range(0, count).Select(_ => RuntimeHelpers.GetUninitializedObject(roleType)).ToList();
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+        cache.GetType().GetField("_components", flags)!.SetValue(cache, roles);
+        var indices = Activator.CreateInstance(assembly.GetType("Timberborn.BaseComponentSystem.TypeIndexMap")!)!;
+        var map = (IDictionary)indices.GetType().GetField("_typeIndex", flags)!.GetValue(indices)!;
+        map.Add(roleType, count switch { 0 => null, 1 => 0, _ => new List<int> { 0, 1 } });
+        cache.GetType().GetField("_typeIndexMap", flags)!.SetValue(cache, indices);
+        var lookup = cache.GetType().GetMethod("GetCachedComponent")!.MakeGenericMethod(roleType);
+        if (count == 2)
+        {
+            var failure = Assert.Throws<TargetInvocationException>(() => lookup.Invoke(cache, null));
+            // The native duplicate gate formats its error with a Unity object name, which
+            // this managed-only cache has no engine instance to supply. Prove that gate.
+            Assert.Contains("GetMoreThenOneErrorMessage", failure.GetBaseException().StackTrace);
+        }
+        else Assert.Same(count == 0 ? null : roles[0], lookup.Invoke(cache, null));
+    }
+
     [Fact]
     public void RetainedConstructionInventoryIsASeparateDeclaredRole()
     {
