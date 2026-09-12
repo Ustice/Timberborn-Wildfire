@@ -9,6 +9,9 @@ public sealed class OwnedStructureFireStatus : BaseComponent
     private StatusToggle? _danger;
     private StatusToggle? _damage;
 
+    internal bool Dangerous => _danger?.IsActive == true;
+    internal bool Damaged => _damage?.IsActive == true;
+
     internal string Describe() => $"fire_heat_status={_danger?.IsActive == true} fire_damage_status={_damage?.IsActive == true}";
 
     internal void Apply(bool damaged, bool dangerous)

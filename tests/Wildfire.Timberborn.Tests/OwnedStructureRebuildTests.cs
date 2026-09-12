@@ -11,11 +11,13 @@ public sealed partial class OwnedWorldAdvancementTests
         TimberbornInitialBodyShape.Structure, [new(new(0, 0, 0), 3), new(new(1, 0, 0), 4)], [], [],
         [new("Log", 20), new("Plank", 10)]);
 
-    [Fact]
-    public void PaidReplacementRetiresOriginalHistoryAndHasNoFuelBeforeNativeCompletion()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PaidReplacementRetiresOriginalHistoryAndHasNoFuelBeforeNativeCompletion(bool partial)
     {
         using var f = new Fixture([RebuildBody(A)]);
-        f.Session.Simulator.RegisterChange(new(3, SetFuel: 0)); f.LifecycleStep();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: partial ? (byte)4 : (byte)0)); f.LifecycleStep();
         var old = f.SaveCurrent(); var original = old.OwnedMaterial!.CaptureSimulation();
         var api = new RebuildApi
         {
@@ -27,7 +29,7 @@ public sealed partial class OwnedWorldAdvancementTests
                 return B;
             }
         };
-        Assert.Equal(B, f.Session.RebuildDestroyedStructure(3, api));
+        Assert.Equal(B, partial ? f.Session.RebuildDamagedStructure(A, api) : f.Session.RebuildDestroyedStructure(3, api));
         Assert.Equal(A, api.Request!.EntityId);
         Assert.Equal(RebuildBody(A).ConstructionResources, api.Request.Profile.ConstructionResources);
         Assert.Throws<InvalidOperationException>(() => f.SaveCurrent()); // Native retirement must be admitted before saving.
@@ -36,6 +38,7 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, Assert.Single(pending.OwnedMaterial.History!.Owners).Retention);
         Assert.All(pendingSim.TargetIds, target => Assert.Equal(0u, target));
         Assert.Equal(2, pendingSim.MaterialAuthority.Archives.Length);
+        Assert.Equal((uint)original.Cells[3], pendingSim.MaterialAuthority.Archives.Single(row => row.Identity.SlotId == 1).PackedCell);
         Assert.Equal((uint)original.Cells[4], pendingSim.MaterialAuthority.Archives.Single(row => row.Identity.SlotId == 2).PackedCell);
         f.AssertCompleteRestore(pending);
         // This observation represents ordinary native construction completion, not a repair-side fuel write.
@@ -47,6 +50,31 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, finished.OwnedMaterial.History!.Owners.Single(owner => owner.EntityId == A).Retention);
         Assert.Equal(0, Assert.Single(finished.Consequences.BurnDamageStates).DamageTaken);
         f.AssertCompleteRestore(finished);
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 5)]
+    public void PlayerRebuildRejectsHealthyOrHotBuildingsWithoutMutation(bool damaged, byte heat)
+    {
+        using var f = new Fixture([RebuildBody(A)]); var api = new RebuildApi();
+        if (damaged) f.Session.Simulator.RegisterChange(new(3, SetFuel: 4));
+        f.Session.Simulator.RegisterChange(new(4, SetHeat: heat)); f.LifecycleStep();
+        var before = TimberbornWildfirePersistenceCodec.Encode(f.SaveCurrent());
+        Assert.Throws<InvalidOperationException>(() => f.Session.RebuildDamagedStructure(A, api));
+        Assert.Null(api.Request); Assert.False(f.Guard.IsIndeterminate);
+        Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.SaveCurrent()));
+    }
+
+    [Fact]
+    public void PlayerRebuildCannotSelectAnotherOwnerThroughItsFormerCell()
+    {
+        using var f = new Fixture([RebuildBody(B)]); var api = new RebuildApi();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 4)); f.LifecycleStep();
+        var before = TimberbornWildfirePersistenceCodec.Encode(f.SaveCurrent());
+        Assert.Throws<InvalidOperationException>(() => f.Session.RebuildDamagedStructure(A, api));
+        Assert.Null(api.Request); Assert.False(f.Guard.IsIndeterminate);
+        Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.SaveCurrent()));
     }
 
     [Theory]

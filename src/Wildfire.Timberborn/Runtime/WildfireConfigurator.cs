@@ -34,6 +34,9 @@ public sealed class WildfireConfigurator : Configurator
         Bind<TimberbornFireRuntime>().AsSingleton();
         Bind<TimberbornFireRuntimeInitializer>().AsSingleton();
         Bind<TimberbornOwnedRuntimeDependencies>().AsSingleton();
+        Bind<TimberbornOwnedStructureRebuildApi>().AsSingleton();
+        Bind<StructureRecoveryFragment>().AsSingleton();
+        MultiBind<EntityPanelModule>().ToProvider<StructureRecoveryPanelModuleProvider>().AsSingleton();
         Bind<TimberbornBurnSelectedEntityTool>().AsSingleton();
         Bind<TimberbornDemolitionBurnToolButton>().AsSingleton();
         Bind<TimberbornFertilizeDesignationService>().AsSingleton();
@@ -71,6 +74,18 @@ public sealed class WildfireConfigurator : Configurator
         Bind<WardenStationInventoryInitializer>().AsSingleton();
         Bind<WardenEquipmentInventoryInitializer>().AsSingleton();
         MultiBind<TemplateModule>().ToProvider<WardenTemplateModuleProvider>().AsSingleton();
+    }
+
+    private sealed class StructureRecoveryPanelModuleProvider : IProvider<EntityPanelModule>
+    {
+        private readonly StructureRecoveryFragment _fragment;
+        public StructureRecoveryPanelModuleProvider(StructureRecoveryFragment fragment) => _fragment = fragment;
+        public EntityPanelModule Get()
+        {
+            EntityPanelModule.Builder builder = new();
+            builder.AddMiddleFragment(_fragment, 0);
+            return builder.Build();
+        }
     }
 
     private sealed class CarryEmergencyPanelModuleProvider : IProvider<EntityPanelModule>

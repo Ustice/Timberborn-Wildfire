@@ -11,16 +11,20 @@ using UnityEngine;
 namespace Wildfire.Timberborn.FireSafety;
 
 /// <summary>Full-cost rebuild of supported empty buildings without structural dependents or material salvage.</summary>
-internal sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructureRebuildApi
+public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructureRebuildApi
 {
     private readonly EntityRegistry _entities;
     private readonly EntityService _service;
     private readonly ConstructionFactory _construction;
     private readonly ITerrainPhysicsService _physics;
 
-    internal TimberbornOwnedStructureRebuildApi(EntityRegistry entities, EntityService service,
+    public TimberbornOwnedStructureRebuildApi(EntityRegistry entities, EntityService service,
         ConstructionFactory construction, ITerrainPhysicsService physics)
     { _entities = entities; _service = service; _construction = construction; _physics = physics; }
+
+    internal static bool Supports(string template) => template is
+        "HaulingPost.Folktails" or "HaulingPost.IronTeeth" or
+        "SmallWarehouse.Folktails" or "SmallWarehouse.IronTeeth" or "Barrack.IronTeeth";
 
     public Func<Guid> Prepare(TimberbornOwnedStructureRebuildRequest request)
     {
@@ -59,8 +63,21 @@ internal sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStruc
     {
         "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => TimberbornRebuildWorkplaceSettings.Capture(source).ApplyTo,
         "SmallWarehouse.Folktails" or "SmallWarehouse.IronTeeth" => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
+        "Barrack.IronTeeth" => CaptureHousingPause(source),
         _ => throw new NotSupportedException("Owned full-cost reconstruction does not yet support this building's state."),
     };
+
+    private static Action<BlockObject> CaptureHousingPause(BlockObject source)
+    {
+        var paused = source.GetComponent<PausableBuilding>().Paused;
+        return target =>
+        {
+            var pause = target.GetComponent<PausableBuilding>();
+            if (paused) pause.Pause(); else pause.Resume();
+            if (pause.Paused != paused)
+                throw new InvalidOperationException("Replacement housing rejected the player's pause preference.");
+        };
+    }
 
     private EntityComponent Resolve(Guid id)
     {

@@ -1,4 +1,11 @@
 ID,Text,Comment
+Wildfire.Recovery.Rebuild,Rebuild from scratch,
+Wildfire.Recovery.FullCost,"Discard this damaged structure and rebuild for the full cost: {0}. Builders must deliver all materials again. Empty stored goods first; buildings supporting other objects cannot be rebuilt here.",
+Wildfire.Recovery.Unsupported,Recovery controls for this building are not yet available.,
+Wildfire.Recovery.Unavailable,Rebuilding is unavailable while fire simulation is disabled or the world is busy. Try again once it settles.,
+Wildfire.Recovery.Started,Rebuilding started. Ordinary builders will deliver the construction materials.,
+Wildfire.Recovery.Refused,Rebuilding could not start. The building must be cold and damaged with no stored goods or objects supported above it.,
+Wildfire.Recovery.Failed,Rebuilding was interrupted. Reload your last save before continuing.,
 Good.FertileAsh.DisplayName,Fertile ash,
 Good.FertileAsh.PluralDisplayName,Fertile ash,
 NaturalResource.FertileAshField.DisplayName,Fertile ash,
