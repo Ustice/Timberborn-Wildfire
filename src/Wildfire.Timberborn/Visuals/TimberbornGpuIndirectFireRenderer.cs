@@ -94,6 +94,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     private bool           _initialized;
     private bool           _disposed;
     private float          _appliedVisualIntensity = -1f;
+    private TimberbornCloudComposite? _cloudComposite;
 
     internal void SetVisualIntensityScale(float scale)
     {
@@ -152,6 +153,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
             BuildSmoothedFieldsBuffer();
             BuildIndirectArgsBuffers();
             BuildMaterials();
+            _cloudComposite = new TimberbornCloudComposite(_smokeMaterial!, _steamMaterial!,
+                _smokeArgsBuffer!, _steamArgsBuffer!, _logSink);
             LoadSmoothingShader();
             _gridBounds = ComputeGridBounds();
             _initialized = true;
@@ -219,10 +222,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         // GPU-driven draw calls — no per-frame CPU work below this line.
         Graphics.DrawProceduralIndirect(
             _flameMaterial!, _gridBounds, MeshTopology.Triangles, _flameArgsBuffer!);
-        Graphics.DrawProceduralIndirect(
-            _smokeMaterial!, _gridBounds, MeshTopology.Triangles, _smokeArgsBuffer!);
-        Graphics.DrawProceduralIndirect(
-            _steamMaterial!, _gridBounds, MeshTopology.Triangles, _steamArgsBuffer!);
+        _cloudComposite!.Update(_appliedVisualIntensity > 0 ? _appliedVisualIntensity : _options.VisualIntensityScale);
     }
 
     public void SeedSmoothedFieldsFromRestoredBuffers(uint tick)
@@ -499,6 +499,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 
     private void DisposeGpuResources()
     {
+        _cloudComposite?.Dispose();
+        _cloudComposite = null;
         _cellPositionsBuffer?.Dispose();
         _smoothedFieldsBuffer?.Dispose();
         _visibleFlameCells?.Dispose();

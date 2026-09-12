@@ -29,7 +29,7 @@ Shader "Wildfire/Cloud"
             "RenderType"      = "Transparent"
             "IgnoreProjector" = "True"
         }
-        Blend SrcAlpha OneMinusSrcAlpha
+        Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
         ZWrite Off
         Cull Off
         Lighting Off
@@ -58,6 +58,7 @@ Shader "Wildfire/Cloud"
             float  _PuffsPerCell;
             float4 _Wind;
             sampler2D _NoiseTexture;
+            UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
             float4 _NoiseTexture_TexelSize;
             float4 _GridSize;
 
@@ -78,6 +79,8 @@ Shader "Wildfire/Cloud"
                 float  isSteam   : TEXCOORD4;
                 float3 worldPos  : TEXCOORD5;
                 float  layers    : TEXCOORD6;
+                float4 screenPos : TEXCOORD7;
+                float  eyeDepth  : TEXCOORD8;
             };
 
             // Wang hash: maps uint → uniform [0,1).
@@ -111,7 +114,7 @@ Shader "Wildfire/Cloud"
 
             v2f vert(uint instanceID : SV_InstanceID, uint vertexID : SV_VertexID)
             {
-                v2f o;
+                v2f o = (v2f)0;
 
                 uint puffsPerCell = max(1u, (uint)_PuffsPerCell);
                 uint cellIndex    = _VisibleCells[instanceID];
@@ -244,6 +247,8 @@ Shader "Wildfire/Cloud"
                     camUp * (corner.y * r * heightMult);
 
                 o.pos       = UnityWorldToClipPos(vPos);
+                o.screenPos = ComputeScreenPos(o.pos);
+                o.eyeDepth = -UnityWorldToViewPos(vPos).z;
                 o.uv        = uvCorner + 0.5;
                 o.intensity = renderIntensity * alphaMult;
                 o.contam    = contam;
@@ -255,6 +260,12 @@ Shader "Wildfire/Cloud"
 
             fixed4 frag(v2f i) : SV_Target
             {
+                // The smaller cloud target has no scene depth attachment. Reject
+                // occluded fragments using the camera's depth before sampling noise.
+                float sceneDepth = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_PROJ(
+                    _CameraDepthTexture, UNITY_PROJ_COORD(i.screenPos)));
+                float visibility = saturate((sceneDepth - i.eyeDepth) / 0.5);
+                clip(visibility - 0.001);
                 float2 centered = i.uv * 2.0 - 1.0;
                 float isSteam = i.isSteam > 0.5 ? 1.0 : 0.0;
                 float radius = length(centered * float2(isSteam > 0.5 ? 0.78 : 0.66, 1.0));
@@ -275,12 +286,35 @@ Shader "Wildfire/Cloud"
                 float contaminationStrength = saturate(i.contam);
                 alpha *= lerp(1.0, 0.82, contaminationStrength);
                 if (i.layers > 1.5) alpha = saturate(alpha) * (2.0 - saturate(alpha));
+                alpha *= visibility;
                 float3 contaminatedSmoke = lerp(_BaseColor.rgb * float3(0.58, 0.52, 0.50), _ContamColor.rgb, 0.54);
                 float3 dirtyBase = lerp(smokeBase, contaminatedSmoke, contaminationStrength * 0.72);
                 dirtyBase = lerp(dirtyBase, _ContamColor.rgb * 0.74, contaminationStrength * (1.0 - noise) * 0.20);
                 float3 steamBase = lerp(_BaseColor.rgb * 0.86, float3(1.0, 1.0, 1.0), saturate(i.uv.y + noise * 0.34));
                 float3 col = lerp(dirtyBase, steamBase, isSteam);
                 return fixed4(col, alpha);
+            }
+            ENDCG
+        }
+
+        Pass
+        {
+            Name "Composite"
+            ZTest Always
+            Blend One OneMinusSrcAlpha
+            CGPROGRAM
+            #pragma vertex vert_img
+            #pragma fragment composite
+            #include "UnityCG.cginc"
+            sampler2D _MainTex;
+            float _OpacityLimit;
+
+            float4 composite(v2f_img i) : SV_Target
+            {
+                float4 cloud = tex2D(_MainTex, i.uv);
+                float alpha = min(cloud.a, _OpacityLimit);
+                // The offscreen RGB has already accumulated premultiplied alpha.
+                return float4(cloud.rgb * (alpha / max(cloud.a, 0.00001)), alpha);
             }
             ENDCG
         }
