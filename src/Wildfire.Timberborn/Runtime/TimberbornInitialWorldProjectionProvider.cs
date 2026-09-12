@@ -50,8 +50,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
         long started = Stopwatch.GetTimestamp();
+        long startedBytes = GC.GetAllocatedBytesForCurrentThread();
         var environment = _environment.Capture(grid);
         long environmentAt = Stopwatch.GetTimestamp();
+        long environmentBytes = GC.GetAllocatedBytesForCurrentThread();
         var entities = _entities.Entities.ToArray(); // Native property is a view of a mutable instantiation list.
         _footprints.RetainEntities(_entities.Entities.Select(entity => entity.EntityId));
         var bodies = new List<TimberbornInitialMaterialBody>();
@@ -130,18 +132,21 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             });
         }
         long bodiesAt = Stopwatch.GetTimestamp();
+        long bodiesBytes = GC.GetAllocatedBytesForCurrentThread();
         var world = new TimberbornInitialWorldCapture(grid, bodies, excluded, waterSources, environment, new(declarations));
         return new(world, () =>
         {
             long verificationStarted = Stopwatch.GetTimestamp();
+            long verificationStartedBytes = GC.GetAllocatedBytesForCurrentThread();
             _environment.RequireUnchanged(environment);
             long environmentVerifiedAt = Stopwatch.GetTimestamp();
+            long environmentVerifiedBytes = GC.GetAllocatedBytesForCurrentThread();
             foreach (var check in validate) check();
             var current = _entities.Entities;
             if (current.Count != entities.Length || current.Where((entity, index) => !ReferenceEquals(entity, entities[index])).Any())
                 throw new InvalidOperationException("Native entity membership changed during initial capture.");
             double ms = 1000d / Stopwatch.Frequency;
-            LastCaptureProfile = FormattableString.Invariant($"native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+            LastCaptureProfile = FormattableString.Invariant($"native_environment_bytes={environmentBytes - startedBytes} native_bodies_bytes={bodiesBytes - environmentBytes} native_environment_verify_bytes={environmentVerifiedBytes - verificationStartedBytes} native_bodies_verify_bytes={GC.GetAllocatedBytesForCurrentThread() - environmentVerifiedBytes} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
         });
     }
 
