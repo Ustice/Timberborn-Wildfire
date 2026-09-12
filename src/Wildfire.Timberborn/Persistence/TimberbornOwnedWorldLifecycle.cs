@@ -19,9 +19,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         long started = Stopwatch.GetTimestamp();
         int collections = GC.CollectionCount(0);
         var simulation = FireSimSnapshotValidation.CaptureIndependent(Simulator);
+        long simulationAt = Stopwatch.GetTimestamp();
         var previous = Consumer.CopyHistoryForLifecycleDuringCapture();
+        long historyAt = Stopwatch.GetTimestamp();
         var previousDamage = TimberbornWildfirePersistenceCodec.CaptureConsequences(Damage);
         var bindings = Registry.CaptureBindings();
+        long bindingsAt = Stopwatch.GetTimestamp();
         previous.ValidateAssociation(simulation, bindings, previousDamage);
         var ids = Array.AsReadOnly(previous.Owners.Select(owner => owner.EntityId).OrderBy(id => id).ToArray());
         long savedAt = Stopwatch.GetTimestamp();
@@ -44,7 +47,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         TimberbornOwnedSimulationValidation.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
         _nativeLayout = new(observation, prepared);
         double ms = 1000d / Stopwatch.Frequency;
-        LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
+        LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
         return prepared;
     }
 
