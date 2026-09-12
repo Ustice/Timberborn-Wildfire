@@ -2,6 +2,22 @@ namespace Wildfire.Core.Tests;
 
 public sealed class TimberbornRuntimePersistenceTests
 {
+    [Fact]
+    public void OnlyAbsentReadablePayloadCanFormANewOwnedWorld()
+    {
+        var persistence = new TimberbornRuntimePersistence();
+        persistence.Load(() => null);
+        Assert.True(persistence.HasNoSavedState);
+        persistence.Load(() => TimberbornWildfirePersistenceCodec.Encode(TimberbornWildfirePersistenceSnapshot.Empty));
+        Assert.False(persistence.HasNoSavedState); // Legacy consequences are still saved state.
+        persistence.ReleaseRestoredSnapshot();
+        Assert.False(persistence.HasNoSavedState);
+        persistence.Load(() => "broken");
+        Assert.False(persistence.HasNoSavedState);
+        persistence.Load(() => throw new IOException("unreadable"));
+        Assert.False(persistence.HasNoSavedState);
+    }
+
     [Theory]
     [InlineData(TimberbornRuntimeInitializationState.WaitingForWorld)]
     [InlineData(TimberbornRuntimeInitializationState.Failed)]

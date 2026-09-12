@@ -11,6 +11,7 @@ public sealed class TimberbornRuntimePersistence
 
     public TimberbornWildfirePersistenceSnapshot? LoadedSnapshot { get; private set; }
     public Exception? LoadFailure { get; private set; }
+    public bool HasNoSavedState => _savedEncoding is null && LoadFailure is null;
 
     public void Load(Func<string?> readSavedEncoding)
     {

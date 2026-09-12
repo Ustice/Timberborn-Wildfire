@@ -124,7 +124,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
 
     private FireGrid ReadGrid()
     {
-        if (_runtime.HasOwnedSavedState) return _owned.Grid;
+        if (_runtime.UsesOwnedInitialization) return _owned.Grid;
         Vector3Int terrainSize = _mapSize.TerrainSize;
         return new FireGrid(terrainSize.x, terrainSize.y, terrainSize.z);
     }
@@ -134,7 +134,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
         int entityCount = TimberbornEntityComponentCells.EntityCount(_entityRegistry);
         if (entityCount > 0)
         {
-            return !_runtime.HasOwnedSavedState || _owned.SettleLoadedWorld();
+            return !_runtime.UsesOwnedInitialization || _owned.SettleLoadedWorld();
         }
 
         int checks = _runtime.Initialization.ReadinessChecks;
@@ -173,10 +173,10 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             BuildingBurnout: buildingBurnoutApi,
             BuildingBurnoutStimulus: buildingBurnoutApi,
             BurnDamageService: burnDamageService,
-            // The legacy constructor repaints all native leftovers. Owned loading must restore
-            // only the charred identities in its saved consequence history.
+            // The legacy constructor repaints all native leftovers. Owned worlds apply
+            // only their own charred presentation history.
             TreeBurn: new TimberbornLegacyTreeMutationGuard(_resources,
-                _runtime.HasOwnedSavedState
+                _runtime.UsesOwnedInitialization
                     ? TimberbornTextureTreeBurnConsequenceApi.CreateOwned(_entityRegistry, _logSink)
                     : new TimberbornTextureTreeBurnConsequenceApi(_entityRegistry, _logSink)),
             CropBurn: new TimberbornLegacyCropMutationGuard(_resources,
@@ -198,7 +198,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             PathFire: new TimberbornPathInfrastructureFireTargetApi(grid, _blockService),
             PowerFire: new TimberbornPowerInfrastructureFireTargetApi(grid, _blockService),
             WaterFire: new TimberbornWaterInfrastructureFireTargetApi(grid, _blockService));
-        if (_runtime.HasOwnedSavedState)
+        if (_runtime.UsesOwnedInitialization)
         {
             _runtime.InitializeOwned(grid, _simulatorFactory as TimberbornComputeFireSimulatorFactory ??
                 throw new NotSupportedException("Owned runtime requires the complete native compute factory."), bindings, _owned);

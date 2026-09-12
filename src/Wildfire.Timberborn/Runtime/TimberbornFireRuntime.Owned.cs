@@ -10,15 +10,18 @@ public sealed partial class TimberbornFireRuntime
     private TimberbornOwnedRuntimeDependencies? _ownedDependencies;
     private TimberbornOwnedStructureClosureApi? _ownedStructures;
     internal bool HasOwnedSavedState => _persistence.LoadedSnapshot?.OwnedMaterial is not null;
+    internal bool UsesOwnedInitialization => HasOwnedSavedState || _persistence.HasNoSavedState;
 
     internal void InitializeOwned(FireGrid grid, TimberbornComputeFireSimulatorFactory factory,
         TimberbornRuntimeBindings bindings, TimberbornOwnedRuntimeDependencies dependencies)
     {
         if (InitializationState != TimberbornRuntimeInitializationState.Initializing || _fireSystem is not null)
             throw new InvalidOperationException("Owned initialization requires an unpublished runtime.");
-        var saved = _persistence.LoadedSnapshot ?? throw new InvalidOperationException("Owned restore requires saved authority.");
-        if (saved.OwnedMaterial?.CaptureSimulation().Grid != grid || dependencies.Grid != grid)
-            throw new ArgumentException("Owned save and native world must share the complete world grid.");
+        var saved = _persistence.LoadedSnapshot;
+        if (_persistence.LoadFailure is not null || (saved is null ? !_persistence.HasNoSavedState : saved.OwnedMaterial is null))
+            throw new InvalidOperationException("Owned initialization requires either complete saved authority or no prior Wildfire state.");
+        if (dependencies.Grid != grid || saved is not null && saved.OwnedMaterial!.CaptureSimulation().Grid != grid)
+            throw new ArgumentException("Owned initialization and native world must share the complete world grid.");
         RunCompatibilityProbesIfNeeded();
         TimberbornCompatibilityRuntimeGate.ThrowIfRequiredProbesFailed(_compatibilityReport, _logSink);
         var heat = new TimberbornQueuedFireSimHeatPulseSink(grid);
@@ -33,8 +36,12 @@ public sealed partial class TimberbornFireRuntime
         _initializingGrid = grid;
         try
         {
-            owned = TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareCompleteRestore(saved,
-                factory.PrepareOwned, dependencies.Capture.CaptureForRestoreDuringScope, native.Effects, _resources);
+            owned = saved is null
+                ? TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareInitial(grid, dependencies.Capture.CaptureDuringScope,
+                    world => TimberbornNativeInitialAccounting.Compose(world, factory.CurrentPreset.Parameters, 0),
+                    factory.PrepareOwned, native.Effects, _resources)
+                : TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareCompleteRestore(saved,
+                    factory.PrepareOwned, dependencies.Capture.CaptureForRestoreDuringScope, native.Effects, _resources);
             var session = owned;
             bindings = bindings with { BurnDamageService = session.Damage };
             var currentDamage = new TimberbornCurrentBurnDamageState(() => session.Damage);
@@ -45,8 +52,11 @@ public sealed partial class TimberbornFireRuntime
             // must not replace its active/archive authority. Natural ignition remains a field input.
             var preparedSystem = system;
             system.PrepareNativeInputs = () => PreparingFireTick?.Invoke(preparedSystem);
-            TimberbornWildfirePersistenceCodec.RestoreAshState(_ashFieldService, saved, CurrentDayNumber());
-            _beaverFieldBehaviorDispatcher.RestoreState(saved.BeaverBehavior);
+            if (saved is not null)
+            {
+                TimberbornWildfirePersistenceCodec.RestoreAshState(_ashFieldService, saved, CurrentDayNumber());
+                _beaverFieldBehaviorDispatcher.RestoreState(saved.BeaverBehavior);
+            }
             heat.Attach(system); contamination.Attach(system);
             _resources.Attach(session.Simulator); system.HostDispatch = _resources;
             var presentation = session.Consumer.RehydratePresentation(native.Presentation);
@@ -66,7 +76,7 @@ public sealed partial class TimberbornFireRuntime
             _explosiveInfrastructureHeatPulseSink = heat; _storedGoodContaminationPulseSink = contamination;
             _gameUpdateId = 0; _nativeBoundaryUpdates.Clear(); _changedNativeEntities.Clear(); _vacatedTreeCells.Clear();
             _persistence.ReleaseRestoredSnapshot();
-            _logSink.Info($"wildfire_owned_runtime_initialized tick={system.LastTick} width={grid.Width} height={grid.Height} depth={grid.Depth} owners={session.Damage.States.Count}");
+            _logSink.Info($"wildfire_owned_runtime_initialized origin={(saved is null ? "new_world" : "saved_world")} tick={system.LastTick} width={grid.Width} height={grid.Height} depth={grid.Depth} owners={session.Damage.States.Count}");
         }
         catch (Exception failure)
         {

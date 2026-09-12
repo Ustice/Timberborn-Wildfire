@@ -1,6 +1,6 @@
 # Normal owned runtime and verification
 
-Complete WF2/OWNED4 saves now load through the normal Timberborn runtime. The loader stages native definitions and GPU material history, restores retained presentation and structure closures, publishes the visual buffers, and attaches the owned fire system to the shared resource coordinator. Legacy saves and new settlements still use the existing route. Per-step owned observation cost must be reduced before enabling this route for new settlements.
+Complete WF2/OWNED4 saves now load through the normal Timberborn runtime. The loader stages native definitions and GPU material history, restores retained presentation and structure closures, publishes the visual buffers, and attaches the owned fire system to the shared resource coordinator. Worlds with no prior Wildfire payload now use the same owned runtime through explicit initial accounting on the complete native world domain. Legacy saves keep their existing route until a history-preserving migration is implemented. Corrupt or unreadable saved payloads cannot take the fresh-world route. Performance and fresh-start gameplay verification remain release gates.
 
 ## Dispatch and persistence guarantees
 
