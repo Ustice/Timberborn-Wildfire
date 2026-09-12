@@ -8,7 +8,7 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class VisualFieldBatchReadbackTests
 {
     [Fact]
-    public void RepeatedLargeRangeReadsAllocateOnlyIndependentReturnedSamples()
+    public void FailedLargeRangeReadCannotLeakScratchValuesIntoTheNextResult()
     {
         int[] indices = [0, 262143];
         static void ReadVisual(TimberbornVisualFieldValues[] values, int start, int count)
@@ -17,16 +17,15 @@ public sealed class VisualFieldBatchReadbackTests
             Array.Fill(values, new TimberbornVisualFieldValues(.25f, .5f, .75f, 1), 0, count);
         }
         static void ReadTransport(uint[] values, int start, int count) => Array.Clear(values, 0, count);
-        TimberbornComputeBufferVisualFieldDataReader.ReadBatch(indices, 1, ReadVisual, ReadTransport);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 4; i++)
-        {
-            var samples = TimberbornComputeBufferVisualFieldDataReader.ReadBatch(indices, (uint)i, ReadVisual, ReadTransport);
-            Assert.Equal(.25f, samples[1].Fire);
-            Assert.Equal(0f, samples[1].AtmosphericSmoke);
-        }
-        // A single fresh pair of range arrays would exceed five MiB.
-        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 128 * 1024);
+        var failure = new ApplicationException("transport read failed after writing scratch");
+        Assert.Same(failure, Assert.Throws<ApplicationException>(() =>
+            TimberbornComputeBufferVisualFieldDataReader.ReadBatch(indices, 1, ReadVisual,
+                (values, _, count) => { Array.Fill(values, uint.MaxValue, 0, count); throw failure; })));
+        var samples = TimberbornComputeBufferVisualFieldDataReader.ReadBatch(indices, 2, ReadVisual, ReadTransport);
+        Assert.Equal(.25f, samples[1].Fire);
+        Assert.Equal(0f, samples[1].AtmosphericSmoke);
+        Assert.Equal(0f, samples[1].SmokeContamination);
+        Assert.Equal(2u, samples[1].Tick);
     }
 
     [Fact]

@@ -21,6 +21,10 @@ public sealed class NativeResourceTransaction : INativeResourceMutationGuard
     public GpuFireStepResult? TryWashOutAsh(IFireSimAshWashoutSimulator simulator, FireSimAshWashoutInput input,
         Action<FireSimAshWashoutReceipt> commit) => ExecuteStep(() => simulator.TryWashOutAsh(input, commit));
 
+    internal GpuFireStepResult? TryHandoffMaterial(IFireSimMaterialHandoffSimulator simulator,
+        FireSimMaterialHandoffBatch batch, Action<FireSimMaterialHandoffReceipt> commit) =>
+        ExecuteStep(() => simulator.TryHandoffMaterial(batch, commit));
+
     public FireSimAshApplicationStepResult? TryApplyCleanAsh(IFireSimAshApplicationSimulator simulator,
         FireSimAshApplicationInput input, Action<FireSimAshApplicationReceipt> commitApplication) =>
         TryApplyCleanAsh(simulator, input, commitApplication, static _ => { });
@@ -94,6 +98,17 @@ public sealed class NativeResourceTransaction : INativeResourceMutationGuard
     public T CaptureAtRest<T>(Func<T> capture)
     {
         ThrowIfSaveUnsafe();
+        return Capture(capture);
+    }
+
+    internal T CaptureDuringDispatch<T>(Func<T> capture)
+    {
+        RequireDispatchInProgress();
+        return Capture(capture);
+    }
+
+    private T Capture<T>(Func<T> capture)
+    {
         if (capture is null) throw new ArgumentNullException(nameof(capture));
         _delivering = true; // Same exclusion latch; read failures do not imply resource mutation.
         try

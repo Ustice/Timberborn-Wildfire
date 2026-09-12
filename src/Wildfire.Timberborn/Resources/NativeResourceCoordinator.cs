@@ -139,6 +139,23 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
 
     public T CaptureAtRest<T>(Func<T> capture) => _transaction.CaptureAtRest(capture);
 
+    internal T CaptureDuringDispatch<T>(Func<T> capture) => _transaction.CaptureDuringDispatch(capture);
+
+    internal void RequireAttachedSimulator(IGpuFireSimulator simulator)
+    {
+        _transaction.RequireDispatchInProgress();
+        if (!ReferenceEquals(_simulator, simulator))
+            throw new InvalidOperationException("Owned advancement requires the coordinator's attached simulator.");
+    }
+
+    internal GpuFireStepResult? TryHandoffMaterial(IFireSimMaterialHandoffSimulator simulator,
+        FireSimMaterialHandoffBatch batch, Action<FireSimMaterialHandoffReceipt> commit)
+    {
+        RequireAttachedSimulator(simulator);
+        try { return _transaction.TryHandoffMaterial(simulator, batch, commit); }
+        finally { FieldRevision++; }
+    }
+
     public void TransferInventory(Action transfer) => _transaction.TransferInventory(transfer);
 
     public void ThrowIfSaveUnsafe() => _transaction.ThrowIfSaveUnsafe();

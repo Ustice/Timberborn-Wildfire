@@ -119,10 +119,15 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator> : IDisposabl
     }
     private void RequireUsable()
     {
+        RequireAvailable();
+        _guard.ThrowIfSaveUnsafe();
+    }
+
+    private void RequireAvailable()
+    {
         if (_disposed)
             throw new ObjectDisposedException(nameof(TimberbornOwnedWorldSession<TSimulator>));
         if (_operationActive) throw new InvalidOperationException("Owned world operations cannot reenter or be captured before completion.");
-        _guard.ThrowIfSaveUnsafe();
     }
     public void Dispose()
     {
