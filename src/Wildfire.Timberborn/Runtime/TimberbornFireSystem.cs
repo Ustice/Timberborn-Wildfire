@@ -347,11 +347,16 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
             : null;
     }
 
-    public GpuFireStepResult Tick()
+    public GpuFireStepResult Tick() => TickResourceStep(() =>
+        HostDispatch is { } host ? host.Tick() : RequireSimulator().Tick());
+
+    // Explicit resource admissions must publish the same native consequences and tick state.
+    internal GpuFireStepResult TickResourceStep(Func<GpuFireStepResult> dispatch)
     {
+        if (dispatch is null) throw new ArgumentNullException(nameof(dispatch));
         ITimberbornFireDispatchHost? host = HostDispatch;
         host?.ThrowIfStepUnsafe(); // Before QA/input preparation; normal Runtime also excludes saves.
-        IGpuFireSimulator fireSimulator = RequireSimulator();
+        _ = RequireSimulator();
         PrepareNativeInputs?.Invoke();
         Qa.PrepareTick();
         string? sustainedInputSource = SustainedIgnition.BeforeTick();
@@ -363,7 +368,7 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
         try
         {
             Stopwatch stopwatch = Stopwatch.StartNew();
-            GpuFireStepResult result = host is null ? fireSimulator.Tick() : host.Tick();
+            GpuFireStepResult result = dispatch();
             stepReturned = true;
             stopwatch.Stop();
             _registeredChangeCountSinceLastDispatch = 0;

@@ -5,6 +5,33 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed partial class NativeRuntimeIncompleteDispatchTests
 {
+    [Fact]
+    public void ExplicitResourceStepPublishesTickAndRuntimeFollowupsBeforeSaveAdmission()
+    {
+        var f = new Fixture(synchronizationAlreadyComplete: true);
+        f.DispatchResource();
+        Assert.Equal(1u, f.LastTick);
+        Assert.Equal(1, f.Simulator.Swaps);
+        Assert.False(f.Poisoned);
+        Assert.Contains(f.Messages, message => message.StartsWith("wildfire_timberborn_beaver_field_exposure"));
+        var save = Assert.Throws<TargetInvocationException>(f.SaveAdmission);
+        Assert.IsType<ArgumentNullException>(save.InnerException);
+    }
+
+    [Fact]
+    public void ExplicitResourceStepSynchronizationFailureBlocksSaveAndFurtherDispatch()
+    {
+        var f = new Fixture(synchronizationAlreadyComplete: false);
+        var error = Assert.Throws<TargetInvocationException>(f.DispatchResource);
+        Assert.Contains("transport field observations", error.InnerException!.Message);
+        Assert.Equal(1u, f.LastTick);
+        Assert.Equal(1, f.Simulator.Swaps);
+        Assert.True(f.Poisoned);
+        Assert.Throws<TargetInvocationException>(f.SaveAdmission);
+        Assert.Throws<TargetInvocationException>(f.DispatchResource);
+        Assert.Equal(1, f.Simulator.Swaps);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -106,6 +133,9 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
 
         internal void Dispatch() => Call(_runtime, "DispatchFireUpdate",
             New("Runtime.TimberbornFireUpdate", ++_update, TimeSpan.FromSeconds(1)));
+        internal uint? LastTick => (uint?)_system.GetType().GetProperty("LastTick")!.GetValue(_system);
+        internal void DispatchResource() => Call(_runtime, "DispatchResourceStep",
+            new Func<Wildfire.Core.GpuFireStepResult>(() => (Wildfire.Core.GpuFireStepResult)Call(_resources, "Tick")!));
         internal void PrepareRepeatedInput() => Call(_system.GetType().GetProperty("SustainedIgnition")!.GetValue(_system)!,
             "Start", new Wildfire.Core.FireSimChange[] { new(0, AddHeat: 1) }, "scope-test");
         internal void Transfer(Action action) => Call(_resources, "TransferInventory", action);
