@@ -1,3 +1,4 @@
+using System.Buffers;
 using UnityEngine;
 using Wildfire.Core;
 
@@ -31,9 +32,9 @@ public sealed class TimberbornComputeBufferVisualFieldDataReader : ITimberbornGp
         ComputeBuffer? atmosphericBuffer = binding.TransportFieldsBuffer as ComputeBuffer;
 
         return ReadBatch(cellIndices, tick,
-            (values, start) => computeBuffer.GetData(values, 0, start, values.Length),
+            (values, start, count) => computeBuffer.GetData(values, 0, start, count),
             atmosphericBuffer is null ? null :
-                (values, start) => atmosphericBuffer.GetData(values, 0, start, values.Length));
+                (values, start, count) => atmosphericBuffer.GetData(values, 0, start, count));
     }
 
     public TimberbornSmokeHeightTelemetry ReadSmokeHeightTelemetry(
@@ -56,29 +57,40 @@ public sealed class TimberbornComputeBufferVisualFieldDataReader : ITimberbornGp
     // Do not cache across calls: bindings swap and native actors move between samples.
     internal static IReadOnlyList<TimberbornGpuVisualFieldSample> ReadBatch(
         IReadOnlyList<int> cellIndices, uint? tick,
-        Action<TimberbornVisualFieldValues[], int> readVisual, Action<uint[], int>? readTransport)
+        Action<TimberbornVisualFieldValues[], int, int> readVisual, Action<uint[], int, int>? readTransport)
     {
         if (cellIndices.Count == 0) return Array.Empty<TimberbornGpuVisualFieldSample>();
         int first = cellIndices.Min();
         int count = checked(cellIndices.Max() - first + 1);
-        var visual = new TimberbornVisualFieldValues[count];
-        var transport = readTransport is null ? null : new uint[count];
-        readVisual(visual, first);
-        if (transport is not null) readTransport!(transport, first);
-        var samples = new TimberbornGpuVisualFieldSample[cellIndices.Count];
-        for (int i = 0; i < samples.Length; i++)
+        // Scratch storage is pooled, but every requested value is overwritten by a
+        // fresh read. Returned samples own their values and never expose these arrays.
+        var visual = ArrayPool<TimberbornVisualFieldValues>.Shared.Rent(count);
+        uint[]? transport = null;
+        try
         {
-            int index = cellIndices[i];
-            int offset = index - first;
-            TimberbornVisualFieldValues value = visual[offset];
-            var atmospheric = WildfireTransportFieldState.Unpack(transport?[offset] ?? 0u);
-            samples[i] = new TimberbornGpuVisualFieldSample(index, tick,
-                Fire: value.Fire, Smoke: value.Smoke, Ash: value.Ash, Visibility: value.Visibility,
-                Steam: atmospheric.Steam / 7f, AtmosphericSmoke: atmospheric.Smoke / 7f,
-                SmokeContamination: atmospheric.SmokeContamination / 7f,
-                AshContamination: atmospheric.AshContamination / 7f, Source: atmospheric.Source);
+            if (readTransport is not null) transport = ArrayPool<uint>.Shared.Rent(count);
+            readVisual(visual, first, count);
+            if (transport is not null) readTransport!(transport, first, count);
+            var samples = new TimberbornGpuVisualFieldSample[cellIndices.Count];
+            for (int i = 0; i < samples.Length; i++)
+            {
+                int index = cellIndices[i];
+                int offset = index - first;
+                TimberbornVisualFieldValues value = visual[offset];
+                var atmospheric = WildfireTransportFieldState.Unpack(transport?[offset] ?? 0u);
+                samples[i] = new TimberbornGpuVisualFieldSample(index, tick,
+                    Fire: value.Fire, Smoke: value.Smoke, Ash: value.Ash, Visibility: value.Visibility,
+                    Steam: atmospheric.Steam / 7f, AtmosphericSmoke: atmospheric.Smoke / 7f,
+                    SmokeContamination: atmospheric.SmokeContamination / 7f,
+                    AshContamination: atmospheric.AshContamination / 7f, Source: atmospheric.Source);
+            }
+            return samples;
         }
-        return samples;
+        finally
+        {
+            ArrayPool<TimberbornVisualFieldValues>.Shared.Return(visual);
+            if (transport is not null) ArrayPool<uint>.Shared.Return(transport);
+        }
     }
 
     private static uint[]? ReadMaterialFields(TimberbornGpuVisualFieldSurfaceBinding binding)

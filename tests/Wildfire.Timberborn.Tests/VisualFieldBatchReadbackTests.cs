@@ -8,6 +8,28 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class VisualFieldBatchReadbackTests
 {
     [Fact]
+    public void RepeatedLargeRangeReadsAllocateOnlyIndependentReturnedSamples()
+    {
+        int[] indices = [0, 262143];
+        static void ReadVisual(TimberbornVisualFieldValues[] values, int start, int count)
+        {
+            Assert.Equal(0, start);
+            Array.Fill(values, new TimberbornVisualFieldValues(.25f, .5f, .75f, 1), 0, count);
+        }
+        static void ReadTransport(uint[] values, int start, int count) => Array.Clear(values, 0, count);
+        TimberbornComputeBufferVisualFieldDataReader.ReadBatch(indices, 1, ReadVisual, ReadTransport);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 4; i++)
+        {
+            var samples = TimberbornComputeBufferVisualFieldDataReader.ReadBatch(indices, (uint)i, ReadVisual, ReadTransport);
+            Assert.Equal(.25f, samples[1].Fire);
+            Assert.Equal(0f, samples[1].AtmosphericSmoke);
+        }
+        // A single fresh pair of range arrays would exceed five MiB.
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 128 * 1024);
+    }
+
+    [Fact]
     public void TwoReadsPreserveRequestedOrderDuplicatesAndEveryExposureChannel()
     {
         Assert.Equal(16, Marshal.SizeOf<TimberbornVisualFieldValues>());
@@ -16,17 +38,18 @@ public sealed class VisualFieldBatchReadbackTests
             (byte)(i % 8), 4, (byte)(i % 7), 2, (byte)(i % 6), i % 2 == 0).Pack()).ToArray();
         int[] indices = [15, 2, 15, 8];
         int visualReads = 0, transportReads = 0;
-        void ReadVisual(TimberbornVisualFieldValues[] destination, int start)
+        void ReadVisual(TimberbornVisualFieldValues[] destination, int start, int count)
         {
             visualReads++;
             Assert.Equal(2, start);
-            Assert.Equal(14, destination.Length);
-            Array.Copy(visual, start, destination, 0, destination.Length);
+            Assert.Equal(14, count);
+            Assert.True(destination.Length >= count);
+            Array.Copy(visual, start, destination, 0, count);
         }
-        void ReadTransport(uint[] destination, int start)
+        void ReadTransport(uint[] destination, int start, int count)
         {
             transportReads++;
-            Array.Copy(transport, start, destination, 0, destination.Length);
+            Array.Copy(transport, start, destination, 0, count);
         }
         var samples = TimberbornComputeBufferVisualFieldDataReader.ReadBatch(indices, 42, ReadVisual, ReadTransport);
         Assert.Equal(1, visualReads);
@@ -56,10 +79,10 @@ public sealed class VisualFieldBatchReadbackTests
     public void EmptyRequestDoesNotReadAndMissingTransportRetainsVisualValues()
     {
         var empty = TimberbornComputeBufferVisualFieldDataReader.ReadBatch([], 1,
-            (_, _) => throw new Exception("Unexpected read"), null);
+            (_, _, _) => throw new Exception("Unexpected read"), null);
         Assert.Empty(empty);
         var samples = TimberbornComputeBufferVisualFieldDataReader.ReadBatch([9], 1,
-            (values, start) => { Assert.Equal(9, start); values[0] = new TimberbornVisualFieldValues(.4f, .5f, .6f, .7f); }, null);
+            (values, start, count) => { Assert.Equal(9, start); Assert.Equal(1, count); values[0] = new TimberbornVisualFieldValues(.4f, .5f, .6f, .7f); }, null);
         Assert.Equal(new TimberbornGpuVisualFieldSample(9, 1, .4f, .5f, .6f, .7f), samples[0]);
     }
 }
