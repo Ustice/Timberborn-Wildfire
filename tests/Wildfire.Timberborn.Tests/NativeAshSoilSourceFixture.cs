@@ -11,9 +11,11 @@ internal sealed class NativeAshSoilSourceFixture
     internal readonly float[] Candidates = new float[30], Previous = new float[30], Levels = new float[30];
     internal readonly bool[] Changed = new bool[30], Barriers = new bool[60];
     private readonly object _tasks;
+    internal readonly object Simulator;
     internal NativeAshSoilSourceFixture()
     {
         object simulator = New("SoilContaminationSystem", "SoilContaminationSimulator");
+        Simulator = simulator;
         object starter = New("SoilContaminationSystem", "SoilContaminationSimulationTaskStarter");
         var ticks = NativePersistenceProxy.Create(T("TickSystem", "ITickableSingletonService"), (m, _) => m.Name switch
         { "get_ParalleTicklIsFinished" => false, "get_IsStartingParallelTick" => true, _ => throw new NotSupportedException(m.Name) });

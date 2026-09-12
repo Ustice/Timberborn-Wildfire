@@ -20,6 +20,7 @@ public sealed class TimberbornNativeAshSoil : IPostLoadableSingleton, IUnloadabl
     private readonly SoilTick _tick;
     private readonly int _thread = Environment.CurrentManagedThreadId;
     private TimberbornNativeSoilContract? _contract;
+    private TimberbornAshSoilSourceMap? _sources;
     internal int SourceSchedules { get; private set; }
     internal int LastSourceCount { get; private set; }
 
@@ -33,15 +34,16 @@ public sealed class TimberbornNativeAshSoil : IPostLoadableSingleton, IUnloadabl
     public void PostLoad()
     {
         if (_contract is not null) throw new InvalidOperationException("Ash soil source cannot be installed twice.");
-        var contract = new TimberbornNativeSoilContract(_soil, _ticks);
+        var contract = new TimberbornNativeSoilContract(_soil, _ticks, _indices, _columns);
+        var sources = new TimberbornAshSoilSourceMap(_indices, _columns, contract.Tasks.Maximum);
         contract.Replace(contract.Original, _tick);
-        _contract = contract;
+        _contract = contract; _sources = sources;
     }
 
     public void Unload()
     {
         if (_contract is { } contract && contract.Contains(_tick)) contract.Replace(_tick, contract.Original);
-        _contract = null; SourceSchedules = 0; LastSourceCount = 0;
+        _contract = null; _sources = null; SourceSchedules = 0; LastSourceCount = 0;
     }
 
     internal string Describe(Vector3Int coordinates)
@@ -56,17 +58,7 @@ public sealed class TimberbornNativeAshSoil : IPostLoadableSingleton, IUnloadabl
     private TimberbornAshSoilSource[] CaptureSources(TimberbornNativeSoilTasks tasks)
     {
         if (_runtime.InitializedGrid is not { } grid) return Array.Empty<TimberbornAshSoilSource>();
-        var barriers = tasks.Barriers();
-        var sources = new Dictionary<int, float>();
-        foreach (var entry in _runtime.ReadTaintedAshSoilCandidates())
-        {
-            var (x, y, z) = grid.FromIndex(entry.CellIndex);
-            int horizontal = _indices.CellToIndex(new Vector2Int(x, y));
-            if (!_columns.TryGetIndexAtCeiling(horizontal, z, out int column) || barriers[horizontal + z * _indices.VerticalStride]) continue;
-            float strength = tasks.Maximum * entry.Strength / TimberbornAshFieldService.MaxStrength;
-            if (!sources.TryGetValue(column, out float existing) || strength > existing) sources[column] = strength;
-        }
-        return sources.Select(pair => new TimberbornAshSoilSource(pair.Key, pair.Value)).ToArray();
+        return _sources!.Capture(grid, _runtime.ReadTaintedAshSoilCandidates(), tasks.Barriers());
     }
 
     private void StartParallelTick()

@@ -3,6 +3,8 @@ using System.Reflection;
 using System.Security.Cryptography;
 using Timberborn.SoilContaminationSystem;
 using Timberborn.TickSystem;
+using Timberborn.MapIndexSystem;
+using Timberborn.TerrainSystem;
 
 namespace Wildfire.Timberborn.Compatibility;
 
@@ -14,7 +16,8 @@ internal sealed class TimberbornNativeSoilContract
     internal readonly IParallelTickableSingleton Original;
     internal readonly TimberbornNativeSoilTasks Tasks;
 
-    internal TimberbornNativeSoilContract(ISoilContaminationService soil, ITickableSingletonService scheduler)
+    internal TimberbornNativeSoilContract(ISoilContaminationService soil, ITickableSingletonService scheduler,
+        MapIndexService indices, IThreadSafeColumnTerrainMap columns)
     {
         RequireSupported();
         _scheduler = scheduler;
@@ -26,6 +29,10 @@ internal sealed class TimberbornNativeSoilContract
             throw new NotSupportedException("Ash soil source requires the original native services.");
         var simulator = serviceType.GetField("_soilContaminationSimulator", Fields)!.GetValue(soil)!;
         if (simulator.GetType() != simulatorType) throw new NotSupportedException("Native soil simulator changed.");
+        foreach (var owner in new[] { (object)soil, simulator })
+            if (!ReferenceEquals(owner.GetType().GetField("_mapIndexService", Fields)!.GetValue(owner), indices) ||
+                !ReferenceEquals(owner.GetType().GetField("_threadSafeColumnTerrainMap", Fields)!.GetValue(owner), columns))
+                throw new NotSupportedException("Ash source and native soil authority must share the same current column map.");
         Original = (IParallelTickableSingleton)simulator;
         _entries = schedulerType.GetField("_parallelTickableSingletons", Fields)!;
         Tasks = new(simulator);
