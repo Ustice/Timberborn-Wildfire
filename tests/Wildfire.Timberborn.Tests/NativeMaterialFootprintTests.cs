@@ -61,10 +61,40 @@ public sealed class NativeMaterialFootprintTests
         Assert.IsType<ArgumentOutOfRangeException>(failure.InnerException);
     }
 
+    [Fact]
+    public void CachedNativeFootprintsFollowPlacementGridAndReplacementDefinitions()
+    {
+        using var fixture = new NativeFootprintFixture(occupyAllBelow: true);
+        var grid = new FireGrid(20, 20, 10);
+        Guid entity = Guid.NewGuid();
+        var original = fixture.CachedProject(entity, "Cw0", false, grid);
+        Assert.Same(original, fixture.CachedProject(entity, "Cw0", false, grid));
+        var rotated = fixture.CachedProject(entity, "Cw90", true, grid, z: 4);
+        Assert.NotSame(original, rotated);
+        Assert.Equal(fixture.Project("Cw90", true, grid, z: 4), NativeFootprintFixture.ReadSlots(rotated));
+        var wider = new FireGrid(21, 20, 10);
+        var resized = fixture.CachedProject(entity, "Cw90", true, wider, z: 4);
+        Assert.Equal(fixture.Project("Cw90", true, wider, z: 4), NativeFootprintFixture.ReadSlots(resized));
+        Assert.NotEqual(NativeFootprintFixture.ReadSlots(rotated), NativeFootprintFixture.ReadSlots(resized));
+        fixture.ReplaceBlocks();
+        var replaced = fixture.CachedProject(entity, "Cw90", true, wider, z: 4);
+        Assert.NotSame(resized, replaced);
+        Assert.Equal(NativeFootprintFixture.ReadSlots(resized), NativeFootprintFixture.ReadSlots(replaced));
+        var failure = Assert.Throws<TargetInvocationException>(() => fixture.CachedProject(entity, "Cw90", true, new FireGrid(2, 2, 1)));
+        Assert.IsType<ArgumentOutOfRangeException>(failure.InnerException);
+        // A failed projection cannot replace the last validated entry.
+        Assert.Same(replaced, fixture.CachedProject(entity, "Cw90", true, wider, z: 4));
+        fixture.RetainEntities(Array.Empty<Guid>());
+        Assert.NotSame(replaced, fixture.CachedProject(entity, "Cw90", true, wider, z: 4));
+        Assert.Equal(fixture.Project("Cw0", false, grid), NativeFootprintFixture.ReadSlots(original));
+    }
+
     internal sealed class NativeFootprintFixture : IDisposable
     {
         private readonly NativeManagedTestContext _native = new();
-        private readonly object _blocks;
+        private object _blocks;
+        private readonly object _spec;
+        private readonly object _cache;
         private readonly Type _vector;
         private readonly Type _placement;
         private readonly Type _orientation;
@@ -81,6 +111,7 @@ public sealed class NativeMaterialFootprintTests
             var specType = blockAssembly.GetType("Timberborn.BlockSystem.BlockObjectSpec")!;
             var blockSpecType = blockAssembly.GetType("Timberborn.BlockSystem.BlockSpec")!;
             var spec = Activator.CreateInstance(specType)!;
+            _spec = spec;
             specType.GetProperty("Size")!.SetValue(spec, Activator.CreateInstance(_vector, 3, 2, 1));
             var entries = Array.CreateInstance(blockSpecType, 6);
             for (int index = 0; index < 6; index++)
@@ -95,21 +126,30 @@ public sealed class NativeMaterialFootprintTests
                 method.GetParameters()[0].ParameterType.GetGenericTypeDefinition() == typeof(IEnumerable<>));
             specType.GetProperty("Blocks")!.SetValue(spec, createRange.MakeGenericMethod(blockSpecType).Invoke(null, new object[] { entries }));
             _blocks = blockAssembly.GetType("Timberborn.BlockSystem.Blocks")!.GetMethod("From")!.Invoke(null, new[] { spec })!;
+            _cache = Activator.CreateInstance(_native.LoadMod().GetType("Wildfire.Timberborn.Mapping.TimberbornNativeFootprintCache")!)!;
             _project = _native.LoadMod().GetType("Wildfire.Timberborn.Mapping.TimberbornNativeMaterialFootprint")!.GetMethod("Project")!;
         }
-        internal IReadOnlyList<TimberbornMaterialFootprintSlot> Project(string rotation, bool flipped, FireGrid grid, int z = 2)
-        {
-            var placement = Activator.CreateInstance(_placement, Activator.CreateInstance(_vector, 8, 8, z),
-                Enum.Parse(_orientation, rotation), Activator.CreateInstance(_flip, new object[] { flipped }));
-            var result = (IEnumerable)_project.Invoke(null, new[] { _blocks, placement, (object)grid })!;
-            return result.Cast<object>().Select(slot =>
+        private object Placement(string rotation, bool flipped, int z) =>
+            Activator.CreateInstance(_placement, Activator.CreateInstance(_vector, 8, 8, z),
+                Enum.Parse(_orientation, rotation), Activator.CreateInstance(_flip, new object[] { flipped }))!;
+
+        internal IReadOnlyList<TimberbornMaterialFootprintSlot> Project(string rotation, bool flipped, FireGrid grid, int z = 2) =>
+            ReadSlots(_project.Invoke(null, new[] { _blocks, Placement(rotation, flipped, z), (object)grid })!);
+
+        internal object CachedProject(Guid entity, string rotation, bool flipped, FireGrid grid, int z = 2) =>
+            _cache.GetType().GetMethod("Project")!.Invoke(_cache, new[] { (object)entity, _blocks, Placement(rotation, flipped, z), grid })!;
+
+        internal void ReplaceBlocks() => _blocks = _blocks.GetType().GetMethod("From")!.Invoke(null, new[] { _spec })!;
+        internal void RetainEntities(Guid[] ids) => _cache.GetType().GetMethod("RetainEntities")!.Invoke(_cache, new object[] { ids });
+
+        internal static IReadOnlyList<TimberbornMaterialFootprintSlot> ReadSlots(object result) =>
+            ((IEnumerable)result).Cast<object>().Select(slot =>
             {
                 var local = slot.GetType().GetProperty("LocalCoordinates")!.GetValue(slot)!;
                 int Read(string name) => (int)local.GetType().GetProperty(name)!.GetValue(local)!;
                 return new TimberbornMaterialFootprintSlot(new(Read("X"), Read("Y"), Read("Z")),
                     (int)slot.GetType().GetProperty("CellIndex")!.GetValue(slot)!);
             }).ToArray();
-        }
         public void Dispose() => _native.Dispose();
     }
 }
