@@ -88,12 +88,13 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             current.CaptureFreshEligibleOwners(current.RetainedBodies.Select(body => body.EntityId).ToArray())
                 .Concat(projection.FreshHarvests).Distinct().ToArray(), projection.DetachedHarvests);
         consumer.CopyHistoryDuringCapture().ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
-        return new(registry, damage, consumer, batch);
+        return new(registry, damage, consumer, batch, projection.DetachedHarvests, projection.FreshHarvests);
     }
 
     private sealed record OwnedWorldCheckpoint(FireSimSnapshot Simulation, TimberbornMaterialBindingSnapshot Bindings,
         TimberbornOwnedConsequenceSnapshot History, TimberbornConsequencePersistenceSnapshot Consequences);
 
     private sealed record PreparedWorld(TimberbornNativeMaterialRegistry Registry,
-        TimberbornBurnDamageService Damage, TimberbornOwnedDeltaConsumer Consumer, FireSimMaterialHandoffBatch? Handoff);
+        TimberbornBurnDamageService Damage, TimberbornOwnedDeltaConsumer Consumer, FireSimMaterialHandoffBatch? Handoff,
+        IReadOnlyCollection<Guid> DetachedHarvests, IReadOnlyCollection<Guid> FreshHarvests);
 }

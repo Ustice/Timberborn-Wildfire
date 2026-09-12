@@ -32,7 +32,7 @@ internal static class TimberbornOwnedRemnantValidation
             detached, harvested);
     }
 
-    private static HashSet<Guid> CaptureDetachedHarvests(TimberbornOwnedRestoreObservation observation,
+    internal static HashSet<Guid> CaptureDetachedHarvests(TimberbornOwnedRestoreObservation observation,
         TimberbornOwnedConsequenceSnapshot history, TimberbornConsequencePersistenceSnapshot consequences)
     {
         var detached = new HashSet<Guid>();

@@ -63,5 +63,21 @@ public sealed class TimberbornInitialEnvironmentCapture
     public IReadOnlyList<TimberbornWaterColumnSample> WaterColumns { get; }
     internal bool SameReadings(TimberbornInitialEnvironmentCapture other) => Grid == other.Grid && OwnedDomain == other.OwnedDomain &&
         SolidVoxelIndices.SequenceEqual(other.SolidVoxelIndices) && SoilSurfaces.SequenceEqual(other.SoilSurfaces) && WaterColumns.SequenceEqual(other.WaterColumns);
+
+    // Reconciliation owns static material only. Fractional liquid movement within the same
+    // occupied voxels and ambient soil fields do not change that material baseline.
+    internal bool SameMaterialBaseline(TimberbornInitialEnvironmentCapture other) => Grid == other.Grid && OwnedDomain == other.OwnedDomain &&
+        SolidVoxelIndices.SequenceEqual(other.SolidVoxelIndices) &&
+        SoilSurfaces.Select(sample => sample.CellIndex).SequenceEqual(other.SoilSurfaces.Select(sample => sample.CellIndex)) &&
+        LiquidMaterialColumns().SequenceEqual(other.LiquidMaterialColumns());
+
+    private IEnumerable<(int X, int Y, int Floor, int Cells, bool Badwater)> LiquidMaterialColumns()
+    {
+        foreach (var column in WaterColumns)
+        {
+            double depth = Math.Min((double)column.Depth, Math.Min(column.Ceiling, Grid.Depth) - column.Floor);
+            if (depth > 0) yield return (column.X, column.Y, column.Floor, (int)Math.Ceiling(depth), column.Contamination > 0);
+        }
+    }
     private static bool NonnegativeFinite(float value) => value >= 0 && !float.IsInfinity(value) && !float.IsNaN(value);
 }

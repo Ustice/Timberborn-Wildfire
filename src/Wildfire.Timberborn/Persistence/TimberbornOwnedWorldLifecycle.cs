@@ -7,6 +7,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     where TSimulator : class, IGpuFireSimulator, IFireSimSnapshotSimulator, IDisposable
 {
     internal string LastLifecycleProfile { get; private set; } = "planning=unmeasured";
+    private NativeLayout? _nativeLayout;
 
     private PreparedWorld PrepareNativeLifecycle(
         Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleObservation> capture)
@@ -21,17 +22,41 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         long savedAt = Stopwatch.GetTimestamp();
         var observation = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No complete native lifecycle observation returned.");
         long capturedAt = Stopwatch.GetTimestamp();
-        var membership = TimberbornOwnedMembershipPlan.Build(previous, previousDamage, observation);
+        bool reuse = _nativeLayout is { } layout && ReferenceEquals(layout.World.Registry, Registry) &&
+            ReferenceEquals(layout.World.Damage, Damage) && ReferenceEquals(layout.World.Consumer, Consumer) &&
+            layout.Observation.SameMaterialReadings(observation) &&
+            TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observation.Current, previous, previousDamage)
+                .SetEquals(layout.World.DetachedHarvests);
+        var membership = reuse ? null : TimberbornOwnedMembershipPlan.Build(previous, previousDamage, observation);
         long membershipAt = Stopwatch.GetTimestamp();
-        var prepared = StageCurrentWorld(new(simulation, bindings, membership.History, membership.Consequences),
-            observation.Current, requireExistingBindings: false);
+        var prepared = reuse ? ReuseNativeLayout(previous, observation) :
+            StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
+                observation.Current, requireExistingBindings: false);
         long plannedAt = Stopwatch.GetTimestamp();
         var final = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No final native lifecycle observation returned.");
         long rereadAt = Stopwatch.GetTimestamp();
         if (!observation.SameReadings(final)) throw new ArgumentException("Native membership changed during lifecycle planning.");
         TimberbornOwnedSimulationValidation.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
+        _nativeLayout = new(observation, prepared);
         double ms = 1000d / Stopwatch.Frequency;
-        LastLifecycleProfile = FormattableString.Invariant($"snapshot_ms={(savedAt - started) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
+        LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} snapshot_ms={(savedAt - started) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
         return prepared;
     }
+
+    private PreparedWorld ReuseNativeLayout(TimberbornOwnedConsequenceSnapshot history, TimberbornOwnedLifecycleObservation observation)
+    {
+        observation.RequireSupported(history);
+        // Reuse native definitions and projections, never a previous GPU plan or receipt.
+        // Current eligibility and complete GPU authority still govern pending handoffs,
+        // including retries and a save captured before first activation.
+        var previous = _nativeLayout!.World;
+        var batch = TimberbornDesiredMaterialReconciliation.Plan(Registry,
+            history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
+            observation.Current.CaptureFreshEligibleOwners(observation.Current.RetainedBodies.Select(body => body.EntityId).ToArray())
+                .Concat(previous.FreshHarvests).Distinct().ToArray(),
+            previous.DetachedHarvests);
+        return previous with { Handoff = batch };
+    }
+
+    private sealed record NativeLayout(TimberbornOwnedLifecycleObservation Observation, PreparedWorld World);
 }

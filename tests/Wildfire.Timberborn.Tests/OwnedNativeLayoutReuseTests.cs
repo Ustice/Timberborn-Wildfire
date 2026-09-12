@@ -1,0 +1,122 @@
+using Wildfire.Core;
+using Wildfire.Timberborn.Mapping;
+using Wildfire.Timberborn.Persistence;
+
+namespace Wildfire.Timberborn.Tests;
+
+public sealed partial class OwnedWorldAdvancementTests
+{
+    [Fact]
+    public void UnchangedLayoutReusesCanonicalServicesButPreservesEachStepsMaterialAndDamage()
+    {
+        using var f = new Fixture();
+        f.LifecycleStep();
+        var registry = f.Session.Registry; var consumer = f.Session.Consumer;
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4)], new Dictionary<Guid, float> { [A] = .5f });
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 5));
+        Assert.Equal(2u, f.LifecycleStep()!.Value.Step.Tick);
+        Assert.Same(registry, f.Session.Registry); Assert.Same(consumer, f.Session.Consumer);
+        var saved = f.Save();
+        Assert.Equal(5, PackedCell.Fuel(saved.OwnedMaterial!.CaptureSimulation().Cells[3]));
+        Assert.Contains(saved.Consequences.BurnDamageStates, state => state.DamageTaken > 0);
+        f.AssertCompleteRestore(saved);
+        f.Native.Live.Add(C); f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
+        f.LifecycleStep(); Assert.NotSame(registry, f.Session.Registry);
+        Assert.Equal(2, PackedCell.Fuel(f.Save().OwnedMaterial!.CaptureSimulation().Cells[5]));
+    }
+
+    [Fact]
+    public void ReusedLayoutReplansDeferredHandoffAfterSavingWithoutRefillingSpentArchive()
+    {
+        using var f = new Fixture();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 5)); f.LifecycleStep();
+        f.Native.Live.Add(C); f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 3)]);
+        f.Session.Simulator.MaterialHandoffCapacity = 0;
+        Assert.Null(f.LifecycleStep());
+        var waiting = f.SaveNative();
+        Assert.Equal(1u, waiting.OwnedMaterial!.CaptureSimulation().Tick);
+        // The first observation after birth includes the newly historical identity too.
+        // Once that membership is settled, repeated saves and dispatch reuse the layout.
+        var registry = f.Session.Registry;
+        f.SaveNative(); Assert.Same(registry, f.Session.Registry); f.AssertCompleteRestore(waiting);
+        f.Session.Simulator.MaterialHandoffCapacity = Grid.CellCount;
+        Assert.Equal(2u, f.LifecycleStep()!.Value.Step.Tick);
+        Assert.Same(registry, f.Session.Registry);
+        Assert.Equal(5, PackedCell.Fuel((ushort)Assert.Single(f.Save().OwnedMaterial!.CaptureSimulation().MaterialAuthority.Archives).PackedCell));
+    }
+
+    [Fact]
+    public void ReusedLayoutStillRejectsLateNativeMovementBeforeAnyDispatchOrPublication()
+    {
+        using var f = new Fixture(); f.LifecycleStep();
+        var before = TimberbornWildfirePersistenceCodec.Encode(f.Save()); var registry = f.Session.Registry;
+        f.AfterCapture = () => f.Current = Observe(move: true);
+        Assert.Throws<ArgumentException>(() => f.LifecycleStep());
+        Assert.Same(registry, f.Session.Registry); Assert.Equal(1, f.Session.Simulator.Simulations);
+        Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.Save()));
+        f.AfterCapture = null; f.LifecycleStep();
+        Assert.NotSame(registry, f.Session.Registry);
+        Assert.NotEqual(0u, f.Save().OwnedMaterial!.CaptureSimulation().TargetIds[5]);
+    }
+
+    [Fact]
+    public void ChangedPhysicalStockRebuildsTheNativeLayout()
+    {
+        TimberbornInitialMaterialBody Stock(int amount) => new(C, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile,
+            [new(new(0, 0, 0), 5)], [], [new(new(TimberbornNativeInventoryRole.Stockpile, "Stockpile"), true, [new("Log", amount)])], [new("Log", 3)]);
+        using var f = new Fixture([Tree(A, 3), Tree(B, 4), Stock(2)]);
+        f.LifecycleStep(); var registry = f.Session.Registry;
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Stock(1)]);
+        f.LifecycleStep(); Assert.NotSame(registry, f.Session.Registry);
+        f.AssertCompleteRestore(f.Save());
+    }
+
+    private static void RuntimeLayoutReuseKeepsPaidResourceDispatch()
+    {
+        using var f = new RuntimeFixture(); f.Step();
+        var registry = f.Session.Registry; var consumer = f.Session.Consumer;
+        f.Water.Pending = true;
+        Assert.Equal(2u, f.Step()!.Value.Step.Tick);
+        Assert.Same(registry, f.Session.Registry); Assert.Same(consumer, f.Session.Consumer);
+        Assert.Equal(1, f.Water.Commits);
+        Assert.Contains(f.Session.Simulator.AppliedChanges, input => input.CellIndex == 3 && input.AddWater == 3);
+        Assert.Equal(2u, f.Save().OwnedMaterial!.CaptureSimulation().Tick);
+    }
+}
+
+public sealed class OwnedMaterialBaselineReuseTests
+{
+    [Theory]
+    [InlineData(.1f, .9f, 0, 0, true)]
+    [InlineData(.1f, 1f, 0, 0, true)]
+    [InlineData(.1f, 1.01f, 0, 0, false)]
+    [InlineData(0, float.Epsilon, 0, 0, false)]
+    [InlineData(.1f, .2f, .1f, .9f, true)]
+    [InlineData(.1f, .1f, 0, .1f, false)]
+    public void OnlyEqualLiquidMaterialVoxelsCanReuseTheBaseline(float beforeDepth, float afterDepth,
+        float beforeContamination, float afterContamination, bool same)
+    {
+        var grid = new FireGrid(1, 1, 4);
+        TimberbornInitialEnvironmentCapture Capture(float depth, float contamination) => new(grid, [], [],
+            [new(0, 0, 1, 4, depth, contamination, 0)]);
+        var before = Capture(beforeDepth, beforeContamination); var after = Capture(afterDepth, afterContamination);
+        Assert.Equal(same, before.SameMaterialBaseline(after));
+        if (same)
+        {
+            var a = TimberbornInitialEnvironmentProjection.Project(before).MaterialBaseline;
+            var b = TimberbornInitialEnvironmentProjection.Project(after).MaterialBaseline;
+            for (int cell = 0; cell < grid.CellCount; cell++) Assert.Equal(a.GetCell(cell), b.GetCell(cell));
+        }
+    }
+
+    [Fact]
+    public void AmbientSoilChangesReuseMaterialButGeometryChangesDoNot()
+    {
+        var grid = new FireGrid(1, 1, 4);
+        var dry = new TimberbornInitialEnvironmentCapture(grid, [0], [new(1, 0, 0, false, false)], []);
+        var wet = new TimberbornInitialEnvironmentCapture(grid, [0], [new(1, .5f, .2f, true, true)], []);
+        var raised = new TimberbornInitialEnvironmentCapture(grid, [0, 1], [new(2, .5f, .2f, true, true)], []);
+        Assert.False(dry.SameReadings(wet)); Assert.True(dry.SameMaterialBaseline(wet));
+        Assert.False(wet.SameMaterialBaseline(raised));
+    }
+}

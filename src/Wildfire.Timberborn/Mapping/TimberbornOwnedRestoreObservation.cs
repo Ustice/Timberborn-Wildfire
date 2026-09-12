@@ -34,8 +34,9 @@ internal sealed class TimberbornRetainedBodyObservation
     internal bool SupportsEmptyTreeRemnant { get; }
     internal bool SupportsHarvestedTreeStock { get; }
     internal IReadOnlyList<TimberbornInventoryDeclaration> Inventories { get; }
-    internal bool SameReadings(TimberbornRetainedBodyObservation other) => EntityId == other.EntityId &&
-        Exclusion == other.Exclusion && IsDead == other.IsDead && InitialGrowthProgress == other.InitialGrowthProgress &&
+    internal bool SameReadings(TimberbornRetainedBodyObservation other) => SameMaterialReadings(other) && InitialGrowthProgress == other.InitialGrowthProgress;
+    internal bool SameMaterialReadings(TimberbornRetainedBodyObservation other) => EntityId == other.EntityId &&
+        Exclusion == other.Exclusion && IsDead == other.IsDead &&
         SupportsRetainedTreeMaterial == other.SupportsRetainedTreeMaterial && SupportsRetainedCropMaterial == other.SupportsRetainedCropMaterial &&
         SupportsEmptyTreeRemnant == other.SupportsEmptyTreeRemnant && SupportsHarvestedTreeStock == other.SupportsHarvestedTreeStock &&
         Inventories.SequenceEqual(other.Inventories);
@@ -65,6 +66,13 @@ internal sealed class TimberbornOwnedRestoreObservation
         RetainedBodies.Count == other.RetainedBodies.Count &&
         RetainedBodies.Zip(other.RetainedBodies, (a, b) => a.SameReadings(b)).All(equal => equal) &&
         States.Zip(other.States, (a, b) => a.SameReadings(b)).All(equal => equal);
+
+    // Growth is first-activation evidence, recalculated for each material plan. It does
+    // not alter a retained body's projection until its captured yield/state changes.
+    internal bool SameMaterialReadings(TimberbornOwnedRestoreObservation other) => CurrentWorld.SameMaterialReadings(other.CurrentWorld) &&
+        RetainedBodies.Count == other.RetainedBodies.Count &&
+        RetainedBodies.Zip(other.RetainedBodies, (a, b) => a.SameReadings(b)).All(equal => equal) &&
+        States.Zip(other.States, (a, b) => a.SameMaterialReadings(b)).All(equal => equal);
 
     internal void RequireSupported(IReadOnlyList<Guid> requiredIds)
     {

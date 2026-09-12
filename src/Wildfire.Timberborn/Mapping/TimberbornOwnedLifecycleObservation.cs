@@ -33,7 +33,9 @@ internal sealed class TimberbornOwnedLifecycleObservation
         }
     }
 
-    internal bool SameReadings(TimberbornOwnedLifecycleObservation other) => Current.SameReadings(other.Current) &&
+    internal bool SameReadings(TimberbornOwnedLifecycleObservation other) => Current.SameReadings(other.Current) && SamePresence(other);
+    internal bool SameMaterialReadings(TimberbornOwnedLifecycleObservation other) => Current.SameMaterialReadings(other.Current) && SamePresence(other);
+    private bool SamePresence(TimberbornOwnedLifecycleObservation other) =>
         HistoricalPresence.Count == other.HistoricalPresence.Count && HistoricalPresence.All(pair =>
             other.HistoricalPresence.TryGetValue(pair.Key, out var presence) && pair.Value == presence);
 }
