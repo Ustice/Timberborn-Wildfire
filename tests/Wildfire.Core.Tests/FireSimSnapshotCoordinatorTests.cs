@@ -3,6 +3,26 @@ namespace Wildfire.Core.Tests;
 public sealed class FireSimSnapshotCoordinatorTests
 {
     [Fact]
+    public void CoordinatorTransfersAnIndependentValidatedCopyOfBorrowedGpuBuffers()
+    {
+        var snapshot = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(snapshot, 2);
+        var backend = new Backend(snapshot);
+        var first = step.CaptureValidatedSnapshot(backend);
+        var second = step.CaptureValidatedSnapshot(backend);
+        snapshot.Cells[0] = 15;
+        var a = first.Take(); var b = second.Take();
+        Assert.Equal((ushort)0, a.Cells[0]); Assert.Equal((ushort)0, b.Cells[0]);
+        a.Cells[0] = 8;
+        Assert.Equal((ushort)0, b.Cells[0]);
+        Assert.Equal(snapshot.MaterialAuthority.Archives, b.MaterialAuthority.Archives);
+        Assert.Throws<InvalidOperationException>(first.Take);
+        backend.Targets = [9, 0];
+        Assert.Throws<InvalidOperationException>(() => step.CaptureValidatedSnapshot(backend));
+        Assert.Throws<InvalidOperationException>(() => step.CaptureSnapshot(backend));
+    }
+
+    [Fact]
     public void RestorePreservesArchiveAuthorityAttemptTokenAndPendingOrder()
     {
         var snapshot = FireSimSnapshotValidationTests.Valid();

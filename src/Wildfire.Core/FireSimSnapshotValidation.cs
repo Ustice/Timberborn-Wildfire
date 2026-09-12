@@ -2,6 +2,15 @@ namespace Wildfire.Core;
 
 public static class FireSimSnapshotValidation
 {
+    /// <summary>Obtain independent validated arrays, preserving validation for ordinary or external simulators.</summary>
+    public static FireSimSnapshot CaptureIndependent(IFireSimSnapshotSimulator simulator)
+    {
+        if (simulator is null) throw new ArgumentNullException(nameof(simulator));
+        return simulator is IFireSimValidatedSnapshotSimulator validated
+            ? validated.CaptureValidatedSnapshot().Take()
+            : ValidateAndClone(simulator.CaptureSnapshot());
+    }
+
     // Packed fields use byte-sized enums. Cache declared membership once, avoiding boxed
     // reflection arguments for every active and archived cell in each complete validation.
     private static readonly bool[] MaterialClasses = ByteEnumValues(typeof(WildfireMaterialClass));

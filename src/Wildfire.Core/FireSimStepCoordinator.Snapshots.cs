@@ -18,7 +18,9 @@ public sealed partial class FireSimStepCoordinator
         foreach (var change in validated.PendingChanges) _changes.Add(change);
     }
 
-    public FireSimSnapshot CaptureSnapshot(IFireSimSnapshotBackend backend)
+    public FireSimSnapshot CaptureSnapshot(IFireSimSnapshotBackend backend) => CaptureValidatedSnapshot(backend).Take();
+
+    public ValidatedFireSimSnapshot CaptureValidatedSnapshot(IFireSimSnapshotBackend backend)
     {
         if (!_completeMaterialHistory) throw new InvalidOperationException("Complete material history is unavailable after legacy restore.");
         return CaptureSnapshotCore(backend);
@@ -26,11 +28,11 @@ public sealed partial class FireSimStepCoordinator
 
     public FireSimLegacySnapshot CaptureLegacySnapshot(IFireSimSnapshotBackend backend)
     {
-        var snapshot = CaptureSnapshotCore(backend);
+        var snapshot = CaptureSnapshotCore(backend).Take();
         return new(snapshot.Tick, snapshot.Cells, snapshot.TransportFields);
     }
 
-    private FireSimSnapshot CaptureSnapshotCore(IFireSimSnapshotBackend backend)
+    private ValidatedFireSimSnapshot CaptureSnapshotCore(IFireSimSnapshotBackend backend)
     {
         ValidateBackend(backend);
         _isCapturingSnapshot = true;
@@ -45,7 +47,7 @@ public sealed partial class FireSimStepCoordinator
                 _stateUncertain = true;
                 throw new InvalidOperationException("GPU ownership does not match coordinator authority; a complete snapshot cannot be captured.");
             }
-            return FireSimSnapshotValidation.ValidateAndClone(new(FireSimSnapshot.CurrentVersion, grid, CurrentTick,
+            return ValidatedFireSimSnapshot.Create(new(FireSimSnapshot.CurrentVersion, grid, CurrentTick,
                 parameters, seed, buffers.Cells, buffers.TransportFields, buffers.CompanionFields,
                 buffers.TargetIds, buffers.SlotIds, _material.CaptureAuthority(), _changes.CapturePending()));
         }

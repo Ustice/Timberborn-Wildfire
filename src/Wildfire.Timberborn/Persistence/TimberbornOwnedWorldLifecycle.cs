@@ -18,7 +18,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     {
         long started = Stopwatch.GetTimestamp();
         int collections = GC.CollectionCount(0);
-        var simulation = FireSimSnapshotValidation.ValidateAndClone(Simulator.CaptureSnapshot());
+        var simulation = FireSimSnapshotValidation.CaptureIndependent(Simulator);
         var previous = Consumer.CopyHistoryForLifecycleDuringCapture();
         var previousDamage = TimberbornWildfirePersistenceCodec.CaptureConsequences(Damage);
         var bindings = Registry.CaptureBindings();
