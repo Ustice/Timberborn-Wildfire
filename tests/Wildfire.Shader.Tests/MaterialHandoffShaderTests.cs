@@ -6,6 +6,33 @@ namespace Wildfire.Shader.Tests;
 
 public sealed class MaterialHandoffShaderTests
 {
+    [UnityShaderFact]
+    public void OnePaidWaterInputCanFollowMaterialWhileTwoTrailingCommandsReject()
+    {
+        var batch = Replace();
+        var fixture = Fixture("material-then-paid-water", batch, [new(0, SetFuel: 2), new(1, SetHeat: 1)]) with
+        {
+            ExternalChanges = [ShaderSnapshotExternalChanges.Encode(1,
+                [new(0, SetFuel: 2), new(0, MaterialHandoff: batch), new(0, AddWater: 1)])],
+        };
+        var capture = Capture(fixture);
+        var tick = Assert.Single(capture.Ticks);
+        var receipt = FireSimMaterialHandoffProtocol.DecodeReceipt(batch, tick.MaterialHeader!, tick.MaterialReceipts!);
+        Assert.True(receipt.Accepted);
+        Assert.Equal(2u, receipt.ArchiveOutgoing(0).PackedCell & 15u);
+        Assert.Equal(2u, (receipt.ArchiveOutgoing(0).PackedCell >> 10) & 3u);
+        Assert.Contains(tick.Deltas, delta => delta.CellIndex == 0 && delta.TargetId == 2 && delta.SlotId == 21 && PackedCell.Water(delta.NewCell) == 3);
+        var malformed = fixture with
+        {
+            Scenario = "material-two-trailing-commands",
+            ExternalChanges = [ShaderSnapshotExternalChanges.Encode(1,
+                [new(0, MaterialHandoff: batch), new(0, AddWater: 1), new(1, SetHeat: 1)])],
+        };
+        var rejected = Capture(malformed);
+        Assert.Equal(fixture.InitialTargetIds, rejected.FinalTargetIds);
+        Assert.Equal(2u, Assert.Single(rejected.Ticks).MaterialHeader![1]);
+    }
+
     private static readonly FireSimMaterialIdentity A0 = new(1, 11), A1 = new(1, 12), B0 = new(2, 21), B1 = new(2, 22);
     private static FireSimMaterialDefinition Definition(byte fuel) => new(WildfireMaterialClass.Tree, 7,
         WildfireAshQuality.Fertile, WildfireContaminationBehavior.None, fuel, 2, 1);

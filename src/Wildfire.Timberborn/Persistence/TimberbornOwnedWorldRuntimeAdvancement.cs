@@ -17,7 +17,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             throw new InvalidOperationException("Owned advancement must share the runtime resource coordinator.");
         resources.RequireAttachedSimulator(Simulator);
         if (DesiredWorldCapability != TimberbornDesiredWorldCapability.CompleteStaged ||
-            Simulator is not IFireSimMaterialHandoffSimulator handoff)
+            Simulator is not IFireSimMaterialResourceHandoffSimulator handoff)
             throw new NotSupportedException("Runtime advancement requires complete desired-world and material-handoff capabilities.");
         _operationActive = true;
         try
@@ -28,11 +28,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             {
                 if (prepared.Handoff is null) return resources.Tick();
                 FireSimMaterialHandoffReceipt? receipt = null;
-                var step = resources.TryHandoffMaterial(handoff, prepared.Handoff, value => receipt = value);
+                var step = resources.TickWithMaterialHandoff(handoff, prepared.Handoff, value => receipt = value);
                 if (step is not null && receipt?.Accepted != true)
                     throw new InvalidOperationException("Owned runtime material reconciliation did not complete.");
-                // Material handoff owns this step. Pending water/ash jobs remain on their native
-                // executors, and the unchanged resource scheduler considers them on the next step.
+                // The existing fairness scheduler can commit a resource after material handoff
+                // in this same step, so ongoing native construction cannot starve responders.
                 return step;
             }, resources);
         }

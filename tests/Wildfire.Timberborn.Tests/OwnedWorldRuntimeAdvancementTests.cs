@@ -13,6 +13,7 @@ public sealed partial class OwnedWorldAdvancementTests
     [InlineData(nameof(RuntimeDeferredHandoffCannotSpendWaterOrSkipReconciliation))]
     [InlineData(nameof(RuntimeFailedHandoffPreventsAnotherStepOrSave))]
     [InlineData(nameof(RuntimeRequiresMatchingGuardAndAttachedSimulator))]
+    [InlineData(nameof(ContinuousMaterialBirthsCannotStarvePaidWater))]
     public void RuntimeAdvancementContract(string method)
     {
         using var native = new NativeManagedTestContext(); native.LoadMod();
@@ -36,7 +37,7 @@ public sealed partial class OwnedWorldAdvancementTests
             Assert.Throws<InvalidOperationException>(() => f.Save());
         };
         var admitted = f.Step()!.Value;
-        Assert.Equal(2u, admitted.Step.Tick); Assert.Equal(0, f.Water.Commits);
+        Assert.Equal(2u, admitted.Step.Tick); Assert.Equal(1, f.Water.Commits);
         Assert.Equal(2, f.Session.Simulator.Simulations);
         Assert.Equal(2, PackedCell.Fuel(f.Save().OwnedMaterial!.CaptureSimulation().Cells[5]));
         f.AfterCapture = null;
@@ -74,7 +75,7 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Null(f.Step()); Assert.Equal(0, f.Water.Commits);
         Assert.Equal(0, f.Session.Simulator.Simulations); f.Resources.ThrowIfSaveUnsafe();
         f.Session.Simulator.MaterialHandoffCapacity = Grid.CellCount;
-        Assert.NotNull(f.Step()); Assert.Equal(0, f.Water.Commits);
+        Assert.NotNull(f.Step()); Assert.Equal(1, f.Water.Commits);
         Assert.Equal(2, PackedCell.Fuel(f.Save().OwnedMaterial!.CaptureSimulation().Cells[5]));
         Assert.NotNull(f.Step()); Assert.Equal(1, f.Water.Commits);
     }
@@ -83,7 +84,8 @@ public sealed partial class OwnedWorldAdvancementTests
     {
         using var f = new RuntimeFixture(); f.AddBuilding(); f.Water.Pending = true;
         f.Session.Simulator.Accepted = false;
-        Assert.Throws<InvalidOperationException>(() => f.Step());
+        var error = Assert.Throws<FireSimStepInputException>(() => f.Step());
+        Assert.Equal(FireSimStepInputOutcome.Indeterminate, error.Outcome);
         Assert.True(f.Resources.IsIndeterminate); Assert.Equal(0, f.Water.Commits);
         Assert.Throws<InvalidOperationException>(() => f.Save());
         Assert.Throws<InvalidOperationException>(() => f.Step());
@@ -102,6 +104,22 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Resources.ExcludeSavesDuringDispatch(() => Assert.Throws<InvalidOperationException>(() =>
             f.Session.AdvanceRuntimeNativeWorld(f.Resources, Capture)));
         Assert.Equal(0, reads); Assert.Equal(0, f.Session.Simulator.Simulations);
+    }
+
+    private static void ContinuousMaterialBirthsCannotStarvePaidWater()
+    {
+        using var f = new RuntimeFixture();
+        for (int index = 1; index <= 5; index++)
+        {
+            var id = new Guid(index + 100, 0, 0, new byte[8]);
+            f.Native.Live.Clear(); f.Native.Live.UnionWith([A, B, id]);
+            f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(id, 5)]);
+            f.Water.Pending = true;
+            Assert.Equal((uint)index, f.Step()!.Value.Step.Tick);
+            Assert.Equal(index, f.Water.Commits);
+            Assert.Equal(index, f.Session.Simulator.Simulations);
+            f.Resources.ThrowIfSaveUnsafe();
+        }
     }
 
     private sealed class RuntimeFixture : IDisposable

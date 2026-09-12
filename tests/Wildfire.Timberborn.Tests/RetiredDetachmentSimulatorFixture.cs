@@ -3,7 +3,7 @@ using Wildfire.Core;
 namespace Wildfire.Timberborn.Tests;
 
 // Scripted managed backend, not a CPU fire implementation. Real Core queue/receipt/authority code executes.
-internal sealed class RetiredDetachmentSimulatorFixture : IFireSimMaterialHandoffSimulator, IFireSimAshCollectionSimulator, IFireSimSnapshotSimulator,
+internal sealed class RetiredDetachmentSimulatorFixture : IFireSimMaterialResourceHandoffSimulator, IFireSimAshCollectionSimulator, IFireSimSnapshotSimulator,
     IFireSimMaterialHandoffBackend, IFireSimSnapshotBackend, IDisposable
 {
     internal readonly FireSimStepCoordinator Coordinator;
@@ -35,6 +35,14 @@ internal sealed class RetiredDetachmentSimulatorFixture : IFireSimMaterialHandof
     public GpuFireStepResult Tick() => Coordinator.Tick(this);
     public IDisposable Subscribe(IFireSimListener listener) => Coordinator.Subscribe(listener);
     public GpuFireStepResult? TryTickWithInput(FireSimChange input, Action commit) => Coordinator.TryTickWithInput(this, input, commit);
+    public GpuFireStepResult? TryHandoffWithInput(FireSimMaterialHandoffBatch batch, FireSimChange input,
+        Action<FireSimMaterialHandoffReceipt> material, Action commit) => Coordinator.TryHandoffWithInput(this, batch, input, material, commit);
+    public GpuFireStepResult? TryHandoffWithAshCollection(FireSimMaterialHandoffBatch batch, FireSimAshCollectionInput input,
+        Action<FireSimMaterialHandoffReceipt> material, Action<FireSimAshCollectionReceipt> commit) => throw new NotSupportedException();
+    public GpuFireStepResult? TryHandoffWithAshWashout(FireSimMaterialHandoffBatch batch, FireSimAshWashoutInput input,
+        Action<FireSimMaterialHandoffReceipt> material, Action<FireSimAshWashoutReceipt> commit) => throw new NotSupportedException();
+    public FireSimAshApplicationStepResult? TryHandoffWithAshApplication(FireSimMaterialHandoffBatch batch, FireSimAshApplicationInput input,
+        Action<FireSimMaterialHandoffReceipt> material, Action<FireSimAshApplicationReceipt> commit) => throw new NotSupportedException();
     public GpuFireStepResult? TryCollectAsh(FireSimAshCollectionInput input, Action<FireSimAshCollectionReceipt> commit) =>
         throw new NotSupportedException("This fixture scripts material and ordinary input steps only.");
     public GpuFireStepResult? TryHandoffMaterial(FireSimMaterialHandoffBatch batch, Action<FireSimMaterialHandoffReceipt> commit) =>

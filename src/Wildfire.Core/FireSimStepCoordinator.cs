@@ -89,7 +89,10 @@ public sealed partial class FireSimStepCoordinator
         _material.TryGetArchive(identity, out archive);
 
     public GpuFireStepResult? TryHandoffMaterial(IFireSimMaterialHandoffBackend backend, FireSimMaterialHandoffBatch batch,
-        Action<FireSimMaterialHandoffReceipt> commit)
+        Action<FireSimMaterialHandoffReceipt> commit) => TryHandoffCore(backend, batch, commit, null, null);
+
+    private GpuFireStepResult? TryHandoffCore(IFireSimMaterialHandoffBackend backend, FireSimMaterialHandoffBatch batch,
+        Action<FireSimMaterialHandoffReceipt> commit, FireSimChange? input, Action? commitInput)
     {
         ValidateBackend(backend);
         if (commit is null) throw new ArgumentNullException(nameof(commit));
@@ -97,9 +100,10 @@ public sealed partial class FireSimStepCoordinator
         // Material control cannot overtake an older queued command or require simulating
         // a retired owner to drain the ordinary upload budget first.
         FireSimChangeQueue.Batch queued = _changes.PrepareBatch(_cellCount, int.MaxValue);
-        var changes = new FireSimChange[checked(queued.Changes.Length + 1)];
+        var changes = new FireSimChange[checked(queued.Changes.Length + (input.HasValue ? 2 : 1))];
         queued.Changes.CopyTo(changes, 0);
-        changes[changes.Length - 1] = new FireSimChange(0, MaterialHandoff: batch);
+        changes[queued.Changes.Length] = new FireSimChange(0, MaterialHandoff: batch);
+        if (input is { } resource) changes[changes.Length - 1] = resource;
         FireSimGpuProtocol.ValidateStepBufferCapacity(_cellCount, changes.Length);
         foreach (var change in changes) FireSimGpuProtocol.EncodeChange(change);
         return RunStep(backend, queued, changes, () =>
@@ -108,6 +112,12 @@ public sealed partial class FireSimStepCoordinator
                 backend.ReadMaterialHandoffHeader(), backend.ReadMaterialHandoffReceipts(batch.Requests.Count));
             _material.Commit(batch, receipt);
             commit(receipt);
+            if (commitInput is not null)
+            {
+                if (!receipt.Accepted)
+                    throw new InvalidOperationException("A rejected material handoff cannot authorize the paired native resource commit.");
+                commitInput();
+            }
         }, () =>
         {
             _material.BeginAttempt(batch.Token);

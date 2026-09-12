@@ -1,6 +1,6 @@
 namespace Wildfire.Core.Tests;
 
-public sealed class FireSimMaterialHandoffCoordinatorTests
+public sealed partial class FireSimMaterialHandoffCoordinatorTests
 {
     private static readonly FireSimMaterialIdentity A = new(1, 11), B = new(2, 21);
     private static FireSimMaterialDefinition Material(byte fuel) => new(WildfireMaterialClass.Tree, 7,
@@ -257,7 +257,7 @@ public sealed class FireSimMaterialHandoffCoordinatorTests
         public CellDelta[] Deltas = [];
         public void OnFireSimDeltas(ReadOnlySpan<CellDelta> deltas) => Deltas = deltas.ToArray();
     }
-    private sealed class Backend : IFireSimMaterialHandoffBackend
+    private sealed class Backend : IFireSimMaterialHandoffBackend, IFireSimAshCollectionBackend
     {
         private FireSimMaterialHandoffBatch? batch;
         public int MaterialHandoffCapacity { get; set; } = 2;
@@ -265,6 +265,20 @@ public sealed class FireSimMaterialHandoffCoordinatorTests
         public bool Accepted = true, FailUpload;
         public uint[]? Words;
         public FireSimChange[] Changes = [];
+        public int ResourceReadIndex = -1;
+        public bool MissingResourceReceipt;
+        public FireSimAshApplicationOutcome ApplicationOutcome;
+        public FireSimGpuChange ReadAppliedChange(int index)
+        {
+            ResourceReadIndex = index;
+            var change = Changes[index];
+            var encoded = FireSimGpuProtocol.EncodeChange(change);
+            uint fields = encoded.AddFields | (MissingResourceReceipt ? 0u : 1u << 29);
+            bool applied = !change.ApplyCleanAshLimit.HasValue || ApplicationOutcome == FireSimAshApplicationOutcome.Applied;
+            if (applied) fields |= 1u << 27;
+            if (change.ApplyCleanAshLimit.HasValue) fields |= (uint)ApplicationOutcome << 30;
+            return new(encoded.CellIndex, encoded.SetMask, fields, change.WashOutAsh.HasValue ? 7u : encoded.SetValues);
+        }
         public void PrepareMaterialHandoff(FireSimMaterialHandoffBatch value, int orderedCommandCount)
         {
             Uploads++;

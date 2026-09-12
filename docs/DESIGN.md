@@ -89,6 +89,8 @@ An accepted fuel-loss event consumes one fuel band. Heat and flammability affect
 
 The GPU output reserves capacity for both external-change and simulation records. A cell can appear more than once in a tick. A `CellDelta` contains an index, old/new packed cell values, and the originating material target and local-slot ids. These distinguish separate material parts even when they belong to the same native entity. Owned consequences must resolve that retained identity rather than whichever entity currently occupies the cell. It is not a complete transport snapshot. Consumers needing ash, smoke, or steam read the corresponding simulation fields. Renderers may smooth or aggregate these fields for presentation without authoring gameplay state.
 
+Owned material handoff can share one simulation step with one acknowledged resource input. Older queued changes precede the handoff, and the resource input follows it, so response water applies to the material actually occupying the cell afterward. Both receipts must complete before native consequences and listeners. The existing resource scheduler chooses among water, ash collection, fertilizer, and ash washout; ongoing material changes must not starve these jobs. This protocol is implemented and GPU-tested; owned production activation remains a separate integration gate.
+
 ## Gameplay ownership
 
 Timberborn owns world import, entity identities, inventory operations, construction and vegetation consequences, beaver exposure, alerts, settings, and save integration. Those services consume simulation results and queue further inputs. Damage to a multi-cell structure must be reconciled at the entity level rather than multiplied by footprint size.

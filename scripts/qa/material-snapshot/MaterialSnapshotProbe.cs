@@ -95,6 +95,7 @@ public static class MaterialSnapshotProbe
             ProveFirstSlotActivation(shader, output);
             ProveDeltaSlotProvenance(shader, output);
             NativeSimulator.ProveVisualPublication(fixture, shader, output);
+            NativeSimulator.ProveMaterialResources(shader, output);
             Debug.Log("WILDFIRE_MATERIAL_SNAPSHOT_PROBE_PASS backend=native new_simulator=true serialized=true archived_slots=2 restored_fuel=3,0 restored_history=5,9 pending_water_once=true stale_token_rejected=true malformed_alias_rejected=true");
             EditorApplication.Exit(0);
         }
@@ -224,6 +225,53 @@ internal sealed class NativeSimulator : IDisposable
 {
     private readonly object _native;
     private NativeSimulator(object native) { _native = native; }
+    public static void ProveMaterialResources(ComputeShader shader, string output)
+    {
+        void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+        foreach (string kind in new[] { "water", "collect", "washout", "apply", "full" })
+        {
+            var a = new FireSimMaterialIdentity(50, 1); var b = new FireSimMaterialIdentity(60, 1);
+            var material = new FireSimMaterialDefinition(WildfireMaterialClass.Tree, 9, WildfireAshQuality.Fertile,
+                WildfireContaminationBehavior.None, 9, 2, 1);
+            uint ash = kind == "collect" || kind == "washout" || kind == "full" ? 3u << 9 : 0;
+            if (kind == "washout") ash |= 7u << 12;
+            var fixture = new FireSimSnapshot(1, new FireGrid(2, 1, 1), 0, FireSimParameters.Default, 89,
+                new[] { PackedCell.Pack(3, 0, 2, 0, 1, 0), (ushort)FireSimBaselineDefinition.OpenSoil.PackedMaterial },
+                new uint[] { 0, ash }, new[] { material.CompanionMaterial, FireSimBaselineDefinition.OpenSoil.CompanionMaterial },
+                new uint[] { 50, 0 }, new uint[] { 1, 0 },
+                new FireSimMaterialAuthoritySnapshot(0, new[] { a }, new FireSimMaterialArchiveSnapshot[0]), new FireSimChange[0]);
+            using (var native = Create(fixture, shader))
+            {
+                var simulator = (IFireSimMaterialResourceHandoffSimulator)native._native;
+                int materialCommits = 0, resourceCommits = 0;
+                Action<FireSimMaterialHandoffReceipt> materialCommit = receipt =>
+                { Require(receipt.Accepted, "paired material rejected"); materialCommits++; };
+                var batch = new FireSimMaterialHandoffBatch(1, new[] { FireSimMaterialHandoffRequest.Fresh(0, a, b, material) });
+                GpuFireStepResult? result;
+                if (kind == "water") result = simulator.TryHandoffWithInput(batch, new FireSimChange(0, AddWater: 3), materialCommit, () => resourceCommits++);
+                else if (kind == "collect") result = simulator.TryHandoffWithAshCollection(batch, new FireSimAshCollectionInput(1, 3), materialCommit,
+                    receipt => { Require(receipt.Collected == 3, "paired collection receipt differs"); resourceCommits++; });
+                else if (kind == "washout") result = simulator.TryHandoffWithAshWashout(batch, new FireSimAshWashoutInput(1, 3), materialCommit,
+                    receipt => { Require(receipt.Removed == 3 && receipt.Contamination == 7, "paired washout receipt differs"); resourceCommits++; });
+                else
+                {
+                    var applied = simulator.TryHandoffWithAshApplication(batch, new FireSimAshApplicationInput(1, 3), materialCommit, receipt => resourceCommits++);
+                    Require(applied.HasValue && applied.Value.Receipt.Outcome ==
+                        (kind == "full" ? FireSimAshApplicationOutcome.Full : FireSimAshApplicationOutcome.Applied), "paired application disposition differs");
+                    result = applied?.Step;
+                }
+                Require(result.HasValue && result.Value.Tick == 1 && materialCommits == 1 && resourceCommits == (kind == "full" ? 0 : 1), "paired step count or commit differs");
+                if (kind == "water") Require(result.Value.Deltas.Any(delta => delta.CellIndex == 0 && delta.TargetId == 60 && delta.SlotId == 1 && PackedCell.Water(delta.NewCell) == 3),
+                    "paid water did not apply to incoming material");
+                var saved = native.CaptureSnapshot();
+                Require(saved.TargetIds[0] == 60 && saved.MaterialAuthority.Archives.Length == 1, "paired material authority differs");
+                File.WriteAllText(Path.Combine(output, "paired-material-" + kind + ".json"), JsonConvert.SerializeObject(saved, Formatting.Indented));
+                using (var restored = Create(saved, shader))
+                    Require(JsonConvert.SerializeObject(saved) == JsonConvert.SerializeObject(restored.CaptureSnapshot()), "paired resource snapshot changed on reload");
+            }
+        }
+        Debug.Log("WILDFIRE_MATERIAL_RESOURCE_PAIRING_PASS cases=5 water_incoming_owner=true collection_receipt=3 washout_receipt=3,7 fertilizer_applied_and_full=true one_tick=true exact_reload=true");
+    }
     public static void ProveVisualPublication(FireSimSnapshot fixture, ComputeShader shader, string output)
     {
         var assembly = Assembly.LoadFrom(Environment.GetEnvironmentVariable("WILDFIRE_SNAPSHOT_PROBE_NATIVE"));

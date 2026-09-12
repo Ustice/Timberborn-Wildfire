@@ -1676,7 +1676,12 @@ void WriteMaterialHeader(uint token, uint status, uint count, uint rejected)
 void ApplyMaterialBatch(uint changeIndex, FireSimChangeGpu marker)
 {
     uint count = marker.AddFields;
-    if (changeIndex + 1u != ChangeCount || marker.CellIndex != 0u || marker.SetMask != MATERIAL_BATCH || marker.SetValues == 0u || count == 0u || count > MaterialRequestCapacity)
+    // Core may append one acknowledged resource command after the material transition.
+    // Older ordinary inputs still precede it; another material marker cannot follow it.
+    bool validPosition = changeIndex + 1u == ChangeCount;
+    if (changeIndex + 2u == ChangeCount)
+        validPosition = (ExternalChanges[changeIndex + 1u].SetMask & MATERIAL_BATCH) == 0u;
+    if (!validPosition || marker.CellIndex != 0u || marker.SetMask != MATERIAL_BATCH || marker.SetValues == 0u || count == 0u || count > MaterialRequestCapacity)
     {
         WriteMaterialHeader(marker.SetValues, 2u, count, 0u);
         return;

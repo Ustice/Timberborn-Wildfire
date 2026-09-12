@@ -10,7 +10,10 @@ public sealed class NativeResourceStepScheduler
 {
     private const int KindCount = 4;
     private NativeResourceProducerKind _next;
-    public GpuFireStepResult Tick(Func<NativeResourceProducerKind, NativeResourceAttempt> attempt, Func<GpuFireStepResult> ordinaryTick)
+    public GpuFireStepResult Tick(Func<NativeResourceProducerKind, NativeResourceAttempt> attempt, Func<GpuFireStepResult> ordinaryTick) =>
+        TryTick(attempt, () => ordinaryTick())!.Value;
+
+    internal GpuFireStepResult? TryTick(Func<NativeResourceProducerKind, NativeResourceAttempt> attempt, Func<GpuFireStepResult?> ordinaryTick)
     {
         for (int offset = 0; offset < KindCount; offset++)
         {

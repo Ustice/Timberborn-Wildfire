@@ -60,15 +60,32 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
     {
         _transaction.ThrowIfOperationUnsafe();
         var simulator = _simulator ?? throw new InvalidOperationException("Resource simulator has not been attached.");
+        return TryTickCore(simulator, () => simulator.Tick())!.Value;
+    }
+
+    private GpuFireStepResult? TryTickCore(IFireSimAshCollectionSimulator simulator, Func<GpuFireStepResult?> ordinaryTick)
+    {
         LastAshReceipt = null;
-        return _scheduler.Tick(kind => kind switch
+        return _scheduler.TryTick(kind => kind switch
         {
             NativeResourceProducerKind.Water => TryWater(simulator),
             NativeResourceProducerKind.AshCollection => TryAsh(simulator),
             NativeResourceProducerKind.FertilizerApplication => TryFertilizer(simulator),
             NativeResourceProducerKind.AshWashout => TryScheduledWashout(simulator),
             _ => throw new InvalidOperationException("Unknown native resource producer."),
-        }, simulator.Tick);
+        }, ordinaryTick);
+    }
+
+    internal GpuFireStepResult? TickWithMaterialHandoff(IFireSimMaterialResourceHandoffSimulator simulator,
+        FireSimMaterialHandoffBatch batch, Action<FireSimMaterialHandoffReceipt> commit)
+    {
+        RequireAttachedSimulator(simulator);
+        var combined = new NativeMaterialResourceStep(simulator, batch, commit);
+        try
+        {
+            return TryTickCore(combined, () => _transaction.TryHandoffMaterial(simulator, batch, commit));
+        }
+        finally { FieldRevision++; }
     }
 
     private NativeResourceAttempt TryWater(IFireSimAshCollectionSimulator simulator)
@@ -146,14 +163,6 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
         _transaction.RequireDispatchInProgress();
         if (!ReferenceEquals(_simulator, simulator))
             throw new InvalidOperationException("Owned advancement requires the coordinator's attached simulator.");
-    }
-
-    internal GpuFireStepResult? TryHandoffMaterial(IFireSimMaterialHandoffSimulator simulator,
-        FireSimMaterialHandoffBatch batch, Action<FireSimMaterialHandoffReceipt> commit)
-    {
-        RequireAttachedSimulator(simulator);
-        try { return _transaction.TryHandoffMaterial(simulator, batch, commit); }
-        finally { FieldRevision++; }
     }
 
     public void TransferInventory(Action transfer) => _transaction.TransferInventory(transfer);
