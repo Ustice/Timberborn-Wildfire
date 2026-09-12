@@ -97,6 +97,39 @@ public sealed class InitialNativeMaterialCaptureTests
         Assert.Equal(3, native.RawQuantity(native.Yielder)); // Getter zero is availability, not proof of empty material.
     }
 
+    [Theory]
+    [InlineData("amount")]
+    [InlineData("enabled")]
+    [InlineData("declared")]
+    [InlineData("name")]
+    public void FinalNativeYieldReadDetectsChangedFactsWithoutReconstructingMaterial(string change)
+    {
+        using var native = new NativePartialYieldFixture();
+        var provider = native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
+        var role = Enum.Parse(native.ModType("Wildfire.Timberborn.Mapping.TimberbornCapturedYieldRole"), "Gatherable");
+        var capture = provider.GetMethod("CaptureNamedYield", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var compare = provider.GetMethod("SameNamedYieldReading", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var saved = capture.Invoke(null, [native.Yielder, role, false])!;
+        bool Same() => (bool)compare.Invoke(null, [saved, native.Yielder, role, false])!;
+        Assert.True(Same());
+        switch (change)
+        {
+            case "amount": NativePartialYieldFixture.Set(native.Yielder, "_yield", Activator.CreateInstance(native.AmountType, "Carrot", 3)!); break;
+            case "enabled": native.EnabledField.SetValue(native.Yielder, false); break;
+            case "name":
+                var namedSpec = native.YielderType.GetProperty("YielderSpec")!.GetValue(native.Yielder)!;
+                namedSpec.GetType().GetProperty("YielderComponentName")!.SetValue(namedSpec, "Other");
+                break;
+            case "declared":
+                var spec = native.YielderType.GetProperty("YielderSpec")!.GetValue(native.Yielder)!;
+                var yield = spec.GetType().GetProperty("Yield")!.GetValue(spec)!;
+                yield.GetType().GetProperty("Amount")!.SetValue(yield, 9);
+                break;
+        }
+        Assert.False(Same());
+        Assert.Equal(5, saved.GetType().GetProperty("ActualAmount")!.GetValue(saved));
+    }
+
     [Fact]
     public void CaptureRetainsAllOverlappingBodiesAndActualSparseNativeLocalSlots()
     {

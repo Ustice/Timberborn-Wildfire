@@ -47,7 +47,8 @@ public sealed class DormantHarvestStackCaptureTests
         var mod = fixture.Resources.GetType().Assembly;
         var role = Enum.Parse(mod.GetType("Wildfire.Timberborn.Mapping.TimberbornNativeInventoryRole")!, roleName);
         var helper = mod.GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!;
-        var capture = helper.GetMethod("CaptureInventoryMaterial", Flags | BindingFlags.Static)!.Invoke(null, [Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Mapping.TimberbornInventoryDeclaration")!, role, "Native.Captured"), fixture.Inventory]);
+        var declaration = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Mapping.TimberbornInventoryDeclaration")!, role, "Native.Captured")!;
+        var capture = helper.GetMethod("CaptureInventoryMaterial", Flags | BindingFlags.Static)!.Invoke(null, [declaration, fixture.Inventory]);
         Assert.Equal(included, capture is not null);
         if (capture is not null)
         {
@@ -56,6 +57,15 @@ public sealed class DormantHarvestStackCaptureTests
             Assert.Equal(hasStock ? 1 : 0, stock.Length);
         }
         Assert.Equal(hasStock ? 1 : 0, fixture.Call(fixture.Inventory, "AmountInStock", "Log"));
+        var materials = Array.CreateInstance(mod.GetType("Wildfire.Timberborn.Mapping.TimberbornInventoryMaterial")!, included ? 1 : 0);
+        if (capture is not null) materials.SetValue(capture, 0);
+        var bindingType = mod.GetType("Wildfire.Timberborn.Runtime.TimberbornDeclaredInventory")!;
+        var bindings = Array.CreateInstance(bindingType, 1);
+        bindings.SetValue(Activator.CreateInstance(bindingType, declaration, fixture.Inventory), 0);
+        var compare = helper.GetMethod("SameInventoryMaterialReadings", Flags | BindingFlags.Static)!;
+        Assert.True((bool)compare.Invoke(null, [materials, bindings])!);
+        fixture.Call(fixture.Inventory, "GiveExistingIgnoringCapacity", fixture.Amount);
+        Assert.False((bool)compare.Invoke(null, [materials, bindings])!);
     }
     private const BindingFlags Flags = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
     private static void Set(object target, string name, object value) => target.GetType().GetField(name, Flags)!.SetValue(target, value);

@@ -60,6 +60,29 @@ public sealed class NativePhysicalInventoryCaptureTests
         Assert.Equal(0, f.Native.Consumption);
     }
 
+    [Fact]
+    public void FinalNativeStockReadIncludesReservationsAndRejectsChangedQuantityOrAvailability()
+    {
+        using var f = new Fixture();
+        f.Native.Give();
+        var bindings = f.Discover();
+        var raw = f.CaptureRaw(bindings);
+        var saved = raw[1];
+        Assert.True(f.SameStock(saved, f.Native.Inventory));
+        f.Native.Call(f.Native.Stock.Reserver, "ReserveExactStockAmount", f.Native.Inventory, f.Native.Stock.Amount);
+        Assert.True(f.SameStock(saved, f.Native.Inventory)); // Reservation is not material loss.
+        f.Native.Give();
+        Assert.False(f.SameStock(saved, f.Native.Inventory));
+        saved = f.CaptureRaw(bindings)[1];
+        Assert.True(f.SameStock(saved, f.Native.Inventory));
+        f.Native.Stock.Disable();
+        Assert.False(f.SameStock(saved, f.Native.Inventory));
+        saved = f.CaptureRaw(bindings)[1];
+        Assert.True(f.SameStock(saved, f.Native.Inventory)); // Disabled physical stock remains material.
+        Assert.Equal(2, f.Native.Physical);
+        Assert.Equal(0, f.Native.Consumption);
+    }
+
     private sealed class Fixture : IDisposable
     {
         internal readonly NativeInventoryRoleFixture Native = new(input: true);
@@ -94,8 +117,11 @@ public sealed class NativePhysicalInventoryCaptureTests
             claims.SetValue(Activator.CreateInstance(_claim, Enum.Parse(_enum, "SimpleOutput"), Native.Property(OutputRole, "Inventory")), 1);
             return _roles.GetMethod("ValidateClaims", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [inventories, claims])!;
         }
-        internal TimberbornInventoryMaterial[] Capture(object bindings) => ((IEnumerable)_provider.GetMethod("CaptureInventories",
-            BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [bindings])!).Cast<object>().Select(value =>
+        internal object[] CaptureRaw(object bindings) => ((IEnumerable)_provider.GetMethod("CaptureInventories",
+            BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [bindings])!).Cast<object>().ToArray();
+        internal bool SameStock(object saved, object inventory) => (bool)_provider.GetMethod("SameInventoryStockReading",
+            BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [saved, inventory])!;
+        internal TimberbornInventoryMaterial[] Capture(object bindings) => CaptureRaw(bindings).Select(value =>
         {
             var declaration = Native.Property(value, "Declaration")!;
             return new TimberbornInventoryMaterial(new((TimberbornNativeInventoryRole)Convert.ToInt32(Native.Property(declaration, "Role")),
