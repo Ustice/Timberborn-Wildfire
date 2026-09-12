@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Reference Include="Timberborn.Multithreading"><HintPath>$(TimberbornManagedPath)/Timberborn.Multithreading.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.GameSaveRuntimeSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.GameSaveRuntimeSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.RecoverableGoodSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.RecoverableGoodSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.PrioritySystem"><HintPath>$(TimberbornManagedPath)/Timberborn.PrioritySystem.dll</HintPath><Private>false</Private></Reference>

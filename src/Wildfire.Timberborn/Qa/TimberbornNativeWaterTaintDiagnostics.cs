@@ -13,19 +13,21 @@ namespace Wildfire.Timberborn.Qa;
 /// <summary>Explicit native-water and paired ash-removal experiments on disposable saves.</summary>
 public sealed class TimberbornNativeWaterTaintDiagnostics
 {
-    internal static readonly string[] Commands = { "qa-native-water-cell", "qa-native-water-taint", "qa-native-ash-washout" };
+    internal static readonly string[] Commands = { "qa-native-water-cell", "qa-native-water-taint", "qa-native-ash-washout", "qa-native-soil-cell" };
     private readonly TimberbornFireRuntime _runtime;
     private readonly MapSize _map;
     private readonly ITickableSingletonService _ticks;
     private readonly Func<TimberbornNativeWaterTaint> _create;
     private readonly NativeResourceCoordinator _guard;
     private TimberbornNativeWaterTaint? _water;
+    private readonly TimberbornNativeAshSoil _soil;
 
     public TimberbornNativeWaterTaintDiagnostics(TimberbornFireRuntime runtime, MapSize map, MapIndexService indices,
-        IThreadSafeWaterMap water, ITickableSingletonService ticks, NativeResourceCoordinator guard)
+        IThreadSafeWaterMap water, ITickableSingletonService ticks, NativeResourceCoordinator guard, TimberbornNativeAshSoil soil)
     {
         _runtime = runtime; _map = map; _ticks = ticks;
         _guard = guard;
+        _soil = soil;
         _create = () => new(water, indices, ticks, guard);
     }
 
@@ -41,6 +43,8 @@ public sealed class TimberbornNativeWaterTaintDiagnostics
         if (index < 0 || index >= grid.CellCount) throw new ArgumentOutOfRangeException(nameof(index));
         var (x, y, z) = grid.FromIndex(index);
         var coordinates = new Vector3Int(x, y, z);
+        if (args[0] == "qa-native-soil-cell")
+            return TimberbornQaCommandResult.CreateSuccess(args[0], TimberbornQaCommandState.Placeholder, Commands, _soil.Describe(coordinates));
         var water = _water ??= _create();
         string result;
         if (args[0] == "qa-native-ash-washout")
