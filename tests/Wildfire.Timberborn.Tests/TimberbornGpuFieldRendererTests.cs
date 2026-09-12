@@ -401,7 +401,7 @@ public sealed class TimberbornGpuFieldRendererTests
         Assert.Contains("void AddWindAdvectedSteamContributions(inout uint steam, uint3 targetCoordinate)", source, StringComparison.Ordinal);
         Assert.Contains("AddWindAdvectedSteamContribution(steam, targetCoordinate, int3(-2, 0, -1), 1.0f, 0.0f, 2u, 0x5e2a6d56u);", source, StringComparison.Ordinal);
         Assert.Contains("AddWindAdvectedSteamContributions(steam, coordinate);", source, StringComparison.Ordinal);
-        Assert.Contains("Steam: atmospheric.Steam / 7f", ReadTimberbornSource("TimberbornGpuVisualFieldSurface.cs"), StringComparison.Ordinal);
+        Assert.Contains("Steam: atmospheric.Steam / 7f", ReadTimberbornSource("TimberbornGpuVisualFieldDataReader.cs"), StringComparison.Ordinal);
         Assert.DoesNotContain("SteamContamination", source, StringComparison.Ordinal);
         Assert.DoesNotContain("ToxicSteam", source, StringComparison.Ordinal);
         Assert.DoesNotContain("contaminated steam", source, StringComparison.OrdinalIgnoreCase);
