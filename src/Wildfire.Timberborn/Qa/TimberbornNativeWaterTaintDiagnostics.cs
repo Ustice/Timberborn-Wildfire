@@ -72,7 +72,8 @@ public sealed class TimberbornNativeWaterTaintDiagnostics
         {
             var state = water.Read(coordinates);
             result = $"native_water=read cell={index} x={x} y={y} z={z} " +
-                FormattableString.Invariant($"floor={state.Floor} ceiling={state.Ceiling} depth={state.Depth:R} overflow={state.Overflow:R} contamination={state.Contamination:R}");
+                FormattableString.Invariant($"floor={state.Floor} ceiling={state.Ceiling} depth={state.Depth:R} overflow={state.Overflow:R} contamination={state.Contamination:R} ") +
+                _guard.DescribeAshWashout();
         }
         return TimberbornQaCommandResult.CreateSuccess(args[0], TimberbornQaCommandState.Placeholder, Commands, result);
     }

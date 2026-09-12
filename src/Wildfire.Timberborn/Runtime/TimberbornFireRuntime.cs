@@ -204,6 +204,7 @@ public sealed partial class TimberbornFireRuntime :
         _compatibilityReport = TimberbornCompatibilityReport.Placeholder;
         _compatibilityProbesRan = false;
         _gameUpdateId = 0;
+        _nativeBoundaryUpdates.Clear();
         _isLoaded = false;
     }
 
@@ -247,7 +248,8 @@ public sealed partial class TimberbornFireRuntime :
 
         _gameUpdateId++;
         TimeSpan elapsed = TimeSpan.FromSeconds(Math.Max(0d, Time.deltaTime));
-        DispatchFireUpdate(new TimberbornFireUpdate(_gameUpdateId, elapsed));
+        _nativeBoundaryUpdates.Update(new TimberbornFireUpdate(_gameUpdateId, elapsed),
+            _resources.RequiresSettledWater, DispatchFireUpdate);
         _gpuIndirectRenderer?.OnUpdate();
     }
 
@@ -423,6 +425,7 @@ public sealed partial class TimberbornFireRuntime :
             _lastWorldImportSummary = worldImportSummary;
             _dispatcher = dispatcher;
             _gameUpdateId = 0;
+        _nativeBoundaryUpdates.Clear();
             _persistence.ReleaseRestoredSnapshot();
         }
         catch (Exception initializationFailure)

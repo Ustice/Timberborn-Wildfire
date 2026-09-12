@@ -4,6 +4,14 @@ namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornFireRuntime
 {
+    private readonly TimberbornNativeBoundaryFireUpdates _nativeBoundaryUpdates = new();
+
+    internal void FlushNativeBoundaryFireUpdates()
+    {
+        if (InitializationState == TimberbornRuntimeInitializationState.Ready)
+            _nativeBoundaryUpdates.Flush(DispatchFireUpdate);
+    }
+
     internal IEnumerable<FireSimAshWashoutInput> ReadAshWashoutCandidates()
     {
         if (InitializationState != TimberbornRuntimeInitializationState.Ready || !IsWildfireEnabled()) yield break;

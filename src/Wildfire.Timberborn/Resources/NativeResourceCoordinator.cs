@@ -23,6 +23,8 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
     {
         if (ReferenceEquals(_washout, producer)) _washout = null;
     }
+    internal string DescribeAshWashout() => _washout?.DescribeState() ?? "automatic_washout=unregistered";
+    internal bool RequiresSettledWater => _washout?.RequiresSettledWindow ?? false;
     public void Register(AshHarvestExecutor executor) => _harvesters.Add(executor);
     public void Unregister(AshHarvestExecutor executor) => _harvesters.Remove(executor);
     private readonly NativeResourceTransaction _transaction = new();
