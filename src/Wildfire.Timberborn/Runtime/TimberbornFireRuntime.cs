@@ -240,6 +240,10 @@ public sealed partial class TimberbornFireRuntime :
             return;
         }
 
+        float visualIntensity = _releaseSettings.VisualIntensityScale;
+        _gpuIndirectRenderer?.SetVisualIntensityScale(visualIntensity);
+        _gpuFieldRenderer.SetVisualIntensityScale(visualIntensity);
+
         if (_dispatcher is null)
         {
             _gpuIndirectRenderer?.OnUpdate();

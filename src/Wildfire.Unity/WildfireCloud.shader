@@ -19,6 +19,7 @@ Shader "Wildfire/Cloud"
         _IsSteam        ("Is Steam (0=smoke 1=steam)",Float)       = 0
         _PuffsPerCell   ("Puffs Per Cell",            Float)       = 1
         _Wind           ("Wind X,Y,Strength",         Vector)      = (0, 0, 0, 0)
+        _NoiseTexture   ("Tiled cloud noise",          2D)          = "gray" {}
     }
     SubShader
     {
@@ -56,6 +57,8 @@ Shader "Wildfire/Cloud"
             float  _IsSteam;
             float  _PuffsPerCell;
             float4 _Wind;
+            sampler2D _NoiseTexture;
+            float4 _NoiseTexture_TexelSize;
 
             // Six corners: two CCW triangles forming a screen-facing quad.
             static const float2 BillboardCorners[6] =
@@ -92,17 +95,9 @@ Shader "Wildfire/Cloud"
                 float2 f = frac(p);
                 float2 u = f * f * (3.0 - 2.0 * f);
 
-                float2 shifted = abs(i) + 4096.0;
-                uint ax = (uint)shifted.x;
-                uint ay = (uint)shifted.y;
-                uint h00 = ax * 1973u + ay * 9277u;
-                uint h10 = (ax + 1u) * 1973u + ay * 9277u;
-                uint h01 = ax * 1973u + (ay + 1u) * 9277u;
-                uint h11 = (ax + 1u) * 1973u + (ay + 1u) * 9277u;
-
-                float x0 = lerp(Hash(h00), Hash(h10), u.x);
-                float x1 = lerp(Hash(h01), Hash(h11), u.x);
-                return lerp(x0, x1, u.y);
+                // Retain smooth value-noise interpolation, using hardware sampling
+                // instead of twelve integer hashes per fragment across three octaves.
+                return tex2D(_NoiseTexture, (i + u + 0.5) * _NoiseTexture_TexelSize.xy).r;
             }
 
             float CloudNoise(float2 p)

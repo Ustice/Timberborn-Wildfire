@@ -67,6 +67,8 @@ public sealed class WildfireReleaseSettings
     }
 
     public bool IsWildfireEnabled => ReadWildfireEnabled().Value;
+    public float VisualIntensityScale => ReadBoundedIntSetting(VisualIntensityPercentKey,
+        DefaultVisualIntensityPercent, MinimumVisualIntensityPercent, MaximumVisualIntensityPercent).Value / 100f;
 
     public WildfireReleaseSettingsSnapshot GetSnapshot()
     {

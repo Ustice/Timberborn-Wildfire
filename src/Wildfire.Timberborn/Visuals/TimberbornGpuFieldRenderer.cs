@@ -136,6 +136,7 @@ public readonly record struct TimberbornGpuFieldRendererPresentation(
 
 public interface ITimberbornGpuFieldRendererPresenter
 {
+    void SetVisualIntensityScale(float scale);
     TimberbornGpuFieldRendererPresenterState State { get; }
 
     TimberbornGpuFieldRendererPresentationResult RenderRegions(
@@ -221,6 +222,7 @@ public sealed class TimberbornGpuFieldRendererSink :
     }
 
     public TimberbornGpuFieldRendererOptions Options { get; }
+    internal void SetVisualIntensityScale(float scale) => _presenter.SetVisualIntensityScale(scale);
 
     public TimberbornGpuFieldRendererCounters Counters => new(
         RendererEnabled: _presenter.State.RendererEnabled,
@@ -341,7 +343,15 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
     private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
 
     private readonly ITimberbornFireLogSink _logSink;
-    private readonly float _visualIntensityScale;
+    private float _visualIntensityScale;
+
+    public void SetVisualIntensityScale(float scale)
+    {
+        if (scale == _visualIntensityScale) return;
+        _visualIntensityScale = scale;
+        if (_material != null)
+            _material.SetFloat(MaxOpacityPropertyId, Math.Clamp(AshOverlayMaxOpacity * scale, 0f, 1f));
+    }
     private readonly float _heightOffset;
     private readonly bool _debugOverlayEnabled;
     private AssetBundle? _shaderBundle;
@@ -888,6 +898,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
 
 public sealed class NullTimberbornGpuFieldRendererPresenter : ITimberbornGpuFieldRendererPresenter
 {
+    public void SetVisualIntensityScale(float scale) { }
     public static readonly NullTimberbornGpuFieldRendererPresenter Instance = new();
 
     private NullTimberbornGpuFieldRendererPresenter()

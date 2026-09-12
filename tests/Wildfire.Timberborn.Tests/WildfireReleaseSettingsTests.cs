@@ -317,6 +317,7 @@ public sealed class WildfireReleaseSettingsTests
 
         Assert.Equal(rawValue, snapshot.VisualIntensityPercent);
         Assert.Equal(expectedScale, snapshot.VisualIntensityScale);
+        Assert.Equal(expectedScale, settings.VisualIntensityScale);
         Assert.Equal(expectedScale, visualSettings.VisualIntensityScale);
         Assert.Equal(expectedScale, visualSettings.ToGpuFieldRendererOptions().VisualIntensityScale);
         Assert.Equal(expectedScale, visualSettings.ToGpuIndirectFireRendererOptions().VisualIntensityScale);

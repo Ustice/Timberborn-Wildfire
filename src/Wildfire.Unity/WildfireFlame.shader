@@ -15,6 +15,7 @@ Shader "Wildfire/Flame"
     {
         _MaxTongueHeight ("Max Tongue Height", Float) = 2.2
         _BaseWidth       ("Base Width",        Float) = 0.42
+        _VisualIntensity ("Visual intensity",  Float) = 1
     }
     SubShader
     {
@@ -44,6 +45,7 @@ Shader "Wildfire/Flame"
 
             float _MaxTongueHeight;
             float _BaseWidth;
+            float _VisualIntensity;
 
             // Within-cell base offsets (XZ, in BaseWidth units) and per-tongue scale.
             static const float2 TongueBaseOffsets[5] =
@@ -236,7 +238,7 @@ Shader "Wildfire/Flame"
 
                 // Alpha: height fade × fire intensity × masking noise
                 float alpha = saturate(1.0 - t * 0.78) * i.fire * edgeMask;
-                return fixed4(col, alpha);
+                return fixed4(col, alpha * _VisualIntensity);
             }
             ENDCG
         }

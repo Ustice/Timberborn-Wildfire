@@ -85,12 +85,24 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     private Material?      _flameMaterial;
     private Material?      _smokeMaterial;
     private Material?      _steamMaterial;
+    private Texture2D?     _cloudNoise;
     private ComputeShader? _smoothingShader;
     private int            _smoothingKernel;
     private AssetBundle?   _bundle;
     private Bounds         _gridBounds;
     private bool           _initialized;
     private bool           _disposed;
+    private float          _appliedVisualIntensity = -1f;
+
+    internal void SetVisualIntensityScale(float scale)
+    {
+        if (!_initialized || scale == _appliedVisualIntensity) return;
+        _smokeMaterial!.SetFloat("_MaxOpacity", Math.Clamp(SmokeMaxOpacity * scale, 0f, 1f));
+        _steamMaterial!.SetFloat("_MaxOpacity", Math.Clamp(SteamMaxOpacity * scale, 0f, 1f));
+        _flameMaterial!.SetFloat("_VisualIntensity", scale);
+        _appliedVisualIntensity = scale;
+        _logSink.Info(FormattableString.Invariant($"wildfire_timberborn_visual_intensity_applied scale={scale:F2}"));
+    }
 
     public TimberbornGpuIndirectFireRenderer(
         TimberbornComputeFireSimulator simulator,
@@ -362,6 +374,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     {
         Shader flameShader = LoadShader("WildfireFlame");
         Shader cloudShader = LoadShader("WildfireCloud");
+        _cloudNoise = TimberbornCloudNoise.CreateTexture();
 
         _flameMaterial = new Material(flameShader) { name = "wildfire_flame" };
         _flameMaterial.SetBuffer("_VisibleCells", _visibleFlameCells!);
@@ -369,6 +382,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _flameMaterial.SetBuffer("_CellWorldPositions", _cellPositionsBuffer!);
 
         _smokeMaterial = new Material(cloudShader) { name = "wildfire_smoke" };
+        _smokeMaterial.SetTexture("_NoiseTexture", _cloudNoise);
         _smokeMaterial.SetBuffer("_VisibleCells", _visibleSmokeCells!);
         _smokeMaterial.SetBuffer("_SmoothedFields",     _smoothedFieldsBuffer!);
         _smokeMaterial.SetBuffer("_CellWorldPositions", _cellPositionsBuffer!);
@@ -381,6 +395,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _smokeMaterial.SetFloat("_PuffsPerCell",  (float)SmokePuffsPerCell);
 
         _steamMaterial = new Material(cloudShader) { name = "wildfire_steam" };
+        _steamMaterial.SetTexture("_NoiseTexture", _cloudNoise);
         _steamMaterial.SetBuffer("_VisibleCells", _visibleSteamCells!);
         _steamMaterial.SetBuffer("_SmoothedFields",     _smoothedFieldsBuffer!);
         _steamMaterial.SetBuffer("_CellWorldPositions", _cellPositionsBuffer!);
@@ -499,6 +514,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         DestroyMaterial(ref _flameMaterial);
         DestroyMaterial(ref _smokeMaterial);
         DestroyMaterial(ref _steamMaterial);
+        if (_cloudNoise != null) UnityEngine.Object.Destroy(_cloudNoise);
+        _cloudNoise = null;
     }
 
     private static void DestroyMaterial(ref Material? material)
