@@ -150,6 +150,26 @@ public sealed class NativeInventoryDiscoveryTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new TimberbornInventoryDeclaration((TimberbornNativeInventoryRole)999, "good"));
     }
 
+    [Fact]
+    public void DirectBindingReadAcceptsOrderingButRejectsChangedNativeIdentityNameAndRole()
+    {
+        using var f = new Fixture();
+        var other = f.InventoryNamed("second");
+        var bindings = f.Validate([f.Inventory, other], [("GoodStack", f.Inventory), ("Manufactory", other)]);
+        Assert.True(f.MatchesComponents([other, f.Inventory], bindings));
+        Assert.True(f.MatchesRole("GoodStack", f.Inventory, bindings));
+        Assert.False(f.MatchesRole("GoodStack", other, bindings));
+        Assert.False(f.MatchesRole("Stockpile", f.Inventory, bindings));
+        Assert.False(f.MatchesComponents([f.Inventory], bindings));
+        Assert.False(f.MatchesComponents([f.Inventory, f.Inventory], bindings));
+        Assert.False(f.MatchesComponents([f.Inventory, f.InventoryNamed("second")], bindings));
+        NativeInventoryRoleFixture.Set(other, "<ComponentName>k__BackingField", "changed");
+        Assert.False(f.MatchesComponents([f.Inventory, other], bindings));
+        NativeInventoryRoleFixture.Set(other, "<ComponentName>k__BackingField", "second");
+        Assert.True(f.MatchesComponents([f.Inventory, other], bindings));
+        Assert.Equal(0, f.Native.Physical); // No stock was read or moved to compare declarations.
+    }
+
     private sealed class Fixture : IDisposable
     {
         internal readonly NativeInventoryRoleFixture Native = new(input: true);
@@ -177,6 +197,16 @@ public sealed class NativeInventoryDiscoveryTests
                 roles.SetValue(Activator.CreateInstance(_claim, Enum.Parse(_role, claims[i].Role), claims[i].Inventory), i);
             return _helper.GetMethod("ValidateClaims", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [components, roles])!;
         }
+        internal bool MatchesComponents(object[] inventories, object expected)
+        {
+            var components = Array.CreateInstance(Inventory.GetType(), inventories.Length);
+            for (int i = 0; i < inventories.Length; i++) components.SetValue(inventories[i], i);
+            return (bool)_helper.GetMethod("MatchesInventoryComponents", BindingFlags.Static | BindingFlags.NonPublic)!
+                .Invoke(null, [components, expected])!;
+        }
+        internal bool MatchesRole(string role, object inventory, object expected) =>
+            (bool)_helper.GetMethod("MatchesRole", BindingFlags.Static | BindingFlags.NonPublic)!
+                .Invoke(null, [Enum.Parse(_role, role), inventory, expected])!;
         internal string[] Names(object result) => ((IEnumerable)result).Cast<object>()
             .Select(binding => (string)Native.Property(Native.Property(binding, "Declaration")!, "ComponentName")!).ToArray();
         public void Dispose() => Native.Dispose();

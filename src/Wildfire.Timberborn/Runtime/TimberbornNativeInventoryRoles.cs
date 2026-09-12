@@ -15,7 +15,7 @@ namespace Wildfire.Timberborn.Runtime;
 // References are transient, only for this settled native observation. Persist immutable declarations, never these bindings.
 internal sealed record TimberbornDeclaredInventory(TimberbornInventoryDeclaration Declaration, Inventory Inventory);
 
-internal static class TimberbornNativeInventoryRoles
+internal static partial class TimberbornNativeInventoryRoles
 {
     internal sealed record Claim(TimberbornNativeInventoryRole Role, Inventory Inventory);
 

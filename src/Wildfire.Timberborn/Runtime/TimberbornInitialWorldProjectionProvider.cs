@@ -324,8 +324,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private bool SameBodyInventoryReadings(EntityComponent entity, BlockObject block, FireGrid grid,
         TimberbornInitialMaterialBody before, IReadOnlyList<TimberbornDeclaredInventory> declared)
     {
-        var current = TimberbornNativeInventoryRoles.Capture(entity);
-        if (!SameInventories(declared, current)) return false;
+        if (!TimberbornNativeInventoryRoles.Matches(entity, declared)) return false;
         // Compare the actual facts to the already validated immutable body. Rebuilding a
         // second body also recompiles profiles, gaps and canonical collections needlessly.
         if (entity.EntityId != before.EntityId || block.Name != before.SpecId || Shape(entity, block.Name) != before.Shape ||
@@ -334,9 +333,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var construction = CaptureConstruction(entity);
         if (before.ConstructionResources is null ? construction is not null :
             construction is null || !before.ConstructionResources.SequenceEqual(construction)) return false;
-        if (!SameInventoryMaterialReadings(before.Inventories, current)) return false;
+        if (!SameInventoryMaterialReadings(before.Inventories, declared)) return false;
         bool harvested = TimberbornHarvestedTreeEvidence.ObserveHarvest(entity, before) && ReadDeathState(entity, before.Shape) == true;
-        return before.IsHarvestedTree == harvested && SameInventories(current, TimberbornNativeInventoryRoles.Capture(entity));
+        return before.IsHarvestedTree == harvested && TimberbornNativeInventoryRoles.Matches(entity, declared);
     }
 
     // A harvestable's dormant empty GoodStack remains a declaration without a physical material part.
