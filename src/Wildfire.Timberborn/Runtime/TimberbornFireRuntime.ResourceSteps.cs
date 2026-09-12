@@ -1,4 +1,5 @@
 using Wildfire.Core;
+using System.Diagnostics;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -25,9 +26,16 @@ public sealed partial class TimberbornFireRuntime
 
     private void CompleteFireStep(GpuFireStepResult step)
     {
+        long start = Stopwatch.GetTimestamp();
         SyncAshReadModelFromSimulator(step.Tick);
+        long ash = Stopwatch.GetTimestamp();
         TryApplyAshWorldEffects(step.Tick);
+        long effects = Stopwatch.GetTimestamp();
         TryDispatchBeaverFieldBehavior(step.Tick);
+        long beavers = Stopwatch.GetTimestamp();
         CompletedFireTick?.Invoke(step);
+        double scale = 1000d / Stopwatch.Frequency;
+        _logSink.Info(FormattableString.Invariant(
+            $"wildfire_timberborn_followup_profile tick={step.Tick} ash_sync_ms={(ash - start) * scale:F3} ash_effects_ms={(effects - ash) * scale:F3} beavers_ms={(beavers - effects) * scale:F3} completed_events_ms={(Stopwatch.GetTimestamp() - beavers) * scale:F3}"));
     }
 }

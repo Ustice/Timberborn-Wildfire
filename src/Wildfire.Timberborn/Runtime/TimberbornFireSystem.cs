@@ -357,11 +357,13 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
         ITimberbornFireDispatchHost? host = HostDispatch;
         host?.ThrowIfStepUnsafe(); // Before QA/input preparation; normal Runtime also excludes saves.
         _ = RequireSimulator();
+        long profileStart = Stopwatch.GetTimestamp();
         PrepareNativeInputs?.Invoke();
         Qa.PrepareTick();
         string? sustainedInputSource = SustainedIgnition.BeforeTick();
         Qa.CompleteTickPreparation(sustainedInputSource);
         int pendingChangeCount = _registeredChangeCountSinceLastDispatch;
+        long preparedAt = Stopwatch.GetTimestamp();
 
         _logSink.Info($"wildfire_timberborn_dispatch_started pending_changes={pendingChangeCount}");
         bool stepReturned = false;
@@ -376,6 +378,9 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
             LastDeltaCount = result.Deltas.Count;
             _deltaConsumer.Consume(result.Tick, result.Deltas.ToArray());
             Qa.AfterTick(result);
+            double profileScale = 1000d / Stopwatch.Frequency;
+            _logSink.Info(FormattableString.Invariant(
+                $"wildfire_timberborn_step_profile tick={result.Tick} prepare_ms={(preparedAt - profileStart) * profileScale:F3} dispatch_ms={stopwatch.Elapsed.TotalMilliseconds:F3} delivery_ms={(Stopwatch.GetTimestamp() - preparedAt) * profileScale - stopwatch.Elapsed.TotalMilliseconds:F3}"));
             _logSink.Info(
                 $"wildfire_timberborn_dispatch_completed tick={result.Tick} delta_count={result.Deltas.Count} elapsed_ms={stopwatch.Elapsed.TotalMilliseconds:F3}");
 
