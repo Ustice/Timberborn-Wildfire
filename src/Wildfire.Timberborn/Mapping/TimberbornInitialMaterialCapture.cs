@@ -119,6 +119,7 @@ public sealed class TimberbornInitialMaterialBody
 
     // Compare one staging operation's native reads, never current quantities against saved accounting.
     internal bool SameReadings(TimberbornInitialMaterialBody other) =>
+        ReferenceEquals(this, other) ||
         EntityId == other.EntityId && SpecId == other.SpecId && Shape == other.Shape && IsHarvestedTree == other.IsHarvestedTree &&
         Footprint.SequenceEqual(other.Footprint) && Yields.SequenceEqual(other.Yields) &&
         (ConstructionResources is null ? other.ConstructionResources is null :

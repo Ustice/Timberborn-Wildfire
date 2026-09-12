@@ -52,6 +52,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         long started = Stopwatch.GetTimestamp();
         var environment = _environment.Capture(grid);
         long environmentAt = Stopwatch.GetTimestamp();
+        _reusedBodyCaptures = 0;
+        _freshBodyCaptures = 0;
         var entities = _entities.Entities.ToArray(); // Native property is a view of a mutable instantiation list.
         _footprints.RetainEntities(_entities.Entities.Select(entity => entity.EntityId));
         var bodies = new List<TimberbornInitialMaterialBody>();
@@ -130,6 +132,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             });
         }
         long bodiesAt = Stopwatch.GetTimestamp();
+        int reusedBodies = _reusedBodyCaptures, freshBodies = _freshBodyCaptures;
         var world = new TimberbornInitialWorldCapture(grid, bodies, excluded, waterSources, environment, new(declarations));
         return new(world, () =>
         {
@@ -141,7 +144,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (current.Count != entities.Length || current.Where((entity, index) => !ReferenceEquals(entity, entities[index])).Any())
                 throw new InvalidOperationException("Native entity membership changed during initial capture.");
             double ms = 1000d / Stopwatch.Frequency;
-            LastCaptureProfile = FormattableString.Invariant($"native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+            LastCaptureProfile = FormattableString.Invariant($"native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
         });
     }
 
@@ -223,7 +226,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return block;
     }
 
-    private TimberbornInitialMaterialBody CaptureBodyFacts(EntityComponent entity, BlockObject block, FireGrid grid,
+    private TimberbornInitialMaterialBody BuildBodyFacts(EntityComponent entity, BlockObject block, FireGrid grid,
         IReadOnlyList<TimberbornDeclaredInventory> declared)
     {
         var body = new TimberbornInitialMaterialBody(entity.EntityId, block.Name, Shape(entity, block.Name), _footprints.Project(entity.EntityId, block.Blocks, block.Placement, grid),

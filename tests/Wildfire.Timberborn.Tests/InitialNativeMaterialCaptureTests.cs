@@ -12,6 +12,29 @@ public sealed class InitialNativeMaterialCaptureTests
     private static readonly TimberbornMaterialFootprintSlot[] Cell = [new(new(0, 0, 0), 0)];
 
     [Fact]
+    public void ReusableBodyRecordsOwnReadOnlyCopiesOfEveryMaterialCollection()
+    {
+        var footprint = new[] { Cell[0] };
+        var stock = new[] { new TimberbornStoredGoodStack("Log", 2) };
+        var inventory = new TimberbornInventoryMaterial(new(TimberbornNativeInventoryRole.Stockpile, "Stockpile"), true, stock);
+        var inventories = new[] { inventory };
+        var costs = new[] { new TimberbornBurnDamageResourceStack("Log", 3) };
+        var body = new TimberbornInitialMaterialBody(Id, "SmallWarehouse.Folktails", TimberbornInitialBodyShape.Stockpile,
+            footprint, [], inventories, costs);
+        footprint[0] = new(new(1, 0, 0), 1); stock[0] = new("Log", 9);
+        inventories[0] = new(inventory.Declaration, false, []); costs[0] = new("Log", 8);
+        Assert.Equal(0, body.Footprint.Single().CellIndex);
+        Assert.Equal(2, body.Inventories.Single().Stock.Single().Amount);
+        Assert.Equal(3, body.ConstructionResources!.Single().Amount);
+        Assert.Throws<NotSupportedException>(() => ((IList<TimberbornMaterialFootprintSlot>)body.Footprint).Clear());
+        Assert.Throws<NotSupportedException>(() => ((IList<TimberbornInventoryMaterial>)body.Inventories).Clear());
+        Assert.Throws<NotSupportedException>(() => ((IList<TimberbornStoredGoodStack>)body.Inventories[0].Stock).Clear());
+        Assert.Throws<NotSupportedException>(() => ((IList<TimberbornBurnDamageResourceStack>)body.ConstructionResources).Clear());
+        var changed = new TimberbornInitialMaterialBody(Id, body.SpecId, body.Shape, footprint, [], inventories, costs);
+        Assert.False(body.SameReadings(changed));
+    }
+
+    [Fact]
     public void EmptyWarehouseRetainsPhysicalBodyAndWhitelistNeverBecomesAnInventoryGood()
     {
         using var blueprint = NativeBlueprint("Buildings/Storage/SmallWarehouse/SmallWarehouse.Folktails.blueprint.json");
