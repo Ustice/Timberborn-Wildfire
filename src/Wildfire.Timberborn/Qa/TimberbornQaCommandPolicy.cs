@@ -25,6 +25,7 @@ public static class TimberbornQaCommandPolicy
         TimberbornQaCommandBridge.QaAshCellCommand,
         TimberbornQaBorrowedDutyCommands.Status,
         TimberbornQaCommandBridge.QaSaveStatusCommand,
+        TimberbornFrameProfile.Command,
     };
 
     public static TimberbornQaCommandAccess FromProcessArguments(

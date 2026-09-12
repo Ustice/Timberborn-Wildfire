@@ -18,6 +18,7 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
     private readonly TimberbornQaSession _session;
     private readonly string _inboxPath;
     private readonly string _outboxPath;
+    private readonly TimberbornFrameProfile _frameProfile = new();
 #if WILDFIRE_DEVELOPMENT_QA
     private readonly TimberbornOwnedImportDiagnostics _owned;
     private readonly TimberbornNativeWaterTaintDiagnostics _nativeWater;
@@ -81,10 +82,15 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
             $"known_commands={TimberbornQaCommandBridge.FormatToken(string.Join(",", _commandBridge.KnownCommands))}");
     }
 
-    public void Unload() => _session.Unload();
+    public void Unload()
+    {
+        _frameProfile.Clear();
+        _session.Unload();
+    }
 
     public void UpdateSingleton()
     {
+        _frameProfile.Sample((double)System.Diagnostics.Stopwatch.GetTimestamp() / System.Diagnostics.Stopwatch.Frequency);
         _session.Update();
         if (!File.Exists(_inboxPath))
         {
@@ -96,8 +102,12 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
             string commandText = File.ReadAllText(_inboxPath).Trim();
             File.Delete(_inboxPath);
             TimberbornQaCommandResult result;
-#if WILDFIRE_DEVELOPMENT_QA
             var commandName = commandText.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            if (commandName == TimberbornFrameProfile.Command)
+                result = TimberbornQaCommandResult.CreateSuccess(commandName, TimberbornQaCommandState.Placeholder,
+                    new[] { TimberbornFrameProfile.Command }, _frameProfile.Execute(commandText));
+            else
+#if WILDFIRE_DEVELOPMENT_QA
             if (TimberbornNativeWaterTaintDiagnostics.Commands.Contains(commandName, StringComparer.Ordinal))
             {
                 if (!TimberbornQaCommandPolicy.CanExecute(_commandBridge.Access, commandText))

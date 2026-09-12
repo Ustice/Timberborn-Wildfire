@@ -21,6 +21,7 @@ const outboxFileName = "command-outbox.txt";
 const knownCommands = [
   "help",
   "qa-ash-cell",
+  "qa-frame-profile",
   "qa-ash-water-stimulus",
   "qa-adjust-inventory",
   "qa-borrowed-duty-arm",
@@ -63,6 +64,8 @@ const usage = `Usage:
 Commands:
   status                    Read-only Wildfire runtime status. Default.
   qa-readiness              Read-only loaded-game readiness summary.
+  qa-frame-profile start <5..300 seconds>  Capture bounded game Update wall intervals without changing gameplay.
+  qa-frame-profile status   Read capture progress or completed frame quantiles (not GPU timings).
   qa-borrowed-duty-status   Read-only pending offer and active borrowed worker state.
   qa-borrowed-duty-arm <donor-guid> <x> <y> <z>
                             Offer one development duty at an explicit workplace; Unity y is vertical.
