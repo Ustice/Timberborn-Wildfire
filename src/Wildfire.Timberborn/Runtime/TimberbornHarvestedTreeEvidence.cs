@@ -16,9 +16,13 @@ internal static class TimberbornHarvestedTreeEvidence
 
     internal static bool ObserveHarvest(EntityComponent entity, TimberbornInitialMaterialBody body)
     {
-        if (!TimberbornRetainedTreeMaterialEvidence.Observe(entity, body) ||
+        // Most observed trees still have their wood. Reject that ordinary state before
+        // inspecting the complete remnant topology and death-time yield policy.
+        if (body.Shape != TimberbornInitialBodyShape.Tree ||
             !entity.TryGetComponent<Cuttable>(out var cuttable) || !cuttable.CanShowLeftoverModel ||
-            !cuttable.Yielder.IsYieldRemoved || !entity.TryGetComponent<GoodStack>(out var stack) ||
+            cuttable.Yielder is null || !cuttable.Yielder.IsYieldRemoved ||
+            !TimberbornRetainedTreeMaterialEvidence.Observe(entity, body) ||
+            !entity.TryGetComponent<GoodStack>(out var stack) ||
             !ReferenceEquals(stack.GetComponent<EntityComponent>(), entity)) return false;
         var inventory = stack.Inventory;
         return inventory is not null && ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity);

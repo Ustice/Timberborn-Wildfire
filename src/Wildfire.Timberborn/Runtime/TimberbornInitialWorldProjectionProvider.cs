@@ -307,8 +307,24 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         var current = TimberbornNativeInventoryRoles.Capture(entity);
         if (!SameInventories(declared, current)) return false;
-        var body = CaptureBodyFacts(entity, block, grid, current);
-        return before.SameReadings(body) && SameInventories(current, TimberbornNativeInventoryRoles.Capture(entity));
+        // Compare the actual facts to the already validated immutable body. Rebuilding a
+        // second body also recompiles profiles, gaps and canonical collections needlessly.
+        if (entity.EntityId != before.EntityId || block.Name != before.SpecId || Shape(entity, block.Name) != before.Shape ||
+            !before.Footprint.SequenceEqual(TimberbornNativeMaterialFootprint.Project(block.Blocks, block.Placement, grid)) ||
+            !before.Yields.SequenceEqual(CaptureYields(entity).OrderBy(yield => yield.ComponentName, StringComparer.Ordinal))) return false;
+        var construction = CaptureConstruction(entity);
+        if (before.ConstructionResources is null ? construction is not null :
+            construction is null || !before.ConstructionResources.SequenceEqual(construction)) return false;
+        var inventories = CaptureInventories(current);
+        if (before.Inventories.Count != inventories.Count) return false;
+        for (int index = 0; index < inventories.Count; index++)
+        {
+            var saved = before.Inventories[index]; var observed = inventories[index];
+            if (saved.Declaration != observed.Declaration || saved.Enabled != observed.Enabled ||
+                !saved.Stock.SequenceEqual(observed.Stock)) return false;
+        }
+        bool harvested = TimberbornHarvestedTreeEvidence.ObserveHarvest(entity, before) && ReadDeathState(entity, before.Shape) == true;
+        return before.IsHarvestedTree == harvested && SameInventories(current, TimberbornNativeInventoryRoles.Capture(entity));
     }
 
     // A harvestable's dormant empty GoodStack remains a declaration without a physical material part.
