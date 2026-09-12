@@ -26,6 +26,7 @@ namespace Wildfire.UnityBatchmode
                 ImportShader(arguments.FlameShaderPath,  FlameAssetPath,  arguments.BundleName);
                 ImportShader(arguments.CloudShaderPath,  CloudAssetPath,  arguments.BundleName);
                 ImportAsset( arguments.SmoothShaderPath, SmoothAssetPath, arguments.BundleName);
+                SmokeCompactionValidation.Run(AssetDatabase.LoadAssetAtPath<ComputeShader>(SmoothAssetPath));
 
                 Directory.CreateDirectory(arguments.OutputDirectory);
 

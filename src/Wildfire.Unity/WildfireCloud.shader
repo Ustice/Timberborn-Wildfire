@@ -59,6 +59,7 @@ Shader "Wildfire/Cloud"
             float4 _Wind;
             sampler2D _NoiseTexture;
             float4 _NoiseTexture_TexelSize;
+            float4 _GridSize;
 
             // Six corners: two CCW triangles forming a screen-facing quad.
             static const float2 BillboardCorners[6] =
@@ -76,6 +77,7 @@ Shader "Wildfire/Cloud"
                 float  seed      : TEXCOORD3;
                 float  isSteam   : TEXCOORD4;
                 float3 worldPos  : TEXCOORD5;
+                float  layers    : TEXCOORD6;
             };
 
             // Wang hash: maps uint → uniform [0,1).
@@ -113,10 +115,24 @@ Shader "Wildfire/Cloud"
 
                 uint puffsPerCell = max(1u, (uint)_PuffsPerCell);
                 uint cellIndex    = _VisibleCells[instanceID];
+                bool merged = (cellIndex & 0x80000000u) != 0u;
+                cellIndex &= 0x7fffffffu;
+                o.layers = merged ? 2.0 : 1.0;
                 uint puffSlot     = vertexID / 6u;
                 vertexID %= 6u;
 
                 float4 smoothed   = _SmoothedFields[cellIndex];
+                if (merged)
+                {
+                    smoothed = 0;
+                    uint width = (uint)_GridSize.x;
+                    uint layer = width * (uint)_GridSize.y;
+                    for (uint z = 0; z < 2; z++)
+                        for (uint y = 0; y < 2; y++)
+                            for (uint x = 0; x < 2; x++)
+                                smoothed += _SmoothedFields[cellIndex + x + y * width + z * layer];
+                    smoothed *= 0.125;
+                }
                 float  smoke      = smoothed.y;
                 float  smokeContam = smoothed.z;
                 float  steam      = smoothed.w;
@@ -140,6 +156,7 @@ Shader "Wildfire/Cloud"
                 }
 
                 float3 worldPos = _CellWorldPositions[cellIndex];
+                if (merged) worldPos += float3(0.5, 0.5, 0.5);
 
                 float isSteam = _IsSteam > 0.5 ? 1.0 : 0.0;
                 float seedA = Hash(cellIndex * 73u + puffSlot * 17u + 11u);
@@ -221,7 +238,7 @@ Shader "Wildfire/Cloud"
                         uvCorner.x * smokeSin + uvCorner.y * smokeCos);
                 }
 
-                float  r      = _Radius * sizeMult;
+                float  r      = _Radius * sizeMult * o.layers;
                 float3 vPos   = worldPos +
                     camRight * (corner.x * r * widthMult) +
                     camUp * (corner.y * r * heightMult);
@@ -257,6 +274,7 @@ Shader "Wildfire/Cloud"
                 float3 smokeBase = lerp(_BaseColor.rgb * 0.72, _BaseColor.rgb * 1.18, noise);
                 float contaminationStrength = saturate(i.contam);
                 alpha *= lerp(1.0, 0.82, contaminationStrength);
+                if (i.layers > 1.5) alpha = saturate(alpha) * (2.0 - saturate(alpha));
                 float3 contaminatedSmoke = lerp(_BaseColor.rgb * float3(0.58, 0.52, 0.50), _ContamColor.rgb, 0.54);
                 float3 dirtyBase = lerp(smokeBase, contaminatedSmoke, contaminationStrength * 0.72);
                 dirtyBase = lerp(dirtyBase, _ContamColor.rgb * 0.74, contaminationStrength * (1.0 - noise) * 0.20);

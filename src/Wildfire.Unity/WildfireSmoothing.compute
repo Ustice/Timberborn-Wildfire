@@ -4,6 +4,7 @@
 //
 // _SmoothedFields layout per cell: float4(fire, smoke, smokeContam, steam)
 #pragma kernel SmoothFields
+#pragma kernel CompactSmoke
 
 StructuredBuffer<float4>   _VisualFields;       // fire sim output
 StructuredBuffer<uint>     _AtmosphericFields;  // packed: bits 0-2=steam 3-5=smoke 6-8=smokeContam
@@ -20,6 +21,7 @@ float _SteamUpSpeed;
 float _SteamDownSpeed;
 float _DeltaTime;
 uint  _CellCount;
+uint3 _GridSize;
 
 [numthreads(64, 1, 1)]
 void SmoothFields(uint3 id : SV_DispatchThreadID)
@@ -50,6 +52,28 @@ void SmoothFields(uint3 id : SV_DispatchThreadID)
     // Match vertex-stage visibility, including smoke's presentation gain. Fading
     // cells remain in the draw list until their existing cutoff is reached.
     if (smoothed.x >= 0.015) _VisibleFlameCells.Append(i);
-    if (saturate(smoothed.y * 1.35) >= 0.015) _VisibleSmokeCells.Append(i);
     if (smoothed.w >= 0.015) _VisibleSteamCells.Append(i);
+}
+
+// Merge only full dense 2x2x2 blocks. Sparse plume edges and fading cells retain
+// their individual puffs. This list never changes the simulation/exposure fields.
+[numthreads(64, 1, 1)]
+void CompactSmoke(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= _CellCount || saturate(_SmoothedFields[i].y * 1.35) < 0.015) return;
+    uint layer = _GridSize.x * _GridSize.y;
+    uint3 coordinate = uint3(i % _GridSize.x, (i / _GridSize.x) % _GridSize.y, i / layer);
+    uint3 block = coordinate & ~1u;
+    bool dense = all(block + 1u < _GridSize);
+    uint anchor = block.x + block.y * _GridSize.x + block.z * layer;
+    if (dense)
+    {
+        for (uint z = 0; z < 2; z++)
+            for (uint y = 0; y < 2; y++)
+                for (uint x = 0; x < 2; x++)
+                    dense = dense && _SmoothedFields[anchor + x + y * _GridSize.x + z * layer].y >= 0.2;
+    }
+    if (!dense) _VisibleSmokeCells.Append(i);
+    else if (i == anchor) _VisibleSmokeCells.Append(i | 0x80000000u);
 }

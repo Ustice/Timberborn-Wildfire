@@ -88,6 +88,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     private Texture2D?     _cloudNoise;
     private ComputeShader? _smoothingShader;
     private int            _smoothingKernel;
+    private int            _smokeCompactionKernel;
     private AssetBundle?   _bundle;
     private Bounds         _gridBounds;
     private bool           _initialized;
@@ -206,6 +207,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _visibleSmokeCells!.SetCounterValue(0);
         _visibleSteamCells!.SetCounterValue(0);
         _smoothingShader.Dispatch(_smoothingKernel, threadGroups, 1, 1);
+        _smoothingShader.Dispatch(_smokeCompactionKernel, threadGroups, 1, 1);
         // GPU count writes only the instance-count word. Each instance is one visible
         // cell; its vertices contain all tongue/puff slots. No CPU readback is needed.
         ComputeBuffer.CopyCount(_visibleFlameCells, _flameArgsBuffer!, sizeof(uint));
@@ -383,6 +385,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 
         _smokeMaterial = new Material(cloudShader) { name = "wildfire_smoke" };
         _smokeMaterial.SetTexture("_NoiseTexture", _cloudNoise);
+        _smokeMaterial.SetVector("_GridSize", new Vector4(_grid.Width, _grid.Height, _grid.Depth, 0));
         _smokeMaterial.SetBuffer("_VisibleCells", _visibleSmokeCells!);
         _smokeMaterial.SetBuffer("_SmoothedFields",     _smoothedFieldsBuffer!);
         _smokeMaterial.SetBuffer("_CellWorldPositions", _cellPositionsBuffer!);
@@ -422,11 +425,14 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     {
         _smoothingShader = LoadComputeShader("WildfireSmoothing");
         _smoothingKernel = _smoothingShader.FindKernel("SmoothFields");
+        _smokeCompactionKernel = _smoothingShader.FindKernel("CompactSmoke");
+        _smoothingShader.SetInts("_GridSize", _grid.Width, _grid.Height, _grid.Depth);
+        _smoothingShader.SetBuffer(_smokeCompactionKernel, "_SmoothedFields", _smoothedFieldsBuffer!);
+        _smoothingShader.SetBuffer(_smokeCompactionKernel, "_VisibleSmokeCells", _visibleSmokeCells!);
 
         _smoothingShader.SetBuffer(_smoothingKernel, "_VisualFields",   _simulator.VisualFieldsBuffer);
         _smoothingShader.SetBuffer(_smoothingKernel, "_SmoothedFields", _smoothedFieldsBuffer!);
         _smoothingShader.SetBuffer(_smoothingKernel, "_VisibleFlameCells", _visibleFlameCells!);
-        _smoothingShader.SetBuffer(_smoothingKernel, "_VisibleSmokeCells", _visibleSmokeCells!);
         _smoothingShader.SetBuffer(_smoothingKernel, "_VisibleSteamCells", _visibleSteamCells!);
         _smoothingShader.SetInt(   "_CellCount",   _grid.CellCount);
         _smoothingShader.SetFloat( "_FireUpSpeed",   FireUpSpeed);
