@@ -12,4 +12,14 @@ The native column adapter and its independent water-volume, fluid-flow and reloa
 
 The first shader draft added a separate washout branch. Its washout cases passed, but all five existing collection cases returned unchanged commands without valid receipts. The previous committed shader passed the competing-collector control. The revised shader shares removal and receipt publication for both operations; the tests cover their distinct eligibility rules and competition for one ash budget. This identifies a source-dependent regression without claiming an unverified compiler cause.
 
-All 247 Core tests, 2,069 native tests and 70 script tests pass. Licensed Unity passes 16 collection/application/washout regressions plus the two mixed-command and invalid-receipt cases. Live paired conversion and reload verification are pending. Evidence is recorded under `qa-evidence/owned-native-staging-2026-09-11/ash-washout-*`.
+All 247 Core tests, 2,069 native tests and 70 script tests pass. Licensed Unity passes 16 collection/application/washout regressions plus the two mixed-command and invalid-receipt cases. All 45 deployed files matched. Test and build evidence is recorded under `qa-evidence/owned-native-staging-2026-09-11/ash-washout-*`.
+
+## First live pairing
+
+`QA-Native-AshWaterLoadFixture` is a byte-identical copy of the authored fixture: native water and entities are unchanged from `QA-Native-WaterBefore`, with only transport cell 11332 set to three ash units, contamination seven and no active source. Normal UI load and paused readback confirmed this state.
+
+`QA-Native-AshWaterBefore` at tick 1149 versus `QA-Native-AshWaterAfter` at tick 1150 proves three removed tainted ash units and 0.06 native volume converted. The GPU transport became zero. Native column 1332 changed only contamination, from zero to 0.2185493; depth 0.2745376, overflow zero, floor and old depth were unchanged. All other native water fields and every entity remained identical. Only WaterMapNew, WildfireRuntime and native DateSaltService changed.
+
+A second request produced a valid zero-removal receipt and zero native conversion. `QA-Native-AshWaterEmptyRepeat` retained the entire native water singleton and every entity exactly. Normal UI reload into `QA-Native-AshWaterReloaded` retained those same values and the complete FIRE snapshot row exactly. No water effect was replayed.
+
+This first command bypassed normal runtime completion: its derived ash display remained at three until reload removed the stale ASH row. This is a confirmed limitation of the command's dispatch path, not evidence of duplicated authoritative ash. Routing the paired operation through normal consequence publication and derived-state synchronization is the next change. Live evidence is under `ash-water-*` in the same directory.
