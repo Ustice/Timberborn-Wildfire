@@ -14,7 +14,7 @@ public sealed class NativeResourceStepSchedulerTests
         bool reject = false;
         NativeResourceAttempt Attempt(NativeResourceProducerKind kind)
         {
-            if (kind == NativeResourceProducerKind.FertilizerApplication) return default;
+            if (kind is NativeResourceProducerKind.FertilizerApplication or NativeResourceProducerKind.AshWashout) return default;
             bool collectAsh = kind == NativeResourceProducerKind.AshCollection;
             attempts++;
             if (reject) return new(true, null);
@@ -46,11 +46,11 @@ public sealed class NativeResourceStepSchedulerTests
         Assert.Equal(new[] { NativeResourceProducerKind.Water, NativeResourceProducerKind.AshCollection }, attempted);
     }
     [Fact]
-    public void ThreeReadyKindsRotateOnlyAfterCompletedAdmission()
+    public void FourReadyKindsRotateOnlyAfterCompletedAdmission()
     {
         var scheduler = new NativeResourceStepScheduler();
         var order = new List<NativeResourceProducerKind>();
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 8; i++)
             scheduler.Tick(kind =>
             {
                 order.Add(kind);
@@ -58,8 +58,9 @@ public sealed class NativeResourceStepSchedulerTests
                 return new(true, new GpuFireStepResult([], 1));
             }, () => throw new Exception("unexpected ordinary step"));
         Assert.Equal(new[] { NativeResourceProducerKind.Water, NativeResourceProducerKind.AshCollection,
-            NativeResourceProducerKind.FertilizerApplication, NativeResourceProducerKind.Water,
-            NativeResourceProducerKind.AshCollection, NativeResourceProducerKind.FertilizerApplication }, order);
+            NativeResourceProducerKind.FertilizerApplication, NativeResourceProducerKind.AshWashout,
+            NativeResourceProducerKind.Water, NativeResourceProducerKind.AshCollection,
+            NativeResourceProducerKind.FertilizerApplication, NativeResourceProducerKind.AshWashout }, order);
     }
 
     [Fact]
@@ -83,7 +84,7 @@ public sealed class NativeResourceStepSchedulerTests
         var scheduler = new NativeResourceStepScheduler();
         int attempts = 0, ordinary = 0;
         scheduler.Tick(_ => { attempts++; return default; }, () => { ordinary++; return new([], 1); });
-        Assert.Equal(3, attempts);
+        Assert.Equal(4, attempts);
         Assert.Equal(1, ordinary);
     }
 

@@ -46,8 +46,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<FertileAshOutputInitializer>().AsSingleton();
         Bind<AshHarvestBehavior>().AsTransient();
         Bind<AshHarvestFragment>().AsSingleton();
-        Bind<TimberbornAshWaterContactProvider>().AsSingleton();
-        Bind<TimberbornAshWaterTick>().AsSingleton();
+        Bind<TimberbornNativeAshWashout>().AsSingleton();
         MultiBind<TemplateModule>().ToProvider<FertileAshFieldGatheringTemplateModuleProvider>().AsSingleton();
         Bind<TimberbornQaSession>().AsSingleton();
         Bind<TimberbornQaCommandFileBridge>().AsSingleton();

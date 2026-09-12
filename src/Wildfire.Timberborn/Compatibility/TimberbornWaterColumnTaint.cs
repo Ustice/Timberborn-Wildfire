@@ -9,11 +9,12 @@ internal readonly record struct TimberbornWaterColumnState(int Floor, int Ceilin
     internal float Volume => Depth + Overflow;
 }
 
-/// <summary>Unbound native-column prototype. Uses the native TickOnlyArray edit gate, never a cached water map.</summary>
+/// <summary>Native-column writer using the TickOnlyArray edit gate, never a cached water map.</summary>
 internal abstract class TimberbornWaterColumnTaint
 {
     internal abstract TimberbornWaterColumnState Read(int index);
     internal abstract Action Prepare(int index, float contaminationVolume);
+    internal abstract Action PrepareSaturating(int index, float contaminationVolume);
 
     internal static TimberbornWaterColumnTaint Create(object tickOnlyColumns)
     {
@@ -41,16 +42,21 @@ internal abstract class TimberbornWaterColumnTaint
 
         internal override TimberbornWaterColumnState Read(int index) => Describe(Current(index));
 
-        internal override Action Prepare(int index, float contaminationVolume)
+        internal override Action Prepare(int index, float contaminationVolume) => PrepareDose(index, contaminationVolume, false);
+        internal override Action PrepareSaturating(int index, float contaminationVolume) => PrepareDose(index, contaminationVolume, true);
+
+        private Action PrepareDose(int index, float contaminationVolume, bool saturate)
         {
             if (!float.IsFinite(contaminationVolume) || contaminationVolume <= 0)
                 throw new ArgumentOutOfRangeException(nameof(contaminationVolume));
             T original = Current(index);
             var before = Describe(original);
-            if (before.Depth <= 0 || contaminationVolume > before.Volume * (1 - before.Contamination))
+            if (before.Depth <= 0 || (!saturate && contaminationVolume > before.Volume * (1 - before.Contamination)))
                 throw new InvalidOperationException("Water column has insufficient clean volume for this contamination dose.");
             float after = before.Contamination + contaminationVolume / before.Volume;
-            if (!float.IsFinite(after) || after > 1 || after <= before.Contamination)
+            if (saturate) after = Math.Min(1f, after);
+            if (!float.IsFinite(after) || after > 1 || after < before.Contamination ||
+                (!saturate && after == before.Contamination))
                 throw new InvalidOperationException("Contamination dose is outside the native column's representable range.");
             object changed = original;
             _contamination.SetValue(changed, after);

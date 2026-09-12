@@ -7,6 +7,24 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeWaterColumnTaintTests
 {
     [Theory]
+    [InlineData(.01f, 0f)]
+    [InlineData(1f, .99f)]
+    [InlineData(1f, 1f)]
+    public void WashoutSaturatesExistingWaterWithoutChangingOtherColumnFields(float depth, float contamination)
+    {
+        var f = new Fixture(depth, contamination: contamination);
+        object before = f.Column;
+        var write = f.PrepareSaturating(.06f);
+        Assert.Equal(before, f.Column);
+        write();
+        Assert.Equal(1f, f.Contamination);
+        var expected = before;
+        expected.GetType().GetField("Contamination")!.SetValue(expected, 1f);
+        Assert.Equal(expected, f.Column);
+        Assert.Throws<InvalidOperationException>(write);
+    }
+
+    [Theory]
     [InlineData(1f, 0f, 0f, .2f, .2f)]
     [InlineData(1f, .5f, .5f, .15f, .6f)]
     public void ChangesOnlyContaminationAndPreservesPhysicalColumnVolume(float depth, float overflow,
@@ -86,6 +104,7 @@ public sealed class NativeWaterColumnTaintTests
             _columns.SetValue(column, 0);
         }
         internal Action Prepare(float dose) => (Action)_access.GetType().GetMethod("Prepare", Flags)!.Invoke(_access, [0, dose])!;
+        internal Action PrepareSaturating(float dose) => (Action)_access.GetType().GetMethod("PrepareSaturating", Flags)!.Invoke(_access, [0, dose])!;
     }
 }
 

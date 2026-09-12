@@ -118,7 +118,6 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             // no fake native/GPU transport read or Unity renderer is supplied.
             if (synchronizationAlreadyComplete) Set(synchronizer, "_lastSyncTick", (uint?)1);
             Set(_runtime, "_ashFieldSynchronizer", synchronizer);
-            Set(_runtime, "_ashWaterWashoutService", New("Ash.TimberbornAshWaterWashoutService", null, log));
             Set(_runtime, "_taintedAshSoilPoisoningService", New("Ash.TimberbornTaintedAshSoilPoisoningService", null, log));
             Set(_runtime, "_fertileAshCollectionService", New("Ash.TimberbornFertileAshCollectionService", null, log));
             var positions = Proxy("Beavers.ITimberbornBeaverPositionProvider", (_, _) =>

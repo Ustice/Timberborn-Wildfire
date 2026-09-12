@@ -13,6 +13,16 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
     private IFireSimAshCollectionSimulator? _simulator;
     private readonly List<AshHarvestExecutor> _harvesters = new();
     private readonly NativeResourceStepScheduler _scheduler = new();
+    private INativeAshWashoutProducer? _washout;
+    internal void Register(INativeAshWashoutProducer producer)
+    {
+        if (_washout is not null) throw new InvalidOperationException("Only one native ash washout producer may own this world.");
+        _washout = producer;
+    }
+    internal void Unregister(INativeAshWashoutProducer producer)
+    {
+        if (ReferenceEquals(_washout, producer)) _washout = null;
+    }
     public void Register(AshHarvestExecutor executor) => _harvesters.Add(executor);
     public void Unregister(AshHarvestExecutor executor) => _harvesters.Remove(executor);
     private readonly NativeResourceTransaction _transaction = new();
@@ -54,6 +64,7 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
             NativeResourceProducerKind.Water => TryWater(simulator),
             NativeResourceProducerKind.AshCollection => TryAsh(simulator),
             NativeResourceProducerKind.FertilizerApplication => TryFertilizer(simulator),
+            NativeResourceProducerKind.AshWashout => TryScheduledWashout(simulator),
             _ => throw new InvalidOperationException("Unknown native resource producer."),
         }, simulator.Tick);
     }
@@ -90,6 +101,18 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
             return new(true, result?.Step);
         }
         return default;
+    }
+
+    private NativeResourceAttempt TryScheduledWashout(IFireSimAshCollectionSimulator simulator)
+    {
+        if (_washout is null || !_washout.TryPrepareWashout(out var input, out var commit)) return default;
+        var washout = simulator as IFireSimAshWashoutSimulator ??
+            throw new InvalidOperationException("The attached simulator lacks receipted ash washout.");
+        return new(true, _transaction.TryWashOutAsh(washout, input, receipt =>
+        {
+            commit(receipt);
+            _scheduler.Completed(NativeResourceProducerKind.AshWashout);
+        }));
     }
 
     internal FireSimAshApplicationStepResult? TryApplyCleanAsh(FireSimAshApplicationInput input,

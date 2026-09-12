@@ -47,19 +47,20 @@ public sealed class TimberbornNativeWaterTaintDiagnostics
         {
             var commitWater = _guard.CaptureAtRest(() => water.PrepareUnitsDuringScope(coordinates, .02f, 3));
             FireSimAshWashoutReceipt receipt = default;
+            float converted = 0;
             GpuFireStepResult? step = null;
             _runtime.DispatchResourceStep(() =>
             {
                 step = _guard.TryWashOutAsh(new(index, 3), actual =>
                 {
-                    commitWater(actual.Contamination == 0 ? (byte)0 : actual.Removed);
+                    converted = commitWater(actual.Contamination == 0 ? (byte)0 : actual.Removed);
                     receipt = actual;
                 });
                 return step ?? _guard.Tick();
             });
             result = step is null ? "native_ash_washout=deferred" :
                 $"native_ash_washout=committed cell={index} tick={step.Value.Tick} removed={receipt.Removed} contamination={receipt.Contamination} " +
-                FormattableString.Invariant($"water_volume_converted={(receipt.Contamination == 0 ? 0f : receipt.Removed * .02f):R}");
+                FormattableString.Invariant($"water_volume_converted={converted:R}");
         }
         else if (args[0] == "qa-native-water-taint")
         {

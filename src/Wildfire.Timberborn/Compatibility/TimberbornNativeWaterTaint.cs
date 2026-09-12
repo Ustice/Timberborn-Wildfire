@@ -74,18 +74,18 @@ internal sealed class TimberbornNativeWaterTaint
         _guard.CaptureAtRest(() => _columns.Read(Resolve(coordinates)));
 
     /// <summary>Prepare under the caller's read scope; invoke once inside its paired GPU/native mutation scope.</summary>
-    internal Action<byte> PrepareUnitsDuringScope(Vector3Int coordinates, float volumePerUnit, byte limit)
+    internal Func<byte, float> PrepareUnitsDuringScope(Vector3Int coordinates, float volumePerUnit, byte limit)
     {
         if (limit is < 1 or > 3) throw new ArgumentOutOfRangeException(nameof(limit));
         int index = Resolve(coordinates);
         var before = _columns.Read(index);
-        var writes = Enumerable.Range(1, limit).Select(units => _columns.Prepare(index, volumePerUnit * units)).ToArray();
+        var writes = Enumerable.Range(1, limit).Select(units => _columns.PrepareSaturating(index, volumePerUnit * units)).ToArray();
         bool attempted = false;
         return units =>
         {
             if (attempted || units > limit) throw new InvalidOperationException("Native water dose receipt is invalid or already committed.");
             attempted = true;
-            if (units == 0) return;
+            if (units == 0) return 0;
             if (Resolve(coordinates) != index) throw new InvalidOperationException("Native water column moved before paired delivery.");
             writes[units - 1]();
             ((ITickableSingleton)_water).Tick();
@@ -93,6 +93,7 @@ internal sealed class TimberbornNativeWaterTaint
             if (after.Depth != before.Depth || after.Overflow != before.Overflow ||
                 _water.ColumnContamination(coordinates) != after.Contamination)
                 throw new InvalidOperationException("Paired native water dose failed volume or publication readback.");
+            return (after.Contamination - before.Contamination) * before.Volume;
         };
     }
 

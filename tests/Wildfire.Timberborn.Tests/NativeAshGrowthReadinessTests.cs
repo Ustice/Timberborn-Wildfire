@@ -7,6 +7,26 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeAshGrowthReadinessTests
 {
+    [Fact]
+    public void AutomaticWashoutRetainsCandidatesAcrossDisableAndExcludesActiveSources()
+    {
+        var f = new Fixture();
+        var service = f.New("Ash.TimberbornAshFieldService", new object?[] { null });
+        uint[] fields = [new WildfireTransportFieldState(0, 0, 0, 3, 0, false).Pack(),
+            new WildfireTransportFieldState(0, 0, 0, 2, 7, false).Pack(),
+            new WildfireTransportFieldState(0, 0, 0, 3, 7, true).Pack(), 0];
+        f.Call(service, "SyncFromTransportFields", 0u, fields, 0);
+        Fixture.Set(f.Runtime, "_ashFieldService", service);
+        FireSimAshWashoutInput[] Read() => ((IEnumerable)f.Call(f.Runtime, "ReadAshWashoutCandidates")!)
+            .Cast<FireSimAshWashoutInput>().ToArray();
+        var expected = new FireSimAshWashoutInput[] { new(0, 3), new(1, 2) };
+        Assert.Equal(expected, Read());
+        f.Enabled = false;
+        Assert.Empty(Read());
+        f.Enabled = true;
+        Assert.Equal(expected, Read());
+    }
+
     [Theory]
     [InlineData("system")]
     [InlineData("revision")]

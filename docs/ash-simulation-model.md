@@ -13,7 +13,7 @@ Ash amount and contamination belong to simulator transport state. Timberborn gam
 
 ## Native growth and washout
 
-Clean ash at a live plant's native soil base adds up to 10% to elapsed growth (three units); contaminated ash adds no bonus. The native late tick applies this only while Wildfire is enabled. Loading grants no catch-up growth. Liquid washout uses the settled native water map: irrigation moisture alone does not wash ash away. Contaminated ash removal requires a confirmed water-taint handoff, whose native adapter remains unavailable. See [native growth and washout evidence](qa/ash-growth-water-live.md) for verified behavior and remaining boundaries.
+Clean ash at a live plant's native soil base adds up to 10% to elapsed growth (three units); contaminated ash adds no bonus. The native late tick applies this only while Wildfire is enabled. Loading grants no catch-up growth. Liquid washout uses the settled native water map: irrigation moisture alone does not wash ash away. Contaminated ash removal now uses a confirmed GPU receipt paired with native column contamination, capped at full contamination without adding water. It competes for ordinary resource dispatch and defers while native water is busy. See the [paired washout implementation and proof](qa/native-ash-water-pairing.md) for its current verification boundary. See [native growth and washout evidence](qa/ash-growth-water-live.md) for verified behavior and remaining boundaries.
 
 ## Fertilizer orders
 
