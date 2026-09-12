@@ -22,4 +22,10 @@ All 247 Core tests, 2,069 native tests and 70 script tests pass. Licensed Unity 
 
 A second request produced a valid zero-removal receipt and zero native conversion. `QA-Native-AshWaterEmptyRepeat` retained the entire native water singleton and every entity exactly. Normal UI reload into `QA-Native-AshWaterReloaded` retained those same values and the complete FIRE snapshot row exactly. No water effect was replayed.
 
-This first command bypassed normal runtime completion: its derived ash display remained at three until reload removed the stale ASH row. This is a confirmed limitation of the command's dispatch path, not evidence of duplicated authoritative ash. Routing the paired operation through normal consequence publication and derived-state synchronization is the next change. Live evidence is under `ash-water-*` in the same directory.
+This first command bypassed normal runtime completion: its derived ash display remained at three until reload removed the stale ASH row. This identified a command dispatch defect, not duplicated authoritative ash. Live evidence is under `ash-water-*` in the same directory.
+
+## Normal completion path
+
+The command now runs through the ordinary fire-system consequence consumer, tick publication and runtime followups within the shared save exclusion. Both cadence-driven and explicit resource steps use the same derived-state refresh. Native tests verify successful completion and fail-stop behavior after a synchronization failure; all 2,071 native tests pass.
+
+Repeating the authored fixture in `QA-Native-AshWaterCompleteBefore` and `QA-Native-AshWaterCompleteAfter` produced the same three-unit removal and 0.06 native conversion. The derived ash entry disappeared immediately, before saving. Only the target native column's contamination changed, and every entity remained identical. Normal UI reload into `QA-Native-AshWaterCompleteReloaded` preserved the complete WildfireRuntime snapshot, complete WaterMapNew singleton and every entity exactly. The saved file hashes are `2bf7be372fe260abe4c8ca6c9bee1313d5e21cd7124206eb44d024387987a926` before reload and `bb113757f760691ba5aaeb43753b43b08d81fe104ba09bc3f38c6050f9beac6b` after reload. Evidence uses the `ash-water-complete-*` prefix.
