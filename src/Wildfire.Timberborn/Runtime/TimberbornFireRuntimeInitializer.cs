@@ -19,6 +19,7 @@ using Timberborn.TerrainPhysics;
 using Timberborn.TerrainSystem;
 using UnityEngine;
 using Wildfire.Core;
+using System.Diagnostics;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -200,10 +201,16 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
         _runtime.Initialize(grid, sources, importResult.MaterialFields, importResult.Summary, _simulatorFactory, bindings);
         _runtime.AttachNativeFireInputs(() => providers.SelectMany(provider => provider.Import(grid).Sources), () =>
         {
+            long started = Stopwatch.GetTimestamp();
             var bodies = TimberbornLiveBurnDamageTargetCollector.Collect(_entityRegistry, grid);
+            long bodiesAt = Stopwatch.GetTimestamp();
             var plants = TimberbornLiveCropBurnDamageTargetCollector.Collect(_entityRegistry, grid);
+            long plantsAt = Stopwatch.GetTimestamp();
             if (burnDamageService.ReconcileNativeMembership(grid, bodies.Registrations.Concat(plants.Registrations)))
                 _logSink.Info($"wildfire_native_damage_membership_refreshed targets={burnDamageService.States.Count}");
+            double milliseconds = 1000d / Stopwatch.Frequency;
+            _logSink.Info(FormattableString.Invariant(
+                $"wildfire_membership_profile bodies_ms={(bodiesAt - started) * milliseconds:F3} plants_ms={(plantsAt - bodiesAt) * milliseconds:F3} reconcile_ms={(Stopwatch.GetTimestamp() - plantsAt) * milliseconds:F3}"));
         });
     }
 
