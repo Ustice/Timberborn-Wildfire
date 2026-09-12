@@ -173,8 +173,12 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             BuildingBurnout: buildingBurnoutApi,
             BuildingBurnoutStimulus: buildingBurnoutApi,
             BurnDamageService: burnDamageService,
+            // The legacy constructor repaints all native leftovers. Owned loading must restore
+            // only the charred identities in its saved consequence history.
             TreeBurn: new TimberbornLegacyTreeMutationGuard(_resources,
-                new TimberbornTextureTreeBurnConsequenceApi(_entityRegistry, _logSink)),
+                _runtime.HasOwnedSavedState
+                    ? TimberbornTextureTreeBurnConsequenceApi.CreateOwned(_entityRegistry, _logSink)
+                    : new TimberbornTextureTreeBurnConsequenceApi(_entityRegistry, _logSink)),
             CropBurn: new TimberbornLegacyCropMutationGuard(_resources,
                 new TimberbornTextureCropBurnConsequenceApi(_entityRegistry, _entityService, _logSink)),
             StructureRollback: new TimberbornStructureBurnDamageRollbackTargetApi(
