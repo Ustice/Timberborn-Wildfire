@@ -13,6 +13,7 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
     private FireGrid? _grid;
     private TimberbornImportedFieldTarget[] _importedTargets = Array.Empty<TimberbornImportedFieldTarget>();
     private int _registeredChangeCountSinceLastDispatch;
+    private Func<TimberbornOwnedStepDelivery?>? _ownedDispatch;
     internal ITimberbornFireDispatchHost? HostDispatch { get; set; }
     internal Action? PrepareNativeInputs { get; set; }
     public TimberbornQaController Qa { get; }
@@ -347,13 +348,51 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
             : null;
     }
 
-    public GpuFireStepResult Tick() => TickResourceStep(() =>
-        HostDispatch is { } host ? host.Tick() : RequireSimulator().Tick());
+    internal static TimberbornFireSystem CreateOwned(IGpuFireSimulator simulator,
+        Func<TimberbornOwnedStepDelivery?> dispatch, ITimberbornFireLogSink log,
+        TimberbornFireDeltaConsumerSinks sinks)
+    {
+        if (dispatch is null) throw new ArgumentNullException(nameof(dispatch));
+        if (simulator is not IFireSimSnapshotSimulator snapshots ||
+            snapshots.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
+            throw new ArgumentException("Owned runtime attachment requires complete saved material authority.");
+        var saved = FireSimSnapshotValidation.ValidateAndClone(snapshots.CaptureSnapshot());
+        if (saved.Grid != new FireGrid(simulator.Width, simulator.Height, simulator.Depth))
+            throw new ArgumentException("Owned simulator snapshot belongs to a different grid.");
+        return new TimberbornFireSystem(simulator, new TimberbornFireCellMapper(), log, sinks)
+        {
+            _ownedDispatch = dispatch,
+            LastTick = saved.Tick,
+        };
+    }
+
+    public GpuFireStepResult Tick()
+    {
+        if (_ownedDispatch is not { } owned)
+            return TickResourceStep(() => HostDispatch is { } host ? host.Tick() : RequireSimulator().Tick());
+        if (HostDispatch is null)
+            throw new InvalidOperationException("Owned runtime dispatch requires a native save guard.");
+        return TickStep(() =>
+        {
+            var delivery = owned() ?? throw new FireSimStepInputException(FireSimStepInputOutcome.NotApplied,
+                new InvalidOperationException("Owned material handoff was deferred before execution."));
+            return new(delivery.Step, delivery);
+        });
+    }
 
     // Explicit resource admissions must publish the same native consequences and tick state.
     internal GpuFireStepResult TickResourceStep(Func<GpuFireStepResult> dispatch)
     {
         if (dispatch is null) throw new ArgumentNullException(nameof(dispatch));
+        if (_ownedDispatch is not null)
+            throw new InvalidOperationException("Explicit resource steps cannot bypass owned material reconciliation.");
+        return TickStep(() => new(dispatch(), null));
+    }
+
+    private readonly record struct RuntimeStep(GpuFireStepResult Step, TimberbornOwnedStepDelivery? Owned);
+
+    private GpuFireStepResult TickStep(Func<RuntimeStep> dispatch)
+    {
         ITimberbornFireDispatchHost? host = HostDispatch;
         host?.ThrowIfStepUnsafe(); // Before QA/input preparation; normal Runtime also excludes saves.
         _ = RequireSimulator();
@@ -370,13 +409,15 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
         try
         {
             Stopwatch stopwatch = Stopwatch.StartNew();
-            GpuFireStepResult result = dispatch();
+            var completed = dispatch();
+            GpuFireStepResult result = completed.Step;
             stepReturned = true;
             stopwatch.Stop();
             _registeredChangeCountSinceLastDispatch = 0;
             LastTick = result.Tick;
             LastDeltaCount = result.Deltas.Count;
-            _deltaConsumer.Consume(result.Tick, result.Deltas.ToArray());
+            if (completed.Owned is { } owned) _deltaConsumer.ConsumeOwned(owned);
+            else _deltaConsumer.Consume(result.Tick, result.Deltas.ToArray());
             Qa.AfterTick(result);
             double profileScale = 1000d / Stopwatch.Frequency;
             _logSink.Info(FormattableString.Invariant(
