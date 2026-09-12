@@ -92,3 +92,10 @@ The original active-fire fixture subsequently ran at normal speed with its origi
 The subsequent aftermath capture began at tick 333 with zero deltas and smoke. It produced 2,680 frames over 45 seconds: mean 16.791 ms, p99 35.624 ms, worst 287.663 ms and one frame over 50 ms. The later tick-418 status still had zero smoke but 19 cell deltas; this was continued native aftermath activity, not a frozen no-change replay.
 
 Finally, `QA-Frame-SmokeHeavy262` loaded with its original dense smoke, visibly rendered through an unobscured HUD. With native simulation running, status brackets ticks 274–343, smoke cells 14,886 to zero and deltas 584 to zero. Its 45-second capture produced 2,584 frames: mean 17.415 ms, p99 42.524 ms, worst 272.083 ms, 16 frames over 50 ms and one over 100 ms. Smoke dispersed during this sample; it does not replace the fixed paused-scene rendering comparison. Native before/after images show the dense cloud and the later ash. Evidence: `current-aftermath-*` and `current-dense-*`. The repeated isolated stalls remain under investigation.
+
+
+## Collection correlation
+
+`bc42be64` adds completed-GC correlation to the bounded recorder, using the runtime's highest reported generation (zero in native Mono). The first partial frame and earlier collections are excluded. Collections completing in an interval are counted with that interval; this is correlation, not a measurement of GC-only duration. Seven recorder tests and the full 2,100-test native suite passed.
+
+The same populated fixture's clean 45-second run recorded 2,531 frames, p99 62.554 ms and worst 290.245 ms. Two collections completed in two frames. The worst frame with a collection was 290.245 ms; the worst without one was 69.048 ms. Both frames above 100 ms coincided with collections. The sampler's large temporary range arrays are the next allocation target. Evidence: `frame-gc-*`.
