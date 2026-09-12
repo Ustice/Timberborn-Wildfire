@@ -6,6 +6,25 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class TimberbornFrameProfileTests
 {
     [Fact]
+    public void CorrelatesCompletedCollectionsWithIntervalsAndResetsBetweenCaptures()
+    {
+        var profile = new TimberbornFrameProfile();
+        profile.Execute("qa-frame-profile start 5");
+        profile.Sample(2000, 40); // Earlier collections are outside the sample.
+        for (int i = 1; i <= 79; i++) profile.Sample(2000 + i * .0625, 40);
+        profile.Sample(2005.1875, 42);
+        string result = profile.Execute("qa-frame-profile status");
+        Assert.Contains("gc_collections=2 frames_with_gc=1 worst_with_gc_ms=250.000000 worst_without_gc_ms=62.500000", result);
+        profile.Sample(3000, 100);
+        Assert.Equal(result, profile.Execute("qa-frame-profile status"));
+        profile.Execute("qa-frame-profile start 5");
+        profile.Sample(4000, 100);
+        for (int i = 1; i <= 80; i++) profile.Sample(4000 + i * .0625, 100);
+        Assert.Contains("gc_collections=0 frames_with_gc=0 worst_with_gc_ms=0.000000 worst_without_gc_ms=62.500000",
+            profile.Execute("qa-frame-profile status"));
+    }
+
+    [Fact]
     public void CapturesCompleteIntervalsIncludingHitchesAndStopsWithoutFurtherSamples()
     {
         var profile = new TimberbornFrameProfile();
