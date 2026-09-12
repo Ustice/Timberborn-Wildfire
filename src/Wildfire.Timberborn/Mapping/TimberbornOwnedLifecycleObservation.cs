@@ -16,6 +16,19 @@ internal sealed class TimberbornOwnedLifecycleObservation
     internal TimberbornOwnedRestoreObservation Current { get; }
     internal IReadOnlyDictionary<Guid, TimberbornOwnedBodyPresence> HistoricalPresence { get; }
 
+    /// <summary>After exact native body, membership and environment revalidation in the same scope,
+    /// reread the remaining lifecycle facts without rebuilding the complete world observation.</summary>
+    internal void RequireLifecycleUnchanged(Func<TimberbornInitialMaterialBody, TimberbornRetainedBodyObservation> readState,
+        Func<Guid, TimberbornOwnedBodyPresence> readPresence)
+    {
+        for (int index = 0; index < Current.RetainedBodies.Count; index++)
+            if (!Current.States[index].SameReadings(readState(Current.RetainedBodies[index])))
+                throw new InvalidOperationException("Native lifecycle state changed during material planning.");
+        foreach (var pair in HistoricalPresence)
+            if (readPresence(pair.Key) != pair.Value)
+                throw new InvalidOperationException("Historical native presence changed during material planning.");
+    }
+
     internal void RequireSupported(TimberbornOwnedConsequenceSnapshot history)
     {
         Current.RequireSupported(Current.RetainedBodies.Select(body => body.EntityId).ToArray());

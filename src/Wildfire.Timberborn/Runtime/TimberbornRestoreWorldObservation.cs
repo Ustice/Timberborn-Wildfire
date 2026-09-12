@@ -30,14 +30,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // after planning. Then reread death, growth, remnant and historical presence.
             // The verified immutable body records need not be reconstructed a second time.
             read.ValidateUnchanged();
-            if (!observation.SameReadings(ObserveLifecycle(read.World, historicalIds)))
-                throw new InvalidOperationException("Native lifecycle state changed during material planning.");
+            var liveness = new TimberbornOwnedBodyLiveness(_entities);
+            observation.RequireLifecycleUnchanged(ReadRetainedState, liveness.ObservePresence);
+            _environment.RequireSettled(grid);
         });
     }
 
     private TimberbornOwnedLifecycleObservation ObserveLifecycle(TimberbornInitialWorldCapture world, IReadOnlyList<Guid> historicalIds)
     {
-        var current = ObserveRetained(world, world.Bodies.Select(body => body.EntityId).ToArray());
+        _environment.RequireSettled(world.Grid);
+        // Lifecycle captures already contain every current body. Restore alone needs
+        // the separate path which resolves retained identities missing from admission.
+        var current = new TimberbornOwnedRestoreObservation(world, world.Bodies, world.Bodies.Select(ReadRetainedState));
         var liveness = new TimberbornOwnedBodyLiveness(_entities);
         return new(current, historicalIds.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, liveness.ObservePresence(id))));
     }
@@ -51,18 +55,20 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var missing = requiredRetainedIds.Where(id => !captured.ContainsKey(id)).ToArray();
         foreach (var body in CaptureRetainedBodies(grid, missing)) captured.Add(body.EntityId, body);
         var retained = requiredRetainedIds.OrderBy(id => id).Select(id => captured[id]).ToArray();
-        var states = retained.Select(body =>
-        {
-            var entity = RequireRetainedEntity(body.EntityId);
-            var block = RequireRetainedBlock(entity);
-            var dead = ReadDeathState(entity, body.Shape);
-            var inventories = TimberbornNativeInventoryRoles.Capture(entity);
-            return new TimberbornRetainedBodyObservation(body.EntityId, Exclusion(entity, block), dead,
-                TimberbornRetainedTreeMaterialEvidence.Observe(entity, body), inventories.Select(inventory => inventory.Declaration), ReadInitialGrowth(entity, body.Shape),
-                TimberbornRetainedCropMaterialEvidence.Observe(entity, body), TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body),
-                TimberbornHarvestedTreeEvidence.ObserveHarvest(entity, body));
-        }).ToArray();
+        var states = retained.Select(ReadRetainedState).ToArray();
         return new(world, retained, states);
+    }
+
+    private TimberbornRetainedBodyObservation ReadRetainedState(TimberbornInitialMaterialBody body)
+    {
+        var entity = RequireRetainedEntity(body.EntityId);
+        var block = RequireRetainedBlock(entity);
+        var dead = ReadDeathState(entity, body.Shape);
+        var inventories = TimberbornNativeInventoryRoles.Capture(entity);
+        return new(body.EntityId, Exclusion(entity, block), dead,
+            TimberbornRetainedTreeMaterialEvidence.Observe(entity, body), inventories.Select(inventory => inventory.Declaration), ReadInitialGrowth(entity, body.Shape),
+            TimberbornRetainedCropMaterialEvidence.Observe(entity, body), TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body),
+            TimberbornHarvestedTreeEvidence.ObserveHarvest(entity, body));
     }
 
     private static float? ReadInitialGrowth(EntityComponent entity, TimberbornInitialBodyShape shape)
