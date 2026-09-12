@@ -60,11 +60,16 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator> : IDisposabl
 
     private TimberbornWildfirePersistenceSnapshot CaptureDuringScope(TimberbornAshFieldSnapshot ash,
         TimberbornBeaverFieldBehaviorSnapshot beavers)
+        => CaptureDuringScope(ash, beavers, Registry, Damage, Consumer);
+
+    private TimberbornWildfirePersistenceSnapshot CaptureDuringScope(TimberbornAshFieldSnapshot ash,
+        TimberbornBeaverFieldBehaviorSnapshot beavers, TimberbornNativeMaterialRegistry registry,
+        TimberbornBurnDamageService damage, TimberbornOwnedDeltaConsumer consumer)
     {
         var simulation = Simulator.CaptureSnapshot();
-        var history = Consumer.CopyHistoryDuringCapture();
+        var history = consumer.CopyHistoryDuringCapture();
         var result = new TimberbornWildfirePersistenceSnapshot(2, null, ash, beavers,
-            TimberbornWildfirePersistenceCodec.CaptureConsequences(Damage), new(simulation, Registry.CaptureBindings(), history));
+            TimberbornWildfirePersistenceCodec.CaptureConsequences(damage), new(simulation, registry.CaptureBindings(), history));
         history.ValidateAssociation(simulation, result.OwnedMaterial!.Bindings, result.Consequences);
         return result;
     }

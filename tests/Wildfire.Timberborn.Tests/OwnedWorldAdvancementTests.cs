@@ -585,6 +585,19 @@ public sealed partial class OwnedWorldAdvancementTests
             return Session.CaptureCurrentWorld(empty.AshField, empty.BeaverBehavior, (_, _) =>
             { var observed = Current; AfterCapture?.Invoke(); return observed; });
         }
+        internal TimberbornOwnedLifecycleObservation CaptureLifecycle(FireGrid grid, IReadOnlyList<Guid> ids)
+        {
+            Assert.Equal(Grid, grid);
+            var observed = new TimberbornOwnedLifecycleObservation(Current,
+                ids.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, Native.ObservePresence(id))));
+            AfterCapture?.Invoke();
+            return observed;
+        }
+        internal TimberbornWildfirePersistenceSnapshot SaveNative()
+        {
+            var empty = TimberbornWildfirePersistenceSnapshot.Empty;
+            return Session.CaptureCurrentNativeWorld(empty.AshField, empty.BeaverBehavior, CaptureLifecycle);
+        }
         internal TimberbornWildfirePersistenceSnapshot Save()
         {
             var empty = TimberbornWildfirePersistenceSnapshot.Empty;

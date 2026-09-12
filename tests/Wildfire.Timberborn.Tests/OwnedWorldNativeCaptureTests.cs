@@ -1,0 +1,83 @@
+using Wildfire.Core;
+using Wildfire.Timberborn.Consequences;
+using Wildfire.Timberborn.Persistence;
+
+namespace Wildfire.Timberborn.Tests;
+
+public sealed partial class OwnedWorldAdvancementTests
+{
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeSaveAdmitsBirthOrReplacementBeforeFirstHandoffAndRestoresSpentMaterial(bool replace)
+    {
+        using var f = new Fixture();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 5)); f.Step();
+        var before = f.Session.Simulator.CaptureSnapshot();
+        f.Native.Live.Add(C);
+        if (replace) f.Native.Live.Remove(A);
+        f.Current = ObserveBodies(replace ? [Tree(B, 4), Building(C, 3)] : [Tree(A, 3), Tree(B, 4), Building(C, 3)]);
+        var saved = f.SaveNative();
+        var material = saved.OwnedMaterial!;
+        Assert.Equal(before.Cells, material.CaptureSimulation().Cells);
+        Assert.Equal(before.TargetIds, material.CaptureSimulation().TargetIds);
+        Assert.Equal(before.Tick, material.CaptureSimulation().Tick);
+        Assert.Equal(0, f.Session.Simulator.Uploads);
+        Assert.Equal(replace ? OwnedBodyRetention.RetiredNativeOwner : OwnedBodyRetention.RetainedBody,
+            material.History!.Owners.Single(owner => owner.EntityId == A).Retention);
+        Assert.Contains(material.History.Owners, owner => owner.EntityId == C);
+        f.AssertCompleteRestore(saved);
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(saved), TimberbornWildfirePersistenceCodec.Encode(f.SaveNative()));
+        using var restored = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareCompleteRestore(saved,
+            snapshot => new(snapshot), (_, _) => f.Current, f.Effects, f.Guard);
+        Assert.NotNull(restored.AdvanceNativeWorld(f.CaptureLifecycle));
+        var applied = restored.Simulator.CaptureSnapshot();
+        Assert.Equal(before.Tick + 1, applied.Tick);
+        Assert.Equal(2, PackedCell.Fuel(applied.Cells[3]));
+        Assert.Equal(5, PackedCell.Fuel((ushort)Assert.Single(applied.MaterialAuthority.Archives).PackedCell));
+        restored.Simulator.RegisterChange(new(3, SetFuel: 1));
+        Assert.NotNull(restored.AdvanceNativeWorld(f.CaptureLifecycle));
+        Assert.Equal(1, PackedCell.Fuel(restored.Simulator.CaptureSnapshot().Cells[3]));
+    }
+
+    [Fact]
+    public void NativeSaveRetiresDeletedOwnerWithoutSteppingAndRevealsOriginalMaterialAfterReload()
+    {
+        using var f = new Fixture();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 5)); f.Step();
+        f.Native.Live.Add(C); f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 3)]); f.LifecycleStep();
+        var before = f.Session.Simulator.CaptureSnapshot();
+        f.Native.Live.Remove(C); f.Current = Observe();
+        var saved = f.SaveNative();
+        Assert.Equal(before.Cells, saved.OwnedMaterial!.CaptureSimulation().Cells);
+        Assert.Equal(before.Tick, saved.OwnedMaterial.CaptureSimulation().Tick);
+        f.AssertCompleteRestore(saved);
+        using var restored = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareCompleteRestore(saved,
+            snapshot => new(snapshot), (_, _) => f.Current, f.Effects, f.Guard);
+        Assert.NotNull(restored.AdvanceNativeWorld(f.CaptureLifecycle));
+        Assert.Equal(5, PackedCell.Fuel(restored.Simulator.CaptureSnapshot().Cells[3]));
+    }
+
+    [Fact]
+    public void NativeSaveRejectsChangingObservationBeforePublicationAndExcludesReentry()
+    {
+        using var f = new Fixture();
+        var before = TimberbornWildfirePersistenceCodec.Encode(f.Save());
+        var registry = f.Session.Registry; var consumer = f.Session.Consumer; var damage = f.Session.Damage;
+        f.Native.Live.Add(C); f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
+        f.AfterCapture = () =>
+        {
+            Assert.Throws<InvalidOperationException>(() => f.SaveNative());
+            Assert.Throws<InvalidOperationException>(() => f.LifecycleStep());
+            Assert.Throws<InvalidOperationException>(() => f.Session.Dispose());
+            f.Current = Observe();
+        };
+        Assert.ThrowsAny<ArgumentException>(() => f.SaveNative());
+        Assert.Same(registry, f.Session.Registry); Assert.Same(consumer, f.Session.Consumer); Assert.Same(damage, f.Session.Damage);
+        Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.Save()));
+        Assert.Equal(0, f.Session.Simulator.Simulations); Assert.Equal(0, f.Session.Simulator.Uploads);
+        Assert.Empty(f.Native.TreeCalls); Assert.Empty(f.Native.InventoryCalls); Assert.False(f.Guard.IsIndeterminate);
+        f.AfterCapture = null; f.Native.Live.Remove(C);
+        Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.SaveNative()));
+    }
+}
