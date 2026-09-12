@@ -15,6 +15,7 @@ namespace Wildfire.Timberborn.Runtime;
 public sealed class TimberbornInitialEnvironmentCaptureProvider
 {
     private readonly ConditionalWeakTable<TimberbornInitialEnvironmentCapture, NativeRead> _reads = new();
+    private (TimberbornInitialEnvironmentCapture Capture, IReadOnlyList<int> Solid)? _lastTerrain;
     private readonly int _captureThreadId = Environment.CurrentManagedThreadId;
     private readonly MapSize? _ownedMapSize;
     private readonly ITerrainService _terrain;
@@ -55,7 +56,11 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         var soil = new List<TimberbornSurfaceSoilSample>();
         var water = new List<TimberbornWaterColumnSample>();
         var domain = Read(grid, solid.Add, soil.Add, water.Add);
-        var capture = domain is null ? new(grid, solid, soil, water) : TimberbornInitialEnvironmentCapture.ForOwnedDomain(domain, solid, soil, water);
+        var capture = _lastTerrain is { } previous && previous.Capture.Grid == grid &&
+            previous.Capture.OwnedDomain == domain && previous.Solid.SequenceEqual(solid)
+            ? previous.Capture.RefreshFields(soil, water)
+            : domain is null ? new(grid, solid, soil, water) : TimberbornInitialEnvironmentCapture.ForOwnedDomain(domain, solid, soil, water);
+        _lastTerrain = (capture, solid);
         // Keep the exact native iteration order only as long as its immutable capture lives.
         // Final validation compares raw facts without constructing another normalized world.
         _reads.Add(capture, new(domain, solid, soil, water));

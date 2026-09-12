@@ -233,10 +233,11 @@ public static class TimberbornWildfirePersistenceCodec
     public static TimberbornConsequencePersistenceSnapshot CaptureConsequences(
         TimberbornBurnDamageService? burnDamageService)
     {
+        // Encoding owns canonical ordinal ordering; per-step captures need only the values.
         return new TimberbornConsequencePersistenceSnapshot(
             burnDamageService is null
                 ? Array.Empty<TimberbornBurnDamagePersistenceEntry>()
-                : burnDamageService.States.Values.OrderBy(static state => state.TargetKey.StableId)
+                : burnDamageService.States.Values
                     .Select(static state => new TimberbornBurnDamagePersistenceEntry(
                         state.TargetKey.StableId,
                         state.DamageTaken,

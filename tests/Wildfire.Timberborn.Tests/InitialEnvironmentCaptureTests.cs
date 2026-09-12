@@ -8,6 +8,43 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class InitialEnvironmentCaptureTests
 {
     [Fact]
+    public void ReusedTerrainKeepsChangingFieldsIndependentAndRecapturesEditedNativeGeometry()
+    {
+        var fixture = new NativeEnvironmentFixture();
+        var first = fixture.Capture();
+        fixture.Moisture[13] = 9;
+        fixture.SetWaterDepth(13, 2);
+        var second = fixture.Capture();
+        Assert.Same(fixture.NativeGeometry(first), fixture.NativeGeometry(second));
+        Assert.Equal(12, first.SoilSurfaces[1].Moisture);
+        Assert.Equal(1.5f, first.WaterColumns[1].Depth);
+        Assert.Equal(9, second.SoilSurfaces[1].Moisture);
+        Assert.Equal(2, second.WaterColumns[1].Depth);
+        fixture.RequireUnchanged(second);
+        Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(first));
+        fixture.SolidVoxels[31] = false;
+        var edited = fixture.Capture();
+        Assert.NotSame(fixture.NativeGeometry(second), fixture.NativeGeometry(edited));
+        Assert.Equal(new[] { 0 }, edited.SolidVoxelIndices);
+        Assert.Equal(new[] { 0, 3 }, first.SolidVoxelIndices);
+        fixture.RequireUnchanged(edited);
+        Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(second));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UnchangedTerrainNeverBypassesValidationOfNewFieldValues(bool soil)
+    {
+        var fixture = new NativeEnvironmentFixture();
+        fixture.Capture();
+        if (soil) fixture.Moisture[13] = float.NaN;
+        else fixture.SetWaterDepth(13, -1);
+        var failure = Assert.Throws<TargetInvocationException>(() => fixture.Capture());
+        Assert.IsType<ArgumentException>(failure.InnerException);
+    }
+
+    [Fact]
     public void ActualNativeStackedColumnMethodsPreserveDifferentSurfaceSoilAndSolidGeometry()
     {
         var fixture = new NativeEnvironmentFixture();
@@ -184,6 +221,7 @@ internal sealed class NativeEnvironmentFixture
         var result = new TimberbornInitialEnvironmentCapture(new(1, 1, 6), Get<IEnumerable<int>>(raw, "SolidVoxelIndices"), soil, water);
         _captures.Add(result, raw); return result;
     }
+    internal object NativeGeometry(TimberbornInitialEnvironmentCapture capture) => Get<object>(_captures[capture], "SolidVoxelIndices");
     internal void RequireUnchanged(TimberbornInitialEnvironmentCapture capture) => _providerType.GetMethod("RequireUnchanged")!.Invoke(_provider, [_captures[capture]]);
     private static IEnumerable<object> Values(object target, string name) => Get<System.Collections.IEnumerable>(target, name).Cast<object>();
     private static T Get<T>(object target, string name) => (T)target.GetType().GetProperty(name)!.GetValue(target)!;

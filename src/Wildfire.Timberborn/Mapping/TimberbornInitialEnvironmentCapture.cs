@@ -22,25 +22,38 @@ public sealed class TimberbornInitialEnvironmentCapture
     private TimberbornInitialEnvironmentCapture(FireGrid grid, IEnumerable<int> solidVoxelIndices,
         IEnumerable<TimberbornSurfaceSoilSample> soilSurfaces, IEnumerable<TimberbornWaterColumnSample> waterColumns,
         TimberbornWorldDomain? ownedDomain)
+        : this(new CapturedTerrain(grid, ownedDomain, solidVoxelIndices), soilSurfaces, waterColumns) { }
+
+    private readonly CapturedTerrain _terrain;
+
+    // The provider may share this immutable geometry only after rereading every native
+    // solid voxel. Soil and water are newly copied and validated for every capture.
+    internal TimberbornInitialEnvironmentCapture RefreshFields(
+        IEnumerable<TimberbornSurfaceSoilSample> soil, IEnumerable<TimberbornWaterColumnSample> water) =>
+        new(_terrain, soil, water);
+
+    private TimberbornInitialEnvironmentCapture(CapturedTerrain terrain,
+        IEnumerable<TimberbornSurfaceSoilSample> soilSurfaces, IEnumerable<TimberbornWaterColumnSample> waterColumns)
     {
-        if (grid.Width <= 0 || grid.Height <= 0 || grid.Depth <= 0) throw new ArgumentOutOfRangeException(nameof(grid));
-        _ = checked(grid.Width * grid.Height * grid.Depth);
-        var solid = solidVoxelIndices.OrderBy(cell => cell).ToArray();
+        _terrain = terrain;
+        var grid = terrain.Grid;
         var soil = soilSurfaces.OrderBy(sample => sample.CellIndex).ToArray();
         var water = waterColumns.OrderBy(column => column.Y).ThenBy(column => column.X).ThenBy(column => column.Floor).ToArray();
-        if (solid.Where((cell, index) => index > 0 && cell == solid[index - 1]).Any() ||
-            soil.Where((sample, index) => index > 0 && sample.CellIndex == soil[index - 1].CellIndex).Any())
-            throw new ArgumentException("Duplicate native geometry or surface identity.");
-        foreach (int cell in solid.Concat(soil.Select(sample => sample.CellIndex))) grid.FromIndex(cell);
-        if (ownedDomain is not null && (solid.Any(cell => cell / (grid.Width * grid.Height) >= ownedDomain.TerrainGrid.Depth) ||
-            soil.Any(sample => sample.CellIndex / (grid.Width * grid.Height) > ownedDomain.TerrainGrid.Depth)))
-            throw new ArgumentException("Native solid/surface geometry exceeds its captured terrain domain.");
-        var solidSet = solid.ToHashSet();
-        if (soil.Any(sample => solidSet.Contains(sample.CellIndex) || sample.CellIndex < grid.Width * grid.Height ||
-                !solidSet.Contains(sample.CellIndex - grid.Width * grid.Height) || !NonnegativeFinite(sample.Moisture) ||
+        int stride = grid.Width * grid.Height;
+        for (int index = 0; index < soil.Length; index++)
+        {
+            var sample = soil[index];
+            grid.FromIndex(sample.CellIndex);
+            if (index > 0 && sample.CellIndex == soil[index - 1].CellIndex)
+                throw new ArgumentException("Duplicate native surface identity.");
+            if (terrain.OwnedDomain is { } domain && sample.CellIndex / stride > domain.TerrainGrid.Depth)
+                throw new ArgumentException("Native surface geometry exceeds its captured terrain domain.");
+            if (terrain.Contains(sample.CellIndex) || sample.CellIndex < stride ||
+                !terrain.Contains(sample.CellIndex - stride) || !NonnegativeFinite(sample.Moisture) ||
                 !NonnegativeFinite(sample.Contamination) || sample.IsMoist != (sample.Moisture > 0) ||
-                sample.IsContaminated != (sample.Contamination > 0)))
-            throw new ArgumentException("Surface soil must be finite and located above solid native terrain, not in it.");
+                sample.IsContaminated != (sample.Contamination > 0))
+                throw new ArgumentException("Surface soil must be finite and located above solid native terrain, not in it.");
+        }
         int previousX = -1, previousY = -1, previousCeiling = -1;
         foreach (var column in water)
         {
@@ -51,13 +64,37 @@ public sealed class TimberbornInitialEnvironmentCapture
                 throw new ArgumentException("Malformed native water column.");
             previousX = column.X; previousY = column.Y; previousCeiling = column.Ceiling;
         }
-        OwnedDomain = ownedDomain;
-        Grid = grid; SolidVoxelIndices = Array.AsReadOnly(solid); SoilSurfaces = Array.AsReadOnly(soil); WaterColumns = Array.AsReadOnly(water);
+        SoilSurfaces = Array.AsReadOnly(soil); WaterColumns = Array.AsReadOnly(water);
     }
 
-    public TimberbornWorldDomain? OwnedDomain { get; }
-    public FireGrid Grid { get; }
-    public IReadOnlyList<int> SolidVoxelIndices { get; }
+    private sealed class CapturedTerrain
+    {
+        private readonly HashSet<int> _solid;
+        internal CapturedTerrain(FireGrid grid, TimberbornWorldDomain? ownedDomain, IEnumerable<int> indices)
+        {
+            if (grid.Width <= 0 || grid.Height <= 0 || grid.Depth <= 0) throw new ArgumentOutOfRangeException(nameof(grid));
+            _ = checked(grid.Width * grid.Height * grid.Depth);
+            var solid = indices.OrderBy(cell => cell).ToArray();
+            for (int index = 0; index < solid.Length; index++)
+            {
+                int cell = solid[index];
+                grid.FromIndex(cell);
+                if (index > 0 && cell == solid[index - 1]) throw new ArgumentException("Duplicate native geometry.");
+                if (ownedDomain is not null && cell / (grid.Width * grid.Height) >= ownedDomain.TerrainGrid.Depth)
+                    throw new ArgumentException("Native solid geometry exceeds its captured terrain domain.");
+            }
+            Grid = grid; OwnedDomain = ownedDomain; Indices = Array.AsReadOnly(solid);
+            _solid = solid.ToHashSet();
+        }
+        internal FireGrid Grid { get; }
+        internal TimberbornWorldDomain? OwnedDomain { get; }
+        internal IReadOnlyList<int> Indices { get; }
+        internal bool Contains(int cell) => _solid.Contains(cell);
+    }
+
+    public TimberbornWorldDomain? OwnedDomain => _terrain.OwnedDomain;
+    public FireGrid Grid => _terrain.Grid;
+    public IReadOnlyList<int> SolidVoxelIndices => _terrain.Indices;
     public IReadOnlyList<TimberbornSurfaceSoilSample> SoilSurfaces { get; }
     public IReadOnlyList<TimberbornWaterColumnSample> WaterColumns { get; }
     internal bool SameReadings(TimberbornInitialEnvironmentCapture other) => Grid == other.Grid && OwnedDomain == other.OwnedDomain &&
