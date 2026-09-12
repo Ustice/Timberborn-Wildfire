@@ -236,11 +236,11 @@ public static class TimberbornWildfirePersistenceCodec
         return new TimberbornConsequencePersistenceSnapshot(
             burnDamageService is null
                 ? Array.Empty<TimberbornBurnDamagePersistenceEntry>()
-                : burnDamageService.CaptureState()
-                    .Select(static snapshot => new TimberbornBurnDamagePersistenceEntry(
-                        snapshot.TargetKey.StableId,
-                        snapshot.DamageTaken,
-                        snapshot.LastDamagedTick))
+                : burnDamageService.States.Values.OrderBy(static state => state.TargetKey.StableId)
+                    .Select(static state => new TimberbornBurnDamagePersistenceEntry(
+                        state.TargetKey.StableId,
+                        state.DamageTaken,
+                        state.LastDamagedTick))
                     .ToArray());
     }
 

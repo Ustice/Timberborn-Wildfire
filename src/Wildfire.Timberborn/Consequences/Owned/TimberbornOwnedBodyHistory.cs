@@ -1,14 +1,30 @@
+using System.Runtime.CompilerServices;
+
 namespace Wildfire.Timberborn.Consequences;
 
 public sealed partial class TimberbornBurnDamageService
 {
+    private readonly ConditionalWeakTable<RegisteredTarget, OwnedBodyAccountingProfile> _ownedProfiles = new();
+
     internal OwnedBodyAccountingProfile CaptureOwnedProfile(TimberbornBurnDamageTargetKey key)
     {
         var state = _states[key];
-        var descriptor = _registrations[key].Descriptor;
-        return new(state.SpecId, state.TargetKind, state.MaterialKind, state.DamageCapacity, state.FuelValue,
+        var registration = _registrations[key];
+        var descriptor = registration.Descriptor;
+        // State and descriptor collections remain publicly readable. Recheck their
+        // actual values; reference identity alone must not hide a changed definition.
+        if (_ownedProfiles.TryGetValue(registration, out var profile) &&
+            profile.SpecId == state.SpecId && profile.TargetKind == state.TargetKind && profile.MaterialKind == state.MaterialKind &&
+            profile.Capacity == state.DamageCapacity && profile.FuelValue == state.FuelValue && profile.Flammability == state.Flammability &&
+            profile.BurnableProfile == descriptor.BurnableProfile && profile.MissingResources.SequenceEqual(state.MissingResourceIds) &&
+            profile.AccountedResources.SequenceEqual(state.AccountedResourceIds) && profile.ResourceYields.SequenceEqual(descriptor.ResourceYields) &&
+            profile.ConstructionResources.SequenceEqual(descriptor.ConstructionResources)) return profile;
+        profile = new(state.SpecId, state.TargetKind, state.MaterialKind, state.DamageCapacity, state.FuelValue,
             state.Flammability, state.MissingResourceIds, state.AccountedResourceIds, descriptor.BurnableProfile,
             descriptor.ResourceYields, descriptor.ConstructionResources);
+        _ownedProfiles.Remove(registration);
+        _ownedProfiles.Add(registration, profile);
+        return profile;
     }
 
     internal static TimberbornBurnDamageService CreateFromSavedOwnedDefinitions(Wildfire.Core.FireGrid grid,

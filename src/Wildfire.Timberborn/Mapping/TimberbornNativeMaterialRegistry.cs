@@ -21,6 +21,7 @@ public sealed class TimberbornNativeMaterialRegistry
     private Dictionary<FireSimMaterialIdentity, uint> _boundSlots = new();
     private Dictionary<int, TimberbornResolvedMaterialCell> _cells = new();
     private uint _nextTargetId = 1;
+    private TimberbornMaterialBindingSnapshot? _capturedBindings;
 
     internal FireGrid Grid => _grid;
     internal bool HasEntityBinding(Guid id) => _entries.ContainsKey(id);
@@ -132,9 +133,12 @@ public sealed class TimberbornNativeMaterialRegistry
         _origins = origins;
         _cells = cells;
         _nextTargetId = nextTarget;
+        _capturedBindings = null;
     }
 
-    public TimberbornMaterialBindingSnapshot CaptureBindings() => new(_boundSlots.Values.Any(generation => generation != 0) ? 2 : 1, _nextTargetId,
+    // Every published collection is read-only and every element immutable. Only a
+    // successful reconciliation or restore changes durable binding authority.
+    public TimberbornMaterialBindingSnapshot CaptureBindings() => _capturedBindings ??= new(_boundSlots.Values.Any(generation => generation != 0) ? 2 : 1, _nextTargetId,
         Array.AsReadOnly(_entries.OrderBy(pair => pair.Key).Select(pair => new TimberbornMaterialEntityBinding(
             pair.Key, pair.Value.TargetId, pair.Value.NextSlotId,
             Array.AsReadOnly(pair.Value.Slots.OrderBy(slot => slot.Value)
@@ -172,6 +176,7 @@ public sealed class TimberbornNativeMaterialRegistry
         _boundSlots = boundSlots;
         _origins = origins;
         _nextTargetId = snapshot.NextTargetId;
+        _capturedBindings = null;
     }
 
     private Dictionary<int, TimberbornResolvedMaterialCell> ResolveAll(Dictionary<Guid, Entry> entries) => entries

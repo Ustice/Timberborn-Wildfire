@@ -11,6 +11,31 @@ public sealed class NativeMaterialRegistryTests
     private static readonly Guid BuildingId = Guid.Parse("00000000-0000-0000-0000-000000000022");
 
     [Fact]
+    public void PublishedBindingsStayImmutableAcrossReconciliationAndRestore()
+    {
+        var registry = new TimberbornNativeMaterialRegistry(Grid, []);
+        registry.Reconcile([Project(TreeId, 10, TimberbornMaterialPart.Tree("Pine"))], []);
+        var before = registry.CaptureBindings();
+        Assert.Same(before, registry.CaptureBindings());
+        Assert.Throws<NotSupportedException>(() => ((IList<TimberbornMaterialEntityBinding>)before.Entities).Clear());
+        Assert.Throws<NotSupportedException>(() => ((IList<TimberbornMaterialSlotBinding>)before.Entities[0].Slots).Clear());
+        registry.Reconcile([new(TreeId, [Slot(0, 10), Slot(1, 11)], [TimberbornMaterialPart.Tree("Pine")])], []);
+        var after = registry.CaptureBindings();
+        Assert.Single(before.Entities[0].Slots); Assert.Equal(2, after.Entities[0].Slots.Count);
+        Assert.Equal(before.Entities[0].TargetId, after.Entities[0].TargetId);
+        Assert.Equal(before.Entities[0].Slots[0], after.Entities[0].Slots[0]);
+        var restored = new TimberbornNativeMaterialRegistry(Grid, []);
+        var empty = restored.CaptureBindings();
+        var input = after with { Entities = after.Entities.Select(entity => entity with { Slots = entity.Slots.ToArray() }).ToArray() };
+        restored.RestoreBindings(input);
+        var saved = restored.CaptureBindings();
+        ((TimberbornMaterialSlotBinding[])input.Entities[0].Slots)[0] = new(new(9, 9, 9), 99);
+        Assert.Empty(empty.Entities);
+        Assert.Equal(after.Entities[0].Slots, saved.Entities[0].Slots);
+        Assert.Same(saved, restored.CaptureBindings());
+    }
+
+    [Fact]
     public void OneGuidOwnsCompositeProfileAndPackedDefinitionWhileLowerContributorSurvives()
     {
         var registry = new TimberbornNativeMaterialRegistry(Grid, new[] { 10 });
