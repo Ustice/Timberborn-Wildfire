@@ -415,7 +415,12 @@ public static class TimberbornLiveCropBurnDamageTargetCollector
             throw new ArgumentNullException(nameof(entityRegistry));
         }
 
-        TargetBuildResult[] targets = entityRegistry.Entities
+        return CollectEntities(entityRegistry.Entities, grid);
+    }
+
+    internal static TimberbornLiveCropBurnDamageTargets CollectEntities(IEnumerable<EntityComponent> entities, FireGrid grid)
+    {
+        TargetBuildResult[] targets = entities
             .Select(entity => TryCreateCandidate(entity, grid))
             .Where(static target => target.HasValue)
             .Select(static target => target!.Value)

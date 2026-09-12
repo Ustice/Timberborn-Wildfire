@@ -19,7 +19,7 @@ public sealed class TimberbornNativeMembershipLifecycle : BaseComponent,
     private void Notify()
     {
         if (TryGetComponent(out BlockObject block) && !block.IsPreview)
-            _runtime.NotifyNativeMembershipChanged();
+            _runtime.NotifyNativeMembershipChanged(GetComponent<EntityComponent>().EntityId);
     }
 }
 

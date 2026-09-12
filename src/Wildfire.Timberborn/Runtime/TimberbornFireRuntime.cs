@@ -176,7 +176,7 @@ public sealed partial class TimberbornFireRuntime :
     private void ResetRuntimeSession()
     {
         _vacatedTreeCells.Clear();
-        _nativeMembershipDirty = false;
+        _changedNativeEntities.Clear();
         _fireSystem?.Dispose();
         _gpuIndirectRenderer?.Dispose();
         _gpuIndirectRenderer = null;

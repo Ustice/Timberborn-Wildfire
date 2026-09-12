@@ -199,18 +199,23 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             PowerFire: new TimberbornPowerInfrastructureFireTargetApi(grid, _blockService),
             WaterFire: new TimberbornWaterInfrastructureFireTargetApi(grid, _blockService));
         _runtime.Initialize(grid, sources, importResult.MaterialFields, importResult.Summary, _simulatorFactory, bindings);
-        _runtime.AttachNativeFireInputs(() => providers.SelectMany(provider => provider.Import(grid).Sources), () =>
+        _runtime.AttachNativeFireInputs(() => providers.SelectMany(provider => provider.Import(grid).Sources), changedIds =>
         {
             long started = Stopwatch.GetTimestamp();
-            var bodies = TimberbornLiveBurnDamageTargetCollector.Collect(_entityRegistry, grid);
+            EntityComponent[] changedEntities = changedIds.Select(id => _entityRegistry.GetEntity(id))
+                .Where(static entity => entity is not null).ToArray()!;
+            var bodies = TimberbornLiveBurnDamageTargetCollector.CollectEntities(changedEntities, grid);
             long bodiesAt = Stopwatch.GetTimestamp();
-            var plants = TimberbornLiveCropBurnDamageTargetCollector.Collect(_entityRegistry, grid);
+            var plants = TimberbornLiveCropBurnDamageTargetCollector.CollectEntities(changedEntities, grid);
             long plantsAt = Stopwatch.GetTimestamp();
-            if (burnDamageService.ReconcileNativeMembership(grid, bodies.Registrations.Concat(plants.Registrations)))
+            var affectedKeys = changedIds.SelectMany(id => Enum.GetValues(typeof(NativeBurnTargetFamily))
+                .Cast<NativeBurnTargetFamily>().Select(family => new TimberbornBurnDamageTargetKey(
+                    TimberbornBurnDamageIdentity.ForEntity(id, family)))).ToArray();
+            if (burnDamageService.ReconcileNativeChanges(grid, affectedKeys, bodies.Registrations.Concat(plants.Registrations)))
                 _logSink.Info($"wildfire_native_damage_membership_refreshed targets={burnDamageService.States.Count}");
             double milliseconds = 1000d / Stopwatch.Frequency;
             _logSink.Info(FormattableString.Invariant(
-                $"wildfire_membership_profile bodies_ms={(bodiesAt - started) * milliseconds:F3} plants_ms={(plantsAt - bodiesAt) * milliseconds:F3} reconcile_ms={(Stopwatch.GetTimestamp() - plantsAt) * milliseconds:F3}"));
+                $"wildfire_membership_profile changed_entities={changedIds.Count} bodies_ms={(bodiesAt - started) * milliseconds:F3} plants_ms={(plantsAt - bodiesAt) * milliseconds:F3} reconcile_ms={(Stopwatch.GetTimestamp() - plantsAt) * milliseconds:F3}"));
         });
     }
 
@@ -448,8 +453,11 @@ public static class TimberbornEntityComponentCells
     }
 
     public static IEnumerable<BlockObject> BlockObjects(EntityRegistry entityRegistry)
+        => BlockObjectsIn(entityRegistry.Entities);
+
+    internal static IEnumerable<BlockObject> BlockObjectsIn(IEnumerable<EntityComponent> entities)
     {
-        return entityRegistry.Entities
+        return entities
             .Select(entity => TryGetComponent<BlockObject>(entity, out BlockObject blockObject)
                 ? blockObject
                 : null)
@@ -469,8 +477,12 @@ public static class TimberbornEntityComponentCells
 
     public static IEnumerable<TimberbornEntityComponentBlockObject<T>> ComponentBlockObjects<T>(EntityRegistry entityRegistry)
         where T : BaseComponent
+        => ComponentBlockObjectsIn<T>(entityRegistry.Entities);
+
+    internal static IEnumerable<TimberbornEntityComponentBlockObject<T>> ComponentBlockObjectsIn<T>(IEnumerable<EntityComponent> entities)
+        where T : BaseComponent
     {
-        return entityRegistry.Entities
+        return entities
             .Select(entity => TryGetComponent<T>(entity, out T component) &&
                 TryGetComponent<BlockObject>(entity, out BlockObject blockObject)
                     ? new TimberbornEntityComponentBlockObject<T>(component, blockObject)

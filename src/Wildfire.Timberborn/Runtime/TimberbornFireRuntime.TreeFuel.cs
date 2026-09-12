@@ -7,22 +7,28 @@ public sealed partial class TimberbornFireRuntime
 {
     private readonly TimberbornVacatedFuelCells _vacatedTreeCells = new();
 
-    private bool _nativeMembershipDirty;
-    internal void NotifyNativeMembershipChanged() => _nativeMembershipDirty = true;
+    private HashSet<Guid> _changedNativeEntities = new();
+    internal void NotifyNativeMembershipChanged(Guid entityId)
+    {
+        if (entityId == Guid.Empty) throw new ArgumentException("Native membership requires a persistent entity identity.", nameof(entityId));
+        _changedNativeEntities.Add(entityId);
+    }
 
     internal void AttachNativeFireInputs(Func<IEnumerable<TimberbornCellSource>> observeSources,
-        Action refreshDamageMembership)
+        Action<IReadOnlyCollection<Guid>> refreshDamageMembership)
     {
         var system = RequireFireSystem();
-        _nativeMembershipDirty = false; // Initial import already observed the loaded world.
+        _changedNativeEntities.Clear(); // Initial import already observed the loaded world.
         system.PrepareNativeInputs = () =>
         {
             long started = Stopwatch.GetTimestamp();
-            bool membershipChanged = _nativeMembershipDirty;
-            if (_nativeMembershipDirty)
+            bool membershipChanged = _changedNativeEntities.Count > 0;
+            if (membershipChanged)
             {
-                refreshDamageMembership();
-                _nativeMembershipDirty = false;
+                var pending = _changedNativeEntities;
+                _changedNativeEntities = new();
+                try { refreshDamageMembership(pending); }
+                catch { _changedNativeEntities.UnionWith(pending); throw; }
             }
             long membershipAt = Stopwatch.GetTimestamp();
             bool retired = _vacatedTreeCells.HasPending;
