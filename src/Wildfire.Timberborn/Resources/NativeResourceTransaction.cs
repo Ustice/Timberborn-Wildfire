@@ -153,6 +153,13 @@ public sealed class NativeResourceTransaction : INativeResourceMutationGuard
             throw new InvalidOperationException("Wildfire resource operation is in progress or indeterminate.");
     }
 
+    internal void RequireDispatchInProgress()
+    {
+        ThrowIfOperationUnsafe();
+        if (!_dispatching)
+            throw new InvalidOperationException("Runtime consequence delivery requires the enclosing fire dispatch save exclusion.");
+    }
+
     public void ResetForWorldLoad()
     {
         if (_dispatching || _delivering) throw new InvalidOperationException("Cannot replace the world during resource conversion or dispatch.");

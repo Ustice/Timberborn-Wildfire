@@ -147,6 +147,8 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
 
     internal void ExcludeSavesDuringDispatch(Action dispatch) => _transaction.ExcludeSavesDuringDispatch(dispatch);
 
+    internal void RequireDispatchInProgress() => _transaction.RequireDispatchInProgress();
+
     // A known step without complete host consequences uses the same irreversible session poison.
     public void InvalidateIncompleteDispatch() => _transaction.InvalidateAfterLifecycleFailure();
 
