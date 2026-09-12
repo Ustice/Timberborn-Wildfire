@@ -33,6 +33,12 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Equal(A, api.Request!.EntityId);
         Assert.Equal(RebuildBody(A).ConstructionResources, api.Request.Profile.ConstructionResources);
         Assert.Throws<InvalidOperationException>(() => f.SaveCurrent()); // Native retirement must be admitted before saving.
+        // Normal player saving admits that membership even when the game is paused before its next fire tick.
+        var paused = f.SaveNative();
+        Assert.Equal(original.Cells, paused.OwnedMaterial!.CaptureSimulation().Cells);
+        Assert.Equal(original.Tick, paused.OwnedMaterial.CaptureSimulation().Tick);
+        Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, Assert.Single(paused.OwnedMaterial.History!.Owners).Retention);
+        f.AssertCompleteRestore(paused);
         f.LifecycleStep();
         var pending = f.SaveCurrent(); var pendingSim = pending.OwnedMaterial!.CaptureSimulation();
         Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, Assert.Single(pending.OwnedMaterial.History!.Owners).Retention);

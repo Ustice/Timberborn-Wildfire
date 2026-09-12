@@ -4,6 +4,7 @@ using Timberborn.EntityPanelSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Localization;
 using Timberborn.TemplateSystem;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Wildfire.Timberborn.FireSafety;
@@ -32,6 +33,14 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         _description = new Label(); _description.style.whiteSpace = WhiteSpace.Normal;
         _result = new Label(); _result.style.whiteSpace = WhiteSpace.Normal;
         _button = new Button(Rebuild) { text = _loc.T("Wildfire.Recovery.Rebuild") };
+        _button.style.height = 28;
+        _button.style.marginTop = 6; _button.style.marginBottom = 4;
+        _button.style.backgroundColor = new Color(.07f, .27f, .25f);
+        _button.style.color = new Color(.93f, .89f, .73f);
+        _button.style.borderTopWidth = _button.style.borderBottomWidth = 2;
+        _button.style.borderLeftWidth = _button.style.borderRightWidth = 2;
+        _button.style.borderTopColor = _button.style.borderBottomColor = new Color(.55f, .43f, .24f);
+        _button.style.borderLeftColor = _button.style.borderRightColor = new Color(.55f, .43f, .24f);
         _root.Add(_description); _root.Add(_button); _root.Add(_result);
         ClearFragment();
         return _root;
@@ -63,7 +72,9 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         if (!_status.Damaged && !_status.Dangerous) { _root.style.display = DisplayStyle.None; return; }
         _root.style.display = DisplayStyle.Flex;
         _button.style.display = _supported ? DisplayStyle.Flex : DisplayStyle.None;
-        _button.SetEnabled(_supported && _status.Damaged && !_status.Dangerous && _runtime.CanRebuildOwnedStructure);
+        bool enabled = _supported && _status.Damaged && !_status.Dangerous && _runtime.CanRebuildOwnedStructure;
+        _button.SetEnabled(enabled);
+        _button.style.opacity = enabled ? 1f : .45f;
     }
 
     private void Rebuild()

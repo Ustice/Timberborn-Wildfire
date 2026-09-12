@@ -64,7 +64,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => TimberbornRebuildWorkplaceSettings.Capture(source).ApplyTo,
         "SmallWarehouse.Folktails" or "SmallWarehouse.IronTeeth" => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
         "Barrack.IronTeeth" => CaptureHousingPause(source),
-        _ => throw new NotSupportedException("Owned full-cost reconstruction does not yet support this building's state."),
+        _ => throw new TimberbornStructureRebuildRefusal("Unsupported", "Owned full-cost reconstruction does not yet support this building's state."),
     };
 
     private static Action<BlockObject> CaptureHousingPause(BlockObject source)
@@ -92,16 +92,31 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         var construction = block.GetComponent<ConstructionSite>();
         if (!block.IsFinished || construction is null || block.AllComponents.OfType<Inventory>()
                 .Any(inventory => !ReferenceEquals(inventory, construction.Inventory) && !inventory.IsEmpty))
-            throw new NotSupportedException("Full-cost reconstruction requires a finished building with no surviving inventory.");
+            throw new TimberbornStructureRebuildRefusal("StoredGoods", "Full-cost reconstruction requires a finished building with no surviving inventory.");
         // Finished sites retain their already-paid construction backing. This is body material,
         // not withdrawable stock or salvage. Native deletion discards it with recovery disabled.
         var backing = construction.Inventory.Stock.Select(item => new TimberbornBurnDamageResourceStack(item.GoodId, item.Amount))
             .OrderBy(item => item.ResourceId, StringComparer.Ordinal).ToArray();
-        if (!backing.SequenceEqual(TimberbornConstructionMaterials.Read(block.GetComponent<Building>().Spec)))
-            throw new NotSupportedException("Original construction backing does not match its fully paid native cost.");
+        RequireDiscardableBacking(backing, TimberbornConstructionMaterials.Read(block.GetComponent<Building>().Spec));
         var terrain = new HashSet<Vector3Int>(); var supported = new HashSet<BlockObject>();
         _physics.GetTerrainAndBlockObjectStack(new[] { block }, terrain, supported);
         if (terrain.Count != 0 || supported.Any(item => !ReferenceEquals(item, block)))
-            throw new NotSupportedException("Owned reconstruction of structural dependents requires separate accounting.");
+            throw new TimberbornStructureRebuildRefusal("Dependents", "Owned reconstruction of structural dependents requires separate accounting.");
     }
+
+    internal static void RequireDiscardableBacking(IReadOnlyList<TimberbornBurnDamageResourceStack> backing,
+        IReadOnlyList<TimberbornBurnDamageResourceStack> cost)
+    {
+        // Imported finished bodies can have empty native backing. Neither empty nor fully paid
+        // backing is transferred or refunded: the replacement must pay its entire cost again.
+        if (backing.Count != 0 && !backing.SequenceEqual(cost))
+            throw new TimberbornStructureRebuildRefusal("Backing", "Original construction backing is neither empty nor the exact native cost.");
+    }
+}
+
+internal sealed class TimberbornStructureRebuildRefusal : NotSupportedException
+{
+    internal string LocalizationKey { get; }
+    internal TimberbornStructureRebuildRefusal(string reason, string message) : base(message)
+        => LocalizationKey = "Wildfire.Recovery." + reason;
 }
