@@ -1,20 +1,21 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.RenderGraphModule;
+using UnityEngine.Rendering.Universal;
 
 namespace Wildfire.Timberborn.Visuals;
 
 // Cloud overdraw scales with the cloud image, independently of the game's resolution.
-// A separate composite bounds accumulated opacity so the colony remains readable.
-internal sealed class TimberbornCloudComposite : IDisposable
+// URP owns the image lifetime and schedules the composite before postprocessing/UI.
+internal sealed class TimberbornCloudComposite : ScriptableRenderPass, IDisposable
 {
-    private static readonly int CloudImage = Shader.PropertyToID("_WildfireCloudImage");
+    private static readonly int DepthTexture = Shader.PropertyToID("_CameraDepthTexture");
     private readonly Material _smoke;
     private readonly Material _steam;
     private readonly ComputeBuffer _smokeArgs;
     private readonly ComputeBuffer _steamArgs;
     private readonly ITimberbornFireLogSink _log;
     private Camera? _camera;
-    private CommandBuffer? _commands;
     private int _width;
     private int _height;
 
@@ -26,60 +27,72 @@ internal sealed class TimberbornCloudComposite : IDisposable
         _smokeArgs = smokeArgs;
         _steamArgs = steamArgs;
         _log = log;
-        RenderPipelineManager.endCameraRendering += Render;
+        renderPassEvent = RenderPassEvent.AfterRenderingTransparents;
+        ConfigureInput(ScriptableRenderPassInput.Depth);
+        RenderPipelineManager.beginCameraRendering += Enqueue;
     }
 
     public void Update(float intensity)
     {
         _smoke.SetFloat("_OpacityLimit", Mathf.Clamp01(.78f * intensity));
-        Camera camera = Camera.main;
-        if (camera == null) return;
-        int width = Math.Max(1, camera.pixelWidth / 2);
-        int height = Math.Max(1, camera.pixelHeight / 2);
-        if (camera == _camera && width == _width && height == _height) return;
-
-        Detach();
-        _camera = camera;
-        _width = width;
-        _height = height;
-        // Other effects may also need depth; do not remove their request on disposal.
-        camera.depthTextureMode |= DepthTextureMode.Depth;
-        var commands = new CommandBuffer { name = "Wildfire clouds" };
-        commands.GetTemporaryRT(CloudImage, width, height, 0, FilterMode.Bilinear,
-            RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
-        commands.SetRenderTarget(CloudImage);
-        commands.ClearRenderTarget(false, true, Color.clear);
-        commands.DrawProceduralIndirect(Matrix4x4.identity, _smoke, 0,
-            MeshTopology.Triangles, _smokeArgs);
-        commands.DrawProceduralIndirect(Matrix4x4.identity, _steam, 0,
-            MeshTopology.Triangles, _steamArgs);
-        commands.Blit(CloudImage, BuiltinRenderTextureType.CameraTarget, _smoke, 1);
-        commands.ReleaseTemporaryRT(CloudImage);
-        _commands = commands;
-        _log.Info($"wildfire_cloud_composite camera={camera.name} width={width} height={height}");
+        _camera = Camera.main;
     }
 
-    private void Render(ScriptableRenderContext context, Camera camera)
+    private void Enqueue(ScriptableRenderContext context, Camera camera)
     {
-        if (camera != _camera || _commands == null) return;
-        // URP's final blit changes render state. Restore this camera's view before
-        // drawing world-space clouds, then submit the additional camera work.
-        context.SetupCameraProperties(camera);
-        context.ExecuteCommandBuffer(_commands);
-        context.Submit();
+        if (camera == _camera)
+            camera.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(this);
     }
 
-    public void Dispose()
+    public override void RecordRenderGraph(RenderGraph graph, ContextContainer frameData)
     {
-        RenderPipelineManager.endCameraRendering -= Render;
-        Detach();
+        var resources = frameData.Get<UniversalResourceData>();
+        var cameraData = frameData.Get<UniversalCameraData>();
+        RenderTextureDescriptor descriptor = cameraData.cameraTargetDescriptor;
+        descriptor.width = Math.Max(1, descriptor.width / 2);
+        descriptor.height = Math.Max(1, descriptor.height / 2);
+        descriptor.depthBufferBits = 0;
+        descriptor.msaaSamples = 1;
+        descriptor.colorFormat = RenderTextureFormat.ARGBHalf;
+        TextureHandle clouds = UniversalRenderer.CreateRenderGraphTexture(graph, descriptor,
+            "Wildfire clouds", false, FilterMode.Bilinear);
+
+        using var builder = graph.AddUnsafePass<PassData>("Wildfire clouds", out var data);
+        data.Owner = this;
+        data.Clouds = clouds;
+        data.Color = resources.activeColorTexture;
+        data.Depth = resources.cameraDepthTexture;
+        builder.UseTexture(data.Clouds, AccessFlags.Write);
+        builder.UseTexture(data.Color, AccessFlags.ReadWrite);
+        builder.UseTexture(data.Depth, AccessFlags.Read);
+        builder.AllowGlobalStateModification(true);
+        builder.AllowPassCulling(false);
+        builder.SetRenderFunc(static (PassData pass, UnsafeGraphContext context) =>
+        {
+            CommandBuffer commands = CommandBufferHelpers.GetNativeCommandBuffer(context.cmd);
+            context.cmd.SetGlobalTexture(DepthTexture, pass.Depth);
+            context.cmd.SetRenderTarget(pass.Clouds);
+            commands.ClearRenderTarget(false, true, Color.clear);
+            commands.DrawProceduralIndirect(Matrix4x4.identity, pass.Owner._smoke, 0,
+                MeshTopology.Triangles, pass.Owner._smokeArgs);
+            commands.DrawProceduralIndirect(Matrix4x4.identity, pass.Owner._steam, 0,
+                MeshTopology.Triangles, pass.Owner._steamArgs);
+            commands.Blit((RTHandle)pass.Clouds, (RTHandle)pass.Color, pass.Owner._smoke, 1);
+        });
+
+        if (_width == descriptor.width && _height == descriptor.height) return;
+        _width = descriptor.width;
+        _height = descriptor.height;
+        _log.Info($"wildfire_cloud_composite pipeline=urp_graph width={_width} height={_height}");
     }
 
-    private void Detach()
+    public void Dispose() => RenderPipelineManager.beginCameraRendering -= Enqueue;
+
+    private sealed class PassData
     {
-        if (_commands == null) return;
-        _commands.Dispose();
-        _commands = null;
-        _camera = null;
+        public TimberbornCloudComposite Owner = null!;
+        public TextureHandle Clouds;
+        public TextureHandle Color;
+        public TextureHandle Depth;
     }
 }
