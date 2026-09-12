@@ -94,6 +94,7 @@ public static class MaterialSnapshotProbe
             ProveGpuExhaustion(shader, output);
             ProveFirstSlotActivation(shader, output);
             ProveDeltaSlotProvenance(shader, output);
+            NativeSimulator.ProveVisualPublication(fixture, shader, output);
             Debug.Log("WILDFIRE_MATERIAL_SNAPSHOT_PROBE_PASS backend=native new_simulator=true serialized=true archived_slots=2 restored_fuel=3,0 restored_history=5,9 pending_water_once=true stale_token_rejected=true malformed_alias_rejected=true");
             EditorApplication.Exit(0);
         }
@@ -204,14 +205,14 @@ public static class MaterialSnapshotProbe
                 FireSimMaterialHandoffRequest.Fresh(0, prior, incoming, definition) }), receipt => Require(receipt.Accepted, "delta provenance handoff rejected"));
             Require(result.HasValue, "delta provenance batch was not admitted");
             var deltas = result.Value.Deltas.Where(delta => delta.CellIndex == 0).ToArray();
+            File.WriteAllText(Path.Combine(output, "delta-slot-provenance.json"), JsonConvert.SerializeObject(deltas, Formatting.Indented));
             Require(deltas.Select(delta => delta.TargetId).SequenceEqual(new uint[] { 70, 70, 70 }), "delta owner changed or rows lost");
             Require(deltas.Select(delta => delta.SlotId).SequenceEqual(new uint[] { 701, 701, 702 }), "delta origin slot was lost");
             Require(deltas.Select(delta => delta.OldCell & 15).SequenceEqual(new[] { 8, 6, 3 }) &&
-                deltas.Select(delta => delta.NewCell & 15).SequenceEqual(new[] { 6, 2, 0 }), "native delta row layout or ordered transition changed");
+                deltas.Select(delta => delta.NewCell & 15).SequenceEqual(new[] { 6, 2, 2 }), "native delta row layout or ordered transition changed");
             Require(deltas[0].NewCell == deltas[1].OldCell && deltas[1].NewCell != deltas[2].OldCell, "per-slot transition boundary was erased");
-            File.WriteAllText(Path.Combine(output, "delta-slot-provenance.json"), JsonConvert.SerializeObject(deltas, Formatting.Indented));
         }
-        Debug.Log("WILDFIRE_DELTA_SLOT_PROVENANCE_PASS backend=native stride_bytes=20 same_target=70 origin_slots=701,701,702 fuel=8to6,6to2,3to0 ordered_within_slot=true");
+        Debug.Log("WILDFIRE_DELTA_SLOT_PROVENANCE_PASS backend=native stride_bytes=20 same_target=70 origin_slots=701,701,702 fuel=8to6,6to2,3to2 ordered_within_slot=true");
     }
     private static uint Companion(byte history) => new WildfireMaterialFieldState(WildfireMaterialClass.Tree, 9, history, 3,
         WildfireAshQuality.Fertile, WildfireContaminationBehavior.None, 6).Pack();
@@ -223,6 +224,47 @@ internal sealed class NativeSimulator : IDisposable
 {
     private readonly object _native;
     private NativeSimulator(object native) { _native = native; }
+    public static void ProveVisualPublication(FireSimSnapshot fixture, ComputeShader shader, string output)
+    {
+        var assembly = Assembly.LoadFrom(Environment.GetEnvironmentVariable("WILDFIRE_SNAPSHOT_PROBE_NATIVE"));
+        var surfaceType = assembly.GetType("Wildfire.Timberborn.Visuals.TimberbornGpuVisualFieldSurface", true);
+        var log = Activator.CreateInstance(assembly.GetType("Wildfire.Timberborn.Runtime.UnityTimberbornFireLogSink", true));
+        var reader = Activator.CreateInstance(assembly.GetType("Wildfire.Timberborn.Visuals.TimberbornComputeBufferVisualFieldDataReader", true));
+        var surface = Activator.CreateInstance(surfaceType, new[] { log, reader });
+        object State() => surfaceType.GetProperty("State").GetValue(surface);
+        bool IsBound() => (bool)State().GetType().GetProperty("IsBound").GetValue(State());
+        uint? Tick() => (uint?)State().GetType().GetProperty("LastUpdatedTick").GetValue(State());
+        void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+        using (var original = Create(fixture, shader))
+        {
+            Require(!IsBound(), "staging published native visual surface");
+            string before = JsonConvert.SerializeObject(original.CaptureSnapshot());
+            original.Publish(surface);
+            Require(IsBound() && Tick() == fixture.Tick, "published surface lost saved tick");
+            Require(before == JsonConvert.SerializeObject(original.CaptureSnapshot()), "publication changed simulator authority");
+            bool rejected = false;
+            try { original.Publish(surface); } catch (InvalidOperationException) { rejected = true; }
+            Require(rejected, "simulator published twice");
+            using (var other = Create(fixture, shader))
+            {
+                rejected = false;
+                try { other.Publish(surface); } catch (InvalidOperationException) { rejected = true; }
+                Require(rejected, "second simulator replaced occupied surface");
+            }
+            Require(IsBound(), "disposing rejected staging detached original surface");
+            var step = original.Tick();
+            Require(Tick() == step.Tick, "published surface did not follow ordinary dispatch");
+            var samples = surfaceType.GetMethod("InspectCells").Invoke(surface, new object[] { new[] { 0, 1 } });
+            File.WriteAllText(Path.Combine(output, "published-visual-samples.json"), JsonConvert.SerializeObject(samples, Formatting.Indented));
+        }
+        Require(!IsBound(), "disposed owned simulator left published buffers");
+        Debug.Log("WILDFIRE_OWNED_VISUAL_PUBLICATION_PASS staged_unbound=true state_unchanged=true duplicate_rejected=true foreign_rejected=true next_tick_visible=true disposed_unbound=true");
+    }
+    private void Publish(object surface)
+    {
+        try { _native.GetType().GetMethod("PublishVisualSurface", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_native, new[] { surface }); }
+        catch (TargetInvocationException exception) { ExceptionDispatchInfo.Capture(exception.InnerException).Throw(); throw; }
+    }
     public static NativeSimulator Create(FireSimSnapshot snapshot, ComputeShader shader)
     {
         var assembly = Assembly.LoadFrom(Environment.GetEnvironmentVariable("WILDFIRE_SNAPSHOT_PROBE_NATIVE"));

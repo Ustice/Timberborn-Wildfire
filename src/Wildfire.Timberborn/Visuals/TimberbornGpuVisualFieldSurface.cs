@@ -411,9 +411,9 @@ public class TimberbornGpuVisualFieldSurface : ITimberbornGpuVisualFieldSurface
             return;
         }
 
-        _logSink.Info("wildfire_timberborn_gpu_visual_field_surface_unbound");
         _binding = null;
         State = TimberbornGpuVisualFieldSurfaceState.Unbound;
+        _logSink.Info("wildfire_timberborn_gpu_visual_field_surface_unbound");
     }
 }
 
@@ -546,8 +546,10 @@ public sealed class TimberbornGpuVisualFieldSurfaceBindingLifecycle
 
     public void Bind()
     {
-        _surface.Bind(_binding);
+        // Native surfaces publish before invoking diagnostics. Retain cleanup ownership
+        // even when a callback throws after that publication.
         _isBound = true;
+        _surface.Bind(_binding);
     }
 
     public void MarkUpdated(uint tick)

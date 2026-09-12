@@ -5,6 +5,25 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornGpuVisualFieldSurfaceTests
 {
     [Fact]
+    public void FailedBindAndUnbindDiagnosticsCannotLeavePublishedBufferReferences()
+    {
+        var surface = new TimberbornGpuVisualFieldSurface(new ThrowingPublicationLog());
+        var lifecycle = new TimberbornGpuVisualFieldSurfaceBindingLifecycle(surface, new object(), new FireGrid(1, 1, 1), 16);
+        Assert.Throws<ApplicationException>(lifecycle.Bind);
+        Assert.True(surface.State.IsBound);
+        Assert.Throws<ApplicationException>(lifecycle.Unbind);
+        Assert.False(surface.State.IsBound);
+        Assert.False(surface.TryGetBinding(out _));
+        lifecycle.Unbind(); // Cleanup can finish after the observational failure.
+    }
+
+    private sealed class ThrowingPublicationLog : ITimberbornFireLogSink
+    {
+        public void Info(string message) => throw new ApplicationException("publication observer");
+        public void Warning(string message) { }
+    }
+
+    [Fact]
     public void ChannelsMatchGpuVisualFieldBufferOrder()
     {
         Assert.Equal(

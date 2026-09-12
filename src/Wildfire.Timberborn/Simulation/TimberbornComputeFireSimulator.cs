@@ -31,6 +31,15 @@ public sealed class TimberbornComputeFireSimulatorFactory : ITimberbornFireSimul
 
     public TimberbornFireSimParameterPreset CurrentPreset => _fireSimParameterPresetState.CurrentPreset;
 
+    internal TimberbornComputeFireSimulator PrepareOwned(FireSimSnapshot snapshot)
+    {
+        if (!SystemInfo.supportsComputeShaders)
+            throw new InvalidOperationException("The current Timberborn graphics device does not support compute shaders.");
+        return TimberbornComputeFireSimulator.CreateFromSnapshot(snapshot, _shaderLoader.Load(), _logSink, _windProvider);
+    }
+
+    internal void PublishOwned(TimberbornComputeFireSimulator simulator) => simulator.PublishVisualSurface(_visualFieldSurface);
+
     public IGpuFireSimulator Create(
         FireGrid grid,
         ReadOnlySpan<ushort> initialCells,
@@ -475,7 +484,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     private readonly ComputeShader _shader;
     private readonly ITimberbornFireLogSink _logSink;
-    private readonly ITimberbornGpuVisualFieldSurface _visualFieldSurface;
+    private ITimberbornGpuVisualFieldSurface _visualFieldSurface;
     private readonly FireSimStepCoordinator _step;
     private readonly uint _seed;
     private readonly ComputeBuffer _currentCells;
