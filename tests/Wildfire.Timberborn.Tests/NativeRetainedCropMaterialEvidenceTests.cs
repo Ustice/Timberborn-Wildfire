@@ -34,6 +34,7 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
     public void ExactNativeCompositionRefusesUnprovedDeadCropRetention(string change)
     {
         using var f = new Fixture();
+        Assert.True(f.Observe()); // Prime policy reuse before changing native facts.
         switch (change)
         {
             case "spec-only": f.Components.Add(Activator.CreateInstance(f.Native.Type("Timberborn.Cutting", "Timberborn.Cutting.DeadCuttableYieldRemoverSpec"))!); break;
@@ -53,6 +54,25 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
         }
         Assert.False(f.Observe());
         Assert.Equal(3, f.Native.RawQuantity(f.Yielder));
+    }
+
+    [Fact]
+    public void PolicyReuseDetectsSameLengthReplacementAndRemoval()
+    {
+        using var f = new Fixture();
+        var harmless = new object();
+        f.Components.Add(harmless);
+        Assert.True(f.Observe());
+        var spec = Activator.CreateInstance(f.Native.Type("Timberborn.Cutting", "Timberborn.Cutting.DeadCuttableYieldRemoverSpec"))!;
+        f.Components[^1] = spec;
+        Assert.False(f.Observe());
+        Assert.False(f.Observe());
+        f.Components[^1] = harmless;
+        Assert.True(f.Observe());
+        f.Components.Add(spec);
+        Assert.False(f.Observe());
+        f.Components.RemoveAt(f.Components.Count - 1);
+        Assert.True(f.Observe());
     }
 
     private sealed class Fixture : IDisposable
