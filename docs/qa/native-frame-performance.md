@@ -99,3 +99,12 @@ Finally, `QA-Frame-SmokeHeavy262` loaded with its original dense smoke, visibly 
 `bc42be64` adds completed-GC correlation to the bounded recorder, using the runtime's highest reported generation (zero in native Mono). The first partial frame and earlier collections are excluded. Collections completing in an interval are counted with that interval; this is correlation, not a measurement of GC-only duration. Seven recorder tests and the full 2,100-test native suite passed.
 
 The same populated fixture's clean 45-second run recorded 2,531 frames, p99 62.554 ms and worst 290.245 ms. Two collections completed in two frames. The worst frame with a collection was 290.245 ms; the worst without one was 69.048 ms. Both frames above 100 ms coincided with collections. The sampler's large temporary range arrays are the next allocation target. Evidence: `frame-gc-*`.
+
+
+## Temporary readback storage
+
+`1fb70d0b` rents the visual and transport scratch ranges from ArrayPool, passes the exact requested range length to Unity, and returns them in `finally`. Every read still overwrites the full requested range; only newly created immutable sample values escape. The large-range test exercises repeated 262,144-cell reads with less than 128 KiB allocated after warmup, where one fresh scratch pair would exceed five MiB. Existing ordering, duplicate, fresh-value and missing-transport tests pass; the full native suite passed 2,101 tests.
+
+Its populated 45-second capture recorded one completed collection, compared with two in the preceding capture. The collection frame still took 284.970 ms; worst without a collection was 71.082 ms, p99 64.499 ms. This reduces temporary allocation but does not prove removal of the stall.
+
+`56ded470` additionally pools only the uint conversion scratch for packed-cell reads, preserving independent ushort snapshots and exact low-16-bit values. All 2,102 native tests passed. Its initial 45-second native capture had p99 63.927 ms and one collection coinciding with a 453.266 ms stall. A subsequent warmed 90-second capture had p99 64.074 ms, two collections and worst 276.057 ms. Seven frames exceeded 100 ms; the worst without a completed collection was 211.258 ms. GC is therefore not the sole remaining cause. These allocation reductions are retained for their tested behavior and reduced transient storage, not reported as hitch elimination. Evidence: `pooled-exposure-*` and `pooled-cells-*`; each installation matched all 45 staged artifacts. Further native performance work remains before release acceptance.
