@@ -14,6 +14,8 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     private BorrowedWaterTrip? _waterTrip;
     private bool _waterIntent, _waterRoutePending;
     internal bool WaterIntent => _waterIntent;
+    internal string? WaterAbortReason { get; private set; }
+    internal float? WaterAbortHours { get; private set; }
     internal int? WaterStock => _equipment?.Inventory?.AmountInStock(WardenEquipment.WaterId);
     internal Guid? WaterSourceId => _waterTrip?.Source.Entity.EntityId;
     internal bool ReturnAssigned => _returnBehavior is not null && _returnBehavior.ReturnAssigned;
@@ -50,6 +52,8 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
             !ReferenceEquals(_returnBehavior.ReturnDestination, trip.ReturnInventory)) return false;
         _origin = origin; _donor = donor; _waterTrip = trip;
         _waterIntent = true; _waterRoutePending = false; _restored = false;
+        WaterAbortReason = null;
+        WaterAbortHours = null;
         _progress.BeginWater();
         try { if (Launch(trip.Shore)) return true; }
         catch { FinishWater(); throw; }
@@ -118,24 +122,26 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         if (_mortal.Dead || _mortal.ShouldDie) return FinishWater();
         _progress.Advance(hours);
         if (Phase == BorrowedDutyPhase.Returning) return TickWaterReturn(hours);
-        if (_waterTrip is not { } trip || !CurrentWaterActor(trip) || !trip.TargetUsable(_field)) return AbortWater();
+        if (_waterTrip is not { } trip || !CurrentWaterActor(trip)) return AbortWater("actor_ineligible");
+        if (!trip.TargetUsable(_field)) return AbortWater("target_unusable");
         if (Phase is BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit)
         {
-            if (!trip.SourceUsable) return AbortWater();
-            if (Phase == BorrowedDutyPhase.AwaitingCredit) return AtWaterPoint(trip.Shore) ? ExecutorStatus.Running : AbortWater();
+            if (!trip.SourceUsable) return AbortWater("source_unusable");
+            if (Phase == BorrowedDutyPhase.AwaitingCredit) return AtWaterPoint(trip.Shore) ? ExecutorStatus.Running : AbortWater("source_arrival_lost");
         }
-        else if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return AbortWater();
-        if (Phase == BorrowedDutyPhase.AwaitingApplication) return AtWaterPoint(trip.Approach) ? ExecutorStatus.Running : AbortWater();
+        else if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return AbortWater("bucket_unavailable");
+        if (Phase == BorrowedDutyPhase.AwaitingApplication) return AtWaterPoint(trip.Approach) ? ExecutorStatus.Running : AbortWater("fire_arrival_lost");
         if (_waterRoutePending)
         {
             _waterRoutePending = false;
-            if (!Launch(trip.Approach)) return AbortWater();
+            if (!Launch(trip.Approach)) return AbortWater("approach_launch_failed");
         }
-        if (!_movement.RefreshIfNeeded()) return AbortWater();
+        if (!_movement.RefreshIfNeeded()) return AbortWater("route_refresh_failed");
         var status = _movement.Tick(hours);
         if (status == ExecutorStatus.Running) return status;
         var expected = Phase == BorrowedDutyPhase.FetchingWater ? trip.Shore : trip.Approach;
-        if (status == ExecutorStatus.Failure || !AtWaterPoint(expected)) return AbortWater();
+        if (status == ExecutorStatus.Failure) return AbortWater("movement_failed");
+        if (!AtWaterPoint(expected)) return AbortWater("arrival_failed");
         _movement.Stop();
         if (Phase == BorrowedDutyPhase.FetchingWater) _progress.ArriveSource(true);
         else _progress.ArriveFire(true);
@@ -164,8 +170,10 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     }
     private bool CanApply(BorrowedWaterTrip trip) => Phase == BorrowedDutyPhase.AwaitingApplication && CurrentWaterActor(trip) &&
         trip.TargetUsable(_field) && AtWaterPoint(trip.Approach) && BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory);
-    private ExecutorStatus AbortWater()
+    private ExecutorStatus AbortWater(string reason)
     {
+        WaterAbortReason = reason;
+        WaterAbortHours = _progress.Hours;
         // A carried unit belongs to the independent return behavior. Never revive this application after cancellation.
         if (_equipment.Inventory.Stock.Any(good => good.Amount > 0)) return FinishWater();
         _progress.Return(); _waterRoutePending = true;

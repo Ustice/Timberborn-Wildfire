@@ -56,6 +56,7 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
     private bool _restored;
     public BorrowedDutyPhase Phase => _progress.Phase;
     public bool CancellationRequested => _progress.CancellationRequested;
+    internal float ElapsedHours => _progress.Hours;
     public bool NativeExecutionOwned => _manager is not null && _manager.IsRunningExecutor<BorrowedDutyExecutor>();
     private EntityComponent _entity = null!;
     public Guid EntityId => _entity.EntityId;

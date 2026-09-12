@@ -48,7 +48,7 @@ public sealed class BorrowedDutyFixture : ILoadableSingleton
             donorLive ? _donor!.GetComponent<EntityComponent>().EntityId : null,
             _executors.Where(executor => executor.Phase != BorrowedDutyPhase.Idle || executor.RetainedWater)
                 .Select(executor => new BorrowedDutyQaActor(executor.EntityId, executor.Phase.ToString(), executor.CancellationRequested, executor.NativeExecutionOwned,
-                    executor.WaterIntent, executor.WaterStock, executor.WaterSourceId, executor.ReturnAssigned)).ToArray(),
+                    executor.WaterIntent, executor.WaterStock, executor.WaterSourceId, executor.ReturnAssigned, executor.ElapsedHours, executor.WaterAbortReason, executor.WaterAbortHours)).ToArray(),
             _donor is null ? null : new BorrowedDutyQaPoint(_point.x, _point.y, _point.z));
     }
     public void Disarm() { _donor = null; _waterTrip = null; }

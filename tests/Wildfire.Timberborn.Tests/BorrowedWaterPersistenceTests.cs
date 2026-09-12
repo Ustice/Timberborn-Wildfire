@@ -103,7 +103,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         f.Call(executor, "RequestCancel");
         // Supplied application phase reaches the real cancellation resource disposition.
         // It does not fabricate a positive live actor or run a simulator step.
-        Assert.Equal("Success", f.Call(executor, "AbortWater")!.ToString());
+        Assert.Equal("Success", f.Call(executor, "AbortWater", "actor_ineligible")!.ToString());
         Assert.Equal(1, nativeWater.Stock(inventory));
         Assert.True((bool)f.Call(f.Behavior, "get_ReturnAssigned")!);
         Assert.False((bool)Get(executor, "_waterIntent")!);

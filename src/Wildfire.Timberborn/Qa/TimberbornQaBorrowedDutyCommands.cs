@@ -8,11 +8,12 @@ public readonly record struct BorrowedWaterQaRequest(Guid DonorId, Guid SourceId
 public readonly record struct BorrowedSourceQaRequest(int X, int Y, int Z, BorrowedDutyQaPoint Shore);
 public readonly record struct BorrowedDutyQaPoint(float X, float Y, float Z);
 public sealed record BorrowedDutyQaActor(Guid ActorId, string Phase, bool CancellationRequested, bool NativeExecutionOwned,
-    bool WaterIntent = false, int? WaterStock = null, Guid? SourceId = null, bool ReturnAssigned = false)
+    bool WaterIntent = false, int? WaterStock = null, Guid? SourceId = null, bool ReturnAssigned = false, float? ElapsedHours = null, string? WaterAbortReason = null, float? WaterAbortHours = null)
 {
     internal string Detail => $"{ActorId:D}:{Phase}:cancel_{CancellationRequested.ToString().ToLowerInvariant()}:owned_{NativeExecutionOwned.ToString().ToLowerInvariant()}" +
         $":water_{WaterStock?.ToString(CultureInfo.InvariantCulture) ?? "unknown"}:source_{SourceId?.ToString("D") ?? "none"}" +
-        $":water_intent_{WaterIntent.ToString().ToLowerInvariant()}:return_assigned_{ReturnAssigned.ToString().ToLowerInvariant()}";
+        $":water_intent_{WaterIntent.ToString().ToLowerInvariant()}:return_assigned_{ReturnAssigned.ToString().ToLowerInvariant()}" +
+        $":hours_{ElapsedHours?.ToString("R", CultureInfo.InvariantCulture) ?? "unknown"}:water_abort_{WaterAbortReason ?? "none"}:abort_hours_{WaterAbortHours?.ToString("R", CultureInfo.InvariantCulture) ?? "none"}";
 }
 public sealed record BorrowedDutyQaStatus(bool AdmissionsEnabled, string OfferState, Guid? DonorId,
     IReadOnlyList<BorrowedDutyQaActor> Actors, BorrowedDutyQaPoint? OfferPoint = null, Guid? CreatedSourceId = null)
