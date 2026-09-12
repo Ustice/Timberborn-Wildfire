@@ -11,6 +11,10 @@ public sealed partial class TimberbornFireRuntime
     private TimberbornOwnedStructureClosureApi? _ownedStructures;
     internal bool HasOwnedSavedState => _persistence.LoadedSnapshot?.OwnedMaterial is not null;
     internal bool UsesOwnedInitialization => HasOwnedSavedState || _persistence.HasNoSavedState;
+    // Native New Game finishes its district center before spawning the starting beavers.
+    // There is no fire to wait for until a fresh world's first runtime is published.
+    internal bool CanBuildBeforeInitialFireField =>
+        _persistence.HasNoSavedState && _fireSystem is null && InitializationFailure is null;
 
     internal void InitializeOwned(FireGrid grid, TimberbornComputeFireSimulatorFactory factory,
         TimberbornRuntimeBindings bindings, TimberbornOwnedRuntimeDependencies dependencies)

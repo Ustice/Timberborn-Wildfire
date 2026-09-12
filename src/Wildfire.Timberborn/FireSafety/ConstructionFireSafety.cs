@@ -25,13 +25,15 @@ public sealed class ConstructionFireSafety : ILoadableSingleton, IUpdatableSingl
     private void Complete(GpuFireStepResult _) { _dirty = true; UpdateSingleton(); }
 
     internal bool ConstructionAllowed(FireConstructionSite site) => !_resources.IsIndeterminate &&
-        !site.NeedsBlock(_settings.IsWildfireEnabled,
+        !site.NeedsBlock(RequiresFireSafety,
             _runtime.TryObserveFireField(out var field) ? field : null);
+
+    private bool RequiresFireSafety => _settings.IsWildfireEnabled && !_runtime.CanBuildBeforeInitialFireField;
 
     public void UpdateSingleton()
     {
         if (_resources.IsIndeterminate) return;
-        bool enabled = _settings.IsWildfireEnabled;
+        bool enabled = RequiresFireSafety;
         bool observed = _runtime.TryObserveFireField(out var field);
         long revision = _runtime.FireObservationRevision;
         if (!_dirty && enabled == _enabled && observed == _observed && revision == _revision) return;
