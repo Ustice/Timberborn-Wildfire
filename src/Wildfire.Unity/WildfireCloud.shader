@@ -20,6 +20,7 @@ Shader "Wildfire/Cloud"
         _PuffsPerCell   ("Puffs Per Cell",            Float)       = 1
         _Wind           ("Wind X,Y,Strength",         Vector)      = (0, 0, 0, 0)
         _NoiseTexture   ("Tiled cloud noise",          2D)          = "gray" {}
+        [HideInInspector] _MainTex ("Cloud image", 2D) = "black" {}
     }
     SubShader
     {
