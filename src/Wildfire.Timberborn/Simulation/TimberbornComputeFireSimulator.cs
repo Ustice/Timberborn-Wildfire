@@ -690,9 +690,8 @@ public sealed partial class TimberbornComputeFireSimulator :
     public IReadOnlyList<ushort> ReadFireCells()
     {
         ThrowIfDisposed();
-        uint[] cells = new uint[Grid.CellCount];
-        _readCells.GetData(cells);
-        return cells.Select(static cell => (ushort)(cell & 0xFFFFu)).ToArray();
+        return TimberbornPackedCellReadback.Read(Grid.CellCount,
+            (cells, count) => _readCells.GetData(cells, 0, 0, count));
     }
 
     public IReadOnlyList<uint> ReadTransportFields()
