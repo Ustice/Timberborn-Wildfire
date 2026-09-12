@@ -1,5 +1,6 @@
 using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
+using System.Diagnostics;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -79,13 +80,17 @@ public sealed partial class TimberbornFireRuntime
     private TimberbornOwnedStepDelivery? AdvanceOwnedRuntime(TimberbornOwnedWorldSession<TimberbornComputeFireSimulator> session,
         TimberbornOwnedRuntimeDependencies dependencies, TimberbornOwnedStructureClosureApi structures)
     {
+        long started = Stopwatch.GetTimestamp();
         var result = session.AdvanceRuntimeNativeWorld(_resources, dependencies.Capture.CaptureForLifecycleDuringScope);
+        long advanced = Stopwatch.GetTimestamp();
         try
         {
             if (_bindings is { } bindings) _bindings = bindings with { BurnDamageService = session.Damage };
             _changedNativeEntities.Clear();
             if (result is not null && session.SynchronizeRuntimeStructureClosure(structures, _resources).Unavailable > 0)
                 throw new InvalidOperationException("Owned structure closure is unavailable after a completed step.");
+            double ms = 1000d / Stopwatch.Frequency;
+            _logSink.Info(FormattableString.Invariant($"wildfire_owned_runtime_profile tick={result?.Step.Tick} advance_ms={(advanced - started) * ms:F3} closure_ms={(Stopwatch.GetTimestamp() - advanced) * ms:F3} {session.LastLifecycleProfile}"));
             return result;
         }
         catch

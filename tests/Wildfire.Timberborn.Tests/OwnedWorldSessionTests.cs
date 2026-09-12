@@ -8,6 +8,21 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldSessionTests
 {
     [Fact]
+    public void RetiredBurnedOwnerKeepsHistoryWithoutReceivingNativePresentation()
+    {
+        var original = new F(); var tree = original.Registrations[0].EntityId;
+        original.Consumer.Consume(1, [original.Delta(tree, 15)]);
+        Assert.Contains(original.Consumer.CaptureHistory().Natural,
+            progress => progress.EntityId == tree && progress.DesiredPresentation != OwnedCharredPresentation.None);
+        original.Native.Live.Remove(tree); original.Consumer.RetireNativeOwner(tree);
+        var before = original.Consumer.CaptureHistory();
+        var presentation = new PresentationFake();
+        Assert.Empty(original.Consumer.RehydratePresentation(presentation));
+        Assert.Equal(0, presentation.Calls);
+        Assert.Equivalent(before.Natural, original.Consumer.CaptureHistory().Natural, strict: true);
+    }
+
+    [Fact]
     public void ActualReceiptAndCreditSurviveNewSessionWithoutReplayingNativeEffects()
     {
         var original = new F(); var tree = original.Registrations[0].EntityId; var stock = original.Registrations[2].EntityId;
@@ -156,7 +171,11 @@ public sealed partial class OwnedWorldSessionTests
             Consequences=TimberbornWildfirePersistenceCodec.CaptureConsequences(f.Damage) };
     }
     private sealed class PresentationFake : ITimberbornOwnedPresentationApi
-    { public OwnedPresentationResult Rehydrate(Guid id,NativeBurnTargetFamily family,OwnedCharredPresentation desired)=>OwnedPresentationResult.Applied; }
+    {
+        internal int Calls;
+        public OwnedPresentationResult Rehydrate(Guid id, NativeBurnTargetFamily family, OwnedCharredPresentation desired)
+        { Calls++; return OwnedPresentationResult.Applied; }
+    }
     private sealed class Simulator(FireSimSnapshot saved) : IGpuFireSimulator,IFireSimSnapshotSimulator,IDisposable
     {
         internal int Disposals; internal Exception? CaptureFailure; internal Action? DuringCapture;

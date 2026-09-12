@@ -18,7 +18,8 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         _consuming = true;
         try
         {
-            return history.Natural.Where(progress => progress.DesiredPresentation != OwnedCharredPresentation.None)
+            return history.Natural.Where(progress => progress.DesiredPresentation != OwnedCharredPresentation.None &&
+                    owners[progress.EntityId].Retention == OwnedBodyRetention.RetainedBody)
                 .Select(progress =>
                 {
                     var owner = owners[progress.EntityId];
