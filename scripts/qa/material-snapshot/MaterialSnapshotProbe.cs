@@ -96,11 +96,31 @@ public static class MaterialSnapshotProbe
             ProveDeltaSlotProvenance(shader, output);
             NativeSimulator.ProveVisualPublication(fixture, shader, output);
             NativeSimulator.ProveMaterialResources(shader, output);
+            ProveSnapshotReadbackIsolation(fixture, shader, output);
             Debug.Log("WILDFIRE_MATERIAL_SNAPSHOT_PROBE_PASS backend=native new_simulator=true serialized=true archived_slots=2 restored_fuel=3,0 restored_history=5,9 pending_water_once=true stale_token_rejected=true malformed_alias_rejected=true");
             EditorApplication.Exit(0);
         }
         catch (Exception exception) { Debug.LogException(exception); EditorApplication.Exit(1); }
     }
+    private static void ProveSnapshotReadbackIsolation(FireSimSnapshot fixture, ComputeShader shader, string output)
+    {
+        using var native = NativeSimulator.Create(fixture, shader);
+        var first = native.CaptureSnapshot();
+        string original = JsonConvert.SerializeObject(first);
+        var edited = native.CaptureSnapshot();
+        edited.Cells[0] = 0; edited.TransportFields[0] = 0; edited.CompanionFields[0] = 0;
+        edited.TargetIds[0] = 0; edited.SlotIds[0] = 0;
+        Require(JsonConvert.SerializeObject(first) == original, "returned snapshots alias each other");
+        Require(JsonConvert.SerializeObject(native.CaptureSnapshot()) == original, "caller edits changed private GPU readback");
+        native.RegisterChange(new FireSimChange(0, SetFuel: 1)); native.Tick();
+        var after = native.CaptureSnapshot();
+        Require((after.Cells[0] & 15) == 1 && after.Tick == first.Tick + 1, "later readback did not observe new GPU state");
+        Require(JsonConvert.SerializeObject(first) == original, "later GPU readback mutated an earlier snapshot");
+        File.WriteAllText(Path.Combine(output, "snapshot-readback-isolation.json"), JsonConvert.SerializeObject(new
+        { independentSnapshots = true, callerMutationIsolated = true, laterReadbackIsolated = true, tick = after.Tick }, Formatting.Indented));
+        Debug.Log("WILDFIRE_SNAPSHOT_READBACK_ISOLATION_PASS backend=native repeated=true caller_mutation_isolated=true later_dispatch_isolated=true");
+    }
+
     private static void ProveGpuExhaustion(ComputeShader shader, string output)
     {
         var owner = new FireSimMaterialIdentity(70, 701);

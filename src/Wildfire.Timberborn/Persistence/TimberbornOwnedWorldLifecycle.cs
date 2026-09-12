@@ -34,7 +34,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 .SetEquals(layout.World.DetachedHarvests);
         var membership = reuse ? null : TimberbornOwnedMembershipPlan.Build(previous, previousDamage, observation);
         long membershipAt = Stopwatch.GetTimestamp();
-        var prepared = reuse ? ReuseNativeLayout(previous, observation) :
+        var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation) :
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
                 observation.Current, requireExistingBindings: false);
         long plannedAt = Stopwatch.GetTimestamp();
@@ -47,15 +47,16 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         return prepared;
     }
 
-    private PreparedWorld ReuseNativeLayout(TimberbornOwnedConsequenceSnapshot history, TimberbornOwnedLifecycleObservation observation)
+    private PreparedWorld ReuseNativeLayout(TimberbornOwnedConsequenceSnapshot history, TimberbornOwnedLifecycleObservation observation, FireSimSnapshot simulation)
     {
         observation.RequireSupported(history);
         // Reuse native definitions and projections, never a previous GPU plan or receipt.
         // Current eligibility and complete GPU authority still govern pending handoffs,
         // including retries and a save captured before first activation.
         var previous = _nativeLayout!.World;
-        var batch = TimberbornDesiredMaterialReconciliation.Plan(Registry,
+        var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(Registry,
             history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
+            simulation,
             observation.Current.CaptureFreshEligibleOwners(observation.Current.RetainedBodies.Select(body => body.EntityId).ToArray())
                 .Concat(previous.FreshHarvests).Distinct().ToArray(),
             previous.DetachedHarvests);

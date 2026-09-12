@@ -103,6 +103,19 @@ public sealed partial class OwnedWorldAdvancementTests
         fail = false; Step();
         Assert.Equal(2, validations); Assert.Equal(1, f.Water.Commits); Assert.Equal(2, f.Session.Simulator.Simulations);
     }
+
+    private static void RuntimePlanningCheckpointRejectsInputsQueuedDuringValidation()
+    {
+        using var f = new RuntimeFixture(); f.Step(); f.Water.Pending = true;
+        var registry = f.Session.Registry;
+        Assert.Throws<ArgumentException>(() => f.Resources.ExcludeSavesDuringDispatch(() =>
+            f.Session.AdvanceRuntimeNativeWorld(f.Resources, (_, ids) => new TimberbornOwnedLifecycleRead(f.ObserveLifecycle(ids),
+                () => f.Session.Simulator.RegisterChange(new(3, SetHeat: 4))))));
+        Assert.Same(registry, f.Session.Registry); Assert.Equal(0, f.Water.Commits); Assert.Equal(1, f.Session.Simulator.Simulations);
+        Assert.False(f.Resources.IsIndeterminate);
+        Assert.Equal((byte?)4, Assert.Single(f.Save().OwnedMaterial!.CaptureSimulation().PendingChanges).SetHeat);
+        Assert.Equal(2u, f.Step()!.Value.Step.Tick); Assert.Equal(1, f.Water.Commits);
+    }
 }
 
 public sealed class OwnedMaterialBaselineReuseTests

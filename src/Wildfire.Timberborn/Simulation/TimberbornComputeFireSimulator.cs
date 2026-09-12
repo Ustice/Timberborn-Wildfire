@@ -953,6 +953,7 @@ public sealed partial class TimberbornComputeFireSimulator :
         }
 
         _visualFieldBindingLifecycle?.Unbind();
+        _snapshotReadback = null;
         _materialHandoff?.Dispose();
         new[]
         {

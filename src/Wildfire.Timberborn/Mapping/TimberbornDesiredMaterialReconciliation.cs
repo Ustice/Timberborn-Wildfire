@@ -23,7 +23,20 @@ internal static class TimberbornDesiredMaterialReconciliation
     // never inferred from missing projection, empty public yield, or a saved caller-supplied list.
     internal static FireSimMaterialHandoffBatch? Plan(TimberbornNativeMaterialRegistry registry,
         IReadOnlyDictionary<Guid, OwnedBodyRetention> canonicalOwners, IFireSimSnapshotSimulator simulator,
-        IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners)
+        IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners) =>
+        PlanCore(registry, canonicalOwners, simulator, freshEligibleOwners, detachedHarvestOwners,
+            () => FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
+
+    // Caller owns the guarded operation and has already copied/validated this complete
+    // checkpoint. Final simulator revalidation remains mandatory before publication.
+    internal static FireSimMaterialHandoffBatch? PlanCaptured(TimberbornNativeMaterialRegistry registry,
+        IReadOnlyDictionary<Guid, OwnedBodyRetention> canonicalOwners, IFireSimSnapshotSimulator simulator,
+        FireSimSnapshot snapshot, IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners) =>
+        PlanCore(registry, canonicalOwners, simulator, freshEligibleOwners, detachedHarvestOwners, () => snapshot);
+
+    private static FireSimMaterialHandoffBatch? PlanCore(TimberbornNativeMaterialRegistry registry,
+        IReadOnlyDictionary<Guid, OwnedBodyRetention> canonicalOwners, IFireSimSnapshotSimulator simulator,
+        IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners, Func<FireSimSnapshot> capture)
     {
         if (registry is null) throw new ArgumentNullException(nameof(registry));
         if (canonicalOwners is null) throw new ArgumentNullException(nameof(canonicalOwners));
@@ -44,7 +57,7 @@ internal static class TimberbornDesiredMaterialReconciliation
             throw new ArgumentException("Detached harvest requires unique retained owners without first-activation permission.");
         if (simulator.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
             throw new NotSupportedException("Desired material planning requires complete GPU history.");
-        var snapshot = FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot());
+        var snapshot = capture();
         if (registry.Grid != snapshot.Grid || snapshot.Grid != new FireGrid(handoff.Width, handoff.Height, handoff.Depth))
             throw new ArgumentException("Desired native and actual simulator grids must have identical dimensions.");
         var bindings = registry.CaptureBindings();

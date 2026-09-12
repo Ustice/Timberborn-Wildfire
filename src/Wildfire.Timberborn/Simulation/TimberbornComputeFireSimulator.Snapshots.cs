@@ -5,6 +5,7 @@ namespace Wildfire.Timberborn.Simulation;
 
 public sealed partial class TimberbornComputeFireSimulator : IFireSimSnapshotSimulator, IFireSimSnapshotBackend
 {
+    private SnapshotReadback? _snapshotReadback;
     /// <summary>Construct complete state without publishing an external visual binding or changing a live simulator.</summary>
     public static TimberbornComputeFireSimulator CreateFromSnapshot(FireSimSnapshot snapshot, ComputeShader shader,
         ITimberbornFireLogSink logSink, ITimberbornWindProvider? windProvider = null)
@@ -27,15 +28,30 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimSnapshotSim
     FireGrid IFireSimSnapshotBackend.SnapshotGrid => Grid;
     FireSimParameters IFireSimSnapshotBackend.SnapshotParameters => _parameters;
     uint IFireSimSnapshotBackend.SnapshotSeed => _seed;
-    FireSimSnapshotBuffers IFireSimSnapshotBackend.ReadSnapshotBuffers() => new(
-        ReadSnapshotWords(_readCells, Grid.CellCount).Select(static cell => checked((ushort)cell)).ToArray(),
-        ReadSnapshotWords(_readTransportFields, Grid.CellCount), ReadSnapshotWords(_materialFields, Grid.CellCount),
-        ReadSnapshotWords(_materialTargetIds, Grid.CellCount), ReadSnapshotWords(_materialHandoff!.Slots, Grid.CellCount));
-
-    private static uint[] ReadSnapshotWords(ComputeBuffer buffer, int count)
+    FireSimSnapshotBuffers IFireSimSnapshotBackend.ReadSnapshotBuffers()
     {
-        uint[] values = new uint[count];
-        buffer.GetData(values);
-        return values;
+        // The coordinator copies and validates these borrowed arrays before publishing a
+        // snapshot. Reuse only the private GPU staging buffers, never returned snapshots.
+        var readback = _snapshotReadback ??= new SnapshotReadback(Grid.CellCount);
+        var buffers = readback.Buffers;
+        _readCells.GetData(readback.CellWords);
+        for (int cell = 0; cell < buffers.Cells.Length; cell++)
+            buffers.Cells[cell] = checked((ushort)readback.CellWords[cell]);
+        _readTransportFields.GetData(buffers.TransportFields);
+        _materialFields.GetData(buffers.CompanionFields);
+        _materialTargetIds.GetData(buffers.TargetIds);
+        _materialHandoff!.Slots.GetData(buffers.SlotIds);
+        return buffers;
+    }
+
+    private sealed class SnapshotReadback
+    {
+        internal readonly uint[] CellWords;
+        internal readonly FireSimSnapshotBuffers Buffers;
+        internal SnapshotReadback(int count)
+        {
+            CellWords = new uint[count];
+            Buffers = new(new ushort[count], new uint[count], new uint[count], new uint[count], new uint[count]);
+        }
     }
 }

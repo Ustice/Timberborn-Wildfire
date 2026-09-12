@@ -83,8 +83,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);
         history.ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
         var consumer = TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, damage, _effects, _guard, history);
-        var batch = TimberbornDesiredMaterialReconciliation.Plan(registry,
+        var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(registry,
             history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
+            checkpoint.Simulation,
             current.CaptureFreshEligibleOwners(current.RetainedBodies.Select(body => body.EntityId).ToArray())
                 .Concat(projection.FreshHarvests).Distinct().ToArray(), projection.DetachedHarvests);
         consumer.CopyHistoryDuringCapture().ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
