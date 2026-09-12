@@ -125,7 +125,7 @@ public sealed partial class TimberbornFireRuntime :
                 new TimberbornEntityRegistryBeaverWorkerSpeedAdapter(_entityRegistry)),
             _logSink);
         _ashFieldService = new TimberbornAshFieldService(_logSink);
-        _ashFieldSynchronizer = new TimberbornAshFieldSynchronizer(_ashFieldService);
+        _ashFieldSynchronizer = new TimberbornAshFieldSynchronizer(_ashFieldService, _logSink);
         _taintedAshSoilPoisoningService = new TimberbornTaintedAshSoilPoisoningService(
             UnavailableTimberbornTaintedAshSoilPoisoningAdapter.Instance,
             _logSink);

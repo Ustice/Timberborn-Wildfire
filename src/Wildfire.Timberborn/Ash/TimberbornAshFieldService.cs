@@ -153,38 +153,38 @@ public sealed class TimberbornAshFieldService
             static pair => pair.Value);
         _entries.Clear();
         int newAshCells = 0;
-        transportFields
-            .Select(static (packed, index) => (State: WildfireTransportFieldState.Unpack(packed), CellIndex: index))
-            .Where(static item => item.State.Ash > 0)
-            .ToList()
-            .ForEach(item =>
+        for (int cellIndex = 0; cellIndex < transportFields.Count; cellIndex++)
+        {
+            uint packed = transportFields[cellIndex];
+            if (packed == 0) continue;
+            var state = WildfireTransportFieldState.Unpack(packed);
+            if (state.Ash == 0) continue;
+            WildfireAshQuality quality = state.AshContamination > 0
+                ? WildfireAshQuality.Tainted
+                : WildfireAshQuality.Fertile;
+            bool hadExisting = existingEntries.TryGetValue(cellIndex, out TimberbornAshFieldEntry existing);
+            if (!hadExisting)
             {
-                WildfireAshQuality quality = item.State.AshContamination > 0
-                    ? WildfireAshQuality.Tainted
-                    : WildfireAshQuality.Fertile;
-                bool hadExisting = existingEntries.TryGetValue(item.CellIndex, out TimberbornAshFieldEntry existing);
-                if (!hadExisting)
-                {
-                    newAshCells++;
-                }
+                newAshCells++;
+            }
 
-                int updatedDayNumber = _lastDecayDayByCell.TryGetValue(item.CellIndex, out int lastDecayDay)
-                    ? lastDecayDay
-                    : hadExisting
-                        ? existing.UpdatedDayNumber
-                        : dayNumber;
-                _entries[item.CellIndex] = new TimberbornAshFieldEntry(
-                    item.CellIndex,
-                    quality,
-                    item.State.Ash * TimberbornFertileAshCollectionService.StrengthPerGood,
-                    TimberbornAshSourceKind.Unknown,
-                    CreatedTick: hadExisting ? existing.CreatedTick : tick,
-                    UpdatedTick: tick,
-                    TimberbornAshFieldEntry.CurrentPersistenceVersion,
-                    CreatedDayNumber: hadExisting ? existing.CreatedDayNumber : dayNumber,
-                    UpdatedDayNumber: updatedDayNumber,
-                    IsActiveSource: item.State.Source);
-            });
+            int updatedDayNumber = _lastDecayDayByCell.TryGetValue(cellIndex, out int lastDecayDay)
+                ? lastDecayDay
+                : hadExisting
+                    ? existing.UpdatedDayNumber
+                    : dayNumber;
+            _entries[cellIndex] = new TimberbornAshFieldEntry(
+                cellIndex,
+                quality,
+                state.Ash * TimberbornFertileAshCollectionService.StrengthPerGood,
+                TimberbornAshSourceKind.Unknown,
+                CreatedTick: hadExisting ? existing.CreatedTick : tick,
+                UpdatedTick: tick,
+                TimberbornAshFieldEntry.CurrentPersistenceVersion,
+                CreatedDayNumber: hadExisting ? existing.CreatedDayNumber : dayNumber,
+                UpdatedDayNumber: updatedDayNumber,
+                IsActiveSource: state.Source);
+        }
         _lastDecayDayByCell.Keys
             .Where(cellIndex => !_entries.ContainsKey(cellIndex))
             .ToArray()
