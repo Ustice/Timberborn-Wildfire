@@ -33,6 +33,8 @@ public sealed class NativeMaterialBaselineTests
             Assert.Equal(Definitions[cell].CompanionMaterial, request.CompanionMaterial);
         }
         Assert.Equal(FireSimBaselineDefinition.Empty, baseline.GetCell(5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => baseline.GetCell(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => baseline.GetCell(Grid.CellCount));
     }
 
     [Fact]
@@ -66,6 +68,8 @@ public sealed class NativeMaterialBaselineTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new TimberbornMaterialBaseline(Grid, [new(6, FireSimBaselineDefinition.Water)]));
         Assert.Throws<ArgumentException>(() => new TimberbornMaterialBaseline(Grid,
             [new(0, FireSimBaselineDefinition.Water), new(0, FireSimBaselineDefinition.OpenSoil)]));
+        Assert.Throws<ArgumentException>(() => new TimberbornMaterialBaseline(Grid,
+            [new(0, FireSimBaselineDefinition.Empty), new(0, FireSimBaselineDefinition.Empty)]));
         var registry = new TimberbornNativeMaterialRegistry(new TimberbornMaterialBaseline(Grid, [new(0, FireSimBaselineDefinition.OpenSoil)]));
         registry.Reconcile([Projection(Building, TimberbornMaterialPart.Building("LumberMill.Folktails"))], []);
         var original = registry.ResolveCell(0).Owner;

@@ -8,7 +8,14 @@ namespace Wildfire.Timberborn.Mapping;
 /// </summary>
 public sealed class TimberbornMaterialBaseline
 {
-    private readonly IReadOnlyDictionary<int, FireSimBaselineDefinition> _cells;
+    private static readonly FireSimBaselineDefinition[] Definitions =
+    {
+        FireSimBaselineDefinition.Empty, FireSimBaselineDefinition.SolidTerrain, FireSimBaselineDefinition.OpenSoil,
+        FireSimBaselineDefinition.Water, FireSimBaselineDefinition.Badwater
+    };
+    // Planning visits every grid cell. One byte per cell avoids hash lookups and
+    // keeps even predominantly empty world domains smaller than dense definitions.
+    private readonly byte[] _cells;
 
     public TimberbornMaterialBaseline(FireGrid grid, IEnumerable<KeyValuePair<int, FireSimBaselineDefinition>> cells)
     {
@@ -16,12 +23,16 @@ public sealed class TimberbornMaterialBaseline
             throw new ArgumentOutOfRangeException(nameof(grid));
         _ = checked(grid.Width * grid.Height * grid.Depth);
         if (cells is null) throw new ArgumentNullException(nameof(cells));
-        var copied = new Dictionary<int, FireSimBaselineDefinition>();
+        var copied = new byte[grid.CellCount];
+        var seen = new HashSet<int>();
         foreach (var entry in cells)
         {
             grid.FromIndex(entry.Key);
-            if (!copied.TryAdd(entry.Key, entry.Value))
+            if (!seen.Add(entry.Key))
                 throw new ArgumentException("Each baseline cell must have one definition.", nameof(cells));
+            int definition = Array.IndexOf(Definitions, entry.Value);
+            if (definition < 0) throw new ArgumentException("Baseline requires a canonical material definition.", nameof(cells));
+            copied[entry.Key] = checked((byte)definition);
         }
         Grid = grid;
         _cells = copied;
@@ -31,7 +42,8 @@ public sealed class TimberbornMaterialBaseline
 
     public FireSimBaselineDefinition GetCell(int cellIndex)
     {
-        Grid.FromIndex(cellIndex);
-        return _cells.TryGetValue(cellIndex, out var definition) ? definition : FireSimBaselineDefinition.Empty;
+        if ((uint)cellIndex >= (uint)_cells.Length)
+            throw new ArgumentOutOfRangeException(nameof(cellIndex), "Index must be inside the fire grid.");
+        return Definitions[_cells[cellIndex]];
     }
 }
