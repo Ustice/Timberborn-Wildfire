@@ -24,7 +24,7 @@ A camera-only copy exposed the affected forest. The native panel showed a yellow
 
 The enabled removal control changed only cell 20337's packed ash in a copy of `QA-Native-AshSoilReenabled`. Native load into `QA-Native-AshSoilRemovedBefore` retained the complete native soil singleton, including candidate 0.2376 and level 0.126. Twenty-five seconds of ordinary enabled gameplay produced `QA-Native-AshSoilRemovedAfter` at tick 1187: no source schedules, no ash, zero candidate and level, and no native contamination dying timer on the target pine. This is an authored ash-removal control, not a claim of player removal or natural decay of ash.
 
-Evidence: `soil-source-native-proof.json`, `soil-source-reload-proof.json`, `soil-source-disable-recovery-proof.json`, `soil-source-removal-proof.json`, the corresponding probe logs and native saves, and `soil-source-native-contaminated-pine.png` / `soil-source-native-recovered-pine.png`. The 70 script tests pass after exposing the read-only soil probe in the local command runner. Terrain mutation, barrier changes, stronger live badwater, and scale performance still need their own controls before production binding.
+Evidence: `soil-source-native-proof.json`, `soil-source-reload-proof.json`, `soil-source-disable-recovery-proof.json`, `soil-source-removal-proof.json`, the corresponding probe logs and native saves, and `soil-source-native-contaminated-pine.png` / `soil-source-native-recovered-pine.png`. The 70 script tests pass after exposing the read-only soil probe in the local command runner. Terrain editing through the native UI and scale performance remain unverified; native map/barrier regression controls and stronger live badwater are recorded below.
 
 ## Column and scheduler regression boundaries
 
@@ -37,3 +37,13 @@ The actual native scheduler invokes the replacement exactly once in the original
 Source `02b7e9fb` was deployed with all 45 artifacts matching and loaded normally. The authored badwater fixture placed one tainted ash unit at (46,25,8), cell 42546, preserving existing native soil and water. Its native source strength is 0.333, below the existing soil candidate and level of 0.4285712. Nearby native water at (51,25,11) retained contamination 0.9999999 and continued flowing.
 
 `QA-Native-AshSoilBadwaterBefore` at tick 1149 versus `QA-Native-AshSoilBadwaterAfter` at tick 1154 records five seconds of ordinary gameplay and nine source schedules. The saved target soil candidate and level remained exactly 0.4285712, above the ash source, and the one ash unit remained. Evidence: `soil-source-badwater-proof.json`, `soil-source-badwater-*`, `soil-source-boundary-deploy.log` and `soil-source-boundary-parity.json`. The fixture's pine was already dead; this control proves preservation of stronger native contamination, not a new plant response.
+
+## Release-policy native UI verification
+
+Source `8d984110` was freshly built with `WildfireDevelopmentQa=false`, deployed with all 45 artifacts matching, and launched normally without arguments. The bridge reported diagnostics-only access and rejected `qa-game-speed` with `qa_mutations_disabled`. Play, pause, save and load used Timberborn's native controls throughout this check.
+
+`QA-Native-AshSoilReleaseBefore` at tick 1149 had zero native source candidate and level, with a healthy source pine. Ordinary gameplay advanced to tick 1175 in `QA-Native-AshSoilReleaseAfter`: candidate 0.999, saved level 0.9240006, and native pine DyingProgress 0.25371623. The visible forest yellowed and a selected pine's native panel displayed Contaminated and a death countdown. Diagnostics reported one source candidate, SourceScheduled, and zero directly applied cells.
+
+Native UI load and save into `QA-Native-AshSoilReleaseReloaded` preserved the complete SoilContaminationSimulator, WaterMapNew and WildfireRuntime exactly, including the fire tick. Eight other pine dying timers rounded by at most 0.000000067; no other entity fields changed. This repeats the native TimeTrigger precision boundary above, without advancing gameplay after reload.
+
+Evidence: `soil-source-release-proof.json`, `soil-source-release-native-pine.png`, `soil-source-release-access.log`, `soil-source-release-mutation-denied.log`, `soil-source-release-status-after.log`, `soil-source-release-deploy.log` and `soil-source-release-parity.json` under the evidence directory. Reload archive SHA-256: `03be7c92201324233fa253263d0e915a6970dc71189ca7dd19d090d071ee9519`.
