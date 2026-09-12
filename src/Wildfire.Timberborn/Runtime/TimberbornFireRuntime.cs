@@ -177,6 +177,9 @@ public sealed partial class TimberbornFireRuntime :
     {
         _vacatedTreeCells.Clear();
         _changedNativeEntities.Clear();
+        if (_ownedStructures is { } structures) _resources.TransferInventory(structures.Release);
+        _ownedStructures = null;
+        _ownedSession?.Dispose(); _ownedSession = null; _ownedDependencies = null;
         _fireSystem?.Dispose();
         _gpuIndirectRenderer?.Dispose();
         _gpuIndirectRenderer = null;
@@ -253,7 +256,7 @@ public sealed partial class TimberbornFireRuntime :
         _gameUpdateId++;
         TimeSpan elapsed = TimeSpan.FromSeconds(Math.Max(0d, Time.deltaTime));
         _nativeBoundaryUpdates.Update(new TimberbornFireUpdate(_gameUpdateId, elapsed),
-            _resources.RequiresSettledWater, DispatchFireUpdate);
+            _resources.RequiresSettledWater || _ownedSession is not null, DispatchFireUpdate);
         _gpuIndirectRenderer?.OnUpdate();
     }
 
@@ -374,6 +377,8 @@ public sealed partial class TimberbornFireRuntime :
             throw new InvalidOperationException("Runtime initialization must prepare a new session before readiness is published.");
         }
 
+        if (HasOwnedSavedState) throw new InvalidOperationException("Owned authority cannot enter legacy initialization.");
+
         RunCompatibilityProbesIfNeeded();
         TimberbornCompatibilityRuntimeGate.ThrowIfRequiredProbesFailed(_compatibilityReport, _logSink);
         TimberbornQueuedFireSimHeatPulseSink heatPulseSink = new(grid);
@@ -461,7 +466,7 @@ public sealed partial class TimberbornFireRuntime :
         try
         {
             renderer.Initialize();
-            if (_persistence.LoadedSnapshot?.FireSim is not null)
+            if (_persistence.LoadedSnapshot?.FireSim is not null || HasOwnedSavedState)
             {
                 renderer.SeedSmoothedFieldsFromRestoredBuffers(fireSystem.LastTick ?? 0);
             }
@@ -1551,6 +1556,7 @@ public sealed partial class TimberbornFireRuntime :
 
     private TimberbornWildfirePersistenceSnapshot CapturePersistentState()
     {
+        if (_ownedSession is not null) return CaptureOwnedState();
         return new TimberbornWildfirePersistenceSnapshot(
             TimberbornWildfirePersistenceSnapshot.CurrentPersistenceVersion,
             _fireSystem?.CapturePersistentFireSimState(),
@@ -1618,7 +1624,8 @@ public sealed partial class TimberbornFireRuntime :
         TimberbornRuntimeBindings bindings,
         FireGrid grid,
         TimberbornQueuedFireSimHeatPulseSink heatPulseSink,
-        TimberbornQueuedStoredGoodContaminationPulseSink contaminationPulseSink)
+        TimberbornQueuedStoredGoodContaminationPulseSink contaminationPulseSink,
+        ITimberbornBurnDamageTargetStateProvider? currentDamage = null)
     {
         TimberbornStoredGoodHazardConsequenceSink storedHazards = new(
             grid,
@@ -1646,13 +1653,13 @@ public sealed partial class TimberbornFireRuntime :
             tunnelFireSink: new TimberbornTunnelFireSink(
                 () => TimberbornTunnelFireSettings.FromSnapshot(_releaseSettings.GetSnapshot()), bindings.TunnelFire, _logSink),
             pathInfrastructureFireSink: new TimberbornPathInfrastructureFireSink(
-                bindings.PathFire, logSink: _logSink, burnDamageTargets: bindings.BurnDamageService),
+                bindings.PathFire, logSink: _logSink, burnDamageTargets: currentDamage ?? bindings.BurnDamageService),
             powerInfrastructureFireSink: new TimberbornPowerInfrastructureFireSink(
-                bindings.PowerFire, logSink: _logSink, burnDamageTargets: bindings.BurnDamageService),
+                bindings.PowerFire, logSink: _logSink, burnDamageTargets: currentDamage ?? bindings.BurnDamageService),
             waterInfrastructureFireSink: new TimberbornWaterInfrastructureFireSink(
-                bindings.WaterFire, logSink: _logSink, burnDamageTargets: bindings.BurnDamageService),
+                bindings.WaterFire, logSink: _logSink, burnDamageTargets: currentDamage ?? bindings.BurnDamageService),
             ashFieldSink: new TimberbornAshFieldSink(
-                bindings.BurnDamageService, _ashFieldService, affectedCellContaminationProvider: IsAffectedCellContaminated));
+                currentDamage ?? bindings.BurnDamageService, _ashFieldService, affectedCellContaminationProvider: IsAffectedCellContaminated));
     }
 
     private bool IsAffectedCellContaminated(int cellIndex)

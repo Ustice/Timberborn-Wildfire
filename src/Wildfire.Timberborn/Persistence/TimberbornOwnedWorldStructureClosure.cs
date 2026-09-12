@@ -1,9 +1,28 @@
 using Wildfire.Core;
+using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.Persistence;
 
 public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 {
+    internal TimberbornOwnedStructureClosureResult SynchronizeRuntimeStructureClosure(
+        ITimberbornOwnedStructureClosureApi api, NativeResourceCoordinator resources)
+    {
+        if (api is null) throw new ArgumentNullException(nameof(api));
+        RequireAvailable();
+        if (!ReferenceEquals(_guard, resources)) throw new InvalidOperationException("Owned closure requires the shared coordinator.");
+        resources.RequireAttachedSimulator(Simulator);
+        _operationActive = true;
+        try
+        {
+            var desired = resources.CaptureDuringDispatch(CaptureStructureClosure);
+            TimberbornOwnedStructureClosureResult result = default;
+            resources.TransferInventory(() => result = api.Synchronize(desired));
+            return result;
+        }
+        finally { _operationActive = false; }
+    }
+
     /// <summary>Explicit publication after staging, or after a completed step. Restore staging has no native effects.</summary>
     public TimberbornOwnedStructureClosureResult SynchronizeStructureClosure(ITimberbornOwnedStructureClosureApi api)
     {

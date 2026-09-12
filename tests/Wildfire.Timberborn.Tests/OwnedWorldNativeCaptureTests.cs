@@ -1,11 +1,29 @@
 using Wildfire.Core;
 using Wildfire.Timberborn.Consequences;
 using Wildfire.Timberborn.Persistence;
+using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Timberborn.Tests;
 
 public sealed partial class OwnedWorldAdvancementTests
 {
+    [Fact]
+    public void CompleteOwnedRuntimeLoadPreservesOriginalUntilReadyAndCannotFallBackToLegacyCapture()
+    {
+        using var f = new Fixture();
+        var saved = f.Save(); var encoded = TimberbornWildfirePersistenceCodec.Encode(saved);
+        var persistence = new TimberbornRuntimePersistence(); persistence.Load(() => encoded);
+        Assert.Null(persistence.LoadFailure); Assert.NotNull(persistence.LoadedSnapshot!.OwnedMaterial);
+        Assert.Equal(encoded, persistence.EncodeForSave(TimberbornRuntimeInitializationState.Initializing,
+            () => throw new Exception("Unpublished capture")));
+        persistence.ReleaseRestoredSnapshot();
+        Assert.Throws<InvalidOperationException>(() => persistence.EncodeForSave(TimberbornRuntimeInitializationState.Ready,
+            () => TimberbornWildfirePersistenceSnapshot.Empty));
+        Assert.Equal(encoded, persistence.EncodeForSave(TimberbornRuntimeInitializationState.Initializing,
+            () => throw new Exception("Failed replacement changed original")));
+        Assert.Equal(encoded, persistence.EncodeForSave(TimberbornRuntimeInitializationState.Ready, () => saved));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

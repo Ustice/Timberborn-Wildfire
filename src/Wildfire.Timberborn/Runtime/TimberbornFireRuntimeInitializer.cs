@@ -42,6 +42,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
     private readonly ExplosionService _explosionService;
     private readonly ITimberbornFireLogSink _logSink;
     private readonly NativeResourceCoordinator _resources;
+    private readonly TimberbornOwnedRuntimeDependencies _owned;
 
     public TimberbornFireRuntimeInitializer(
         TimberbornFireRuntime runtime,
@@ -59,8 +60,9 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
         TerrainDestroyer terrainDestroyer,
         ExplosionOutcomeGatherer explosionOutcomeGatherer,
         ExplosionService explosionService,
-        NativeResourceCoordinator resources)
+        NativeResourceCoordinator resources, TimberbornOwnedRuntimeDependencies owned)
     {
+        _owned = owned;
         _resources = resources ?? throw new ArgumentNullException(nameof(resources));
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
         _simulatorFactory = simulatorFactory ?? throw new ArgumentNullException(nameof(simulatorFactory));
@@ -122,6 +124,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
 
     private FireGrid ReadGrid()
     {
+        if (_runtime.HasOwnedSavedState) return _owned.Grid;
         Vector3Int terrainSize = _mapSize.TerrainSize;
         return new FireGrid(terrainSize.x, terrainSize.y, terrainSize.z);
     }
@@ -131,7 +134,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
         int entityCount = TimberbornEntityComponentCells.EntityCount(_entityRegistry);
         if (entityCount > 0)
         {
-            return true;
+            return !_runtime.HasOwnedSavedState || _owned.SettleLoadedWorld();
         }
 
         int checks = _runtime.Initialization.ReadinessChecks;
@@ -154,13 +157,6 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             $"entity_count={TimberbornEntityComponentCells.EntityCount(_entityRegistry)} " +
             $"block_object_count={blockObjects.Length} " +
             $"sample_block_objects={TimberbornQaCommandBridge.FormatToken(TimberbornEntityComponentCells.FormatSampleBlockObjectNames(blockObjects))}");
-        var providers = CreateLiveWorldCellSourceProviders().ToArray();
-        TimberbornWorldCellImporter importer = new(providers);
-        TimberbornWorldCellImportResult importResult = importer.Import(grid);
-        TimberbornCellSource[] sources = importResult.Sources.ToArray();
-
-        _logSink.Info(
-            $"wildfire_timberborn_runtime_initialize_started width={grid.Width} height={grid.Height} depth={grid.Depth} {importResult.Summary.StatusToken}");
         TimberbornPausableBuildingBurnoutConsequenceApi buildingBurnoutApi =
             new(grid, _blockService);
         TimberbornLiveBurnDamageTargets burnDamageTargets =
@@ -198,6 +194,19 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             PathFire: new TimberbornPathInfrastructureFireTargetApi(grid, _blockService),
             PowerFire: new TimberbornPowerInfrastructureFireTargetApi(grid, _blockService),
             WaterFire: new TimberbornWaterInfrastructureFireTargetApi(grid, _blockService));
+        if (_runtime.HasOwnedSavedState)
+        {
+            _runtime.InitializeOwned(grid, _simulatorFactory as TimberbornComputeFireSimulatorFactory ??
+                throw new NotSupportedException("Owned runtime requires the complete native compute factory."), bindings, _owned);
+            return;
+        }
+        var providers = CreateLiveWorldCellSourceProviders().ToArray();
+        TimberbornWorldCellImporter importer = new(providers);
+        TimberbornWorldCellImportResult importResult = importer.Import(grid);
+        TimberbornCellSource[] sources = importResult.Sources.ToArray();
+
+        _logSink.Info(
+            $"wildfire_timberborn_runtime_initialize_started width={grid.Width} height={grid.Height} depth={grid.Depth} {importResult.Summary.StatusToken}");
         _runtime.Initialize(grid, sources, importResult.MaterialFields, importResult.Summary, _simulatorFactory, bindings);
         _runtime.AttachNativeFireInputs(() => providers.SelectMany(provider => provider.Import(grid).Sources), changedIds =>
         {

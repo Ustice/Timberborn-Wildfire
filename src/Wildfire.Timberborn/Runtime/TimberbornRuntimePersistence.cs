@@ -7,6 +7,7 @@ namespace Wildfire.Timberborn.Runtime;
 public sealed class TimberbornRuntimePersistence
 {
     private string? _savedEncoding;
+    private bool _requiresOwnedCapture;
 
     public TimberbornWildfirePersistenceSnapshot? LoadedSnapshot { get; private set; }
     public Exception? LoadFailure { get; private set; }
@@ -18,10 +19,9 @@ public sealed class TimberbornRuntimePersistence
         {
             _savedEncoding = readSavedEncoding();
             LoadedSnapshot = _savedEncoding is null ? null : TimberbornWildfirePersistenceCodec.Decode(_savedEncoding);
-            if (LoadedSnapshot?.OwnedMaterial is not null)
-                throw new NotSupportedException(
-                    "WF2 material state is preserved but cannot enter the legacy initializer: native registry/provider " +
-                    "projection, originating-owner consequence routing and paired fresh-simulator publication must be connected first.");
+            _requiresOwnedCapture = LoadedSnapshot?.OwnedMaterial is not null;
+            if (LoadedSnapshot?.OwnedMaterial is { } owned && owned.History?.NativeDefinitions?.HasInventoryDeclarations != true)
+                throw new NotSupportedException("Owned runtime restore requires complete OWNED4 native definition and inventory evidence; the original payload is preserved.");
         }
         catch (Exception exception)
         {
@@ -45,8 +45,12 @@ public sealed class TimberbornRuntimePersistence
         }
 
         // Capture/encoding must both succeed before the original is replaced.
-        string encoded = TimberbornWildfirePersistenceCodec.Encode(captureReadyState());
+        var snapshot = captureReadyState();
+        if (_requiresOwnedCapture && snapshot.OwnedMaterial is null)
+            throw new InvalidOperationException("A complete owned save cannot be replaced by legacy or empty runtime state.");
+        string encoded = TimberbornWildfirePersistenceCodec.Encode(snapshot);
         _savedEncoding = encoded;
+        _requiresOwnedCapture = snapshot.OwnedMaterial is not null;
         return encoded;
     }
 
@@ -55,6 +59,7 @@ public sealed class TimberbornRuntimePersistence
     public void Reset()
     {
         _savedEncoding = null;
+        _requiresOwnedCapture = false;
         LoadedSnapshot = null;
         LoadFailure = null;
     }

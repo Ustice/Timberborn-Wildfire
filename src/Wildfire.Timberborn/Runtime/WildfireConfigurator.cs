@@ -33,6 +33,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<TimberbornPlayerFireAlertCameraFocus>().AsSingleton();
         Bind<TimberbornFireRuntime>().AsSingleton();
         Bind<TimberbornFireRuntimeInitializer>().AsSingleton();
+        Bind<TimberbornOwnedRuntimeDependencies>().AsSingleton();
         Bind<TimberbornBurnSelectedEntityTool>().AsSingleton();
         Bind<TimberbornDemolitionBurnToolButton>().AsSingleton();
         Bind<TimberbornFertilizeDesignationService>().AsSingleton();

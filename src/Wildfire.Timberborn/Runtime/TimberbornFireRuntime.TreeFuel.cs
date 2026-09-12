@@ -45,6 +45,7 @@ public sealed partial class TimberbornFireRuntime
 
     internal void QueueVacatedTreeCells(BlockObject block)
     {
+        if (_ownedSession is not null) return;
         if (InitializationState != TimberbornRuntimeInitializationState.Ready || _fireSystem is null) return;
         var grid = _fireSystem.RequireInitializedGrid();
         _vacatedTreeCells.Add(TimberbornEntityComponentCells.OccupiedCoordinates(block)

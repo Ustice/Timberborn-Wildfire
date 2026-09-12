@@ -1,0 +1,106 @@
+using Wildfire.Core;
+using Wildfire.Timberborn.FireSafety;
+
+namespace Wildfire.Timberborn.Runtime;
+
+public sealed partial class TimberbornFireRuntime
+{
+    private TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? _ownedSession;
+    private TimberbornOwnedRuntimeDependencies? _ownedDependencies;
+    private TimberbornOwnedStructureClosureApi? _ownedStructures;
+    internal bool HasOwnedSavedState => _persistence.LoadedSnapshot?.OwnedMaterial is not null;
+
+    internal void InitializeOwned(FireGrid grid, TimberbornComputeFireSimulatorFactory factory,
+        TimberbornRuntimeBindings bindings, TimberbornOwnedRuntimeDependencies dependencies)
+    {
+        if (InitializationState != TimberbornRuntimeInitializationState.Initializing || _fireSystem is not null)
+            throw new InvalidOperationException("Owned initialization requires an unpublished runtime.");
+        var saved = _persistence.LoadedSnapshot ?? throw new InvalidOperationException("Owned restore requires saved authority.");
+        if (saved.OwnedMaterial?.CaptureSimulation().Grid != grid || dependencies.Grid != grid)
+            throw new ArgumentException("Owned save and native world must share the complete world grid.");
+        RunCompatibilityProbesIfNeeded();
+        TimberbornCompatibilityRuntimeGate.ThrowIfRequiredProbesFailed(_compatibilityReport, _logSink);
+        var heat = new TimberbornQueuedFireSimHeatPulseSink(grid);
+        var contamination = new TimberbornQueuedStoredGoodContaminationPulseSink(grid);
+        var hazards = new TimberbornStoredGoodHazardConsequenceSink(grid,
+            () => TimberbornExplosiveInfrastructureConsequenceSettings.FromSnapshot(_releaseSettings.GetSnapshot()),
+            bindings.BlastRadius, heat, contamination);
+        var native = dependencies.CreateEffects(hazards, _logSink);
+        TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? owned = null;
+        TimberbornFireSystem? system = null;
+        TimberbornGpuIndirectFireRenderer? renderer = null;
+        _initializingGrid = grid;
+        try
+        {
+            owned = TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareCompleteRestore(saved,
+                factory.PrepareOwned, dependencies.Capture.CaptureForRestoreDuringScope, native.Effects, _resources);
+            var session = owned;
+            bindings = bindings with { BurnDamageService = session.Damage };
+            var currentDamage = new TimberbornCurrentBurnDamageState(() => session.Damage);
+            system = TimberbornFireSystem.CreateOwned(session.Simulator,
+                () => AdvanceOwnedRuntime(session, dependencies, native.Structures), _logSink,
+                CreateDeltaConsumerSinks(bindings, grid, heat, contamination, currentDamage));
+            // Native material reconciliation supplies births/retirements; legacy cell clearing
+            // must not replace its active/archive authority. Natural ignition remains a field input.
+            var preparedSystem = system;
+            system.PrepareNativeInputs = () => PreparingFireTick?.Invoke(preparedSystem);
+            TimberbornWildfirePersistenceCodec.RestoreAshState(_ashFieldService, saved, CurrentDayNumber());
+            _beaverFieldBehaviorDispatcher.RestoreState(saved.BeaverBehavior);
+            heat.Attach(system); contamination.Attach(system);
+            _resources.Attach(session.Simulator); system.HostDispatch = _resources;
+            var presentation = session.Consumer.RehydratePresentation(native.Presentation);
+            if (presentation.Any(result => result is OwnedPresentationResult.Unavailable or OwnedPresentationResult.NotLive))
+                throw new InvalidOperationException("Saved owned presentation could not be restored to its native owner.");
+            if (session.SynchronizeStructureClosure(native.Structures).Unavailable > 0)
+                throw new InvalidOperationException("Saved owned structure closure is unavailable.");
+            factory.PublishOwned(session.Simulator);
+            renderer = PrepareRenderer(system, grid);
+            _observedCellsReader = session.Simulator;
+            _observedTransportReader = session.Simulator;
+            _playerFireAlertCameraFocus.ConfigureGrid(grid);
+            _gpuFieldRenderer.CompleteVisualEffectDispatch(system.LastTick ?? 0);
+            var dispatcher = new TimberbornFixedCadenceFireDispatcher(system, TimberbornFireCadence.Default, _logSink, IsAutoDispatchEnabled);
+            _bindings = bindings; _ownedSession = session; _ownedDependencies = dependencies; _ownedStructures = native.Structures;
+            _fireSystem = system; _gpuIndirectRenderer = renderer; _dispatcher = dispatcher;
+            _explosiveInfrastructureHeatPulseSink = heat; _storedGoodContaminationPulseSink = contamination;
+            _gameUpdateId = 0; _nativeBoundaryUpdates.Clear(); _changedNativeEntities.Clear(); _vacatedTreeCells.Clear();
+            _persistence.ReleaseRestoredSnapshot();
+            _logSink.Info($"wildfire_owned_runtime_initialized tick={system.LastTick} width={grid.Width} height={grid.Height} depth={grid.Depth} owners={session.Damage.States.Count}");
+        }
+        catch (Exception failure)
+        {
+            CleanupFailedPreparation(failure, () => renderer?.Dispose(), () => system?.Dispose(),
+                () => owned?.Dispose(), heat.Detach, contamination.Detach, ClearPreparedWorldState);
+            throw;
+        }
+        finally { _initializingGrid = null; }
+    }
+
+    private TimberbornOwnedStepDelivery? AdvanceOwnedRuntime(TimberbornOwnedWorldSession<TimberbornComputeFireSimulator> session,
+        TimberbornOwnedRuntimeDependencies dependencies, TimberbornOwnedStructureClosureApi structures)
+    {
+        var result = session.AdvanceRuntimeNativeWorld(_resources, dependencies.Capture.CaptureForLifecycleDuringScope);
+        try
+        {
+            if (_bindings is { } bindings) _bindings = bindings with { BurnDamageService = session.Damage };
+            _changedNativeEntities.Clear();
+            if (result is not null && session.SynchronizeRuntimeStructureClosure(structures, _resources).Unavailable > 0)
+                throw new InvalidOperationException("Owned structure closure is unavailable after a completed step.");
+            return result;
+        }
+        catch
+        {
+            if (result is not null) _resources.InvalidateIncompleteDispatch();
+            throw;
+        }
+    }
+
+    private TimberbornWildfirePersistenceSnapshot CaptureOwnedState()
+    {
+        var session = _ownedSession ?? throw new InvalidOperationException("Owned session is unavailable.");
+        var snapshot = session.CaptureCurrentNativeWorld(_ashFieldService.SaveSnapshot(), _beaverFieldBehaviorDispatcher.CaptureState(),
+            _ownedDependencies!.Capture.CaptureForLifecycleDuringScope);
+        if (_bindings is { } bindings) _bindings = bindings with { BurnDamageService = session.Damage };
+        return snapshot;
+    }
+}
