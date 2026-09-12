@@ -90,7 +90,7 @@ public sealed partial class TimberbornFireRuntime
             if (result is not null && session.SynchronizeRuntimeStructureClosure(structures, _resources).Unavailable > 0)
                 throw new InvalidOperationException("Owned structure closure is unavailable after a completed step.");
             double ms = 1000d / Stopwatch.Frequency;
-            _logSink.Info(FormattableString.Invariant($"wildfire_owned_runtime_profile tick={result?.Step.Tick} advance_ms={(advanced - started) * ms:F3} closure_ms={(Stopwatch.GetTimestamp() - advanced) * ms:F3} {session.LastLifecycleProfile}"));
+            _logSink.Info(FormattableString.Invariant($"wildfire_owned_runtime_profile tick={result?.Step.Tick} advance_ms={(advanced - started) * ms:F3} closure_ms={(Stopwatch.GetTimestamp() - advanced) * ms:F3} {session.LastLifecycleProfile} {dependencies.Capture.LastCaptureProfile}"));
             return result;
         }
         catch

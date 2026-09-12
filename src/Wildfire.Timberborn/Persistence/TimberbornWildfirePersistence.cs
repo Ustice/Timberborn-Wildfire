@@ -248,6 +248,13 @@ public static class TimberbornWildfirePersistenceCodec
         TimberbornAshFieldService ash, TimberbornWildfirePersistenceSnapshot snapshot, int dayNumber)
     {
         // Saved entries retain decay history; transport alone owns current material.
+        if (snapshot.OwnedMaterial is { } owned)
+        {
+            var simulation = owned.CaptureSimulation();
+            ash.RestoreSnapshot(simulation.Tick, snapshot.AshField, dayNumber);
+            ash.SyncFromTransportFields(simulation.Tick, simulation.TransportFields, dayNumber);
+            return;
+        }
         ash.RestoreSnapshot(snapshot.FireSim?.Tick ?? 0, snapshot.AshField, dayNumber);
         if (snapshot.FireSim?.TransportFields is { Count: > 0 } transport)
             ash.SyncFromTransportFields(snapshot.FireSim.Tick, transport, dayNumber);

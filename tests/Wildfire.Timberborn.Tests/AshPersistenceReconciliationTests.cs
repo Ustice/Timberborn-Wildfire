@@ -5,6 +5,30 @@ namespace Wildfire.Core.Tests;
 public sealed class AshPersistenceReconciliationTests
 {
     [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void OwnedRestoreUsesSavedSimulatorTickAndAuthoritativeAsh(byte amount)
+    {
+        uint transport = new WildfireTransportFieldState(0, 0, 0, amount, 0, false).Pack();
+        var material = Wildfire.Timberborn.Tests.OwnedMaterialPersistenceTests.Fixture().OwnedMaterial!;
+        var snapshot = SavedAsh([]) with
+        {
+            PersistenceVersion = 2, FireSim = null,
+            OwnedMaterial = new(material.CaptureSimulation() with { Tick = 80, TransportFields = [transport, 0] },
+                material.Bindings, material.History),
+        };
+        TimberbornAshFieldService restored = new();
+        TimberbornWildfirePersistenceCodec.RestoreAshState(restored, snapshot, dayNumber: 9);
+        if (amount == 0) Assert.Empty(restored.SaveSnapshot().Entries);
+        else
+        {
+            var entry = Assert.Single(restored.SaveSnapshot().Entries);
+            Assert.Equal(amount, entry.Strength); Assert.Equal(80u, entry.UpdatedTick);
+            Assert.Equal(10u, entry.CreatedTick); Assert.Equal(5, entry.UpdatedDayNumber);
+        }
+    }
+
+    [Theory]
     [InlineData(2, 0)]
     [InlineData(1, 7)]
     public void TransportOwnsAmountAndQualityWhileSavedHistoryKeepsItsDecayClock(byte amount, byte contamination)

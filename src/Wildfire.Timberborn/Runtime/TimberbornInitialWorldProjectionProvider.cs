@@ -12,6 +12,7 @@ using Timberborn.Stockpiles;
 using Timberborn.Yielding;
 using Wildfire.Core;
 using Wildfire.Timberborn.Resources;
+using System.Diagnostics;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -24,6 +25,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private readonly EntityRegistry _entities;
     private readonly TimberbornInitialEnvironmentCaptureProvider _environment;
     private readonly INativeResourceMutationGuard _guard;
+    internal string LastCaptureProfile { get; private set; } = "native_capture=unmeasured";
     public TimberbornInitialWorldProjectionProvider(EntityRegistry entities,
         TimberbornInitialEnvironmentCaptureProvider environment, INativeResourceMutationGuard guard)
     {
@@ -39,7 +41,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private TimberbornInitialWorldCapture CaptureWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
+        long started = Stopwatch.GetTimestamp();
         var environment = _environment.Capture(grid);
+        long environmentAt = Stopwatch.GetTimestamp();
         var entities = _entities.Entities.ToArray(); // Native property is a view of a mutable instantiation list.
         var bodies = new List<TimberbornInitialMaterialBody>();
         var excluded = new List<TimberbornInitialExcludedEntity>();
@@ -116,11 +120,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     throw new InvalidOperationException("Native body changed during initial capture; no projection was published.");
             });
         }
+        long bodiesAt = Stopwatch.GetTimestamp();
         _environment.RequireUnchanged(environment);
+        long environmentVerifiedAt = Stopwatch.GetTimestamp();
         foreach (var check in validate) check();
         var current = _entities.Entities;
         if (current.Count != entities.Length || current.Where((entity, index) => !ReferenceEquals(entity, entities[index])).Any())
             throw new InvalidOperationException("Native entity membership changed during initial capture.");
+        double ms = 1000d / Stopwatch.Frequency;
+        LastCaptureProfile = FormattableString.Invariant($"native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_environment_verify_ms={(environmentVerifiedAt - bodiesAt) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
         return new TimberbornInitialWorldCapture(grid, bodies, excluded, waterSources, environment, new(declarations));
     }
 

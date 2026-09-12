@@ -25,7 +25,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private TimberbornOwnedRestoreObservation ObserveRetained(TimberbornInitialWorldCapture world, IReadOnlyList<Guid> requiredRetainedIds)
     {
         var grid = world.Grid;
-        var retained = CaptureRetainedBodies(grid, requiredRetainedIds);
+        // Complete world capture already reads and validates these same native bodies.
+        // Only saved owners excluded from current initial eligibility need a separate read.
+        var captured = world.Bodies.ToDictionary(body => body.EntityId);
+        var missing = requiredRetainedIds.Where(id => !captured.ContainsKey(id)).ToArray();
+        foreach (var body in CaptureRetainedBodies(grid, missing)) captured.Add(body.EntityId, body);
+        var retained = requiredRetainedIds.OrderBy(id => id).Select(id => captured[id]).ToArray();
         var states = retained.Select(body =>
         {
             var entity = RequireRetainedEntity(body.EntityId);
