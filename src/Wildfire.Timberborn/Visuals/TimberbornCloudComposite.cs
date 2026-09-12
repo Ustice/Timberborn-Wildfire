@@ -8,7 +8,6 @@ namespace Wildfire.Timberborn.Visuals;
 internal sealed class TimberbornCloudComposite : IDisposable
 {
     private static readonly int CloudImage = Shader.PropertyToID("_WildfireCloudImage");
-    private const CameraEvent RenderEvent = CameraEvent.BeforeImageEffects;
     private readonly Material _smoke;
     private readonly Material _steam;
     private readonly ComputeBuffer _smokeArgs;
@@ -27,6 +26,7 @@ internal sealed class TimberbornCloudComposite : IDisposable
         _smokeArgs = smokeArgs;
         _steamArgs = steamArgs;
         _log = log;
+        RenderPipelineManager.endCameraRendering += Render;
     }
 
     public void Update(float intensity)
@@ -56,16 +56,28 @@ internal sealed class TimberbornCloudComposite : IDisposable
         commands.Blit(CloudImage, BuiltinRenderTextureType.CameraTarget, _smoke, 1);
         commands.ReleaseTemporaryRT(CloudImage);
         _commands = commands;
-        camera.AddCommandBuffer(RenderEvent, commands);
         _log.Info($"wildfire_cloud_composite camera={camera.name} width={width} height={height}");
     }
 
-    public void Dispose() => Detach();
+    private void Render(ScriptableRenderContext context, Camera camera)
+    {
+        if (camera != _camera || _commands == null) return;
+        // URP's final blit changes render state. Restore this camera's view before
+        // drawing world-space clouds, then submit the additional camera work.
+        context.SetupCameraProperties(camera);
+        context.ExecuteCommandBuffer(_commands);
+        context.Submit();
+    }
+
+    public void Dispose()
+    {
+        RenderPipelineManager.endCameraRendering -= Render;
+        Detach();
+    }
 
     private void Detach()
     {
         if (_commands == null) return;
-        if (_camera != null) _camera.RemoveCommandBuffer(RenderEvent, _commands);
         _commands.Dispose();
         _commands = null;
         _camera = null;
