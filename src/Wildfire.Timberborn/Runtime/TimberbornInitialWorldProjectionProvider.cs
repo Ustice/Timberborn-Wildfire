@@ -41,6 +41,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private TimberbornInitialWorldCapture CaptureWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
+        var read = ReadWorldDuringScope(grid, historicalIds);
+        read.ValidateUnchanged();
+        return read.World;
+    }
+
+    private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
+    {
         long started = Stopwatch.GetTimestamp();
         var environment = _environment.Capture(grid);
         long environmentAt = Stopwatch.GetTimestamp();
@@ -121,16 +128,22 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             });
         }
         long bodiesAt = Stopwatch.GetTimestamp();
-        _environment.RequireUnchanged(environment);
-        long environmentVerifiedAt = Stopwatch.GetTimestamp();
-        foreach (var check in validate) check();
-        var current = _entities.Entities;
-        if (current.Count != entities.Length || current.Where((entity, index) => !ReferenceEquals(entity, entities[index])).Any())
-            throw new InvalidOperationException("Native entity membership changed during initial capture.");
-        double ms = 1000d / Stopwatch.Frequency;
-        LastCaptureProfile = FormattableString.Invariant($"native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_environment_verify_ms={(environmentVerifiedAt - bodiesAt) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
-        return new TimberbornInitialWorldCapture(grid, bodies, excluded, waterSources, environment, new(declarations));
+        var world = new TimberbornInitialWorldCapture(grid, bodies, excluded, waterSources, environment, new(declarations));
+        return new(world, () =>
+        {
+            long verificationStarted = Stopwatch.GetTimestamp();
+            _environment.RequireUnchanged(environment);
+            long environmentVerifiedAt = Stopwatch.GetTimestamp();
+            foreach (var check in validate) check();
+            var current = _entities.Entities;
+            if (current.Count != entities.Length || current.Where((entity, index) => !ReferenceEquals(entity, entities[index])).Any())
+                throw new InvalidOperationException("Native entity membership changed during initial capture.");
+            double ms = 1000d / Stopwatch.Frequency;
+            LastCaptureProfile = FormattableString.Invariant($"native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+        });
     }
+
+    private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged);
 
     private static bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, List<Action> validate)
     {

@@ -10,7 +10,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     private NativeLayout? _nativeLayout;
 
     private PreparedWorld PrepareNativeLifecycle(
-        Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleObservation> capture)
+        Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleObservation> capture) =>
+        PrepareNativeLifecycle((grid, ids) => TimberbornOwnedLifecycleRead.CaptureRepeated(capture, grid, ids));
+
+    private PreparedWorld PrepareNativeLifecycle(
+        Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleRead> capture)
     {
         long started = Stopwatch.GetTimestamp();
         var simulation = FireSimSnapshotValidation.ValidateAndClone(Simulator.CaptureSnapshot());
@@ -20,7 +24,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         previous.ValidateAssociation(simulation, bindings, previousDamage);
         var ids = Array.AsReadOnly(previous.Owners.Select(owner => owner.EntityId).OrderBy(id => id).ToArray());
         long savedAt = Stopwatch.GetTimestamp();
-        var observation = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No complete native lifecycle observation returned.");
+        var read = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No complete native lifecycle read returned.");
+        var observation = read.Observation;
         long capturedAt = Stopwatch.GetTimestamp();
         bool reuse = _nativeLayout is { } layout && ReferenceEquals(layout.World.Registry, Registry) &&
             ReferenceEquals(layout.World.Damage, Damage) && ReferenceEquals(layout.World.Consumer, Consumer) &&
@@ -33,9 +38,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
                 observation.Current, requireExistingBindings: false);
         long plannedAt = Stopwatch.GetTimestamp();
-        var final = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No final native lifecycle observation returned.");
+        read.ValidateUnchanged();
         long rereadAt = Stopwatch.GetTimestamp();
-        if (!observation.SameReadings(final)) throw new ArgumentException("Native membership changed during lifecycle planning.");
         TimberbornOwnedSimulationValidation.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
         _nativeLayout = new(observation, prepared);
         double ms = 1000d / Stopwatch.Frequency;

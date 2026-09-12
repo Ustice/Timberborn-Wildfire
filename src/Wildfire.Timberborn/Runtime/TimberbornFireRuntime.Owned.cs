@@ -81,7 +81,7 @@ public sealed partial class TimberbornFireRuntime
         TimberbornOwnedRuntimeDependencies dependencies, TimberbornOwnedStructureClosureApi structures)
     {
         long started = Stopwatch.GetTimestamp();
-        var result = session.AdvanceRuntimeNativeWorld(_resources, dependencies.Capture.CaptureForLifecycleDuringScope);
+        var result = session.AdvanceRuntimeNativeWorld(_resources, dependencies.Capture.ReadLifecycleDuringScope);
         long advanced = Stopwatch.GetTimestamp();
         try
         {

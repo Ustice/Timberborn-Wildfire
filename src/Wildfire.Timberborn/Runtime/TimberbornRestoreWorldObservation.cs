@@ -17,6 +17,26 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     internal TimberbornOwnedLifecycleObservation CaptureForLifecycleDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
         var world = CaptureWorldDuringScope(grid, historicalIds);
+        return ObserveLifecycle(world, historicalIds);
+    }
+
+    internal TimberbornOwnedLifecycleRead ReadLifecycleDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
+    {
+        var read = ReadWorldDuringScope(grid, historicalIds);
+        var observation = ObserveLifecycle(read.World, historicalIds);
+        return new(observation, () =>
+        {
+            // Exact native references, body facts, environment and membership are rechecked
+            // after planning. Then reread death, growth, remnant and historical presence.
+            // The verified immutable body records need not be reconstructed a second time.
+            read.ValidateUnchanged();
+            if (!observation.SameReadings(ObserveLifecycle(read.World, historicalIds)))
+                throw new InvalidOperationException("Native lifecycle state changed during material planning.");
+        });
+    }
+
+    private TimberbornOwnedLifecycleObservation ObserveLifecycle(TimberbornInitialWorldCapture world, IReadOnlyList<Guid> historicalIds)
+    {
         var current = ObserveRetained(world, world.Bodies.Select(body => body.EntityId).ToArray());
         var liveness = new TimberbornOwnedBodyLiveness(_entities);
         return new(current, historicalIds.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, liveness.ObservePresence(id))));

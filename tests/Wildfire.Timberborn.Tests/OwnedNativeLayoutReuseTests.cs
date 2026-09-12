@@ -82,6 +82,27 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Contains(f.Session.Simulator.AppliedChanges, input => input.CellIndex == 3 && input.AddWater == 3);
         Assert.Equal(2u, f.Save().OwnedMaterial!.CaptureSimulation().Tick);
     }
+
+    private static void RuntimeScopedReadValidatesBeforePublicationAndPayment()
+    {
+        using var f = new RuntimeFixture(); f.Step();
+        var registry = f.Session.Registry; var before = TimberbornWildfirePersistenceCodec.Encode(f.Save());
+        f.Water.Pending = true; int validations = 0; bool fail = true;
+        void Step() => f.Resources.ExcludeSavesDuringDispatch(() => f.Session.AdvanceRuntimeNativeWorld(f.Resources,
+            (_, ids) => new TimberbornOwnedLifecycleRead(f.ObserveLifecycle(ids), () =>
+            {
+                validations++;
+                Assert.Throws<InvalidOperationException>(() => f.Save());
+                Assert.Throws<InvalidOperationException>(() => f.Resources.TransferInventory(() => { }));
+                if (fail) throw new InvalidOperationException("Native world changed after capture.");
+            })));
+        Assert.Throws<InvalidOperationException>(Step);
+        Assert.Equal(1, validations); Assert.Equal(0, f.Water.Commits); Assert.Equal(1, f.Session.Simulator.Simulations);
+        Assert.Same(registry, f.Session.Registry); Assert.False(f.Resources.IsIndeterminate);
+        Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.Save()));
+        fail = false; Step();
+        Assert.Equal(2, validations); Assert.Equal(1, f.Water.Commits); Assert.Equal(2, f.Session.Simulator.Simulations);
+    }
 }
 
 public sealed class OwnedMaterialBaselineReuseTests

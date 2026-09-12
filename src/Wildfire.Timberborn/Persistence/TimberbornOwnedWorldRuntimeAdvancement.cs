@@ -12,6 +12,13 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleObservation> captureDuringScope)
     {
         if (captureDuringScope is null) throw new ArgumentNullException(nameof(captureDuringScope));
+        return AdvanceRuntimeNativeWorld(resources, (grid, ids) => TimberbornOwnedLifecycleRead.CaptureRepeated(captureDuringScope, grid, ids));
+    }
+
+    internal TimberbornOwnedStepDelivery? AdvanceRuntimeNativeWorld(NativeResourceCoordinator resources,
+        Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleRead> captureDuringScope)
+    {
+        if (captureDuringScope is null) throw new ArgumentNullException(nameof(captureDuringScope));
         RequireAvailable();
         if (!ReferenceEquals(_guard, resources))
             throw new InvalidOperationException("Owned advancement must share the runtime resource coordinator.");

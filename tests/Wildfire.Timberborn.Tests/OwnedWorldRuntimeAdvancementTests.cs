@@ -15,6 +15,7 @@ public sealed partial class OwnedWorldAdvancementTests
     [InlineData(nameof(RuntimeRequiresMatchingGuardAndAttachedSimulator))]
     [InlineData(nameof(ContinuousMaterialBirthsCannotStarvePaidWater))]
     [InlineData(nameof(RuntimeLayoutReuseKeepsPaidResourceDispatch))]
+    [InlineData(nameof(RuntimeScopedReadValidatesBeforePublicationAndPayment))]
     public void RuntimeAdvancementContract(string method)
     {
         using var native = new NativeManagedTestContext(); native.LoadMod();
