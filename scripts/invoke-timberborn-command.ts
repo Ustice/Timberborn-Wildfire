@@ -43,6 +43,7 @@ const knownCommands = [
   "qa-native-water-cell",
   "qa-native-water-taint",
   "qa-native-ash-washout",
+  "qa-native-soil-cell",
   "qa-borrowed-duty-cancel",
   "qa-borrowed-duty-status",
   "qa-building-burnout-stimulus",
@@ -86,6 +87,7 @@ Commands:
   qa-native-water-cell INDEX  Read the authoritative native water column (development only).
   qa-native-water-taint INDEX Convert 0.02 native clean volume to contamination without changing volume (development only).
   qa-native-ash-washout INDEX Pair an actual GPU ash-removal receipt with native water contamination (development only).
+  qa-native-soil-cell INDEX Read native soil candidates, saved levels and published gameplay contamination (development only).
   qa-owned-cell <index>    Read actual owned GPU material and identity at one cell.
   qa-owned-ignite <index>  Queue ignition in the isolated owned session.
   qa-owned-dry <index>     Prepare one dry owned GPU cell for a controlled fixture.
