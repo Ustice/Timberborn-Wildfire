@@ -17,28 +17,31 @@ public sealed partial class TimberbornBurnDamageService
         var changed = _states.Keys.Where(key => !current.ContainsKey(key)).ToHashSet();
         foreach (var target in current.Values)
         {
-            var registration = target;
             if (_registrations.TryGetValue(target.TargetKey, out var previousRegistration))
             {
-                if (_states[target.TargetKey].SpecId != target.SpecId)
+                var previous = _states[target.TargetKey];
+                if (previous.SpecId != target.SpecId)
                     throw new InvalidOperationException("A native identity cannot change its registered spec.");
-                registration = new(target.TargetKey, target.SpecId, target.OwnedCells,
-                    target.OwnershipPriority, previousRegistration.Descriptor);
+                // Reconciliation never reprices retained bodies. Reuse their validated
+                // accounting instead of calculating resource capacities for every owner.
+                int[] indices = target.OwnedCells.Select(cell => grid.ToIndex(cell.X, cell.Y, cell.Z))
+                    .Distinct().OrderBy(static index => index).ToArray();
+                bool sameCells = previous.OwnedCellIndices.SequenceEqual(indices);
+                var retainedRegistration = previousRegistration with
+                {
+                    OwnershipPriority = target.OwnershipPriority,
+                    IsActive = true,
+                    DuplicateCellCount = target.OwnedCells.Count - indices.Length,
+                };
+                if (!sameCells || retainedRegistration != previousRegistration) changed.Add(target.TargetKey);
+                states.Add(target.TargetKey, sameCells ? previous : previous with { OwnedCellIndices = indices });
+                targets.Add(target.TargetKey, retainedRegistration);
+                continue;
             }
-            var result = BuildState(grid, registration, _dynamicDescriptorsBySpecId);
-            var state = result.State;
-            var registered = CreateRegistration(registration, result);
-            if (_states.TryGetValue(target.TargetKey, out var previous))
-            {
-                state = state with { DamageTaken = previous.DamageTaken, LastDamagedTick = previous.LastDamagedTick };
-                if (previous.OwnedCellIndices.SequenceEqual(state.OwnedCellIndices) &&
-                    previousRegistration == registered)
-                    state = previous;
-                else changed.Add(target.TargetKey);
-            }
-            else changed.Add(target.TargetKey);
-            states.Add(target.TargetKey, state);
-            targets.Add(target.TargetKey, registered);
+            var result = BuildState(grid, target, _dynamicDescriptorsBySpecId);
+            changed.Add(target.TargetKey);
+            states.Add(target.TargetKey, result.State);
+            targets.Add(target.TargetKey, CreateRegistration(target, result));
         }
         if (changed.Count == 0) return false;
         PublishRegistration(grid, targets, states, changed);

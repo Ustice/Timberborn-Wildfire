@@ -225,6 +225,32 @@ public sealed class TimberbornBurnDamageRegistrationTests
         Assert.Equal(Second, service.TargetKeyByCellIndex[1]);
     }
 
+    [Fact]
+    public void NativeMembershipMovesRetainedBodyWithoutRepricingAndRestoresPriority()
+    {
+        var service = CreateService();
+        service.RegisterTargets(Grid, [Target(First, [0], 20), Target(Second, [2], 10)]);
+        service.ApplyDamage(9, [Hit(0)]);
+        var original = service.States[First];
+        var untouched = service.States[Second];
+
+        Assert.True(service.ReconcileNativeMembership(Grid,
+            [Target(First, [2, 2], 5, Profile(logs: 200)), Target(Second, [2], 10)]));
+        Assert.Equal(original.DamageCapacity, service.States[First].DamageCapacity);
+        Assert.Equal(original.DamageTaken, service.States[First].DamageTaken);
+        Assert.Equal(original.LastDamagedTick, service.States[First].LastDamagedTick);
+        Assert.Equal(new[] { 2 }, service.States[First].OwnedCellIndices);
+        Assert.Equal(Second, service.TargetKeyByCellIndex[2]);
+        Assert.False(service.TryGetStateForCell(0, out _));
+        Assert.Same(untouched, service.States[Second]);
+        Assert.False(service.TryGetAppliedEvent(First, out _));
+        Assert.True(service.SuspendTarget(First));
+        Assert.True(service.ReconcileNativeMembership(Grid,
+            [Target(First, [2], 30), Target(Second, [2], 10)]));
+        Assert.Equal(First, service.TargetKeyByCellIndex[2]);
+        Assert.Equal(original.DamageTaken, service.States[First].DamageTaken);
+    }
+
     private static TimberbornBurnDamageService CreateService() => new(new TimberbornBurnDamageDescriptorCatalog([Profile()]));
 
     private static TimberbornBurnDamageDescriptor Profile(string spec = "House", int logs = 2, int water = 7) => new(
