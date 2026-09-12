@@ -5,24 +5,27 @@ using Timberborn.MapStateSystem;
 using Timberborn.TickSystem;
 using Timberborn.WaterSystem;
 using UnityEngine;
+using Wildfire.Core;
 using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.Qa;
 
-/// <summary>Explicit native-water experiment on disposable saves; never called by ash washout.</summary>
+/// <summary>Explicit native-water and paired ash-removal experiments on disposable saves.</summary>
 public sealed class TimberbornNativeWaterTaintDiagnostics
 {
-    internal static readonly string[] Commands = { "qa-native-water-cell", "qa-native-water-taint" };
+    internal static readonly string[] Commands = { "qa-native-water-cell", "qa-native-water-taint", "qa-native-ash-washout" };
     private readonly TimberbornFireRuntime _runtime;
     private readonly MapSize _map;
     private readonly ITickableSingletonService _ticks;
     private readonly Func<TimberbornNativeWaterTaint> _create;
+    private readonly NativeResourceCoordinator _guard;
     private TimberbornNativeWaterTaint? _water;
 
     public TimberbornNativeWaterTaintDiagnostics(TimberbornFireRuntime runtime, MapSize map, MapIndexService indices,
         IThreadSafeWaterMap water, ITickableSingletonService ticks, NativeResourceCoordinator guard)
     {
         _runtime = runtime; _map = map; _ticks = ticks;
+        _guard = guard;
         _create = () => new(water, indices, ticks, guard);
     }
 
@@ -40,7 +43,20 @@ public sealed class TimberbornNativeWaterTaintDiagnostics
         var coordinates = new Vector3Int(x, y, z);
         var water = _water ??= _create();
         string result;
-        if (args[0] == "qa-native-water-taint")
+        if (args[0] == "qa-native-ash-washout")
+        {
+            var commitWater = _guard.CaptureAtRest(() => water.PrepareUnitsDuringScope(coordinates, .02f, 3));
+            FireSimAshWashoutReceipt receipt = default;
+            var step = _guard.TryWashOutAsh(new(index, 3), actual =>
+            {
+                commitWater(actual.Contamination == 0 ? (byte)0 : actual.Removed);
+                receipt = actual;
+            });
+            result = step is null ? "native_ash_washout=deferred" :
+                $"native_ash_washout=committed cell={index} tick={step.Value.Tick} removed={receipt.Removed} contamination={receipt.Contamination} " +
+                FormattableString.Invariant($"water_volume_converted={(receipt.Contamination == 0 ? 0f : receipt.Removed * .02f):R}");
+        }
+        else if (args[0] == "qa-native-water-taint")
         {
             var receipt = water.Apply(coordinates, .02f);
             result = $"native_water=tainted cell={index} x={x} y={y} z={z} " +

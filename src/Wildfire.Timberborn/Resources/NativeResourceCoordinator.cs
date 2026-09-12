@@ -103,6 +103,15 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
 
     public void RequireAshApplicationCommit() => _transaction.RequireAshApplicationCommit();
 
+    internal GpuFireStepResult? TryWashOutAsh(FireSimAshWashoutInput input, Action<FireSimAshWashoutReceipt> commit)
+    {
+        _transaction.ThrowIfOperationUnsafe();
+        var simulator = _simulator as IFireSimAshWashoutSimulator ??
+            throw new InvalidOperationException("The attached simulator lacks receipted ash washout.");
+        try { return _transaction.TryWashOutAsh(simulator, input, commit); }
+        finally { FieldRevision++; }
+    }
+
     public T CaptureAtRest<T>(Func<T> capture) => _transaction.CaptureAtRest(capture);
 
     public void TransferInventory(Action transfer) => _transaction.TransferInventory(transfer);

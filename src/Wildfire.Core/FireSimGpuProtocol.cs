@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Wildfire.Core;
 
-public static class FireSimGpuProtocol
+public static partial class FireSimGpuProtocol
 {
     public const int UInt32WordsPerChange = 4;
     public const int ChangeStrideBytes = sizeof(uint) * UInt32WordsPerChange;
@@ -54,6 +54,7 @@ public static class FireSimGpuProtocol
             throw new ArgumentException("Conditional ignition cannot share an ordinary command.", nameof(change));
         ValidateCollection(change);
         ValidateApplication(change);
+        ValidateWashout(change);
         return new FireSimGpuChange(
             checked((uint)change.CellIndex),
             GetSetMask(change),
@@ -116,6 +117,7 @@ public static class FireSimGpuProtocol
         uint mask = change.CollectCleanAsh.HasValue ? CollectCleanAshMask : 0u;
         mask |= change.ApplyCleanAshLimit.HasValue ? ApplyCleanAshMask : 0u;
         mask |= change.Ignite ? IgniteMask : 0u;
+        mask |= change.WashOutAsh.HasValue ? WashOutAshMask : 0u;
         mask |= change.SetCell.HasValue ? SetCellMask : 0u;
         mask |= change.SetWater.HasValue ? SetWaterMask : 0u;
         mask |= change.SetFuel.HasValue ? SetFuelMask : 0u;
@@ -142,7 +144,8 @@ public static class FireSimGpuProtocol
             (Clamp(change.SetSmokeContamination, 7u) << 20) |
             (Clamp(change.AddWater, 3u) << 23) |
             (Clamp(change.CollectCleanAsh, 3u) << CollectionRequestedShift) |
-            (Clamp(change.ApplyCleanAshLimit, 3u) << CollectionRequestedShift);
+            (Clamp(change.ApplyCleanAshLimit, 3u) << CollectionRequestedShift) |
+            (Clamp(change.WashOutAsh, 3u) << CollectionRequestedShift);
     }
 
     private static uint GetSetValues(FireSimChange change)

@@ -18,6 +18,9 @@ public sealed class NativeResourceTransaction : INativeResourceMutationGuard
     public GpuFireStepResult? TryCollectAsh(IFireSimAshCollectionSimulator simulator, FireSimAshCollectionInput input,
         Action<FireSimAshCollectionReceipt> commit) => ExecuteStep(() => simulator.TryCollectAsh(input, commit));
 
+    public GpuFireStepResult? TryWashOutAsh(IFireSimAshWashoutSimulator simulator, FireSimAshWashoutInput input,
+        Action<FireSimAshWashoutReceipt> commit) => ExecuteStep(() => simulator.TryWashOutAsh(input, commit));
+
     public FireSimAshApplicationStepResult? TryApplyCleanAsh(IFireSimAshApplicationSimulator simulator,
         FireSimAshApplicationInput input, Action<FireSimAshApplicationReceipt> commitApplication) =>
         TryApplyCleanAsh(simulator, input, commitApplication, static _ => { });

@@ -170,3 +170,5 @@ Portable tests exercise the actual shared queue, encoder, and coordinator, plus 
 Keep this map synchronized with ownership changes. The [previous architecture record](history/2026-09-04/ARCHITECTURE.md) preserves superseded plans and execution descriptions.
 
 A [native water contamination prototype](qa/native-water-taint-prototype.md) now verifies volume-preserving authoritative column mutation, native map publication, save/reload and ordinary fluid spread. It remains separate from automatic ash washout until confirmed ash-removal and native-water effects are paired safely.
+
+The [paired ash-water prototype](qa/native-ash-water-pairing.md) adds exclusive GPU washout receipts and a guarded development command that converts native water only for confirmed removed tainted ash. Automatic washout is not yet bound.

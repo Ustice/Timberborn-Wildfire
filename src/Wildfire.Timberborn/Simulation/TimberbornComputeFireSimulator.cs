@@ -451,7 +451,7 @@ public interface ITimberbornConfigurableFireSimParameters
 }
 
 public sealed partial class TimberbornComputeFireSimulator :
-    IFireSimAshCollectionSimulator, IFireSimAshApplicationSimulator,
+    IFireSimAshCollectionSimulator, IFireSimAshApplicationSimulator, IFireSimAshWashoutSimulator,
     ITimberbornGpuVisualFieldStateProvider,
     ITimberbornConfigurableFireSimParameters,
     ITimberbornFireSimPersistenceState,
@@ -844,6 +844,12 @@ public sealed partial class TimberbornComputeFireSimulator :
     {
         ThrowIfDisposed();
         return _step.TryCollectAsh(this, input, commitCollection);
+    }
+
+    public GpuFireStepResult? TryWashOutAsh(FireSimAshWashoutInput input, Action<FireSimAshWashoutReceipt> commitWashout)
+    {
+        ThrowIfDisposed();
+        return _step.TryWashOutAsh(this, input, commitWashout);
     }
 
     public FireSimAshApplicationStepResult? TryApplyCleanAsh(FireSimAshApplicationInput input, Action<FireSimAshApplicationReceipt> commitApplication)

@@ -8,6 +8,7 @@
 #define CHANGE_COLLECT_CLEAN_ASH 2048u
 #define CHANGE_APPLY_CLEAN_ASH 4096u
 #define CHANGE_IGNITE 8192u
+#define CHANGE_WASH_OUT_ASH 16384u
 // Transient within one admitted step; never emitted, persisted, or copied to NextCells.
 #define IGNITION_REQUEST 65536u
 #define APPLICATION_RECEIPT_MASK ((3u << 27) | (1u << 29) | (3u << 30))
@@ -1779,23 +1780,29 @@ void ApplyExternalChanges(uint3 id : SV_DispatchThreadID)
             continue;
         }
 
-        if ((change.SetMask & CHANGE_COLLECT_CLEAN_ASH) != 0u)
+        if ((change.SetMask & (CHANGE_COLLECT_CLEAN_ASH | CHANGE_WASH_OUT_ASH)) != 0u)
         {
-            // Exclusive ordered resource conversion. Its receipt is authored here, not inferred
-            // from a later field difference (simulation may add, move, contaminate or decay ash).
+            // Both removals share ordered receipt publication. Collection accepts only clean
+            // ash; washout reports the removed ash's contamination and refuses active sources.
+            bool washout = change.SetMask == CHANGE_WASH_OUT_ASH;
             uint requested = (change.AddFields >> 25) & 3u;
-            bool validRequest = change.SetMask == CHANGE_COLLECT_CLEAN_ASH &&
+            bool validRequest = (washout || change.SetMask == CHANGE_COLLECT_CLEAN_ASH) &&
                 change.AddFields == (requested << 25) && change.SetValues == 0u;
             change.AddFields &= ~COLLECTION_RECEIPT_MASK;
             if (validRequest)
             {
                 uint atmospheric = CurrentAtmosphericFields[change.CellIndex];
                 uint ash = AtmosphericAsh(atmospheric);
-                uint removed = AtmosphericAshContamination(atmospheric) == 0u ? min(requested, ash) : 0u;
+                uint contamination = AtmosphericAshContamination(atmospheric);
+                bool source = (atmospheric & 0x8000u) != 0u;
+                bool eligible = washout ? !source : contamination == 0u;
+                uint removed = eligible ? min(requested, ash) : 0u;
+                uint remainingContamination = washout && removed > 0u && ash == removed ? 0u : contamination;
                 CurrentAtmosphericFields[change.CellIndex] = PackAtmospheric(
                     AtmosphericSteam(atmospheric), AtmosphericSmoke(atmospheric), AtmosphericSmokeContamination(atmospheric),
-                    ash - removed, AtmosphericAshContamination(atmospheric), (atmospheric & 0x8000u) != 0u);
+                    ash - removed, remainingContamination, source);
                 change.AddFields |= (removed << 27) | COLLECTION_RECEIPT_VALID;
+                change.SetValues = washout ? contamination : 0u;
             }
             ExternalChanges[changeIndex] = change;
             continue;

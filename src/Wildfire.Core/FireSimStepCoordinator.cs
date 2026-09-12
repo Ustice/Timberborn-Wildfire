@@ -117,6 +117,8 @@ public sealed partial class FireSimStepCoordinator
 
     private static void RejectUnacknowledgedInput(FireSimChange change)
     {
+        if (change.WashOutAsh.HasValue)
+            throw new ArgumentException("Ash washout requires TryWashOutAsh and its GPU receipt.", nameof(change));
         if (change.MaterialHandoff is not null)
             throw new ArgumentException("Material handoff requires acknowledged batch admission.", nameof(change));
         if (change.ApplyCleanAshLimit.HasValue)

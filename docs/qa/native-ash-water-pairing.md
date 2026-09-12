@@ -1,0 +1,15 @@
+# Paired ash removal and native water contamination
+
+The development command `qa-native-ash-washout INDEX` requests up to three ash units from the GPU and converts existing native clean water only for the quantity actually removed. The prototype dose is 0.02 native water volume per removed tainted ash unit. It is not yet automatic washout or a release balance decision.
+
+The exclusive washout command reports removed quantity and the ash contamination at the command's position in the input stream. It refuses active ash sources; complete removal clears ash contamination. Collection and washout share one ordered removal path, so competing commands cannot spend the same ash. Later simulation movement or new ash does not rewrite the receipt. Generic queued inputs and persisted pending-input lists reject this acknowledged operation.
+
+Before dispatch, the native adapter prepares single-use writes against the current settled water column. During the shared resource transaction, the validated GPU receipt selects the matching native dose. The native write preserves every other column field and publishes through the game's own cache update. Save and reentry are excluded across this pairing; indeterminate delivery prevents subsequent save or replay. Zero removal or clean ash causes no native contamination write. The prototype conservatively requires enough clean water for its maximum request before starting.
+
+The native column adapter and its independent water-volume, fluid-flow and reload proof are described in [the water prototype](native-water-taint-prototype.md). Automatic dispatch, water saturation policy, dose tuning, master-off behavior and native soil effects remain separate implementation and verification work.
+
+## Regression investigation
+
+The first shader draft added a separate washout branch. Its washout cases passed, but all five existing collection cases returned unchanged commands without valid receipts. The previous committed shader passed the competing-collector control. The revised shader shares removal and receipt publication for both operations; the tests cover their distinct eligibility rules and competition for one ash budget. This identifies a source-dependent regression without claiming an unverified compiler cause.
+
+All 247 Core tests, 2,069 native tests and 70 script tests pass. Licensed Unity passes 16 collection/application/washout regressions plus the two mixed-command and invalid-receipt cases. Live paired conversion and reload verification are pending. Evidence is recorded under `qa-evidence/owned-native-staging-2026-09-11/ash-washout-*`.

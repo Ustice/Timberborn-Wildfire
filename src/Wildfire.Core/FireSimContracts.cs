@@ -55,4 +55,5 @@ public readonly record struct FireSimChange(
     byte? CollectCleanAsh = null,
     FireSimMaterialHandoffBatch? MaterialHandoff = null,
     byte? ApplyCleanAshLimit = null,
-    bool Ignite = false);
+    bool Ignite = false,
+    byte? WashOutAsh = null);
