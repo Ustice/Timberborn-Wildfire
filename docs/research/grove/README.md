@@ -120,3 +120,9 @@ GroveCooling tracks an upper estimate of emitted heat still airborne, with no cr
 ### Skipping cold exchanges in an isolated replay
 
 GroveSweep.Trimmed uses the same inputs as GroveSweep.Run. It checks GroveCooling at every exchange and only stops after the spark. The 885 starts and 272 paid variants produced a sweep.csv identical byte for byte to the full five-minute run, including all 1,157 lost tree lists and six-place fuel totals. The trimmed run skipped 250,711 of 578,500 exchanges (43.3%). The estimate applies to the isolated replay only. A live settlement can receive more heat or still have visible smoke.
+
+### Matching native water at each tree
+
+Run GroveTraceReplay.Run with a fresh AIR_OUTPUT containing pines.csv, water-curve.csv, wind.csv, weather-start, spark-tile and trees.csv from a complete trace-pines run. It uses the recorded depth at each trunk. The mean water curve is required by the shared reader but never applied. Every four solver steps, the verifier checks every serialized tree field, including the heat packet for the next exchange.
+
+With starting tile 101 and weather offset 240, all 47,200 readings per run matched in the blocked, 12-second and 72-second cases. Using the actual water depths resolves the endpoint fuel discrepancy in this comparison. This does not establish cross-platform determinism or resolve the separate depth differences on a native wet reload. To generate the viewer’s flame intervals, run scripts/qa/field/trace_map.py with the three native trace folders in that order.

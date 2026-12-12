@@ -66,10 +66,19 @@ namespace Wildfire.Playground
                 catch { grove.Dispose(); throw; }
             }
 
-            public void Advance(bool observeCooling)
+            internal TreeFuel Tree(int tile) => grove.Fuel[tile];
+            internal float NextDose(int tile) => grove.Transfer(tile);
+
+            public void Advance(bool observeCooling, ReadOnlySpan<double> recordedDepth=default)
             {
                 int n=Tick;
-                if (mode>0 && Trigger>0)
+                if (!recordedDepth.IsEmpty)
+                {
+                    if (mode!=0 || recordedDepth.Length!=water.Length)
+                        throw new InvalidDataException("Cannot mix native depth with a scripted outlet");
+                    recordedDepth.CopyTo(water);
+                }
+                else if (mode>0 && Trigger>0)
                 {
                     int k=n-Trigger;
                     double depth=k<input.curve.Length ? input.curve[k][mode] : 0;
