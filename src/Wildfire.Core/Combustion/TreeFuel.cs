@@ -2,16 +2,53 @@ using System;
 
 namespace Wildfire.Core
 {
+    // Rate belongs to the completed step and drives neighboring trees on resume.
+    public readonly struct TreeFuelState
+    {
+        public double Remaining { get; }
+        public double Heat { get; }
+        public double Moisture { get; }
+        public double Rate { get; }
+
+        public TreeFuelState(double remaining, double heat, double moisture, double rate)
+        {
+            if (!(remaining >= 0 && remaining <= TreeFuel.Capacity))
+                throw new ArgumentOutOfRangeException(nameof(remaining));
+            if (!double.IsFinite(heat) || heat < 0)
+                throw new ArgumentOutOfRangeException(nameof(heat));
+            if (!(moisture >= 0 && moisture <= 1))
+                throw new ArgumentOutOfRangeException(nameof(moisture));
+            if (!(rate >= 0 && rate <= 1))
+                throw new ArgumentOutOfRangeException(nameof(rate));
+            Remaining = remaining;
+            Heat = heat;
+            Moisture = moisture;
+            Rate = rate;
+        }
+    }
+
     // Experimental game units. One call advances 25 ms. Water depth is measured
     // at the fuel's base inside its own connected vertical interval.
     public sealed class TreeFuel
     {
         public const double StepSeconds = .025;
         public const double Capacity = 14;
-        public double Remaining { get; private set; } = Capacity;
+        public double Remaining { get; private set; }
         public double Heat { get; private set; }
         public double Moisture { get; private set; }
         public double Rate { get; private set; }
+
+        public TreeFuel() : this(new TreeFuelState(Capacity, 0, 0, 0)) { }
+
+        public TreeFuel(TreeFuelState state)
+        {
+            Remaining = state.Remaining;
+            Heat = state.Heat;
+            Moisture = state.Moisture;
+            Rate = state.Rate;
+        }
+
+        public TreeFuelState Capture() => new TreeFuelState(Remaining, Heat, Moisture, Rate);
 
         public void Step(double localDepth, double externalHeat = 0)
         {

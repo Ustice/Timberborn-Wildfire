@@ -12,13 +12,17 @@ namespace Wildfire.Core
         private readonly float[] previous = new float[Count];
         public TreeFuel? this[int index] => trees[index];
 
-        public void Plant(int x, int z)
+        public void Plant(int x, int z) => Add(x, z, new TreeFuel());
+
+        public void Restore(int x, int z, TreeFuelState state) => Add(x, z, new TreeFuel(state));
+
+        private void Add(int x, int z, TreeFuel tree)
         {
             if (x < 1 || x >= Width-1 || z < 1 || z >= Depth-1)
                 throw new ArgumentOutOfRangeException(nameof(x), "Grove requires an empty border.");
             int index = x + z * Width;
             if (trees[index] != null) throw new InvalidOperationException("Tile already occupied.");
-            trees[index] = new TreeFuel();
+            trees[index] = tree;
         }
 
         public void Step(ReadOnlySpan<double> water, ReadOnlySpan<float> absorbed, int ignition = -1)
