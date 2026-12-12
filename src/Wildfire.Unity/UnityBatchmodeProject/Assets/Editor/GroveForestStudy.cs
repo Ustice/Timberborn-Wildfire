@@ -35,6 +35,28 @@ namespace Wildfire.Playground
 
         public static void Run() => Study(false);
         public static void Replay() => Study(true);
+        // Equal eight-minute windows isolate the effect of weather on the same cut.
+        public static void Windows()
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var data=ReadTiles(dir);
+            if (data.Length!=512) throw new InvalidDataException("Expected full forest");
+            var recording=GroveReliefStudy.ReadWinds(dir,0);
+            if (recording.Length!=1200) throw new InvalidDataException("Expected twelve minutes of wind");
+            for (int offset=0;offset<=400;offset+=50)
+            {
+                string folder=Path.Combine(dir,$"start-{offset*3/5}");
+                Directory.CreateDirectory(folder);
+                var winds=recording.Skip(offset).Take(800).ToArray();
+                using var rows=Results(folder);
+                foreach (string plan in new[]{"none","east","north"})
+                {
+                    using var trace=new Trace(Path.Combine(folder,plan));
+                    Trial(Scene.Full,plan,data,winds,rows,trace);
+                }
+            }
+        }
+
         public static void Pickup()
         {
             string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");

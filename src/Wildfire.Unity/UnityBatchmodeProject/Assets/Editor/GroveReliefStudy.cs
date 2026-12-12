@@ -25,8 +25,8 @@ namespace Wildfire.Playground
                 return h;
             }).ToArray();
 
-        internal static Vector2[] ReadWinds(string dir) =>
-            File.ReadLines(Path.Combine(dir,"wind.csv")).Skip(401).Select(line=>
+        internal static Vector2[] ReadWinds(string dir,int offset=400) =>
+            File.ReadLines(Path.Combine(dir,"wind.csv")).Skip(1+offset).Select(line=>
             {
                 var row=line.Split(',');
                 float Read(int i)=>float.Parse(row[i],CultureInfo.InvariantCulture);
