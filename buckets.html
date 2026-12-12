@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pass the bucket · Wildfire</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0b151b;color:#e3edef;max-width:790px;margin:22px auto;padding:0 4vw;font:16px/1.5 system-ui;font-variant-numeric:tabular-nums}
+header,nav,.pair,figure div,figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px}
+header{margin-bottom:18px}small{font:600 12px monospace;letter-spacing:1.5px;color:#efb778}
+h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.04em;line-height:1.12;margin:0}
+h2{font-size:22px;letter-spacing:-.03em;margin:22px 0 6px}
+p{color:#b2c7cf;margin:10px 0}
+a,output,.water{color:#9ce0d8}strong{color:#fff}
+button{padding:10px 12px;background:#1d3947;border:0;border-radius:9px;color:#fff;font:inherit;cursor:pointer}
+button:first-child{background:#f1bc72;color:#15232a;min-width:74px}
+button:focus-visible,input:focus-visible{outline:2px solid #fff}
+nav{justify-content:start;flex-wrap:wrap;margin:12px 0}
+input{width:100%;margin:0;min-height:30px;accent-color:#94dacc;min-width:48px}
+#time{accent-color:#efb778}
+figure{margin:9px 0;background:#152833;border-radius:12px;padding:10px 14px}
+figure div{color:#abc2ca;font-size:13px}
+figcaption{font-size:16px}canvas{display:block;width:100%;height:66px}
+fieldset{border:0;padding:0;margin:16px 0}
+legend{font-size:19px;font-weight:600;padding:0 0 7px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px}
+.controls label:last-child{grid-column:1/-1}
+#summary{padding-left:12px;border-left:3px solid #efb778;color:#e1edef}
+@media(max-width:420px){nav{gap:6px}button{padding:10px;font-size:15px}figcaption{font-size:15px}}
+</style>
+<header><small>WILDFIRE / WATER</small><a href="./#crew">Back to the grove</a></header>
+<h1>Pass the bucket or run?</h1>
+<p>Move 30 water from one tank to a channel. Each load holds five. Blue dots carry water, gold dots travel empty. Each row follows one worker.</p>
+<figure><figcaption><strong>Runners</strong><span class="water"></span></figcaption><canvas aria-hidden="true"></canvas><div><span>Tank</span><span></span><span>Channel</span></div></figure>
+<figure><figcaption><strong>Relay</strong><span class="water"></span></figcaption><canvas aria-hidden="true"></canvas><div><span>Tank</span><span></span><span>Channel</span></div></figure>
+<label class="pair" for="time">Since the alarm <output for="time"></output></label>
+<input type="range" id="time" min="0" value="31" step="1">
+<nav><button id="play">Play</button><button id="start">Start</button><button id="last">End</button><button id="reset">Trial setup</button></nav>
+<p id="summary"></p>
+<fieldset><legend>Change the plan</legend>
+<div class="controls">
+<label><span class="pair">Crew <output for="crew"></output></span><input type="range" min="1" max="6" value="3" id="crew"></label>
+<label><span class="pair">Tiles <output for="tiles"></output></span><input type="range" min="6" max="36" value="23" id="tiles"></label>
+<label><span class="pair">Time per handoff <output for="swap"></output></span><input type="range" min="0" max="2" step=".25" value="1" id="swap"></label>
+</div></fieldset>
+<button id="example">Try five workers at 0.75 ticks per pass</button>
+<p>Watch the sixth load. Five runners need a second trip for it. At 23 tiles, the relay can finish 1.2 seconds earlier if a pass takes 0.75 ticks. Increase it to one tick and they tie. The runners still bring much more water early.</p>
+<p><a href="spill.html">Watch both delivery schedules in the grove →</a></p>
+<h2>What did we measure?</h2>
+<p>In Timberborn, three water carriers moved a median 1.62 tiles per tick empty and 0.85 loaded on level ground. This diagram uses those speeds on an ideal path. One tick lasts 0.6 game seconds.</p>
+<p>The crew starts at the tank. Filling and pouring each take one tick. Relay partners pass full and empty buckets across a one-tile gap. A handoff occupies both workers. Workers stop after their last job.</p>
+<p>The routes and handoff times are assumptions. Each pour reaches the game on the next whole tick. The diagram excludes production lost during a response, exposure to fire and blocked routes.</p>
+<script src="bucket-routes.js"></script>
+<script src="buckets.js"></script>
+</html>
