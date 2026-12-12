@@ -30,7 +30,7 @@ namespace Wildfire.Playground
         private static void RunPatch(string dir, string[] rows)
         {
             Directory.CreateDirectory(dir);
-            foreach (int scale in new[]{2,4})
+            foreach (int scale in new[]{2,3,4})
             foreach (string scenario in new[]{"wind","wet","gap","still","flood","late","wide","early"})
             {
                 var path = Path.Combine(dir,$"{scenario}-{scale}.csv");
@@ -98,7 +98,7 @@ namespace Wildfire.Playground
         {
             const int count=16*8;
             var trees=new TreeFuel[count];
-            var rates=new float[count];
+            var rates=new Vector2[count];
             var previous=new float[count];
             var heat=new float[count];
             var ignition=new int[count];
@@ -109,28 +109,29 @@ namespace Wildfire.Playground
 
             using var air=new AirVolume(AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Atmosphere.compute"),scale,AirScene.Still);
             air.Wind=scenario=="still" ? 0 : .85f;
-            using var input=new ComputeBuffer(count,4);
+            using var input=new ComputeBuffer(count,8);
             using var output=new ComputeBuffer(count,4);
             int k=shader.FindKernel("Exchange");
             shader.SetInt("Scale",scale);
             shader.SetFloat("Dt",AirVolume.StepSeconds);
             shader.SetBuffer(k,"Exposure",output);
-            shader.SetBuffer(k,"Rate",input);
+            shader.SetBuffer(k,"Trees",input);
+            shader.SetFloat("Absorption",.6f*AirVolume.StepSeconds);
             file.WriteLine("tick,x,z,rate,fuel,heat,air,moisture");
             for(int t=0;t<2400;t++)
             {
-                Array.Copy(rates,previous,count);
+                for(int i=0;i<count;i++) previous[i]=rates[i].x;
                 for(int i=0;i<count;i++)
                 {
                     var f=trees[i];
-                    if(f==null) continue;
+                    if(f==null) {rates[i]=new Vector2(0,-1); continue;}
                     double water=Water(scenario,i%16,t,settings.Delay);
                     double spark=t==40 && i==3+16*4 ? 1 : 0;
                     // One empty tile pads every side of the fixture.
                     float side=previous[i-1]+previous[i+1]+previous[i-16]+previous[i+16];
                     float corner=previous[i-17]+previous[i-15]+previous[i+15]+previous[i+17];
-                    f.Step(water,spark+CanopyHeat.Incoming(f.Heat,heat[i],side,corner));
-                    rates[i]=(float)f.Rate;
+                    f.Step(water,spark+heat[i]/settings.Interval+CanopyHeat.Incoming(f.Heat,0,side,corner));
+                    rates[i]=new Vector2((float)f.Rate,(float)f.Heat);
                     if(f.Rate>0 && ignition[i]==0) ignition[i]=t+1;
                     if(t%20==19) file.WriteLine(FormattableString.Invariant($"{t+1},{i%16},{i/16},{f.Rate:F4},{f.Remaining:F4},{f.Heat:F4},{heat[i]:F4},{f.Moisture:F4}"));
                 }
@@ -138,7 +139,7 @@ namespace Wildfire.Playground
                 input.SetData(rates);
                 shader.SetBuffer(k,"Gas",air.Gas);
                 bool sample=(t+1)%settings.Interval==0;
-                shader.SetInt("Sample",sample?1:0);
+                shader.SetInt("First",t%settings.Interval==0?1:0);
                 shader.Dispatch(k,4,2,1);
                 if(sample) output.GetData(heat);
             }

@@ -1,27 +1,32 @@
 #pragma kernel Exchange
 RWStructuredBuffer<float2> Gas;
-StructuredBuffer<float> Rate;
+StructuredBuffer<float2> Trees;
 RWStructuredBuffer<float> Exposure;
-int Scale;
-float Dt;
-int Sample;
+int Scale, First;
+float Dt, Absorption;
 
-// One thread per tile. All trees are level, and each footprint owns its
-// column. Average low canopy heat before injecting this step's emissions.
+// One thread per tile. Each column owns two cubic tiles of canopy air.
+// Transfer heat before adding this step's emissions. Empty tiles have a
+// negative surface temperature sentinel and exchange nothing.
 [numthreads(4,4,1)]
 void Exchange(uint3 c:SV_DispatchThreadID)
 {
     uint tile=c.x+16*c.y;
-    float heat=0;
-    float emit=Rate[tile]*Dt;
+    float2 tree=Trees[tile];
+    if (tree.y<0) { Exposure[tile]=0; return; }
+    float taken=0;
+    float emit=tree.x*Dt;
     for(int z=0;z<Scale;z++)
     for(int x=0;x<Scale;x++)
     for(int y=Scale;y<Scale*3;y++)
     {
         uint i=c.x*Scale+x+16*Scale*(y+12*Scale*(c.y*Scale+z));
         float2 air=Gas[i];
-        heat+=air.y;
-        if(y<Scale*2) Gas[i]=air+float2(emit,3*emit);
+        float before=air.y;
+        air.y-=max(0,before-tree.y)*Absorption;
+        taken+=before-air.y;
+        if(y<Scale*2) air+=float2(emit,3*emit);
+        Gas[i]=air;
     }
-    if(Sample) Exposure[tile]=heat/(2*Scale*Scale*Scale);
+    Exposure[tile]=(First ? 0 : Exposure[tile])+taken/(Scale*Scale*Scale);
 }
