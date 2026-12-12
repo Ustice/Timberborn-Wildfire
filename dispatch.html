@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The return trip · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:760px}
+figure{margin:20px 0 14px;padding:14px}
+canvas{background:#0b181e;display:block;border-radius:8px;width:100%;margin:8px 0}
+figcaption{font-weight:600}output{white-space:nowrap}
+#choice button{flex:1;background:#28444f;color:white}
+#choice [aria-pressed=true]{background:#9ce0d8;color:#0b181e;font-weight:700}
+#controls{gap:5px;margin-bottom:0}
+#controls button{padding:9px;font-size:15px;flex:auto}
+#caption{min-height:3em;margin-bottom:0}
+small{letter-spacing:1px}
+</style>
+<header><small>FOREST WATCH　/　FIELD NOTES</small><a href="./">Status board</a></header>
+<h1>What if the worker turns back?</h1>
+<p>Follow one bucket from the tank. Switch trials to compare a recall halfway through the walk with a delivery to the fire.</p>
+<figure>
+<nav id="choice" aria-label="Recorded trial"><button aria-pressed="true">Recall</button><button aria-pressed="false">Deliver</button></nav>
+<figcaption><span id="state"></span><output for="time" id="elapsed"></output></figcaption>
+<canvas width="1000" height="930" role="img" aria-label="Recorded walk between the flag, water tank and burning pine. Blue shows water in transit and gold shows logs."></canvas>
+<input type="range" min="0" value="0" id="time" aria-label="Time since alarm">
+<nav id="controls" aria-label="Playback"><button id="play">Play</button><button id="turn">Recall</button><button id="unload">Refill</button><button id="logs">Logs</button><button id="end">Losses</button></nav>
+<p id="caption"></p>
+</figure>
+<p>Each dot is a tree in the simulation. Twenty were already dead at the start. Blue marks the loaded walk, gold the logging job. Rust marks trees killed by fire. The map uses worker positions and tree deaths recorded in Timberborn. After the logs arrive, the replay speeds up to show the rest of the eight-minute burn.</p>
+<h2>Two tanks, one choice</h2>
+<p>Forest Watch protects 120 free water per tank. The small tank held 30, so only the larger one qualified for delivery. In the recall test alone, we lowered the minimum to 20. Both tanks qualified. The worker started at the larger tank’s entrance. It also offered the shorter loaded walk, about 22 tiles against 23.4.</p>
+<h2>How did 226 become 240?</h2>
+<p>The worker took one water, leaving 225, and reserved room to put it back. Other deliveries brought the tank up to 239. When the worker walked back to the tap, the returned bucket took the count from 239 to 240. The tank could still take more deliveries. The same worker went back to logging and delivered two logs.</p>
+<h2>What changed in the grove?</h2>
+<p>Both copies had the same 800 wind readings. All 9,240 tree observations agreed before the water reached the pine. With the bucket delivered, one living pine died. With the water returned, 48 died. All 112,000 readings in that run matched a third trial where nobody answered the alarm.</p>
+<p>This was a timed recall on a clear route in a copied Folktails settlement. The flag and first fire were fixed. We still need to test a fire spreading across the path, loss of the tank, and a save while carrying water.</p>
+<footer><a href="worker.html#film">Watch the original in-game trial →</a></footer>
+<script src="dispatch-data.js"></script>
+<script src="dispatch.js"></script>
+</html>
