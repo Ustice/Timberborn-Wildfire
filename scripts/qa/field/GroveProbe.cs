@@ -48,7 +48,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private StreamWriter trace;
     private GroveTraffic traffic;
     private bool active, wet, finished;
-    private int frames, cooldown, sequence;
+    private int frames, cooldown, sequence, lastFilmStep;
     private float nextCapture;
     private int releaseTrialStart;
     private int drainDelay, waiting;
@@ -183,7 +183,14 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"paced.png"));
                 sequence++;
             }
-            if ((controls || trial.Sensor) && !trial.Record && !releaseShot && releaseTrialStart>0 && grove.Tick>releaseTrialStart+(buckets==null ? 0 : buckets.PourSteps[2]))
+            if (trial.Film && grove.Tick!=lastFilmStep && GroveTrial.FilmStep(grove.Tick))
+            {
+                ScreenCapture.CaptureScreenshot(Path.Combine(path,$"film-{grove.Tick:D4}.png"));
+                lastFilmStep=grove.Tick;
+            }
+            int preview=releaseTrialStart+(buckets==null ? 0 : buckets.PourSteps[2]);
+            if (!trial.Film && (controls || trial.Sensor) && !trial.Record && !releaseShot &&
+                releaseTrialStart>0 && grove.Tick>preview)
             {
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"release.png"));
                 releaseShot=true;

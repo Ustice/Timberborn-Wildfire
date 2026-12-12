@@ -15,6 +15,12 @@ internal sealed class GroveTrial
     internal bool Interactive { get; }
     internal bool Record { get; }
     internal bool Trace { get; }
+    internal bool Film { get; }
+    // One frame per host tick for the arrival, then every other tick
+    // while the fires take different paths. Times are solver steps.
+    internal static bool FilmStep(int step) =>
+        step>=680 && step<=1280 && step%4==0 ||
+        step>=2000 && step<=2880 && step%8==0;
     internal bool Fell { get; }
     internal bool WaitForCooling { get; }
     internal bool Traffic { get; }
@@ -139,6 +145,8 @@ internal sealed class GroveTrial
                 throw new InvalidDataException("Delivery would miss the outlet");
         }
         else if (Has("channel-height")) throw new InvalidDataException("Height needs a bucket route");
+        Film=Has("bucket-film");
+        if (Film && Buckets==null) throw new InvalidDataException("Expected a bucket route to film");
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
         if (channel || Spill)
         {

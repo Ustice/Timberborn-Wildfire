@@ -241,6 +241,20 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void FilmTargetsOnlyTheTwoVisibleWindows()
+    {
+        Mark("bucket-film");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        var target=Enumerable.Range(0,3201).Where(GroveTrial.FilmStep).ToArray();
+        Assert.Equal(262,target.Length);
+        Assert.Equal(680,target.First());
+        Assert.Equal(1280,target[150]);
+        Assert.Equal(2000,target[151]);
+        Assert.Equal(2880,target.Last());
+        Assert.All(target,t=>Assert.Equal(0,t%4));
+    }
+
+    [Fact]
     public void SecondFireNeedsColdDamageExport()
     {
         Mark("living-patch","apply-mortality","export-scars");

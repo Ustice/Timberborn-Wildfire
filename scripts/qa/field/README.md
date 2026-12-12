@@ -216,3 +216,9 @@ Run check_buckets.py with the starting save and each result directory. Unlike a 
 Set channel-height to change the temporary walls. The default is one tile. For the in-game choice, replace sensor-outlet with interactive while keeping bucket-route. Select runners or relay and one or two tiles of wall height, then start. The 72-second drain clock starts at the alarm. The plan shows the first and last expected pours relative to that alarm. The live panel shows delivered loads, next delivery, outlet and actual tank payment. During the trial only the route timing is synthetic. Timberborn still owns the water and ordinary work.
 
 The forecast can be blocked at current stock while paused. In the captured fixture there were initially 177 free and a reserve of 148. Ordinary production raised the free stock to 198 by the alarm. Payment was allowed then and left 168.
+
+### Record the two runner trials
+
+Add bucket-film to both copies and select runners with different wall heights. Capture at 1920 × 1080. Check each run with check_buckets.py and compare trees.csv against a matching unfilmed trial. A dropped screenshot should fail assembly. Avoid using these runs for performance measurements.
+
+Run `bun scripts/qa/field/film.ts low-directory high-directory new-output-directory` with rsvg-convert and ffmpeg installed. The 262 samples per run cover 102–192 s every tick and 300–432 s every other tick. The crop omits UI. Labels count current burning pines, water contact outside the strip in the first window and cumulative native deaths in the second. Counts come from that run's log and tree trace. The film plays at 12 fps with a cut between windows.
