@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A second spark · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:720px}
+figure{margin:18px 0;padding:13px}
+canvas{width:100%;display:block;border-radius:8px;background:#0b181e;margin:10px 0}
+figcaption{font-weight:650}
+#elapsed{white-space:nowrap}
+#event{min-height:3em;font-size:15px}
+nav{gap:5px}
+nav button{font-size:15px;flex:auto;padding:9px 6px}
+.keyline{display:flex;justify-content:space-between;font-weight:650;font-size:14px}
+#direct{color:#d2beb1}#around{color:#79d2ff}
+a{white-space:normal}
+</style>
+<header><small>FOREST WATCH　/　FIELD NOTES</small><a href="./">Status board</a></header>
+<h1>A second spark cuts off the way back</h1>
+<p>A lumberjack is carrying water back to the tank. What happens if a tree on the return path catches fire?</p>
+<figure>
+<figcaption><span id="state"></span><output id="elapsed" for="time"></output></figcaption>
+<canvas width="1000" height="820" role="img" aria-label="Two recorded walks from the same retreat point to the tank. The blue path bends around the second fire."></canvas>
+<div class="keyline"><span id="direct">∙∙∙ Original walk</span><span id="around">━ Second spark</span></div>
+<input id="time" type="range" min="0" value="0" aria-label="Seconds since retreat">
+<nav><button id="play">Play</button><button id="spark">Spark</button><button id="bend">Detour</button><button id="end">Tank</button></nav>
+<p id="event"></p>
+</figure>
+<h2>Same walk until the second fire</h2>
+<p>We ran the same dry Folktails settlement twice. The planned pouring spot ignited in both trials. The worker turned back with a full bucket. That moment starts the clock above.</p>
+<p>In the second copy, we lit one extra pine on the original route 0.6 game seconds later. The wind, 21,980 earlier tree readings and the loaded walk up to that point matched. The two workers shown here are recordings from separate trials.</p>
+<h2>The detour was 1.2 seconds faster</h2>
+<p>The new walk reached the tank in 12.6 game seconds. The original took 13.8. Timberborn chose different paths when given an intermediate destination. A single pair of walks can’t tell us which will usually be faster.</p>
+<p>The second worker put one water back, bringing the tank from 274 to 275, then delivered two logs at the flag. No recorded position fell on a burning tree. Positions were sampled every 0.6 game seconds.</p>
+<h2>How far will a worker look?</h2>
+<p>The worker tried up to 24 nearby tiles as turning points, checking both legs against the fire. This search made 48 native path requests in about 3.9 milliseconds on one Mac. A fire with no clear way around still needs a separate test.</p>
+<footer><a href="dispatch.html?study=74">See why the worker turned back →</a></footer>
+<script src="detour-data.js"></script>
+<script src="detour.js"></script>
+</html>
