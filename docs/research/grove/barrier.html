@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can contamination cross a corner? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:900px}
+main,.options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.options{margin:14px 0 8px}
+select{min-height:42px;width:100%;color:inherit;font:inherit;background:#223d49;padding:10px 5px;border-radius:8px;border:1px solid #40646c}
+canvas{width:100%;display:block;aspect-ratio:1;margin:6px 0}
+figure{padding:10px}
+figure p{line-height:1.4;margin:4px 0;font-size:14px}
+figcaption{align-items:baseline}figcaption strong{font-size:26px;font-variant-numeric:tabular-nums}
+figcaption span{font-size:13px}
+#key{font-size:14px}
+#result{border-inline-start:3px solid #efb778;padding:3px 12px;margin:14px 0}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+nav button{padding-inline:3px;min-width:0!important}
+details{border-top:1px solid #23424b;margin:18px 0 24px;padding-top:14px}
+summary{cursor:pointer;color:#a8dcd3}
+#bill label{justify-content:flex-start;flex-wrap:wrap}#bill select{width:auto}
+@media(max-width:480px){
+  body{margin:14px auto}
+  main,.options{gap:6px}figure{padding:6px}figcaption{display:block;line-height:1.2}
+  figcaption span{display:block}figure p{font-size:13px}
+  nav button{font-size:14px}select{font-size:16px}
+}
+</style>
+<header><small>WILDFIRE　 /　 SOIL</small><a href="./">Status board</a></header>
+<h1>Can contamination cross a corner?</h1>
+<p>One tile of full-strength tainted ash sat on dry ground for 40 ticks. Leave a corner open and contamination reaches 71 tiles. Close it and only the center changes.</p>
+<div class="options">
+<select aria-label="Left experiment" id="left"></select>
+<select aria-label="Right experiment" id="right"></select>
+</div>
+<main>
+<figure><figcaption><strong></strong><span></span></figcaption><canvas width="544" height="544"></canvas><p></p></figure>
+<figure><figcaption><strong></strong><span></span></figcaption><canvas width="544" height="544"></canvas><p></p></figure>
+</main>
+<p id="key"><b style="color:#dc9aff">■</b> Contaminated soil　<b style="color:#ffcf7c">▣</b> Barrier　<b style="color:#fff">◆</b> Ash present</p>
+<label for="time">Native soil tick <output for="time"></output></label>
+<input id="time" type="range" min="0" max="200" step="1" value="35">
+<nav>
+<button id="play">Play</button><button id="gap">Corner</button>
+<button id="early">Cleanup</button><button id="dose">Strength</button>
+</nav>
+<p id="result" aria-live="polite"></p>
+<div id="bill">
+<label>Barrier cost <select id="faction"><option value="Folktails">Folktails</option><option value="IronTeeth">Iron Teeth</option></select></label>
+<p></p>
+</div>
+<h2>Removing the ash doesn’t stop the spread immediately</h2>
+<p>Choose <strong>Cleanup</strong> and start at tick 15. When the ash disappears, 29 tiles are affected on the left. Four ticks later, that reaches 49. Each tile keeps its own contamination and can still affect its neighbors. The soil eventually clears on its own.</p>
+<p>That makes early cleanup useful. It also makes a full-strength source a steep penalty for a single speck of ash. I’d reserve that strength for heavy deposits and let players see the risk before arranging a controlled burn.</p>
+<details>
+<summary>What the trials measured</summary>
+<p>Fourteen tests ran Timberborn 1.1.2.9’s soil tasks on a flat, dry 17 × 17 patch with no plants. Wildfire supplied a single ash source and a fixed cleanup time. We set barrier positions directly, using the same flags the game reads. Material costs come from the installed building definitions. This test skips construction, labor and water flow.</p>
+<p>Counts include every tile with a positive soil level at that tick. Brighter purple means a higher level. The clock shows completed native ticks of 0.6 game seconds each. The white diamond disappears after the last tick that received ash. Every source lasts 40 ticks unless labeled otherwise. Barrier tests use full strength.</p>
+<p>At cleanup we saved the native soil data in memory and loaded it into a second simulator. For each experiment, both simulators agreed on all 289 candidate values and soil levels through tick 280. We ran the tasks in order on one thread. We haven’t tested ash entering a live settlement’s soil, plant deaths from these deposits or a cleanup job.</p>
+</details>
+<p><a href="soil.html">Compare the earlier in-game badwater trial →</a></p>
+<script src="barrier-data.js"></script>
+<script src="barrier.js"></script>
+</html>

@@ -295,3 +295,22 @@ The first three result columns count new deaths at the cutoff. An additional six
 For a 30-second wait, the spark lands at exactly the same point in the wind recording as the earlier reset at second 240. The northern cut flipped from 23 to 85 new deaths. To isolate the cause, run GroveForestStudy.Conditioning on the same inputs. One control advances the tree model 200 times with no external heat before starting the air. The other advances the air for 200 steps but holds the cool living pines at their exact initial moisture using 0.012 contact. Dead trees stay dry. Remove contact at the end of preparation. Check all four cases with `python3 ignition.py WINDOWS IGNITIONS CONDITIONING`.
 
 Starting moisture at the spark was 0.393 in both fresh cases and 0.359 in both dried cases. For each of the three cuts, fresh fuel gave identical sets of losses and active trees with either air history. The two dried cases also agreed. This points to fuel moisture as the reason for the reversal on this site. The model uses an experimental drying rate. The finding needs tests under other conditions before it can guide balance.
+
+## Tainted ash and soil barriers
+
+The [barrier study](barrier.html) uses the installed 1.1.2.9 soil simulator. The material costs come from the two faction blueprints that block contamination. Costs exclude labor, science and placement requirements. The Iron Teeth barrier also stops moisture, which this dry test never exercises.
+
+Run from the repo root with TIMBERBORN_MANAGED set to the game's Managed directory.
+
+```sh
+out=$(mktemp -d)
+WILDFIRE_SOIL_TRACE="$out" dotnet test tests/Wildfire.Timberborn.Tests --filter FullyQualifiedName~NativeSoilCycleTests
+python3 -B docs/research/grove/barrier.py "$out" "$TIMBERBORN_MANAGED" "$out/barrier-data.js"
+cmp "$out/barrier-data.js" docs/research/grove/barrier-data.js
+```
+
+The test supplies one tree-ash entry at the center of a flat, dry 17 × 17 patch. Native ceiling lookup, Wildfire source mapping, native preparation and counting, the Wildfire source step and native level updates run in order. The snapshot at removal goes through the game's packed singleton serializer. A second simulator loads those values and runs independently through tick 280. Both arrays must match exactly at every step from cleanup onward.
+
+On open ground, sustained strengths 1, 2 and 3 peaked at 13, 61 and 137 positive soil levels. With full strength, removing the source after 15 ticks limited the peak to 49 at tick 19. Four barriers immediately north, south, east and west still allowed 133 affected tiles. A complete eight-tile ring enclosed the source. The page preserves every positive sample when reducing the levels to eight-bit colors.
+
+These are task tests on supplied columns. No terrain redraw, live worker, tree response, construction or parallel execution is inferred. In particular a trace amount of tagged smoke should not automatically create the strongest source. A deposition-to-strength rule still needs tuning. The earlier badwater field trial recorded airborne tags without writing tainted ash to native soil.
