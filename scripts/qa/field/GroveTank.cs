@@ -18,6 +18,7 @@ namespace Wildfire.Research;
 internal sealed class GroveTank
 {
     private readonly Guid id;
+    internal Guid Id => id;
     internal const int Cost=30;
     internal WaterReserve Reserve { get; set; }
     internal int Available => Stockpile().UnreservedAmountInStock("Water");

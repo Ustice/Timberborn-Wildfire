@@ -11,18 +11,25 @@ import zipfile
 from check_aftermath import pines
 from check_scars import fuel_records
 from check_window import board, read_trial
+from check_tank import stock
 
 
-def snapshot(before, path):
+def snapshot(before, path, *, wet=False):
     at_save=pines(path)
     with zipfile.ZipFile(path) as archive:
         data=json.loads(archive.read("world.json"))["Singletons"]["WildfireGroveResearch"]
-    assert set(data)=={"LivingWindV1"}
+    if wet:
+        assert set(data)=={"LivingWindV1","PaidOutletV1"}
+        tank,start,delay=data["PaidOutletV1"].split(",")
+        assert (start,delay)==("972","480")
+        assert stock(path)[str(UUID(tank)),"Inventory:Stockpile"]==168
+    else:
+        assert set(data)=={"LivingWindV1"}
     raw=base64.b64decode(data["LivingWindV1"],validate=True)
     assert struct.unpack_from("<i",raw)[0]==500
     assert raw[4:36]==sha256((board/"wind.csv").read_bytes()).digest()
     pos=36+128*16
-    assert struct.unpack_from("<ii",raw,pos)==(0x03465247,2000)
+    assert struct.unpack_from("<ii",raw,pos)==(0x03465247,1012 if wet else 2000)
     pos+=8
     lost=set()
     burning=0
@@ -47,22 +54,32 @@ def snapshot(before, path):
     return lost,burning
 
 
-def verify(original,control,save,reload):
+def verify(original,control,save,reload,*,wet=False):
     before=pines(original,original=True)
-    wind,reports,_,deaths,lost,_=read_trial(before,control,0)
-    at_save,burning=snapshot(before,save/"incident.timber")
-    assert at_save==set(lost) and int(reports[499][3])==burning
+    wind,reports,_,deaths,_,_=read_trial(before,control,72 if wet else 0)
+    split=253 if wet else 500
+    lost={i for i,t in deaths.items() if t<=split*4}
+    at_save,burning=snapshot(before,save/"incident.timber",wet=wet)
+    assert at_save==lost and int(reports[split-1][3])==burning
     first=(save/"game.log").read_text()
     last=(reload/"game.log").read_text()
-    assert "GROVE incident captured in Save at 2000" in first
-    assert "GROVE incident resumed at 2000" in last
+    assert f"GROVE incident captured in Save at {split*4}" in first
+    assert f"GROVE incident resumed at {split*4}" in last
+    if wet:
+        assert first.count("GROVE tank ")==1 and "after=168 volume=6" in first
+        assert "GROVE opened " not in first and "GROVE tank " not in last
+        assert "GROVE restored outlet 1452" in last
+        assert re.findall(r"^GROVE opened (\d+)$",last,re.M)==["1452"]
+        print("Verified a single withdrawal and the pending outlet opened at step 1452")
     assert f"GROVE bound 59 original pines, {len(lost)} previously exhausted" in last
-    for log,start,end in ((first,0,500),(last,500,700)):
+    for log,start,end in ((first,0,split),(last,split,700)):
         assert "Exception:" not in log and "Shader error" not in log and "STAND done" in log
         vectors=[s.split()[2:] for s in log.splitlines() if s.startswith("GROVE wind ")]
         samples=[s.split()[3:8] for s in log.splitlines() if s.startswith("STAND data ")]
         assert vectors==wind[start:end]
-        assert samples==[r[1:] for r in reports[start:end]]
+        assert len(samples)==end-start
+        for actual,reference in zip(samples,reports[start:end]):
+            assert actual==reference[1:], (actual,reference[1:])
         events=[(int(tile),int(tick)) for tick,tile in re.findall(r"^GROVE death (\d+) (\d+) ",log,re.M)]
         assert events==[(i,t) for i,t in deaths.items() if start*4<t<=end*4]
     def result(folder):
@@ -70,8 +87,9 @@ def verify(original,control,save,reload):
         cohort=pines(after)
         return {i:cohort[i] for i in before},fuel_records(before,after,cohort)
     assert result(reload)==result(control)
-    print("Matched 500 prior ticks, 200 resumed ticks, every original death and final scar")
+    print(f"Matched {split} prior ticks, {700-split} resumed ticks, every original death and final scar")
 
 
 if __name__=="__main__":
-    verify(*map(Path,sys.argv[1:]))
+    assert len(sys.argv)==5 or (len(sys.argv)==6 and sys.argv[5]=="--wet")
+    verify(*map(Path,sys.argv[1:5]),wet=len(sys.argv)==6)

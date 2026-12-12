@@ -54,7 +54,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private static readonly PropertyKey<string> Payload = new("PacedDryV1");
     private static readonly PropertyKey<string> Scars = new("LivingScarsV1");
     private static readonly PropertyKey<string> Incident = new("LivingWindV1");
-    private string pending, scars, loadedIncident;
+    private static readonly PropertyKey<string> Outlet = new("PaidOutletV1");
+    private string pending, scars, loadedIncident, loadedOutlet;
     private GroveIncident incident;
     private bool captureIncident;
     private bool exportQueued;
@@ -67,6 +68,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (state.Has(Payload)) pending=state.Get(Payload);
             if (state.Has(Scars)) scars=state.Get(Scars);
             if (state.Has(Incident)) loadedIncident=state.Get(Incident);
+            if (state.Has(Outlet)) loadedOutlet=state.Get(Outlet);
         }
     }
 
@@ -77,11 +79,19 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         if (captureIncident)
         {
             var timer=Stopwatch.StartNew();
+            string gate=null;
+            if (trial.Sensor)
+            {
+                if (!supplied) throw new InvalidOperationException("Cannot export an unpaid flood");
+                gate=PaidOutlet.Capture(tank.Id,releaseTrialStart,drainDelay,grove.Tick);
+            }
             string payload=incident.Capture(site.Owners,grove.Capture);
+            if (gate!=null) saver.GetSingleton(Section).Set(Outlet,gate);
             saver.GetSingleton(Section).Set(Incident,payload);
             Debug.Log($"GROVE incident captured in Save at {grove.Tick} ms={timer.Elapsed.TotalMilliseconds:F3}");
             return;
         }
+        if (loadedOutlet!=null) saver.GetSingleton(Section).Set(Outlet,loadedOutlet);
         if (loadedIncident!=null) saver.GetSingleton(Section).Set(Incident,loadedIncident);
         if (scars!=null) saver.GetSingleton(Section).Set(Scars,scars);
         if (pending!=null) saver.GetSingleton(Section).Set(Payload,pending);
@@ -97,6 +107,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             {
                 bool repeat=File.Exists(Path.Combine(path,"second-fire"));
                 bool verify=File.Exists(Path.Combine(path,"verify-scars"));
+                if (loadedOutlet!=null && loadedIncident==null) throw new InvalidDataException("Outlet without fire");
                 if (loadedIncident!=null && (scars!=null || pending!=null || verify || repeat))
                     throw new InvalidDataException("Mixed incident and other saved state");
                 if (repeat && (scars==null || verify || pending!=null))
@@ -208,8 +219,16 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         {
             var (owners,volume)=incident.Read(loadedIncident);
             grove=GroveVolume.Resume(atmosphere,exchange,volume);
-            if (!grove.Directional || grove.Tick!=2000) throw new InvalidDataException("Unexpected incident step or wind mode");
+            if (!grove.Directional || grove.Tick!=trial.IncidentStep || trial.Sensor!=(loadedOutlet!=null)) throw new InvalidDataException("Unexpected incident step or wind mode");
             count=site.BindIncident(grove.Fuel,owners);
+            if (loadedOutlet!=null)
+            {
+                releaseTrialStart=PaidOutlet.Restore(loadedOutlet,tank.Id,drainDelay,grove.Tick);
+                PrepareChannel(flooded:true);
+                supplied=true;
+                loadedOutlet=null;
+                Debug.Log($"GROVE restored outlet {releaseTrialStart+drainDelay}");
+            }
             loadedIncident=null;
             Debug.Log($"GROVE incident resumed at {grove.Tick}");
         }
@@ -285,7 +304,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         watch.Stop();
         if (trial.Mortality) site.ApplyMortality(grove.Fuel,grove.Tick);
         view.Capture(trial.Pace);
-        if (trial.SaveIncident && grove.Tick==2000)
+        if (trial.SaveIncident && grove.Tick==trial.IncidentStep)
         {
             active=false;
             speed.ChangeSpeed(0);
@@ -355,7 +374,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         ticker.FinishFullTick();
         if (trial.SaveIncident)
         {
-            if (grove.Tick!=2000) throw new InvalidOperationException("Incident moved before export");
+            if (grove.Tick!=trial.IncidentStep) throw new InvalidOperationException("Incident moved before export");
             captureIncident=true;
             try { WriteArchive("incident.timber"); }
             finally { captureIncident=false; }
@@ -380,14 +399,26 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private int ChannelLength => site.LivingPatch ? 6 : 4;
     private Vector3Int ChannelTile(int y) => site.Position(7+y*GroveFuel.Width);
 
-    private void PrepareChannel()
+    private void PrepareChannel(bool flooded=false)
     {
         // Validate exactly the cells used by the channel. The living fixture
         // drops a level just beyond the downstream corner.
         for(int y=0;y<=ChannelLength+1;y++)
         {
-            RequireDry(ChannelTile(y));
-            if(y==0 || y>ChannelLength) continue;
+            if (y==0 || y>ChannelLength)
+            {
+                RequireDry(ChannelTile(y));
+                continue;
+            }
+            if (flooded)
+            {
+                // The game restores water. Only reconstruct the temporary
+                // obstacle geometry in a freshly loaded fixture.
+                var tile=ChannelTile(y);
+                if (!water.TryGetColumnFloor(tile,out int floor) || floor!=tile.z || water.WaterDepth(tile)<.9f)
+                    throw new InvalidDataException($"Missing native flood at {tile}");
+            }
+            else RequireDry(ChannelTile(y));
             RequireDry(ChannelTile(y)+Vector3Int.left);
             RequireDry(ChannelTile(y)+Vector3Int.right);
         }

@@ -22,6 +22,7 @@ internal sealed class GroveTrial
     internal int OffsetTicks { get; }
     internal string? Recording { get; }
     internal bool SaveIncident { get; }
+    internal int IncidentStep => Sensor ? 1012 : 2000;
     internal bool Sensor { get; }
     internal int Pace { get; }
     internal int Checkpoint { get; }
@@ -79,8 +80,8 @@ internal sealed class GroveTrial
         }
         Sensor=Has("sensor-outlet");
         SaveIncident=Has("save-incident");
-        if (SaveIncident && (Recording==null || OffsetTicks!=500 || Sensor || !ExportAftermath || !ExportScars))
-            throw new InvalidDataException("Expected dry recorded wind at 300 seconds with aftermath and scars");
+        if (SaveIncident && (Recording==null || OffsetTicks!=500 || !ExportAftermath || !ExportScars))
+            throw new InvalidDataException("Expected recorded wind at 300 seconds with aftermath and scars");
         bool channel=Has("patch-channel");
         if (Sensor)
         {
