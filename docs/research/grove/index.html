@@ -77,6 +77,7 @@ td.full{background:#502f24;color:#ffd49b}
 </div>
 <p><strong>What ran in the game?</strong>　The full and empty pond trials ran in disposable settlements. The crew results combine native walker, water and soil tests with GPU fire replays. The new crew planner still needs a live test.</p>
 <p><strong>What’s reliable?</strong>　Three fires resumed exactly in Unity. The outcome of irrigation still depends heavily on the <a href="pond-winds.html">wind forecast</a> and <a href="outlets.html#roots-test">how wet roots feed a tree</a>.</p>
+<p><strong>Saving a fire</strong>　The simulator used 92% less temporary array space to capture a forest. An older game save still reproduced every tree and ash reading. <a href="checkpoint.html">See the measurements →</a></p>
 <h2>Explore the trials</h2>
 <p><a href="outlets.html">Outlet placement</a>　<a href="delivery.html">Water budgets</a>　<a href="burn.html">Controlled burns</a>　<a href="timber.html">Timber after fire</a>　<a href="barrier.html">Contaminated ash</a></p>
 <details><summary>Development history and test results</summary>
@@ -85,7 +86,7 @@ td.full{background:#502f24;color:#ffd49b}
 <p><strong>Dec 12 · One tile changed the fire</strong>　Move a single bucket from the corner to the middle and losses fall from 47 to one. Wait 30 seconds and that same middle outlet loses 95. <a href="outlets.html">Choose where the water goes →</a></p>
 <p><strong>Dec 12 · What’s a second bucket worth?</strong>　In a replay of the isolated pond, two early buckets protected as many pines as 30. A minute’s delay cost 34 more trees. <a href="delivery.html">Try all 36 crew plans →</a></p>
 <p><strong>Dec 12 · Three workers, one tank</strong>　The ordinary carry penalty is real, but a warden’s private bucket bypasses it. On a 23-tile path, runners finished 10.8 game seconds sooner. Passing cut the longest gap between deliveries from 16.8 seconds to 6. <a href="brigade.html">Race the crews →</a>　<a href="brigade.html#restart">Recall them mid-shift →</a></p>
-<p>The current Mac build passed all 2,300 Timberborn adapter tests. In Unity, a worker kept the same water through an emergency and reload, even when the original depot went missing and we supplied a replacement. Settlement routing still needs a live trial.</p>
+<p>The current Mac build passed all 2,301 Timberborn adapter tests. In Unity, a worker kept the same water through an emergency and reload, even when the original depot went missing and we supplied a replacement. Settlement routing still needs a live trial.</p>
 <p><strong>Dec 12 · Mind the corners</strong>　One missing corner let contamination from a single ash deposit reach 71 tiles. Closing it held the spread to one. <a href="barrier.html">Try 14 soil experiments →</a></p>
 <p><strong>One bucket after a reload</strong>　In a Unity component test, the first draw fell just short. A second draw supplied enough water. The bucket and the leftover water survived another reload. When two intakes claimed the same water, Wildfire refused the refill. Worker travel is still untested.</p>
 <p><strong>Dec 12 · What’s left to cut?</strong>　Of the 48 pines lost without irrigation, 25 were mature and 23 were saplings. A new Unity test kept one log on a burned tree until a worker cut it. <a href="timber.html">Compare the harvest estimates →</a></p>
