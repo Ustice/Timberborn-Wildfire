@@ -12,10 +12,14 @@ from ridge import stand
 
 
 def harvest(original, game, study):
-    plan=(game/'clearing').read_text().strip()
+    log=(game/'game.log').read_text()
+    if (game/'plan-break').exists():
+        [plan]=re.findall(r'^GROVE selected (east|north)$',log,re.M)
+        assert not (game/'clearing').exists()
+    else:
+        plan=(game/'clearing').read_text().strip()
     cut=CUTS[plan]
     assert cut
-    log=(game/'game.log').read_text()
     assert sorted(int(i) for i in re.findall(r'^GROVE cut (\d+)$',log,re.M))==sorted(cut)
     [(n,ticks)]=re.findall(r'^GROVE cleared (\d+) trees after (\d+) ticks$',log,re.M)
     assert int(n)==len(cut)

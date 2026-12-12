@@ -42,6 +42,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private GroveView view;
     private GroveSite site;
     private GroveControls controls;
+    private GroveBreakControls planner;
     private BucketPlan buckets;
     private int WallHeight => buckets?.Height ?? 1;
     private GroveTank tank;
@@ -163,14 +164,31 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 bundle=AssetBundle.LoadFromFile(Path.Combine(path,"field"));
                 site=new GroveSite(entities,trial.Patch,trial.WaitForCooling ? new SalvageDelay() : null);
                 var center=site.Center;
-                var focus=trial.RidgeFilm ? new Vector3(-1,-1,-2.25f) : new Vector3(0,-1,-1);
+                var focus=trial.RidgeFilm || trial.PlanBreak ? new Vector3(-1,-1,-2.25f) : new Vector3(0,-1,-1);
                 camera.RestoreState(new CameraState(center+focus,-1.75f,0,58));
-                if (trial.Interactive)
+                if (trial.PlanBreak)
+                {
+                    planner=new GameObject("Wildfire clearing plan").AddComponent<GroveBreakControls>();
+                    planner.Configure(site,trial,recording);
+                }
+                else if (trial.Interactive)
                 {
                     controls=new GameObject("Wildfire trial controls").AddComponent<GroveControls>();
                     controls.Configure(site,tank,trial);
                 }
                 else Start();
+            }
+            if (planner && grove==null)
+            {
+                if (!planner.Submitted)
+                {
+                    speed.ChangeSpeed(0);
+                    if (frames==85) ScreenCapture.CaptureScreenshot(Path.Combine(path,"plan.png"));
+                    return;
+                }
+                trial.SubmitClearing(planner.Selection);
+                Debug.Log($"GROVE selected {planner.Selection}");
+                Start();
             }
             if (controls && grove==null)
             {
@@ -223,7 +241,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (site.LivingPatch && cooldown==0) site.Report(grove.Fuel);
             if (site.LivingPatch && cooldown==6 && !trial.Record)
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"aftermath.png"));
-            if (++cooldown<12) return;
+            if (++cooldown<12 || (planner && !planner.Reviewed)) return;
             if (site.LivingPatch && trial.ExportAftermath)
             {
                 if (speed.CurrentSpeed!=0) return;
@@ -304,7 +322,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (controls) controls.Ash=ash;
         }
         if (trial.Traffic) traffic=new GroveTraffic(path,population,entities,site);
-        if (trial.ClearTiles!=null) clearing=new GroveClearing(cutting,entities,site,trial.ClearTiles);
+        if (trial.ClearTiles is { Length: >0 }) clearing=new GroveClearing(cutting,entities,site,trial.ClearTiles);
         view=new GroveView(bundle,grove,site);
         elapsed=0;
         cooldown=0;
@@ -334,6 +352,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         }
         if (clearing!=null)
         {
+            planner?.Waiting();
             if (!clearing.Advance(grove.Fuel,traffic)) return;
             clearing.Dispose();
             clearing=null;
@@ -413,6 +432,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if(i%16>7) far+=tree.Spent;
         }
         Debug.Log(FormattableString.Invariant($"STAND data {wet} {grove.Tick} {contact:F6} {burning} {spent:F6} {far:F6} {watch.Elapsed.TotalMilliseconds:F3}"));
+        planner?.Observe(grove, burning);
         if (grove.Tick==2000 && trial.NativeWind) site.ReportCutoff(grove.Fuel);
         if (!wet) return;
         bool request=controls ? controls.Observe(grove.Tick,grove.Fuel,burning,contact/5,threatened) : threatened;
@@ -560,6 +580,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     public void Dispose()
     {
         finished=true;
+        if (planner) UnityEngine.Object.Destroy(planner.gameObject);
         if (controls) UnityEngine.Object.Destroy(controls.gameObject);
         ResetTrial();
         if(bundle) bundle.Unload(true);

@@ -345,6 +345,27 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void ClearingPlannerWaitsForOneChoice()
+    {
+        Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced","terrain","ridge-pines",
+             "trace-traffic","export-aftermath","export-scars","plan-break");
+        File.WriteAllText(Path.Combine(folder.FullName,"weather-start"),"240");
+        File.WriteAllText(Path.Combine(folder.FullName,"ash-source"),"spark");
+        File.WriteAllText(Path.Combine(folder.FullName,"spark-tile"),"22");
+        var plan=Read();
+        Assert.True(plan.PlanBreak);
+        Assert.Null(plan.ClearTiles);
+        plan.SubmitClearing("north");
+        Assert.Equal(new[]{38},plan.ClearTiles);
+        Assert.Throws<InvalidOperationException>(()=>plan.SubmitClearing("east"));
+        var keep=Read();
+        keep.SubmitClearing("none");
+        Assert.Empty(keep.ClearTiles!);
+        Mark("clearing");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void FilmTargetsOnlyTheTwoVisibleWindows()
     {
         Mark("ridge-film");
