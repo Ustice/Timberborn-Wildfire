@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Three fires in one shift · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}
+header{flex-wrap:wrap}
+p{margin:12px 0}
+nav{display:grid;grid-template-columns:1fr 1fr;margin:16px 0 10px}
+nav button,nav button:first-child{background:#1d3947;color:white;padding:11px 6px}
+nav [aria-pressed=true],nav button:first-child[aria-pressed=true]{background:#a4e2d6;color:#0b1922;font-weight:650}
+#once[aria-pressed=true]{background:#fac582}
+figure{padding:12px}
+img{width:100%;height:auto;display:block;border-radius:7px}
+figcaption{font-size:15px;margin-top:10px}
+dl{display:grid;grid-template-columns:repeat(3,1fr);margin:13px 0;text-align:center}
+dl div+div{border-left:1px solid #395363}
+dt{font-size:14px;color:#bdd0d5}
+dd{margin:2px 0 0;font-weight:650;font-size:26px}
+#lost{color:#fac582}#scorched{color:#a4e2d6}
+#events{grid-template-columns:repeat(4,1fr);gap:4px;margin:0 0 14px}
+#events button{font-size:15px;min-width:0}
+#story{color:#d9eaee;min-height:4.5em}
+summary{color:#a4e2d6;cursor:pointer;padding:12px 0}
+th,td{font-size:15px;padding:6px}
+td:first-child{text-align:left}
+details{border-top:1px solid #2f4a57}
+@media(max-width:460px){figure{margin:0 -4px;padding:10px}dt{font-size:13px}#events button{font-size:14px}#story{min-height:7.5em}th,td{font-size:14px;padding:6px 4px}}
+</style>
+<header><small>FOREST WATCH　/　DEC 12</small><a href="./">Status board</a></header>
+<h1>Three fires in one shift</h1>
+<p>Two lumberjack flags cover the same valley. A worker is already carrying water when the first flag closes. The other flag takes over once that bucket is back in the tank.</p>
+<p>After the first fire, should the flags keep watch? Compare two playthroughs of the same eight game minutes.</p>
+<nav aria-label="Standing order">
+<button id="stay" aria-pressed="true">Stay on watch</button>
+<button id="once" aria-pressed="false">First fire only</button>
+</nav>
+<figure>
+<dl aria-live="polite">
+<div><dt>Water spent</dt><dd id="used"></dd></div>
+<div><dt>Scorched</dt><dd id="scorched"></dd></div>
+<div><dt>Pines lost</dt><dd id="lost"></dd></div>
+</dl>
+<nav id="events" aria-label="Moment of the shift">
+<button>Fire 1</button><button>Fire 2</button><button>Fire 3</button><button>Result</button>
+</nav>
+<a id="full"><img width="1920" height="1080" alt=""></a>
+<figcaption><span id="moment"></span> <a id="zoom">Full size ↗</a></figcaption>
+<p id="story" aria-live="polite"></p>
+</figure>
+<h2>Where did the water go?</h2>
+<p id="balance"></p>
+<details>
+<summary>Tank inventory at each transfer</summary>
+<table><thead><tr><th>Event</th><th>Seconds</th><th>Before</th><th>After</th></tr></thead><tbody></tbody></table>
+<p>These are immediate stock changes. Other workers moved water between events. The crew could only take a bucket if at least 120 unreserved units would remain in that tank.</p>
+</details>
+<details>
+<summary>How we tested the shift</summary>
+<p>We lit one pine at 6 game seconds, another at 180 and a third at 240. The mod saw which trees were burning. One quiet observation between fires let the next alarm ring. Each fire could use one bucket. A paused workplace and the three sparks were scripted on disposable copies.</p>
+<p id="compared"></p>
+<p>Scorched trees lost some fuel and survived. The three affected tiles were directly beside the third spark. The same three ignited trees died in both runs.</p>
+<p id="restart"></p>
+<p id="cost"></p>
+<p>Each timing sample covers four simulation steps. It excludes rendering and most of Timberborn. These trials used one small Folktails settlement on a Mac. They cover separate fires and a fixed save point.</p>
+</details>
+<p><a href="restart.html?study=84">See the first worker’s trip across a save →</a></p>
+<script src="full-shift-data.js"></script>
+<script src="full-shift.js"></script>
+</html>
