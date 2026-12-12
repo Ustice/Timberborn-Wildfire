@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A one-tree firebreak · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:780px}
+nav button{flex:1}
+nav button:first-child,button{color:white;background:#1d3947}
+nav button[aria-pressed=true],#play{color:#0b151b;background:#efbb76}
+img,svg{width:100%;display:block;border-radius:8px}
+#tabs{gap:5px}
+#tabs button{font-size:15px;padding:12px 6px}
+figure{padding:10px}
+figcaption{font-size:14px;margin-top:5px}
+#route{max-width:530px;margin:0 auto}
+#caption{min-height:3em}
+tfoot td{background:#345642;color:white;font-weight:bold}
+@media(max-width:420px){td{padding:6px 4px}th{font-size:15px}}
+</style>
+<header><small>WILDFIRE / GROVE</small><a href="./">Status board</a></header>
+<h1>A one-tree firebreak</h1>
+<p>We marked a single tree for harvest in Timberborn. The settlement chose the lumberjack. In both runs, the worker took two logs back to the flag. Which tree we marked changed how many pines survived.</p>
+<table><thead><tr><th>Original 66 pines</th><th>No cut</th><th>Cut east</th><th>Cut north</th></tr></thead>
+<tbody><tr><th>Harvested</th><td>0</td><td>1</td><td>1</td></tr>
+<tr><th>Burned out</th><td>36</td><td>1</td><td>11</td></tr></tbody>
+<tfoot><tr><th>Alive after 8 min</th><td>30</td><td>64</td><td>54</td></tr></tfoot></table>
+<h2>Inside the game</h2>
+<p>The test panel pauses the settlement while you plan. The orange ! marks the first spark. The forecast points east. For this run we picked the northern neighbor.</p>
+<nav id="tabs" aria-label="Screens from the north run"><button aria-pressed="true">Plan</button><button aria-pressed="false">Fire</button><button aria-pressed="false">Outcome</button></nav>
+<a id="zoom" href="plan.jpg"><img width="1920" height="1080" style="height:auto" src="plan.jpg" alt="Harvest plan in Timberborn"></a>
+<p id="caption"></p>
+<p>Tap the picture to see it full size. This panel runs on disposable copies of one test settlement. The eastern cut used the same native work order through the test script.</p>
+<h2>Follow the lumberjack</h2>
+<p>The trip starts here 168 game seconds after the order. Positions come directly from the game. We marked no route and assigned no worker.</p>
+<figure id="route">
+<nav id="choice" aria-label="Harvest route"><button aria-pressed="false">Cut east</button><button aria-pressed="true">Cut north</button></nav>
+<svg viewBox="0 0 464 304" role="img" aria-label="Path from the lumberjack flag to the harvest and back"></svg>
+<figcaption>Gold marks the flag. The white ring marks the tree. The worker turns blue while carrying the logs.</figcaption>
+<label for="time">Time since order <output for="time"></output></label>
+<input type="range" id="time" value="280" min="280" max="367">
+<nav><button id="play">Play</button><button id="pickup">Pickup</button><button id="return">Return</button></nav>
+<output id="status"></output>
+</figure>
+<h2>What the comparison tells us</h2>
+<p>We waited for pickup, then replayed the same wind. The spark came six game seconds later, while the logs were still on the way back. This isolates the gap left by the tree. It doesn’t tell us whether the crew could finish before an approaching wildfire.</p>
+<p>The starting growth of all other pines stayed fixed in the fire model during preparation. The game continued growing new trees. The totals above follow the original 66.</p>
+<p><a href="ridge.html#study">Compare cuts under 15 wind windows →</a></p>
+<script src="harvest-data.js"></script>
+<script src="fire-clock.js"></script>
+<script src="harvest.js"></script>
+</html>
