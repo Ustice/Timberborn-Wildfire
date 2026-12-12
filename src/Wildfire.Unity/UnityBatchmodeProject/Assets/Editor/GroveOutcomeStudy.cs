@@ -49,7 +49,18 @@ namespace Wildfire.Playground
                         water[i]=tick==start*40 ? 1 : 0;
                 grove.Step(water,.85f,tick==40 ? 67 : -1);
             }
-            Debug.Log($"PINES {test} {seconds}");
+            int intact=0, scorched=0, exhausted=0;
+            for (int i=0; i<GroveFuel.Count; i++)
+            {
+                switch (grove.Fuel[i]?.Damage)
+                {
+                    case PineDamage.Intact: intact++; break;
+                    case PineDamage.Scorched: scorched++; break;
+                    case PineDamage.Exhausted: exhausted++; break;
+                }
+            }
+            if (intact+scorched+exhausted!=59) throw new InvalidDataException("Missing pine");
+            Debug.Log($"PINES {test} {seconds} intact={intact} scorched={scorched} exhausted={exhausted}");
         }
 
         private static void Report(GroveVolume grove, TextWriter output, int start)

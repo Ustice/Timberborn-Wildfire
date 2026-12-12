@@ -1,18 +1,14 @@
 using System;
 using System.IO;
 using Bindito.Core;
-using Timberborn.BlockSystem;
 using Timberborn.CameraSystem;
 using Timberborn.EntitySystem;
-using Timberborn.Growing;
-using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.Persistence;
 using Timberborn.WorldPersistence;
 using Timberborn.TickSystem;
 using Timberborn.TimeSystem;
-using Timberborn.TemplateSystem;
 using Timberborn.WaterSystem;
 using UnityEngine;
 using Wildfire.Core;
@@ -39,6 +35,9 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private AssetBundle bundle;
     private GroveVolume grove;
     private GroveView view;
+    private GroveSite site;
+    private bool mortality;
+    private int finalStep;
     private bool active, wet, finished;
     private int frames, cooldown, sequence;
     private float nextCapture;
@@ -93,7 +92,15 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 }
                 if (pending!=null && (pace!=6 || wet))
                     throw new InvalidDataException("A saved paced grove needs the dry paced fixture");
-                camera.RestoreState(new CameraState(new Vector3(24,5,3),-1.75f,0,58));
+                bool patch=File.Exists(Path.Combine(path,"living-patch"));
+                mortality=File.Exists(Path.Combine(path,"apply-mortality"));
+                if (mortality && !patch) throw new InvalidDataException("Mortality needs the living patch");
+                if (patch && (wet || checkpoint!=0 || pending!=null))
+                    throw new InvalidDataException("Living patch needs a fresh run without channel or checkpoint");
+                finalStep=patch ? 4800 : 2400;
+                site=new GroveSite(entities,patch);
+                var center=site.Center;
+                camera.RestoreState(new CameraState(center+new Vector3(0,-1,-1),-1.75f,0,58));
                 Start();
             }
             if (exportQueued && speed.CurrentSpeed==0)
@@ -114,12 +121,16 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 Debug.Log($"FIELD capture {sequence} {Time.unscaledTime:R} {grove.Tick}");
                 nextCapture=Time.unscaledTime+.11f;
             }
-            if (grove.Tick<2400) return;
+            if (grove.Tick<finalStep) return;
             speed.ChangeSpeed(0);
+            if (site.LivingPatch && cooldown==0) site.Report(grove.Fuel);
+            if (site.LivingPatch && cooldown==6 && !record)
+                ScreenCapture.CaptureScreenshot(Path.Combine(path,"aftermath.png"));
             if (++cooldown<12) return;
-            if (wet || pace!=1) { Finish(); return; }
+            if (site.LivingPatch || wet || pace!=1) { Finish(); return; }
             ResetTrial();
             wet=true;
+            site=new GroveSite(entities,false);
             Start();
         }
         catch (Exception error) { Debug.LogException(error); Finish(); }
@@ -132,34 +143,9 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         grove=pending==null ? new GroveVolume(atmosphere,exchange) :
             GroveVolume.Resume(atmosphere,exchange,Convert.FromBase64String(pending));
         if (pending!=null) Debug.Log($"GROVE resumed at {grove.Tick}");
-        bool native=File.Exists(Path.Combine(path,"native-pines"));
-        int count=0, dead=0, growing=0;
-        double initialFuel=0;
-        foreach (var entity in entities.Entities)
-        {
-            if (!entity.TryGetComponent(out BlockObject block) || !block.Positioned || block.IsPreview || entity.GetComponent<TemplateSpec>().TemplateName!="Pine") continue;
-            var c=block.Coordinates;
-            if (c.x<17 || c.x>30 || c.y<1 || c.y>6 || c.z!=4) continue;
-            if (pending==null && native)
-            {
-                var growable=entity.GetComponent<Growable>();
-                var living=entity.GetComponent<LivingNaturalResource>();
-                float growth=growable.IsGrown ? 1f : growable.GrowthProgress;
-                var state=TreeFuel.InitialPine(growth,living.IsDead);
-                grove.Fuel.Restore(c.x-16,c.y,state);
-                if (living.IsDead) dead++;
-                if (growth<1) growing++;
-                initialFuel+=state.Remaining;
-            }
-            else if (pending==null) grove.Fuel.Plant(c.x-16,c.y);
-            else if (grove.Fuel[c.x-16+c.y*GroveFuel.Width]==null)
-                throw new InvalidDataException("Saved pine layout changed");
-            count++;
-        }
-        if (count!=47 || grove.Fuel[67]==null) throw new InvalidDataException($"Expected 47 pines with ignition tile. Found {count}.");
-        if (native && pending==null)
-            Debug.Log($"GROVE native dead={dead} immature={growing} fuel={initialFuel:F6}");
-        view=new GroveView(bundle,grove);
+        bool native=site.LivingPatch || File.Exists(Path.Combine(path,"native-pines"));
+        int count=site.Populate(grove.Fuel,native,pending!=null);
+        view=new GroveView(bundle,grove,site.Center);
         elapsed=0;
         cooldown=0;
         active=true;
@@ -170,7 +156,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
 
     public void Tick()
     {
-        if (!active || grove.Tick>=2400) return;
+        if (!active || grove.Tick>=finalStep) return;
         try { Advance(); }
         catch (Exception error) { Debug.LogException(error); Finish(); }
     }
@@ -184,19 +170,20 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         for(int i=0;i<GroveFuel.Count;i++)
         {
             if (grove.Fuel[i]==null) continue;
-            var pos=new Vector3Int(16+i%16,i/16,4);
+            var pos=site.Position(i);
             depths[i]=water.TryGetColumnFloor(pos,out int floor)
-                ? Math.Clamp(water.WaterDepth(pos)-(4-floor),0,1) : 0;
+                ? Math.Clamp(water.WaterDepth(pos)-(pos.z-floor),0,1) : 0;
             if(i%16==7) contact+=(float)depths[i];
         }
         var watch=Stopwatch.StartNew();
         elapsed+=clock.TickIntervalInSeconds/pace;
-        while (elapsed+1e-8>=TreeFuel.StepSeconds && grove.Tick<2400)
+        while (elapsed+1e-8>=TreeFuel.StepSeconds && grove.Tick<finalStep)
         {
             grove.Step(depths,.85f,grove.Tick==40 ? 67 : -1);
             elapsed-=TreeFuel.StepSeconds;
         }
         watch.Stop();
+        if (mortality) site.ApplyMortality(grove.Fuel,grove.Tick);
         view.Capture(pace);
         if (pace==6 && !wet && checkpoint>0 && grove.Tick==checkpoint)
         {
