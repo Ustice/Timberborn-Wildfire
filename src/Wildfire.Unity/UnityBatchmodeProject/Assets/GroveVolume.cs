@@ -15,7 +15,7 @@ namespace Wildfire.Playground
         private readonly Vector2[] state = new Vector2[GroveFuel.Count];
         private readonly float[] dose = new float[GroveFuel.Count];
         private readonly AirVolume air;
-        public GroveFuel Fuel { get; } = new GroveFuel();
+        public GroveFuel Fuel { get; }
         public ComputeBuffer Gas => air.Gas;
         public int Tick => air.Tick;
         public float Transfer(int index) => dose[index];
@@ -49,6 +49,7 @@ namespace Wildfire.Playground
             air = volume;
             try
             {
+                Fuel = air.Floors==null ? new GroveFuel() : new GroveFuel(air.Elevations);
                 exchange = UnityEngine.Object.Instantiate(transfer);
                 if (air.Floors!=null) exchange.EnableKeyword("RELIEF_GROVE");
                 kernel = exchange.FindKernel("Exchange");

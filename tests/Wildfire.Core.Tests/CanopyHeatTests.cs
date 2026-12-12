@@ -9,6 +9,37 @@ public sealed class CanopyHeatTests
         Assert.Equal(.03, CanopyHeat.Uptake*2, 6);
     }
 
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, .5)]
+    [InlineData(-1, .5)]
+    [InlineData(2, 0)]
+    [InlineData(-3, 0)]
+    public void RadiationFollowsOverlappingCrownHeight(int rise, double overlap)
+    {
+        int tile=3*GroveFuel.Width+3;
+        var floors=Enumerable.Repeat((byte)3,GroveFuel.Count).ToArray();
+        floors[tile]=(byte)(3+rise);
+        var grove=new GroveFuel(floors);
+        Array.Clear(floors);
+        grove.Restore(3,3,new TreeFuelState(10,1,0,.8));
+        grove.Plant(4,3);
+        grove.Plant(4,4);
+        var water=new double[GroveFuel.Count];
+        var dose=new float[GroveFuel.Count];
+        grove.Step(water,dose);
+        Assert.Equal(CanopyHeat.Radiation(.8f*overlap,0)*(1-.75*TreeFuel.StepSeconds),grove[tile+1]!.Heat,12);
+        Assert.Equal(CanopyHeat.Radiation(0,.8f*overlap)*(1-.75*TreeFuel.StepSeconds),grove[tile+17]!.Heat,12);
+        // Vertical transport can still reach a crown entirely above its neighbor.
+        dose[tile+1]=.125f;
+        grove.Step(water,dose);
+        Assert.True(grove[tile+1]!.Heat>.1);
+    }
+
+    [Fact]
+    public void TerrainNeedsAllColumns() =>
+        Assert.Throws<ArgumentException>(()=>new GroveFuel(new byte[127]));
+
     [Fact]
     public void NeighborBurnsBeforeDiagonalAndWaterProtects()
     {

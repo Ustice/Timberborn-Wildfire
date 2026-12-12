@@ -10,6 +10,16 @@ namespace Wildfire.Core
         public const int Width = 16, Depth = 8, Count = Width * Depth;
         private readonly TreeFuel?[] trees = new TreeFuel?[Count];
         private readonly float[] previous = new float[Count];
+        private readonly byte[]? elevations;
+
+        public GroveFuel() {}
+
+        public GroveFuel(ReadOnlySpan<byte> heights)
+        {
+            if (heights.Length!=Count) throw new ArgumentException("Expected a height per tile.");
+            elevations=heights.ToArray();
+        }
+
         public TreeFuel? this[int index] => trees[index];
 
         public void Plant(int x, int z) => Add(x, z, new TreeFuel());
@@ -25,6 +35,15 @@ namespace Wildfire.Core
             trees[index] = tree;
         }
 
+        // Only the overlapping portion of the two crowns radiates directly
+        // across a face or diagonal. Each spans two tiles. Rising air is separate.
+        private float Facing(int tile, int source)
+        {
+            if (elevations==null) return previous[source];
+            int offset=Math.Abs(elevations[source]-elevations[tile]);
+            return offset==0 ? previous[source] : offset==1 ? .5f*previous[source] : 0;
+        }
+
         public void Step(ReadOnlySpan<double> water, ReadOnlySpan<float> absorbed, int ignition = -1)
         {
             if (water.Length != Count || absorbed.Length != Count)
@@ -38,8 +57,8 @@ namespace Wildfire.Core
             {
                 var tree = trees[i];
                 if (tree == null) continue;
-                float side = previous[i-1]+previous[i+1]+previous[i-Width]+previous[i+Width];
-                float diagonal = previous[i-Width-1]+previous[i-Width+1]+previous[i+Width-1]+previous[i+Width+1];
+                float side = Facing(i,i-1)+Facing(i,i+1)+Facing(i,i-Width)+Facing(i,i+Width);
+                float diagonal = Facing(i,i-Width-1)+Facing(i,i-Width+1)+Facing(i,i+Width-1)+Facing(i,i+Width+1);
                 double spark = i == ignition ? 1 : 0;
                 tree.Step(water[i], spark + absorbed[i] + CanopyHeat.Radiation(side, diagonal));
             }
