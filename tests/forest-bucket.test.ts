@@ -74,9 +74,11 @@ test("a checkpoint requires its recorded control and restored installation", () 
     put("aftermath.timber", "verified");
     expect(() => sealBucket(dir, resume, "shift")).toThrow();
     const shift = control.replace("allow=False", "allow=True") + "\nGROVE watch stay=False";
-    put("game.log", shift + "\nGROVE watch stay=True");
+    put("game.log", shift + "\nGROVE shift v2\nGROVE watch stay=True");
     expect(() => sealBucket(dir, resume, "shift")).toThrow();
     put("game.log", shift);
+    expect(() => sealBucket(dir, resume, "shift")).toThrow();
+    put("game.log", shift + "\nGROVE shift v2");
     sealBucket(dir, resume, "shift");
     expect(bucketSource(dir, resume, "shift")).toBe(join(dir, "bucket.timber"));
     expect(() => bucketSource(dir, resume, "backup")).toThrow();

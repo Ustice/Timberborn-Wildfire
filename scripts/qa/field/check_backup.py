@@ -10,7 +10,7 @@ from worker_paths import check_route, identify_worker, require, runner, samples,
 def first_response(directory, log):
     if not (directory / 'shift').exists():
         return log
-    first, _ = log.split('GROVE next incident ')
+    first, _ = log.split('GROVE next incident ', 1)
     return first
 
 

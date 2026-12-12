@@ -88,7 +88,7 @@ def motion(original, replay, returned, strict):
     return max(errors)
 
 
-def compare(control, replay, strict=False):
+def compare_trip(control, replay, strict=False):
     original, baseline, identity, duty, post, path, refund = original_trip(control)
     full, rows = samples(replay)
     log = first_response(replay, full)
@@ -126,12 +126,17 @@ def compare(control, replay, strict=False):
         for key in ('retry','second','refill','pour','wet','home'):
             require(result[key] == baseline[key], f'Backup timing diverged at {key}')
     print('Control',baseline,'Resumed',result,'return',returned,'maximum return drift',drift)
+    return dict(enabled=send, post=post, refund=returned, drift=drift,
+                control=baseline, resumed=result)
+
+
+def compare(control, replay, strict=False):
+    trial = compare_trip(control, replay, strict)
     for name, start, count in [('trees.csv', STEP, 104300), ('deposits.csv', STEP//4, 7680)]:
         data=after(replay,name,0)
         require(len(data)==count and data==after(control,name,start),f'{name} diverged')
     print('Verified saved policy, physical return, both timber deliveries and identical fire and ash samples')
-    return dict(enabled=send, post=post, refund=returned, drift=drift,
-                control=baseline, resumed=result)
+    return trial
 
 
 if __name__ == '__main__':

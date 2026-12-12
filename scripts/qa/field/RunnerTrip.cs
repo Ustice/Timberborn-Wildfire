@@ -213,6 +213,7 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
     private ExecutorStatus TurnBack(string reason)
     {
         if (reason=="flame") order.Retreated=true;
+        if (reason=="out") order.TargetOut=true;
         Debug.Log($"RUNNER recall {order.Step} reason={reason}");
         return ResumeReturn();
     }

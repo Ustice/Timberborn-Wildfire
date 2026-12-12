@@ -409,6 +409,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             // A new ignition in a different part of the grove. Only the
             // simulator sees its location and time before it catches.
             if (trial.Shift && grove.Tick==1200) spark=262;
+            if (trial.Shift && grove.Tick==1600) spark=270;
 #endif
             if (defer) grove.QueueStep(depths,flow,spark,rooted);
             else grove.Step(depths,flow,spark,rooted);

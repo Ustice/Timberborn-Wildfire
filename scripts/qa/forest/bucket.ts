@@ -13,7 +13,7 @@ function inspect(path: string, name: string, trip: Trip) {
       backup !== existsSync(join(path, "backup")) ||
       (trip !== "bucket") !== log.includes("RUNNER detached 220 loaded=True"))
     throw new Error("Checkpoint does not match the requested trip");
-  if (trip === "shift" && (!/^WATCH backup allow=True\r?$/m.test(log) ||
+  if (trip === "shift" && (!/^GROVE shift v2\r?$/m.test(log) || !/^WATCH backup allow=True\r?$/m.test(log) ||
       (log.match(/^GROVE watch stay=(True|False)\r?$/gm) ?? []).length !== 1))
     throw new Error("Missing or ambiguous shift policy");
   if (backup && (log.match(/^WATCH backup allow=(True|False)\r?$/gm) ?? []).length !== 1)

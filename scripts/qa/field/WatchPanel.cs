@@ -101,7 +101,7 @@ public sealed class WatchPanel : MonoBehaviour
     private void ShiftPlan()
     {
         Line(41,"Two flags share the first emergency.",Color.white);
-        Line(66,"Who covers the rest of the shift?",Amber);
+        Line(66,"Keep watch after the first fire?",Amber);
         GUI.color=duty.StayOnWatch ? Mint : Color.white;
         if (GUI.Button(new Rect(14,100,148,40),"Stay on watch")) duty.StayOnWatch=true;
         GUI.color=duty.StayOnWatch ? Color.white : Mint;
@@ -112,6 +112,7 @@ public sealed class WatchPanel : MonoBehaviour
         GUI.color=Mint;
         if (!GUI.Button(new Rect(14,233,304,40),"Start trial")) return;
         Started=true;
+        Debug.Log("GROVE shift v2");
         Debug.Log($"GROVE watch stay={duty.StayOnWatch}");
         Debug.Log($"WATCH backup allow={duty.AllowBackup}");
     }
@@ -161,6 +162,7 @@ public sealed class WatchPanel : MonoBehaviour
 
     private string Receipt()
     {
+        if (duty.TargetOut) return duty.Loaded ? "Target burned out   /   returning water" : "Target burned out   /   water returned";
         if (duty.Declined) return "First fire only   /   no new withdrawal";
         if (duty.Incidents>1 && !duty.Retreated)
             return duty.Donor ? $"Fire {duty.Incidents}   /   {duty.Station} flag   /   reserve {duty.Reserve.Protected}" : "New fire   /   both flags on watch";

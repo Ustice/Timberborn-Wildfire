@@ -97,6 +97,7 @@ internal sealed class RunnerDuty
     internal int Incidents { get; private set; }
     internal int PreviousSpend { get; private set; }
     internal bool Declined { get; private set; }
+    internal bool TargetOut;
     internal bool Reassigned => dismissed.Count>0;
     internal bool Allow=true;
     internal WaterReserve Reserve;
@@ -208,12 +209,13 @@ internal sealed class RunnerDuty
             Detached=Complete=false;
             Ring();
         }
-        if (Complete && !Detached && Incidents==1) timber.AfterReturn(this,worker);
+        if (Complete && worker && !Detached && Incidents==1) timber.AfterReturn(this,worker);
         if (Complete && Detached && Donor && Donor.Enabled && Donor.NumberOfAssignedWorkers==1)
             timber.AfterReturn(this,Donor.AssignedWorkers.Single().GetComponent<RunnerTrip>());
         if (Open && !burning)
         {
-            Open=Allow=false;
+            Open=false;
+            Complete=true;
             Activity="Alarm cleared before dispatch";
         }
         if (armed && !Open)
@@ -258,7 +260,7 @@ internal sealed class RunnerDuty
         worker=null;
         Donor=null;
         dismissed.Clear();
-        Detached=Complete=Retreated=false;
+        Detached=Complete=Retreated=TargetOut=false;
         Receipt="No water taken for this fire";
         return true;
     }

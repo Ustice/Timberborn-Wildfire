@@ -15,6 +15,20 @@ The launcher uses local inputs outside Git. The standard scene has one flag and 
 
 For a film, use `bun scripts/qa/forest/play.ts watch film` and allow the bucket. Keep the camera still at 3×. This records 200 frames (roughly 700 MB at 1080p) during the first two fire minutes. After the review, run `bun scripts/qa/forest/watch-film.ts TRIAL_FOLDER NEW_OUTPUT_FOLDER` with FFmpeg installed. The encoder checks the job and requires all frames.
 
+## Watch a full shift
+
+Open [Full Shift.command](Full%20Shift.command) or run `bun scripts/qa/forest/play.ts watch shift`. Choose **Stay on watch** or **First fire only**. Either policy allows one bucket per covered fire and protects 120 available water in each tank. The first flag pauses while the worker carries water. The other flag can answer after that bucket is physically returned. Both flags go back to work before the next emergency.
+
+The fixture lights three pines at 6, 180 and 240 game seconds. The alarm sees combustion in the grove. It can ring again after a quiet observation. Neighboring trees catching during a fire share the same alarm. A loaded worker checks the target on the way out and returns the water if the fire has already gone out. Individual workers and routes remain under native control.
+
+After the launcher finishes, open [Resume Shift.command](Resume%20Shift.command) or run `bun scripts/qa/forest/play.ts watch resume-shift` to continue a fresh copy of the last verified shift. The save is taken 33 game seconds into the trial during the first return. The shift records the standing order with the active worker. The checker matches the saved state, native cargo and workplace observations, fire and ash, and checks the later trips independently.
+
+Use `python3 -B scripts/qa/field/check_full_shift.py CONTROL REPLAY` for a recorded pair. The checker verifies each later trip and requires identical fire and ash samples until a measured change in water contact. It reports every differing sample afterward. Use `--strict` to reject any change in pour times. Later native work assignments can differ. In the first three-fire restart, the other flag responded to the last fire and poured 1.2 seconds earlier, so strict comparison failed.
+
+To rebuild the [shift comparison](../../../docs/research/grove/full-shift.html), run `python3 -B scripts/qa/field/shift_board.py STAY_CONTROL STAY_REPLAY FIRST_ONLY docs/research/grove/full-shift-data.js` from the repository root. Check the three frames at steps 440, 1340 and 1700 plus the end screen in each original trial before publishing.
+
+These are scheduled ignitions in one test valley. The watch can handle one active request at a time. Simultaneous fires, arbitrary checkpoints and unrestricted player saves are outside the evidence here.
+
 ## When another order claims the water first
 
 Open [Reserve Watch.command](Reserve%20Watch.command) or run `bun scripts/qa/forest/play.ts watch reserve`. Choose **Protect 120** or **Protect 20** to set the minimum available at each tank after a withdrawal. Both runs begin with a worker heading toward the larger tank. At 30 game seconds the drill reserves all but 20 available water there for six seconds. No water is consumed by that order.
