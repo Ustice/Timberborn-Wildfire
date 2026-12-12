@@ -22,6 +22,8 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     private int _currentMaxHeat;
     private int? _currentFocusCellIndex;
     private uint? _lastNotificationTick;
+    private int _lastNotificationPriority;
+    private const uint RoutineUpdateInterval = 120;
     private TimberbornBeaverFieldBehaviorCounters? _lastBeaverCounters;
 
     public TimberbornPlayerFireAlertSink(
@@ -108,7 +110,10 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
 
         TimberbornWorldConsequenceFeedbackClass primaryClass = SelectPrimaryClass(events);
         string message = FormatMessage(events);
-        bool suppressedByThrottle = ShouldSuppressByThrottle(tick);
+        // A cell losing fuel is routine progress. Only new combustion warrants an alarm.
+        int urgency = events.Max(e => e.EventClass == TimberbornWorldConsequenceFeedbackClass.ActiveFire &&
+            _currentFireStartedCount == 0 ? Priority(TimberbornWorldConsequenceFeedbackClass.AshAftermath) : Priority(e.EventClass));
+        bool suppressedByThrottle = ShouldSuppressByThrottle(tick, urgency);
         bool notificationSent = false;
         bool presentationFailed = false;
         int failureCount = Counters.PresentationFailureCount;
@@ -130,6 +135,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
                 _notificationSink.SendWarning(new TimberbornPlayerFireNotification(message, SelectFocusCell(events)));
                 notificationSent = true;
                 _lastNotificationTick = tick;
+                _lastNotificationPriority = urgency;
             }
             catch (Exception exception)
             {
@@ -185,6 +191,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         _currentFocusCellIndex = null;
         _currentEvents.Clear();
         _lastNotificationTick = null;
+        _lastNotificationPriority = 0;
         _lastBeaverCounters = null;
         Counters = TimberbornPlayerFireAlertCounters.Empty;
     }
@@ -268,11 +275,13 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
                 Detail: FormatCount(dangerEvents, "beaver danger", "beaver dangers"));
     }
 
-    private bool ShouldSuppressByThrottle(uint tick)
+    private bool ShouldSuppressByThrottle(uint tick, int urgency)
     {
-        return _lastNotificationTick is { } lastTick &&
-            tick >= lastTick &&
-            tick - lastTick < _notificationThrottleTicks;
+        if (_lastNotificationTick is not { } last || tick < last || urgency > _lastNotificationPriority)
+            return false;
+        uint interval = urgency == Priority(TimberbornWorldConsequenceFeedbackClass.AshAftermath)
+            ? Math.Max(RoutineUpdateInterval, _notificationThrottleTicks) : _notificationThrottleTicks;
+        return tick - last < interval;
     }
 
     private static TimberbornWorldConsequenceFeedbackClass SelectPrimaryClass(

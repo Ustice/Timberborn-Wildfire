@@ -3,6 +3,33 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornPlayerFireAlertTests
 {
     [Fact]
+    public void RoutineAshAndFuelStayQuietWhileEscalatingDangerBreaksThrough()
+    {
+        RecordingPlayerNotificationSink notifications = new();
+        TimberbornPlayerFireAlertSink sink = new(notifications, new RecordingFireLogSink());
+        for (uint tick = 1; tick <= 120; tick++)
+        {
+            sink.BeginAlertDispatch(tick);
+            sink.PublishConsequences(new(tick, [Event(TimberbornWorldConsequenceFeedbackClass.AshAftermath, 1, 1, 4)]));
+            sink.PublishAlert(new(4, tick, TimberbornFireAlertKind.FuelSpent, Heat: 2));
+            sink.CompleteAlertDispatch(tick);
+        }
+        Assert.Single(notifications.WarningMessages);
+        Assert.Equal(120, sink.Counters.AshAftermathEventCount);
+        Assert.Equal(119, sink.Counters.NotificationSuppressedThrottleCount);
+        sink.BeginAlertDispatch(121);
+        sink.PublishConsequences(new(121, [Event(TimberbornWorldConsequenceFeedbackClass.AshAftermath, 1, 1, 4)]));
+        sink.CompleteAlertDispatch(121);
+        sink.BeginAlertDispatch(122);
+        sink.PublishAlert(new(6, 122, TimberbornFireAlertKind.FireStarted, Heat: 10));
+        sink.CompleteAlertDispatch(122);
+        sink.BeginAlertDispatch(123);
+        sink.PublishConsequences(new(123, [Event(TimberbornWorldConsequenceFeedbackClass.StructureOnFire, 1, 1, 9)]));
+        sink.CompleteAlertDispatch(123);
+        Assert.Equal([4, 4, 6, 9], notifications.FocusCellIndices);
+    }
+
+    [Fact]
     public void PublishesOneWarningPerDispatchWithAggregatedAlertCounts()
     {
         RecordingPlayerNotificationSink notificationSink = new();
