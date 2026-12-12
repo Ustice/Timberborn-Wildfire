@@ -25,7 +25,7 @@ img{margin:16px 0}
 <header><small>WILDFIRE / GROVE</small><a href="./">Status board</a></header>
 <h1>Is the pond worth 30 water?</h1>
 <p><a href="delivery.html">New experiment · What if the crew delivers just two? →</a></p>
-<p>A tank holds 177 water. A pine will catch fire in six seconds. The valley starts dry. Do you fill the pond or protect the settlement’s reserve?</p>
+<p>The tank starts with 177 water. A full pond costs 30, leaving 147. Will your <a href="#reserve">firefighting reserve</a> allow the fill before the first spark?</p>
 <figure>
 <nav id="springs" aria-label="Upstream water"><button aria-pressed="true">No inflow</button><button aria-pressed="false">River returns</button></nav>
 <label for="time">Since the decision <output for="time"></output></label>
@@ -33,12 +33,12 @@ img{margin:16px 0}
 <nav><button id="play">Play</button><button data-t="10">Spark</button><button data-t="100">1 min</button><button data-t="200">2 min</button><button data-t="800">End</button></nav>
 <main>
 <div class="stand">
-<figcaption>Fill the pond<span>147 left at release</span></figcaption>
+<figcaption>Reserve 120<span>Fill · 147 left</span></figcaption>
 <svg viewBox="0 0 320 151" role="img" aria-label="Moist roots and spread with the pond filled"></svg>
 <p></p>
 </div>
 <div class="stand">
-<figcaption>Keep the reserve<span>177 at release</span></figcaption>
+<figcaption>Reserve 160<span>Skip · 177 left</span></figcaption>
 <svg viewBox="0 0 320 151" role="img" aria-label="Moist roots and spread with the pond empty"></svg>
 <p></p>
 </div>
@@ -55,7 +55,29 @@ img{margin:16px 0}
 <p>In the returning river trials, the pond saved one pine. With the pond full, moisture reached the first pine at 4.8 seconds. With the reserve protected, the same pine stayed on dry ground until 45.6 seconds. No standing water touched a pine in either run.</p>
 <h2>Inside Timberborn</h2>
 <a href="pond-plan.jpg"><img width="1440" height="810" src="pond-plan.jpg" alt="A paused Timberborn settlement offers a choice of protecting 160 or 120 water. The pond and the first spark are marked."></a>
-<p>The pond costs 30 units of stored water. Keeping 160 in reserve blocks the release. Keeping 120 allows it. The numbers above show the tank immediately after the decision. Workers keep moving goods during the trial.</p>
+<h2 id="reserve">Why does 160 stop the fill?</h2>
+<p>The reserve is the minimum the fire crew must leave available in this tank. The pond takes all 30 units at once or stays empty.</p>
+<figure>
+<label for="floor">Try a reserve <output id="limit" for="floor">160</output></label>
+<input type="range" id="floor" min="0" max="177" value="160">
+<p id="budget">177 − 160 = 17 available for the pond.</p>
+<strong id="payment" aria-live="polite">Skip the fill. All 177 stay in the tank.</strong>
+</figure>
+<p>At 120, the crew can spend up to 57. It uses only 30. At 160, it can spend just 17. The highest reserve that allows this fill is 147.</p>
+<p>The maps show the tank balance immediately after that decision. Other workers can still withdraw or deliver water. The <a href="delivery.html">bucket experiment</a> checks the reserve again for every delivery.</p>
+<script>
+{
+  const floor=document.querySelector('#floor')
+  function updateReserve(){
+    const n=floor.valueAsNumber
+    document.querySelector('#limit').value=n
+    document.querySelector('#budget').textContent='177 − '+n+' = '+(177-n)+' available for the pond.'
+    document.querySelector('#payment').textContent=177-n>=30?'Fill the pond. Spend 30 and leave 147.':'Skip the fill. All 177 stay in the tank.'
+  }
+  floor.addEventListener('input',updateReserve)
+  updateReserve()
+}
+</script>
 <p>These are disposable copies of one settlement. We started with empty river channels and dry soil, keeping the springs in one pair and removing them in the other. The pond has temporary walls and fills instantly from the real tank. Timberborn simulates the flow and decides which roots are dry. Wildfire uses those signals to slow fuel drying. The wind is recorded and the uptake rate is experimental. All four runs matched independent Unity replays using the recorded dry states, across 448,000 tree readings and 32,768 ash samples.</p>
 <p><a href="burn.html">Try choosing when to burn →</a>　<a href="drill.html">Plan a clearing →</a></p>
 <script src="beyond-data.js"></script>
