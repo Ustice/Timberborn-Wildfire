@@ -41,6 +41,25 @@ td.full{background:#502f24;color:#ffd49b}
 </style>
 <header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
+<div id="response">
+<h2>One reserve, one decision</h2>
+<p>The first in-game controls let you plan a flood before ignition or release it by hand. Cyan crosses mark six tiles. Each test starts with 59 living pines and one six-unit release.</p>
+<a id="fullScene" href="response-plan.jpg"><img id="trialScene" src="response-plan.jpg" width="1920" height="1080" style="display:block;width:100%;height:auto;border-radius:12px" alt="Plan view with six cyan crosses through the grove"></a>
+<nav style="margin-top:12px" aria-label="Trial screenshots"><button data-scene="plan" aria-pressed="true">Plan</button><button data-scene="release" aria-pressed="false">Release</button><button data-scene="aftermath" aria-pressed="false">Aftermath</button></nav>
+<p id="sceneNote" aria-live="polite">The game waits while you choose a site and a release rule. Tap the picture to enlarge it.</p>
+<table><thead><tr><th>Release</th><th>Outlet</th><th>Survived</th></tr></thead>
+<tbody><tr><th>Dry</th><td>—</td><td>12</td></tr>
+<tr><th>Manual · 15 s</th><td>Open at 27 s</td><td class="full">9</td></tr>
+<tr><th>Replay · 15 s</th><td>Stay closed</td><td>31</td></tr>
+<tr><th>First flame · 20.4 s</th><td>Open at 32.4 s</td><td>31</td></tr>
+<tr><th>Timed · 24 s</th><td>Open at 36 s</td><td>29</td></tr></tbody></table>
+<p>All five results come from disposable Timberborn saves. The automatic release watches the trees in the strip. The water supply and channel walls are temporary test fixtures. No settlement stock was spent.</p>
+<p>The two 15-second trials matched through the moment the outlet opened. Keeping it closed saved 22 more pines. The game also grew a new sapling. We counted only the original 59 trees.</p>
+<details><summary>Why focus on the outlet?</summary>
+<p>In Unity, moving the release by a single game tick from 19.2 to 19.8 seconds changed losses from 49 to 28 trees. We want planning to matter more than reflexes.</p>
+<p>The replay used the average depth at five trunks. It matched the manual death count but detected the first crossing 0.6 seconds later. The closed replay held depth constant after 12 seconds. Timberborn still simulates water loss. <a href="response.csv">See 16 Unity runs</a></p>
+</details>
+</div>
 <div id="living">
 <h2>A timed flood saved 17 pines</h2>
 <p><strong>Top · dry, 12 survivors</strong><br><strong>Bottom · flooded, 29 survivors</strong></p>
@@ -160,7 +179,7 @@ td.full{background:#502f24;color:#ffd49b}
 <p>Recorded in a disposable settlement. The mod draws the fire and transports smoke on the GPU. Water contact is scripted. The test leaves the actual pine and terrain untouched. <a href="field.mp4">Open video</a></p>
 </section>
 <footer><a href="tree.html">Tree and smoke</a><a href="air.html">Air laboratory</a><a href="channel.html">Water replay</a><a href="results.csv">Results</a></footer>
-<script src="mortality.js"></script><script src="survival.js"></script>
+<script src="scenes.js"></script><script src="mortality.js"></script><script src="survival.js"></script>
 <script src="grove.js?v=3"></script>
 <script>
 for(const button of document.querySelectorAll('[data-grove]')){
