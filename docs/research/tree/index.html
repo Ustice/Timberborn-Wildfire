@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · First flame</title>
+<style>
+body{margin:4vh auto;padding:0 4vw;max-width:1100px;background:#0a131a;color:#e3ebec;font:16px/1.55 system-ui}
+header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,footer{justify-content:space-between}
+small{font:600 12px monospace;letter-spacing:2px;color:#efb778}
+h1{font-size:clamp(30px,5vw,53px);letter-spacing:-.05em;line-height:1.07;margin:24px 0 10px}
+p{color:#b0c5cd;max-width:80ch}a{color:#94dacc}
+button{background:#192d38;border:1px solid transparent;color:inherit;font:inherit;border-radius:8px;padding:6px 15px;cursor:pointer}
+button:hover{border-color:#94dacc}button[aria-pressed=true]{background:#ace4d3;color:#122431}
+video{width:100%;aspect-ratio:1152/506;display:block;margin:18px 0;border-radius:14px;background:#0d1721}
+footer{border-top:1px solid #29404b;margin-top:26px;padding:18px 0}strong{color:#efb778}
+@media(max-width:600px){
+ body{margin:22px auto;font-size:15px}
+ button{padding:9px 12px}
+ nav{gap:7px}
+ video{margin:14px -4vw;width:100vw;border-radius:0}
+}
+main{display:grid;grid-template-columns:1.5fr 1fr;gap:24px;align-items:center}
+video{aspect-ratio:4/3;margin:12px 0;width:100%}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+dt{color:#a7becb;font-size:13px}
+dd{margin:0;font:500 24px system-ui;font-variant-numeric:tabular-nums}
+dl div{background:#13232d;padding:9px 15px;border-radius:8px}
+#phase{display:block;min-height:28px}
+@media(max-width:760px){main{display:block}h1{font-size:31px}nav{gap:6px}button{font-size:14px;padding:9px}dd{font-size:21px}}
+</style>
+<header><small>WILDFIRE　 /　 FIRST FLAME</small><a href="air.html">Air laboratory ↗</a></header>
+<h1>How much water saves a tree?</h1>
+<p>Pause at 9.5 seconds and switch water levels. Each tree starts with the same fuel and gets the same gust of wind.</p>
+<main>
+<section>
+<nav aria-label="Water"><button id="Overhead">Overhead only</button><button id="Shallow">Shallow</button><button id="Immersion">Immersion</button></nav>
+<video autoplay loop muted controls playsinline></video>
+<nav aria-label="Playback"><button id="lens">Close view</button><button id="speed">2× speed</button><button id="compare">Pause at 9.5 s</button><button id="reset">Restart</button></nav>
+</section>
+<section>
+<strong id="phase"></strong>
+<dl>
+<div><dt>Fuel remaining</dt><dd id="fuel"></dd></div>
+<div><dt>Burn rate</dt><dd id="rate"></dd></div>
+<div><dt>Heat</dt><dd id="heat"></dd></div>
+<div><dt>Moisture</dt><dd id="wet"></dd></div>
+<div><dt>Airborne smoke</dt><dd id="smoke"></dd></div>
+<div><dt>Deposited ash</dt><dd id="ash"></dd></div>
+</dl>
+<small>GAME UNITS　 /　 0.5 S SAMPLES</small>
+</section>
+</main>
+<p>Overhead water sits above a sealed floor and never touches the tree. Shallow water reaches the trunk at 6 s. Immersion raises it from 0.25 to 1.29 tiles at 9 s. All water drains at 12 s.</p>
+<p>Watch the pale ash trail extend downwind after the last flame goes out. In the immersion run, 6.70 of 14 fuel units survive. At 18 seconds, 2.27 units have settled, 4.94 have drifted out of view and 0.09 remain airborne.</p>
+<p>Unity experiment using recorded Timberborn water samples. The blue patch marks contact. The water and tree art are illustrative. Next up is comparing the flame with the native campfire.</p>
+<footer><a href="channel.html">Water replay</a><a href="tree/tree.csv">Measurements</a><a href="https://github.com/Ustice/Timberborn-Wildfire/issues/90">Follow the work ↗</a></footer>
+<script src="tree/readings.js"></script>
+<script>
+const el=id=>document.getElementById(id), video=document.querySelector('video')
+let scene='Immersion', close=false, speed=1
+function update(){
+ const t=video.currentTime
+ const row=readings[scene][Math.max(0,Math.floor((t+.05)*2))]
+ const [fuel,heat,moisture,rate,smoke,ash]=row
+ const phase=t<1?'Before ignition':t<4?'Ignition':t<6?'Wind picks up':scene==='Overhead'?'Dry trunk':t<9?'Shallow water':t>=12?'Water drained':scene==='Shallow'?'Shallow water':'Immersed'
+ el('phase').textContent=t.toFixed(1)+' s　 /　'+phase
+ for(const [id,value] of Object.entries({fuel,heat,rate,smoke,ash}))el(id).textContent=value.toFixed(2)
+ el('wet').textContent=Math.round(moisture*100)+'%'
+}
+function load(){
+ const time=video.currentTime, paused=video.currentSrc && video.paused
+ video.autoplay=!paused
+ video.onloadedmetadata=()=>{video.currentTime=time;video.playbackRate=speed;update()}
+ const file='tree/'+scene+(close?'-close':'-wide')
+ video.poster=file+'.jpg'
+ video.src=file+'.mp4'
+ for(const name of Object.keys(readings))el(name).setAttribute('aria-pressed',name===scene)
+ el('lens').textContent=close?'Wide view':'Close view'
+}
+for(const name of Object.keys(readings))el(name).onclick=()=>{scene=name;load()}
+el('lens').onclick=()=>{close=!close;load()}
+el('speed').onclick=()=>{speed=speed===1?2:1;video.playbackRate=speed;el('speed').textContent=speed===1?'2× speed':'1× speed'}
+el('compare').onclick=()=>{video.pause();video.currentTime=9.5}
+el('reset').onclick=()=>{video.currentTime=0;video.play()}
+video.ontimeupdate=update
+video.onseeked=update
+load()
+</script>

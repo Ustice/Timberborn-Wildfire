@@ -12,10 +12,16 @@ namespace Wildfire.Playground
         public static void Capture()
         {
             Run();
-            using var trial = new TreeTrial(WaterTrial.Immersion);
+            foreach (var water in new[] {WaterTrial.Overhead, WaterTrial.Shallow, WaterTrial.Immersion})
+                Capture(water);
+        }
+
+        private static void Capture(WaterTrial water)
+        {
+            using var trial = new TreeTrial(water);
             var path = Environment.GetEnvironmentVariable("AIR_OUTPUT");
-            using var wide = File.Create(Path.Combine(path,"wide.rgba"));
-            using var close = File.Create(Path.Combine(path,"close.rgba"));
+            using var wide = File.Create(Path.Combine(path,$"{water}-wide.rgba"));
+            using var close = File.Create(Path.Combine(path,$"{water}-close.rgba"));
             var old = RenderTexture.active;
             var image = new Texture2D(PlumeView.Width,PlumeView.Height,TextureFormat.RGBA32,false,true);
             try
@@ -74,6 +80,11 @@ namespace Wildfire.Playground
                 double escaped = ledger.Sum(q=>(double)q.y)*dv;
                 double residue = ash.Sum(a=>(double)a);
                 double x = ash.Select((a,i)=>a*(i%v.Width+.5)*v.H).Sum()/Math.Max(residue,1e-12);
+                if (water == WaterTrial.Overhead && (trial.Contact != 0 || f.Moisture != 0))
+                    throw new InvalidDataException("Overhead water reached the tree");
+                if (water == WaterTrial.Immersion && ((v.Tick == 360 && f.Rate <= 0) ||
+                    (v.Tick >= 380 && (f.Rate != 0 || f.Remaining <= 0))))
+                    throw new InvalidDataException("Unexpected immersion response");
                 double error = f.Remaining+air+escaped+residue-TreeFuel.Capacity;
                 if (!(Math.Abs(error)<.0001) || ash.Any(a=>a<0) || gas.Any(a=>a.x<0))
                     throw new InvalidDataException($"Balance {water} {v.Tick} {error}");

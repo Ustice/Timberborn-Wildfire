@@ -6,7 +6,7 @@ namespace Wildfire.Core
     // at the fuel's base inside its own connected vertical interval.
     public sealed class TreeFuel
     {
-        public const float StepSeconds = .025f;
+        public const double StepSeconds = .025;
         public const double Capacity = 14;
         public double Remaining { get; private set; } = Capacity;
         public double Heat { get; private set; }
@@ -19,7 +19,8 @@ namespace Wildfire.Core
                 localDepth < 0 || externalHeat < 0)
                 throw new ArgumentOutOfRangeException();
             double contact = Math.Min(1, localDepth);
-            Moisture += StepSeconds * (contact * (1 - Moisture) - .12 * Heat * Moisture);
+            double drying = .018 + .12 * Heat;
+            Moisture = Math.Clamp(Moisture + StepSeconds * (contact * (1 - Moisture) - drying * Moisture), 0, 1);
             Heat += externalHeat;
             double intensity = Math.Clamp((Heat - .45) * 3, 0, 1) * (1 - Moisture);
             Rate = Math.Min(Remaining / StepSeconds, intensity);

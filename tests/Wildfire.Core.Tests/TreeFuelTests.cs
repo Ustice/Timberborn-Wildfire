@@ -14,8 +14,10 @@ public class TreeFuelTests
         for (int i=0;i<120;i++) tree.Step(1.29);
         Assert.Equal(0d,tree.Rate);
         double saved = tree.Remaining;
+        double wet = tree.Moisture;
         for (int i=0;i<400;i++) tree.Step(0);
         Assert.Equal(saved,tree.Remaining);
+        Assert.True(tree.Moisture < wet);
         Assert.True(saved > 0);
     }
 
