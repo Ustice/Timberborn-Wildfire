@@ -50,8 +50,12 @@ dd{font-weight:650;font-size:clamp(19px,4vw,26px);margin:0;color:#a4e2d6}
 <figure><a href="bell-return.webp"><img src="bell-return.webp" alt="The bell panel shows a worker returning from duty." width="1920" height="1080"></a>
 <p><strong>Returning.</strong> The fire is out. The panel now tracks the trip back to the flag before switching to watch duty.</p></figure>
 </div>
+<h2 id="reload">Does a restart lose the bucket?</h2>
+<p>We saved after the flag closed, while the volunteer was carrying water back. One run continued. Another started from the same save in a fresh game process. The worker took a break after loading, kept the bucket and found a new route. In both runs the medium tank gained one water and the small tank stayed at 18.</p>
+<p>We also checked the fire 20 simulation steps after the save. With ordinary weather, the wind changed differently in each run. Four fire cells and ten smoke and transport cells differed.</p>
+<p>We repeated the comparison with just the next wind change delayed. <strong>All 115,000 fire cells and all 115,000 transport cells matched.</strong> That covers this one incident under steady wind. The settlement clock and the worker’s route can still differ.</p>
 <h2>How we checked</h2>
-<p>We ran the same copied settlement twice in Timberborn 1.1.2.9 on Mac. A test save supplied the initial fire, a keeper and a workplace that had agreed to volunteer. Wildfire chose the worker, shoreline and pouring spot. A separate observer selected the bell for these screenshots and paused the flag in the second run.</p>
+<p>For the screenshots we ran the same copied settlement twice in Timberborn 1.1.2.9 on Mac. A test save supplied the initial fire, a keeper and a workplace that had agreed to volunteer. Wildfire chose the worker, shoreline and pouring spot. A separate observer selected the bell for these screenshots and paused the flag in the second run.</p>
 <p>This uses the main mod’s fire simulation and native river intake. The experimental <a href="full-shift.html">Forest Watch</a> trials use stored water and a different fire model. Combining them is still ahead.</p>
 <script>
 const $ = id => document.getElementById(id)
