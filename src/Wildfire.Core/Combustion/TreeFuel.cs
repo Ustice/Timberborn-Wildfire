@@ -39,6 +39,7 @@ namespace Wildfire.Core
     {
         public const double StepSeconds = .025;
         public const double Capacity = 14;
+        public const double IgnitionHeat = .45;
         public double Initial { get; }
         public double Remaining { get; private set; }
         public double Heat { get; private set; }
@@ -80,7 +81,7 @@ namespace Wildfire.Core
             double drying = .018 + .12 * Heat;
             Moisture = Math.Clamp(Moisture + StepSeconds * (contact * (1 - Moisture) - drying * Moisture), 0, 1);
             Heat += externalHeat;
-            double intensity = Math.Clamp((Heat - .45) * 3, 0, 1) * (1 - Moisture);
+            double intensity = Math.Clamp((Heat - IgnitionHeat) * 3, 0, 1) * (1 - Moisture);
             // Exhaustion is a discrete event. Reconstructing the last debit
             // from its rate can leave a tiny positive or negative balance.
             double availableRate = Remaining / StepSeconds;
