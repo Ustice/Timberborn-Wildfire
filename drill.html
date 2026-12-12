@@ -42,6 +42,7 @@ svg text{fill:#fff;font:16px system-ui}
 <div aria-live="polite"><div id="result"></div><p id="detail"></p></div>
 </section>
 <p id="compare">Try both forecasts. Each choice shows an eight-minute Unity replay. The air and trees reset between runs. The weather comes from two overlapping parts of the same Timberborn recording, 30 game seconds apart.</p>
+<p><a href="burn.html">Try a controlled burn where the forest keeps drying while you wait →</a></p>
 <h2>In the game</h2>
 <p>We made the same choice available in a local Mac playtest. Timberborn chooses a worker and a path. The fire clock waits for pickup, so preparation time can vary.</p>
 <a href="drill-north.jpg"><img src="drill-north.jpg" width="1440" height="810" alt="In Timberborn the lumberjack has brought back two logs. Two trees are burning at 90 seconds."></a>
@@ -50,6 +51,8 @@ svg text{fill:#fff;font:16px system-ui}
 <h2 id="resume">Could we leave and come back?</h2>
 <p>We saved the uncut forest with 20 pines burning and another 20 already lost to the fire. We closed Timberborn, reopened it and continued. Every one of the 48 deaths happened at the same step as in the uninterrupted run.</p>
 <p>All 112,000 tree observations and 8,192 ash readings matched exactly. This used a controlled save point. We still need to test ordinary autosaves.</p>
+<p>We also removed extra copies of the saved fire. In the Unity editor, median capture time for this forest fell from 7.96 to 4.54 milliseconds. The serialized fire was identical in Timberborn. This measures one part of saving, excluding the rest of the settlement.</p>
+<p>In one replay, a new sapling took the place of a burned tree. We reloaded the aftermath to check its fuel. It had only the tiny amount of wood it had grown, and none of the dead tree’s damage.</p>
 <p><a href="clock.html">What if the fire won’t wait? →</a>　<a href="beyond.html">Watch the forest burn →</a></p>
 <script src="beyond-data.js"></script>
 <script src="drill.js"></script>
