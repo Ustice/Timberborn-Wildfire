@@ -4,7 +4,38 @@ The first experiment should put a burning object under an elevated water channel
 
 ## Evidence from the Mac build
 
-Static inspection of Steam build 26732583, using the installed managed assemblies and blueprints. These findings describe code paths. We have yet to measure tick timing, rendering, or suppression in play.
+On 2026-12-11 we recorded [65 ticks](channel.trace) in Timberborn 1.1.2.9 (Steam build 26732583, Unity 6000.5.11f1). We used an isolated probe in a disposable copy of a 100 × 50 Folktails settlement, with the old Wildfire runtime removed. The experiment tests water observation. It does not simulate fire or measure fire suppression.
+
+**Read depth near active objects even when `AnyColumnChanged` is false.** It fired on ticks 3, 18, 42 and 58, when the chamber split or merged. It stayed false when water was added and drained in place.
+
+| Tick | Water state at the test site | Lower cell submerged | Column change |
+| --- | --- | ---: | --- |
+| 10 | 0.25 clean water above the divider | 0% | No |
+| 18 | Divider removed, depth 0.2472 | 24.7% | Yes |
+| 26 | Depth 1.2945 after refill | 100% | No |
+| 34 | Drained | 0% | No |
+| 50 | 0.75 badwater above the divider | 0% | No |
+| 58 | Divider removed, depth 0.7472 | 74.7% | Yes |
+
+At each probe tick the prior parallel tick was finished and a new parallel tick was not starting. Queries at the floor of every nonempty column interval agreed with the full array on depth and contamination in 329,841 comparisons. This is a candidate sampling point for this build. Use `MapIndexService.Indices2D` to skip padded borders.
+
+**Column depth is not local immersion.** At tick 58 both positions reported the same column depth. Only the lower cell reported contact and contamination. The [existing initial projection](../../src/Wildfire.Timberborn/Mapping/TimberbornInitialEnvironmentProjection.cs) already computes fractional overlap but assigns maximum initial wetness to every positive overlap. Preserve the fraction for dynamic exchange.
+
+We replayed the captured wind through the installed `WindParticleController` and `ParticlesRunner` into a Unity particle system. The force multipliers matched on all 65 ticks. The trace contains only one wind vector. This verifies the mapping for that vector, not visible particle motion.
+
+### Repeat the measurement
+
+The [research probe](../../scripts/qa/channel/ChannelProbe.cs) builds with `dotnet build scripts/qa/channel`. It is independent of the shipped mod. Use only in a development mod with a disposable save named `QA-Wildfire85-Disposable`. Load the copy and unpause. The site needs a dry, clear five-cell cross centered on (15, 20) with floor 4 and room for five vertical cells. It creates invisible water obstacles and injects water. Discard the world afterward. The recorded run used the same stimuli with a temporary auto-loader and auto-pause, omitted from the reusable version.
+
+Extract lines beginning with `W85 ` from Player.log for a single run. Each row records the relative tick, finished and starting flags, column change, comparison and mismatch counts, two six-field samples (floor, ceiling, depth, contamination, underwater, floor found) at z=4 and z=6, then wind X, Y and strength.
+
+Open [the Unity project](../../src/Wildfire.Unity/UnityBatchmodeProject) and choose **Wildfire → Channel replay → Open trace**. Select [channel.trace](channel.trace). The default example is synthetic. Playback runs at five samples per second for inspection. Use Step or the slider for individual ticks. This is a vertical section, not a settlement reconstruction.
+
+For headless checks set `WILDFIRE_CHANNEL_TRACE` to the absolute trace path and run the editor with `-batchmode -nographics -quit -projectPath <project> -executeMethod Wildfire.Playground.ChannelChecks.Verify`. Run `scripts/qa/channel/check-wind.sh` for the separate native particle comparison. Both passed in editor 6000.3.6f1.
+
+### Compatibility boundary
+
+The existing water-credit integration checks 12 assembly hashes. All 12 differ on this installation. The isolated probe uses public water services and does not validate harvesting, resource credits or saving with the old runtime. Recheck those behaviors before accepting a new game build.
 
 ### Water contact
 
