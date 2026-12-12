@@ -1,5 +1,6 @@
 #if RUNNER_DRILL
 using Timberborn.BehaviorSystem;
+using Timberborn.Buildings;
 using Timberborn.InventorySystem;
 using Timberborn.Persistence;
 using Timberborn.WalkingSystem;
@@ -9,7 +10,7 @@ using UnityEngine;
 
 namespace Wildfire.Research;
 
-// A single supported state for the save experiment. Timberborn serializes
+// Two supported legs for the save experiment. Timberborn serializes
 // the actor, hands, reservation and installed walk. Never take a second unit.
 public sealed partial class RunnerTrip
 {
@@ -19,6 +20,8 @@ public sealed partial class RunnerTrip
     private static readonly PropertyKey<int> Stand = new("Stand");
     private static readonly PropertyKey<int> PickedUp = new("Pickup");
     private static readonly PropertyKey<int> SavedStep = new("Step");
+    private static readonly PropertyKey<bool> Returning = new("Returning");
+    private bool returning;
     private Workplace savedFlag;
     private Inventory savedTank;
     private int savedStand;
@@ -27,10 +30,11 @@ public sealed partial class RunnerTrip
     public void Save(IEntitySaver saver)
     {
         if (order==null || order.Complete) return;
-        if (order.Step!=GroveTrial.BucketStep || leg!=Leg.Deliver || !order.Loaded)
-            throw new InvalidDataException("Only a loaded outbound checkpoint is supported");
+        if (order.Step!=GroveTrial.BucketStep || leg!=(order.Detached ? Leg.Refill : Leg.Deliver) || !order.Loaded)
+            throw new InvalidDataException("Expected a loaded delivery or interrupted return");
         RequireBucket();
         var saved = saver.GetComponent(Key);
+        if (order.Detached) saved.Set(Returning,true);
         saved.Set(SavedStep,order.Step);
         saved.Set(PickedUp,pickup);
         saved.Set(Stand,order.Plan.Tile);
@@ -45,18 +49,23 @@ public sealed partial class RunnerTrip
         var saved = loader.GetComponent(Key);
         if (saved.Get(SavedStep)!=GroveTrial.BucketStep)
             throw new InvalidDataException("Unexpected bucket checkpoint");
+        returning=saved.Has(Returning) && saved.Get(Returning);
         pickup = saved.Get(PickedUp);
         savedStand = saved.Get(Stand);
         savedTank = saved.Get(Source,references.Of<Inventory>());
         savedFlag = saved.Get(Donor,references.Of<Workplace>());
         GetComponent<WalkToPositionExecutor>().Load(loader);
         Restoring=true;
+        Debug.Log($"RUNNER loaded pickup={pickup} returning={returning}");
     }
 
-    internal void Resume(RunnerDuty offer, GroveSite site)
+    internal void Resume(RunnerDuty offer, GroveSite site,bool interrupted)
     {
+        var workplace=GetComponent<Worker>().Workplace;
+        bool expectedJob=returning ? !workplace : workplace==savedFlag;
         if (!Restoring || !GetComponent<BehaviorManager>().IsRunningExecutor<RunnerTrip>() ||
-            savedFlag!=offer.Donor || savedFlag!=GetComponent<Worker>().Workplace ||
+            !savedFlag || savedFlag!=offer.Donor || returning!=interrupted || !expectedJob ||
+            savedFlag.GetComponent<PausableBuilding>().Paused!=returning ||
             !offer.Routes.IsSource(savedTank) || pickup<=44 || pickup>=GroveTrial.BucketStep ||
             (uint)savedStand>=(uint)site.Extent.Count)
             throw new InvalidDataException("Loaded trip does not match the flag or tank");
@@ -64,14 +73,16 @@ public sealed partial class RunnerTrip
         if (cell.z!=offer.Tree.z || Math.Abs(cell.x-offer.Tree.x)+Math.Abs(cell.y-offer.Tree.y)!=1)
             throw new InvalidDataException("Loaded pouring position is not adjacent");
         BindTrip(offer);
-        leg=Leg.Deliver;
-        destination=new Vector3(cell.x+.5f,cell.z,cell.y+.5f);
+        leg=returning ? Leg.Refill : Leg.Deliver;
+        order.Detached=returning;
+        var stand=new Vector3(cell.x+.5f,cell.z,cell.y+.5f);
         var tap=RunnerRoutes.Accesses(savedTank.GetComponent<global::Timberborn.EntitySystem.EntityComponent>()).Single();
-        order.Plan=new RunnerPlan(savedTank,tap,destination,savedStand,default);
+        destination=returning ? tap : stand;
+        order.Plan=new RunnerPlan(savedTank,tap,stand,savedStand,default);
         RequireBucket();
         order.Loaded=true;
         order.Paid=1;
-        order.Activity="Carrying water to the fire";
+        order.Activity=returning ? "Returning unused water" : "Carrying water to the fire";
         order.Receipt="One bucket taken before the save";
         order.Step=GroveTrial.BucketStep;
         order.Routes.ReadFire();

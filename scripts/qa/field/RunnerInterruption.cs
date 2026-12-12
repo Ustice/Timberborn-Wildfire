@@ -17,18 +17,20 @@ internal sealed class RunnerInterruption
     private RunnerTrip worker;
     private Inventory tank;
 
+    internal void Bind(RunnerDuty order,RunnerTrip current)
+    {
+        donor=order.Donor;
+        building=donor.GetComponent<PausableBuilding>();
+        tank=order.Plan.Source;
+        worker=current;
+        tank.InventoryStockChanged+=OnStock;
+    }
+
     internal void Observe(RunnerDuty order,RunnerTrip current)
     {
         int step=order.Step;
-        if (step<220 || step>800) return;
-        if (!order.Allow) return;
-        if (step==220)
-        {
-            donor=order.Donor;
-            building=donor.GetComponent<PausableBuilding>();
-            tank=order.Plan.Source;
-            worker=current;
-        }
+        if (step<220 || step>800 || !order.Allow) return;
+        if (step==220) Bind(order,current);
         var carrier=worker.GetComponent<GoodCarrier>();
         var reservations=worker.GetComponent<GoodReserver>();
         var manager=worker.GetComponent<BehaviorManager>();
@@ -43,7 +45,6 @@ internal sealed class RunnerInterruption
         {
             if (!order.Loaded || building.Paused || !manager.IsRunningExecutor<RunnerTrip>())
                 throw new InvalidDataException("Expected a live loaded walk");
-            tank.InventoryStockChanged+=OnStock;
             Record("before");
             building.Pause();
             Record("pause");

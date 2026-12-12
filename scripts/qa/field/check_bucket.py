@@ -19,15 +19,21 @@ def entities(path):
     return {row['Id']: row['Components'] for row in world['Entities']}
 
 
-def checkpoint(control, trip):
+def checkpoint(control, trip, returning=False):
     actors = entities(control / 'bucket.timber')
     [identity] = [key for key, c in actors.items() if KEY in c]
     worker = actors[identity]
     duty = worker[KEY]
     require(duty['Step'] == STEP and duty['Pickup'] == trip['pickup'], 'Wrong saved runner phase')
     require(worker['BehaviorManager']['RunningExecutorId'] == 'RunnerTrip' and
-            worker['BehaviorManager']['RunningBehavior'] == duty['Flag'] + ':RunnerOffer' and
-            duty['Flag'] == worker['Worker']['Workplace'], 'Worker does not own the job')
+            worker['BehaviorManager']['RunningBehavior'] == duty['Flag'] + ':RunnerOffer',
+            'Worker does not own the executor')
+    require(duty.get('Returning',False) == returning,'Wrong saved trip leg')
+    if returning:
+        require(not worker.get('Worker',{}).get('Workplace') and
+                actors[duty['Flag']]['PausableBuilding']['Paused'], 'Expected a dismissed carrier')
+    else:
+        require(duty['Flag']==worker['Worker']['Workplace'],'Wrong employer')
     require(worker['GoodCarrier']['CarriedGood'] == {'GoodAmount': UNIT, 'Type': 'Available'},
             'Missing water in native hands')
     held = worker['GoodReserver']['CapacityReservation']
@@ -36,8 +42,9 @@ def checkpoint(control, trip):
     tank, slot = duty['Source'].split(':')
     require(slot == 'Stockpile' and 'Inventory:Stockpile' in actors[tank], 'Missing source tank')
     tile = duty['Stand']
-    require(tile in (78, 109, 111, 142) and worker['Walker']['CurrentDestination']['Position'] ==
-            {'X': 26.5+tile%32, 'Y': 3, 'Z': .5+tile//32}, 'Wrong walking destination')
+    destination = {'X': 25.5,'Y': 4,'Z': 17.5} if returning else {'X':26.5+tile%32,'Y':3,'Z':.5+tile//32}
+    require(tile in (78,109,111,142) and worker['Walker']['CurrentDestination']['Position']==destination,
+            'Wrong walking destination')
     p = worker['Character']['Position']
     # Position samples are taken before native movement finishes the tick.
     # Saving finishes it, so this is the next observation in the control.

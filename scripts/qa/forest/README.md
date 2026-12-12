@@ -27,7 +27,7 @@ Open [Backup Watch.command](Backup%20Watch.command) or run `bun scripts/qa/fores
 
 In both policies the carrier walks the unused water back to the tank. The tank holds a return slot until the actual deposit. If backup is allowed and the pine is still burning, the other flag can then offer the job. Its worker must choose a viable route and recheck the 120-unit reserve before taking water. Other deliveries still change tank stock. A trip that has already poured cannot reopen the alarm.
 
-Run `bun scripts/qa/forest/play.ts interrupt` for the single-flag cancellation or `bun scripts/qa/forest/play.ts backup` for automatic replacement. The local checks reconcile the worker’s hands, employment, reservation, tank stock event and the later timber deposits. The job can go to a newly hired worker. These tests cover a paused flag while carrying water. They leave loss of the tank and saving mid-return for separate trials.
+Run `bun scripts/qa/forest/play.ts interrupt` for the single-flag cancellation or `bun scripts/qa/forest/play.ts backup` for automatic replacement. The local checks reconcile the worker’s hands, employment, reservation, tank stock event and the later timber deposits. The job can go to a newly hired worker. These tests cover a paused flag while carrying water. Loss of the tank still needs a separate trial.
 
 ## Pre-fire logging
 
@@ -132,3 +132,9 @@ Run `bun scripts/qa/forest/play.ts save-bucket` for a delivery that saves at ste
 Run `bun scripts/qa/forest/play.ts resume-bucket QA-Wildfire-…` using the completed control folder name. The launcher checks the local seal, copies the checkpoint and verifies the remainder in a fresh process. No worker is dispatched on reload. Only a loaded outbound walk at this checkpoint is supported. The game owns movement and the return reservation, while the mod restores the order and active fire.
 
 The comparison checks the initial worker position, bucket history, timing of the pour and return, timber delivery, tree readings, weather and ash deposits. It reports motion drift separately. Run `python3 -B scripts/qa/field/check_bucket.py CONTROL REPLAY --strict-motion` to require the two walks to match within 0.01 tiles at every recorded tick.
+
+### Reload after losing a job
+
+Run `bun scripts/qa/forest/play.ts save-return` to pause one workplace and capture the walk back to storage. Use `bun scripts/qa/forest/play.ts resume-return QA-Wildfire-…` with that completed trial. The automatic launcher uses a separate seal so **Resume Forest Watch** still selects an outbound trip.
+
+The checkpoint is taken on the first tick of the return. The worker must have lost the job, kept one water and retained the capacity reservation. The saved walk goes to the source tank. A closed flag may have no usable entrance. On reload the original worker completes the return before the trial reopens the flag. Native hiring and timber delivery are verified separately. `python3 -B scripts/qa/field/check_return.py CONTROL REPLAY` reports timing differences as well as checking the carrier, actual transfer, next timber job, fire and ash.

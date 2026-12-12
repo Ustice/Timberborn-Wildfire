@@ -129,7 +129,10 @@ internal sealed class RunnerDuty
         {
             if (offer.GetComponent<DistrictBuilding>().District!=district.District)
                 throw new InvalidDataException("Expected one district");
-            offer.Access=RunnerRoutes.Accesses(offer.GetComponent<EntityComponent>()).Single();
+            // A paused flag has no usable entrance. A returning carrier
+            // needs the reserved tank, never a path into the closed flag.
+            if (!trial.ResumeBucket || !trial.Interrupt)
+                offer.Access=RunnerRoutes.Accesses(offer.GetComponent<EntityComponent>()).Single();
             offer.Duty=post;
         }
         if (trial.Interrupt) post.interruption=new RunnerInterruption();
@@ -145,11 +148,14 @@ internal sealed class RunnerDuty
         post.Water=water;
         if (trial.ResumeBucket)
         {
-            post.worker=registry.Entities.Where(e=>e.TryGetComponent(out RunnerTrip trip) && trip.Restoring)
-                .Single().GetComponent<RunnerTrip>();
+            var loaded=registry.Entities.Where(e=>e.TryGetComponent(out RunnerTrip trip) && trip.Restoring)
+                .Select(e=>e.GetComponent<RunnerTrip>()).ToArray();
+            if (loaded.Length!=1) throw new InvalidDataException($"Expected one saved runner, got {loaded.Length}");
+            post.worker=loaded[0];
             post.Donor=offers.Single().Post;
             post.Home=offers.Single().Access;
-            post.worker.Resume(post,site);
+            post.worker.Resume(post,site,trial.Interrupt);
+            post.interruption?.Bind(post,post.worker);
         }
         Debug.Log($"RUNNER ready target={post.Tree} flags={offers.Length}");
         return post;

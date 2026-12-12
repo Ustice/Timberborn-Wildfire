@@ -1,4 +1,4 @@
-const challenges = ["recall", "front", "detour", "pair", "interrupt", "backup", "busy", "save-bucket"] as const;
+const challenges = ["recall", "front", "detour", "pair", "interrupt", "backup", "busy", "save-bucket", "save-return"] as const;
 type Challenge = typeof challenges[number];
 
 export function isChallenge(value: string): value is Challenge {
@@ -32,13 +32,16 @@ export function markers(drill: Drill, followCrew: boolean) {
   switch (drill.mode) {
     case "runner": {
       if (drill.film && !drill.watch) throw new Error("Recording needs the watch panel");
-      if (drill.resume !== undefined && (drill.challenge || drill.film || !/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.resume)))
+      if (drill.resume !== undefined && ((drill.challenge && drill.challenge !== "save-return") || drill.film || !/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.resume)))
         throw new Error("Expected an isolated bucket continuation");
       if (drill.challenge && drill.watch && ((drill.challenge !== "busy" && drill.challenge !== "backup") || drill.film))
         throw new Error("Expected an interactive two-flag job");
       const files = ["runner", "root-water", "trace-traffic"];
       if (drill.resume) files.push("resume-bucket");
-      if (drill.challenge) files.push(drill.challenge);
+      if (drill.challenge === "save-return") {
+        if (!drill.resume) files.push("save-bucket");
+        files.push("interrupt");
+      } else if (drill.challenge) files.push(drill.challenge);
       if (drill.watch) files.push("watch");
       if (drill.film) files.push("watch-film");
       return files;

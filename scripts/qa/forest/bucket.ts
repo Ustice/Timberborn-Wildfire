@@ -3,8 +3,11 @@ import { join } from "node:path";
 import { checksum } from "./session";
 import { checkWind } from "./crew";
 
-function inspect(path: string, name: string) {
+function inspect(path: string, name: string, returning: boolean) {
   const log = readFileSync(join(path, "game.log"), "utf8");
+  if (returning !== existsSync(join(path, "interrupt")) ||
+      returning !== log.includes("RUNNER detached 220 loaded=True"))
+    throw new Error("Checkpoint does not match the requested trip");
   checkWind(log, readFileSync(join(path, "wind.csv"), "utf8"), 240);
   if (!existsSync(join(path, "completed-lock/lock.json")) || !existsSync(join(path, "save-bucket")) ||
       /Exception:|Shader error/.test(log) || !log.includes("STAND done") ||
@@ -15,12 +18,12 @@ function inspect(path: string, name: string) {
     .map(file => checksum(join(path, file))).join("\n");
 }
 
-export function sealBucket(path: string, name: string) {
-  writeFileSync(join(path, "bucket.sha256"), inspect(path, name), { flag: "wx" });
+export function sealBucket(path: string, name: string, returning = false) {
+  writeFileSync(join(path, returning ? "return.sha256" : "bucket.sha256"), inspect(path, name, returning), { flag: "wx" });
 }
 
-export function bucketSource(path: string, name: string) {
-  if (readFileSync(join(path, "bucket.sha256"), "utf8") !== inspect(path, name))
+export function bucketSource(path: string, name: string, returning = false) {
+  if (readFileSync(join(path, returning ? "return.sha256" : "bucket.sha256"), "utf8") !== inspect(path, name, returning))
     throw new Error("Bucket checkpoint or control changed");
   return join(path, "bucket.timber");
 }

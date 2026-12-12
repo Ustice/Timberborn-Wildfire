@@ -43,6 +43,7 @@ test("a checkpoint requires its recorded control and restored installation", () 
       expect(() => sealBucket(dir, resume)).toThrow();
     }
     put("game.log", log);
+    expect(() => sealBucket(dir, resume, true)).toThrow();
     sealBucket(dir, resume);
     expect(bucketSource(dir, resume)).toBe(join(dir, "bucket.timber"));
     for (const name of files) {
@@ -50,6 +51,13 @@ test("a checkpoint requires its recorded control and restored installation", () 
       expect(() => bucketSource(dir, resume)).toThrow();
       put(name, "recorded");
     }
+    put("interrupt");
+    expect(() => bucketSource(dir, resume)).toThrow();
+    expect(() => sealBucket(dir, resume, true)).toThrow();
+    put("game.log", log + "\nRUNNER detached 220 loaded=True");
+    sealBucket(dir, resume, true);
+    expect(bucketSource(dir, resume, true)).toBe(join(dir, "bucket.timber"));
+    expect(() => bucketSource(dir, resume)).toThrow();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -62,9 +70,19 @@ test("resume only selects sealed test copies", () => {
     writeFileSync(join(root, "unrelated", "bucket.sha256"), "unrelated");
     mkdirSync(join(root, resume));
     expect(() => latestBucket(root)).toThrow();
+    writeFileSync(join(root, resume, "return.sha256"), "return only");
+    expect(() => latestBucket(root)).toThrow();
     writeFileSync(join(root, resume, "bucket.sha256"), "sealed");
     expect(latestBucket(root)).toBe(resume);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a return after dismissal restores the interruption without another outbound order", () => {
+  const trial = { ...base, challenge: "save-return" } as const;
+  expect(markers(trial, false)).toEqual(["runner","root-water","trace-traffic","save-bucket","interrupt"]);
+  expect(markers({ ...trial, resume }, false)).toEqual(["runner","root-water","trace-traffic","resume-bucket","interrupt"]);
+  expect(() => markers({ ...trial, resume, watch: true }, false)).toThrow();
+  expect(() => markers({ ...trial, resume: "../" + resume }, false)).toThrow();
 });

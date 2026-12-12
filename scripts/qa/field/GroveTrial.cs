@@ -358,7 +358,7 @@ internal sealed class GroveTrial
         Recall=Has("recall");
         Detour=Has("detour");
         Front=Has("front") || Detour;
-        if (Interrupt && (!Runner || (Pair && !Backup) || Recall || Front || SaveBucket || ResumeBucket || WatchFilm))
+        if (Interrupt && (!Runner || (Pair && !Backup) || Recall || Front || WatchFilm || (Watch && !Backup)))
             throw new InvalidDataException("Expected a separate interrupted trip");
         if (Pair && (WatchFilm || (Watch && !Busy && !Backup) || (Busy && Has("pair")) || !Runner || Recall || Front || SaveBucket || ResumeBucket))
             throw new InvalidDataException("Expected a fresh two-flag trial");
