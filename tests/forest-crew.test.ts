@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkCrew } from "../scripts/qa/forest/crew";
+import { checkCrew, checkWind, windOffset } from "../scripts/qa/forest/crew";
 
 const routes = readFileSync(join(import.meta.dir, "../scripts/qa/field/crew.csv"), "utf8");
 
@@ -46,4 +46,21 @@ test("crew result rejects premature, unpaid, repeated, missing or incorrectly ar
     sample().replace("STAND data False 3200", "STAND data False 3196"),
     sample(true, true),
   ]) expect(() => checkCrew(bad, routes, false)).toThrow();
+});
+
+test("wind windows preserve all 800 observed vectors and their tick boundaries", () => {
+  const file = readFileSync(join(import.meta.dir, "../docs/research/grove/wind.csv"), "utf8");
+  const samples = file.trim().split("\n").slice(1);
+  expect(windOffset()).toBe(240);
+  for (let offset = 0; offset <= 400; offset += 50) {
+    const log = samples.slice(offset, offset + 800).map((row, t) =>
+      "GROVE wind " + 4*t + " " + row.split(",").slice(1, 6).join(" ")).join("\n");
+    checkWind(log, file, offset * .6);
+    expect(() => checkWind(log, file, offset === 400 ? 210 : 240)).toThrow();
+    expect(() => checkWind(log.replace("wind 20 ", "wind 16 "), file, offset * .6)).toThrow();
+    expect(() => checkWind(log.replace(/^GROVE wind 0 [^ ]+/, "GROVE wind 0 NaN"), file, offset * .6)).toThrow();
+    expect(() => checkWind(log.slice(log.indexOf("\n")), file, offset * .6)).toThrow();
+  }
+  for (const value of ["-1", "1", "270", "", "30.0", " 0"])
+    expect(() => windOffset(value)).toThrow();
 });

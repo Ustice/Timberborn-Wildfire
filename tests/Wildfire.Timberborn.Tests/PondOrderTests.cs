@@ -22,6 +22,16 @@ public sealed partial class GroveTrialTests
         Assert.NotNull(trial.Routes);
         Assert.True(trial.Planning && trial.TraceRoots && trial.Irrigation);
         Assert.False(trial.Traffic);
+        for (int offset = 0; offset <= 240; offset += 30)
+        {
+            Set("weather-start", offset.ToString());
+            var shifted = Read();
+            Assert.Equal(offset / 30 * 50, shifted.OffsetTicks);
+            Assert.Equal(3200, shifted.FinalStep);
+        }
+        Set("weather-start", "270");
+        Assert.Throws<InvalidDataException>(() => Read());
+        Set("weather-start", "240");
         Mark("pond-film");
         Assert.Throws<InvalidDataException>(() => Read());
     }

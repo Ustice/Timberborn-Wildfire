@@ -325,7 +325,7 @@ internal sealed class GroveTrial
             Routes=new PondRoutes(File.ReadAllLines(Path.Combine(path,"crew.csv")));
         }
         if (PondFilm && !PlanPond) throw new InvalidDataException("Pond film requires the water reserve planner");
-        if (Irrigation && (!RootWater || !Has("tank-reserve") || OffsetTicks!=400 ||
+        if (Irrigation && (!RootWater || !Has("tank-reserve") || (Routes==null ? OffsetTicks!=400 : OffsetTicks>400) ||
             Ignition!=ForestIndex(22) || PlanBreak || ClearTiles!=null || Film || ProfileExchange))
             throw new InvalidDataException("Expected an uncut forest with root uptake and a tank reserve");
         if (Has("tank-reserve"))

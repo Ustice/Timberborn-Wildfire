@@ -46,3 +46,25 @@ export function checkCrew(log: string, routes: string, active: boolean) {
     throw new Error("Incomplete crew result or wrong archive type");
   return { method, limit, outlet, delivered, denied, burning };
 }
+
+export function windOffset(value = "240") {
+  if (!/^(0|30|60|90|120|150|180|210|240)$/.test(value))
+    throw new Error("Expected a forecast offset in seconds from 0 through 240 in steps of 30");
+  return Number(value);
+}
+
+// The game logs a wind vector at the beginning of each exchange. The
+// recording uses the end of that exchange for its sample timestamp.
+export function checkWind(log: string, recording: string, seconds: number) {
+  const offset = windOffset(String(seconds)) / 30 * 50;
+  const source = recording.trim().split(/\r?\n/).slice(1);
+  const applied = log.split(/\r?\n/).filter(line => line.startsWith("GROVE wind "));
+  if (source.length !== 1200 || applied.length !== 800) throw new Error("Incomplete wind history");
+  for (const [t, row] of applied.entries()) {
+    const [at, ...wind] = source[t + offset].split(",");
+    const [step, ...actual] = row.slice("GROVE wind ".length).split(" ");
+    if (step !== String(4 * t) || at !== String(4 * (t + offset + 1)) || actual.length !== 5 ||
+      actual.some((v, i) => !v || !Number.isFinite(Number(v)) || !wind[i] || Math.fround(Number(v)) !== Math.fround(Number(wind[i]))))
+      throw new Error("Incorrect applied wind at tick " + t);
+  }
+}

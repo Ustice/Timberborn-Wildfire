@@ -22,6 +22,9 @@ public sealed partial class GroveBreakControls
     private void Crew()
     {
         GUI.Label(new Rect(16, 38, 300, 22), "Pond crew replay     /     3 workers, 23 tiles");
+        GUI.Label(new Rect(16, 62, 300, 22), "Wind at spark      " + atSpark);
+        GUI.Label(new Rect(16, 84, 300, 22), nextWind);
+        GUI.BeginGroup(new Rect(0, 46, 328, 456));
         if (Option(16, 66, 144, "Runners", !relay)) relay = false;
         if (Option(168, 66, 144, "Pass buckets", relay)) relay = true;
         if (Option(16, 106, 94, "First flame", delay == 0)) delay = 0;
@@ -38,7 +41,9 @@ public sealed partial class GroveBreakControls
         int possible = Mathf.Min(units, Mathf.Max(0, available - reserve));
         GUI.Label(new Rect(16, 368, 300, 24), $"{available} free now     /     up to {possible} can go");
         GUI.color = Mint;
-        if (!GUI.Button(new Rect(16, 400, 296, 40), "Start trial")) return;
+        bool start = GUI.Button(new Rect(16, 400, 296, 40), "Start trial");
+        GUI.EndGroup();
+        if (!start) return;
         Order = trial.Routes.Assign(relay, units, delay, outlet);
         selection = $"crew route={(relay ? "pass" : "run")} units={units} delay={delay} floor={reserve} outlet={outlet}";
         Submitted = true;

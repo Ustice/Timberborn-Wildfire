@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { checksum, install, restore } from "./session";
-import { checkCrew } from "./crew";
+import { checkCrew, checkWind, windOffset } from "./crew";
 
 const root = resolve(import.meta.dir, "../../..");
 const home = homedir();
@@ -30,7 +30,7 @@ function requireIdle() {
   if (running("Timberborn") || running("Unity")) throw new Error("A game or editor is already running");
 }
 
-type Drill = { start: number; mode: "cut" } | { mode: "burn" } | { mode: "pond"; water: "river" | "isolated"; film: boolean; crew?: boolean } | { mode: "follow"; source: string };
+type Drill = { start: number; mode: "cut" } | { mode: "burn" } | { mode: "pond"; water: "river" | "isolated"; film: boolean; crew?: { start: number } } | { mode: "follow"; source: string };
 
 function sourceSave(drill: Drill) {
   const fixture = join(input, "forest.timber");
@@ -78,7 +78,7 @@ function prepare(name: string, drill: Drill) {
     "trace-pines", "native-wind", "paced", "living-patch", "apply-mortality", ...flags]) {
     writeFileSync(join(path, flag), "");
   }
-  writeFileSync(join(path, "weather-start"), String(drill.mode === "cut" ? drill.start : drill.mode === "pond" ? 240 : 210));
+  writeFileSync(join(path, "weather-start"), String(drill.mode === "cut" ? drill.start : drill.mode === "pond" ? drill.crew?.start ?? 240 : 210));
   writeFileSync(join(path, "ash-source"), "spark");
   writeFileSync(join(path, "spark-tile"), "22");
   mkdirSync(join(path, "copy"));
@@ -126,6 +126,7 @@ async function play(drill: Drill) {
     throw new Error("Drill ended without a verified completion. See the trial log.");
   }
   if (drill.mode === "pond" && drill.crew) {
+    checkWind(result, readFileSync(join(path, "wind.csv"), "utf8"), drill.crew.start);
     console.log("Crew replay verified", checkCrew(result, readFileSync(join(path, "crew.csv"), "utf8"), active));
   }
   if (active) console.log("The last trees were still burning. Saved full state in incident.timber.");
@@ -144,7 +145,9 @@ else if (command === "pond" && (id === undefined || id === "river" || id === "is
   (!extra.length || (extra.length === 1 && extra[0] === "film"))) {
   await play({ mode: "pond", water: id ?? "river", film: extra.length > 0 });
 }
-else if (command === "crew" && id === undefined) await play({ mode: "pond", water: "isolated", film: false, crew: true });
+else if (command === "crew" && !extra.length) {
+  await play({ mode: "pond", water: "isolated", film: false, crew: { start: windOffset(id) } });
+}
 else if (command === "burn" && id === undefined) await play({ mode: "burn" });
-else if (/^(0|30|60|90|120|150|180|210|240)$/.test(command) && id === undefined) await play({ mode: "cut", start: Number(command) });
-else throw new Error("Expected pond [river|isolated] [film], crew, burn, a wind offset in seconds (0–240, every 30) or follow/restore QA-Wildfire-…");
+else if (id === undefined) await play({ mode: "cut", start: windOffset(command) });
+else throw new Error("Expected pond [river|isolated] [film], crew [offset], burn, a wind offset in seconds (0–240, every 30) or follow/restore QA-Wildfire-…");
