@@ -21,6 +21,13 @@ label{margin-top:7px}
 td.low{background:#59372b;color:#ffce9a}
 @media(max-width:740px){main{grid-template-columns:1fr;gap:6px}body{font-size:15px}select,button,button:first-child{font-size:14px}canvas{max-height:145px}}
 @media(max-width:390px){figure p,select,button,button:first-child{font-size:13px}select{padding:3px}nav,.options{gap:4px}}
+#late{scroll-margin-top:12px}
+#late article{background:#152833;padding:12px;border-radius:10px}
+#late .readout{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#late article p{font-size:14px;text-align:center;margin:0}
+#late button{font-size:15px;flex:1;background:#234454;color:white}
+#late button[aria-pressed=true]{background:#f4c282;color:#102330}
+#late strong{color:#ffce87}
 </style>
 <header><small>WILDFIRE / WATER CREWS</small><a href="./">All trials</a></header>
 <h1>Where should the water go?</h1>
@@ -45,6 +52,25 @@ td.low{background:#59372b;color:#ffce9a}
 <h2>New deaths after the fire</h2>
 <p>Each pair shows the near-left pond outlet followed by a direct pour. The crew selector changes the schedules in this table.</p>
 <table><thead><tr><th>Water</th><th>At flame</th><th>+30 s</th><th>+60 s</th></tr></thead><tbody></tbody></table>
+<section id="late">
+<h2>Six seconds changed the outcome</h2>
+<p>Try one bucket at the first tree. Pick the time between the first flame and dispatch. The runner needs another 9.6 seconds to reach the fire.</p>
+<article>
+<div class="readout"><button data-delay="115">69 s</button><button data-delay="120">72 s</button><button data-delay="125">75 s</button></div>
+<label for="delay">Dispatch delay <output id="lag"></output></label>
+<input type="range" id="delay" min="0" max="17" value="7">
+<div class="readout"><span id="eta"></span><strong></strong></div>
+<canvas width="828" height="420" aria-label="Direct delivery with the selected response time"></canvas>
+<p></p>
+<label for="late-time">Trial clock <output id="late-clock"></output></label>
+<input type="range" id="late-time" min="0" max="800" value="800">
+<div class="readout"><button id="at-pour">Pour</button><button id="at-fire">2 min</button><button id="at-end">End</button></div>
+</article>
+<p>At 69 seconds the crew held losses to one. At 72 seconds a second pine died. At 75 seconds the toll reached 37. Later orders lost 35 to 37. This cliff belongs to one stand in one wind. We need more warning and a wider response window before treating it as a fair difficulty setting.</p>
+<h2>What stopped the spread?</h2>
+<p>We switched off one effect at a time. With only direct contact between water and timber, one tree died at each tested delay. With only the measured root response, losses varied. The water touching the wood was enough here.</p>
+<table><thead><tr><th>Water effect</th><th>At flame</th><th>+30 s</th><th>+60 s</th></tr></thead><tbody id="effects"></tbody></table>
+</section>
 <h2>How the comparison works</h2>
 <p>Three native walkers supplied the arrival times on a 23-tile course. The two destinations share those times. Each delivery adds 0.2 tile volumes of water. The direct trial removes the artificial pond walls. A fixed outlet keeps pouring there even after the first tree dies.</p>
 <p>Timberborn’s water and soil tasks determine spread across a 32 × 16 plot. Water can run off the edge. Wildfire reads depth at each trunk and moisture at living roots. There is no special firefighting bonus. The replay covers eight minutes. Where trees were still burning, we held the last recorded wind for eight more minutes to count final losses.</p>
@@ -55,5 +81,6 @@ td.low{background:#59372b;color:#ffce9a}
 <script src="splash-data.js"></script>
 <script src="fire-clock.js"></script>
 <script src="pond-view.js"></script>
+<script src="response-data.js"></script>
 <script src="splash.js"></script>
 </html>
