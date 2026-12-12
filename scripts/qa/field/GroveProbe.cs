@@ -35,7 +35,13 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
     ITickableSingletonService phase, ISingletonLoader saves, TreeCuttingArea cutting,
     ISoilContaminationService soil, ITerrainService terrain, WindService wind, Ticker ticker, GameSaver gameSaver, CharacterPopulation population) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
 {
+#if FOREST_DRILL
+    private readonly string path = GroveDrill.Directory;
+    private bool IsTrial => loader.LoadedSave?.SaveName==GroveDrill.Name;
+#else
     private readonly string path = Environment.GetEnvironmentVariable("FIELD_DIR");
+    private bool IsTrial => loader.LoadedSave?.SaveName=="QA-Grove44-Disposable" && !string.IsNullOrEmpty(path);
+#endif
     private double[] depths;
     private AssetBundle bundle;
     private GroveVolume grove;
@@ -60,8 +66,6 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
     private int drainDelay, waiting;
     private bool supplied, releaseShot;
     private double elapsed;
-
-    private bool IsTrial => loader.LoadedSave?.SaveName=="QA-Grove44-Disposable" && !string.IsNullOrEmpty(path);
 
     public void UpdateSingleton()
     {
@@ -118,7 +122,8 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                 site=new GroveSite(entities,trial.Patch,trial.WaitForCooling ? new SalvageDelay() : null,trial.Forest);
                 var center=site.Center;
                 var focus=trial.RidgeFilm || trial.PlanBreak ? new Vector3(-1,-1,-2.25f) : new Vector3(0,-1,-1);
-                camera.RestoreState(new CameraState(center+focus,trial.Forest ? -.85f : -1.75f,0,58));
+                if (trial.Forest && trial.PlanBreak) focus.z-=2;
+                camera.RestoreState(new CameraState(center+focus,trial.Forest && !trial.PlanBreak ? -.85f : -1.75f,0,58));
                 if (trial.PlanBreak)
                 {
                     planner=new GameObject("Wildfire clearing plan").AddComponent<GroveBreakControls>();
@@ -391,7 +396,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             if(i%site.Extent.Columns>=site.Extent.Columns/2) far+=tree.Spent;
         }
         Debug.Log(FormattableString.Invariant($"STAND data {wet} {grove.Tick} {contact:F6} {burning} {spent:F6} {far:F6} {watch.Elapsed.TotalMilliseconds:F3}"));
-        planner?.Observe(grove, burning);
+        planner?.Observe(grove,burning,traffic.AtFlag);
         if (grove.Tick==2000 && trial.NativeWind) site.ReportCutoff(grove.Fuel);
         if (!wet) return;
         bool request=controls ? controls.Observe(grove.Tick,grove.Fuel,burning,contact/5,threatened) : threatened;
@@ -512,6 +517,9 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         speed.ChangeSpeed(0);
         Dispose();
         Debug.Log("STAND done");
+#if FOREST_DRILL
+        Application.Quit();
+#endif
     }
 
     public void Dispose()

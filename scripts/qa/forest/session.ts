@@ -1,0 +1,109 @@
+import { createHash } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+export function checksum(file: string) {
+  return createHash("sha256").update(readFileSync(file)).digest("hex");
+}
+
+export function inventory(folder: string) {
+  if (!lstatSync(folder).isDirectory()) throw new Error("Expected a local directory at " + folder);
+  const digest = createHash("sha256");
+  function visit(relative: string) {
+    for (const name of readdirSync(join(folder, relative)).sort()) {
+      const key = join(relative, name);
+      const path = join(folder, key);
+      const entry = lstatSync(path);
+      digest.update(key + "\0");
+      if (entry.isFile()) digest.update(checksum(path));
+      else if (entry.isDirectory()) visit(key);
+      else throw new Error("Unsupported mod entry " + key);
+    }
+  }
+  visit("");
+  return digest.digest("hex");
+}
+
+type Layout = { mod: string; saves: string; lock: string; runs: string };
+function readJournal(path: string, name: string) {
+  const record: unknown = JSON.parse(readFileSync(path, "utf8"));
+  if (!record || typeof record !== "object" || !("task" in record) || record.task !== "forest-drill" ||
+    !("name" in record) || record.name !== name || !("pid" in record) || typeof record.pid !== "number" ||
+    !Number.isSafeInteger(record.pid) || record.pid <= 0 ||
+    !("original" in record) || typeof record.original !== "string" || !/^[a-f0-9]{64}$/.test(record.original) ||
+    !("staged" in record) || typeof record.staged !== "string" || !/^[a-f0-9]{64}$/.test(record.staged)) {
+    throw new Error("Not our lock or missing recovery data");
+  }
+  return { pid: record.pid, original: record.original, staged: record.staged };
+}
+
+function locations(layout: Layout, name: string) {
+  if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(name)) throw new Error("Invalid drill name");
+  const dir = join(layout.runs, name);
+  return {
+    dir,
+    backup: join(dir, "original"),
+    stage: join(dir, "probe"),
+    copy: join(dir, "copy"),
+    settlement: join(layout.saves, name),
+    record: join(layout.lock, "lock.json"),
+  };
+}
+
+function move(from: string, to: string) {
+  if (existsSync(to)) throw new Error("Would overwrite " + to);
+  renameSync(from, to);
+}
+
+// All writes after acquiring the lock are same-volume renames. A partially
+// staged game can use the same restore path as a completed one.
+export function install(layout: Layout, name: string) {
+  const p = locations(layout, name);
+  const journal = {
+    task: "forest-drill", pid: process.pid, name,
+    original: inventory(layout.mod), staged: inventory(p.stage),
+  };
+  if (existsSync(p.settlement) || existsSync(p.backup) || !existsSync(join(p.copy, name + ".timber"))) {
+    throw new Error("Expected one fresh disposable copy");
+  }
+  const prepared = join(p.dir, "lock.json");
+  writeFileSync(prepared, JSON.stringify(journal, null, 2), { flag: "wx" });
+  // mkdir, unlike rename, cannot replace somebody else's empty lock.
+  mkdirSync(layout.lock);
+  try {
+    move(prepared, p.record);
+    move(p.copy, p.settlement);
+    move(layout.mod, p.backup);
+    move(p.stage, layout.mod);
+    if (inventory(layout.mod) !== journal.staged) throw new Error("Staged probe differs");
+  } catch (error) {
+    if (existsSync(p.record)) restore(layout, name);
+    else move(layout.lock, join(p.dir, "unwritten-lock"));
+    throw error;
+  }
+}
+
+export function restore(layout: Layout, name: string) {
+  const p = locations(layout, name);
+  const journal = readJournal(p.record, name);
+  if (!existsSync(p.dir)) throw new Error("Recover from the worktree that started the drill");
+  if (journal.pid !== process.pid) {
+    try {
+      process.kill(journal.pid, 0);
+      throw new Error("The drill launcher is still running");
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
+    }
+  }
+  if (existsSync(p.backup)) {
+    if (inventory(p.backup) !== journal.original) throw new Error("Original mod backup differs");
+    if (existsSync(layout.mod)) {
+      if (inventory(layout.mod) !== journal.staged) throw new Error("Another mod replaced the probe");
+      move(layout.mod, p.stage);
+    }
+    move(p.backup, layout.mod);
+  }
+  if (inventory(layout.mod) !== journal.original) throw new Error("Restored mod differs");
+  if (!existsSync(p.copy) && existsSync(p.settlement)) move(p.settlement, p.copy);
+  move(layout.lock, join(p.dir, "completed-lock"));
+}

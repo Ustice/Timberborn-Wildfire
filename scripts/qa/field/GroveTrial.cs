@@ -31,7 +31,9 @@ internal sealed class GroveTrial
     internal void SubmitClearing(string selection)
     {
         if (!PlanBreak || ClearTiles!=null) throw new InvalidOperationException("No open clearing plan");
-        ClearTiles=selection=="none" ? Array.Empty<int>() : ParseClearing(selection);
+        if (selection is not ("none" or "north" or "east")) throw new InvalidDataException("Unsupported single-tree plan");
+        var tiles=selection=="none" ? Array.Empty<int>() : ParseClearing(selection);
+        ClearTiles=Forest ? Array.ConvertAll(tiles,ForestIndex) : tiles;
     }
 
     private static int[] ParseClearing(string name) => name switch
@@ -75,7 +77,7 @@ internal sealed class GroveTrial
     internal int Ignition { get; }
     internal int Release { get; }
     internal int DrainDelay { get; }=480;
-    internal int FinalStep => Recording!=null ? 4800-4*OffsetTicks : Patch ? 4800 : 2400;
+    internal int FinalStep => Forest ? 3200 : Recording!=null ? 4800-4*OffsetTicks : Patch ? 4800 : 2400;
 
     // The legacy accelerated challenge also offers a permanently closed gate.
     internal float GameSeconds(int steps) => steps*Pace/40f;
@@ -209,7 +211,8 @@ internal sealed class GroveTrial
         if (RidgePines && !Relief)
             throw new InvalidDataException("Elevated pines require the terrain study");
         bool ridgeSpark=RidgePines && (Ignition==21 || Ignition==22);
-        if (Relief && (!Ash || !TagSpark || Sensor || Interactive || Fell || OffsetTicks!=400 || (!ridgeSpark && Ignition!=101)))
+        bool validWeather=Forest ? OffsetTicks<=400 : OffsetTicks==400;
+        if (Relief && (!Ash || !TagSpark || Sensor || Interactive || Fell || !validWeather || (!ridgeSpark && Ignition!=101)))
             throw new InvalidDataException("Terrain requires the traced dry spark study");
         RidgeFilm=Has("ridge-film");
         if (RidgeFilm && !RidgePines) throw new InvalidDataException("Ridge film requires elevated pines");
@@ -225,8 +228,8 @@ internal sealed class GroveTrial
         }
         if (Forest)
         {
-            if (!RidgePines || !ExportAftermath || !ExportScars || Film || PlanBreak)
-                throw new InvalidDataException("Expected a traced ridge aftermath without the small-grove camera or planner");
+            if (!RidgePines || !ExportAftermath || !ExportScars || Film || (PlanBreak && Has("forest-film")))
+                throw new InvalidDataException("Expected a traced ridge aftermath without conflicting cameras");
             Ignition=ForestIndex(Ignition);
             if (ClearTiles!=null) ClearTiles=Array.ConvertAll(ClearTiles,ForestIndex);
         }
@@ -241,7 +244,7 @@ internal sealed class GroveTrial
         ForestFilm=Has("forest-film");
         if (ForestFilm && !Forest) throw new InvalidDataException("Forest camera requires forest");
         Film|=ForestFilm;
-        if (SaveIncident && Forest && (ClearTiles!=null || Film || Traffic || Ignition!=ForestIndex(22)))
+        if (SaveIncident && Forest && (ClearTiles!=null || Film || PlanBreak || Traffic || Ignition!=ForestIndex(22)))
             throw new InvalidDataException("Forest incident requires the uncut lower spark without traffic or film");
         ProfileExchange=Has("profile-exchange");
         if (ProfileExchange && (!Relief || Film || PlanBreak || ClearTiles!=null || SaveIncident))

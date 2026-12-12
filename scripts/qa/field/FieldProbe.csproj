@@ -4,6 +4,12 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(ForestDrill)' != ''">
+    <DefineConstants>$(DefineConstants);FOREST_DRILL</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ForestDrill)' != ''">
+    <AssemblyMetadata Include="ForestDrill" Value="$(ForestDrill)" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="../../../src/Wildfire.Core/Combustion/*.cs" />
     <Compile Include="../../../src/Wildfire.Unity/UnityBatchmodeProject/Assets/AirVolume.cs" />

@@ -427,6 +427,30 @@ public sealed class GroveTrialTests : IDisposable
         Assert.Throws<InvalidDataException>(()=>Read());
     }
 
+    [Theory]
+    [InlineData("0","east",111)]
+    [InlineData("90","north",142)]
+    [InlineData("240","none",-1)]
+    public void ForestPlannerUsesEqualWindowsAndWorldCoordinates(string start,string choice,int tile)
+    {
+        Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced","terrain","ridge-pines",
+             "trace-traffic","export-aftermath","export-scars","forest","plan-break");
+        void Set(string name,string value) => File.WriteAllText(Path.Combine(folder.FullName,name),value);
+        Set("weather-start",start);
+        Set("ash-source","spark");
+        Set("spark-tile","22");
+        var trial=Read();
+        Assert.Equal(3200,trial.FinalStep);
+        Assert.Equal(110,trial.Ignition);
+        Assert.Equal(int.Parse(start)*5/3,trial.OffsetTicks);
+        Assert.Throws<InvalidDataException>(()=>trial.SubmitClearing("corner"));
+        trial.SubmitClearing(choice);
+        Assert.Equal(tile<0 ? Array.Empty<int>() : new[]{tile},trial.ClearTiles);
+        Assert.Throws<InvalidOperationException>(()=>trial.SubmitClearing(choice));
+        Set("weather-start","270");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
     [Fact]
     public void ClearingPlannerWaitsForOneChoice()
     {

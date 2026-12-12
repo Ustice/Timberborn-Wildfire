@@ -1,0 +1,73 @@
+import { afterEach, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { install, inventory, restore } from "../scripts/qa/forest/session";
+
+const name = "QA-Wildfire-" + "a".repeat(32);
+const temp: string[] = [];
+function setup() {
+  const path = mkdtempSync(join(tmpdir(), "drill-test-"));
+  temp.push(path);
+  const layout = { mod: join(path, "Wildfire"), saves: join(path, "saves"), lock: join(path, "lock"), runs: path };
+  const run = join(path, name);
+  for (const d of [layout.mod, layout.saves, join(run, "copy"), join(run, "probe")]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(layout.mod, "manifest.json"), "normal");
+  writeFileSync(join(run, "probe", "manifest.json"), "probe");
+  writeFileSync(join(run, "copy", name + ".timber"), "disposable");
+  return { layout, run, before: inventory(layout.mod) };
+}
+
+afterEach(() => {
+  for (const dir of temp.splice(0)) rmSync(dir, { recursive: true });
+});
+
+test("restore verifies the original and archives only this trial and its autosaves", () => {
+  const { layout, run, before } = setup();
+  writeFileSync(join(layout.saves, "player"), "keep");
+  install(layout, name);
+  expect(inventory(layout.mod)).not.toBe(before);
+  writeFileSync(join(layout.saves, name, "auto"), "new");
+  restore(layout, name);
+  expect(inventory(layout.mod)).toBe(before);
+  expect(existsSync(layout.lock)).toBe(false);
+  expect(readFileSync(join(run, "copy", "auto"), "utf8")).toBe("new");
+  expect(readFileSync(join(layout.saves, "player"), "utf8")).toBe("keep");
+});
+
+test("a shared QA lock prevents any installation even when empty", () => {
+  const { layout, before } = setup();
+  mkdirSync(layout.lock);
+  expect(() => install(layout, name)).toThrow();
+  expect(existsSync(layout.lock)).toBe(true);
+  expect(inventory(layout.mod)).toBe(before);
+  expect(existsSync(join(layout.saves, name))).toBe(false);
+});
+
+test("recovery handles interruption between the two mod renames", () => {
+  const { layout, run, before } = setup();
+  install(layout, name);
+  renameSync(layout.mod, join(run, "probe"));
+  restore(layout, name);
+  expect(inventory(layout.mod)).toBe(before);
+  expect(existsSync(layout.lock)).toBe(false);
+});
+
+test("a changed installation or a different owner blocks recovery", () => {
+  const { layout, run, before } = setup();
+  install(layout, name);
+  expect(() => restore(layout, name.slice(0,-1)+"b")).toThrow();
+  writeFileSync(join(layout.mod, "foreign"), "other");
+  expect(() => restore(layout, name)).toThrow("Another mod");
+  expect(inventory(join(run, "original"))).toBe(before);
+  expect(existsSync(layout.lock)).toBe(true);
+});
+
+test("do not touch another settlement or accept a path as a name", () => {
+  const { layout, before } = setup();
+  mkdirSync(join(layout.saves, name));
+  expect(() => install(layout, "../x")).toThrow();
+  expect(() => install(layout, name)).toThrow();
+  expect(inventory(layout.mod)).toBe(before);
+  expect(existsSync(layout.lock)).toBe(false);
+});

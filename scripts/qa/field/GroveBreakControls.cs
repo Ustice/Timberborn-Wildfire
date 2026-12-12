@@ -12,10 +12,13 @@ public sealed class GroveBreakControls : MonoBehaviour
     private static readonly Color Amber=new(1f,.77f,.43f);
     private static readonly Color Mint=new(.51f,.94f,.82f);
     private static readonly Color Ink=new(.045f,.10f,.14f,.97f);
-    private const int Spark=22;
-    private readonly Vector3[] points=new Vector3[GroveFuel.Count];
+    private GroveSite site;
+    private int Spark => trial.Ignition;
+    private int North => Spark+site.Extent.Columns;
+    private int delivered;
+    private Vector3[] points;
     private GroveTrial trial;
-    private GroveWind wind;
+    private string atSpark,nextWind;
     private string selection="none";
     private int step,waiting,alive,burning,spent,scorched;
     internal bool Submitted { get; private set; }
@@ -24,8 +27,19 @@ public sealed class GroveBreakControls : MonoBehaviour
 
     internal void Configure(GroveSite site,GroveTrial trial,GroveWind wind)
     {
+        this.site=site;
+        points=new Vector3[site.Extent.Count];
         this.trial=trial;
-        this.wind=wind;
+        const int start=40;
+        atSpark=Forecast(wind,start);
+        nextWind="No change in the recorded wind";
+        var first=wind.At(start);
+        for (int t=start+GroveVolume.Interval;t<trial.FinalStep;t+=GroveVolume.Interval)
+        {
+            if (wind.At(t).Equals(first)) continue;
+            nextWind=$"{trial.GameSeconds(t-start):0.0} s later          {Forecast(wind,t)}";
+            break;
+        }
         for (int i=0;i<points.Length;i++)
         {
             var p=site.Position(i);
@@ -35,15 +49,16 @@ public sealed class GroveBreakControls : MonoBehaviour
 
     internal void Waiting() => waiting++;
 
-    internal void Observe(GroveVolume grove,int fires)
+    internal void Observe(GroveVolume grove,int fires,int atFlag)
     {
+        delivered=atFlag;
         step=grove.Tick;
         burning=fires;
         alive=spent=scorched=0;
-        for (int i=0;i<GroveFuel.Count;i++)
+        for (int i=0;i<points.Length;i++)
         {
             var tree=grove.Fuel[i];
-            if (tree==null) continue;
+            if (tree==null || site.PriorDead[i]) continue;
             if (tree.Damage==PineDamage.Exhausted) spent++;
             else alive++;
             if (tree.Damage==PineDamage.Scorched) scorched++;
@@ -69,7 +84,7 @@ public sealed class GroveBreakControls : MonoBehaviour
     {
         Marker(Spark,scale,"!",Amber);
         Marker(Spark+1,scale,"E",selection=="east" ? Mint : Color.white);
-        Marker(Spark+GroveFuel.Width,scale,"N",selection=="north" ? Mint : Color.white);
+        Marker(North,scale,"N",selection=="north" ? Mint : Color.white);
     }
 
     private void Pick(int x,string id,string text)
@@ -78,7 +93,7 @@ public sealed class GroveBreakControls : MonoBehaviour
         if (GUI.Button(new Rect(x,135,94,38),text)) selection=id;
     }
 
-    private string Forecast(int step)
+    private static string Forecast(GroveWind wind,int step)
     {
         var (d,k)=wind.At(step);
         var flow=new Vector2(d.x,-d.y)*k;
@@ -88,9 +103,9 @@ public sealed class GroveBreakControls : MonoBehaviour
 
     private void Choose()
     {
-        GUI.Label(new Rect(16,40,300,24),"66 pines    /    ! marks the first spark");
-        GUI.Label(new Rect(16,66,300,22),"Wind at spark      "+Forecast(40));
-        GUI.Label(new Rect(16,88,300,22),"90 s later               "+Forecast(640));
+        GUI.Label(new Rect(16,40,300,24),trial.Forest ? "120 live pines    /    ! marks the first spark" : "66 pines    /    ! marks the first spark");
+        GUI.Label(new Rect(16,66,300,22),"Wind at spark      "+atSpark);
+        GUI.Label(new Rect(16,88,300,22),nextWind);
         GUI.color=Amber;
         GUI.Label(new Rect(16,111,300,22),"Pick a pine to harvest before ignition");
         Pick(16,"none","No cut");
@@ -120,10 +135,11 @@ public sealed class GroveBreakControls : MonoBehaviour
         GUI.color=Mint;
         GUI.Label(new Rect(16,105,300,24),$"{alive} live pines    /    {spent} burned out");
         GUI.color=Color.white;
-        GUI.Label(new Rect(16,134,300,24),$"{scorched} scorched     /     {(harvest?1:0)} harvested");
+        string wood=harvest ? (delivered==2 ? "2 logs at the flag" : "2 logs in transit") : "no harvest";
+        GUI.Label(new Rect(16,134,300,24),$"{scorched} scorched     /     {wood}");
         if (step<trial.FinalStep) return;
         GUI.color=Amber;
-        GUI.Label(new Rect(16,173,300,26),"Trial complete    /    simulation paused");
+        GUI.Label(new Rect(16,173,300,26),burning>0 ? "Time limit reached    /    fire still active" : "Trial complete    /    simulation paused");
         GUI.color=Mint;
         if (GUI.Button(new Rect(16,210,296,40),"Finish review")) Reviewed=true;
     }
@@ -137,13 +153,13 @@ public sealed class GroveBreakControls : MonoBehaviour
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         if (!Submitted) Plan(scale);
         else if (step==0 && selection!="none")
-            Marker(selection=="east" ? Spark+1 : Spark+16,scale,"X",Mint);
+            Marker(selection=="east" ? Spark+1 : North,scale,"X",Mint);
         int height=Submitted && step<trial.FinalStep ? 182 : 266;
         GUI.BeginGroup(new Rect(Screen.width/scale-344,132,328,height));
         GUI.color=Ink;
         GUI.DrawTexture(new Rect(0,0,328,height),Texture2D.whiteTexture);
         GUI.color=Amber;
-        GUI.Label(new Rect(16,10,300,23),"WILDFIRE     /     RIDGE CLEARING");
+        GUI.Label(new Rect(16,10,300,23),trial.Forest ? "WILDFIRE     /     FOREST DRILL" : "WILDFIRE     /     RIDGE CLEARING");
         GUI.color=Color.white;
         if (Submitted) Status();
         else Choose();

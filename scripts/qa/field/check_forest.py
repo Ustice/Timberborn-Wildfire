@@ -43,6 +43,11 @@ def compare(original,game,study,reload=None):
     assert 'STAND done' in log and 'Exception:' not in log and 'Shader error' not in log
     [spark]=map(int,re.findall(r'^GROVE ignition tile (\d+)$',log,re.M))
     plan=(game/'clearing').read_text().strip() if (game/'clearing').exists() else 'upper' if spark==109 else 'none'
+    if (game/'plan-break').exists():
+        [plan]=re.findall(r'^GROVE selected (none|east|north)$',log,re.M)
+        assert not (game/'clearing').exists()
+        if plan=='none':
+            verify_delivery(game,world(archive),plan,0,0)
     assert spark==(109 if plan=='upper' else 110)
     cuts={'none':set(),'upper':set(),'east':{111},'north':{142}}[plan]
     lead=None

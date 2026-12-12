@@ -1,0 +1,44 @@
+#if FOREST_DRILL
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Bindito.Core;
+using Timberborn.GameSaveRepositorySystem;
+using Timberborn.GameSceneLoading;
+using Timberborn.SingletonSystem;
+using UnityEngine;
+
+namespace Wildfire.Research;
+
+// Compiled only for the single disposable copy selected by the local launcher.
+// Never pick the latest save. Returning to the menu must not restart the drill.
+[Context("MainMenu")]
+public sealed class GroveDrillConfiguration : Configurator
+{
+    protected override void Configure() => Bind<GroveDrill>().AsSingleton();
+}
+
+public sealed class GroveDrill(GameSceneLoader scene,GameSaveRepository files) : IUpdatableSingleton
+{
+    internal static readonly string Directory=typeof(GroveDrill).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>().Single(a=>a.Key=="ForestDrill").Value;
+    internal static readonly string Name=Path.GetFileName(Directory);
+    private static bool attempted;
+    private int frames;
+
+    public void UpdateSingleton()
+    {
+        if (attempted || ++frames!=90) return;
+        attempted=true;
+        const string prefix="QA-Wildfire-";
+        if (!Name.StartsWith(prefix,StringComparison.Ordinal) || !Guid.TryParseExact(Name.Substring(prefix.Length),"N",out _) ||
+            !Path.IsPathRooted(Directory) || !File.Exists(Path.Combine(Directory,"plan-break")))
+            throw new InvalidDataException("Missing disposable drill folder");
+        var save=files.GetAllSaves().SingleOrDefault(s=>s.SaveName==Name);
+        if (save==null) throw new InvalidDataException("Missing disposable drill save");
+        Debug.Log("GROVE starting forest drill");
+        scene.StartSaveGame(save);
+    }
+}
+#endif

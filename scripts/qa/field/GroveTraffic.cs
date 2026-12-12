@@ -46,6 +46,8 @@ internal sealed class GroveTraffic : IDisposable
         file.WriteLine("step,beaver,x,y,height,logs,piles,flag,slowed,water");
     }
 
+    internal int AtFlag { get; private set; }
+
     internal (int OnSite,int Carried,int Delivered) Observe(int step)
     {
         int logs=0;
@@ -71,6 +73,7 @@ internal sealed class GroveTraffic : IDisposable
             int slowed=carrier && carrier.IsMovementSlowed ? 1 : 0;
             file.WriteLine(FormattableString.Invariant($"{step},{key},{p.x-origin.x:R},{p.z-origin.y:R},{p.y-origin.z:R},{carried},{logs},{flag},{slowed},{water}"));
         }
+        AtFlag=flag;
         return (logs,carriedLogs,flag);
     }
 
