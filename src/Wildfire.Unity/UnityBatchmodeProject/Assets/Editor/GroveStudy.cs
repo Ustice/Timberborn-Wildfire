@@ -36,6 +36,7 @@ namespace Wildfire.Playground
             const int count=16*8;
             var trees=new TreeFuel[count];
             var rates=new float[count];
+            var previous=new float[count];
             var heat=new float[count];
             var ignition=new int[count];
             for(int z=0;z<6;z++)
@@ -55,13 +56,17 @@ namespace Wildfire.Playground
             file.WriteLine("tick,x,z,rate,fuel,heat,air,moisture");
             for(int t=0;t<2400;t++)
             {
+                Array.Copy(rates,previous,count);
                 for(int i=0;i<count;i++)
                 {
                     var f=trees[i];
                     if(f==null) continue;
                     double water=scenario=="wet" && i%16==7 ? .2463977 : 0;
                     double spark=t==40 && i==3+16*4 ? 1 : 0;
-                    f.Step(water,spark+TreeFuel.StepSeconds*3*heat[i]);
+                    // One empty tile pads every side of the fixture.
+                    float side=previous[i-1]+previous[i+1]+previous[i-16]+previous[i+16];
+                    float corner=previous[i-17]+previous[i-15]+previous[i+15]+previous[i+17];
+                    f.Step(water,spark+CanopyHeat.Incoming(f.Heat,heat[i],side,corner));
                     rates[i]=(float)f.Rate;
                     if(f.Rate>0 && ignition[i]==0) ignition[i]=t+1;
                     if(t%20==19) file.WriteLine(FormattableString.Invariant($"{t+1},{i%16},{i/16},{f.Rate:F4},{f.Remaining:F4},{f.Heat:F4},{heat[i]:F4},{f.Moisture:F4}"));
