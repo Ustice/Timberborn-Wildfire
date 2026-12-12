@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Past the ridge · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}
+video{max-width:100%;aspect-ratio:960/722}
+video,svg{width:100%;display:block;border-radius:8px}
+figure{padding:10px;margin:14px 0}
+nav button,nav button:first-child{flex:1;background:#203847;color:white;padding:10px 6px}
+nav button[aria-pressed=true],#play{background:#f6bf78;color:#0a141b}
+button{font-size:15px}
+#plans{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#plans button{min-width:0}
+p#result{color:#ffcb81;font-weight:bold;min-height:2.6em;margin:10px 0}
+th,td{font-variant-numeric:tabular-nums}
+td{padding:6px}
+th{text-align:left}
+svg{margin-top:10px;background:#0b151b}
+#clock{color:white}
+@media(max-width:425px){#plans button,td,th{font-size:14px;padding:8px 2px}#plans button{font-size:13px}}
+</style>
+<header><small>WILDFIRE / GROVE</small><a href="./">Status board</a></header>
+<h1>Past the ridge</h1>
+<p>Would the same firebreak hold if we let the fire leave our test patch? We gave the wind four times the space and added 74 surrounding pines. Twelve more trees died in the uncut forest. Cutting one tree to the east still stopped the fire at its source.</p>
+<video controls preload="metadata" poster="beyond.jpg" playsinline src="beyond.mp4"></video>
+<p>Eight game minutes in Timberborn, starting with 120 living pines and 20 already dead. The counter records new deaths. <a href="beyond.mp4">Open the video →</a></p>
+<h2>Same trees, different timing</h2>
+<p>Watch the white ring. Fire first consumed wood there at 170.1 seconds in the wider forest and 254.1 seconds in the original. That’s <strong>84 game seconds earlier</strong>. The same 36 pines died inside the original stand either way.</p>
+<figure>
+<nav id="plans" aria-label="Choose a start or clearing"><button aria-pressed="true">No cut</button><button aria-pressed="false">Cut east</button><button aria-pressed="false">Cut north</button><button aria-pressed="false">Upper spark</button></nav>
+<nav id="domain" aria-label="Simulation area"><button aria-pressed="false">Original 66</button><button aria-pressed="true">Wider 140</button></nav>
+<svg viewBox="0 0 640 320" role="img" aria-label="Fire reaching pines in the original stand and the surrounding forest"></svg>
+<p id="result" aria-live="off"></p>
+<label for="time">Game clock <output id="clock" for="time"></output></label>
+<input type="range" id="time" min="0" max="800" value="330">
+<nav><button id="play">Play</button><button data-t="0">Start</button><button data-t="330">198 s</button><button data-t="800">End</button></nav>
+<p>Gold marks pines that have started losing fuel. Red marks trees that burned out. Green pines are untouched, gray ones were already dead. The dashed box encloses the original stand.</p>
+</figure>
+<h2>What changed the count?</h2>
+<p>We ran the same wind through seven versions of the forest in Unity. We first moved the air boundaries, then restored the surrounding terrain, then added the missing trees. The table counts new deaths. The upper spark starts one tile west and one level higher.</p>
+<table><thead><tr><th>Stand</th><th>No cut</th><th>East</th><th>North</th><th>Upper</th></tr></thead><tbody></tbody></table>
+<p>Moving the boundaries alone changed timing. The extra losses came when the fire found more fuel. For each choice, the same original pines died in all seven versions.</p>
+<p>These results cover one recorded wind sequence on one site. The model uses native terrain heights, pine growth and initial mortality. Bushes and new saplings stay outside the fire calculation. The wider clearing comparisons start with the selected tree gone.</p>
+<p><a href="harvest.html">Follow a native lumberjack →</a>　<a href="ridge.html#study">Try other winds in the smaller stand →</a></p>
+<script src="beyond-data.js"></script>
+<script src="fire-clock.js"></script>
+<script src="beyond.js"></script>
+</html>
