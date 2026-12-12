@@ -36,6 +36,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private GroveVolume grove;
     private GroveView view;
     private GroveSite site;
+    private GroveControls controls;
     private bool mortality, unconfined;
     private int finalStep;
     private bool active, wet, finished;
@@ -110,6 +111,26 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 site=new GroveSite(entities,patch);
                 var center=site.Center;
                 camera.RestoreState(new CameraState(center+new Vector3(0,-1,-1),-1.75f,0,58));
+                if (File.Exists(Path.Combine(path,"interactive")))
+                {
+                    if (!patch || !mortality || wet || pace!=1)
+                        throw new InvalidDataException("Interactive trial needs fresh, fast living patch with mortality and no water markers");
+                    controls=new GameObject("Wildfire trial controls").AddComponent<GroveControls>();
+                    controls.MarkStrip(site);
+                }
+                else Start();
+            }
+            if (controls && grove==null)
+            {
+                if (!controls.Running)
+                {
+                    speed.ChangeSpeed(0);
+                    if (frames==85) ScreenCapture.CaptureScreenshot(Path.Combine(path,"plan.png"));
+                    return;
+                }
+                wet=true;
+                unconfined=controls.OpenGround;
+                Debug.Log($"GROVE plan open={unconfined} automatic={controls.Automatic}");
                 Start();
             }
             if (exportQueued && speed.CurrentSpeed==0)
@@ -122,6 +143,11 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (pace==6 && grove.Tick>=600 && sequence==0)
             {
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"paced.png"));
+                sequence++;
+            }
+            if (controls && !record && sequence==0 && releaseTrialStart>0 && grove.Tick>releaseTrialStart)
+            {
+                ScreenCapture.CaptureScreenshot(Path.Combine(path,"release.png"));
                 sequence++;
             }
             if (record && Time.unscaledTime>=nextCapture)
@@ -222,6 +248,11 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         }
         Debug.Log(FormattableString.Invariant($"STAND data {wet} {grove.Tick} {contact:F6} {burning} {spent:F6} {far:F6} {watch.Elapsed.TotalMilliseconds:F3}"));
         if (!wet) return;
+        if (controls)
+        {
+            if (controls.Observe(grove.Tick,grove.Fuel,burning,contact/5)) releaseTrialStart=grove.Tick;
+            if (releaseTrialStart==0) return;
+        }
         int start=releaseTrialStart==0 ? 144 : releaseTrialStart;
         if (grove.Tick==start)
         {
@@ -301,6 +332,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     public void Dispose()
     {
         finished=true;
+        if (controls) UnityEngine.Object.Destroy(controls.gameObject);
         ResetTrial();
         if(bundle) bundle.Unload(true);
         bundle=null;
