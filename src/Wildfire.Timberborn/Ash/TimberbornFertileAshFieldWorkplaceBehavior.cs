@@ -13,7 +13,6 @@ namespace Wildfire.Timberborn.Ash;
 public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavior, IAwakableComponent, IUpdatableComponent
 {
     private readonly TimberbornFireRuntime _runtime;
-    private readonly TimberbornAshWorkplaceOrder _order = new();
     private GatherablePrioritizer _prioritizer = null!;
     private Inventory _inventory = null!;
     private Workplace _workplace = null!;
@@ -27,7 +26,7 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         _workplace = GetComponent<Workplace>();
         _block = GetComponent<BlockObject>();
     }
-    public void Update() => _order.EnsureFirst(_workplace, this);
+    public void Update() => TimberbornWorkplaceBehaviors.PrioritizeRoutine(_workplace, this);
     public override Decision Decide(BehaviorAgent agent)
     {
         if (_prioritizer.PrioritizedGatherable?.GetSpec<TemplateSpec>().TemplateName != TimberbornFireRuntime.FertileAshFieldGatherableTemplateName)

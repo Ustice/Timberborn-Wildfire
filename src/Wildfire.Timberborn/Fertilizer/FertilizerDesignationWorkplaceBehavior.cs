@@ -5,7 +5,6 @@ using Timberborn.GameDistricts;
 using Timberborn.Growing;
 using Timberborn.InventorySystem;
 using Timberborn.BuildingsNavigation;
-using Wildfire.Timberborn.FireBell;
 using Timberborn.WorkSystem;
 using Timberborn.TimeSystem;
 using Timberborn.EntitySystem;
@@ -22,7 +21,6 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
     private readonly TimberbornFireRuntime _runtime;
     private readonly IBlockService _blocks;
     private readonly IDayNightCycle _clock;
-    private readonly TimberbornAshWorkplaceOrder _order = new();
     private Workplace _workplace = null!;
     private float _nextSearchDay;
     private string? _lastWait;
@@ -30,13 +28,7 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         TimberbornFireRuntime runtime, IBlockService blocks, IDayNightCycle clock) =>
         (_designations, _runtime, _blocks, _clock) = (designations, runtime, blocks, clock);
     public void Awake() => _workplace = GetComponent<Workplace>();
-    public void Update()
-    {
-        // Emergency borrowing owns first refusal while it is armed.
-        var emergency = _workplace.GetComponent<BorrowedDutyWorkplaceBehavior>();
-        if (emergency?.IsArmed == true) return;
-        _order.EnsureFirst(_workplace, this);
-    }
+    public void Update() => TimberbornWorkplaceBehaviors.PrioritizeRoutine(_workplace, this);
     public override Decision Decide(BehaviorAgent agent)
     {
         if (_clock.PartialDayNumber < _nextSearchDay || !_runtime.IsWildfireEnabled() || !_workplace.Enabled ||

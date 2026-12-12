@@ -17,7 +17,11 @@ public static class NativeBench
         string phase = Environment.GetEnvironmentVariable("NATIVE_PHASE");
         string directory = Environment.GetEnvironmentVariable("NATIVE_OUTPUT");
         PlantBench.Run(phase, directory);
-        if (phase == "save") WalkBench.Run();
+        if (phase == "save")
+        {
+            WalkBench.Run();
+            WorkBench.Run();
+        }
         WaterBench.Run(phase, directory);
         Debug.Log($"BENCH complete {phase}");
     }
@@ -75,7 +79,12 @@ public static class NativeBench
         Set(cache, "_components", parts.ToList());
         var map = Activator.CreateInstance(assembly.GetType("Timberborn.BaseComponentSystem.TypeIndexMap", true));
         var list = cacheType.GetProperty("AllComponents").GetValue(cache);
-        foreach (var type in parts.Select(c => c.GetType()).Concat(new[] { typeof(INamedComponent), typeof(IPersistentEntity), typeof(IPostLoadableEntity) }).Distinct())
+        var lookups = new[] {
+            typeof(INamedComponent), typeof(IPersistentEntity), typeof(IPostLoadableEntity),
+            typeof(global::Timberborn.WorkSystem.WorkplaceBehavior),
+            typeof(global::Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior)
+        };
+        foreach (var type in parts.Select(c => c.GetType()).Concat(lookups).Distinct())
             map.GetType().GetMethod("CacheType").MakeGenericMethod(type).Invoke(map, new[] { list });
         Set(cache, "_typeIndexMap", map);
         foreach (var part in parts.OfType<BaseComponent>()) Set(part, "_componentCache", cache);

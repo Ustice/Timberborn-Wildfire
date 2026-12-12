@@ -1,0 +1,73 @@
+using System.Reflection;
+using System.Runtime.Serialization;
+using Timberborn.BehaviorSystem;
+using Timberborn.Metrics;
+using Timberborn.WorkSystem;
+using UnityEngine;
+using Wildfire.Timberborn.Compatibility;
+using Wildfire.Timberborn.FireBell;
+using static Wildfire.Research.NativeBench;
+
+namespace Wildfire.Research;
+
+// Observe the worker's real selection loop with controlled responses. No
+// mobilization, movement or delivery is inferred from accepting an offer.
+internal static class WorkBench
+{
+    private sealed class Offer(string name, List<string> calls) : WorkplaceBehavior
+    {
+        internal bool Accept = true;
+        internal Action Accepted;
+        public override Decision Decide(BehaviorAgent agent)
+        {
+            calls.Add(name);
+            if (!Accept) return Decision.ReleaseNow();
+            Accepted?.Invoke();
+            return Decision.ReleaseNextTick();
+        }
+    }
+
+    internal static void Run()
+    {
+        var host = new GameObject("Workplace");
+        try
+        {
+            var calls = new List<string>();
+            var idle = new Offer("idle", calls);
+            var bell = new Offer("bell", calls);
+            var field = new Offer("field", calls);
+            var workplace = Empty<Workplace>();
+            Set(workplace, "_workplaceBehaviors", new List<WorkplaceBehavior>());
+            var order = new BorrowedDutyWorkplaceOrder();
+            Bind(host, workplace, idle, bell, field);
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(Workplace).GetMethod("ValidateWorkplaceBehaviors", flags).Invoke(workplace, null);
+            var worker = Empty<Worker>();
+            Set(worker, "<Workplace>k__BackingField", workplace);
+            var root = Empty<WorkerRootBehavior>();
+            Set(root, "_worker", worker);
+            Set(root, "_metricsService", FormatterServices.GetUninitializedObject(typeof(IMetricsService).Assembly.GetType("Timberborn.Metrics.MetricsService", true)));
+            var select = typeof(WorkerRootBehavior).GetMethod("WorkAtWorkplace", flags);
+            void Check(params string[] expected)
+            {
+                calls.Clear();
+                select.Invoke(root, null);
+                Require(calls.SequenceEqual(expected), "Wrong offer order: " + string.Join(",", calls));
+            }
+            Check("idle");
+            TimberbornWorkplaceBehaviors.PrioritizeRoutine(workplace, field);
+            Check("field");
+            order.Update(workplace, bell, true);
+            bell.Accept = false;
+            Check("bell", "field");
+            bell.Accept = true;
+            bell.Accepted = () => order.Update(workplace, bell, false);
+            Check("bell");
+            Check("field");
+            field.Accept = false;
+            Check("field", "idle");
+            Debug.Log("BENCH native worker accepted bell, fell through on refusal and restored normal order");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(host); }
+    }
+}

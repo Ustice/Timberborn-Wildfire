@@ -116,6 +116,10 @@ internal static class NativeAssemblyProfile
         "322f0974802d582bf2fcc27ed03ad00a6c6445fdf464e9f5a4a5015688e7ac3a",
         "dd6e3f96d2774b25e6891773971d3bf6aca407750573b365762ffee76e8705d3");
 
+    internal static readonly Library WorkSystem = new("WorkSystem",
+        "e1b32c9b6c2c97223c9e3ca1d95c60e72f2afe7aa276175f5819b810fc69ca7e",
+        "c7c33deac1992d52b63caca3ae957ef35c9ad3029046bbef3f26cf1691c2fd02");
+
     internal static readonly Library WorldPersistence = new("WorldPersistence",
         "831546b1f90af169d6d85076ca26bd885574daf56e0ad27f3b90bc5b1fdb8bb0",
         "44af6f9f7c8314d3bb5fba8ba087a56ad542e411225fd37add6ad8cd64bc8411");

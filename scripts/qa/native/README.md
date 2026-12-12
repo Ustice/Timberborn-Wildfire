@@ -35,3 +35,7 @@ The fixture supplies the component cache, goods, one scheduler slot, load list a
 ## Rejecting an unsafe route
 
 WalkBench supplies a four-unit route and calls the real Walker.GoTo. The native StartedNewPath callback runs after the follower has its path but before the walker publishes its destination. Wildfire pauses the late mover there, then stops the walker after GoTo returns. The check covers the real model transform reset, a subsequent stationary late tick and an unrelated pause that Wildfire must leave alone. The managed fault test separately starts a follower with a live path before inducing animation failure. Neither test decides which routes are safe or finds a path through a settlement.
+
+## Who gets the next job?
+
+WorkBench passes controlled offers to the installed workplace validator and WorkerRootBehavior selection loop. It checks normal work, first refusal by the bell, fallback to field work when the offer declines and restoration of ordinary ordering during acceptance. It supplies the decisions. The separate managed tests exercise real ash-gathering and fertilizer components in both unarmed and armed states. This does not launch a brigade.
