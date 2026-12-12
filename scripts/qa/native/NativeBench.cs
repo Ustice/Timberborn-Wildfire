@@ -21,6 +21,7 @@ public static class NativeBench
         if (phase == "save")
         {
             WalkBench.Run();
+            CourseBench.Run(directory);
             WorkBench.Run();
         }
         WaterBench.Run(phase, directory);
@@ -87,7 +88,7 @@ public static class NativeBench
     {
         // Keep Timberborn's real type lookup and Unity object liveness. Only
         // the cached associations normally built by the template factory are
-        // supplied here. The fixture has no scene, map, movement or jobs.
+        // supplied here. The fixture has no settlement or job scheduler.
         var assembly = typeof(BaseComponent).Assembly;
         var cacheType = assembly.GetType("Timberborn.BaseComponentSystem.ComponentCache", true);
         object cache = FormatterServices.GetUninitializedObject(cacheType);
@@ -101,6 +102,7 @@ public static class NativeBench
             typeof(global::Timberborn.BehaviorSystem.IExecutor), typeof(global::Timberborn.BehaviorSystem.Behavior),
             typeof(global::Timberborn.WorkSystem.WorkplaceBehavior),
             typeof(global::Timberborn.CharacterMovementSystem.IMovementSpeedAffector),
+            typeof(global::Timberborn.WalkingSystem.WalkerSpeedManager),
             typeof(global::Timberborn.WalkingSystem.IWaterPenaltyModifier),
             typeof(global::Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior)
         };

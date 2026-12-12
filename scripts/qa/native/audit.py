@@ -132,6 +132,8 @@ if __name__=='__main__':
         raise RuntimeError('Run with assertions enabled')
     audit(Path(sys.argv[1]))
     audit_water(Path(sys.argv[1]))
+    from course import audit_courses
+    audit_courses(Path(sys.argv[1]))
     verify_speed()
     audit_relay(Path(sys.argv[1]))
     audit_brigade(Path(sys.argv[1]))

@@ -13,6 +13,17 @@ internal static class RelayBench
 {
     private static readonly global::Timberborn.Goods.GoodAmount Unit = WardenEquipment.Bucket;
 
+    private static int Walk(WaterCarrier worker, float goal)
+    {
+        int ticks = 0;
+        while (!worker.At(goal))
+        {
+            Require(++ticks <= 50, $"Missed destination {goal} at {worker.Position}");
+            worker.WalkTo(goal);
+        }
+        return ticks;
+    }
+
     internal static void Run(string phase, string directory)
     {
         bool first = phase == "load";
@@ -42,9 +53,15 @@ internal static class RelayBench
         if (!first)
         {
             float equipped = c.Speed();
+            int outTicks = Walk(c, 23);
+            int emptyTicks = Walk(a, 23);
+            Require(outTicks == emptyTicks, "Unexpected equipment slowdown");
             c.Bucket.TakeExisting(Unit);
             c.Hands.PutGoodsInHands(new CarriedGood(Unit, CarriedGoodType.Available));
             float carrying = c.Speed();
+            int backTicks = Walk(c, 0);
+            Require((emptyTicks, outTicks, backTicks) == (14, 14, 28), "Native walking time changed");
+            Debug.Log($"BENCH 23 tiles empty={emptyTicks} bucket={outTicks} hands={backTicks}");
             Require(equipped == 2.7f && carrying == 1.35f && c.Stock == 0, "Native carrying control failed");
             Debug.Log($"BENCH same Water good, base speed bucket={equipped:R} hands={carrying:R}");
         }

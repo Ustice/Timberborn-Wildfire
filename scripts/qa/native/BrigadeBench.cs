@@ -15,13 +15,13 @@ namespace Wildfire.Research;
 // native inventories. There is no persisted position counter or water ledger.
 internal sealed class BrigadeBench : IDisposable
 {
-    private sealed class Store : IDisposable
+    internal sealed class Store : IDisposable
     {
         private readonly GameObject host;
         private readonly EntityComponent owner = Empty<EntityComponent>();
         internal readonly Inventory Items = Empty<Inventory>();
         internal int Water => Items.AmountInStock("Water");
-        internal Store(string name, SerializedEntity saved)
+        internal Store(string name, SerializedEntity saved = null)
         {
             host = new GameObject(name);
             Set(owner, "<EntityId>k__BackingField", saved?.Id ?? Guid.NewGuid());

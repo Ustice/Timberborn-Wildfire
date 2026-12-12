@@ -6,7 +6,6 @@ using Timberborn.WalkingSystem;
 using Timberborn.BonusSystem;
 using System.Collections.Immutable;
 using Timberborn.EntitySystem;
-using Timberborn.GameDistricts;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
 using Timberborn.MortalSystem;
@@ -26,6 +25,9 @@ internal sealed class WaterCarrier : IDisposable
     internal readonly GoodReserver Reserver = Empty<GoodReserver>();
     internal readonly GoodCarrier Hands = Empty<GoodCarrier>();
     private readonly WalkerSpeedManager speed;
+    private readonly WalkRig rig;
+    internal bool At(float x) => rig.At(x);
+    internal float Position => host.transform.position.x;
     internal int Stock => Bucket.AmountInStock("Water");
     internal int Loads { get; private set; }
 
@@ -44,11 +46,11 @@ internal sealed class WaterCarrier : IDisposable
         var perks = Empty<BonusTypeSpecService>();
         Set(perks, "_specs", ImmutableArray.Create(new BonusTypeSpec { Id = "MovementSpeed", MinimumValue = .1f, MaximumValue = 2 }));
         var bonus = new BonusManager(perks);
-        speed = new WalkerSpeedManager(null, perks);
+        speed = new WalkerSpeedManager(BenchColumn.DryLane(), perks);
         var spec = Activator.CreateInstance(typeof(WalkerSpeedManager).Assembly.GetType("Timberborn.WalkingSystem.WalkerSpeedManagerSpec", true));
         Set(spec, "<BaseWalkingSpeed>k__BackingField", 2.7f);
         Set(spec, "<BaseSlowedSpeed>k__BackingField", 1.35f);
-        Bind(host, owner, Bucket, new Inventories(), mortal, Empty<Citizen>(), character, Equipment,
+        rig = new WalkRig(host, owner, Bucket, new Inventories(), mortal, character, Equipment,
             Reserver, Hands, bonus, speed, spec);
         bonus.Awake();
         speed.Awake();
@@ -56,6 +58,20 @@ internal sealed class WaterCarrier : IDisposable
         Equipment.InitializeInventory(Bucket);
         Equipment.Awake();
         if (saved != null) Bucket.Load(new EntityLoader(saved));
+    }
+
+    internal void Wait()
+    {
+        speed.Tick();
+        rig.Walker.Tick();
+        Require(rig.Walker.Stopped(), "Exchanged while still moving");
+        rig.Mover.Tick();
+    }
+
+    internal void WalkTo(float goal)
+    {
+        speed.Tick();
+        rig.Advance(goal);
     }
 
     internal float Speed()
