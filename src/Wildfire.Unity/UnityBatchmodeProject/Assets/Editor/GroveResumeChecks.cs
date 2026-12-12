@@ -20,19 +20,13 @@ namespace Wildfire.Playground
             try { original.Capture(); throw new Exception("Partial exchange accepted"); }
             catch (InvalidOperationException) {}
             while (original.Tick < 312) Advance(original);
-            var saved = original.Capture();
+            var saved = Convert.FromBase64String(Convert.ToBase64String(original.Capture()));
             using var resumed = GroveVolume.Resume(atmosphere, exchange, saved);
             for (;;)
             {
                 if (original.Tick % 24 == 0 &&
                     !original.Capture().AsSpan().SequenceEqual(resumed.Capture()))
-                    {
-                    var a = original.Capture();
-                    var b = resumed.Capture();
-                    int i = 0;
-                    while(i<a.Length && a[i]==b[i]) i++;
-                    throw new InvalidDataException($"Mismatch at {original.Tick}, byte {i} of {a.Length} vs {b.Length}");
-                }
+                    throw new InvalidDataException($"Grove mismatch at {original.Tick}");
                 if (original.Tick == 2400) break;
                 if (original.Tick == 312 || original.Tick == 792)
                     for (int i = 7; i < water.Length; i += 16)

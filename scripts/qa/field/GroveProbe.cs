@@ -6,6 +6,8 @@ using Timberborn.CameraSystem;
 using Timberborn.EntitySystem;
 using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.SingletonSystem;
+using Timberborn.Persistence;
+using Timberborn.WorldPersistence;
 using Timberborn.TickSystem;
 using Timberborn.TimeSystem;
 using Timberborn.TemplateSystem;
@@ -27,7 +29,7 @@ public sealed class GroveConfiguration : Configurator
 // water pulse. Never register in a persistent settlement.
 public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraService camera,
     ITickService clock, EntityRegistry entities, IThreadSafeWaterMap water, IWaterService service,
-    ITickableSingletonService phase) : ITickableSingleton, IUpdatableSingleton, IDisposable
+    ITickableSingletonService phase, ISingletonLoader saves) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
 {
     private readonly string path = Environment.GetEnvironmentVariable("FIELD_DIR");
     private readonly double[] depths = new double[GroveFuel.Count];
@@ -41,6 +43,25 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private int releaseTrialStart;
     private double elapsed;
     private int pace=1;
+
+    private static readonly SingletonKey Section = new("WildfireGroveResearch");
+    private static readonly PropertyKey<string> Payload = new("PacedDryV1");
+    private string pending;
+    private int checkpoint;
+
+    public void Load()
+    {
+        if (loader.LoadedSave?.SaveName=="QA-Grove44-Disposable" && !string.IsNullOrEmpty(path) &&
+            saves.TryGetSingleton(Section, out var state) && state.Has(Payload))
+            pending=state.Get(Payload);
+    }
+
+    public void Save(ISingletonSaver saver)
+    {
+        // Capture only the paced dry fixture. Never read GPU buffers in a
+        // background serializer. Preserve any pending load before initialization.
+        if (pending!=null) saver.GetSingleton(Section).Set(Payload,pending);
+    }
 
     public void UpdateSingleton()
     {
@@ -64,7 +85,10 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 {
                     if (record) throw new InvalidDataException("Pacing benchmark requires an unrecorded run");
                     pace=6;
+                    if (!wet && File.Exists(Path.Combine(path,"checkpoint"))) checkpoint=312;
                 }
+                if (pending!=null && (pace!=6 || wet))
+                    throw new InvalidDataException("A saved paced grove needs the dry paced fixture");
                 camera.RestoreState(new CameraState(new Vector3(24,5,3),-1.75f,0,58));
                 Start();
             }
@@ -93,14 +117,20 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
 
     private void Start()
     {
-        grove=new GroveVolume(bundle.LoadAsset<ComputeShader>("Atmosphere"),bundle.LoadAsset<ComputeShader>("Grove"));
+        var atmosphere=bundle.LoadAsset<ComputeShader>("Atmosphere");
+        var exchange=bundle.LoadAsset<ComputeShader>("Grove");
+        grove=pending==null ? new GroveVolume(atmosphere,exchange) :
+            GroveVolume.Resume(atmosphere,exchange,Convert.FromBase64String(pending));
+        if (pending!=null) Debug.Log($"GROVE resumed at {grove.Tick}");
         int count=0;
         foreach (var entity in entities.Entities)
         {
             if (!entity.TryGetComponent(out BlockObject block) || !block.Positioned || block.IsPreview || entity.GetComponent<TemplateSpec>().TemplateName!="Pine") continue;
             var c=block.Coordinates;
             if (c.x<17 || c.x>30 || c.y<1 || c.y>6 || c.z!=4) continue;
-            grove.Fuel.Plant(c.x-16,c.y);
+            if (pending==null) grove.Fuel.Plant(c.x-16,c.y);
+            else if (grove.Fuel[c.x-16+c.y*GroveFuel.Width]==null)
+                throw new InvalidDataException("Saved pine layout changed");
             count++;
         }
         if (count!=47 || grove.Fuel[67]==null) throw new InvalidDataException($"Expected 47 pines with ignition tile. Found {count}.");
@@ -143,6 +173,13 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         }
         watch.Stop();
         view.Capture(pace);
+        if (pace==6 && !wet && checkpoint>0 && grove.Tick==checkpoint)
+        {
+            speed.ChangeSpeed(0);
+            pending=Convert.ToBase64String(grove.Capture());
+            Debug.Log($"GROVE checkpoint ready at {grove.Tick}");
+        }
+        else if (pending!=null) pending=null;
         double spent=0,far=0;
         int burning=0;
         for(int i=0;i<GroveFuel.Count;i++)
