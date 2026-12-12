@@ -9,14 +9,27 @@ namespace Wildfire.Playground
     public static class GroveStudy
     {
         // Pine positions from the level patch at (35,3,3) in the disposable save.
-        private static readonly string[] Rows = {
+        private static readonly string[] Patch = {
             ".....PPPPP.PPP", "..PPPPP.PPPP.P", "PPPPPPPP.PPPPP",
             "PPPPPPP.PP.PPP", "PPPPPP.PP.....", "PPP.PPPPP....."
+        };
+
+        // A second stand at (17,1,4) with ten consecutive pines in the ignition row.
+        private static readonly string[] Connected = {
+            ".P.PPPPPPPPPPP", ".P.PPPPPPPPPPP", ".PP.PPPPPPPPPP",
+            "..PPPPPPPPPP.P", "..............", ".............."
         };
 
         public static void Run()
         {
             var dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            RunPatch(dir,Patch);
+            RunPatch(Path.Combine(dir, "connected"),Connected);
+        }
+
+        private static void RunPatch(string dir, string[] rows)
+        {
+            Directory.CreateDirectory(dir);
             var source=AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Grove.compute");
             foreach (int scale in new[]{2,4})
             foreach (string scenario in new[]{"wind","wet","gap","still","flood","late","wide","early"})
@@ -25,7 +38,7 @@ namespace Wildfire.Playground
                 try
                 {
                     using var file=File.CreateText(Path.Combine(dir,$"{scenario}-{scale}.csv"));
-                    Simulate(shader,scale,scenario,file);
+                    Simulate(shader,scale,scenario,rows,file);
                 }
                 finally { UnityEngine.Object.DestroyImmediate(shader); }
             }
@@ -46,7 +59,7 @@ namespace Wildfire.Playground
             };
         }
 
-        private static void Simulate(ComputeShader shader,int scale,string scenario,TextWriter file)
+        private static void Simulate(ComputeShader shader,int scale,string scenario,string[] rows,TextWriter file)
         {
             const int count=16*8;
             var trees=new TreeFuel[count];
@@ -56,7 +69,7 @@ namespace Wildfire.Playground
             var ignition=new int[count];
             for(int z=0;z<6;z++)
             for(int x=0;x<14;x++)
-                if(Rows[z][x]=='P' && !(scenario=="gap" && x==6))
+                if(rows[z][x]=='P' && !(scenario=="gap" && x==6))
                     trees[x+1+16*(z+1)]=new TreeFuel();
 
             using var air=new AirVolume(AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Atmosphere.compute"),scale,AirScene.Still);

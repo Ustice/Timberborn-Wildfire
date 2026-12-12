@@ -13,7 +13,7 @@ One tile column separates 28 pines on the ignition side from 26 beyond the strip
 - Both grids lost all 59 trees without intervention even in still air. Wind advanced the first loss of fuel across the strip from 10 to 8.5 seconds at half-second sampling. The response to wind may be too weak.
 - With a gap or full immersion in the middle column, both grids lost 28 trees. Two shallow columns also protected the far side but consumed some fuel within the watered area. Water quantity and infrastructure costs are outside this test.
 - A single shallow column was sensitive to resolution. Starting at 4 seconds cost one downwind pine on the coarse grid. Its fine-grid counterpart lost 0.0009 units. At 8 seconds both grids lost that pine. Report how much fuel is consumed, including small losses.
-- The same tree sits at (8,3) in the padded grid. Its neighbors to the east, north and south are absent. This geometry limits the consequences of a breach. Test a connected stand and multiple wind directions before tuning player response (#44).
+- The same tree sits at (8,3) in the padded grid. Its neighbors to the east, north and south are absent. This geometry limits the consequences of a breach. The connected stand below tests the importance of this geometry. Multiple wind directions remain untested (#44).
 
 ## Numerical limits
 
@@ -23,4 +23,10 @@ A step lasts 25 ms. The host uploads 128 rates each step and synchronously sampl
 
 ## Reproduce
 
-Follow the [air study setup](../air/README.md) with Wildfire.Playground.GroveStudy.Run. Run python3 replay.py with the output directory. The script reduces 16 CSVs to half-second records for index.html. A spent tree has zero remaining fuel. Ignited counts include every sampled reduction in fuel. An independent repeat of the wind, still, gap and shallow trials matched every CSV byte at both resolutions.
+Follow the [air study setup](../air/README.md) with Wildfire.Playground.GroveStudy.Run. Run python3 replay.py with the output directory. The script reduces 32 CSVs to half-second records for index.html. A spent tree has zero remaining fuel. Ignited counts include every sampled reduction in fuel. An independent repeat of the wind, still, gap and shallow trials matched every CSV byte at both resolutions.
+
+## Continuous row
+
+The [timing replay](https://ustice.github.io/Timberborn-Wildfire/#timing) uses a second 47-pine stand at (17,1,4). It has ten consecutive pines across the ignition row. All 27 trees beyond column 7 survived shallow water maintained from the start. Starting at 8 seconds lost all 27 at both resolutions. Starting at 4 seconds lost all 27 at two cells per tile and none at four. This is a sensitivity finding. It does not establish which result is closer to a converged solution.
+
+Keep simulation resolution independent of rendering quality. Before tuning emergency response, measure the timing boundary with identical fuel, vary the coupling interval and check if the same outcome survives a small shift of the grid or wind. The 16 original runs matched byte-for-byte when rerun alongside this stand.
