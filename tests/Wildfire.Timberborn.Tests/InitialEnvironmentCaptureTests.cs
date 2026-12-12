@@ -24,6 +24,14 @@ public sealed class InitialEnvironmentCaptureTests
         Assert.Equal(0f, lower.Contamination);
         Assert.Equal((true, 1.5f, .8f), fixture.AtHeight(4));
         Assert.Equal(capture.WaterColumns[1].Depth, fixture.AtHeight(5).Depth);
+
+        var projection = TimberbornInitialEnvironmentProjection.Project(capture);
+        double Contact(int z) => projection.LiquidContacts.SingleOrDefault(c => c.CellIndex == z).OverlapDepth;
+        Assert.Equal(Math.Min(1d, depth), Contact(1));
+        Assert.Equal(Math.Max(0d, depth - 1d), Contact(2));
+        Assert.Equal(0d, Contact(3)); // Solid separation between the columns.
+        Assert.Equal(1d, Contact(4));
+        Assert.Equal(.5d, Contact(5));
     }
 
     [Fact]
