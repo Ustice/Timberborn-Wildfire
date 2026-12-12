@@ -50,21 +50,26 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
 
     private static readonly SingletonKey Section = new("WildfireGroveResearch");
     private static readonly PropertyKey<string> Payload = new("PacedDryV1");
-    private string pending;
+    private static readonly PropertyKey<string> Scars = new("LivingScarsV1");
+    private string pending, scars;
     private int checkpoint;
     private bool exportQueued;
 
     public void Load()
     {
         if (loader.LoadedSave?.SaveName=="QA-Grove44-Disposable" && !string.IsNullOrEmpty(path) &&
-            saves.TryGetSingleton(Section, out var state) && state.Has(Payload))
-            pending=state.Get(Payload);
+            saves.TryGetSingleton(Section, out var state))
+        {
+            if (state.Has(Payload)) pending=state.Get(Payload);
+            if (state.Has(Scars)) scars=state.Get(Scars);
+        }
     }
 
     public void Save(ISingletonSaver saver)
     {
-        // Capture only the paced dry fixture. Never read GPU buffers in a
+        // Capture only prebuilt payloads. Never read GPU buffers in a
         // background serializer. Preserve any pending load before initialization.
+        if (scars!=null) saver.GetSingleton(Section).Set(Scars,scars);
         if (pending!=null) saver.GetSingleton(Section).Set(Payload,pending);
     }
 
@@ -76,6 +81,13 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (++frames < 60) { speed.ChangeSpeed(0); return; }
             if (frames==60)
             {
+                if (scars!=null || File.Exists(Path.Combine(path,"verify-scars")))
+                {
+                    if (pending!=null || scars==null) throw new InvalidDataException("Expected only a completed living fire");
+                    new GroveSite(entities,true).VerifyScars(scars);
+                    Finish();
+                    return;
+                }
                 bundle=AssetBundle.LoadFromFile(Path.Combine(path,"field"));
                 record=File.Exists(Path.Combine(path,"record"));
                 releaseTrialStart=Environment.GetEnvironmentVariable("GROVE_RELEASE") switch
@@ -180,6 +192,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 if (speed.CurrentSpeed!=0) return;
                 active=false;
                 ticker.FinishFullTick();
+                if (mortality && File.Exists(Path.Combine(path,"export-scars")))
+                    scars=site.CaptureScars(grove.Fuel);
                 WriteArchive("aftermath.timber");
             }
             if (site.LivingPatch || wet || pace!=1) { Finish(); return; }

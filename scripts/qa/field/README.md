@@ -106,3 +106,13 @@ Use python3 check_response.py with the original archive, dry control directory a
 For scripted patch-channel runs, an optional gate.csv contains the release step and the delay before draining, in multiples of 24 solver steps. For the early hold trial use 600,0 to release after 15 seconds and keep the outlet shut. Use python3 check_gate.py followed by the input archive, the 15-second manual trial directory and the early hold directory.
 
 All 45 depth, fire count and fuel samples through 27 seconds matched. Leaving the outlet closed saved 22 original pines with no additional losses. At 120 seconds mean depth remained 0.9531474, 28 trees had died and all 31 surviving trees retained their initial fuel. The game also added one new pine on relative tile 93. Verification excludes new trees while requiring every original identity at its original position. The fixed simulation roster still ignores newly sprouted fuel.
+
+### Fuel loss after a completed fire
+
+For a disposable living-patch run with apply-mortality and export-aftermath, add export-scars. This stores LivingScarsV1 in the research singleton. Use patch-channel and gate.csv containing 816,480 to reproduce the first-flame schedule. A completed incident records only affected pine IDs and their initial and remaining fuel. The probe refuses to summarize a still-burning tree. This settlement-level damage record omits air, heat, water and live combustion state. The paced dry checkpoint is a separate experiment for ongoing fires.
+
+Load a fresh disposable copy of the resulting aftermath.timber with verify-scars. This audit reads current native pines, reapplies damage by identity and stops before starting another fire. Surviving living trees can contribute additional fuel only from subsequent growth. Exhausted pines always remain empty. Trees that have no record get native starting inputs. The immediate reload check requires every recorded pine to exist. It is not a migration policy for old player saves.
+
+Run python3 check_scars.py with the original disposable archive, the export directory and the reload game.log. The verifier checks the saved IDs against the original cohort and compares the lost amount per tile after reloading.
+
+A fresh native process recovered all 31 records (992 raw bytes). The 28 exhausted pines stayed empty. Two of the three scorched pines had grown during the original incident. Their available fuel rose by 0.246095 and 0.252170 while the loss on each tree remained unchanged. Total spent stayed at 279.592076. The reload issued no mortality calls. This audit covers one completed incident and does not test a second ignition.

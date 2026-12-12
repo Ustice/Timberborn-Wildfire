@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Growing;
@@ -32,7 +33,24 @@ internal sealed class GroveSite
     public Vector3Int Position(int index) =>
         origin + new Vector3Int(index%GroveFuel.Width,index/GroveFuel.Width,0);
 
-    public int Populate(GroveFuel fuel, bool native, bool restored)
+    public string CaptureScars(GroveFuel fuel) => GroveScars.Capture(fuel,owners);
+
+    public void VerifyScars(string payload)
+    {
+        var scars=GroveScars.Read(payload);
+        int total=scars.Count;
+        var fuel=new GroveFuel();
+        int trees=Populate(fuel,true,false,scars);
+        if (scars.Count!=0) throw new InvalidDataException($"Unmatched scars in the freshly exported stand: {scars.Count}");
+        double spent=0;
+        for (int i=0;i<GroveFuel.Count;i++) spent+=fuel[i]?.Spent ?? 0;
+        Debug.Log(FormattableString.Invariant($"GROVE scars restored {total} spent={spent:F6} trees={trees}"));
+        Report(fuel);
+    }
+
+    public int Populate(GroveFuel fuel, bool native, bool restored) => Populate(fuel,native,restored,null);
+
+    private int Populate(GroveFuel fuel, bool native, bool restored, Dictionary<Guid,PineScar> scars)
     {
         int count=0, dead=0, growing=0;
         double initialFuel=0;
@@ -56,6 +74,14 @@ internal sealed class GroveSite
                 var living=entity.GetComponent<LivingNaturalResource>();
                 float growth=growable.IsGrown ? 1f : growable.GrowthProgress;
                 var state=TreeFuel.InitialPine(growth,living.IsDead);
+                if (scars!=null && scars.TryGetValue(entity.EntityId,out var scar))
+                {
+                    if (scar.Remaining==0 && !living.IsDead)
+                        throw new InvalidDataException("Exhausted original tree is still alive");
+                    state=scar.Reapply(growth,living.IsDead);
+                    scars.Remove(entity.EntityId);
+                    Debug.Log(FormattableString.Invariant($"GROVE scar tile={i} initial={state.Initial:R} remaining={state.Remaining:R}"));
+                }
                 fuel.Restore(c.x,c.y,state);
                 if (living.IsDead) dead++;
                 if (growth<1) growing++;
@@ -65,7 +91,7 @@ internal sealed class GroveSite
             count++;
         }
         int expected=LivingPatch ? 59 : 47;
-        if (count!=expected || fuel[67]==null)
+        if ((scars==null ? count!=expected : count<expected) || fuel[67]==null)
             throw new InvalidDataException($"Expected {expected} pines with ignition tile. Found {count}.");
         for (int i=0; i<owners.Length; i++)
             if (fuel[i]!=null && owners[i]==Guid.Empty) throw new InvalidDataException("Orphaned fuel");
