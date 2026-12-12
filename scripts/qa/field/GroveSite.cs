@@ -40,7 +40,15 @@ internal sealed class GroveSite
         var scars=GroveScars.Read(payload);
         int total=scars.Count;
         int trees=Populate(fuel,true,false,scars);
-        if (scars.Count!=0) throw new InvalidDataException($"Unmatched scars in the freshly exported stand: {scars.Count}");
+        // Native growth can replace a burned pine before we save. Only
+        // retire exhausted owners that have actually left the registry.
+        foreach (var entry in scars)
+        {
+            if (entry.Value.Remaining!=0 || entities.GetEntity(entry.Key))
+                throw new InvalidDataException("Missing living scar or moved pine in the trial");
+        }
+        if (scars.Count>0) Debug.Log($"GROVE retired {scars.Count} absent exhausted owners");
+        total-=scars.Count;
         double spent=0;
         for (int i=0;i<GroveFuel.Count;i++) spent+=fuel[i]?.Spent ?? 0;
         Debug.Log(FormattableString.Invariant($"GROVE scars restored {total} spent={spent:F6} trees={trees}"));
@@ -82,6 +90,8 @@ internal sealed class GroveSite
                     scars.Remove(entity.EntityId);
                     Debug.Log(FormattableString.Invariant($"GROVE scar tile={i} initial={state.Initial:R} remaining={state.Remaining:R}"));
                 }
+                else if (scars!=null)
+                    Debug.Log(FormattableString.Invariant($"GROVE fresh tile={i} growth={growth:R} available={state.Remaining:R} dead={living.IsDead}"));
                 fuel.Restore(c.x,c.y,state);
                 if (living.IsDead) dead++;
                 if (growth<1) growing++;
