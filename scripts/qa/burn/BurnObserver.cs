@@ -75,8 +75,15 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 string trips = string.Join(",", volunteers.Where(v => v.Phase != BorrowedDutyPhase.Idle)
                     .Select(v => $"{v.Phase}/{v.GetComponent<WardenEquipment>().Loaded}"));
                 Debug.Log($"BURN step={step} base={field.IsBurning(root)} middle={field.IsBurning(root+5000)} top={field.IsBurning(root+10000)} keeper={bell.HasKeeper} dead={pine.GetComponent<LivingNaturalResource>().IsDead} active={trips}");
-                if (step is 1 or 6 or 12 or 25 or 45 or 65 or 80 or 110) ScreenCapture.CaptureScreenshot(FileAt($"burn-{step}.png"));
-                if (step == 1) { speed.ChangeSpeed(0); ticker.FinishFullTick(); Export("first.timber"); speed.ChangeSpeed(2); }
+                if (step is 1 or 6 or 12 or 25 or 45 or 53 or 58 or 65 or 80 or 110) ScreenCapture.CaptureScreenshot(FileAt($"burn-{step}.png"));
+                if (step is 1 or 25 or 45 or 58 or 59 or 80)
+                {
+                    speed.ChangeSpeed(0);
+                    ticker.FinishFullTick();
+                    Export(step == 1 ? "first.timber" : $"step-{step}.timber");
+                    ReportWashout(step);
+                    speed.ChangeSpeed(2);
+                }
             }
             if (step < 120 && Time.realtimeSinceStartup - start < 120) return;
             speed.ChangeSpeed(0);
@@ -155,6 +162,12 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
             start = Time.realtimeSinceStartup;
             speed.ChangeSpeed(2);
         }
+    }
+
+    private void ReportWashout(long step)
+    {
+        Debug.Log($"BURN water step={step} " + typeof(NativeResourceCoordinator).GetMethod("DescribeAshWashout", Private)
+            .Invoke(resources, null));
     }
 
     private void Export(string file)

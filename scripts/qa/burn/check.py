@@ -6,6 +6,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from runoff import check_runoff, western_soil, western_water
+
 COUNT = 165000
 
 
@@ -30,6 +32,12 @@ class Snapshot:
                 struct.unpack_from("<I", raw, 104 + 2 * COUNT)[0] == COUNT, "Invalid field dimensions")
         self.cells = struct.unpack_from(f"<{COUNT}H", raw, 104)
         self.transport = struct.unpack_from(f"<{COUNT}I", raw, 108 + 2 * COUNT)
+        self.soil = dict(western_soil(state))
+        self.water = dict(western_water(state))
+        self.water_peak = max(self.water.values(), default=0)
+        self.smoke = sum((v >> 3) & 7 for v in self.transport)
+        self.tainted_smoke = sum((v >> 3) & 7 for v in self.transport if v & 0x1c0)
+        self.tainted_ash = sum((v >> 9) & 7 for v in self.transport if v & 0x7000)
         self.burning = {i for i, cell in enumerate(self.cells) if cell >> 13}
         self.trees = {}
         self.dead = set()
@@ -55,6 +63,7 @@ class Snapshot:
 
 def audit(folder, control=None):
     mode = (folder / "burn").read_text()
+    profile = (folder / "polluted").read_text() if (folder / "polluted").exists() else ""
     root = 20323 if mode == "stand" else 21023
     log = (folder / "game.log").read_text()
     require("BURN finished step=120" in log and not any(
@@ -70,7 +79,9 @@ def audit(folder, control=None):
         cancelled = Snapshot(folder / "cancelled.timber")
         require(not cancelled.order and cancelled.cells == queued.cells and cancelled.transport == queued.transport and
                 cancelled.tick == queued.tick, "Cancellation or confirmation altered the paused field")
-        require(log.count("BURN review Ignition points: 1") == 2, "Missing both reviews")
+        reviews = [line for line in log.splitlines() if line.startswith("BURN review Ignition points: 1")]
+        require(len(reviews) == 2, "Missing both reviews")
+        require(all(("Contaminated fuel" in line) == bool(profile) for line in reviews), "Incorrect fuel warning")
     first = Snapshot(folder / "first.timber")
     end = Snapshot(folder / "after.timber")
     require(first.tick == queued.tick + 1 and first.burning == {root} and not first.order,
@@ -101,10 +112,11 @@ def audit(folder, control=None):
                 "Unexpected fire or dead pines at the end")
         require(sum(sum(queued.fuel(i)) - sum(end.fuel(i)) for i in expected) == (96 if close else 8),
                 "Unexpected fuel loss")
-        require(queued.ash() == 0 and end.ash() == (65 if close else 8), "Ash balance changed")
-        washed = 3 if close else 0
-        require("BURN automatic_washout=registered" in log and
-                f"prepared={washed} removed={washed} taint_volume=0" in log, "Unexpected water receipt")
+        if close:
+            check_runoff(log, profile, queued, first, Snapshot(folder / "step-58.timber"), end)
+        else:
+            require(queued.ash() == 0 and end.ash() == 8 and "prepared=0 removed=0 taint_volume=0" in log,
+                    "Unexpected diagonal ash or washout")
     if control:
         other = Snapshot(control / "first.timber")
         require(other.cells == first.cells and other.transport == first.transport, "First step diverged")

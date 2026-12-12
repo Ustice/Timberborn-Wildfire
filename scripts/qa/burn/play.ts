@@ -15,20 +15,25 @@ const expected = "48b21ab5e3c2b814a8126644e06d7601aae554546686449dec6392f0cfc956
 if (JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8")).Id !== "JasonKleinberg.Wildfire"
     || checksum(original) !== expected) throw new Error("Expected the development mod and prepared settlement");
 function steady(operation: "create" | "verify", file: string) {
-  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "../bell/wind.py"), operation, original, file, "owned"],
+  const script = polluted ? "soil.py" : "../bell/wind.py";
+  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, script), operation, original, file, polluted || "owned"],
     { stdout: "inherit", stderr: "inherit" });
   if (!result.success) throw new Error("Unexpected wind fixture");
 }
 function audit(trial: string, prior?: string) {
   const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "check.py"), trial, ...(prior ? [prior] : [])],
-    { stdout: "inherit", stderr: "inherit" });
+    { stdout: trial === path ? "inherit" : "pipe", stderr: "inherit" });
   if (!result.success) throw new Error("Planned burn did not match native saves");
 }
 const control = id ? join(layout.runs, id) : undefined;
 if (control && (!existsSync(join(control, "completed-lock/lock.json")) ||
     readFileSync(join(control, "burn"), "utf8") !== "allow"))
   throw new Error("Expected completed allow trial");
-const fixed = control ? existsSync(join(control, "fixed")) : Bun.env.WILDFIRE_FIXED_BURN === "1";
+const polluted = control ? (existsSync(join(control, "polluted")) ? readFileSync(join(control, "polluted"), "utf8") : "")
+  : Bun.env.WILDFIRE_BURN_SOURCE ?? "";
+if (polluted && (!["roots", "whole"].includes(polluted) || !["allow", "resume"].includes(mode)))
+  throw new Error("Use roots or whole with the four-pine trial");
+const fixed = polluted || (control ? existsSync(join(control, "fixed")) : Bun.env.WILDFIRE_FIXED_BURN === "1");
 if (control) {
   const start = join(control, "copy", id + ".timber");
   if (fixed) steady("verify", start);
@@ -40,6 +45,7 @@ mkdirSync(path);
 console.log("Trial", path);
 mkdirSync(join(path, "copy"));
 const copy = join(path, "copy", name + ".timber");
+if (polluted) writeFileSync(join(path, "polluted"), polluted);
 if (fixed) writeFileSync(join(path, "fixed"), "7");
 if (fixed && !control) steady("create", copy);
 else {

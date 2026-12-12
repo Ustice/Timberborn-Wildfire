@@ -65,3 +65,40 @@ uses the shared release profiles before registering washout. The next run
 and its restart both completed with three units removed and no added
 contamination. These were clean deposits. A live contaminated dose on this
 game version remains a separate test.
+
+## Follow ash into soil and water
+
+Compare the steady four-pine control above with each of these on the same build.
+
+```sh
+WILDFIRE_BURN_SOURCE=roots bun scripts/qa/burn/play.ts allow
+WILDFIRE_BURN_SOURCE=whole bun scripts/qa/burn/play.ts allow
+```
+
+These are deliberately synthetic fuel inputs. On the steady copy, `soil.py`
+changes only bits 25–27 of the existing four pine bases or all twelve pine
+cells. It verifies the uncompressed archive members. Native soil, water,
+smoke, ash, fuel quantity and the order are untouched. The whole-tree case
+is an extreme. Normal terrain import samples soil at the surface. Neither
+test establishes how often ordinary play produces a contaminated crown.
+
+The checker compares the first smoke, native western soil and water, the
+settled ash field, the confirmed water dose and the number of location
+warnings. It excludes x ≥ 40 because the eastern badwater already exists.
+It reads both native layers. A positive water dose measures clean volume
+converted at the instant of contact. Water keeps moving between snapshots.
+A peak is the highest saved concentration in this region at one checkpoint.
+
+To regenerate the study data, pass the three private trial directories in
+clean, roots and whole order to `python3 -B scripts/qa/burn/map.py`. Only
+reviewed local tile categories and numeric totals from stdout go to the
+board. Diagnostics go to stderr. Keep the underlying files private.
+
+The initial whole-tree trial and its cold restart matched in all 165,000
+transport entries at each checkpoint. Both killed four pines and converted
+0.50 water units. The strict final fire check failed on eight cold cells.
+The uninterrupted save had a new Oak at (68, 7, 2), while the restart had
+a new Birch at (2, 29, 12) and Pine at (49, 1, 3). Those native trees
+accounted for all eight different fuel cells. The restarted settlement had
+also advanced one extra native tick by step 25. The original dispatcher
+accumulated frame time and discarded its remainder on load.
