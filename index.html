@@ -33,7 +33,7 @@ td.full{background:#502f24;color:#ffd49b}
 </style>
 <header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#field">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
-<p>Two pine stands. One ignition. Compare the same intervention at two air resolutions. Wind, when present, blows right.</p>
+<p>Two pine stands. One ignition. The same intervention runs on two experimental air grids. The game probe now keeps its physics fixed when display quality changes. Wind, when present, blows right.</p>
 <nav><select id="stand" aria-label="Pine stand"><option value="patch">59 pines · patchy</option><option value="connected">47 pines · continuous row</option></select><select id="trial" aria-label="Intervention">
 <option value="wet">Shallow water · one tile</option>
 <option value="wide">Shallow water · two tiles</option>
@@ -53,16 +53,17 @@ td.full{background:#502f24;color:#ffd49b}
 <p id="loss"></p>
 <strong id="finding"></strong>
 <p>This is a recorded Unity experiment using tree positions from a copied Timberborn save. All pines start with equal fuel. Water is held at a prescribed depth. The replay advances four simulation seconds per second.</p>
-<p><a href="#timing" id="timing">Inspect the 27-tree discrepancy</a>　·　<a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/docs/research/grove">Study notes</a></p>
+<p><a href="#timing" id="timing">Replay the corrected four-second test</a>　·　<a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/docs/research/grove">Study notes</a></p>
+<p><a href="initial/index.html#timing">Original comparison</a>　·　<a href="display.csv">Display quality checks</a></p>
 <details><summary>When does a shallow strip fail?</summary>
 <p>In the continuous stand, 27 trees grow beyond the strip. The table shows how many burned out within 60 seconds at each watering start time.</p>
 <table><thead><tr><th>Cells / tile</th><th>3 s</th><th>3.5 s</th><th>4 s</th><th>4.5 s</th><th>5 s</th></tr></thead>
 <tbody>
-<tr><th>2</th><td class="full">27</td><td class="full">27</td><td class="full">27</td><td class="full">27</td><td class="full">27</td></tr>
-<tr><th>3</th><td>0</td><td>0</td><td class="full">27</td><td class="full">27</td><td class="full">27</td></tr>
-<tr><th>4</th><td>0</td><td>0</td><td>0</td><td>0</td><td class="full">27</td></tr>
+<tr><th>2</th><td>0</td><td>0</td><td>0</td><td>0</td><td class="full">27</td></tr>
+<tr><th>3</th><td>0</td><td>0</td><td>0</td><td>0</td><td class="full">27</td></tr>
+<tr><th>4</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
 </tbody></table>
-<p>Every run above sampled heat every 100 ms. At three cells per tile, changing the interval to 200 ms saved all 27 trees in the 4 s case. This sensitivity makes it too early to tune response times. <a href="sensitivity.csv">All 27 runs</a></p>
+<p>With heat removed from the air as trees absorb it, the three grids agree at four seconds. They still disagree at five. The gameplay probe uses four cells per tile and exchanges heat every four simulation steps. All three display qualities matched the no-display run exactly. <a href="sensitivity.csv">All 27 timing tests</a></p>
 </details>
 <details><summary>Live Timberborn test · 1×, pause and 3×</summary>
 <p>The same tree ran on Timberborn’s clock in a disposable save. Fuel, heat, moisture and burn rate matched at all 36 checkpoints. During a mid-burn pause the tree kept its nine fuel units across 90 frames. This tested the fuel rule with scripted water. A separate test below runs the plume in the game.</p>
@@ -75,7 +76,7 @@ td.full{background:#502f24;color:#ffd49b}
 <p>Recorded in a disposable settlement. The mod draws the fire and transports smoke on the GPU. Water contact is scripted. The test leaves the actual pine and terrain untouched. <a href="field.mp4">Open video</a></p>
 </section>
 <footer><a href="tree.html">Tree and smoke</a><a href="air.html">Air laboratory</a><a href="channel.html">Water replay</a><a href="results.csv">Results</a></footer>
-<script src="grove.js?v=2"></script>
+<script src="grove.js?v=3"></script>
 <script>
 for(const button of document.querySelectorAll('[data-jump]')){
  button.onclick=()=>{
@@ -86,22 +87,22 @@ for(const button of document.querySelectorAll('[data-jump]')){
 }
 const get=id=>document.getElementById(id), slider=document.querySelector('input')
 const notes={
- wet:'Watch the tree just beyond the blue strip at 22 seconds. It burns only on the coarser grid. That disagreement makes this a poor basis for balance decisions.',
+ wet:'One tree just beyond the strip briefly smolders on the coarser grid. Neither grid loses a whole tree there.',
  wide:'Two shallow rows kept the fire out of the dry stand beyond them in both runs. Some wet trees still lost fuel.',
- early:'Water arrives at 4 seconds. One tree beyond the strip burns out on the coarse grid. On the fine grid it loses just 0.0009 of 14 fuel units.',
+ early:'Water arrives at 4 seconds. One tree beyond the strip burns out on the coarse grid. The fine grid protects that tree.',
  late:'At 8 seconds the strip is already burning. Both runs lose one tree on the far side.',
  flood:'Deep water protected every tree in the strip and beyond it. The 28 trees on the ignition side burned out.',
  gap:'Removing five trees stopped spread on both grids. This model has no long-range embers.',
- wind:'All 59 trees burn. The first ignition beyond column seven shows up at 8.5 seconds.',
+ wind:'All 59 trees burn. Wind carries heat down the row.',
  still:'No wind here. Heat exchanged between adjacent crowns carries the fire to all 59 pines.'}
 const connectedNotes={
  wet:'A shallow strip in place from the beginning protected all 27 downwind trees on both grids.',
- early:'The most sensitive case. At four seconds the same intervention saves 27 downwind pines on the fine grid and none on the coarse grid.',
+ early:'The revised model saves all 27 downwind pines on both grids. Switch to the eight-second start to see what happens when the strip arrives too late.',
  late:'Starting at eight seconds is too late on both grids. Every downwind pine burns out.',
  wide:'Wetting two columns from the start worked here. A single wet column also held in this stand.',
  gap:'Clearing four trees stopped the fire on both grids. The test excludes burnable debris.',
  flood:'All 16 pines on the ignition side burn out. The flooded trees and those beyond them keep all their fuel.',
- wind:'The first downwind fuel loss shows up at about ten seconds. All 47 pines burn out.',
+ wind:'All 47 pines burn out.',
  still:'Without wind, direct heating between crowns still spreads fire to every tree.'}
 function draw(id,label,scale,n,key){
  const ctx=get(id).getContext('2d'),frame=runs[get('stand').value+'-'+key+'-'+scale][n]
@@ -133,8 +134,8 @@ function render(){
  document.querySelector('output').textContent=(n/2).toFixed(1)+' s'
  const stand=get('stand').value
  const stat=totals[stand+'-'+key]
- const desc=stat.map(v=>Number(v.toFixed(4))).join(' vs ')
- get('loss').textContent='Fuel spent beyond column 7 by 60 s · '+desc+' units (coarse vs fine). One pine holds 14.'
+ const desc=stat.map(v=>Number(v.toFixed(4))).join(' / ')
+ get('loss').textContent='Fuel spent beyond column 7 by 60 s · '+desc+' units (2, 3 and 4 cells per tile). One pine holds 14.'
  get('finding').textContent=stand==='patch'?notes[key]:connectedNotes[key]
 }
 let running=true
@@ -148,6 +149,7 @@ slider.oninput=()=>{play(false);render()}
 get('timing').onclick=()=>{
  get('stand').value='connected';get('trial').value='early';slider.value=64;play(false);render()
 }
+get('stand').value='connected';get('trial').value='early'
 if(location.hash==='#timing')get('timing').onclick()
 setInterval(()=>{if(running){slider.value=(Number(slider.value)+1)%121;render()}},125)
 render()

@@ -1,0 +1,154 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>if(new URLSearchParams(location.search).has("tree"))location.replace("tree.html")</script><base href="../"><title>Wildfire · Grove trials</title>
+<style>
+body{margin:4vh auto;padding:0 4vw;max-width:1100px;background:#0a131a;color:#e3ebec;font:16px/1.55 system-ui}
+header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,footer{justify-content:space-between}
+small{font:600 12px monospace;letter-spacing:2px;color:#efb778}
+h1{font-size:clamp(30px,5vw,53px);letter-spacing:-.05em;line-height:1.07;margin:24px 0 10px}
+p{color:#b0c5cd;max-width:80ch}a{color:#94dacc}
+button{background:#192d38;border:1px solid transparent;color:inherit;font:inherit;border-radius:8px;padding:6px 15px;cursor:pointer}
+button:hover{border-color:#94dacc}button[aria-pressed=true]{background:#ace4d3;color:#122431}
+video{width:100%;aspect-ratio:1152/506;display:block;margin:18px 0;border-radius:14px;background:#0d1721}
+footer{border-top:1px solid #29404b;margin-top:26px;padding:18px 0}strong{color:#efb778}
+@media(max-width:600px){
+ body{margin:22px auto;font-size:15px}
+ button{padding:9px 12px}
+ nav{gap:7px}
+ video{margin:14px -4vw;width:100vw;border-radius:0}
+}
+main{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+canvas{width:100%;display:block;background:#102028;border-radius:8px}
+article header{margin:14px 0 6px;font-size:15px}
+input{accent-color:#f5b975;min-width:60px;flex:1}
+select{background:#192d38;color:white;padding:10px;border-radius:8px;font:inherit;max-width:100%}
+section:not(#field){display:flex;align-items:center;gap:10px;margin-top:12px}
+output{font-variant-numeric:tabular-nums;min-width:54px}
+@media(max-width:740px){main{grid-template-columns:1fr;gap:0}body{margin:14px auto}p{margin:10px 0}h1{margin:15px 0 7px}article header{margin:8px 0 3px}}
+details{border-block:1px solid #29404b;padding:14px 0;margin:18px 0}
+summary{cursor:pointer;color:#ace4d3}table{width:100%;text-align:center;max-width:660px;font:15px system-ui;border-spacing:4px}
+td{padding:7px 1px;border-radius:5px;background:#1d4546;color:#ace4d3}
+td.full{background:#502f24;color:#ffd49b}
+</style>
+<header><small>WILDFIRE　 /　 ARCHIVED TRIALS</small><a href="#field">In-game video ↓</a></header>
+<h1>Will a wet strip hold?</h1>
+<p>Two pine stands. One ignition. Compare the same intervention at two air resolutions. Wind, when present, blows right.</p>
+<nav><select id="stand" aria-label="Pine stand"><option value="patch">59 pines · patchy</option><option value="connected">47 pines · continuous row</option></select><select id="trial" aria-label="Intervention">
+<option value="wet">Shallow water · one tile</option>
+<option value="wide">Shallow water · two tiles</option>
+<option value="early">Shallow water · start at 4 s</option>
+<option value="late">Shallow water · start at 8 s</option>
+<option value="flood">Deep water · one tile</option>
+<option value="gap">Cleared strip · one tile</option>
+<option value="wind">Unprotected</option>
+<option value="still">Unprotected · still air</option>
+</select><button id="breach">Jump to 22 s</button></nav>
+<main>
+<article><header>2 cells per tile<strong id="a"></strong></header><canvas width="840" height="360" id="coarse" aria-label="Coarse grove"></canvas></article>
+<article><header>4 cells per tile<strong id="b"></strong></header><canvas width="840" height="360" id="fine" aria-label="Fine grove"></canvas></article>
+</main>
+<section><button id="play">Pause</button><input type="range" min="0" max="120" value="0" aria-label="Time in half seconds"><output></output><button id="restart">Restart</button></section>
+<p>Green pines are intact. Orange flames show burn rate. Brown trees retain fuel. Black stumps are spent. Blue marks water at the trunks.</p>
+<p id="loss"></p>
+<strong id="finding"></strong>
+<p>This is a recorded Unity experiment using tree positions from a copied Timberborn save. All pines start with equal fuel. Water is held at a prescribed depth. The replay advances four simulation seconds per second.</p>
+<p><a href="#timing" id="timing">Inspect the 27-tree discrepancy</a>　·　<a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/docs/research/grove">Study notes</a></p>
+<details><summary>When does a shallow strip fail?</summary>
+<p>In the continuous stand, 27 trees grow beyond the strip. The table shows how many burned out within 60 seconds at each watering start time.</p>
+<table><thead><tr><th>Cells / tile</th><th>3 s</th><th>3.5 s</th><th>4 s</th><th>4.5 s</th><th>5 s</th></tr></thead>
+<tbody>
+<tr><th>2</th><td class="full">27</td><td class="full">27</td><td class="full">27</td><td class="full">27</td><td class="full">27</td></tr>
+<tr><th>3</th><td>0</td><td>0</td><td class="full">27</td><td class="full">27</td><td class="full">27</td></tr>
+<tr><th>4</th><td>0</td><td>0</td><td>0</td><td>0</td><td class="full">27</td></tr>
+</tbody></table>
+<p>Every run above sampled heat every 100 ms. At three cells per tile, changing the interval to 200 ms saved all 27 trees in the 4 s case. This sensitivity makes it too early to tune response times. <a href="initial/sensitivity.csv">All 27 runs</a></p>
+</details>
+<details><summary>Live Timberborn test · 1×, pause and 3×</summary>
+<p>The same tree ran on Timberborn’s clock in a disposable save. Fuel, heat, moisture and burn rate matched at all 36 checkpoints. During a mid-burn pause the tree kept its nine fuel units across 90 frames. This tested the fuel rule with scripted water. A separate test below runs the plume in the game.</p>
+<a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/scripts/qa/tree-clock">Read the native clock trace</a></details>
+<section id="field">
+<h2>First fire in Timberborn</h2>
+<p>A dry pine on the ledge above the district center. The camera pulls back while the game is paused, then the simulation resumes at 3× speed.</p>
+<video controls playsinline muted preload="metadata" poster="field.jpg" src="field.mp4" style="aspect-ratio:16/9"></video>
+<nav><button data-jump="0">Ignition</button><button data-jump="10">Settlement</button><button data-jump="15">Resume at 3×</button></nav>
+<p>Recorded in a disposable settlement. The mod draws the fire and transports smoke on the GPU. Water contact is scripted. The test leaves the actual pine and terrain untouched. <a href="field.mp4">Open video</a></p>
+</section>
+<footer><a href="tree.html">Tree and smoke</a><a href="air.html">Air laboratory</a><a href="channel.html">Water replay</a><a href="initial/results.csv">Results</a></footer>
+<script src="initial/grove.js?v=2"></script>
+<script>
+for(const button of document.querySelectorAll('[data-jump]')){
+ button.onclick=()=>{
+  const clip=document.querySelector('video')
+  clip.currentTime=Number(button.dataset.jump)
+  clip.play()
+ }
+}
+const get=id=>document.getElementById(id), slider=document.querySelector('input')
+const notes={
+ wet:'Watch the tree just beyond the blue strip at 22 seconds. It burns only on the coarser grid. That disagreement makes this a poor basis for balance decisions.',
+ wide:'Two shallow rows kept the fire out of the dry stand beyond them in both runs. Some wet trees still lost fuel.',
+ early:'Water arrives at 4 seconds. One tree beyond the strip burns out on the coarse grid. On the fine grid it loses just 0.0009 of 14 fuel units.',
+ late:'At 8 seconds the strip is already burning. Both runs lose one tree on the far side.',
+ flood:'Deep water protected every tree in the strip and beyond it. The 28 trees on the ignition side burned out.',
+ gap:'Removing five trees stopped spread on both grids. This model has no long-range embers.',
+ wind:'All 59 trees burn. The first ignition beyond column seven shows up at 8.5 seconds.',
+ still:'No wind here. Heat exchanged between adjacent crowns carries the fire to all 59 pines.'}
+const connectedNotes={
+ wet:'A shallow strip in place from the beginning protected all 27 downwind trees on both grids.',
+ early:'The most sensitive case. At four seconds the same intervention saves 27 downwind pines on the fine grid and none on the coarse grid.',
+ late:'Starting at eight seconds is too late on both grids. Every downwind pine burns out.',
+ wide:'Wetting two columns from the start worked here. A single wet column also held in this stand.',
+ gap:'Clearing four trees stopped the fire on both grids. The test excludes burnable debris.',
+ flood:'All 16 pines on the ignition side burn out. The flooded trees and those beyond them keep all their fuel.',
+ wind:'The first downwind fuel loss shows up at about ten seconds. All 47 pines burn out.',
+ still:'Without wind, direct heating between crowns still spreads fire to every tree.'}
+function draw(id,label,scale,n,key){
+ const ctx=get(id).getContext('2d'),frame=runs[get('stand').value+'-'+key+'-'+scale][n]
+ ctx.clearRect(0,0,840,360)
+ const wet=['wet','flood','wide','early','late'].includes(key)
+ if(wet&&n>=(key==='early'?8:key==='late'?16:0)){
+   ctx.fillStyle=key==='flood'?'#258fc7':'#24627c'
+   ctx.fillRect(360,0,key==='wide'?120:60,360)
+ }
+ let burned=0
+ for(let i=0;i<84;i++){
+   const c=frame[i],x=i%14*60+30,y=Math.floor(i/14)*60+30
+   if(c==='.') continue
+   if(c!=='P')burned++
+   ctx.fillStyle=c==='P'?'#73bf96':c==='s'?'#b98160':c==='X'?'#03090e':'#fa652b'
+   ctx.beginPath()
+   if(c==='X')ctx.arc(x,y,12,0,Math.PI*2)
+   else{ctx.moveTo(x,y-24);ctx.lineTo(x+21,y+18);ctx.lineTo(x-21,y+18)}
+   ctx.fill()
+   if(c>='0'&&c<='9'){
+     ctx.fillStyle='#ffde73';ctx.beginPath();ctx.arc(x,y+7,4+Number(c),0,Math.PI*2);ctx.fill()
+   }
+ }
+ get(label).textContent=burned+' ignited'
+}
+function render(){
+ const n=Number(slider.value),key=get('trial').value
+ draw('coarse','a',2,n,key); draw('fine','b',4,n,key)
+ document.querySelector('output').textContent=(n/2).toFixed(1)+' s'
+ const stand=get('stand').value
+ const stat=totals[stand+'-'+key]
+ const desc=stat.map(v=>Number(v.toFixed(4))).join(' vs ')
+ get('loss').textContent='Fuel spent beyond column 7 by 60 s · '+desc+' units (coarse vs fine). One pine holds 14.'
+ get('finding').textContent=stand==='patch'?notes[key]:connectedNotes[key]
+}
+let running=true
+function play(on){running=on;get('play').textContent=on?'Pause':'Play'}
+get('play').onclick=()=>play(!running)
+get('breach').onclick=()=>{play(false);slider.value=44;render()}
+get('restart').onclick=()=>{slider.value=0;play(true);render()}
+get('stand').onchange=render
+get('trial').onchange=render
+slider.oninput=()=>{play(false);render()}
+get('timing').onclick=()=>{
+ get('stand').value='connected';get('trial').value='early';slider.value=64;play(false);render()
+}
+if(location.hash==='#timing')get('timing').onclick()
+setInterval(()=>{if(running){slider.value=(Number(slider.value)+1)%121;render()}},125)
+render()
+</script>
