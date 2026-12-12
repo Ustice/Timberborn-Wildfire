@@ -14,6 +14,7 @@ internal sealed class GroveTrial
     internal bool NativePines { get; }
     internal bool Interactive { get; }
     internal bool Record { get; }
+    internal bool Trace { get; }
     internal bool Spill { get; }
     internal bool ExportScars { get; }
     internal bool ExportAftermath { get; }
@@ -30,6 +31,10 @@ internal sealed class GroveTrial
     internal int Release { get; }
     internal int DrainDelay { get; }=480;
     internal int FinalStep => Recording!=null ? 4800-4*OffsetTicks : Patch ? 4800 : 2400;
+
+    // The legacy accelerated challenge also offers a permanently closed gate.
+    internal float GameSeconds(int steps) => steps*Pace/40f;
+    internal int OutletSteps(bool hold) => hold && Pace==1 ? 0 : (hold ? 72 : 12)*40/Pace;
 
     internal GroveTrial(string path, string? release, bool resuming, bool repeat)
     {
@@ -82,6 +87,9 @@ internal sealed class GroveTrial
         SaveIncident=Has("save-incident");
         if (SaveIncident && (Recording==null || OffsetTicks!=500 || !ExportAftermath || !ExportScars))
             throw new InvalidDataException("Expected recorded wind at 300 seconds with aftermath and scars");
+        Trace=Has("trace-pines");
+        if (Trace && (Recording==null || SaveIncident))
+            throw new InvalidDataException("Tree traces require a complete wind replay without incident saves");
         if (Has("spark-tile"))
         {
             if (Recording==null || SaveIncident ||
@@ -97,7 +105,7 @@ internal sealed class GroveTrial
                 !int.TryParse(File.ReadAllText(Path.Combine(path,"sensor-outlet")),out int seconds) ||
                 (seconds!=12 && seconds!=72))
                 throw new InvalidDataException("Expected a paid wind trial with a 12 or 72 second outlet");
-            DrainDelay=seconds/3*20;
+            DrainDelay=OutletSteps(seconds==72);
         }
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
         if (channel || Spill)
@@ -116,8 +124,9 @@ internal sealed class GroveTrial
                 throw new InvalidDataException("Expected a living flood trial with mortality");
             Reserve=Path.Combine(path,"tank-reserve");
         }
-        if (Interactive && (!Mortality || Release!=0 || Pace!=1))
-            throw new InvalidDataException("Interactive trial needs a fast living patch with mortality and no water markers");
+        if (Interactive && (!Mortality || Release!=0 || SaveIncident ||
+            (Pace!=1 && (Recording==null || Reserve==null))))
+            throw new InvalidDataException("Expected a living trial with mortality, either fast or a paid wind replay, without scripted releases or incident saves");
         if (repeat && (!Mortality || Release!=0 || Pace!=1 || Interactive || !ExportScars || !ExportAftermath))
             throw new InvalidDataException("Expected a dry living patch and damage export for second fire");
     }

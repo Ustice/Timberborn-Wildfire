@@ -9,7 +9,10 @@ public sealed class GroveControls : MonoBehaviour
     public bool Running { get; private set; }
     public bool OpenGround { get; private set; }
     public bool Automatic { get; private set; } = true;
-    public bool Hold { get; private set; }
+    private bool hold;
+    private GroveTrial trial;
+    internal int Delay => trial.OutletSteps(hold);
+    internal bool Manual => requested;
     private GroveTank tank;
     private int available;
     private bool requested, denied;
@@ -17,8 +20,9 @@ public sealed class GroveControls : MonoBehaviour
     private float depth;
     private readonly Vector3[] strip = new Vector3[6];
 
-    internal void Configure(GroveSite site, GroveTank supply)
+    internal void Configure(GroveSite site, GroveTank supply, GroveTrial setup)
     {
+        trial=setup;
         tank=supply;
         available=tank?.Available ?? 0;
         for (int i=0; i<strip.Length; i++)
@@ -55,7 +59,10 @@ public sealed class GroveControls : MonoBehaviour
             if (tree==null) continue;
             if (tree.Damage==PineDamage.Exhausted) dead++;
         }
-        if (released>0 || !(requested || (Automatic && threatened))) return false;
+        if (released>0) return false;
+        // Preview only. TrySupply rechecks reservations on the actual release tick.
+        if (tank!=null && tick%40==0) available=tank.Available;
+        if (!(requested || (Automatic && threatened))) return false;
         released=tick;
         return true;
     }
@@ -67,15 +74,17 @@ public sealed class GroveControls : MonoBehaviour
     private void Plan()
     {
         GUI.Label(new Rect(14,32,248,22),"Protect 59 pines with one water release.");
-        if (GUI.Button(new Rect(14,60,242,30),OpenGround ? "Site    /    Open ground" : "Site    /    Channel"))
+        if (trial.Recording!=null)
+            GUI.Label(new Rect(14,63,248,22),$"Channel     Recorded wind     {trial.GameSeconds(trial.FinalStep):0} s");
+        else if (GUI.Button(new Rect(14,60,242,30),OpenGround ? "Site    /    Open ground" : "Site    /    Channel"))
             OpenGround=!OpenGround;
         if (GUI.Button(new Rect(14,96,242,30),Automatic ? "Release    /    First flame in strip" : "Release    /    Manual only"))
             Automatic=!Automatic;
-        if (!OpenGround && GUI.Button(new Rect(14,132,242,30),Hold ? "Outlet    /    Keep closed" : "Outlet    /    Open after 12 s"))
-            Hold=!Hold;
+        if (!OpenGround && GUI.Button(new Rect(14,132,242,30),Delay==0 ? "Outlet    /    Keep closed" : $"Outlet    /    Open after {trial.GameSeconds(Delay):0} s"))
+            hold=!hold;
         if (tank!=null)
         {
-            GUI.Label(new Rect(14,172,246,22),$"Tank    {available} free     Flood costs {GroveTank.Cost}");
+            GUI.Label(new Rect(14,172,246,22),$"{available} free now     Flood costs {GroveTank.Cost}");
             int floor=tank.Reserve.Protected;
             if (GUI.Button(new Rect(14,200,38,30),"-") && floor>0) floor--;
             if (GUI.Button(new Rect(218,200,38,30),"+") && floor<int.MaxValue) floor++;
@@ -83,10 +92,42 @@ public sealed class GroveControls : MonoBehaviour
             GUI.Label(new Rect(72,204,144,22),$"Protect {floor} water");
             bool ok=tank.Reserve.CanRelease(available,GroveTank.Cost);
             GUI.color=ok ? new Color(.65f,1f,.86f) : new Color(1f,.68f,.4f);
-            GUI.Label(new Rect(14,237,244,22),ok ? $"Ready    /    {available-GroveTank.Cost} would remain" : "Release blocked by reserve");
+            GUI.Label(new Rect(14,237,244,22),ok ? $"If spent now     {available-GroveTank.Cost} would remain" : "Blocked at current stock");
         }
         GUI.color=new Color(.65f,1f,.86f);
         if (GUI.Button(new Rect(14,tank==null?174:270,242,36),"Start trial")) Running=true;
+    }
+
+    private void Status()
+    {
+        GUI.Label(new Rect(14,32,248,22),$"{59-dead} alive     {burning} burning     {dead} lost");
+        GUI.Label(new Rect(14,56,248,22),$"{(OpenGround ? "Open ground" : "Channel")}     Depth {depth:0.00}     {trial.GameSeconds(step):0.0} s");
+        string state=denied ? "Release blocked by reserve" :
+            released!=0 ? $"Water released at {trial.GameSeconds(released):0.0} s" :
+            Automatic ? "Armed for first flame in strip" : "Waiting for manual release";
+        GUI.Label(new Rect(14,84,248,22),state);
+        if (!denied && !OpenGround)
+        {
+            string status=Delay==0 ? "Outlet stays closed" :
+                released==0 ? $"Hold for {trial.GameSeconds(Delay):0} s after release" :
+                step>=released+Delay ? "Outlet open" :
+                $"Outlet opens in {trial.GameSeconds(released+Delay-step):0.0} s";
+            GUI.Label(new Rect(14,108,248,22),status);
+        }
+        GUI.color=new Color(.65f,1f,.86f);
+        if (released!=0 || requested)
+        {
+            GUI.Label(new Rect(14,148,248,30),released==0 ? "Queued for next game tick" : tank?.Receipt ?? "Reserve empty");
+            return;
+        }
+        if (tank!=null)
+        {
+            bool ok=tank.Reserve.CanRelease(available,GroveTank.Cost);
+            if (!ok) GUI.color=new Color(1f,.68f,.4f);
+            GUI.Label(new Rect(14,132,248,22),$"{available} free     Protect {tank.Reserve.Protected}     {(ok ? "Ready" : "Blocked")}");
+        }
+        if (GUI.Button(new Rect(14,160,242,36),tank==null ? "Release all 6 units now" : $"Request {GroveTank.Cost} water now"))
+            requested=true;
     }
 
     private void OnGUI()
@@ -96,26 +137,15 @@ public sealed class GroveControls : MonoBehaviour
         var prior=GUI.color;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         MarkTiles(scale);
-        int height=Running ? 192 : tank==null ? 224 : 320;
+        int height=Running ? 206 : tank==null ? 224 : 320;
         GUI.BeginGroup(new Rect(Screen.width/scale-286,128,270,height));
         GUI.color=new Color(.06f,.12f,.14f,.96f);
         GUI.DrawTexture(new Rect(0,0,270,height),Texture2D.whiteTexture);
         GUI.color=new Color(1f,.78f,.45f);
         GUI.Label(new Rect(14,8,248,22),"WILDFIRE    /    PINE GROVE    ·    TRIAL");
         GUI.color=Color.white;
-        if (!Running) Plan();
-        else
-        {
-            GUI.Label(new Rect(14,32,248,22),$"{59-dead} alive     {burning} burning     {dead} lost");
-            GUI.Label(new Rect(14,56,248,22),$"{(OpenGround ? "Open ground" : "Channel")}     Depth {depth:0.00}     {step/40f:0.0} s");
-            GUI.Label(new Rect(14,84,248,22),denied ? "Release blocked by reserve" : released!=0 ? $"Water released at {released/40f:0.0} s" :
-                Automatic ? "Armed for first flame in strip" : "Waiting for manual release");
-            GUI.color=new Color(.65f,1f,.86f);
-            if (released!=0 || requested)
-                GUI.Label(new Rect(14,130,248,30),released==0 ? "Queued for next game tick" : tank?.Receipt ?? "Reserve empty");
-            else if (GUI.Button(new Rect(14,124,242,42),tank==null ? "Release all 6 units now" : $"Spend {GroveTank.Cost} water now"))
-                requested=true;
-        }
+        if (Running) Status();
+        else Plan();
         GUI.EndGroup();
         GUI.matrix=matrix;
         GUI.color=prior;

@@ -42,6 +42,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private bool unconfined;
     private GroveTrial trial;
     private GroveWind recording;
+    private StreamWriter trace;
     private bool active, wet, finished;
     private int frames, cooldown, sequence;
     private float nextCapture;
@@ -145,7 +146,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 if (trial.Interactive)
                 {
                     controls=new GameObject("Wildfire trial controls").AddComponent<GroveControls>();
-                    controls.Configure(site,tank);
+                    controls.Configure(site,tank,trial);
                 }
                 else Start();
             }
@@ -159,7 +160,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 }
                 wet=true;
                 unconfined=controls.OpenGround;
-                if (controls.Hold) drainDelay=0;
+                drainDelay=controls.Delay;
                 Debug.Log($"GROVE plan open={unconfined} automatic={controls.Automatic}");
                 Start();
             }
@@ -254,6 +255,11 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 throw new InvalidDataException("The selected ignition tile has no pine");
             Debug.Log($"GROVE ignition tile {trial.Ignition}");
         }
+        if (trial.Trace)
+        {
+            trace=new StreamWriter(new FileStream(Path.Combine(path,"trees.csv"),FileMode.CreateNew,FileAccess.Write,FileShare.Read));
+            trace.WriteLine("step,tile,water,heat,moisture,rate,spent,next_dose");
+        }
         view=new GroveView(bundle,grove,site.Center);
         elapsed=0;
         cooldown=0;
@@ -337,22 +343,19 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 burning++;
                 if (i%GroveFuel.Width==7) threatened=true;
             }
+            trace?.WriteLine(FormattableString.Invariant($"{grove.Tick},{i},{depths[i]:R},{tree.Heat:R},{tree.Moisture:R},{tree.Rate:R},{tree.Spent:R},{grove.Transfer(i):R}"));
             spent+=tree.Spent;
             if(i%16>7) far+=tree.Spent;
         }
         Debug.Log(FormattableString.Invariant($"STAND data {wet} {grove.Tick} {contact:F6} {burning} {spent:F6} {far:F6} {watch.Elapsed.TotalMilliseconds:F3}"));
         if (grove.Tick==2000 && trial.NativeWind) site.ReportCutoff(grove.Fuel);
         if (!wet) return;
-        if (trial.Sensor && releaseTrialStart==0)
+        bool request=controls ? controls.Observe(grove.Tick,grove.Fuel,burning,contact/5,threatened) : threatened;
+        if ((trial.Sensor || controls) && releaseTrialStart==0)
         {
-            if (!threatened) return;
+            if (!request) return;
             releaseTrialStart=grove.Tick;
-            Debug.Log($"GROVE sensor {grove.Tick} delay={drainDelay}");
-        }
-        if (controls)
-        {
-            if (controls.Observe(grove.Tick,grove.Fuel,burning,contact/5,threatened)) releaseTrialStart=grove.Tick;
-            if (releaseTrialStart==0) return;
+            if (!controls || !controls.Manual) Debug.Log($"GROVE sensor {grove.Tick} delay={drainDelay}");
         }
         int start=releaseTrialStart==0 ? 144 : releaseTrialStart;
         if (grove.Tick==start)
@@ -448,6 +451,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private void ResetTrial()
     {
         active=false;
+        trace?.Dispose();
+        trace=null;
         view?.Dispose();
         view=null;
         grove?.Dispose();

@@ -110,6 +110,50 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void InteractiveReplayUsesTheSameOutletTimesAsTheScriptedRun()
+    {
+        Mark("living-patch","apply-mortality","interactive");
+        var fast=Read();
+        Assert.Equal(480,fast.OutletSteps(false));
+        Assert.Equal(0,fast.OutletSteps(true));
+        Assert.Equal(12f,fast.GameSeconds(480));
+
+        Mark("paced","native-wind","tank-reserve");
+        File.WriteAllText(Path.Combine(folder.FullName,"weather-start"),"240");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("wind.csv");
+        var replay=Read();
+        Assert.Equal(80,replay.OutletSteps(false));
+        Assert.Equal(480,replay.OutletSteps(true));
+        Assert.Equal(108.6f,replay.GameSeconds(724));
+        Assert.Equal(480f,replay.GameSeconds(replay.FinalStep));
+        File.WriteAllText(Path.Combine(folder.FullName,"sensor-outlet"),"12");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
+    public void InteractiveReplayRequiresPaymentAndCannotSaveAnIncident()
+    {
+        Mark("living-patch","apply-mortality","paced","interactive","native-wind","wind.csv","export-aftermath","export-scars");
+        File.WriteAllText(Path.Combine(folder.FullName,"weather-start"),"300");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("tank-reserve","save-incident");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
+    public void TreeTraceRequiresAnUninterruptedRecordedTrial()
+    {
+        Mark("trace-pines","living-patch","paced","native-wind","apply-mortality");
+        File.WriteAllText(Path.Combine(folder.FullName,"weather-start"),"300");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("wind.csv");
+        Assert.True(Read().Trace);
+        Mark("save-incident","export-aftermath","export-scars");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void SecondFireNeedsColdDamageExport()
     {
         Mark("living-patch","apply-mortality","export-scars");

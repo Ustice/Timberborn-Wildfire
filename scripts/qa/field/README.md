@@ -172,3 +172,11 @@ Run check_incident.py with the original, the uninterrupted 72-second control, th
 Use the paid wind replay with weather-start 240, spark-tile 101 and sensor-outlet 72, 12 and 72 in separate fresh copies. Set tank-reserve to 1000, 100 and 100 respectively. Run check_edge.py with the original save, the Unity follow.csv, then the blocked, short and long folders. To regenerate the second viewer use timeline.py with the original sweep.csv and --edge.
 
 All three runs reached the strip at 108.6 seconds. At five minutes the original pines lost numbered 26, 23 and 18. At 480 seconds the counts were 34, 36 and 28. Only the short run lost tiles 73 and 74. At both comparisons the tile sets and burning counts matched Unity. Spent fuel in the paid runs differed by up to 0.282291 units at five minutes and 0.000509 units at eight minutes. The sweep uses a mean water curve while the game samples each trunk.
+
+## Play the recorded channel
+
+Use the same living patch, paced, native-wind, wind.csv, weather-start, tank-reserve, apply-mortality and interactive markers. Omit sensor-outlet, all scripted water markers and save-incident. For the reversal use weather-start 240 and spark-tile 101. Include export-aftermath and export-scars for verification.
+
+The panel holds the game paused for planning. Keep the automatic trigger or request water manually, choose 12 or 72 game seconds before drainage, and set the protected stock. The menu shows the stock free at planning time. During play it samples again every six game seconds and checks actual availability on the withdrawal tick. A refusal ends the one-shot request. The original accelerated challenge retains its open-ground and permanently closed options.
+
+Add trace-pines to a fresh recorded run to write trees.csv. Each row follows four solver steps and includes the water input, tree state and per-step heat transfer pending for the next four steps. This extra I/O is for verification only. Run python3 -B check_trace.py with the trial directory. To compare against a scripted reversal run, also pass the original disposable save, scripted folder and hold time (0 for the blocked 72-second run).
