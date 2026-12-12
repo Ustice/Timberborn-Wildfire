@@ -1,4 +1,4 @@
-const challenges = ["outage", "recall", "front", "detour", "pair", "interrupt", "backup", "busy", "save-bucket", "save-return"] as const;
+const challenges = ["outage", "outage-delivery", "recall", "front", "detour", "pair", "interrupt", "backup", "busy", "save-bucket", "save-return"] as const;
 type Challenge = typeof challenges[number];
 
 export function isChallenge(value: string): value is Challenge {
@@ -13,6 +13,10 @@ export type Drill =
   | { mode: "burn" }
   | { mode: "pond"; water: "river" | "isolated"; film: boolean; crew?: { start: number } }
   | { mode: "follow"; source: string };
+
+export function interactive(value: string | undefined) {
+  return value === "busy" || value === "backup" || value === "outage" || value === "outage-delivery";
+}
 
 export function twoFlags(drill: Drill) {
   return drill.mode === "runner" && (drill.challenge === "pair" || drill.challenge === "busy" || drill.challenge === "backup");
@@ -34,7 +38,7 @@ export function markers(drill: Drill, followCrew: boolean) {
       if (drill.film && !drill.watch) throw new Error("Recording needs the watch panel");
       if (drill.resume !== undefined && ((drill.challenge && drill.challenge !== "save-return") || drill.film || !/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.resume)))
         throw new Error("Expected an isolated bucket continuation");
-      if (drill.challenge && drill.watch && ((drill.challenge !== "busy" && drill.challenge !== "backup" && drill.challenge !== "outage") || drill.film))
+      if (drill.challenge && drill.watch && (!interactive(drill.challenge) || drill.film))
         throw new Error("Expected an interactive scenario");
       const files = ["runner", "root-water", "trace-traffic"];
       if (drill.resume) files.push("resume-bucket");
@@ -59,7 +63,7 @@ export function instructions(drill: Drill) {
   switch (drill.mode) {
     case "runner":
       if (!drill.watch) return "Responding with a native worker.";
-      if (drill.challenge === "outage") return "Start the storage drill. Finish review closes the game.";
+      if (drill.challenge === "outage" || drill.challenge === "outage-delivery") return "Start the storage drill. Finish review closes the game.";
       if (drill.challenge === "backup") return "Choose whether to send backup. Finish review closes the game.";
       if (drill.resume) return "Choose Continue trip in Timberborn. Finish review closes the game.";
       return "Choose a water policy in Timberborn. Finish review closes the game.";

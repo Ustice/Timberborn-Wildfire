@@ -56,12 +56,12 @@ public sealed class WatchPanel : MonoBehaviour
 
     private void StorageDrill()
     {
-        Line(42,"Practice returning a bucket",Amber);
-        Line(76,"A worker will take water, then turn back.",Color.white);
+        Line(42,duty.Recall ? "Practice returning a bucket" : "Practice losing a tank mid-trip",Amber);
+        Line(76,duty.Recall ? "A worker will take water, then turn back." : "A worker will take water to a pine.",Color.white);
         Line(103,"The first tank will go offline.",Color.white);
-        Line(130,"Watch what happens when another tank",Mint);
-        Line(153,"has room for the water.",Mint);
-        Line(194,"Drill only   /   the fire will keep spreading",Amber);
+        Line(130,duty.Recall ? "Watch what happens when another tank" : "Can the worker finish the trip",Mint);
+        Line(153,duty.Recall ? "has room for the water." : "with the bucket already in hand?",Mint);
+        Line(194,duty.Recall ? "Drill only   /   the fire will keep spreading" : "One bucket   /   protect 120 water",Amber);
         GUI.color=Mint;
         if (!GUI.Button(new Rect(14,233,304,40),"Start drill")) return;
         Started=true;
@@ -117,7 +117,8 @@ public sealed class WatchPanel : MonoBehaviour
         var receipt=duty.Pair && duty.Donor
             ? $"{duty.Station} flag responded   /   reserve {duty.Reserve.Protected}"
             : duty.Receipt;
-        if (duty.StorageStatus!=null) receipt=duty.Loaded ? "Pickup tank offline" : "Bucket returned to the small tank";
+        if (duty.StorageStatus!=null)
+            receipt=duty.Loaded ? "Pickup tank offline" : duty.Paid==0 ? "Bucket returned to the small tank" : "One bucket poured   /   tank offline";
         if (duty.BackupTrial && duty.Detached) receipt=duty.Loaded ? $"{duty.Station} flag   /   one bucket to return" : "Water returned   /   stood down";
         if (duty.BackupTrial && duty.Reassigned) receipt=duty.Donor ? $"Backup from {duty.Station} flag" : "Water returned   /   alarm reopened";
         if (flag==2 && duty.Complete)

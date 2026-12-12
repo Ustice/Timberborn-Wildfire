@@ -45,6 +45,8 @@ test("the storage drill keeps one worker and a fresh map", () => {
   const trial = { mode: "runner", watch: true, film: false, challenge: "outage" } as const;
   expect(twoFlags(trial)).toBe(false);
   expect(markers(trial, false)).toEqual(["runner", "root-water", "trace-traffic", "outage", "watch"]);
+  const delivery = { ...trial, challenge: "outage-delivery" } as const;
+  expect(markers(delivery, false)).toEqual(["runner", "root-water", "trace-traffic", "outage-delivery", "watch"]);
   expect(markers({ ...trial, watch: false }, false)).not.toContain("watch");
   expect(() => markers({ ...trial, film: true }, false)).toThrow();
   expect(() => markers({ ...trial, resume: "QA-Wildfire-" + "a".repeat(32) }, false)).toThrow();

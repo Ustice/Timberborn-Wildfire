@@ -140,7 +140,7 @@ internal sealed class RunnerDuty
         }
         if (trial.Interrupt) post.interruption=new RunnerInterruption();
         if (trial.Outage) post.outage=new RunnerOutage(registry);
-        post.Recall=trial.Recall || trial.Outage;
+        post.Recall=trial.Recall || (trial.Outage && !trial.OutageDelivery);
         // Exercise a changing route with ordinary dry spread. This delays
         // pickup only. The observed flames decide whether to turn around.
         post.EarliestPickup=trial.Front ? 560 : 0;

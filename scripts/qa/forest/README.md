@@ -35,6 +35,8 @@ Open [Storage Watch.command](Storage%20Watch.command) or run `bun scripts/qa/for
 
 The audit checks the initial walk, release of the disabled tank’s reservation, a stationary wait with the bucket still in hand, a new reservation, movement to the second entrance, the stock transfer and the later timber delivery. The inventory is enabled again at step 480. This covers an outage in the disposable trial. Demolition and saving during a storage search are separate cases.
 
+Run `bun scripts/qa/forest/play.ts watch outage-delivery` to leave the alarm active during the same outage. The loaded worker should continue if the path and pour are safe. Drop `watch` for the automatic trial. After both interactive sessions, `python3 -B scripts/qa/field/check_outage.py RECALL_FOLDER DELIVERY_FOLDER` compares the two local trial directories. It checks identical starting settlements, wind and all tree samples before water contact, then reports each trip and outcome.
+
 ## Pre-fire logging
 
 This local Mac playtest runs in Timberborn with a disposable Folktails settlement. From the wildfire-next checkout, with Steam running and Timberborn and the Unity editor closed, run

@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { checksum, install, restore } from "./session";
-import { backupAudit, dispatched, type Drill, freshStart, instructions, isChallenge, markers, twoFlags } from "./drill";
+import { backupAudit, dispatched, type Drill, freshStart, instructions, interactive, isChallenge, markers, twoFlags } from "./drill";
 import { checkCrew, checkWind, windOffset } from "./crew";
 import { bucketSource, latestBucket, sealBucket } from "./bucket";
 import { sealSalvage, salvageSource } from "./salvage";
@@ -200,7 +200,7 @@ else if (command === "resume-bucket" && id && !extra.length) await play({ mode: 
 else if (isChallenge(command) && id === undefined)
   await play({ mode: "runner", watch: false, film: false, challenge: command });
 else if (command === "runner" && id === undefined) await play({ mode: "runner", watch: false, film: false });
-else if (command === "watch" && !extra.length && (id === "busy" || id === "backup" || id === "outage"))
+else if (command === "watch" && !extra.length && interactive(id))
   await play({ mode: "runner", watch: true, film: false, challenge: id });
 else if (command === "watch" && !extra.length && id === "resume")
   await play({ mode: "runner", watch: true, film: false, resume: latestBucket(layout.runs) });
@@ -218,4 +218,4 @@ else if (command === "crew" && !extra.length) {
 }
 else if (command === "burn" && id === undefined) await play({ mode: "burn" });
 else if (id === undefined) await play({ mode: "cut", start: windOffset(command) });
-else throw new Error("Expected watch [film|resume|busy|backup|outage], runner, save-return, resume-return QA-Wildfire-…, save-bucket, resume-bucket QA-Wildfire-…, outage, recall, front, detour, pair, busy, interrupt, backup, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");
+else throw new Error("Expected watch [film|resume|busy|backup|outage|outage-delivery], runner, save-return, resume-return QA-Wildfire-…, save-bucket, resume-bucket QA-Wildfire-…, outage, outage-delivery, recall, front, detour, pair, busy, interrupt, backup, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");

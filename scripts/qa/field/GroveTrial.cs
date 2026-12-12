@@ -29,6 +29,7 @@ internal sealed class GroveTrial
     internal bool Irrigation { get; }
     internal bool Runner { get; }
     internal bool Outage { get; }
+    internal bool OutageDelivery { get; }
     internal bool Recall { get; }
     internal bool Front { get; }
     internal bool Backup { get; }
@@ -357,7 +358,9 @@ internal sealed class GroveTrial
         if (Backup && (Has("interrupt") || Has("pair") || Busy))
             throw new InvalidDataException("Expected one backup trial");
         Pair=Has("pair") || Busy || Backup;
-        Outage=Has("outage");
+        OutageDelivery=Has("outage-delivery");
+        Outage=Has("outage") || OutageDelivery;
+        if (OutageDelivery && Has("outage")) throw new InvalidDataException("Conflicting outage trials");
         if (Outage && (Has("recall") || Has("front") || Has("detour") || !Runner ||
             WatchFilm || SaveBucket || ResumeBucket || Pair || Interrupt))
             throw new InvalidDataException("Expected a separate storage outage trial");

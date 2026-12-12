@@ -233,6 +233,13 @@ if __name__ == '__main__':
     elif len(sys.argv)==3 and sys.argv[2]=='--stand-down':
         from check_backup import stood_down
         print('Verified stand-down', stood_down(Path(sys.argv[1])))
+    elif len(sys.argv) == 3 and sys.argv[2] == '--outage-delivery':
+        from check_outage import delivered
+        directory = Path(sys.argv[1])
+        result = runner(directory, require_plan=True)
+        delivered((directory / 'game.log').read_text(), result)
+        del result['path']
+        print('Verified delivery after storage outage', result)
     elif len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] in ('--recall', '--front', '--detour', '--interrupt', '--outage', '--dispatch', '--pair', '--busy')):
         mode = sys.argv[2] if len(sys.argv) == 3 else '--dispatch'
         pair = mode[2:] if mode in ('--pair','--busy') else None
@@ -246,4 +253,4 @@ if __name__ == '__main__':
         data = {'fire': runner(Path(sys.argv[1])), 'wood': recovery(Path(sys.argv[2])), 'trees': trees}
         Path(sys.argv[3]).write_text('const workerPaths=' + json.dumps(data, separators=(',', ':')) + '\n')
     else:
-        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | --detour | --interrupt | --outage | --backup | --stand-down | --pair | --busy | RECOVERY OUTPUT.js]')
+        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | --detour | --interrupt | --outage | --outage-delivery | --backup | --stand-down | --pair | --busy | RECOVERY OUTPUT.js]')
