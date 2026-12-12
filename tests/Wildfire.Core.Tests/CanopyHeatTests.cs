@@ -85,6 +85,15 @@ public sealed class CanopyHeatTests
     }
 
     [Fact]
+    public void ResumingClosesThePreparationWindowEvenForUntouchedTrees()
+    {
+        var grove=new GroveFuel();
+        grove.Restore(3,3,new TreeFuelState(14,0,0,0));
+        grove.SealSetup();
+        Assert.Throws<InvalidOperationException>(()=>grove.ClearBeforeStart(3+3*GroveFuel.Width));
+    }
+
+    [Fact]
     public void NeighborBurnsBeforeDiagonalAndWaterProtects()
     {
         var grove = new GroveFuel();

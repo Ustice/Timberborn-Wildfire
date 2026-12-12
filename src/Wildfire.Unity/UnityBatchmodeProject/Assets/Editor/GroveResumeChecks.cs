@@ -20,6 +20,8 @@ namespace Wildfire.Playground
             CheckTagLifetime(atmosphere, exchange, settling);
             Check(atmosphere, exchange, true, null, true);
             Check(atmosphere, exchange, true, settling, true);
+            Check(atmosphere, exchange, true, null, true, new GroveExtent(16,12));
+            Check(atmosphere, exchange, true, settling, true, new GroveExtent(24,12));
         }
 
         // The clean path may skip a buffer only while there is no tag in flight.
@@ -74,27 +76,36 @@ namespace Wildfire.Playground
         }
 
         private static void Check(ComputeShader atmosphere, ComputeShader exchange, bool directional,
-            ComputeShader settling = null, bool terrain = false)
+            ComputeShader settling = null, bool terrain = false, GroveExtent forest = null)
         {
-            var heights=new int[GroveFuel.Count];
+            var size=forest ?? GroveExtent.Standard;
+            var heights=new int[size.Count];
             for (int i=0;i<heights.Length;i++) heights[i]=2+(i/7)%3;
-            using var original = terrain ? GroveVolume.WithTerrain(atmosphere,exchange,heights,3) :
+            using var original = terrain ? GroveVolume.WithTerrain(atmosphere,exchange,size,heights,3) :
                 directional ? GroveVolume.WithWind(atmosphere, exchange) : new GroveVolume(atmosphere, exchange);
             Array.Clear(heights,0,heights.Length);
             GroveStudy.PlantConnected(original.Fuel);
+            int ignition=3+4*size.Columns;
+            if (forest!=null)
+            {
+                original.Fuel.Plant(size.Columns-3,9);
+                original.Fuel.Plant(1,10);
+                ignition=size.Columns-3+9*size.Columns;
+            }
             if (settling)
             {
-                var fractions = new float[GroveFuel.Count];
+                var fractions = new float[size.Count];
                 for (int i=0; i<fractions.Length; i++) fractions[i]=(i%5)*.25f;
+                if (forest!=null) fractions[ignition]=.5f;
                 original.TrackFallout(settling, fractions);
                 Array.Clear(fractions, 0, fractions.Length);
             }
-            var water = new double[GroveFuel.Count];
+            var water = new double[size.Count];
             void Advance(GroveVolume grove)
             {
                 Vector2 wind = !directional ? new Vector2(.85f,0) :
                     grove.Tick < 420 ? new Vector2(-.22f,.18f) : new Vector2(.31f,-.5f);
-                grove.Step(water,wind,grove.Tick == 40 ? 67 : -1);
+                grove.Step(water,wind,grove.Tick == 40 ? ignition : -1);
             }
             Advance(original);
             try { original.Capture(); throw new Exception("Partial exchange accepted"); }
@@ -113,18 +124,32 @@ namespace Wildfire.Playground
                 catch (InvalidDataException) {}
             }
             var broken=(byte[])saved.Clone();
+            int header=forest==null ? 8 : 12;
+            if (forest!=null)
+            {
+                if (resumed.Extent.Columns!=size.Columns || resumed.Extent.Rows!=size.Rows ||
+                    !(resumed.Fuel[ignition].Spent>0)) throw new Exception("Lost forest fuel");
+                try { resumed.Fuel.ClearBeforeStart(1+10*size.Columns); throw new Exception("Cleared after resume"); }
+                catch (InvalidOperationException) {}
+                foreach (int offset in new[]{8,9,10,11})
+                {
+                    broken[offset]=255;
+                    Reject(broken,settling);
+                    saved.CopyTo(broken,0);
+                }
+            }
             if (terrain)
             {
                 // A save owns its heights even if the caller reuses its input array.
-                if (saved[8]!=3 || saved[9]!=2) throw new Exception("Wrong floor metadata");
-                foreach (int offset in new[]{8,9,8+GroveFuel.Count})
+                if (saved[header]!=3 || saved[header+1]!=2) throw new Exception("Wrong floor metadata");
+                foreach (int offset in new[]{header,header+1,header+size.Count})
                 {
                     broken[offset]=10;
                     Reject(broken,settling);
                     saved.CopyTo(broken,0);
                 }
             }
-            broken[12+(terrain ? 1+GroveFuel.Count : 0)]=2;
+            broken[header+4+(terrain ? 1+size.Count : 0)]=2;
             Reject(broken, settling);
             if (settling)
             {
@@ -149,12 +174,12 @@ namespace Wildfire.Playground
                     throw new InvalidDataException($"Grove mismatch at {original.Tick}");
                 if (original.Tick == 2400) break;
                 if (original.Tick == 312 || original.Tick == 792)
-                    for (int i = 7; i < water.Length; i += 16)
+                    for (int i = 7; i < water.Length; i += size.Columns)
                         water[i] = original.Tick == 312 ? 1 : 0;
                 Advance(original);
                 Advance(resumed);
             }
-            Debug.Log($"RESUME matched {saved.Length} bytes at 88 checkpoints directional={directional} ash={settling!=null} terrain={terrain}");
+            Debug.Log($"RESUME matched {saved.Length} bytes at 88 checkpoints directional={directional} ash={settling!=null} terrain={terrain} dimensions={size.Columns}x{size.Rows}");
         }
     }
 }

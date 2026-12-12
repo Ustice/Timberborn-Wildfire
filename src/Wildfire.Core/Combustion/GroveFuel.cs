@@ -59,6 +59,8 @@ namespace Wildfire.Core
 
         // The host can finish an actual harvest during setup. Once heat or
         // transfer packets are in flight, clearing needs a separate handoff.
+        public void SealSetup() => started=true;
+
         public void ClearBeforeStart(int tile)
         {
             if (started || trees[tile] is not { Damage: PineDamage.Intact, Heat: 0, Rate: 0 })
@@ -92,7 +94,7 @@ namespace Wildfire.Core
         {
             if (water.Length != trees.Length || absorbed.Length != trees.Length)
                 throw new ArgumentException("Expected one sample per tile.");
-            started=true;
+            SealSetup();
             int stride=Extent.Columns;
             for (int i=0; i<trees.Length; i++)
                 previous[i] = (float)(trees[i]?.Rate ?? 0);
