@@ -16,22 +16,19 @@ internal sealed class RunnerTimber
     private readonly TreeCuttingArea area;
     private readonly Vector3Int[] after;
     private readonly Cuttable[] pines;
-    private bool marked,carried;
+    private bool marked,carried,cleared;
     private int cuts;
-    private static readonly Vector3Int[] First={new(23,11,4)};
-    private Cuttable early;
+    private readonly Vector3Int[] before;
+    private readonly Cuttable[] earlier;
+
     internal void MarkEarly()
     {
-        early.WasCut+=Done;
-        area.AddCoordinates(First);
-        Debug.Log("RUNNER early timber marked");
+        foreach (var pine in earlier) pine.WasCut+=Done;
+        area.AddCoordinates(before);
+        Debug.Log($"RUNNER early timber marked {before.Length}");
     }
 
-    private void Done(object sender,EventArgs args)
-    {
-        early.WasCut-=Done;
-        Debug.Log("RUNNER early timber cut");
-    }
+    private void Done(object sender,EventArgs args) => Debug.Log("RUNNER early timber cut");
 
     internal RunnerTimber(EntityRegistry registry,TreeCuttingArea area,GroveTrial trial)
     {
@@ -45,12 +42,12 @@ internal sealed class RunnerTimber
             if (tree.Yielder.Yield.Amount!=2) throw new InvalidDataException("Expected two logs");
             return tree;
         }
-        after=trial.Pair ? new Vector3Int[] {new(22,10,4),new(23,10,4)} : First;
+        Vector3Int first=new(23,11,4);
+        before=trial.Busy ? new Vector3Int[] {first,new(23,10,4)} : new[]{first};
+        after=trial.Pair ? new Vector3Int[] {new(22,10,4),new(25,4,4)} : new[]{first};
         pines=after.Select(Pine).ToArray();
         foreach (var pine in pines) pine.WasCut+=OnCut;
-        if (!trial.Pair) return;
-        early=Pine(First[0]);
-        if (!trial.Busy) MarkEarly();
+        earlier=trial.Pair ? before.Select(Pine).ToArray() : Array.Empty<Cuttable>();
     }
 
     private void OnCut(object sender,EventArgs args)
@@ -63,18 +60,28 @@ internal sealed class RunnerTimber
         if (!marked)
         {
             marked=true;
+            if (duty.Pair)
+            {
+                foreach (var pine in earlier) if (pine) pine.WasCut-=Done;
+                area.RemoveCoordinates(before);
+            }
             area.AddCoordinates(after);
             Debug.Log($"RUNNER mark {duty.Step}");
         }
+        if (!cleared && carried && cuts==pines.Length)
+        {
+            foreach (var pine in pines) if (pine) pine.WasCut-=OnCut;
+            area.RemoveCoordinates(after);
+            cleared=true;
+        }
+        if (carried) return;
         var hands=worker.GetComponent<GoodCarrier>();
-        if (carried || !hands.IsCarrying || hands.CarriedGood.GoodAmount.GoodId!="Log") return;
+        if (!hands.IsCarrying || hands.CarriedGood.GoodAmount.GoodId!="Log") return;
         if (cuts<1 || hands.CarriedGood.GoodAmount.Amount!=2)
             throw new InvalidDataException("Unmatched lumberjack pickup");
         carried=true;
         duty.Activity="Back to logging";
         Debug.Log($"RUNNER resumed {duty.Step} logs=2");
-        foreach (var pine in pines) pine.WasCut-=OnCut;
-        area.RemoveCoordinates(after);
     }
 }
 #endif

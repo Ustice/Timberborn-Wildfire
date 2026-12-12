@@ -23,7 +23,8 @@ export function markers(drill: Drill, followCrew: boolean) {
       if (drill.film && !drill.watch) throw new Error("Recording needs the watch panel");
       if (drill.resume !== undefined && (drill.challenge || drill.film || !/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.resume)))
         throw new Error("Expected an isolated bucket continuation");
-      if (drill.challenge && drill.watch) throw new Error("Challenges are automatic trials");
+      if (drill.challenge && drill.watch && (drill.challenge !== "busy" || drill.film))
+        throw new Error("Only the two-flag job can be played as a challenge");
       const files = ["runner", "root-water", "trace-traffic"];
       if (drill.resume) files.push("resume-bucket");
       if (drill.challenge) files.push(drill.challenge);

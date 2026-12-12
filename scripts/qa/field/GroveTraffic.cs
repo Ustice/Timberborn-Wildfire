@@ -24,6 +24,7 @@ internal sealed class GroveTraffic : IDisposable
     private readonly List<Inventory> stores=new();
 #if RUNNER_DRILL
     private readonly List<Inventory> north=new();
+    internal int AtNorth { get; private set; }
 #endif
     private readonly StreamWriter file;
     private readonly Vector3Int origin;
@@ -69,6 +70,7 @@ internal sealed class GroveTraffic : IDisposable
 #if RUNNER_DRILL
         int other=0;
         foreach (var store in north) other+=store.AmountInStock("Log");
+        AtNorth=other;
 #endif
         int carriedLogs=0;
         foreach (var actor in population.Characters)

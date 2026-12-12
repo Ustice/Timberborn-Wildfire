@@ -9,9 +9,17 @@ On the development Mac, leave Steam running, quit Timberborn and the Unity edito
 
 Choose **Start trial**. Preparation lasts 192 game seconds (about a minute at 3×). The spark comes six game seconds into the next eight minutes. The worker moves under native control, with a marker over their head while on duty. The normal speed controls work. The review pauses at the end. **Finish review** exits the game, restores the original mod and checks the results. Relaunch to try the other policy.
 
-The launcher uses local inputs outside Git. This scene fixes the flag, spark and wind sequence. The worker chooses a tank and a neighboring pouring position when accepting the job. Work accepted before the alarm, shift changes and the worker’s other needs can affect response time. The trial screens Timberborn paths for burning columns. It does not yet check smoke or heat ahead of flames. The trial cannot restore a trip in progress.
+The launcher uses local inputs outside Git. The standard scene has one flag and a fixed spark and wind sequence. The worker chooses a tank and a neighboring pouring position when accepting the job. Work accepted before the alarm, shift changes and the worker’s other needs can affect response time. The trial screens Timberborn paths for burning columns. It does not yet check smoke or heat ahead of flames. The separate checkpoint trial below supports one loaded outbound leg.
 
 For a film, use `bun scripts/qa/forest/play.ts watch film` and allow the bucket. Keep the camera still at 3×. This records 200 frames (roughly 700 MB at 1080p) during the first two fire minutes. After the review, run `bun scripts/qa/forest/watch-film.ts TRIAL_FOLDER NEW_OUTPUT_FOLDER` with FFmpeg installed. The encoder checks the job and requires all frames.
+
+## Two staffed flags
+
+Open [Two Flags.command](Two%20Flags.command) or run `bun scripts/qa/forest/play.ts watch busy`. This copies the same dry settlement and adds a second lumberjack flag on the northern road. The game handles staffing. The trial marks two trees outside the fire area before ignition. Choose whether either flag can lend a worker. Preparation takes 261 game seconds.
+
+Watch for the gold log marker and the green water marker. Neither worker is ordered to drop goods. The alarm stays open until a worker can take the new job through Timberborn’s normal work decisions. A successful response closes both offers. The worker returns to the original flag. After the response, the trial marks two more pines and checks the logs in each receiving inventory.
+
+The automatic controls are `bun scripts/qa/forest/play.ts pair` for one initial tree and `bun scripts/qa/forest/play.ts busy` for two. The two-tree audit requires a real overlap between hauling logs and carrying water. If both workers have already finished hauling, the comparison is inconclusive. To compare completed runs, use `python3 -B scripts/qa/field/flag_paths.py ONE_TREE_FOLDER TWO_TREE_FOLDER OUTPUT.js`. The export contains local positions, cargo and fire timings only. The two-flag scene has no checkpoint support.
 
 ## Pre-fire logging
 

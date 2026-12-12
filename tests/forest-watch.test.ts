@@ -49,3 +49,10 @@ test("two staffed flags use the same wind and keep checkpoint trials separate", 
     expect(() => markers({ ...trial, resume: "QA-Wildfire-" + "a".repeat(32) }, false)).toThrow();
   }
 });
+
+test("the overlapping timber haul can be watched without changing the job or filming a different trial", () => {
+  const trial = { mode: "runner", watch: true, film: false, challenge: "busy" } as const;
+  expect(markers(trial, false)).toEqual(["runner", "root-water", "trace-traffic", "busy", "watch"]);
+  expect(() => markers({ ...trial, challenge: "pair" }, false)).toThrow();
+  expect(() => markers({ ...trial, film: true }, false)).toThrow();
+});

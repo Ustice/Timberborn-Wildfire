@@ -145,7 +145,9 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                 var center=site.Center;
                 var focus=trial.RidgeFilm || trial.Planning ? new Vector3(-1,-1,-2.25f) : new Vector3(0,-1,-1);
                 if (trial.Forest && trial.PlanBreak) focus.z-=2;
-                camera.RestoreState(trial.Watch
+                camera.RestoreState(trial.Watch && trial.Pair
+                    ? new CameraState(center+new Vector3(-10,-1,5),.6f,0,58)
+                    : trial.Watch
                     ? new CameraState(center+new Vector3(-7,-1,2),.15f,0,58)
                     : new CameraState(center+focus,trial.Forest && !trial.Planning ? -.85f : -1.75f,0,58));
                 if (trial.Planning)
@@ -450,7 +452,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         }
         Debug.Log(FormattableString.Invariant($"STAND data {wet} {grove.Tick} {contact:F6} {burning} {spent:F6} {far:F6} {watch.Elapsed.TotalMilliseconds:F3}"));
 #if RUNNER_DRILL
-        if (panel) panel.Observe(site,grove.Fuel,0,burning,traffic.AtFlag,grove.Tick==trial.FinalStep);
+        if (panel) panel.Observe(site,grove.Fuel,0,burning,runner.North ? traffic.AtNorth : traffic.AtFlag,grove.Tick==trial.FinalStep);
 #endif
         irrigation?.ReportFire(burning);
         planner?.Observe(grove,burning,traffic?.AtFlag ?? 0,roots);

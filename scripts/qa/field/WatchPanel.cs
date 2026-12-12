@@ -8,7 +8,7 @@ namespace Wildfire.Research;
 public sealed class WatchPanel : MonoBehaviour
 {
     private RunnerDuty duty;
-    private int remaining,burning,lost,flag;
+    private int remaining,burning,lost,flag,initialLogs;
     internal bool Started { get; private set; }
     internal bool Reviewed { get; private set; }
     internal bool Complete { get; private set; }
@@ -26,7 +26,8 @@ public sealed class WatchPanel : MonoBehaviour
     {
         remaining=ticks;
         burning=fires;
-        flag=logs;
+        if (!duty.Complete) initialLogs=logs;
+        flag=logs-initialLogs;
         Complete=done;
         lost=0;
         for (int i=0;i<site.Extent.Count;i++)
@@ -56,13 +57,13 @@ public sealed class WatchPanel : MonoBehaviour
     private void Plan()
     {
         Line(41,"A pine will ignite after the next shift starts.",Color.white);
-        Line(66,"May the flag lend a worker to carry water?",Amber);
+        Line(66,duty.Pair ? "May either flag send a free worker?" : "May the flag lend a worker to carry water?",Amber);
         GUI.color=duty.Allow ? Mint : Color.white;
         if (GUI.Button(new Rect(14,100,148,40),"Allow one bucket")) duty.Allow=true;
         GUI.color=duty.Allow ? Color.white : Mint;
         if (GUI.Button(new Rect(170,100,148,40),"Keep all water")) duty.Allow=false;
-        Line(150,duty.Allow ? "Leave at least 120 free at pickup." : "No dispatch. The flag keeps its worker.",Mint);
-        Line(174,"Other workers can still use the tank.",Color.white);
+        Line(150,duty.Allow ? "Leave at least 120 free at pickup." : "No dispatch. Keep workers on logging.",Mint);
+        Line(174,duty.Pair ? "Watch the log carrier finish the haul." : "Other workers can still use the tank.",Color.white);
         Line(201,"One dry valley   /   120 living pines",Color.white);
         GUI.color=Mint;
         if (!GUI.Button(new Rect(14,233,304,40),"Start trial")) return;
@@ -81,7 +82,12 @@ public sealed class WatchPanel : MonoBehaviour
         Line(99,tank ? $"Tank   {tank.UnreservedAmountInStock("Water")} free now     /     {water}" :
             "No tank selected    /    0 spent on fire",Color.white);
         Line(126,$"Pines   {120-lost} alive     /     {lost} lost",Amber);
-        Line(153,flag==2 ? "Back to logging   /   2 logs at flag" : duty.Receipt,Color.white);
+        var receipt=duty.Pair && duty.Donor
+            ? $"{duty.Station} flag responded   /   reserve {duty.Reserve.Protected}"
+            : duty.Receipt;
+        if (flag==2 && duty.Complete)
+            receipt=duty.Pair ? $"{duty.Station} worker delivered 2 logs" : "Back to logging   /   2 logs at flag";
+        Line(153,receipt,Color.white);
         if (!Complete) return;
         Line(191,burning==0 ? "Fire out    /    trial paused" : "Time limit    /    fire still active",Mint);
         GUI.color=Mint;
@@ -110,6 +116,8 @@ public sealed class WatchPanel : MonoBehaviour
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         if (remaining>0 || duty.Step<=40)
             Marker(new Vector3(duty.Tree.x+.5f,duty.Tree.z+2,duty.Tree.y+.5f),scale,"Spark",Amber);
+        if (duty.OtherLoad() is Vector3 carrier)
+            Marker(carrier+Vector3.up*1.4f,scale,"2 logs",Amber);
         if (duty.Position is Vector3 point)
             Marker(point+Vector3.up*1.4f,scale,duty.Loaded ? "Water" : "Runner",Mint);
         GUI.BeginGroup(new Rect(Screen.width/scale-350,124,334,Started && !Complete ? 195 : 288));

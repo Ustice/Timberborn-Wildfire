@@ -195,6 +195,8 @@ else if (command === "save-bucket" && id === undefined) await play({ mode: "runn
 else if (command === "resume-bucket" && id && !extra.length) await play({ mode: "runner", watch: false, film: false, resume: id });
 else if ((command === "recall" || command === "front" || command === "detour" || command === "pair" || command === "busy") && id === undefined) await play({ mode: "runner", watch: false, film: false, challenge: command });
 else if (command === "runner" && id === undefined) await play({ mode: "runner", watch: false, film: false });
+else if (command === "watch" && !extra.length && id === "busy")
+  await play({ mode: "runner", watch: true, film: false, challenge: "busy" });
 else if (command === "watch" && !extra.length && id === "resume")
   await play({ mode: "runner", watch: true, film: false, resume: latestBucket(layout.runs) });
 else if (command === "watch" && !extra.length && (id === undefined || id === "film"))
@@ -211,4 +213,4 @@ else if (command === "crew" && !extra.length) {
 }
 else if (command === "burn" && id === undefined) await play({ mode: "burn" });
 else if (id === undefined) await play({ mode: "cut", start: windOffset(command) });
-else throw new Error("Expected watch [film|resume], runner, save-bucket, resume-bucket QA-Wildfire-…, recall, front, detour, pair, busy, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");
+else throw new Error("Expected watch [film|resume|busy], runner, save-bucket, resume-bucket QA-Wildfire-…, recall, front, detour, pair, busy, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");

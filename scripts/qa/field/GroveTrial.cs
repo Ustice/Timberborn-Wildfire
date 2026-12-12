@@ -113,6 +113,7 @@ internal sealed class GroveTrial
     internal PondRoutes? Routes { get; }
     internal bool PondFilm { get; }
     internal bool CaptureFrame(int step) =>
+        Watch && Pair ? step is 44 or 48 or 52 or 56 or 68 or 80 or 112 or 140 or 160 or 172 or 180 or 196 or 480 :
         WatchFilm ? step>=4 && step<=800 && step%4==0 :
         PondFilm ? step>=4 && step<=3200 && (step<=400 ? step%4==0 : step%16==0) :
         ForestFilm ? step>=16 && step<=3200 && step%16==0 :
@@ -350,7 +351,7 @@ internal sealed class GroveTrial
         Recall=Has("recall");
         Detour=Has("detour");
         Front=Has("front") || Detour;
-        if (Pair && ((Busy && Has("pair")) || !Runner || Recall || Front || SaveBucket || ResumeBucket))
+        if (Pair && (WatchFilm || (Watch && !Busy) || (Busy && Has("pair")) || !Runner || Recall || Front || SaveBucket || ResumeBucket))
             throw new InvalidDataException("Expected a fresh two-flag trial");
         if ((Detour && Has("front")) || (Recall && Front) || ((Recall || Front) && (!Runner || Watch)))
             throw new InvalidDataException("Expected one automatic runner challenge");

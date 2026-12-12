@@ -89,6 +89,22 @@ internal sealed class RunnerDuty
     internal int Paid;
     internal bool Loaded;
     internal Vector3? Position => worker && !Complete ? worker.Transform.position : null;
+    internal bool Pair => posts.Length==2;
+    internal bool North => Pair && Donor && Donor.GetComponent<BlockObject>().Coordinates.y==24;
+    internal string Station => North ? "North" : "South";
+    internal Vector3? OtherLoad()
+    {
+        if (!Pair) return null;
+        foreach (var post in posts)
+        foreach (var actor in post.Post.AssignedWorkers)
+        {
+            if (actor.GetComponent<RunnerTrip>()==worker) continue;
+            var hands=actor.GetComponent<GoodCarrier>();
+            if (hands.IsCarrying && hands.CarriedGood.GoodAmount.GoodId=="Log")
+                return actor.Transform.position;
+        }
+        return null;
+    }
     private RunnerTimber timber;
 
     internal static RunnerDuty Prepare(EntityRegistry registry,GroveSite site,IWaterService water,TreeCuttingArea area,GroveFuel fuel,GroveTrial trial)
