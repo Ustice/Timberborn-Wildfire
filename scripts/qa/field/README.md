@@ -88,3 +88,9 @@ To verify this, add the export-aftermath marker. After the run, pass the origina
 Use python3 check_living_pair.py with the original disposable archive, dry directory and wet directory. Both archives preserved all original tree IDs. The first 40 aggregate samples matched before injection. Dry loss was 439.414956 fuel units with 122.865589 beyond the channel. Wet loss was 283.719840 with zero beyond. Of the 47 dry deaths, 17 survived the flood and no additional tree died. In the wet run 27 retained all their fuel, two lost some and 30 exhausted it. Abrupt drainage in the editor gave the same death count but one additional scorched tree.
 
 Run python3 pair.py with the dry and wet directories. The 22.2-second comparison pairs frames at identical native tick labels for the first 66 game seconds. The trial continued to 120 seconds. The clock is quantized to 0.6 seconds and the display can lag one tick. The two full archives remain local.
+
+### Open ground control
+
+Repeat the second run with patch-spill in place of patch-channel and pass its directory as the fourth argument to check_living_pair.py. This writes living.csv and mortality.js in docs/research/grove for the [survival map](https://ustice.github.io/Timberborn-Wildfire/#containment). The public data contain relative tile numbers, tick numbers and aggregate samples only. Each tick number is a solver step of 0.025 seconds. Mortality is evaluated every 24 steps.
+
+All five watered trunks initially saw one tile of water. Across the next 20 samples including that first one, mean depth was 0.096776 on open terrain and 0.997629 in the channel. The open run lost 44 pines and spent 406.128876 fuel, including 94.865589 beyond the strip. Both treatments saved every dry survivor. Relative to open ground, the channel saved 15 different trees and lost one (tile 49). These are observed outcomes under fixed wind in a single grove.

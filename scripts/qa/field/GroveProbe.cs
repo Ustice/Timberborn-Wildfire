@@ -36,7 +36,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private GroveVolume grove;
     private GroveView view;
     private GroveSite site;
-    private bool mortality;
+    private bool mortality, unconfined;
     private int finalStep;
     private bool active, wet, finished;
     private int frames, cooldown, sequence;
@@ -97,7 +97,10 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 if (mortality && !patch) throw new InvalidDataException("Mortality needs the living patch");
                 if (patch && (wet || checkpoint!=0 || pending!=null))
                     throw new InvalidDataException("Living patch needs a fresh run without channel or checkpoint");
-                if (File.Exists(Path.Combine(path,"patch-channel")))
+                bool channel=File.Exists(Path.Combine(path,"patch-channel"));
+                unconfined=File.Exists(Path.Combine(path,"patch-spill"));
+                if (channel && unconfined) throw new InvalidDataException("Choose one water treatment");
+                if (channel || unconfined)
                 {
                     if (!patch || pace!=1) throw new InvalidDataException("Expected fast living patch");
                     releaseTrialStart=960;
@@ -178,7 +181,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     {
         if (!phase.ParalleTicklIsFinished || phase.IsStartingParallelTick)
             throw new InvalidOperationException("Water map in use");
-        if (wet && grove.Tick==0) Enclose();
+        if (wet && grove.Tick==0) PrepareChannel();
         float contact=0;
         for(int i=0;i<GroveFuel.Count;i++)
         {
@@ -226,7 +229,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             for(int y=1;y<=ChannelLength;y++) service.AddCleanWater(ChannelTile(y),depth);
         }
         // Open the downhill end after twelve solver seconds.
-        if (releaseTrialStart!=0 && grove.Tick==start+480)
+        if (!unconfined && releaseTrialStart!=0 && grove.Tick==start+480)
             service.RemoveFullObstacle(ChannelTile(site.LivingPatch ? ChannelLength+1 : 0));
     }
 
@@ -251,7 +254,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private int ChannelLength => site.LivingPatch ? 6 : 4;
     private Vector3Int ChannelTile(int y) => site.Position(7+y*GroveFuel.Width);
 
-    private void Enclose()
+    private void PrepareChannel()
     {
         // Validate exactly the cells used by the channel. The living fixture
         // drops a level just beyond the downstream corner.
@@ -262,6 +265,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             RequireDry(ChannelTile(y)+Vector3Int.left);
             RequireDry(ChannelTile(y)+Vector3Int.right);
         }
+        if (unconfined) return;
         for(int y=1;y<=ChannelLength;y++)
         {
             service.AddFullObstacle(ChannelTile(y)+Vector3Int.left);
