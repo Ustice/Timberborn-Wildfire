@@ -75,16 +75,6 @@ public sealed class NativePartialYieldTests
     }
 
     [Fact]
-    public void NativeVersionMismatchRefusesCompatibilityInsteadOfGuessingLayout()
-    {
-        using var f = new NativePartialYieldFixture();
-        var error = Assert.Throws<TargetInvocationException>(() => f.Helper.GetMethod("RequireFingerprint", BindingFlags.Static | BindingFlags.NonPublic)!
-            .Invoke(null, ["Timberborn.Yielding.dll", "reviewed", "different"]));
-        Assert.IsType<InvalidOperationException>(error.InnerException);
-        Assert.Equal(5, f.Current);
-    }
-
-    [Fact]
     public void MultipleNativeYieldersSelectExactNameAndRejectAmbiguity()
     {
         using var f = new NativePartialYieldFixture();

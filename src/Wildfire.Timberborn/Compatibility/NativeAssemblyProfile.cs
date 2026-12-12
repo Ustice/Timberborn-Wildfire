@@ -1,0 +1,106 @@
+using System.Security.Cryptography;
+
+namespace Wildfire.Timberborn.Compatibility;
+
+internal enum NativeBuild { Unknown, Legacy, Steam1129 }
+
+// Capabilities name the exact subset they depend on. Every file in that
+// subset must match a single reviewed release, including shared dependencies.
+internal static class NativeAssemblyProfile
+{
+    internal readonly record struct Library(string Name, string Legacy, string Steam1129);
+
+    internal static NativeBuild Identify(string directory, params Library[] dependencies)
+    {
+        if (dependencies.Length == 0) return NativeBuild.Unknown;
+        bool legacy = true, steam = true;
+        using var sha = SHA256.Create();
+        foreach (var dependency in dependencies)
+        {
+            var file = Path.Combine(directory, "Timberborn." + dependency.Name + ".dll");
+            if (!File.Exists(file)) return NativeBuild.Unknown;
+            using var stream = File.OpenRead(file);
+            string hash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+            legacy &= hash == dependency.Legacy;
+            steam &= hash == dependency.Steam1129;
+            if (!legacy && !steam) return NativeBuild.Unknown;
+        }
+        return steam ? NativeBuild.Steam1129 : NativeBuild.Legacy;
+    }
+
+    internal static readonly Library BaseComponentSystem = new("BaseComponentSystem",
+        "0d479b9533880e1368b5df144f8d83f30d9c8774cfc8f96f071ac53d5851318d",
+        "4c6f486d9df52a62666afe9f57f1db0b19d46148e6fec739de7c310f3445b203");
+
+    internal static readonly Library BlockSystem = new("BlockSystem",
+        "49aef9433b68891abbeb9fc12c91f5932220b501d19b63b4e059110abd2baec1",
+        "f4a7de1316bb996d84885d76ee8c6a830497b521696f8680ff12796bb4828f58");
+
+    internal static readonly Library Cutting = new("Cutting",
+        "cd57d0a80d5964130228ad5df79bab15aeb94c527a9cef26ae893b85083fdbcd",
+        "306ca956a05c981a866821f9683c672658798e3ed95afc8537bb991f9439b780");
+
+    internal static readonly Library EntitySystem = new("EntitySystem",
+        "c198cf97f6c57a50117c2593a686aa7874cd8eeb567fd25f3409e18d29a0635e",
+        "50e4ffac521c2c0ca70b6046ef38b5e84a900a759e45cb0879749505d40b187b");
+
+    internal static readonly Library Gathering = new("Gathering",
+        "fa592667f30dd8e206030d954cdf2f68e73bce1ed20bbf995fd5b04971aeadfa",
+        "199e594ed1ef27d928f746f3f61bafb2efbfbea59d873d09fbdcb6932f5b8b42");
+
+    internal static readonly Library Goods = new("Goods",
+        "18a2514e0984bfb4105e2deb918b149b6cacf20b379caef0366df22587e8da7b",
+        "5594543a706a6bf4c760344cec1a557bac687c3b08f22320b2992e644bf4dda1");
+
+    internal static readonly Library NaturalResourcesModelSystem = new("NaturalResourcesModelSystem",
+        "de06f91172601e1e6930c75d026a75bb0aa324639c33d64085bffab25abe539a",
+        "3f2edc91938b193f91f5e88aa8ae730007ae0cc39793a90dda0911f2ef1550b3");
+
+    internal static readonly Library Persistence = new("Persistence",
+        "d62b8712b75211682eb0cad07af993cd3b0ff6cbc7d8e080288b6d2cbdd26c5e",
+        "fcb93617c5f57f98b9a3b3e0eb94c3662bf06f10ad1ca7cf055f8d4a92be0508");
+
+    internal static readonly Library ReservableSystem = new("ReservableSystem",
+        "49d6a259ba27c0c3008d783f5b608b13082a0e1cf61b495c11a7534ab7ee9a8c",
+        "6357c8f940bcc593bf2b03a20a3255d4a640687c826ec4cbc7059a3288a5aeab");
+
+    internal static readonly Library SingletonSystem = new("SingletonSystem",
+        "231e0464941fc95f44809302c4f4b2e87b61904e1bb16ff937684011582b8aab",
+        "a6512988d0fde4041ec8499876b7c8713d2442fc643cd6e9ab7e3950d48e8c7e");
+
+    internal static readonly Library TemplateInstantiation = new("TemplateInstantiation",
+        "259c6e6e6337675c45e480e33eaf8f08e687c70f2d43d0d3af68ee43dfaf4336",
+        "3ada735898ae056e93658cfbd994073a113a9f31b4225d62441901a378d04aab");
+
+    internal static readonly Library TickSystem = new("TickSystem",
+        "5df66413408a54fc616343668600f114fd33056fafe0bf4b2465be084c55cb9d",
+        "7015b61d6d3c1dc2a522280213c0ffa1376765d3431991613649188f06da6127");
+
+    internal static readonly Library TimeSystem = new("TimeSystem",
+        "e4d1f60b5a4bca37927659b28412f6fcd9b1ef02f85a6329c2a84bd8d2a4d20e",
+        "9402c83d774a2e51aea6e71a6952805e64142ae26c093529373c6a4929ec1b53");
+
+    internal static readonly Library WaterBuildings = new("WaterBuildings",
+        "f006ae2661e3c3682cb55cba4ee75c58f1ebff7c9028edc775c823490c9106f3",
+        "3f36081b6307aa87b19659018d4d4d02d1fcb9768589866d605204882d9d9ea9");
+
+    internal static readonly Library WaterSystem = new("WaterSystem",
+        "0680fd336e1d33ac7107b8a4f7d5e47f0535cd0d998c6654086ade44d8bebe20",
+        "f899f5a9e87699bc1902e3f11464c5f38eb8ebc3b7630c24a2f38ef46c36c016");
+
+    internal static readonly Library WaterWorkshops = new("WaterWorkshops",
+        "322f0974802d582bf2fcc27ed03ad00a6c6445fdf464e9f5a4a5015688e7ac3a",
+        "dd6e3f96d2774b25e6891773971d3bf6aca407750573b365762ffee76e8705d3");
+
+    internal static readonly Library WorldPersistence = new("WorldPersistence",
+        "831546b1f90af169d6d85076ca26bd885574daf56e0ad27f3b90bc5b1fdb8bb0",
+        "44af6f9f7c8314d3bb5fba8ba087a56ad542e411225fd37add6ad8cd64bc8411");
+
+    internal static readonly Library WorldSerialization = new("WorldSerialization",
+        "706966f455bfee0fa75ad6d9d7e007e0e46d89c1193ac5e7fccd219f7f5952dd",
+        "689c7d0449259ff4568e0da52f3cc6675b942fca8c116ce44a8a2626faca926b");
+
+    internal static readonly Library Yielding = new("Yielding",
+        "de35358244b4b6c3ee880596ee1fc09b0d7a5928c5f481a360e2a3b6db3916d5",
+        "e0cb401f559a50ee87b9c279e18593b43c004cd7c1bca99322e110b94d2e9872");
+}

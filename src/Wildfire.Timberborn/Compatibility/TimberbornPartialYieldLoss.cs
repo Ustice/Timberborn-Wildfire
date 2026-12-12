@@ -51,10 +51,4 @@ internal static class TimberbornPartialYieldLoss
             throw new InvalidOperationException("Native partial yield write did not produce its exact receipt.");
         return new(TimberbornPartialYieldLossStatus.Applied, requested);
     }
-
-    internal static void RequireFingerprint(string assembly, string expected, string actual)
-    {
-        if (actual != expected)
-            throw new InvalidOperationException($"Native partial yield loss is not reviewed for {assembly} ({actual}).");
-    }
 }

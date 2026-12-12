@@ -1,6 +1,6 @@
 using System.Collections;
 using System.Reflection;
-using System.Security.Cryptography;
+using static Wildfire.Timberborn.Compatibility.NativeAssemblyProfile;
 using Timberborn.EntitySystem;
 using Timberborn.Persistence;
 using Timberborn.SingletonSystem;
@@ -59,14 +59,9 @@ internal sealed partial class TimberbornWaterCreditContract
     internal static bool Supported()
     {
         string directory = Path.GetDirectoryName(typeof(WaterInput).Assembly.Location)!;
-        foreach (var pair in Fingerprints)
-        {
-            if (!File.Exists(Path.Combine(directory, pair.Key))) return false;
-            using var stream = File.OpenRead(Path.Combine(directory, pair.Key));
-            using var sha = SHA256.Create();
-            if (BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant() != pair.Value) return false;
-        }
-        return true;
+        return Identify(directory, TickSystem, SingletonSystem, WorldPersistence, WorldSerialization,
+            NativeAssemblyProfile.Persistence, WaterBuildings, WaterSystem, WaterWorkshops, EntitySystem, BaseComponentSystem,
+            BlockSystem, TemplateInstantiation) != NativeBuild.Unknown;
     }
     internal bool KnownService(WaterInputService service) => service.GetType() == typeof(WaterInputService) &&
         _removal.GetValue(service)?.GetType() == typeof(global::Timberborn.WaterSystem.IWaterService).Assembly.GetType("Timberborn.WaterSystem.WaterChangeService");
@@ -108,19 +103,4 @@ internal sealed partial class TimberbornWaterCreditContract
         if (!IsInstalled(scheduler, updated)) throw new InvalidOperationException("Water credit installation did not publish its exact scheduler entry.");
         return updated;
     }
-    private static readonly IReadOnlyDictionary<string, string> Fingerprints = new Dictionary<string, string>
-    {
-        ["Timberborn.TickSystem.dll"] = "5df66413408a54fc616343668600f114fd33056fafe0bf4b2465be084c55cb9d",
-        ["Timberborn.SingletonSystem.dll"] = "231e0464941fc95f44809302c4f4b2e87b61904e1bb16ff937684011582b8aab",
-        ["Timberborn.WorldPersistence.dll"] = "831546b1f90af169d6d85076ca26bd885574daf56e0ad27f3b90bc5b1fdb8bb0",
-        ["Timberborn.WorldSerialization.dll"] = "706966f455bfee0fa75ad6d9d7e007e0e46d89c1193ac5e7fccd219f7f5952dd",
-        ["Timberborn.Persistence.dll"] = "d62b8712b75211682eb0cad07af993cd3b0ff6cbc7d8e080288b6d2cbdd26c5e",
-        ["Timberborn.WaterBuildings.dll"] = "f006ae2661e3c3682cb55cba4ee75c58f1ebff7c9028edc775c823490c9106f3",
-        ["Timberborn.WaterSystem.dll"] = "0680fd336e1d33ac7107b8a4f7d5e47f0535cd0d998c6654086ade44d8bebe20",
-        ["Timberborn.WaterWorkshops.dll"] = "322f0974802d582bf2fcc27ed03ad00a6c6445fdf464e9f5a4a5015688e7ac3a",
-        ["Timberborn.EntitySystem.dll"] = "c198cf97f6c57a50117c2593a686aa7874cd8eeb567fd25f3409e18d29a0635e",
-        ["Timberborn.BaseComponentSystem.dll"] = "0d479b9533880e1368b5df144f8d83f30d9c8774cfc8f96f071ac53d5851318d",
-        ["Timberborn.BlockSystem.dll"] = "49aef9433b68891abbeb9fc12c91f5932220b501d19b63b4e059110abd2baec1",
-        ["Timberborn.TemplateInstantiation.dll"] = "259c6e6e6337675c45e480e33eaf8f08e687c70f2d43d0d3af68ee43dfaf4336",
-    };
 }

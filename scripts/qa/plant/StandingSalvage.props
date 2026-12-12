@@ -8,6 +8,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../../src/Wildfire.Timberborn/Compatibility/TimberbornPartialYieldLoss.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../../src/Wildfire.Timberborn/Compatibility/TimberbornPlantYieldSave.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../../src/Wildfire.Timberborn/Compatibility/TimberbornGatherableYieldLoadCorrection.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../../src/Wildfire.Timberborn/Compatibility/NativeAssemblyProfile.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../../src/Wildfire.Timberborn/Compatibility/TimberbornYieldContract.cs" />
   </ItemGroup>
 </Project>

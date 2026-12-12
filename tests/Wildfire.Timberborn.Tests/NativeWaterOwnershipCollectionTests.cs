@@ -6,6 +6,39 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed partial class NativeWaterOwnershipTests
 {
+    [Theory]
+    [InlineData(1f, 0f, false)]
+    [InlineData(.1f, 0f, false)]
+    [InlineData(1f, .5f, true)]
+    public void PhysicalRemovalReachesTheInstalledSchedulerOnceAndSurvivesNativeSave(
+        float depth, float contamination, bool dirty)
+    {
+        using var task = new NativeWaterRemovalTaskFixture(depth, contamination);
+        using var f = new F(task.Shore);
+        f.Load();
+        f.Track();
+        Assert.True((bool)f.Property(f.Boundary, "Installed")!);
+        var source = task.Shore.Source;
+        task.Remove(task.Shore.BucketVolume, dirty);
+        var (clean, bad) = task.Complete();
+        Assert.True(clean + bad > 0);
+        Assert.Equal(0f, task.Shore.Buffer(source));
+        f.Tick();
+        // No live owner in this fixture. Refuse adoption but never suppress
+        // or duplicate an ordinary credit into the native building buffer.
+        Assert.True((bool)f.Property(f.Source, "Tainted")!);
+        Assert.Equal(clean, task.Shore.Buffer(source));
+        Assert.Equal(bad, NativeShorelineWaterFixture.Get(source, "_contaminatedWaterAmount"));
+        Assert.InRange(task.Depth + task.Overflow + clean + bad, depth - .000005f, depth + .000005f);
+        Assert.Equal((0f, 0f), task.Complete());
+        f.Tick();
+        var restored = task.Shore.SaveLoadInput(source);
+        Assert.Equal(clean, task.Shore.Buffer(restored));
+        Assert.Equal(bad, NativeShorelineWaterFixture.Get(restored, "_contaminatedWaterAmount"));
+        Assert.Equal(2, f.Events.Count(e => e == "later"));
+        f.Call(f.Coordinator, "ThrowIfSaveUnsafe");
+    }
+
     [Fact]
     public void CollectionRunsAfterNativeCreditAndOutsideItsGuardBeforeNextSingleton()
     {

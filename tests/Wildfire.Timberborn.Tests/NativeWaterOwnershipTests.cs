@@ -153,15 +153,16 @@ public sealed partial class NativeWaterOwnershipTests
     private sealed partial class F : IDisposable
     {
         private static readonly NativeManagedTestContext N = NativeManagedTestContext.ProxyContracts;
-        internal readonly NativeShorelineWaterFixture Water = new(N);
+        internal readonly NativeShorelineWaterFixture Water;
         internal readonly object Contract, Coordinator, Boundary, Source, Scheduler;
         internal readonly Type ContractType;
         internal readonly List<string> Events = new();
         private readonly List<object> _ticks = new();
         private readonly List<object> _loaders = new();
         internal Type T(string a, string n) => N.LoadNative(a).GetType(n)!;
-        internal F()
+        internal F(NativeShorelineWaterFixture? water = null)
         {
+            Water = water ?? new(N);
             var mod = N.LoadMod();
             ContractType = mod.GetType("Wildfire.Timberborn.Compatibility.TimberbornWaterCreditContract")!;
             Contract = Activator.CreateInstance(ContractType, true)!;
