@@ -286,3 +286,20 @@ describe("export-timberborn-map-fixture", () => {
     });
   });
 });
+
+test("stacked columns use current depth and floor, even when the old depth differs", () => {
+  const { fixture } = buildFixtureFromWorld({
+    Entities: [],
+    Singletons: {
+      MapSize: { Size: { X: 2, Y: 1 } },
+      TerrainMap: { Voxels: { Array: "0 0 0 0 0 0 0 0 0 0" } },
+      WaterMapNew: { Levels: 2, WaterColumns: {
+        Array: "0.25:0:0:0:1.2 0:0:0:1:2 1.2:1:0:3:0.2 0",
+      } },
+    },
+  }, "stacked", null, {});
+  expect(fixture.packedCellValues.values.map(cell => (cell >> 10) & 3))
+    .toEqual([3, 0, 0, 0, 0, 0, 3, 0, 3, 0]);
+  expect(fixture.parityCounts.waterColumnSourceCount).toBe(2);
+  expect(fixture.parityCounts.resolvedCellCountsByMaterialClass).toMatchObject({ water: 1, badwater: 2 });
+});

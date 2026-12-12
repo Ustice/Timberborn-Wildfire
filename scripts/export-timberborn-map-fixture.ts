@@ -644,30 +644,28 @@ const waterColumnsOf = (world: JsonObject): string[] => {
   return waterArray?.trim().split(/\s+/u).filter(Boolean) ?? [];
 };
 
-const waterCoordinateOf = (grid: Grid, token: string, flatIndex: number): Coordinate | null => {
-  if (token === "0") {
-    return null;
-  }
-
-  const z = Number(token.split(":").at(-1));
-  if (!Number.isFinite(z)) {
-    return null;
-  }
-
-  return { x: flatIndex % grid.width, y: Math.floor(flatIndex / grid.width), z: Math.min(grid.depth - 1, Math.max(0, Math.floor(z))) };
-};
-
-const applyWaterColumns = (world: JsonObject, grid: Grid, cells: number[]): number =>
-  waterColumnsOf(world).reduce((count, token, flatIndex) => {
-    const coordinate = waterCoordinateOf(grid, token, flatIndex);
-    if (!coordinate || !validCoordinate(grid, coordinate)) {
-      return count;
+// WaterColumnPackedListSerializer stores depth, contamination, overflow, floor and
+// previous depth. Each additional vertical column repeats the same horizontal grid.
+const applyWaterColumns = (world: JsonObject, grid: Grid, cells: number[], materials: number[]) => {
+  const layer = grid.width * grid.height;
+  let count = 0;
+  for (const [slot, token] of waterColumnsOf(world).entries()) {
+    if (token === "0") continue;
+    const [depth, taint, , floor = 0] = token.split(":").map(Number);
+    if (!Number.isFinite(depth) || !Number.isFinite(taint) || !Number.isInteger(floor) || floor < 0) {
+      fail(`Invalid water column in slot ${slot}.`);
     }
-
-    const index = indexOf(grid, coordinate);
-    cells[index] = withWater(cells[index] ?? emptyCell, 3);
-    return count + 1;
-  }, 0);
+    if (depth <= 0 || floor >= grid.depth) continue;
+    const end = Math.min(grid.depth, floor + Math.ceil(depth));
+    for (let z = floor; z < end; z++) {
+      const index = slot % layer + z * layer;
+      if (cells[index] === emptyCell) materials[index] = companionStateOf(taint > 0 ? "badwater" : "water");
+      cells[index] = withWater(cells[index], 3);
+    }
+    count++;
+  }
+  return count;
+};
 
 export const buildFixtureFromWorld = (
   world: JsonObject,
@@ -682,18 +680,7 @@ export const buildFixtureFromWorld = (
   const cells = terrainValues.map((_, index) => (terrainSurfaceIndices.has(index) ? terrainCell() : emptyCell));
   const targetIds = Array.from({ length: cells.length }, () => 0);
   const companionStates = terrainValues.map((_, index) => companionStateOf(terrainSurfaceIndices.has(index) ? "terrain" : "empty"));
-  const waterColumnSources = applyWaterColumns(world, grid, cells);
-  waterColumnsOf(world).forEach((token, flatIndex) => {
-    const coordinate = waterCoordinateOf(grid, token, flatIndex);
-    if (!coordinate || !validCoordinate(grid, coordinate)) {
-      return;
-    }
-
-    const index = indexOf(grid, coordinate);
-    if (cells[index] === emptyCell) {
-      companionStates[index] = companionStateOf("water");
-    }
-  });
+  const waterColumnSources = applyWaterColumns(world, grid, cells, companionStates);
   const entities = asArray(world.Entities) ?? [];
   const entitySources = entities
     .map((entity, entityIndex) => ({ entity: asObject(entity), entityIndex, coordinate: coordinateOf(entity) }))
