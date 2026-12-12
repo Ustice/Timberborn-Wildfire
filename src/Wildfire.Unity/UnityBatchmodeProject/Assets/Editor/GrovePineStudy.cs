@@ -24,19 +24,24 @@ namespace Wildfire.Playground
                 Trial(inputs,file,extended,stand,growth,living);
         }
 
-        private static void Trial(string[] inputs, TextWriter file, TextWriter extended, string stand, bool growth, bool living)
+        internal static void Plant(string[] inputs, GroveFuel fuel, string stand, bool growth, bool living)
         {
-            var air = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Atmosphere.compute");
-            var exchange = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Grove.compute");
-            using var grove = new GroveVolume(air,exchange);
             foreach (string row in inputs)
             {
                 string[] fields = row.Split(',');
                 if (fields[0] != stand) continue;
                 float size = growth ? float.Parse(fields[3],CultureInfo.InvariantCulture) : 1;
                 var pine = TreeFuel.InitialPine(size,!living || fields[4]=="1");
-                grove.Fuel.Restore(int.Parse(fields[1]),int.Parse(fields[2]),pine);
+                fuel.Restore(int.Parse(fields[1]),int.Parse(fields[2]),pine);
             }
+        }
+
+        private static void Trial(string[] inputs, TextWriter file, TextWriter extended, string stand, bool growth, bool living)
+        {
+            var air = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Atmosphere.compute");
+            var exchange = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Grove.compute");
+            using var grove = new GroveVolume(air,exchange);
+            Plant(inputs, grove.Fuel, stand, growth, living);
             var water = new double[GroveFuel.Count];
             double? first = null;
             for (int t=0; t<4800; t++)
