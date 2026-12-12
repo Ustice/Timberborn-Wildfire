@@ -3,7 +3,7 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeMoistureTests
 {
-    private static readonly int[] Pond = [299, 300, 301, 331, 332, 333];
+    internal static readonly int[] Pond = [299, 300, 301, 331, 332, 333];
 
     internal static (int[] Heights, int[] Pines) Forest()
     {
