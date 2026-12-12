@@ -20,7 +20,7 @@ internal sealed class GroveSite
     private readonly Vector3Int origin;
     private readonly Guid[] owners;
     private readonly HashSet<int> hostDeaths=new();
-    private readonly bool[] settled;
+    private readonly bool[] settled,priorDead;
     private readonly SalvageDelay delay;
     private readonly List<int> pending=new();
     private int deaths, alreadyDead;
@@ -37,6 +37,7 @@ internal sealed class GroveSite
         Extent=forest ? GroveTrial.ForestExtent : GroveExtent.Standard;
         owners=new Guid[Extent.Count];
         settled=new bool[Extent.Count];
+        priorDead=new bool[Extent.Count];
         origin=forest ? new Vector3Int(26,0,3) : livingPatch ? new Vector3Int(34,2,3) : new Vector3Int(16,0,4);
     }
 
@@ -47,6 +48,7 @@ internal sealed class GroveSite
         terrainHeights==null ? Datum : terrainHeights[index]);
 
     public ReadOnlySpan<Guid> Owners => owners;
+    public ReadOnlySpan<bool> PriorDead => priorDead;
 
     private int[] terrainHeights;
     private bool ridgePines;
@@ -70,8 +72,11 @@ internal sealed class GroveSite
         return terrainHeights;
     }
 
-    public int BindIncident(GroveFuel fuel,Guid[] saved)
+    public int BindIncident(GroveFuel fuel,Guid[] saved,bool[] prior)
     {
+        if (fuel.Extent.Columns!=Extent.Columns || fuel.Extent.Rows!=Extent.Rows ||
+            saved.Length!=owners.Length || prior.Length!=owners.Length)
+            throw new InvalidDataException("Wrong incident footprint");
         int count=0;
         for (int i=0;i<saved.Length;i++)
         {
@@ -80,7 +85,8 @@ internal sealed class GroveSite
             if (saved[i]==Guid.Empty) continue;
             owners[i]=saved[i];
             bool exhausted=fuel[i].Damage==PineDamage.Exhausted;
-            if (Original(i).IsDead!=exhausted)
+            priorDead[i]=prior[i];
+            if (Original(i).IsDead!=(prior[i] || exhausted))
                 throw new InvalidDataException($"Native mortality differs at {i}");
             settled[i]=exhausted;
             if (exhausted) alreadyDead++;
@@ -157,6 +163,7 @@ internal sealed class GroveSite
                 var growable=entity.GetComponent<Growable>();
                 var living=entity.GetComponent<LivingNaturalResource>();
                 float growth=growable.IsGrown ? 1f : growable.GrowthProgress;
+                priorDead[i]=living.IsDead;
                 var state=TreeFuel.InitialPine(growth,living.IsDead);
                 if (scars!=null && scars.TryGetValue(entity.EntityId,out var scar))
                 {

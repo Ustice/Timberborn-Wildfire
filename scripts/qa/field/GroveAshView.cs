@@ -59,7 +59,9 @@ internal sealed class GroveAshView : IDisposable
             fractions[plan.Ignition]=1;
             legend="Test tag on first pine";
         }
-        fallout=grove.TrackFallout(shader,fractions);
+        fallout=grove.Fallout ?? grove.TrackFallout(shader,fractions);
+        if (!fallout.Fractions.SequenceEqual(fractions))
+            throw new InvalidDataException("Restored smoke sources disagree with the trial");
         columns=new Vector4[fallout.Columns.count];
         samples=new StreamWriter(new FileStream(Path.Combine(path,"deposits.csv"),FileMode.CreateNew,FileAccess.Write,FileShare.Read));
         samples.WriteLine("tick,x,y,ash,tagged");

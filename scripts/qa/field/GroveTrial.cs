@@ -67,7 +67,7 @@ internal sealed class GroveTrial
     internal int OffsetTicks { get; }
     internal string? Recording { get; }
     internal bool SaveIncident { get; }
-    internal int IncidentStep => Sensor ? 1012 : 2000;
+    internal int IncidentStep => Forest ? 1408 : Sensor ? 1012 : 2000;
     internal bool Sensor { get; }
     internal BucketPlan? Buckets { get; }
     internal int Pace { get; }
@@ -129,11 +129,12 @@ internal sealed class GroveTrial
             Recording=Path.Combine(path,"wind.csv");
         }
         Sensor=Has("sensor-outlet");
+        Forest=Has("forest");
         SaveIncident=Has("save-incident");
-        if (SaveIncident && (Recording==null || OffsetTicks!=500 || !ExportAftermath || !ExportScars))
-            throw new InvalidDataException("Expected recorded wind at 300 seconds with aftermath and scars");
+        if (SaveIncident && (Recording==null || OffsetTicks!=(Forest ? 400 : 500) || !ExportAftermath || !ExportScars))
+            throw new InvalidDataException("Expected matching recorded wind with aftermath and scars");
         Trace=Has("trace-pines");
-        if (Trace && (Recording==null || SaveIncident))
+        if (Trace && (Recording==null || (SaveIncident && !Forest)))
             throw new InvalidDataException("Tree traces require a complete wind replay without incident saves");
         Ash=Has("ash-source");
         if (Ash)
@@ -158,7 +159,7 @@ internal sealed class GroveTrial
             throw new InvalidDataException("Delayed salvage requires fell-pines");
         if (Has("spark-tile"))
         {
-            if (Recording==null || SaveIncident ||
+            if (Recording==null || (SaveIncident && !Forest) ||
                 !int.TryParse(File.ReadAllText(Path.Combine(path,"spark-tile")),out int tile) ||
                 tile/16<1 || tile/16>6 || tile%16<1 || tile%16>14)
                 throw new InvalidDataException("Expected an interior ignition in a recorded trial");
@@ -222,7 +223,6 @@ internal sealed class GroveTrial
                 throw new InvalidDataException("Clearing requires the lower pine, traffic and aftermath");
             if (!PlanBreak) ClearTiles=ParseClearing(File.ReadAllText(Path.Combine(path,"clearing")).Trim());
         }
-        Forest=Has("forest");
         if (Forest)
         {
             if (!RidgePines || !ExportAftermath || !ExportScars || Film || PlanBreak)
@@ -241,8 +241,10 @@ internal sealed class GroveTrial
         ForestFilm=Has("forest-film");
         if (ForestFilm && !Forest) throw new InvalidDataException("Forest camera requires forest");
         Film|=ForestFilm;
+        if (SaveIncident && Forest && (ClearTiles!=null || Film || Traffic || Ignition!=ForestIndex(22)))
+            throw new InvalidDataException("Forest incident requires the uncut lower spark without traffic or film");
         ProfileExchange=Has("profile-exchange");
-        if (ProfileExchange && (!Relief || Film || PlanBreak || ClearTiles!=null))
+        if (ProfileExchange && (!Relief || Film || PlanBreak || ClearTiles!=null || SaveIncident))
             throw new InvalidDataException("Exchange timing requires an unfilmed, uncut terrain trace");
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
         if (channel || Spill)

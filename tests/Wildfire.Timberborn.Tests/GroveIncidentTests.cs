@@ -31,6 +31,34 @@ public sealed class GroveIncidentTests : IDisposable
     }
 
     [Fact]
+    public void ForestEnvelopeSeparatesEarlierDeathsAndChecksTheWholeRoster()
+    {
+        var ids=new Guid[512];
+        var prior=new bool[512];
+        for (int i=0;i<140;i++) ids[i]=Guid.NewGuid();
+        for (int i=0;i<20;i++) prior[i]=true;
+        var forest=new GroveIncident(recording,400,true);
+        byte[] bytes=[3,2,1];
+        string text=forest.Capture(ids,()=>bytes,prior);
+        var restored=forest.Read(text);
+        Assert.Equal(ids,restored.Owners);
+        Assert.Equal(prior,restored.PriorDead);
+        Assert.Equal(bytes,restored.Volume);
+        var small=new GroveIncident(recording,400);
+        Assert.Throws<InvalidDataException>(()=>small.Read(text));
+        Assert.Throws<InvalidDataException>(()=>forest.Read(small.Capture(owners,()=>bytes)));
+        Assert.Throws<InvalidDataException>(()=>forest.Capture(ids,()=>bytes));
+        prior[1]=false;
+        Assert.Throws<InvalidDataException>(()=>forest.Capture(ids,()=>bytes,prior));
+        prior[300]=true;
+        Assert.Throws<InvalidDataException>(()=>forest.Capture(ids,()=>bytes,prior));
+        var raw=Convert.FromBase64String(text);
+        raw[40+16*512]=2;
+        Assert.Throws<InvalidDataException>(()=>forest.Read(Convert.ToBase64String(raw)));
+        Assert.Throws<InvalidDataException>(()=>forest.Read(Convert.ToBase64String(raw[..100])));
+    }
+
+    [Fact]
     public void RejectMissingAndDuplicateOwnersBeforeGpuRead()
     {
         var incident=new GroveIncident(recording,500);

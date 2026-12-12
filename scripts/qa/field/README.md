@@ -298,3 +298,9 @@ On the eastern forest cut, add a preparation file with an integer from 0 through
 With a 135-second head start the lumberjack collected two logs after 207.6 game seconds. That was 72.6 seconds on the fire clock. The logs reached the flag at 87 seconds. One pine burned out. With zero lead the order was cancelled at 85.2 seconds and 48 burned out. These are measured native schedules. Work times vary. Neither trial models worker injuries or ignition of carried logs.
 
 Run `python3 harvest_clock.py original.timber early-folder late-folder pickup-study forest-replay clock-data.js` with the exact trial timings. It verifies the two archives and their full traces against the editor, then exports the anonymized trip and fire counts. For other timings use check_forest.py with the matching pickup tick.
+
+### Resume the forest with a live plume
+
+Add save-incident to the uncut lower forest at weather-start 240, with no film, profiling, cutting order or traffic. Run once, then load a disposable copy of incident.timber in a new game process with the same settings. Use `python3 check_forest_resume.py original.timber uninterrupted-folder stop-folder resume-folder editor-replay-folder`.
+
+The first process captured step 1408 (211.2 game seconds). It took 91.28 ms inside the capture callback in this run, excluding the host archive write. The 13,913,109-byte packet included 512 owner slots, the 20 prior death flags, terrain, heat, smoke, pressure, wind identity, tagged ash and 140 fuel states. A further 20 pines had already burned out and 20 were burning. Restarting reproduced all 112,000 tree observations, 8,192 ash pairs and all 48 new deaths at their original steps. The two final fire records matched exactly. Other settlement changes, including new saplings, remain outside the frozen roster. This is a controlled export at a tick boundary and does not cover arbitrary autosaves.

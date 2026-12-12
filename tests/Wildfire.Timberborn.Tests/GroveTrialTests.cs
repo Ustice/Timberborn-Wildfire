@@ -18,6 +18,23 @@ public sealed class GroveTrialTests : IDisposable
         new(folder.FullName,release,resuming,repeat);
 
     [Fact]
+    public void ForestIncidentUsesTheUncutRecordedStand()
+    {
+        Mark("living-patch","apply-mortality","paced","native-wind","trace-pines",
+            "save-incident","export-aftermath","export-scars","wind.csv","terrain","ridge-pines","forest");
+        void Set(string name,string value) => File.WriteAllText(Path.Combine(folder.FullName,name),value);
+        Set("spark-tile","22");
+        Set("ash-source","spark");
+        Set("weather-start","240");
+        Assert.Equal(1408,Read().IncidentStep);
+        Set("spark-tile","21");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Set("spark-tile","22");
+        Mark("trace-traffic");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void PacingAndCheckpointRequireDryStand()
     {
         Mark("paced","checkpoint");

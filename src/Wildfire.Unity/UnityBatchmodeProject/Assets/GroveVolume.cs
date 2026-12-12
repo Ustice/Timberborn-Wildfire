@@ -18,6 +18,13 @@ namespace Wildfire.Playground
         private readonly AirVolume air;
         public GroveFuel Fuel { get; }
         public ComputeBuffer Gas => air.Gas;
+        public bool MatchesTerrain(ReadOnlySpan<int> heights,int datum)
+        {
+            if (air.Floors==null || air.Height/Scale-12!=datum || heights.Length!=Extent.Count) return false;
+            for (int i=0;i<heights.Length;i++)
+                if (heights[i]!=air.Elevations[i]) return false;
+            return true;
+        }
         public int Tick => air.Tick;
         private bool pending;
         public float Transfer(int index)

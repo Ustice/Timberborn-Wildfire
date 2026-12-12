@@ -30,7 +30,7 @@ public sealed class GroveConfiguration : Configurator
 
 // Fixture only. The second run creates temporary water-only walls and a measured
 // water pulse. Never register in a persistent settlement.
-public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraService camera,
+public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, CameraService camera,
     ITickService clock, EntityRegistry entities, IThreadSafeWaterMap water, IWaterService service,
     ITickableSingletonService phase, ISingletonLoader saves, TreeCuttingArea cutting,
     ISoilContaminationService soil, ITerrainService terrain, WindService wind, Ticker ticker, GameSaver gameSaver, CharacterPopulation population) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
@@ -61,60 +61,11 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private bool supplied, releaseShot;
     private double elapsed;
 
-    private static readonly SingletonKey Section = new("WildfireGroveResearch");
-    private static readonly PropertyKey<string> Payload = new("PacedDryV1");
-    private static readonly PropertyKey<string> Ground = new("GroundAshV1");
-    private string ground;
-    private static readonly PropertyKey<string> Scars = new("LivingScarsV1");
-    private static readonly PropertyKey<string> Incident = new("LivingWindV1");
-    private static readonly PropertyKey<string> Outlet = new("PaidOutletV1");
-    private string pending, scars, loadedIncident, loadedOutlet;
-    private GroveIncident incident;
-    private bool captureIncident;
-    private bool exportQueued;
-
-    public void Load()
-    {
-        if (loader.LoadedSave?.SaveName=="QA-Grove44-Disposable" && !string.IsNullOrEmpty(path) &&
-            saves.TryGetSingleton(Section, out var state))
-        {
-            if (state.Has(Payload)) pending=state.Get(Payload);
-            if (state.Has(Ground)) ground=state.Get(Ground);
-            if (state.Has(Scars)) scars=state.Get(Scars);
-            if (state.Has(Incident)) loadedIncident=state.Get(Incident);
-            if (state.Has(Outlet)) loadedOutlet=state.Get(Outlet);
-        }
-    }
-
-    public void Save(ISingletonSaver saver)
-    {
-        // This disposable export exercises capture in the host serializer.
-        // The incident refuses to call the GPU outside the owner thread.
-        if (captureIncident)
-        {
-            var timer=Stopwatch.StartNew();
-            string gate=null;
-            if (trial.Sensor)
-            {
-                if (!supplied) throw new InvalidOperationException("Cannot export an unpaid flood");
-                gate=PaidOutlet.Capture(tank.Id,releaseTrialStart,drainDelay,grove.Tick);
-            }
-            string payload=incident.Capture(site.Owners,grove.Capture);
-            if (gate!=null) saver.GetSingleton(Section).Set(Outlet,gate);
-            saver.GetSingleton(Section).Set(Incident,payload);
-            Debug.Log($"GROVE incident captured in Save at {grove.Tick} ms={timer.Elapsed.TotalMilliseconds:F3}");
-            return;
-        }
-        if (loadedOutlet!=null) saver.GetSingleton(Section).Set(Outlet,loadedOutlet);
-        if (loadedIncident!=null) saver.GetSingleton(Section).Set(Incident,loadedIncident);
-        if (ground!=null) saver.GetSingleton(Section).Set(Ground,ground);
-        if (scars!=null) saver.GetSingleton(Section).Set(Scars,scars);
-        if (pending!=null) saver.GetSingleton(Section).Set(Payload,pending);
-    }
+    private bool IsTrial => loader.LoadedSave?.SaveName=="QA-Grove44-Disposable" && !string.IsNullOrEmpty(path);
 
     public void UpdateSingleton()
     {
-        if (finished || loader.LoadedSave?.SaveName != "QA-Grove44-Disposable" || string.IsNullOrEmpty(path)) return;
+        if (finished || !IsTrial) return;
         try
         {
             if (++frames < 60) { speed.ChangeSpeed(0); return; }
@@ -147,7 +98,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                     return;
                 }
                 trial=new GroveTrial(path,Environment.GetEnvironmentVariable("GROVE_RELEASE"),pending!=null,repeat);
-                if (trial.SaveIncident) incident=new GroveIncident(trial.Recording,trial.OffsetTicks);
+                if (trial.SaveIncident) incident=new GroveIncident(trial.Recording,trial.OffsetTicks,trial.Forest);
                 if (loadedIncident!=null && incident==null)
                     throw new InvalidDataException("Loaded fire needs save-incident");
                 releaseTrialStart=trial.Release;
@@ -274,10 +225,13 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         int count;
         if (loadedIncident!=null)
         {
-            var (owners,volume)=incident.Read(loadedIncident);
-            grove=GroveVolume.Resume(atmosphere,exchange,volume);
+            var (owners,prior,volume)=incident.Read(loadedIncident);
+            var settling=trial.Forest ? bundle.LoadAsset<ComputeShader>("GroveFallout") : null;
+            grove=GroveVolume.Resume(atmosphere,exchange,volume,settling);
+            if (trial.Forest && (grove.Fallout==null || !grove.MatchesTerrain(site.ReadHeights(terrain,true),site.Datum)))
+                throw new InvalidDataException("Saved forest terrain or ash mode changed");
             if (!grove.Directional || grove.Tick!=trial.IncidentStep || trial.Sensor!=(loadedOutlet!=null)) throw new InvalidDataException("Unexpected incident step or wind mode");
-            count=site.BindIncident(grove.Fuel,owners);
+            count=site.BindIncident(grove.Fuel,owners,prior);
             if (loadedOutlet!=null)
             {
                 releaseTrialStart=PaidOutlet.Restore(loadedOutlet,tank.Id,drainDelay,grove.Tick);
@@ -400,7 +354,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         }
         watch.Stop();
         trace?.Record(defer,watch.Elapsed.TotalMilliseconds);
-        if (grove.Tick==trial.FinalStep) trace?.Collect();
+        if (grove.Tick==trial.FinalStep || (trial.SaveIncident && grove.Tick==trial.IncidentStep)) trace?.Collect();
         if (trial.Mortality) site.ApplyMortality(grove.Fuel,grove.Tick,trial.Fell);
         if (clearing?.CancelIfBurning(grove)==true) EndClearing();
         if (!sampled) traffic?.Observe(grove.Tick);
@@ -482,33 +436,6 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 service.RemoveFullObstacle(gate+Vector3Int.forward*z);
             Debug.Log($"GROVE opened {grove.Tick}");
         }
-    }
-
-    private void ExportCheckpoint()
-    {
-        ticker.FinishFullTick();
-        if (trial.SaveIncident)
-        {
-            if (grove.Tick!=trial.IncidentStep) throw new InvalidOperationException("Incident moved before export");
-            captureIncident=true;
-            try { WriteArchive("incident.timber"); }
-            finally { captureIncident=false; }
-            Finish();
-            return;
-        }
-        if (pending==null || grove.Tick!=trial.Checkpoint)
-            throw new InvalidOperationException("Grove moved before export");
-        WriteArchive("checkpoint.timber");
-        Finish();
-    }
-
-    private void WriteArchive(string name)
-    {
-        string target=Path.Combine(path,name);
-        using (var stream=new FileStream(target+".partial",FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None))
-            gameSaver.SaveWithoutFinishingTick(stream);
-        File.Move(target+".partial",target);
-        Debug.Log($"GROVE exported at {grove.Tick}");
     }
 
     private int ChannelLength => site.LivingPatch ? 6 : 4;
