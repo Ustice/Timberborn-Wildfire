@@ -44,3 +44,11 @@ Linear fuel scaling and 0.4 initial moisture for living pines are experimental c
 [Try seven schedules](https://ustice.github.io/Timberborn-Wildfire/forest.html). Put pines.csv in AIR_OUTPUT and run Wildfire.Playground.GroveOutcomeStudy.Run. Pass the resulting outcomes.csv to python3 outcomes.py here. The script checks all 49,973 samples for completeness and fuel bounds and compares the dry endpoint to the previous study. Two runs on the same Mac produced byte-identical CSVs.
 
 Every second, status is classified from burn rate and remaining fuel. A spent pine is a fuel outcome only. The model does not yet assign native death or harvest yields. In the patchy stand a full column flooded from seconds 8 to 20 delayed the first sampled flame in column eight from 27 to 33 seconds, but 58 pines exhausted their fuel instead of 47. A flood from 24 to 36 seconds prevented a crossing. Thirty pines exhausted their fuel. Report these as examples of a balance risk. None of them establishes a general intervention policy.
+
+### What explains the extra spread?
+
+Column 11 contains two small pines at rows two and three with 1.970 and 5.034 initial units (rounded). In the dry control the first sampled burns occur at 36 and 37 seconds. With water from seconds 8 to 20 both first appear burning at 45 seconds. The mature trees just east first burn at 47 seconds in the flooded trial and remain intact in the control. Synchronization is a hypothesis, not a causal result.
+
+We tested the simpler explanation of lower starting moisture by preconditioning every pine or just the pines beyond the strip. For each case, zero to 12 seconds of no-contact, no-heat fuel updates precede the same dry ignition. Air and wind start unchanged. None of the twelve trials reproduced the increased loss. Each ended with 47 spent trees. This does not exclude heat-driven drying during spread.
+
+Run Wildfire.Playground.GroveOutcomeStudy.Drying and Wildfire.Playground.GroveOutcomeStudy.DownwindDrying using pines.csv in AIR_OUTPUT. Pass each raw CSV to python3 drying.py to regenerate [whole stand](drying.csv) and [downwind](downwind.csv) summaries. Moisture refers to the preconditioned trees.
