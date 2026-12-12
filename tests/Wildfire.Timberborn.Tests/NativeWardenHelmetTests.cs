@@ -221,7 +221,7 @@ public sealed class NativeWardenHelmetTests
         internal object Presentation()
         {
             var type = _native.LoadMod().GetType("Wildfire.Timberborn.FireResponse.Presentation.WardenGearPresentation")!;
-            var component = Activator.CreateInstance(type)!;
+            var component = Activator.CreateInstance(type, new object?[] { null, null })!;
             type.GetField("_visibility", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(component, _state);
             return component;
         }

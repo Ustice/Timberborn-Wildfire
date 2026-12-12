@@ -37,11 +37,16 @@ public sealed class WardenTargetSelector
         return false;
     }
 
-    internal bool InWorkingReach(int cellIndex, Vector3 position)
+    internal bool InWorkingReach(int cellIndex, Vector3 position) =>
+        TryCenter(cellIndex, out var center) && InReach(center, position);
+
+    internal bool TryCenter(int cellIndex, out Vector3 center)
     {
+        center = default;
         if (!_field.TryObserve(out var field) || cellIndex < 0 || cellIndex >= field.Cells.Count) return false;
         var coordinates = new FireGrid(field.Width, field.Height, field.Depth).FromIndex(cellIndex);
-        return InReach(new Vector3(coordinates.X + .5f, coordinates.Z, coordinates.Y + .5f), position);
+        center = new Vector3(coordinates.X + .5f, coordinates.Z, coordinates.Y + .5f);
+        return true;
     }
 
     internal static bool InReach(Vector3 target, Vector3 position)

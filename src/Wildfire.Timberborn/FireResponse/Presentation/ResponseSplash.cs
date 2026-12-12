@@ -6,7 +6,7 @@ namespace Wildfire.Timberborn.FireResponse.Presentation;
 
 // One mesh for the moving stream and its impact, borrowing the native water's
 // shader and atlas coordinates. No persistent emitters or gameplay particles.
-internal sealed class BucketSplash : IDisposable
+internal sealed class ResponseSplash : IDisposable
 {
     private const int Jets = 9;
     private const int Drops = 14;
@@ -45,22 +45,33 @@ internal sealed class BucketSplash : IDisposable
         return indices.ToArray();
     }
 
+    private readonly WaterPulse _pulse;
     private readonly Vector3 _origin, _end, _side;
     private readonly GameObject _root;
     private readonly Mesh _mesh;
 
-    internal BucketSplash(Transform model, Transform water, Vector3 origin, Vector3 target)
+    internal static ResponseSplash Bucket(Transform model, Transform water, Vector3 origin, Vector3 target)
     {
-        _origin = origin;
-        _end = target + Vector3.up * .08f - origin;
-        _side = Vector3.Cross(Vector3.up, _end).normalized;
-        if (_side == Vector3.zero) _side = model.right;
         var source = water.GetComponentInChildren<MeshRenderer>(true);
         var coords = new List<Vector4>();
         var surface = source.GetComponent<MeshFilter>().sharedMesh;
         if (surface.isReadable) surface.GetUVs(0, coords);
         var uv = coords.Count == 0 ? Vector4.zero : coords[0];
-        _mesh = new Mesh { name = "Wildfire bucket splash" };
+        return new ResponseSplash(model, source.sharedMaterial, source.gameObject.layer, uv, origin, target, WaterPulse.Bucket);
+    }
+
+    internal static ResponseSplash Sprayer(Transform model, Material water, int layer, Vector3 origin, Vector3 target) =>
+        new(model, water, layer, Vector4.zero, origin, target, WaterPulse.Sprayer);
+
+    private ResponseSplash(Transform model, Material material, int layer, Vector4 uv,
+        Vector3 origin, Vector3 target, WaterPulse pulse)
+    {
+        _pulse = pulse;
+        _origin = origin;
+        _end = target + Vector3.up * .08f - origin;
+        _side = Vector3.Cross(Vector3.up, _end).normalized;
+        if (_side == Vector3.zero) _side = model.right;
+        _mesh = new Mesh { name = "Wildfire water" };
         try
         {
             _mesh.MarkDynamic();
@@ -68,11 +79,11 @@ internal sealed class BucketSplash : IDisposable
             _mesh.SetUVs(0, Enumerable.Repeat(uv, _vertices.Length).ToArray());
             _mesh.colors = Enumerable.Repeat(Color.white, _vertices.Length).ToArray();
             _mesh.triangles = Triangles;
-            _root = new GameObject("Wildfire.BucketSplash") { layer = source.gameObject.layer };
+            _root = new GameObject(pulse.Name) { layer = layer };
             _root.transform.SetParent(model, true);
             _root.AddComponent<MeshFilter>().sharedMesh = _mesh;
             var renderer = _root.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = source.sharedMaterial;
+            renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             var sky = new MaterialPropertyBlock();
             sky.SetColor("_Color", new Color(.43f, .69f, .84f, .83f));
@@ -96,10 +107,10 @@ internal sealed class BucketSplash : IDisposable
     private void Jet(int index, float elapsed)
     {
         float angle = index * 2.4f;
-        var arch = Vector3.up * .315f;
+        var arch = Vector3.up * _pulse.Height;
         if (index > 0)
-            arch += _side * (.1f * Mathf.Sin(angle)) + Vector3.up * (.14f * Mathf.Cos(angle));
-        float radius = index == 0 ? .046f : .015f;
+            arch += _side * (_pulse.Spread * Mathf.Sin(angle)) + Vector3.up * (1.4f * _pulse.Spread * Mathf.Cos(angle));
+        float radius = index == 0 ? _pulse.Radius : .015f;
         int start = index * JetVertices;
         for (int i = 0; i <= Segments; i++)
         {
@@ -110,10 +121,10 @@ internal sealed class BucketSplash : IDisposable
                 1 or 2 => .05f * index + lag * .58f,
                 _ => .43f + .38f * Mathf.Sin(angle) + lag * .09f,
             };
-            float t = Mathf.Clamp01(BucketPour.Progress(elapsed, launch, false));
-            var point = _end * t + arch * BucketPour.Arc(t);
+            float t = Mathf.Clamp01(_pulse.Progress(elapsed, launch, false));
+            var point = _end * t + arch * WaterPulse.Arc(t);
             var back = -(_end + arch * (4 - 8 * t)).normalized;
-            float taper = Mathf.Sqrt(BucketPour.Arc(lag)) * Mathf.Clamp01(20 * BucketPour.Arc(t));
+            float taper = Mathf.Sqrt(WaterPulse.Arc(lag)) * Mathf.Clamp01(20 * WaterPulse.Arc(t));
             Ring(start + i * Sides, point, back, radius * taper);
         }
     }
@@ -122,9 +133,9 @@ internal sealed class BucketSplash : IDisposable
     {
         int start = Jets * JetVertices + index * DropVertices;
         float lag = index / (float)(Drops - 1);
-        float t = Mathf.Clamp01(BucketPour.Progress(elapsed, lag, true));
+        float t = Mathf.Clamp01(_pulse.Progress(elapsed, lag, true));
         var outward = new Vector3(Mathf.Cos(index * 2.4f), 0, Mathf.Sin(index * 2.4f));
-        var point = _end + outward * ((.34f + .22f * lag) * t) + Vector3.up * ((.1f + .18f * lag) * BucketPour.Arc(t));
+        var point = _end + outward * ((.34f + .22f * lag) * t) + Vector3.up * ((.1f + .18f * lag) * WaterPulse.Arc(t));
         float radius = .046f * (1 - t) * Mathf.Clamp01(12 * t);
         Ring(start, point - Vector3.up * radius, Vector3.up, 0);
         Ring(start + Sides, point, Vector3.up, radius);

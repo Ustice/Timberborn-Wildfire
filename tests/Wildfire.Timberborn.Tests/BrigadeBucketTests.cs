@@ -44,28 +44,43 @@ public sealed class BrigadeBucketTests
     public void WaterLeavesDuringTiltAndReachesTargetBeforeSpray()
     {
         Assert.Equal(0, BucketPour.Tilt(0));
-        Assert.Equal(0, BucketPour.Tilt(BucketPour.Duration));
-        Assert.Equal(0, BucketPour.Arc(0));
-        Assert.Equal(1, BucketPour.Arc(.5f));
-        Assert.Equal(0, BucketPour.Arc(1));
+        Assert.Equal(0, BucketPour.Tilt(WaterPulse.Bucket.Duration));
+        Assert.Equal(0, WaterPulse.Arc(0));
+        Assert.Equal(1, WaterPulse.Arc(.5f));
+        Assert.Equal(0, WaterPulse.Arc(1));
         foreach (float lag in new[] { 0f, .5f, 1f })
         {
-            float launch = BucketPour.Lift + lag * BucketPour.Release;
-            float land = launch + BucketPour.Flight;
+            float launch = WaterPulse.Bucket.Lift + lag * WaterPulse.Bucket.Release;
+            float land = launch + WaterPulse.Bucket.Flight;
             Assert.Equal(1f, BucketPour.Tilt(launch), 5);
-            Assert.Equal(0f, BucketPour.Progress(launch, lag, false), 5);
-            Assert.Equal(1f, BucketPour.Progress(land, lag, false), 5);
-            Assert.Equal(0f, BucketPour.Progress(land, lag, true), 5);
-            Assert.Equal(1f, BucketPour.Progress(land + BucketPour.Spray, lag, true), 5);
+            Assert.Equal(0f, WaterPulse.Bucket.Progress(launch, lag, false), 5);
+            Assert.Equal(1f, WaterPulse.Bucket.Progress(land, lag, false), 5);
+            Assert.Equal(0f, WaterPulse.Bucket.Progress(land, lag, true), 5);
+            Assert.Equal(1f, WaterPulse.Bucket.Progress(land + WaterPulse.Spray, lag, true), 5);
         }
+    }
+
+    [Fact]
+    public void SprayerReachesTheFireWhileTheNozzleIsStillOpen()
+    {
+        var jet = WaterPulse.Sprayer;
+        Assert.Equal(0, jet.Lift);
+        Assert.True(jet.Release > jet.Impact);
+        Assert.True(jet.Height < WaterPulse.Bucket.Height);
+        Assert.True(jet.Spread < WaterPulse.Bucket.Spread);
+        Assert.Equal(0, jet.Progress(0, 0, false));
+        Assert.Equal(1, jet.Progress(jet.Impact, 0, false));
+        Assert.InRange(jet.Progress(jet.Release, 1, false), -.00001f, .00001f);
+        Assert.Equal(1, jet.Progress(jet.Impact + jet.Release, 1, false), 5);
+        Assert.Equal(1, jet.Progress(jet.Duration, 1, true), 5);
     }
 
     [Fact]
     public void PausingFreezesTheArcAndFastForwardKeepsItReadable()
     {
-        Assert.Equal(.2f, BucketPour.Advance(.2f, .1f, 0));
-        Assert.Equal(.3f, BucketPour.Advance(.2f, .1f, 1));
-        Assert.Equal(.4f, BucketPour.Advance(.2f, .1f, 3));
+        Assert.Equal(.2f, WaterPulse.Advance(.2f, .1f, 0));
+        Assert.Equal(.3f, WaterPulse.Advance(.2f, .1f, 1));
+        Assert.Equal(.4f, WaterPulse.Advance(.2f, .1f, 3));
     }
 
     [Fact]

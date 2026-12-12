@@ -11,7 +11,7 @@ internal sealed class BucketRig
 
     private static readonly Vector3 ThrowGrip = new(0, .365f, .235f);
     private bool _splashUnavailable;
-    private BucketSplash? _splash;
+    private ResponseSplash? _splash;
     private float _elapsed;
 
     internal BucketRig(Transform model, ResponseAttachment pail, ResponseAttachment water)
@@ -49,7 +49,7 @@ internal sealed class BucketRig
         try
         {
             var origin = _model.TransformPoint(ThrowGrip + Vector3.forward * .11f - Vector3.up * .03f);
-            _splash = new BucketSplash(_model, _water.Transform, origin, target);
+            _splash = ResponseSplash.Bucket(_model, _water.Transform, origin, target);
             _elapsed = 0;
         }
         catch (Exception failure) { DisableSplash(failure); }
@@ -92,8 +92,8 @@ internal sealed class BucketRig
 
     private Vector3 AnimatePour(Vector3 grip, float speed)
     {
-        _elapsed = BucketPour.Advance(_elapsed, Time.deltaTime, speed);
-        if (_elapsed >= BucketPour.Duration)
+        _elapsed = WaterPulse.Advance(_elapsed, Time.deltaTime, speed);
+        if (_elapsed >= WaterPulse.Bucket.Duration)
         {
             StopPour();
             return grip;

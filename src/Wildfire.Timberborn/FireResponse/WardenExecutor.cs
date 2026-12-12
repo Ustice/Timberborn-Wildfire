@@ -50,6 +50,11 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     private bool _restoreWalk;
     private Guid _entityId;
     public WardenPhase Phase => _sortie.Phase;
+    // Only this trip's successful inventory commit can launch a visual stream.
+    // A saved return has no pending water application to replay.
+    internal Vector3? AppliedAt { get; private set; }
+    internal Vector3? AimPoint => Phase is WardenPhase.Applying or WardenPhase.AwaitingApplication &&
+        _equipment.Loaded && _targets.TryCenter(_target.CellIndex, out var point) ? point : null;
     public WardenResponseReason ResponseReason { get; private set; }
     private string _status = "Ready";
     public string Status
@@ -105,6 +110,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         if (!_targets.TryFindTarget(start, station.Access.Accesses[0], out _target)) return Refuse(WardenResponseReason.NoSafeFire, "No safely reachable fire");
         if (!_equipment.Loaded && !station.Inventory.HasUnreservedStock(WardenEquipment.Bucket))
             return Refuse(WardenResponseReason.NoWater, "Waiting for water");
+        AppliedAt = null;
         _station = station;
         if (!_equipment.Loaded)
         {
@@ -202,13 +208,15 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             _station is null || !_station || !_station.Operational || !_station.Enabled ||
             !_worker.Employed || _worker.Workplace != _station.Workplace ||
             _mortal.Dead || _mortal.ShouldDie || _needs.AnyNeedIsInCriticalState() ||
-            !At(_target.Approach) || !_targets.InWorkingReach(_target.CellIndex, _navigator.CurrentAccessOrPosition()) ||
+            !At(_target.Approach) || !_targets.TryCenter(_target.CellIndex, out var target) ||
+            !WardenTargetSelector.InReach(target, _navigator.CurrentAccessOrPosition()) ||
             !_field.SafePosition(_navigator.CurrentAccessOrPosition()) || !_field.IsBurning(_target.CellIndex)) return false;
         input = new FireSimChange(_target.CellIndex, AddWater: 3);
         commit = () =>
         {
             _equipment.ConsumeBucket();
             _sortie.Applied();
+            AppliedAt = target;
             ResponseReason = WardenResponseReason.Applied;
             _restoreWalk = true;
             // Return routing happens on the next native character tick, outside the GPU commit callback.
@@ -256,6 +264,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         ReleaseReservation();
         _movement.Stop();
         _sortie.Finish();
+        AppliedAt = null;
         _movement.ReleasePause();
         ResponseReason = responseReason;
         Status = reason;
@@ -284,6 +293,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     public void Load(IEntityLoader loader)
     {
         var state = loader.GetComponent(Key);
+        AppliedAt = null;
         _sortie.Restore(state.Get(PhaseKey), state.Get(HoursKey));
         _restoreWalk = false;
         _needsReturnRoute = false;

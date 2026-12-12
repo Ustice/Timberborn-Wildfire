@@ -9,6 +9,7 @@ internal sealed class WardenGearVisibility
     private readonly Action<Exception> _reportFailure;
     private TemplateAttachmentVisibilityToggle[]? _toggles;
     private bool _visible;
+    internal bool Visible => _visible;
     private bool _failed;
 
     internal WardenGearVisibility(Func<TemplateAttachmentVisibilityToggle[]> create, Action<Exception> reportFailure)

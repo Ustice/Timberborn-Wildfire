@@ -5,6 +5,9 @@ using Timberborn.Characters;
 using Timberborn.EntitySystem;
 using Timberborn.MortalSystem;
 using Timberborn.TemplateAttachmentSystem;
+using Timberborn.AssetSystem;
+using Timberborn.TimeSystem;
+using Timberborn.Carrying;
 using UnityEngine;
 
 namespace Wildfire.Timberborn.FireResponse.Presentation;
@@ -24,6 +27,16 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
     private bool _settled;
     private bool _exited;
     private bool _failed;
+
+    private WardenSprayer? _sprayer;
+    private readonly SpeedManager _speed;
+    private readonly IAssetLoader _assets;
+
+    public WardenGearPresentation(SpeedManager speed, IAssetLoader assets)
+    {
+        _speed = speed;
+        _assets = assets;
+    }
 
     public void Awake()
     {
@@ -55,20 +68,27 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
         {
             bool alive = _manager && _warden && _mortal && !_mortal.Dead && !_mortal.ShouldDie;
             _visibility?.Observe(alive && _manager.IsRunningExecutor<WardenExecutor>(), _warden ? _warden.Phase : WardenPhase.Idle, alive);
+            if (_visibility?.Visible == true) _sprayer?.Update(_warden, _speed.CurrentSpeed);
+            else _sprayer?.Reset();
         }
         catch (Exception error)
         {
-            _visibility?.Observe(false, WardenPhase.Idle, false);
+            HideForExit();
             ReportFailure(error);
         }
     }
 
     private TemplateAttachmentVisibilityToggle[] CreateGear()
     {
-        TemplateAttachmentVisibilityToggle Part(string name, string parent) =>
-            ResponseAttachment.Acquire(GameObject, _model, _attachments, $"Wildfire.Warden{name}.IronTeeth", parent).Visibility;
-        return new[] { Part("Helmet", "#Head"), Part("Tank", "#Backpack"),
-            Part("Hose", "#Backpack"), Part("Wand", "#Backpack") };
+        ResponseAttachment Part(string name, string parent) =>
+            ResponseAttachment.Acquire(GameObject, _model, _attachments, $"Wildfire.Warden{name}.IronTeeth", parent);
+        var helmet = Part("Helmet", "#Head");
+        var tank = Part("Tank", "#Backpack");
+        var hose = Part("Hose", "#Backpack");
+        var wand = Part("Wand", "#Backpack");
+        _sprayer = new WardenSprayer(_model, GetComponent<CharacterAnimator>(), GetComponent<GoodCarrier>(),
+            _assets, hose.Transform, wand.Transform);
+        return new[] { helmet.Visibility, tank.Visibility, hose.Visibility, wand.Visibility };
     }
 
     private void OnDied(object sender, EventArgs args) => HideForExit();
@@ -82,6 +102,7 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
     private void HideForExit()
     {
         _exited = true;
+        _sprayer?.Reset();
         _visibility?.Observe(false, WardenPhase.Idle, false);
     }
 
