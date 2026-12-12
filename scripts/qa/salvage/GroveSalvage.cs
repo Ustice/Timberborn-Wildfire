@@ -8,6 +8,8 @@ using Timberborn.CameraSystem;
 using Timberborn.Cutting;
 using Timberborn.EntitySystem;
 using Timberborn.Forestry;
+using Timberborn.Goods;
+using Timberborn.GoodStackSystem;
 using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.InventorySystem;
 using Timberborn.NaturalResourcesLifecycle;
@@ -53,6 +55,36 @@ public sealed class GroveSalvage(GameLoader loader, SpeedManager speed, CameraSe
     public void Save(ISingletonSaver saver)
     {
         if (scars!=null) saver.GetSingleton(Section).Set(Scars,scars);
+    }
+
+    // A reduction in native cuttable yield fells the tree. The remainder
+    // must be accounted for in the on-site inventory instead of the tree.
+    private void FallenLog()
+    {
+        const int index=101;
+        if (area.CuttingArea.Any()) throw new InvalidDataException("Expected no cutting area");
+        var site=new GroveSite(entities,true);
+        var fuel=new GroveFuel();
+        site.RestoreScars(fuel,scars);
+        var tree=entities.GetEntity(site.Owners[index]);
+        if (fuel[index].Damage!=PineDamage.Exhausted || !tree.GetComponent<LivingNaturalResource>().IsDead)
+            throw new InvalidDataException("Expected exhausted original pine");
+        var cut=tree.GetComponent<Cuttable>();
+        var pile=tree.GetComponent<GoodStack>().Inventory;
+        var offer=cut.Yielder.Yield;
+        int logs=pile.AmountInStock("Log");
+        if (offer.GoodId!="Log") throw new InvalidDataException("Expected log yield");
+        if (offer.Amount==2 && logs==0)
+        {
+            cut.WasCut+=(_,_)=>cuts++;
+            cut.Yielder.DecreaseYield(new GoodAmount("Log",1));
+            if (cuts!=1) throw new InvalidDataException("Expected a native cut");
+        }
+        else if (offer.Amount!=0 || logs!=1)
+            throw new InvalidDataException("Expected one uncollected log");
+        Debug.Log($"SALVAGE fall original={offer.Amount} pile={logs} cuts={cuts} remaining={cut.Yielder.Yield.Amount} stacked={pile.AmountInStock("Log")}");
+        if (!cut.Yielder.IsYieldRemoved || pile.AmountInStock("Log")!=1)
+            throw new InvalidDataException("Missing fallen log");
     }
 
     private void Mark()
@@ -108,8 +140,12 @@ public sealed class GroveSalvage(GameLoader loader, SpeedManager speed, CameraSe
         {
             if (++frames<60) { speed.ChangeSpeed(0); return; }
             if (scars==null) throw new InvalidDataException("Expected an exported fire aftermath");
-            if (frames==60) Mark();
-            if (tick<1200 && Logs<=initial) return;
+            if (File.Exists(Path.Combine(path,"fallen-log"))) FallenLog();
+            else
+            {
+                if (frames==60) Mark();
+                if (tick<1200 && Logs<=initial) return;
+            }
             speed.ChangeSpeed(0);
             finished=true;
             ticker.FinishFullTick();
