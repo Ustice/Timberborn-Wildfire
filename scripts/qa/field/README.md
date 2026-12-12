@@ -304,3 +304,11 @@ Run `python3 harvest_clock.py original.timber early-folder late-folder pickup-st
 Add save-incident to the uncut lower forest at weather-start 240, with no film, profiling, cutting order or traffic. Run once, then load a disposable copy of incident.timber in a new game process with the same settings. Use `python3 check_forest_resume.py original.timber uninterrupted-folder stop-folder resume-folder editor-replay-folder`.
 
 The first process captured step 1408 (211.2 game seconds). It took 91.28 ms inside the capture callback in this run, excluding the host archive write. The 13,913,109-byte packet included 512 owner slots, the 20 prior death flags, terrain, heat, smoke, pressure, wind identity, tagged ash and 140 fuel states. A further 20 pines had already burned out and 20 were burning. Restarting reproduced all 112,000 tree observations, 8,192 ash pairs and all 48 new deaths at their original steps. The two final fire records matched exactly. Other settlement changes, including new saplings, remain outside the frozen roster. This is a controlled export at a tick boundary and does not cover arbitrary autosaves.
+
+### Checkpoint copy cost
+
+Capture now sizes a single output array and writes the solver after its owner header. Loading reads an array segment of the decoded packet. Neither operation requires a second whole solver packet. This keeps the exact format. GPU staging arrays, the base64 string and the archive itself still cost memory.
+
+To measure the solver, decode LivingWindV1 from the forest incident locally, omit its 8,744-byte owner header and put the remaining 13,904,365 bytes in AIR_OUTPUT/checkpoint.bin. Run GroveSaveStudy.Run. The study checks all 24 captures against the input, plus a prefixed capture and reload. Discard the first three samples. The original editor median was 7.96 ms and the direct writer measured 4.55 and 4.54 ms in separate runs. This measures capture on an idle GPU. The editor thread allocation counter returned zero even for large allocations, so no measured heap reduction is claimed.
+
+A second native save produced an identical 13,913,109-byte packet. The single native callback measurements were 91.28 ms before and 23.90 ms after the change. They include encoding. They are not a distribution of end-to-end save times.

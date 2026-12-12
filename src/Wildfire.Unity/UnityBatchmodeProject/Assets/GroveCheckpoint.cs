@@ -22,14 +22,20 @@ namespace Wildfire.Playground
         private const int ForestFalloutFormat = 0x08465247;
         public bool Directional => air.Directional;
 
-        public byte[] Capture()
+        public byte[] Capture() => Capture(Array.Empty<byte>());
+
+        // Leave space for the caller's identity envelope in the same array.
+        // The payload retains the original on-disk layout, including float bits.
+        public byte[] Capture(byte[] prefix)
         {
             if (Tick == 0 || Tick % Interval != 0 || period != Interval ||
                 pressure != Iterations || air.Width != Extent.Columns * Scale || air.Depth != Extent.Rows * Scale)
                 throw new InvalidOperationException("Expected a completed gameplay exchange");
             CollectTransfer();
-            using var stream = new MemoryStream();
-            using var writer = new BinaryWriter(stream);
+            var bytes=new byte[checked(prefix.Length+CheckpointLength())];
+            using var stream=new MemoryStream(bytes,true);
+            using var writer=new BinaryWriter(stream);
+            writer.Write(prefix);
             int format=Fallout!=null ? FalloutFormat : Directional ? DirectionalFormat : Format;
             if (air.Floors!=null) format=Fallout!=null ? TerrainFalloutFormat : TerrainFormat;
             bool forest = Extent.Columns != GroveFuel.Width || Extent.Rows != GroveFuel.Depth;
@@ -70,7 +76,8 @@ namespace Wildfire.Playground
                 stream.Write(MemoryMarshal.AsBytes(tags.AsSpan()));
                 Write<Vector4>(Fallout.Columns);
             }
-            return stream.ToArray();
+            if (stream.Position!=bytes.Length) throw new InvalidDataException("Unexpected capture length");
+            return bytes;
 
             void Write<T>(ComputeBuffer buffer) where T : unmanaged
             {
@@ -80,10 +87,27 @@ namespace Wildfire.Playground
             }
         }
 
-        public static GroveVolume Resume(ComputeShader atmosphere, ComputeShader transfer, byte[] bytes,
+        private int CheckpointLength()
+        {
+            checked
+            {
+                int length=2*sizeof(int);
+                if (Extent.Columns!=GroveFuel.Width || Extent.Rows!=GroveFuel.Depth) length+=2*sizeof(ushort);
+                if (air.Floors!=null) length+=1+Extent.Count;
+                length+=Extent.Count*(sizeof(float)+1);
+                for (int i=0;i<Extent.Count;i++)
+                    if (Fuel[i]!=null) length+=5*sizeof(double);
+                length+=Gas.count*Gas.stride+air.Velocity.count*air.Velocity.stride+air.Pressure.count*air.Pressure.stride;
+                if (Fallout!=null)
+                    length+=(Extent.Count+Fallout.AirCellCount)*sizeof(float)+Fallout.Columns.count*Fallout.Columns.stride;
+                return length;
+            }
+        }
+
+        public static GroveVolume Resume(ComputeShader atmosphere, ComputeShader transfer, ArraySegment<byte> bytes,
             ComputeShader settling = null)
         {
-            using var stream = new MemoryStream(bytes, false);
+            using var stream = new MemoryStream(bytes.Array, bytes.Offset, bytes.Count, false);
             using var reader = new BinaryReader(stream);
             int version = reader.ReadInt32();
             bool forest = version == ForestFormat || version == ForestFalloutFormat;

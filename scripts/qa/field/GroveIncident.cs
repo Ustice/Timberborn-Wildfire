@@ -26,7 +26,7 @@ internal sealed class GroveIncident
         this.offset=offset;
     }
 
-    public string Capture(ReadOnlySpan<Guid> owners,Func<byte[]> capture,ReadOnlySpan<bool> prior=default)
+    public string Capture(ReadOnlySpan<Guid> owners,Func<byte[],byte[]> capture,ReadOnlySpan<bool> prior=default)
     {
         if (Environment.CurrentManagedThreadId!=ownerThread)
             throw new InvalidOperationException("Cannot capture GPU state outside the simulation thread");
@@ -38,14 +38,20 @@ internal sealed class GroveIncident
         writer.Write(wind);
         foreach (var id in owners) writer.Write(id.ToByteArray());
         if (forest) foreach (bool dead in prior) writer.Write(dead);
-        writer.Write(capture());
-        return Convert.ToBase64String(stream.GetBuffer(),0,(int)stream.Length);
+        // Only the identity envelope passes through this stream. The volume
+        // writes its field data directly after the envelope in one allocation.
+        var prefix=stream.ToArray();
+        byte[] payload=capture(prefix);
+        if (payload.Length<=prefix.Length || !payload.AsSpan(0,prefix.Length).SequenceEqual(prefix))
+            throw new InvalidDataException("Missing volume or damaged envelope");
+        return Convert.ToBase64String(payload);
     }
 
-    public (Guid[] Owners,bool[] PriorDead,byte[] Volume) Read(string text)
+    public (Guid[] Owners,bool[] PriorDead,ArraySegment<byte> Volume) Read(string text)
     {
         if (text.Length>(forest ? 20 : 4)*1024*1024) throw new InvalidDataException("Oversized incident");
-        using var stream=new MemoryStream(Convert.FromBase64String(text),false);
+        var payload=Convert.FromBase64String(text);
+        using var stream=new MemoryStream(payload,false);
         using var reader=new BinaryReader(stream);
         if (forest && reader.ReadInt32()!=ForestVersion) throw new InvalidDataException("Expected a forest incident");
         if (reader.ReadInt32()!=offset || !wind.AsSpan().SequenceEqual(reader.ReadBytes(wind.Length)))
@@ -65,7 +71,7 @@ internal sealed class GroveIncident
             }
         }
         Validate(ids,prior);
-        return (ids,prior,reader.ReadBytes((int)(stream.Length-stream.Position)));
+        return (ids,prior,new ArraySegment<byte>(payload,(int)stream.Position,(int)(stream.Length-stream.Position)));
     }
 
     private void Validate(ReadOnlySpan<Guid> ids,ReadOnlySpan<bool> prior)
