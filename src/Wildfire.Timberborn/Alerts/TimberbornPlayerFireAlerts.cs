@@ -47,7 +47,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
 
     public TimberbornPlayerFireAlertCounters Counters { get; private set; }
 
-    internal void PublishIgnitionCause(int cell, string message) =>
+    internal void SendLocationWarning(int cell, string message) =>
         _notificationSink.SendWarning(new TimberbornPlayerFireNotification(message, cell));
 
     public void BeginAlertDispatch(uint tick)

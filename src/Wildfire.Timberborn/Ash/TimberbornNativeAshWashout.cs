@@ -1,3 +1,4 @@
+using Timberborn.Localization;
 using Timberborn.MapIndexSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
@@ -20,6 +21,8 @@ public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoa
     private readonly NativeResourceCoordinator _resources;
     private readonly Func<TimberbornNativeWaterTaint> _create;
     private TimberbornNativeWaterTaint? _taint;
+    private readonly ILoc _loc;
+    private AshRunoffWarning _warning = new();
     private int _lastCell = -1;
     private int _removed;
     private float _taintVolume;
@@ -43,9 +46,10 @@ public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoa
     }
 
     public TimberbornNativeAshWashout(TimberbornFireRuntime runtime, IThreadSafeWaterMap water,
-        MapIndexService indices, ITickableSingletonService ticks, NativeResourceCoordinator resources)
+        MapIndexService indices, ITickableSingletonService ticks, NativeResourceCoordinator resources, ILoc loc)
     {
         _runtime = runtime; _water = water; _ticks = ticks; _resources = resources;
+        _loc = loc;
         _create = () => new(water, indices, ticks, resources);
     }
 
@@ -53,13 +57,27 @@ public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoa
     {
         // Decline unsupported builds before offering an ash removal. Discovering a mismatch
         // inside dispatch can invalidate the entire world's resource transaction.
-        if (TimberbornNativeWaterTaint.Supported) _resources.Register(this);
+        if (TimberbornNativeWaterTaint.Supported)
+        {
+            _resources.Register(this);
+            _runtime.CompletedFireTick += Complete;
+        }
         else Debug.LogWarning("Wildfire: ash washout disabled for unrecognized water assemblies. Ash will remain in the field.");
     }
     public void Tick() => _runtime.FlushNativeBoundaryFireUpdates();
 
+    private void Complete(GpuFireStepResult step)
+    {
+        if (_warning.Complete(step.Tick) is not { } cell) return;
+        // UI failures must never invalidate an already applied water change.
+        try { _runtime.PublishRunoff(cell, _loc.T("Wildfire.Ash.Runoff")); }
+        catch (Exception e) { Debug.LogWarning($"Wildfire: runoff notification failed. {e.Message}"); }
+    }
+
     public void Unload()
     {
+        _runtime.CompletedFireTick -= Complete;
+        _warning = new();
         _resources.Unregister(this);
         _taint = null;
         _lastCell = -1;
@@ -96,7 +114,7 @@ public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoa
             {
                 float volume = prepared(receipt.Contamination == 0 ? (byte)0 : receipt.Removed);
                 _lastCell = candidate.CellIndex;
-                _runtime.RecordAshWashout(receipt, candidates.Length);
+                _runtime.RecordAshWashout(_warning.Record(receipt, candidates.Length, volume));
                 _removed += receipt.Removed;
                 _taintVolume += volume;
             };

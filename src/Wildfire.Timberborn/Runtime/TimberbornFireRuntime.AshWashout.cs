@@ -20,11 +20,11 @@ public sealed partial class TimberbornFireRuntime
                 yield return new(entry.CellIndex, StrengthToAshUnits(entry.Strength));
     }
 
-    internal void RecordAshWashout(FireSimAshWashoutReceipt receipt, int candidates)
+    internal void RecordAshWashout(TimberbornAshWaterWashoutSummary summary) => _ashWaterWashoutSummary = summary;
+
+    internal void PublishRunoff(int cell, string message)
     {
-        bool removed = receipt.Removed > 0;
-        bool tainted = receipt.Contamination > 0;
-        _ashWaterWashoutSummary = new(candidates, removed && !tainted ? 1 : 0, removed && tainted ? 1 : 0,
-            removed && tainted ? 1 : 0, removed && tainted ? 1 : 0, removed ? 0 : 1);
+        _playerFireAlerts.SendLocationWarning(cell, message);
+        _logSink.Info($"wildfire_timberborn_ash_runoff_warning cell_index={cell}");
     }
 }
