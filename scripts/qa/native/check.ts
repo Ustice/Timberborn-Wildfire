@@ -43,4 +43,4 @@ for (const phase of ["save", "load", "verify"]) {
   if (!text.includes("BENCH complete " + phase) || /Exception:|error CS/.test(text)) throw new Error("See " + log);
   console.log(text.split("\n").filter(line => line.startsWith("BENCH ")).join("\n"));
 }
-run(["python3", "-B", join(import.meta.dir, "audit.py"), output]);
+run(["python3", "-B", join(import.meta.dir, "audit.py"), output], { TIMBERBORN_MANAGED: managed });

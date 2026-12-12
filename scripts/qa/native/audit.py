@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 import sys
+import os
+from zipfile import ZipFile
 
 
 def read(file):
@@ -72,11 +74,67 @@ def audit_delivery(folder, source, destination):
     return held['Id'],depot['Id']
 
 
+def validate_stock(entities, names, amounts):
+    assert [e['Template'] for e in entities]==names and len(entities)==len(amounts)
+    ids=[e['Id'] for e in entities]
+    assert len(set(ids))==len(ids)
+    for e,name,amount in zip(entities,names,amounts):
+        key='Inventory:'+('Wildfire.WardenEquipment' if name=='Warden' else name)
+        stock={key:{'Storage':{'Goods':[{'Good':'Water','Amount':amount}]}}}
+        assert e['Components']==(stock if amount else {})
+    return ids
+
+
+def audit_relay(folder):
+    def entities(name):
+        return json.loads((folder/(name+'.json')).read_text())['Entities']
+    intake,first=entities('bucket')
+    crew=None
+    for step,name in enumerate(['middle','last'],1):
+        saved,*workers=entities(name)
+        assert intake==saved and workers[0]['Id']==first['Id']
+        ids=validate_stock(workers,['Warden']*3,[int(i==step) for i in range(3)])
+        assert intake['Id'] not in ids and crew in (None,ids)
+        crew=ids
+    print('Two handoffs preserved one water and the original intake credit.')
+
+
+def audit_brigade(folder):
+    traces={}
+    crew=None
+    for name,stop in [('brigade',15),('finish',30),('protect',20),('recall',12)]:
+        rows=[list(map(int,row.split(','))) for row in (folder/(name+'.csv')).read_text().splitlines()]
+        if name=='recall':
+            expected=[[15+i]+[0]*i+[1]*(3-i)+[12] for i in range(4)]
+        else:
+            rounds=range(16) if name=='brigade' else range(15,stop+4)
+            expected=[[30-min(t,stop)]+[int(1<=t-i<=stop) for i in range(3)]+[max(t-3,0)] for t in rounds]
+        assert rows==expected,name
+        supply,a,b,c,received=rows[-1]
+        entities=json.loads((folder/(name+'.json')).read_text())['Entities']
+        ids=validate_stock(entities,['Supply','Receiver']+['Warden']*3,[supply,received,a,b,c])
+        assert crew in (None,ids)
+        crew=ids
+        traces[name]=rows
+    print('All three branches accounted for every water at every transfer and restart.')
+    return traces
+
+
+def verify_speed():
+    assets=Path(os.environ['TIMBERBORN_MANAGED']).parent/'StreamingAssets/Modding/Blueprints.zip'
+    with ZipFile(assets) as files:
+        spec=json.loads(files.read('Characters/Beaver/BeaverAdult.blueprint.json'))['WalkerSpeedManagerSpec']
+    assert spec=={'BaseWalkingSpeed':2.7,'BaseSlowedSpeed':1.35}
+
+
 if __name__=='__main__':
     if not __debug__:
         raise RuntimeError('Run with assertions enabled')
     audit(Path(sys.argv[1]))
     audit_water(Path(sys.argv[1]))
+    verify_speed()
+    audit_relay(Path(sys.argv[1]))
+    audit_brigade(Path(sys.argv[1]))
     worker,original=audit_delivery(Path(sys.argv[1]),'carrier.json','delivered.json')
     same,replacement=audit_delivery(Path(sys.argv[1]),'replacement.json','rerouted.json')
     assert same==worker and replacement!=original

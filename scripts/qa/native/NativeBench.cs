@@ -25,6 +25,8 @@ public static class NativeBench
         }
         WaterBench.Run(phase, directory);
         CarryBench.Run(phase, directory);
+        if (phase != "save") RelayBench.Run(phase, directory);
+        BrigadeBench.Run(phase, directory);
         Debug.Log($"BENCH complete {phase}");
     }
 
@@ -35,15 +37,15 @@ public static class NativeBench
         return goods;
     }
 
-    internal static void ConfigureStorage(Inventory bucket, IGoodService goods, string good, string name)
+    internal static void ConfigureStorage(Inventory bucket, IGoodService goods, string good, string name, int capacity = 1)
     {
         var serializer = new GoodAmountSerializer(new SerializedGoodValueSerializer(goods));
         foreach (string field in new[] { "_storage", "_reservedStock", "_reservedCapacity" })
             Set(bucket, field, new GoodRegistry());
         Set(bucket, "_allowedGoods", new StorableGoodRegistry());
         Set(bucket, "_goodRegistryValueSerializer", new GoodRegistryValueSerializer(serializer));
-        var initializer = new InventoryInitializerFactory(goods).Create(bucket, 1, name);
-        initializer.AddAllowedGood(new StorableGoodAmount(StorableGood.CreateAsGivable(good), 1));
+        var initializer = new InventoryInitializerFactory(goods).Create(bucket, capacity, name);
+        initializer.AddAllowedGood(new StorableGoodAmount(StorableGood.CreateAsGivable(good), capacity));
         initializer.Initialize();
         bucket.Enable();
     }
@@ -98,6 +100,8 @@ public static class NativeBench
             typeof(INamedComponent), typeof(IPersistentEntity), typeof(IPostLoadableEntity),
             typeof(global::Timberborn.BehaviorSystem.IExecutor), typeof(global::Timberborn.BehaviorSystem.Behavior),
             typeof(global::Timberborn.WorkSystem.WorkplaceBehavior),
+            typeof(global::Timberborn.CharacterMovementSystem.IMovementSpeedAffector),
+            typeof(global::Timberborn.WalkingSystem.IWaterPenaltyModifier),
             typeof(global::Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior)
         };
         foreach (var type in parts.Select(c => c.GetType()).Concat(lookups).Distinct())
