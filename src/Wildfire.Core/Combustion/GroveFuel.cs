@@ -57,9 +57,16 @@ namespace Wildfire.Core
 
         public TreeFuel? this[int index] => trees[index];
 
-        // The host can finish an actual harvest during setup. Once heat or
-        // transfer packets are in flight, clearing needs a separate handoff.
         public void SealSetup() => started=true;
+
+        // The host has collected all the wood. A warm tree can leave with
+        // its heat, but never silently turn damaged fuel into a full log yield.
+        public void HarvestUnburned(int tile)
+        {
+            if (!started || trees[tile] is not { Damage: PineDamage.Intact, Rate: 0, Remaining: >0 })
+                throw new InvalidOperationException("Expected an intact tree in an active grove.");
+            trees[tile]=null;
+        }
 
         public void ClearBeforeStart(int tile)
         {
@@ -77,6 +84,7 @@ namespace Wildfire.Core
             if (x < 1 || x >= Extent.Columns-1 || z < 1 || z >= Extent.Rows-1)
                 throw new ArgumentOutOfRangeException(nameof(x), "Grove requires an empty border.");
             int index = x + z * Extent.Columns;
+            if (started) throw new InvalidOperationException("New trees join at the next incident.");
             if (trees[index] != null) throw new InvalidOperationException("Tile already occupied.");
             trees[index] = tree;
         }

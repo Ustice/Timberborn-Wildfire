@@ -35,15 +35,39 @@ namespace Wildfire.Playground
 
         public static void Run() => Study(false);
         public static void Replay() => Study(true);
+        public static void Pickup()
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var data=ReadTiles(dir);
+            var winds=GroveReliefStudy.ReadWinds(dir);
+            using var rows=Results(dir);
+            foreach (string line in File.ReadLines(Path.Combine(dir,"pickup.csv")))
+            {
+                int tick=int.Parse(line);
+                if (tick<1 || tick>142) throw new InvalidDataException("Expected a collection through first fuel loss");
+                string name="pickup-"+tick;
+                using var trace=new Trace(Path.Combine(dir,name));
+                Trial(Scene.Full,name,data,winds,rows,trace,tick);
+            }
+        }
+
+        private static Tile[] ReadTiles(string dir) =>
+            File.ReadLines(Path.Combine(dir,"forest.csv")).Skip(1).Select((r,i)=>new Tile(r,i)).ToArray();
+
+        private static StreamWriter Results(string dir)
+        {
+            var rows=File.CreateText(Path.Combine(dir,"result.csv"));
+            rows.WriteLine("scene,plan,x,y,height,dead,initial,first,last,spent,exhausted,ash,tagged");
+            return rows;
+        }
 
         private static void Study(bool replay)
         {
             string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
-            var data=File.ReadLines(Path.Combine(dir,"forest.csv")).Skip(1).Select((r,i)=>new Tile(r,i)).ToArray();
+            var data=ReadTiles(dir);
             var winds=GroveReliefStudy.ReadWinds(dir);
             if (data.Length!=512 || winds.Length!=800) throw new InvalidDataException("Expected ridge weather and forest");
-            using var rows=File.CreateText(Path.Combine(dir,"result.csv"));
-            rows.WriteLine("scene,plan,x,y,height,dead,initial,first,last,spent,exhausted,ash,tagged");
+            using var rows=Results(dir);
             foreach (Scene scene in Enum.GetValues(typeof(Scene)))
             {
                 if (replay && scene!=Scene.Full) continue;
@@ -57,7 +81,7 @@ namespace Wildfire.Playground
 
         private static bool Original(int x,int y) => x>0 && x<15 && y>0 && y<7;
 
-        private static void Trial(Scene scene,string plan,Tile[] data,Vector2[] winds,StreamWriter rows,Trace trace)
+        private static void Trial(Scene scene,string plan,Tile[] data,Vector2[] winds,StreamWriter rows,Trace trace,int pickup=-1)
         {
             var size=scene==Scene.Ridge ? GroveExtent.Standard :
                 scene>=Scene.Far ? new GroveExtent(32,16) : new GroveExtent(24,12);
@@ -99,6 +123,18 @@ namespace Wildfire.Playground
             var watch=System.Diagnostics.Stopwatch.StartNew();
             foreach (var wind in winds)
             {
+                if (grove.Tick==pickup*GroveVolume.Interval)
+                {
+                    int target=Index(7,1);
+                    var tree=grove.Fuel[target];
+                    Debug.Log($"FOREST pickup {pickup} heat {tree.Heat:R} spent {tree.Spent:R} dose {grove.Transfer(target):R}");
+                    if (tree.Damage==PineDamage.Intact)
+                    {
+                        grove.HarvestUnburned(target);
+                        if (grove.Transfer(target)!=0) throw new InvalidDataException("Stale heat packet");
+                        pines=pines.Where(i=>i!=target).ToArray();
+                    }
+                }
                 for (int step=0;step<GroveVolume.Interval;step++)
                 {
                     grove.Step(water,wind,grove.Tick==40 ? spark : -1);

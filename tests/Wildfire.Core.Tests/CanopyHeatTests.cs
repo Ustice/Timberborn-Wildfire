@@ -85,6 +85,28 @@ public sealed class CanopyHeatTests
     }
 
     [Fact]
+    public void CollectionRemovesPreheatedWoodButCannotEraseFireDamage()
+    {
+        var grove=new GroveFuel();
+        int tile=3*GroveFuel.Width+3;
+        grove.Plant(3,3);
+        grove.Plant(4,3);
+        var dose=new float[GroveFuel.Count];
+        var water=new double[GroveFuel.Count];
+        dose[tile+1]=.2f;
+        Assert.Throws<InvalidOperationException>(()=>grove.HarvestUnburned(tile+1));
+        grove.Step(water,dose,tile);
+        Assert.True(grove[tile+1]!.Heat>0);
+        Assert.Throws<InvalidOperationException>(()=>grove.HarvestUnburned(tile));
+        grove.HarvestUnburned(tile+1);
+        Assert.Throws<InvalidOperationException>(()=>grove.Plant(4,3));
+        Assert.Throws<InvalidOperationException>(()=>grove.HarvestUnburned(tile+1));
+        for (int t=0;t<100;t++) grove.Step(water,dose);
+        Assert.Null(grove[tile+1]);
+        Assert.True(grove[tile]!.Spent>0);
+    }
+
+    [Fact]
     public void ResumingClosesThePreparationWindowEvenForUntouchedTrees()
     {
         var grove=new GroveFuel();

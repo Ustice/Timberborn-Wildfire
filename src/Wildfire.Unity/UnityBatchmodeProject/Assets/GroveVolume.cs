@@ -114,6 +114,17 @@ namespace Wildfire.Playground
             pending=false;
         }
 
+        // Transfer belongs to the departing crown. Never carry an old
+        // packet across a harvest or apply it to a future sapling.
+        public void HarvestUnburned(int tile)
+        {
+            if (Tick==0 || Tick%period!=0)
+                throw new InvalidOperationException("Harvest between completed exchanges.");
+            CollectTransfer();
+            Fuel.HarvestUnburned(tile);
+            dose[tile]=0;
+        }
+
         private void Dispatch(ReadOnlySpan<double> water, float wind, int ignition)
         {
             Fuel.Step(water,dose,ignition);
