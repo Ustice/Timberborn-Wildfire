@@ -96,7 +96,7 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
         material.SetBuffer("History",history);
         material.SetBuffer("TreeRates",history);
         display = new GameObject("Wildfire field probe");
-        mesh = Billboards(air.Count+200,Pine);
+        mesh = Billboards(air.Count,Pine,new[]{0});
         display.AddComponent<MeshFilter>().sharedMesh = mesh;
         display.AddComponent<MeshRenderer>().sharedMaterial = material;
         camera.RestoreState(new CameraState(Pine+Vector3.up*1.5f,-3.8f,35,34));
@@ -105,15 +105,20 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
         Debug.Log("FIELD ready");
     }
 
-    internal static Mesh Billboards(int count, Vector3 center)
+    internal static Mesh Billboards(int smoke, Vector3 center, int[] tiles)
     {
+        const int particles=200;
+        int count=smoke+particles*tiles.Length;
         var points = new Vector3[4*count];
         var uv = new Vector2[4*count];
         var indices = new int[6*count];
         for (int i=0;i<count;i++)
         {
             int b=i*4;
-            for(int j=0;j<4;j++) points[b+j]=new Vector3(i,0,0);
+            // Preserve shader indices and random seeds across holes in the stand.
+            int flame=i-smoke;
+            int id=i<smoke ? i : smoke+tiles[flame/particles]*particles+flame%particles;
+            for(int j=0;j<4;j++) points[b+j]=new Vector3(id,0,0);
             uv[b]=new Vector2(-1,-1);
             uv[b+1]=new Vector2(1,-1);
             uv[b+2]=new Vector2(1,1);

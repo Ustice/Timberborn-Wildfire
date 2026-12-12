@@ -62,13 +62,18 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 wet=releaseTrialStart!=0;
                 if (File.Exists(Path.Combine(path,"paced")))
                 {
-                    if (wet || record) throw new InvalidDataException("Pacing benchmark requires a dry, unrecorded run");
+                    if (record) throw new InvalidDataException("Pacing benchmark requires an unrecorded run");
                     pace=6;
                 }
                 camera.RestoreState(new CameraState(new Vector3(24,5,3),-1.75f,0,58));
                 Start();
             }
             view.Present(speed.CurrentSpeed,clock.TickIntervalInSeconds);
+            if (pace==6 && grove.Tick>=600 && sequence==0)
+            {
+                ScreenCapture.CaptureScreenshot(Path.Combine(path,"paced.png"));
+                sequence++;
+            }
             if (record && Time.unscaledTime>=nextCapture)
             {
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,$"frame-{sequence++:D4}.png"));

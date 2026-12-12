@@ -54,7 +54,7 @@ td.full{background:#502f24;color:#ffd49b}
 <p id="elapsed" hidden></p>
 <details><summary>How long would I have to respond?</summary>
 <p>The first burning checkpoint was at 6.6 game seconds. The first downwind fuel loss was at 57. That leaves about 50 seconds at 1× or 17 at 3× between the two. A successful intervention may need to begin much earlier. The preview retimes the Unity recording. The clock beneath the trees shows solver time.</p>
-<p>Only the dry run has been measured at this pace. Timberborn water still flows on game time, so slower spread changes how long a channel needs to hold water.</p></details>
+<p>The player preview shows the dry run. See the <a href="#paced-water">in-game water test</a> for the same slower clock with a flooded channel.</p></details>
 <p>Green pines are intact. Orange flames show burn rate. Brown trees retain fuel. Black stumps are spent. Blue marks water at the trunks.</p>
 <p id="loss"></p>
 <strong id="finding"></strong>
@@ -92,6 +92,13 @@ td.full{background:#502f24;color:#ffd49b}
 <tr><th>19.8 s</th><td class="full">378</td><td>0</td><td>0</td></tr></tbody></table>
 <p>Fuel spent beyond the strip by 60 seconds. Each channel filled 12 seconds before opening. The replay gives every trunk the measured average depth each tick. It reproduced both outcomes and the first breach at 25.8 seconds.</p>
 <p>Even a 0.2-second shift changed the instant-drain result near 20 seconds. These timings are experimental. <a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/scripts/qa/field#opening-the-channel">Read the measurements</a></p>
+</div>
+<div id="paced-water">
+<h2>Slower fire, same water</h2>
+<img src="channel.jpg" alt="Flames in the left half of the grove, beside four flooded pines" width="1152" height="480" style="width:100%;height:auto;border-radius:12px">
+<p>Timberborn at 90 game seconds. The channel filled at 46.8 seconds and opened at 118.8. The fire runs at one sixth of the experimental pace. The water runs on Timberborn’s clock.</p>
+<p>Drainage took 8.4 game seconds again. That gave the fire only 1.4 solver seconds of extra water contact. Total fuel use rose from 224.01 to 225.34 units. The 27 pines beyond the strip kept all 378 units.</p>
+<p>The renderer now skips flame geometry on empty tiles. That reduced the mesh from 37,888 to 21,688 quads in this grove.</p>
 </div>
 <div id="pair">
 <h2>One spark, two outcomes</h2>

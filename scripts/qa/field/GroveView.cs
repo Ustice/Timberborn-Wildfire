@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Playground;
@@ -36,7 +37,9 @@ internal sealed class GroveView : IDisposable
             material.SetInt("Grove",1);
             material.SetVector("Origin",new Vector3(22,4,4));
             material.SetFloat("Wind",.85f);
-            mesh=FieldProbe.Billboards(display.Field.count+200*GroveFuel.Count,new Vector3(24,6,4));
+            var tiles=Enumerable.Range(0,GroveFuel.Count).Where(i=>grove.Fuel[i]!=null).ToArray();
+            mesh=FieldProbe.Billboards(display.Field.count,new Vector3(24,6,4),tiles);
+            Debug.Log($"GROVE mesh {mesh.vertexCount} vertices for {tiles.Length} trees");
             host=new GameObject("Wildfire grove preview");
             host.AddComponent<MeshFilter>().sharedMesh=mesh;
             host.AddComponent<MeshRenderer>().sharedMaterial=material;
