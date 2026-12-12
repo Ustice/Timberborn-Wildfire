@@ -61,7 +61,7 @@ def replacement(folder, log, rows, first, post, returned, mark, resumed):
     wet = min(t for t,r in trees.items() if float(r['water']) > 0)
     require(wet == pour+8 and abs(float(trees[wet]['water'])-.2)<.00001 and float(trees[pour]['rate'])>0,
             'Missing water contact on the burning pine')
-    return dict(retry=retry, refill=pickup, pour=pour, wet=wet, home=home,
+    return dict(retry=retry, second=start, refill=pickup, pour=pour, wet=wet, home=home,
                 delivered=deposits(rows, mark, other, actor, resumed))
 
 
@@ -122,14 +122,15 @@ def compare(control, replay, strict=False):
     require(lines(log,'GROVE wind ') == lines(original,'GROVE wind ')[STEP//4:], 'Weather diverged')
     require(lines(log,'GROVE death ') == lines(original,'GROVE death '), 'Mortality diverged')
     if send:
-        for key in ('retry','refill','pour','wet','home'):
+        for key in ('retry','second','refill','pour','wet','home'):
             require(result[key] == baseline[key], f'Backup timing diverged at {key}')
     print('Control',baseline,'Resumed',result,'return',returned,'maximum return drift',drift)
     for name, start, count in [('trees.csv', STEP, 104300), ('deposits.csv', STEP//4, 7680)]:
         data=after(replay,name,0)
         require(len(data)==count and data==after(control,name,start),f'{name} diverged')
     print('Verified saved policy, physical return, both timber deliveries and identical fire and ash samples')
-    return result
+    return dict(enabled=send, post=post, refund=returned, drift=drift,
+                control=baseline, resumed=result)
 
 
 if __name__ == '__main__':

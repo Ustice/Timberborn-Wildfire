@@ -43,6 +43,10 @@ Run `bun scripts/qa/forest/play.ts interrupt` for the single-flag cancellation o
 
 The two-flag checkpoint has its own checksum file. It cannot be used as a single-worker trip. The launcher validates the original trial, then checks the continuation against that run. Repeat the comparison with `python3 -B scripts/qa/field/check_backup_resume.py CONTROL_FOLDER REPLAY_FOLDER`. This experiment covers one interruption at a fixed time. Other trip phases and arbitrary settlement saves remain separate work.
 
+The checker compares every post-load return sample against the distance the worker walked in that interval. It requires the same initial position, refund tick, backup events, fire and ash. Add `--strict-motion` to also require less than 0.01 tiles of drift. The first backup replay missed that tighter bound by reaching 0.134 tiles. Timing of subsequent ordinary jobs can differ.
+
+To regenerate the [restart comparison](../../../docs/research/grove/restart.html), run `python3 -B scripts/qa/field/restart_board.py SEND_CONTROL SEND_REPLAY HOLD_CONTROL HOLD_REPLAY docs/research/grove/restart-data.js` from the repository root. Capture timing covers the fire save callback. Simulation timings cover four fire steps each. Inspect the four replay screenshots separately before publishing.
+
 ## Returning water during a storage outage
 
 Open [Storage Watch.command](Storage%20Watch.command) or run `bun scripts/qa/forest/play.ts watch outage` and choose **Start drill**. Use `bun scripts/qa/forest/play.ts outage` for an automatic run. This single-flag trial recalls the bucket after 48 loaded steps. The source inventory goes offline on the return trip. The small tank is full. After six game seconds the fixture consumes one unit there, opening space for a deposit. The 120-unit withdrawal rule still applies. A tank below the reserve can receive water.
