@@ -37,11 +37,14 @@ public readonly struct BurningColumn
         this.y = y;
     }
 
-    public bool Crosses(double fromX, double fromY, double toX, double toY)
+    public bool Crosses(double fromX, double fromY, double toX, double toY) =>
+        Entry(fromX, fromY, toX, toY).HasValue;
+
+    public double? Entry(double fromX, double fromY, double toX, double toY)
     {
         double enter = 0, exit = 1;
         return Clip(fromX - x, toX - fromX, ref enter, ref exit)
-            && Clip(fromY - y, toY - fromY, ref enter, ref exit);
+            && Clip(fromY - y, toY - fromY, ref enter, ref exit) ? enter : null;
     }
 
     private static bool Clip(double start, double change, ref double enter, ref double exit)
