@@ -227,7 +227,10 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False, pa
 
 
 if __name__ == '__main__':
-    if len(sys.argv)==3 and sys.argv[2]=='--backup':
+    if len(sys.argv)==3 and sys.argv[2]=='--reserve':
+        from check_demand import demand
+        print('Verified reserve at pickup and return to logging', demand(Path(sys.argv[1])))
+    elif len(sys.argv)==3 and sys.argv[2]=='--backup':
         from check_backup import backup
         print('Verified two responders', backup(Path(sys.argv[1])))
     elif len(sys.argv)==3 and sys.argv[2]=='--stand-down':
@@ -253,4 +256,4 @@ if __name__ == '__main__':
         data = {'fire': runner(Path(sys.argv[1])), 'wood': recovery(Path(sys.argv[2])), 'trees': trees}
         Path(sys.argv[3]).write_text('const workerPaths=' + json.dumps(data, separators=(',', ':')) + '\n')
     else:
-        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | --detour | --interrupt | --demolition | --outage | --outage-delivery | --backup | --stand-down | --pair | --busy | RECOVERY OUTPUT.js]')
+        raise SystemExit('Expected RUNNER [--dispatch | --reserve | --recall | --front | --detour | --interrupt | --demolition | --outage | --outage-delivery | --backup | --stand-down | --pair | --busy | RECOVERY OUTPUT.js]')

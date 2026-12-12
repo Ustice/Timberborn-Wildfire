@@ -90,6 +90,7 @@ internal sealed class RunnerDuty
     internal bool Reassigned => dismissed.Count>0;
     internal bool Allow=true;
     internal WaterReserve Reserve;
+    internal RunnerDemand Demand;
     internal bool Recall;
     internal int EarliestPickup;
     internal string Activity="Watching the grove";
@@ -143,12 +144,13 @@ internal sealed class RunnerDuty
         if (trial.Interrupt) post.interruption=new RunnerInterruption();
         if (trial.Outage) post.outage=new RunnerOutage(registry);
         post.Recall=trial.Recall || (trial.Outage && !trial.OutageDelivery);
-        // Exercise a changing route with ordinary dry spread. This delays
-        // pickup only. The observed flames decide whether to turn around.
-        post.EarliestPickup=trial.Front ? 560 : 0;
+        // Delay pickup only for the spreading front and competing order.
+        // Ordinary flame, path and stock checks still decide the trip.
+        post.EarliestPickup=trial.Front ? 560 : trial.Demand ? 200 : 0;
+        if (trial.Demand) post.Demand=new RunnerDemand();
         // The recall comparison opens both tanks to exercise route ranking.
         post.Reserve=new WaterReserve(trial.Recall ? 20 : 120);
-        post.Routes=new RunnerRoutes(site,fuel,district,post.Reserve);
+        post.Routes=new RunnerRoutes(site,fuel,district);
         post.Ignition=trial.Ignition;
         post.Tree=site.Position(trial.Ignition);
         post.Water=water;
@@ -172,6 +174,7 @@ internal sealed class RunnerDuty
     internal void Observe(int step,bool burning)
     {
         Step=step;
+        Demand?.Observe(this);
         outage?.Observe(this,worker);
         interruption?.Observe(this,worker);
         if (worker && !Complete)

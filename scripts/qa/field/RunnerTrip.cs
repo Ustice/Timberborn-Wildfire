@@ -22,6 +22,7 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
     private Vector3 destination;
     private enum Leg { Fetch, WaitAtTap, Deliver, Waypoint, Holding, Refill, Return }
     private int pickup, retry;
+    private bool replanned;
     private TimberbornOwnedWalker movement;
     private GoodReserver reservations;
     private Inventory storage;
@@ -32,7 +33,7 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
         !GetComponent<GoodReserver>().HasReservedStock && !GetComponent<GoodReserver>().HasReservedCapacity;
 
     internal RunnerPlan Choose(RunnerDuty offer) =>
-        offer.Routes.Choose(navigation,GetComponent<Navigator>().CurrentAccessOrPosition(),offer.Home,offer.Ignition);
+        offer.Routes.Choose(navigation,GetComponent<Navigator>().CurrentAccessOrPosition(),offer.Home,offer.Ignition,offer.Reserve);
 
     internal bool Start(RunnerDuty offer)
     {
@@ -45,6 +46,7 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
     private void BindTrip(RunnerDuty offer)
     {
         order=offer;
+        replanned=false;
         walk=GetComponent<WalkToPositionExecutor>();
         hands=GetComponent<GoodCarrier>();
         reservations=GetComponent<GoodReserver>();
@@ -85,6 +87,8 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
         if (leg==Leg.Holding) return order.Step<retry ? ExecutorStatus.Running : ResumeReturn();
         if ((leg is Leg.Waypoint or Leg.Refill or Leg.Return) && !PathClear())
             return ResumeReturn();
+        if ((leg is Leg.Fetch or Leg.WaitAtTap) && (!order.Routes.IsSource(order.Plan.Source) || !PathClear()))
+            return Reconsider();
         if (leg==Leg.WaitAtTap && order.Step<order.EarliestPickup) return ExecutorStatus.Running;
         var status=leg==Leg.WaitAtTap ? ExecutorStatus.Success : walk.Tick(hours);
         if (status==ExecutorStatus.Running) return status;
@@ -93,7 +97,7 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
         {
             if (leg==Leg.Deliver) return TurnBack("blocked");
             if (leg is Leg.Waypoint or Leg.Refill or Leg.Return) return ResumeReturn();
-            throw new InvalidDataException($"Runner failed {leg} at {current}");
+            return Reconsider();
         }
         if (leg==Leg.Fetch && order.Step<order.EarliestPickup)
         {
@@ -125,6 +129,30 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
         return ExecutorStatus.Success;
     }
 
+    // The first choice can go stale between the work decision and the tap.
+    // Try one fresh route from here. If conditions change again, free the
+    // worker for ordinary jobs instead of chasing a moving stock balance.
+    private ExecutorStatus Reconsider()
+    {
+        if (!Free) throw new InvalidDataException("Unexpected cargo before pickup");
+        movement.Stop();
+        movement.ReleasePause();
+        if (!replanned && order.Routes.StillBurning(order.Ignition))
+        {
+            replanned=true;
+            var replacement=Choose(order);
+            if (replacement!=null)
+            {
+                order.Plan=replacement;
+                order.Activity="Trying another water route";
+                if (Launch(Leg.Fetch,replacement.Tap)) return ExecutorStatus.Running;
+            }
+        }
+        order.Receipt="No water taken";
+        Debug.Log($"RUNNER cancelled {order.Step} empty=True");
+        return ResumeReturn();
+    }
+
     private ExecutorStatus Fetch(Vector3 current)
     {
         var tank=order.Plan.Source;
@@ -132,10 +160,8 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
         if (!Free || !order.Reserve.CanRelease(free,1) || !order.Routes.StillBurning(order.Ignition) ||
             !order.Routes.Distance(navigation,current,order.Plan.Stand).HasValue)
         {
-            order.Activity="No water taken";
-            order.Allow=false;
             Debug.Log($"RUNNER refused {order.Step} free={free}");
-            return ExecutorStatus.Failure;
+            return Reconsider();
         }
         int before=tank.AmountInStock("Water");
         tank.TakeExisting(Unit);

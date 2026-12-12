@@ -54,6 +54,23 @@ public sealed class WatchPanel : MonoBehaviour
         Debug.Log($"WATCH resumed {duty.Step}");
     }
 
+    private void ReservePlan()
+    {
+        Line(41,"How much water should each tank keep?",Amber);
+        Line(66,"A competing order will leave 20 free.",Color.white);
+        bool high=duty.Reserve.Protected==120;
+        GUI.color=high ? Mint : Color.white;
+        if (GUI.Button(new Rect(14,100,148,40),"Protect 120")) duty.Reserve=new WaterReserve(120);
+        GUI.color=high ? Color.white : Mint;
+        if (GUI.Button(new Rect(170,100,148,40),"Protect 20")) duty.Reserve=new WaterReserve(20);
+        Line(150,"The small tank holds 30.",Color.white);
+        Line(179,high ? "Keep the small tank in reserve." : "The small tank can supply a bucket.",Mint);
+        GUI.color=Mint;
+        if (!GUI.Button(new Rect(14,233,304,40),"Start trial")) return;
+        Started=true;
+        Debug.Log("WATCH selected allow=True");
+    }
+
     private void StorageDrill()
     {
         Line(42,duty.Recall ? "Practice returning a bucket" : "Practice losing a tank mid-trip",Amber);
@@ -117,6 +134,8 @@ public sealed class WatchPanel : MonoBehaviour
         var receipt=duty.Pair && duty.Donor
             ? $"{duty.Station} flag responded   /   reserve {duty.Reserve.Protected}"
             : duty.Receipt;
+        if (duty.Demand!=null && duty.Step>=200 && duty.Step<240 && !duty.Loaded)
+            receipt=$"20 free   /   protect {duty.Reserve.Protected} per tank";
         if (duty.StorageStatus!=null)
             receipt=duty.Loaded ? "Pickup tank offline" : duty.Paid==0 ? "Bucket returned to the small tank" : "One bucket poured   /   tank offline";
         if (duty.BackupTrial && duty.Detached) receipt=duty.Loaded ? $"{duty.Station} flag   /   one bucket to return" : "Water returned   /   stood down";
@@ -164,6 +183,7 @@ public sealed class WatchPanel : MonoBehaviour
         GUI.DrawTexture(new Rect(0,0,334,300),Texture2D.whiteTexture);
         Line(10,"WILDFIRE     /     FOREST WATCH",Amber);
         if (Started) Live();
+        else if (duty.Demand!=null) ReservePlan();
         else if (duty.OutageTrial) StorageDrill();
         else if (duty.BackupTrial) BackupPlan();
         else if (duty.Loaded) Resume();

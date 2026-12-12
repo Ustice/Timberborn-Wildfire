@@ -16,7 +16,7 @@ internal sealed record RunnerPlan(Inventory Source, Vector3 Tap, Vector3 Stand, 
 
 // Only the alarm and donor flag are fixtures. Resolve the water and both
 // directions of the walk when a worker actually becomes available.
-internal sealed class RunnerRoutes(GroveSite site, GroveFuel fuel, DistrictBuilding flag, WaterReserve reserve)
+internal sealed class RunnerRoutes(GroveSite site, GroveFuel fuel, DistrictBuilding flag)
 {
     private readonly List<PathCorner> corners = new();
     private readonly List<(int tile, BurningColumn column)> flames = new();
@@ -157,7 +157,7 @@ internal sealed class RunnerRoutes(GroveSite site, GroveFuel fuel, DistrictBuild
         return via;
     }
 
-    internal RunnerPlan Choose(INavigationService nav, Vector3 start, Vector3 home, int target)
+    internal RunnerPlan Choose(INavigationService nav, Vector3 start, Vector3 home, int target, WaterReserve reserve)
     {
         var timer = System.Diagnostics.Stopwatch.StartNew();
         ReadFire();

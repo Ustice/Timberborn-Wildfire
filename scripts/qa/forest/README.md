@@ -15,6 +15,12 @@ The launcher uses local inputs outside Git. The standard scene has one flag and 
 
 For a film, use `bun scripts/qa/forest/play.ts watch film` and allow the bucket. Keep the camera still at 3×. This records 200 frames (roughly 700 MB at 1080p) during the first two fire minutes. After the review, run `bun scripts/qa/forest/watch-film.ts TRIAL_FOLDER NEW_OUTPUT_FOLDER` with FFmpeg installed. The encoder checks the job and requires all frames.
 
+## When another order claims the water first
+
+Open [Reserve Watch.command](Reserve%20Watch.command) or run `bun scripts/qa/forest/play.ts watch reserve`. Choose **Protect 120** or **Protect 20** to set the minimum available at each tank after a withdrawal. Both runs begin with a worker heading toward the larger tank. At 30 game seconds the drill reserves all but 20 available water there for six seconds. No water is consumed by that order.
+
+At pickup the worker checks the same policy again. The alarm allows one fresh route search from the worker’s current position. If no eligible tank has a safe route to the fire and back to the flag, the worker goes home empty and resumes ordinary jobs. To compare two completed sessions, run `python3 -B scripts/qa/field/check_demand.py HIGH_FOLDER LOW_FOLDER OUTPUT.js`. The comparison checks the starting settlement, wind, inventory claim, worker travel, water contact and return to logging.
+
 ## Two staffed flags
 
 Open [Two Flags.command](Two%20Flags.command) or run `bun scripts/qa/forest/play.ts watch busy`. This copies the same dry settlement and adds a second lumberjack flag on the northern road. The game handles staffing. The trial marks two trees outside the fire area before ignition. Choose whether either flag can lend a worker. Preparation takes 261 game seconds.

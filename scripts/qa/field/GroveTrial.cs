@@ -29,6 +29,7 @@ internal sealed class GroveTrial
     internal bool RootWater { get; }
     internal bool Irrigation { get; }
     internal bool Runner { get; }
+    internal bool Demand { get; }
     internal bool Demolition { get; }
     internal bool Outage { get; }
     internal bool OutageDelivery { get; }
@@ -119,6 +120,7 @@ internal sealed class GroveTrial
     internal PondRoutes? Routes { get; }
     internal bool PondFilm { get; }
     internal bool CaptureFrame(int step) =>
+        Watch && Demand ? step is 180 or 196 or 204 or 208 or 212 or 216 or 224 or 236 or 248 or 268 or 292 or 316 or 340 or 380 or 416 or 840 :
         Watch && Outage ? step is 176 or 196 or 224 or 236 or 244 or 260 or 276 or 284 or 304 or 332 or 352 or 364 or 388 or 424 or 460 or 480 or 492 or 496 or 504 or 520 or 640 or 800 :
         Watch && Backup ? step is 200 or 220 or 236 or 264 or 292 or 312 or 340 or 364 or 388 or 412 or 440 or 460 or 480 or 500 or 520 or 560 or 600 or 808 :
         Watch && Pair ? step is 44 or 48 or 52 or 56 or 68 or 80 or 112 or 140 or 160 or 172 or 180 or 196 or 480 :
@@ -371,6 +373,9 @@ internal sealed class GroveTrial
         Recall=Has("recall");
         Detour=Has("detour");
         Front=Has("front") || Detour;
+        Demand=Has("reserve");
+        if (Demand && (!Runner || Outage || Recall || Front || WatchFilm || SaveBucket || ResumeBucket || Pair || Interrupt))
+            throw new InvalidDataException("Expected a separate reserve drill");
         if (Interrupt && (!Runner || (Pair && !Backup) || Recall || Front || WatchFilm || (Watch && !Backup)))
             throw new InvalidDataException("Expected a separate interrupted trip");
         if (Pair && (WatchFilm || (Watch && !Busy && !Backup) || (Busy && Has("pair")) || !Runner || Recall || Front || SaveBucket || ResumeBucket))
