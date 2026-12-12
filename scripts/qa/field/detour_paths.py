@@ -9,10 +9,15 @@ from dispatch_paths import trial
 from worker_paths import require
 
 
-def compare(front, detour):
+def compare(front, detour, paced):
     direct, weather = trial(front, 'front')
     around, other = trial(detour, 'detour')
-    require(weather == other, 'Wind changed')
+    held, later = trial(paced, 'detour')
+    require(weather == other == later, 'Wind changed')
+    require((detour / 'trees.csv').read_bytes() == (paced / 'trees.csv').read_bytes(), 'Different fire during search')
+    require(held['via'] == around['via'] and held['reroute'] == around['reroute'], 'Different replacement walk')
+    require(held['departed'] == around['departed'] + 12 and held['returned'] == around['returned'] + 12,
+            'Expected a three-tick pause')
     tick = around['reroute']
     tile = around['blocked']
     require(direct['turn'] == around['turn'], 'Different retreat times')
@@ -38,6 +43,9 @@ def compare(front, detour):
     def visits(trip):
         return any((floor(x),floor(y)) == (tile % 32, tile // 32) for x,y in walk(trip))
     require(visits(direct) and not visits(around), 'Expected the worker to bypass a previously traversed tile')
+    pause = (held['reroute'] - held['turn']) // 4
+    require(walk(held) == walk(around)[:pause] + [walk(around)[pause]] * 3 + walk(around)[pause:],
+            'Worker took a different return path after the search')
     print(f'{matched} matching tree records before the second spark')
     return dict(direct=walk(direct), around=walk(around), tile=tile, via=around['via'],
                 change=(tick-around['turn'])//4, reached=(around['reached']-around['turn'])//4,
@@ -45,6 +53,6 @@ def compare(front, detour):
 
 
 if __name__ == '__main__':
-    front, detour, output = map(Path, sys.argv[1:])
-    data = compare(front, detour)
+    front, detour, paced, output = map(Path, sys.argv[1:])
+    data = compare(front, detour, paced)
     output.write_text('const walks=' + json.dumps(data, separators=(',', ':')) + '\n')
