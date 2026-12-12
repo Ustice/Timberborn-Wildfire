@@ -2,7 +2,7 @@
 StructuredBuffer<float2> Gas;
 RWStructuredBuffer<float2> Display;
 int Scale;
-uint SourceLayers;
+uint SourceLayers, Columns;
 
 // Each axis uses units of 1/(4*Scale) tile. A presentation voxel is four
 // units wide. Exact overlap weights preserve the integral even for 4 -> 3.
@@ -18,7 +18,7 @@ void Resample(uint3 c:SV_DispatchThreadID)
     {
         uint3 start=uint3(x,y,z)*Scale;
         uint3 widths=min(hi,start+Scale)-max(lo,start);
-        value+=Gas[x+64*(y+(SourceLayers-48)+SourceLayers*z)]*(widths.x*widths.y*widths.z/64.0);
+        value+=Gas[x+4*Columns*(y+(SourceLayers-48)+SourceLayers*z)]*(widths.x*widths.y*widths.z/64.0);
     }
-    Display[c.x+16*Scale*(c.y+12*Scale*c.z)]=value;
+    Display[c.x+Columns*Scale*(c.y+12*Scale*c.z)]=value;
 }

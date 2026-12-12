@@ -14,7 +14,7 @@ export function label(title: string, step: number, burning: number | undefined, 
       </g></svg>`;
 }
 
-function run(cmd: string[], stdin?: Uint8Array) {
+export function run(cmd: string[], stdin?: Uint8Array) {
   const result = Bun.spawnSync({ cmd, stdin, stdout: "inherit", stderr: "inherit" });
   assert(result.success, cmd[0] + " failed");
 }
@@ -22,25 +22,24 @@ function run(cmd: string[], stdin?: Uint8Array) {
 export function pairedFilm(dirs: [string,string], ticks: number[], rows: [string[],string[]],
     output: string, name: "walls" | "ridge") {
   mkdirSync(output);
-  const inputs = [];
-  for (const [row, frames] of rows.entries()) {
-    const folder = join(output, String(row));
-    mkdirSync(folder);
-    assert.equal(frames.length,ticks.length);
-    for (const [i, svg] of frames.entries()) {
-      const file = join(dirs[row], `film-${String(ticks[i]).padStart(4, "0")}.png`);
-      const bytes = readFileSync(file);
-      assert.equal(bytes.readUInt32BE(16), 1920);
-      assert.equal(bytes.readUInt32BE(20), 1080);
-      symlinkSync(file, join(folder, `native-${i}.png`));
-      run(["rsvg-convert", "-o", join(folder, `label-${i}.png`)], Buffer.from(svg));
-    }
-    for (const part of ["label", "native"]) {
-      inputs.push("-framerate", "12", "-i", join(folder, part + "-%d.png"));
-    }
-  }
+  const inputs = rows.flatMap((frames,i) => filmInputs(dirs[i], ticks, frames, join(output, String(i))));
   const crop = "crop=1200:750:340:112,scale=960:600:flags=lanczos,setsar=1";
   run(["ffmpeg", "-nostdin", "-v", "error", ...inputs, "-filter_complex",
     `[1:v]${crop}[a];[3:v]${crop}[b];[0:v][a][2:v][b]vstack=inputs=4,format=yuv420p`,
     "-c:v", "libx264", "-crf", "18", "-movflags", "+faststart", join(output, name + ".mp4")]);
+}
+
+export function filmInputs(dir: string, ticks: number[], frames: string[], folder: string) {
+  mkdirSync(folder);
+  assert.equal(frames.length,ticks.length);
+  for (const [i, svg] of frames.entries()) {
+    const file = join(dir, `film-${String(ticks[i]).padStart(4, "0")}.png`);
+    const bytes = readFileSync(file);
+    assert.equal(bytes.readUInt32BE(16), 1920);
+    assert.equal(bytes.readUInt32BE(20), 1080);
+    symlinkSync(file, join(folder, `native-${i}.png`));
+    run(["rsvg-convert", "-o", join(folder, `label-${i}.png`)], Buffer.from(svg));
+  }
+  return ["label", "native"].flatMap(part =>
+    ["-framerate", "12", "-i", join(folder, part + "-%d.png")]);
 }

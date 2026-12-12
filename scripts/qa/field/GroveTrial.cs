@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.IO;
+using Wildfire.Core;
 
 namespace Wildfire.Research;
 
@@ -17,6 +18,12 @@ internal sealed class GroveTrial
     internal bool Trace { get; }
     internal bool Relief { get; }
     internal bool RidgePines { get; }
+    internal static readonly GroveExtent ForestExtent=new(32,16);
+    internal bool Forest { get; }
+
+    // Keep the same fixture tile numbers in the trial inputs. The larger
+    // domain starts eight tiles farther west and two tiles farther south.
+    internal static int ForestIndex(int tile) => 8+tile%16+(2+tile/16)*ForestExtent.Columns;
     internal int[]? ClearTiles { get; private set; }
     internal bool PlanBreak { get; }
     internal void SubmitClearing(string selection)
@@ -38,7 +45,9 @@ internal sealed class GroveTrial
     internal bool TagSpark { get; }
     internal bool Film { get; }
     internal bool RidgeFilm { get; }
+    internal bool ForestFilm { get; }
     internal bool CaptureFrame(int step) =>
+        ForestFilm ? step>=16 && step<=3200 && step%16==0 :
         RidgeFilm ? step>=48 && step<=1640 && step%8==0 : Film && FilmStep(step);
     // One frame per host tick for the arrival, then every other tick
     // while the fires take different paths. Times are solver steps.
@@ -211,6 +220,17 @@ internal sealed class GroveTrial
                 throw new InvalidDataException("Clearing requires the lower pine, traffic and aftermath");
             if (!PlanBreak) ClearTiles=ParseClearing(File.ReadAllText(Path.Combine(path,"clearing")).Trim());
         }
+        Forest=Has("forest");
+        if (Forest)
+        {
+            if (!RidgePines || !ExportAftermath || !ExportScars || Film || PlanBreak)
+                throw new InvalidDataException("Expected a traced ridge aftermath without the small-grove camera or planner");
+            Ignition=ForestIndex(Ignition);
+            if (ClearTiles!=null) ClearTiles=Array.ConvertAll(ClearTiles,ForestIndex);
+        }
+        ForestFilm=Has("forest-film");
+        if (ForestFilm && !Forest) throw new InvalidDataException("Forest camera requires forest");
+        Film|=ForestFilm;
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
         if (channel || Spill)
         {

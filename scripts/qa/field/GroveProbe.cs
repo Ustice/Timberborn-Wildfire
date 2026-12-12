@@ -36,7 +36,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     ISoilContaminationService soil, ITerrainService terrain, WindService wind, Ticker ticker, GameSaver gameSaver, CharacterPopulation population) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
 {
     private readonly string path = Environment.GetEnvironmentVariable("FIELD_DIR");
-    private readonly double[] depths = new double[GroveFuel.Count];
+    private double[] depths;
     private AssetBundle bundle;
     private GroveVolume grove;
     private GroveView view;
@@ -120,6 +120,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (++frames < 60) { speed.ChangeSpeed(0); return; }
             if (frames==60)
             {
+                bool forest=File.Exists(Path.Combine(path,"forest"));
                 bool repeat=File.Exists(Path.Combine(path,"second-fire"));
                 bool verify=File.Exists(Path.Combine(path,"verify-scars"));
                 if (loadedOutlet!=null && loadedIncident==null) throw new InvalidDataException("Outlet without fire");
@@ -128,7 +129,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 if (ground!=null)
                 {
                     if (scars==null) throw new InvalidDataException("Expected settled ground with scars");
-                    var deposits=GroveGround.Read(ground);
+                    var deposits=GroveGround.Read(ground,forest ? GroveTrial.ForestExtent.Count : GroveFuel.Count);
                     var total=deposits.Total();
                     Debug.Log(FormattableString.Invariant($"GROVE ground restored {total.Mass:R} {total.Tagged:R} test={deposits.TestTag}"));
                 }
@@ -137,9 +138,9 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 if (!repeat && (scars!=null || verify))
                 {
                     if (pending!=null || scars==null) throw new InvalidDataException("Expected only a completed living fire");
-                    var review=new GroveSite(entities,true);
+                    var review=new GroveSite(entities,true,forest:forest);
                     if (File.Exists(Path.Combine(path,"ridge-pines"))) review.ReadHeights(terrain,true);
-                    var fuel=new GroveFuel();
+                    var fuel=new GroveFuel(review.Extent,new byte[review.Extent.Count]);
                     review.RestoreScars(fuel,scars);
                     review.Report(fuel);
                     Finish();
@@ -163,10 +164,10 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 unconfined=trial.Spill;
                 if (trial.Reserve!=null) tank=new GroveTank(entities,trial.Reserve);
                 bundle=AssetBundle.LoadFromFile(Path.Combine(path,"field"));
-                site=new GroveSite(entities,trial.Patch,trial.WaitForCooling ? new SalvageDelay() : null);
+                site=new GroveSite(entities,trial.Patch,trial.WaitForCooling ? new SalvageDelay() : null,trial.Forest);
                 var center=site.Center;
                 var focus=trial.RidgeFilm || trial.PlanBreak ? new Vector3(-1,-1,-2.25f) : new Vector3(0,-1,-1);
-                camera.RestoreState(new CameraState(center+focus,-1.75f,0,58));
+                camera.RestoreState(new CameraState(center+focus,trial.Forest ? -.85f : -1.75f,0,58));
                 if (trial.PlanBreak)
                 {
                     planner=new GameObject("Wildfire clearing plan").AddComponent<GroveBreakControls>();
@@ -291,7 +292,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         else
         {
             if (trial.Relief)
-                grove=GroveVolume.WithTerrain(atmosphere,exchange,site.ReadHeights(terrain,trial.RidgePines),site.Datum);
+                grove=GroveVolume.WithTerrain(atmosphere,exchange,site.Extent,site.ReadHeights(terrain,trial.RidgePines),site.Datum);
             else if (trial.NativeWind) grove=GroveVolume.WithWind(atmosphere,exchange);
             else if (pending!=null) grove=GroveVolume.Resume(atmosphere,exchange,Convert.FromBase64String(pending));
             else grove=new GroveVolume(atmosphere,exchange);
@@ -312,6 +313,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 throw new InvalidDataException("The selected ignition tile has no pine");
             Debug.Log($"GROVE ignition tile {trial.Ignition}");
         }
+        depths=new double[grove.Extent.Count];
         if (trial.Trace)
         {
             trace=new StreamWriter(new FileStream(Path.Combine(path,"trees.csv"),FileMode.CreateNew,FileAccess.Write,FileShare.Read));
@@ -372,13 +374,13 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             Debug.Log(FormattableString.Invariant($"GROVE inlet {grove.Tick} {WallHeight} {water.WaterDepth(source):R}"));
         }
         float contact=0;
-        for(int i=0;i<GroveFuel.Count;i++)
+        for(int i=0;i<depths.Length;i++)
         {
             if (grove.Fuel[i]==null) continue;
             var pos=site.Position(i);
             depths[i]=water.TryGetColumnFloor(pos,out int floor)
                 ? Math.Clamp(water.WaterDepth(pos)-(pos.z-floor),0,1) : 0;
-            if(i%16==7) contact+=(float)depths[i];
+            if(i%site.Extent.Columns==7) contact+=(float)depths[i];
         }
         var flow=new Vector2(.85f,0);
         if (trial.NativeWind)
@@ -419,18 +421,18 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         double spent=0,far=0;
         int burning=0;
         bool threatened=false;
-        for(int i=0;i<GroveFuel.Count;i++)
+        for(int i=0;i<depths.Length;i++)
         {
             var tree=grove.Fuel[i];
             if (tree==null) continue;
             if (tree.Rate>0)
             {
                 burning++;
-                if (i%GroveFuel.Width==7) threatened=true;
+                if (i%site.Extent.Columns==7) threatened=true;
             }
             trace?.WriteLine(FormattableString.Invariant($"{grove.Tick},{i},{depths[i]:R},{tree.Heat:R},{tree.Moisture:R},{tree.Rate:R},{tree.Spent:R},{grove.Transfer(i):R}"));
             spent+=tree.Spent;
-            if(i%16>7) far+=tree.Spent;
+            if(i%site.Extent.Columns>=site.Extent.Columns/2) far+=tree.Spent;
         }
         Debug.Log(FormattableString.Invariant($"STAND data {wet} {grove.Tick} {contact:F6} {burning} {spent:F6} {far:F6} {watch.Elapsed.TotalMilliseconds:F3}"));
         planner?.Observe(grove, burning);

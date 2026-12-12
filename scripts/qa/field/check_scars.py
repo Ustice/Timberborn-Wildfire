@@ -11,7 +11,7 @@ import zipfile
 from check_aftermath import compare, pines
 
 
-def fuel_records(before, archive, after, *, replaced=frozenset()):
+def fuel_records(before, archive, after, *, replaced=frozenset(), prior=frozenset()):
     with zipfile.ZipFile(archive) as save:
         state = json.loads(save.read("world.json"))["Singletons"]["WildfireGroveResearch"]
     if "GroundAshV1" in state:
@@ -26,9 +26,9 @@ def fuel_records(before, archive, after, *, replaced=frozenset()):
     for guid,initial,remaining in struct.iter_unpack("<16sdd",data):
         tile = tiles[str(uuid.UUID(bytes_le=guid))]
         assert tile not in records and 0 <= remaining < initial <= 14
-        assert (tile in replaced or after[tile][1]) == (remaining==0)
+        assert (tile in replaced or (tile not in prior and after[tile][1])) == (remaining==0)
         records[tile] = initial,remaining
-    assert {i for i,(_,remaining) in records.items() if remaining==0} == replaced | {i for i in before if after[i][1]}
+    assert {i for i,(_,remaining) in records.items() if remaining==0} == replaced | {i for i in before if i not in prior and after[i][1]}
     return records
 
 

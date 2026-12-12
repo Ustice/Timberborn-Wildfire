@@ -6,7 +6,7 @@ import re
 import sys
 
 
-def samples(folder, *, allow_spill=False, count=59):
+def samples(folder, *, allow_spill=False, count=59, width=16):
     log=(folder/"game.log").read_text()
     assert "STAND done" in log and "Exception:" not in log
     rows=(line.split() for line in log.splitlines() if line.startswith("STAND data "))
@@ -31,15 +31,15 @@ def samples(folder, *, allow_spill=False, count=59):
                     assert spent==previous[tile] and not rate
                 current[tile]=spent
                 burning+=rate>0
-                if tile%16==7:
+                if tile%width==7:
                     contact+=depth
                 if depth and not allow_spill:
-                    assert tile%16==7
+                    assert tile%width==7
                 yield step,tile,r
             assert abs(contact-float(report[0]))<.000001 and burning==int(report[1])
             assert not previous or current.keys()==previous.keys()
             assert f"{sum(current.values()):.6f}"==report[2]
-            assert f"{sum(v for i,v in current.items() if i%16>7):.6f}"==report[3]
+            assert f"{sum(v for i,v in current.items() if i%width>=width//2):.6f}"==report[3]
             previous=current
         assert next(reader,None) is None
 

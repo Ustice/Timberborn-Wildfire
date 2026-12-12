@@ -11,7 +11,7 @@ internal sealed class GroveView : IDisposable
     private readonly GroveVolume grove;
     private readonly GroveDisplay display;
     private readonly ComputeBuffer history, rates;
-    private readonly Vector2[] pairs=new Vector2[GroveFuel.Count];
+    private readonly Vector2[] pairs;
     private readonly ComputeShader snapshot;
     private readonly Material material;
     private readonly GameObject host;
@@ -23,22 +23,26 @@ internal sealed class GroveView : IDisposable
     {
         this.grove=grove;
         var center=site.Center;
+        var size=grove.Extent;
+        pairs=new Vector2[size.Count];
         try
         {
-            display=new GroveDisplay(bundle.LoadAsset<ComputeShader>("GroveDisplay"),2);
+            display=new GroveDisplay(bundle.LoadAsset<ComputeShader>("GroveDisplay"),2,size);
             snapshot=bundle.LoadAsset<ComputeShader>("FieldHistory");
             kernel=snapshot.FindKernel("Snapshot");
             history=new ComputeBuffer(display.Field.count,8);
-            rates=new ComputeBuffer(GroveFuel.Count,8);
+            rates=new ComputeBuffer(size.Count,8);
             snapshot.SetBuffer(kernel,"Gas",display.Field);
             snapshot.SetBuffer(kernel,"History",history);
             material=new Material(bundle.LoadAsset<Shader>("Field"));
             material.SetBuffer("History",history);
             material.SetBuffer("TreeRates",rates);
             material.SetInt("Grove",1);
-            material.SetVector("Origin",center-new Vector3(2,2,0));
+            material.SetInt("Columns",size.Columns);
+            material.SetInt("SmokeCount",history.count);
+            material.SetVector("Origin",center-new Vector3(size.Columns/2,2,size.Rows/2));
             material.SetFloat("Wind",.85f);
-            var tiles=Enumerable.Range(0,GroveFuel.Count).Where(i=>grove.Fuel[i]!=null).ToArray();
+            var tiles=Enumerable.Range(0,size.Count).Where(i=>grove.Fuel[i]!=null).ToArray();
             mesh=FieldProbe.Billboards(display.Field.count,center,tiles,site);
             Debug.Log($"GROVE mesh {mesh.vertexCount} vertices for {tiles.Length} trees");
             host=new GameObject("Wildfire grove preview");

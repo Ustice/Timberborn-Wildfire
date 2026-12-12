@@ -15,9 +15,9 @@ internal sealed class GroveAshView : IDisposable
     private readonly GroveFallout fallout;
     private readonly string legend;
     private readonly StreamWriter samples;
-    private readonly float[] fractions=new float[GroveFuel.Count];
+    private readonly float[] fractions;
     private readonly Vector4[] columns;
-    private readonly Color[] colors=new Color[GroveFuel.Count];
+    private readonly Color[] colors;
     private double settled,tagged;
     private int sampleStep;
     private readonly bool testTag;
@@ -26,10 +26,10 @@ internal sealed class GroveAshView : IDisposable
     {
         if (step==0 || sampleStep!=step)
             throw new InvalidOperationException("Expected a final ash sample");
-        var ground=new GroveGround(testTag);
-        for (int i=0;i<GroveFuel.Count;i++)
+        var ground=new GroveGround(testTag,site.Extent.Count);
+        for (int i=0;i<fractions.Length;i++)
         {
-            var (mass,part)=GroveFallout.Deposit(columns,i);
+            var (mass,part)=GroveFallout.Deposit(columns,i,site.Extent);
             if (!site.GroundAt(i)) continue;
             if (part>mass+1e-5) throw new InvalidDataException("Excess tagged ash");
             ground.Add(i,new AshDeposit(mass,Math.Min(mass,part)));
@@ -41,6 +41,8 @@ internal sealed class GroveAshView : IDisposable
         GroveVolume grove,ComputeShader shader)
     {
         this.site=site;
+        fractions=new float[site.Extent.Count];
+        colors=new Color[site.Extent.Count];
         int count=0;
         for (int i=0;i<fractions.Length;i++)
         {
@@ -92,14 +94,14 @@ internal sealed class GroveAshView : IDisposable
         double lost=0,lostTag=0;
         for (int i=0;i<colors.Length;i++)
         {
-            var (mass,part)=GroveFallout.Deposit(columns,i);
+            var (mass,part)=GroveFallout.Deposit(columns,i,site.Extent);
             if (!site.GroundAt(i))
             {
                 lost+=mass;
                 lostTag+=part;
                 mass=part=0;
             }
-            int x=i%GroveFuel.Width, y=i/GroveFuel.Width;
+            int x=i%site.Extent.Columns, y=i/site.Extent.Columns;
             samples.WriteLine(FormattableString.Invariant($"{tick},{x},{y},{mass:R},{part:R}"));
             settled+=mass;
             tagged+=part;

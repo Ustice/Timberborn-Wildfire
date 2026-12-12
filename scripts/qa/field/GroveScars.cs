@@ -17,7 +17,7 @@ internal static class GroveScars
         using var stream=new MemoryStream();
         using var writer=new BinaryWriter(stream);
         double spent=0;
-        for (int i=0;i<GroveFuel.Count;i++)
+        for (int i=0;i<owners.Length;i++)
         {
             var tree=fuel[i];
             if (tree==null) continue;
@@ -33,9 +33,9 @@ internal static class GroveScars
         return Convert.ToBase64String(stream.ToArray());
     }
 
-    internal static Dictionary<Guid,PineScar> Read(string encoded)
+    internal static Dictionary<Guid,PineScar> Read(string encoded,int tiles)
     {
-        if (encoded.Length>4*((GroveFuel.Count*Size+2)/3))
+        if (encoded.Length>4*((tiles*Size+2)/3))
             throw new InvalidDataException("Too many scar records");
         using var stream=new MemoryStream(Convert.FromBase64String(encoded),false);
         if (stream.Length%Size!=0) throw new InvalidDataException("Truncated scar record");

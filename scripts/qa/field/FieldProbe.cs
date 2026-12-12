@@ -134,7 +134,7 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
         }
         return new Mesh {
             indexFormat=UnityEngine.Rendering.IndexFormat.UInt32,
-            vertices=points, uv=uv, triangles=indices, bounds=new Bounds(center,Vector3.one*32)
+            vertices=points, uv=uv, triangles=indices, bounds=new Bounds(center,Vector3.one*Math.Max(32,(site?.Extent.Columns ?? 0)+16))
         };
     }
 

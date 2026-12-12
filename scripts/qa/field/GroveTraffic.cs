@@ -20,7 +20,7 @@ namespace Wildfire.Research;
 internal sealed class GroveTraffic : IDisposable
 {
     private readonly Dictionary<Character,int> indices=new();
-    private readonly Inventory[] piles=new Inventory[GroveFuel.Count];
+    private readonly Inventory[] piles;
     private readonly List<Inventory> stores=new();
     private readonly StreamWriter file;
     private readonly Vector3Int origin;
@@ -29,6 +29,7 @@ internal sealed class GroveTraffic : IDisposable
     internal GroveTraffic(string path, CharacterPopulation population, EntityRegistry entities, GroveSite site)
     {
         this.population=population;
+        piles=new Inventory[site.Extent.Count];
         var corner=site.Position(0);
         origin=new Vector3Int(corner.x,corner.y,site.Datum);
         for (int i=0;i<piles.Length;i++)

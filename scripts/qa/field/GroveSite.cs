@@ -18,28 +18,32 @@ internal sealed class GroveSite
 {
     private readonly EntityRegistry entities;
     private readonly Vector3Int origin;
-    private readonly Guid[] owners = new Guid[GroveFuel.Count];
+    private readonly Guid[] owners;
     private readonly HashSet<int> hostDeaths=new();
-    private readonly bool[] settled = new bool[GroveFuel.Count];
+    private readonly bool[] settled;
     private readonly SalvageDelay delay;
     private readonly List<int> pending=new();
     private int deaths, alreadyDead;
 
     public bool LivingPatch { get; }
-    public Vector3 Center => new(origin.x+8,origin.z+2,origin.y+4);
+    public GroveExtent Extent { get; }
+    public Vector3 Center => new(origin.x+Extent.Columns/2,origin.z+2,origin.y+Extent.Rows/2);
 
-    public GroveSite(EntityRegistry entities, bool livingPatch, SalvageDelay delay=null)
+    public GroveSite(EntityRegistry entities, bool livingPatch, SalvageDelay delay=null, bool forest=false)
     {
         this.entities=entities;
         this.delay=delay;
         LivingPatch=livingPatch;
-        origin=livingPatch ? new Vector3Int(34,2,3) : new Vector3Int(16,0,4);
+        Extent=forest ? GroveTrial.ForestExtent : GroveExtent.Standard;
+        owners=new Guid[Extent.Count];
+        settled=new bool[Extent.Count];
+        origin=forest ? new Vector3Int(26,0,3) : livingPatch ? new Vector3Int(34,2,3) : new Vector3Int(16,0,4);
     }
 
     public int Datum => origin.z;
 
     public Vector3Int Position(int index) => new(
-        origin.x+index%GroveFuel.Width,origin.y+index/GroveFuel.Width,
+        origin.x+index%Extent.Columns,origin.y+index/Extent.Columns,
         terrainHeights==null ? Datum : terrainHeights[index]);
 
     public ReadOnlySpan<Guid> Owners => owners;
@@ -54,7 +58,7 @@ internal sealed class GroveSite
     {
         ridgePines=includeRidge;
         if (!LivingPatch) throw new InvalidOperationException("Expected the original living stand");
-        var heights=new int[GroveFuel.Count];
+        var heights=new int[Extent.Count];
         for (int i=0;i<heights.Length;i++)
         {
             var column=Position(i);
@@ -90,7 +94,7 @@ internal sealed class GroveSite
 
     public int RestoreScars(GroveFuel fuel, string payload)
     {
-        var scars=GroveScars.Read(payload);
+        var scars=GroveScars.Read(payload,Extent.Count);
         int total=scars.Count;
         int trees=Populate(fuel,true,false,scars,out int harvestedScars);
         total-=harvestedScars;
@@ -104,7 +108,7 @@ internal sealed class GroveSite
         if (scars.Count>0) Debug.Log($"GROVE retired {scars.Count} absent exhausted owners");
         total-=scars.Count;
         double spent=0;
-        for (int i=0;i<GroveFuel.Count;i++) spent+=fuel[i]?.Spent ?? 0;
+        for (int i=0;i<owners.Length;i++) spent+=fuel[i]?.Spent ?? 0;
         Debug.Log(FormattableString.Invariant($"GROVE scars restored {total} spent={spent:F6} trees={trees}"));
         return trees;
     }
@@ -121,9 +125,9 @@ internal sealed class GroveSite
         {
             if (!entity.TryGetComponent(out BlockObject block) || !block.Positioned || block.IsPreview) continue;
             var c=block.Coordinates-origin;
-            if ((!ridgePines && c.z!=0) || c.x<1 || c.x>14 || c.y<1 || c.y>6) continue;
+            if ((!ridgePines && c.z!=0) || c.x<1 || c.x>=Extent.Columns-1 || c.y<1 || c.y>=Extent.Rows-1) continue;
             if (entity.GetComponent<TemplateSpec>().TemplateName!="Pine") continue;
-            int i=c.x+c.y*GroveFuel.Width;
+            int i=c.x+c.y*Extent.Columns;
             if (owners[i]!=Guid.Empty || entity.EntityId==Guid.Empty)
                 throw new InvalidDataException("Missing or duplicate pine identity");
             if (block.Coordinates!=Position(i))
@@ -173,8 +177,8 @@ internal sealed class GroveSite
             else fuel.Plant(c.x,c.y);
             count++;
         }
-        int expected=ridgePines ? 66 : LivingPatch ? 59 : 47;
-        if ((scars==null ? count!=expected : count+stumps<expected) || fuel[67]==null)
+        int expected=Extent==GroveTrial.ForestExtent ? 140 : ridgePines ? 66 : LivingPatch ? 59 : 47;
+        if ((scars==null ? count!=expected : count+stumps<expected) || fuel[Extent==GroveTrial.ForestExtent ? GroveTrial.ForestIndex(67) : 67]==null)
             throw new InvalidDataException($"Expected {expected} pines with ignition tile. Found {count}.");
         for (int i=0; i<owners.Length; i++)
             if (fuel[i]!=null && owners[i]==Guid.Empty) throw new InvalidDataException("Orphaned fuel");

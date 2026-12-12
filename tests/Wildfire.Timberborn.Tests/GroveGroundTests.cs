@@ -5,6 +5,17 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class GroveGroundTests
 {
+    [Fact]
+    public void TheFarCornerSurvivesAndRequiresTheMatchingFootprint()
+    {
+        int count=GroveTrial.ForestExtent.Count;
+        var ground=new GroveGround(true,count);
+        ground.Add(count-1,new AshDeposit(3,.25));
+        string encoded=ground.Encode();
+        Assert.Throws<InvalidDataException>(()=>GroveGround.Read(encoded));
+        Assert.Equal(ground.Total(),GroveGround.Read(encoded,count)[count-1]);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

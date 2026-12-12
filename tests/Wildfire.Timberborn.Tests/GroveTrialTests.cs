@@ -345,6 +345,30 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void WiderStandKeepsTheSameWorldSparkAndCuts()
+    {
+        Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced","terrain","ridge-pines",
+             "trace-traffic","export-aftermath","export-scars","forest-film");
+        void Set(string name,string value) => File.WriteAllText(Path.Combine(folder.FullName,name),value);
+        Set("weather-start","240");
+        Set("ash-source","spark");
+        Set("spark-tile","22");
+        Set("clearing","corner");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("forest");
+        var plan=Read();
+        Assert.Equal(3*32+14,plan.Ignition);
+        Assert.Equal(new[]{3*32+15,4*32+14},plan.ClearTiles);
+        Assert.True(plan.Film);
+        Assert.Equal(200,Enumerable.Range(0,3201).Count(plan.CaptureFrame));
+        Assert.False(plan.CaptureFrame(0));
+        Assert.True(plan.CaptureFrame(3200));
+        File.Delete(Path.Combine(folder.FullName,"clearing"));
+        Mark("plan-break");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void ClearingPlannerWaitsForOneChoice()
     {
         Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced","terrain","ridge-pines",

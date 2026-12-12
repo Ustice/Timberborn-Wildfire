@@ -14,6 +14,7 @@ namespace Wildfire.Playground
         public static void Run()
         {
             foreach (var scale in new[]{2,3,4}) Exchange(scale);
+            JoinedDisplay();
             var dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
             Directory.CreateDirectory(dir);
             using var table=File.CreateText(Path.Combine(dir,"display.csv"));
@@ -63,6 +64,40 @@ namespace Wildfire.Playground
                 }
                 Debug.Log($"GROVE verified display {quality}");
             }
+        }
+
+        private static void JoinedDisplay()
+        {
+            var size=new GroveExtent(32,16);
+            const int datum=3;
+            var heights=new int[size.Count];
+            Array.Fill(heights,datum);
+            using var grove=GroveVolume.WithTerrain(Load("Atmosphere"),Load("Grove"),size,heights,datum);
+            using var wrong=new GroveDisplay(Load("GroveDisplay"),2);
+            try { wrong.Refresh(grove); throw new Exception("Stretched a small display"); }
+            catch (ArgumentException) {}
+            // Give each tile and height its own address. All three scales must
+            // reproduce the exact same value, even at the far corner.
+            var data=new Vector2[grove.Gas.count];
+            Vector2 Value(int i,int n,int floor)
+            {
+                int x=(i/n)%size.Columns;
+                int y=(i/n/size.Columns/n)%(12+floor)-floor;
+                int z=i/(size.Columns*n*(12+floor)*n*n);
+                return new Vector2(x+z*size.Columns,y);
+            }
+            for (int i=0;i<data.Length;i++) data[i]=Value(i,4,datum);
+            grove.Gas.SetData(data);
+            foreach (int n in new[]{2,3,4})
+            {
+                using var display=new GroveDisplay(Load("GroveDisplay"),n,size);
+                display.Refresh(grove);
+                var pixels=new Vector2[display.Field.count];
+                display.Field.GetData(pixels);
+                for (int i=0;i<pixels.Length;i++)
+                    if (!pixels[i].Equals(Value(i,n,0))) throw new InvalidDataException($"Wrong display address {i} at {n}");
+            }
+            Debug.Log("GROVE verified joined display");
         }
 
         private static (double smoke,double heat) Sum(ComputeBuffer buffer,int scale)

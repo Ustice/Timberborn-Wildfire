@@ -14,15 +14,17 @@ def check(folder, reload=None):
         state = json.loads(archive.read('world.json'))['Singletons']['WildfireGroveResearch']
     assert state.keys() == {'LivingScarsV1', 'GroundAshV1'}
     data = base64.b64decode(state['GroundAshV1'], validate=True)
-    assert len(data) == 2049
+    width,height=(32,16) if (folder/"forest").exists() else (16,8)
+    count=width*height
+    assert len(data)==1+16*count
     tag = (folder/'ash-source').read_text().strip() == 'spark'
     assert data[0] == int(tag)
     deposits = list(struct.iter_unpack('<dd', data[1:]))
     with (folder/'deposits.csv').open() as f:
-        rows = list(csv.DictReader(f))[-128:]
-    assert len(rows) == len(deposits) == 128
+        rows = list(csv.DictReader(f))[-count:]
+    assert len(rows) == len(deposits) == count
     for i, ((mass, traced), r) in enumerate(zip(deposits, rows)):
-        assert (int(r['x']), int(r['y'])) == (i%16, i//16)
+        assert (int(r['x']), int(r['y'])) == (i%width, i//width)
         assert 0 <= traced <= mass
         assert float(r['ash']) == mass and float(r['tagged']) == traced, (i, r, mass, traced)
     # Match the native left-to-right double additions exactly. Python's
@@ -31,7 +33,7 @@ def check(folder, reload=None):
     for m, t in deposits:
         mass += m
         traced += t
-    print('128 ground tiles matched', mass, traced, 'test', tag)
+    print(count,'ground tiles matched', mass, traced, 'test', tag)
     if reload:
         log = (reload/'game.log').read_text()
         assert 'STAND done' in log and 'Exception:' not in log and 'GROVE scars restored' in log
