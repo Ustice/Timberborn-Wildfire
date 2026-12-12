@@ -2,51 +2,50 @@ using Timberborn.AreaSelectionSystem;
 using Timberborn.AreaSelectionSystemUI;
 using Timberborn.BlockSystem;
 using Timberborn.InputSystem;
-using Timberborn.QuickNotificationSystem;
+using Timberborn.Localization;
 using Timberborn.SingletonSystem;
 using Timberborn.ToolSystem;
 using Timberborn.ToolSystemUI;
 using System.Reflection;
 using UnityEngine;
-using Wildfire.Core;
+
 
 namespace Wildfire.Timberborn.Tools;
 
 public sealed class TimberbornBurnSelectedEntityTool : ITool, IToolDescriptor, IInputProcessor, ILoadableSingleton
 {
-    private const byte IgnitionHeat = TimberbornSustainedIgnitionScheduler.IgnitionHeat;
     private const string CursorKey = "DemolishResourcesCursor";
     private const string LargeCursorResourceName = "Wildfire.Timberborn.Assets.WildfireIgniteToolCursorLarge.png";
     private const string SmallCursorResourceName = "Wildfire.Timberborn.Assets.WildfireIgniteToolCursorSmall.png";
 
-    private readonly TimberbornFireRuntime _fireRuntime;
+    private readonly PlannedBurnService _burns;
     private readonly InputService _inputService;
     private readonly CursorService _cursorService;
     private readonly AreaBlockObjectPickerFactory _areaBlockObjectPickerFactory;
     private readonly BlockObjectSelectionDrawerFactory _blockObjectSelectionDrawerFactory;
-    private readonly QuickNotificationService _quickNotificationService;
+    private readonly ILoc _loc;
     private static Texture2D? _largeCursorTexture;
     private static Texture2D? _smallCursorTexture;
     private AreaBlockObjectPicker? _areaBlockObjectPicker;
     private BlockObjectSelectionDrawer? _blockObjectSelectionDrawer;
 
     public TimberbornBurnSelectedEntityTool(
-        TimberbornFireRuntime fireRuntime,
+        PlannedBurnService burns,
         InputService inputService,
         CursorService cursorService,
         AreaBlockObjectPickerFactory areaBlockObjectPickerFactory,
         BlockObjectSelectionDrawerFactory blockObjectSelectionDrawerFactory,
-        QuickNotificationService quickNotificationService)
+        ILoc loc)
     {
-        _fireRuntime = fireRuntime ?? throw new ArgumentNullException(nameof(fireRuntime));
+        _burns = burns ?? throw new ArgumentNullException(nameof(burns));
         _inputService = inputService ?? throw new ArgumentNullException(nameof(inputService));
         _cursorService = cursorService ?? throw new ArgumentNullException(nameof(cursorService));
         _areaBlockObjectPickerFactory = areaBlockObjectPickerFactory ??
             throw new ArgumentNullException(nameof(areaBlockObjectPickerFactory));
         _blockObjectSelectionDrawerFactory = blockObjectSelectionDrawerFactory ??
             throw new ArgumentNullException(nameof(blockObjectSelectionDrawerFactory));
-        _quickNotificationService = quickNotificationService ??
-            throw new ArgumentNullException(nameof(quickNotificationService));
+        _loc = loc ??
+            throw new ArgumentNullException(nameof(loc));
     }
 
     public void Load()
@@ -82,10 +81,12 @@ public sealed class TimberbornBurnSelectedEntityTool : ITool, IToolDescriptor, I
             static _ => true);
     }
 
+    internal string Title => _loc.T("Wildfire.Burn.Title");
+
     public ToolDescription DescribeTool()
     {
-        return new ToolDescription.Builder("Ignite entity")
-            .AddSection("Click or drag over block-backed entities to queue Wildfire ignition heat.")
+        return new ToolDescription.Builder(Title)
+            .AddSection(_loc.T("Wildfire.Burn.Help"))
             .Build();
     }
 
@@ -108,45 +109,7 @@ public sealed class TimberbornBurnSelectedEntityTool : ITool, IToolDescriptor, I
     {
         try
         {
-            _blockObjectSelectionDrawer?.StopDrawing();
-            TimberbornBurnSelectedEntityResult[] results = BurnBlockObjects(blockObjects, out int sustainedHeatDispatchTicks)
-                .ToArray();
-            if (results.Length == 0)
-            {
-                throw new InvalidOperationException("No block-backed entity with fire-grid cells was selected.");
-            }
-
-            int cellCount = results.Sum(static result => result.CellCount);
-            _quickNotificationService.SendNotification(
-                results.Length == 1
-                    ? $"Wildfire: burning {results[0].TargetName}."
-                    : $"Wildfire: burning {results.Length} entities.");
-            Debug.Log(
-                "wildfire_timberborn_burn_selected_entity_tool_queued " +
-                $"target_count={results.Length} " +
-                $"cell_count={cellCount} " +
-                $"first_target={TimberbornQaCommandBridge.FormatToken(results[0].TargetName)} " +
-                $"first_cell_index={results[0].FirstCellIndex} " +
-                $"x={results[0].X} " +
-                $"y={results[0].Y} " +
-                $"z={results[0].Z} " +
-                $"set_heat={IgnitionHeat} " +
-                $"sustained_heat_dispatch_ticks={sustainedHeatDispatchTicks}");
-        }
-        catch (InvalidOperationException exception)
-        {
-            _quickNotificationService.SendWarningNotification($"Wildfire: {exception.Message}");
-            Debug.LogWarning(
-                "wildfire_timberborn_burn_selected_entity_tool_failed " +
-                $"reason={TimberbornQaCommandBridge.FormatToken(exception.Message)}");
-        }
-        catch (Exception exception)
-        {
-            _quickNotificationService.SendWarningNotification("Wildfire: could not burn selected entity.");
-            Debug.LogWarning(
-                "wildfire_timberborn_burn_selected_entity_tool_failed " +
-                $"reason={TimberbornQaCommandBridge.FormatToken(exception.GetType().Name)} " +
-                $"message={TimberbornQaCommandBridge.FormatToken(exception.Message)}");
+            _burns.Review(blockObjects);
         }
         finally
         {
@@ -160,74 +123,6 @@ public sealed class TimberbornBurnSelectedEntityTool : ITool, IToolDescriptor, I
         GetBlockObjectSelectionDrawer().StopDrawing();
     }
 
-    private IEnumerable<TimberbornBurnSelectedEntityResult> BurnBlockObjects(
-        IEnumerable<BlockObject> blockObjects,
-        out int sustainedHeatDispatchTicks)
-    {
-        FireGrid grid = GetFireGrid();
-        BlockObject[] distinctBlockObjects = blockObjects
-            .Where(static blockObject => blockObject is not null)
-            .Distinct()
-            .ToArray();
-
-        if (distinctBlockObjects.Length == 0)
-        {
-            throw new InvalidOperationException("No Timberborn entity was selected.");
-        }
-
-        TimberbornBurnSelectedEntityTarget[] burnTargets = distinctBlockObjects
-            .Select(blockObject => CreateBurnTarget(grid, blockObject))
-            .Where(static target => target is not null)
-            .Cast<TimberbornBurnSelectedEntityTarget>()
-            .ToArray();
-        FireSimChange[] ignitionChanges = burnTargets
-            .SelectMany(static target => target.CellIndices)
-            .Distinct()
-            .OrderBy(static cellIndex => cellIndex)
-            .Select(static cellIndex => new FireSimChange(CellIndex: cellIndex, SetHeat: IgnitionHeat))
-            .ToArray();
-        sustainedHeatDispatchTicks = _fireRuntime.RegisterSustainedIgnitionChanges(
-            ignitionChanges,
-            "ignite_tool");
-        return burnTargets.Select(static target => target.Result);
-    }
-
-    private TimberbornBurnSelectedEntityTarget? CreateBurnTarget(FireGrid grid, BlockObject blockObject)
-    {
-        int[] cellIndices = SelectOccupiedCellIndices(grid, blockObject.PositionedBlocks.GetOccupiedCoordinates());
-        if (cellIndices.Length == 0)
-        {
-            return null;
-        }
-
-        (int x, int y, int z) = grid.FromIndex(cellIndices[0]);
-        return new TimberbornBurnSelectedEntityTarget(
-            cellIndices,
-            new TimberbornBurnSelectedEntityResult(
-                blockObject.Name,
-                cellIndices.Length,
-                cellIndices[0],
-                x,
-                y,
-                z));
-    }
-
-    private FireGrid GetFireGrid()
-    {
-        TimberbornQaCommandState state = _fireRuntime.GetState();
-        if (!state.WildfireEnabled)
-        {
-            throw new InvalidOperationException("Wildfire is disabled.");
-        }
-
-        if (!state.IsSimulatorIntegrated || state.Width is null || state.Height is null || state.Depth is null)
-        {
-            throw new InvalidOperationException("Wildfire runtime is not initialized yet.");
-        }
-
-        return new FireGrid(state.Width.Value, state.Height.Value, state.Depth.Value);
-    }
-
     private AreaBlockObjectPicker GetAreaBlockObjectPicker()
     {
         return _areaBlockObjectPicker ??
@@ -238,21 +133,6 @@ public sealed class TimberbornBurnSelectedEntityTool : ITool, IToolDescriptor, I
     {
         return _blockObjectSelectionDrawer ??
             throw new InvalidOperationException("Wildfire ignite tool selection drawer is not initialized.");
-    }
-
-    private static int[] SelectOccupiedCellIndices(FireGrid grid, IEnumerable<Vector3Int> occupiedCoordinates)
-    {
-        if (occupiedCoordinates is null)
-        {
-            throw new ArgumentNullException(nameof(occupiedCoordinates));
-        }
-
-        return occupiedCoordinates
-            .Where(coordinates => TimberbornEntityComponentCells.IsInsideGrid(coordinates, grid))
-            .Select(coordinates => grid.ToIndex(coordinates.x, coordinates.y, coordinates.z))
-            .Distinct()
-            .OrderBy(static cellIndex => cellIndex)
-            .ToArray();
     }
 
     private static Texture2D GetCursorTexture()
@@ -288,15 +168,3 @@ public sealed class TimberbornBurnSelectedEntityTool : ITool, IToolDescriptor, I
         return texture;
     }
 }
-
-public sealed record TimberbornBurnSelectedEntityResult(
-    string TargetName,
-    int CellCount,
-    int FirstCellIndex,
-    int X,
-    int Y,
-    int Z);
-
-internal sealed record TimberbornBurnSelectedEntityTarget(
-    int[] CellIndices,
-    TimberbornBurnSelectedEntityResult Result);

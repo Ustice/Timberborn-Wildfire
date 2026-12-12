@@ -82,19 +82,19 @@ public sealed class TimberbornDemolitionBurnToolButton : IBottomBarElementsProvi
         return _toolButtonService.GetToolGroupButton(anchorButton);
     }
 
-    private static void SetUniqueButtonIdentity(ToolButton button)
+    private void SetUniqueButtonIdentity(ToolButton button)
     {
         const string keyPrefix = "ToolButton-WildfireBurnSelectedEntityTool";
         button.Root.name = "WildfireBurnSelectedEntityToolButtonRoot";
         button.Root.viewDataKey = $"{keyPrefix}.Root";
-        button.Root.tooltip = "Burn selected entity";
+        button.Root.tooltip = _burnSelectedEntityTool.Title;
 
         Button? rootButton = button.Root as Button ?? button.Root.Q<Button>();
         if (rootButton is not null)
         {
             rootButton.name = "WildfireBurnSelectedEntityToolButton";
             rootButton.viewDataKey = $"{keyPrefix}.Title";
-            rootButton.tooltip = "Burn selected entity";
+            rootButton.tooltip = _burnSelectedEntityTool.Title;
         }
 
         VisualElement? toolImage = button.Root.Q<VisualElement>("ToolImage");

@@ -1,0 +1,132 @@
+using Timberborn.BlockSystem;
+using Timberborn.CoreUI;
+using Timberborn.EntitySystem;
+using Timberborn.Localization;
+using Timberborn.Persistence;
+using Timberborn.QuickNotificationSystem;
+using Timberborn.SingletonSystem;
+using Timberborn.WorldPersistence;
+using Wildfire.Core;
+
+namespace Wildfire.Timberborn.Tools;
+
+public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleton, ISaveableSingleton
+{
+    private static readonly SingletonKey Key = new("WildfirePlannedBurn");
+    private static readonly PropertyKey<string> Pending = new("Sites");
+    private readonly BurnOrders _orders = new();
+    private int[] _submitted = Array.Empty<int>();
+
+    private readonly TimberbornFireRuntime _runtime;
+    private readonly EntityRegistry _entities;
+    private readonly ITimberbornWindProvider _wind;
+    private readonly DialogBoxShower _dialogs;
+    private readonly ILoc _loc;
+    private readonly QuickNotificationService _notices;
+    private readonly ISingletonLoader _loader;
+
+    public PlannedBurnService(TimberbornFireRuntime runtime, EntityRegistry entities,
+        ITimberbornWindProvider wind, DialogBoxShower dialogs, ILoc loc, QuickNotificationService notices,
+        ISingletonLoader loader)
+    {
+        _runtime = runtime;
+        _entities = entities;
+        _wind = wind;
+        _dialogs = dialogs;
+        _loc = loc;
+        _notices = notices;
+        _loader = loader;
+    }
+
+    public void Load()
+    {
+        if (_loader.TryGetSingleton(Key, out var data) && data.Has(Pending) && !_orders.Restore(data.Get(Pending)))
+            _notices.SendWarningNotification(_loc.T("Wildfire.Burn.Invalid"));
+        _runtime.PreparingFireTick += Prepare;
+        _runtime.CompletedFireTick += Complete;
+    }
+
+    public void Save(ISingletonSaver saver)
+    {
+        if (_orders.Count > 0) saver.GetSingleton(Key).Set(Pending, _orders.Encode());
+    }
+
+    public void Unload()
+    {
+        _runtime.PreparingFireTick -= Prepare;
+        _runtime.CompletedFireTick -= Complete;
+    }
+
+    internal void Review(IEnumerable<BlockObject> selection)
+    {
+        var owners = selection.Where(b => b && b.Positioned).Select(b => b.GetComponent<EntityComponent>().EntityId)
+            .Distinct().ToArray();
+        if (Inspect(owners) is not { } plan)
+        {
+            _notices.SendWarningNotification(_loc.T("Wildfire.Burn.Unavailable"));
+            return;
+        }
+
+        string skipped = _loc.T("Wildfire.Burn.Skipped", plan.Wet, plan.Hot, plan.Empty);
+        if (plan.Sites.Length == 0)
+        {
+            _notices.SendWarningNotification(_loc.T("Wildfire.Burn.NoSites") + " " + skipped);
+            return;
+        }
+        var lines = new List<string> { _loc.T("Wildfire.Burn.Sites", plan.Sites.Length) };
+        if (plan.Wet + plan.Hot + plan.Empty > 0) lines.Add(skipped);
+        lines.Add(_loc.T("Wildfire.Burn.Border", plan.BorderTiles, plan.DownwindTiles));
+        if (plan.OverheadTiles > 0) lines.Add(_loc.T("Wildfire.Burn.Above", plan.OverheadTiles));
+        lines.Add(_loc.T("Wildfire.Burn.Wind", (int)Math.Round(plan.Wind.Strength * 100)));
+        lines.Add(_loc.T("Wildfire.Burn.Escape"));
+        _dialogs.Create().SetMessage(string.Join("\n", lines))
+            .SetConfirmButton(() => Confirm(owners, plan), _loc.T("Wildfire.Burn.Light"))
+            .SetDefaultCancelButton(_loc.T("Wildfire.Burn.Cancel")).Show();
+    }
+
+    private void Confirm(Guid[] owners, PlannedBurn reviewed)
+    {
+        if (Inspect(owners) is not { } current || !current.Sites.SequenceEqual(reviewed.Sites) ||
+            current with { Sites = reviewed.Sites } != reviewed)
+        {
+            _notices.SendWarningNotification(_loc.T("Wildfire.Burn.Changed"));
+            return;
+        }
+        _orders.Add(reviewed.Sites);
+        _notices.SendNotification(_loc.T("Wildfire.Burn.Queued", _orders.Count));
+    }
+
+    private PlannedBurn? Inspect(IEnumerable<Guid> owners)
+    {
+        if (!_runtime.FireResponseEnabled || !_runtime.TryObserveFireField(out var field)) return null;
+        var grid = new FireGrid(field.Width, field.Height, field.Depth);
+        return PlannedBurn.Inspect(grid, field.Cells, _wind.CurrentWind, owners.Select(owner => (owner, Cells(owner))));
+
+        IEnumerable<int> Cells(Guid owner)
+        {
+            var entity = _entities.GetEntity(owner);
+            if (!entity || entity.Deleted || !entity.TryGetComponent(out BlockObject block) || !block.Positioned)
+                yield break;
+            foreach (var p in TimberbornEntityComponentCells.OccupiedCoordinates(block))
+                if (TimberbornEntityComponentCells.IsInsideGrid(p, grid)) yield return grid.ToIndex(p.x, p.y, p.z);
+        }
+    }
+
+    private void Prepare(TimberbornFireSystem system)
+    {
+        if (_orders.Count == 0 || Inspect(_orders.Owners) is not { } plan) return;
+        _submitted = _orders.TakeMatching(plan.Sites);
+        foreach (int cell in _submitted)
+            system.RegisterChange(new FireSimChange(cell, Ignite: true), "planned_burn", shouldLog: false);
+        if (_submitted.Length == 0) _notices.SendWarningNotification(_loc.T("Wildfire.Burn.Changed"));
+    }
+
+    private void Complete(GpuFireStepResult step)
+    {
+        if (_submitted.Length == 0) return;
+        int started = step.Deltas.Count(delta => PackedCell.BurningLevel(delta.OldCell) == 0 &&
+            PackedCell.BurningLevel(delta.NewCell) > 0 && Array.BinarySearch(_submitted, delta.CellIndex) >= 0);
+        _submitted = Array.Empty<int>();
+        _notices.SendNotification(_loc.T("Wildfire.Burn.Started", started));
+    }
+}
