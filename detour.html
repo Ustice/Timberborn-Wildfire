@@ -35,7 +35,10 @@ a{white-space:normal}
 <p>The new walk reached the tank in 12.6 game seconds. The original took 13.8. Timberborn chose different paths when given an intermediate destination. A single pair of walks can’t tell us which will usually be faster.</p>
 <p>The second worker put one water back, bringing the tank from 274 to 275, then delivered two logs at the flag. No recorded position fell on a burning tree. Positions were sampled every 0.6 game seconds.</p>
 <h2>How far will a worker look?</h2>
-<p>The worker tried up to 24 nearby tiles as turning points, checking both legs against the fire. This search made 48 native path requests in about 3.9 milliseconds on one Mac. A fire with no clear way around still needs a separate test.</p>
+<p>The worker tried up to 24 nearby tiles as turning points, checking both legs against the fire. This search made 48 native path requests in about 3.9 milliseconds on one Mac. That was the first version of the search, shown above.</p>
+<h2>What happens during a longer search?</h2>
+<p>In a third run, the worker stopped for 1.8 game seconds, still holding the bucket. This let the game check six possible turns per tick. The longest of four batches took 1.55 milliseconds, excluding the final route check. We measured the search itself in one run. Overall frame rate still needs testing.</p>
+<p>The worker took the same detour and reached the tank in 14.4 game seconds. The new version spreads the work across ticks at the cost of a short wait. A fire with no clear way around still needs a separate test.</p>
 <footer><a href="dispatch.html?study=74">See why the worker turned back →</a></footer>
 <script src="detour-data.js"></script>
 <script src="detour.js"></script>
