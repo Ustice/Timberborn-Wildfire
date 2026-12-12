@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where the smoke lands · Wildfire</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0b151b;color:#e3edef;max-width:700px;margin:24px auto;padding:0 4vw;font:16px/1.48 system-ui;font-variant-numeric:tabular-nums}
+header,label,nav,.scale{display:flex;justify-content:space-between;align-items:center;gap:8px}
+small{font:600 12px monospace;letter-spacing:1.5px;color:#efb778}
+h1{font-size:clamp(29px,5vw,44px);letter-spacing:-.04em;line-height:1.12;margin:18px 0 10px}
+h2{font-size:22px;letter-spacing:-.03em;margin:22px 0 6px}
+p{color:#b2c7cf;margin:10px 0}
+a,output{color:#9ce0d8}strong{color:#fff}
+button,select{background:#1d3947;border:0;border-radius:9px;color:#fff;font:inherit;cursor:pointer;padding:10px}
+button[aria-pressed=true]{background:#efb778;color:#0b151b}
+:focus-visible{outline:2px solid #fff}
+nav{margin:12px 0}nav button{flex:1}
+input{width:100%;margin:0;min-height:36px;accent-color:#efb778}
+#grid{display:grid;grid-template-columns:repeat(16,1fr);gap:1px;margin:12px 0}
+#grid button{border-radius:2px;padding:0;aspect-ratio:1;min-width:0;font-size:clamp(10px,3.4vw,16px);line-height:1}
+#grid [aria-current=true]{outline:2px solid white;outline-offset:0;z-index:1}
+.scale{font-size:14px;color:#b2c7cf}
+#gradient{flex:1;height:10px;border-radius:4px}
+#detail{padding:10px 12px;background:#162b36;border-radius:8px;display:block;font-size:15px;margin:10px 0}
+table{width:100%;text-align:right;border-spacing:4px;font-size:15px}
+td{background:#1d4546;padding:6px;border-radius:6px;color:#ace4d3}
+th:first-child{text-align:left}
+@media(max-width:410px){nav{gap:5px}button{padding:10px 4px;font-size:15px}td{padding:4px}}
+</style>
+<header><small>WILDFIRE / GROVE</small><a href="./">Status board</a></header>
+<h1>Where the smoke lands</h1>
+<p>Imagine the first pine was contaminated. We tagged its smoke in a replay and followed it through the wind. The tag stays with the smoke as it settles into ash.</p>
+<label>Water plan <select id="plan"><option value="low">Runners · low walls</option><option value="high">Runners · high walls</option><option value="dry">No release</option></select></label>
+<nav aria-label="Map layer"><button aria-pressed="true">All ash</button><button aria-pressed="false">Tagged ash</button><button aria-pressed="false">Tag share</button></nav>
+<label for="time">Time since start <output for="time"></output></label>
+<input type="range" id="time" min="1" max="16" value="16">
+<div id="grid" role="group" aria-label="Ash by tile. Use arrow keys to move."></div>
+<div class="scale">0 <div id="gradient"></div><span id="max"></span></div>
+<output id="detail"></output>
+<p>✦ First pine　● Original pine　Tap a tile to inspect it. Brighter tiles have more of the selected layer. The mass views share a square root scale. Tag share hides tiles below 0.001 units of ash.</p>
+<h2>Where did it go?</h2>
+<table><thead><tr><th>Smoke</th><th>Emitted</th><th>In air</th><th>Settled</th><th>Left area</th></tr></thead><tbody></tbody></table>
+<p id="spread"></p>
+<p>These are simulation units. One unit of burned fuel emits one unit of smoke. Smoke leaving this 16 × 8 patch is counted at the boundary. We don’t know where it lands beyond the patch.</p>
+<h2>What changes with the water plan?</h2>
+<p>Low walls cut the total ash here by 30% compared with no release. But the first pine had already emitted all 14 units of its smoke by the alarm. About 4.59 units from that pine settled in the grove under every plan.</p>
+<p>Water changes which trees burn and how much smoke they produce. We used the actual wind and water recordings from three Timberborn trials. This Unity experiment leaves ash where it falls. It doesn’t wash ash downstream, fertilize soil or change native contamination.</p>
+<p><a href="spill.html?study=44#walls">Watch the two wall heights in Timberborn →</a></p>
+<script src="ash-data.js"></script>
+<script src="ash.js"></script>
+</html>
