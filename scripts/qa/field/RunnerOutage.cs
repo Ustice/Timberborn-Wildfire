@@ -16,7 +16,8 @@ internal sealed class RunnerOutage(EntityRegistry registry)
     private Inventory small;
     private Inventory source;
     private int tick;
-    internal bool Offline => source && !source.Enabled;
+    private bool removed;
+    internal bool Offline => removed || (source && !source.Enabled);
     internal string Storage => $"Small tank   {small.AmountInStock("Water")} / {small.Capacity}";
 
     internal void Observe(RunnerDuty duty,RunnerTrip worker)
@@ -35,15 +36,24 @@ internal sealed class RunnerOutage(EntityRegistry registry)
             if (!duty.Loaded || reserver.CapacityReservation.Inventory!=source)
                 throw new InvalidDataException("Expected a reserved return");
             small.InventoryStockChanged+=Record;
-            source.InventoryCapacityReservationChanged+=Release;
-            source.Disable();
-            Debug.Log($"OUTAGE disabled {step} eligible={duty.Routes.IsSource(source)} capacity={small.Capacity}");
+            if (duty.Removal!=null)
+            {
+                duty.Removal.Remove(source);
+                removed=true;
+            }
+            else
+            {
+                source.InventoryCapacityReservationChanged+=Release;
+                source.Disable();
+                Debug.Log($"OUTAGE disabled {step} eligible={duty.Routes.IsSource(source)} capacity={small.Capacity}");
+            }
         }
-        if (step==244) source.InventoryCapacityReservationChanged-=Release;
+        duty.Removal?.Observe(step);
+        if (!removed && step==244) source.InventoryCapacityReservationChanged-=Release;
         if (step==280 && small.IsFull && small.HasUnreservedStock("Water"))
             small.TakeConsumed(new GoodAmount("Water",1));
         var held=reserver.CapacityReservation.Inventory;
-        var slot=held==source ? "source" : held==small ? "small" : held ? "other" : "none";
+        var slot=ReferenceEquals(held,source) ? "source" : ReferenceEquals(held,small) ? "small" : held ? "other" : "none";
         var hands=carrier.IsCarrying ? carrier.CarriedGood.GoodAmount.GoodId : "empty";
         // Once the source reopens, distinguish ordinary restocking from
         // a fire duty refund. Keep watching through the next timber job.
@@ -53,11 +63,11 @@ internal sealed class RunnerOutage(EntityRegistry registry)
             if (step==800) small.InventoryStockChanged-=Restock;
             return;
         }
-        Debug.Log($"OUTAGE state {step} hands={hands} slot={slot} source={source.AmountInStock("Water")} held={source.ReservedCapacity("Water")} small={small.AmountInStock("Water")} free={small.UnreservedCapacity("Water")}");
+        Debug.Log($"OUTAGE state {step} hands={hands} slot={slot} source={(removed ? -1 : source.AmountInStock("Water"))} held={(removed ? -1 : source.ReservedCapacity("Water"))} small={small.AmountInStock("Water")} free={small.UnreservedCapacity("Water")}");
         if (step!=480) return;
         small.InventoryStockChanged-=Record;
         small.InventoryStockChanged+=Restock;
-        source.Enable();
+        if (!removed) source.Enable();
     }
 
     private void Restock(object sender,InventoryStockChangedEventArgs change)

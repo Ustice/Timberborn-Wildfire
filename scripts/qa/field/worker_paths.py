@@ -57,7 +57,7 @@ def check_route(log, path, pickup, unload, challenge):
     by_step = {t: (x, y) for t, x, y, _ in path}
     require(dist(by_step[pickup], local(tap)) < .25, 'Pickup away from chosen tap')
     stand = (int(tile) % 32 + .5, int(tile) // 32 + .5)
-    if challenge != 'outage':
+    if challenge not in ('outage','demolition'):
         require(dist(by_step[unload], local(tap) if challenge else stand) < .25, 'Unloaded away from the chosen site')
     if challenge == 'recall':
         require(len({o[0] for o in options}) >= 2, 'Recall fixture did not test competing taps')
@@ -135,7 +135,7 @@ def identify_worker(log, rows, accepted, pickup, unload, home):
 
 
 def runner(directory, expect_return=True, challenge=None, require_plan=False, pair=False):
-    require(challenge in (None, 'recall', 'front', 'detour', 'interrupt', 'outage'), 'Unknown runner challenge')
+    require(challenge in (None, 'recall', 'front', 'detour', 'interrupt', 'outage', 'demolition'), 'Unknown runner challenge')
     log, rows = samples(directory)
 
     def event(label, pattern=''):
@@ -153,9 +153,9 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False, pa
     require(stock >= free > (20 if challenge == 'recall' else 120) and after == stock-1, 'Missing or unauthorized withdrawal')
     if challenge:
         require('RUNNER poured ' not in log, 'Unexpected pour after recall')
-        reason = {'interrupt':'workplace', 'recall':'drill', 'outage':'drill'}.get(challenge, 'flame')
+        reason = {'interrupt':'workplace', 'recall':'drill', 'outage':'drill', 'demolition':'drill'}.get(challenge, 'flame')
         turn, = event('recall', ' reason='+reason)
-        if challenge in ('recall', 'outage'):
+        if challenge in ('recall', 'outage', 'demolition'):
             require(turn == pickup + 48, 'Wrong drill recall time')
         unload, before, restored = event('refund', r' stock=(\d+) after=(\d+)')
         require(turn < unload and restored == before+1, 'Invalid tank return')
@@ -176,9 +176,9 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False, pa
         require(all(float(r['water']) == 0 for r in trees.values()), 'Wet tree despite recall')
         by_step = {t: (x, y) for t, x, y, _ in path}
         require(dist(by_step[pickup], by_step[turn]) > 5, 'No loaded walk before recall')
-        if challenge == 'outage':
+        if challenge in ('outage','demolition'):
             from check_outage import verify
-            verify(log, by_step, turn, unload, before, restored)
+            verify(log, by_step, turn, unload, before, restored, demolished=challenge == 'demolition')
         else:
             require(dist(by_step[pickup], by_step[unload]) < .25, 'Water did not return to the tap')
         if challenge in ('front', 'detour'):
@@ -240,7 +240,7 @@ if __name__ == '__main__':
         delivered((directory / 'game.log').read_text(), result)
         del result['path']
         print('Verified delivery after storage outage', result)
-    elif len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] in ('--recall', '--front', '--detour', '--interrupt', '--outage', '--dispatch', '--pair', '--busy')):
+    elif len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] in ('--recall', '--front', '--detour', '--interrupt', '--demolition', '--outage', '--dispatch', '--pair', '--busy')):
         mode = sys.argv[2] if len(sys.argv) == 3 else '--dispatch'
         pair = mode[2:] if mode in ('--pair','--busy') else None
         result = runner(Path(sys.argv[1]), challenge=None if mode == '--dispatch' or pair else mode[2:], pair=pair,
@@ -253,4 +253,4 @@ if __name__ == '__main__':
         data = {'fire': runner(Path(sys.argv[1])), 'wood': recovery(Path(sys.argv[2])), 'trees': trees}
         Path(sys.argv[3]).write_text('const workerPaths=' + json.dumps(data, separators=(',', ':')) + '\n')
     else:
-        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | --detour | --interrupt | --outage | --outage-delivery | --backup | --stand-down | --pair | --busy | RECOVERY OUTPUT.js]')
+        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | --detour | --interrupt | --demolition | --outage | --outage-delivery | --backup | --stand-down | --pair | --busy | RECOVERY OUTPUT.js]')

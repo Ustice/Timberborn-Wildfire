@@ -42,6 +42,11 @@ public sealed partial class GroveProbe
         // working hours and personal needs alone and wait until morning.
         waiting=trial.ResumeBucket ? 0 : RunnerDuty.Preparation(trial);
         runner=RunnerDuty.Prepare(entities,site,service,cutting,grove.Fuel,trial);
+        if (trial.Demolition)
+        {
+            if (!IsTrial) throw new InvalidDataException("Expected a disposable drill");
+            runner.Removal=new RunnerTankRemoval(entities,entityService);
+        }
         if (trial.Watch)
         {
             panel=new UnityEngine.GameObject("Wildfire watch").AddComponent<WatchPanel>();

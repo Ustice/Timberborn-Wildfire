@@ -43,7 +43,7 @@ internal sealed class RunnerRoutes(GroveSite site, GroveFuel fuel, DistrictBuild
     }
 
     internal bool IsSource(Inventory stock) =>
-        stock && stock.Enabled && flag.District &&
+        stock && stock.Enabled && !stock.GetComponent<EntityComponent>().Deleted && flag.District &&
         stock.TryGetComponent(out Stockpile store) && store.Inventory == stock &&
         stock.TryGetComponent(out DistrictBuilding building) && building.District == flag.District;
 

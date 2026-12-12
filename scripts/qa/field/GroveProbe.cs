@@ -33,6 +33,9 @@ public sealed class GroveConfiguration : Configurator
 // Fixture only. The second run creates temporary water-only walls and a measured
 // water pulse. Never register in a persistent settlement.
 public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, CameraService camera,
+#if RUNNER_DRILL
+    EntityService entityService,
+#endif
     ITickService clock, EntityRegistry entities, IThreadSafeWaterMap water, IWaterService service,
     ITickableSingletonService phase, ISingletonLoader saves, TreeCuttingArea cutting, EntitySelectionService selection,
     ISoilMoistureService moisture, ISoilContaminationService soil, ITerrainService terrain, WindService wind, Ticker ticker, GameSaver gameSaver, CharacterPopulation population) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable

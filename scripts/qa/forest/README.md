@@ -1,5 +1,7 @@
 # Forest drill
 
+[Tool guide and evidence limits](TOOLS.md)
+
 ## Play Forest Watch
 
 On the development Mac, leave Steam running, quit Timberborn and the Unity editor, then open [Play Forest Watch.command](Play%20Forest%20Watch.command) in Finder. The equivalent terminal command is `bun scripts/qa/forest/play.ts watch`. Keep the terminal open and accept the usual mod prompt. The launcher selects a disposable copy automatically. Use only that trial. Do not manually save or load a settlement during the drill.
@@ -38,6 +40,10 @@ The audit checks the initial walk, release of the disabled tank’s reservation,
 Run `bun scripts/qa/forest/play.ts watch outage-delivery` to leave the alarm active during the same outage. The loaded worker should continue if the path and pour are safe. Drop `watch` for the automatic trial. After both interactive sessions, `python3 -B scripts/qa/field/check_outage.py RECALL_FOLDER DELIVERY_FOLDER` compares the two local trial directories. It checks identical starting settlements, wind and all tree samples before water contact, then reports each trip and outcome.
 
 If a worker also replenished the small tank, `python3 -B scripts/qa/field/check_haul.py DELIVERY_FOLDER` checks a separate haul against the stock event and the carrier at the entrance. It reports whether the lumberjack or another worker did the hauling. This extra job depends on Timberborn’s assignments. The first recorded delivery has only the carrier trace after step 480. The repeat includes the stock event.
+
+## Removing a tank during the return walk
+
+Run `bun scripts/qa/forest/play.ts watch demolition` for the same return drill with a permanent change **inside the disposable copy**. The launcher targets the generated trial save by name. The probe checks that the reserved source is the medium Folktails tank at (25,18,4) before asking Timberborn to delete it at step 240. The smaller tank stays in place. Its vacancy at step 280 is simulated consumption, as in the temporary outage. The native game handles the demolition debris. We read the native recovered stacks on the four former tank tiles and check their sum against the stock at deletion. The water already in the worker’s hands stays separate. The probe never adds the tank contents or the returning water to a stockpile remotely.
 
 ## Pre-fire logging
 

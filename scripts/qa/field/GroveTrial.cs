@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.IO;
+using System.Linq;
 using Wildfire.Core;
 
 namespace Wildfire.Research;
@@ -28,6 +29,7 @@ internal sealed class GroveTrial
     internal bool RootWater { get; }
     internal bool Irrigation { get; }
     internal bool Runner { get; }
+    internal bool Demolition { get; }
     internal bool Outage { get; }
     internal bool OutageDelivery { get; }
     internal bool Recall { get; }
@@ -358,9 +360,11 @@ internal sealed class GroveTrial
         if (Backup && (Has("interrupt") || Has("pair") || Busy))
             throw new InvalidDataException("Expected one backup trial");
         Pair=Has("pair") || Busy || Backup;
+        Demolition=Has("demolition");
         OutageDelivery=Has("outage-delivery");
-        Outage=Has("outage") || OutageDelivery;
-        if (OutageDelivery && Has("outage")) throw new InvalidDataException("Conflicting outage trials");
+        var disruptions=new[] { Demolition, OutageDelivery, Has("outage") };
+        Outage=disruptions.Any(x=>x);
+        if (disruptions.Count(x=>x)>1) throw new InvalidDataException("Conflicting outage trials");
         if (Outage && (Has("recall") || Has("front") || Has("detour") || !Runner ||
             WatchFilm || SaveBucket || ResumeBucket || Pair || Interrupt))
             throw new InvalidDataException("Expected a separate storage outage trial");

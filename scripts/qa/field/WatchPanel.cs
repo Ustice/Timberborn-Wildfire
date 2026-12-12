@@ -58,7 +58,7 @@ public sealed class WatchPanel : MonoBehaviour
     {
         Line(42,duty.Recall ? "Practice returning a bucket" : "Practice losing a tank mid-trip",Amber);
         Line(76,duty.Recall ? "A worker will take water, then turn back." : "A worker will take water to a pine.",Color.white);
-        Line(103,"The first tank will go offline.",Color.white);
+        Line(103,duty.Removal!=null ? "This copy will lose the pickup tank." : "The first tank will go offline.",Color.white);
         Line(130,duty.Recall ? "Watch what happens when another tank" : "Can the worker finish the trip",Mint);
         Line(153,duty.Recall ? "has room for the water." : "with the bucket already in hand?",Mint);
         Line(194,duty.Recall ? "Drill only   /   the fire will keep spreading" : "One bucket   /   protect 120 water",Amber);
@@ -121,6 +121,7 @@ public sealed class WatchPanel : MonoBehaviour
             receipt=duty.Loaded ? "Pickup tank offline" : duty.Paid==0 ? "Bucket returned to the small tank" : "One bucket poured   /   tank offline";
         if (duty.BackupTrial && duty.Detached) receipt=duty.Loaded ? $"{duty.Station} flag   /   one bucket to return" : "Water returned   /   stood down";
         if (duty.BackupTrial && duty.Reassigned) receipt=duty.Donor ? $"Backup from {duty.Station} flag" : "Water returned   /   alarm reopened";
+        if (duty.Removal!=null && duty.StorageStatus!=null && duty.Loaded) receipt="Pickup tank demolished";
         if (flag==2 && duty.Complete)
             receipt=duty.Pair ? $"{duty.Station} worker delivered 2 logs" : "Back to logging   /   2 logs at flag";
         Line(153,receipt,Color.white);

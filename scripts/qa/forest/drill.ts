@@ -1,4 +1,4 @@
-const challenges = ["outage", "outage-delivery", "recall", "front", "detour", "pair", "interrupt", "backup", "busy", "save-bucket", "save-return"] as const;
+const challenges = ["demolition", "outage", "outage-delivery", "recall", "front", "detour", "pair", "interrupt", "backup", "busy", "save-bucket", "save-return"] as const;
 type Challenge = typeof challenges[number];
 
 export function isChallenge(value: string): value is Challenge {
@@ -15,7 +15,7 @@ export type Drill =
   | { mode: "follow"; source: string };
 
 export function interactive(value: string | undefined) {
-  return value === "busy" || value === "backup" || value === "outage" || value === "outage-delivery";
+  return value === "busy" || value === "backup" || value === "demolition" || value === "outage" || value === "outage-delivery";
 }
 
 export function twoFlags(drill: Drill) {
@@ -63,6 +63,7 @@ export function instructions(drill: Drill) {
   switch (drill.mode) {
     case "runner":
       if (!drill.watch) return "Responding with a native worker.";
+      if (drill.challenge === "demolition") return "Remove the pickup tank in this disposable copy. Finish review closes the game.";
       if (drill.challenge === "outage" || drill.challenge === "outage-delivery") return "Start the storage drill. Finish review closes the game.";
       if (drill.challenge === "backup") return "Choose whether to send backup. Finish review closes the game.";
       if (drill.resume) return "Choose Continue trip in Timberborn. Finish review closes the game.";

@@ -114,6 +114,7 @@ internal sealed class RunnerDuty
         }
         return null;
     }
+    internal RunnerTankRemoval Removal;
     private RunnerOutage outage;
     internal bool OutageTrial => outage!=null;
     internal string StorageStatus => outage?.Offline==true ? outage.Storage : null;
