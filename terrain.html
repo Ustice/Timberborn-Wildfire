@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where cliffs move the ash · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:760px}
+svg{display:block;width:100%;overflow:visible;touch-action:manipulation}
+svg:focus-visible{outline:2px solid #ffe59c}
+g[data-cell]{cursor:pointer}
+#layers button{flex:1;font-size:15px;padding:10px 4px;background:#1d3947;color:white}
+#layers [aria-pressed=true]{background:#a6e6d6;color:#0b151b}
+#key{display:flex;align-items:center;gap:10px;font-size:14px}
+#ramp{flex:1;border-radius:4px;height:9px}
+#detail{display:block;font-size:15px;margin-top:8px;min-height:2.9em}
+figcaption{font-size:15px}
+@media(max-width:430px){figure{padding:10px 8px}td{padding:6px}}
+</style>
+<header><small>WILDFIRE / GROVE</small><a href="./">Status board</a></header>
+<h1>Where cliffs move the ash</h1>
+<p>One spark, the same wind and 59 pines. We let smoke flow around the cliffs in Timberborn and compared it with a flat replay. Both fires killed 34 trees.</p>
+<label for="time">Time since start <output for="time"></output></label>
+<input type="range" id="time" min="0" max="800" value="800" step="50">
+<nav><button id="play">Play</button><button data-t="200">Early</button><button data-t="400">Halfway</button><button data-t="800">End</button></nav>
+<figure>
+<nav id="layers" aria-label="Ash map"><button aria-pressed="true">Terrain</button><button aria-pressed="false">Flat</button><button aria-pressed="false">Change</button></nav>
+<svg viewBox="0 0 660 423" tabindex="0" role="group" aria-label="Select a tile by tapping or using the arrow keys"></svg>
+<div id="key"><span></span><div id="ramp"></div><span></span></div>
+<output id="detail"></output>
+<figcaption><span id="summary"></span><button id="rotate">Turn around</button></figcaption>
+</figure>
+<p>Tap a tile to compare ash there. The colors show simulation units. Change shows how much ash the terrain added or removed at each spot. Seven gaps have no ground to catch ash.</p>
+<p>The tree symbols follow the terrain run. A green pine is standing, a flame marks a burning tree and a stump marks a loss. The flat replay shows ash alone.</p>
+<h2>What moved?</h2>
+<table><thead><tr><th>Ash on land</th><th>Flat</th><th>Terrain</th><th>Change</th></tr></thead><tbody></tbody></table>
+<p>By the end, the grove caught less than 1% extra ash on land. The largest local increase was on level ground beside a rise. A further 0.81 units reached the bottom of the simulation under the gaps. We left that out of the land totals.</p>
+<h2>How we checked</h2>
+<p>We read the highest ground in each column from Timberborn. An independent Unity replay matched all 47,200 tree readings and 2,048 ash samples, including the share from the first pine. This dry run keeps the original trees fixed so we can isolate the effect of the terrain. Trees on other levels and around the edge still sit out this test.</p>
+<p><a href="ash.html">Follow the smoke from one tree →</a>　<a href="soil.html">See what badwater does →</a></p>
+<script src="terrain-data.js"></script>
+<script src="fire-clock.js"></script>
+<script src="terrain.js"></script>
+</html>
