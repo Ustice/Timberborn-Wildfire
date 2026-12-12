@@ -333,3 +333,11 @@ The [outlet replay](outlets.html) keeps the 23-tile runner schedule fixed while 
 4. Run `python3 -B docs/research/grove/outlets.py audit NATIVE WATER FIRE REFERENCE OUTPUT.js`. Compare OUTPUT.js with outlets-data.js. The audit checks every water step, 3,460,320 root readings, six earlier corner trials including their tree and ash histories, and the 16-minute outcomes. The map shows moist living trees only. The peak counts all initially live positions, including any subsequently lost to fire.
 
 For a single early bucket, the near left outlet reached 48 roots and the near middle reached 57. The adjacent pine to the east of the spark received moisture only in the latter of these two runs. It briefly caught fire, survived and stopped burning before the next pine ignited. The same middle outlet with a 30-second delay lost more trees than the dry control. These results hold travel time fixed and use binary root uptake. They do not establish a universal planting or firefighting rule.
+
+## Shift the forecast
+
+The [forecast comparison](pond-winds.html) pairs the dry control with five measured water schedules. Run `python3 -B docs/research/grove/pond_winds.py prepare WATER RUN` using the WATER folder from the outlet trial. Start Unity with the same precautions and graphics settings, AIR_OUTPUT set to RUN, log at RUN/run.log and method `Wildfire.Playground.GroveForestStudy.PondWindows`.
+
+Run `python3 -B docs/research/grove/pond_winds.py audit WATER RUN FIRE WINDOWS OUTPUT.js` with FIRE from the previous experiment and WINDOWS from the original GroveForestStudy.Windows runs. Compare OUTPUT.js with pond-winds-data.js. The audit checks all nine eight-minute dry references and the five 16-minute wet runs at offset 240 byte for byte. The other 40 wet runs use the same input water histories, shifted wind and the same original fuel. None of the 54 runs was still burning at minute 16.
+
+The direction, strength and time to the next wind change are distinct inputs for a player forecast. The last two windows start in the same wind, but the fastest wind starts 30 seconds sooner relative to ignition in the last window. These windows overlap substantially and are unsuitable for estimating the probability of a major fire.

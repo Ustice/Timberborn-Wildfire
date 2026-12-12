@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When the wind turns · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{margin:15px auto;max-width:960px}
+header{margin-bottom:10px}
+select{background:#193743;color:white;border:1px solid #51737d;width:100%;padding:9px;font:inherit;border-radius:9px}
+nav{display:grid;grid-template-columns:repeat(5,1fr)}
+button,button:first-child{font-size:14px;min-width:0;padding:10px 0}
+figure{padding:8px}
+figure p{text-align:center;margin:0;font-size:14px}
+figure select{width:45%;font-size:14px;padding:6px}
+figure strong{color:#ffd298}
+figcaption{gap:5px}
+canvas{display:block;width:100%;background:#0a1d25;border-radius:5px;margin:5px 0}
+aside{font-size:14px;color:#b5cbd3;margin:7px 0}
+table{font-size:14px;border-spacing:2px;text-align:center}
+td,th{padding:5px 1px}
+td.bad{color:#ffdbb6;background:#643b2f}
+tr.chosen th{color:#ffd298}
+label{margin-top:6px}
+#result{padding-left:12px;border-left:3px solid #f8bd79}
+@media(max-width:740px){main{grid-template-columns:1fr;gap:6px}body{font-size:15px}canvas{max-height:160px;object-fit:contain}}
+@media(max-width:370px){figure p,figure select,button,button:first-child,figcaption,aside,table{font-size:12px}}
+</style>
+<header><small>WILDFIRE / WIND & WATER</small><a href="./">All trials</a></header>
+<h1>Same spark, different wind</h1>
+<p>Slide two eight-minute forecasts along the same wind recording. The trees and the water schedule start fresh each time.</p>
+<select id="response" aria-label="Water order">
+<option>No water</option>
+<option>One · near left · first flame</option>
+<option>One · near middle · first flame</option>
+<option>Two · near left · first flame</option>
+<option selected>One · near middle · 30 s later</option>
+<option>Two · near left · 30 s later</option>
+</select>
+<label for="time">Trial clock <output></output></label>
+<input type="range" id="time" min="0" max="1600" value="1600">
+<nav><button id="play">Play</button><button data-t="110">66 s</button><button data-t="160">96 s</button><button data-t="800">8 min</button><button data-t="1600">16 min</button></nav>
+<main>
+<figure><figcaption><select aria-label="First wind offset"></select><span></span><strong></strong></figcaption><canvas width="828" height="302" aria-label="First trial"></canvas><p></p></figure>
+<figure><figcaption><select aria-label="Second wind offset"></select><span></span><strong></strong></figcaption><canvas width="828" height="302" aria-label="Second trial"></canvas><p></p></figure>
+</main>
+<aside>Offsets show where each forecast starts in the recording. The arrows show wind direction and speed in tiles per second. Green means moist roots. Red marks new deaths. Gray pines were already dead.</aside>
+<p id="result"></p>
+<h2>New deaths by minute 16</h2>
+<p>Each row uses one forecast. L and M are the left and middle outlets in the row nearest the fire. Numbers before those letters count buckets.</p>
+<table>
+<thead><tr><th>Start</th><th>Dry</th><th colspan="3">At first flame</th><th colspan="2">30 s later</th></tr>
+<tr><th>Offset</th><th>0</th><th>1 L</th><th>1 M</th><th>2 L</th><th>1 M</th><th>2 L</th></tr></thead>
+<tbody></tbody>
+</table>
+<h2>How much warning is enough?</h2>
+<p>The last two forecasts start in the same breeze. At offset 240 the faster eastward wind arrives at 61.2 seconds, while the first pine is still burning. At offset 210 it arrives at 91.2 seconds. Watch the tree beside the white ring as the wind picks up.</p>
+<p>The nine forecasts overlap. They cover one valley, one spark, and one 12-minute recording. They cannot tell us how often a fire would spread across settlements. The second eight minutes hold the final wind steady in each case.</p>
+<p>These are GPU replays with native root and water histories and measured crew schedules. The water schedule is independent of the wind. All nine dry controls reproduced the original eight minutes of tree and ash samples exactly.</p>
+<p><a href="outlets.html">Move the outlet →</a>　<a href="burn.html">Choose when to ignite →</a></p>
+<script src="beyond-data.js"></script>
+<script src="outlets-data.js"></script>
+<script src="pond-winds-data.js"></script>
+<script src="pond-view.js"></script>
+<script src="fire-clock.js"></script>
+<script src="pond-winds.js"></script>
+</html>
