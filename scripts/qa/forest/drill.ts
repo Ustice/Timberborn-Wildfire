@@ -36,12 +36,17 @@ export function markers(drill: Drill, followCrew: boolean) {
   switch (drill.mode) {
     case "runner": {
       if (drill.film && !drill.watch) throw new Error("Recording needs the watch panel");
-      if (drill.resume !== undefined && ((drill.challenge && drill.challenge !== "save-return") || drill.film || !/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.resume)))
-        throw new Error("Expected an isolated bucket continuation");
+      if (drill.resume !== undefined) {
+        const supported = !drill.challenge || drill.challenge === "save-return" ||
+          (drill.challenge === "backup" && drill.watch);
+        if (!supported || drill.film || !/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.resume))
+          throw new Error("Expected an isolated bucket continuation");
+      }
       if (drill.challenge && drill.watch && (!interactive(drill.challenge) || drill.film))
         throw new Error("Expected an interactive scenario");
       const files = ["runner", "root-water", "trace-traffic"];
       if (drill.resume) files.push("resume-bucket");
+      if (drill.challenge === "backup" && drill.watch && !drill.resume) files.push("save-bucket");
       if (drill.challenge === "save-return") {
         if (!drill.resume) files.push("save-bucket");
         files.push("interrupt");
@@ -66,7 +71,7 @@ export function instructions(drill: Drill) {
       if (drill.challenge === "reserve") return "Choose a protected reserve. Finish review closes the game.";
       if (drill.challenge === "demolition") return "Remove the pickup tank in this disposable copy. Finish review closes the game.";
       if (drill.challenge === "outage" || drill.challenge === "outage-delivery") return "Start the storage drill. Finish review closes the game.";
-      if (drill.challenge === "backup") return "Choose whether to send backup. Finish review closes the game.";
+      if (drill.challenge === "backup" && !drill.resume) return "Choose whether to send backup. Finish review closes the game.";
       if (drill.resume) return "Choose Continue trip in Timberborn. Finish review closes the game.";
       return "Choose a water policy in Timberborn. Finish review closes the game.";
     case "recover":

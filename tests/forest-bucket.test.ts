@@ -43,7 +43,7 @@ test("a checkpoint requires its recorded control and restored installation", () 
       expect(() => sealBucket(dir, resume)).toThrow();
     }
     put("game.log", log);
-    expect(() => sealBucket(dir, resume, true)).toThrow();
+    expect(() => sealBucket(dir, resume, "return")).toThrow();
     sealBucket(dir, resume);
     expect(bucketSource(dir, resume)).toBe(join(dir, "bucket.timber"));
     for (const name of files) {
@@ -53,10 +53,21 @@ test("a checkpoint requires its recorded control and restored installation", () 
     }
     put("interrupt");
     expect(() => bucketSource(dir, resume)).toThrow();
-    expect(() => sealBucket(dir, resume, true)).toThrow();
+    expect(() => sealBucket(dir, resume, "return")).toThrow();
     put("game.log", log + "\nRUNNER detached 220 loaded=True");
-    sealBucket(dir, resume, true);
-    expect(bucketSource(dir, resume, true)).toBe(join(dir, "bucket.timber"));
+    sealBucket(dir, resume, "return");
+    expect(bucketSource(dir, resume, "return")).toBe(join(dir, "bucket.timber"));
+    put("backup");
+    expect(() => sealBucket(dir, resume, "backup")).toThrow();
+    rmSync(join(dir, "interrupt"));
+    expect(() => sealBucket(dir, resume, "backup")).toThrow();
+    const control = log + "\nRUNNER detached 220 loaded=True\nWATCH backup allow=False";
+    put("game.log", control);
+    sealBucket(dir, resume, "backup");
+    expect(bucketSource(dir, resume, "backup")).toBe(join(dir, "bucket.timber"));
+    expect(() => bucketSource(dir, resume, "return")).toThrow();
+    put("game.log", control.replace("allow=False", "allow=True"));
+    expect(() => bucketSource(dir, resume, "backup")).toThrow();
     expect(() => bucketSource(dir, resume)).toThrow();
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -85,4 +96,12 @@ test("a return after dismissal restores the interruption without another outboun
   expect(markers({ ...trial, resume }, false)).toEqual(["runner","root-water","trace-traffic","resume-bucket","interrupt"]);
   expect(() => markers({ ...trial, resume, watch: true }, false)).toThrow();
   expect(() => markers({ ...trial, resume: "../" + resume }, false)).toThrow();
+});
+
+test("restarting a two-flag backup never restages the original alarm", () => {
+  const trial = { ...base, watch: true, challenge: "backup", resume } as const;
+  expect(() => markers({ ...trial, watch: false }, false)).toThrow();
+  expect(markers(trial, false)).toEqual(["runner","root-water","trace-traffic","resume-bucket","backup","watch"]);
+  expect(() => markers({ ...trial, resume: "../" + resume }, false)).toThrow();
+  expect(() => markers({ ...trial, film: true }, false)).toThrow();
 });

@@ -21,6 +21,9 @@ public sealed partial class RunnerTrip
     private static readonly PropertyKey<int> PickedUp = new("Pickup");
     private static readonly PropertyKey<int> SavedStep = new("Step");
     private static readonly PropertyKey<bool> Returning = new("Returning");
+    private static readonly PropertyKey<bool> BackupAllowed = new("BackupAllowed");
+    internal Workplace SavedFlag => savedFlag;
+    private bool? savedBackup;
     private bool returning;
     private Workplace savedFlag;
     private Inventory savedTank;
@@ -37,6 +40,7 @@ public sealed partial class RunnerTrip
             throw new InvalidDataException("Missing saved return slot");
         var saved = saver.GetComponent(Key);
         if (order.Detached) saved.Set(Returning,true);
+        if (order.BackupTrial) saved.Set(BackupAllowed,order.AllowBackup);
         saved.Set(SavedStep,order.Step);
         saved.Set(PickedUp,pickup);
         saved.Set(Stand,order.Plan.Tile);
@@ -52,6 +56,7 @@ public sealed partial class RunnerTrip
         if (saved.Get(SavedStep)!=GroveTrial.BucketStep)
             throw new InvalidDataException("Unexpected bucket checkpoint");
         returning=saved.Has(Returning) && saved.Get(Returning);
+        savedBackup=saved.Has(BackupAllowed) ? saved.Get(BackupAllowed) : null;
         pickup = saved.Get(PickedUp);
         savedStand = saved.Get(Stand);
         savedTank = saved.Get(Source,references.Of<Inventory>());
@@ -74,6 +79,13 @@ public sealed partial class RunnerTrip
         var cell=site.Position(savedStand);
         if (cell.z!=offer.Tree.z || Math.Abs(cell.x-offer.Tree.x)+Math.Abs(cell.y-offer.Tree.y)!=1)
             throw new InvalidDataException("Loaded pouring position is not adjacent");
+        if (offer.BackupTrial!=savedBackup.HasValue)
+            throw new InvalidDataException("Checkpoint and district policy do not match");
+        if (savedBackup is bool allowed)
+        {
+            offer.AllowBackup=allowed;
+            Debug.Log($"RUNNER policy backup={allowed}");
+        }
         BindTrip(offer);
         leg=returning ? Leg.Refill : Leg.Deliver;
         order.Detached=returning;

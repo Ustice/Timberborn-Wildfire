@@ -378,11 +378,11 @@ internal sealed class GroveTrial
             throw new InvalidDataException("Expected a separate reserve drill");
         if (Interrupt && (!Runner || (Pair && !Backup) || Recall || Front || WatchFilm || (Watch && !Backup)))
             throw new InvalidDataException("Expected a separate interrupted trip");
-        if (Pair && (WatchFilm || (Watch && !Busy && !Backup) || (Busy && Has("pair")) || !Runner || Recall || Front || SaveBucket || ResumeBucket))
+        if (Pair && (WatchFilm || (Watch && !Busy && !Backup) || (Busy && Has("pair")) || !Runner || Recall || Front || (!Backup && (SaveBucket || ResumeBucket))))
             throw new InvalidDataException("Expected a fresh two-flag trial");
         if ((Detour && Has("front")) || (Recall && Front) || ((Recall || Front) && (!Runner || Watch)))
             throw new InvalidDataException("Expected one automatic runner challenge");
-        if ((SaveBucket || ResumeBucket) && (!Runner || (Watch && !ResumeBucket) || WatchFilm || Recall || Front || SaveBucket==ResumeBucket))
+        if ((SaveBucket || ResumeBucket) && (!Runner || (Watch && !ResumeBucket && !Backup) || WatchFilm || Recall || Front || SaveBucket==ResumeBucket))
             throw new InvalidDataException("Expected an isolated runner snapshot or continuation");
         if ((WatchFilm && !Watch) || (Watch && !Runner))
             throw new InvalidDataException("Watch needs a runner trial");

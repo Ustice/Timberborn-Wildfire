@@ -40,7 +40,8 @@ function sourceSave(drill: Drill) {
   if (checksum(fixture) !== expected) throw new Error("Only the isolated forest fixture is supported");
   if (drill.mode === "runner" && drill.resume !== undefined) {
     markers(drill, false);
-    return { file: bucketSource(join(layout.runs, drill.resume), drill.resume, drill.challenge === "save-return"), start: 240, crew: false };
+    return { file: bucketSource(join(layout.runs, drill.resume), drill.resume,
+      drill.challenge === "backup" ? "backup" : drill.challenge === "save-return" ? "return" : "bucket"), start: 240, crew: false };
   }
   if (drill.mode !== "follow" && drill.mode !== "recover") {
     return { file: fixture, start: freshStart(drill), crew: false };
@@ -152,7 +153,7 @@ async function play(drill: Drill) {
     const reviews = result.split(/\r?\n/).filter(row => row.startsWith("WATCH "));
     if (drill.watch ? reviews.length !== 1 || reviews[0] !== "WATCH resumed 220" : reviews.length !== 0)
       throw new Error("Unexpected resume policy");
-    const audit = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field", drill.challenge === "save-return" ? "check_return.py" : "check_bucket.py"),
+    const audit = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field", drill.challenge === "backup" ? "check_backup_resume.py" : drill.challenge === "save-return" ? "check_return.py" : "check_bucket.py"),
       join(layout.runs, drill.resume), path], { stdout: "inherit", stderr: "inherit" });
     if (!audit.success) throw new Error("Could not verify resumed delivery");
     return;
@@ -170,7 +171,8 @@ async function play(drill: Drill) {
         { stdout: "inherit", stderr: "inherit" });
       if (!audit.success) throw new Error("Could not verify the bucket and return to logging");
       if (drill.challenge === "save-bucket" || drill.challenge === "save-return")
-        sealBucket(path, name, drill.challenge === "save-return");
+        sealBucket(path, name, drill.challenge === "save-return" ? "return" : "bucket");
+      if (drill.challenge === "backup" && drill.watch) sealBucket(path, name, "backup");
     }
   }
   if (followCrew) checkContinuation(result, readFileSync(join(path, "wind.csv"), "utf8"), start, active);
@@ -202,6 +204,8 @@ else if (isChallenge(command) && id === undefined)
 else if (command === "runner" && id === undefined) await play({ mode: "runner", watch: false, film: false });
 else if (command === "watch" && !extra.length && interactive(id))
   await play({ mode: "runner", watch: true, film: false, challenge: id });
+else if (command === "watch" && !extra.length && id === "resume-backup")
+  await play({ mode: "runner", watch: true, film: false, challenge: "backup", resume: latestBucket(layout.runs, "backup") });
 else if (command === "watch" && !extra.length && id === "resume")
   await play({ mode: "runner", watch: true, film: false, resume: latestBucket(layout.runs) });
 else if (command === "watch" && !extra.length && (id === undefined || id === "film"))
@@ -218,4 +222,4 @@ else if (command === "crew" && !extra.length) {
 }
 else if (command === "burn" && id === undefined) await play({ mode: "burn" });
 else if (id === undefined) await play({ mode: "cut", start: windOffset(command) });
-else throw new Error("Expected watch [film|resume|busy|backup|reserve|demolition|outage|outage-delivery], runner, save-return, resume-return QA-Wildfire-…, save-bucket, resume-bucket QA-Wildfire-…, reserve, demolition, outage, outage-delivery, recall, front, detour, pair, busy, interrupt, backup, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");
+else throw new Error("Expected watch [film|resume|resume-backup|busy|backup|reserve|demolition|outage|outage-delivery], runner, save-return, resume-return QA-Wildfire-…, save-bucket, resume-bucket QA-Wildfire-…, reserve, demolition, outage, outage-delivery, recall, front, detour, pair, busy, interrupt, backup, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");

@@ -6,6 +6,7 @@ using Bindito.Core;
 using Timberborn.Beavers;
 using Timberborn.BehaviorSystem;
 using Timberborn.BlockSystem;
+using Timberborn.Buildings;
 using Timberborn.Carrying;
 using Timberborn.Cutting;
 using Timberborn.EntitySystem;
@@ -49,7 +50,10 @@ public sealed class RunnerOffer : WorkplaceBehavior
     private readonly BorrowedDutyWorkplaceOrder priority=new();
     internal RunnerDuty Duty;
     internal Workplace Post => GetComponent<Workplace>();
-    internal Vector3 Access;
+    internal bool Available => Post.Enabled && !GetComponent<PausableBuilding>().Paused;
+    internal Vector3? Entrance => Available
+        ? RunnerRoutes.Accesses(GetComponent<EntityComponent>()).Select(p=>(Vector3?)p).SingleOrDefault()
+        : null;
     internal void Arm(bool armed) => priority.Update(Post,this,armed);
 
     public override Decision Decide(BehaviorAgent agent)
@@ -74,7 +78,7 @@ internal sealed class RunnerDuty
     private readonly HashSet<Workplace> dismissed=new();
 
     internal bool CanClaim(RunnerOffer offer) =>
-        Open && offer.Post.Enabled && !dismissed.Contains(offer.Post);
+        Open && offer.Available && !dismissed.Contains(offer.Post);
     private RunnerTrip worker;
     internal int Step;
     internal RunnerRoutes Routes;
@@ -135,10 +139,6 @@ internal sealed class RunnerDuty
         {
             if (offer.GetComponent<DistrictBuilding>().District!=district.District)
                 throw new InvalidDataException("Expected one district");
-            // A paused flag has no usable entrance. A returning carrier
-            // needs the reserved tank, never a path into the closed flag.
-            if (!trial.ResumeBucket || !trial.Interrupt)
-                offer.Access=RunnerRoutes.Accesses(offer.GetComponent<EntityComponent>()).Single();
             offer.Duty=post;
         }
         if (trial.Interrupt) post.interruption=new RunnerInterruption();
@@ -160,8 +160,11 @@ internal sealed class RunnerDuty
                 .Select(e=>e.GetComponent<RunnerTrip>()).ToArray();
             if (loaded.Length!=1) throw new InvalidDataException($"Expected one saved runner, got {loaded.Length}");
             post.worker=loaded[0];
-            post.Donor=offers.Single().Post;
-            post.Home=offers.Single().Access;
+            var donor=offers.Single(o=>o.Post==post.worker.SavedFlag);
+            post.Donor=donor.Post;
+            // A dismissed worker only needs the return tank. A paused
+            // flag can have an enabled workplace but no valid entrance.
+            if (!trial.Interrupt) post.Home=donor.Entrance ?? throw new InvalidDataException("Missing donor entrance");
             post.worker.Resume(post,site,trial.Interrupt);
             post.interruption?.Bind(post,post.worker);
         }
@@ -223,7 +226,7 @@ internal sealed class RunnerDuty
     // Do not offer a second trip until the first has settled its cargo.
     // A spent bucket stays spent. Only another workplace can take over.
     private bool CanReopen(bool burning) => Allow && AllowBackup && burning && !Loaded && Paid==0 &&
-        posts.Any(p=>p && p.Post!=Donor && p.Post.Enabled && !dismissed.Contains(p.Post));
+        posts.Any(p=>p && p.Post!=Donor && p.Available && !dismissed.Contains(p.Post));
 
     private void Ring()
     {
@@ -231,7 +234,7 @@ internal sealed class RunnerDuty
         foreach (var offer in posts)
         {
             if (!offer || dismissed.Contains(offer.Post)) continue;
-            Debug.Log($"RUNNER offer {Step} home={offer.Access} workers={offer.Post.NumberOfAssignedWorkers}");
+            Debug.Log($"RUNNER offer {Step} home={offer.Entrance} workers={offer.Post.NumberOfAssignedWorkers}");
             offer.Arm(true);
         }
         Open=armed=true;
@@ -240,7 +243,8 @@ internal sealed class RunnerDuty
 
     internal Decision TryRespond(RunnerOffer offer,RunnerTrip trip)
     {
-        Home=offer.Access;
+        if (offer.Entrance is not Vector3 entrance) return Decision.ReleaseNow();
+        Home=entrance;
         Plan=trip.Choose(this);
         if (Plan==null)
         {

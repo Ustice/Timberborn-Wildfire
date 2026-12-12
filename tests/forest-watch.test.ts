@@ -90,7 +90,7 @@ test("a backup alarm respects the settlement policy and uses the same two-flag s
   const trial = { mode: "runner", watch: true, film: false, challenge: "backup" } as const;
   expect(twoFlags(trial)).toBe(true);
   expect(twoFlags({ ...trial, challenge: "interrupt" })).toBe(false);
-  expect(markers(trial, false)).toEqual(["runner", "root-water", "trace-traffic", "backup", "watch"]);
+  expect(markers(trial, false)).toEqual(["runner", "root-water", "trace-traffic", "save-bucket", "backup", "watch"]);
   expect(() => markers({ ...trial, film: true }, false)).toThrow();
   const reopen = "RUNNER reopened 308";
   const yes = "WATCH backup allow=True";

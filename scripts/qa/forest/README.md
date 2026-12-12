@@ -37,6 +37,12 @@ In both policies the carrier walks the unused water back to the tank. The tank h
 
 Run `bun scripts/qa/forest/play.ts interrupt` for the single-flag cancellation or `bun scripts/qa/forest/play.ts backup` for automatic replacement. The local checks reconcile the worker’s hands, employment, reservation, tank stock event and the later timber deposits. The job can go to a newly hired worker. These tests cover a paused flag while carrying water.
 
+### Resume a two-flag response
+
+**Backup Watch** records a checkpoint 33 game seconds into the fire, after the first flag pauses and before the bucket returns. Finish the original trial and let the launcher restore the installation. Then open [Resume Backup.command](Resume%20Backup.command) or run `bun scripts/qa/forest/play.ts watch resume-backup`. It opens a fresh copy of the latest verified two-flag checkpoint, with the original choice already made. Choose **Continue trip** to watch the worker return the water. Both flags can resume ordinary work.
+
+The two-flag checkpoint has its own checksum file. It cannot be used as a single-worker trip. The launcher validates the original trial, then checks the continuation against that run. Repeat the comparison with `python3 -B scripts/qa/field/check_backup_resume.py CONTROL_FOLDER REPLAY_FOLDER`. This experiment covers one interruption at a fixed time. Other trip phases and arbitrary settlement saves remain separate work.
+
 ## Returning water during a storage outage
 
 Open [Storage Watch.command](Storage%20Watch.command) or run `bun scripts/qa/forest/play.ts watch outage` and choose **Start drill**. Use `bun scripts/qa/forest/play.ts outage` for an automatic run. This single-flag trial recalls the bucket after 48 loaded steps. The source inventory goes offline on the return trip. The small tank is full. After six game seconds the fixture consumes one unit there, opening space for a deposit. The 120-unit withdrawal rule still applies. A tank below the reserve can receive water.

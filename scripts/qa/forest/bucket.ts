@@ -3,11 +3,16 @@ import { join } from "node:path";
 import { checksum } from "./session";
 import { checkWind } from "./crew";
 
-function inspect(path: string, name: string, returning: boolean) {
+type Trip = "bucket" | "return" | "backup";
+
+function inspect(path: string, name: string, trip: Trip) {
   const log = readFileSync(join(path, "game.log"), "utf8");
-  if (returning !== existsSync(join(path, "interrupt")) ||
-      returning !== log.includes("RUNNER detached 220 loaded=True"))
+  if ((trip === "return") !== existsSync(join(path, "interrupt")) ||
+      (trip === "backup") !== existsSync(join(path, "backup")) ||
+      (trip !== "bucket") !== log.includes("RUNNER detached 220 loaded=True"))
     throw new Error("Checkpoint does not match the requested trip");
+  if (trip === "backup" && (log.match(/^WATCH backup allow=(True|False)\r?$/gm) ?? []).length !== 1)
+    throw new Error("Missing or ambiguous saved policy");
   checkWind(log, readFileSync(join(path, "wind.csv"), "utf8"), 240);
   if (!existsSync(join(path, "completed-lock/lock.json")) || !existsSync(join(path, "save-bucket")) ||
       /Exception:|Shader error/.test(log) || !log.includes("STAND done") ||
@@ -18,25 +23,26 @@ function inspect(path: string, name: string, returning: boolean) {
     .map(file => checksum(join(path, file))).join("\n");
 }
 
-export function sealBucket(path: string, name: string, returning = false) {
-  writeFileSync(join(path, returning ? "return.sha256" : "bucket.sha256"), inspect(path, name, returning), { flag: "wx" });
+export function sealBucket(path: string, name: string, trip: Trip = "bucket") {
+  writeFileSync(join(path, trip + ".sha256"), inspect(path, name, trip), { flag: "wx" });
 }
 
-export function bucketSource(path: string, name: string, returning = false) {
-  if (readFileSync(join(path, returning ? "return.sha256" : "bucket.sha256"), "utf8") !== inspect(path, name, returning))
+export function bucketSource(path: string, name: string, trip: Trip = "bucket") {
+  if (readFileSync(join(path, trip + ".sha256"), "utf8") !== inspect(path, name, trip))
     throw new Error("Bucket checkpoint or control changed");
   return join(path, "bucket.timber");
 }
 
 // Only look inside the private drill directory. Source validation and
 // checksums still run in bucketSource before any save is staged.
-export function latestBucket(runs: string) {
+export function latestBucket(runs: string, trip: Trip = "bucket") {
   const [recent] = readdirSync(runs, { withFileTypes: true })
     .filter(entry => entry.isDirectory() && /^QA-Wildfire-[a-f0-9]{32}$/.test(entry.name))
-    .map(entry => ({ name: entry.name, seal: join(runs, entry.name, "bucket.sha256") }))
+    .map(entry => ({ name: entry.name, seal: join(runs, entry.name, trip + ".sha256") }))
     .filter(entry => existsSync(entry.seal))
     .map(({ name, seal }) => ({ name, time: statSync(seal).mtimeMs }))
     .sort((a, b) => b.time - a.time);
-  if (!recent) throw new Error("First run bun scripts/qa/forest/play.ts save-bucket");
+  if (!recent) throw new Error("First run bun scripts/qa/forest/play.ts " +
+    (trip === "backup" ? "watch backup" : "save-" + trip));
   return recent.name;
 }

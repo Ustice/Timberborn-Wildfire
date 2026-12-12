@@ -44,10 +44,20 @@ public sealed class WatchPanel : MonoBehaviour
     {
         Line(42,"Saved during a fire",Amber);
         Line(73,$"Fire clock   {duty.Step*.15f:0.0} s     /     paused",Color.white);
-        Line(108,"The lumberjack is carrying one water.",Mint);
-        Line(136,"The tank has already paid for this trip.",Color.white);
-        Line(164,"The worker will try to reach the pine.",Color.white);
-        Line(192,"Watch for the Water marker.",Amber);
+        if (duty.BackupTrial)
+        {
+            Line(108,$"{duty.Station} flag paused   /   returning water",Mint);
+            Line(136,"One bucket still in hand.",Color.white);
+            Line(164,duty.AllowBackup ? "The other flag may respond after return." : "The other flag will stand down.",Color.white);
+            Line(192,$"Reserve   /   {duty.Reserve.Protected} per tank",Amber);
+        }
+        else
+        {
+            Line(108,"The lumberjack is carrying one water.",Mint);
+            Line(136,"The tank has already paid for this trip.",Color.white);
+            Line(164,"The worker will try to reach the pine.",Color.white);
+            Line(192,"Watch for the Water marker.",Amber);
+        }
         GUI.color=Mint;
         if (!GUI.Button(new Rect(14,233,304,40),"Continue trip")) return;
         Started=true;
@@ -185,8 +195,8 @@ public sealed class WatchPanel : MonoBehaviour
         if (Started) Live();
         else if (duty.Demand!=null) ReservePlan();
         else if (duty.OutageTrial) StorageDrill();
-        else if (duty.BackupTrial) BackupPlan();
         else if (duty.Loaded) Resume();
+        else if (duty.BackupTrial) BackupPlan();
         else Plan();
         GUI.EndGroup();
         GUI.color=color;
