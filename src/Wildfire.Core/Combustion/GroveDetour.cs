@@ -24,3 +24,36 @@ public static class GroveDetour
         }
     }
 }
+
+// Split an exceptional search across host ticks. Never commit to a partial
+// result. The caller must still validate both legs against current conditions.
+public sealed class DetourSearch
+{
+    private readonly int[] candidates;
+    private int next;
+    private int? best;
+    private double shortest = double.PositiveInfinity;
+
+    public DetourSearch(GroveExtent patch, int obstruction)
+    {
+        candidates = new List<int>(GroveDetour.Candidates(patch, obstruction)).ToArray();
+    }
+
+    public bool Finished => next == candidates.Length;
+    public int? Waypoint => Finished ? best : null;
+
+    public void Advance(int limit, Func<int, double?> distance)
+    {
+        if (limit <= 0) throw new ArgumentOutOfRangeException(nameof(limit));
+        while (!Finished && limit-- > 0)
+        {
+            int tile = candidates[next++];
+            if (distance(tile) is not double length) continue;
+            if (!double.IsFinite(length) || length < 0)
+                throw new ArgumentOutOfRangeException(nameof(distance));
+            if (length >= shortest) continue;
+            shortest = length;
+            best = tile;
+        }
+    }
+}
