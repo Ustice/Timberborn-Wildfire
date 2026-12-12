@@ -62,6 +62,7 @@ public sealed class RunnerOffer : WorkplaceBehavior
     internal bool Allow=true;
     internal WaterReserve Reserve;
     internal bool Recall;
+    internal int EarliestPickup;
     internal string Activity="Watching the grove";
     internal string Receipt="No water used";
     internal int Paid;
@@ -85,6 +86,9 @@ public sealed class RunnerOffer : WorkplaceBehavior
         if (area.CuttingArea.Any() || post.target.Yielder.Yield.Amount!=2)
             throw new InvalidDataException("Expected one unmarked control pine");
         post.Recall=trial.Recall;
+        // Exercise a changing route with ordinary dry spread. This delays
+        // pickup only. The observed flames decide whether to turn around.
+        post.EarliestPickup=trial.Front ? 560 : 0;
         // The recall comparison opens both tanks to exercise route ranking.
         post.Reserve=new WaterReserve(trial.Recall ? 20 : 120);
         post.Routes=new RunnerRoutes(site,fuel,flag.GetComponent<DistrictBuilding>(),post.Reserve);

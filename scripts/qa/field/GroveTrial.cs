@@ -29,6 +29,7 @@ internal sealed class GroveTrial
     internal bool Irrigation { get; }
     internal bool Runner { get; }
     internal bool Recall { get; }
+    internal bool Front { get; }
     internal bool Watch { get; }
     internal bool WatchFilm { get; }
     internal bool PlanPond { get; }
@@ -336,7 +337,9 @@ internal sealed class GroveTrial
         Runner=Has("runner");
         Watch=Has("watch");
         Recall=Has("recall");
-        if (Recall && (!Runner || Watch)) throw new InvalidDataException("Recall requires an automatic runner");
+        Front=Has("front");
+        if ((Recall && Front) || ((Recall || Front) && (!Runner || Watch)))
+            throw new InvalidDataException("Expected one automatic runner challenge");
         WatchFilm=Has("watch-film");
         if ((WatchFilm && !Watch) || (Watch && !Runner))
             throw new InvalidDataException("Watch needs a runner trial");

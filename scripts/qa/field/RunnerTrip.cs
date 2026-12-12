@@ -19,7 +19,7 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
     private WalkToPositionExecutor walk;
     private GoodCarrier hands;
     private Vector3 destination;
-    private enum Leg { Fetch, Deliver, Refill, Return }
+    private enum Leg { Fetch, WaitAtTap, Deliver, Refill, Return }
     private int pickup;
     private GoodReserver reservations;
     private Walker walker;
@@ -55,7 +55,8 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
             throw new InvalidOperationException("Trip does not own movement");
         if (leg==Leg.Deliver && RecallReason() is string reason)
             return TurnBack(reason);
-        var status=walk.Tick(hours);
+        if (leg==Leg.WaitAtTap && order.Step<order.EarliestPickup) return ExecutorStatus.Running;
+        var status=leg==Leg.WaitAtTap ? ExecutorStatus.Success : walk.Tick(hours);
         if (status==ExecutorStatus.Running) return status;
         var current=GetComponent<Navigator>().CurrentAccessOrPosition();
         if (status==ExecutorStatus.Failure || !navigation.InStoppingProximity(current,destination))
@@ -63,7 +64,13 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
             if (leg==Leg.Deliver) return TurnBack("blocked");
             throw new InvalidDataException($"Runner failed {leg} at {current}");
         }
-        if (leg==Leg.Fetch) return Fetch(current);
+        if (leg==Leg.Fetch && order.Step<order.EarliestPickup)
+        {
+            leg=Leg.WaitAtTap;
+            Debug.Log($"RUNNER waiting {order.Step} until={order.EarliestPickup}");
+            return ExecutorStatus.Running;
+        }
+        if (leg is Leg.Fetch or Leg.WaitAtTap) return Fetch(current);
         if (leg==Leg.Refill) return Refill();
         if (leg==Leg.Deliver) return Pour(current);
         if (!Free || GetComponent<Worker>().Workplace!=order.GetComponent<Workplace>())

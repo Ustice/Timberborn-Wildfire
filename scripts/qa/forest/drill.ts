@@ -1,5 +1,5 @@
 export type Drill =
-  | { mode: "runner"; watch: boolean; film: boolean; recall?: true }
+  | { mode: "runner"; watch: boolean; film: boolean; challenge?: "recall" | "front" }
   | { mode: "salvage" }
   | { mode: "recover"; source: string }
   | { mode: "cut"; start: number }
@@ -21,9 +21,9 @@ export function markers(drill: Drill, followCrew: boolean) {
   switch (drill.mode) {
     case "runner": {
       if (drill.film && !drill.watch) throw new Error("Recording needs the watch panel");
-      if (drill.recall && drill.watch) throw new Error("Recall is an automatic trial");
+      if (drill.challenge && drill.watch) throw new Error("Challenges are automatic trials");
       const files = ["runner", "root-water", "trace-traffic"];
-      if (drill.recall) files.push("recall");
+      if (drill.challenge) files.push(drill.challenge);
       if (drill.watch) files.push("watch");
       if (drill.film) files.push("watch-film");
       return files;
