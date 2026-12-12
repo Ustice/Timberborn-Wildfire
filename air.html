@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · Air laboratory</title>
+<style>
+body{margin:4vh auto;padding:0 4vw;max-width:1100px;background:#0a131a;color:#e3ebec;font:16px/1.55 system-ui}
+header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,footer{justify-content:space-between}
+small{font:600 12px monospace;letter-spacing:2px;color:#efb778}
+h1{font-size:clamp(30px,5vw,53px);letter-spacing:-.05em;line-height:1.07;margin:24px 0 10px}
+p{color:#b0c5cd;max-width:80ch}a{color:#94dacc}
+button{background:#192d38;border:1px solid transparent;color:inherit;font:inherit;border-radius:8px;padding:6px 15px;cursor:pointer}
+button:hover{border-color:#94dacc}button[aria-pressed=true]{background:#ace4d3;color:#122431}
+video{width:100%;aspect-ratio:1152/506;display:block;margin:18px 0;border-radius:14px;background:#0d1721}
+footer{border-top:1px solid #29404b;margin-top:26px;padding:18px 0}strong{color:#efb778}
+@media(max-width:600px){
+ body{margin:22px auto;font-size:15px}
+ button{padding:9px 12px}
+ nav{gap:7px}
+ video{margin:14px -4vw;width:100vw;border-radius:0}
+}
+</style>
+<header><a href="./">← First flame</a><small>WILDFIRE　/　01　 FIRST FLAME</small><a href="https://github.com/Ustice/Timberborn-Wildfire/issues/88">Experiment 88 ↗</a></header>
+<h1>What can a gap in a roof do?</h1>
+<p>Switch between the shelf and the vent at the same instant. The heat source stops at six seconds. Watch where the smoke goes over the next four.</p>
+<nav aria-label="Scene"></nav>
+<video controls muted autoplay loop playsinline></video>
+<section aria-live="polite"><strong></strong><p id="note"></p></section>
+<p><a href="https://github.com/Ustice/Timberborn-Wildfire/tree/7bb0b0e2/docs/research/air">Measurements and method ↗</a>　·　Unity on Apple M2 Pro　·　Synthetic heat source</p>
+<footer><a href="channel.html">Earlier work · Water replay</a><a href="air/airflow.mp4">All six scenes</a><a href="https://github.com/Ustice/Timberborn-Wildfire/issues/89">Burn and extinguish a tree ↗</a></footer>
+<script>
+const scenes = {
+ Shelf:[4.108,.289,"Smoke spreads under the shelf on the right. On the left it piles up at the edge and rises around it."],
+ Vent:[4.985,1.540,"One tile-wide slot leaves 5.3 times as much smoke above roof height as the intact shelf with pressure enabled. Some smoke also travels around the edges."],
+ Still:[3.028,4.318,"Watch the head of the rising plume spread sideways. No imposed wind."],
+ Crosswind:[5.505,4.869,"With identical wind the projected plume stays lower and travels farther downwind."],
+ Channel:[5.514,4.658,"A dry approximation of the water probe. The source sits outside the four walls. Wind is synthetic."],
+ Sealed:[0,0,"Neither solver leaks through the partition. Without pressure, smoke compresses into a thin layer with over 150 times the peak density."]
+}
+const video=document.querySelector('video'), nav=document.querySelector('nav')
+function show(name){
+ const [left,right,note]=scenes[name]
+ const time=video.currentTime, paused=video.currentSrc && video.paused
+ video.autoplay=!paused
+ video.onloadedmetadata=()=>{video.currentTime=time}
+ video.poster='air/'+name+'.jpg'
+ video.src='air/'+name+'.mp4'
+ document.querySelector('strong').textContent='Smoke above height 5.5 at 10 s　·　'+left.toFixed(3)+' vs '+right.toFixed(3)+' of 6 units emitted'
+ document.querySelector('#note').textContent=note
+ for(const b of nav.children)b.setAttribute('aria-pressed',b.textContent===name)
+}
+for(const name of Object.keys(scenes)){
+ const button=document.createElement('button')
+ button.textContent=name
+ button.onclick=()=>show(name)
+ nav.append(button)
+}
+show('Shelf')
+</script>
