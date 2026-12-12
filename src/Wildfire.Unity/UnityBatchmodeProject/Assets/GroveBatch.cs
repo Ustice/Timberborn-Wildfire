@@ -59,7 +59,7 @@ namespace Wildfire.Playground
                         if (!(depth>=0 && double.IsFinite(depth))) throw new ArgumentException("Invalid depth");
                 }
                 for (int i=0;i<patches.Length;i++)
-                    patches[i].Dispatch(inputs[i].Water,inputs[i].Wind,inputs[i].Ignition);
+                    patches[i].Dispatch(inputs[i].Water,inputs[i].Wind,inputs[i].Ignition,default);
                 if (patches[0].Tick%Interval!=0) return;
                 exposure.GetData(packet);
                 for (int i=0;i<patches.Length;i++)

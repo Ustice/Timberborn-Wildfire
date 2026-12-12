@@ -40,6 +40,10 @@ namespace Wildfire.Core
         public const double StepSeconds = .025;
         public const double Capacity = 14;
         public const double IgnitionHeat = .45;
+        private const double LivingMoisture = .4;
+        private const double AirDrying = .018;
+        // In cool air a living pine on moist ground holds its initial moisture.
+        private const double RootUptake = AirDrying * LivingMoisture / (1 - LivingMoisture);
         public double Initial { get; }
         public double Remaining { get; private set; }
         public double Heat { get; private set; }
@@ -67,19 +71,22 @@ namespace Wildfire.Core
         {
             if (!(growth >= 0 && growth <= 1))
                 throw new ArgumentOutOfRangeException(nameof(growth));
-            return new TreeFuelState(Capacity * growth, 0, dead ? 0 : .4, 0, Capacity * growth);
+            return new TreeFuelState(Capacity * growth, 0, dead ? 0 : LivingMoisture, 0, Capacity * growth);
         }
 
         public TreeFuelState Capture() => new TreeFuelState(Remaining, Heat, Moisture, Rate, Initial);
 
-        public void Step(double localDepth, double externalHeat = 0)
+        public void Step(double localDepth, double externalHeat = 0, bool moistRoots = false)
         {
             if (!double.IsFinite(localDepth) || !double.IsFinite(externalHeat) ||
                 localDepth < 0 || externalHeat < 0)
                 throw new ArgumentOutOfRangeException();
             double contact = Math.Min(1, localDepth);
-            double drying = .018 + .12 * Heat;
-            Moisture = Math.Clamp(Moisture + StepSeconds * (contact * (1 - Moisture) - drying * Moisture), 0, 1);
+            // The host supplies living roots only. Standing water can wet the
+            // fuel faster. Only direct contact contributes to surface cooling.
+            double uptake = moistRoots && Remaining > 0 ? Math.Max(contact, RootUptake) : contact;
+            double drying = AirDrying + .12 * Heat;
+            Moisture = Math.Clamp(Moisture + StepSeconds * (uptake * (1 - Moisture) - drying * Moisture), 0, 1);
             Heat += externalHeat;
             double intensity = Math.Clamp((Heat - IgnitionHeat) * 3, 0, 1) * (1 - Moisture);
             // Exhaustion is a discrete event. Reconstructing the last debit

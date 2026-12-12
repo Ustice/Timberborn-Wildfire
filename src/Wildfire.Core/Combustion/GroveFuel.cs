@@ -98,9 +98,11 @@ namespace Wildfire.Core
             return offset==0 ? previous[source] : offset==1 ? .5f*previous[source] : 0;
         }
 
-        public void Step(ReadOnlySpan<double> water, ReadOnlySpan<float> absorbed, int ignition = -1)
+        public void Step(ReadOnlySpan<double> water, ReadOnlySpan<float> absorbed, int ignition = -1,
+                         ReadOnlySpan<bool> moistRoots = default)
         {
-            if (water.Length != trees.Length || absorbed.Length != trees.Length)
+            if (water.Length != trees.Length || absorbed.Length != trees.Length ||
+                (!moistRoots.IsEmpty && moistRoots.Length != trees.Length))
                 throw new ArgumentException("Expected one sample per tile.");
             SealSetup();
             int stride=Extent.Columns;
@@ -116,7 +118,8 @@ namespace Wildfire.Core
                 float side = Facing(i,i-1)+Facing(i,i+1)+Facing(i,i-stride)+Facing(i,i+stride);
                 float diagonal = Facing(i,i-stride-1)+Facing(i,i-stride+1)+Facing(i,i+stride-1)+Facing(i,i+stride+1);
                 double spark = i == ignition ? 1 : 0;
-                tree.Step(water[i], spark + absorbed[i] + CanopyHeat.Radiation(side, diagonal));
+                tree.Step(water[i], spark + absorbed[i] + CanopyHeat.Radiation(side, diagonal),
+                          !moistRoots.IsEmpty && moistRoots[i]);
             }
         }
     }

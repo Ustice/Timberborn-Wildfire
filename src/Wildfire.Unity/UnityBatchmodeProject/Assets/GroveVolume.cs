@@ -91,15 +91,15 @@ namespace Wildfire.Playground
         public void Step(ReadOnlySpan<double> water, float wind, int ignition = -1) =>
             Step(water,new Vector2(wind,0),ignition);
 
-        public void Step(ReadOnlySpan<double> water, Vector2 wind, int ignition = -1)
+        public void Step(ReadOnlySpan<double> water, Vector2 wind, int ignition = -1, ReadOnlySpan<bool> moistRoots = default)
         {
-            QueueStep(water,wind,ignition);
+            QueueStep(water,wind,ignition,moistRoots);
             CollectTransfer();
         }
 
         // Leave the exchange on the GPU while the host renders. The very
         // next step must collect it before it can update even one tree.
-        public void QueueStep(ReadOnlySpan<double> water, Vector2 wind, int ignition = -1)
+        public void QueueStep(ReadOnlySpan<double> water, Vector2 wind, int ignition = -1, ReadOnlySpan<bool> moistRoots = default)
         {
             if (!air.Directional && (wind.y!=0 || wind.x<0))
                 throw new InvalidOperationException("Use WithWind for signed wind vectors");
@@ -107,7 +107,7 @@ namespace Wildfire.Playground
                 throw new ArgumentException("Nonfinite wind");
             CollectTransfer();
             air.WindZ=wind.y;
-            Dispatch(water,wind.x,ignition);
+            Dispatch(water,wind.x,ignition,moistRoots);
             pending=Tick%period==0;
         }
 
@@ -132,9 +132,9 @@ namespace Wildfire.Playground
             dose[tile]=0;
         }
 
-        private void Dispatch(ReadOnlySpan<double> water, float wind, int ignition)
+        private void Dispatch(ReadOnlySpan<double> water, float wind, int ignition, ReadOnlySpan<bool> moistRoots)
         {
-            Fuel.Step(water,dose,ignition);
+            Fuel.Step(water,dose,ignition,moistRoots);
             for (int i=0; i<state.Length; i++)
             {
                 var f=Fuel[i];
