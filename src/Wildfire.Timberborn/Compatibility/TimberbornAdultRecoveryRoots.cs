@@ -1,5 +1,5 @@
 using System.Reflection;
-using System.Security.Cryptography;
+using static Wildfire.Timberborn.Compatibility.NativeAssemblyProfile;
 using Timberborn.BehaviorSystem;
 
 namespace Wildfire.Timberborn.Compatibility;
@@ -45,18 +45,9 @@ internal static class TimberbornAdultRecoveryRoots
 
     private static FieldInfo Verify()
     {
-        var assembly = typeof(BehaviorManager).Assembly;
-        using var sha = SHA256.Create();
-        foreach (var file in new[]
-        {
-            (assembly.Location, "d49c74ab361748bb8bd815a2fade378246224565fdbc3ed048e633f4704ba8a8"),
-            (Path.Combine(Path.GetDirectoryName(assembly.Location)!, "Timberborn.BeaverBehavior.dll"), "e295fbe6d941c02093df7ebdd0d06503dad452fe9bef5b99252d98643657600e")
-        })
-        {
-            using var stream = File.OpenRead(file.Item1);
-            if (BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant() != file.Item2)
-                throw new InvalidOperationException("Adult recovery root ordering is not reviewed for this native build.");
-        }
+        var directory = Path.GetDirectoryName(typeof(BehaviorManager).Assembly.Location)!;
+        if (Identify(directory, BehaviorSystem, BeaverBehavior, WorkSystem) == NativeBuild.Unknown)
+            throw new InvalidOperationException("Native adult recovery is not reviewed for this build.");
         var field = typeof(BehaviorManager).GetField("_rootBehaviors", BindingFlags.Instance | BindingFlags.NonPublic);
         return field?.FieldType == typeof(List<RootBehavior>) ? field :
             throw new InvalidOperationException("Native root behavior list shape changed.");

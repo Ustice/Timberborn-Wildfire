@@ -32,6 +32,14 @@ internal static class NativeAssemblyProfile
         "0d479b9533880e1368b5df144f8d83f30d9c8774cfc8f96f071ac53d5851318d",
         "4c6f486d9df52a62666afe9f57f1db0b19d46148e6fec739de7c310f3445b203");
 
+    internal static readonly Library BeaverBehavior = new("BeaverBehavior",
+        "e295fbe6d941c02093df7ebdd0d06503dad452fe9bef5b99252d98643657600e",
+        "cf70c98c530ddddd03e78945f1166be4ca7f13c9c8d68169279ee57595e3e54b");
+
+    internal static readonly Library BehaviorSystem = new("BehaviorSystem",
+        "d49c74ab361748bb8bd815a2fade378246224565fdbc3ed048e633f4704ba8a8",
+        "c3beff896908b5f52421ff060f9b0285239878c5bbb42441268703c47916ae1f");
+
     internal static readonly Library BlockSystem = new("BlockSystem",
         "49aef9433b68891abbeb9fc12c91f5932220b501d19b63b4e059110abd2baec1",
         "f4a7de1316bb996d84885d76ee8c6a830497b521696f8680ff12796bb4828f58");
