@@ -27,7 +27,14 @@ namespace Wildfire.Playground
         private ComputeBuffer velocity, nextVelocity, nextGas, p, nextP, div;
         public float Wind { get; set; }
 
+        // No interior solids or per-cell conservation ledger in this open stand.
+        internal static AirVolume OpenGrove(ComputeShader source, int scale) =>
+            new AirVolume(source,scale,AirScene.Still,true,true);
+
         public AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart = true)
+            : this(source,scale,scene,warmStart,false) {}
+
+        private AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart, bool openGrove)
         {
             if (scale < 2 || scale > 4) throw new ArgumentOutOfRangeException(nameof(scale));
             Width = 16*scale;
@@ -38,6 +45,12 @@ namespace Wildfire.Playground
             shader = UnityEngine.Object.Instantiate(source);
             try
             {
+                if (openGrove)
+                {
+                    shader.EnableKeyword("OPEN_GROVE");
+                    if (!shader.IsKeywordEnabled("OPEN_GROVE"))
+                        throw new NotSupportedException("Rebuild the field bundle for OPEN_GROVE");
+                }
                 init = Kernel("Initialize");
                 predict = Kernel("Predict");
                 divergence = Kernel("Divergence");
@@ -51,18 +64,21 @@ namespace Wildfire.Playground
                 shader.SetInt("WarmStart", warmStart ? 1 : 0);
                 Gas = Buffer(8);
                 nextGas = Buffer(8);
-                Walls = Buffer(4);
-                Budget = Buffer(16);
                 velocity = Buffer(12);
                 nextVelocity = Buffer(12);
                 p = Buffer(4);
                 nextP = Buffer(4);
                 div = Buffer(4);
-                foreach (int k in new[] { predict, divergence, pressure, project, transport })
-                    shader.SetBuffer(k,"Walls",Walls);
-                shader.SetBuffer(init,"InitWalls",Walls);
-                shader.SetBuffer(init,"Budget",Budget);
-                shader.SetBuffer(transport,"Budget",Budget);
+                if (!openGrove)
+                {
+                    Walls = Buffer(4);
+                    Budget = Buffer(16);
+                    foreach (int k in new[] { predict, divergence, pressure, project, transport })
+                        shader.SetBuffer(k,"Walls",Walls);
+                    shader.SetBuffer(init,"InitWalls",Walls);
+                    shader.SetBuffer(init,"Budget",Budget);
+                    shader.SetBuffer(transport,"Budget",Budget);
+                }
                 shader.SetBuffer(divergence,"DivOut",div);
                 shader.SetBuffer(pressure,"Div",div);
                 Reset();

@@ -24,15 +24,19 @@ namespace Wildfire.Playground
             : this(atmosphere,transfer,Scale,Interval,Iterations) {}
 
 #if UNITY_EDITOR
+        public long AirBufferBytes => air.Bytes;
+        public static GroveVolume Reference(ComputeShader atmosphere, ComputeShader transfer) =>
+            new GroveVolume(atmosphere,transfer,Scale,Interval,Iterations,true);
+
         public static GroveVolume Study(ComputeShader atmosphere, ComputeShader transfer,
             int scale, int interval, int iterations) => new GroveVolume(atmosphere,transfer,scale,interval,iterations);
 #endif
 
-        private GroveVolume(ComputeShader atmosphere, ComputeShader transfer, int scale, int interval, int iterations)
+        private GroveVolume(ComputeShader atmosphere, ComputeShader transfer, int scale, int interval, int iterations, bool reference = false)
         {
             period = interval;
             pressure = iterations;
-            air = new AirVolume(atmosphere,scale,AirScene.Still);
+            air = reference ? new AirVolume(atmosphere,scale,AirScene.Still) : AirVolume.OpenGrove(atmosphere,scale);
             try
             {
                 exchange = UnityEngine.Object.Instantiate(transfer);

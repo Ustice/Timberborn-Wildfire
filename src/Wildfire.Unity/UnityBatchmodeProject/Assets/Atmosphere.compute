@@ -1,3 +1,4 @@
+#pragma multi_compile_local _ OPEN_GROVE
 #pragma kernel Initialize
 #pragma kernel Predict
 #pragma kernel Divergence
@@ -29,13 +30,19 @@ bool inside(int3 c) { return all(c>=0) && all(c<Size); }
 bool wall(int3 c)
 {
     if (!inside(c)) return c.y<0 || c.z<0 || c.z>=Size.z;
+#if defined(OPEN_GROVE)
+    return false;
+#else
     return Walls[idx(c)]!=0;
+#endif
 }
 bool box(float3 p,float3 lo,float3 hi) { return all(p>=lo) && all(p<hi); }
 [numthreads(8,4,4)]
 void Initialize(int3 c:SV_DispatchThreadID)
 {
     if (!inside(c)) return;
+    uint i=idx(c);
+#if !defined(OPEN_GROVE)
     float3 p=(c+.5)*H;
     // Scene 0 open, 1 crosswind, 2 shelf, 3 impermeable partition,
     // 4 four five-high walls matching the channel probe, 5 slot through shelf.
@@ -49,11 +56,11 @@ void Initialize(int3 c:SV_DispatchThreadID)
         obstacle=p.y<5 && max(q.x,q.y)<1.5 && max(q.x,q.y)>=.5 && min(q.x,q.y)<.5;
         obstacle=obstacle || (max(q.x,q.y)<.5 && p.y>=2 && p.y<2.5);
     }
-    uint i=idx(c);
     InitWalls[i]=obstacle?1:0;
+    Budget[i]=0;
+#endif
     AirOut[i]=0;
     VOut[i]=0;
-    Budget[i]=0;
 }
 
 float3 velocity(int3 c)
@@ -154,8 +161,10 @@ void Transport(int3 c:SV_DispatchThreadID)
     float emit=box(p,float3(5.5,1,3.5),float3(6.5,2,4.5)) ? rate*Dt : 0;
     a.y*=1-.25*Dt;
     AirOut[i]=a+float2(emit,emit*3);
+#if !defined(OPEN_GROVE)
     float escape=Dt/H*((c.x==Size.x-1?x.x:0)+(c.y==Size.y-1?y.x:0));
     float d=divergence(c)/H;
     float leak=abs(v.x)*wall(c+X)+abs(v.y)*wall(c+Y)+abs(v.z)*wall(c+Z);
     Budget[i]+=float4(emit,escape,d*d,leak);
+#endif
 }
