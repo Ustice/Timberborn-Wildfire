@@ -41,6 +41,16 @@ td.full{background:#502f24;color:#ffd49b}
 </style>
 <header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#damage-save">Second fire ↓</a><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
+<div id="supply">
+<h2>How much water would you protect?</h2>
+<p>A medium tank has 177 water goods available. One flood costs 30. Set the minimum you want left for the settlement.</p>
+<label for="reserve">Protect <output id="protected" for="reserve">148</output> water goods</label>
+<input id="reserve" type="range" min="0" max="177" step="1" value="148" style="display:block;width:100%;margin:14px 0">
+<nav aria-label="Reserve choices"><button data-floor="100">100</button><button data-floor="147">147</button><button data-floor="148">148</button><button data-floor="177">177</button></nav>
+<p id="allocation" aria-live="polite"></p>
+<p>The slider applies the rule to the same fire and picks one of two recorded outcomes. We tested 100 and 148 in Timberborn. At 100, the tank paid for all six tiles. At 148, even a one-good shortfall blocked the entire release.</p>
+<p>The final saves contained 280 and 310 water goods across the settlement. Water delivery is instant in this prototype. The tank inventory, reservations and water flow come from the game.</p>
+</div>
 <div id="response">
 <h2>One reserve, one decision</h2>
 <p>The first in-game controls let you plan a flood before ignition or release it by hand. Cyan crosses mark six tiles. Each test starts with 59 living pines and one six-unit release.</p>
@@ -200,7 +210,7 @@ td.full{background:#502f24;color:#ffd49b}
 <p>Recorded in a disposable settlement. The mod draws the fire and transports smoke on the GPU. Water contact is scripted. The test leaves the actual pine and terrain untouched. <a href="field.mp4">Open video</a></p>
 </section>
 <footer><a href="tree.html">Tree and smoke</a><a href="air.html">Air laboratory</a><a href="channel.html">Water replay</a><a href="results.csv">Results</a></footer>
-<script src="scenes.js"></script><script src="mortality.js"></script><script src="survival.js"></script>
+<script src="reserve.js"></script><script src="scenes.js"></script><script src="mortality.js"></script><script src="survival.js"></script>
 <script src="grove.js?v=3"></script>
 <script>
 for(const button of document.querySelectorAll('[data-grove]')){
