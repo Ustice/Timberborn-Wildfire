@@ -39,8 +39,20 @@ td.full{background:#502f24;color:#ffd49b}
 .grove-map .strip{background:#265472}
 #containment .lost{color:#ffa67c}
 </style>
-<header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#damage-save">Second fire ↓</a><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
+<header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#supply">Tank trial ↓</a><a href="#damage-save">Second fire ↓</a><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
+<div id="wind">
+<h2>Watch the wind reverse</h2>
+<p>At 7.5 seconds, the wind turns. New smoke bends left while the older plume is still moving right.</p>
+<video id="gustClip" controls playsinline muted preload="metadata" poster="gusts.jpg" src="gusts.mp4" style="aspect-ratio:1;max-width:640px;width:100%;margin:12px 0"></video>
+<nav aria-label="Wind study"><button data-gust="0">Calm</button><button data-gust="2.5">Right</button><button data-gust="7.5">Reverse</button><button data-gust="12.5">Toward us</button><button data-gust="16">Drift</button></nav>
+<p>Unity wind study · 22 seconds · <a href="gusts.mp4">Open video</a></p>
+<p>Scripted gusts act on one continuous volume of simulated air. Smoke comes from the solver. The light and flame follow the tree’s burn rate. The flat top marks the edge of the test volume.</p>
+</div>
+<details id="batch"><summary>Can eight groves burn at once?</summary>
+<p>Eight isolated groves used 39 MiB for air buffers. Reading their heat together cut the median time for four steps from 11.72 to 9.54 ms. The 95th percentile stayed around 16 ms.</p>
+<p>All 150 simulation snapshots matched separate runs. This Unity test leaves out game work and rendering. Smoke cannot yet cross between these separate groves. <a href="batch.csv">Compare the timings</a></p>
+</details>
 <div id="supply">
 <h2>How much water would you protect?</h2>
 <p>A medium tank has 177 water goods available. One flood costs 30. Set the minimum you want left for the settlement.</p>
@@ -216,18 +228,13 @@ td.full{background:#502f24;color:#ffd49b}
 <script src="reserve.js"></script><script src="scenes.js"></script><script src="mortality.js"></script><script src="survival.js"></script>
 <script src="grove.js?v=3"></script>
 <script>
-for(const button of document.querySelectorAll('[data-grove]')){
- button.onclick=()=>{
-  const clip=document.getElementById('groveClip')
-  clip.currentTime=Number(button.dataset.grove)
-  clip.play()
- }
-}
-for(const button of document.querySelectorAll('[data-jump]')){
- button.onclick=()=>{
-  const clip=document.querySelector('#field video')
-  clip.currentTime=Number(button.dataset.jump)
-  clip.play()
+for(const [key,selector] of [['gust','#gustClip'],['grove','#groveClip'],['jump','#field video']]){
+ const clip=document.querySelector(selector)
+ for(const button of document.querySelectorAll('[data-'+key+']')){
+  button.onclick=()=>{
+   clip.currentTime=Number(button.dataset[key])
+   clip.play()
+  }
  }
 }
 const get=id=>document.getElementById(id), slider=get('playback')
