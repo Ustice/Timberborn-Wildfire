@@ -16,6 +16,7 @@ internal sealed class GroveIrrigation
     private readonly IWaterService service;
     private readonly GroveTank tank;
     private readonly PondOrder order;
+    private readonly Vector3Int outlet;
     private bool burning;
 
 
@@ -48,6 +49,11 @@ internal sealed class GroveIrrigation
                 cells.Add(p);
             }
         }
+        if (order!=null)
+        {
+            outlet=site.Position(order.OutletTile);
+            if (!cells.Contains(outlet)) throw new InvalidDataException("Outlet outside the pond");
+        }
         foreach (var p in walls) service.AddFullObstacle(p);
         if (order!=null || !tank.TrySupply(cells.Count)) return;
         foreach (var p in cells) service.AddCleanWater(p,1);
@@ -55,7 +61,7 @@ internal sealed class GroveIrrigation
 
     internal void ReportFire(int active)=>burning=active>0;
 
-    private bool Deliver()=>tank.TryBucket(service,cells[0]);
+    private bool Deliver()=>tank.TryBucket(service,outlet);
 
     internal void Observe(int step)
     {
@@ -64,7 +70,7 @@ internal sealed class GroveIrrigation
             int tick=step/4;
             bool due=order.Next==tick;
             order.Advance(tick,burning,Deliver);
-            if (due) Debug.Log($"GROVE pond delivery tick={tick} delivered={order.Delivered} denied={order.Denied}");
+            if (due) Debug.Log($"GROVE pond delivery tick={tick} delivered={order.Delivered} denied={order.Denied} tile={order.OutletTile}");
         }
         if (step%40!=0 && step!=4) return;
         double volume=0;

@@ -28,9 +28,9 @@ The pond trial enables experimental moisture uptake for living pines. At every h
 
 ## Pond crew replay
 
-Run `bun scripts/qa/forest/play.ts crew` for the development panel on the same isolated riverbed. The disposable copy should start paused. Pick runners or a brigade, a delay after the first flame, a maximum order and the amount of water to protect. The default requests two units immediately via runners with 120 protected. Zero water is the control.
+Run `bun scripts/qa/forest/play.ts crew` for the development panel on the same isolated riverbed. The disposable copy should start paused. Pick runners or a brigade, a delay after the first flame, a maximum order and the amount of water to protect. Choose one of six outlet tiles. The P marker follows the outlet. The near row faces the spark. The default requests two units at the near left immediately via runners with 120 protected. Zero water is the control.
 
-The travel times come from [recorded native walkers](../native/README.md#running-versus-passing). No workers are assigned in the settlement. Every arrival rechecks free stock, spends one Water at the designated tank and queues 0.2 clean water at the pond. It stops on the first refusal. The launcher verifies the receipts against the alarm, chosen schedule and current reservations after restoring the original mod. The active-fire archive includes the plume and fuel but the existing follow command is for the late controlled burn only.
+The travel times come from [recorded native walkers](../native/README.md#running-versus-passing). No workers are assigned in the settlement. Every arrival rechecks free stock, spends one Water at the designated tank and queues 0.2 clean water at the pond. It stops on the first refusal. The launcher verifies the receipts against the alarm, chosen schedule, receiving tile and current reservations after restoring the original mod. The active-fire archive includes the plume and fuel but the existing follow command is for the late controlled burn only.
 
 These controls have compiled and the payment path has run in the editor. The panel, timing in a running game, archive and linked receipts still need a copied-save playtest.
 

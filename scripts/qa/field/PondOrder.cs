@@ -32,8 +32,8 @@ internal sealed class PondRoutes
         return times;
     }
 
-    internal PondOrder Assign(bool pass, int units, int delayTicks) =>
-        new(pass ? relay : runners, units, delayTicks);
+    internal PondOrder Assign(bool pass, int units, int delayTicks, int outlet = 0) =>
+        new(pass ? relay : runners, units, delayTicks, outlet);
 }
 
 internal sealed class PondOrder
@@ -42,14 +42,24 @@ internal sealed class PondOrder
     private readonly int delay;
     private int previous = -1;
     private int dispatch = -1;
+    internal int OutletTile { get; }
     internal int Limit { get; }
     internal int Delivered { get; private set; }
     internal bool Denied { get; private set; }
     internal bool Finished => Denied || Delivered == Limit;
     internal int? Next => Finished || dispatch < 0 ? null : dispatch + arrivals[Delivered];
 
-    internal PondOrder(int[] arrivals, int units, int delayTicks)
+    // Local coordinates in the isolated 32-column forest. The row
+    // closest to the spark comes first, left to right.
+    internal static int Tile(int outlet)
     {
+        if (outlet is < 0 or > 5) throw new ArgumentOutOfRangeException(nameof(outlet));
+        return 11 + outlet % 3 + 32 * (9 + outlet / 3);
+    }
+
+    internal PondOrder(int[] arrivals, int units, int delayTicks, int outlet)
+    {
+        OutletTile = Tile(outlet);
         if (units < 0 || units > arrivals.Length) throw new ArgumentOutOfRangeException(nameof(units));
         if (delayTicks is not (0 or 50 or 100)) throw new ArgumentOutOfRangeException(nameof(delayTicks));
         this.arrivals = arrivals;

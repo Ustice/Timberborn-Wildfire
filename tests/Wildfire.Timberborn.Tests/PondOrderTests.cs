@@ -51,6 +51,16 @@ public sealed partial class GroveTrialTests
     }
 
     [Fact]
+    public void EveryOutletMapsToTheMatchingNativePondCell()
+    {
+        var routes = new PondRoutes(CrewData());
+        Assert.Equal(NativeMoistureTests.Pond,
+            Enumerable.Range(0, 6).Select(i => routes.Assign(false, 1, 0, i).OutletTile));
+        Assert.Throws<ArgumentOutOfRangeException>(() => routes.Assign(true, 2, 0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => routes.Assign(true, 2, 0, 6));
+    }
+
+    [Fact]
     public void InterruptedDischargeCannotRetryOrSkipTheFailedDelivery()
     {
         var order = new PondRoutes(CrewData()).Assign(false, 3, 0);

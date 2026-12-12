@@ -104,7 +104,8 @@ public sealed partial class GroveBreakControls : MonoBehaviour
         Marker(Spark,scale,"!",Amber);
         if (trial.PlanPond)
         {
-            Marker(12+9*site.Extent.Columns,scale,"P",Mint);
+            int tile=trial.Routes==null ? 12+9*site.Extent.Columns : PondOrder.Tile(outlet);
+            Marker(tile,scale,"P",Mint);
             return;
         }
         Marker(Spark+1,scale,"E",selection=="east" ? Mint : Color.white);
@@ -218,8 +219,10 @@ public sealed partial class GroveBreakControls : MonoBehaviour
         if (!Submitted) Plan(scale);
         else if (!trial.PlanPond && step==0 && selection!="none")
             Marker(selection=="east" ? Spark+1 : North,scale,"X",Mint);
-        int height=!Submitted && (trial.PlanIgnition || trial.Routes!=null) ? 366 : Submitted && step<trial.FinalStep ? 182 : 266;
-        GUI.BeginGroup(new Rect(Screen.width/scale-344,132,328,height));
+        int height=Submitted ? (step<trial.FinalStep ? 182 : 266)
+            : trial.Routes!=null ? 456 : trial.PlanIgnition ? 366 : 266;
+        float top=Mathf.Clamp(Screen.height/scale-height-10,0,132);
+        GUI.BeginGroup(new Rect(Screen.width/scale-344,top,328,height));
         GUI.color=Ink;
         GUI.DrawTexture(new Rect(0,0,328,height),Texture2D.whiteTexture);
         GUI.color=Amber;

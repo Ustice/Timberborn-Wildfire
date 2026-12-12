@@ -3,9 +3,11 @@
 export function checkCrew(log: string, routes: string, active: boolean) {
   const lines = log.split(/\r?\n/);
   const orders = lines.filter(line => line.startsWith("GROVE selected "));
-  const order = orders[0]?.match(/^GROVE selected crew route=(run|pass) units=(0|1|2|3|5|10|30) delay=(0|50|100) floor=(120|160)$/);
+  const order = orders[0]?.match(/^GROVE selected crew route=(run|pass) units=(0|1|2|3|5|10|30) delay=(0|50|100) floor=(120|160) outlet=([0-5])$/);
   if (orders.length !== 1 || !order) throw new Error("Missing or ambiguous crew order");
-  const [, method, limitText, delayText, floorText] = order;
+  const [, method, limitText, delayText, floorText, outletText] = order;
+  const outlet = Number(outletText);
+  const tile = [299, 300, 301, 331, 332, 333][outlet];
   const ticks = routes.trim().split(/\r?\n/)[method === "pass" ? 1 : 0]?.split(",").slice(2).map(Number);
   if (ticks?.length !== 30 || ticks.some((t, i) => !Number.isInteger(t) || t <= (ticks[i - 1] ?? 0) || t > 688))
     throw new Error("Invalid recorded route");
@@ -35,12 +37,12 @@ export function checkCrew(log: string, routes: string, active: boolean) {
     } else if (line.startsWith("GROVE pond delivery ")) {
       delivered += Number(paid);
       denied = !paid;
-      if (!receipt || line !== `GROVE pond delivery tick=${step / 4} delivered=${delivered} denied=${denied ? "True" : "False"}`)
+      if (!receipt || line !== `GROVE pond delivery tick=${step / 4} delivered=${delivered} denied=${denied ? "True" : "False"} tile=${tile}`)
         throw new Error("Unmatched pond delivery");
       receipt = false;
     }
   }
   if (first !== 11 || step !== 3200 || receipt || (!denied && delivered !== limit) || active !== (burning > 0))
     throw new Error("Incomplete crew result or wrong archive type");
-  return { method, limit, delivered, denied, burning };
+  return { method, limit, outlet, delivered, denied, burning };
 }
