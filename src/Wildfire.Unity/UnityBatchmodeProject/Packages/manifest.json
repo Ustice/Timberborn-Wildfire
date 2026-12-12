@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "studio.wildfire.combustion": "file:../../../Wildfire.Core/Combustion",
     "com.unity.modules.assetbundle": "1.0.0"
   }
 }
