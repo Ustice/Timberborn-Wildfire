@@ -29,3 +29,19 @@ with (folder/"windows.csv").open("w") as output:
                     assert row['spent']==observed['spent'] and row['burning']==observed['burning']
         writer.writerow([mode,offset,last['ignited'],last['exhausted'],last['burning'],
                          max(int(r['burning']) for r in block),last['spent']])
+
+# The mobile viewer needs only the 15 native windows and the times at
+# which the underlying wind changes. Each sample represents 0.6 game s.
+import json
+changes=[]
+for i,r in enumerate(native):
+    flow = [float(r["wind_x"]),float(r["wind_z"])]
+    if not changes or changes[-1][1:]!=flow:
+        changes.append([round(.6*i,1),*flow])
+summary=[]
+for i in range(15):
+    block=rows[i*500:(i+1)*500]
+    summary.append([int(block[-1]['ignited']),int(block[-1]['exhausted']),
+                    [int(r['burning']) for r in block]])
+(folder/"weather-data.js").write_text("const weatherData = " +
+    json.dumps({"flow":changes,"windows":summary},separators=(',',':'))+"\n")
