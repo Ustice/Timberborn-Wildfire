@@ -43,7 +43,14 @@ svg{margin-top:10px;background:#0b151b}
 <p>We ran the same wind through seven versions of the forest in Unity. We first moved the air boundaries, then restored the surrounding terrain, then added the missing trees. The table counts new deaths. The upper spark starts one tile west and one level higher.</p>
 <table><thead><tr><th>Stand</th><th>No cut</th><th>East</th><th>North</th><th>Upper</th></tr></thead><tbody></tbody></table>
 <p>Moving the boundaries alone changed timing. The extra losses came when the fire found more fuel. For each choice, the same original pines died in all seven versions.</p>
-<p>These results cover one recorded wind sequence on one site. The model uses native terrain heights, pine growth and initial mortality. Bushes and new saplings stay outside the fire calculation. The wider clearing comparisons start with the selected tree gone.</p>
+<p>These results cover one recorded wind sequence on one site. The model uses native terrain heights, pine growth and initial mortality. Bushes and new saplings stay outside the fire calculation. The clearing comparisons in the table start with the selected tree gone. In a separate in-game run, a lumberjack picked up both logs after 203.4 game seconds and delivered them to the flag. We then saw the same single loss after the eastern cut.</p>
+<h2 id="speed">Where did the time go?</h2>
+<p>On this Mac, the fire simulation used to stop and wait for the GPU to return heat after every four steps. We let the game draw the scene first. The simulator still collects exactly the same heat before it advances again.</p>
+<table><thead><tr><th>Time in CPU calls</th><th>Median</th><th>95th percentile</th></tr></thead>
+<tbody id="times"><tr><th>Wait immediately</th><td>8.17 ms</td><td>10.73 ms</td></tr>
+<tr><th>Collect next tick</th><td>2.13 ms</td><td>2.36 ms</td></tr></tbody></table>
+<p>The later read won all 376 measured pairs, including the wait on the next tick. We excluded warmup and pairs that also read the ash map. The 112,000 tree observations and 8,192 ash measurements matched the original run exactly.</p>
+<p>These timings cover the simulation calls. We still need to measure the effect on frame rate. <a href="https://github.com/Ustice/Timberborn-Wildfire/blob/codex/wildfire-next/docs/research/grove/forest-exchange.csv">See all 800 samples →</a></p>
 <p><a href="harvest.html">Follow a native lumberjack →</a>　<a href="ridge.html#study">Try other winds in the smaller stand →</a></p>
 <script src="beyond-data.js"></script>
 <script src="fire-clock.js"></script>
