@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can a bucket brigade win? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:750px;margin:16px auto}
+header,nav{margin-bottom:12px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+button{padding:10px 3px;min-width:0!important}
+figure{margin:7px 0;padding:8px 10px}
+canvas{display:block;width:100%;height:102px}
+figcaption span{color:#a3e8fa}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+select{font:inherit;color:white;background:#223d49;border:1px solid #40646c;border-radius:8px;min-height:42px;padding:6px;width:100%}
+option{color:white}
+label{margin-top:13px}
+#gap,#balance,#summary{border-left:3px solid #edb771;padding:1px 11px}
+#balance{border-color:#8bdfd1}
+#tiles{width:auto}
+aside{font-size:14px;color:#b2c7cf}
+summary{cursor:pointer;color:#b6ebdd}
+details{margin:20px 0;padding:15px 0;border-block:1px solid #24424d}
+td{padding:6px 4px}th{font-weight:500}
+#stock{display:grid;grid-template-columns:1.3fr repeat(3,1fr) 1.3fr;gap:4px;text-align:center;margin:12px 0}
+#stock div{border-radius:6px;background:#233c49;padding:8px 0;font-size:14px}
+#stock strong{display:block;font-size:22px}
+#stock .full{background:#216585}
+@media(max-width:430px){body{font-size:15px}header{margin-bottom:10px}button{font-size:14px}figcaption{font-size:14px}}
+@media(max-width:365px){table{font-size:13px}select{font-size:14px}button{font-size:13px}}
+</style>
+<header><small>WILDFIRE　/　FIELD NOTES</small><a href="./">All trials</a></header>
+<h1>Can a bucket brigade win?</h1>
+<p>Three workers start at one tank. Move 30 water along a 23-tile path. Run the whole route or pass the water between neighbors.</p>
+<div class="controls">
+<select id="cargo" aria-label="How workers carry water"><option value="bucket">Warden buckets</option><option value="hands">Ordinary hands</option></select>
+<select id="pass" aria-label="Handoff time"><option value="1">0.6 s per pass</option><option value="2">1.2 s per pass</option></select>
+</div>
+<figure><figcaption><strong>Runners</strong><span></span></figcaption><canvas aria-label="Three workers make full trips"></canvas></figure>
+<figure><figcaption><strong>Bucket brigade</strong><span></span></figcaption><canvas aria-label="Three workers meet at fixed stations"></canvas></figure>
+<label for="time">Game time · replay at 10× <output></output></label>
+<input id="time" type="range" min="0" value="18" max="306">
+<nav><button id="play">Play</button><button data-t="0">Reset</button><button id="three">First 3</button><button id="end">Finish</button></nav>
+<aside>A blue drop means loaded. Each row follows one worker on the same path. Dots below the path mark deliveries.</aside>
+<p id="gap"></p>
+<p>Carrying water in ordinary hands halved the adult’s base walking speed. The private warden bucket left it unchanged. On this route, even workers with full hands finished sooner by running. The relay’s advantage was a steadier flow.</p>
+<h2>When does passing pay?</h2>
+<label for="tiles">Straight path <select id="tiles"></select></label>
+<table><thead><tr><th>Delivered</th><th>First</th><th>Sixth</th><th>Last</th></tr></thead>
+<tbody id="times"></tbody></table>
+<p id="summary"></p>
+<p>Try 14 tiles with buckets, then make the pass take longer. The game adjusts a worker’s stride near each stop. Moving a handoff by one tile can change how many ticks each trip takes.</p>
+<h2 id="restart">Recall the crew mid-shift</h2>
+<p>A separate test saved three full buckets, 15 water at the tank and 12 delivered. Change the order on reload.</p>
+<select id="order" aria-label="Order after loading"><option value="protect">Keep 10 in reserve</option><option value="finish">Keep delivering</option><option value="recall">Return the buckets</option></select>
+<div id="stock"></div>
+<label for="round">Transfers · no travel time <output id="step"></output></label>
+<input type="range" min="0" max="23" value="15" id="round">
+<nav><button id="save">Reload</button><button id="settle">Finish</button></nav>
+<p id="balance"></p>
+<details><summary>What ran inside Unity?</summary>
+<p>Timberborn 1.1.2.9’s walkers, path followers, speed managers and inventories ran inside a Unity editor. A test scheduler supplied the paths and meeting times. Each worker could walk, wait or handle one transfer per 0.6 game seconds. Each end served one worker at a time. The hands control moved a single good directly through the game’s carrying component. The bucket used Wildfire’s inventory reservations.</p>
+<p>The course was dry and flat with neutral bonuses. There were 19 lengths, each split into three equal legs with two one-tile exchanges. This skips settlement routing, work shifts, water flow and firefighting. All 114 histories matched on a second run. A separate script checked positions and stock through 61,813 ticks per run. Display positions round to hundredths of a tile.</p>
+<p>In the reload test every round starts with the last worker delivering, then passes water forward, then fills from the tank. Recall returns one bucket at a time. A third editor reloaded all three final inventories. This checks goods across restarts without saving movement.</p>
+<p>In an earlier <a href="buckets.html">six-load sketch</a>, each load held five water. This trial uses the actual one-unit bucket. No player saves or settlement orders were changed.</p></details>
+<p><a href="pond.html#film">See what spending 30 water did in a real forest →</a></p>
+<script src="brigade-data.js"></script>
+<script src="fire-clock.js"></script>
+<script src="brigade.js"></script>
+</html>
