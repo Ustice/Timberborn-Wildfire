@@ -15,6 +15,8 @@ Shader "Wildfire/Research/Field"
             #include "UnityCG.cginc"
 
             StructuredBuffer<float2> History;
+            StructuredBuffer<float2> TreeRates;
+            int Grove;
             float Progress;
             float Burn, Clock, Wind;
             float3 Origin;
@@ -46,16 +48,25 @@ Shader "Wildfire/Research/Field"
                         float3 cell=float3(index%32,(index/32)%24,index/768);
                         p+=(cell+.5)*.5-float3(6,0,4);
                         size=.57;
-                        float alpha=min(.22,density*.68);
+                        float alpha=Grove ? min(.085,density*.32) : min(.22,density*.68);
                         color=float4(lerp(float3(.33,.28,.24),float3(.075,.065,.06),saturate(density*3))*alpha,alpha);
                     }
                 }
                 else
                 {
-                    float born=floor((Clock-1)*50)-(index-12288);
-                    if(born>=0 && Burn>0)
+                    uint particle=index-12288;
+                    uint tree=particle/200;
+                    float strength=Burn;
+                    if(Grove)
                     {
-                        uint id=(uint)born;
+                        float2 rates=TreeRates[tree];
+                        strength=lerp(rates.x,rates.y,Progress);
+                        p+=float3(tree%16+.5,0,tree/16+.5)-float3(6,0,4);
+                    }
+                    float born=floor((Clock-1)*50)-(particle%200);
+                    if(born>=0 && strength>0)
+                    {
+                        uint id=(uint)born+tree*13007u;
                         float age=Clock-1-born*.02;
                         float u=age/(3+randomValue(id,5));
                         float angle=6.283*randomValue(id,2);
@@ -63,7 +74,7 @@ Shader "Wildfire/Research/Field"
                         float gust=min(age,max(Clock-4,0));
                         p+=float3(r*cos(angle)+.12*Wind*gust*gust,.35+age*(.75+.5*randomValue(id,1)),
                             r*sin(angle)+.11*sin(4*age+angle));
-                        size=(.135+.135*randomValue(id,8))*(1-smoothstep(.28,1,u))*Burn;
+                        size=(.135+.135*randomValue(id,8))*(1-smoothstep(.28,1,u))*strength;
                         float3 tint=lerp(float3(1,.38,.014),float3(1,.061,.003),smoothstep(.12,.78,u));
                         float a=saturate(1-u)*smoothstep(0,.1,u);
                         color=float4(tint*1.02*a,.64*a);

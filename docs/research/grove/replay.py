@@ -14,7 +14,7 @@ with (root / "results.csv").open("w", newline="") as summary:
     for stand in ("patch", "connected"):
         for name in ("wind", "still", "wet", "early", "late", "wide", "flood", "gap"):
             totals[stand + "-" + name] = []
-            for scale in (2, 4):
+            for scale in (2, 3, 4):
                 key = f"{stand}-{name}-{scale}"
                 frames = [["."] * 84 for _ in range(121)]
                 burnt = {}

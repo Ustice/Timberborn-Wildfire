@@ -5,8 +5,9 @@
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../../src/Wildfire.Core/Combustion/TreeFuel.cs" />
+    <Compile Include="../../../src/Wildfire.Core/Combustion/*.cs" />
     <Compile Include="../../../src/Wildfire.Unity/UnityBatchmodeProject/Assets/AirVolume.cs" />
+    <Compile Include="../../../src/Wildfire.Unity/UnityBatchmodeProject/Assets/Grove*.cs" />
     <Reference Include="$(TimberbornManagedPath)/Timberborn.*.dll;$(TimberbornManagedPath)/UnityEngine.*.dll;$(TimberbornManagedPath)/Bindito.Core.dll">
       <Private>false</Private>
     </Reference>

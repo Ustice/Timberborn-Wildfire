@@ -94,8 +94,9 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
         snapshot.SetBuffer(kernel,"History",history);
         Snapshot();
         material.SetBuffer("History",history);
+        material.SetBuffer("TreeRates",history);
         display = new GameObject("Wildfire field probe");
-        mesh = Billboards(air.Count+200);
+        mesh = Billboards(air.Count+200,Pine);
         display.AddComponent<MeshFilter>().sharedMesh = mesh;
         display.AddComponent<MeshRenderer>().sharedMaterial = material;
         camera.RestoreState(new CameraState(Pine+Vector3.up*1.5f,-3.8f,35,34));
@@ -104,7 +105,7 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
         Debug.Log("FIELD ready");
     }
 
-    private static Mesh Billboards(int count)
+    internal static Mesh Billboards(int count, Vector3 center)
     {
         var points = new Vector3[4*count];
         var uv = new Vector2[4*count];
@@ -123,7 +124,10 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
             indices[k+2]=indices[k+4]=b+2;
             indices[k+5]=b+3;
         }
-        return new Mesh { vertices=points, uv=uv, triangles=indices, bounds=new Bounds(Pine,Vector3.one*32) };
+        return new Mesh {
+            indexFormat=UnityEngine.Rendering.IndexFormat.UInt32,
+            vertices=points, uv=uv, triangles=indices, bounds=new Bounds(center,Vector3.one*32)
+        };
     }
 
     private void Snapshot()

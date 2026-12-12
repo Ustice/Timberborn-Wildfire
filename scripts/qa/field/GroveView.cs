@@ -1,0 +1,81 @@
+using System;
+using UnityEngine;
+using Wildfire.Core;
+using Wildfire.Playground;
+
+namespace Wildfire.Research;
+
+internal sealed class GroveView : IDisposable
+{
+    private readonly GroveVolume grove;
+    private readonly GroveDisplay display;
+    private readonly ComputeBuffer history, rates;
+    private readonly Vector2[] pairs=new Vector2[GroveFuel.Count];
+    private readonly ComputeShader snapshot;
+    private readonly Material material;
+    private readonly GameObject host;
+    private readonly Mesh mesh;
+    private readonly int kernel;
+    private float progress, previous, current;
+
+    public GroveView(AssetBundle bundle,GroveVolume grove)
+    {
+        this.grove=grove;
+        try
+        {
+            display=new GroveDisplay(bundle.LoadAsset<ComputeShader>("GroveDisplay"),2);
+            snapshot=bundle.LoadAsset<ComputeShader>("FieldHistory");
+            kernel=snapshot.FindKernel("Snapshot");
+            history=new ComputeBuffer(display.Field.count,8);
+            rates=new ComputeBuffer(GroveFuel.Count,8);
+            snapshot.SetBuffer(kernel,"Gas",display.Field);
+            snapshot.SetBuffer(kernel,"History",history);
+            material=new Material(bundle.LoadAsset<Shader>("Field"));
+            material.SetBuffer("History",history);
+            material.SetBuffer("TreeRates",rates);
+            material.SetInt("Grove",1);
+            material.SetVector("Origin",new Vector3(22,4,4));
+            material.SetFloat("Wind",.85f);
+            mesh=FieldProbe.Billboards(display.Field.count+200*GroveFuel.Count,new Vector3(24,6,4));
+            host=new GameObject("Wildfire grove preview");
+            host.AddComponent<MeshFilter>().sharedMesh=mesh;
+            host.AddComponent<MeshRenderer>().sharedMaterial=material;
+            Capture();
+        }
+        catch { Dispose(); throw; }
+    }
+
+    public void Capture()
+    {
+        display.Refresh(grove);
+        snapshot.SetInt("First",grove.Tick==0?1:0);
+        snapshot.Dispatch(kernel,history.count/128,1,1);
+        for(int i=0;i<pairs.Length;i++)
+            pairs[i]=new Vector2(pairs[i].y,(float)(grove.Fuel[i]?.Rate??0));
+        rates.SetData(pairs);
+        previous=current;
+        current=grove.Tick*AirVolume.StepSeconds;
+        progress=0;
+    }
+
+    public void Present(float speed,float interval)
+    {
+        progress=speed==0 ? 1 : Mathf.Min(1,progress+Time.unscaledDeltaTime*speed/interval);
+        material.SetFloat("Progress",progress);
+        material.SetFloat("Clock",Mathf.Lerp(previous,current,progress));
+    }
+
+    public void Dispose()
+    {
+        if(host)
+        {
+            host.SetActive(false);
+            UnityEngine.Object.Destroy(host);
+        }
+        if(mesh) UnityEngine.Object.Destroy(mesh);
+        if(material) UnityEngine.Object.Destroy(material);
+        rates?.Dispose();
+        history?.Dispose();
+        display?.Dispose();
+    }
+}
