@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>A bucket you can read · Wildfire</title>
+<title>Follow the bucket · Wildfire</title>
 <link rel="stylesheet" href="compare.css">
 <style>
 body{max-width:880px}
@@ -20,6 +20,11 @@ nav button,nav button:first-child{min-height:46px;background:#1d3947;color:white
 nav [aria-pressed=true]{color:#102129;background:#9ce0d8;font-weight:650}
 #before[aria-pressed=true]{background:#efb778}
 #result{min-height:4.4em}
+video{margin:0;width:100%;max-width:none;aspect-ratio:1240/760}
+#movie{margin:14px 0}
+#movie figcaption{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#slow{min-height:44px;flex:1 0 10em}
+#slow[aria-pressed=true]{background:#a5ebd9;color:#102129}
 #return{display:grid;grid-template-columns:1fr 1fr;margin-top:14px;align-items:center}
 footer{border-top:1px solid #32515b;padding:18px 0;margin-top:22px}
 @media(max-width:560px){
@@ -32,6 +37,12 @@ footer{border-top:1px solid #32515b;padding:18px 0;margin-top:22px}
 <header><small>WILDFIRE　 /　 DEC 12</small><a href="./">Grove trials ↑</a></header>
 <h1>Follow the bucket</h1>
 <p>The Fire Bell calls a Folktails volunteer away from a hauling job. Watch the water inside the pail. It appears only when the beaver actually has a unit of water to spend.</p>
+<figure id="movie">
+<video muted loop playsinline controls preload="metadata" poster="pour-throw.webp" src="bucket-pour.mp4" aria-label="A volunteer tips the bucket, sending water in an arc toward the pine."></video>
+<figcaption><button type="button" id="slow" aria-pressed="false">Slow motion · ¼ speed</button><a href="bucket-pour.mp4">Open video</a></figcaption>
+</figure>
+<p>One bucket, one throw. The volunteer goes back to work and the pine keeps its wood. The game spends the water as the throw starts, so the flames begin to fade before the splash lands.</p>
+<h2>How the bucket got there</h2>
 <div class="pair">
 <figure><img src="gear-out.webp" width="600" height="474" alt="A volunteer leaves the hauling flag carrying an empty wooden bucket.">
 <figcaption><strong>Out to the river</strong>The volunteer heads for the bank with an empty pail.</figcaption></figure>
@@ -39,13 +50,13 @@ footer{border-top:1px solid #32515b;padding:18px 0;margin-top:22px}
 <figcaption><strong>Back up the bank</strong>One unit from the river. The settlement keeps all its stored water.</figcaption></figure>
 </div>
 <h2>Watch the pine and the pail</h2>
-<p>Switch between two moments one fire step apart.</p>
+<p>Compare the volunteer’s grip before and after the throw.</p>
 <nav aria-label="Fire comparison">
 <button id="before" aria-pressed="true">Before</button>
 <button id="after" aria-pressed="false">After</button>
 </nav>
 <figure>
-<img id="scene" src="gear-before.webp" width="1090" height="760" alt="The pine is burning and a full pail rests at the volunteer’s feet.">
+<img id="scene" src="pour-full.webp" width="1240" height="760" alt="The pine is burning and the volunteer holds a full pail.">
 <figcaption id="result" aria-live="polite">The volunteer stops short of the burning tree. The blue surface is still visible.</figcaption>
 </figure>
 <figure id="return"><img src="gear-back.webp" width="600" height="474" alt="The volunteer lifts the empty bucket again."><figcaption><strong>Off to work again</strong>The pail goes back empty. It disappears when the volunteer finishes the trip.</figcaption></figure>
@@ -59,8 +70,17 @@ footer{border-top:1px solid #32515b;padding:18px 0;margin-top:22px}
 <p>The tank went from <strong>279 to 280</strong>. The pine kept burning. With wind held steady, the uninterrupted and restarted runs agreed in all 115,000 cells of both the fire and transport fields.</p>
 <p><a href="fire-bell.html?study=89#reload">See why we checked the wind →</a></p>
 <footer><small>IN-GAME CAPTURES　 /　 MAC</small>
-<p>These are close crops from a copied settlement. The camera followed one volunteer. The game chose the route. The pail uses the game’s carrying pose, and hand contact still varies during transitions. There’s no pouring animation or hand-to-hand relay yet.</p></footer>
+<p>The clip shows the final approach at normal game speed. The camera follows a single volunteer in a copied settlement. The game chose the route. Earlier stills show pickup and recall. Hand contact can still vary on turns. Hand-to-hand relays remain untested.</p></footer>
 <script>
+const clip = document.querySelector('video')
+const slow = document.querySelector('#slow')
+slow.addEventListener('click', () => {
+  const enabled = slow.getAttribute('aria-pressed') !== 'true'
+  clip.playbackRate = enabled ? .25 : 1
+  slow.setAttribute('aria-pressed', String(enabled))
+  if (enabled) clip.currentTime = 1.7
+  clip.play().catch(() => { clip.controls = true })
+})
 const scene = document.querySelector('#scene')
 const result = document.querySelector('#result')
 const buttons = document.querySelectorAll('nav button')
@@ -68,8 +88,8 @@ const initial = { alt:scene.alt, text:result.textContent }
 for(const button of buttons) button.addEventListener('click', () => {
   const after = button.id === 'after'
   for(const choice of buttons) choice.setAttribute('aria-pressed', String(choice === button))
-  scene.src = 'gear-' + button.id + '.webp'
-  scene.alt = after ? 'The flames have gone out and the bucket beside the volunteer is empty.' : initial.alt
+  scene.src = after ? 'pour-empty.webp' : 'pour-full.webp'
+  scene.alt = after ? 'The pine is out and the volunteer is holding an empty bucket.' : initial.alt
   result.textContent = after ? 'The bucket is empty. The fire is out. The pine survived and kept its wood yield.' : initial.text
 })
 </script>
