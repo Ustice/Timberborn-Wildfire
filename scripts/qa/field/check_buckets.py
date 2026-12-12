@@ -1,6 +1,8 @@
 """Verify native water and recorded wind against two hypothetical arrival schedules."""
 from pathlib import Path
 import sys
+import re
+import math
 from check_trace import samples
 from check_window import pines, read_trial
 
@@ -21,6 +23,19 @@ def verify(before,folder):
               "pines, first at",spill[0][0]*.15,"seconds, peak",max(v for _,_,v in spill))
     else:
         print("No water at original pines outside channel")
+    if (folder/"channel-height").exists():
+        height=int((folder/"channel-height").read_text())
+        inlet=re.findall(r"^GROVE inlet (\d+) (\d+) (\S+)$",(folder/"game.log").read_text(),re.M)
+        assert len(inlet)==len(rows)
+        depths=[]
+        for n,(s,h,d) in enumerate(inlet):
+            assert int(s)==n*4 and int(h)==height and 0<=float(d)<math.inf
+            depths.append(float(d))
+        assert max(depths[:first//4])==0
+        at_inlet=[float(r["water"]) for _,i,r in trace if i==103]
+        assert len(at_inlet)==len(depths)
+        assert all(abs(min(1,d)-v)<1e-6 for d,v in zip(depths,at_inlet))
+        print("Height",height,"peak inlet depth",max(depths),"ticks over crest",sum(x>height for x in depths))
     print(mode,"water added at",[round((start//4+i)*.6,1) for i in arrivals])
     print("Peak contact",max(float(r[2]) for r in rows),"across five trunks")
     return wind,rows,deaths

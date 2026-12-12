@@ -291,6 +291,11 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             return;
         }
         if (wet && grove.Tick==0) PrepareChannel();
+        if (trial.PourSteps!=null)
+        {
+            var source=ChannelTile(ChannelLength);
+            Debug.Log(FormattableString.Invariant($"GROVE inlet {grove.Tick} {trial.WallHeight} {water.WaterDepth(source):R}"));
+        }
         float contact=0;
         for(int i=0;i<GroveFuel.Count;i++)
         {
@@ -391,7 +396,9 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         // Default to twelve seconds of retention. Zero leaves the outlet closed.
         if (supplied && !unconfined && releaseTrialStart!=0 && drainDelay!=0 && grove.Tick==start+drainDelay)
         {
-            service.RemoveFullObstacle(ChannelTile(site.LivingPatch ? ChannelLength+1 : 0));
+            var gate=ChannelTile(site.LivingPatch ? ChannelLength+1 : 0);
+            for (int z=trial.WallHeight-1;z>=0;z--)
+                service.RemoveFullObstacle(gate+Vector3Int.forward*z);
             Debug.Log($"GROVE opened {grove.Tick}");
         }
     }
@@ -450,19 +457,23 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             RequireDry(ChannelTile(y)+Vector3Int.right);
         }
         if (unconfined) return;
-        for(int y=1;y<=ChannelLength;y++)
+        for (int z=0;z<trial.WallHeight;z++)
         {
-            service.AddFullObstacle(ChannelTile(y)+Vector3Int.left);
-            service.AddFullObstacle(ChannelTile(y)+Vector3Int.right);
+            var level=Vector3Int.forward*z; // native map elevation, not Unity world Y
+            for(int y=1;y<=ChannelLength;y++)
+            {
+                service.AddFullObstacle(ChannelTile(y)+level+Vector3Int.left);
+                service.AddFullObstacle(ChannelTile(y)+level+Vector3Int.right);
+            }
+            service.AddFullObstacle(ChannelTile(0)+level);
+            service.AddFullObstacle(ChannelTile(ChannelLength+1)+level);
         }
-        service.AddFullObstacle(ChannelTile(0));
-        service.AddFullObstacle(ChannelTile(ChannelLength+1));
     }
 
     private void RequireDry(Vector3Int p)
     {
         if(!water.TryGetColumnFloor(p,out int floor) || floor!=p.z ||
-            water.ColumnCeiling(p)<p.z+2 || water.WaterDepth(p)>0)
+            water.ColumnCeiling(p)<p.z+Math.Max(2,trial.WallHeight+1) || water.WaterDepth(p)>0)
             throw new InvalidOperationException($"Not a dry flat site at {p}");
     }
 

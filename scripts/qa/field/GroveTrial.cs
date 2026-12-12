@@ -28,6 +28,7 @@ internal sealed class GroveTrial
     internal bool SaveIncident { get; }
     internal int IncidentStep => Sensor ? 1012 : 2000;
     internal bool Sensor { get; }
+    internal int WallHeight { get; }=1;
     internal int[]? PourSteps { get; }
     internal int Pace { get; }
     internal int Checkpoint { get; }
@@ -137,6 +138,13 @@ internal sealed class GroveTrial
             PourSteps=Array.ConvertAll(arrivals,t=>4*(int)Math.Ceiling(t));
             if (PourSteps[PourSteps.Length-1]>=DrainDelay)
                 throw new InvalidDataException("Delivery would miss the outlet");
+        }
+        if (Has("channel-height"))
+        {
+            if (PourSteps==null || !int.TryParse(File.ReadAllText(Path.Combine(path,"channel-height")),out int height)
+                || height<1 || height>4)
+                throw new InvalidDataException("Expected a bucket route and channel height from one to four");
+            WallHeight=height;
         }
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
         if (channel || Spill)

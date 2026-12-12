@@ -208,6 +208,12 @@ public sealed class GroveTrialTests : IDisposable
         Assert.Equal(4*first,pours.First());
         Assert.Equal(4*last,pours.Last());
         Assert.Equal(pours,pours.Distinct().OrderBy(i=>i));
+        Assert.Equal(1,Read().WallHeight);
+        Set("channel-height","2");
+        Assert.Equal(2,Read().WallHeight);
+        Set("channel-height","5");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Set("channel-height","1");
         Set("bucket-route","other");
         Assert.Throws<InvalidDataException>(()=>Read());
     }
