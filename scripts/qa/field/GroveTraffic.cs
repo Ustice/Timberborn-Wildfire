@@ -29,7 +29,8 @@ internal sealed class GroveTraffic : IDisposable
     internal GroveTraffic(string path, CharacterPopulation population, EntityRegistry entities, GroveSite site)
     {
         this.population=population;
-        origin=site.Position(0);
+        var corner=site.Position(0);
+        origin=new Vector3Int(corner.x,corner.y,site.Datum);
         for (int i=0;i<piles.Length;i++)
         {
             var id=site.Owners[i];
@@ -44,13 +45,14 @@ internal sealed class GroveTraffic : IDisposable
         file.WriteLine("step,beaver,x,y,height,logs,piles,flag,slowed,water");
     }
 
-    internal void Observe(int step)
+    internal (int OnSite,int Carried,int Delivered) Observe(int step)
     {
         int logs=0;
         foreach (var pile in piles)
             if (pile && pile.Enabled) logs+=pile.AmountInStock("Log");
         int flag=0;
         foreach (var store in stores) flag+=store.AmountInStock("Log");
+        int carriedLogs=0;
         foreach (var actor in population.Characters)
         {
             if (!actor.Alive || !actor.TryGetComponent(out Beaver _)) continue;
@@ -63,10 +65,12 @@ internal sealed class GroveTraffic : IDisposable
             var carrier=actor.GetComponent<GoodCarrier>();
             var cargo=carrier && carrier.IsCarrying ? carrier.CarriedGood.GoodAmount : default;
             int carried=cargo.GoodId=="Log" ? cargo.Amount : 0;
+            carriedLogs+=carried;
             int water=cargo.GoodId=="Water" ? cargo.Amount : 0;
             int slowed=carrier && carrier.IsMovementSlowed ? 1 : 0;
             file.WriteLine(FormattableString.Invariant($"{step},{key},{p.x-origin.x:R},{p.z-origin.y:R},{p.y-origin.z:R},{carried},{logs},{flag},{slowed},{water}"));
         }
+        return (logs,carriedLogs,flag);
     }
 
     public void Dispose() => file.Dispose();

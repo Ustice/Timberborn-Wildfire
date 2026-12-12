@@ -262,3 +262,9 @@ Export starting conditions with `python3 ridge.py starting.timber ridge.csv`, st
 The ridge-film option samples the same clock in both starting positions with one screenshot every two host ticks from step 48 through 1640. These runs use a camera centered closer to the ledge.
 
 Run `bun scripts/qa/field/ridge-film.ts upper-directory lower-directory new-output-directory` after validating both runs. The 200 frames at 12 fps pair the two native cameras with exchange counts from the same tick. Both 480-second traces matched their Unity counterparts exactly, including all 105,600 combined pine observations and 4,096 ash pairs. In the saved outcomes the upper spark cost one pine. The adjacent lower spark cost 36 pines and left one survivor scorched. Both normal-mod restorations matched the original files.
+
+### Harvest a firebreak through Timberborn
+
+Use ridge-pines with spark-tile 22, trace-traffic, export-scars, export-aftermath and a clearing file containing east, north, corner or line. Start with an empty native cutting area. The fixture marks only the requested trees and waits for Timberborn to do the cutting and collection. No worker is assigned by the mod. During this interval traffic.csv uses negative indices counting ticks from the order. Once the last log leaves the ground, the probe clears the marks, removes those trees from the starting fuel and runs the same weather replay as the uncut control. Tree sizes stay fixed at their values when the trial began.
+
+Run GroveRidgeStudy.Clearings, then `python3 check_clearing.py starting.timber game-directory editor-directory`. In the eastern trial, one native lumberjack collected two logs after 207 game seconds. Both reached the flag 14.4 seconds into the replay. The cut owner persisted as a dead, zero-yield stump. The fire exhausted only the starting pine. All 52,000 tree observations and 2,048 ash pairs matched the editor. A new sapling outside the original cohort was excluded.

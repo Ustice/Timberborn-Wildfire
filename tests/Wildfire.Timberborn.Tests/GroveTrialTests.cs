@@ -324,6 +324,27 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void ClearingsRequireAnAuditableNativeHarvest()
+    {
+        Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced","terrain","ridge-pines");
+        void Set(string name,string value) => File.WriteAllText(Path.Combine(folder.FullName,name),value);
+        Set("weather-start","240");
+        Set("ash-source","spark");
+        Set("spark-tile","22");
+        Set("clearing","corner");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("trace-traffic","export-aftermath","export-scars");
+        Assert.Equal(new[]{23,38},Read().ClearTiles);
+        Set("clearing","line");
+        Assert.Equal(new[]{23,24},Read().ClearTiles);
+        Set("clearing","other");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Set("clearing","east");
+        Set("spark-tile","21");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void FilmTargetsOnlyTheTwoVisibleWindows()
     {
         Mark("ridge-film");

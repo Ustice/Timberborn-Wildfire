@@ -5,6 +5,7 @@ using Timberborn.CameraSystem;
 using Timberborn.Characters;
 using Timberborn.EntitySystem;
 using Timberborn.GameSaveRuntimeSystem;
+using Timberborn.Forestry;
 using Timberborn.SingletonSystem;
 using Timberborn.SoilContaminationSystem;
 using Timberborn.Persistence;
@@ -31,7 +32,7 @@ public sealed class GroveConfiguration : Configurator
 // water pulse. Never register in a persistent settlement.
 public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraService camera,
     ITickService clock, EntityRegistry entities, IThreadSafeWaterMap water, IWaterService service,
-    ITickableSingletonService phase, ISingletonLoader saves,
+    ITickableSingletonService phase, ISingletonLoader saves, TreeCuttingArea cutting,
     ISoilContaminationService soil, ITerrainService terrain, WindService wind, Ticker ticker, GameSaver gameSaver, CharacterPopulation population) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
 {
     private readonly string path = Environment.GetEnvironmentVariable("FIELD_DIR");
@@ -49,6 +50,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private GroveWind recording;
     private StreamWriter trace;
     private GroveTraffic traffic;
+    private GroveClearing clearing;
     private GroveAshView ash;
     private bool active, wet, finished;
     private int frames, cooldown, sequence, lastFilmStep;
@@ -302,6 +304,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (controls) controls.Ash=ash;
         }
         if (trial.Traffic) traffic=new GroveTraffic(path,population,entities,site);
+        if (trial.ClearTiles!=null) clearing=new GroveClearing(cutting,entities,site,trial.ClearTiles);
         view=new GroveView(bundle,grove,site);
         elapsed=0;
         cooldown=0;
@@ -327,6 +330,13 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         if (waiting>0)
         {
             if (--waiting==0) Debug.Log($"GROVE waited {trial.OffsetTicks}");
+            return;
+        }
+        if (clearing!=null)
+        {
+            if (!clearing.Advance(grove.Fuel,traffic)) return;
+            clearing.Dispose();
+            clearing=null;
             return;
         }
         if (trial.BadwaterPool is bool badwater)
@@ -528,6 +538,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         active=false;
         ash?.Dispose();
         ash=null;
+        clearing?.Dispose();
+        clearing=null;
         traffic?.Dispose();
         traffic=null;
         trace?.Dispose();

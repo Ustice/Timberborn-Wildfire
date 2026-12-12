@@ -17,6 +17,7 @@ internal sealed class GroveTrial
     internal bool Trace { get; }
     internal bool Relief { get; }
     internal bool RidgePines { get; }
+    internal int[]? ClearTiles { get; }
     internal bool Ash { get; }
     internal bool? BadwaterPool { get; }
     internal bool TagSpark { get; }
@@ -187,6 +188,19 @@ internal sealed class GroveTrial
         if (RidgeFilm && !RidgePines) throw new InvalidDataException("Ridge film requires elevated pines");
         if (Has("bucket-film") && Buckets==null) throw new InvalidDataException("Expected a bucket route to film");
         Film=RidgeFilm || Has("bucket-film");
+        if (Has("clearing"))
+        {
+            if (!RidgePines || Ignition!=22 || Film || !Traffic || !ExportAftermath)
+                throw new InvalidDataException("Clearing requires the lower pine, traffic and aftermath");
+            ClearTiles=File.ReadAllText(Path.Combine(path,"clearing")).Trim() switch
+            {
+                "east" => new[]{23},
+                "north" => new[]{38},
+                "corner" => new[]{23,38},
+                "line" => new[]{23,24},
+                _ => throw new InvalidDataException("Unknown cutting plan")
+            };
+        }
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
         if (channel || Spill)
         {
