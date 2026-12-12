@@ -34,6 +34,20 @@ public sealed class NativePondTests
     }
 
     [Fact]
+    public void CentralOutletReachesMoreRootsButDriesEarlier()
+    {
+        var corner = Simulate(null, [27], false);
+        var middle = Simulate(null, [27], false, 1);
+        Assert.Equal(corner[28], middle[28]);
+        Assert.Equal(48, corner.Max(row => row.Wet));
+        Assert.Equal(57, middle.Max(row => row.Wet));
+        Assert.True(corner[180].Volume > 0);
+        Assert.Equal(0, middle[180].Volume);
+        Assert.Equal((0d, 0), middle[^1]);
+        Assert.Equal((0d, 0), corner[^1]);
+    }
+
+    [Fact]
     public void DeliveryStreamSustainsThePond()
     {
         // A pass every ten ticks after startup, 30 units in all.
@@ -71,16 +85,20 @@ public sealed class NativePondTests
         {
             // One line per trial. Every arrival is relative to the start
             // of the same wind replay, not to the previous water delivery.
-            var arrivals = row.Split(',').Select(int.Parse).ToArray();
+            var parts = row.Split(':');
+            Assert.InRange(parts.Length, 1, 2);
+            int outlet = parts.Length == 2 ? int.Parse(parts[0]) : 0;
+            Assert.InRange(outlet, 0, Basin.Length - 1);
+            var arrivals = parts[^1].Split(',').Select(int.Parse).ToArray();
             Assert.InRange(arrivals.Length, 1, 30);
             Assert.Equal(arrivals.Distinct().Order(), arrivals);
             Assert.InRange(arrivals[0], 1, 798);
             Assert.InRange(arrivals[^1], 1, 798);
-            Simulate("plan" + plan++, arrivals, false);
+            Simulate("plan" + plan++, arrivals, false, outlet);
         }
     }
 
-    private static (double Volume, int Wet)[] Simulate(string name, int[] arrivals, bool instant)
+    private static (double Volume, int Wet)[] Simulate(string? name, int[] arrivals, bool instant, int outlet = 0)
     {
         var (heights, pines) = NativeMoistureTests.Forest();
         var floors = (int[])heights.Clone();
@@ -97,7 +115,7 @@ public sealed class NativePondTests
             {
                 if (!instant && delivered < arrivals.Length && arrivals[delivered] == t - 1)
                 {
-                    pond.Add(Basin[0], .2f);
+                    pond.Add(Basin[outlet], .2f);
                     delivered++;
                 }
                 // Both tasks read the previous snapshot. Publish the new
@@ -120,22 +138,25 @@ public sealed class NativePondTests
     // The fire owns subsequent mortality and ignores exhausted fuel.
     private sealed class Trace : IDisposable
     {
-        private readonly StreamWriter? roots, log;
+        private readonly StreamWriter? roots, log, strength;
         private readonly HashSet<int> wet = new();
 
-        internal Trace(string name)
+        internal Trace(string? name)
         {
-            if (Output is not string folder) return;
+            if (name is null || Output is not string folder) return;
             var output = Directory.CreateDirectory(Path.Combine(folder, name)).FullName;
             StreamWriter Open(string file) => new(new FileStream(Path.Combine(output, file), FileMode.CreateNew));
             log = Open("pond.csv");
             roots = Open("roots.csv");
+            strength = Open("strength.csv");
             roots.WriteLine("step,tile,alive,moist,soil");
             log.WriteLine("tick,water,wet,x11y9,x12y9,x13y9,x11y10,x12y10,x13y10");
         }
         internal void Record(int tick, NativeWaterPatch pond, NativeMoisturePatch soil, int[] pines, double water, int moist)
         {
             if (log == null || roots == null) return;
+            if (tick == 0) strength!.WriteLine(string.Join(",", pines));
+            strength!.WriteLine(string.Join(",", pines.Select(i => soil.Moisture(i).ToString("R", System.Globalization.CultureInfo.InvariantCulture))));
             foreach (int i in pines)
             {
                 bool now = soil.Moisture(i) > 0;
@@ -150,6 +171,7 @@ public sealed class NativePondTests
         public void Dispose()
         {
             log?.Dispose();
+            strength?.Dispose();
             roots?.Dispose();
         }
     }
