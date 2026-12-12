@@ -44,6 +44,10 @@ td.full{background:#502f24;color:#ffd49b}
 <div id="now">
 <p><strong>Dec 12 · Native trial</strong>　The same 30 water goods saved seven or 19 pines depending on when the outlet opened. <a href="#matched">Scrub through the three runs ↓</a></p>
 </div>
+<div id="spark">
+<h2><a href="trials.html">Pick a spark in the grove →</a></h2>
+<p>Choose any of 59 pines and try 15 weather windows. Compare the dry fire against two outlet plans. Of 130 fires that started outside the strip and spread beyond the first pine, only 61 triggered the release. The rest never reached a trunk in the strip during those five minutes.</p>
+</div>
 <div id="matched">
 <h2>What happened after five minutes?</h2>
 <p>In Timberborn we ran the same spark and wind three times. The strip caught at 145.8 seconds in each run. The first tank protected its reserves. The other two paid 30 water goods each. Move through the three saves together.</p>
@@ -53,7 +57,7 @@ td.full{background:#502f24;color:#ffd49b}
 <p>● Standing, including burning trees　<span style="color:#ffa67c">× Lost</span>　Blue marks the strip.</p>
 <div class="stands"></div>
 <p>At five minutes the short hold had just two trees burning. The fire spread again, and nine more died. At seven minutes all three fires were out. Twelve original pines survived without water, 19 with a 12-second hold and 31 with a 72-second hold.</p>
-<p>A new sapling replaced a dead tree in the short trial. We matched the original tree’s death and exhausted fuel by identity and counted its loss once. The sapling is outside the original 59.</p>
+<p>A new sapling replaced a dead tree in the short trial. We matched the original tree’s death and exhausted fuel by identity and counted its loss once. On reload the new sapling kept its own fuel and the 40 damaged trees still present retained their individual losses.</p>
 <p>The trace covers 700 live ticks in each disposable save. Depth is measured at the five trunks in the channel. Our prototype delivers the tank water instantly. Channel walls are temporary test obstacles.</p>
 </div>
 <div id="wind">
@@ -136,7 +140,13 @@ td.full{background:#502f24;color:#ffd49b}
 </tbody></table>
 <p>Two young pines had grown during the incident. On reload, we credited their new growth while preserving their losses. Numbers are rounded simulation units. The game still determines log yields.</p>
 <p>We lit pine 23 in another copy of the saved grove. The second fire killed 21 more pines. All 28 previously exhausted trees stayed empty. Ten of the original 59 survived both fires.</p>
-<p>The 31 damage records took 992 bytes before encoding. They track trees by identity. Saving a fire in progress still needs a much larger snapshot and has only been tested at a fixed point in a dry grove.</p>
+<p>The 31 damage records took 992 bytes before encoding. They track trees by identity. The next trial tests a much larger snapshot of a fire in progress.</p>
+</div>
+<div id="reload">
+<h2>Picking up mid-fire</h2>
+<a href="resumed.jpg"><img src="resumed.jpg" alt="A line of burning pines beside blackened trunks immediately after a fresh game load" style="width:100%;height:auto;border-radius:12px" width="1920" height="1080" loading="lazy"></a>
+<p>We saved with nine pines burning and 37 dead, quit Timberborn, and loaded a copy in a new process. All 200 remaining ticks matched the continuous run. The same ten more trees died at the same times, the earlier deaths weren’t repeated and all final fuel records agreed.</p>
+<p>The snapshot included the air, heat on its way to trees, tree fuel and original identities. It took 2.25 MiB before encoding. Capture took 8.6 ms on one Mac, excluding the rest of the save. This was a scheduled export in a dry research grove with a recorded wind.</p>
 </div>
 <details id="cost"><summary>How much does one grove cost?</summary>
 <p>We removed the empty interior wall map and the per-cell diagnostic counters from the open grove. Air buffers dropped from 6.75 to 4.875 MiB. The display and game use additional memory.</p>

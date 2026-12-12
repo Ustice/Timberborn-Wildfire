@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pick the spark · Wildfire</title>
+<style>
+*{box-sizing:border-box}
+body{margin:3vh auto;padding:0 4vw;max-width:1080px;background:#0a131a;color:#e3ebec;font:16px/1.48 system-ui;font-variant-numeric:tabular-nums}
+header,nav,.line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+header{margin-bottom:18px}small{font:600 12px monospace;letter-spacing:2px;color:#efb778}
+h1{font-size:clamp(32px,5vw,49px);letter-spacing:-.045em;line-height:1.1;margin:0}
+h2{margin:12px 0;font-size:20px;letter-spacing:-.025em}
+p{color:#b0c5cd;max-width:74ch;margin:10px 0}strong,output{color:#efb778}
+a,summary{color:#94dacc}summary{cursor:pointer}
+main{display:grid;grid-template-columns:1.2fr 1fr;gap:26px;margin:20px 0}
+button{background:#192d38;border:1px solid transparent;color:inherit;font:inherit;border-radius:8px;padding:8px 12px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:#94dacc}button:focus-visible{outline:2px solid white;z-index:2}
+button[aria-pressed=true]{background:#ace4d3;color:#122431}
+nav{justify-content:start;margin:12px 0}
+#map{display:grid;grid-template-columns:repeat(14,1fr);background:#13232f;border-radius:12px;overflow:hidden;margin:10px 0}
+#map>*{aspect-ratio:1;min-width:0;padding:0;border-radius:0}
+#map button{background:transparent;color:#91c7ba;font-size:clamp(15px,2.2vw,25px);line-height:1}
+#map .channel{background:#1f4965}
+#map .ash,.ash{color:#ffa67c}
+#map .extra,.extra{color:#ff8094}
+#map .spared,.spared{color:#e4f9a8}
+#map [aria-pressed=true]{box-shadow:inset 0 0 0 2px #efb778;border-radius:6px}
+.key{font-size:14px;display:flex;column-gap:12px;flex-wrap:wrap;color:#91c7ba}
+.key span{white-space:nowrap}
+input{accent-color:#efb778;width:100%;margin:10px 0;min-height:24px}
+table{width:100%;border-collapse:collapse;text-align:center;font-size:15px}
+th{font-weight:500;color:#adc6cb;padding:5px 0}td,th{border-bottom:1px solid #29404b}
+td:first-child,th:first-child{text-align:left}
+td button{width:100%;margin:4px 0}
+#result{margin:14px 0 4px;font-size:18px;color:#e3ebec}
+#trigger{font-size:15px}
+#windows{display:grid;grid-template-columns:repeat(15,1fr);max-width:680px;margin:6px 0 18px}
+#windows button{min-width:0;height:104px;background:transparent;padding:0 1px;position:relative;font-size:12px;color:#b0c5cd}
+#windows [aria-pressed=true]{border-color:#efb778;color:#efb778;background:#1f3443}
+#windows span{display:block;border-radius:3px 3px 0 0;position:absolute;bottom:23px;width:36%;left:12%;background:#ffa67c}
+#windows .wet{left:52%;background:#94dacc}
+#windows b{position:absolute;bottom:1px;left:0;right:0;font-weight:500}
+#examples{margin:14px 0}
+#examples button{font-size:14px}
+details{border-top:1px solid #29404b;padding:14px 0;margin:16px 0}
+@media(max-width:790px){main{display:block;margin:12px 0}body{font-size:15px;margin:16px auto}header{margin-bottom:14px}#map button{font-size:clamp(14px,4.2vw,22px)}}
+</style>
+<header><small>WILDFIRE　 /　 885 TRIALS</small><a href="./#forecast">← Grove trials</a></header>
+<h1>Pick the spark</h1>
+<p>Tap a pine to start a fire. Slide through the recorded wind and choose when the channel drains. Each replay runs for five minutes of game time.</p>
+<main>
+<section>
+<div class="line"><label for="weather">Weather starts at <output id="offset" for="weather"></output></label><span id="site"></span></div>
+<input type="range" id="weather" min="0" max="420" step="30" value="300">
+<div id="map" role="group" aria-label="Choose a starting pine"></div>
+<div class="key"><span>● Standing</span><span class="ash">× Lost</span><span class="spared">◆ Spared vs dry</span><span class="extra" hidden>+ New loss vs dry</span></div>
+<p class="key">Gold outline marks the spark. Blue marks the channel.</p>
+</section>
+<section>
+<table aria-label="Pines after five minutes">
+<thead><tr><th>Open outlet</th><th>Caught</th><th>Lost</th><th>Burning</th></tr></thead>
+<tbody id="options"></tbody>
+</table>
+<div aria-live="polite"><p id="result"></p><p id="trigger"></p></div>
+</section>
+</main>
+<h2>How much does timing matter?</h2>
+<p id="pattern"></p>
+<div id="windows" role="group" aria-label="Losses by weather start time in seconds"></div>
+<h2>Try another fire</h2>
+<nav id="examples" aria-label="Examples"></nav>
+<p id="overall"></p>
+<details><summary>What these results mean</summary>
+<p>Each tap selects a precomputed Unity replay. We reset 59 pines and the air for each of 15 overlapping slices of one Timberborn wind recording. The spark comes six seconds into each run. These counts describe this patch and weather record only.</p>
+<p>When a trunk in the blue strip first burns, the model floods six cells with the equivalent of 30 water goods. The outlet opens 12 or 72 seconds after release. If the strip never burns, both plans show the dry result and use no water.</p>
+<p>We replayed the average water depth from game trials across the strip. For the later opening we estimated drainage from the earlier opening. The replay does not simulate a tank or water flow.</p>
+<p>“Caught” counts pines that used any fuel. “Lost” means all fuel was consumed. “Standing” includes scorched and still burning pines. Active fires could change the outcome after the cutoff. The wind conversion is experimental.</p>
+</details>
+<script src="sweep-data.js"></script>
+<script src="trials.js"></script>
+</html>
