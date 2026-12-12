@@ -103,7 +103,13 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                     return;
                 }
                 trial=new GroveTrial(path,Environment.GetEnvironmentVariable("GROVE_RELEASE"),pending!=null,repeat);
-                if (trial.SaveIncident) incident=new GroveIncident(trial.Recording,trial.OffsetTicks,trial.Forest);
+                if (trial.FollowBurn)
+                {
+                    if (loadedIncident==null) throw new InvalidDataException("Missing active fire");
+                    trial.RestoreBurnPlan(loadedPlan);
+                }
+                else if (loadedPlan!=null) throw new InvalidDataException("Active drill needs follow-burn");
+                if (trial.SaveIncident || trial.FollowBurn) incident=new GroveIncident(trial.Recording,trial.OffsetTicks,trial.Forest);
                 if (loadedIncident!=null && incident==null)
                     throw new InvalidDataException("Loaded fire needs save-incident");
                 releaseTrialStart=trial.Release;
@@ -209,7 +215,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                 if (speed.CurrentSpeed!=0) return;
                 active=false;
                 ticker.FinishFullTick();
-                if (trial.PlanIgnition) ExportForestResult();
+                if (trial.PlanIgnition || trial.FollowBurn) ExportForestResult();
                 else ExportDamage();
             }
             if (site.LivingPatch || wet || trial.Pace!=1) { Finish(); return; }
@@ -234,7 +240,12 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             if (trial.Forest && (grove.Fallout==null || !grove.MatchesTerrain(site.ReadHeights(terrain,true),site.Datum)))
                 throw new InvalidDataException("Saved forest terrain or ash mode changed");
             if (!grove.Directional || grove.Tick!=trial.IncidentStep || trial.Sensor!=(loadedOutlet!=null)) throw new InvalidDataException("Unexpected incident step or wind mode");
-            count=site.BindIncident(grove.Fuel,owners,prior);
+            count=site.BindIncident(grove.Fuel,owners,prior,trial.Harvested);
+            if (trial.FollowBurn)
+            {
+                loadedPlan=null;
+                Debug.Log("GROVE holding final recorded wind for continuation");
+            }
             if (loadedOutlet!=null)
             {
                 releaseTrialStart=PaidOutlet.Restore(loadedOutlet,tank.Id,drainDelay,grove.Tick);
@@ -340,7 +351,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         if (trial.NativeWind)
         {
             // Native particle force uses X and negated Y as Unity X and Z.
-            var (d,strength)=recording==null ? (wind.WindDirection,wind.WindStrength) : recording.At(grove.Tick);
+            var (d,strength)=recording==null ? (wind.WindDirection,wind.WindStrength) : recording.At(trial.WindStep(grove.Tick));
             flow=new Vector2(d.x,-d.y)*strength;
             view.SetWind(flow);
             Debug.Log(FormattableString.Invariant($"GROVE wind {grove.Tick} {d.x:R} {d.y:R} {strength:R} {flow.x:R} {flow.y:R}"));

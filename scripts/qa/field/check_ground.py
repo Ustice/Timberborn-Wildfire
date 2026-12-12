@@ -26,7 +26,11 @@ def check(folder, reload=None):
     for i, ((mass, traced), r) in enumerate(zip(deposits, rows)):
         assert (int(r['x']), int(r['y'])) == (i%width, i//width)
         assert 0 <= traced <= mass
-        assert float(r['ash']) == mass and float(r['tagged']) == traced, (i, r, mass, traced)
+        assert float(r['ash']) == mass, (i, r, mass)
+        # Capture caps the tracer at total mass. Only accept the observed
+        # float32 underflow range here, even though the writer is more lenient.
+        part = float(r['tagged'])
+        assert part - mass < 2**-126 and min(mass, part) == traced, (i, r, mass, traced)
     # Match the native left-to-right double additions exactly. Python's
     # compensated sum can differ from that order by one last-place bit.
     mass = traced = 0.

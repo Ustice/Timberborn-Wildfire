@@ -29,16 +29,31 @@ function requireIdle() {
   if (running("Timberborn") || running("Unity")) throw new Error("A game or editor is already running");
 }
 
-function prepare(name: string, start: number, timing: boolean) {
+type Drill = { start: number; mode: "cut" } | { mode: "burn" } | { mode: "follow"; source: string };
+
+function sourceSave(drill: Drill) {
+  const fixture = join(input, "forest.timber");
+  const expected = "47721b5c6f9ab31db62d9491ab8ee10b90360d56ce15a4b995047c788b7b9842";
+  if (checksum(fixture) !== expected) throw new Error("Only the isolated forest fixture is supported");
+  if (drill.mode !== "follow") return fixture;
+  if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.source)) throw new Error("Invalid source drill name");
+  const dir = join(layout.runs, drill.source);
+  const log = readFileSync(join(dir, "game.log"), "utf8");
+  if (!existsSync(join(dir, "plan-ignition")) || !existsSync(join(dir, "completed-lock/lock.json")) ||
+      !log.includes("GROVE incident captured in Save at 3400") || !log.includes("STAND done") ||
+      /Exception:|Shader error/.test(log) || checksum(join(dir, "copy", drill.source + ".timber")) !== expected) {
+    throw new Error("Expected a completed local drill with an active late burn");
+  }
+  return join(dir, "incident.timber");
+}
+
+function prepare(name: string, drill: Drill) {
   const path = join(layout.runs, name);
   const manifest = join(layout.mod, "manifest.json");
   if (JSON.parse(readFileSync(manifest, "utf8")).Id !== "JasonKleinberg.Wildfire") {
     throw new Error("Expected the Wildfire development installation");
   }
-  const original = join(input, "forest.timber");
-  if (checksum(original) !== "47721b5c6f9ab31db62d9491ab8ee10b90360d56ce15a4b995047c788b7b9842") {
-    throw new Error("Only the isolated forest fixture is supported");
-  }
+  const original = sourceSave(drill);
   mkdirSync(path);
   console.log("Trial", path);
   const build = Bun.spawnSync(["dotnet", "build", join(root, "scripts/qa/field/FieldProbe.csproj"),
@@ -49,12 +64,13 @@ function prepare(name: string, start: number, timing: boolean) {
   copyFileSync(join(path, "build/FieldProbe.dll"), join(path, "probe/Scripts/FieldProbe.dll"));
   copyFileSync(join(input, "field"), join(path, "field"));
   copyFileSync(join(root, "docs/research/grove/wind.csv"), join(path, "wind.csv"));
+  const flags = drill.mode === "follow" ? ["follow-burn"] : ["trace-traffic", "plan-break"];
+  if (drill.mode === "burn") flags.push("plan-ignition");
   for (const flag of ["forest", "ridge-pines", "terrain", "export-scars", "export-aftermath",
-    "trace-pines", "trace-traffic", "native-wind", "paced", "living-patch", "apply-mortality", "plan-break"]) {
+    "trace-pines", "native-wind", "paced", "living-patch", "apply-mortality", ...flags]) {
     writeFileSync(join(path, flag), "");
   }
-  if (timing) writeFileSync(join(path, "plan-ignition"), "");
-  writeFileSync(join(path, "weather-start"), String(start));
+  writeFileSync(join(path, "weather-start"), String(drill.mode === "cut" ? drill.start : 210));
   writeFileSync(join(path, "ash-source"), "spark");
   writeFileSync(join(path, "spark-tile"), "22");
   mkdirSync(join(path, "copy"));
@@ -64,11 +80,11 @@ function prepare(name: string, start: number, timing: boolean) {
   return path;
 }
 
-async function play(start: number, timing = false) {
+async function play(drill: Drill) {
   if (existsSync(layout.lock)) throw new Error("Shared QA lock is held");
   if (!running("steam_osx")) throw new Error("Start Steam first");
   const name = "QA-Wildfire-" + crypto.randomUUID().replaceAll("-", "");
-  const path = prepare(name, start, timing);
+  const path = prepare(name, drill);
   requireIdle();
   const waitForExit = () => console.warn("Quit Timberborn to finish restoring the original mod.");
   process.on("SIGINT", waitForExit);
@@ -79,7 +95,8 @@ async function play(start: number, timing = false) {
     if (!launch.success) throw new Error("Steam launch failed");
     for (let i = 0; i < 120 && !running("Timberborn"); i++) await Bun.sleep(500);
     if (!running("Timberborn")) throw new Error("No Timberborn process appeared");
-    console.log("Choose a plan in Timberborn. Finish review closes the drill.");
+    console.log(drill.mode === "follow" ? "Continuing with the last recorded wind. The drill closes automatically."
+      : "Choose a plan in Timberborn. Finish review closes the drill.");
     while (running("Timberborn")) await Bun.sleep(1000);
     copyFileSync(log, join(path, "game.log"));
   } finally {
@@ -95,6 +112,7 @@ async function play(start: number, timing = false) {
     throw new Error("Drill ended without a verified completion. See the trial log.");
   }
   if (active) console.log("The last trees were still burning. Saved full state in incident.timber.");
+  if (active && drill.mode === "burn") console.log("To continue, run bun scripts/qa/forest/play.ts follow " + name);
   for (const line of result.split("\n")) {
     if (/^GROVE (selected|cleared|outcome|scars saved)/.test(line)) console.log(line);
   }
@@ -104,6 +122,7 @@ if (process.platform !== "darwin") throw new Error("This fixture currently requi
 requireIdle();
 const [command = "240", id, ...extra] = Bun.argv.slice(2);
 if (command === "restore" && id && !extra.length) restore(layout, id);
-else if (command === "burn" && id === undefined) await play(210, true);
-else if (/^(0|30|60|90|120|150|180|210|240)$/.test(command) && id === undefined) await play(Number(command));
-else throw new Error("Expected burn, a wind offset in seconds (0–240, every 30) or restore QA-Wildfire-…");
+else if (command === "follow" && id && !extra.length) await play({ mode: "follow", source: id });
+else if (command === "burn" && id === undefined) await play({ mode: "burn" });
+else if (/^(0|30|60|90|120|150|180|210|240)$/.test(command) && id === undefined) await play({ mode: "cut", start: Number(command) });
+else throw new Error("Expected burn, a wind offset in seconds (0–240, every 30) or follow/restore QA-Wildfire-…");

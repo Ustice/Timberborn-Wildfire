@@ -107,6 +107,20 @@ namespace Wildfire.Playground
 
         private enum Condition { Normal, AirOnly, DryingOnly }
 
+        public static void FollowBurn()
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var data=ReadTiles(dir);
+            var weather=GroveReliefStudy.ReadWinds(dir,350);
+            if (data.Length!=512 || weather.Length!=850) throw new InvalidDataException("Incomplete forest inputs");
+            // No further measured weather. Hold the last vector to compare
+            // continuation with uninterrupted play under the same forcing.
+            var winds=weather.Concat(Enumerable.Repeat(weather[849],750)).ToArray();
+            using var rows=Results(dir);
+            using var trace=new Trace(Path.Combine(dir,"north"));
+            Trial(Scene.Full,"north",data,winds,rows,trace,ignite:240);
+        }
+
         public static void Pickup()
         {
             string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");

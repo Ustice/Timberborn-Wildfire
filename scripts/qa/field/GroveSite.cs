@@ -72,7 +72,7 @@ internal sealed class GroveSite
         return terrainHeights;
     }
 
-    public int BindIncident(GroveFuel fuel,Guid[] saved,bool[] prior)
+    public int BindIncident(GroveFuel fuel,Guid[] saved,bool[] prior,int harvested)
     {
         if (fuel.Extent.Columns!=Extent.Columns || fuel.Extent.Rows!=Extent.Rows ||
             saved.Length!=owners.Length || prior.Length!=owners.Length)
@@ -80,13 +80,27 @@ internal sealed class GroveSite
         int count=0;
         for (int i=0;i<saved.Length;i++)
         {
+            if (i==harvested)
+            {
+                if (saved[i]==Guid.Empty || prior[i] || fuel[i]!=null)
+                    throw new InvalidDataException("Harvest and checkpoint disagree");
+                owners[i]=saved[i];
+                if (!Original(i).IsDead || !entities.GetEntity(saved[i]).GetComponent<Cuttable>().Yielder.IsYieldRemoved)
+                    throw new InvalidDataException("Expected the original harvested stump");
+                Debug.Log($"GROVE confirmed harvest {i}");
+                continue;
+            }
             if ((saved[i]==Guid.Empty)!=(fuel[i]==null))
                 throw new InvalidDataException("Fire and pine layout disagree");
             if (saved[i]==Guid.Empty) continue;
             owners[i]=saved[i];
             bool exhausted=fuel[i].Damage==PineDamage.Exhausted;
             priorDead[i]=prior[i];
-            if (Original(i).IsDead!=(prior[i] || exhausted))
+            // Preserve the exhausted record even if a new sapling occupies
+            // the cell. It no longer owns a native mortality action.
+            if (exhausted && !entities.GetEntity(saved[i]))
+                Debug.Log($"GROVE retired exhausted owner {i} during fire");
+            else if (Original(i).IsDead!=(prior[i] || exhausted))
                 throw new InvalidDataException($"Native mortality differs at {i}");
             settled[i]=exhausted;
             if (exhausted) alreadyDead++;

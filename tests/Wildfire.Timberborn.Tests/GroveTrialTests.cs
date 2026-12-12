@@ -52,6 +52,29 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void ContinuingAnActiveBurnKeepsTheCutButIssuesNoSecondOrder()
+    {
+        Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced","terrain",
+             "ridge-pines","export-aftermath","export-scars","forest","follow-burn");
+        void Set(string name,string value) => File.WriteAllText(Path.Combine(folder.FullName,name),value);
+        Set("weather-start","210");
+        Set("ash-source","spark");
+        Set("spark-tile","22");
+        var trial=Read();
+        foreach (string? text in new[]{null,"","40,142","240,110","240,142,111"})
+            Assert.Throws<InvalidDataException>(()=>trial.RestoreBurnPlan(text));
+        trial.RestoreBurnPlan("240,142");
+        Assert.Equal(142,trial.Harvested);
+        Assert.Null(trial.ClearTiles);
+        Assert.Equal(3400,trial.IncidentStep);
+        Assert.Equal(6400,trial.FinalStep);
+        Assert.Equal(3396,trial.WindStep(6396));
+        Assert.Equal("240,142",trial.EncodeBurnPlan());
+        Mark("trace-traffic","plan-break");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void ForestIncidentUsesTheUncutRecordedStand()
     {
         Mark("living-patch","apply-mortality","paced","native-wind","trace-pines",

@@ -51,7 +51,7 @@ public sealed partial class GroveProbe
             }
             string payload=incident.Capture(site.Owners,grove.Capture,site.PriorDead);
             if (gate!=null) saver.GetSingleton(Section).Set(Outlet,gate);
-            if (trial.PlanIgnition)
+            if (trial.PlanIgnition || trial.FollowBurn)
                 saver.GetSingleton(Section).Set(BurnPlan,trial.EncodeBurnPlan());
             saver.GetSingleton(Section).Set(Incident,payload);
             Debug.Log($"GROVE incident captured in Save at {grove.Tick} ms={timer.Elapsed.TotalMilliseconds:F3}");

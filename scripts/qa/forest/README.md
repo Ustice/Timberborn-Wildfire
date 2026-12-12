@@ -10,6 +10,14 @@ Accept Timberborn’s usual mod prompt. The drill loads a private copy automatic
 
 The default weather starts 240 seconds into the recording. Pass a different offset from 0 to 240 in 30-second increments to try another forecast. For example, `bun scripts/qa/forest/play.ts 210` moves the start 30 seconds earlier. Each invocation uses a separate copy. There is no general save picker or Workshop build.
 
+## Controlled burn
+
+Run `bun scripts/qa/forest/play.ts burn` to choose when to light the pine. Both timings use the same recorded forecast, starting at second 210. After harvesting you can light at 6 or 36 game seconds. Heat, air and drying advance during the wait. The trial ends 474 game seconds after ignition in both cases. If the fire is still active the panel says so. A cold trial writes aftermath.timber with damage and ash. If the forest is still burning, incident.timber includes the air, heat, moisture, fuel, drifting and settled ash, tree identities and harvest choice.
+
+To continue a late active burn, run `bun scripts/qa/forest/play.ts follow QA-Wildfire-…` with the trial folder name. This starts a separate copy and checks the harvested stump before continuing. The weather recording has ended, so the next 450 game seconds hold its last wind sample constant. The drill closes automatically. This continuation is specific to the 36-second choice in this fixture.
+
+For verification run GroveForestStudy.Ignitions with 0 and 50 on separate lines in delays.csv. Pass its wait-0 or wait-50 directory to check_forest.py. GroveForestStudy.FollowBurn runs the uninterrupted northern cut with the same extra wind. Compare both sessions with `python3 -B scripts/qa/field/check_follow.py artifacts/grove/drills/input/forest.timber BURN_DIRECTORY FOLLOW_DIRECTORY IGNITIONS_OUTPUT FOLLOW_OUTPUT`. The [mobile study](https://ustice.github.io/Timberborn-Wildfire/burn.html) also shows intermediate delays.
+
 ## Fixture and scope
 
 The Mac mini has two private inputs under the ignored directory `artifacts/grove/drills/input`. Keep forest.timber local. The launcher accepts only the identified test archive. Build field with the Unity editor’s Wildfire.Playground.FieldBundle.Build and AIR_OUTPUT set to that input directory if the shaders change. The launcher compiles FieldProbe for one new save name. It needs Bun, .NET 10, the Mac Steam installation with the experimental saves folder and the existing Wildfire development mod enabled.
@@ -18,7 +26,7 @@ This is a fixed 32 × 16 stand with an initial roster of 120 living and 20 dead 
 
 ## Recovery and evidence
 
-Each run lives in its own QA-Wildfire folder under `artifacts/grove/drills`. The terminal prints the path before starting. It includes the copied settlement, build, game log, screenshots, per-tick traces and the final aftermath.timber when completed. The shared build-deploy lock records the launcher PID, name and hashes of both installations. The original mod is moved intact to the trial folder while Timberborn runs. It must match the recorded hash on return. Avoid editing the installation or launching other saves during the drill.
+Each run lives in its own QA-Wildfire folder under `artifacts/grove/drills`. The terminal prints the path before starting. It includes the copied settlement, build, game log, screenshots, per-tick traces and the final aftermath.timber or incident.timber when completed. The shared build-deploy lock records the launcher PID, name and hashes of both installations. The original mod is moved intact to the trial folder while Timberborn runs. It must match the recorded hash on return. Avoid editing the installation or launching other saves during the drill.
 
 If the launcher was forcibly stopped, quit Timberborn, confirm the launcher is gone and run `bun scripts/qa/forest/play.ts restore QA-Wildfire-…` from the same worktree, using the full trial folder name. Recovery refuses a foreign lock or changed installation.
 

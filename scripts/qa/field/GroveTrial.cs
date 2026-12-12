@@ -28,6 +28,23 @@ internal sealed class GroveTrial
     internal int[]? ClearTiles { get; private set; }
     internal bool PlanBreak { get; }
     internal bool PlanIgnition { get; }
+    internal bool FollowBurn { get; }
+    internal int Harvested { get; private set; }=-1;
+
+    internal void RestoreBurnPlan(string? plan)
+    {
+        if (!FollowBurn || plan==null) throw new InvalidDataException("Missing controlled burn");
+        Harvested=plan switch
+        {
+            "240,142" => ForestIndex(38),
+            "240,111" => ForestIndex(23),
+            "240,-1" => -1,
+            _ => throw new InvalidDataException("Expected late ignition and a single cut or no cut")
+        };
+        SparkStep=240;
+    }
+
+    internal int WindStep(int tick) => FollowBurn ? Math.Min(tick,3396) : tick;
     internal int SparkStep { get; private set; }=40;
     internal void SetLateIgnition(bool late)
     {
@@ -36,6 +53,7 @@ internal sealed class GroveTrial
     }
     internal string EncodeBurnPlan()
     {
+        if (FollowBurn) return FormattableString.Invariant($"{SparkStep},{Harvested}");
         if (!PlanIgnition || ClearTiles==null) throw new InvalidOperationException("Missing burn plan");
         int tile=ClearTiles.Length==0 ? -1 : ClearTiles[0];
         return FormattableString.Invariant($"{SparkStep},{tile}");
@@ -82,7 +100,7 @@ internal sealed class GroveTrial
     internal int OffsetTicks { get; }
     internal string? Recording { get; }
     internal bool SaveIncident { get; }
-    internal int IncidentStep => Forest ? 1408 : Sensor ? 1012 : 2000;
+    internal int IncidentStep => FollowBurn ? 3400 : Forest ? 1408 : Sensor ? 1012 : 2000;
     internal bool Sensor { get; }
     internal BucketPlan? Buckets { get; }
     internal int Pace { get; }
@@ -90,7 +108,7 @@ internal sealed class GroveTrial
     internal int Ignition { get; }
     internal int Release { get; }
     internal int DrainDelay { get; }=480;
-    internal int FinalStep => Forest ? 3160+SparkStep : Recording!=null ? 4800-4*OffsetTicks : Patch ? 4800 : 2400;
+    internal int FinalStep => FollowBurn ? 6400 : Forest ? 3160+SparkStep : Recording!=null ? 4800-4*OffsetTicks : Patch ? 4800 : 2400;
 
     // The legacy accelerated challenge also offers a permanently closed gate.
     internal float GameSeconds(int steps) => steps*Pace/40f;
@@ -263,6 +281,10 @@ internal sealed class GroveTrial
         if (SaveIncident && Forest && (ClearTiles!=null || Film || PlanBreak || Traffic || Ignition!=ForestIndex(22)))
             throw new InvalidDataException("Forest incident requires the uncut lower spark without traffic or film");
         ProfileExchange=Has("profile-exchange");
+        FollowBurn=Has("follow-burn");
+        if (FollowBurn && (!Forest || OffsetTicks!=350 || SaveIncident || Ignition!=ForestIndex(22) ||
+            PlanBreak || ClearTiles!=null || Film || Traffic || ProfileExchange))
+            throw new InvalidDataException("Expected a recorded forest continuation without new orders");
         if (ProfileExchange && (!Relief || Film || PlanBreak || ClearTiles!=null || SaveIncident))
             throw new InvalidDataException("Exchange timing requires an unfilmed, uncut terrain trace");
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
