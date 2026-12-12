@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One pine, two trips · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:870px}
+header,figcaption{flex-wrap:wrap}
+p{max-width:68ch}
+figure{padding:0;overflow:hidden}
+video{max-width:none;aspect-ratio:1240/760;margin:0}
+figcaption{padding:10px 12px}
+button{min-height:44px}
+button:first-child{flex:1;background:#a5ebd9}
+h2 span{color:#efb778;font:600 15px monospace}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+img{display:block;width:100%;height:auto}
+.pair figcaption{display:block;color:#c1d6de}
+.pair strong{display:block;color:#a5ebd9}
+.pair figure+figure strong{color:#efb778}
+details,footer{margin-top:20px;border-top:1px solid #32515b;padding-top:16px}
+summary{cursor:pointer;color:#9ce0d8}
+@media(max-width:420px){.pair{gap:6px}.pair figcaption{padding:9px;font-size:14px}}
+</style>
+<header><small>WILDFIRE　 /　 DEC 12</small><a href="./">Grove trials ↑</a></header>
+<h1>One pine, two trips</h1>
+<p>An Iron Teeth Warden found fire at two heights on the same pine. We let the station run, then tried the same save with the station paused. Nobody directed the beaver.</p>
+
+<h2><span>01</span>　At the trunk</h2>
+<p>Watch the lowest branches as the Warden leaves. The flames at ground level fade, but the fire above them keeps burning.</p>
+<figure>
+<video muted playsinline controls preload="metadata" poster="warden-trunk.webp" src="warden-trunk.mp4" aria-label="A Warden sprays the base of the pine and heads back to the station."></video>
+<figcaption><button type="button" data-start=".84">Replay at ¼ speed</button><a href="warden-trunk.mp4">Open video</a></figcaption>
+</figure>
+
+<h2><span>02</span>　Into the branches</h2>
+<p>One trip back to the station buys another shot. The Warden returns to the same spot, raises the wand and puts out the remaining fire.</p>
+<figure>
+<video muted playsinline controls preload="metadata" poster="warden-crown.webp" src="warden-crown.mp4" aria-label="The same Warden angles the stream up into the low branches."></video>
+<figcaption><button type="button" data-start="1.82">Replay at ¼ speed</button><a href="warden-crown.mp4">Open video</a></figcaption>
+</figure>
+
+<h2>What the station saved</h2>
+<p>By the end, neither tree was burning. Only one was alive.</p>
+<div class="pair">
+<figure><img src="station-on.webp" width="640" height="920" alt="A green pine above a blackened patch of soil."><figcaption><strong>Station running</strong>Two sprays. The pine survived and still had wood to harvest.</figcaption></figure>
+<figure><img src="station-off.webp" width="640" height="920" alt="The same patch of soil with only a charred stump remaining."><figcaption><strong>Station paused</strong>No spray. The Warden kept the water. The pine died and had no logs left.</figcaption></figure>
+</div>
+<h2>Where did the water go?</h2>
+<p>Both runs began with <strong>20 units at the station and one in the pack</strong>. The first spray emptied the pack. Refilling took the station from 20 to 19. The second spray emptied the pack again.</p>
+<p>Workers kept moving goods. By the final check the station held 20 in both runs, so looking only at the station would miss the two charges spent.</p>
+<details>
+<summary>How we checked the result</summary>
+<p>Our earlier report called the pine extinguished after the first spray. We had checked only the lower part of the tree. At simulation step 91 the upper part was still burning. At step 96 the second spray put it out.</p>
+<p>Both runs started at step 84 with the Warden already in position. We checked both heights and the tree’s living state and wood yield through step 126. This comparison tests an active station against a paused one. It leaves open whether a single spray could have saved the tree.</p>
+<p>Each clip shows one application at normal speed. The refill walk falls between clips. The simulation spends water just before the visible stream arrives. We checked one approach on flat ground. Hand and hose placement on other approaches still need review.</p>
+</details>
+<footer><small>IN-GAME CAPTURES　 /　 MAC</small>
+<p><a href="bucket-gear.html?study=93#warden">Inspect the pack from three angles →</a></p>
+<p><a href="bucket-gear.html?study=93">Watch a Folktails volunteer use a bucket →</a></p></footer>
+<script>
+const clips = document.querySelectorAll('video')
+for (const clip of clips) {
+  const button = clip.parentElement.querySelector('button')
+  clip.addEventListener('play', () => {
+    for (const other of clips) if (other !== clip) other.pause()
+  })
+  function reset() {
+    clip.playbackRate = 1
+    button.textContent = 'Replay at ¼ speed'
+  }
+  clip.addEventListener('ended', reset)
+  button.addEventListener('click', () => {
+    const slow = clip.playbackRate !== .25
+    clip.playbackRate = slow ? .25 : 1
+    button.textContent = slow ? 'Replay at normal speed' : 'Replay at ¼ speed'
+    clip.currentTime = slow ? Number(button.dataset.start) : 0
+    clip.play().catch(reset)
+  })
+}
+</script>
+</html>
