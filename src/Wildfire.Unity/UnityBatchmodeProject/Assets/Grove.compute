@@ -2,7 +2,7 @@
 RWStructuredBuffer<float2> Gas;
 StructuredBuffer<float2> Trees;
 RWStructuredBuffer<float> Exposure;
-int Scale, First;
+int Scale, First, ExposureOffset;
 float Dt, Absorption;
 
 // Pool air over the same two cubic tiles at every resolution. Apply the
@@ -18,7 +18,7 @@ void Exchange(uint3 c:SV_DispatchThreadID)
 {
     uint tile=c.x+16*c.y;
     float2 tree=Trees[tile];
-    if (tree.y<0) { Exposure[tile]=0; return; }
+    if (tree.y<0) { Exposure[ExposureOffset+tile]=0; return; }
     float sum=0;
     float volume=Scale*Scale*Scale;
     {
@@ -43,5 +43,5 @@ void Exchange(uint3 c:SV_DispatchThreadID)
         if(y<Scale*2) air+=float2(emit,3*emit);
         Gas[i]=air;
     }
-    Exposure[tile]=(First ? 0 : Exposure[tile])+taken/volume;
+    Exposure[ExposureOffset+tile]=(First ? 0 : Exposure[ExposureOffset+tile])+taken/volume;
 }

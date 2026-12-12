@@ -21,39 +21,51 @@ namespace Wildfire.Playground
         public float Transfer(int index) => dose[index];
 
         public GroveVolume(ComputeShader atmosphere, ComputeShader transfer)
-            : this(atmosphere,transfer,Scale,Interval,Iterations) {}
+            : this(AirVolume.OpenGrove(atmosphere,Scale),transfer) {}
 
 #if UNITY_EDITOR
         public long AirBufferBytes => air.Bytes;
         public static GroveVolume Reference(ComputeShader atmosphere, ComputeShader transfer) =>
-            new GroveVolume(atmosphere,transfer,Scale,Interval,Iterations,true);
+            new GroveVolume(new AirVolume(atmosphere,Scale,AirScene.Still),transfer);
 
         public static GroveVolume Study(ComputeShader atmosphere, ComputeShader transfer,
-            int scale, int interval, int iterations) => new GroveVolume(atmosphere,transfer,scale,interval,iterations);
+            int scale, int interval, int iterations) => new GroveVolume(AirVolume.OpenGrove(atmosphere,scale),transfer,interval,iterations);
 #endif
 
-        private GroveVolume(ComputeShader atmosphere, ComputeShader transfer, int scale, int interval, int iterations, bool reference = false)
+        private GroveVolume(AirVolume volume, ComputeShader transfer, int interval=Interval,
+            int iterations=Iterations, (ComputeBuffer Buffer, int Offset) shared=default)
         {
             period = interval;
             pressure = iterations;
-            air = reference ? new AirVolume(atmosphere,scale,AirScene.Still) : AirVolume.OpenGrove(atmosphere,scale);
+            air = volume;
             try
             {
                 exchange = UnityEngine.Object.Instantiate(transfer);
                 kernel = exchange.FindKernel("Exchange");
                 if (kernel < 0 || !exchange.IsSupported(kernel)) throw new NotSupportedException("Canopy exchange");
                 treeInput = new ComputeBuffer(GroveFuel.Count,8);
-                uptake = new ComputeBuffer(GroveFuel.Count,4);
-                exchange.SetInt("Scale",scale);
+                if (shared.Buffer==null) uptake = new ComputeBuffer(GroveFuel.Count,4);
+                exchange.SetInt("Scale",air.Width/GroveFuel.Width);
+                exchange.SetInt("ExposureOffset",shared.Offset);
                 exchange.SetFloat("Dt",AirVolume.StepSeconds);
                 exchange.SetFloat("Absorption",CanopyHeat.Uptake);
-                exchange.SetBuffer(kernel,"Exposure",uptake);
+                exchange.SetBuffer(kernel,"Exposure",shared.Buffer ?? uptake);
                 exchange.SetBuffer(kernel,"Trees",treeInput);
             }
             catch { Dispose(); throw; }
         }
 
         public void Step(ReadOnlySpan<double> water, float wind, int ignition = -1)
+        {
+            Dispatch(water,wind,ignition);
+            if (Tick%period != 0) return;
+            // Integrate every step on GPU, then spend the full debit once
+            // over the next period. The last packet remains in transit.
+            uptake.GetData(dose);
+            Distribute(dose);
+        }
+
+        private void Dispatch(ReadOnlySpan<double> water, float wind, int ignition)
         {
             Fuel.Step(water,dose,ignition);
             for (int i=0; i<state.Length; i++)
@@ -67,11 +79,11 @@ namespace Wildfire.Playground
             exchange.SetBuffer(kernel,"Gas",air.Gas);
             exchange.SetInt("First",(Tick-1)%period==0 ? 1 : 0);
             exchange.Dispatch(kernel,GroveFuel.Width/4,GroveFuel.Depth/4,1);
-            if (Tick%period != 0) return;
-            // Integrate every step on GPU, then spend the full debit once
-            // over the next period. The last packet remains in transit.
-            uptake.GetData(dose);
-            for (int i=0; i<dose.Length; i++) dose[i]/=period;
+        }
+
+        private void Distribute(ReadOnlySpan<float> packet)
+        {
+            for (int i=0; i<dose.Length; i++) dose[i]=packet[i]/period;
         }
 
         public void Dispose()
