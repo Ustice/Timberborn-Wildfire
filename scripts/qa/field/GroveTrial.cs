@@ -18,6 +18,7 @@ internal sealed class GroveTrial
     internal bool Trace { get; }
     internal bool TraceRoots { get; }
     internal bool RootWater { get; }
+    internal bool Irrigation { get; }
     internal bool ProfileExchange { get; }
     internal bool Relief { get; }
     internal bool RidgePines { get; }
@@ -306,9 +307,13 @@ internal sealed class GroveTrial
             if (!channel) throw new InvalidDataException("Gate replay needs patch-channel");
             (Release,DrainDelay)=Gate(File.ReadAllText(Path.Combine(path,"gate.csv")));
         }
+        Irrigation=Has("irrigation");
+        if (Irrigation && (!RootWater || !Has("tank-reserve") || OffsetTicks!=400 ||
+            Ignition!=ForestIndex(22) || PlanBreak || ClearTiles!=null || Film || ProfileExchange))
+            throw new InvalidDataException("Expected an uncut forest with root uptake and a tank reserve");
         if (Has("tank-reserve"))
         {
-            if ((!channel && !Interactive && !Sensor) || !Mortality)
+            if ((!channel && !Interactive && !Sensor && !Irrigation) || !Mortality)
                 throw new InvalidDataException("Expected a living flood trial with mortality");
             Reserve=Path.Combine(path,"tank-reserve");
         }

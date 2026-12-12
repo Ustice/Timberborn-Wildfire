@@ -94,6 +94,27 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void RiverbedRequiresNativeRootsAndWaterFromTheTank()
+    {
+        Mark("living-patch","apply-mortality","paced","native-wind","trace-pines","forest",
+            "export-aftermath","export-scars","wind.csv","terrain","ridge-pines","irrigation");
+        void Set(string name,string value) => File.WriteAllText(Path.Combine(folder.FullName,name),value);
+        Set("spark-tile","22");
+        Set("ash-source","spark");
+        Set("weather-start","240");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Set("tank-reserve","160");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("root-water");
+        var trial=Read();
+        Assert.True(trial.Irrigation);
+        Assert.True(trial.TraceRoots);
+        Assert.Equal(Path.Combine(folder.FullName,"tank-reserve"),trial.Reserve);
+        Set("weather-start","210");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void ForestIncidentUsesTheUncutRecordedStand()
     {
         Mark("living-patch","apply-mortality","paced","native-wind","trace-pines",

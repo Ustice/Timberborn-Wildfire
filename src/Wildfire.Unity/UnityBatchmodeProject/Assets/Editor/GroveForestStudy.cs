@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Globalization;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 using Wildfire.Core;
@@ -105,7 +106,7 @@ namespace Wildfire.Playground
             }
         }
 
-        private enum Condition { Normal, AirOnly, DryingOnly, Irrigated }
+        private enum Condition { Normal, AirOnly, DryingOnly, Irrigated, NativeRoots }
 
         // Replay the fully irrigated stand and dry control at the same spark.
         // Earlier deaths in the control must not shut off the other run's roots.
@@ -133,6 +134,38 @@ namespace Wildfire.Playground
                     Trial(Scene.Full,plan,data,winds,rows,trace,condition:mode);
                 }
             }
+        }
+
+        // Read changes at host boundaries. Ignore native death events when
+        // choosing the supply. Exhausted fuel stops taking up water in Core.
+        public static void Reservoir()
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var data=ReadTiles(dir);
+            var winds=GroveReliefStudy.ReadWinds(dir);
+            if (data.Length!=512 || winds.Length!=800) throw new InvalidDataException("Expected forest inputs");
+            using var rows=Results(dir);
+            using var trace=new Trace(Path.Combine(dir,"none"));
+            Trial(Scene.Full,"none",data,winds,rows,trace,condition:Condition.NativeRoots);
+        }
+
+        private static Queue<(int Step,int Tile,bool Moist)> RootChanges(int[] owners)
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var changes=new Queue<(int Step,int Tile,bool Moist)>();
+            int previous=0;
+            foreach (var line in File.ReadLines(Path.Combine(dir,"roots.csv")).Skip(1))
+            {
+                var row=line.Split(',');
+                int step=int.Parse(row[0]),tile=int.Parse(row[1]);
+                if (step<previous || step>=3200 || step%GroveVolume.Interval!=0 || !owners.Contains(tile))
+                    throw new InvalidDataException("Invalid root history");
+                previous=step;
+                if (bool.Parse(row[2])) changes.Enqueue((step,tile,bool.Parse(row[3])));
+            }
+            if (!changes.TakeWhile(c=>c.Step==0).Select(c=>c.Tile).SequenceEqual(owners))
+                throw new InvalidDataException("Missing initial root states");
+            return changes;
         }
 
         public static void FollowBurn()
@@ -238,6 +271,12 @@ namespace Wildfire.Playground
                 roots=new bool[size.Count];
                 foreach (int i in pines) roots[i]=!At(X(i),Y(i)).Dead;
             }
+            Queue<(int Step,int Tile,bool Moist)> changes=null;
+            if (condition==Condition.NativeRoots)
+            {
+                roots=new bool[size.Count];
+                changes=RootChanges(pines.Where(i=>!At(X(i),Y(i)).Dead).ToArray());
+            }
             if (condition==Condition.DryingOnly)
             {
                 foreach (int i in pines)
@@ -255,6 +294,11 @@ namespace Wildfire.Playground
             var watch=System.Diagnostics.Stopwatch.StartNew();
             foreach (var wind in winds)
             {
+                while (changes!=null && changes.Count>0 && changes.Peek().Step==grove.Tick)
+                {
+                    var change=changes.Dequeue();
+                    roots[change.Tile]=change.Moist;
+                }
                 if (condition==Condition.AirOnly && grove.Tick==200)
                 {
                     foreach (int i in pines)

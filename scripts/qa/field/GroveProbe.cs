@@ -59,6 +59,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
     private GroveWind recording;
     private GroveTrace trace;
     private GroveRoots roots;
+    private GroveIrrigation irrigation;
     private GroveTraffic traffic;
     private GroveClearing clearing;
     private GroveAshView ash;
@@ -334,6 +335,9 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             site.ObserveHostDeaths(grove.Tick);
             GrovePool.Observe(site,water,service,grove.Tick,badwater);
         }
+        if (trial.Irrigation && grove.Tick==0)
+            irrigation=new GroveIrrigation(site,grove.Fuel,water,service,tank);
+        irrigation?.Observe(grove.Tick);
         roots?.Observe(grove.Tick,grove.Fuel);
         ash?.SampleSources(grove.Tick,site,grove.Fuel,soil);
         if (wet && grove.Tick==0) PrepareChannel();
@@ -520,6 +524,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         traffic=null;
         roots?.Dispose();
         roots=null;
+        irrigation=null;
         trace?.Dispose();
         trace=null;
         view?.Dispose();
