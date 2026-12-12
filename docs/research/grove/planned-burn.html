@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One spark, two clearings · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:915px}
+header{flex-wrap:wrap}
+p{max-width:70ch}
+header a{text-decoration:none}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 12px}
+figure{min-width:0;overflow:hidden;padding:0;border-radius:12px}
+figure img{display:block;width:100%;height:auto;background:#13262f}
+figcaption{font-weight:650;padding:9px 12px}
+.plot{display:grid;grid-template-columns:repeat(2,10px);gap:3px}
+.plot i{width:10px;height:10px;border-radius:50%;background:#9ce0d8}
+.plot i:last-child{background:#ffb45a}
+.plot i.cut{background:none;outline:1px dashed #7d949b;outline-offset:-1px}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+nav button,nav button:first-child{background:#193440;min-width:0;color:#ecf4f6;min-height:44px}
+nav button[aria-pressed=true]{background:#ffbf77;color:#132027;font-weight:750}
+#caption{display:block;min-height:3em;font-size:16px}
+section{border-top:1px solid #35474f;margin-top:22px}
+table{border-collapse:collapse;width:100%;color:#cddce1;margin:15px 0}
+th,td{border-bottom:1px solid #263e49;text-align:right;padding:9px 4px}
+th:first-child{text-align:left}td{background:none;border-radius:0}
+tbody th{font-weight:400}
+tbody td:nth-child(2){color:#ffbf77}
+tbody td:nth-child(3){color:#9ce0d8}
+.dialog{width:min(100%,656px);height:auto;display:block;margin:16px auto 4px}
+footer{margin-top:24px;padding:12px 0 32px;border-top:1px solid #35474f}
+@media(max-width:550px){.pair{gap:6px}figcaption{font-size:14px;padding:8px}table{font-size:14px}#caption{min-height:5.8em}}
+</style>
+<header><small>DEC 12　 /　 CONTROLLED BURNS</small><a href="index.html">← All trials</a></header>
+<h1>One spark, two clearings</h1>
+<p>Four pines stood in a square. In the second trial we removed the two beside the target, leaving only its diagonal neighbour. The orange dot marks the pine we lit both times. The smaller trees behind the front pair are hard to see from this angle.</p>
+<div class="pair">
+<figure><figcaption>Four pines<span class="plot" aria-hidden="true"><i></i><i></i><i></i><i></i></span></figcaption><img id="full" src="burn-full-25.webp" width="800" height="630" alt="Fire spreading through the four pines"></figure>
+<figure><figcaption>Diagonal pair<span class="plot" aria-hidden="true"><i></i><i class="cut"></i><i class="cut"></i><i></i></span></figcaption><img id="corner" src="burn-corner-25.webp" width="800" height="630" alt="Fire at the selected pine's base"></figure>
+</div>
+<small>CHOOSE A FIRE STEP</small>
+<nav aria-label="Fire step">
+<button aria-pressed="false">6</button><button aria-pressed="true">25</button><button aria-pressed="false">45</button><button aria-pressed="false">65</button><button aria-pressed="false">110</button>
+</nav>
+<output id="caption" aria-live="polite">Flames have reached another trunk in the square. In the second clearing, the fire stays at the base of the selected pine.</output>
+
+<section>
+<h2>What was left at step 120?</h2>
+<table>
+<thead><tr><th>Grove</th><th>Square</th><th>Diagonal</th></tr></thead>
+<tbody>
+<tr><th>Living pines</th><td>0 of 4</td><td>2 of 2</td></tr>
+<tr><th>Grove fuel consumed</th><td>96 of 96</td><td>8 of 48</td></tr>
+<tr><th>Ash left on the map</th><td>65</td><td>8</td></tr>
+<tr><th>Ash washed away</th><td>3</td><td>0</td></tr>
+</tbody></table>
+<p>The scorched pine used up its base fuel but kept all the fuel in its upper branches. Its diagonal neighbour lost none. The two trees we cleared beforehand are absent from the second count. We didn’t measure the labour or wood that clearing would cost.</p>
+<p>Both trials used the same steady wind and a paused Fire Bell. These are in-game captures of a copied Folktails settlement. The result applies to this layout and wind. A diagonal gap carries no guarantee.</p>
+</section>
+<section>
+<h2>Before you light it</h2>
+<p>Choose <strong>Plan a burn</strong> in the Demolition menu. Select a tree or drag across a patch. The game shows how many neighbouring tiles have fuel and how many lie downwind. It also checks for fuel directly overhead.</p>
+<img class="dialog" width="656" height="254" src="burn-full-dialog.webp" alt="The confirmation for the square shows one ignition point, three adjacent tiles with fuel, one downwind and 37 percent wind strength.">
+<img class="dialog" width="656" height="254" src="burn-corner-dialog.webp" alt="The diagonal pair has only one adjacent fuel tile and none downwind.">
+<p>Each dry target gets one spark at its base. The same simulation handles accidental fires. A wet base stops the spark, even if the crown is dry. The selection places no boundary on the flames.</p>
+</section>
+<section>
+<h2>What happens if you save first?</h2>
+<p>We saved the confirmed order while paused and restarted Timberborn. One spark lit one trunk. Under the fixed conditions, all 165,000 fire cells and all 165,000 smoke, steam and ash entries matched the uninterrupted trial at steps 1 and 120.</p>
+<p>With changing weather and a staffed bell, the first step still matched. By step 120 the two runs differed in 17 fire cells and 111 transport entries. Wind and worker timing changed too.</p>
+<h2>When ash reached water</h2>
+<p>Our first steady-wind trial crashed when ash met water. An outdated version check rejected the installed game. After the fix, the original burn and its restart each washed away three units of clean ash. Neither added contamination. Contaminated ash still needs its own test on this build.</p>
+</section>
+<h2>Fewer interruptions</h2>
+<p>During the four-pine burn, repeated ash and fuel updates kept covering the trees. We gave routine updates a longer cooldown and let urgent warnings through. The same 120 steps now produced eight fire and damage warnings, down from 20.</p>
+<footer><a href="response-buildings.html?study=95">Watch a volunteer answer the Fire Bell →</a></footer>
+<script>
+const captions = {
+  6: 'The spark took at the base of the front pine. The upper branches started cold. The wind strength is 37% in each clearing.',
+  25: document.querySelector('#caption').textContent,
+  45: 'The fire has climbed through the square. The diagonal neighbour remains untouched.',
+  65: 'The square is nearly spent. A small flame still burns at the base in the second clearing.',
+  110: 'Daylight reveals the stumps in the square. Both pines are still alive across the diagonal gap.'
+}
+const buttons = document.querySelectorAll('nav button')
+for (const button of buttons) button.addEventListener('click', () => {
+  const step = button.textContent
+  for (const choice of buttons) choice.setAttribute('aria-pressed', String(choice === button))
+  for (const id of ['full','corner']) {
+    const image = document.getElementById(id)
+    image.src = 'burn-' + id + '-' + step + '.webp'
+    image.alt = (id === 'full' ? 'Square' : 'Diagonal pair') + ' at step ' + step
+  }
+  document.querySelector('#caption').textContent = captions[step]
+})
+</script>
+</html>
