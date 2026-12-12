@@ -318,3 +318,7 @@ These are task tests on supplied columns. No terrain redraw, live worker, tree r
 ## Native walker race
 
 Run `bun scripts/qa/native/check.ts` twice. Pass the two printed output directories to `python3 -B docs/research/grove/brigade.py`. It requires byte-identical CSVs and reruns the [component checks](../../../scripts/qa/native/README.md) for stock and travel before writing the replay. The page uses the 23-tile tracks, tables for all 19 lengths and three branches of the separate no-travel restart test. Opening `brigade.html` locally requires no game assets.
+
+## What can two buckets change?
+
+[Reproduce the coupled trials](../../../scripts/qa/field/README.md#send-the-measured-crews-to-the-pond). The compiler for delivery-data.js checks every input arrival against its native inventory and movement trace, matches pond and root snapshots, and checks both control fires against the original game data. The map distinguishes 20 initially dead pines from new deaths. At eight minutes two single-bucket scenarios were still burning with 45 new deaths. The extended replay holds the last wind until minute 16 and reproduces every earlier tree and ash sample before reaching 47 new deaths.
