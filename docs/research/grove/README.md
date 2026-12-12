@@ -52,3 +52,11 @@ Column 11 contains two small pines at rows two and three with 1.970 and 5.034 in
 We tested the simpler explanation of lower starting moisture by preconditioning every pine or just the pines beyond the strip. For each case, zero to 12 seconds of no-contact, no-heat fuel updates precede the same dry ignition. Air and wind start unchanged. None of the twelve trials reproduced the increased loss. Each ended with 47 spent trees. This does not exclude heat-driven drying during spread.
 
 Run Wildfire.Playground.GroveOutcomeStudy.Drying and Wildfire.Playground.GroveOutcomeStudy.DownwindDrying using pines.csv in AIR_OUTPUT. Pass each raw CSV to python3 drying.py to regenerate [whole stand](drying.csv) and [downwind](downwind.csv) summaries. Moisture refers to the preconditioned trees.
+
+## Release timing and drainage
+
+Run Wildfire.Playground.GroveResponseStudy.Run with pines.csv and living.csv copied to AIR_OUTPUT. Run python3 response.py with the resulting raw response.csv path to regenerate the compact table in this directory. Keep the raw output outside the source directory. It contains 200 samples of each of the 59 trees for each of 16 Unity runs.
+
+The mean treatment repeats the five-trunk average measured during the native 24-second channel test. Depth starts after the selected step and is held for each 24-step interval. The outlet opens after 12 seconds. The instant treatment discards water immediately at that point. The hold treatment maintains the last pre-opening depth. Only the strip receives water. All runs use the same air and ignition. Blank first crossing times mean no fuel was spent beyond the strip by 120 seconds.
+
+The mean treatment puts the 15-second crossing at 40.8 seconds, one game tick later than the manual test in Timberborn. Both lose 50 trees. The passive trigger at 20.4 seconds and the timed release at 24 seconds lose 28 and 30 trees respectively in both environments. These comparisons do not establish that time-averaging, another grove, or another wind would give equivalent results.
