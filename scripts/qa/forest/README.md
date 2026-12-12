@@ -21,6 +21,14 @@ Watch for the gold log marker and the green water marker. Neither worker is orde
 
 The automatic controls are `bun scripts/qa/forest/play.ts pair` for one initial tree and `bun scripts/qa/forest/play.ts busy` for two. The two-tree audit requires a real overlap between hauling logs and carrying water. If both workers have already finished hauling, the comparison is inconclusive. To compare completed runs, use `python3 -B scripts/qa/field/flag_paths.py ONE_TREE_FOLDER TWO_TREE_FOLDER OUTPUT.js`. The export contains local positions, cargo and fire timings only. The two-flag scene has no checkpoint support.
 
+## When a flag closes
+
+Open [Backup Watch.command](Backup%20Watch.command) or run `bun scripts/qa/forest/play.ts watch backup`. Two staffed flags share one alarm. Choose **Send backup** or **Stand down**. The trial pauses the first responder’s flag at 33 game seconds and reopens it at 51. This is an injected interruption on the disposable copy. Timberborn handles dismissal and hiring.
+
+In both policies the carrier walks the unused water back to the tank. The tank holds a return slot until the actual deposit. If backup is allowed and the pine is still burning, the other flag can then offer the job. Its worker must choose a viable route and recheck the 120-unit reserve before taking water. Other deliveries still change tank stock. A trip that has already poured cannot reopen the alarm.
+
+Run `bun scripts/qa/forest/play.ts interrupt` for the single-flag cancellation or `bun scripts/qa/forest/play.ts backup` for automatic replacement. The local checks reconcile the worker’s hands, employment, reservation, tank stock event and the later timber deposits. The job can go to a newly hired worker. These tests cover a paused flag while carrying water. They leave loss of the tank and saving mid-return for separate trials.
+
 ## Pre-fire logging
 
 This local Mac playtest runs in Timberborn with a disposable Folktails settlement. From the wildfire-next checkout, with Steam running and Timberborn and the Unity editor closed, run

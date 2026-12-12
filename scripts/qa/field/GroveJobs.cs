@@ -59,7 +59,7 @@ public sealed partial class GroveProbe
 #if RUNNER_DRILL
         // Designate the pine(s) at the same time in both trials. No forced
         // assignment, inventory edit, or hold on the lumberjack.
-        if (trial.Pair && waiting==51) runner.MarkEarly();
+        if (trial.Pair && !trial.Backup && waiting==51) runner.MarkEarly();
         if (panel) panel.Observe(site,grove.Fuel,waiting,0,0,false);
         if (waiting==0) UnityEngine.Debug.Log($"RUNNER prepared {RunnerDuty.Preparation(trial)}");
 #else

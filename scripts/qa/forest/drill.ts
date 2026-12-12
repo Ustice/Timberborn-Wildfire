@@ -1,11 +1,22 @@
+const challenges = ["recall", "front", "detour", "pair", "interrupt", "backup", "busy", "save-bucket"] as const;
+type Challenge = typeof challenges[number];
+
+export function isChallenge(value: string): value is Challenge {
+  return challenges.some(name => name === value);
+}
+
 export type Drill =
-  | { mode: "runner"; watch: boolean; film: boolean; challenge?: "recall" | "front" | "detour" | "pair" | "interrupt" | "busy" | "save-bucket"; resume?: string }
+  | { mode: "runner"; watch: boolean; film: boolean; challenge?: Challenge; resume?: string }
   | { mode: "salvage" }
   | { mode: "recover"; source: string }
   | { mode: "cut"; start: number }
   | { mode: "burn" }
   | { mode: "pond"; water: "river" | "isolated"; film: boolean; crew?: { start: number } }
   | { mode: "follow"; source: string };
+
+export function twoFlags(drill: Drill) {
+  return drill.mode === "runner" && (drill.challenge === "pair" || drill.challenge === "busy" || drill.challenge === "backup");
+}
 
 export function freshStart(drill: Exclude<Drill, { mode: "recover" | "follow" }>) {
   switch (drill.mode) {
@@ -23,8 +34,8 @@ export function markers(drill: Drill, followCrew: boolean) {
       if (drill.film && !drill.watch) throw new Error("Recording needs the watch panel");
       if (drill.resume !== undefined && (drill.challenge || drill.film || !/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.resume)))
         throw new Error("Expected an isolated bucket continuation");
-      if (drill.challenge && drill.watch && (drill.challenge !== "busy" || drill.film))
-        throw new Error("Only the two-flag job can be played as a challenge");
+      if (drill.challenge && drill.watch && ((drill.challenge !== "busy" && drill.challenge !== "backup") || drill.film))
+        throw new Error("Expected an interactive two-flag job");
       const files = ["runner", "root-water", "trace-traffic"];
       if (drill.resume) files.push("resume-bucket");
       if (drill.challenge) files.push(drill.challenge);
@@ -43,10 +54,11 @@ export function markers(drill: Drill, followCrew: boolean) {
 
 export function instructions(drill: Drill) {
   switch (drill.mode) {
-    case "runner": return drill.watch
-      ? (drill.resume ? "Choose Continue trip in Timberborn. Finish review closes the game." :
-        "Choose a water policy in Timberborn. Finish review closes the game.")
-      : "Responding with a native worker.";
+    case "runner":
+      if (!drill.watch) return "Responding with a native worker.";
+      if (drill.challenge === "backup") return "Choose whether to send backup. Finish review closes the game.";
+      if (drill.resume) return "Choose Continue trip in Timberborn. Finish review closes the game.";
+      return "Choose a water policy in Timberborn. Finish review closes the game.";
     case "recover":
     case "salvage": return "Automatic standing timber trial.";
     case "follow": return "Continuing with the last recorded wind. The drill closes automatically.";
@@ -70,4 +82,17 @@ export function dispatched(log: string, watch: boolean) {
     : selected.length !== 0))
     throw new Error("Missing or ambiguous response policy");
   return true;
+}
+
+// Both policies send the first carrier. The second dispatch must follow
+// the player's decision and a completed first refund.
+export function backupAudit(log: string, watch: boolean) {
+  const records = log.split(/\r?\n/);
+  const selected = records.filter(row => row.startsWith("WATCH "));
+  if (watch ? selected.length !== 1 || !/^WATCH backup allow=(True|False)$/.test(selected[0] ?? "") : selected.length > 0)
+    throw new Error("Missing or ambiguous backup policy");
+  const enabled = !watch || selected[0] === "WATCH backup allow=True";
+  const reopened = records.filter(row => row.startsWith("RUNNER reopened "));
+  if (reopened.length !== Number(enabled)) throw new Error("Unexpected backup dispatch");
+  return enabled ? "--backup" : "--stand-down";
 }

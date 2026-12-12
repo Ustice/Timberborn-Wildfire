@@ -54,7 +54,7 @@ public sealed class RunnerOffer : WorkplaceBehavior
 
     public override Decision Decide(BehaviorAgent agent)
     {
-        if (Duty==null || !Duty.Open || !Post.Enabled) return Decision.ReleaseNow();
+        if (Duty==null || !Duty.CanClaim(this)) return Decision.ReleaseNow();
         var trip=agent.GetComponent<RunnerTrip>();
         if (!trip || !trip.Free || agent.GetComponent<Worker>().Workplace!=Post)
             return Decision.ReleaseNow();
@@ -66,11 +66,15 @@ public sealed class RunnerOffer : WorkplaceBehavior
 // route may claim it. No interruption of cutting, cargo, rest or travel.
 internal sealed class RunnerDuty
 {
-    internal static int Preparation(GroveTrial trial) => trial.Pair ? 435 : 320;
+    internal static int Preparation(GroveTrial trial) => trial.Pair && !trial.Backup ? 435 : 320;
     internal bool Open { get; private set; }
     private RunnerOffer[] posts;
     internal Workplace Donor;
     private bool armed;
+    private readonly HashSet<Workplace> dismissed=new();
+
+    internal bool CanClaim(RunnerOffer offer) =>
+        Open && offer.Post.Enabled && !dismissed.Contains(offer.Post);
     private RunnerTrip worker;
     internal int Step;
     internal RunnerRoutes Routes;
@@ -81,6 +85,9 @@ internal sealed class RunnerDuty
     internal IWaterService Water;
     internal bool Complete;
     internal bool Detached;
+    internal bool BackupTrial => Pair && interruption!=null;
+    internal bool AllowBackup=true;
+    internal bool Reassigned => dismissed.Count>0;
     internal bool Allow=true;
     internal WaterReserve Reserve;
     internal bool Recall;
@@ -162,6 +169,15 @@ internal sealed class RunnerDuty
             int units=hands.IsCarrying ? hands.CarriedGood.GoodAmount.Amount : 0;
             Debug.Log(FormattableString.Invariant($"RUNNER position {step} {p.x:R} {p.z:R} {p.y:R} {units}"));
         }
+        if (Complete && Detached && CanReopen(burning))
+        {
+            dismissed.Add(Donor);
+            worker=null;
+            Donor=null;
+            Plan=null;
+            Detached=Complete=false;
+            Ring();
+        }
         if (Complete && !Detached) timber.AfterReturn(this,worker);
         if (Complete && Detached && Donor && Donor.Enabled && Donor.NumberOfAssignedWorkers==1)
             timber.AfterReturn(this,Donor.AssignedWorkers.Single().GetComponent<RunnerTrip>());
@@ -185,14 +201,25 @@ internal sealed class RunnerDuty
             Debug.Log($"RUNNER held {step}");
             return;
         }
-        Activity="Waiting for a free worker";
+        Ring();
+    }
+
+    // Do not offer a second trip until the first has settled its cargo.
+    // A spent bucket stays spent. Only another workplace can take over.
+    private bool CanReopen(bool burning) => Allow && AllowBackup && burning && !Loaded && Paid==0 &&
+        posts.Any(p=>p && p.Post!=Donor && p.Post.Enabled && !dismissed.Contains(p.Post));
+
+    private void Ring()
+    {
+        Activity=Reassigned ? "Looking for another flag" : "Waiting for a free worker";
         foreach (var offer in posts)
         {
-            Debug.Log($"RUNNER offer {step} home={offer.Access} workers={offer.Post.NumberOfAssignedWorkers}");
+            if (!offer || dismissed.Contains(offer.Post)) continue;
+            Debug.Log($"RUNNER offer {Step} home={offer.Access} workers={offer.Post.NumberOfAssignedWorkers}");
             offer.Arm(true);
         }
         Open=armed=true;
-        Debug.Log($"RUNNER alarm {Step}");
+        Debug.Log(Reassigned ? $"RUNNER reopened {Step}" : $"RUNNER alarm {Step}");
     }
 
     internal Decision TryRespond(RunnerOffer offer,RunnerTrip trip)

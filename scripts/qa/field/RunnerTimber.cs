@@ -47,7 +47,7 @@ internal sealed class RunnerTimber
         after=trial.Pair ? new Vector3Int[] {new(22,10,4),new(25,4,4)} : new[]{first};
         pines=after.Select(Pine).ToArray();
         foreach (var pine in pines) pine.WasCut+=OnCut;
-        earlier=trial.Pair ? before.Select(Pine).ToArray() : Array.Empty<Cuttable>();
+        earlier=trial.Pair && !trial.Backup ? before.Select(Pine).ToArray() : Array.Empty<Cuttable>();
     }
 
     private void OnCut(object sender,EventArgs args)
@@ -60,7 +60,7 @@ internal sealed class RunnerTimber
         if (!marked)
         {
             marked=true;
-            if (duty.Pair)
+            if (earlier.Length!=0)
             {
                 foreach (var pine in earlier) if (pine) pine.WasCut-=Done;
                 area.RemoveCoordinates(before);

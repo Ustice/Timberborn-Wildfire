@@ -120,6 +120,19 @@ def check_detour(directory, log, path, turn, unload):
     return dict(blocked=blocked, via=via, reroute=start, departed=step, reached=reached[0])
 
 
+def identify_worker(log, rows, accepted, pickup, unload, home):
+    positions = [line.split()[2:] for line in log.splitlines() if line.startswith('RUNNER position ')]
+    require([int(p[0]) for p in positions] == list(range(accepted+4, home+1, 4)), 'Incomplete route')
+    actors = {row['beaver'] for row in rows}
+    for step, x, y, height, amount in positions:
+        require(int(amount) == int(pickup < int(step) <= unload), 'Bucket changed outside transfer')
+        actors &= {r['beaver'] for r in rows if r['step'] == step and r['water'] == amount and
+                   abs(float(r['x']) + 26 - float(x)) < .00001 and abs(float(r['y']) - float(y)) < .00001 and
+                   abs(float(r['height']) + 3 - float(height)) < .00001 and (amount == '0' or r['slowed'] == '1')}
+    require(len(actors) == 1, 'Positions and cargo must identify a single worker')
+    return actors.pop()
+
+
 def runner(directory, expect_return=True, challenge=None, require_plan=False, pair=False):
     require(challenge in (None, 'recall', 'front', 'detour', 'interrupt'), 'Unknown runner challenge')
     log, rows = samples(directory)
@@ -150,16 +163,7 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False, pa
         unload, = event('poured', r' at=\([^)]+\) tile=110 volume=0\.2')
     require(alarm == 44 and alarm <= accepted <= pickup < unload and
             (unload == home if interrupted else unload < home), 'Wrong trip order')
-    positions = [line.split()[2:] for line in log.splitlines() if line.startswith('RUNNER position ')]
-    require([int(p[0]) for p in positions] == list(range(accepted+4, home+1, 4)), 'Incomplete route')
-    actors = {row['beaver'] for row in rows}
-    for step, x, y, height, amount in positions:
-        require(int(amount) == int(pickup < int(step) <= unload), 'Bucket changed outside transfer')
-        actors &= {r['beaver'] for r in rows if r['step'] == step and r['water'] == amount and
-                   abs(float(r['x']) + 26 - float(x)) < .00001 and abs(float(r['y']) - float(y)) < .00001 and
-                   abs(float(r['height']) + 3 - float(height)) < .00001 and (amount == '0' or r['slowed'] == '1')}
-    require(len(actors) == 1, 'Positions and cargo must identify a single worker')
-    actor = actors.pop()
+    actor = identify_worker(log,rows,accepted,pickup,unload,home)
     with (directory / 'trees.csv').open() as f:
         trees = {int(row['step']): row for row in csv.DictReader(f) if row['tile'] == '110'}
     path = track(rows, actor, 'water')
@@ -194,7 +198,11 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False, pa
             end = next(int(r['step']) for r in rows if int(r['step']) > resumed and int(r[column]) == start+2)
             info['post'] = int(post)
         else:
-            end = next(int(r['step']) for r in rows if r['flag'] == '2')
+            column = 'flag'
+            if interrupted:
+                post, = {r['post'] for r in rows if r['beaver']==actor and int(r['step'])==turn-4}
+                column = 'north' if post=='24' else 'flag'
+            end = next(int(r['step']) for r in rows if r[column] == '2')
         require(home < mark < resumed < end, 'Timber job did not follow the response')
         logger = actor
         if interrupted:
@@ -214,7 +222,13 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False, pa
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] in ('--recall', '--front', '--detour', '--interrupt', '--dispatch', '--pair', '--busy')):
+    if len(sys.argv)==3 and sys.argv[2]=='--backup':
+        from check_backup import backup
+        print('Verified two responders', backup(Path(sys.argv[1])))
+    elif len(sys.argv)==3 and sys.argv[2]=='--stand-down':
+        from check_backup import stood_down
+        print('Verified stand-down', stood_down(Path(sys.argv[1])))
+    elif len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] in ('--recall', '--front', '--detour', '--interrupt', '--dispatch', '--pair', '--busy')):
         mode = sys.argv[2] if len(sys.argv) == 3 else '--dispatch'
         pair = mode[2:] if mode in ('--pair','--busy') else None
         result = runner(Path(sys.argv[1]), challenge=None if mode == '--dispatch' or pair else mode[2:], pair=pair,
@@ -227,4 +241,4 @@ if __name__ == '__main__':
         data = {'fire': runner(Path(sys.argv[1])), 'wood': recovery(Path(sys.argv[2])), 'trees': trees}
         Path(sys.argv[3]).write_text('const workerPaths=' + json.dumps(data, separators=(',', ':')) + '\n')
     else:
-        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | --detour | --interrupt | --pair | --busy | RECOVERY OUTPUT.js]')
+        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | --detour | --interrupt | --backup | --stand-down | --pair | --busy | RECOVERY OUTPUT.js]')

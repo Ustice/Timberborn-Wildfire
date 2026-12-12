@@ -30,6 +30,7 @@ internal sealed class GroveTrial
     internal bool Runner { get; }
     internal bool Recall { get; }
     internal bool Front { get; }
+    internal bool Backup { get; }
     internal bool Interrupt { get; }
     internal bool Busy { get; }
     internal bool Pair { get; }
@@ -114,6 +115,7 @@ internal sealed class GroveTrial
     internal PondRoutes? Routes { get; }
     internal bool PondFilm { get; }
     internal bool CaptureFrame(int step) =>
+        Watch && Backup ? step is 200 or 220 or 236 or 264 or 292 or 312 or 340 or 364 or 388 or 412 or 440 or 460 or 480 or 500 or 520 or 560 or 600 or 808 :
         Watch && Pair ? step is 44 or 48 or 52 or 56 or 68 or 80 or 112 or 140 or 160 or 172 or 180 or 196 or 480 :
         WatchFilm ? step>=4 && step<=800 && step%4==0 :
         PondFilm ? step>=4 && step<=3200 && (step<=400 ? step%4==0 : step%16==0) :
@@ -347,15 +349,18 @@ internal sealed class GroveTrial
         WatchFilm=Has("watch-film");
         SaveBucket=Has("save-bucket");
         ResumeBucket=Has("resume-bucket");
-        Interrupt=Has("interrupt");
+        Backup=Has("backup");
+        Interrupt=Has("interrupt") || Backup;
         Busy=Has("busy");
-        Pair=Has("pair") || Busy;
+        if (Backup && (Has("interrupt") || Has("pair") || Busy))
+            throw new InvalidDataException("Expected one backup trial");
+        Pair=Has("pair") || Busy || Backup;
         Recall=Has("recall");
         Detour=Has("detour");
         Front=Has("front") || Detour;
-        if (Interrupt && (!Runner || Pair || Recall || Front || SaveBucket || ResumeBucket || WatchFilm))
+        if (Interrupt && (!Runner || (Pair && !Backup) || Recall || Front || SaveBucket || ResumeBucket || WatchFilm))
             throw new InvalidDataException("Expected a separate interrupted trip");
-        if (Pair && (WatchFilm || (Watch && !Busy) || (Busy && Has("pair")) || !Runner || Recall || Front || SaveBucket || ResumeBucket))
+        if (Pair && (WatchFilm || (Watch && !Busy && !Backup) || (Busy && Has("pair")) || !Runner || Recall || Front || SaveBucket || ResumeBucket))
             throw new InvalidDataException("Expected a fresh two-flag trial");
         if ((Detour && Has("front")) || (Recall && Front) || ((Recall || Front) && (!Runner || Watch)))
             throw new InvalidDataException("Expected one automatic runner challenge");

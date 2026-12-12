@@ -112,8 +112,9 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
         movement.Stop();
         movement.ReleasePause();
         order.Complete=true;
-        order.Activity="Fire duty ended";
+        order.Activity=order.Paid==0 ? "Fire duty ended   /   no water spent" : "Fire duty ended";
         Debug.Log($"RUNNER released {order.Step}");
+        order=null;
         return ExecutorStatus.Success;
     }
 
@@ -176,7 +177,6 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
     private ExecutorStatus TurnBack(string reason)
     {
         Debug.Log($"RUNNER recall {order.Step} reason={reason}");
-        order.Activity="Taking unused water back";
         return ResumeReturn();
     }
 
@@ -191,7 +191,7 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
             if (Launch(next,point) && PathClear())
             {
                 if (next==Leg.Waypoint) order.Activity="Going around the fire";
-                else if (next==Leg.Refill) order.Activity="Taking unused water back";
+                else if (next==Leg.Refill) order.Activity=order.Detached ? "Flag paused   /   returning water" : "Taking unused water back";
                 else order.Activity="Returning to the flag";
                 return ExecutorStatus.Running;
             }

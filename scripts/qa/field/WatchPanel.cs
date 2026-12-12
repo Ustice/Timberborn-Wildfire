@@ -54,6 +54,23 @@ public sealed class WatchPanel : MonoBehaviour
         Debug.Log($"WATCH resumed {duty.Step}");
     }
 
+    private void BackupPlan()
+    {
+        Line(41,"The first flag will pause mid-trip.",Color.white);
+        Line(66,"May the other flag send a worker?",Amber);
+        GUI.color=duty.AllowBackup ? Mint : Color.white;
+        if (GUI.Button(new Rect(14,100,148,40),"Send backup")) duty.AllowBackup=true;
+        GUI.color=duty.AllowBackup ? Color.white : Mint;
+        if (GUI.Button(new Rect(170,100,148,40),"Stand down")) duty.AllowBackup=false;
+        Line(150,"One bucket   /   protect 120 water",Mint);
+        Line(174,"The first worker returns the water.",Color.white);
+        Line(201,duty.AllowBackup ? "The other flag can try again." : "Neither flag will try again.",Amber);
+        GUI.color=Mint;
+        if (!GUI.Button(new Rect(14,233,304,40),"Start trial")) return;
+        Started=true;
+        Debug.Log($"WATCH backup allow={duty.AllowBackup}");
+    }
+
     private void Plan()
     {
         Line(41,"A pine will ignite after the next shift starts.",Color.white);
@@ -85,6 +102,8 @@ public sealed class WatchPanel : MonoBehaviour
         var receipt=duty.Pair && duty.Donor
             ? $"{duty.Station} flag responded   /   reserve {duty.Reserve.Protected}"
             : duty.Receipt;
+        if (duty.BackupTrial && duty.Detached) receipt=duty.Loaded ? $"{duty.Station} flag   /   one bucket to return" : "Water returned   /   stood down";
+        if (duty.BackupTrial && duty.Reassigned) receipt=duty.Donor ? $"Backup from {duty.Station} flag" : "Water returned   /   alarm reopened";
         if (flag==2 && duty.Complete)
             receipt=duty.Pair ? $"{duty.Station} worker delivered 2 logs" : "Back to logging   /   2 logs at flag";
         Line(153,receipt,Color.white);
@@ -125,6 +144,7 @@ public sealed class WatchPanel : MonoBehaviour
         GUI.DrawTexture(new Rect(0,0,334,300),Texture2D.whiteTexture);
         Line(10,"WILDFIRE     /     FOREST WATCH",Amber);
         if (Started) Live();
+        else if (duty.BackupTrial) BackupPlan();
         else if (duty.Loaded) Resume();
         else Plan();
         GUI.EndGroup();

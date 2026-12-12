@@ -8,14 +8,27 @@ using UnityEngine;
 
 namespace Wildfire.Research;
 
+// Exercise the same action as pausing a flag in the game. Keep observing
+// the original worker and stockpile even after a backup takes the alarm.
 internal sealed class RunnerInterruption
 {
-    internal void Observe(RunnerDuty order,RunnerTrip worker)
+    private PausableBuilding building;
+    private Workplace donor;
+    private RunnerTrip worker;
+    private Inventory tank;
+
+    internal void Observe(RunnerDuty order,RunnerTrip current)
     {
         int step=order.Step;
         if (step<220 || step>800) return;
-        var building=order.Donor.GetComponent<PausableBuilding>();
-        var tank=order.Plan.Source;
+        if (!order.Allow) return;
+        if (step==220)
+        {
+            donor=order.Donor;
+            building=donor.GetComponent<PausableBuilding>();
+            tank=order.Plan.Source;
+            worker=current;
+        }
         var carrier=worker.GetComponent<GoodCarrier>();
         var reservations=worker.GetComponent<GoodReserver>();
         var manager=worker.GetComponent<BehaviorManager>();
@@ -24,7 +37,7 @@ internal sealed class RunnerInterruption
             var hold=reservations.CapacityReservation.Inventory;
             var hands=carrier.IsCarrying ? carrier.CarriedGood.GoodAmount.GoodId : "empty";
             var where=hold ? hold==tank ? "source" : "other" : "none";
-            Debug.Log($"SHIFT {name} {step} paused={building.Paused} same={worker.GetComponent<Worker>().Workplace==order.Donor} workers={order.Donor.NumberOfAssignedWorkers} task={manager.RunningExecutor.Name} hands={hands} slot={where} stock={tank.AmountInStock("Water")}");
+            Debug.Log($"SHIFT {name} {step} paused={building.Paused} same={worker.GetComponent<Worker>().Workplace==donor} workers={donor.NumberOfAssignedWorkers} task={manager.RunningExecutor.Name} hands={hands} slot={where} stock={tank.AmountInStock("Water")}");
         }
         if (step==220)
         {

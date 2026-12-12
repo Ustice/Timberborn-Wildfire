@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { dispatched, freshStart, markers } from "../scripts/qa/forest/drill";
+import { backupAudit, dispatched, freshStart, markers, twoFlags } from "../scripts/qa/forest/drill";
 
 test("the same weather and forest are used for both worker variants", () => {
   for (const watch of [true, false]) {
@@ -61,4 +61,23 @@ test("a paused workplace uses the single flag fixture with no saved job or extra
   const trial = { mode: "runner", challenge: "interrupt", watch: false, film: false } as const;
   expect(markers(trial, false)).toEqual(["runner", "root-water", "trace-traffic", "interrupt"]);
   expect(() => markers({ ...trial, resume: "QA-Wildfire-" + "a".repeat(32) }, false)).toThrow();
+});
+
+test("a backup alarm respects the settlement policy and uses the same two-flag start", () => {
+  const trial = { mode: "runner", watch: true, film: false, challenge: "backup" } as const;
+  expect(twoFlags(trial)).toBe(true);
+  expect(twoFlags({ ...trial, challenge: "interrupt" })).toBe(false);
+  expect(markers(trial, false)).toEqual(["runner", "root-water", "trace-traffic", "backup", "watch"]);
+  expect(() => markers({ ...trial, film: true }, false)).toThrow();
+  const reopen = "RUNNER reopened 308";
+  const yes = "WATCH backup allow=True";
+  const no = "WATCH backup allow=False";
+  expect(backupAudit(reopen, false)).toBe("--backup");
+  expect(backupAudit(yes + "\r\n" + reopen, true)).toBe("--backup");
+  expect(backupAudit(no, true)).toBe("--stand-down");
+  expect(() => backupAudit(no, false)).toThrow();
+  for (const bad of [yes, reopen, yes + "\n" + no, no + "\n" + reopen,
+    yes + "\n" + reopen + "\n" + reopen, "WATCH selected allow=True"]) {
+    expect(() => backupAudit(bad, true)).toThrow();
+  }
 });

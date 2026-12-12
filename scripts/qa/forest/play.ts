@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { checksum, install, restore } from "./session";
-import { dispatched, type Drill, freshStart, instructions, markers } from "./drill";
+import { backupAudit, dispatched, type Drill, freshStart, instructions, isChallenge, markers, twoFlags } from "./drill";
 import { checkCrew, checkWind, windOffset } from "./crew";
 import { bucketSource, latestBucket, sealBucket } from "./bucket";
 import { sealSalvage, salvageSource } from "./salvage";
@@ -97,7 +97,7 @@ function prepare(name: string, drill: Drill) {
   const copy = join(path, "copy", name + ".timber");
   if (drill.mode === "pond" || drill.mode === "salvage" || (drill.mode === "runner" && !drill.resume)) {
     const dry = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/dry_forest.py"), original, copy, drill.mode === "pond" ? drill.water :
-      drill.mode === "runner" && (drill.challenge === "pair" || drill.challenge === "busy") ? "pair" : "isolated"],
+      twoFlags(drill) ? "pair" : "isolated"],
       { stdout: "inherit", stderr: "inherit" });
     if (!dry.success) throw new Error("Could not create the empty riverbed");
   } else {
@@ -162,8 +162,9 @@ async function play(drill: Drill) {
     for (const line of result.split("\n")) {
       if (line.startsWith("RUNNER ") && !line.startsWith("RUNNER position ")) console.log(line);
     }
-    if (dispatched(result, drill.watch)) {
+    if (drill.challenge === "backup" || dispatched(result, drill.watch)) {
       const audit = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/worker_paths.py"), path,
+        drill.challenge === "backup" ? backupAudit(result, drill.watch) :
         "--" + (drill.challenge === "save-bucket" ? "dispatch" : drill.challenge ?? "dispatch")],
         { stdout: "inherit", stderr: "inherit" });
       if (!audit.success) throw new Error("Could not verify the bucket and return to logging");
@@ -191,12 +192,12 @@ if (process.platform !== "darwin") throw new Error("This fixture currently requi
 requireIdle();
 const [command = "240", id, ...extra] = Bun.argv.slice(2);
 if (command === "restore" && id && !extra.length) restore(layout, id);
-else if (command === "save-bucket" && id === undefined) await play({ mode: "runner", watch: false, film: false, challenge: "save-bucket" });
 else if (command === "resume-bucket" && id && !extra.length) await play({ mode: "runner", watch: false, film: false, resume: id });
-else if ((command === "recall" || command === "front" || command === "detour" || command === "pair" || command === "interrupt" || command === "busy") && id === undefined) await play({ mode: "runner", watch: false, film: false, challenge: command });
+else if (isChallenge(command) && id === undefined)
+  await play({ mode: "runner", watch: false, film: false, challenge: command });
 else if (command === "runner" && id === undefined) await play({ mode: "runner", watch: false, film: false });
-else if (command === "watch" && !extra.length && id === "busy")
-  await play({ mode: "runner", watch: true, film: false, challenge: "busy" });
+else if (command === "watch" && !extra.length && (id === "busy" || id === "backup"))
+  await play({ mode: "runner", watch: true, film: false, challenge: id });
 else if (command === "watch" && !extra.length && id === "resume")
   await play({ mode: "runner", watch: true, film: false, resume: latestBucket(layout.runs) });
 else if (command === "watch" && !extra.length && (id === undefined || id === "film"))
@@ -213,4 +214,4 @@ else if (command === "crew" && !extra.length) {
 }
 else if (command === "burn" && id === undefined) await play({ mode: "burn" });
 else if (id === undefined) await play({ mode: "cut", start: windOffset(command) });
-else throw new Error("Expected watch [film|resume|busy], runner, save-bucket, resume-bucket QA-Wildfire-…, recall, front, detour, pair, busy, interrupt, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");
+else throw new Error("Expected watch [film|resume|busy|backup], runner, save-bucket, resume-bucket QA-Wildfire-…, recall, front, detour, pair, busy, interrupt, backup, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");
