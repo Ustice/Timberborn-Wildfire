@@ -225,7 +225,7 @@ Run `bun scripts/qa/field/film.ts low-directory high-directory new-output-direct
 
 ### Follow smoke into ash
 
-Use ash-source with a complete trace-pines run, a new output directory and the rebuilt field bundle. The value soil queries Timberborn's SoilIsContaminated at each original trunk before stepping. The value spark tags only the original ignition source for a controlled comparison. The native sample is binary and fixed for that incident. This experiment never writes contamination to the host.
+Use ash-source with a complete trace-pines run, a new output directory and the rebuilt field bundle. The value soil queries Timberborn's SoilIsContaminated at each original trunk before each heat exchange. The value spark tags only the original ignition source for a controlled comparison. The native sample is binary. A change only affects new emissions. This experiment never writes contamination to the host.
 
 The interactive trial panel adds a map with one cell per horizontal tile. Gold marks untagged deposits and purple marks tagged material. Brightness increases with the square root of deposited amount. Every 50 ticks (30 game seconds) the probe reads the columns and records deposits.csv. The solver uses a tag field at the same resolution as smoke on every step. The display cadence does not set the simulation rate.
 
@@ -236,3 +236,11 @@ With low walls and the runner schedule, Timberborn on Metal matched all 47,200 e
 With export-scars and export-aftermath the final settled amounts are stored in GroundAshV1 on the fixed patch, independently of tree identities. It contains the source mode and two doubles for each ground tile. Airborne material is outside this post-fire sample. Active plumes require the separate solver checkpoint.
 
 Run `python3 check_ground.py original-directory reload-directory` after loading a disposable copy of aftermath.timber using verify-scars. With high walls and the runner schedule, all 128 mass pairs in the save matched the last native map. A fresh Timberborn process read 78.216971 settled and 4.588310 tagged along with 30 tree scars. The aggregate check uses the same row-major double additions as the game. Python 3.14's compensated sum changed the last bit of the tagged total. The original high-wall run also matched all 47,200 tree rows and 2,048 map pairs, with a median step group of 4.25 ms versus 3.83 ms in its earlier untagged control.
+
+### Compare native soil conditions
+
+Use a fresh living-patch trial with paced, apply-mortality, native-wind, the 240 second recorded weather window, spark-tile 101, trace-pines, ash-source set to soil, export-scars and export-aftermath. Set soil-pool to clean or badwater in separate test directories. Do not add a tank or an outlet. The fixture encloses the tile at 103 and asks Timberborn to put 0.8 units there once. Temporary obstacles are a hydraulic fixture. The host computes evaporation, soil flags and natural mortality.
+
+GROVE sources lists the current step and a 128-digit root mask before the following four solver steps. Only changes are written after the initial mask. GROVE host-death logs a standing pine already found dead before applying the next fire update. A later burnout of that pine counts toward fuel spent and never requests another native death.
+
+To run the editor comparison, stage the same six files as GroveAshStudy.Run plus sources.csv containing the two fields of each GROVE sources row separated by a comma, without a header. Run Wildfire.Playground.GroveAshStudy.Soil with the inputs in AIR_OUTPUT and log as run.log. Use `python3 check_pool.py native-directory replay-directory` for each pair and `python3 check_pool.py starting.timber clean-directory badwater-directory` to check saved deaths. The replay integrates fuel loss only over exchanges with each source flagged. It also checks a counterfactual with every tag disabled, leaving the recorded water depths and resulting fire intact.

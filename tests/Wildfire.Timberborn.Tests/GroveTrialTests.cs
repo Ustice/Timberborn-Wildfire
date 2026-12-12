@@ -261,6 +261,29 @@ public sealed class GroveTrialTests : IDisposable
         Assert.Throws<InvalidDataException>(()=>Read());
     }
 
+    [Theory]
+    [InlineData("clean",false)]
+    [InlineData("badwater",true)]
+    public void PairedPoolIsIsolatedFromPaidOutletsAndArtificialTags(string water,bool bad)
+    {
+        void Set(string key,string text)=>File.WriteAllText(Path.Combine(folder.FullName,key),text);
+        Set("soil-pool",water);
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced");
+        Set("weather-start","240");
+        Set("spark-tile","101");
+        Set("ash-source","spark");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Set("ash-source","soil");
+        Assert.Equal(bad,Read().BadwaterPool);
+        Set("soil-pool","other");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Set("soil-pool",water);
+        Mark("tank-reserve");
+        Set("sensor-outlet","72");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
     [Fact]
     public void FilmTargetsOnlyTheTwoVisibleWindows()
     {

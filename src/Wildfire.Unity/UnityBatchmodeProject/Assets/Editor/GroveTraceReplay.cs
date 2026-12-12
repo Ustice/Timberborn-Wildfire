@@ -49,6 +49,7 @@ namespace Wildfire.Playground
                     if (!(depth[i]>=0 && depth[i]<=1)) throw new InvalidDataException("Invalid water");
                     if (!(i%GroveFuel.Width==7 ? channel : outside)) depth[i]=0;
                 }
+                ash?.Prepare(t-1);
                 trial.AdvanceRecorded(depth,t-1);
                 ash?.Observe(trial);
                 if (!channel || !outside) continue;

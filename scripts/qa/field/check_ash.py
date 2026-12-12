@@ -23,6 +23,7 @@ def compare(path, control, replay):
     if source == 'soil':
         # Only comparable to the zero-tag replay when all native source tiles were clean.
         assert 'GROVE contaminated soil under 0 pines' in log
+        assert re.findall(r'^GROVE sources (.+)$', log, re.M) == ['0 ' + '0'*128]
         source = 'clean'
     assert source in ('spark', 'clean')
     with (replay / 'deposits.csv').open() as f:

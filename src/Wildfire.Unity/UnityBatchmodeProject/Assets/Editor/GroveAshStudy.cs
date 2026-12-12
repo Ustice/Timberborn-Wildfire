@@ -18,7 +18,9 @@ namespace Wildfire.Playground
         private readonly TextWriter history,atlas;
         private readonly string name;
         private GroveFallout ash;
-        private double previous,previousTagged;
+        private double previous,previousTagged,marked;
+        private readonly double[] spent=new double[GroveFuel.Count];
+        private float[][] historyMasks;
 
         private GroveAshStudy(string name,Func<int,float> fraction,TextWriter history,TextWriter atlas)
         {
@@ -28,7 +30,10 @@ namespace Wildfire.Playground
             for (int i=0;i<fractions.Length;i++) fractions[i]=fraction(i);
         }
 
-        public static void Run()
+        public static void Run() => Study(false);
+        public static void Soil() => Study(true);
+
+        private static void Study(bool soil)
         {
             string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
             int seed=int.Parse(File.ReadAllText(Path.Combine(dir,"spark-tile")));
@@ -38,6 +43,27 @@ namespace Wildfire.Playground
             atlas.WriteLine("case,tick,x,y,ash,tagged");
             void Case(string label,Func<int,float> fraction) =>
                 GroveTraceReplay.Replay(true,true,new GroveAshStudy(label,fraction,history,atlas));
+            if (soil)
+            {
+                var rows=File.ReadAllLines(Path.Combine(dir,"sources.csv"));
+                var masks=new float[800][];
+                int last=-1;
+                foreach (var line in rows)
+                {
+                    var values=line.Split(',');
+                    int step=int.Parse(values[0]);
+                    if (values.Length!=2 || values[1].Length!=GroveFuel.Count ||
+                        step<0 || step<=last || step%4!=0 || step/4>=masks.Length ||
+                        values[1].Any(c=>c!='0' && c!='1')) throw new InvalidDataException("Invalid source mask");
+                    masks[step/4]=values[1].Select(c=>c=='1' ? 1f : 0f).ToArray();
+                    last=step;
+                }
+                if (masks[0]==null) throw new InvalidDataException("Missing initial mask");
+                var study=new GroveAshStudy("soil",i=>0,history,atlas){historyMasks=masks};
+                GroveTraceReplay.Replay(true,true,study);
+                Case("clean",i=>0);
+                return;
+            }
             Case("spark",i=>i==seed ? 1 : 0);
             Case("others",i=>i==seed ? 0 : 1);
             Case("all",i=>1);
@@ -47,8 +73,24 @@ namespace Wildfire.Playground
         internal void Start(GroveWeatherReplay.Trial trial) =>
             ash=trial.TrackFallout(AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/GroveFallout.compute"),fractions);
 
+        internal void Prepare(int tick)
+        {
+            if (historyMasks==null || historyMasks[tick]==null) return;
+            historyMasks[tick].CopyTo(fractions,0);
+            ash.UpdateSources(fractions);
+        }
+
         internal void Observe(GroveWeatherReplay.Trial trial)
         {
+            if (historyMasks!=null)
+            {
+                for (int i=0;i<fractions.Length;i++)
+                {
+                    double current=trial.Tree(i)?.Spent ?? 0;
+                    marked+=(current-spent[i])*fractions[i];
+                    spent[i]=current;
+                }
+            }
             if (trial.Tick%10!=0) return;
             trial.MeasureAirHeat(gas);
             ash.Airborne.GetData(tagged);
@@ -72,7 +114,7 @@ namespace Wildfire.Playground
                 outside+=value.w;
             }
             double fuel=trial.Spent;
-            double marked=Enumerable.Range(0,fractions.Length).Sum(i=>fractions[i]*(trial.Tree(i)?.Spent ?? 0));
+            if (historyMasks==null) marked=Enumerable.Range(0,fractions.Length).Sum(i=>fractions[i]*(trial.Tree(i)?.Spent ?? 0));
             history.WriteLine(FormattableString.Invariant($"{name},{trial.Tick},{fuel:R},{smoke:R},{deposit:R},{escaped:R},{marked:R},{tracer:R},{dirty:R},{outside:R}"));
             if (deposit<previous || dirty<previousTagged ||
                 Math.Abs(fuel-smoke-deposit-escaped)>.001 || Math.Abs(marked-tracer-dirty-outside)>.001)

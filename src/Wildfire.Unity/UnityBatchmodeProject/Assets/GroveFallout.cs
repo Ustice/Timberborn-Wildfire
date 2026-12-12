@@ -70,6 +70,17 @@ namespace Wildfire.Playground
             return (mass,part);
         }
 
+        // Only newly emitted smoke takes the current source composition.
+        // The old cloud and the ground retain their mixture.
+        public void UpdateSources(float[] values)
+        {
+            if (values.Length!=fractions.Length || Array.Exists(values,x=>!(x>=0 && x<=1)))
+                throw new ArgumentException("Expected a fraction per tile");
+            if (values.AsSpan().SequenceEqual(fractions)) return;
+            values.CopyTo(fractions,0);
+            sources.SetData(fractions);
+        }
+
         internal void Step(AirVolume air)
         {
             shader.SetInt("First",air.Tick==1 ? 1 : 0);

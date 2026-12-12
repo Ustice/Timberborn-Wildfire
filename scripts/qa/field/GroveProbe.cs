@@ -325,6 +325,12 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (--waiting==0) Debug.Log($"GROVE waited {trial.OffsetTicks}");
             return;
         }
+        if (trial.BadwaterPool is bool badwater)
+        {
+            site.ObserveHostDeaths(grove.Tick);
+            GrovePool.Observe(site,water,service,grove.Tick,badwater);
+        }
+        ash?.SampleSources(grove.Tick,site,grove.Fuel,soil);
         if (wet && grove.Tick==0) PrepareChannel();
         if (buckets!=null)
         {

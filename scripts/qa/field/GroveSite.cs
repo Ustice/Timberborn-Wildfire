@@ -17,6 +17,7 @@ internal sealed class GroveSite
     private readonly EntityRegistry entities;
     private readonly Vector3Int origin;
     private readonly Guid[] owners = new Guid[GroveFuel.Count];
+    private readonly HashSet<int> hostDeaths=new();
     private readonly bool[] settled = new bool[GroveFuel.Count];
     private readonly SalvageDelay delay;
     private readonly List<int> pending=new();
@@ -166,6 +167,19 @@ internal sealed class GroveSite
             block.Coordinates!=Position(i) || tree.GetComponent<TemplateSpec>().TemplateName!="Pine")
             throw new InvalidDataException($"Original pine lost at {i}");
         return tree.GetComponent<LivingNaturalResource>();
+    }
+
+    // Separate deaths observed before the fire acts from the ones it requests.
+    // The host may kill a standing pine while the solver still sees fuel.
+    internal void ObserveHostDeaths(int step)
+    {
+        for (int i=0;i<owners.Length;i++)
+        {
+            if (owners[i]==Guid.Empty || settled[i] || hostDeaths.Contains(i)) continue;
+            if (!Original(i).IsDead) continue;
+            hostDeaths.Add(i);
+            Debug.Log($"GROVE host-death {step} {i}");
+        }
     }
 
     // This intentionally changes the disposable living stand. Never find a

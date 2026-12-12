@@ -7,13 +7,14 @@ using Wildfire.Playground;
 
 namespace Wildfire.Research;
 
-// Research overlay. No soil writes. Snapshot native conditions at ignition setup,
+// Research overlay. No soil writes. Follow native soil conditions each tick,
 // or explicitly label one source for the paired transport experiment.
 internal sealed class GroveAshView : IDisposable
 {
     private readonly GroveFallout fallout;
     private readonly string legend;
     private readonly StreamWriter samples;
+    private readonly float[] fractions=new float[GroveFuel.Count];
     private readonly Vector4[] columns;
     private readonly Color[] colors=new Color[GroveFuel.Count];
     private double settled,tagged;
@@ -38,7 +39,6 @@ internal sealed class GroveAshView : IDisposable
         GroveVolume grove,ComputeShader shader)
     {
         int count=0;
-        var fractions=new float[GroveFuel.Count];
         for (int i=0;i<fractions.Length;i++)
         {
             if (grove.Fuel[i]==null || !soil.SoilIsContaminated(site.Position(i))) continue;
@@ -46,7 +46,7 @@ internal sealed class GroveAshView : IDisposable
             count++;
         }
         Debug.Log($"GROVE contaminated soil under {count} pines");
-        legend="Soil at start";
+        legend="Soil during burn";
         testTag=plan.TagSpark;
         if (testTag)
         {
@@ -58,6 +58,25 @@ internal sealed class GroveAshView : IDisposable
         columns=new Vector4[fallout.Columns.count];
         samples=new StreamWriter(new FileStream(Path.Combine(path,"deposits.csv"),FileMode.CreateNew,FileAccess.Write,FileShare.Read));
         samples.WriteLine("tick,x,y,ash,tagged");
+    }
+
+    internal void SampleSources(int step,GroveSite site,GroveFuel fuel,ISoilContaminationService soil)
+    {
+        if (testTag) return;
+        bool changed=step==0;
+        for (int i=0;i<fractions.Length;i++)
+        {
+            if (fuel[i]==null) continue;
+            float tag=soil.SoilIsContaminated(site.Position(i)) ? 1 : 0;
+            if (fractions[i]==tag) continue;
+            fractions[i]=tag;
+            changed=true;
+        }
+        if (!changed) return;
+        fallout.UpdateSources(fractions);
+        var mask=new char[fractions.Length];
+        for (int i=0;i<mask.Length;i++) mask[i]=fractions[i]==0 ? '0' : '1';
+        Debug.Log($"GROVE sources {step} {new string(mask)}");
     }
 
     public void Observe(int step)

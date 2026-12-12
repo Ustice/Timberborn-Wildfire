@@ -16,6 +16,7 @@ internal sealed class GroveTrial
     internal bool Record { get; }
     internal bool Trace { get; }
     internal bool Ash { get; }
+    internal bool? BadwaterPool { get; }
     internal bool TagSpark { get; }
     internal bool Film { get; }
     // One frame per host tick for the arrival, then every other tick
@@ -159,6 +160,17 @@ internal sealed class GroveTrial
                 throw new InvalidDataException("Delivery would miss the outlet");
         }
         else if (Has("channel-height")) throw new InvalidDataException("Height needs a bucket route");
+        if (Has("soil-pool"))
+        {
+            if (!Ash || TagSpark || Sensor || Interactive || Fell || OffsetTicks!=400 || Ignition!=101)
+                throw new InvalidDataException("Test pool needs the dedicated soil replay");
+            BadwaterPool=File.ReadAllText(Path.Combine(path,"soil-pool")).Trim() switch
+            {
+                "clean" => false,
+                "badwater" => true,
+                _ => throw new InvalidDataException("Expected clean or badwater")
+            };
+        }
         Film=Has("bucket-film");
         if (Film && Buckets==null) throw new InvalidDataException("Expected a bucket route to film");
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
