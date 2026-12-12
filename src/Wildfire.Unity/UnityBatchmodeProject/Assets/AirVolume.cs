@@ -26,7 +26,7 @@ namespace Wildfire.Playground
 
         public AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart = true)
         {
-            if (scale != 2 && scale != 4) throw new ArgumentOutOfRangeException(nameof(scale));
+            if (scale < 2 || scale > 4) throw new ArgumentOutOfRangeException(nameof(scale));
             Width = 16*scale;
             Height = 12*scale;
             Depth = 8*scale;

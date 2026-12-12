@@ -30,3 +30,13 @@ Follow the [air study setup](../air/README.md) with Wildfire.Playground.GroveStu
 The [timing replay](https://ustice.github.io/Timberborn-Wildfire/#timing) uses a second 47-pine stand at (17,1,4). It has ten consecutive pines across the ignition row. All 27 trees beyond column 7 survived shallow water maintained from the start. Starting at 8 seconds lost all 27 at both resolutions. Starting at 4 seconds lost all 27 at two cells per tile and none at four. This is a sensitivity finding. It does not establish which result is closer to a converged solution.
 
 Keep simulation resolution independent of rendering quality. Before tuning emergency response, measure the timing boundary with identical fuel, vary the coupling interval and check if the same outcome survives a small shift of the grid or wind. The 16 original runs matched byte-for-byte when rerun alongside this stand.
+
+## Timing sensitivity
+
+[27 additional runs](sensitivity.csv) use the continuous stand. With 100 ms exchange and 24 iterations the coarse grid lost every downwind pine at each sampled start from 3 to 5 seconds. At three cells per tile, 3.5 seconds protected the stand while 4 seconds lost it. At four cells per tile, starting at 4.5 seconds cost only 0.0027 fuel units. At 5 seconds all 378 units were gone.
+
+Keeping the same 4-second start while increasing pressure iterations from 24 to 64 did not change which stands burned out at a 100 ms exchange interval. At three cells per tile, sampling every 200 ms instead of every 100 ms saved all 27. The interval should be fixed in simulation ticks independent of the render loop. More pressure iterations cannot resolve this sensitivity alone.
+
+Do not generalize a safe response time from these runs. The intermediate resolution shifts the loss boundary. No test here establishes spatial convergence. Peak heat in the table is sampled *after* a fuel step every 0.5 seconds. A brief ignition can consume material below the apparent threshold between samples.
+
+Use Wildfire.Playground.GroveStudy.Sensitivity with a separate AIR_OUTPUT directory, then run python3 sensitivity.py with that directory. Filenames encode cells per tile, first wet tick, feedback period in ticks and pressure iterations.

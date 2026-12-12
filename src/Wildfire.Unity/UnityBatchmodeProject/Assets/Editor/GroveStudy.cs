@@ -30,21 +30,56 @@ namespace Wildfire.Playground
         private static void RunPatch(string dir, string[] rows)
         {
             Directory.CreateDirectory(dir);
-            var source=AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Grove.compute");
             foreach (int scale in new[]{2,4})
             foreach (string scenario in new[]{"wind","wet","gap","still","flood","late","wide","early"})
             {
-                var shader=UnityEngine.Object.Instantiate(source);
-                try
-                {
-                    using var file=File.CreateText(Path.Combine(dir,$"{scenario}-{scale}.csv"));
-                    Simulate(shader,scale,scenario,rows,file);
-                }
-                finally { UnityEngine.Object.DestroyImmediate(shader); }
+                var path = Path.Combine(dir,$"{scenario}-{scale}.csv");
+                Export(path, scale, scenario, rows, new Coupling(160,4,24));
             }
         }
 
-        private static double Water(string scenario, int x, int tick)
+        private readonly struct Coupling
+        {
+            public readonly int Delay, Interval, Iterations;
+
+            public Coupling(int delay, int interval, int iterations)
+            {
+                Delay = delay;
+                Interval = interval;
+                Iterations = iterations;
+            }
+        }
+
+        public static void Sensitivity()
+        {
+            var dir = Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            Directory.CreateDirectory(dir);
+            var settings = new[] {
+                new Coupling(120,4,24), new Coupling(140,4,24), new Coupling(160,4,24),
+                new Coupling(180,4,24), new Coupling(200,4,24), new Coupling(160,1,24),
+                new Coupling(160,8,24), new Coupling(160,4,64), new Coupling(160,1,64)
+            };
+            foreach (int scale in new[]{2,3,4})
+            foreach (var test in settings)
+            {
+                string name = $"{scale}-{test.Delay}-{test.Interval}-{test.Iterations}.csv";
+                Export(Path.Combine(dir,name),scale,"early",Connected,test);
+            }
+        }
+
+        private static void Export(string path, int scale, string scenario, string[] rows, Coupling settings)
+        {
+            var source = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Grove.compute");
+            var shader = UnityEngine.Object.Instantiate(source);
+            try
+            {
+                using var file = File.CreateText(path);
+                Simulate(shader,scale,scenario,rows,file,settings);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(shader); }
+        }
+
+        private static double Water(string scenario, int x, int tick, int delay)
         {
             const double shallow = .2463977;
             if (scenario == "wide" && x == 8) return shallow;
@@ -52,14 +87,14 @@ namespace Wildfire.Playground
             return scenario switch
             {
                 "flood" => 1.29252827,
-                "early" when tick >= 4*40 => shallow,
+                "early" when tick >= delay => shallow,
                 "late" when tick >= 8*40 => shallow,
                 "wet" or "wide" => shallow,
                 _ => 0
             };
         }
 
-        private static void Simulate(ComputeShader shader,int scale,string scenario,string[] rows,TextWriter file)
+        private static void Simulate(ComputeShader shader,int scale,string scenario,string[] rows,TextWriter file, Coupling settings)
         {
             const int count=16*8;
             var trees=new TreeFuel[count];
@@ -89,7 +124,7 @@ namespace Wildfire.Playground
                 {
                     var f=trees[i];
                     if(f==null) continue;
-                    double water=Water(scenario,i%16,t);
+                    double water=Water(scenario,i%16,t,settings.Delay);
                     double spark=t==40 && i==3+16*4 ? 1 : 0;
                     // One empty tile pads every side of the fixture.
                     float side=previous[i-1]+previous[i+1]+previous[i-16]+previous[i+16];
@@ -99,10 +134,10 @@ namespace Wildfire.Playground
                     if(f.Rate>0 && ignition[i]==0) ignition[i]=t+1;
                     if(t%20==19) file.WriteLine(FormattableString.Invariant($"{t+1},{i%16},{i/16},{f.Rate:F4},{f.Remaining:F4},{f.Heat:F4},{heat[i]:F4},{f.Moisture:F4}"));
                 }
-                air.Step(24,0);
+                air.Step(settings.Iterations,0);
                 input.SetData(rates);
                 shader.SetBuffer(k,"Gas",air.Gas);
-                bool sample=t%4==3;
+                bool sample=(t+1)%settings.Interval==0;
                 shader.SetInt("Sample",sample?1:0);
                 shader.Dispatch(k,4,2,1);
                 if(sample) output.GetData(heat);
