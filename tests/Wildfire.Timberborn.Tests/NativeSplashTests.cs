@@ -26,6 +26,25 @@ public sealed class NativeSplashTests
         }
     }
 
+    [Fact]
+    public void FirstBucketArrivesAfterDispatchAndTravel()
+    {
+        var folder = Environment.GetEnvironmentVariable("WILDFIRE_SPLASH_TIMING");
+        var ticks = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "crew.csv")).First().Split(',');
+        int travel = int.Parse(ticks[2]);
+        Assert.Equal(16, travel);
+        foreach (int delay in new[] { 0, 50 }.Concat(Enumerable.Range(20, 16).Select(n => 5*n)))
+        {
+            int arrival = 11 + delay + travel;
+            if (folder == null && delay != 100) continue;
+            string? path = folder == null ? null : Directory.CreateDirectory(Path.Combine(folder, $"delay{delay}")).FullName;
+            var depth = Run([arrival], path, folder == null ? arrival + 3 : 1600);
+            Assert.Equal(0, depth[arrival]);
+            Assert.Equal(.2f, depth[arrival + 1]);
+            Assert.InRange(depth[arrival + 2], .0624f, .0625f);
+        }
+    }
+
     // Fixed jet directed at the original spark for the whole order. The
     // adapter observes water under every tree, including initially dead wood.
     private static float[] Run(int[] arrivals, string? path, int steps)

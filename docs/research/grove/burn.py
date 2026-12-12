@@ -6,7 +6,7 @@ import sys
 from ignition import outcomes, start
 
 
-def run(folder,plan,wait,extra=0):
+def run(folder,plan,wait,extra=0,depths=None):
     with (folder/'result.csv').open() as f:
         cells=[r for r in csv.DictReader(f) if r['plan']==plan]
     roster={i:float(r['initial']) for i,r in enumerate(cells) if float(r['initial'])}
@@ -21,7 +21,9 @@ def run(folder,plan,wait,extra=0):
         for t in range(1,spark+791+extra):
             for i,size in roster.items():
                 step,tile,water,heat,moisture,rate,spent,dose=next(rows)
-                assert int(step)==4*t and int(tile)==i and not float(water)
+                assert int(step)==4*t and int(tile)==i
+                expected=0 if depths is None else depths.get((t-1,i),0)
+                assert float(water)==expected, (t,i,water,expected)
                 amount=float(spent)
                 assert 0<=amount<=size
                 flag=(2 if amount==size else int(amount>0)) + (4 if float(rate)>0 else 0)
