@@ -3,7 +3,7 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Simulation;
 
-public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator, IFireSimSnapshotBackend
+public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator, IFireSimSnapshotBackend, IFireSimSnapshotInspector
 {
     private SnapshotReadback? _snapshotReadback;
     /// <summary>Construct complete state without publishing an external visual binding or changing a live simulator.</summary>
@@ -29,6 +29,18 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     {
         ThrowIfDisposed();
         return _step.CaptureValidatedSnapshot(this);
+    }
+
+    void IFireSimSnapshotInspector.RequireUnchanged(FireSimSnapshot expected)
+    {
+        ThrowIfDisposed();
+        _step.RequireUnchanged(this, expected);
+    }
+
+    HashSet<uint> IFireSimSnapshotInspector.CaptureHotTargets(int minimumHeat)
+    {
+        ThrowIfDisposed();
+        return _step.CaptureHotTargets(this, minimumHeat);
     }
 
     FireGrid IFireSimSnapshotBackend.SnapshotGrid => Grid;

@@ -49,12 +49,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                     simulator.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
                     throw new ArgumentException("Initial simulator must retain complete material history on the captured grid.");
                 var actual = FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot());
-                TimberbornOwnedSimulationValidation.RequireUnchanged(initial, actual);
+                FireSimSnapshotInspection.RequireUnchanged(initial, actual);
                 // This invokes native liveness callbacks; the complete reread below must follow it.
                 consumer.CopyHistoryDuringCapture().ValidateAssociation(actual, bindings, consequences);
                 var final = captureDuringScope(grid) ?? throw new InvalidOperationException("No final native capture returned.");
                 if (!capture.SameReadings(final)) throw new ArgumentException("Native world changed during initial staging; no session was published.");
-                TimberbornOwnedSimulationValidation.RequireUnchanged(initial,
+                FireSimSnapshotInspection.RequireUnchanged(initial,
                     FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
                 return new TimberbornOwnedWorldSession<TSimulator>(simulator, registry, damage, consumer, guard, effects, TimberbornDesiredWorldCapability.CompleteStaged);
             }

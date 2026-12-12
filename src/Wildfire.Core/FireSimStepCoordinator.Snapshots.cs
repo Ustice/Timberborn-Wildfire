@@ -32,7 +32,31 @@ public sealed partial class FireSimStepCoordinator
         return new(snapshot.Tick, snapshot.Cells, snapshot.TransportFields);
     }
 
-    private ValidatedFireSimSnapshot CaptureSnapshotCore(IFireSimSnapshotBackend backend)
+    private ValidatedFireSimSnapshot CaptureSnapshotCore(IFireSimSnapshotBackend backend) =>
+        ReadSnapshot(backend, ValidatedFireSimSnapshot.Create);
+
+    // No public visitor. Only these fixed queries may view backend-owned buffers.
+    public void RequireUnchanged(IFireSimSnapshotBackend backend, FireSimSnapshot expected) =>
+        Inspect(backend, actual =>
+        {
+            FireSimSnapshotInspection.RequireUnchanged(expected, actual);
+            return true;
+        });
+
+    public HashSet<uint> CaptureHotTargets(IFireSimSnapshotBackend backend, int minimumHeat) =>
+        Inspect(backend, snapshot => FireSimSnapshotInspection.HotTargets(snapshot, minimumHeat));
+
+    private T Inspect<T>(IFireSimSnapshotBackend backend, Func<FireSimSnapshot, T> query)
+    {
+        if (!_completeMaterialHistory) throw new InvalidOperationException("Complete material history is unavailable after legacy restore.");
+        return ReadSnapshot(backend, snapshot =>
+        {
+            FireSimSnapshotValidation.ValidateBorrowed(snapshot);
+            return query(snapshot);
+        });
+    }
+
+    private T ReadSnapshot<T>(IFireSimSnapshotBackend backend, Func<FireSimSnapshot, T> consume)
     {
         ValidateBackend(backend);
         _isCapturingSnapshot = true;
@@ -47,7 +71,7 @@ public sealed partial class FireSimStepCoordinator
                 _stateUncertain = true;
                 throw new InvalidOperationException("GPU ownership does not match coordinator authority; a complete snapshot cannot be captured.");
             }
-            return ValidatedFireSimSnapshot.Create(new(FireSimSnapshot.CurrentVersion, grid, CurrentTick,
+            return consume(new(FireSimSnapshot.CurrentVersion, grid, CurrentTick,
                 parameters, seed, buffers.Cells, buffers.TransportFields, buffers.CompanionFields,
                 buffers.TargetIds, buffers.SlotIds, _material.CaptureAuthority(), _changes.CapturePending()));
         }

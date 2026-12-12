@@ -42,13 +42,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     private IReadOnlyList<TimberbornOwnedStructureClosure> CaptureStructureClosure()
     {
         var history = Consumer.CopyHistoryDuringCapture();
-        var simulation = Simulator.CaptureSnapshot();
+        const int minimumHeat = 5;
+        var dangerous = Simulator is IFireSimSnapshotInspector inspector
+            ? inspector.CaptureHotTargets(minimumHeat)
+            : FireSimSnapshotInspection.HotTargets(Simulator.CaptureSnapshot(), minimumHeat);
         var bindings = Registry.CaptureBindings().Entities.ToDictionary(binding => binding.EntityId);
-        var dangerous = new HashSet<uint>();
-        for (int index = 0; index < simulation.Cells.Length; index++)
-            if (simulation.TargetIds[index] != 0 &&
-                (PackedCell.BurningLevel(simulation.Cells[index]) > 0 || PackedCell.Heat(simulation.Cells[index]) >= 5))
-                dangerous.Add(simulation.TargetIds[index]);
         return history.Owners.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody &&
                 owner.Family is NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile)
             .Select(owner =>

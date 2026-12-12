@@ -55,7 +55,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 if (!observation.SameReadings(final))
                     throw new ArgumentException("Native world changed during complete restore staging.");
                 final.RequireSupported(ids);
-                TimberbornOwnedSimulationValidation.RequireUnchanged(simulation,
+                FireSimSnapshotInspection.RequireUnchanged(simulation,
                     FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
                 return new TimberbornOwnedWorldSession<TSimulator>(simulator, registry, damage, consumer, guard, effects, TimberbornDesiredWorldCapability.CompleteStaged);
             }
@@ -89,7 +89,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 simulator.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
                 throw new ArgumentException("Restored simulator must retain complete material history on the paired native grid.");
             var actual = FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot());
-            TimberbornOwnedSimulationValidation.RequireUnchanged(simulation, actual);
+            FireSimSnapshotInspection.RequireUnchanged(simulation, actual);
             return simulator;
         }
         catch

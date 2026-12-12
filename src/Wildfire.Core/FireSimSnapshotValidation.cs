@@ -20,7 +20,12 @@ public static class FireSimSnapshotValidation
         .Select(value => Enum.IsDefined(type, (byte)value)).ToArray();
 
     /// <summary>Copy all mutable arrays, then validate the complete graph before any publication or allocation.</summary>
-    public static FireSimSnapshot ValidateAndClone(FireSimSnapshot snapshot)
+    public static FireSimSnapshot ValidateAndClone(FireSimSnapshot snapshot) => Validate(snapshot, true);
+
+    // Only the coordinator can borrow a backend's buffers, under its synchronous capture guard.
+    internal static void ValidateBorrowed(FireSimSnapshot snapshot) => Validate(snapshot, false);
+
+    private static FireSimSnapshot Validate(FireSimSnapshot snapshot, bool clone)
     {
         if (snapshot is null) throw Invalid("Snapshot is missing.");
         if (snapshot.Version != FireSimSnapshot.CurrentVersion) throw Invalid("Unsupported complete snapshot version.");
@@ -30,12 +35,18 @@ public static class FireSimSnapshotValidation
         if (snapshot.Grid.Width <= 0 || snapshot.Grid.Height <= 0 || snapshot.Grid.Depth <= 0 || count <= 0)
             throw Invalid("Snapshot grid dimensions must be positive.");
         var authority = snapshot.MaterialAuthority ?? throw Invalid("Complete material authority is missing; legacy data cannot supply it.");
+        T[] Read<T>(T[]? values, int? length = null)
+        {
+            if (values is null || length.HasValue && values.Length != length.Value)
+                throw Invalid("Complete snapshot array is missing or has incorrect length.");
+            return clone ? (T[])values.Clone() : values;
+        }
         var copy = snapshot with
         {
-            Cells = Copy(snapshot.Cells, count), TransportFields = Copy(snapshot.TransportFields, count),
-            CompanionFields = Copy(snapshot.CompanionFields, count), TargetIds = Copy(snapshot.TargetIds, count),
-            SlotIds = Copy(snapshot.SlotIds, count), PendingChanges = Copy(snapshot.PendingChanges),
-            MaterialAuthority = authority with { KnownSlots = Copy(authority.KnownSlots), Archives = Copy(authority.Archives) },
+            Cells = Read(snapshot.Cells, count), TransportFields = Read(snapshot.TransportFields, count),
+            CompanionFields = Read(snapshot.CompanionFields, count), TargetIds = Read(snapshot.TargetIds, count),
+            SlotIds = Read(snapshot.SlotIds, count), PendingChanges = Read(snapshot.PendingChanges),
+            MaterialAuthority = authority with { KnownSlots = Read(authority.KnownSlots), Archives = Read(authority.Archives) },
         };
         ValidateParameters(copy.Parameters);
         HashSet<FireSimMaterialIdentity> active = new();
@@ -100,10 +111,5 @@ public static class FireSimSnapshotValidation
             throw Invalid("Snapshot parameters must be finite with a positive fuel pressure denominator.");
     }
 
-    private static T[] Copy<T>(T[]? values, int? count = null)
-    {
-        if (values is null || count.HasValue && values.Length != count.Value) throw Invalid("Complete snapshot array is missing or has incorrect length.");
-        return (T[])values.Clone();
-    }
     private static ArgumentException Invalid(string message) => new(message, "snapshot");
 }

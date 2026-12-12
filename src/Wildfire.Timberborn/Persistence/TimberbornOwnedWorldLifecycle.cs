@@ -44,7 +44,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         long plannedAt = Stopwatch.GetTimestamp();
         read.ValidateUnchanged();
         long rereadAt = Stopwatch.GetTimestamp();
-        TimberbornOwnedSimulationValidation.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
+        if (Simulator is IFireSimSnapshotInspector inspector) inspector.RequireUnchanged(simulation);
+        else FireSimSnapshotInspection.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
         _nativeLayout = new(observation, prepared);
         double ms = 1000d / Stopwatch.Frequency;
         LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");

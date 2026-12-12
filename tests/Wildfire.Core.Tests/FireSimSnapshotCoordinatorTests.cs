@@ -3,6 +3,66 @@ namespace Wildfire.Core.Tests;
 public sealed class FireSimSnapshotCoordinatorTests
 {
     [Fact]
+    public void InspectionsCheckEveryFieldAndBlockCaptureReentry()
+    {
+        var snapshot = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(snapshot, 2);
+        var backend = new Backend(snapshot);
+        var expected = step.CaptureSnapshot(backend);
+        backend.OnCapture = () => Assert.Throws<InvalidOperationException>(() => step.RegisterChange(new(1, Ignite: true)));
+        step.RequireUnchanged(backend, expected);
+        Assert.Empty(step.CaptureHotTargets(backend, 5));
+        snapshot.Cells[0] = PackedCell.SetHeat(0, 5);
+        Assert.Throws<ArgumentException>(() => step.RequireUnchanged(backend, expected));
+        var before = step.CaptureHotTargets(backend, 5);
+        snapshot.Cells[0] = PackedCell.SetBurningLevel(0, 1);
+        Assert.Equal(2u, Assert.Single(step.CaptureHotTargets(backend, 5)));
+        snapshot.Cells[0] = 0;
+        Assert.Equal(2u, Assert.Single(before));
+        snapshot.TransportFields[0] = 1;
+        Assert.Throws<ArgumentException>(() => step.RequireUnchanged(backend, expected));
+        snapshot.TransportFields[0] = 0;
+        snapshot.CompanionFields[0] = uint.MaxValue;
+        Assert.Throws<ArgumentException>(() => step.CaptureHotTargets(backend, 5));
+        snapshot.CompanionFields[0] = 0;
+        step.RegisterChange(new(0, Ignite: true));
+        Assert.Throws<ArgumentException>(() => step.RequireUnchanged(backend, expected));
+        backend.Targets = [4, 0];
+        Assert.Throws<InvalidOperationException>(() => step.CaptureHotTargets(backend, 5));
+        Assert.Throws<InvalidOperationException>(() => step.CaptureSnapshot(backend));
+    }
+
+    [Fact]
+    public void TwoReadOnlyInspectionsAvoidTwoGridCopies()
+    {
+        const int n = 165000;
+        var snapshot = FireSimSnapshotValidationTests.Valid() with
+        {
+            Grid = new(100, 50, 33), Cells = new ushort[n], CompanionFields = new uint[n],
+            TargetIds = new uint[n], SlotIds = new uint[n], TransportFields = new uint[n]
+        };
+        snapshot.TargetIds[0] = 2;
+        snapshot.SlotIds[0] = 21;
+        var step = new FireSimStepCoordinator(snapshot, n);
+        var backend = new Backend(snapshot);
+        var expected = step.CaptureSnapshot(backend);
+        void Inspect()
+        {
+            step.RequireUnchanged(backend, expected);
+            step.CaptureHotTargets(backend, 5);
+        }
+        Inspect();
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        Inspect();
+        long inspected = GC.GetAllocatedBytesForCurrentThread() - start;
+        start = GC.GetAllocatedBytesForCurrentThread();
+        step.CaptureSnapshot(backend);
+        step.CaptureSnapshot(backend);
+        long copied = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.True(copied - inspected >= n * 36L - 16384, $"copies={copied}, inspections={inspected}");
+    }
+
+    [Fact]
     public void CoordinatorTransfersAnIndependentValidatedCopyOfBorrowedGpuBuffers()
     {
         var snapshot = FireSimSnapshotValidationTests.Valid();

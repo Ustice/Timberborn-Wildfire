@@ -62,7 +62,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             requireExistingBindings: true);
         var final = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No final native world observation returned.");
         if (!observation.SameReadings(final)) throw new ArgumentException("Native world changed during retained material planning.");
-        TimberbornOwnedSimulationValidation.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
+        if (Simulator is IFireSimSnapshotInspector inspector) inspector.RequireUnchanged(simulation);
+        else FireSimSnapshotInspection.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
         return prepared;
     }
 
