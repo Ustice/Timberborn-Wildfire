@@ -27,6 +27,7 @@ namespace Wildfire.Playground
             if (Tick == 0 || Tick % Interval != 0 || period != Interval ||
                 pressure != Iterations || air.Width != Extent.Columns * Scale || air.Depth != Extent.Rows * Scale)
                 throw new InvalidOperationException("Expected a completed gameplay exchange");
+            CollectTransfer();
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
             int format=Fallout!=null ? FalloutFormat : Directional ? DirectionalFormat : Format;

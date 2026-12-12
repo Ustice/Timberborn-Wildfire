@@ -105,7 +105,9 @@ namespace Wildfire.Playground
             {
                 Vector2 wind = !directional ? new Vector2(.85f,0) :
                     grove.Tick < 420 ? new Vector2(-.22f,.18f) : new Vector2(.31f,-.5f);
-                grove.Step(water,wind,grove.Tick == 40 ? ignition : -1);
+                int spark=grove.Tick==40 ? ignition : -1;
+                if (grove==original) grove.Step(water,wind,spark);
+                else grove.QueueStep(water,wind,spark);
             }
             Advance(original);
             try { original.Capture(); throw new Exception("Partial exchange accepted"); }
@@ -169,6 +171,8 @@ namespace Wildfire.Playground
             }
             for (;;)
             {
+                if (original.Tick%16==4 && original.Transfer(ignition)!=resumed.Transfer(ignition))
+                    throw new InvalidDataException($"Deferred exchange mismatch at {original.Tick}");
                 if (original.Tick % 24 == 0 &&
                     !original.Capture().AsSpan().SequenceEqual(resumed.Capture()))
                     throw new InvalidDataException($"Grove mismatch at {original.Tick}");

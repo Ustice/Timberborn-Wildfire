@@ -345,6 +345,21 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void ProfileUsesTheSameUnfilmedTerrainRunForBothExchangeModes()
+    {
+        Mark("profile-exchange");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced","terrain","ridge-pines",
+             "export-aftermath","export-scars","forest");
+        File.WriteAllText(Path.Combine(folder.FullName,"weather-start"),"240");
+        File.WriteAllText(Path.Combine(folder.FullName,"ash-source"),"spark");
+        File.WriteAllText(Path.Combine(folder.FullName,"spark-tile"),"22");
+        Assert.True(Read().ProfileExchange);
+        Mark("forest-film");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void WiderStandKeepsTheSameWorldSparkAndCuts()
     {
         Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced","terrain","ridge-pines",

@@ -49,7 +49,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private bool unconfined;
     private GroveTrial trial;
     private GroveWind recording;
-    private StreamWriter trace;
+    private GroveTrace trace;
     private GroveTraffic traffic;
     private GroveClearing clearing;
     private GroveAshView ash;
@@ -314,11 +314,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             Debug.Log($"GROVE ignition tile {trial.Ignition}");
         }
         depths=new double[grove.Extent.Count];
-        if (trial.Trace)
-        {
-            trace=new StreamWriter(new FileStream(Path.Combine(path,"trees.csv"),FileMode.CreateNew,FileAccess.Write,FileShare.Read));
-            trace.WriteLine("step,tile,water,heat,moisture,rate,spent,next_dose");
-        }
+        if (trial.Trace) trace=new GroveTrace(path,grove,depths,trial.ProfileExchange);
         if (trial.Ash)
         {
             ash=new GroveAshView(path,site,trial,soil,grove,bundle.LoadAsset<ComputeShader>("GroveFallout"));
@@ -361,6 +357,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             clearing=null;
             return;
         }
+        trace?.Collect();
         if (trial.BadwaterPool is bool badwater)
         {
             site.ObserveHostDeaths(grove.Tick);
@@ -391,14 +388,19 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             view.SetWind(flow);
             Debug.Log(FormattableString.Invariant($"GROVE wind {grove.Tick} {d.x:R} {d.y:R} {strength:R} {flow.x:R} {flow.y:R}"));
         }
+        bool defer=trace?.Defer==true;
         var watch=Stopwatch.StartNew();
         elapsed+=clock.TickIntervalInSeconds/trial.Pace;
         while (elapsed+1e-8>=TreeFuel.StepSeconds && grove.Tick<trial.FinalStep)
         {
-            grove.Step(depths,flow,grove.Tick==40 ? trial.Ignition : -1);
+            int spark=grove.Tick==40 ? trial.Ignition : -1;
+            if (defer) grove.QueueStep(depths,flow,spark);
+            else grove.Step(depths,flow,spark);
             elapsed-=TreeFuel.StepSeconds;
         }
         watch.Stop();
+        trace?.Record(defer,watch.Elapsed.TotalMilliseconds);
+        if (grove.Tick==trial.FinalStep) trace?.Collect();
         if (trial.Mortality) site.ApplyMortality(grove.Fuel,grove.Tick,trial.Fell);
         traffic?.Observe(grove.Tick);
         ash?.Observe(grove.Tick);
@@ -430,7 +432,6 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 burning++;
                 if (i%site.Extent.Columns==7) threatened=true;
             }
-            trace?.WriteLine(FormattableString.Invariant($"{grove.Tick},{i},{depths[i]:R},{tree.Heat:R},{tree.Moisture:R},{tree.Rate:R},{tree.Spent:R},{grove.Transfer(i):R}"));
             spent+=tree.Spent;
             if(i%site.Extent.Columns>=site.Extent.Columns/2) far+=tree.Spent;
         }

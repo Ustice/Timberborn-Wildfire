@@ -19,7 +19,12 @@ namespace Wildfire.Playground
         public GroveFuel Fuel { get; }
         public ComputeBuffer Gas => air.Gas;
         public int Tick => air.Tick;
-        public float Transfer(int index) => dose[index];
+        private bool pending;
+        public float Transfer(int index)
+        {
+            CollectTransfer();
+            return dose[index];
+        }
 
         public static GroveVolume WithWind(ComputeShader atmosphere, ComputeShader transfer) =>
             new GroveVolume(AirVolume.OpenGrove(atmosphere,Scale,true),transfer);
@@ -81,17 +86,32 @@ namespace Wildfire.Playground
 
         public void Step(ReadOnlySpan<double> water, Vector2 wind, int ignition = -1)
         {
+            QueueStep(water,wind,ignition);
+            CollectTransfer();
+        }
+
+        // Leave the exchange on the GPU while the host renders. The very
+        // next step must collect it before it can update even one tree.
+        public void QueueStep(ReadOnlySpan<double> water, Vector2 wind, int ignition = -1)
+        {
             if (!air.Directional && (wind.y!=0 || wind.x<0))
                 throw new InvalidOperationException("Use WithWind for signed wind vectors");
             if (!float.IsFinite(wind.x) || !float.IsFinite(wind.y))
                 throw new ArgumentException("Nonfinite wind");
+            CollectTransfer();
             air.WindZ=wind.y;
             Dispatch(water,wind.x,ignition);
-            if (Tick%period != 0) return;
+            pending=Tick%period==0;
+        }
+
+        public void CollectTransfer()
+        {
+            if (!pending) return;
             // Integrate every step on GPU, then spend the full debit once
             // over the next period. The last packet remains in transit.
             uptake.GetData(dose);
             Distribute(dose);
+            pending=false;
         }
 
         private void Dispatch(ReadOnlySpan<double> water, float wind, int ignition)

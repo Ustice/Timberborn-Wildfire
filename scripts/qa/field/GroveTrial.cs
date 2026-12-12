@@ -16,6 +16,7 @@ internal sealed class GroveTrial
     internal bool Interactive { get; }
     internal bool Record { get; }
     internal bool Trace { get; }
+    internal bool ProfileExchange { get; }
     internal bool Relief { get; }
     internal bool RidgePines { get; }
     internal static readonly GroveExtent ForestExtent=new(32,16);
@@ -231,6 +232,9 @@ internal sealed class GroveTrial
         ForestFilm=Has("forest-film");
         if (ForestFilm && !Forest) throw new InvalidDataException("Forest camera requires forest");
         Film|=ForestFilm;
+        ProfileExchange=Has("profile-exchange");
+        if (ProfileExchange && (!Relief || Film || PlanBreak || ClearTiles!=null))
+            throw new InvalidDataException("Exchange timing requires an unfilmed, uncut terrain trace");
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
         if (channel || Spill)
         {

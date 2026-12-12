@@ -284,3 +284,9 @@ Run GroveForestStudy.Replay in a clean directory with forest.csv and wind.csv. T
 For the uncut film, add forest-film. After verification, use `bun scripts/qa/field/forest-film.ts game-directory new-output-directory` to pair the 200 native frames with counts at 2.4 game-second intervals. Scripted cuts can use the existing clearing file and trace-traffic. The interactive planner remains a 66-pine experiment.
 
 On a second disposable copy with the wider stand, a native eastern cut took 203.4 game seconds to reach log pickup. Both logs reached the flag. One pine burned out, with 20 already dead and one harvested. All 111,200 tree samples and 8,192 ash pairs matched the editor. The harvest clock varied between trials.
+
+### Measure waiting for heat
+
+Use profile-exchange on the unfilmed, uncut forest trial. Run check_forest.py as above before `python3 check_exchange.py game-directory`. Pairs alternate immediate then queued, queued then immediate. With a queued read, the completed packet stays on the GPU over presentation. The next tick collects it before writing the trace, updating water or advancing fuel. Capture and direct transfer reads also force collection. The final group collects before completion.
+
+STAND data times the initial call. For queued samples add the wait in exchange.csv. Skip eight warmup pairs and sixteen pairs with a separate forced ash readback. On this Mac, immediate groups measured 8.167 ms median and 10.730 ms p95. Queued plus collection measured 2.128 ms median and 2.362 ms p95. All 376 retained pairs improved, with 74.49% median paired reduction in time inside those CPU calls. Work can overlap the host or move into other calls. This does not measure GPU cost, frame time or throughput. The paired trial reproduced the uncut tree and ash files byte for byte. A different new sapling appeared outside the fixed cohort.
