@@ -49,6 +49,28 @@ td.full{background:#502f24;color:#ffd49b}
 <p>Unity wind study · 22 seconds · <a href="gusts.mp4">Open video</a></p>
 <p>Scripted gusts act on one continuous volume of simulated air. Smoke comes from the solver. The light and flame follow the tree’s burn rate. The flat top marks the edge of the test volume.</p>
 </div>
+<div id="forecast">
+<h2>Same grove, different weather</h2>
+<p>One pine died during 12 minutes of game time in Timberborn. The fire was out before the first wind change. Replaying all 1,200 samples in Unity reproduced every recorded fire count, fuel total and death.</p>
+<p>Then we reset the 59 pines and tried 15 different five-minute slices of the recorded wind. Pick a start time to see how many trees caught fire. The spark comes six seconds into each replay.</p>
+<label for="startTime">Weather starts at <output id="weatherStart" for="startTime">300 s</output></label>
+<input id="startTime" type="range" min="0" max="420" value="300" step="30" style="width:100%;display:block;margin:14px 0">
+<nav aria-label="Weather start times"><button data-start="0">0 s</button><button data-start="210">210 s</button><button data-start="240">240 s</button><button data-start="300">300 s</button><button data-start="390">390 s</button></nav>
+<p aria-live="polite" id="weatherResult"></p>
+<svg id="weatherPlot" role="img" aria-label="Ambient wind and number of burning pines over five minutes" viewBox="0 0 350 200" style="display:block;max-width:640px;width:100%;background:#10232d;border-radius:10px" font-family="system-ui" font-size="12" fill="#b0c5cd">
+<text x="14" y="20" fill="#94dacc">Wind input · magnitude</text><text x="308" y="20">0.6</text>
+<path id="windProfile" fill="none" stroke="#94dacc" stroke-width="2"/>
+<text x="14" y="95" fill="#efb778">Burning pines</text><text x="308" y="95">20</text>
+<path id="fireProfile" stroke="#efb778" fill="none" stroke-width="2"/>
+<path d="M14 70H336 M14 170H336" stroke="#476370"/>
+<text x="14" y="188">0 s</text><text x="160" y="188">150 s</text><text x="301" y="188">300 s</text>
+</svg>
+<p>Five replays reached 44–46 pines. All five still had fires at the cutoff. The other ten stopped at one. We used a single weather record and an experimental conversion from game particle force to air speed.</p>
+<details><summary>Why the earlier fixed wind gives different results</summary>
+<p>At the same rightward wind, the earlier solver reached 48 trees and the new one reached 19 in 300 game seconds. We tested eight combinations of air entering and leaving the volume and drag on sideways motion. Stronger sideways drag gave 19 ignitions in all four combinations. With weaker drag, 47–59 pines ignited.</p>
+<p>Wind direction and strength matter, and the spread still depends on how the solver treats air movement. These counts are experimental. <a href="wind.csv">Game trace</a>　<a href="windows.csv">Window results</a>　<a href="factors.csv">Solver checks</a></p>
+</details>
+</div>
 <details id="batch"><summary>Can eight groves burn at once?</summary>
 <p>Eight isolated groves used 39 MiB for air buffers. Reading their heat together cut the median time for four steps from 11.72 to 9.54 ms. The 95th percentile stayed around 16 ms.</p>
 <p>All 150 simulation snapshots matched separate runs. This Unity test leaves out game work and rendering. Smoke cannot yet cross between these separate groves. <a href="batch.csv">Compare the timings</a></p>
@@ -225,7 +247,7 @@ td.full{background:#502f24;color:#ffd49b}
 <p>Recorded in a disposable settlement. The mod draws the fire and transports smoke on the GPU. Water contact is scripted. The test leaves the actual pine and terrain untouched. <a href="field.mp4">Open video</a></p>
 </section>
 <footer><a href="tree.html">Tree and smoke</a><a href="air.html">Air laboratory</a><a href="channel.html">Water replay</a><a href="results.csv">Results</a></footer>
-<script src="reserve.js"></script><script src="scenes.js"></script><script src="mortality.js"></script><script src="survival.js"></script>
+<script src="weather-data.js"></script><script src="weather.js"></script><script src="reserve.js"></script><script src="scenes.js"></script><script src="mortality.js"></script><script src="survival.js"></script>
 <script src="grove.js?v=3"></script>
 <script>
 for(const [key,selector] of [['gust','#gustClip'],['grove','#groveClip'],['jump','#field video']]){
