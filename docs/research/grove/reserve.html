@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The last available bucket · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}
+header{flex-wrap:wrap}
+nav{margin:20px 0 12px}
+nav button,nav button:first-child{flex:1;background:#1d3947;color:white;font-size:16px;padding:12px 4px}
+nav button[aria-pressed=true]{background:#a4e2d6;color:#0b1922;font-weight:650}
+#keep[aria-pressed=true]{background:#f4c180}
+figure{padding:12px}
+img{display:block;width:100%;height:auto;border-radius:7px}
+figcaption{font-size:14px;margin:9px 0;color:#bed1d5}
+#clock{color:#ffcb82;font-weight:bold}
+#result{min-height:4.5em;color:#e1edf1}
+dl{display:grid;grid-template-columns:repeat(3,1fr);margin:13px 0;text-align:center}
+dl div+div{border-left:1px solid #395363}
+dt{font-size:14px;color:#bdd0d5}
+dd{margin:2px 0 0;font-size:clamp(20px,6vw,28px);font-weight:650}
+#lost{color:#f4c180}
+#saved{color:#a4e2d6}
+table{width:100%;font-size:15px;text-align:right}
+td,th{padding:8px 4px;vertical-align:top}
+td:first-child,th:first-child{text-align:left}
+summary{color:#9ce0d8;cursor:pointer;padding:12px 0}
+@media(max-width:500px){#result{min-height:7em}figure{margin:0 -5px}dt{font-size:13px}table{font-size:14px}}
+</style>
+<header><small>FOREST WATCH　 /　 DEC 12</small><a href="./">All trials</a></header>
+<h1>Can the small tank spare a bucket?</h1>
+<p>The lumberjack waited at a tank holding <strong id="stock"></strong> water. Just before pickup, a test order reserved <strong id="held"></strong>. That left 20 free. The small tank next door held 30.</p>
+<p>Choose how much each tank must have free immediately after a firefighting withdrawal.</p>
+<nav aria-label="Reserve per tank">
+<button id="keep" aria-pressed="true">Protect 120</button>
+<button id="send" aria-pressed="false">Protect 20</button>
+</nav>
+<figure>
+<a id="full" href="reserve-keep.jpg"><img src="reserve-keep.jpg" width="1920" height="1080" alt="A lumberjack heads back to the flag empty-handed."></a>
+<figcaption><span id="clock"></span>Open image to zoom</figcaption>
+<div aria-live="polite">
+<dl>
+<div><dt>Fire cost</dt><dd id="spent"></dd></div>
+<div><dt>Pines alive</dt><dd id="saved"></dd></div>
+<div><dt>Pines lost</dt><dd id="lost"></dd></div>
+</dl>
+<p id="result"></p>
+</div>
+</figure>
+<h2>Two walks from the same tank</h2>
+<table>
+<thead><tr><th>Game seconds</th><th>Keep 120</th><th>Keep 20</th></tr></thead>
+<tbody></tbody>
+</table>
+<p>Both policies protected the large tank. The worker checked again when the stock changed. The smaller reserve allowed one withdrawal next door. The worker got back to logging in both runs.</p>
+<details>
+<summary>How we tested it</summary>
+<p>The drill holds the worker at the first tap until 30 seconds. A scripted order uses Timberborn’s reservation system for six seconds. The order never consumes the water. There is one response attempt with one chance to find a replacement source.</p>
+<p id="cost"></p>
+<p>The grove started with 120 living pines and 20 already dead. The reserve only limits fire duty. Other jobs can still use or reserve water. The small tank had 29 free after pickup and 17 free by the end of the trial. Results apply to these two runs.</p>
+</details>
+<p><a href="storage.html?study=82#demolition">What if the entire tank disappears? →</a></p>
+<script src="pickup-reserve-data.js"></script>
+<script src="pickup-reserve.js"></script>
+</html>
