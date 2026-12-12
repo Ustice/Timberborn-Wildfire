@@ -322,3 +322,14 @@ Run `bun scripts/qa/native/check.ts` twice. Pass the two printed output director
 ## What can two buckets change?
 
 [Reproduce the coupled trials](../../../scripts/qa/field/README.md#send-the-measured-crews-to-the-pond). The compiler for delivery-data.js checks every input arrival against its native inventory and movement trace, matches pond and root snapshots, and checks both control fires against the original game data. The map distinguishes 20 initially dead pines from new deaths. At eight minutes two single-bucket scenarios were still burning with 45 new deaths. The extended replay holds the last wind until minute 16 and reproduces every earlier tree and ash sample before reaching 47 new deaths.
+
+## Move the outlet
+
+The [outlet replay](outlets.html) keeps the 23-tile runner schedule fixed while varying the receiving cell, order size and response. Start with the native course folder and the 46-case reference output from the delivery experiment above. Use fresh output directories for WATER and FIRE.
+
+1. Run `python3 -B docs/research/grove/outlets.py prepare NATIVE WATER`. Each row of plans.csv prefixes the arrival ticks with a zero-based outlet and a colon. The south row runs from left to right, followed by the north row.
+2. Set WILDFIRE_POND_TRACE to the absolute WATER directory for `dotnet test tests/Wildfire.Timberborn.Tests --filter FullyQualifiedName~NativePondTests`. This saves the raw native moisture of each initially living pine as well as the transitions consumed by the fire. Moisture values describe native reach, not a fraction of water stored.
+3. Run `python3 -B docs/research/grove/outlets.py inputs WATER FIRE`. With the game and editor idle and QA lock free, repeat the graphics-enabled Unity batch run using AIR_OUTPUT set to FIRE, method `Wildfire.Playground.GroveForestStudy.FollowDryPond` and log FIRE/run.log. All six cells and every root must dry before the last recorded wind sample. The second eight minutes use that final wind vector.
+4. Run `python3 -B docs/research/grove/outlets.py audit NATIVE WATER FIRE REFERENCE OUTPUT.js`. Compare OUTPUT.js with outlets-data.js. The audit checks every water step, 3,460,320 root readings, six earlier corner trials including their tree and ash histories, and the 16-minute outcomes. The map shows moist living trees only. The peak counts all initially live positions, including any subsequently lost to fire.
+
+For a single early bucket, the near left outlet reached 48 roots and the near middle reached 57. The adjacent pine to the east of the spark received moisture only in the latter of these two runs. It briefly caught fire, survived and stopped burning before the next pine ignited. The same middle outlet with a 30-second delay lost more trees than the dry control. These results hold travel time fixed and use binary root uptake. They do not establish a universal planting or firefighting rule.
