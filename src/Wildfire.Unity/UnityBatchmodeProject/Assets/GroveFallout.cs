@@ -38,9 +38,11 @@ namespace Wildfire.Playground
             try
             {
                 count=air.Count;
+                if (air.Floors!=null) shader.EnableKeyword("RELIEF_GROVE");
                 kernel=shader.FindKernel("Settle");
                 if (!shader.IsSupported(kernel))
                     throw new NotSupportedException("Settle");
+                if (air.Floors!=null) shader.SetBuffer(kernel,"Floors",air.Floors);
                 if (Array.Exists(fractions,v=>v>0)) BeginTracking();
                 sources=new ComputeBuffer(GroveFuel.Count,4);
                 sources.SetData(this.fractions);

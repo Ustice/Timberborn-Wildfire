@@ -20,6 +20,7 @@ namespace Wildfire.Playground
 
         public byte[] Capture()
         {
+            if (air.Floors!=null) throw new InvalidOperationException("Terrain is absent from the flat save format");
             if (Tick == 0 || Tick % Interval != 0 || period != Interval ||
                 pressure != Iterations || air.Width != 16 * Scale)
                 throw new InvalidOperationException("Expected a completed fixed-grid exchange");

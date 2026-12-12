@@ -1,8 +1,12 @@
 #pragma kernel Exchange
+#pragma multi_compile_local _ RELIEF_GROVE
+#if defined(RELIEF_GROVE)
+StructuredBuffer<uint> Floors;
+#endif
 RWStructuredBuffer<float2> Gas;
 StructuredBuffer<float2> Trees;
 RWStructuredBuffer<float> Exposure;
-int Scale, First, ExposureOffset;
+int Scale, First, ExposureOffset, Layers;
 float Dt, Absorption;
 
 // Pool air over the same two cubic tiles at every resolution. Apply the
@@ -10,7 +14,7 @@ float Dt, Absorption;
 // so no cell can go negative and credit only actual floating-point loss.
 uint address(uint2 origin,int x,int y,int z)
 {
-    return origin.x*Scale+x+16*Scale*(y+12*Scale*(origin.y*Scale+z));
+    return origin.x*Scale+x+16*Scale*(y+Layers*(origin.y*Scale+z));
 }
 
 [numthreads(4,4,1)]
@@ -19,13 +23,17 @@ void Exchange(uint3 c:SV_DispatchThreadID)
     uint tile=c.x+16*c.y;
     float2 tree=Trees[tile];
     if (tree.y<0) { Exposure[ExposureOffset+tile]=0; return; }
+    int baseY=0;
+#if defined(RELIEF_GROVE)
+    baseY=Floors[tile];
+#endif
     float sum=0;
     float volume=Scale*Scale*Scale;
     {
         for(int z=0;z<Scale;z++)
         for(int x=0;x<Scale;x++)
         for(int y=Scale;y<Scale*3;y++)
-            sum+=Gas[address(c.xy,x,y,z)].y;
+            sum+=Gas[address(c.xy,x,baseY+y,z)].y;
     }
     float mean=sum/(2*volume);
     float fraction=Absorption*saturate((mean-tree.y)/max(mean,1e-10));
@@ -35,7 +43,7 @@ void Exchange(uint3 c:SV_DispatchThreadID)
     for(int x=0;x<Scale;x++)
     for(int y=Scale;y<Scale*3;y++)
     {
-        uint i=address(c.xy,x,y,z);
+        uint i=address(c.xy,x,baseY+y,z);
         float2 air=Gas[i];
         float before=air.y;
         air.y-=before*fraction;

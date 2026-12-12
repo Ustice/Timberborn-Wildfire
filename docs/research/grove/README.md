@@ -196,3 +196,19 @@ The optional ash system now starts at 33,284 GPU buffer bytes when all sources a
 A separate shader kernel for clean smoke changed an escaped mass value by one low bit after 60 steps. Switching paths inside the same kernel kept the full checkpoint identical at all 160 exchange boundaries, including a clean reload, late tag activation, clearing the source and restoring an airborne tag. The existing three 88-point save tests passed. Replaying the changing soil masks produced the original ash histories and maps byte for byte.
 
 [First run](ash-deferred.csv) and [repeat](ash-deferred-repeat.csv) gave median paired overheads of 9.1% and 8.7% for clean smoke, 13.5% and 13.6% with a tag. The small savings apply to clean regions. The tagged cases measured a slightly larger overhead than in the initial session. Absolute times varied substantially across sessions.
+
+### Put the ground back under the smoke
+
+Run Wildfire.Playground.GroveReliefStudy.Run with pines.csv, relief.csv and wind.csv in AIR_OUTPUT. The [history](heights.csv) uses the dry 240 s weather window, the same 59 trees and the same tagged spark on tile 101. Each row covers another ten exchanges. The editor also exports landings.csv and relief-trees.csv.
+
+| Ground | Fuel spent | Exhausted | Ash on land | Below missing land |
+| --- | ---: | ---: | ---: | ---: |
+| Original flat | 296.907 | 34 | 91.934 | 0 |
+| Floor field, all zero | 296.907 | 34 | 91.934 | 0 |
+| Raise floor three tiles, leave solver fixed | 296.878 | 34 | 75.046 | 0 |
+| Raise roof and thermal reference too | 296.907 | 34 | 91.934 | 0 |
+| Sampled terrain with raised roof | 296.820 | 34 | 92.731 | 0.808 |
+
+Simply lifting the grove changed how much smoke left the domain. Preserve the 12 tiles of air above the original stand and anchor thermal variation at that elevation. The zero and translated controls then matched the original at all 47,200 tree observations, including pending heat, all 80 display samples and all 2,048 deposit pairs. Every ten exchanges the study also checks for gas in rock, velocity across vertical faces, negative mass and drift over 0.001 in either mass balance.
+
+The host patch has 95 columns at height three, 17 at four, nine at two and seven with no land. Model those seven with a diagnostic catch at the lower limit. Nothing caught there enters ground inventory. This test holds fuel constant to isolate topography. It omits caves, dynamic earthworks and the other trees. The display samples the original 12-tile vertical range, clipping air below it. Raising the roof increased atmospheric buffer storage from 5,111,808 to 6,390,272 bytes including the 512-byte floor field.

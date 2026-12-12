@@ -26,7 +26,13 @@ namespace Wildfire.Playground
         public GroveVolume(ComputeShader atmosphere, ComputeShader transfer)
             : this(AirVolume.OpenGrove(atmosphere,Scale),transfer) {}
 
+        // Test projection only. A zero-height entry locates the solver floor.
+        // The caller separately retains the mask of columns with no solid ground.
+        public static GroveVolume WithTerrain(ComputeShader atmosphere, ComputeShader transfer,int[] heights,int datum) =>
+            new GroveVolume(AirVolume.Terrain(atmosphere,Scale,heights ?? throw new ArgumentNullException(nameof(heights)),datum),transfer);
+
 #if UNITY_EDITOR
+        public ComputeBuffer VelocityField => air.Velocity;
         public long AirBufferBytes => air.Bytes;
         public static GroveVolume Reference(ComputeShader atmosphere, ComputeShader transfer) =>
             new GroveVolume(new AirVolume(atmosphere,Scale,AirScene.Still),transfer);
@@ -44,10 +50,13 @@ namespace Wildfire.Playground
             try
             {
                 exchange = UnityEngine.Object.Instantiate(transfer);
+                if (air.Floors!=null) exchange.EnableKeyword("RELIEF_GROVE");
                 kernel = exchange.FindKernel("Exchange");
                 if (kernel < 0 || !exchange.IsSupported(kernel)) throw new NotSupportedException("Canopy exchange");
+                if (air.Floors!=null) exchange.SetBuffer(kernel,"Floors",air.Floors);
                 treeInput = new ComputeBuffer(GroveFuel.Count,8);
                 if (shared.Buffer==null) uptake = new ComputeBuffer(GroveFuel.Count,4);
+                exchange.SetInt("Layers",air.Height);
                 exchange.SetInt("Scale",air.Width/GroveFuel.Width);
                 exchange.SetInt("ExposureOffset",shared.Offset);
                 exchange.SetFloat("Dt",AirVolume.StepSeconds);

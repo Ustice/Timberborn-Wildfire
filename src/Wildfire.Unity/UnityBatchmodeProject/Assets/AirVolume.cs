@@ -21,6 +21,7 @@ namespace Wildfire.Playground
         internal void ResumeAt(int tick) => Tick = tick;
         public ComputeBuffer Gas { get; private set; }
         public ComputeBuffer Walls { get; }
+        internal ComputeBuffer Floors { get; }
         public ComputeBuffer Budget { get; }
         private readonly ComputeShader shader;
         private readonly List<ComputeBuffer> buffers = new List<ComputeBuffer>();
@@ -34,15 +35,20 @@ namespace Wildfire.Playground
         internal static AirVolume OpenGrove(ComputeShader source, int scale, bool directional=false) =>
             new AirVolume(source,scale,AirScene.Still,true,true,directional);
 
+        internal static AirVolume Terrain(ComputeShader source, int scale, int[] heights, int datum) =>
+            new AirVolume(source,scale,AirScene.Still,true,true,true,heights,datum);
+
         public AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart = true)
             : this(source,scale,scene,warmStart,false) {}
 
-        private AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart, bool openGrove, bool directional=false)
+        private AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart, bool openGrove, bool directional=false, int[] heights=null, int datum=0)
         {
             if (scale < 2 || scale > 4) throw new ArgumentOutOfRangeException(nameof(scale));
             Directional=directional;
             Width = 16*scale;
-            Height = 12*scale;
+            if (datum<0 || datum>9 || (datum!=0 && scale!=4))
+                throw new ArgumentOutOfRangeException(nameof(datum));
+            Height = (12+datum)*scale;
             Depth = 8*scale;
             H = 1f/scale;
             Wind = scene == AirScene.Still || scene == AirScene.Sealed ? 0 : .85f;
@@ -51,7 +57,7 @@ namespace Wildfire.Playground
             {
                 if (openGrove)
                 {
-                    string keyword=directional ? "WIND_GROVE" : "OPEN_GROVE";
+                    string keyword=heights!=null ? "RELIEF_GROVE" : directional ? "WIND_GROVE" : "OPEN_GROVE";
                     shader.EnableKeyword(keyword);
                     if (!shader.IsKeywordEnabled(keyword))
                         throw new NotSupportedException("Rebuild the field bundle for "+keyword);
@@ -74,6 +80,18 @@ namespace Wildfire.Playground
                 p = Buffer(4);
                 nextP = Buffer(4);
                 div = Buffer(4);
+                if (heights!=null)
+                {
+                    if (heights.Length!=16*8 || Array.Exists(heights,h=>h<0 || h>9))
+                        throw new ArgumentException("Expected 128 floor heights with space for canopy");
+                    shader.SetInt("GroundDatum",datum*scale);
+                    Floors=new ComputeBuffer(heights.Length,sizeof(uint));
+                    buffers.Add(Floors);
+                    Bytes+=heights.Length*sizeof(uint);
+                    Floors.SetData(Array.ConvertAll(heights,h=>h*scale));
+                    foreach (int k in new[] { predict, divergence, pressure, project, transport })
+                        shader.SetBuffer(k,"Floors",Floors);
+                }
                 if (!openGrove)
                 {
                     Walls = Buffer(4);

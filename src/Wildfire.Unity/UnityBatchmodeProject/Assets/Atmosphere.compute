@@ -1,4 +1,9 @@
-#pragma multi_compile_local _ OPEN_GROVE WIND_GROVE
+#pragma multi_compile_local _ OPEN_GROVE WIND_GROVE RELIEF_GROVE
+#if defined(RELIEF_GROVE)
+#define WIND_GROVE 1
+StructuredBuffer<uint> Floors;
+int GroundDatum;
+#endif
 #if defined(WIND_GROVE)
 #define OPEN_GROVE 1
 #endif
@@ -33,7 +38,10 @@ bool inside(int3 c) { return all(c>=0) && all(c<Size); }
 bool wall(int3 c)
 {
     if (!inside(c)) return c.y<0 || c.z<0 || c.z>=Size.z;
-#if defined(OPEN_GROVE)
+#if defined(RELIEF_GROVE)
+    uint n=(uint)Size.x/16u;
+    return (uint)c.y<Floors[(uint)c.x/n+16*((uint)c.z/n)];
+#elif defined(OPEN_GROVE)
     return false;
 #else
     return Walls[idx(c)]!=0;
@@ -114,7 +122,11 @@ void Predict(int3 c:SV_DispatchThreadID)
 #endif
     // Deterministic perturbation breaks symmetry without adding smoke.
     float time=Frame*Dt;
-    body.xz+=thermal*.48*float2(sin(time*3.7+c.y*H),cos(time*2.1));
+    int phaseY=c.y;
+#if defined(RELIEF_GROVE)
+    phaseY-=GroundDatum;
+#endif
+    body.xz+=thermal*.48*float2(sin(time*3.7+phaseY*H),cos(time*2.1));
     VOut[i]=bounded(c,v+Dt*(change/H+body));
 }
 float divergence(int3 c)
@@ -129,7 +141,7 @@ void Divergence(int3 c:SV_DispatchThreadID)
     DivOut[idx(c)]=wall(c)?0:divergence(c);
     if (Frame==0 || WarmStart==0) POut[idx(c)]=0;
 }
-// The directional grove has no interior obstacles. All sides reflect
+// Only the flat directional grove skips obstacle tests. All sides reflect
 // pressure except the open top. The positive-X-only scene opens the
 // right boundary too, so it stays on the general stencil.
 #if defined(WIND_GROVE)
@@ -154,7 +166,7 @@ void Pressure(int3 c:SV_DispatchThreadID)
 {
     if (!inside(c)) return;
     uint i=idx(c);
-#if defined(CLOSED_RIGHT) && !defined(REFERENCE_PRESSURE)
+#if defined(CLOSED_RIGHT) && !defined(REFERENCE_PRESSURE) && !defined(RELIEF_GROVE)
     // Preserve summation order. Even algebraically equivalent changes
     // to the edge selections changed the low bits on Metal.
     uint sx=Size.x, plane=sx*Size.y;
