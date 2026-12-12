@@ -1,0 +1,23 @@
+#pragma kernel Resample
+StructuredBuffer<float2> Gas;
+RWStructuredBuffer<float2> Display;
+int Scale;
+
+// Each axis uses units of 1/(4*Scale) tile. A presentation voxel is four
+// units wide. Exact overlap weights preserve the integral even for 4 -> 3.
+[numthreads(4,4,4)]
+void Resample(uint3 c:SV_DispatchThreadID)
+{
+    uint3 lo=c*4, hi=lo+4;
+    float2 value=0;
+    uint3 first=lo/Scale, last=(hi-1)/Scale;
+    for(uint z=first.z; z<=last.z; ++z)
+    for(uint y=first.y; y<=last.y; ++y)
+    for(uint x=first.x; x<=last.x; ++x)
+    {
+        uint3 start=uint3(x,y,z)*Scale;
+        uint3 widths=min(hi,start+Scale)-max(lo,start);
+        value+=Gas[x+64*(y+48*z)]*(widths.x*widths.y*widths.z/64.0);
+    }
+    Display[c.x+16*Scale*(c.y+12*Scale*c.z)]=value;
+}

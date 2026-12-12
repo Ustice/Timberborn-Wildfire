@@ -5,28 +5,43 @@ RWStructuredBuffer<float> Exposure;
 int Scale, First;
 float Dt, Absorption;
 
-// One thread per tile. Each column owns two cubic tiles of canopy air.
-// Transfer heat before adding this step's emissions. Empty tiles have a
-// negative surface temperature sentinel and exchange nothing.
+// Pool air over the same two cubic tiles at every resolution. Apply the
+// temperature threshold once to the mean. Debit hot cells proportionally
+// so no cell can go negative and credit only actual floating-point loss.
+uint address(uint2 origin,int x,int y,int z)
+{
+    return origin.x*Scale+x+16*Scale*(y+12*Scale*(origin.y*Scale+z));
+}
+
 [numthreads(4,4,1)]
 void Exchange(uint3 c:SV_DispatchThreadID)
 {
     uint tile=c.x+16*c.y;
     float2 tree=Trees[tile];
     if (tree.y<0) { Exposure[tile]=0; return; }
+    float sum=0;
+    float volume=Scale*Scale*Scale;
+    {
+        for(int z=0;z<Scale;z++)
+        for(int x=0;x<Scale;x++)
+        for(int y=Scale;y<Scale*3;y++)
+            sum+=Gas[address(c.xy,x,y,z)].y;
+    }
+    float mean=sum/(2*volume);
+    float fraction=Absorption*saturate((mean-tree.y)/max(mean,1e-10));
     float taken=0;
     float emit=tree.x*Dt;
     for(int z=0;z<Scale;z++)
     for(int x=0;x<Scale;x++)
     for(int y=Scale;y<Scale*3;y++)
     {
-        uint i=c.x*Scale+x+16*Scale*(y+12*Scale*(c.y*Scale+z));
+        uint i=address(c.xy,x,y,z);
         float2 air=Gas[i];
         float before=air.y;
-        air.y-=max(0,before-tree.y)*Absorption;
+        air.y-=before*fraction;
         taken+=before-air.y;
         if(y<Scale*2) air+=float2(emit,3*emit);
         Gas[i]=air;
     }
-    Exposure[tile]=(First ? 0 : Exposure[tile])+taken/(Scale*Scale*Scale);
+    Exposure[tile]=(First ? 0 : Exposure[tile])+taken/volume;
 }

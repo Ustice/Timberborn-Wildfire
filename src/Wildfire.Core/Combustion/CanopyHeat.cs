@@ -2,15 +2,14 @@ using System;
 
 namespace Wildfire.Core
 {
-    // One tile between neighboring trunks. A compact approximation for radiant
-    // exchange between adjacent crowns. Inputs are all from the previous step.
     public static class CanopyHeat
     {
-        public static double Incoming(double fuelHeat, double airHeat, double cardinal, double diagonal)
-        {
-            double convection = 1.2 * Math.Max(0, airHeat - fuelHeat);
-            double radiation = .39 * (cardinal + .35 * diagonal);
-            return TreeFuel.StepSeconds * (convection + radiation);
-        }
+        // The air sample spans two cubic tiles per tree. Allocate the previous
+        // 1.2 transfer coefficient over that volume. A shader step removes this
+        // fraction of the *mean surplus*, distributed in proportion to local heat.
+        public const float Uptake = (float)(TreeFuel.StepSeconds * 1.2 / 2);
+
+        public static double Radiation(double cardinal, double diagonal) =>
+            TreeFuel.StepSeconds * .39 * (cardinal + .35 * diagonal);
     }
 }
