@@ -1,0 +1,85 @@
+Shader "Wildfire/Research/Field"
+{
+    SubShader
+    {
+        Tags { "Queue"="Transparent+3" "RenderType"="Transparent" }
+        ZWrite Off
+        Cull Off
+        Blend One OneMinusSrcAlpha
+        Pass
+        {
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 4.5
+            #include "UnityCG.cginc"
+
+            StructuredBuffer<float2> Gas;
+            float Burn, Clock, Wind;
+            float3 Origin;
+            struct Varying {
+                float4 pos : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float4 color : COLOR;
+            };
+
+            float randomValue(uint id,uint channel)
+            {
+                uint n=id*1664525u+channel*1013904223u;
+                n^=n>>16; n*=0x7feb352du; n^=n>>15; n*=0x846ca68bu; n^=n>>16;
+                return (n & 0x00ffffffu)/16777216.0;
+            }
+
+            Varying vert(float4 vertex:POSITION, float2 uv:TEXCOORD0)
+            {
+                uint index=(uint)vertex.x;
+                float3 p=Origin;
+                float size=0;
+                float4 color=0;
+                if(index<12288)
+                {
+                    float density=Gas[index].x;
+                    if(density>.001)
+                    {
+                        float3 cell=float3(index%32,(index/32)%24,index/768);
+                        p+=(cell+.5)*.5-float3(6,0,4);
+                        size=.57;
+                        float alpha=min(.22,density*.68);
+                        color=float4(lerp(float3(.33,.28,.24),float3(.075,.065,.06),saturate(density*3))*alpha,alpha);
+                    }
+                }
+                else
+                {
+                    float born=floor((Clock-1)*50)-(index-12288);
+                    if(born>=0 && Burn>0)
+                    {
+                        uint id=(uint)born;
+                        float age=Clock-1-born*.02;
+                        float u=age/(3+randomValue(id,5));
+                        float angle=6.283*randomValue(id,2);
+                        float r=.28+.62*randomValue(id,3);
+                        float gust=min(age,max(Clock-4,0));
+                        p+=float3(r*cos(angle)+.12*Wind*gust*gust,.35+age*(.75+.5*randomValue(id,1)),
+                            r*sin(angle)+.11*sin(4*age+angle));
+                        size=(.17+.17*randomValue(id,8))*(1-smoothstep(.28,1,u))*Burn;
+                        float3 tint=lerp(float3(1,.6,.028),float3(1,.061,.003),smoothstep(.12,.78,u));
+                        float a=saturate(1-u)*smoothstep(0,.1,u);
+                        color=float4(tint*1.8*a,.51*a);
+                    }
+                }
+                Varying result;
+                float3 eye=mul(UNITY_MATRIX_V,float4(p,1)).xyz;
+                eye.xy+=uv*size;
+                result.pos=mul(UNITY_MATRIX_P,float4(eye,1));
+                result.uv=uv;
+                result.color=color;
+                return result;
+            }
+            float4 frag(Varying v):SV_Target
+            {
+                return v.color*(1-smoothstep(.1,1,dot(v.uv,v.uv)));
+            }
+            ENDCG
+        }
+    }
+}
