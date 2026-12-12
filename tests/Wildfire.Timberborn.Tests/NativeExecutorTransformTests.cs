@@ -25,7 +25,7 @@ public sealed class NativeExecutorTransformTests
             "FireBell.BorrowedDutyExecutor" => Activator.CreateInstance(type,
                 Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyFixture")!), null, resources, null, null)!,
             _ => Activator.CreateInstance(type,
-                Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Beavers.Emergency.CarryEmergencySession")!), null, null)!
+                Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Beavers.Emergency.CarryEmergencySession")!), null, null, resources)!
         };
         var components = new List<object> { executor };
         foreach (var (assembly, component) in new[]

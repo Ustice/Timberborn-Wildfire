@@ -3,6 +3,11 @@ using Wildfire.Timberborn.Compatibility;
 using Timberborn.BaseComponentSystem;
 using Timberborn.BehaviorSystem;
 using Timberborn.Carrying;
+using Timberborn.BlockingSystem;
+using Timberborn.CharacterNavigation;
+using Timberborn.GameDistricts;
+using Timberborn.Goods;
+using Wildfire.Timberborn.Resources;
 using Timberborn.CharacterControlSystem;
 using Timberborn.Characters;
 using Timberborn.EnterableSystem;
@@ -27,6 +32,8 @@ public sealed class WildfireCarryEmergencyExecutor : BaseComponent, IExecutor, I
     private static readonly PropertyKey<int> PhaseKey = new("Phase");
     private static readonly PropertyKey<int> ReasonKey = new("Reason");
     private static readonly PropertyKey<float> HoursKey = new("Hours");
+    private readonly NativeResourceCoordinator _resources;
+    private float _retryCapacityAt;
     private readonly CarryEmergencySession _session;
     private readonly FireSafetyField _field;
     private readonly INavigationService _navigation;
@@ -66,8 +73,9 @@ public sealed class WildfireCarryEmergencyExecutor : BaseComponent, IExecutor, I
             _ => "Native carrying behavior"
         };
 
-    public WildfireCarryEmergencyExecutor(CarryEmergencySession session, FireSafetyField field, INavigationService navigation)
-    { _session = session; _field = field; _navigation = navigation; }
+    public WildfireCarryEmergencyExecutor(CarryEmergencySession session, FireSafetyField field,
+        INavigationService navigation, NativeResourceCoordinator resources)
+    { _session = session; _field = field; _navigation = navigation; _resources = resources; }
 
     public void Awake()
     {
@@ -172,6 +180,7 @@ public sealed class WildfireCarryEmergencyExecutor : BaseComponent, IExecutor, I
     {
         // Recheck exact native owner immediately before mutation, including callback-time admission.
         if (!CanAdmit()) throw new InvalidOperationException("Native carrying admission changed before ownership transfer.");
+        _retryCapacityAt = 0;
         _state.Begin();
         _session.Access.Replace(_manager, _carryBehavior, _deliveryWalk, this, returnToCarry: false);
     }
@@ -186,14 +195,37 @@ public sealed class WildfireCarryEmergencyExecutor : BaseComponent, IExecutor, I
         }, FreezeFailedMovement);
     }
 
-    private bool ReservationMatches()
+    private bool ReservationMatches() => CarryDeliveryReservation.Matches(_carrier, _reserver);
+
+    // Only called at a safe position inside the session transition. Reuse
+    // native delivery selection, with a route check before reserving space.
+    private void RecoverMissingCapacity()
     {
-        if (!_carrier.IsCarrying || _carrier.CarriedGood.Type is not (CarriedGoodType.Available or CarriedGoodType.Unavailable) ||
-            _reserver.StockReservation.Inventory is not null || !_reserver.HasReservedCapacity) return false;
-        var carried = _carrier.CarriedGood.GoodAmount;
-        var reserved = _reserver.CapacityReservation.GoodAmount;
-        return carried.GoodId == reserved.GoodId && carried.Amount > 0 && carried.Amount == reserved.Amount;
+        if (_reserver.CapacityReservation.Inventory is not null || _state.Hours < _retryCapacityAt ||
+            _resources.IsIndeterminate || _enterer.IsInside) return;
+        _retryCapacityAt = _state.Hours + .1f;
+        var citizen = GetComponent<Citizen>();
+        if (!citizen.HasAssignedDistrict) return;
+        var district = citizen.AssignedDistrict;
+        Inventory? Select(GoodAmount amount)
+        {
+            var origin = GetComponent<Navigator>().CurrentAccessOrPosition();
+            var candidate = district.GetComponent<DistrictInventoryPicker>().ClosestInventoryWithCapacity(origin, amount, out _);
+            if (!candidate || !district.GetComponent<DistrictInventoryRegistry>().ActiveInventoriesWithCapacity(amount.GoodId).Contains(candidate))
+                return null;
+            var access = candidate.GetEnabledComponent<Accessible>();
+            return access && access.ValidAccessible && HasSafeDeliveryCandidate(access) ? candidate : null;
+        }
+        bool StillEligible(Inventory target) =>
+            _character.Alive && !_control.UnderControl && !_enterer.IsInside &&
+            _session.Access.Owns(_manager, _carryBehavior, this) &&
+            citizen.HasAssignedDistrict && ReferenceEquals(citizen.AssignedDistrict, district) &&
+            ReferenceEquals(target.GetComponent<DistrictBuilding>()?.District, district) &&
+            target.GetComponent<IInventoryValidator>() is { ValidInventory: true } &&
+            target.GetComponent<BlockableObject>() is { IsUnblocked: true };
+        CarryDeliveryReservation.TryRecover(_resources, _carrier, _reserver, Select, StillEligible);
     }
+
     private Accessible? DeliveryAccess()
     {
         if (!ReservationMatches()) return null;
@@ -223,6 +255,7 @@ public sealed class WildfireCarryEmergencyExecutor : BaseComponent, IExecutor, I
     }
     private bool TryResumeDelivery()
     {
+        RecoverMissingCapacity();
         var target = DeliveryAccess();
         if (target is null || !HasSafeDeliveryCandidate(target)) return false;
         _routeRejected = false;

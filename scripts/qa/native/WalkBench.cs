@@ -20,6 +20,7 @@ internal static class WalkBench
         public bool FindPath(Vector3 start, List<PathCorner> corners, out float distance)
         {
             distance = 4;
+            corners.Add(new PathCorner(start, 1, 1));
             corners.Add(new PathCorner(start + Vector3.right * distance, 1, 1));
             return true;
         }
@@ -67,13 +68,18 @@ internal static class WalkBench
                 callbacks++;
                 Require(owned.CurrentDestination == null, "Destination already published in path callback");
                 owned.RejectRoute();
-                Require(!mover.Enabled && walker.PathCorners.Count == 1, "Rejected route must retain path until GoTo returns");
+                Require(!mover.Enabled && walker.PathCorners.Count == 2, "Rejected route must retain path until GoTo returns");
             };
             var position = host.transform.position;
             walker.GoTo(route);
             Require(callbacks == 1 && ReferenceEquals(owned.CurrentDestination, route) && !mover.Enabled,
                 "GoTo did not leave the rejected route paused");
+            var access = global::Wildfire.Timberborn.Beavers.Emergency.CarryEmergencyBehaviorAccess.CreateVerified();
+            var remaining = access.ReadRemainingPath(follower);
+            Require(remaining.Count == 1 && remaining[0].Position == position + Vector3.right * 4,
+                "Route inspection omitted the next corner or included the starting point");
             owned.Stop();
+            Require(access.ReadRemainingPath(follower) == null, "Stopped follower retained an active path");
             Require(walker.Stopped() && owned.CurrentDestination == null && !mover.Enabled &&
                 model.localPosition == Vector3.zero && Quaternion.Angle(model.rotation, Quaternion.Euler(0, 65, 0)) < .1f,
                 "Native movement stop failed to clear path and reset animation");

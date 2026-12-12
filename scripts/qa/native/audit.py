@@ -51,9 +51,9 @@ def audit_water(folder):
     print('Same intake and carrier. One bucket debited, ambiguous credit refused.')
 
 
-def audit_delivery(folder):
-    held,depot=json.loads((folder/'carrier.json').read_text())['Entities']
-    done,stock=json.loads((folder/'delivered.json').read_text())['Entities']
+def audit_delivery(folder, source, destination):
+    held,depot=json.loads((folder/source).read_text())['Entities']
+    done,stock=json.loads((folder/destination).read_text())['Entities']
     for before,after,kind in [(held,done,'Carrier'),(depot,stock,'Depot')]:
         assert before['Id']==after['Id'] and before['Template']==after['Template']==kind
     assert held['Id']!=depot['Id'] and depot['Components']=={}
@@ -69,7 +69,7 @@ def audit_delivery(folder):
     }
     assert done['Components']=={'BehaviorManager':dict(root,ReturnToBehavior=True)}
     assert stock['Components']=={'Inventory:Depot':{'Storage':{'Goods':[water]}}}
-    print('One paused delivery matched its reservation. Only the original depot ended with water.')
+    return held['Id'],depot['Id']
 
 
 if __name__=='__main__':
@@ -77,4 +77,7 @@ if __name__=='__main__':
         raise RuntimeError('Run with assertions enabled')
     audit(Path(sys.argv[1]))
     audit_water(Path(sys.argv[1]))
-    audit_delivery(Path(sys.argv[1]))
+    worker,original=audit_delivery(Path(sys.argv[1]),'carrier.json','delivered.json')
+    same,replacement=audit_delivery(Path(sys.argv[1]),'replacement.json','rerouted.json')
+    assert same==worker and replacement!=original
+    print('Both branches of the delivery matched one worker, one reserved depot and one final water each.')

@@ -34,6 +34,7 @@ internal sealed class CarryBench : IDisposable
     private readonly CarryRootBehavior carry = Empty<CarryRootBehavior>();
     private readonly WalkToAccessibleExecutor walk = Empty<WalkToAccessibleExecutor>();
     private readonly BehaviorManager manager = Empty<BehaviorManager>();
+    private readonly global::Wildfire.Timberborn.Resources.NativeResourceCoordinator resources = new();
     private readonly CarryEmergencySession session = new();
     private readonly WildfireCarryEmergencyExecutor emergency;
     private readonly CarryEmergencyState state;
@@ -65,7 +66,7 @@ internal sealed class CarryBench : IDisposable
         Set(clock, "<FixedDeltaTimeInHours>k__BackingField", .25f);
         Set(manager, "_tickService", ticks);
         Set(manager, "_dayNightCycle", clock);
-        emergency = new WildfireCarryEmergencyExecutor(session, null, null);
+        emergency = new WildfireCarryEmergencyExecutor(session, null, null, resources);
         Set(emergency, "_manager", manager);
         Set(emergency, "_carryBehavior", carry);
         state = (CarryEmergencyState)emergency.GetType().GetField("_state", Fields).GetValue(emergency);
@@ -139,9 +140,46 @@ internal sealed class CarryBench : IDisposable
                 !state.Active && string.IsNullOrEmpty(manager.RunningExecutor.Name), "Delivery did not balance");
     }
 
+    private bool TryReplacement(Func<GoodAmount, Inventory> pick, Func<Inventory, bool> eligible)
+    {
+        bool admitted = false;
+        session.Safety.Transition(() => admitted = CarryDeliveryReservation.TryRecover(resources, hands, reserver, pick, eligible), () => { });
+        return admitted;
+    }
+
+    private void ReserveReplacement()
+    {
+        Require(!TryReplacement(_ => null, _ => true), "No route unexpectedly supplied a reservation");
+        Require(!TryReplacement(_ => tank, _ => false), "Ineligible replacement accepted");
+        Require(!reserver.HasReservedCapacity && tank.ReservedCapacity("Water") == 0 && hands.IsCarrying,
+            "A refusal changed capacity or hands");
+        Require(TryReplacement(amount => amount.Equals(Load) ? tank : null, site => ReferenceEquals(site, tank)),
+            "Could not reserve replacement");
+        Require(!TryReplacement(_ => throw new InvalidOperationException("Existing target was reconsidered"), _ => true),
+            "Duplicate reservation");
+        CheckHeld();
+    }
+
+    private void CheckFault()
+    {
+        try
+        {
+            TryReplacement(_ => tank, site => site.ReservedCapacity("Water") == 0);
+        }
+        catch (InvalidOperationException)
+        {
+            Require(resources.IsIndeterminate && session.Safety.IsPoisoned && hands.IsCarrying &&
+                tank.IsEmpty && tank.ReservedCapacity("Water") == 1, "Mutation failure missing from guard");
+            try { resources.ThrowIfSaveUnsafe(); }
+            catch (InvalidOperationException) { return; }
+        }
+        throw new InvalidOperationException("An ambiguous reservation permitted saving");
+    }
+
     internal static void Run(string phase, string directory)
     {
         string held = Path.Combine(directory, "carrier.json"), delivered = Path.Combine(directory, "delivered.json");
+        string alternative = Path.Combine(directory, "replacement.json");
         if (phase == "save")
         {
             using var first = new CarryBench(Guid.NewGuid(), Guid.NewGuid());
@@ -161,7 +199,12 @@ internal sealed class CarryBench : IDisposable
             missing.Restore(carrier, null);
             Require(missing.state.Active && missing.hands.IsCarrying && !missing.reserver.HasReservedCapacity &&
                 missing.tank.IsEmpty && missing.tank.ReservedCapacity("Water") == 0, "Missing depot rebound to an unrelated inventory");
-            Debug.Log("BENCH missing depot left cargo in native hands");
+            missing.ReserveReplacement();
+            missing.Save(alternative);
+            using var fault = new CarryBench(carrier.Id, Guid.NewGuid());
+            fault.Restore(carrier, null);
+            fault.CheckFault();
+            Debug.Log("BENCH missing depot left goods in hands, one replacement reserved, ambiguous mutation blocked");
             next.Deliver();
             next.Save(delivered);
             Debug.Log("BENCH native reservation restored and delivery settled");
@@ -169,6 +212,15 @@ internal sealed class CarryBench : IDisposable
         else
         {
             next.CheckDelivered();
+            var replacement = ReadWorld(alternative);
+            var newTank = replacement.Entities().Single(e => e.TemplateName == "Depot");
+            var originalWorker = replacement.Entities().Single(e => e.TemplateName == "Carrier");
+            Require(originalWorker.Id == carrier.Id && newTank.Id != storage.Id, "Replacement identity mismatch");
+            using var rescued = new CarryBench(originalWorker.Id, newTank.Id);
+            rescued.Restore(originalWorker, newTank);
+            rescued.Deliver();
+            rescued.Save(Path.Combine(directory, "rerouted.json"));
+            Debug.Log("BENCH saved replacement survived reload and accepted exactly one water");
             Debug.Log("BENCH restored one water at depot, no reservation or cargo");
         }
     }
