@@ -21,6 +21,9 @@
   choose('#plans',['none','east','north','upper'],p=>plan=p)
   choose('#domain',['Ridge','Full'],d=>domain=d)
   fireClock(t=>{
+    $('#cards').hidden=domain!=='Full'||plan!=='none'
+    $('#cardCount').textContent=drawnCards[t].toLocaleString('en-US')+' of 77,152 smoke and flame rectangles'
+    $('#cards meter').value=drawnCards[t]
     let touched=0,lost=0
     const marks=runs[domain+plan].map(([i,dead,start,end,exhausted])=>{
       const hit=start>0 && start<=4*t

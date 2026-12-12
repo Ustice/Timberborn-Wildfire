@@ -21,6 +21,9 @@ th{text-align:left}
 svg{margin-top:10px;background:#0b151b}
 #clock{color:white}
 @media(max-width:425px){#plans button,td,th{font-size:14px;padding:8px 2px}#plans button{font-size:13px}}
+#cards meter{display:block;width:100%;height:20px}
+#cards{color:#b2c7cf;font-size:15px}
+#cardCount{color:#9ce0d8}
 </style>
 <header><small>WILDFIRE / GROVE</small><a href="./">Status board</a></header>
 <h1>Past the ridge</h1>
@@ -37,6 +40,7 @@ svg{margin-top:10px;background:#0b151b}
 <label for="time">Game clock <output id="clock" for="time"></output></label>
 <input type="range" id="time" min="0" max="800" value="330">
 <nav><button id="play">Play</button><button data-t="0">Start</button><button data-t="330">198 s</button><button data-t="800">End</button></nav>
+<div id="cards"><span id="cardCount"></span><meter min="0" max="77152" value="0" aria-label="Smoke and flame billboards retained"></meter></div>
 <p>Gold marks pines that have started losing fuel. Red marks trees that burned out. Green pines are untouched, gray ones were already dead. The dashed box encloses the original stand.</p>
 </figure>
 <h2>What changed the count?</h2>
@@ -44,6 +48,15 @@ svg{margin-top:10px;background:#0b151b}
 <table><thead><tr><th>Stand</th><th>No cut</th><th>East</th><th>North</th><th>Upper</th></tr></thead><tbody></tbody></table>
 <p>Moving the boundaries alone changed timing. The extra losses came when the fire found more fuel. For each choice, the same original pines died in all seven versions.</p>
 <p>These results cover one recorded wind sequence on one site. The model uses native terrain heights, pine growth and initial mortality. Bushes and new saplings stay outside the fire calculation. The clearing comparisons in the table start with the selected tree gone. In a separate in-game run, a lumberjack picked up both logs after 203.4 game seconds and delivered them to the flag. We then saw the same single loss after the eastern cut.</p>
+<h2 id="drawing">How much did we have to draw?</h2>
+<p>The original renderer sent 77,152 small rectangles to the GPU every frame. Most represented empty air or trees without fire. The new renderer keeps only the smoke cells and trees that can be visible as the frame changes. It preserves the order of overlapping smoke.</p>
+<p>Choose “No cut” and “Wider 140” above to follow the count. It peaked at 13,137 after 200.4 game seconds and averaged 6,708. At the end, the last flame had gone out and 6,427 smoke rectangles remained.</p>
+<table><thead><tr><th>140 pines</th><th>Original</th><th>Filtered</th></tr></thead>
+<tbody><tr><th>Geometry buffers</th><td>8.02 MB</td><td>0.20 MB</td></tr>
+<tr><th>First test</th><td>0.196 ms</td><td>0.160 ms</td></tr>
+<tr><th>Repeat</th><td>0.199 ms</td><td>0.164 ms</td></tr></tbody></table>
+<p>These are geometry bytes and median times for an isolated rendering test on Mac. Each test measured 140 pairs in Unity at 640 × 400. Each sample includes eight draws and a wait for the result, divided by eight. The smaller version won 230 of 280 pairs. The one-tree scene was slightly slower both times.</p>
+<p>All 21 image comparisons in the forest replay matched pixel for pixel. The same fire in Timberborn produced identical tree and ash records with both renderers. Air simulation memory is separate. <a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/scripts/qa/forest#rendering">How we tested →</a></p>
 <h2 id="speed">Where did the time go?</h2>
 <p>On this Mac, the fire simulation used to stop and wait for the GPU to return heat after every four steps. We let the game draw the scene first. The simulator still collects exactly the same heat before it advances again.</p>
 <table><thead><tr><th>Time in CPU calls</th><th>Median</th><th>95th percentile</th></tr></thead>
@@ -54,5 +67,6 @@ svg{margin-top:10px;background:#0b151b}
 <p><a href="drill.html">Try the forest drill →</a>　<a href="clock.html">Can the crew beat the fire? →</a>　<a href="harvest.html">Follow a native lumberjack →</a>　<a href="ridge.html#study">Try other winds in the smaller stand →</a></p>
 <script src="beyond-data.js"></script>
 <script src="fire-clock.js"></script>
-<script src="beyond.js"></script>
+<script src="cards-data.js"></script>
+<script src="beyond.js?v=56"></script>
 </html>
