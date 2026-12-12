@@ -31,3 +31,39 @@
   fireClock(draw)
   update()
 }
+{
+  const {delays,cases}=responseStudy
+  const el=id=>document.getElementById(id)
+  const presets=document.querySelectorAll('[data-delay]')
+  const current=()=>delays[el('delay').valueAsNumber]
+  function render(){
+    const delay=current()
+    const run=cases['delay'+delay]
+    const t=el('late-time').valueAsNumber
+    const lag=delay*.6+' s'
+    el('lag').value=lag
+    el('delay').setAttribute('aria-valuetext',lag)
+    el('late-clock').value=(t*.6).toFixed(1)+' s'
+    el('eta').textContent='Arrives at '+(run.arrivals[0]*.6).toFixed(1)+' s'
+    presets.forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.delay)===delay)))
+    drawStand(document.querySelector('#late article'),pondState(run,t))
+  }
+  presets.forEach(b=>b.onclick=()=>{
+    el('delay').value=delays.indexOf(Number(b.dataset.delay))
+    render()
+  })
+  el('delay').oninput=render
+  el('late-time').oninput=render
+  function jump(t){
+    el('late-time').value=t
+    render()
+  }
+  el('at-fire').onclick=()=>jump(200)
+  el('at-pour').onclick=()=>jump(cases['delay'+current()].arrivals[0]+2)
+  el('at-end').onclick=()=>jump(800)
+  for(const [label,key] of [['Both','delay'],['Contact','contact'],['Roots','root'],['Neither','dry']]){
+    const row=el('effects').insertRow()
+    row.innerHTML='<th>'+label+'</th>'+[0,50,100].map(t=>'<td>'+cases[key==='dry'?key:key+t].lost+'</td>').join('')
+  }
+  render()
+}
