@@ -1,8 +1,6 @@
-using System.IO.Compression;
-using System.Reflection;
+using static Wildfire.Timberborn.Tests.NativeSoilFixture;
 using Wildfire.Core;
 using System.Runtime.CompilerServices;
-using static Wildfire.Timberborn.Tests.NativeTaskConfiguration;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -68,8 +66,6 @@ public sealed class NativeSoilCycleTests
 // Only scheduling, the terrain and the incoming source history are supplied.
 internal sealed class SoilPatch
 {
-    private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-    private static readonly NativeManagedTestContext Native = NativeManagedTestContext.ProxyContracts;
     private const string Soil = "SoilContaminationSystem.SoilContamination";
     private readonly object _simulator, _tasks, _sourceMap;
     private readonly FireGrid _grid = new(Size, Size, 2);
@@ -82,22 +78,11 @@ internal sealed class SoilPatch
 
     internal SoilPatch(object? saved = null, SoilPlan ring = SoilPlan.Open)
     {
-        using var zip = ZipFile.OpenRead(Path.Combine(Native.ManagedPath, "../StreamingAssets/Modding/Blueprints.zip"));
-        var spec = ReadSpec(zip, "SoilContaminationSimulator", "Timberborn." + Soil + "SimulatorSpec");
-        var tick = ReadSpec(zip, "TickTime", "Timberborn.TickSystem.TickTimeSpec");
-        var time = Proxy("TickSystem.ITickService", method => method.Name == "get_TickIntervalInSeconds"
-            ? Get(tick, "TickIntervalInSeconds") : throw new NotSupportedException(method.Name));
-        var specs = Proxy("BlueprintSystem.ISpecService", method => method.Name == "GetSingleSpec" && method.ReturnType.IsInstanceOfType(spec)
-            ? spec : throw new NotSupportedException(method.Name));
-        var size = New("MapStateSystem.MapSize", null, null);
-        Set(size, "_mapSizeSpec", ReadSpec(zip, "MapSize", "Timberborn.MapStateSystem.MapSizeSpec"));
-        Call(size, "Initialize", Vector(Size, Size));
-        var indices = New("MapIndexSystem.MapIndexService", size);
-        Call(indices, "Load");
-        int stride = (int)Get(indices, "VerticalStride");
-        int Index(int x, int y) => (int)Call(indices, "CellToIndex", Vector(x, y));
-        _center = Index(Size / 2, Size / 2);
-        _indices = (from y in Enumerable.Range(0, Size) from x in Enumerable.Range(0, Size) select Index(x, y)).ToArray();
+        var map = new NativeTaskMap(Size, Size, "SoilContaminationSystem", "SoilContaminationSimulator");
+        var (indices, specs, time, size) = (map.Indices, map.Specs, map.Time, map.Size);
+        int stride = map.Stride;
+        _indices = map.Cells;
+        _center = _indices[Size * Size / 2];
         var terrain = Terrain(stride);
         var water = Water(stride);
         var barriers = RuntimeHelpers.GetUninitializedObject(T("SoilBarrierSystem.SoilBarrierMap"));
@@ -216,14 +201,4 @@ internal sealed class SoilPatch
     private (float Candidate, float Level) Read(int index) => ((float, float))Call(_tasks, "ReadAtRest", index);
     private object Task(string field) => ((Delegate)Field(field)).DynamicInvoke()!;
     private object Field(string name) => _tasks.GetType().GetField(name, Flags)!.GetValue(_tasks)!;
-    private static object Proxy(string name, Func<MethodInfo, object?> get) => NativePersistenceProxy.Create(T(name), (method, _) => get(method));
-    private static Type Mod(string name) => Native.LoadMod().GetType("Wildfire.Timberborn." + name, true)!;
-    private static Type T(string name) => Native.LoadNative("Timberborn." + name.Split('.')[0]).GetType("Timberborn." + name, true)!;
-    private static object Vector(int x, int y) => Activator.CreateInstance(Native.LoadNative("UnityEngine.CoreModule").GetType("UnityEngine.Vector2Int")!, x, y)!;
-    private static object View(Array data) => Activator.CreateInstance(T("Common.ReadOnlyArray`1").MakeGenericType(data.GetType().GetElementType()!), data)!;
-    private static object New(string name, params object?[] args) => Activator.CreateInstance(T(name), Flags, null, args, null)!;
-    private static object Get(object owner, string name) => owner.GetType().GetProperty(name, Flags)!.GetValue(owner)!;
-    private static void Set(object owner, string name, object data) => owner.GetType().GetField(name, Flags)!.SetValue(owner, data);
-    private static object Call(object owner, string name, params object[] args) => owner.GetType().GetMethods(Flags).Single(m =>
-        m.Name == name && !m.IsGenericMethodDefinition && m.GetParameters().Length == args.Length).Invoke(owner, args)!;
 }

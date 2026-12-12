@@ -6,6 +6,7 @@
     <Compile Include="../../scripts/qa/field/BucketRoute.cs" />
     <Compile Include="../../scripts/qa/field/GroveIncident.cs" />
     <Compile Include="../../scripts/qa/field/GroveGround.cs" />
+    <None Include="../../docs/research/grove/forest.csv" Link="forest.csv" CopyToOutputDirectory="PreserveNewest" />
     <AssemblyMetadata Include="TimberbornManagedPath" Value="$(TimberbornManagedPath)" />
   </ItemGroup>
   <ItemGroup>
