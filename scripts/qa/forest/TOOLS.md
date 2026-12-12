@@ -1,0 +1,19 @@
+# Tools behind Forest Watch
+
+[Play a trial](README.md) · [See the results](https://ustice.github.io/Timberborn-Wildfire/)
+
+These are development tools for a private Timberborn test settlement on the Mac. The launcher, C# components and analysis scripts work together. They are still tied to this map, the installed game assemblies and local assets.
+
+| Question | Where to look | What the tool checks |
+| --- | --- | --- |
+| Can I run an experiment without touching an existing settlement? | [Launcher](play.ts), [session guard](session.ts), [save selector](../field/GroveDrill.cs) | The launcher stages a disposable copy, locks the shared session, loads the specifically named save, then checks the restored mod against its original file inventory. |
+| Which beaver actually did the work? | [Traffic recorder](../field/GroveTraffic.cs), [trip checker](../field/worker_paths.py) | Match positions, movement penalty, carried goods, workplace and inventory transfers. Worker numbers are local to one run. |
+| Did a second job start after the fire? | [Storage observer](../field/RunnerOutage.cs), [haul checker](../field/check_haul.py) | Separate a fire assignment from an ordinary haul. Look for a matching unload near the entrance and a stock increase when that recording is available. |
+| Are two results comparable? | [Paired trial checks](../field/compare_trials.py), [backup comparison](../field/backup_board.py) | Compare starting worlds, the spark, wind samples and individual tree readings up to the first water contact. Native jobs and pickup times can still vary. |
+| What survived a restart? | [Checkpoint guard](bucket.ts), [delivery](../field/check_bucket.py) and [return](../field/check_return.py) checks | Compare cargo, route and settlement outcomes across actual game sessions. A matching fire outcome alone cannot establish identical walks. |
+| How much does the simulation cost? | [Field probe](../field/README.md), [cost checks](../field/check_cost.py), [route selection](../field/RunnerRoutes.cs) | Keep frame and solver measurements separate from path counts and the time spent choosing a route. |
+| How can I review a run on my phone? | [Film exporter](watch-film.ts), [public board](../../../docs/research/grove/index.html) | Review captured frames and publish only selected media and derived results. Keep the trial directories, logs and saves private. |
+
+## What could move into Timberborn Lab?
+
+Start with the session guard and run recorder. Expose an adapter for choosing the disposable input, collecting observations and checking the restored installation. A comparison tool can then match two recordings up to an event defined by each mod. Keep the meaning of a safe pour, reserve, flame and damaged tree in Wildfire.
