@@ -48,11 +48,15 @@ td.full{background:#502f24;color:#ffd49b}
 #paired .stands{gap:8px}
 #paired figure{padding:9px;font-variant-numeric:tabular-nums}
 #paired figcaption{color:#ace4d3}
+#crew .worker{outline:2px solid #fff;border-radius:50%;outline-offset:-2px}
+#crew .stands{max-width:530px}
+#crew figcaption{color:#ace4d3}
+#crew table{font-variant-numeric:tabular-nums}
 </style>
 <header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#stock">Tank trial ↓</a><a href="#damage-save">Second fire ↓</a><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
 <div id="now">
-<p><strong>Dec 12 · Native trial</strong>　Moving a wind change one game tick later cost five more pines in Timberborn. <a href="#paired">Watch both fires ↓</a>　<a href="#harvest">See what the crew salvaged ↓</a></p>
+<p><strong>Dec 12 · Native trial</strong>　A lumberjack went back for wood while nearby pines burned. <a href="#crew">Follow the crew ↓</a>　<a href="#paired">Compare two fires ↓</a>　<a href="#cost">Solver timings ↓</a></p>
 </div>
 <div id="spark">
 <h2><a href="trials.html">Pick a spark in the grove →</a></h2>
@@ -99,11 +103,27 @@ td.full{background:#502f24;color:#ffd49b}
 </div>
 <p>● Standing　<span style="color:#ffae59">▲ Burning　× Lost</span>　Each frame advances one game tick. A mature pine starts with 14 fuel units.</p>
 </div>
+<div id="crew">
+<h2>When should the crew come back?</h2>
+<p>Same fire, two work schedules. Letting each mature dead pine drop a log attracted a lumberjack while the grove was burning. In the second run, the pines held their logs until all the trunks had cooled below ignition and stayed quiet for 12 game seconds.</p>
+<label for="crewTime">Time since start　<output for="crewTime"></output></label>
+<input id="crewTime" type="range" min="0" max="800" step="1" style="display:block;width:100%;margin:12px 0">
+<nav aria-label="Compare two salvage schedules"><button data-at="next">Next close pass</button><button data-at="714">Cooled</button><button data-at="800">End</button></nav>
+<div class="stands" style="margin-top:12px"><figure><figcaption></figcaption></figure></div>
+<table><thead><tr><th>Log drops</th><th>On site</th><th>Carried</th><th>At flag</th></tr></thead>
+<tbody><tr><th>Immediate</th><td></td><td></td><td></td></tr>
+<tr><th>Delayed</th><td></td><td></td><td></td></tr></tbody></table>
+<p>We saw a beaver next to a burning pine on 11 ticks with immediate drops and none with delayed drops. At eight minutes, the lumberjack flag held 13 logs in the first run and two in the second. The delayed crew was carrying a third.</p>
+<p>The white ring marks a beaver’s tile. Orange marks a burning pine. We checked the original 59 pines and the crew once per game tick. Close passes include diagonals. We saw no beaver on a burning tile at any sample. We haven’t modeled injuries or smoke exposure.</p>
+</div>
+<h3>Could passing buckets beat walking?</h3>
+<p>In the immediate run one lumberjack moved a median 1.70 tiles per tick empty and 0.85 carrying a log. We measured 92 empty and 158 loaded movements on level ground, leaving out stops and pickup transitions.</p>
+<p>We also followed three beavers on ordinary water jobs. Median movement dropped from 1.62 tiles per tick empty to 0.85 with water, across 488 empty and 408 loaded movements. The next test gives runners and a relay the same three workers and 30 water. The relay has to allow time for getting into place and passing buckets.</p>
 <div id="harvest">
 <h2>What can the lumberjacks recover?</h2>
 <p>We marked the 36 dead pines from the short flood for cutting. The 18 mature trees still offered two logs each. The immature trees offered none. A lumberjack cut the original ignition pine and delivered two logs. After a reload the stump stayed empty, and a different pine brought the flag to four logs.</p>
 <p>In a separate trial the fire felled each mature pine as it died, leaving one loose log. We marked no trees for cutting. By eight minutes the lumberjack flag held 14 logs and four lay where the trees fell. The settlement gathered them on its own.</p>
-<p>Both plans produced the same fire readings for all 59 trees across 800 ticks. The trial keeps loose goods outside the fire model for now. The crew could approach active flames, so we’re measuring where workers walk.</p>
+<p>Both plans produced the same fire readings for all 59 trees across 800 ticks. The trial keeps loose goods outside the fire model for now. The number collected varied across runs, even with the same fire.</p>
 </div>
 <div id="stock">
 <h2>Will the tank have enough?</h2>
@@ -220,6 +240,8 @@ td.full{background:#502f24;color:#ffd49b}
 <p>We also saved six seconds into a paid flood with 14 trees burning. The outlet opened once, the tank paid once and all 447 resumed fire reports matched. Water depth differed slightly on 76 ticks, by at most 0.0000004 tiles on average across five trunks. All 29 final tree damage records matched.</p>
 </div>
 <details id="cost"><summary>How much does one grove cost?</summary>
+<p>In recorded wind, simplifying how the solver handles the grove’s edges saved about 13% of simulation time on this Mac. The median for 16 steps fell from 6.16 to 5.32 ms. A repeat went from 6.37 to 5.55 ms. All 400 pairs of full simulation snapshots matched byte for byte. These Unity measurements exclude rendering and settlement updates. <a href="pressure.csv">First run</a> · <a href="pressure-repeat.csv">Repeat</a></p>
+<h3>Earlier fixed-wind tests</h3>
 <p>We removed the empty interior wall map and the per-cell diagnostic counters from the open grove. Air buffers dropped from 6.75 to 4.875 MiB. The display and game use additional memory.</p>
 <table><thead><tr><th>Median for 24 steps</th><th>Before</th><th>After</th></tr></thead><tbody>
 <tr><th>Unity</th><td>11.33 ms</td><td>7.59 ms</td></tr>
@@ -347,6 +369,7 @@ td.full{background:#502f24;color:#ffd49b}
 </section>
 <footer><a href="tree.html">Tree and smoke</a><a href="air.html">Air laboratory</a><a href="channel.html">Water replay</a><a href="results.csv">Results</a></footer>
 <script src="weather-data.js"></script><script src="weather.js"></script><script src="reserve.js"></script><script src="scenes.js"></script><script src="mortality.js"></script><script src="pine-map.js?v=2"></script><script src="survival.js"></script><script src="timeline-data.js"></script><script src="edge-data.js"></script><script src="edge-fire.js"></script><script src="timeline.js?v=3"></script>
+<script src="salvage-data.js"></script><script src="salvage.js"></script>
 <script src="paired-data.js"></script><script src="paired.js"></script>
 <script src="shift-data.js"></script><script src="shift.js"></script>
 <script src="grove.js?v=3"></script>

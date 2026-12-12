@@ -41,7 +41,7 @@ internal sealed class GroveTraffic : IDisposable
         post.GetComponents<Inventory>(stores);
         if (stores.Count==0) throw new InvalidDataException("Expected lumberjack flag inventory");
         file=new StreamWriter(new FileStream(Path.Combine(path,"traffic.csv"),FileMode.CreateNew,FileAccess.Write,FileShare.Read));
-        file.WriteLine("step,beaver,x,y,height,logs,piles,flag,slowed");
+        file.WriteLine("step,beaver,x,y,height,logs,piles,flag,slowed,water");
     }
 
     internal void Observe(int step)
@@ -61,10 +61,11 @@ internal sealed class GroveTraffic : IDisposable
             }
             Vector3 p=actor.Transform.position;
             var carrier=actor.GetComponent<GoodCarrier>();
-            int carried=carrier && carrier.IsCarrying && carrier.CarriedGoodId=="Log"
-                ? carrier.CarriedGood.GoodAmount.Amount : 0;
+            var cargo=carrier && carrier.IsCarrying ? carrier.CarriedGood.GoodAmount : default;
+            int carried=cargo.GoodId=="Log" ? cargo.Amount : 0;
+            int water=cargo.GoodId=="Water" ? cargo.Amount : 0;
             int slowed=carrier && carrier.IsMovementSlowed ? 1 : 0;
-            file.WriteLine(FormattableString.Invariant($"{step},{key},{p.x-origin.x:R},{p.z-origin.y:R},{p.y-origin.z:R},{carried},{logs},{flag},{slowed}"));
+            file.WriteLine(FormattableString.Invariant($"{step},{key},{p.x-origin.x:R},{p.z-origin.y:R},{p.y-origin.z:R},{carried},{logs},{flag},{slowed},{water}"));
         }
     }
 
