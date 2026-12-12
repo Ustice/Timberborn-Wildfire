@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 56 56">
+  <defs>
+    <g id="station" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M21 6 H35 M4 19 L14 10 H42 L52 19 Z M8 22 V47 M48 22 V47 M4 48 H52"/>
+      <path d="M13 47 V26 H24 V47 M30 44 V32 Q30 26 37 26 Q44 26 44 32 V44 Z M34 23 H40"/>
+      <path d="M37 30 C36 33 33.6 35 33.6 37 A3.4 3.4 0 0 0 40.4 37 C40.4 35 38 33 37 30" stroke="none" fill="currentColor"/>
+      <path d="M6 53 L8 51 M13 53 L15 51 M20 53 L22 51 M27 53 L29 51 M34 53 L36 51 M41 53 L43 51 M48 53 L50 51" stroke-width="2.5"/>
+    </g>
+  </defs>
+  <use xlink:href="#station" color="#201608" opacity=".88" y="1.8"/>
+  <use xlink:href="#station" color="#e5c581"/>
+</svg>

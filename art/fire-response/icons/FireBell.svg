@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 56 56">
+  <defs>
+    <g id="bell" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M4 16 Q16 13 26 5 L30 5 Q40 13 52 16 M7 19 H49 M11 22 V45 M45 22 V45 M6 48 H50"/>
+      <path d="M28 19 V24 M17 39 C24 34 18 24 28 24 S32 34 39 39 Z"/>
+      <path d="M25 42 A3 3 0 0 0 31 42 Z" stroke="none" fill="currentColor"/>
+      <path d="M6 53 L8 51 M13 53 L15 51 M20 53 L22 51 M27 53 L29 51 M34 53 L36 51 M41 53 L43 51 M48 53 L50 51" stroke-width="2.5"/>
+    </g>
+  </defs>
+  <use xlink:href="#bell" color="#201608" opacity=".88" y="1.8"/>
+  <use xlink:href="#bell" color="#e5c581"/>
+</svg>

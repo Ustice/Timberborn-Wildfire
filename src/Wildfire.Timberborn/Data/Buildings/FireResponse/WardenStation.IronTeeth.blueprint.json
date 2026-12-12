@@ -193,7 +193,7 @@
   "LabeledEntitySpec": {
     "DisplayNameLocKey": "Wildfire.WardenStation.Name",
     "DescriptionLocKey": "Wildfire.WardenStation.Description",
-    "Icon": "Sprites/StatusIcons/BuildingNeedsWater"
+    "Icon": "Sprites/FireResponse/WardenStation"
   },
   "Children": {
     "#Unfinished": {

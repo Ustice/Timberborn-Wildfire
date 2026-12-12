@@ -1,6 +1,6 @@
 # Fire response assets
 
-Original low-poly assets for the faction response concepts in [the design](../../docs/DESIGN.md) and GitHub issues #54–#58. The visual pass is complete and verified in Timberborn 1.1.2.4 beside native faction models. These are static preview assets; gameplay integration remains separate.
+Original low-poly assets for the faction response concepts in [the design](../../docs/DESIGN.md) and GitHub issues #54–#58. The visual pass is complete and verified in Timberborn 1.1.2.4 beside native faction models. The overview and preview mod show static originals. The gameplay exports below add working parts to the Fire Bell and Warden station. The [live response study](../../docs/research/grove/response-buildings.html) covers Timberborn 1.1.2.9 on macOS.
 
 ## Files
 
@@ -44,3 +44,30 @@ Clothing still needs actual beaver arm/ear/tail clearance, attachment, skinning 
 ## Faction refinement
 
 See [the style study](STYLE.md) for inspected references, faction differences, applied changes and remaining fidelity limits. `../../scripts/art/refine_fire_response.py` owns the faction material and detail pass.
+
+## Playable buildings
+
+The gameplay exporter starts with the original GLBs. It adds suspension,
+a striker head and a pivoted pull to the Fire Bell, and a sliding gauge
+to the Warden station. Each building uses the existing placement footprint
+and collider. Rerun the exporter with the same official Timbermesh plugin
+as the preview. Keep the static preview mod separate.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 --python scripts/art/export_response_buildings.py
+```
+
+The construction menu uses original gold line drawings sized for the other
+Water tools. To render the transparent sprites with librsvg from the repo root,
+keep the adjacent sprite metadata in place and run
+
+```sh
+for name in FireBell WardenStation
+do
+  rsvg-convert "art/fire-response/icons/$name.svg" -o "src/Wildfire.Timberborn/Data/Sprites/FireResponse/$name.png"
+done
+```
+
+For the two small illustrations on the research board, run Blender with
+`scripts/art/render_building_models.py`. These use studio lighting and a
+different material palette. They do not ship in the mod.

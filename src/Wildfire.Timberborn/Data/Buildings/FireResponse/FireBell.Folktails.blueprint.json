@@ -114,7 +114,7 @@
   "LabeledEntitySpec": {
     "DisplayNameLocKey": "Wildfire.FireBell.Name",
     "DescriptionLocKey": "Wildfire.FireBell.Description",
-    "Icon": "Sprites/StatusIcons/BuildingNeedsWater"
+    "Icon": "Sprites/FireResponse/FireBell"
   },
   "Children": {
     "#Finished": {
