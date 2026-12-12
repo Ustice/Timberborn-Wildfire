@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Move the outlet · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:660px;margin:15px auto;padding:0 min(4vw,24px)}
+header{margin-bottom:12px}
+aside{font-size:.92em;color:#aec8cd;margin:8px 0}
+.controls,nav,#pond{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+select{background:#1e3b48;color:white;border:1px solid #507481;border-radius:8px;width:100%;padding:6px;min-height:42px;font:inherit}
+#pond{grid-template-columns:repeat(3,1fr);gap:5px;margin:7px 0}
+#pond button{min-width:0;position:relative;background:#1a343e;border:2px solid #2e515e;padding:4px 0;color:#bcd5de;line-height:1.22;font-size:13px}
+#pond .wet{background:#126589;color:#e0f9ff}
+#pond [aria-pressed=true]{border-color:#ffcf83;color:#ffcf83}
+#pond strong{display:block;font-size:20px}
+#pond span{font-size:13px;font-weight:400}
+nav{grid-template-columns:repeat(5,1fr);margin-bottom:8px}
+button,button:first-child{padding:10px 0;min-width:0;font-size:14px}
+figure{padding:7px}
+figcaption strong{color:#ffce8d}
+canvas{width:100%;display:block;background:#0a1d25;margin-top:4px;border-radius:6px}
+figure p{margin:3px 0;text-align:center;font-size:14px}
+label{margin-top:6px}
+#result{border-left:3px solid #eeb472;padding-left:10px}
+@media(max-width:440px){body{font-size:15px}select{font-size:14px}nav{gap:4px}}
+@media(max-width:350px){figure p,button,button:first-child,#pond button,select{font-size:12px}#pond strong{font-size:17px}}
+</style>
+<header><small>WILDFIRE / POND TRIALS</small><a href="./">All trials</a></header>
+<h1>Move the outlet one tile</h1>
+<p>Choose where the crew pours water. Each tile shows how many of 120 living pines die by minute 16. The fire starts south of the pond.</p>
+<div class="controls">
+<select id="start" aria-label="Dispatch"><option value="0">At first flame</option><option value="1">30 s later</option><option value="2">60 s later</option></select>
+<select id="units" aria-label="Budget"><option value="0">One bucket</option><option value="1">Two buckets</option></select>
+</div>
+<div id="pond" role="group" aria-label="Choose outlet"></div>
+<aside>Gold outlines the outlet. Blue tiles hold water at the time shown below.</aside>
+<figure><figcaption><span id="position"></span><strong></strong></figcaption><canvas width="828" height="302" aria-label="Forest and pond viewed from above"></canvas><p></p></figure>
+<label for="time">Replay <output></output></label>
+<input type="range" id="time" min="0" max="1600" value="100">
+<nav><button id="play">Play</button><button id="water">Pour</button><button id="roots">Roots</button><button data-t="800">8 min</button><button data-t="1600">16 min</button></nav>
+<aside>Green pines have moist roots. Red pines died in this fire. Gray pines were dead at the start. The white ring marks the spark.</aside>
+<p id="result"></p>
+<h2>Watch the pine just right of the spark</h2>
+<p>Send one bucket at first flame. From the near left, water reaches three pond tiles and misses that pine’s roots. It burns through. From the near middle, water reaches four tiles and the pine’s roots get moisture at 22.2 seconds. The pine catches briefly and survives. The pond itself dries 30 seconds sooner.</p>
+<h2>More water can make things worse</h2>
+<p>Without water, 48 pines died. Wait 30 seconds to send one bucket to the near middle and 95 die. Wait a full minute and 41 die. Two early buckets held losses to one from every outlet.</p>
+<p>The changing timing of the flames matters. This sharp reversal needs investigation before it can make a fair planning rule. The current fire model gives the same boost to a pine on barely moist soil as one on saturated soil.</p>
+<h2>What ran where?</h2>
+<p>These 36 simulations use the same isolated valley and a fixed delivery schedule from three native runners. Moving the outlet does not change travel time. Each arrival adds 0.2 tile volumes to one cell. Timberborn’s water and soil tasks run for eight minutes. The pond and all roots dry within that window.</p>
+<p>Wildfire replays the measured moisture changes on the GPU. After eight minutes it holds the last recorded wind for another eight. All 36 fires went out. The crew and the chosen outlets still need an in-game test.</p>
+<p><a href="delivery.html">Try larger orders →</a>　<a href="pond.html#film">Watch the in-game controls →</a></p>
+<script src="beyond-data.js"></script>
+<script src="outlets-data.js"></script>
+<script src="fire-clock.js"></script>
+<script src="pond-view.js"></script>
+<script src="outlets.js"></script>
+</html>
