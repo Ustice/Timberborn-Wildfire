@@ -36,27 +36,54 @@ def tanks(entities):
     return result
 
 
-def check(folder):
+def check_checkpoint(folder, original, flag, worker, medium, log):
+    saved, tick, _ = world(folder / "return.timber")
+    require(841 < tick < 866 and log.splitlines().count(f"BELL saved return at {tick - 841}") == 1, "Wrong return checkpoint")
+    require(saved[flag]["Components"]["PausableBuilding"]["Paused"], "Flag resumed before save")
+    c = saved[worker]["Components"]
+    task = c["Wildfire.BorrowedDutyExecutor"]
+    binding = c["Wildfire.BorrowedReturn"]
+    require(task["ReturnOnly"] and not task["WaterSortie"] and task["Phase"] == 3, "Wrong return intent")
+    require(binding["Assigned"] and binding["Destination"] == task["ReturnInventory"] == medium + ":Stockpile",
+            "Lost tank assignment")
+    require(c["Inventory:Wildfire.WardenEquipment"]["Storage"]["Goods"] == [{"Good": "Water", "Amount": 1}]
+            and tanks(saved) == tanks(original), "Expected one bucket before deposit")
+
+
+def check(folder, control=None):
     mode = (folder / "bell").read_text()
-    require(mode in ("observe", "pause"), "Unknown trial")
-    paused = mode == "pause"
+    resume = mode == "resume"
+    require(mode in ("observe", "pause", "resume") and resume == (control is not None), "Wrong control")
+    paused = mode != "observe"
+    source = control or folder
     log = (folder / "game.log").read_text()
     lines = [s for s in log.splitlines() if s.startswith("BELL change=")]
     require(lines and "ready=True keeper=True burning=True" in lines[0], "No staffed incident")
+    require(not any(error in log for error in ("Exception:", "Shader error", "BELL failed")), "Trial failed")
     phases = []
     for line in lines:
         step = (line.split("phase=")[1].split()[0], "loaded=True" in line)
+        require(("owned=True" in line) == (step[0] != "Idle"), "Wrong native executor")
+        if resume:
+            require("assigned=False paused=True" in line, "Volunteer returned to a paused flag")
         if not phases or phases[-1] != step:
             phases.append(step)
     expected = [("Idle", False), ("FetchingWater", False), ("AwaitingCredit", False), ("ApproachingFire", True)]
     if not paused:
         expected.append(("AwaitingApplication", True))
     expected.extend([("Returning", paused), ("Idle", False)])
+    if resume:
+        # TickReturn discards the saved route. A native need may run while
+        # the full bucket awaits a fresh trip from the recovered binding.
+        expected = [("Returning", True), ("Idle", False)]
+        if ("Idle", True) in phases:
+            expected[1:1] = [("Idle", True), ("Returning", True)]
+        require("owned=True loaded=True assigned=False paused=True" in lines[0], "Wrong restored assignment")
     require(phases == expected, f"Unexpected worker sequence {phases}")
-    require(log.count("BELL paused flag") == int(paused), "Wrong pause count")
+    require(log.count("BELL paused flag") == int(mode == "pause"), "Wrong pause count")
     require(log.count("BELL finished dead=False yieldRemoved=False") == 1, "Pine health or yield changed")
 
-    original, start, initial = world(folder / "copy" / (folder.name + ".timber"))
+    original, start, initial = world(source / "copy" / (source.name + ".timber"))
     final, end, tree = world(folder / "after.timber")
     require(start == 841 and end == 866 and initial == [13224, 4872, 4872], "Wrong fire checkpoint")
     (flag,) = [k for k,e in original.items() if e["Components"].get("Wildfire.FireBrigadeWorkplace", {}).get("Volunteers")]
@@ -76,13 +103,65 @@ def check(folder):
     stock = tanks(original)
     require(sorted(stock.values()) == [18, 279], "Wrong opening stock")
     (medium,) = [k for k in stock if original[k]["Template"] == "MediumTank.Folktails"]
+    if mode == "pause":
+        check_checkpoint(folder, original, flag, worker, medium, log)
+    if resume:
+        compare_resume(folder, source, worker, medium)
     stock[medium] += int(paused)
     require(tanks(final) == stock, "Wrong water balance")
+    require(not any(e["Components"].get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods")
+                    for e in final.values()), "Water remains in equipment")
     (intake,) = [e["Components"] for e in final.values() if e["Template"] == "Wildfire.NaturalWaterIntake"]
     require(not intake["Wildfire.NaturalWaterOwnership"]["Tainted"], "Tainted intake")
     print(mode, "verified at tick", end, "tank", stock[medium], "pine fuel", tree[0] & 15,
           "burning", tree[0] >> 13, "source", intake["BlockObject"]["Coordinates"])
 
 
+def compare_resume(folder, source, worker, medium):
+    checkpoint = source / "return.timber"
+    require(checkpoint.read_bytes() == (folder / "copy" / (folder.name + ".timber")).read_bytes(), "Wrong restart")
+
+    end, _, _ = world(source / "after.timber")
+    restarted, _, _ = world(folder / "after.timber")
+    require(tanks(end) == tanks(restarted) and tanks(end)[medium] == 280, "Different deposits")
+    require(end[worker]["Components"]["Wildfire.BorrowedReturn"] ==
+            restarted[worker]["Components"]["Wildfire.BorrowedReturn"], "Recovery binding differs")
+
+    def weather(file):
+        with zipfile.ZipFile(file) as archive:
+            return json.loads(archive.read("world.json"))["Singletons"]["WindService"]
+
+    def fields(file):
+        with zipfile.ZipFile(file) as archive:
+            snapshot = json.loads(archive.read("world.json"))["Singletons"]["WildfireRuntime"]["Snapshot"]
+        return snapshot.splitlines()[1].split("\t")
+
+    reference = fields(source / "after.timber")
+    result = fields(folder / "after.timber")
+    require(len(reference) == len(result) == 7 and reference[:5] == result[:5], "Different steps or grids")
+    counts = []
+    for i, width in ((5, 2), (6, 4)):
+        a, b = (base64.b64decode(row[i], validate=True) for row in (reference, result))
+        require(len(a) == len(b) == 115000 * width, "Incomplete field")
+        counts.append(sum(a[j:j+width] != b[j:j+width] for j in range(0, len(a), width)))
+    print("Differing fire and transport cells", counts)
+    if (source / "steady").exists():
+        winds = [weather(file) for file in (source / "copy" / (source.name + ".timber"), checkpoint,
+                                            source / "after.timber", folder / "after.timber")]
+        require(all(w == winds[0] for w in winds) and winds[0]["NextWindChangeTime"] == 4, "Wind changed")
+        require(counts == [0, 0], "Fire or transport field changed in steady wind")
+    else:
+        print("Free weather run. Field equality is diagnostic only. Final wind matched",
+              weather(source / "after.timber") == weather(folder / "after.timber"))
+
+    def intakes(file):
+        entities, _, _ = world(file)
+        return {key: e["Components"] for key, e in entities.items() if e["Template"] == "Wildfire.NaturalWaterIntake"}
+
+    require(intakes(checkpoint) == intakes(source / "after.timber") == intakes(folder / "after.timber"),
+            "Intake ownership or water credit changed")
+    print("Restored intake ownership and water credit match")
+
+
 if __name__ == "__main__":
-    check(Path(sys.argv[1]))
+    check(*(Path(arg) for arg in sys.argv[1:]))

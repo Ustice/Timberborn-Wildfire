@@ -41,6 +41,8 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
     private string last;
     private int held;
     private bool pauseLoaded;
+    private bool savingReturn;
+    private int duration = 25;
     private LivingNaturalResource pine;
 
     public void UpdateSingleton()
@@ -53,10 +55,16 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
             {
                 bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
                 donor = entities.Entities.Select(e => e.GetComponent<FireBrigadeWorkplace>()).Single(d => d && d.Volunteers);
-                actor = donor.Workplace.AssignedWorkers.Single().GetComponent<BorrowedDutyExecutor>();
+                var mode = File.ReadAllText(FileAt("bell"));
+                pauseLoaded = mode == "pause";
+                if (mode == "resume")
+                    duration = int.Parse(File.ReadAllText(FileAt("remaining")));
+                actor = mode == "resume"
+                    ? entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>())
+                        .Single(a => a && a.Phase == BorrowedDutyPhase.Returning && a.GetComponent<WardenEquipment>().Loaded)
+                    : donor.Workplace.AssignedWorkers.Single().GetComponent<BorrowedDutyExecutor>();
                 pine = entities.Entities.Select(e => e.GetComponent<LivingNaturalResource>())
                     .Single(t => t && t.GetComponent<BlockObject>().Coordinates == new Vector3Int(23,10,4));
-                pauseLoaded = File.ReadAllText(Path.Combine(GroveDrill.Directory,"bell")) == "pause";
                 selection.Select(bell);
                 camera.RestoreState(new CameraState(new Vector3(25,4,14), -.3f, 0, 52));
                 start = Time.realtimeSinceStartup;
@@ -70,20 +78,42 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
             {
                 pauseLoaded = false;
                 donor.GetComponent<PausableBuilding>().Pause();
+                savingReturn = true;
                 Debug.Log("BELL paused flag");
             }
-            if (field.Revision - revision < 25 && Time.realtimeSinceStartup - start < 40) return;
+            if (savingReturn && actor.Phase == BorrowedDutyPhase.Returning)
+            {
+                speed.ChangeSpeed(0);
+                if (speed.CurrentSpeed != 0) return;
+                ticker.FinishFullTick();
+                if (actor.Phase != BorrowedDutyPhase.Returning || !actor.GetComponent<WardenEquipment>().Loaded ||
+                    !actor.NativeExecutionOwned || !donor.GetComponent<PausableBuilding>().Paused)
+                    throw new InvalidDataException("Expected a loaded return from a paused flag");
+                Export("return.timber");
+                Debug.Log($"BELL saved return at {field.Revision - revision}");
+                savingReturn = false;
+                speed.ChangeSpeed(2);
+                return;
+            }
+            if (field.Revision - revision < duration && Time.realtimeSinceStartup - start < 40) return;
             speed.ChangeSpeed(0);
             if (speed.CurrentSpeed != 0) return;
             ticker.FinishFullTick();
             Observe();
-            using (var stream = new FileStream(Path.Combine(GroveDrill.Directory,"after.timber"), FileMode.CreateNew))
-                saver.SaveWithoutFinishingTick(stream);
+            Export("after.timber");
             Debug.Log($"BELL finished dead={pine.IsDead} yieldRemoved={pine.GetComponent<Cuttable>().Yielder.IsYieldRemoved}");
         }
         catch (Exception e) { Debug.LogError("BELL failed " + e); }
         finished = true;
         Application.Quit();
+    }
+
+    private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
+
+    private void Export(string file)
+    {
+        using var stream = new FileStream(FileAt(file), FileMode.CreateNew);
+        saver.SaveWithoutFinishingTick(stream);
     }
 
     private void Observe()
@@ -95,7 +125,7 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
         if (last == state)
         {
             if (++held == 6)
-                ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, $"bell-{actor.Phase}-{field.Revision-revision}.png"));
+                ScreenCapture.CaptureScreenshot(FileAt($"bell-{actor.Phase}-{field.Revision-revision}.png"));
             return;
         }
         held = 0;
