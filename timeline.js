@@ -1,4 +1,4 @@
-function showNativeTrial(root, samples, trigger) {
+function showNativeTrial(root, samples, trigger, fire) {
   const time = root.querySelector('input')
   const plans = [[0, 'Blocked'], [12, 'Open after 12 s'], [72, 'Open after 72 s']]
   const render = plans.map(([delay, label]) => {
@@ -11,7 +11,7 @@ function showNativeTrial(root, samples, trigger) {
     const title = document.createElement('figcaption')
     title.textContent = label
     figure.append(title)
-    const draw = pineMap(figure, losses, true)
+    const draw = pineMap(figure, losses, true, fire?.[delay])
     const outcome = document.createElement('div')
     const water = document.createElement('div')
     figure.append(outcome, water)
@@ -41,4 +41,4 @@ function showNativeTrial(root, samples, trigger) {
 }
 
 showNativeTrial(document.querySelector('#matched'), nativeTicks, 243)
-showNativeTrial(document.querySelector('#reversal'), edgeTicks, 181)
+showNativeTrial(document.querySelector('#reversal'), edgeTicks, 181, edgeFire)

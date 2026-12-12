@@ -38,8 +38,13 @@ td.full{background:#502f24;color:#ffd49b}
 .grove-map span{text-align:center;line-height:1.35}
 .grove-map .strip{background:#265472}
 .grove-map .lost{color:#ffa67c}
+.grove-map span.burning{background:#ffae59;color:#522407;border-radius:45%}
+#stock img{width:100%;height:auto;display:block;margin-top:8px;border-radius:8px}
+#reversal .stands{gap:8px}
+#reversal figure{padding:8px}
+#reversal .grove-map span{line-height:1.16}
 </style>
-<header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#supply">Tank trial ↓</a><a href="#damage-save">Second fire ↓</a><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
+<header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#stock">Tank trial ↓</a><a href="#damage-save">Second fire ↓</a><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
 <div id="now">
 <p><strong>Dec 12 · Native trial</strong>　Three fewer trees lost at five minutes. Two more lost by eight. <a href="#reversal">See the fire turn ↓</a></p>
@@ -54,12 +59,25 @@ td.full{background:#502f24;color:#ffd49b}
 <p>We set the same pine alight in three copies of a Timberborn settlement. Wind came from the same recording. At 108.6 seconds the fire reached the strip. One tank held back its water. The others each spent 30 water goods.</p>
 <label for="edgeTime">Time in the fire trial　<output for="edgeTime"></output></label>
 <input id="edgeTime" type="range" min="0" max="800" step="1" value="500" style="width:100%;display:block;margin:14px 0">
-<nav aria-label="Jump to a moment in the second fire comparison"><button data-tick="181">Trigger</button><button data-tick="202">First drain</button><button data-tick="302">Last drain</button><button data-tick="500">5 min</button><button data-tick="667">Reversal</button><button data-tick="800">8 min</button></nav>
-<p>● Standing, including burning trees　<span style="color:#ffa67c">× Lost</span>　Blue marks the strip.</p>
+<nav aria-label="Jump to a moment in the second fire comparison"><button data-tick="181">Trigger</button><button data-tick="348">Dry ignition</button><button data-tick="414">Delayed ignition</button><button data-tick="500">5 min</button><button data-tick="667">Reversal</button><button data-tick="800">8 min</button></nav>
+<p>● Standing　<span style="color:#ffae59">▲ Burning　× Lost</span>　Blue marks the strip. Orange marks active fire, including the last flicker on a dying tree.</p>
 <div class="stands"></div>
-<p>At five minutes the short flood had lost 23 pines against 26 in the dry grove. The two trees just east of the strip in the third row from the top died only in the short flood. When the second fell at 400.2 seconds, that plan overtook the dry fire in losses.</p>
-<p>At eight minutes all fires were out. The dry grove lost 34, the short hold lost 36 and the long hold lost 28. The order of losses changed as the fire spread. We’re still investigating why.</p>
-<p>All 800 samples per run came from disposable saves. The test delivers water instantly between temporary walls. <a href="native-edge.csv">Download the measurements</a></p>
+<p>Watch the first pine across the gap to the right of the blue strip, third row from the top. In the dry grove it caught at 208.8 seconds, burned briefly and survived. With the short flood it caught at 248.4 seconds, burned through all its fuel and died. Its neighbor died at 400.2 seconds. That put the short flood ahead of the dry fire in losses. Neither tree caught with the longer hold.</p>
+<p>At eight minutes all fires were out. The dry grove lost 34, the short hold lost 36 and the long hold lost 28. The wind changed between the two ignitions. We’re testing how much that mattered.</p>
+<p>The controls reproduced all 800 samples per run in three more disposable saves. The test delivers water instantly between temporary walls. <a href="native-edge.csv">Download the measurements</a></p>
+</div>
+<div id="stock">
+<h2>Will the tank have enough?</h2>
+<p>In the playable trial we protected 148 water and set the outlet to open after 12 seconds. The settlement kept working. When the first flame reached the strip, the tank checked its free stock again.</p>
+<div class="stands">
+<figure><figcaption>Paused · One water short</figcaption>
+<a href="stock-plan.jpg"><img loading="lazy" width="380" height="426" src="panel-plan.png" alt="With 177 free, spending 30 would leave 147. The reserve blocks the flood."></a></figure>
+<figure><figcaption>90 seconds · Ready</figcaption>
+<a href="stock-paced.jpg"><img loading="lazy" width="380" height="426" src="panel-paced.png" alt="The tank has 198 free. Two pines are burning outside the strip."></a></figure>
+<figure><figcaption>109.2 seconds · Flooding</figcaption>
+<a href="stock-release.jpg"><img loading="lazy" width="380" height="426" src="panel-release.png" alt="The release at 108.6 seconds left 168. The outlet opens in 11.4 seconds."></a></figure>
+</div>
+<p>Tap a panel for the full game view. The tank and water are native. The controls, temporary channel and instant delivery are part of the test mod.</p>
 </div>
 <div id="matched">
 <h2>Another spark, another outcome</h2>
@@ -289,7 +307,7 @@ td.full{background:#502f24;color:#ffd49b}
 <p>Recorded in a disposable settlement. The mod draws the fire and transports smoke on the GPU. Water contact is scripted. The test leaves the actual pine and terrain untouched. <a href="field.mp4">Open video</a></p>
 </section>
 <footer><a href="tree.html">Tree and smoke</a><a href="air.html">Air laboratory</a><a href="channel.html">Water replay</a><a href="results.csv">Results</a></footer>
-<script src="weather-data.js"></script><script src="weather.js"></script><script src="reserve.js"></script><script src="scenes.js"></script><script src="mortality.js"></script><script src="pine-map.js"></script><script src="survival.js"></script><script src="timeline-data.js"></script><script src="edge-data.js"></script><script src="timeline.js?v=2"></script>
+<script src="weather-data.js"></script><script src="weather.js"></script><script src="reserve.js"></script><script src="scenes.js"></script><script src="mortality.js"></script><script src="pine-map.js?v=2"></script><script src="survival.js"></script><script src="timeline-data.js"></script><script src="edge-data.js"></script><script src="edge-fire.js"></script><script src="timeline.js?v=3"></script>
 <script src="grove.js?v=3"></script>
 <script>
 for(const [key,selector] of [['gust','#gustClip'],['grove','#groveClip'],['jump','#field video']]){

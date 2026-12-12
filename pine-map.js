@@ -1,5 +1,5 @@
 // Both native studies follow the same original cohort in the copied save.
-function pineMap(parent, deathTimes, channel) {
+function pineMap(parent, deathTimes, channel, fire) {
   const grid = document.createElement('div')
   grid.className = 'grove-map'
   grid.setAttribute('aria-hidden', 'true')
@@ -10,16 +10,18 @@ function pineMap(parent, deathTimes, channel) {
       const cell = document.createElement('span')
       if (channel && x === 7) cell.className = 'strip'
       grid.append(cell)
-      if (tile in groveDeaths.dry) pines.push([cell, deathTimes[tile] ?? Infinity])
+      if (tile in groveDeaths.dry) pines.push([cell, deathTimes[tile] ?? Infinity, fire?.[tile]])
     }
   }
   parent.append(grid)
   return time => {
     let alive = 0
-    for (const [cell, end] of pines) {
+    for (const [cell, end, intervals] of pines) {
       const lost = end <= time
       cell.classList.toggle('lost', lost)
-      cell.textContent = lost ? '×' : '●'
+      const burning = intervals?.some(([start, stop]) => start <= time && time <= stop)
+      if (intervals) cell.classList.toggle('burning', burning)
+      cell.textContent = lost ? '×' : burning ? '▲' : '●'
       if (!lost) alive++
     }
     return alive
