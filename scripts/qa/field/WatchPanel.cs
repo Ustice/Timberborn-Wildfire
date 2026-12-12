@@ -7,7 +7,7 @@ namespace Wildfire.Research;
 // One settlement decision. The runner is chosen by the native workplace.
 public sealed class WatchPanel : MonoBehaviour
 {
-    private RunnerOffer duty;
+    private RunnerDuty duty;
     private int remaining,burning,lost,flag;
     internal bool Started { get; private set; }
     internal bool Reviewed { get; private set; }
@@ -16,7 +16,7 @@ public sealed class WatchPanel : MonoBehaviour
     private static readonly Color Mint=new(.52f,.94f,.82f);
     private static readonly Color Ink=new(.045f,.10f,.14f,.97f);
 
-    internal void Configure(RunnerOffer offer,int ticks)
+    internal void Configure(RunnerDuty offer,int ticks)
     {
         duty=offer;
         remaining=ticks;
@@ -103,7 +103,7 @@ public sealed class WatchPanel : MonoBehaviour
 
     private void OnGUI()
     {
-        if (!duty) return;
+        if (duty==null) return;
         float scale=Mathf.Clamp(Screen.height/760f,.8f,2f);
         var matrix=GUI.matrix;
         var color=GUI.color;

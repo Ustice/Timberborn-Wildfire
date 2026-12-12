@@ -96,7 +96,8 @@ function prepare(name: string, drill: Drill) {
   mkdirSync(join(path, "copy"));
   const copy = join(path, "copy", name + ".timber");
   if (drill.mode === "pond" || drill.mode === "salvage" || (drill.mode === "runner" && !drill.resume)) {
-    const dry = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/dry_forest.py"), original, copy, drill.mode === "pond" ? drill.water : "isolated"],
+    const dry = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/dry_forest.py"), original, copy, drill.mode === "pond" ? drill.water :
+      drill.mode === "runner" && (drill.challenge === "pair" || drill.challenge === "busy") ? "pair" : "isolated"],
       { stdout: "inherit", stderr: "inherit" });
     if (!dry.success) throw new Error("Could not create the empty riverbed");
   } else {
@@ -192,7 +193,7 @@ const [command = "240", id, ...extra] = Bun.argv.slice(2);
 if (command === "restore" && id && !extra.length) restore(layout, id);
 else if (command === "save-bucket" && id === undefined) await play({ mode: "runner", watch: false, film: false, challenge: "save-bucket" });
 else if (command === "resume-bucket" && id && !extra.length) await play({ mode: "runner", watch: false, film: false, resume: id });
-else if ((command === "recall" || command === "front" || command === "detour") && id === undefined) await play({ mode: "runner", watch: false, film: false, challenge: command });
+else if ((command === "recall" || command === "front" || command === "detour" || command === "pair" || command === "busy") && id === undefined) await play({ mode: "runner", watch: false, film: false, challenge: command });
 else if (command === "runner" && id === undefined) await play({ mode: "runner", watch: false, film: false });
 else if (command === "watch" && !extra.length && id === "resume")
   await play({ mode: "runner", watch: true, film: false, resume: latestBucket(layout.runs) });
@@ -210,4 +211,4 @@ else if (command === "crew" && !extra.length) {
 }
 else if (command === "burn" && id === undefined) await play({ mode: "burn" });
 else if (id === undefined) await play({ mode: "cut", start: windOffset(command) });
-else throw new Error("Expected watch [film|resume], runner, save-bucket, resume-bucket QA-Wildfire-…, recall, front, detour, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");
+else throw new Error("Expected watch [film|resume], runner, save-bucket, resume-bucket QA-Wildfire-…, recall, front, detour, pair, busy, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");

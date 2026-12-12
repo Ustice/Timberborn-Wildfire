@@ -22,6 +22,9 @@ internal sealed class GroveTraffic : IDisposable
     private readonly Dictionary<Character,int> indices=new();
     private readonly Inventory[] piles;
     private readonly List<Inventory> stores=new();
+#if RUNNER_DRILL
+    private readonly List<Inventory> north=new();
+#endif
     private readonly StreamWriter file;
     private readonly Vector3Int origin;
     private readonly CharacterPopulation population;
@@ -43,7 +46,15 @@ internal sealed class GroveTraffic : IDisposable
         post.GetComponents<Inventory>(stores);
         if (stores.Count==0) throw new InvalidDataException("Expected lumberjack flag inventory");
         file=new StreamWriter(new FileStream(Path.Combine(path,"traffic.csv"),FileMode.CreateNew,FileAccess.Write,FileShare.Read));
-        file.WriteLine("step,beaver,x,y,height,logs,piles,flag,slowed,water");
+        const string columns="step,beaver,x,y,height,logs,piles,flag,slowed,water";
+#if RUNNER_DRILL
+        var second=entities.Entities.SingleOrDefault(e=>e.TryGetComponent(out BlockObject b) && b.Positioned &&
+            b.Coordinates==new Vector3Int(25,24,4) && e.GetComponent<TemplateSpec>().TemplateName=="LumberjackFlag.Folktails");
+        if (second) second.GetComponents<Inventory>(north);
+        file.WriteLine(columns+",north,post");
+#else
+        file.WriteLine(columns);
+#endif
     }
 
     internal int AtFlag { get; private set; }
@@ -55,6 +66,10 @@ internal sealed class GroveTraffic : IDisposable
             if (pile && pile.Enabled) logs+=pile.AmountInStock("Log");
         int flag=0;
         foreach (var store in stores) flag+=store.AmountInStock("Log");
+#if RUNNER_DRILL
+        int other=0;
+        foreach (var store in north) other+=store.AmountInStock("Log");
+#endif
         int carriedLogs=0;
         foreach (var actor in population.Characters)
         {
@@ -71,7 +86,13 @@ internal sealed class GroveTraffic : IDisposable
             carriedLogs+=carried;
             int water=cargo.GoodId=="Water" ? cargo.Amount : 0;
             int slowed=carrier && carrier.IsMovementSlowed ? 1 : 0;
-            file.WriteLine(FormattableString.Invariant($"{step},{key},{p.x-origin.x:R},{p.z-origin.y:R},{p.y-origin.z:R},{carried},{logs},{flag},{slowed},{water}"));
+            file.Write(FormattableString.Invariant($"{step},{key},{p.x-origin.x:R},{p.z-origin.y:R},{p.y-origin.z:R},{carried},{logs},{flag},{slowed},{water}"));
+#if RUNNER_DRILL
+            var job=actor.GetComponent<global::Timberborn.WorkSystem.Worker>()?.Workplace;
+            var post=job ? job.GetComponent<BlockObject>().Coordinates.y : -1;
+            file.Write($",{other},{post}");
+#endif
+            file.WriteLine();
         }
         AtFlag=flag;
         return (logs,carriedLogs,flag);

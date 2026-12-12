@@ -30,6 +30,8 @@ internal sealed class GroveTrial
     internal bool Runner { get; }
     internal bool Recall { get; }
     internal bool Front { get; }
+    internal bool Busy { get; }
+    internal bool Pair { get; }
     internal bool Detour { get; }
     internal const int BucketStep=220;
     internal bool SaveBucket { get; }
@@ -343,9 +345,13 @@ internal sealed class GroveTrial
         WatchFilm=Has("watch-film");
         SaveBucket=Has("save-bucket");
         ResumeBucket=Has("resume-bucket");
+        Busy=Has("busy");
+        Pair=Has("pair") || Busy;
         Recall=Has("recall");
         Detour=Has("detour");
         Front=Has("front") || Detour;
+        if (Pair && ((Busy && Has("pair")) || !Runner || Recall || Front || SaveBucket || ResumeBucket))
+            throw new InvalidDataException("Expected a fresh two-flag trial");
         if ((Detour && Has("front")) || (Recall && Front) || ((Recall || Front) && (!Runner || Watch)))
             throw new InvalidDataException("Expected one automatic runner challenge");
         if ((SaveBucket || ResumeBucket) && (!Runner || (Watch && !ResumeBucket) || WatchFilm || Recall || Front || SaveBucket==ResumeBucket))

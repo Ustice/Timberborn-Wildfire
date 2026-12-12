@@ -5,7 +5,7 @@ namespace Wildfire.Research;
 public sealed partial class GroveProbe
 {
 #if RUNNER_DRILL
-    private RunnerOffer runner;
+    private RunnerDuty runner;
     private WatchPanel panel;
     private bool requested;
     private bool ChooseWatch()
@@ -40,8 +40,8 @@ public sealed partial class GroveProbe
         if (!trial.Runner || trial.Irrigation) throw new InvalidDataException("Wrong runner fixture");
         // The copy starts close to the end of a shift. Leave employment,
         // working hours and personal needs alone and wait until morning.
-        waiting=trial.ResumeBucket ? 0 : RunnerOffer.Preparation;
-        runner=RunnerOffer.Prepare(entities,site,service,cutting,grove.Fuel,trial);
+        waiting=trial.ResumeBucket ? 0 : RunnerDuty.Preparation(trial);
+        runner=RunnerDuty.Prepare(entities,site,service,cutting,grove.Fuel,trial);
         if (trial.Watch)
         {
             panel=new UnityEngine.GameObject("Wildfire watch").AddComponent<WatchPanel>();
@@ -57,8 +57,11 @@ public sealed partial class GroveProbe
         if (waiting==0) return false;
         waiting--;
 #if RUNNER_DRILL
+        // Move only the cut order relative to the same spark. No forced
+        // assignment, inventory edit, or hold on the lumberjack.
+        if (trial.Busy && waiting==51) runner.MarkEarly();
         if (panel) panel.Observe(site,grove.Fuel,waiting,0,0,false);
-        if (waiting==0) UnityEngine.Debug.Log($"RUNNER prepared {RunnerOffer.Preparation}");
+        if (waiting==0) UnityEngine.Debug.Log($"RUNNER prepared {RunnerDuty.Preparation(trial)}");
 #else
         if (waiting==0) UnityEngine.Debug.Log($"GROVE waited {trial.OffsetTicks}");
 #endif

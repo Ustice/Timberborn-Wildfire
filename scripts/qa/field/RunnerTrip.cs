@@ -16,7 +16,7 @@ namespace Wildfire.Research;
 public sealed partial class RunnerTrip(INavigationService navigation, global::Timberborn.WorldPersistence.ReferenceSerializer references) : BaseComponent, IExecutor
 {
     private static readonly GoodAmount Unit=new("Water",1);
-    private RunnerOffer order;
+    private RunnerDuty order;
     private WalkToPositionExecutor walk;
     private GoodCarrier hands;
     private Vector3 destination;
@@ -29,16 +29,18 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
     internal bool Free => !GetComponent<GoodCarrier>().IsCarrying &&
         !GetComponent<GoodReserver>().HasReservedStock && !GetComponent<GoodReserver>().HasReservedCapacity;
 
-    internal RunnerPlan Choose(RunnerOffer offer) =>
+    internal RunnerPlan Choose(RunnerDuty offer) =>
         offer.Routes.Choose(navigation,GetComponent<Navigator>().CurrentAccessOrPosition(),offer.Home,offer.Ignition);
 
-    internal bool Start(RunnerOffer offer)
+    internal bool Start(RunnerDuty offer)
     {
         BindTrip(offer);
-        return Launch(Leg.Fetch,order.Plan.Tap);
+        if (Launch(Leg.Fetch,order.Plan.Tap)) return true;
+        order=null;
+        return false;
     }
 
-    private void BindTrip(RunnerOffer offer)
+    private void BindTrip(RunnerDuty offer)
     {
         order=offer;
         walk=GetComponent<WalkToPositionExecutor>();
@@ -86,7 +88,7 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
         if (leg==Leg.Waypoint) return ResumeReturn();
         if (leg==Leg.Refill) return Refill();
         if (leg==Leg.Deliver) return Pour(current);
-        if (!Free || GetComponent<Worker>().Workplace!=order.GetComponent<Workplace>())
+        if (!Free || GetComponent<Worker>().Workplace!=order.Donor)
             throw new InvalidDataException("Wrong donor or cargo after trip");
         order.Complete=true;
         order.Activity="Worker back at the flag";

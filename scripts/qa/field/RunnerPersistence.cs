@@ -26,7 +26,7 @@ public sealed partial class RunnerTrip
 
     public void Save(IEntitySaver saver)
     {
-        if (!order || order.Complete) return;
+        if (order==null || order.Complete) return;
         if (order.Step!=GroveTrial.BucketStep || leg!=Leg.Deliver || !order.Loaded)
             throw new InvalidDataException("Only a loaded outbound checkpoint is supported");
         RequireBucket();
@@ -35,7 +35,7 @@ public sealed partial class RunnerTrip
         saved.Set(PickedUp,pickup);
         saved.Set(Stand,order.Plan.Tile);
         saved.Set(Source,order.Plan.Source,references.Of<Inventory>());
-        saved.Set(Donor,order.GetComponent<Workplace>(),references.Of<Workplace>());
+        saved.Set(Donor,order.Donor,references.Of<Workplace>());
         walk.Save(saver);
         Debug.Log($"RUNNER saved {order.Step} pickup={pickup} tile={order.Plan.Tile}");
     }
@@ -53,10 +53,10 @@ public sealed partial class RunnerTrip
         Restoring=true;
     }
 
-    internal void Resume(RunnerOffer offer, GroveSite site)
+    internal void Resume(RunnerDuty offer, GroveSite site)
     {
         if (!Restoring || !GetComponent<BehaviorManager>().IsRunningExecutor<RunnerTrip>() ||
-            savedFlag!=offer.GetComponent<Workplace>() || savedFlag!=GetComponent<Worker>().Workplace ||
+            savedFlag!=offer.Donor || savedFlag!=GetComponent<Worker>().Workplace ||
             !offer.Routes.IsSource(savedTank) || pickup<=44 || pickup>=GroveTrial.BucketStep ||
             (uint)savedStand>=(uint)site.Extent.Count)
             throw new InvalidDataException("Loaded trip does not match the flag or tank");

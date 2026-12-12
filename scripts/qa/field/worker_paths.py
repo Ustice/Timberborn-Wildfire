@@ -120,7 +120,7 @@ def check_detour(directory, log, path, turn, unload):
     return dict(blocked=blocked, via=via, reroute=start, departed=step, reached=reached[0])
 
 
-def runner(directory, expect_return=True, challenge=None, require_plan=False):
+def runner(directory, expect_return=True, challenge=None, require_plan=False, pair=False):
     require(challenge in (None, 'recall', 'front', 'detour'), 'Unknown runner challenge')
     log, rows = samples(directory)
 
@@ -183,20 +183,32 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False):
     if expect_return:
         mark, = event('mark')
         resumed, = event('resumed', r' logs=2')
-        end = next(int(r['step']) for r in rows if r['flag'] == '2')
+        if pair:
+            post, = {r['post'] for r in rows if r['beaver'] == actor}
+            require(post in ('16','24'), 'Worker left the donor flag')
+            column = 'north' if post == '24' else 'flag'
+            start, = {int(r[column]) for r in rows if int(r['step']) == home}
+            end = next(int(r['step']) for r in rows if int(r['step']) > resumed and int(r[column]) == start+2)
+            info['post'] = int(post)
+        else:
+            end = next(int(r['step']) for r in rows if r['flag'] == '2')
         require(home < mark < resumed < end, 'Timber job did not follow the response')
         logs = track(rows, actor, 'logs')
         require(all(n == (2 if resumed <= t < end else 0) for t, _, _, n in logs if home <= t <= end),
                 'The responder did not carry both logs to the flag')
         info.update(mark=mark, resumed=resumed, delivered=end)
+        if pair:
+            from two_flags import verify
+            verify(log, rows, actor, info, pair)
     info['path'] = [point for point in path if alarm <= point[0] <= end]
     return info
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] in ('--recall', '--front', '--detour', '--dispatch')):
+    if len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] in ('--recall', '--front', '--detour', '--dispatch', '--pair', '--busy')):
         mode = sys.argv[2] if len(sys.argv) == 3 else '--dispatch'
-        result = runner(Path(sys.argv[1]), challenge=None if mode == '--dispatch' else mode[2:],
+        pair = mode[2:] if mode in ('--pair','--busy') else None
+        result = runner(Path(sys.argv[1]), challenge=None if mode == '--dispatch' or pair else mode[2:], pair=pair,
                         require_plan=len(sys.argv) == 3)
         del result['path']
         print('Verified one worker through the return to logging', result)
@@ -206,4 +218,4 @@ if __name__ == '__main__':
         data = {'fire': runner(Path(sys.argv[1])), 'wood': recovery(Path(sys.argv[2])), 'trees': trees}
         Path(sys.argv[3]).write_text('const workerPaths=' + json.dumps(data, separators=(',', ':')) + '\n')
     else:
-        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | --detour | RECOVERY OUTPUT.js]')
+        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | --detour | --pair | --busy | RECOVERY OUTPUT.js]')

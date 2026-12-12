@@ -7,9 +7,9 @@ using Timberborn.Beavers;
 using Timberborn.BehaviorSystem;
 using Timberborn.BlockSystem;
 using Timberborn.Carrying;
+using Timberborn.Cutting;
 using Timberborn.EntitySystem;
 using Timberborn.Forestry;
-using Timberborn.Cutting;
 using Timberborn.GameDistricts;
 using Timberborn.TemplateInstantiation;
 using Timberborn.TemplateSystem;
@@ -21,8 +21,7 @@ using Wildfire.Core;
 
 namespace Wildfire.Research;
 
-// Compiled only into the disposable runner experiment. A single idle
-// lumberjack may take the alarm through ordinary workplace arbitration.
+// The fixture asks workplaces for help through their normal decision cycle.
 [Context("Game")]
 public sealed class RunnerConfiguration : Configurator
 {
@@ -47,9 +46,31 @@ public sealed class RunnerConfiguration : Configurator
 
 public sealed class RunnerOffer : WorkplaceBehavior
 {
-    internal const int Preparation=320;
     private readonly BorrowedDutyWorkplaceOrder priority=new();
-    private bool open;
+    internal RunnerDuty Duty;
+    internal Workplace Post => GetComponent<Workplace>();
+    internal Vector3 Access;
+    internal void Arm(bool armed) => priority.Update(Post,this,armed);
+
+    public override Decision Decide(BehaviorAgent agent)
+    {
+        if (Duty==null || !Duty.Open || !Post.Enabled) return Decision.ReleaseNow();
+        var trip=agent.GetComponent<RunnerTrip>();
+        if (!trip || !trip.Free || agent.GetComponent<Worker>().Workplace!=Post)
+            return Decision.ReleaseNow();
+        return Duty.TryRespond(this,trip);
+    }
+}
+
+// One shared request. Only an actual native work decision with a viable
+// route may claim it. No interruption of cutting, cargo, rest or travel.
+internal sealed class RunnerDuty
+{
+    internal static int Preparation(GroveTrial trial) => trial.Pair ? 435 : 320;
+    internal bool Open { get; private set; }
+    private RunnerOffer[] posts;
+    internal Workplace Donor;
+    private bool armed;
     private RunnerTrip worker;
     internal int Step;
     internal RunnerRoutes Routes;
@@ -68,31 +89,31 @@ public sealed class RunnerOffer : WorkplaceBehavior
     internal int Paid;
     internal bool Loaded;
     internal Vector3? Position => worker && !Complete ? worker.Transform.position : null;
-    private TreeCuttingArea cutting;
-    private static readonly Vector3Int[] Timber={new(23,11,4)};
-    private Cuttable target;
-    private bool marked,carried;
-    private int cuts;
+    private RunnerTimber timber;
 
-    internal static RunnerOffer Prepare(EntityRegistry registry,GroveSite site,IWaterService water,TreeCuttingArea area,GroveFuel fuel,GroveTrial trial)
+    internal static RunnerDuty Prepare(EntityRegistry registry,GroveSite site,IWaterService water,TreeCuttingArea area,GroveFuel fuel,GroveTrial trial)
     {
-        EntityComponent Find(string template, Vector3Int at) => registry.Entities.Single(e=>
-            e.TryGetComponent(out BlockObject b) && b.Positioned && !b.IsPreview && b.Coordinates==at &&
-            e.GetComponent<TemplateSpec>().TemplateName==template);
-        var flag=Find("LumberjackFlag.Folktails",new Vector3Int(25,16,4));
-        var post=flag.GetComponent<RunnerOffer>();
-        post.cutting=area;
-        post.target=Find("Pine",Timber[0]).GetComponent<Cuttable>();
-        if (area.CuttingArea.Any() || post.target.Yielder.Yield.Amount!=2)
-            throw new InvalidDataException("Expected one unmarked control pine");
+        var offers=registry.Entities.Where(e=>e.TryGetComponent(out BlockObject b) && b.Positioned &&
+            !b.IsPreview && e.GetComponent<TemplateSpec>().TemplateName=="LumberjackFlag.Folktails")
+            .Select(e=>e.GetComponent<RunnerOffer>()).ToArray();
+        if (offers.Length!=(trial.Pair ? 2 : 1))
+            throw new InvalidDataException("Wrong number of donor flags");
+        var district=offers[0].GetComponent<DistrictBuilding>();
+        var post=new RunnerDuty { posts=offers, timber=new RunnerTimber(registry,area,trial) };
+        foreach (var offer in offers)
+        {
+            if (offer.GetComponent<DistrictBuilding>().District!=district.District)
+                throw new InvalidDataException("Expected one district");
+            offer.Access=RunnerRoutes.Accesses(offer.GetComponent<EntityComponent>()).Single();
+            offer.Duty=post;
+        }
         post.Recall=trial.Recall;
         // Exercise a changing route with ordinary dry spread. This delays
         // pickup only. The observed flames decide whether to turn around.
         post.EarliestPickup=trial.Front ? 560 : 0;
         // The recall comparison opens both tanks to exercise route ranking.
         post.Reserve=new WaterReserve(trial.Recall ? 20 : 120);
-        post.Routes=new RunnerRoutes(site,fuel,flag.GetComponent<DistrictBuilding>(),post.Reserve);
-        post.Home=RunnerRoutes.Accesses(flag).Single();
+        post.Routes=new RunnerRoutes(site,fuel,district,post.Reserve);
         post.Ignition=trial.Ignition;
         post.Tree=site.Position(trial.Ignition);
         post.Water=water;
@@ -100,35 +121,15 @@ public sealed class RunnerOffer : WorkplaceBehavior
         {
             post.worker=registry.Entities.Where(e=>e.TryGetComponent(out RunnerTrip trip) && trip.Restoring)
                 .Single().GetComponent<RunnerTrip>();
+            post.Donor=offers.Single().Post;
+            post.Home=offers.Single().Access;
             post.worker.Resume(post,site);
         }
-        Debug.Log($"RUNNER ready target={post.Tree} home={post.Home} workers={flag.GetComponent<Workplace>().NumberOfAssignedWorkers}");
+        Debug.Log($"RUNNER ready target={post.Tree} flags={offers.Length}");
         return post;
     }
 
-    // This tree is outside the fire volume. Let the flag assign its own
-    // woodcutting job after native movement has returned to the workplace.
-    private void AfterReturn()
-    {
-        if (!marked)
-        {
-            marked=true;
-            target.WasCut+=OnCut;
-            cutting.AddCoordinates(Timber);
-            Debug.Log($"RUNNER mark {Step}");
-        }
-        var hands=worker.GetComponent<GoodCarrier>();
-        if (carried || !hands.IsCarrying || hands.CarriedGood.GoodAmount.GoodId!="Log") return;
-        if (cuts!=1 || hands.CarriedGood.GoodAmount.Amount!=2)
-            throw new InvalidDataException("Unmatched lumberjack pickup");
-        carried=true;
-        Activity="Back to logging";
-        Debug.Log($"RUNNER resumed {Step} logs=2");
-        cutting.RemoveCoordinates(Timber);
-        target.WasCut-=OnCut;
-    }
-
-    private void OnCut(object sender,EventArgs args) => cuts++;
+    internal void MarkEarly() => timber.MarkEarly();
 
     internal void Observe(int step,bool burning)
     {
@@ -141,8 +142,18 @@ public sealed class RunnerOffer : WorkplaceBehavior
             int units=hands.IsCarrying ? hands.CarriedGood.GoodAmount.Amount : 0;
             Debug.Log(FormattableString.Invariant($"RUNNER position {step} {p.x:R} {p.z:R} {p.y:R} {units}"));
         }
-        if (Complete) AfterReturn();
-        if (step>44 && !open) priority.Update(GetComponent<Workplace>(),this,false);
+        if (Complete) timber.AfterReturn(this,worker);
+        if (Open && !burning)
+        {
+            Open=Allow=false;
+            Activity="Alarm cleared before dispatch";
+        }
+        if (armed && !Open)
+        {
+            // Never mutate the behavior list inside its native iteration.
+            foreach (var post in posts) post.Arm(false);
+            armed=false;
+        }
         if (step==800 && Allow && !Complete) throw new InvalidDataException("No completed runner trip within two minutes");
         if (step!=44) return;
         if (!burning) throw new InvalidDataException("Expected flame on the first pine");
@@ -153,31 +164,33 @@ public sealed class RunnerOffer : WorkplaceBehavior
             return;
         }
         Activity="Waiting for a free worker";
-        var workplace=GetComponent<Workplace>();
-        Debug.Log("RUNNER offers "+string.Join(",",workplace.WorkplaceBehaviors.Select(b=>b.GetType().Name)));
-        open=true;
-        priority.Update(workplace,this,true);
+        foreach (var offer in posts)
+        {
+            Debug.Log($"RUNNER offer {step} home={offer.Access} workers={offer.Post.NumberOfAssignedWorkers}");
+            offer.Arm(true);
+        }
+        Open=armed=true;
         Debug.Log($"RUNNER alarm {Step}");
     }
 
-    public override Decision Decide(BehaviorAgent agent)
+    internal Decision TryRespond(RunnerOffer offer,RunnerTrip trip)
     {
-        if (!open) return Decision.ReleaseNow();
-        var trip=agent.GetComponent<RunnerTrip>();
-        if (!trip || !trip.Free) return Decision.ReleaseNow();
-        open=false;
+        Home=offer.Access;
         Plan=trip.Choose(this);
         if (Plan==null)
         {
-            Activity="No safe trip with spare water";
-            Allow=false;
-            Debug.Log($"RUNNER unavailable {Step}");
+            Activity="Waiting for a safe water route";
+            Debug.Log($"RUNNER unavailable {Step} home={Home}");
             return Decision.ReleaseNow();
         }
+        Donor=offer.Post;
+        if (!trip.Start(this)) return Decision.ReleaseNow();
+        Open=false;
         worker=trip;
         Activity="Heading to the tank";
+        Debug.Log($"RUNNER donor {Step} home={Home}");
         Debug.Log($"RUNNER accepted {Step}");
-        return trip.Start(this) ? Decision.ReleaseWhenFinished(trip) : Decision.ReleaseNow();
+        return Decision.ReleaseWhenFinished(trip);
     }
 }
 #endif
