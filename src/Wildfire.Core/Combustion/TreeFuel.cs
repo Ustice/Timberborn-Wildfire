@@ -2,6 +2,8 @@ using System;
 
 namespace Wildfire.Core
 {
+    public enum PineDamage { Intact, Scorched, Exhausted }
+
     // Rate belongs to the completed step and drives neighboring trees on resume.
     public readonly struct TreeFuelState
     {
@@ -44,6 +46,9 @@ namespace Wildfire.Core
         public double Rate { get; private set; }
 
         public double Spent => Initial - Remaining;
+        // A newly planted zero-growth tree has no biomass to lose.
+        public PineDamage Damage => Spent == 0 ? PineDamage.Intact :
+            Remaining == 0 ? PineDamage.Exhausted : PineDamage.Scorched;
 
         public TreeFuel() : this(new TreeFuelState(Capacity, 0, 0, 0)) { }
 
