@@ -175,7 +175,7 @@ if (process.platform !== "darwin") throw new Error("This fixture currently requi
 requireIdle();
 const [command = "240", id, ...extra] = Bun.argv.slice(2);
 if (command === "restore" && id && !extra.length) restore(layout, id);
-else if ((command === "recall" || command === "front") && id === undefined) await play({ mode: "runner", watch: false, film: false, challenge: command });
+else if ((command === "recall" || command === "front" || command === "detour") && id === undefined) await play({ mode: "runner", watch: false, film: false, challenge: command });
 else if (command === "runner" && id === undefined) await play({ mode: "runner", watch: false, film: false });
 else if (command === "watch" && !extra.length && (id === undefined || id === "film"))
   await play({ mode: "runner", watch: true, film: id === "film" });
@@ -191,4 +191,4 @@ else if (command === "crew" && !extra.length) {
 }
 else if (command === "burn" && id === undefined) await play({ mode: "burn" });
 else if (id === undefined) await play({ mode: "cut", start: windOffset(command) });
-else throw new Error("Expected watch [film], runner, recall, front, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");
+else throw new Error("Expected watch [film], runner, recall, front, detour, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");

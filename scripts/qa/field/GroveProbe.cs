@@ -396,6 +396,11 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         while (elapsed+1e-8>=TreeFuel.StepSeconds && grove.Tick<trial.FinalStep)
         {
             int spark=grove.Tick==trial.SparkStep ? trial.Ignition : -1;
+#if RUNNER_DRILL
+            // Light an actual tree on the original return path, one native
+            // tick after the worker turned away in the delayed control.
+            if (trial.Detour && grove.Tick==628) spark=262;
+#endif
             if (defer) grove.QueueStep(depths,flow,spark,rooted);
             else grove.Step(depths,flow,spark,rooted);
             elapsed-=TreeFuel.StepSeconds;

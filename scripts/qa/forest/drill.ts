@@ -1,5 +1,5 @@
 export type Drill =
-  | { mode: "runner"; watch: boolean; film: boolean; challenge?: "recall" | "front" }
+  | { mode: "runner"; watch: boolean; film: boolean; challenge?: "recall" | "front" | "detour" }
   | { mode: "salvage" }
   | { mode: "recover"; source: string }
   | { mode: "cut"; start: number }

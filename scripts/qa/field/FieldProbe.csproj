@@ -10,11 +10,13 @@
   <PropertyGroup Condition="'$(ForestDrill)' != '' and '$(RunnerDrill)' == 'true'">
     <DefineConstants>$(DefineConstants);RUNNER_DRILL</DefineConstants>
     <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>annotations</Nullable>
   </PropertyGroup>
   <ItemGroup Condition="'$(ForestDrill)' != '' and '$(RunnerDrill)' == 'true'">
     <Compile Include="../../../src/Wildfire.Timberborn/Runtime/IsExternalInit.cs" />
     <Compile Include="../../../src/Wildfire.Timberborn/Compatibility/NativeAssemblyProfile.cs" />
     <Compile Include="../../../src/Wildfire.Timberborn/Compatibility/TimberbornWorkplaceList.cs" />
+    <Compile Include="../../../src/Wildfire.Timberborn/Compatibility/TimberbornOwnedWalker.cs" />
     <Compile Include="../../../src/Wildfire.Timberborn/FireBell/BorrowedDutyWorkplaceOrder.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(ForestDrill)' != ''">

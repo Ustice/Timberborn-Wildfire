@@ -17,7 +17,7 @@ internal sealed record RunnerPlan(Inventory Source, Vector3 Tap, Vector3 Stand, 
 internal sealed class RunnerRoutes(GroveSite site, GroveFuel fuel, DistrictBuilding flag, WaterReserve reserve)
 {
     private readonly List<PathCorner> corners = new();
-    private readonly List<BurningColumn> flames = new();
+    private readonly List<(int tile, BurningColumn column)> flames = new();
 
     internal static IEnumerable<Vector3> Accesses(EntityComponent entity)
     {
@@ -63,30 +63,73 @@ internal sealed class RunnerRoutes(GroveSite site, GroveFuel fuel, DistrictBuild
         {
             if (!(fuel[i]?.Rate > 0)) continue;
             var cell = site.Position(i);
-            flames.Add(new BurningColumn(cell.x, cell.y));
+            flames.Add((i, new BurningColumn(cell.x, cell.y)));
         }
     }
 
-    internal bool Clear(Vector3 from, Vector3 to)
+    private int Obstacle(Vector3 from, Vector3 to)
     {
-        foreach (var flame in flames)
-            if (flame.Crosses(from.x, from.z, to.x, to.z)) return false;
-        return true;
+        double nearest = double.PositiveInfinity;
+        int blocked = -1;
+        foreach (var (tile, column) in flames)
+        {
+            if (column.Entry(from.x, from.z, to.x, to.z) is not double entry || entry >= nearest) continue;
+            nearest = entry;
+            blocked = tile;
+        }
+        return blocked;
     }
 
-    internal float? Distance(INavigationService nav, Vector3 start, Vector3 end)
+    internal bool Clear(Vector3 from, Vector3 to) => Obstacle(from, to) < 0;
+
+    internal float? Distance(INavigationService nav, Vector3 start, Vector3 end) =>
+        Distance(nav, start, end, out _);
+
+    private float? Distance(INavigationService nav, Vector3 start, Vector3 end, out int blocked)
     {
+        blocked = -1;
         corners.Clear();
         if (!nav.FindPath(start, end, corners)) return null;
         float distance = 0;
         foreach (var corner in corners)
         {
-            if (!Clear(start, corner.Position)) return null;
+            blocked = Obstacle(start, corner.Position);
+            if (blocked >= 0) return null;
             distance += Vector3.Distance(start, corner.Position);
             start = corner.Position;
         }
-        if (!nav.InStoppingProximity(start, end) || !Clear(start, end)) return null;
+        blocked = Obstacle(start, end);
+        if (!nav.InStoppingProximity(start, end) || blocked >= 0) return null;
         return distance + Vector3.Distance(start, end);
+    }
+
+    // Keep native movement. Try a single bend only if flames cut the
+    // direct route. Recheck the second leg from the actual arrival point.
+    internal Vector3? ReturnPoint(INavigationService nav, Vector3 start, Vector3 end, int step)
+    {
+        if (Distance(nav, start, end, out int blocked).HasValue) return end;
+        if (blocked < 0) return null;
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        float best = float.PositiveInfinity;
+        int via = -1, paths = 0;
+        Vector3? result = null;
+        foreach (int tile in GroveDetour.Candidates(site.Extent, blocked))
+        {
+            if (!site.GroundAt(tile) || StillBurning(tile)) continue;
+            var cell = site.Position(tile);
+            var point = new Vector3(cell.x + .5f, cell.z, cell.y + .5f);
+            if (!nav.IsOnNavMesh(point) || nav.InStoppingProximity(start, point)) continue;
+            paths++;
+            if (Distance(nav, start, point) is not float first || first >= best) continue;
+            paths++;
+            if (Distance(nav, point, end) is not float second || first + second >= best) continue;
+            best = first + second;
+            via = tile;
+            result = point;
+        }
+        timer.Stop();
+        Debug.Log(FormattableString.Invariant($"ROUTE detour {step} blocked={blocked} via={via} paths={paths} ms={timer.Elapsed.TotalMilliseconds:F3}"));
+        return result;
     }
 
     internal RunnerPlan Choose(INavigationService nav, Vector3 start, Vector3 home, int target)

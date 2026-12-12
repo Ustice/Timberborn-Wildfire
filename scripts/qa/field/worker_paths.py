@@ -89,8 +89,25 @@ def check_front(directory, log, path, pickup, turn, home):
     require(dist(positions[turn], stand) > 1, 'Worker already reached the burning stand')
 
 
+def check_detour(directory, log, path, turn, unload):
+    choices = re.findall(r'^ROUTE detour (\d+) blocked=(\d+) via=(-?\d+) paths=(\d+) ms=\S+$', log, re.M)
+    require(len(choices) == 1, 'Expected a single change of route')
+    step, blocked, via, queries = map(int, choices[0])
+    require(step == turn + 4 == 632 and blocked == 262, 'Wrong time or obstruction')
+    require(0 <= via < 512 and via != blocked and 2 <= queries <= 48, 'Invalid detour candidate')
+    require(f'RUNNER walk {step} Waypoint Running' in log, 'No replacement path installed')
+    with (directory / 'trees.csv').open() as f:
+        fire = {int(r['step']) for r in csv.DictReader(f) if int(r['tile']) == blocked and float(r['rate']) > 0}
+    require(fire and min(fire) == step and unload in fire, 'Return corridor did not catch fire as expected')
+    point = (via % 32 + .5, via // 32 + .5)
+    reached = [t for t, x, y, n in path if step < t < unload and n == 1 and dist((x,y), point) < .25]
+    require(reached, 'Worker never took the selected detour with water')
+    require(f'RUNNER walk {reached[0]} Refill ' in log, 'Worker did not continue to the tank from the waypoint')
+    return dict(blocked=blocked, via=via, reroute=step, reached=reached[0])
+
+
 def runner(directory, expect_return=True, challenge=None, require_plan=False):
-    require(challenge in (None, 'recall', 'front'), 'Unknown runner challenge')
+    require(challenge in (None, 'recall', 'front', 'detour'), 'Unknown runner challenge')
     log, rows = samples(directory)
 
     def event(label, pattern=''):
@@ -107,7 +124,7 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False):
     require(stock >= free > (20 if challenge == 'recall' else 120) and after == stock-1, 'Missing or unauthorized withdrawal')
     if challenge:
         require('RUNNER poured ' not in log, 'Unexpected pour after recall')
-        turn, = event('recall', ' reason=flame' if challenge == 'front' else ' reason=drill')
+        turn, = event('recall', ' reason=flame' if challenge in ('front', 'detour') else ' reason=drill')
         if challenge == 'recall':
             require(turn == pickup + 48, 'Wrong drill recall time')
         unload, before, restored = event('refund', r' stock=(\d+) after=(\d+)')
@@ -138,8 +155,10 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False):
         by_step = {t: (x, y) for t, x, y, _ in path}
         require(dist(by_step[pickup], by_step[turn]) > 5, 'No loaded walk before recall')
         require(dist(by_step[pickup], by_step[unload]) < .25, 'Water did not return to the tap')
-        if challenge == 'front':
+        if challenge in ('front', 'detour'):
             check_front(directory, log, path, pickup, turn, home)
+        if challenge == 'detour':
+            info.update(check_detour(directory, log, path, turn, unload))
         info.update(turn=turn, returned=unload, before=before, restored=restored)
     else:
         wet = min(t for t, r in trees.items() if float(r['water']) > 0)
@@ -161,7 +180,7 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] in ('--recall', '--front', '--dispatch')):
+    if len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] in ('--recall', '--front', '--detour', '--dispatch')):
         mode = sys.argv[2] if len(sys.argv) == 3 else '--dispatch'
         result = runner(Path(sys.argv[1]), challenge=None if mode == '--dispatch' else mode[2:],
                         require_plan=len(sys.argv) == 3)
@@ -173,4 +192,4 @@ if __name__ == '__main__':
         data = {'fire': runner(Path(sys.argv[1])), 'wood': recovery(Path(sys.argv[2])), 'trees': trees}
         Path(sys.argv[3]).write_text('const workerPaths=' + json.dumps(data, separators=(',', ':')) + '\n')
     else:
-        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | RECOVERY OUTPUT.js]')
+        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | --detour | RECOVERY OUTPUT.js]')

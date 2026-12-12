@@ -9,6 +9,7 @@ using Timberborn.Navigation;
 using Timberborn.WalkingSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
+using Wildfire.Timberborn.Compatibility;
 
 namespace Wildfire.Research;
 
@@ -19,8 +20,9 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
     private WalkToPositionExecutor walk;
     private GoodCarrier hands;
     private Vector3 destination;
-    private enum Leg { Fetch, WaitAtTap, Deliver, Refill, Return }
-    private int pickup;
+    private enum Leg { Fetch, WaitAtTap, Deliver, Waypoint, Holding, Refill, Return }
+    private int pickup, retry;
+    private TimberbornOwnedWalker movement;
     private GoodReserver reservations;
     private Walker walker;
     private Leg leg;
@@ -37,6 +39,7 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
         hands=GetComponent<GoodCarrier>();
         reservations=GetComponent<GoodReserver>();
         walker=GetComponent<Walker>();
+        movement=new TimberbornOwnedWalker(walker,GetComponent<WalkerMover>());
         return Launch(Leg.Fetch,order.Plan.Tap);
     }
 
@@ -55,6 +58,9 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
             throw new InvalidOperationException("Trip does not own movement");
         if (leg==Leg.Deliver && RecallReason() is string reason)
             return TurnBack(reason);
+        if (leg==Leg.Holding) return order.Step<retry ? ExecutorStatus.Running : ResumeReturn();
+        if ((leg is Leg.Waypoint or Leg.Refill or Leg.Return) && !PathClear())
+            return ResumeReturn();
         if (leg==Leg.WaitAtTap && order.Step<order.EarliestPickup) return ExecutorStatus.Running;
         var status=leg==Leg.WaitAtTap ? ExecutorStatus.Success : walk.Tick(hours);
         if (status==ExecutorStatus.Running) return status;
@@ -62,6 +68,7 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
         if (status==ExecutorStatus.Failure || !navigation.InStoppingProximity(current,destination))
         {
             if (leg==Leg.Deliver) return TurnBack("blocked");
+            if (leg is Leg.Waypoint or Leg.Refill or Leg.Return) return ResumeReturn();
             throw new InvalidDataException($"Runner failed {leg} at {current}");
         }
         if (leg==Leg.Fetch && order.Step<order.EarliestPickup)
@@ -71,6 +78,7 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
             return ExecutorStatus.Running;
         }
         if (leg is Leg.Fetch or Leg.WaitAtTap) return Fetch(current);
+        if (leg==Leg.Waypoint) return ResumeReturn();
         if (leg==Leg.Refill) return Refill();
         if (leg==Leg.Deliver) return Pour(current);
         if (!Free || GetComponent<Worker>().Workplace!=order.GetComponent<Workplace>())
@@ -116,30 +124,61 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
         order.Loaded=false;
         order.Activity="Poured one bucket   /   returning";
         Debug.Log($"RUNNER poured {order.Step} at={current} tile={order.Ignition} volume=0.2");
-        return Launch(Leg.Return,order.Home) ? ExecutorStatus.Running : ExecutorStatus.Failure;
+        return ResumeReturn();
     }
 
     private string RecallReason()
     {
         if (order.Recall && order.Step-pickup>=48) return "drill";
         if (!order.Routes.StillBurning(order.Ignition)) return "out";
+        return PathClear() ? null : "flame";
+    }
+
+    private bool PathClear()
+    {
         var previous=Transform.position;
         foreach (var corner in walker.PathCorners)
         {
-            if (!order.Routes.Clear(previous,corner.Position)) return "flame";
+            if (!order.Routes.Clear(previous,corner.Position)) return false;
             previous=corner.Position;
         }
-        return order.Routes.Clear(previous,destination) ? null : "flame";
+        return order.Routes.Clear(previous,destination);
     }
 
     private ExecutorStatus TurnBack(string reason)
     {
-        var current=GetComponent<Navigator>().CurrentAccessOrPosition();
-        if (!order.Routes.Distance(navigation,current,order.Plan.Tap).HasValue ||
-            !Launch(Leg.Refill,order.Plan.Tap))
-            throw new InvalidDataException("No safe route back to the original tank");
         Debug.Log($"RUNNER recall {order.Step} reason={reason}");
         order.Activity="Taking unused water back";
+        return ResumeReturn();
+    }
+
+    private ExecutorStatus ResumeReturn()
+    {
+        var current=GetComponent<Navigator>().CurrentAccessOrPosition();
+        var end=order.Loaded ? order.Plan.Tap : order.Home;
+        var route=order.Routes.ReturnPoint(navigation,current,end,order.Step);
+        if (route is Vector3 point)
+        {
+            var next=point!=end ? Leg.Waypoint : order.Loaded ? Leg.Refill : Leg.Return;
+            if (Launch(next,point) && PathClear())
+            {
+                movement.ReleasePause();
+                if (next==Leg.Waypoint) order.Activity="Going around the fire";
+                else if (leg==Leg.Refill) order.Activity="Taking unused water back";
+                return ExecutorStatus.Running;
+            }
+        }
+
+        // No validated path. Stop the installed walk before the late mover
+        // advances. Preserve both the bucket and its return reservation.
+        if (leg!=Leg.Holding)
+        {
+            movement.Stop();
+            leg=Leg.Holding;
+            order.Activity="Waiting for a clear path";
+            Debug.Log($"RUNNER hold {order.Step}");
+        }
+        retry=order.Step+20;
         return ExecutorStatus.Running;
     }
 
@@ -166,7 +205,7 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
         order.Activity="Water returned to storage";
         order.Receipt="No water spent";
         Debug.Log($"RUNNER refund {order.Step} stock={before} after={tank.AmountInStock("Water")}");
-        return Launch(Leg.Return,order.Home) ? ExecutorStatus.Running : ExecutorStatus.Failure;
+        return ResumeReturn();
     }
 
     public void Save(global::Timberborn.WorldPersistence.IEntitySaver saver) {}

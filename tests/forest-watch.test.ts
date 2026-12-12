@@ -36,6 +36,7 @@ test("recall and advancing flame are separate automatic fixtures", () => {
   const recall = { mode: "runner", watch: false, film: false, challenge: "recall" } as const;
   expect(markers(recall, false)).toEqual(["runner", "root-water", "trace-traffic", "recall"]);
   expect(markers({ ...recall, challenge: "front" }, false)).toEqual(["runner", "root-water", "trace-traffic", "front"]);
+  expect(markers({ ...recall, challenge: "detour" }, false)).toEqual(["runner", "root-water", "trace-traffic", "detour"]);
   expect(() => markers({ ...recall, watch: true }, false)).toThrow();
   expect(() => dispatched("WATCH selected allow=False\nRUNNER held 44\nRUNNER refund 188", true)).toThrow();
 });
