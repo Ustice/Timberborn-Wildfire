@@ -36,7 +36,7 @@ namespace Wildfire.Playground
                     {
                         var tree=grove.Fuel[i];
                         if(tree==null) continue;
-                        double spent=TreeFuel.Capacity-tree.Remaining;
+                        double spent=tree.Spent;
                         total+=spent;
                         if(i%GroveFuel.Width>7) far+=spent;
                     }
@@ -102,7 +102,7 @@ namespace Wildfire.Playground
             {
                 var tree=grove.Fuel[i];
                 if(tree==null) continue;
-                double spent=TreeFuel.Capacity-tree.Remaining;
+                double spent=tree.Spent;
                 if(i%GroveFuel.Width==7) strip+=spent;
                 if(i%GroveFuel.Width>7) far+=spent;
             }

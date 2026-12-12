@@ -40,7 +40,7 @@ namespace Wildfire.Playground
                     {
                         var tree=grove.Fuel[i];
                         if(tree==null) continue;
-                        spent+=TreeFuel.Capacity-tree.Remaining;
+                        spent+=tree.Spent;
                         Check(tree.Remaining); Check(tree.Rate); Check(tree.Heat); Check(tree.Moisture);
                         Check(grove.Transfer(i));
                     }

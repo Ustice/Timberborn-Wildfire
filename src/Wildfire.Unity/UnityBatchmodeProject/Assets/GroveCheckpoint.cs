@@ -10,7 +10,8 @@ namespace Wildfire.Playground
     {
         // Local research format. Only the fixed grid at completed exchange boundaries.
         // The next exchange overwrites uptake. Budget is diagnostic only.
-        private const int Format = 0x01465247;
+        private const int UniformFormat = 0x01465247;
+        private const int Format = 0x02465247;
 
         public byte[] Capture()
         {
@@ -32,6 +33,7 @@ namespace Wildfire.Playground
                 writer.Write(fuel.Heat);
                 writer.Write(fuel.Moisture);
                 writer.Write(fuel.Rate);
+                writer.Write(fuel.Initial);
             }
             Write<Vector2>(Gas);
             Write<Vector3>(air.Velocity);
@@ -50,7 +52,8 @@ namespace Wildfire.Playground
         {
             using var stream = new MemoryStream(bytes, false);
             using var reader = new BinaryReader(stream);
-            if (reader.ReadInt32() != Format) throw new InvalidDataException("Unknown grove checkpoint");
+            int version = reader.ReadInt32();
+            if (version != Format && version != UniformFormat) throw new InvalidDataException("Unknown grove checkpoint");
             int tick = reader.ReadInt32();
             if (tick <= 0 || tick % Interval != 0) throw new InvalidDataException("Incomplete exchange");
             var grove = new GroveVolume(atmosphere, transfer);
@@ -63,7 +66,8 @@ namespace Wildfire.Playground
                     grove.dose[i] = value;
                     if (!reader.ReadBoolean()) continue;
                     var fuel = new TreeFuelState(reader.ReadDouble(), reader.ReadDouble(),
-                        reader.ReadDouble(), reader.ReadDouble());
+                        reader.ReadDouble(), reader.ReadDouble(),
+                        version == UniformFormat ? TreeFuel.Capacity : reader.ReadDouble());
                     grove.Fuel.Restore(i % GroveFuel.Width, i / GroveFuel.Width, fuel);
                 }
                 // Finish the initialization dispatch before uploading saved buffers.

@@ -5,14 +5,17 @@ namespace Wildfire.Core
     // Rate belongs to the completed step and drives neighboring trees on resume.
     public readonly struct TreeFuelState
     {
+        public double Initial { get; }
         public double Remaining { get; }
         public double Heat { get; }
         public double Moisture { get; }
         public double Rate { get; }
 
-        public TreeFuelState(double remaining, double heat, double moisture, double rate)
+        public TreeFuelState(double remaining, double heat, double moisture, double rate, double initial = TreeFuel.Capacity)
         {
-            if (!(remaining >= 0 && remaining <= TreeFuel.Capacity))
+            if (!(initial >= 0 && initial <= TreeFuel.Capacity))
+                throw new ArgumentOutOfRangeException(nameof(initial));
+            if (!(remaining >= 0 && remaining <= initial))
                 throw new ArgumentOutOfRangeException(nameof(remaining));
             if (!double.IsFinite(heat) || heat < 0)
                 throw new ArgumentOutOfRangeException(nameof(heat));
@@ -20,6 +23,7 @@ namespace Wildfire.Core
                 throw new ArgumentOutOfRangeException(nameof(moisture));
             if (!(rate >= 0 && rate <= 1))
                 throw new ArgumentOutOfRangeException(nameof(rate));
+            Initial = initial;
             Remaining = remaining;
             Heat = heat;
             Moisture = moisture;
@@ -33,22 +37,34 @@ namespace Wildfire.Core
     {
         public const double StepSeconds = .025;
         public const double Capacity = 14;
+        public double Initial { get; }
         public double Remaining { get; private set; }
         public double Heat { get; private set; }
         public double Moisture { get; private set; }
         public double Rate { get; private set; }
 
+        public double Spent => Initial - Remaining;
+
         public TreeFuel() : this(new TreeFuelState(Capacity, 0, 0, 0)) { }
 
         public TreeFuel(TreeFuelState state)
         {
+            Initial = state.Initial;
             Remaining = state.Remaining;
             Heat = state.Heat;
             Moisture = state.Moisture;
             Rate = state.Rate;
         }
 
-        public TreeFuelState Capture() => new TreeFuelState(Remaining, Heat, Moisture, Rate);
+        // Initial conditions only. Native growth never replenishes a burned tree.
+        public static TreeFuelState InitialPine(double growth, bool dead)
+        {
+            if (!(growth >= 0 && growth <= 1))
+                throw new ArgumentOutOfRangeException(nameof(growth));
+            return new TreeFuelState(Capacity * growth, 0, dead ? 0 : .4, 0, Capacity * growth);
+        }
+
+        public TreeFuelState Capture() => new TreeFuelState(Remaining, Heat, Moisture, Rate, Initial);
 
         public void Step(double localDepth, double externalHeat = 0)
         {

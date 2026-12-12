@@ -4,6 +4,8 @@ using Bindito.Core;
 using Timberborn.BlockSystem;
 using Timberborn.CameraSystem;
 using Timberborn.EntitySystem;
+using Timberborn.Growing;
+using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.Persistence;
@@ -122,18 +124,33 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         grove=pending==null ? new GroveVolume(atmosphere,exchange) :
             GroveVolume.Resume(atmosphere,exchange,Convert.FromBase64String(pending));
         if (pending!=null) Debug.Log($"GROVE resumed at {grove.Tick}");
-        int count=0;
+        bool native=File.Exists(Path.Combine(path,"native-pines"));
+        int count=0, dead=0, growing=0;
+        double initialFuel=0;
         foreach (var entity in entities.Entities)
         {
             if (!entity.TryGetComponent(out BlockObject block) || !block.Positioned || block.IsPreview || entity.GetComponent<TemplateSpec>().TemplateName!="Pine") continue;
             var c=block.Coordinates;
             if (c.x<17 || c.x>30 || c.y<1 || c.y>6 || c.z!=4) continue;
-            if (pending==null) grove.Fuel.Plant(c.x-16,c.y);
+            if (pending==null && native)
+            {
+                var growable=entity.GetComponent<Growable>();
+                var living=entity.GetComponent<LivingNaturalResource>();
+                float growth=growable.IsGrown ? 1f : growable.GrowthProgress;
+                var state=TreeFuel.InitialPine(growth,living.IsDead);
+                grove.Fuel.Restore(c.x-16,c.y,state);
+                if (living.IsDead) dead++;
+                if (growth<1) growing++;
+                initialFuel+=state.Remaining;
+            }
+            else if (pending==null) grove.Fuel.Plant(c.x-16,c.y);
             else if (grove.Fuel[c.x-16+c.y*GroveFuel.Width]==null)
                 throw new InvalidDataException("Saved pine layout changed");
             count++;
         }
         if (count!=47 || grove.Fuel[67]==null) throw new InvalidDataException($"Expected 47 pines with ignition tile. Found {count}.");
+        if (native && pending==null)
+            Debug.Log($"GROVE native dead={dead} immature={growing} fuel={initialFuel:F6}");
         view=new GroveView(bundle,grove);
         elapsed=0;
         cooldown=0;
@@ -187,8 +204,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             var tree=grove.Fuel[i];
             if (tree==null) continue;
             if(tree.Rate>0) burning++;
-            spent+=TreeFuel.Capacity-tree.Remaining;
-            if(i%16>7) far+=TreeFuel.Capacity-tree.Remaining;
+            spent+=tree.Spent;
+            if(i%16>7) far+=tree.Spent;
         }
         Debug.Log(FormattableString.Invariant($"STAND data {wet} {grove.Tick} {contact:F6} {burning} {spent:F6} {far:F6} {watch.Elapsed.TotalMilliseconds:F3}"));
         if (!wet) return;
