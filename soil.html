@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Which trees did the fire kill? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<header><small>WILDFIRE / GROVE</small><a href="./">Status board</a></header>
+<h1>Which trees did the fire kill?</h1>
+<p>We filled one enclosed tile with 0.8 units of clean water or badwater in Timberborn. We tracked 59 pines on one level. The same pines burned in both runs. Watch the purple soil spread ahead of the flames.</p>
+<label for="time">Fire time <output for="time"></output></label>
+<input type="range" id="time" min="0" max="800" value="0">
+<nav><button id="play">Play</button><button data-t="33">Roots</button><button id="first">First loss</button><button data-t="800">End</button></nav>
+<main>
+<figure><figcaption><strong>Clean water</strong><span></span></figcaption></figure>
+<figure><figcaption><strong>Badwater</strong><span></span></figcaption></figure>
+</main>
+<p>● Alive　<span style="color:#ffb043">▲ Burning</span>　× Dead　<span style="background:#704684;color:white"> Purple soil </span>　Blue outline marks the pool.</p>
+<p id="pool"></p>
+<h2>Two ways to lose a pine</h2>
+<table><thead><tr><th>First recorded loss</th><th>Clean</th><th>Badwater</th></tr></thead><tbody></tbody></table>
+<p>We checked which trees Timberborn had already killed before fire damage was applied each tick. A dead pine can still burn. The triangle takes priority while it burns, but each tree counts as a loss only once.</p>
+<p id="finding"></p>
+<h2>What went into the ash?</h2>
+<p>When Timberborn flagged the soil beneath a tree, we tagged the smoke it emitted that tick. We used the game’s yes or no reading at each root. The tag travels through the air and settles. We never add it back to soil.</p>
+<p id="ash"></p>
+<p>We measured water at all 59 original pines. The fire model used the same starting growth and moisture for both runs. It responds to water depth and doesn’t yet dry out a pine that dies mid-fire. That helps explain why both runs burned alike.</p>
+<p><a href="ash.html">Follow smoke from a single tree →</a></p>
+<script src="soil-data.js"></script>
+<script src="fire-clock.js"></script>
+<script src="soil.js"></script>
+</html>
