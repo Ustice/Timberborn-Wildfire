@@ -78,5 +78,15 @@
       if(+clock.value===+clock.max)stop()
     },60)
   }
+  const clip=document.querySelector('video')
+  for(const button of document.querySelectorAll('[data-event]')){
+    button.onclick=()=>{
+      stop()
+      clip.currentTime=Number(button.dataset.event)
+      clip.play().catch(()=>{})
+    }
+  }
+  $('switch').addEventListener('click',()=>clip.pause())
+  $('play').addEventListener('click',()=>clip.pause())
   choose(true)
 }
