@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Back to work · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:720px}
+figure{margin-top:16px}
+canvas{width:100%;display:block;max-width:510px;margin:8px auto;border-radius:10px;background:#0b181e}
+nav{gap:6px}
+nav button{font-size:14px;padding:9px}
+#switch button{background:#1d3947;color:#e3edef}
+#switch [aria-pressed=true]{background:#97dbd1;color:#0a1b1d}
+figcaption{min-height:3em;font-weight:650;line-height:1.3}
+#clock{white-space:nowrap;color:#efb778;font-size:16px}
+#status{max-width:29ch}
+#note{font-size:14px}
+@media(max-width:390px){nav button{font-size:13px;padding:9px 7px}}
+</style>
+<header><small>WILDFIRE / FIELD NOTES</small><a href="./">Status board</a></header>
+<h1>One bucket, then back to work</h1>
+<p>A lumberjack took the alarm, fetched water from a tank and poured from beside the burning pine. The fire stayed on that tree. The same worker went back to logging.</p>
+<figure>
+<nav id="switch" aria-label="Recorded trial"><button aria-pressed="true">Answer the alarm</button><button aria-pressed="false">Harvest after fire</button></nav>
+<figcaption><span id="status"></span><output for="time" id="clock"></output></figcaption>
+<canvas width="840" height="840" role="img" aria-label="Overhead map of recorded worker positions. Blue marks the water delivery and gold shows timber carried to the flag."></canvas>
+<input type="range" id="time" aria-label="Replay time" min="0" value="0">
+<nav aria-label="Playback controls"><button id="play">Play</button><button id="pickup">Tank</button><button id="pour">Pour</button><button id="logs">Logs</button><button id="end">End</button></nav>
+<p id="note"></p>
+</figure>
+<h2>Where did the time go?</h2>
+<p>The worker accepted the call 19.2 game seconds after the first flame. It took another 0.6 seconds to collect one water, then 15 seconds to carry it to the pine. Timberborn slowed the worker down for all 25 loaded ticks.</p>
+<p>Ordinary deliveries had raised the tank to 240 by pickup. The withdrawal left 239, above the 120 reserve. The pour added 0.2 tile volumes. Two ticks later the fire model registered the water.</p>
+<h2>One worker, two jobs</h2>
+<p>The flag took the worker back 42 seconds after the alarm. We marked a healthy pine outside the fire area. The worker picked up two logs and delivered them to the flag 106.2 seconds after the alarm.</p>
+<p>The other replay follows a separate settlement copy after a save and reload. That lumberjack harvested one log from a burned pine. The journeys use actual positions, sampled every 0.6 game seconds. The map shows selected landmarks and the original grove.</p>
+<p>These are development trials in one Folktails settlement. The tank, flag, route destination and spark are fixed. Timberborn chooses the path and handles work, movement and water flow. The fire uses recorded wind. Hazard avoidance and interrupted trips still need testing.</p>
+<footer><a href="timber.html#worker">Standing timber →</a>　<a href="pond.html#reserve">Water reserves →</a></footer>
+<script src="worker-data.js"></script>
+<script src="worker.js"></script>
+</html>
