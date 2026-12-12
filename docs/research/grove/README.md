@@ -264,3 +264,9 @@ Use `python3 forest.py starting.timber` to regenerate forest.csv. It cross-check
 Counts are newly killed pines. None of the 20 previously dead pines in the largest stand burned out. Within each scenario, the original losses matched by tile across all seven configurations. Timing still matters. At ridge coordinates (10,2), the lower spark first consumed fuel at step 1694 on the ridge and step 1134 in the full forest. The difference is 84 game seconds. A small window can misrepresent the time available for intervention even when its final losses agree.
 
 The full atmospheric buffers use 25,593,856 bytes. That excludes ash, transfer, rendering and native data. GroveResumeChecks.Run covers both a deeper 16 × 12 volume and a wider 24 × 12 volume with tracer, matching at 88 boundaries each. The original 16 × 8 records retain their format. GroveChecks.Run verifies every displayed cell on a synthetic 32 × 16 × 12 field at two, three and four display cells per tile. All six original flat and raised ridge histories and ash traces matched their earlier files byte for byte.
+
+### Race for the eastern pine
+
+Run GroveForestStudy.Pickup with forest.csv, wind.csv and a headerless pickup.csv in AIR_OUTPUT. Put one pickup tick on each line. We used 100, 113, 120, 140, 141 and 142. A tick represents four fire steps, or 0.6 game seconds. The tick 120 branch matches the native pickup observed at the beginning of host tick 121. The uncut control uses GroveForestStudy.Replay.
+
+At tick 141 the target still held all its fuel. At tick 142 it had lost less than 0.001 of 14 units. The experiment rejects any damaged harvest, so the loss count jumps from one to 48 across the two trials. This discontinuity is a consequence of the work rule. The native clock page compares two schedules well apart from each other.

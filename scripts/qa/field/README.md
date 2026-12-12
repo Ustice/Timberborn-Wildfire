@@ -290,3 +290,11 @@ On a second disposable copy with the wider stand, a native eastern cut took 203.
 Use profile-exchange on the unfilmed, uncut forest trial. Run check_forest.py as above before `python3 check_exchange.py game-directory`. Pairs alternate immediate then queued, queued then immediate. With a queued read, the completed packet stays on the GPU over presentation. The next tick collects it before writing the trace, updating water or advancing fuel. Capture and direct transfer reads also force collection. The final group collects before completion.
 
 STAND data times the initial call. For queued samples add the wait in exchange.csv. Skip eight warmup pairs and sixteen pairs with a separate forced ash readback. On this Mac, immediate groups measured 8.167 ms median and 10.730 ms p95. Queued plus collection measured 2.128 ms median and 2.362 ms p95. All 376 retained pairs improved, with 74.49% median paired reduction in time inside those CPU calls. Work can overlap the host or move into other calls. This does not measure GPU cost, frame time or throughput. The paired trial reproduced the uncut tree and ash files byte for byte. A different new sapling appeared outside the fixed cohort.
+
+### Give the crew limited time
+
+On the eastern forest cut, add a preparation file with an integer from 0 through 180 game seconds in multiples of three. The crew starts on the order immediately. The original stand and wind replay wait for that duration, then advance even if the logs are still there. The wood counts as fuel until pickup. The first loss of fuel cancels the order on the next host update.
+
+With a 135-second head start the lumberjack collected two logs after 207.6 game seconds. That was 72.6 seconds on the fire clock. The logs reached the flag at 87 seconds. One pine burned out. With zero lead the order was cancelled at 85.2 seconds and 48 burned out. These are measured native schedules. Work times vary. Neither trial models worker injuries or ignition of carried logs.
+
+Run `python3 harvest_clock.py original.timber early-folder late-folder pickup-study forest-replay clock-data.js` with the exact trial timings. It verifies the two archives and their full traces against the editor, then exports the anonymized trip and fire counts. For other timings use check_forest.py with the matching pickup tick.

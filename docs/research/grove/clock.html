@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can the lumberjack get there in time? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:740px}
+figure{margin:14px 0}
+svg{display:block;width:100%;max-width:450px;margin:6px auto;background:#10202a;border-radius:8px}
+#result{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#result div{background:#183d3e;border-radius:8px;padding:10px}
+#result div+div{background:#432d29}
+#result p{font-size:14px;color:#eee;margin:0}
+#result b{font-size:22px;display:block}
+#cargo{min-height:3em;margin:4px 0 0}
+#goal{color:#ffca7a}
+nav button{flex:1;white-space:nowrap;padding:9px 7px;font-size:15px}
+#time{min-height:34px}
+svg text{font:17px system-ui;fill:white;paint-order:stroke;stroke:#10202a;stroke-width:3px;stroke-linejoin:round}
+@media(max-width:430px){#result b{font-size:18px}#result div{padding:8px}nav button,button:first-child{font-size:14px;min-width:48px}}
+</style>
+<header><small>WILDFIRE / GROVE</small><a href="./">Status board</a></header>
+<h1>Can the lumberjack get there in time?</h1>
+<p>We marked the same pine in two copies of a Timberborn settlement. In one, the crew had 135 game seconds to prepare. In the other, we marked the tree as the fire clock started. Neither trial waited for pickup.</p>
+<figure>
+<div id="result">
+<div><p>Early order</p><b id="early"></b><p id="earlyCount"></p></div>
+<div><p>Later order</p><b id="late"></b><p id="lateCount"></p></div>
+</div>
+<svg viewBox="0 0 408 391" role="img" aria-label="The lumberjack’s route in the early trial. The marked tree is east of the spark."></svg>
+<label for="time">Fire clock <output for="time"></output></label>
+<input type="range" id="time" min="0" max="800" value="104">
+<nav><button id="play">Play</button><button data-t="0">Start</button><button data-t="121">Pickup</button><button data-t="142">Cutoff</button><button data-t="800">End</button></nav>
+<p id="cargo"></p>
+<p id="goal"></p>
+</figure>
+<p>Both runs use the same wind replay and start the fire six game seconds into the clock. The map follows the worker who carried the logs in the early trial. Timberborn chose the worker and the route. The colored pines show where the fire reached in that trial.</p>
+<h2>What counts as a successful cut?</h2>
+<p>Marking the tree leaves it combustible. Even after cutting, we count its wood as fuel until the logs leave the ground. In the early run, the worker picked up both logs at 72.6 seconds and delivered them to the flag at 87 seconds. The marked pine had already warmed up.</p>
+<p>In the later run, the fire began consuming that pine at 84.75 seconds. At the next update, 85.2 seconds, the experiment cancelled the work order. No logs came back.</p>
+<h2>A sharp cutoff</h2>
+<p>In Unity, we tested pickups one update apart. At 84.6 seconds the tree could still be removed and only one pine died. At 85.2 seconds the rule rejected the harvest and 48 died. That abrupt change comes from the cancellation rule. It makes even a trace of damage disqualify a tree.</p>
+<p>These are two work schedules in one settlement. The crew’s available time depends on where they start and what else they’re doing. This trial doesn’t simulate burns to workers or separate fuel in a carried load.</p>
+<p><a href="beyond.html">Watch the uncut forest burn →</a>　<a href="harvest.html">See the in-game planning panel →</a></p>
+<script src="beyond-data.js"></script>
+<script src="clock-data.js"></script>
+<script src="fire-clock.js"></script>
+<script src="clock.js"></script>
+</html>
