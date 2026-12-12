@@ -1,0 +1,34 @@
+*{box-sizing:border-box}
+body{background:#0b151b;color:#e3edef;max-width:960px;margin:22px auto;padding:0 4vw;font:16px/1.49 system-ui;font-variant-numeric:tabular-nums}
+header,nav,label,figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px}
+header{margin-bottom:18px}small{font:600 12px monospace;letter-spacing:1.5px;color:#efb778}
+h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.04em;line-height:1.12;margin:0}
+h2{font-size:22px;letter-spacing:-.03em;margin:22px 0 6px}
+p{color:#b2c7cf;margin:10px 0}
+a,output{color:#9ce0d8}strong{color:#fff}
+button{padding:10px 12px;background:#1d3947;border:0;border-radius:9px;color:#fff;font:inherit;cursor:pointer}
+button:first-child{background:#f1bc72;color:#15232a;min-width:72px}
+button:focus-visible,input:focus-visible{outline:2px solid #fff}
+nav{justify-content:start;flex-wrap:wrap;margin:5px 0 10px}
+input{width:100%;margin:0;min-height:30px;accent-color:#efb778}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr));gap:10px}
+figure{margin:0;background:#152833;border-radius:12px;padding:9px 12px}
+figcaption{font-size:16px}figcaption span{color:#abe1ff}
+.grid{display:grid;grid-template-columns:repeat(14,1fr);text-align:center;gap:1px;margin:7px 0;font-size:clamp(14px,4vw,18px);line-height:1.1;color:#92d4c3}
+.grid span{background:#102129;border-radius:3px;min-height:1.1em}
+.grid .channel{background:#274456}
+.grid .lost{color:#df9e7e}
+.grid .wet,.key{background:#1388ad;color:white}
+.grid .burning{color:#ffb043}
+.grid .burning.wet{color:#ffcb72}
+.grid .burning:not(.wet){background:#543222}
+video{display:block;width:100%;max-width:390px;aspect-ratio:960/1348;background:#0d1721;border-radius:12px;margin:16px auto}
+table{width:100%;text-align:right;border-spacing:4px}
+td{background:#1d4546;padding:6px 12px;border-radius:6px;color:#ace4d3}
+th:first-child{text-align:left}
+@media(max-width:430px){nav{gap:5px}button{font-size:15px;padding:10px}figcaption{font-size:15px}}
+
+.grid .flagged{background:#704684;color:white}
+.grid .flagged.burning{color:#ffcb72}
+.grid .host{color:#f0ccff}
+.grid .pool{outline:2px solid #89d3ff;outline-offset:-2px}
