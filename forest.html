@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · The living grove</title>
+<style>
+*{box-sizing:border-box}
+body{margin:3vh auto;padding:0 4vw;max-width:950px;background:#0a131a;color:#e3ebec;font:16px/1.5 system-ui}
+header,nav{display:flex;align-items:center;gap:10px}
+header{justify-content:space-between;flex-wrap:wrap}
+small{font:600 12px monospace;letter-spacing:2px;color:#efb778}
+h1{font-size:clamp(29px,5vw,50px);letter-spacing:-.04em;line-height:1.1;margin:22px 0 12px}
+p{color:#b0c5cd;max-width:75ch}a{color:#94dacc}
+button,select{background:#192d38;border:1px solid #345063;color:inherit;font:inherit;border-radius:8px;padding:8px 12px;cursor:pointer}
+select{width:100%;margin:5px 0 12px}
+canvas{width:100%;display:block;background:#102028;border-radius:12px;margin:10px 0}
+input{accent-color:#94dacc;flex:1;min-width:30px}
+strong{color:#efb778}
+#timeLabel{font-variant-numeric:tabular-nums}
+#report{margin-top:14px;font-weight:600}
+#spent{color:#efb778}
+@media(max-width:500px){body{font-size:15px}nav{gap:6px}button{padding:8px}#report{font-size:14px}}
+</style>
+<header><small>WILDFIRE　/　FIELD NOTES</small><a href="./">All trials</a></header>
+<h1>When does a flood help?</h1>
+<p>One spark, 59 living pines and a 12-second flood. Switch the start time to compare the same moment in seven recorded trials.</p>
+<label>Water schedule
+<select id="openAt">
+<option value="-1">Dry control</option>
+<option value="0">Flood from 0 to 12 seconds</option>
+<option value="8">Flood from 8 to 20 seconds</option>
+<option value="16">Flood from 16 to 28 seconds</option>
+<option value="24" selected>Flood from 24 to 36 seconds</option>
+<option value="32">Flood from 32 to 44 seconds</option>
+<option value="40">Flood from 40 to 52 seconds</option>
+</select></label>
+<header><span id="water"></span><small>WIND →</small></header>
+<canvas id="forest" width="840" height="360" aria-label="Pine fuel status across fourteen columns and six rows"></canvas>
+<nav><button id="toggle">Play</button><input type="range" min="0" max="120" value="32" id="moment" aria-label="Solver seconds"><span id="timeLabel"></span><button id="end">End</button></nav>
+<div id="report"></div>
+<div id="spent"></div>
+<p>Green trees retain all their fuel. Orange trees are burning. Gold trees lost some fuel. Stumps have none left. Tree size reflects initial growth.</p>
+<h2>The early flood backfired</h2>
+<p>Choose End, then switch schedules. Without water, 47 pines exhausted their fuel. Starting the flood at eight seconds delayed the crossing, but 58 eventually ran out. Starting at 24 seconds held the fire to the left and the strip itself. Only 30 ran out.</p>
+<p>This is a balance issue to investigate. The trees dry over time and a delay can change how a fire spreads. These trials do not isolate the cause.</p>
+<p>Unity simulation at four cells per tile with a full tile of water in column seven, instant drainage and no embers. Growth comes from a copied save. Initial moisture is experimental. Stumps represent simulated fuel loss. No native trees were removed. The clock shows solver seconds at five per second of playback.</p>
+<a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/docs/research/grove">Study notes and inputs</a>
+<script src="outcomes.js"></script>
+<script src="outcome-view.js"></script>
+</html>
