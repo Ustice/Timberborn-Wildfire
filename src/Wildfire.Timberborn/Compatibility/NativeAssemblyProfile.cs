@@ -52,6 +52,14 @@ internal static class NativeAssemblyProfile
         "18a2514e0984bfb4105e2deb918b149b6cacf20b379caef0366df22587e8da7b",
         "5594543a706a6bf4c760344cec1a557bac687c3b08f22320b2992e644bf4dda1");
 
+    internal static readonly Library MapIndexSystem = new("MapIndexSystem",
+        "98835422a1ece2779495dfd3751ec5346734bdf279393f63da4f76828483220e",
+        "fafc4f93d6bcd4ce85c4f63121247c309efbef85e4536eaeeb486575666819e7");
+
+    internal static readonly Library Multithreading = new("Multithreading",
+        "b6d19044c571b88139db1a2cba3acc7c4e0b3073b4c062de6fd3768e62a6f2c1",
+        "c4a8aa6dd096adea04e0d40df0fdb793de64bfd674e55cfbdb2a16d3d704b1f6");
+
     internal static readonly Library NaturalResourcesModelSystem = new("NaturalResourcesModelSystem",
         "de06f91172601e1e6930c75d026a75bb0aa324639c33d64085bffab25abe539a",
         "3f2edc91938b193f91f5e88aa8ae730007ae0cc39793a90dda0911f2ef1550b3");
@@ -68,9 +76,17 @@ internal static class NativeAssemblyProfile
         "231e0464941fc95f44809302c4f4b2e87b61904e1bb16ff937684011582b8aab",
         "a6512988d0fde4041ec8499876b7c8713d2442fc643cd6e9ab7e3950d48e8c7e");
 
+    internal static readonly Library SoilContaminationSystem = new("SoilContaminationSystem",
+        "dca062222ef4b6334faddd79aa5cc94528e98cf9df1ed86c5781f08837bda97c",
+        "d2f435245791e529b127ad3be122edc0929874b93856828234d39758c2f1aa65");
+
     internal static readonly Library TemplateInstantiation = new("TemplateInstantiation",
         "259c6e6e6337675c45e480e33eaf8f08e687c70f2d43d0d3af68ee43dfaf4336",
         "3ada735898ae056e93658cfbd994073a113a9f31b4225d62441901a378d04aab");
+
+    internal static readonly Library TerrainSystem = new("TerrainSystem",
+        "227f8f121a8032df3f05f38351a7f25a4cd359d87b0814bbf747c357e07b1b1e",
+        "db8976c744023ba623f0dcabfbffda68c03e785079722a41549c6453884d2866");
 
     internal static readonly Library TickSystem = new("TickSystem",
         "5df66413408a54fc616343668600f114fd33056fafe0bf4b2465be084c55cb9d",

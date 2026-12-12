@@ -1,7 +1,7 @@
 using System.Collections;
 using System.IO.Compression;
 using System.Reflection;
-using System.Text.Json;
+using static Wildfire.Timberborn.Tests.NativeTaskConfiguration;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -85,20 +85,6 @@ internal sealed class NativeWaterRemovalTaskFixture : IDisposable
     {
         var column = _columns.GetValue(index)!;
         return (float)column.GetType().GetField(name)!.GetValue(column)!;
-    }
-    private object ReadSpec(ZipArchive zip, string name, string type)
-    {
-        using var json = JsonDocument.Parse(zip.GetEntry($"Configurations/{name}.blueprint.json")!.Open());
-        var spec = New(type);
-        foreach (var member in json.RootElement.GetProperty(name + "Spec").EnumerateObject())
-        {
-            var property = spec.GetType().GetProperty(member.Name)!;
-            object value = property.PropertyType == typeof(int) ? (object)member.Value.GetInt32()
-                : property.PropertyType == typeof(float) ? member.Value.GetSingle()
-                : New("UnityEngine.Vector2Int", member.Value.GetProperty("X").GetInt32(), member.Value.GetProperty("Y").GetInt32());
-            property.SetValue(spec, value);
-        }
-        return spec;
     }
     private Type T(string name) => Shore.Type(name.StartsWith("UnityEngine.", StringComparison.Ordinal)
         ? "UnityEngine.CoreModule" : name[..name.LastIndexOf('.')], name);
