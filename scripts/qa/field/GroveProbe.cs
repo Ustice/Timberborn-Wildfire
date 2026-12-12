@@ -97,6 +97,12 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 if (mortality && !patch) throw new InvalidDataException("Mortality needs the living patch");
                 if (patch && (wet || checkpoint!=0 || pending!=null))
                     throw new InvalidDataException("Living patch needs a fresh run without channel or checkpoint");
+                if (File.Exists(Path.Combine(path,"patch-channel")))
+                {
+                    if (!patch || pace!=1) throw new InvalidDataException("Expected fast living patch");
+                    releaseTrialStart=960;
+                    wet=true;
+                }
                 finalStep=patch ? 4800 : 2400;
                 site=new GroveSite(entities,patch);
                 var center=site.Center;
@@ -217,11 +223,11 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         if (grove.Tick==start)
         {
             float depth=releaseTrialStart==0 ? .25f : 1f;
-            for(int y=1;y<=4;y++) service.AddCleanWater(new Vector3Int(23,y,4),depth);
+            for(int y=1;y<=ChannelLength;y++) service.AddCleanWater(ChannelTile(y),depth);
         }
-        // Open the end of the channel at the map edge after 12 seconds.
+        // Open the downhill end after twelve solver seconds.
         if (releaseTrialStart!=0 && grove.Tick==start+480)
-            service.RemoveFullObstacle(new Vector3Int(23,0,4));
+            service.RemoveFullObstacle(ChannelTile(site.LivingPatch ? ChannelLength+1 : 0));
     }
 
     private void ExportCheckpoint()
@@ -242,23 +248,34 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         Debug.Log($"GROVE exported at {grove.Tick}");
     }
 
+    private int ChannelLength => site.LivingPatch ? 6 : 4;
+    private Vector3Int ChannelTile(int y) => site.Position(7+y*GroveFuel.Width);
+
     private void Enclose()
     {
-        for(int y=0;y<=5;y++)
-        for(int x=22;x<=24;x++)
+        // Validate exactly the cells used by the channel. The living fixture
+        // drops a level just beyond the downstream corner.
+        for(int y=0;y<=ChannelLength+1;y++)
         {
-            var p=new Vector3Int(x,y,4);
-            if(!water.TryGetColumnFloor(p,out int floor) || floor!=4 ||
-                water.ColumnCeiling(p)<6 || water.WaterDepth(p)>0)
-                throw new InvalidOperationException($"Not a dry flat site at {p}");
+            RequireDry(ChannelTile(y));
+            if(y==0 || y>ChannelLength) continue;
+            RequireDry(ChannelTile(y)+Vector3Int.left);
+            RequireDry(ChannelTile(y)+Vector3Int.right);
         }
-        for(int y=1;y<=4;y++)
+        for(int y=1;y<=ChannelLength;y++)
         {
-            service.AddFullObstacle(new Vector3Int(22,y,4));
-            service.AddFullObstacle(new Vector3Int(24,y,4));
+            service.AddFullObstacle(ChannelTile(y)+Vector3Int.left);
+            service.AddFullObstacle(ChannelTile(y)+Vector3Int.right);
         }
-        service.AddFullObstacle(new Vector3Int(23,0,4));
-        service.AddFullObstacle(new Vector3Int(23,5,4));
+        service.AddFullObstacle(ChannelTile(0));
+        service.AddFullObstacle(ChannelTile(ChannelLength+1));
+    }
+
+    private void RequireDry(Vector3Int p)
+    {
+        if(!water.TryGetColumnFloor(p,out int floor) || floor!=p.z ||
+            water.ColumnCeiling(p)<p.z+2 || water.WaterDepth(p)>0)
+            throw new InvalidOperationException($"Not a dry flat site at {p}");
     }
 
     private void ResetTrial()

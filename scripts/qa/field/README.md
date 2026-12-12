@@ -73,10 +73,18 @@ For a repeatable native export add the export-checkpoint marker alongside paced 
 
 ## Living patch and mortality
 
-Use only a fresh QA-Grove44-Disposable copy. The living-patch marker selects the 59 pines at x 35–48, y 3–8, elevation 3. It automatically reads growth and life state, samples actual trunk contact and runs once for 120 solver seconds. It rejects the synthetic channel and checkpoint fixtures. It logs a final damage distribution and requests an aftermath.png capture unless recording.
+Use only a fresh QA-Grove44-Disposable copy. The living-patch marker selects the 59 pines at x 35–48, y 3–8, elevation 3. It automatically reads growth and life state, samples actual trunk contact and runs once for 120 solver seconds. It rejects the earlier 47-pine channel and checkpoint fixtures. It logs a final damage distribution and requests an aftermath.png capture unless recording.
 
 The default is observation only. Adding apply-mortality to that fixture **changes the disposable settlement**. A pine with positive initial fuel and no remaining fuel triggers native death once. A zero-growth pine has no initial fuel and is never classified as exhausted. Before a death call the adapter rechecks the original entity ID, position, template and life state. An already dead tree is counted separately. There is no native yield adjustment, texture replacement or ash grant. Do not infer that native dead trees have zero log yield.
 
 The dry Unity comparison classified 11 intact, one scorched and 47 exhausted. Changing the start of a twelve-second flood to second 24 classified 26 intact, three scorched and 30 exhausted. Results were byte-identical to the earlier per-tree fuel traces. In the live dry trial Timberborn reported 25 immature trees, no dead trees and 591.985302 units of initial fuel. Total loss reached 439.414956 units. The native mortality calls left 47 dead pines in the exported archive. All 59 original entity IDs matched their coordinates, including the 12 survivors. Only the probe distinguishes intact from scorched. Native log yields were not adjusted.
 
 To verify this, add the export-aftermath marker. After the run, pass the original disposable archive and the capture directory containing game.log and aftermath.timber to python3 check_aftermath.py. This check requires a previously living stand and the apply-mortality marker.
+
+## Living grove channel comparison
+
+[Watch the native comparison](https://ustice.github.io/Timberborn-Wildfire/#living). Two fresh disposable runs used living-patch, apply-mortality, record and export-aftermath. Add patch-channel only to the second. Six tiles at x 41, y 3–8, elevation 3 received one unit of clean water each after step 960. Five trunks were in the channel. After 480 more steps the outlet at y 9 opened. Walls are invisible test obstacles and water is injected once. There are no player-operated structures in this test.
+
+Use python3 check_living_pair.py with the original disposable archive, dry directory and wet directory. Both archives preserved all original tree IDs. The first 40 aggregate samples matched before injection. Dry loss was 439.414956 fuel units with 122.865589 beyond the channel. Wet loss was 283.719840 with zero beyond. Of the 47 dry deaths, 17 survived the flood and no additional tree died. In the wet run 27 retained all their fuel, two lost some and 30 exhausted it. Abrupt drainage in the editor gave the same death count but one additional scorched tree.
+
+Run python3 pair.py with the dry and wet directories. The 22.2-second comparison pairs frames at identical native tick labels for the first 66 game seconds. The trial continued to 120 seconds. The clock is quantized to 0.6 seconds and the display can lag one tick. The two full archives remain local.
