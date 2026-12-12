@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beyond the channel · Wildfire</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0b151b;color:#e3edef;max-width:960px;margin:22px auto;padding:0 4vw;font:16px/1.49 system-ui;font-variant-numeric:tabular-nums}
+header,nav,label,figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px}
+header{margin-bottom:18px}small{font:600 12px monospace;letter-spacing:1.5px;color:#efb778}
+h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.04em;line-height:1.12;margin:0}
+h2{font-size:22px;letter-spacing:-.03em;margin:22px 0 6px}
+p{color:#b2c7cf;margin:10px 0}
+a,output{color:#9ce0d8}strong{color:#fff}
+button{padding:10px 12px;background:#1d3947;border:0;border-radius:9px;color:#fff;font:inherit;cursor:pointer}
+button:first-child{background:#f1bc72;color:#15232a;min-width:72px}
+button:focus-visible,input:focus-visible{outline:2px solid #fff}
+nav{justify-content:start;flex-wrap:wrap;margin:5px 0 10px}
+input{width:100%;margin:0;min-height:30px;accent-color:#efb778}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr));gap:10px}
+figure{margin:0;background:#152833;border-radius:12px;padding:9px 12px}
+figcaption{font-size:16px}figcaption span{color:#abe1ff}
+.grid{display:grid;grid-template-columns:repeat(14,1fr);text-align:center;gap:1px;margin:7px 0;font-size:clamp(14px,4vw,18px);line-height:1.1;color:#92d4c3}
+.grid span{background:#102129;border-radius:3px;min-height:1.1em}
+.grid .channel{background:#274456}
+.grid .lost{color:#df9e7e}
+.grid .wet,.key{background:#1388ad;color:white}
+.grid .burning{color:#ffb043}
+.grid .burning.wet{color:#ffcb72}
+.grid .burning:not(.wet){background:#543222}
+table{width:100%;text-align:right;border-spacing:4px}
+td{background:#1d4546;padding:6px 12px;border-radius:6px;color:#ace4d3}
+th:first-child{text-align:left}
+@media(max-width:430px){nav{gap:5px}button{font-size:15px;padding:10px}figcaption{font-size:15px}}
+</style>
+<header><small>WILDFIRE / GROVE</small><a href="./#crew">Status board</a></header>
+<h1>When the water spills</h1>
+<p>Two fires in Timberborn. Each crew spends 30 water and pours six loads at the same end of a channel. We scripted the arrival times. Timberborn moved the water.</p>
+<label for="time">Fire time <output for="time"></output></label>
+<input type="range" id="time" min="0" max="800" value="222">
+<nav><button id="play">Play</button><button data-t="181">Alarm</button><button data-t="214">Spill</button><button data-t="301">Drain</button><button data-t="800">End</button></nav>
+<main>
+<figure><figcaption><strong>Runners</strong><span></span></figcaption></figure>
+<figure><figcaption><strong>Relay</strong><span></span></figcaption></figure>
+</main>
+<p>● Standing　<span style="color:#ffb043">▲ Burning</span>　× Lost　<span class="key"> Wet tile </span></p>
+<p>The dark blue column marks the channel. Bright blue shows water under a pine at that instant. Only the 59 original pines have sensors. Each frame is one game tick.</p>
+<h2>Where did the cooling matter?</h2>
+<p>We replayed both fires in Unity with the measured wind and water, then switched off the cooling from selected tiles. Each number counts the original pines lost by eight minutes.</p>
+<table><thead><tr><th>Water used for cooling</th><th>Runners</th><th>Relay</th></tr></thead><tbody></tbody></table>
+<p>The relay got there 0.6 seconds sooner. The runners delivered their first three loads in 1.2 seconds, wetting ten pines outside the channel over the course of the fire. The relay wetted four outside. Turning off cooling beyond the channel erased the runners’ seven-tree advantage.</p>
+<p>The full replays matched all 94,400 tree observations. The other rows change the fire’s response to water. They keep the water depths fixed, so they can’t predict what a taller wall would do.</p>
+<h2>What did the workers do?</h2>
+<p>We measured movement on ordinary water jobs and modeled three responders on a 23-tile path. There are no actual firefighting jobs yet. The tank paid once at 108.6 seconds. We added one tile of water per delivery. A field test opened the outlet at 180.6 seconds in both runs.</p>
+<p><a href="buckets.html">Change the route and pass times →</a></p>
+<script src="bucket-data.js"></script>
+<script src="spill.js"></script>
+</html>

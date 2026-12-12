@@ -7,10 +7,22 @@ using Wildfire.Core;
 namespace Wildfire.Playground
 {
     // Audit the recorded wind case using the actual depth under every pine,
-    // including zeros outside the strip. Feed no other host observations back.
+    // including any spill beyond the strip. Feed no other host observations back.
     public static class GroveTraceReplay
     {
-        public static void Run()
+        public static void Run() => Replay(true,true);
+
+        // Hold the hydraulics fixed. Change which wet trunks get cooling.
+        // This cannot predict what a different wall geometry would do.
+        public static void Spill()
+        {
+            Run();
+            Replay(true,false);
+            Replay(false,true);
+            Replay(false,false);
+        }
+
+        private static void Replay(bool channel,bool outside)
         {
             string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
             var input=new GroveWeatherReplay(dir);
@@ -34,8 +46,10 @@ namespace Wildfire.Playground
                     expected[i]=line;
                     depth[i]=float.Parse(r[2],CultureInfo.InvariantCulture);
                     if (!(depth[i]>=0 && depth[i]<=1)) throw new InvalidDataException("Invalid water");
+                    if (!(i%GroveFuel.Width==7 ? channel : outside)) depth[i]=0;
                 }
                 trial.AdvanceRecorded(depth,t-1);
+                if (!channel || !outside) continue;
                 foreach (int i in input.Sites)
                 {
                     TreeFuel tree=trial.Tree(i);
@@ -45,7 +59,10 @@ namespace Wildfire.Playground
                 }
             }
             if (reader.ReadLine()!=null) throw new InvalidDataException("Trailing observations");
-            Debug.Log($"TRACE {input.Sites.Length*end} native tree samples matched, result {trial.Metrics()}");
+            if (channel && outside)
+                Debug.Log($"TRACE {input.Sites.Length*end} native tree samples matched, result {trial.Metrics()}");
+            else
+                Debug.Log($"TRACE channel={channel} outside={outside} result {trial.Metrics()}");
 
             int ReadInt(string name) => int.Parse(File.ReadAllText(Path.Combine(dir,name)));
         }
