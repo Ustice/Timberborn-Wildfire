@@ -42,9 +42,13 @@ strong{color:#efb778}
 <p>Green trees retain all their fuel. Orange trees are burning. Gold trees lost some fuel. Stumps have none left. Tree size reflects initial growth.</p>
 <h2>The early flood backfired</h2>
 <p>Choose End, then switch schedules. Without water, 47 pines exhausted their fuel. Starting the flood at eight seconds delayed the crossing, but 58 eventually ran out. Starting at 24 seconds held the fire to the left and the strip itself. Only 30 ran out.</p>
-<p>This is a balance issue to investigate. The trees dry over time and a delay can change how a fire spreads. These trials do not isolate the cause.</p>
+<h2>Watch the two small pines</h2>
+<p>In column 11 of 14, two small pines stand between the fire and a group of mature trees. The buttons below mark those pines and jump to the first second when both were seen burning in each run.</p>
+<nav><button id="dryPair">Dry · 37 s</button><button id="wetPair">Early flood · 45 s</button></nav>
+<p>Press Play and watch the next column. Both small pines burn out in either case. Only the early flood leads to ignition of their neighbors on the right.</p>
+<p>We tested whether drying alone could explain it. Giving the entire stand or only the downwind trees up to 12 extra seconds to dry before ignition never reproduced the larger loss. The timing of nearby fires may matter. These trials cannot yet isolate the cause.</p>
 <p>Unity simulation at four cells per tile with a full tile of water in column seven, instant drainage and no embers. Growth comes from a copied save. Initial moisture is experimental. Stumps represent simulated fuel loss. No native trees were removed. The clock shows solver seconds at five per second of playback.</p>
 <a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/docs/research/grove">Study notes and inputs</a>
 <script src="outcomes.js"></script>
-<script src="outcome-view.js"></script>
+<script src="outcome-view.js?v=2"></script>
 </html>
