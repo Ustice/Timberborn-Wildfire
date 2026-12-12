@@ -61,6 +61,8 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
     private GroveRoots roots;
     private GroveIrrigation irrigation;
     private GroveTraffic traffic;
+    private GroveRecovery recovery;
+    private bool recovered;
     private GroveClearing clearing;
     private GroveAshView ash;
     private bool active, wet, finished;
@@ -76,6 +78,11 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         if (finished || !IsTrial) return;
         try
         {
+            if (recovery!=null)
+            {
+                if (recovered) Finish();
+                return;
+            }
             if (++frames < 60) { speed.ChangeSpeed(0); return; }
             if (frames==60)
             {
@@ -102,6 +109,13 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                     var fuel=new GroveFuel(review.Extent,new byte[review.Extent.Count]);
                     review.RestoreScars(fuel,scars);
                     review.Report(fuel);
+                    if (forest && File.Exists(Path.Combine(path,"recover-log")))
+                    {
+                        traffic=new GroveTraffic(path,population,entities,review);
+                        recovery=new GroveRecovery(cutting,entities,review,fuel);
+                        speed.ChangeSpeed(3);
+                        return;
+                    }
                     Finish();
                     return;
                 }
@@ -308,8 +322,14 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
 
     public void Tick()
     {
-        if (!active || grove.Tick>=trial.FinalStep) return;
-        try { Advance(); }
+        try
+        {
+            if (recovery!=null)
+            {
+                if (!recovered) recovered=recovery.Tick(traffic);
+            }
+            else if (active && grove.Tick<trial.FinalStep) Advance();
+        }
         catch (Exception error) { Debug.LogException(error); Finish(); }
     }
 
@@ -528,6 +548,8 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         ash?.Dispose();
         ash=null;
         EndClearing();
+        recovery?.Dispose();
+        recovery=null;
         traffic?.Dispose();
         traffic=null;
         roots?.Dispose();

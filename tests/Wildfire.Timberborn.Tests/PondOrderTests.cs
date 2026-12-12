@@ -39,7 +39,7 @@ public sealed partial class GroveTrialTests
     [Fact]
     public void LauncherRequiresExactlyOneOrderOrContinuation()
     {
-        string[] modes = ["plan-break", "plan-pond", "follow-burn", "follow-crew"];
+        string[] modes = ["plan-break", "plan-pond", "follow-burn", "follow-crew", "irrigation", "recover-log"];
         Assert.False(GroveTrial.HasOneDrillMode(folder.FullName));
         foreach (string mode in modes)
         {

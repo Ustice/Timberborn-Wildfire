@@ -40,6 +40,12 @@ Choose runners, first flame, one bucket, protect 120, near left, forecast 240. I
 
 Run `python3 -B scripts/qa/field/check_crew_resume.py FIRST SECOND FOLLOW/plan0/none` using the two trial folders and the uninterrupted [Unity comparison](../field/README.md#send-the-measured-crews-to-the-pond). Every row matched exactly across 224,000 tree readings and 16,384 ash samples.
 
+## Standing timber
+
+Run `bun scripts/qa/forest/play.ts salvage` to fill the isolated pond and leave one log on the single exhausted mature pine. This mode enables the partial yield adapter. The launcher seals the trial only after checking the weather, original tree, remaining wood, absence of harvest callbacks, lack of fallen logs and restored installation. Then use the printed `recover QA-Wildfire-…` command. A fresh game session loads a second copy of the saved aftermath with the same adapter, restores the scar and marks the tree through Timberborn’s cutting area. Only an observed cut, one log in transit and one log at the flag can finish the check.
+
+In the tested run the log first appeared in hands at tick 313 and at the flag at tick 337. Times include the wait for working hours. This fixed fixture starts with no existing cutting area, loose logs, carried timber or flag stock. Only previously unreserved, mature two-log pines are eligible. A job reserved before the fire keeps its offer for now.
+
 ## Fixture and scope
 
 The Mac mini has two private inputs under the ignored directory `artifacts/grove/drills/input`. Keep forest.timber local. The launcher accepts only the identified test archive. Build field with the Unity editor’s Wildfire.Playground.FieldBundle.Build and AIR_OUTPUT set to that input directory if the shaders change. The launcher compiles FieldProbe for one new save name. It needs Bun, .NET 10, the Mac Steam installation with the experimental saves folder and the existing Wildfire development mod enabled.

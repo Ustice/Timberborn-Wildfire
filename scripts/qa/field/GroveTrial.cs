@@ -12,7 +12,7 @@ internal sealed class GroveTrial
     internal static bool HasOneDrillMode(string path)
     {
         int modes=0;
-        foreach (string marker in new[]{"plan-break","plan-pond","follow-burn","follow-crew"})
+        foreach (string marker in new[]{"plan-break","plan-pond","follow-burn","follow-crew","irrigation","recover-log"})
             if (File.Exists(Path.Combine(path,marker))) modes++;
         return modes==1;
     }

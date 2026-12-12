@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { checksum, install, restore } from "./session";
 import { checkCrew, checkWind, windOffset } from "./crew";
+import { sealSalvage, salvageSource } from "./salvage";
 import { dryCrewSource, sealCrew, checkContinuation } from "./continue-crew";
 
 const root = resolve(import.meta.dir, "../../..");
@@ -31,18 +32,19 @@ function requireIdle() {
   if (running("Timberborn") || running("Unity")) throw new Error("A game or editor is already running");
 }
 
-type Drill = { start: number; mode: "cut" } | { mode: "burn" } | { mode: "pond"; water: "river" | "isolated"; film: boolean; crew?: { start: number } } | { mode: "follow"; source: string };
+type Drill = { mode: "salvage" } | { mode: "recover"; source: string } | { start: number; mode: "cut" } | { mode: "burn" } | { mode: "pond"; water: "river" | "isolated"; film: boolean; crew?: { start: number } } | { mode: "follow"; source: string };
 
 function sourceSave(drill: Drill) {
   const fixture = join(input, "forest.timber");
   const expected = "47721b5c6f9ab31db62d9491ab8ee10b90360d56ce15a4b995047c788b7b9842";
   if (checksum(fixture) !== expected) throw new Error("Only the isolated forest fixture is supported");
-  if (drill.mode !== "follow") {
-    const start = drill.mode === "cut" ? drill.start : drill.mode === "pond" ? drill.crew?.start ?? 240 : 210;
+  if (drill.mode !== "follow" && drill.mode !== "recover") {
+    const start = drill.mode === "cut" ? drill.start : drill.mode === "pond" ? drill.crew?.start ?? 240 : drill.mode === "burn" ? 210 : 240;
     return { file: fixture, start, crew: false };
   }
   if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.source)) throw new Error("Invalid source drill name");
   const dir = join(layout.runs, drill.source);
+  if (drill.mode === "recover") return { file: salvageSource(dir, drill.source), start: 240, crew: false };
   if (existsSync(join(dir, "crew.csv"))) {
     const start = dryCrewSource(dir, drill.source, join(root, "docs/research/grove/wind.csv"));
     return { file: join(dir, "incident.timber"), start, crew: true };
@@ -66,16 +68,19 @@ function prepare(name: string, drill: Drill) {
   mkdirSync(path);
   console.log("Trial", path);
   const build = Bun.spawnSync(["dotnet", "build", join(root, "scripts/qa/field/FieldProbe.csproj"),
-    "--nologo", "-p:ForestDrill=" + path, "-o", join(path, "build")], { stdout: "inherit", stderr: "inherit" });
+    "--nologo", "-p:ForestDrill=" + path, "-p:StandingSalvage=" + (drill.mode === "salvage" || drill.mode === "recover"), "-o", join(path, "build")], { stdout: "inherit", stderr: "inherit" });
   if (!build.success) throw new Error("Probe build failed");
   mkdirSync(join(path, "probe/Scripts"), { recursive: true });
   copyFileSync(manifest, join(path, "probe/manifest.json"));
   copyFileSync(join(path, "build/FieldProbe.dll"), join(path, "probe/Scripts/FieldProbe.dll"));
   copyFileSync(join(input, "field"), join(path, "field"));
   copyFileSync(join(root, "docs/research/grove/wind.csv"), join(path, "wind.csv"));
-  const flags = drill.mode === "follow" ? [followCrew ? "follow-crew" : "follow-burn"]
+  const flags = drill.mode === "salvage" ? ["irrigation", "root-water"]
+    : drill.mode === "recover" ? ["verify-scars", "recover-log"]
+    : drill.mode === "follow" ? [followCrew ? "follow-crew" : "follow-burn"]
     : drill.mode === "pond" ? ["plan-pond", "root-water"]
     : ["trace-traffic", "plan-break"];
+  if (drill.mode === "salvage") writeFileSync(join(path, "tank-reserve"), "120");
   if (drill.mode === "pond") {
     writeFileSync(join(path, "tank-reserve"), "160");
     if (drill.film) flags.push("pond-film");
@@ -91,8 +96,8 @@ function prepare(name: string, drill: Drill) {
   writeFileSync(join(path, "spark-tile"), "22");
   mkdirSync(join(path, "copy"));
   const copy = join(path, "copy", name + ".timber");
-  if (drill.mode === "pond") {
-    const dry = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/dry_forest.py"), original, copy, drill.water],
+  if (drill.mode === "pond" || drill.mode === "salvage") {
+    const dry = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/dry_forest.py"), original, copy, drill.mode === "salvage" ? "isolated" : drill.water],
       { stdout: "inherit", stderr: "inherit" });
     if (!dry.success) throw new Error("Could not create the empty riverbed");
   } else {
@@ -117,7 +122,8 @@ async function play(drill: Drill) {
     if (!launch.success) throw new Error("Steam launch failed");
     for (let i = 0; i < 120 && !running("Timberborn"); i++) await Bun.sleep(500);
     if (!running("Timberborn")) throw new Error("No Timberborn process appeared");
-    console.log(drill.mode === "follow" ? "Continuing with the last recorded wind. The drill closes automatically."
+    console.log(drill.mode === "recover" || drill.mode === "salvage" ? "Automatic standing timber trial."
+      : drill.mode === "follow" ? "Continuing with the last recorded wind. The drill closes automatically."
       : "Choose a plan in Timberborn. Finish review closes the drill.");
     while (running("Timberborn")) await Bun.sleep(1000);
     copyFileSync(log, join(path, "game.log"));
@@ -127,11 +133,22 @@ async function play(drill: Drill) {
     console.log("Original mod verified. The disposable save is back in the trial folder.");
   }
   const result = readFileSync(join(path, "game.log"), "utf8");
+  if (drill.mode === "recover") {
+    if (!result.includes("GROVE recovered 110 carried=1 flag=1") || !result.includes("STAND done") ||
+        !result.includes("GROVE starting forest drill") || /Exception:|Shader error/.test(result))
+      throw new Error("Missing harvest receipt");
+    console.log("One log recovered at the flag.");
+    return;
+  }
   const active = existsSync(join(path, "incident.timber"));
   const cold = existsSync(join(path, "aftermath.timber"));
   if (active === cold || (active && !result.includes("GROVE incident captured in Save")) || !result.includes("STAND done") ||
       !result.includes("GROVE starting forest drill") || /Exception:|Shader error/.test(result)) {
     throw new Error("Drill ended without a verified completion. See the trial log.");
+  }
+  if (drill.mode === "salvage") {
+    sealSalvage(path, name);
+    console.log("To harvest, run bun scripts/qa/forest/play.ts recover " + name);
   }
   if (followCrew) checkContinuation(result, readFileSync(join(path, "wind.csv"), "utf8"), start, active);
   let canFollow = drill.mode === "burn" && result.includes("GROVE incident captured in Save at 3400 ");
@@ -154,6 +171,8 @@ if (process.platform !== "darwin") throw new Error("This fixture currently requi
 requireIdle();
 const [command = "240", id, ...extra] = Bun.argv.slice(2);
 if (command === "restore" && id && !extra.length) restore(layout, id);
+else if (command === "salvage" && id === undefined) await play({ mode: "salvage" });
+else if (command === "recover" && id && !extra.length) await play({ mode: "recover", source: id });
 else if (command === "follow" && id && !extra.length) await play({ mode: "follow", source: id });
 else if (command === "pond" && (id === undefined || id === "river" || id === "isolated") &&
   (!extra.length || (extra.length === 1 && extra[0] === "film"))) {

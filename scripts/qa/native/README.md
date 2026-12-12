@@ -20,7 +20,7 @@ A real worker should still need to cut a burned tree. Calling DecreaseYield for 
 
 The check supplies a small component cache, inventory, growth timer and goods catalog. It invokes the installed game methods on the Unity runtime. The editor's JSON library needs the game's string writer. The [managed tests](../../../tests/Wildfire.Timberborn.Tests/NativePlantWorldTests.cs) exercise the native stream reader and writer with the game's JSON library.
 
-This isolates stock conservation. It does not verify a real worker's route, deposits at a flag, the complete game loader or other mods. The after-reservation rule also leaves a potential balance exploit if a job is abandoned. The rule is experimental. The ordinary forest launch and public damage action do not enable it. The field project can compile it for an isolated pond study with `-p:StandingSalvage=true`.
+This isolates stock conservation. A [separate settlement test](../forest/README.md#standing-timber) checks loading, a worker’s route and delivery at the flag. The after-reservation rule also leaves a potential balance exploit if a job is abandoned. The rule is experimental. The ordinary forest launch and public damage action do not enable it. The field project can compile it for an isolated pond study with `-p:StandingSalvage=true`.
 
 ## How much water makes a bucket?
 
