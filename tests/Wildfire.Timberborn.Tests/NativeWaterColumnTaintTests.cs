@@ -6,6 +6,15 @@ namespace Wildfire.Timberborn.Tests;
 // Actual native column values and TickOnlyArray access gates; no live world or ash debit is claimed.
 public sealed class NativeWaterColumnTaintTests
 {
+    [Fact]
+    public void CurrentWaterAssemblySetCanPrepareWashoutBeforeDispatch()
+    {
+        var type = NativeManagedTestContext.ProxyContracts.LoadMod()
+            .GetType("Wildfire.Timberborn.Compatibility.TimberbornNativeWaterTaint")!;
+        var supported = type.GetProperty("Supported", BindingFlags.NonPublic | BindingFlags.Static)!;
+        Assert.Equal(true, supported.GetValue(null));
+    }
+
     [Theory]
     [InlineData(.01f, 0f)]
     [InlineData(1f, .99f)]

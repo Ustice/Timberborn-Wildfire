@@ -1,5 +1,5 @@
 using System.Reflection;
-using System.Security.Cryptography;
+using static Wildfire.Timberborn.Compatibility.NativeAssemblyProfile;
 using Timberborn.MapIndexSystem;
 using Timberborn.TickSystem;
 using Timberborn.WaterSystem;
@@ -28,7 +28,8 @@ internal sealed class TimberbornNativeWaterTaint
     internal TimberbornNativeWaterTaint(IThreadSafeWaterMap water, MapIndexService indices,
         ITickableSingletonService ticks, NativeResourceCoordinator guard)
     {
-        RequireSupported();
+        if (!Supported)
+            throw new NotSupportedException("Native water taint requires its verified Timberborn assembly versions.");
         _water = water; _indices = indices; _ticks = ticks; _guard = guard;
         var assembly = typeof(IWaterService).Assembly;
         var mapType = assembly.GetType("Timberborn.WaterSystem.ThreadSafeWaterMap", true)!;
@@ -125,22 +126,14 @@ internal sealed class TimberbornNativeWaterTaint
         return field?.DeclaringType == type ? field : throw new NotSupportedException($"Missing native water field {type.Name}.{name}.");
     }
 
-    private static void RequireSupported()
+    // Use the same reviewed release sets as water collection. Never admit a mixture.
+    internal static bool Supported
     {
-        var directory = Path.GetDirectoryName(typeof(IWaterService).Assembly.Location)!;
-        foreach (var pair in Fingerprints)
+        get
         {
-            using var stream = File.OpenRead(Path.Combine(directory, pair.Key));
-            using var sha = SHA256.Create();
-            if (BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant() != pair.Value)
-                throw new NotSupportedException("Native water taint requires its verified Timberborn assembly versions.");
+            var directory = Path.GetDirectoryName(typeof(IWaterService).Assembly.Location);
+            return !string.IsNullOrEmpty(directory) &&
+                Identify(directory, WaterSystem, TickSystem, MapIndexSystem) != NativeBuild.Unknown;
         }
     }
-
-    private static readonly IReadOnlyDictionary<string, string> Fingerprints = new Dictionary<string, string>
-    {
-        ["Timberborn.WaterSystem.dll"] = "0680fd336e1d33ac7107b8a4f7d5e47f0535cd0d998c6654086ade44d8bebe20",
-        ["Timberborn.TickSystem.dll"] = "5df66413408a54fc616343668600f114fd33056fafe0bf4b2465be084c55cb9d",
-        ["Timberborn.MapIndexSystem.dll"] = "98835422a1ece2779495dfd3751ec5346734bdf279393f63da4f76828483220e",
-    };
 }
