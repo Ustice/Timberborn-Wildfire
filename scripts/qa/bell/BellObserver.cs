@@ -5,6 +5,8 @@ using Bindito.Core;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.Cutting;
+using Timberborn.CameraSystem;
+using Timberborn.SelectionSystem;
 using Timberborn.Localization;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.EntitySystem;
@@ -26,7 +28,8 @@ public sealed class ObserveBellConfiguration : Configurator
 }
 
 public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
-    EntityRegistry entities, Ticker ticker, GameSaver saver, FireBellMobilization response, ILoc loc) : IUpdatableSingleton
+    EntityRegistry entities, Ticker ticker, GameSaver saver, FireBellMobilization response, ILoc loc,
+    CameraService camera, EntitySelectionService selection) : IUpdatableSingleton
 {
     private int frames;
     private bool finished;
@@ -36,6 +39,7 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
     private FireBrigadeWorkplace donor;
     private BorrowedDutyExecutor actor;
     private string last;
+    private int held;
     private bool pauseLoaded;
     private LivingNaturalResource pine;
 
@@ -53,6 +57,8 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
                 pine = entities.Entities.Select(e => e.GetComponent<LivingNaturalResource>())
                     .Single(t => t && t.GetComponent<BlockObject>().Coordinates == new Vector3Int(23,10,4));
                 pauseLoaded = File.ReadAllText(Path.Combine(GroveDrill.Directory,"bell")) == "pause";
+                selection.Select(bell);
+                camera.RestoreState(new CameraState(new Vector3(25,4,14), -.3f, 0, 52));
                 start = Time.realtimeSinceStartup;
                 revision = field.Revision;
                 Observe();
@@ -86,7 +92,13 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
             $"phase={actor.Phase} owned={actor.NativeExecutionOwned} loaded={actor.GetComponent<WardenEquipment>().Loaded} " +
             $"assigned={donor.Workplace.AssignedWorkers.Any(w => w.GetComponent<BorrowedDutyExecutor>() == actor)} " +
             $"paused={donor.GetComponent<PausableBuilding>().Paused} status={response.Describe(bell, loc)}";
-        if (last == state) return;
+        if (last == state)
+        {
+            if (++held == 6)
+                ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, $"bell-{actor.Phase}-{field.Revision-revision}.png"));
+            return;
+        }
+        held = 0;
         last = state;
         Debug.Log($"BELL change={field.Revision-revision} location={actor.Transform.position} {state}");
     }
