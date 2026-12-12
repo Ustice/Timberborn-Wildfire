@@ -131,13 +131,13 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                 bundle=AssetBundle.LoadFromFile(Path.Combine(path,"field"));
                 site=new GroveSite(entities,trial.Patch,trial.WaitForCooling ? new SalvageDelay() : null,trial.Forest);
                 var center=site.Center;
-                var focus=trial.RidgeFilm || trial.PlanBreak ? new Vector3(-1,-1,-2.25f) : new Vector3(0,-1,-1);
+                var focus=trial.RidgeFilm || trial.Planning ? new Vector3(-1,-1,-2.25f) : new Vector3(0,-1,-1);
                 if (trial.Forest && trial.PlanBreak) focus.z-=2;
-                camera.RestoreState(new CameraState(center+focus,trial.Forest && !trial.PlanBreak ? -.85f : -1.75f,0,58));
-                if (trial.PlanBreak)
+                camera.RestoreState(new CameraState(center+focus,trial.Forest && !trial.Planning ? -.85f : -1.75f,0,58));
+                if (trial.Planning)
                 {
-                    planner=new GameObject("Wildfire clearing plan").AddComponent<GroveBreakControls>();
-                    planner.Configure(site,trial,recording);
+                    planner=new GameObject("Wildfire forest plan").AddComponent<GroveBreakControls>();
+                    planner.Configure(site,trial,recording,tank);
                 }
                 else if (trial.Interactive)
                 {
@@ -156,7 +156,8 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                 }
                 // Unity's test panel can also select the tree behind a button.
                 selection.Unselect();
-                trial.SubmitClearing(planner.Selection);
+                if (trial.PlanPond) tank.Reserve=new WaterReserve(planner.ProtectedWater);
+                else trial.SubmitClearing(planner.Selection);
                 Debug.Log($"GROVE selected {planner.Selection}");
                 if (trial.PlanIgnition) Debug.Log($"GROVE light at {trial.SparkStep}");
                 Start();
@@ -414,7 +415,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             if(i%site.Extent.Columns>=site.Extent.Columns/2) far+=tree.Spent;
         }
         Debug.Log(FormattableString.Invariant($"STAND data {wet} {grove.Tick} {contact:F6} {burning} {spent:F6} {far:F6} {watch.Elapsed.TotalMilliseconds:F3}"));
-        planner?.Observe(grove,burning,traffic.AtFlag);
+        planner?.Observe(grove,burning,traffic?.AtFlag ?? 0,roots);
         if (grove.Tick==2000 && trial.NativeWind) site.ReportCutoff(grove.Fuel);
         if (!wet) return;
         bool request=controls ? controls.Observe(grove.Tick,grove.Fuel,burning,contact/5,threatened) : threatened;

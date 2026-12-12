@@ -18,6 +18,12 @@ To continue a late active burn, run `bun scripts/qa/forest/play.ts follow QA-Wil
 
 For verification run GroveForestStudy.Ignitions with 0 and 50 on separate lines in delays.csv. Pass its wait-0 or wait-50 directory to check_forest.py. GroveForestStudy.FollowBurn runs the uninterrupted northern cut with the same extra wind. Compare both sessions with `python3 -B scripts/qa/field/check_follow.py artifacts/grove/drills/input/forest.timber BURN_DIRECTORY FOLLOW_DIRECTORY IGNITIONS_OUTPUT FOLLOW_OUTPUT`. The [mobile study](https://ustice.github.io/Timberborn-Wildfire/burn.html) also shows intermediate delays.
 
+## Irrigation
+
+Run `bun scripts/qa/forest/play.ts pond` to plan against an empty riverbed. The launcher needs Python 3. It makes a new copy with no initial water, outflows or soil moisture. The springs are still open. The pond and its temporary water barriers are preplaced. A 160-unit reserve holds the water back. A 120-unit reserve lets the tank spend 30 units on the pond. Water delivery is instantaneous. Timberborn handles flow, soil transport and each pine’s dry state.
+
+The pond trial enables experimental moisture uptake for living pines. At every host tick, roots.csv records changes in the pine’s dry state and the moisture reading at its base. The other drills retain their original drying rule. To reproduce the pond fire, place roots.csv beside forest.csv and wind.csv under AIR_OUTPUT, then run GroveForestStudy.Reservoir in Unity. Check the results with `python3 -B scripts/qa/field/check_pond.py COPIED_SAVE TRIAL_DIRECTORY EDITOR_OUTPUT`. The verifier compares the native inventory debit, dry states, deaths, fuel and ash. The original dry copy is in the trial’s copy directory.
+
 ## Fixture and scope
 
 The Mac mini has two private inputs under the ignored directory `artifacts/grove/drills/input`. Keep forest.timber local. The launcher accepts only the identified test archive. Build field with the Unity editor’s Wildfire.Playground.FieldBundle.Build and AIR_OUTPUT set to that input directory if the shaders change. The launcher compiles FieldProbe for one new save name. It needs Bun, .NET 10, the Mac Steam installation with the experimental saves folder and the existing Wildfire development mod enabled.

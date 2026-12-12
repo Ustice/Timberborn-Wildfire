@@ -19,10 +19,16 @@ def tank(path):
 def audit(original,game,study):
     compare(original,game,study)
     log=(game/'game.log').read_text()
-    assert (game/'root-water').exists() and (game/'irrigation').exists()
+    planned=(game/'plan-pond').exists()
+    assert (game/'root-water').exists() and (planned or (game/'irrigation').exists())
     [receipt]=re.findall(r'^GROVE tank stock=(\d+) free=(\d+) floor=(\d+) after=(\d+) volume=(\d+)$',log,re.M)
     start,free,floor,after,volume=map(int,receipt)
-    assert start==tank(original) and floor==int((game/'tank-reserve').read_text())
+    if planned:
+        [choice]=re.findall(r'^GROVE selected (fill|hold)$',log,re.M)
+        assert floor==dict(fill=120,hold=160)[choice]
+    else:
+        assert floor==int((game/'tank-reserve').read_text())
+    assert start==tank(original)
     assert volume==(6 if free-30>=floor else 0) and start-after==volume*5
     samples=[(int(t),float(d)) for t,d in re.findall(r'^GROVE irrigation (\d+) (\S+)$',log,re.M)]
     assert [t for t,_ in samples]==[0,4,*range(40,3200,40)]
