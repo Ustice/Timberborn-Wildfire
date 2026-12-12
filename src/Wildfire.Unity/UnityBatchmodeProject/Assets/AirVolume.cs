@@ -22,6 +22,9 @@ namespace Wildfire.Playground
         public ComputeBuffer Gas { get; private set; }
         public ComputeBuffer Walls { get; }
         internal ComputeBuffer Floors { get; }
+        internal ReadOnlySpan<byte> Elevations => elevations;
+        private readonly byte[] elevations;
+        internal const int MaxElevation=9;
         public ComputeBuffer Budget { get; }
         private readonly ComputeShader shader;
         private readonly List<ComputeBuffer> buffers = new List<ComputeBuffer>();
@@ -46,7 +49,7 @@ namespace Wildfire.Playground
             if (scale < 2 || scale > 4) throw new ArgumentOutOfRangeException(nameof(scale));
             Directional=directional;
             Width = 16*scale;
-            if (datum<0 || datum>9 || (datum!=0 && scale!=4))
+            if (datum<0 || datum>MaxElevation || (datum!=0 && scale!=4))
                 throw new ArgumentOutOfRangeException(nameof(datum));
             Height = (12+datum)*scale;
             Depth = 8*scale;
@@ -82,8 +85,9 @@ namespace Wildfire.Playground
                 div = Buffer(4);
                 if (heights!=null)
                 {
-                    if (heights.Length!=16*8 || Array.Exists(heights,h=>h<0 || h>9))
+                    if (heights.Length!=16*8 || Array.Exists(heights,h=>h<0 || h>MaxElevation))
                         throw new ArgumentException("Expected 128 floor heights with space for canopy");
+                    elevations=Array.ConvertAll(heights,h=>(byte)h);
                     shader.SetInt("GroundDatum",datum*scale);
                     Floors=new ComputeBuffer(heights.Length,sizeof(uint));
                     buffers.Add(Floors);

@@ -16,18 +16,26 @@ namespace Wildfire.Playground
         // Previous formats always use the fixed positive-wind boundaries.
         private const int DirectionalFormat = 0x03465247;
         private const int FalloutFormat = 0x04465247;
+        private const int TerrainFormat = 0x05465247;
+        private const int TerrainFalloutFormat = 0x06465247;
         public bool Directional => air.Directional;
 
         public byte[] Capture()
         {
-            if (air.Floors!=null) throw new InvalidOperationException("Terrain is absent from the flat save format");
             if (Tick == 0 || Tick % Interval != 0 || period != Interval ||
                 pressure != Iterations || air.Width != 16 * Scale)
                 throw new InvalidOperationException("Expected a completed fixed-grid exchange");
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
-            writer.Write(Fallout!=null ? FalloutFormat : Directional ? DirectionalFormat : Format);
+            int format=Fallout!=null ? FalloutFormat : Directional ? DirectionalFormat : Format;
+            if (air.Floors!=null) format=Fallout!=null ? TerrainFalloutFormat : TerrainFormat;
+            writer.Write(format);
             writer.Write(Tick);
+            if (air.Floors!=null)
+            {
+                writer.Write((byte)(air.Height/Scale-12));
+                stream.Write(air.Elevations);
+            }
             for (int i = 0; i < GroveFuel.Count; i++)
             {
                 writer.Write(dose[i]);
@@ -68,13 +76,14 @@ namespace Wildfire.Playground
             using var stream = new MemoryStream(bytes, false);
             using var reader = new BinaryReader(stream);
             int version = reader.ReadInt32();
-            bool tagged = version == FalloutFormat;
+            bool terrain = version == TerrainFormat || version == TerrainFalloutFormat;
+            bool tagged = version == FalloutFormat || version == TerrainFalloutFormat;
             if (tagged && !settling) throw new InvalidDataException("Missing ash shader");
-            if (!tagged && version != DirectionalFormat && version != Format && version != UniformFormat)
+            if (!terrain && !tagged && version != DirectionalFormat && version != Format && version != UniformFormat)
                 throw new InvalidDataException("Unknown grove checkpoint");
             int tick = reader.ReadInt32();
             if (tick <= 0 || tick % Interval != 0) throw new InvalidDataException("Incomplete exchange");
-            var grove = tagged || version == DirectionalFormat
+            var grove = terrain ? ReadTerrain() : tagged || version == DirectionalFormat
                 ? WithWind(atmosphere, transfer)
                 : new GroveVolume(atmosphere, transfer);
             try
@@ -121,6 +130,16 @@ namespace Wildfire.Playground
                 return grove;
             }
             catch { grove.Dispose(); throw; }
+
+            GroveVolume ReadTerrain()
+            {
+                int datum=reader.ReadByte();
+                var heights=new int[GroveFuel.Count];
+                for (int i=0;i<heights.Length;i++) heights[i]=reader.ReadByte();
+                if (datum>AirVolume.MaxElevation || Array.Exists(heights,h=>h>AirVolume.MaxElevation))
+                    throw new InvalidDataException("Invalid terrain elevation");
+                return WithTerrain(atmosphere,transfer,heights,datum);
+            }
 
             static void Check(float total, float part)
             {

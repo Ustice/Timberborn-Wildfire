@@ -18,6 +18,8 @@ namespace Wildfire.Playground
             if (!settling) throw new InvalidDataException("Missing fallout kernel");
             Check(atmosphere, exchange, true, settling);
             CheckTagLifetime(atmosphere, exchange, settling);
+            Check(atmosphere, exchange, true, null, true);
+            Check(atmosphere, exchange, true, settling, true);
         }
 
         // The clean path may skip a buffer only while there is no tag in flight.
@@ -72,9 +74,13 @@ namespace Wildfire.Playground
         }
 
         private static void Check(ComputeShader atmosphere, ComputeShader exchange, bool directional,
-            ComputeShader settling = null)
+            ComputeShader settling = null, bool terrain = false)
         {
-            using var original = directional ? GroveVolume.WithWind(atmosphere, exchange) : new GroveVolume(atmosphere, exchange);
+            var heights=new int[GroveFuel.Count];
+            for (int i=0;i<heights.Length;i++) heights[i]=2+(i/7)%3;
+            using var original = terrain ? GroveVolume.WithTerrain(atmosphere,exchange,heights,3) :
+                directional ? GroveVolume.WithWind(atmosphere, exchange) : new GroveVolume(atmosphere, exchange);
+            Array.Clear(heights,0,heights.Length);
             GroveStudy.PlantConnected(original.Fuel);
             if (settling)
             {
@@ -107,7 +113,18 @@ namespace Wildfire.Playground
                 catch (InvalidDataException) {}
             }
             var broken=(byte[])saved.Clone();
-            broken[12]=2;
+            if (terrain)
+            {
+                // A save owns its heights even if the caller reuses its input array.
+                if (saved[8]!=3 || saved[9]!=2) throw new Exception("Wrong floor metadata");
+                foreach (int offset in new[]{8,9,8+GroveFuel.Count})
+                {
+                    broken[offset]=10;
+                    Reject(broken,settling);
+                    saved.CopyTo(broken,0);
+                }
+            }
+            broken[12+(terrain ? 1+GroveFuel.Count : 0)]=2;
             Reject(broken, settling);
             if (settling)
             {
@@ -137,7 +154,7 @@ namespace Wildfire.Playground
                 Advance(original);
                 Advance(resumed);
             }
-            Debug.Log($"RESUME matched {saved.Length} bytes at 88 checkpoints directional={directional} ash={settling!=null}");
+            Debug.Log($"RESUME matched {saved.Length} bytes at 88 checkpoints directional={directional} ash={settling!=null} terrain={terrain}");
         }
     }
 }
