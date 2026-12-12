@@ -7,6 +7,25 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class InitialEnvironmentCaptureTests
 {
+    [Theory]
+    [InlineData(0f, false)]
+    [InlineData(.05f, true)]
+    [InlineData(1f, true)]
+    [InlineData(1.25f, true)]
+    public void StackedWaterQueriesMatchCapturedColumns(float depth, bool touchesFloor)
+    {
+        var fixture = new NativeEnvironmentFixture();
+        fixture.SetWaterDepth(4, depth);
+        var capture = fixture.Capture();
+        var lower = fixture.AtHeight(1);
+        Assert.Equal(touchesFloor, lower.Underwater);
+        Assert.Equal(depth > 1, fixture.AtHeight(2).Underwater);
+        Assert.Equal(capture.WaterColumns[0].Depth, lower.Depth);
+        Assert.Equal(0f, lower.Contamination);
+        Assert.Equal((true, 1.5f, .8f), fixture.AtHeight(4));
+        Assert.Equal(capture.WaterColumns[1].Depth, fixture.AtHeight(5).Depth);
+    }
+
     [Fact]
     public void ReusedTerrainKeepsChangingFieldsIndependentAndRecapturesEditedNativeGeometry()
     {
@@ -194,6 +213,10 @@ internal sealed class NativeEnvironmentFixture
         var contaminationLevels = new float[18]; contaminationLevels[13] = .6f;
         Set(contamination, "_threadSafeContaminationLevels", contaminationLevels); Set(contamination, "_mapIndexService", indices); Set(contamination, "_threadSafeColumnTerrainMap", columns);
         _water = New("Timberborn.WaterSystem", "Timberborn.WaterSystem.ThreadSafeWaterMap");
+        Set(_water, "_mapIndexService", indices);
+        Set(_water, "_verticalStride", 9);
+        Set(_water, "_terrainService", terrain);
+        Set(_water, "_waterColumnRetriever", New("Timberborn.WaterSystem", "Timberborn.WaterSystem.WaterColumnRetriever"));
         var counts = new byte[9]; counts[4] = 2;
         Set(_water, "_threadSafeColumnCounts", counts); Set(_water, "<MaxColumnCount>k__BackingField", 2);
         var waterType = Type("Timberborn.WaterSystem", "Timberborn.WaterSystem.ReadOnlyWaterColumn");
@@ -225,6 +248,14 @@ internal sealed class NativeEnvironmentFixture
     internal void RequireUnchanged(TimberbornInitialEnvironmentCapture capture) => _providerType.GetMethod("RequireUnchanged")!.Invoke(_provider, [_captures[capture]]);
     private static IEnumerable<object> Values(object target, string name) => Get<System.Collections.IEnumerable>(target, name).Cast<object>();
     private static T Get<T>(object target, string name) => (T)target.GetType().GetProperty(name)!.GetValue(target)!;
+    internal (bool Underwater, float Depth, float Contamination) AtHeight(int z)
+    {
+        var vector = Type("UnityEngine.CoreModule", "UnityEngine.Vector3Int");
+        var cell = Activator.CreateInstance(vector, 0, 0, z)!;
+        T Read<T>(string name) => (T)_water.GetType().GetMethod(name, [vector])!.Invoke(_water, [cell])!;
+        return (Read<bool>("CellIsUnderwater"), Read<float>("WaterDepth"), Read<float>("ColumnContamination"));
+    }
+
     internal void SetWaterColumnCount(byte count) =>
         ((byte[])_water.GetType().GetField("_threadSafeColumnCounts", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_water)!)[4] = count;
 
