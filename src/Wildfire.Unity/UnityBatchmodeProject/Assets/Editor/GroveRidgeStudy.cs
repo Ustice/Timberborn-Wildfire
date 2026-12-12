@@ -56,15 +56,29 @@ namespace Wildfire.Playground
             }
         }
 
-        private static void Trial(string dir,string mode,int seed,string[] stand,int[] heights,Vector2[] winds)
+        public static void Clearings()
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var stand=File.ReadAllLines(Path.Combine(dir,"ridge.csv"));
+            var terrain=GroveReliefStudy.ReadTerrain(dir);
+            var winds=GroveReliefStudy.ReadWinds(dir);
+            Trial(dir,"corner",22,stand,terrain,winds,23,38);
+            Trial(dir,"line",22,stand,terrain,winds,23,24);
+            Trial(dir,"east",22,stand,terrain,winds,23);
+            Trial(dir,"north",22,stand,terrain,winds,38);
+        }
+
+        private static void Trial(string dir,string mode,int seed,string[] stand,int[] heights,Vector2[] winds,
+            params int[] clear)
         {
             var air=AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Atmosphere.compute");
             var exchange=AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Grove.compute");
             var shader=AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/GroveFallout.compute");
             using var grove=GroveVolume.WithTerrain(air,exchange,heights,3);
             GrovePineStudy.Plant(stand,grove.Fuel,"ridge",true,true);
+            foreach (int tile in clear) grove.Fuel.ClearBeforeStart(tile);
             var pines=Enumerable.Range(0,GroveFuel.Count).Where(i=>grove.Fuel[i]!=null).ToArray();
-            if (pines.Length!=66 || !pines.Contains(seed) || pines.Any(i=>heights[i]<3))
+            if (pines.Length!=66-clear.Length || !pines.Contains(seed) || pines.Any(i=>heights[i]<3))
                 throw new InvalidDataException("Expected a two-level pine stand");
             var sources=new float[GroveFuel.Count];
             sources[seed]=1;

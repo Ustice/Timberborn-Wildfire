@@ -236,3 +236,11 @@ Stage ridge.csv, relief.csv and wind.csv in AIR_OUTPUT. GroveRidgeStudy.Run comp
 | 22, foot of shelf | 54 | 36 | 0 |
 
 All six fires were out after 480 game seconds. In the [direct-only controls](ridge-direct.csv) each spark exhausted only the first pine. Disabling the air removes wind along with convection, so that comparison cannot isolate either one. These three deliberately chosen starts are a sensitivity check, not an estimate of a typical slope effect.
+
+### What does one pre-fire harvest buy?
+
+Run GroveRidgeWindows.Run with ridge.csv, relief.csv and wind.csv. Each of the 15 overlapping windows resets the air and 66 pines and runs for five game minutes. Compare two starts on real and level terrain. For the lower start, also remove one or two mature trees including their logs. [All 120 results](clearings.csv) count cut trees separately. Use scripts/qa/field/clearings.py with the window output, GroveRidgeStudy.Run output and ridge-data.js path. This checks all event streams, compares the four uncut 240 s cases to the first five minutes of the longer runs and exports the interactive timelines.
+
+The upper spark never spread on the ridge. On the lower level it spread in six windows with an intact grove and six with the northern neighbor removed. Removing the eastern neighbor stopped spread in every window, as did both two-tree cuts. In the nine windows where the intact grove already held, preemptive clearing left fewer living trees. All six spreading fires in the intact grove remained active at the cutoff. A level-ground approximation even reversed the result for the lower start at 390 s. The flat run stopped at one pine while the terrain run ignited 39.
+
+GroveRidgeStudy.Clearings uses the 240 s window and the original 480-second duration. It starts with the full grove then removes the selected fuel before the first step. The eastern cut, corner cut and line cut each resulted in one burned-out pine. The northern cut resulted in 11. The ash and tree traces from these four longer runs serve as comparisons for the native logging trials.
