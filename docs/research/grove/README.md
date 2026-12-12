@@ -314,3 +314,7 @@ The test supplies one tree-ash entry at the center of a flat, dry 17 × 17 patch
 On open ground, sustained strengths 1, 2 and 3 peaked at 13, 61 and 137 positive soil levels. With full strength, removing the source after 15 ticks limited the peak to 49 at tick 19. Four barriers immediately north, south, east and west still allowed 133 affected tiles. A complete eight-tile ring enclosed the source. The page preserves every positive sample when reducing the levels to eight-bit colors.
 
 These are task tests on supplied columns. No terrain redraw, live worker, tree response, construction or parallel execution is inferred. In particular a trace amount of tagged smoke should not automatically create the strongest source. A deposition-to-strength rule still needs tuning. The earlier badwater field trial recorded airborne tags without writing tainted ash to native soil.
+
+## Native walker race
+
+Run `bun scripts/qa/native/check.ts` twice. Pass the two printed output directories to `python3 -B docs/research/grove/brigade.py`. It requires byte-identical CSVs and reruns the [component checks](../../../scripts/qa/native/README.md) for stock and travel before writing the replay. The page uses the 23-tile tracks, tables for all 19 lengths and three branches of the separate no-travel restart test. Opening `brigade.html` locally requires no game assets.
