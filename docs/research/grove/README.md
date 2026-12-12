@@ -30,3 +30,11 @@ Follow the [air study setup](../air/README.md) with separate AIR_OUTPUT director
 At four seconds, a full tile held for eight seconds left the whole strip quiet at drainage. The first flame appeared at 12.275 seconds and all 378 units beyond the strip burned. Holding for 16 seconds still allowed a brief ignition at 20.25 seconds but cost only 1.8417 units within the strip and none beyond it. Local flame status alone cannot establish containment. Core tests isolate the effect of neighboring radiation with two burning trees and no gas input.
 
 These are controlled trials with abrupt drainage. The in-game pulse remained enclosed and did not drain during the comparison. Do not translate these times into sluice settings without a native test.
+
+## Pine maturity and mortality
+
+[Local inputs](pines.csv) · [60 seconds](growth.csv) · [120 seconds](growth120.csv)
+
+Run python3 pine_inputs.py on the disposable fixture archive. It extracts local positions, growth and death flags only. A missing Growable entry is treated as mature and a missing death flag as living. These assumptions about omitted save fields need comparison against live objects. Copy pines.csv to AIR_OUTPUT and run Wildfire.Playground.GrovePineStudy.Run in Unity. Each stand receives the same wind and one ignition with no water. The fixed-grid study crosses uniform versus growth-scaled initial fuel with dry versus living-tree moisture.
+
+Linear fuel scaling and 0.4 initial moisture for living pines are experimental choices. Neither modifies Timberborn growth. In the patchy stand, all 59 pines are classified as living, including 25 immature trees. Size alone and moisture alone each delayed spread. Together they left 11 untouched through 120 solver seconds. In the connected stand, 46 of 47 pines were classified as dead. The smaller initial fuel supply fell from 658 to 467.00384 units. All 47 ignited in every run. Two stands cannot establish general protection or balance.

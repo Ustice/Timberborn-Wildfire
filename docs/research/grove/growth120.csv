@@ -1,0 +1,9 @@
+stand,growth,living_moisture,initial,spent,far_spent,ignited,first_far_s
+connected,False,False,658.00000,658.00000,378.00000,47,9.475
+connected,False,True,658.00000,658.00000,378.00000,47,9.475
+connected,True,False,467.00384,467.00384,260.40739,47,9.475
+connected,True,True,467.00384,467.00384,260.40739,47,9.475
+patch,False,False,826.00000,826.00000,364.00000,59,8.225
+patch,False,True,826.00000,826.00000,364.00000,59,20.350
+patch,True,False,591.98530,591.98530,275.43594,59,8.650
+patch,True,True,591.98530,439.41496,122.86559,48,26.700
