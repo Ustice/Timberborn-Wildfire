@@ -21,6 +21,23 @@ public class PineDamageTests
         Assert.Equal(PineDamage.Scorched,new TreeFuel(pine.Capture()).Damage);
     }
 
+    [Theory]
+    [InlineData(.000055)] // Division followed by multiplication overshoots the fuel.
+    [InlineData(.000015)] // The inverse rounding can leave a phantom ember.
+    [InlineData(.025)]
+    public void LastFractionOfFuelEndsOnThisStep(double left)
+    {
+        var pine = new TreeFuel(new TreeFuelState(left,1,0,0));
+        pine.Step(0);
+        Assert.Equal(0,pine.Remaining);
+        Assert.Equal(PineDamage.Exhausted,pine.Damage);
+        Assert.Equal(left / TreeFuel.StepSeconds,pine.Rate);
+        var resumed = new TreeFuel(pine.Capture());
+        resumed.Step(0);
+        Assert.Equal(0,resumed.Rate);
+        Assert.Equal(0,resumed.Remaining);
+    }
+
     [Fact]
     public void ExhaustionIsPermanentEvenAfterTheFinalFlame()
     {

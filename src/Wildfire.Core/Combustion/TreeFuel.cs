@@ -81,8 +81,11 @@ namespace Wildfire.Core
             Moisture = Math.Clamp(Moisture + StepSeconds * (contact * (1 - Moisture) - drying * Moisture), 0, 1);
             Heat += externalHeat;
             double intensity = Math.Clamp((Heat - .45) * 3, 0, 1) * (1 - Moisture);
-            Rate = Math.Min(Remaining / StepSeconds, intensity);
-            Remaining -= Rate * StepSeconds;
+            // Exhaustion is a discrete event. Reconstructing the last debit
+            // from its rate can leave a tiny positive or negative balance.
+            double availableRate = Remaining / StepSeconds;
+            Rate = Math.Min(availableRate, intensity);
+            Remaining = Rate == availableRate ? 0 : Math.Max(0, Remaining - Rate * StepSeconds);
             Heat = Math.Max(0, Heat + StepSeconds * (1.4 * Rate - (.75 + contact * (1 + contact)) * Heat - .3 * Moisture));
         }
     }
