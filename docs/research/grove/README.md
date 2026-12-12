@@ -174,3 +174,17 @@ A mixed-source fire saved at step 312 matched an uninterrupted run byte for byte
 Stage pines.csv, water-curve.csv and wind.csv in AIR_OUTPUT and run Wildfire.Playground.GroveAshCost.Run. The benchmark rotates dispatch order between an unmodified fire, settling with clean smoke, and settling with one tagged source. It excludes reading the map or rendering. A block contains 16 solver substeps and four synchronous heat readbacks. Each of 200 blocks must match the control exactly on all 59 trees' fuel, heat, moisture, rate and next dose.
 
 [Initial Metal measurements](ash-cost.csv) used the same tag transport code in both settling cases. Discarding the first eight blocks and pairing each with its own control gave a median overhead of 12.3% with clean sources and 11.3% with a tagged pine. The unmodified median was 14.9 ms per block in this run. Machine load varies across sessions, so compare within a run.
+
+## The limits of the flat patch
+
+Run `python3 docs/research/grove/relief.py original.timber low high pool` with the disposable starting archive and directories containing the final native deposits.csv. The [local terrain sample](relief.csv) compares topmost solid voxels with all 677 cuttable objects in the source map before extracting only local tile positions. All agreed. The selected patch holds 90 pines. The flat experiment tracks 59 interior pines rooted at elevation three. The other 31 stand on the outer ring or at another height.
+
+Of 128 columns, 95 have a top surface at three, 17 at four, nine at two and seven have no solid ground. The 33 off-plane columns receive 8.55% of the low-wall ash projection, 7.06% with high walls and 6.21% in the clean pool. The stored amounts are a planar study, unsuitable for directly mutating native terrain. Both omitted fuel and the missing vertical geometry can also change outcomes.
+
+## One pool, two water qualities
+
+[Replay the root observations](https://ustice.github.io/Timberborn-Wildfire/soil.html). Both native trials used the same disposable starting archive. A 0.8 tile pulse went into one enclosed tile at the beginning. The 47,200 tree rows matched exactly. The thermal model uses contact depth and only samples living status for initialization. Natural death during the fire does not erase the standing wood or change the solver’s moisture mid-fire.
+
+The clean trial lost 29 trees, all from fire. With badwater, Timberborn flagged 55 root sites and 54 original pines were already dead when observed before a fire update. The mod killed one additional pine. The identities and 55 deaths were checked against the exported native save. Of 29 exhausted pines, 28 were already dead. A cause cannot be assigned just by looking at the final fuel level.
+
+Both native deposit maps matched all 2,048 pairs from the separate replays. The whole sampled plume in the badwater case carried a tag because the soil flags reached every emitting tree in time. The tag is a model assumption, with no native toxicity change from the smoke. To export the viewer, run scripts/qa/field/soil_maps.py with the starting archive, clean and badwater game directories, matching editor directories in the same order and docs/research/grove/soil-data.js.
