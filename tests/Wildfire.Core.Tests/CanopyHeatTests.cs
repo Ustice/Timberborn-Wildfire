@@ -37,6 +37,31 @@ public sealed class CanopyHeatTests
     }
 
     [Fact]
+    public void JoinedStandSharesHeatAcrossBothOldBorders()
+    {
+        var size=new GroveExtent(24,12);
+        int tile=15+7*size.Columns;
+        var floors=new byte[size.Count];
+        floors[tile+size.Columns]=1;
+        var grove=new GroveFuel(size,floors);
+        grove.Restore(15,7,new TreeFuelState(10,1,0,.8));
+        grove.Plant(16,7);
+        grove.Plant(15,8);
+        grove.Plant(16,8);
+        grove.Step(new double[size.Count],new float[size.Count]);
+        double cooling=1-.75*TreeFuel.StepSeconds;
+        Assert.Equal(CanopyHeat.Radiation(.8f,0)*cooling,grove[tile+1]!.Heat,12);
+        Assert.Equal(CanopyHeat.Radiation(.4f,0)*cooling,grove[tile+size.Columns]!.Heat,12);
+        Assert.Equal(CanopyHeat.Radiation(0,.8f)*cooling,grove[tile+size.Columns+1]!.Heat,12);
+        Assert.Throws<ArgumentOutOfRangeException>(()=>grove.Plant(23,10));
+        Assert.Throws<ArgumentOutOfRangeException>(()=>grove.Plant(22,11));
+        Assert.Throws<ArgumentException>(()=>grove.Step(new double[128],new float[size.Count]));
+        Assert.Throws<ArgumentException>(()=>new GroveFuel(size,new byte[128]));
+        Assert.Throws<ArgumentOutOfRangeException>(()=>new GroveExtent(2,12));
+        Assert.Throws<OverflowException>(()=>new GroveExtent(int.MaxValue,8));
+    }
+
+    [Fact]
     public void TerrainNeedsAllColumns() =>
         Assert.Throws<ArgumentException>(()=>new GroveFuel(new byte[127]));
 

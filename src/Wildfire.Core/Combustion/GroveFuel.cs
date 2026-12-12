@@ -3,22 +3,56 @@ using System;
 
 namespace Wildfire.Core
 {
+    public sealed class GroveExtent
+    {
+        public static readonly GroveExtent Standard = new GroveExtent(GroveFuel.Width, GroveFuel.Depth);
+        public int Columns { get; }
+        public int Rows { get; }
+        public int Count { get; }
+
+        public GroveExtent(int columns, int rows)
+        {
+            if (columns<3) throw new ArgumentOutOfRangeException(nameof(columns));
+            if (rows<3) throw new ArgumentOutOfRangeException(nameof(rows));
+            Columns=columns;
+            Rows=rows;
+            Count=checked(columns*rows);
+        }
+    }
+
     // One horizontal patch. Coordinates include the empty border, which is
     // sampled by the airflow solver but never contains combustible objects.
     public sealed class GroveFuel
     {
         public const int Width = 16, Depth = 8, Count = Width * Depth;
-        private readonly TreeFuel?[] trees = new TreeFuel?[Count];
-        private readonly float[] previous = new float[Count];
+        public GroveExtent Extent { get; }
+        private readonly TreeFuel?[] trees;
+        private readonly float[] previous;
         private readonly byte[]? elevations;
         private bool started;
 
-        public GroveFuel() {}
+        public GroveFuel() : this(GroveExtent.Standard) {}
 
-        public GroveFuel(ReadOnlySpan<byte> heights)
+        private GroveFuel(GroveExtent extent)
         {
-            if (heights.Length!=Count) throw new ArgumentException("Expected a height per tile.");
+            Extent=extent;
+            trees=new TreeFuel?[extent.Count];
+            previous=new float[extent.Count];
+        }
+
+        public GroveFuel(ReadOnlySpan<byte> heights) : this(GroveExtent.Standard, heights) {}
+
+        public GroveFuel(GroveExtent extent, ReadOnlySpan<byte> heights)
+            : this(Validate(extent,heights.Length))
+        {
             elevations=heights.ToArray();
+        }
+
+        private static GroveExtent Validate(GroveExtent extent, int count)
+        {
+            if (extent==null) throw new ArgumentNullException(nameof(extent));
+            if (count!=extent.Count) throw new ArgumentException("Expected a height per tile.");
+            return extent;
         }
 
         public TreeFuel? this[int index] => trees[index];
@@ -38,9 +72,9 @@ namespace Wildfire.Core
 
         private void Add(int x, int z, TreeFuel tree)
         {
-            if (x < 1 || x >= Width-1 || z < 1 || z >= Depth-1)
+            if (x < 1 || x >= Extent.Columns-1 || z < 1 || z >= Extent.Rows-1)
                 throw new ArgumentOutOfRangeException(nameof(x), "Grove requires an empty border.");
-            int index = x + z * Width;
+            int index = x + z * Extent.Columns;
             if (trees[index] != null) throw new InvalidOperationException("Tile already occupied.");
             trees[index] = tree;
         }
@@ -56,20 +90,21 @@ namespace Wildfire.Core
 
         public void Step(ReadOnlySpan<double> water, ReadOnlySpan<float> absorbed, int ignition = -1)
         {
-            if (water.Length != Count || absorbed.Length != Count)
+            if (water.Length != trees.Length || absorbed.Length != trees.Length)
                 throw new ArgumentException("Expected one sample per tile.");
             started=true;
-            for (int i=0; i<Count; i++)
+            int stride=Extent.Columns;
+            for (int i=0; i<trees.Length; i++)
                 previous[i] = (float)(trees[i]?.Rate ?? 0);
 
             // Snapshot before updating so an ignition cannot travel several
             // tiles in one step depending on iteration order.
-            for (int i=0; i<Count; i++)
+            for (int i=0; i<trees.Length; i++)
             {
                 var tree = trees[i];
                 if (tree == null) continue;
-                float side = Facing(i,i-1)+Facing(i,i+1)+Facing(i,i-Width)+Facing(i,i+Width);
-                float diagonal = Facing(i,i-Width-1)+Facing(i,i-Width+1)+Facing(i,i+Width-1)+Facing(i,i+Width+1);
+                float side = Facing(i,i-1)+Facing(i,i+1)+Facing(i,i-stride)+Facing(i,i+stride);
+                float diagonal = Facing(i,i-stride-1)+Facing(i,i-stride+1)+Facing(i,i+stride-1)+Facing(i,i+stride+1);
                 double spark = i == ignition ? 1 : 0;
                 tree.Step(water[i], spark + absorbed[i] + CanopyHeat.Radiation(side, diagonal));
             }
