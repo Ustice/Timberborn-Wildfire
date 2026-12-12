@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One step up · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+select{font:inherit;border:0;background:#234554;color:#fff;border-radius:8px;padding:9px;min-width:0}
+figure select{width:100%}
+figcaption{font-size:14px;color:#cdeee8}
+.grid .high{background:#46655c}
+.grid .cut{background:#674b3f;color:#ffe3ba}
+.grid .start{outline:2px solid #fff;outline-offset:-2px}
+#setup{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+#setup label{flex:1}
+#setup select{flex:1}
+table{max-width:510px;margin:auto}
+th button:first-child{font-size:14px;color:#abe1ff;background:#1d3947;padding:7px}
+.current td,.current button:first-child{background:#ffd593;color:#13252e}
+@media(max-width:390px){#setup label{font-size:14px}#setup select{padding:8px 5px}}
+</style>
+<header><small>WILDFIRE / GROVE</small><a href="./">Status board</a></header>
+<h1>One step up</h1>
+<p>Two mature pines stood next to each other on opposite sides of a ledge. We started one fire above it and one below it. The same wind blew across both groves. After eight minutes, <strong>the upper fire had killed one pine and the lower fire had killed 36</strong>.</p>
+<video controls playsinline preload="metadata" poster="ridge.jpg" src="ridge.mp4"></video>
+<p>The footage covers 7.2 to 246 game seconds in two disposable copies of the same settlement. Both fires started six seconds in. <a href="ridge.mp4">Open the video →</a></p>
+<h2 id="study">Can a clearing stop the fire?</h2>
+<p>Try removing one mature pine before the lower spark. With the wind in the video, cutting its eastern neighbor kept the fire to one tree. Cutting its northern neighbor let 11 burn. Both cuts cost one tree. The living count subtracts that tree too.</p>
+<div id="setup"><label>Spark<select id="spark"><option value="22">Lower</option><option value="21">Upper</option></select></label><label>Wind start<select id="wind"></select></label></div>
+<label for="time">Time since start <output for="time"></output></label>
+<input type="range" id="time" min="0" max="500" value="500">
+<nav><button id="play">Play</button><button data-t="0">Start</button><button data-t="175">105 s</button><button data-t="500">End</button></nav>
+<main>
+<figure id="first"><select id="left" aria-label="First plan"></select><div class="grid"></div><figcaption></figcaption></figure>
+<figure id="second"><select id="right" aria-label="Second plan"></select><div class="grid"></div><figcaption></figcaption></figure>
+</main>
+<p>● Pine　▲ Burning　× Lost　– Cut<br>White marks the spark. Green tiles sit one level higher. Level ground moves all 66 pines to the same height. The corner plan cuts both neighbors. The line plan cuts the next two pines east.</p>
+<h2>Living pines at five minutes</h2>
+<p>Tap a time to load that wind. An asterisk means the fire was still burning. The 15 windows overlap within a single weather record.</p>
+<table><thead><tr><th>Start</th><th id="a"></th><th id="b"></th></tr></thead><tbody></tbody></table>
+<h2>When is it worth cutting?</h2>
+<p>The lower spark spread in six of the 15 windows. One cut to the east stopped all six. In the other nine windows the fire stayed at one pine anyway, so the same cut cost a living tree.</p>
+<p>Try the lower spark at 390 s. Compare the intact ridge with level ground. The fire reached 39 pines on the ridge and only one on the flat map.</p>
+<p>We used the game’s starting growth for each pine. The wind shifts between trials, but the trees always reset. The clearing experiments run in Unity. They assume the selected trees are already gone and leave logging jobs and travel time out.</p>
+<p><a href="terrain.html">See where the smoke settles →</a></p>
+<script src="ridge-data.js"></script>
+<script src="fire-clock.js"></script>
+<script src="ridge.js"></script>
+</html>
