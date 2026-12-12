@@ -41,6 +41,9 @@ td.full{background:#502f24;color:#ffd49b}
 </style>
 <header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#supply">Tank trial ↓</a><a href="#damage-save">Second fire ↓</a><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
+<div id="now">
+<p><strong>Dec 12 · In the lab</strong>　We’re testing all 59 ignition points against 15 wind windows. A second live run showed why we need recorded weather for fair comparisons. <a href="#repeat">See what changed ↓</a></p>
+</div>
 <div id="wind">
 <h2>Watch the wind reverse</h2>
 <p>At 7.5 seconds, the wind turns. New smoke bends left while the older plume is still moving right.</p>
@@ -66,6 +69,9 @@ td.full{background:#502f24;color:#ffd49b}
 <text x="14" y="188">0 s</text><text x="160" y="188">150 s</text><text x="301" y="188">300 s</text>
 </svg>
 <p>Five replays reached 44–46 pines. All five still had fires at the cutoff. The other ten stopped at one. We used a single weather record and an experimental conversion from game particle force to air speed.</p>
+<h3 id="repeat">Does the weather repeat after loading?</h3>
+<p>We loaded another copy of the original settlement and waited 300 game seconds. We kept the original fuel and started the air simulation from rest. None of the next 700 wind samples matched the earlier run at the same time. The spark exhausted one pine, the strip stayed dry and no water was requested. All 58 other pines were intact after 12 minutes of fire simulation.</p>
+<p>To isolate the outlet timing, the next trials feed a recorded wind to the fire. Timberborn still handles water flow, stock and tree deaths.</p>
 <details><summary>Why the earlier fixed wind gives different results</summary>
 <p>At the same rightward wind, the earlier solver reached 48 trees and the new one reached 19 in 300 game seconds. We tested eight combinations of air entering and leaving the volume and drag on sideways motion. Stronger sideways drag gave 19 ignitions in all four combinations. With weaker drag, 47–59 pines ignited.</p>
 <p>Wind direction and strength matter, and the spread still depends on how the solver treats air movement. These counts are experimental. <a href="wind.csv">Game trace</a>　<a href="windows.csv">Window results</a>　<a href="factors.csv">Solver checks</a></p>
