@@ -78,7 +78,7 @@ public sealed partial class GroveBreakControls : MonoBehaviour
             else
             {
                 alive++;
-                if (roots!=null && roots.Supply[i]) hydrated++;
+                if (roots!=null && roots.Supply[i].Fraction>0) hydrated++;
             }
             if (tree.Damage==PineDamage.Scorched) scorched++;
         }

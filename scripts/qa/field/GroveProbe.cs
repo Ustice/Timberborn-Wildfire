@@ -369,7 +369,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         }
         bool defer=trace?.Defer==true;
         var watch=Stopwatch.StartNew();
-        ReadOnlySpan<bool> rooted=trial.RootWater ? roots.Supply : default;
+        ReadOnlySpan<RootSupply> rooted=trial.RootWater ? roots.Supply : default;
         elapsed+=clock.TickIntervalInSeconds/trial.Pace;
         while (elapsed+1e-8>=TreeFuel.StepSeconds && grove.Tick<trial.FinalStep)
         {

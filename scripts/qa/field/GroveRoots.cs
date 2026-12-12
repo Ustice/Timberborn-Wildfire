@@ -17,15 +17,15 @@ internal sealed class GroveRoots : IDisposable
     private readonly ISoilMoistureService moisture;
     private readonly List<(int Tile, DryObject Dry, LivingNaturalResource Living, Vector3Int Base)> plants=new();
     private readonly byte[] previous;
-    private readonly bool[] supply;
-    internal ReadOnlySpan<bool> Supply => supply;
+    private readonly RootSupply[] supply;
+    internal ReadOnlySpan<RootSupply> Supply => supply;
     private readonly StreamWriter changes;
 
     internal GroveRoots(string path,EntityRegistry registry,ISoilMoistureService moisture,GroveSite site)
     {
         this.moisture=moisture;
         previous=new byte[site.Extent.Count];
-        supply=new bool[site.Extent.Count];
+        supply=new RootSupply[site.Extent.Count];
         for (int i=0;i<previous.Length;i++)
         {
             var id=site.Owners[i];
@@ -49,7 +49,7 @@ internal sealed class GroveRoots : IDisposable
             bool moist=standing && !dry.IsDry;
             bool soil=standing && moisture.SoilIsMoist(position);
             if (standing) alive++;
-            supply[tile]=moist;
+            supply[tile]=moist ? RootSupply.Full : default;
             if (moist) hydrated++;
             if (moist!=soil) mismatch++;
             byte state=(byte)(1+(standing ? 1 : 0)+(moist ? 2 : 0)+(soil ? 4 : 0));

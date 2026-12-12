@@ -207,21 +207,80 @@ namespace Wildfire.Playground
         {
             using var rows=Results(dir);
             using var trace=new Trace(Path.Combine(dir,"none"));
+            // The second half is also a reference for an independent cold restart.
+            if (File.Exists(Path.Combine(dir,"checkpoint")))
+            {
+                if (winds.Length!=1600) throw new InvalidDataException("Expected an extended dry run");
+                trace.OnFrame=(grove,_,__)=>
+                {
+                    if (grove.Tick==3200 || grove.Tick==6400)
+                        File.WriteAllBytes(Path.Combine(dir,$"fire-{grove.Tick}.bin"),grove.Capture());
+                };
+            }
             Trial(Scene.Full,"none",data,winds,rows,trace,rootFolder:dir);
         }
 
-        private static Queue<(int Step,int Tile,bool Moist)> RootChanges(string dir,int[] owners)
+        // Run in a new editor process. The dry tail has no more orders,
+        // no water and a constant wind. The full final state includes air,
+        // tagged fallout, exposure in transit and partially burned trees.
+        public static void ResumeDryPond()
         {
-            var changes=new Queue<(int Step,int Tile,bool Moist)>();
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var heights=ReadTiles(dir).Select(t=>t.Height).ToArray();
+            var wind=GroveReliefStudy.ReadWinds(dir).Last();
+            var cases=Directory.GetDirectories(dir).Where(path=>File.Exists(Path.Combine(path,"checkpoint"))).ToArray();
+            if (cases.Length==0) throw new InvalidDataException("Missing dry pond checkpoints");
+            foreach (string path in cases)
+            {
+                var saved=File.ReadAllBytes(Path.Combine(path,"fire-3200.bin"));
+                using var grove=GroveVolume.Resume(Load("Atmosphere"),Load("Grove"),saved,Load("GroveFallout"));
+                if (grove.Tick!=3200 || !grove.MatchesTerrain(heights,3) ||
+                    !grove.Capture().AsSpan().SequenceEqual(saved))
+                    throw new InvalidDataException("Pond restoration changed state");
+                var pines=Enumerable.Range(0,heights.Length).Where(i=>grove.Fuel[i]!=null).ToArray();
+                if (pines.Length!=140 || !pines.Any(i=>grove.Fuel[i].Rate>0))
+                    throw new InvalidDataException("Expected an active forest fire");
+                var water=new double[heights.Length];
+                string result=Path.Combine(path,"resumed");
+                if (Directory.Exists(result)) throw new InvalidDataException("Already resumed");
+                using var trace=new Trace(result);
+                while (grove.Tick<6400)
+                {
+                    for (int i=0;i<GroveVolume.Interval;i++) grove.Step(water,wind);
+                    trace.Write(grove,pines,heights,water);
+                }
+                var expected=File.ReadAllBytes(Path.Combine(path,"fire-6400.bin"));
+                if (!grove.Capture().AsSpan().SequenceEqual(expected))
+                    throw new InvalidDataException("Dry continuation diverged");
+                Debug.Log($"POND restored {Path.GetFileName(path)} {expected.Length} bytes matched");
+            }
+        }
+
+        private static Queue<(int Step,int Tile,RootSupply Supply)> RootChanges(string dir,int[] owners)
+        {
+            var changes=new Queue<(int Step,int Tile,RootSupply Supply)>();
             int previous=0;
-            foreach (var line in File.ReadLines(Path.Combine(dir,"roots.csv")).Skip(1))
+            using var input=File.OpenText(Path.Combine(dir,"roots.csv"));
+            bool scaled=input.ReadLine() switch
+            {
+                "step,tile,alive,moist,soil" => false,
+                "step,tile,alive,moist,soil,supply" => true,
+                _ => throw new InvalidDataException("Expected pine root observations")
+            };
+            while (input.ReadLine() is string line)
             {
                 var row=line.Split(',');
+                if (row.Length!=(scaled ? 6 : 5)) throw new InvalidDataException("Missing root observation");
                 int step=int.Parse(row[0]),tile=int.Parse(row[1]);
                 if (step<previous || step>=3200 || step%GroveVolume.Interval!=0 || !owners.Contains(tile))
                     throw new InvalidDataException("Invalid root history");
                 previous=step;
-                if (bool.Parse(row[2])) changes.Enqueue((step,tile,bool.Parse(row[3])));
+                if (!bool.Parse(row[2])) continue;
+                bool moist=bool.Parse(row[3]);
+                var supply=scaled ? new RootSupply(float.Parse(row[5],CultureInfo.InvariantCulture))
+                    : moist ? RootSupply.Full : default;
+                if (moist!=(supply.Fraction>0)) throw new InvalidDataException("Inconsistent root supply");
+                changes.Enqueue((step,tile,supply));
             }
             if (!changes.TakeWhile(c=>c.Step==0).Select(c=>c.Tile).SequenceEqual(owners))
                 throw new InvalidDataException("Missing initial root states");
@@ -333,18 +392,18 @@ namespace Wildfire.Playground
             sources[spark]=1;
             var ash=grove.TrackFallout(Load("GroveFallout"),sources);
             var water=new double[size.Count];
-            var roots=Array.Empty<bool>();
+            var roots=Array.Empty<RootSupply>();
             if (condition==Condition.Irrigated)
             {
-                roots=new bool[size.Count];
-                foreach (int i in pines) roots[i]=!At(X(i),Y(i)).Dead;
+                roots=new RootSupply[size.Count];
+                foreach (int i in pines) if (!At(X(i),Y(i)).Dead) roots[i]=RootSupply.Full;
             }
-            Queue<(int Step,int Tile,bool Moist)> changes=null;
+            Queue<(int Step,int Tile,RootSupply Supply)> changes=null;
             if (rootFolder!=null)
             {
-                roots=new bool[size.Count];
+                roots=new RootSupply[size.Count];
                 changes=RootChanges(rootFolder,pines.Where(i=>!At(X(i),Y(i)).Dead).ToArray());
-                if (winds.Length>800 && changes.GroupBy(c=>c.Tile).Any(group=>group.Last().Moist))
+                if (winds.Length>800 && changes.GroupBy(c=>c.Tile).Any(group=>group.Last().Supply.Fraction>0))
                     throw new InvalidDataException("Cannot extend a wet pond without further soil observations");
             }
             if (condition==Condition.DryingOnly)
@@ -367,7 +426,7 @@ namespace Wildfire.Playground
                 while (changes!=null && changes.Count>0 && changes.Peek().Step==grove.Tick)
                 {
                     var change=changes.Dequeue();
-                    roots[change.Tile]=change.Moist;
+                    roots[change.Tile]=change.Supply;
                 }
                 if (condition==Condition.AirOnly && grove.Tick==200)
                 {

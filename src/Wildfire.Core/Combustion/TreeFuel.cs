@@ -33,6 +33,21 @@ namespace Wildfire.Core
         }
     }
 
+    // Normalized supply to living roots, distinct from standing water.
+    // The adapter converts its own soil units. Zero is a dry or dead root.
+    public readonly struct RootSupply
+    {
+        public static readonly RootSupply Full = new RootSupply(1);
+        public float Fraction { get; }
+
+        public RootSupply(float fraction)
+        {
+            if (!(fraction >= 0 && fraction <= 1))
+                throw new ArgumentOutOfRangeException(nameof(fraction));
+            Fraction = fraction;
+        }
+    }
+
     // Experimental game units. One call advances 25 ms. Water depth is measured
     // at the fuel's base inside its own connected vertical interval.
     public sealed class TreeFuel
@@ -76,7 +91,7 @@ namespace Wildfire.Core
 
         public TreeFuelState Capture() => new TreeFuelState(Remaining, Heat, Moisture, Rate, Initial);
 
-        public void Step(double localDepth, double externalHeat = 0, bool moistRoots = false)
+        public void Step(double localDepth, double externalHeat = 0, RootSupply roots = default)
         {
             if (!double.IsFinite(localDepth) || !double.IsFinite(externalHeat) ||
                 localDepth < 0 || externalHeat < 0)
@@ -84,7 +99,7 @@ namespace Wildfire.Core
             double contact = Math.Min(1, localDepth);
             // The host supplies living roots only. Standing water can wet the
             // fuel faster. Only direct contact contributes to surface cooling.
-            double uptake = moistRoots && Remaining > 0 ? Math.Max(contact, RootUptake) : contact;
+            double uptake = Remaining > 0 ? Math.Max(contact, RootUptake * roots.Fraction) : contact;
             double drying = AirDrying + .12 * Heat;
             Moisture = Math.Clamp(Moisture + StepSeconds * (uptake * (1 - Moisture) - drying * Moisture), 0, 1);
             Heat += externalHeat;

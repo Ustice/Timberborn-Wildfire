@@ -99,7 +99,7 @@ namespace Wildfire.Core
         }
 
         public void Step(ReadOnlySpan<double> water, ReadOnlySpan<float> absorbed, int ignition = -1,
-                         ReadOnlySpan<bool> moistRoots = default)
+                         ReadOnlySpan<RootSupply> moistRoots = default)
         {
             if (water.Length != trees.Length || absorbed.Length != trees.Length ||
                 (!moistRoots.IsEmpty && moistRoots.Length != trees.Length))
@@ -119,7 +119,7 @@ namespace Wildfire.Core
                 float diagonal = Facing(i,i-stride-1)+Facing(i,i-stride+1)+Facing(i,i+stride-1)+Facing(i,i+stride+1);
                 double spark = i == ignition ? 1 : 0;
                 tree.Step(water[i], spark + absorbed[i] + CanopyHeat.Radiation(side, diagonal),
-                          !moistRoots.IsEmpty && moistRoots[i]);
+                          moistRoots.IsEmpty ? default : moistRoots[i]);
             }
         }
     }
