@@ -27,6 +27,17 @@ internal sealed class GroveIrrigation
         this.service=service;
         this.tank=tank;
         this.order=order;
+        if (order is { Direct:true })
+        {
+            // The open plot has no artificial banks. Keep the nozzle fixed
+            // even if the original pine burns through before the last pour.
+            outlet=site.Position(order.OutletTile);
+            if (fuel[order.OutletTile]==null || !water.TryGetColumnFloor(outlet,out int baseZ) ||
+                baseZ!=outlet.z || water.WaterDepth(outlet)!=0)
+                throw new InvalidDataException("Expected a dry tree at the spark");
+            cells.Add(outlet);
+            return;
+        }
         var walls=new List<Vector3Int>();
         for (int y=8;y<=11;y++)
         for (int x=10;x<=14;x++)

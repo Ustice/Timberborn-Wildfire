@@ -7,7 +7,7 @@ public sealed partial class GroveBreakControls
     private static readonly int[] Limits = { 0, 1, 2, 3, 5, 10, 30 };
     private static readonly string[] Outlets = { "Near left", "Near mid", "Near right", "Far left", "Far mid", "Far right" };
     private int outlet;
-    private bool relay;
+    private bool relay, direct;
     private int reserve = 120, delay, units = 2;
     internal PondOrder Order { get; private set; }
 
@@ -21,7 +21,7 @@ public sealed partial class GroveBreakControls
 
     private void Crew()
     {
-        GUI.Label(new Rect(16, 38, 300, 22), "Pond crew replay     /     3 workers, 23 tiles");
+        GUI.Label(new Rect(16, 38, 300, 22), "Water crew replay     /     3 workers, 23 tiles");
         GUI.Label(new Rect(16, 62, 300, 22), "Wind at spark      " + atSpark);
         GUI.Label(new Rect(16, 84, 300, 22), nextWind);
         GUI.BeginGroup(new Rect(0, 46, 328, 456));
@@ -35,17 +35,26 @@ public sealed partial class GroveBreakControls
             if (Option(16 + i * 43, 174, 38, Limits[i].ToString(), units == Limits[i])) units = Limits[i];
         if (Option(16, 218, 144, "Protect 120", reserve == 120)) reserve = 120;
         if (Option(168, 218, 144, "Protect 160", reserve == 160)) reserve = 160;
-        GUI.Label(new Rect(16, 260, 300, 22), "Outlet     /     near row faces the fire");
-        for (int i = 0; i < Outlets.Length; ++i)
-            if (Option(16 + i % 3 * 101, i < 3 ? 326 : 286, 94, Outlets[i], outlet == i)) outlet = i;
+        if (Option(16, 258, 144, "Pond outlet", !direct)) direct = false;
+        if (Option(168, 258, 144, "At the spark", direct)) direct = true;
+        if (direct)
+        {
+            GUI.Label(new Rect(16, 306, 300, 52), "Pour every bucket at the first tree.\nWater flows freely from there.");
+        }
+        else
+        {
+            for (int i = 0; i < Outlets.Length; ++i)
+                if (Option(16 + i % 3 * 101, i < 3 ? 336 : 298, 94, Outlets[i], outlet == i)) outlet = i;
+        }
         int possible = Mathf.Min(units, Mathf.Max(0, available - reserve));
-        GUI.Label(new Rect(16, 368, 300, 24), $"{available} free now     /     up to {possible} can go");
+        GUI.Label(new Rect(16, 372, 300, 24), $"{available} free now     /     up to {possible} can go");
         GUI.color = Mint;
         bool start = GUI.Button(new Rect(16, 400, 296, 40), "Start trial");
         GUI.EndGroup();
         if (!start) return;
-        Order = trial.Routes.Assign(relay, units, delay, outlet);
-        selection = $"crew route={(relay ? "pass" : "run")} units={units} delay={delay} floor={reserve} outlet={outlet}";
+        Order = direct ? trial.Routes.AtSpark(relay, units, delay) : trial.Routes.Assign(relay, units, delay, outlet);
+        string target = direct ? "spark" : outlet.ToString();
+        selection = $"crew route={(relay ? "pass" : "run")} units={units} delay={delay} floor={reserve} outlet={target}";
         Submitted = true;
     }
 

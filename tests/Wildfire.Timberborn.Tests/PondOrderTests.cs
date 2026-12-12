@@ -115,6 +115,29 @@ public sealed partial class GroveTrialTests
     }
 
     [Fact]
+    public void TheDirectNozzleTargetsTheOriginalPineForTheWholeOrder()
+    {
+        var routes = new PondRoutes(CrewData());
+        foreach (bool pass in new[] { false, true })
+        {
+            var pond = routes.Assign(pass, 30, 100);
+            var direct = routes.AtSpark(pass, 30, 100);
+            Assert.False(pond.Direct);
+            Assert.True(direct.Direct);
+            for (int t = 0; t < 800; t++)
+            {
+                Assert.Equal(pond.Next, direct.Next);
+                pond.Advance(t, t == 11, () => true);
+                direct.Advance(t, t == 11, () => {
+                    Assert.Equal(GroveTrial.ForestIndex(22), direct.OutletTile);
+                    return true;
+                });
+            }
+            Assert.Equal(30, direct.Delivered);
+        }
+    }
+
+    [Fact]
     public void EveryOutletMapsToTheMatchingNativePondCell()
     {
         var routes = new PondRoutes(CrewData());

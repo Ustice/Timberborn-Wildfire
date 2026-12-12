@@ -28,6 +28,9 @@ test("crew delivery accounts for independent tank traffic, reservation refusal a
 });
 
 test("every receipt targets the outlet selected at dispatch", () => {
+  const direct = sample().replace("outlet=0", "outlet=spark").replaceAll("tile=299", "tile=110");
+  expect(checkCrew(direct, routes, false).outlet).toBe("spark");
+  expect(() => checkCrew(direct.replace("tile=110", "tile=299"), routes, false)).toThrow();
   for (const [outlet, tile] of [299, 300, 301, 331, 332, 333].entries()) {
     const log = sample().replace("outlet=0", `outlet=${outlet}`).replaceAll("tile=299", `tile=${tile}`);
     expect(checkCrew(log, routes, false).outlet).toBe(outlet);

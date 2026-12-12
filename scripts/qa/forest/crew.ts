@@ -3,11 +3,11 @@
 export function checkCrew(log: string, routes: string, active: boolean) {
   const lines = log.split(/\r?\n/);
   const orders = lines.filter(line => line.startsWith("GROVE selected "));
-  const order = orders[0]?.match(/^GROVE selected crew route=(run|pass) units=(0|1|2|3|5|10|30) delay=(0|50|100) floor=(120|160) outlet=([0-5])$/);
+  const order = orders[0]?.match(/^GROVE selected crew route=(run|pass) units=(0|1|2|3|5|10|30) delay=(0|50|100) floor=(120|160) outlet=([0-5]|spark)$/);
   if (orders.length !== 1 || !order) throw new Error("Missing or ambiguous crew order");
   const [, method, limitText, delayText, floorText, outletText] = order;
-  const outlet = Number(outletText);
-  const tile = [299, 300, 301, 331, 332, 333][outlet];
+  const outlet = outletText === "spark" ? "spark" : Number(outletText);
+  const tile = outlet === "spark" ? 110 : [299, 300, 301, 331, 332, 333][outlet];
   const ticks = routes.trim().split(/\r?\n/)[method === "pass" ? 1 : 0]?.split(",").slice(2).map(Number);
   if (ticks?.length !== 30 || ticks.some((t, i) => !Number.isInteger(t) || t <= (ticks[i - 1] ?? 0) || t > 688))
     throw new Error("Invalid recorded route");

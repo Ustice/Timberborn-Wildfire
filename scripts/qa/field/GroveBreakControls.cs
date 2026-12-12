@@ -104,6 +104,7 @@ public sealed partial class GroveBreakControls : MonoBehaviour
         Marker(Spark,scale,"!",Amber);
         if (trial.PlanPond)
         {
+            if (direct) return;
             int tile=trial.Routes==null ? 12+9*site.Extent.Columns : PondOrder.Tile(outlet);
             Marker(tile,scale,"P",Mint);
             return;

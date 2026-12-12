@@ -34,6 +34,9 @@ internal sealed class PondRoutes
 
     internal PondOrder Assign(bool pass, int units, int delayTicks, int outlet = 0) =>
         new(pass ? relay : runners, units, delayTicks, outlet);
+
+    internal PondOrder AtSpark(bool pass, int units, int delayTicks) =>
+        new(pass ? relay : runners, units, delayTicks, null);
 }
 
 internal sealed class PondOrder
@@ -42,7 +45,9 @@ internal sealed class PondOrder
     private readonly int delay;
     private int previous = -1;
     private int dispatch = -1;
+    internal const int Spark = 110;
     internal int OutletTile { get; }
+    internal bool Direct => OutletTile == Spark;
     internal int Limit { get; }
     internal int Delivered { get; private set; }
     internal bool Denied { get; private set; }
@@ -57,9 +62,9 @@ internal sealed class PondOrder
         return 11 + outlet % 3 + 32 * (9 + outlet / 3);
     }
 
-    internal PondOrder(int[] arrivals, int units, int delayTicks, int outlet)
+    internal PondOrder(int[] arrivals, int units, int delayTicks, int? outlet)
     {
-        OutletTile = Tile(outlet);
+        OutletTile = outlet.HasValue ? Tile(outlet.Value) : Spark;
         if (units < 0 || units > arrivals.Length) throw new ArgumentOutOfRangeException(nameof(units));
         if (delayTicks is not (0 or 50 or 100)) throw new ArgumentOutOfRangeException(nameof(delayTicks));
         this.arrivals = arrivals;
