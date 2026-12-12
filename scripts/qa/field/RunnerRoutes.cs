@@ -103,33 +103,26 @@ internal sealed class RunnerRoutes(GroveSite site, GroveFuel fuel, DistrictBuild
         return distance + Vector3.Distance(start, end);
     }
 
-    // Keep native movement. Try a single bend only if flames cut the
-    // direct route. Recheck the second leg from the actual arrival point.
+    private RunnerDetour pending;
+    internal bool Searching => pending != null;
+
+    // Keep native movement. Revalidate both legs before releasing the
+    // stopped walker, then check again from the actual waypoint arrival.
     internal Vector3? ReturnPoint(INavigationService nav, Vector3 start, Vector3 end, int step)
     {
-        if (Distance(nav, start, end, out int blocked).HasValue) return end;
-        if (blocked < 0) return null;
-        var timer = System.Diagnostics.Stopwatch.StartNew();
-        float best = float.PositiveInfinity;
-        int via = -1, paths = 0;
-        Vector3? result = null;
-        foreach (int tile in GroveDetour.Candidates(site.Extent, blocked))
+        if (pending != null && !pending.Matches(start, end)) pending = null;
+        if (pending == null)
         {
-            if (!site.GroundAt(tile) || StillBurning(tile)) continue;
-            var cell = site.Position(tile);
-            var point = new Vector3(cell.x + .5f, cell.z, cell.y + .5f);
-            if (!nav.IsOnNavMesh(point) || nav.InStoppingProximity(start, point)) continue;
-            paths++;
-            if (Distance(nav, start, point) is not float first || first >= best) continue;
-            paths++;
-            if (Distance(nav, point, end) is not float second || first + second >= best) continue;
-            best = first + second;
-            via = tile;
-            result = point;
+            if (Distance(nav, start, end, out int blocked).HasValue) return end;
+            if (blocked < 0) return null;
+            pending = new RunnerDetour(this, site, nav, start, end, blocked);
         }
-        timer.Stop();
-        Debug.Log(FormattableString.Invariant($"ROUTE detour {step} blocked={blocked} via={via} paths={paths} ms={timer.Elapsed.TotalMilliseconds:F3}"));
-        return result;
+        if (!pending.Advance(step)) return null;
+        var point = pending.Waypoint;
+        pending = null;
+        if (point is not Vector3 via || !Distance(nav, start, via).HasValue ||
+            !Distance(nav, via, end).HasValue) return null;
+        return via;
     }
 
     internal RunnerPlan Choose(INavigationService nav, Vector3 start, Vector3 home, int target)

@@ -162,9 +162,9 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
             var next=point!=end ? Leg.Waypoint : order.Loaded ? Leg.Refill : Leg.Return;
             if (Launch(next,point) && PathClear())
             {
-                movement.ReleasePause();
                 if (next==Leg.Waypoint) order.Activity="Going around the fire";
-                else if (leg==Leg.Refill) order.Activity="Taking unused water back";
+                else if (next==Leg.Refill) order.Activity="Taking unused water back";
+                else order.Activity="Returning to the flag";
                 return ExecutorStatus.Running;
             }
         }
@@ -174,11 +174,12 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
         if (leg!=Leg.Holding)
         {
             movement.Stop();
+            movement.ReleasePause();
             leg=Leg.Holding;
-            order.Activity="Waiting for a clear path";
+            order.Activity=order.Routes.Searching ? "Looking for a way around" : "Waiting for a clear path";
             Debug.Log($"RUNNER hold {order.Step}");
         }
-        retry=order.Step+20;
+        retry=order.Step+(order.Routes.Searching ? 4 : 20);
         return ExecutorStatus.Running;
     }
 

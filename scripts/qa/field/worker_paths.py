@@ -90,20 +90,34 @@ def check_front(directory, log, path, pickup, turn, home):
 
 
 def check_detour(directory, log, path, turn, unload):
-    choices = re.findall(r'^ROUTE detour (\d+) blocked=(\d+) via=(-?\d+) paths=(\d+) ms=\S+$', log, re.M)
+    choices = re.findall(r'^ROUTE detour (\d+) blocked=(\d+) via=(-?\d+) paths=(\d+)(?: ms=\S+)?$', log, re.M)
     require(len(choices) == 1, 'Expected a single change of route')
     step, blocked, via, queries = map(int, choices[0])
-    require(step == turn + 4 == 632 and blocked == 262, 'Wrong time or obstruction')
+    start = turn + 4
+    require(start == 632 and blocked == 262, 'Wrong time or obstruction')
+    batches = re.findall(r'^ROUTE batch (\d+) blocked=(\d+) paths=(\d+) ms=\S+$', log, re.M)
+    if batches:
+        readings = [tuple(map(int, row)) for row in batches]
+        require([t for t, _, _ in readings] == list(range(start, start+16, 4)) and step == start+12,
+                'Expected four consecutive detour batches')
+        require(all(tile == blocked and 0 <= n <= 12 for _, tile, n in readings)
+                and sum(n for _, _, n in readings) == queries, 'Invalid path query budget')
+        require(re.findall(r'^RUNNER hold (\d+)$', log, re.M) == [str(start)], 'Wrong pause time')
+        stopped = [(x,y,n) for t,x,y,n in path if start <= t <= step]
+        require(len(stopped) == 4 and len(set(stopped)) == 1 and stopped[0][2] == 1,
+                'Worker moved or dropped water during search')
+    else:
+        require(step == start and 'RUNNER hold ' not in log, 'Missing detour search receipts')
     require(0 <= via < 512 and via != blocked and 2 <= queries <= 48, 'Invalid detour candidate')
     require(f'RUNNER walk {step} Waypoint Running' in log, 'No replacement path installed')
     with (directory / 'trees.csv').open() as f:
         fire = {int(r['step']) for r in csv.DictReader(f) if int(r['tile']) == blocked and float(r['rate']) > 0}
-    require(fire and min(fire) == step and unload in fire, 'Return corridor did not catch fire as expected')
+    require(fire and min(fire) == start and unload in fire, 'Return corridor did not catch fire as expected')
     point = (via % 32 + .5, via // 32 + .5)
     reached = [t for t, x, y, n in path if step < t < unload and n == 1 and dist((x,y), point) < .25]
     require(reached, 'Worker never took the selected detour with water')
     require(f'RUNNER walk {reached[0]} Refill ' in log, 'Worker did not continue to the tank from the waypoint')
-    return dict(blocked=blocked, via=via, reroute=step, reached=reached[0])
+    return dict(blocked=blocked, via=via, reroute=start, departed=step, reached=reached[0])
 
 
 def runner(directory, expect_return=True, challenge=None, require_plan=False):
