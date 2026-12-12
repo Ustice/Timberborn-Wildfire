@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A full bucket after reload · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:740px}
+img{display:block;width:100%;height:auto;border-radius:11px;margin-top:18px}
+figure{margin:16px 0}
+figcaption{font-weight:650}
+canvas{width:100%;display:block;border-radius:7px;background:#0b181e;margin:10px 0}
+nav button{flex:auto;padding:8px}
+#note{font-size:15px;min-height:3em}
+td{font-size:15px;text-align:center}
+th{font-weight:550}
+table{font-size:15px;text-align:center}
+@media(max-width:400px){table,td{font-size:14px}td{padding:6px}}
+</style>
+<header><small>FOREST WATCH　/　FIELD NOTES</small><a href="./">Status board</a></header>
+<h1>Save during a fire. Keep the bucket.</h1>
+<p>The worker had already left the tank. We saved the settlement with the pine still burning, finished the trial, then opened the save twice in fresh game sessions.</p>
+<a href="loaded.jpg"><img src="loaded.jpg" alt="Paused Timberborn save with a water marker over the worker, a burning tree and the Continue trip button" width="1920" height="1080"></a>
+<p>Tap the screenshot for the full view. The green Water marker follows the lumberjack. The tank already supplied one unit, so continuing the trip costs no extra water.</p>
+<h2>Same result in all three runs</h2>
+<p>We let the first reload run automatically. On the second, we used Continue trip in Forest Watch. Times below are game seconds since the trial’s fire clock began. We paused to save at 33.0 seconds.</p>
+<table>
+<thead><tr><th>Event</th><th>Original</th><th>Reload</th><th>Panel</th></tr></thead>
+<tbody>
+<tr><th>Water poured</th><td>42.0</td><td>42.0</td><td>42.0</td></tr>
+<tr><th>Back at flag</th><td>49.2</td><td>49.2</td><td>49.2</td></tr>
+<tr><th>Two logs in</th><td>111.6</td><td>111.6</td><td>111.6</td></tr>
+<tr><th>Pines lost</th><td>1</td><td>1</td><td>1</td></tr>
+</tbody></table>
+<p>In each reload, all 104,300 remaining tree readings and 7,680 ash readings matched the uninterrupted run. The game restored the worker, the water in their hands and the space reserved at the tank in case they had to turn back.</p>
+<h2>One thing changed on reload</h2>
+<p>The worker’s position briefly differed by just over half a tile. Drag the slider to compare each recorded position with the uninterrupted walk. Both reloads produced the same trace.</p>
+<figure>
+<figcaption><span id="when"></span><output id="gap" for="time"></output></figcaption>
+<canvas width="1000" height="396" role="img" aria-label="Position difference in tiles. It peaks near 0.55 before the pour and returns to zero at the flag."></canvas>
+<input id="time" type="range" min="0" value="0" aria-label="Recorded tick">
+<nav><button id="peak">Peak gap</button><button id="pour">Pour</button><button id="home">Flag</button></nav>
+<p id="note"></p>
+</figure>
+<p>Our strict movement check failed. It requires a gap below 0.01 tiles at every reading. The job timing, inventory and forest checks passed. The cause of the brief gap is still open.</p>
+<p>This is one loaded outward trip in a copied Folktails settlement. A save during retreat, losing the tank or changing jobs mid-trip still needs testing.</p>
+<footer><a href="detour.html?study=76">See the return path catch fire →</a></footer>
+<script src="loaded-data.js"></script>
+<script src="loaded.js"></script>
+</html>
