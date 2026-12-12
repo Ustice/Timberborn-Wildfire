@@ -1,0 +1,33 @@
+import { expect, test } from "bun:test";
+import { dispatched, freshStart, markers } from "../scripts/qa/forest/drill";
+
+test("the same weather and forest are used for both worker variants", () => {
+  for (const watch of [true, false]) {
+    const trial = { mode: "runner", watch, film: false } as const;
+    expect(freshStart(trial)).toBe(240);
+    const files = markers(trial, false);
+    expect(files.includes("watch")).toBe(watch);
+    expect(files.filter(f => f !== "watch")).toEqual(["runner", "root-water", "trace-traffic"]);
+  }
+  expect(markers({ mode: "runner", watch: true, film: true }, false)).toContain("watch-film");
+  expect(() => markers({ mode: "runner", watch: false, film: true }, false)).toThrow();
+  expect(freshStart({ mode: "salvage" })).toBe(240);
+  expect(freshStart({ mode: "burn" })).toBe(210);
+  expect(freshStart({ mode: "pond", water: "isolated", film: false, crew: { start: 0 } })).toBe(0);
+  expect(markers({ mode: "recover", source: "private" }, false)).toEqual(["verify-scars", "recover-log"]);
+});
+
+test("a protected tank has a single unambiguous refusal and no work", () => {
+  const hold = "WATCH selected allow=False\r\nRUNNER held 44";
+  const order = "WATCH selected allow=True\nRUNNER alarm 44";
+  expect(dispatched(hold, true)).toBe(false);
+  expect(dispatched(order, true)).toBe(true);
+  expect(dispatched("RUNNER alarm 44", false)).toBe(true);
+  for (const invalid of [hold.replace("44", "40"), hold + "\nRUNNER pickup 180",
+    hold + "\nRUNNER alarm 44", hold + "\n" + hold, order + "\n" + hold,
+    order.replace("True", "false"), "RUNNER alarm 44", "WATCH selected allow=True", ""]) {
+    expect(() => dispatched(invalid, true)).toThrow();
+  }
+  expect(() => dispatched(hold, false)).toThrow();
+  expect(() => dispatched(order, false)).toThrow();
+});

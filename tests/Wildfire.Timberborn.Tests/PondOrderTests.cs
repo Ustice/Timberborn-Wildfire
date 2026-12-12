@@ -37,6 +37,27 @@ public sealed partial class GroveTrialTests
     }
 
     [Fact]
+    public void ForestWatchRecordsOnlyTheTwoMinuteResponseInAnIsolatedDrill()
+    {
+        Mark("living-patch", "apply-mortality", "paced", "native-wind", "trace-pines", "forest",
+            "export-aftermath", "export-scars", "wind.csv", "terrain", "ridge-pines", "root-water",
+            "trace-traffic", "watch-film");
+        Set("spark-tile", "22");
+        Set("ash-source", "spark");
+        Set("weather-start", "240");
+        Assert.Throws<InvalidDataException>(() => Read());
+        Mark("runner");
+        Assert.Throws<InvalidDataException>(() => Read());
+        Mark("watch");
+        var trial = Read();
+        Assert.True(trial.Watch && trial.Runner);
+        Assert.Equal(Enumerable.Range(1, 200).Select(t => t * 4),
+            Enumerable.Range(0, 3201).Where(trial.CaptureFrame));
+        Mark("plan-pond");
+        Assert.Throws<InvalidDataException>(() => Read());
+    }
+
+    [Fact]
     public void LauncherRequiresExactlyOneOrderOrContinuation()
     {
         string[] modes = ["plan-break", "plan-pond", "follow-burn", "follow-crew", "irrigation", "recover-log", "runner"];

@@ -144,7 +144,9 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                 var center=site.Center;
                 var focus=trial.RidgeFilm || trial.Planning ? new Vector3(-1,-1,-2.25f) : new Vector3(0,-1,-1);
                 if (trial.Forest && trial.PlanBreak) focus.z-=2;
-                camera.RestoreState(new CameraState(center+focus,trial.Forest && !trial.Planning ? -.85f : -1.75f,0,58));
+                camera.RestoreState(trial.Watch
+                    ? new CameraState(center+new Vector3(-7,-1,2),.15f,0,58)
+                    : new CameraState(center+focus,trial.Forest && !trial.Planning ? -.85f : -1.75f,0,58));
                 if (trial.Planning)
                 {
                     planner=new GameObject("Wildfire forest plan").AddComponent<GroveBreakControls>();
@@ -157,6 +159,9 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                 }
                 else Start();
             }
+#if RUNNER_DRILL
+            if (ChooseWatch()) return;
+#endif
             if (planner && grove==null)
             {
                 if (!planner.Submitted)
@@ -227,12 +232,15 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             if (site.LivingPatch && cooldown==6 && !trial.Record)
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"aftermath.png"));
             if (++cooldown<12 || (planner && !planner.Reviewed)) return;
+#if RUNNER_DRILL
+            if (panel && !panel.Reviewed) return;
+#endif
             if (site.LivingPatch && trial.ExportAftermath)
             {
                 if (speed.CurrentSpeed!=0) return;
                 active=false;
                 ticker.FinishFullTick();
-                if (trial.PlanIgnition || trial.Continuing || trial.Routes!=null) ExportForestResult();
+                if (trial.PlanIgnition || trial.Continuing || trial.Routes!=null || trial.Runner) ExportForestResult();
                 else ExportDamage();
             }
             if (site.LivingPatch || wet || trial.Pace!=1) { Finish(); return; }
@@ -310,8 +318,8 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         view=new GroveView(bundle,grove,site);
         elapsed=0;
         cooldown=0;
-        active=true;
-        speed.ChangeSpeed(3);
+        active=!trial.Watch;
+        speed.ChangeSpeed(active ? 3 : 0);
         Debug.Log($"STAND start wet={wet} pines={count}");
         Debug.Log($"GROVE pace {trial.Pace}");
     }
@@ -333,20 +341,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
     {
         if (!phase.ParalleTicklIsFinished || phase.IsStartingParallelTick)
             throw new InvalidOperationException("Water map in use");
-        // Keep the original cohort and fuel fixed while the host advances to
-        // the desired weather window. No solver or water edits during the wait.
-        if (waiting>0)
-        {
-            if (--waiting==0)
-            {
-#if RUNNER_DRILL
-                Debug.Log($"RUNNER prepared {RunnerOffer.Preparation}");
-#else
-                Debug.Log($"GROVE waited {trial.OffsetTicks}");
-#endif
-            }
-            return;
-        }
+        if (WaitingForStart()) return;
         trace?.Collect();
         bool sampled=clearing!=null;
         if (sampled)
@@ -447,6 +442,9 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             if(i%site.Extent.Columns>=site.Extent.Columns/2) far+=tree.Spent;
         }
         Debug.Log(FormattableString.Invariant($"STAND data {wet} {grove.Tick} {contact:F6} {burning} {spent:F6} {far:F6} {watch.Elapsed.TotalMilliseconds:F3}"));
+#if RUNNER_DRILL
+        if (panel) panel.Observe(site,grove.Fuel,0,burning,traffic.AtFlag,grove.Tick==trial.FinalStep);
+#endif
         irrigation?.ReportFire(burning);
         planner?.Observe(grove,burning,traffic?.AtFlag ?? 0,roots);
         if (grove.Tick==2000 && trial.NativeWind) site.ReportCutoff(grove.Fuel);
@@ -576,6 +574,9 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
     public void Dispose()
     {
         finished=true;
+#if RUNNER_DRILL
+        if (panel) UnityEngine.Object.Destroy(panel.gameObject);
+#endif
         if (planner) UnityEngine.Object.Destroy(planner.gameObject);
         if (controls) UnityEngine.Object.Destroy(controls.gameObject);
         ResetTrial();

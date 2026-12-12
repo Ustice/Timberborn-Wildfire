@@ -1,5 +1,20 @@
 # Forest drill
 
+## Play Forest Watch
+
+On the development Mac, leave Steam running, quit Timberborn and the Unity editor, then open [Play Forest Watch.command](Play%20Forest%20Watch.command) in Finder. The equivalent terminal command is `bun scripts/qa/forest/play.ts watch`. Keep the terminal open and accept the usual mod prompt. The launcher selects a disposable copy automatically. Use only that trial. Do not manually save or load a settlement during the drill.
+
+* **Allow one bucket** gives a staffed lumberjack flag one chance to help. At the tank, one unit may leave only if at least 120 unreserved water will remain.
+* **Keep all water** disables the emergency job. Workers can still use the tank for ordinary tasks. The panel reports available inventory separately from firefighting spending.
+
+Choose **Start trial**. Preparation lasts 192 game seconds (about a minute at 3×). The spark comes six game seconds into the next eight minutes. The worker moves under native control, with a marker over their head while on duty. The normal speed controls work. The review pauses at the end. **Finish review** exits the game, restores the original mod and checks the results. Relaunch to try the other policy.
+
+The launcher uses local inputs outside Git. This is one scene with a fixed water source, an adjacent pouring position and a recorded wind sequence. Work accepted before the alarm, shift changes and the worker’s other needs can affect response time. The worker path is chosen by Timberborn and has no added fire avoidance. The trial cannot restore a trip in progress.
+
+For a film, use `bun scripts/qa/forest/play.ts watch film` and allow the bucket. Keep the camera still at 3×. This records 200 frames (roughly 700 MB at 1080p) during the first two fire minutes. After the review, run `bun scripts/qa/forest/watch-film.ts TRIAL_FOLDER NEW_OUTPUT_FOLDER` with FFmpeg installed. The encoder checks the job and requires all frames.
+
+## Pre-fire logging
+
 This local Mac playtest runs in Timberborn with a disposable Folktails settlement. From the wildfire-next checkout, with Steam running and Timberborn and the Unity editor closed, run
 
 ```sh

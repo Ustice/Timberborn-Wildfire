@@ -23,6 +23,7 @@ using Timberborn.WaterSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireBell;
+using Wildfire.Core;
 
 namespace Wildfire.Research;
 
@@ -62,6 +63,13 @@ public sealed class RunnerOffer : WorkplaceBehavior
     internal Vector3Int Tree;
     internal IWaterService Water;
     internal bool Complete;
+    internal bool Allow=true;
+    internal static readonly WaterReserve Reserve=new(120);
+    internal string Activity="Watching the grove";
+    internal string Receipt="No water used";
+    internal int Paid;
+    internal bool Loaded;
+    internal Vector3? Position => worker && !Complete ? worker.Transform.position : null;
     private TreeCuttingArea cutting;
     private static readonly Vector3Int[] Timber={new(23,11,4)};
     private Cuttable target;
@@ -109,6 +117,7 @@ public sealed class RunnerOffer : WorkplaceBehavior
         if (cuts!=1 || hands.CarriedGood.GoodAmount.Amount!=2)
             throw new InvalidDataException("Unmatched lumberjack pickup");
         carried=true;
+        Activity="Back to logging";
         Debug.Log($"RUNNER resumed {Step} logs=2");
         cutting.RemoveCoordinates(Timber);
         target.WasCut-=OnCut;
@@ -136,9 +145,16 @@ public sealed class RunnerOffer : WorkplaceBehavior
         }
         if (Complete) AfterReturn();
         if (step>44 && !open) priority.Update(GetComponent<Workplace>(),this,false);
-        if (step==800 && !Complete) throw new InvalidDataException("No completed runner trip within two minutes");
+        if (step==800 && Allow && !Complete) throw new InvalidDataException("No completed runner trip within two minutes");
         if (step!=44) return;
         if (!burning) throw new InvalidDataException("Expected flame on the first pine");
+        if (!Allow)
+        {
+            Activity="Dispatch disabled";
+            Debug.Log($"RUNNER held {step}");
+            return;
+        }
+        Activity="Waiting for a free worker";
         var workplace=GetComponent<Workplace>();
         Debug.Log("RUNNER offers "+string.Join(",",workplace.WorkplaceBehaviors.Select(b=>b.GetType().Name)));
         open=true;
@@ -153,6 +169,7 @@ public sealed class RunnerOffer : WorkplaceBehavior
         if (!trip || !trip.Free) return Decision.ReleaseNow();
         open=false;
         worker=trip;
+        Activity="Heading to the tank";
         Debug.Log($"RUNNER accepted {Step}");
         return trip.Start(this) ? Decision.ReleaseWhenFinished(trip) : Decision.ReleaseNow();
     }
@@ -200,10 +217,20 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
         {
             var tank=order.Source;
             var free=tank.UnreservedAmountInStock("Water");
-            if (!tank.Enabled || free<=120 || !Free) return ExecutorStatus.Failure;
+            if (!tank.Enabled || !Free || !RunnerOffer.Reserve.CanRelease(free,1))
+            {
+                order.Activity="No water taken";
+                order.Allow=false;
+                Debug.Log($"RUNNER refused {order.Step} free={free}");
+                return ExecutorStatus.Failure;
+            }
             int before=tank.AmountInStock("Water");
             tank.TakeExisting(Unit);
             hands.PutGoodsInHands(new CarriedGood(Unit,CarriedGoodType.Available));
+            order.Paid=1;
+            order.Loaded=true;
+            order.Activity="Carrying water to the fire";
+            order.Receipt=$"Pickup   {before} to {before-1}     /     reserve 120";
             Debug.Log($"RUNNER pickup {order.Step} stock={before} free={free} after={tank.AmountInStock("Water")} slow={hands.IsMovementSlowed}");
             return Launch(Leg.Deliver,order.Stand) ? ExecutorStatus.Running : ExecutorStatus.Failure;
         }
@@ -213,12 +240,15 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
                 throw new InvalidDataException("Runner lost the bucket");
             hands.EmptyHands();
             order.Water.AddCleanWater(order.Tree,.2f);
+            order.Loaded=false;
+            order.Activity="Poured one bucket   /   returning";
             Debug.Log($"RUNNER poured {order.Step} at={current} tile=110 volume=0.2");
             return Launch(Leg.Return,order.Home) ? ExecutorStatus.Running : ExecutorStatus.Failure;
         }
         if (hands.IsCarrying || GetComponent<Worker>().Workplace!=order.GetComponent<Workplace>())
             throw new InvalidDataException("Wrong donor or cargo after trip");
         order.Complete=true;
+        order.Activity="Worker back at the flag";
         Debug.Log($"RUNNER home {order.Step}");
         return ExecutorStatus.Success;
     }

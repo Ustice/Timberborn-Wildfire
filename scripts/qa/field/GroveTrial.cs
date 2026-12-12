@@ -27,6 +27,9 @@ internal sealed class GroveTrial
     internal bool TraceRoots { get; }
     internal bool RootWater { get; }
     internal bool Irrigation { get; }
+    internal bool Runner { get; }
+    internal bool Watch { get; }
+    internal bool WatchFilm { get; }
     internal bool PlanPond { get; }
     internal bool Planning => PlanBreak || PlanPond;
     internal bool ProfileExchange { get; }
@@ -102,6 +105,7 @@ internal sealed class GroveTrial
     internal PondRoutes? Routes { get; }
     internal bool PondFilm { get; }
     internal bool CaptureFrame(int step) =>
+        WatchFilm ? step>=4 && step<=800 && step%4==0 :
         PondFilm ? step>=4 && step<=3200 && (step<=400 ? step%4==0 : step%16==0) :
         ForestFilm ? step>=16 && step<=3200 && step%16==0 :
         RidgeFilm ? step>=48 && step<=1640 && step%8==0 : Film && FilmStep(step);
@@ -328,6 +332,14 @@ internal sealed class GroveTrial
             if (!channel) throw new InvalidDataException("Gate replay needs patch-channel");
             (Release,DrainDelay)=Gate(File.ReadAllText(Path.Combine(path,"gate.csv")));
         }
+        Runner=Has("runner");
+        Watch=Has("watch");
+        WatchFilm=Has("watch-film");
+        if ((WatchFilm && !Watch) || (Watch && !Runner))
+            throw new InvalidDataException("Watch needs a runner trial");
+        if (Runner && (!Forest || !Traffic || !RootWater || OffsetTicks!=400 || Ignition!=110 ||
+            SaveIncident || Continuing || ClearTiles!=null || ProfileExchange || Film || !HasOneDrillMode(path)))
+            throw new InvalidDataException("Expected one fresh dry runner fixture");
         PlanPond=Has("plan-pond");
         Irrigation=Has("irrigation") || PlanPond;
 #if STANDING_SALVAGE

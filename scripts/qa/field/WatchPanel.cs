@@ -1,0 +1,108 @@
+#if RUNNER_DRILL
+using UnityEngine;
+using Wildfire.Core;
+
+namespace Wildfire.Research;
+
+// One settlement decision. The runner is chosen by the native workplace.
+public sealed class WatchPanel : MonoBehaviour
+{
+    private RunnerOffer duty;
+    private int remaining,burning,lost,flag;
+    internal bool Started { get; private set; }
+    internal bool Reviewed { get; private set; }
+    internal bool Complete { get; private set; }
+    private static readonly Color Amber=new(1,.78f,.46f);
+    private static readonly Color Mint=new(.52f,.94f,.82f);
+    private static readonly Color Ink=new(.045f,.10f,.14f,.97f);
+
+    internal void Configure(RunnerOffer offer,int ticks)
+    {
+        duty=offer;
+        remaining=ticks;
+    }
+
+    internal void Observe(GroveSite site,GroveFuel fuel,int ticks,int fires,int logs,bool done)
+    {
+        remaining=ticks;
+        burning=fires;
+        flag=logs;
+        Complete=done;
+        lost=0;
+        for (int i=0;i<site.Extent.Count;i++)
+            if (!site.PriorDead[i] && fuel[i]?.Damage==PineDamage.Exhausted) lost++;
+    }
+
+    private static void Line(int y,string text,Color color)
+    {
+        GUI.color=color;
+        GUI.Label(new Rect(15,y,308,26),text);
+    }
+
+    private void Plan()
+    {
+        Line(41,"A pine will ignite after the next shift starts.",Color.white);
+        Line(66,"May the flag lend a worker to carry water?",Amber);
+        GUI.color=duty.Allow ? Mint : Color.white;
+        if (GUI.Button(new Rect(14,100,148,40),"Allow one bucket")) duty.Allow=true;
+        GUI.color=duty.Allow ? Color.white : Mint;
+        if (GUI.Button(new Rect(170,100,148,40),"Keep all water")) duty.Allow=false;
+        Line(150,duty.Allow ? "Leave at least 120 free at pickup." : "No dispatch. The flag keeps its worker.",Mint);
+        Line(174,"Other workers can still use the tank.",Color.white);
+        Line(201,"One dry valley   /   120 living pines",Color.white);
+        GUI.color=Mint;
+        if (!GUI.Button(new Rect(14,233,304,40),"Start trial")) return;
+        Started=true;
+        Debug.Log($"WATCH selected allow={duty.Allow}");
+    }
+
+    private void Live()
+    {
+        string timing=remaining>0 ? $"Next shift in {remaining*.6f:0} game seconds" :
+            $"Fire clock   {duty.Step*.15f:0.0} s      /      {burning} burning";
+        Line(42,timing,Color.white);
+        Line(70,remaining>0 ? "Waiting for morning" : duty.Activity,Mint);
+        Line(99,$"Tank   {duty.Source.UnreservedAmountInStock("Water")} free now     /     {duty.Paid} spent on fire",Color.white);
+        Line(126,$"Pines   {120-lost} alive     /     {lost} lost",Amber);
+        Line(153,flag==2 ? "Back to logging   /   2 logs at flag" : duty.Receipt,Color.white);
+        if (!Complete) return;
+        Line(191,burning==0 ? "Fire out    /    trial paused" : "Time limit    /    fire still active",Mint);
+        GUI.color=Mint;
+        if (GUI.Button(new Rect(14,232,304,40),"Finish review")) Reviewed=true;
+    }
+
+    private static void Marker(Vector3 target,float scale,string label,Color color)
+    {
+        var camera=Camera.main;
+        if (!camera) return;
+        var p=camera.WorldToScreenPoint(target);
+        if (p.z<=0) return;
+        var box=new Rect(p.x/scale-35,(Screen.height-p.y)/scale-13,70,24);
+        GUI.color=Ink;
+        GUI.DrawTexture(box,Texture2D.whiteTexture);
+        GUI.color=color;
+        GUI.Label(box,label,new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold});
+    }
+
+    private void OnGUI()
+    {
+        if (!duty) return;
+        float scale=Mathf.Clamp(Screen.height/760f,.8f,2f);
+        var matrix=GUI.matrix;
+        var color=GUI.color;
+        GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        if (!Started || remaining>0 || duty.Step<=40)
+            Marker(new Vector3(duty.Tree.x+.5f,duty.Tree.z+2,duty.Tree.y+.5f),scale,"Spark",Amber);
+        if (duty.Position is Vector3 point)
+            Marker(point+Vector3.up*1.4f,scale,duty.Loaded ? "Water" : "Runner",Mint);
+        GUI.BeginGroup(new Rect(Screen.width/scale-350,124,334,Started && !Complete ? 195 : 288));
+        GUI.color=Ink;
+        GUI.DrawTexture(new Rect(0,0,334,300),Texture2D.whiteTexture);
+        Line(10,"WILDFIRE     /     FOREST WATCH",Amber);
+        if (Started) Live(); else Plan();
+        GUI.EndGroup();
+        GUI.color=color;
+        GUI.matrix=matrix;
+    }
+}
+#endif
