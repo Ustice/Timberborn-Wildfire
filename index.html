@@ -23,13 +23,21 @@ canvas{width:100%;display:block;background:#102028;border-radius:8px}
 article header{margin:14px 0 6px;font-size:15px}
 input{accent-color:#f5b975;min-width:60px;flex:1}
 select{background:#192d38;color:white;padding:10px;border-radius:8px;font:inherit;max-width:100%}
-section:not(#field){display:flex;align-items:center;gap:10px;margin-top:12px}
+section:not(#field,#containment){display:flex;align-items:center;gap:10px;margin-top:12px}
 output{font-variant-numeric:tabular-nums;min-width:54px}
 @media(max-width:740px){main{grid-template-columns:1fr;gap:0}body{margin:14px auto}p{margin:10px 0}h1{margin:15px 0 7px}article header{margin:8px 0 3px}}
 details{border-block:1px solid #29404b;padding:14px 0;margin:18px 0}
 summary{cursor:pointer;color:#ace4d3}table{width:100%;text-align:center;max-width:660px;font:15px system-ui;border-spacing:4px}
 td{padding:7px 1px;border-radius:5px;background:#1d4546;color:#ace4d3}
 td.full{background:#502f24;color:#ffd49b}
+#containment input{display:block;width:100%;accent-color:#94dacc;margin:12px 0 18px}
+#containment output{font-variant-numeric:tabular-nums;color:#efb778}
+.stands{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
+.stands figure{margin:0;background:#13232f;border-radius:12px;padding:12px}
+.grove-map{display:grid;grid-template-columns:repeat(14,1fr);color:#94dacc;margin-top:6px}
+.grove-map span{text-align:center;line-height:1.35}
+.grove-map .strip{background:#265472}
+#containment .lost{color:#ffa67c}
 </style>
 <header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
@@ -41,6 +49,16 @@ td.full{background:#502f24;color:#ffd49b}
 <p>Two disposable copies of the same Timberborn settlement, filmed at 3×. The bottom trial filled a six-tile channel at 24 game seconds and opened the outlet at 36. The game moved the water. The mod sampled it at each trunk.</p>
 <p>We matched all 59 tree identities across both saves. Forty-seven died without water and 30 died with it. The temporary walls and water supply were scripted. <a href="living.mp4">Open video</a></p>
 </div>
+<section id="containment">
+<h2>Where the water stays matters</h2>
+<p>We repeated the flood on open ground. Same six units, same six tiles, same moment. The channel saved 17 pines compared with the dry run. Open ground saved three.</p>
+<label for="survivalTime">Game time　<output for="survivalTime"></output></label>
+<input id="survivalTime" type="range" min="0" max="120" step="0.6" value="120">
+<div class="stands"></div>
+<p>● Alive, including burning trees　<span class="lost">× Dead</span><br>Wind blows right. Blue marks where water landed at 24 seconds. Drag the clock to compare all 59 pines.</p>
+<p>Over the next 12 seconds, depth at the five watered trunks averaged 1.00 tile in the channel and 0.10 on open ground. Fire crossed the open strip. One pine on the far left survived only on open ground.</p>
+<p>These maps use death times from Timberborn. We checked the final state of each tree against all three saves. <a href="living.csv">Download all 600 measurements</a></p>
+</section>
 <div id="pines">
 <p><a href="forest.html">Try seven flood schedules in the living grove →</a></p>
 <h2>Can younger trees slow a fire?</h2>
@@ -74,7 +92,7 @@ td.full{background:#502f24;color:#ffd49b}
 <article><header>2 cells per tile<strong id="a"></strong></header><canvas width="840" height="360" id="coarse" aria-label="Coarse grove"></canvas></article>
 <article><header>4 cells per tile<strong id="b"></strong></header><canvas width="840" height="360" id="fine" aria-label="Fine grove"></canvas></article>
 </main>
-<section><button id="play">Pause</button><input type="range" min="0" max="120" value="0" aria-label="Time in half seconds"><output></output><button id="restart">Restart</button></section>
+<section><button id="play">Pause</button><input id="playback" type="range" min="0" max="120" value="0" aria-label="Time in half seconds"><output id="playbackTime" for="playback"></output><button id="restart">Restart</button></section>
 <nav id="pace"><button id="watch">Watch dry spread at game speed</button>
 <label>Game speed <select id="speed"><option value="3">3×</option><option value="1">1×</option></select></label></nav>
 <p id="elapsed" hidden></p>
@@ -142,6 +160,7 @@ td.full{background:#502f24;color:#ffd49b}
 <p>Recorded in a disposable settlement. The mod draws the fire and transports smoke on the GPU. Water contact is scripted. The test leaves the actual pine and terrain untouched. <a href="field.mp4">Open video</a></p>
 </section>
 <footer><a href="tree.html">Tree and smoke</a><a href="air.html">Air laboratory</a><a href="channel.html">Water replay</a><a href="results.csv">Results</a></footer>
+<script src="mortality.js"></script><script src="survival.js"></script>
 <script src="grove.js?v=3"></script>
 <script>
 for(const button of document.querySelectorAll('[data-grove]')){
@@ -158,7 +177,7 @@ for(const button of document.querySelectorAll('[data-jump]')){
   clip.play()
  }
 }
-const get=id=>document.getElementById(id), slider=document.querySelector('input')
+const get=id=>document.getElementById(id), slider=get('playback')
 const pulses={"0": [378.0, 378.0, 378.0, 378.0], "1": [378.0, 378.0, 378.0, 378.0], "2": [378.0, 378.0, 378.0, 378.0], "4": [378.0, 378.0, 378.0, 378.0], "8": [378.0, 378.0, 378.0, 378.0], "12": [378.0, 378.0, 378.0, 0.0], "16": [378.0, 0.0, 378.0, 0.0], "24": [0.0, 0.0, 378.0, 0.0]}
 const duration=get('duration')
 for(const seconds of Object.keys(pulses))duration.add(new Option(seconds+' s',seconds))
@@ -224,7 +243,7 @@ function draw(id,label,scale,n,key){
 function render(){
  const n=Number(slider.value),key=get('trial').value
  draw('coarse','a',2,n,key); draw('fine','b',4,n,key)
- document.querySelector('output').textContent=(n/2).toFixed(1)+' s'
+ get('playbackTime').textContent=(n/2).toFixed(1)+' s'
  const stand=get('stand').value
  if(paced)get('elapsed').textContent=(n*3)+' game seconds · '+(n*3/Number(get('speed').value))+' seconds of playback. The 4-cell panel uses the tested grid.'
  const stat=totals[stand+'-'+key]
