@@ -34,11 +34,16 @@ def harvest(original, game, study):
         assert not dead and z==3 and size==1
         if identity in by_id:
             assert by_id[identity]['Yielder:Cuttable']['Yield']==dict(Good='Log',Amount=0)
+    verify_delivery(game,after,plan,len(cut),int(ticks))
+    validate(original,game,study,plan=plan,cleared=cut)
+
+
+def verify_delivery(game,after,plan,count,ticks):
     assert not after['Singletons']['TreeCuttingArea']['CuttingArea']
     remaining=log_stock(after)
     delivered=remaining.pop(('LumberjackFlag.Folktails','Inventory:SimpleOutputInventory'),0)
     moving=remaining.pop('transit',0)
-    assert not remaining and delivered+moving==2*len(cut)
+    assert not remaining and delivered+moving==2*count
     steps=[]
     total=0
     seen=[]
@@ -53,14 +58,13 @@ def harvest(original, game, study):
                 if int(r['logs']):
                     assert int(r['slowed'])==1
                     seen.append(t)
-            assert total<=flag+piles+carried<=2*len(cut)
+            assert total<=flag+piles+carried<=2*count
             total=flag+piles+carried
             if t>0:
-                assert piles==0 and total==2*len(cut)
-    assert steps==list(range(-1,-int(ticks)-1,-1))+list(range(4,3201,4))
+                assert piles==0 and total==2*count
+    assert steps==list(range(-1,-ticks-1,-1))+list(range(4,3201,4))
     assert seen and seen[0]<0 and flag==delivered and carried==moving
-    print('Prepared',plan,'in',int(ticks)*.6,'game seconds, logs at post / in transit',delivered,moving)
-    validate(original,game,study,plan=plan,cleared=cut)
+    print('Prepared',plan,'in',round(ticks*.6,1),'game seconds, logs at post / in transit',delivered,moving)
 
 
 if __name__=='__main__':

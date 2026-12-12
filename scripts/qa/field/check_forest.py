@@ -4,7 +4,8 @@ from pathlib import Path
 import re
 import statistics
 import sys
-from check_felled import world
+from check_felled import world, log_stock
+from check_clearing import verify_delivery
 from check_ground import check
 from check_scars import fuel_records
 from check_stumps import single
@@ -45,6 +46,10 @@ def compare(original,game,study,reload=None):
     assert spark==(109 if plan=='upper' else 110)
     cuts={'none':set(),'upper':set(),'east':{111},'north':{142}}[plan]
     assert set(map(int,re.findall(r'^GROVE cut (\d+)$',log,re.M)))==cuts
+    if cuts:
+        [ticks]=map(int,re.findall(r'^GROVE cleared 1 trees after (\d+) ticks$',log,re.M))
+        assert not log_stock(world(original))
+        verify_delivery(game,world(archive),plan,len(cuts),ticks)
     for i in cuts:
         assert after[i][0]==before[i][0] and after[i][1] and after[i][4]==0
         del before[i]
