@@ -70,7 +70,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<WardenEquipment>().AsTransient();
         Bind<WardenExecutor>().AsTransient();
         Bind<WardenBehavior>().AsTransient();
-        Bind<WardenHelmetPresentation>().AsTransient();
+        Bind<WardenGearPresentation>().AsTransient();
         Bind<WardenStationInventoryInitializer>().AsSingleton();
         Bind<WardenEquipmentInventoryInitializer>().AsSingleton();
         MultiBind<TemplateModule>().ToProvider<WardenTemplateModuleProvider>().AsSingleton();
@@ -134,7 +134,7 @@ public sealed class WildfireConfigurator : Configurator
             builder.AddDedicatedDecorator<WardenEquipment, Inventory>(_equipment);
             builder.AddDecorator<AdultSpec, WardenExecutor>();
             builder.AddDecorator<AdultSpec, WardenBehavior>();
-            builder.AddDecorator<AdultSpec, WardenHelmetPresentation>();
+            builder.AddDecorator<AdultSpec, WardenGearPresentation>();
             builder.AddDecorator<AdultSpec, WildfireCarryEmergencyExecutor>();
             builder.AddDecorator<AdultSpec, CarryEmergencyInterrupter>();
             return builder.Build();

@@ -9,13 +9,11 @@ using UnityEngine;
 
 namespace Wildfire.Timberborn.FireResponse.Presentation;
 
-/// <summary>One additive helmet, fitted to the native animated adult head.</summary>
-public sealed class WardenHelmetPresentation : BaseComponent, IAwakableComponent,
+/// <summary>Warden equipment follows the animated adult head and backpack sockets.</summary>
+public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
     IPostInitializableEntity, ILateUpdatableComponent, IDeletableEntity
 {
-    public const string AttachmentId = "Wildfire.WardenHelmet.IronTeeth";
-    public const string ParentName = "#Head";
-    private WardenHelmetVisibility? _visibility;
+    private WardenGearVisibility? _visibility;
     private TemplateAttachments _attachments = null!;
     private CharacterModel _model = null!;
     private BehaviorManager _manager = null!;
@@ -40,7 +38,7 @@ public sealed class WardenHelmetPresentation : BaseComponent, IAwakableComponent
             _character = GetComponent<Character>();
             if (!_attachments || !_model || !_manager || !_warden || !_mortal || !_character)
                 throw new InvalidOperationException("Required native adult presentation components are absent.");
-            _visibility = new WardenHelmetVisibility(CreateHelmet, ReportFailure);
+            _visibility = new WardenGearVisibility(CreateGear, ReportFailure);
             _character.Died += OnDied;
         }
         catch (Exception error) { ReportFailure(error); }
@@ -65,8 +63,13 @@ public sealed class WardenHelmetPresentation : BaseComponent, IAwakableComponent
         }
     }
 
-    private TemplateAttachmentVisibilityToggle CreateHelmet() =>
-        ResponseAttachment.Acquire(GameObject, _model, _attachments, AttachmentId, ParentName).Visibility;
+    private TemplateAttachmentVisibilityToggle[] CreateGear()
+    {
+        TemplateAttachmentVisibilityToggle Part(string name, string parent) =>
+            ResponseAttachment.Acquire(GameObject, _model, _attachments, $"Wildfire.Warden{name}.IronTeeth", parent).Visibility;
+        return new[] { Part("Helmet", "#Head"), Part("Tank", "#Backpack"),
+            Part("Hose", "#Backpack"), Part("Wand", "#Backpack") };
+    }
 
     private void OnDied(object sender, EventArgs args) => HideForExit();
 
@@ -86,6 +89,6 @@ public sealed class WardenHelmetPresentation : BaseComponent, IAwakableComponent
     {
         if (_failed) return;
         _failed = true;
-        Debug.LogWarning($"wildfire_warden_helmet status=unavailable beaver={_entityId} attachment={AttachmentId} parent={ParentName} error={error}");
+        Debug.LogWarning($"wildfire_warden_gear status=unavailable beaver={_entityId} error={error}");
     }
 }

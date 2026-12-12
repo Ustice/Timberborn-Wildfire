@@ -27,7 +27,9 @@ public sealed class GroveDrill(GameSceneLoader scene,GameSaveRepository files) :
     private static bool attempted;
     private int frames;
 
-#if BELL_DRILL
+#if WARDEN_DRILL
+    private static bool ValidTrial() => File.ReadAllText(Path.Combine(Directory, "warden")) is "pause" or "observe";
+#elif BELL_DRILL
     private static bool ValidTrial() => File.ReadAllText(Path.Combine(Directory, "bell")) is "pause" or "observe" or "resume";
 #else
     private static bool ValidTrial() => GroveTrial.HasOneDrillMode(Directory);
@@ -43,7 +45,9 @@ public sealed class GroveDrill(GameSceneLoader scene,GameSaveRepository files) :
             throw new InvalidDataException("Missing disposable drill folder");
         var save=files.GetAllSaves().SingleOrDefault(s=>s.SaveName==Name);
         if (save==null) throw new InvalidDataException("Missing disposable drill save");
-#if BELL_DRILL
+#if WARDEN_DRILL
+        Debug.Log("WARDEN opening disposable settlement");
+#elif BELL_DRILL
         Debug.Log("BELL opening disposable settlement");
 #else
         Debug.Log("GROVE starting forest drill");

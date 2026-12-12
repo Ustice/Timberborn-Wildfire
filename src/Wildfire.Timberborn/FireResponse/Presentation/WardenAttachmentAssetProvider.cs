@@ -33,9 +33,7 @@ public sealed class WardenAttachmentAssetProvider : IAssetProvider
             prefab.AddComponent<TimbermeshDescription>().SetModelName(modelName);
             // Worn meshes remain hidden even if native material registration fails
             // before our presentation component can acquire its visibility toggle.
-            if (modelName is "Equipment/FireResponse/WardenHelmet.IronTeeth"
-                or "Equipment/FireResponse/BrigadeBucket.Folktails"
-                or "Equipment/FireResponse/BrigadeWater.Folktails") prefab.SetActive(false);
+            prefab.SetActive(false);
             _prefabs[path] = prefab;
         }
         // Namespace ownership, not a high override priority, selects these assets.

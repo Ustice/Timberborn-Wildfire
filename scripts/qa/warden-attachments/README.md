@@ -38,7 +38,7 @@ The native optimizer owns imported clones separately.
 
 The reserved names under `Wildfire/Characters/Attachments/` are
 `Warden{Helmet,Tank,Wand,Hose}.IronTeeth` and `Brigade{Bucket,Water}.Folktails`.
-The helmet, pail and water start inactive. Tank, wand and hose have descriptors
-but no worn rig yet. To refresh the pail and water from the authored preview
+All six start inactive. See the [Warden trial](../warden/README.md) for the
+worn pack and helmet. To refresh the pail and water from the authored preview
 and Blender geometry with the local Timbermesh exporter installed, run
 `blender --background --factory-startup --python-exit-code 1 --python scripts/art/export_bucket.py`.

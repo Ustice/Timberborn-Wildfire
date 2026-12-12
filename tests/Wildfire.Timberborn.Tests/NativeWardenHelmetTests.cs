@@ -30,13 +30,21 @@ public sealed class NativeWardenHelmetTests
         var rows = result["TemplateAttachmentsSpec"]!["Attachments"]!.AsArray();
         var before = JsonNode.Parse(original)!;
         var originals = before["TemplateAttachmentsSpec"]!["Attachments"]!.AsArray();
-        Assert.Equal(originals.Count + 3, rows.Count);
+        Assert.Equal(originals.Count + 6, rows.Count);
         foreach (var row in originals)
             Assert.True(JsonNode.DeepEquals(row, rows.Single(actual => actual!["AttachmentId"]!.GetValue<string>() == row!["AttachmentId"]!.GetValue<string>())));
         var helmet = Assert.Single(rows, row => row!["AttachmentId"]!.GetValue<string>() == Id)!;
         Assert.Equal("#Head", helmet["Parent"]!.GetValue<string>());
         Assert.Equal("Wildfire/Characters/Attachments/WardenHelmet.IronTeeth", helmet["Prefab"]!.GetValue<string>());
         Assert.False(helmet["CreateInstantly"]!.GetValue<bool>());
+        foreach (var name in new[] { "Tank", "Hose", "Wand" })
+        {
+            var id = $"Warden{name}.IronTeeth";
+            var part = Assert.Single(rows, row => row!["AttachmentId"]!.GetValue<string>() == "Wildfire." + id)!;
+            Assert.Equal("#Backpack", part["Parent"]!.GetValue<string>());
+            Assert.Equal("Wildfire/Characters/Attachments/" + id, part["Prefab"]!.GetValue<string>());
+            Assert.False(part["CreateInstantly"]!.GetValue<bool>());
+        }
         foreach (var name in new[] { "BrigadeBucket.Folktails", "BrigadeWater.Folktails" })
         {
             var part = Assert.Single(rows, row => row!["AttachmentId"]!.GetValue<string>() == "Wildfire." + name)!;
@@ -142,7 +150,7 @@ public sealed class NativeWardenHelmetTests
         object?[] args = [blueprint, null, null];
         instantiator.GetType().GetMethod("GetInstanceComponents", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(instantiator, args);
         var types = ((IEnumerable)args[2]!).Cast<Type>().Select(type => type.FullName).ToArray();
-        Assert.Single(types, name => name == "Wildfire.Timberborn.FireResponse.Presentation.WardenHelmetPresentation");
+        Assert.Single(types, name => name == "Wildfire.Timberborn.FireResponse.Presentation.WardenGearPresentation");
         Assert.Single(types, name => name == "Wildfire.Timberborn.FireResponse.WardenExecutor");
     }
 
@@ -189,9 +197,10 @@ public sealed class NativeWardenHelmetTests
             _toggleType = _native.LoadNative("Timberborn.TemplateAttachmentSystem").GetType("Timberborn.TemplateAttachmentSystem.TemplateAttachmentVisibilityToggle")!;
             var mod = _native.LoadMod();
             _phase = mod.GetType("Wildfire.Timberborn.FireResponse.WardenPhase")!;
-            var stateType = mod.GetType("Wildfire.Timberborn.FireResponse.Presentation.WardenHelmetVisibility")!;
-            var factory = Expression.Lambda(typeof(Func<>).MakeGenericType(_toggleType),
-                Expression.Convert(Expression.Invoke(Expression.Constant((Func<object>)Create)), _toggleType)).Compile();
+            var stateType = mod.GetType("Wildfire.Timberborn.FireResponse.Presentation.WardenGearVisibility")!;
+            var factory = Expression.Lambda(typeof(Func<>).MakeGenericType(_toggleType.MakeArrayType()),
+                Expression.NewArrayInit(_toggleType,
+                    Expression.Convert(Expression.Invoke(Expression.Constant((Func<object>)Create)), _toggleType))).Compile();
             _state = Activator.CreateInstance(stateType, BindingFlags.Instance | BindingFlags.NonPublic, null,
                 new object[] { factory, (Action<Exception>)Errors.Add }, null)!;
         }
@@ -211,7 +220,7 @@ public sealed class NativeWardenHelmetTests
 
         internal object Presentation()
         {
-            var type = _native.LoadMod().GetType("Wildfire.Timberborn.FireResponse.Presentation.WardenHelmetPresentation")!;
+            var type = _native.LoadMod().GetType("Wildfire.Timberborn.FireResponse.Presentation.WardenGearPresentation")!;
             var component = Activator.CreateInstance(type)!;
             type.GetField("_visibility", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(component, _state);
             return component;

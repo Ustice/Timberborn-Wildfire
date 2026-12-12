@@ -41,7 +41,7 @@ public static class WardenAttachmentProbe
                 var asset = loader.Load<GameObject>(path);
                 Require(ReferenceEquals(asset, loader.Load<GameObject>(path.ToLowerInvariant())), "cache mismatch");
                 Require(asset.GetComponents<Component>().Length == 2, "wrapper has unexpected components");
-                Require(asset.activeSelf == (i >= 1 && i <= 3), "worn descriptors must start inactive");
+                Require(!asset.activeSelf, "worn descriptors must start inactive");
                 var description = asset.GetComponent<TimbermeshDescription>();
                 Require(description != null, "native description missing");
                 Require(description.ModelName == "Equipment/FireResponse/" + names[i], "model path mismatch");

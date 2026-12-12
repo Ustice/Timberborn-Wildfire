@@ -1,6 +1,7 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { layout, launch, newTrial, root } from "../forest/launch";
+import { layout, launch, newTrial } from "../forest/launch";
+import { stageResponse } from "../field/response";
 import { checksum } from "../forest/session";
 
 const [command = "observe", id, ...extra] = Bun.argv.slice(2);
@@ -64,17 +65,7 @@ if (command === "steady") {
 writeFileSync(join(path, "bell"), mode);
 if (film) writeFileSync(join(path, "film"), "review");
 if (film || Bun.env.WILDFIRE_GEAR_REVIEW === "1") writeFileSync(join(path, "gear"), "review-pour");
-const build = Bun.spawnSync(["dotnet", "build", join(import.meta.dir, "BellObserver.csproj"),
-  "--nologo", "-c", "Release", "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=" + path,
-  "-o", join(path, "build")], { stdout: "inherit", stderr: "inherit" });
-if (!build.success) throw new Error("Observer build failed");
-const stage = join(path, "probe");
-cpSync(join(root, "src/Wildfire.Timberborn/Data"), stage, { recursive: true });
-cpSync(join(layout.mod, "ComputeShaders"), join(stage, "ComputeShaders"), { recursive: true });
-copyFileSync(manifest, join(stage, "manifest.json"));
-mkdirSync(join(stage, "Scripts"));
-for (const dll of ["Wildfire.Core.dll", "Wildfire.Timberborn.dll", "BellObserver.dll"])
-  copyFileSync(join(path, "build", dll), join(stage, "Scripts", dll));
+stageResponse(path, "bell");
 await launch(name, "Observing the staffed bell on the disposable copy.");
 const log = readFileSync(join(path, "game.log"), "utf8");
 for (const line of log.split("\n")) if (line.startsWith("BELL ")) console.log(line);
