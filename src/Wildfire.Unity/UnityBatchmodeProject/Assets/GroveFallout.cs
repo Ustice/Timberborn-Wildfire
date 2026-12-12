@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using UnityEngine;
 using Wildfire.Core;
@@ -7,22 +6,24 @@ namespace Wildfire.Playground
 {
     public sealed partial class GroveVolume
     {
-        private GroveFallout fallout;
+        public GroveFallout Fallout { get; private set; }
 
         public GroveFallout TrackFallout(ComputeShader source,float[] fractions)
         {
-            if (!Directional || Tick!=0 || fallout!=null || air.Width!=Scale*GroveFuel.Width)
+            if (!Directional || Tick!=0 || Fallout!=null || air.Width!=Scale*GroveFuel.Width)
                 throw new InvalidOperationException("Expected a fresh directional grove");
-            return fallout=new GroveFallout(source,air,treeInput,fractions);
+            return Fallout=new GroveFallout(source,air,treeInput,fractions);
         }
     }
 
-    // The grove owns the lifetime. Only the study reads the buffers back.
+    // The grove owns this optional tracer. Stepping it requires no CPU readback.
     public sealed class GroveFallout : IDisposable
     {
         private readonly ComputeShader shader;
         private readonly int kernel;
         private readonly ComputeBuffer sources;
+        internal ReadOnlySpan<float> Fractions => fractions;
+        private readonly float[] fractions;
         private ComputeBuffer tracer,next;
         public ComputeBuffer Columns { get; }
         public ComputeBuffer Airborne => tracer;
@@ -31,6 +32,7 @@ namespace Wildfire.Playground
         {
             if (fractions.Length!=GroveFuel.Count || Array.Exists(fractions,x=>!(x>=0 && x<=1)))
                 throw new ArgumentException("Expected a fraction per tile");
+            this.fractions=(float[])fractions.Clone();
             shader=UnityEngine.Object.Instantiate(source);
             try
             {
@@ -40,7 +42,7 @@ namespace Wildfire.Playground
                 tracer.SetData(new float[air.Count]);
                 next=new ComputeBuffer(air.Count,4);
                 sources=new ComputeBuffer(GroveFuel.Count,4);
-                sources.SetData(fractions);
+                sources.SetData(this.fractions);
                 Columns=new ComputeBuffer(air.Width*air.Depth,16);
                 shader.SetInts("Size",air.Width,air.Height,air.Depth);
                 shader.SetInt("Scale",GroveVolume.Scale);
@@ -73,8 +75,9 @@ namespace Wildfire.Playground
             next?.Dispose();
             sources?.Dispose();
             Columns?.Dispose();
-            if (shader) UnityEngine.Object.DestroyImmediate(shader);
+            if (!shader) return;
+            if (Application.isPlaying) UnityEngine.Object.Destroy(shader);
+            else UnityEngine.Object.DestroyImmediate(shader);
         }
     }
 }
-#endif

@@ -162,3 +162,9 @@ On Metal all four tag partitions (first pine, remaining pines, all, none) reprod
 | No release | 296.91 | 6.16 | 91.93 | 198.82 | 4.596 |
 
 The low-wall release reduced total deposition by about 30% compared with no release. The first pine had already emitted most of its smoke before water arrived. Its contribution to deposits changed by less than 0.3%. About 73% of that deposited tag fell outside the first pine's tile in each case. We need larger or connected regions to judge the fate of the escaped smoke.
+
+### Save an active plume
+
+GroveResumeChecks.Run in the Unity editor tests an optional fourth local checkpoint format. It stores one source fraction per tile, the active airborne tag field, and the four cumulative column totals. The old gas field and inactive tag buffer are overwritten before use. Existing untagged snapshots keep their original encoding. Loading a tagged checkpoint requires the settling shader.
+
+A mixed-source fire saved at step 312 matched an uninterrupted run byte for byte at 88 points through step 2400, including a change of wind and a flood. The tagged payload grew from 2,361,824 to 2,788,320 bytes. The two original wind modes also matched at all 88 points. The test rejects missing shaders, impossible fractions, invalid tree presence and tags larger than their carriers. This is a solver round trip, separate from saving a Timberborn settlement.

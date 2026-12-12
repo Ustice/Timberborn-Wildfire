@@ -13,7 +13,7 @@ namespace Wildfire.Playground
             var bundle = new AssetBundleBuild {
                 assetBundleName = "field",
                 assetNames = new[] { "Assets/Atmosphere.compute", "Assets/Field.shader", "Assets/FieldHistory.compute",
-                    "Assets/Grove.compute", "Assets/GroveDisplay.compute" }
+                    "Assets/Grove.compute", "Assets/GroveDisplay.compute", "Assets/GroveFallout.compute" }
             };
             if (!BuildPipeline.BuildAssetBundles(path, new[] {bundle},
                 BuildAssetBundleOptions.ForceRebuildAssetBundle, BuildTarget.StandaloneOSX))

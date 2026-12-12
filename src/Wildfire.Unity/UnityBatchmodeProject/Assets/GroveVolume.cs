@@ -90,9 +90,7 @@ namespace Wildfire.Playground
             exchange.SetBuffer(kernel,"Gas",air.Gas);
             exchange.SetInt("First",(Tick-1)%period==0 ? 1 : 0);
             exchange.Dispatch(kernel,GroveFuel.Width/4,GroveFuel.Depth/4,1);
-#if UNITY_EDITOR
-            fallout?.Step(air);
-#endif
+            Fallout?.Step(air);
         }
 
         private void Distribute(ReadOnlySpan<float> packet)
@@ -104,9 +102,7 @@ namespace Wildfire.Playground
         {
             treeInput?.Dispose();
             uptake?.Dispose();
-#if UNITY_EDITOR
-            fallout?.Dispose();
-#endif
+            Fallout?.Dispose();
             air.Dispose();
             if (Application.isPlaying) UnityEngine.Object.Destroy(exchange);
             else UnityEngine.Object.DestroyImmediate(exchange);
