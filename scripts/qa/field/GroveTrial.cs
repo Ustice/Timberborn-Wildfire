@@ -28,6 +28,7 @@ internal sealed class GroveTrial
     internal bool SaveIncident { get; }
     internal int IncidentStep => Sensor ? 1012 : 2000;
     internal bool Sensor { get; }
+    internal int[]? PourSteps { get; }
     internal int Pace { get; }
     internal int Checkpoint { get; }
     internal int Ignition { get; }
@@ -118,6 +119,24 @@ internal sealed class GroveTrial
                 (seconds!=12 && seconds!=72))
                 throw new InvalidDataException("Expected a paid wind trial with a 12 or 72 second outlet");
             DrainDelay=OutletSteps(seconds==72);
+        }
+        if (Has("bucket-route"))
+        {
+            if (!Sensor || DrainDelay!=OutletSteps(true) || !Trace || OffsetTicks!=400 ||
+                Ignition!=101 || !ExportAftermath || !ExportScars || Fell)
+                throw new InvalidDataException("Bucket trial needs the traced 72-second tile 101 replay at offset 240");
+            // One 23-tile route. Three responders. A filling point and a
+            // pour take one host tick each. Each trip carries five goods.
+            var route=new BucketRoute(23,1.62,.8505);
+            double[] arrivals=File.ReadAllText(Path.Combine(path,"bucket-route")).Trim() switch
+            {
+                "runners" => route.Runners(3,6),
+                "relay" => route.Relay(3,6,1,1),
+                _ => throw new InvalidDataException("Expected runners or relay")
+            };
+            PourSteps=Array.ConvertAll(arrivals,t=>4*(int)Math.Ceiling(t));
+            if (PourSteps[PourSteps.Length-1]>=DrainDelay)
+                throw new InvalidDataException("Delivery would miss the outlet");
         }
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
         if (channel || Spill)

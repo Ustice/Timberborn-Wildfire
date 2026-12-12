@@ -371,8 +371,22 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             }
             supplied=true;
             if (controls) controls.ConfirmRelease();
-            float depth=releaseTrialStart==0 ? .25f : 1f;
-            for(int y=1;y<=ChannelLength;y++) service.AddCleanWater(ChannelTile(y),depth);
+            if (trial.PourSteps==null)
+            {
+                float depth=releaseTrialStart==0 ? .25f : 1f;
+                for(int y=1;y<=ChannelLength;y++) service.AddCleanWater(ChannelTile(y),depth);
+            }
+        }
+        if (supplied && trial.PourSteps!=null)
+        {
+            // Scripted arrivals only. One native water tile per five goods
+            // from the single withdrawal. Pour at the near end every time.
+            for (int i=0;i<trial.PourSteps.Length;i++)
+            {
+                if (grove.Tick!=start+trial.PourSteps[i]) continue;
+                service.AddCleanWater(ChannelTile(ChannelLength),1f);
+                Debug.Log($"GROVE bucket {grove.Tick} {i+1}");
+            }
         }
         // Default to twelve seconds of retention. Zero leaves the outlet closed.
         if (supplied && !unconfined && releaseTrialStart!=0 && drainDelay!=0 && grove.Tick==start+drainDelay)

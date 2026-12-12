@@ -188,6 +188,30 @@ public sealed class GroveTrialTests : IDisposable
         Assert.True(Read().WaitForCooling);
     }
 
+    [Theory]
+    [InlineData("runners",30,75)]
+    [InlineData("relay",29,102)]
+    public void BucketRoutesPayOnceAndDeliverBeforeDrain(string name,int first,int last)
+    {
+        Mark("living-patch","apply-mortality","paced","native-wind","wind.csv","tank-reserve",
+            "trace-pines","export-aftermath","export-scars");
+        void Set(string marker,string text) => File.WriteAllText(Path.Combine(folder.FullName,marker),text);
+        Set("weather-start","240");
+        Set("spark-tile","101");
+        Set("bucket-route",name);
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Set("sensor-outlet","12");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Set("sensor-outlet","72");
+        var pours=Read().PourSteps!;
+        Assert.Equal(6,pours.Length);
+        Assert.Equal(4*first,pours.First());
+        Assert.Equal(4*last,pours.Last());
+        Assert.Equal(pours,pours.Distinct().OrderBy(i=>i));
+        Set("bucket-route","other");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
     [Fact]
     public void SecondFireNeedsColdDamageExport()
     {

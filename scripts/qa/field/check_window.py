@@ -30,7 +30,7 @@ def verify_replacements(before, after, archive):
     return changed
 
 
-def read_trial(before, folder, delay, *, offset=300, tile=67, weather=board/"wind.csv"):
+def read_trial(before, folder, delay, *, offset=300, tile=67, weather=board/"wind.csv", arrivals=None):
     log = (folder/"game.log").read_text()
     assert "Exception:" not in log and "Shader error" not in log and "STAND done" in log
     start=offset*5//3
@@ -54,7 +54,7 @@ def read_trial(before, folder, delay, *, offset=300, tile=67, weather=board/"win
     print("Matched original wind",matches,"of",len(recorded))
     if replay:
         assert matches==length
-        step=payment(log,reports,delay)
+        step=payment(log,reports,delay,arrivals)
     else:
         assert "GROVE sensor " not in log and "GROVE tank " not in log and "GROVE opened " not in log
         assert not delay and all(float(r[2])==0 for r in reports)
@@ -74,7 +74,7 @@ def read_trial(before, folder, delay, *, offset=300, tile=67, weather=board/"win
     return wind,reports,step,deaths,lost,hits
 
 
-def payment(log,reports,delay):
+def payment(log,reports,delay,arrivals=None):
     [receipt]=re.findall(r"^GROVE tank stock=(\d+) free=(\d+) floor=(\d+) after=(\d+) volume=(\d+)$",log,re.M)
     total,free,protected,left,volume=map(int,receipt)
     [sensor]=re.findall(r"^GROVE sensor (\d+) delay=(\d+)$",log,re.M)
@@ -85,10 +85,17 @@ def payment(log,reports,delay):
     openings=re.findall(r"^GROVE opened (\d+)$",log,re.M)
     assert openings==([str(step+hold)] if delay else [])
     assert all(float(r[2])==0 for r in reports[:step//4])
-    if delay:
-        assert float(reports[step//4][2])>4.9
+    pours=re.findall(r"^GROVE bucket (\d+) (\d+)$",log,re.M)
+    if arrivals is not None:
+        assert volume==len(arrivals)==6
+        assert pours==[(str(step+4*t),str(i)) for i,t in enumerate(arrivals,1)]
+        first=step//4+arrivals[0]
+        assert all(float(r[2])==0 for r in reports[:first])
+        assert 0<float(reports[first][2])<=1.00001
+    elif delay:
+        assert not pours and float(reports[step//4][2])>4.9
     else:
-        assert all(float(r[2])==0 for r in reports)
+        assert not pours and all(float(r[2])==0 for r in reports)
     print("Receipt",receipt)
     return step
 

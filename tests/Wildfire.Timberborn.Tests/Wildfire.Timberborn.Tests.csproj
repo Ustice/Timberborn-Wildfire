@@ -3,6 +3,7 @@
   <ItemGroup>
     <Compile Include="../../scripts/qa/field/GroveTrial.cs" />
     <Compile Include="../../scripts/qa/field/PaidOutlet.cs" />
+    <Compile Include="../../scripts/qa/field/BucketRoute.cs" />
     <Compile Include="../../scripts/qa/field/GroveIncident.cs" />
     <AssemblyMetadata Include="TimberbornManagedPath" Value="$(TimberbornManagedPath)" />
   </ItemGroup>
