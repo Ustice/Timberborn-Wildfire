@@ -100,9 +100,10 @@ namespace Wildfire.Playground
             (velocity,nextVelocity) = (nextVelocity,velocity);
         }
 
-        public void Step(int iterations)
+        public void Step(int iterations, float emission = -1)
         {
             shader.SetInt("Frame",Tick);
+            shader.SetFloat("Emission", emission);
             shader.SetFloat("Wind", Mathf.Clamp(Wind,0,1.6f));
             shader.SetBuffer(predict,"Air",Gas);
             Move(predict);

@@ -1,5 +1,11 @@
 {
   "dependencies": {
+    "studio.wildfire.combustion": {
+      "version": "file:../../../Wildfire.Core/Combustion",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.unity.modules.assetbundle": {
       "version": "1.0.0",
       "depth": 0,

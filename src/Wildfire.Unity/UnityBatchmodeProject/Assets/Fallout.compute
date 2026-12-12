@@ -1,0 +1,23 @@
+#pragma kernel Deposit
+RWStructuredBuffer<float2> Gas;
+RWStructuredBuffer<float> Ash;
+int3 Size;
+float H, Dt;
+int First;
+// A flat floor with no intervening obstacles. Settle a fraction of the
+// transported smoke into its column, faster near the ground.
+[numthreads(8,8,1)]
+void Deposit(uint3 c:SV_DispatchThreadID)
+{
+    uint column=c.x+Size.x*c.y;
+    float mass=0;
+    for(int y=0;y<Size.y;y++)
+    {
+        uint i=c.x+Size.x*(y+Size.y*c.y);
+        float2 q=Gas[i];
+        float settled=q.x*Dt*.24/(1+(y+.5)*H);
+        Gas[i]=float2(q.x-settled,q.y);
+        mass+=settled;
+    }
+    Ash[column]=(First ? 0 : Ash[column])+mass*H*H*H;
+}

@@ -9,7 +9,7 @@
 // spacing in the pressure solve, world units for velocity and transport.
 int3 Size;
 int Scene, Frame, WarmStart;
-float H, Dt, Wind;
+float H, Dt, Wind, Emission;
 StructuredBuffer<uint> Walls;
 RWStructuredBuffer<uint> InitWalls;
 StructuredBuffer<float3> V;
@@ -150,7 +150,8 @@ void Transport(int3 c:SV_DispatchThreadID)
                   +flux(c-Z,c,velocity(c-Z).z)-x-y-z;
     float2 a=Air[i]+Dt/H*change;
     float3 p=(c+.5)*H;
-    float emit=box(p,float3(5.5,1,3.5),float3(6.5,2,4.5)) && Frame*Dt<6 ? Dt : 0;
+    float rate=Emission<0 ? (Frame*Dt<6 ? 1 : 0) : Emission;
+    float emit=box(p,float3(5.5,1,3.5),float3(6.5,2,4.5)) ? rate*Dt : 0;
     a.y*=1-.25*Dt;
     AirOut[i]=a+float2(emit,emit*3);
     float escape=Dt/H*((c.x==Size.x-1?x.x:0)+(c.y==Size.y-1?y.x:0));

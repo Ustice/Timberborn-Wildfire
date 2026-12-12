@@ -42,7 +42,16 @@ namespace Wildfire.Playground
             catch { Dispose(); throw; }
         }
 
-        public RenderTexture Draw()
+        public RenderTexture Draw(TreeTrial tree = null, bool close = false)
+        {
+            display.SetBuffer(render,"Ash",tree?.Ash ?? Volume.Walls);
+            display.SetInt("Tree",tree == null ? 0 : 1);
+            if (tree != null)
+                display.SetVector("Burn",new Vector4((float)tree.Fuel.Rate,tree.Depth,Volume.Wind,close ? 1 : 0));
+            return Render();
+        }
+
+        private RenderTexture Render()
         {
             display.SetBuffer(pack,"Gas",Volume.Gas);
             display.Dispatch(pack,Volume.Width/8,Volume.Height/4,Volume.Depth/4);
