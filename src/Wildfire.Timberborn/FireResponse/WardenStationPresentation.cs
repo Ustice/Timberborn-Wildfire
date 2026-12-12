@@ -5,6 +5,9 @@ public readonly record struct WardenStationViewState(bool UnsafeResourceState, b
 
 public static class WardenStationPresentation
 {
+    internal static float GaugeHeight(int units) =>
+        .72f * Math.Clamp(units, 0, WardenStation.WaterCapacity) / WardenStation.WaterCapacity;
+
     public static string StatusKey(WardenStationViewState state)
     {
         if (state.UnsafeResourceState) return "Wildfire.Resources.Recovery";

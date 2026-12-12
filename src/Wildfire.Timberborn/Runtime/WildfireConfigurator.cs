@@ -67,6 +67,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<WardenTargetSelector>().AsSingleton();
         Bind<WardenStation>().AsTransient();
         Bind<WardenStationRange>().AsTransient();
+        Bind<WardenGauge>().AsTransient();
         Bind<WardenEquipment>().AsTransient();
         Bind<WardenExecutor>().AsTransient();
         Bind<WardenBehavior>().AsTransient();
@@ -125,6 +126,7 @@ public sealed class WildfireConfigurator : Configurator
             TemplateModule.Builder builder = new();
             builder.AddDecorator<WildfireWardenStationSpec, WardenStation>();
             builder.AddDecorator<WardenStation, WardenStationRange>();
+            builder.AddDecorator<WardenStation, WardenGauge>();
             builder.AddDedicatedDecorator<WardenStation, Inventory>(_station);
             // Native public-input selection requires Emptiable's IInventoryValidator.
             builder.AddDecorator<WardenStation, Emptiable>();
