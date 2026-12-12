@@ -1,0 +1,26 @@
+# A firebreak in a pine grove
+
+[Interactive replay](https://ustice.github.io/Timberborn-Wildfire/) · [Results](results.csv)
+
+Keep the solver experimental. This fixture can distinguish a successful intervention from a failed one. It cannot establish how much time a player has in a settlement.
+
+## What changed
+
+The 14 × 6 patch is the densest level patch found in the disposable water probe save with room around the ignition. It uses 59 pine locations at height 3. Uniform fuel deliberately ignores actual growth. We picked dense fuel to stress spread. We have no representative sample of Timberborn maps.
+
+One tile column separates 28 pines on the ignition side from 26 beyond the strip. Five trees occupy that column. All scenarios start with a single heat pulse at one second. Water is maintained throughout once applied. No hauling, water depletion, terrain, smoke fallout, obstacles or embers. A cleared strip deletes the five trees without leaving debris, so it is closer to a pre-existing path than emergency demolition.
+
+- Both grids lost all 59 trees without intervention even in still air. Wind advanced the first loss of fuel across the strip from 10 to 8.5 seconds at half-second sampling. The response to wind may be too weak.
+- With a gap or full immersion in the middle column, both grids lost 28 trees. Two shallow columns also protected the far side but consumed some fuel within the watered area. Water quantity and infrastructure costs are outside this test.
+- A single shallow column was sensitive to resolution. Starting at 4 seconds cost one downwind pine on the coarse grid. Its fine-grid counterpart lost 0.0009 units. At 8 seconds both grids lost that pine. Report how much fuel is consumed, including small losses.
+- The same tree sits at (8,3) in the padded grid. Its neighbors to the east, north and south are absent. This geometry limits the consequences of a breach. Test a connected stand and multiple wind directions before tuning player response (#44).
+
+## Numerical limits
+
+Initial air-only heating added heat even when the tree was hotter. It ignited 20 versus 36 pines under wind. Restricting transfer to a positive temperature difference gave 1 versus 5. The current experiment also approximates direct radiation from nearby crowns using the previous step's burn rates. No tree can consume a neighbor's updated rate until the following tick. These are game coefficients, not a conservative energy model. The cardinal weight 0.39 exceeds the steady threshold of 0.75 × 0.45 = 0.3375 for a single full-rate neighbor. That alone explains why a long-burning neighbor can carry fire without wind. Agreement across two resolutions does not validate that weight.
+
+A step lasts 25 ms. The host uploads 128 rates each step and synchronously samples average heat at canopy height every four steps. The [air solver](../air/README.md) runs 24 pressure iterations. These small readbacks aid inspection. They do not demonstrate viable scheduling for many active regions.
+
+## Reproduce
+
+Follow the [air study setup](../air/README.md) with Wildfire.Playground.GroveStudy.Run. Run python3 replay.py with the output directory. The script reduces 16 CSVs to half-second records for index.html. A spent tree has zero remaining fuel. Ignited counts include every sampled reduction in fuel. An independent repeat of the wind, still, gap and shallow trials matched every CSV byte at both resolutions.

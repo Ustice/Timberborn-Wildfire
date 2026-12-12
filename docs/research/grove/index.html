@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>if(new URLSearchParams(location.search).has("tree"))location.replace("tree.html")</script><title>Wildfire · Grove trials</title>
+<style>
+body{margin:4vh auto;padding:0 4vw;max-width:1100px;background:#0a131a;color:#e3ebec;font:16px/1.55 system-ui}
+header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,footer{justify-content:space-between}
+small{font:600 12px monospace;letter-spacing:2px;color:#efb778}
+h1{font-size:clamp(30px,5vw,53px);letter-spacing:-.05em;line-height:1.07;margin:24px 0 10px}
+p{color:#b0c5cd;max-width:80ch}a{color:#94dacc}
+button{background:#192d38;border:1px solid transparent;color:inherit;font:inherit;border-radius:8px;padding:6px 15px;cursor:pointer}
+button:hover{border-color:#94dacc}button[aria-pressed=true]{background:#ace4d3;color:#122431}
+video{width:100%;aspect-ratio:1152/506;display:block;margin:18px 0;border-radius:14px;background:#0d1721}
+footer{border-top:1px solid #29404b;margin-top:26px;padding:18px 0}strong{color:#efb778}
+@media(max-width:600px){
+ body{margin:22px auto;font-size:15px}
+ button{padding:9px 12px}
+ nav{gap:7px}
+ video{margin:14px -4vw;width:100vw;border-radius:0}
+}
+main{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+canvas{width:100%;display:block;background:#102028;border-radius:8px}
+article header{margin:14px 0 6px;font-size:15px}
+input{accent-color:#f5b975;min-width:60px;flex:1}
+select{background:#192d38;color:white;padding:10px;border-radius:8px;font:inherit;max-width:100%}
+section{display:flex;align-items:center;gap:10px;margin-top:12px}
+output{font-variant-numeric:tabular-nums;min-width:54px}
+@media(max-width:740px){main{grid-template-columns:1fr;gap:0}body{margin:14px auto}p{margin:10px 0}h1{margin:15px 0 7px}article header{margin:8px 0 3px}}
+</style>
+<header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="tree.html">First flame ↗</a></header>
+<h1>Will a wet strip hold?</h1>
+<p>59 pines. One ignition. Wind blows to the right. Compare two resolutions of the same air simulation.</p>
+<nav><select id="trial" aria-label="Intervention">
+<option value="wet">Shallow water · one tile</option>
+<option value="wide">Shallow water · two tiles</option>
+<option value="early">Shallow water · start at 4 s</option>
+<option value="late">Shallow water · start at 8 s</option>
+<option value="flood">Deep water · one tile</option>
+<option value="gap">Cleared strip · one tile</option>
+<option value="wind">Unprotected</option>
+<option value="still">Unprotected · still air</option>
+</select><button id="breach">Jump to 22 s</button></nav>
+<main>
+<article><header>2 cells per tile<strong id="a"></strong></header><canvas width="840" height="360" id="coarse" aria-label="Coarse grove"></canvas></article>
+<article><header>4 cells per tile<strong id="b"></strong></header><canvas width="840" height="360" id="fine" aria-label="Fine grove"></canvas></article>
+</main>
+<section><button id="play">Pause</button><input type="range" min="0" max="120" value="0" aria-label="Time in half seconds"><output></output><button id="restart">Restart</button></section>
+<p>Green pines are intact. Orange flames show burn rate. Brown trees retain fuel. Black stumps are spent. Blue marks water at the trunks.</p>
+<strong id="finding"></strong>
+<p>This is a recorded Unity experiment using tree positions from a copied Timberborn save. All pines start with equal fuel. Water is held at a prescribed depth. The replay advances four simulation seconds per second.</p>
+<footer><a href="tree.html">Tree and smoke</a><a href="air.html">Air laboratory</a><a href="channel.html">Water replay</a><a href="results.csv">Results</a></footer>
+<script src="grove.js"></script>
+<script>
+const get=id=>document.getElementById(id), slider=document.querySelector('input')
+const notes={
+ wet:'Watch the tree just beyond the blue strip at 22 seconds. It burns only on the coarser grid. That disagreement makes this a poor basis for balance decisions.',
+ wide:'Two shallow rows kept the fire out of the dry stand beyond them in both runs. Some wet trees still lost fuel.',
+ early:'Water arrives at 4 seconds. One tree beyond the strip burns out on the coarse grid. On the fine grid it loses just 0.0009 of 14 fuel units.',
+ late:'At 8 seconds the strip is already burning. Both runs lose one tree on the far side.',
+ flood:'Deep water protected every tree in the strip and beyond it. The 28 trees on the ignition side burned out.',
+ gap:'Removing five trees stopped spread on both grids. This model has no long-range embers.',
+ wind:'All 59 trees burn. The first ignition beyond column seven shows up at 8.5 seconds.',
+ still:'No wind here. Heat exchanged between adjacent crowns carries the fire to all 59 pines.'}
+function draw(id,label,scale,n,key){
+ const ctx=get(id).getContext('2d'),frame=runs[key+'-'+scale][n]
+ ctx.clearRect(0,0,840,360)
+ const wet=['wet','flood','wide','early','late'].includes(key)
+ if(wet&&n>=(key==='early'?8:key==='late'?16:0)){
+   ctx.fillStyle=key==='flood'?'#258fc7':'#24627c'
+   ctx.fillRect(360,0,key==='wide'?120:60,360)
+ }
+ let burned=0
+ for(let i=0;i<84;i++){
+   const c=frame[i],x=i%14*60+30,y=Math.floor(i/14)*60+30
+   if(c==='.') continue
+   if(c!=='P')burned++
+   ctx.fillStyle=c==='P'?'#73bf96':c==='s'?'#b98160':c==='X'?'#03090e':'#fa652b'
+   ctx.beginPath()
+   if(c==='X')ctx.arc(x,y,12,0,Math.PI*2)
+   else{ctx.moveTo(x,y-24);ctx.lineTo(x+21,y+18);ctx.lineTo(x-21,y+18)}
+   ctx.fill()
+   if(c>='0'&&c<='9'){
+     ctx.fillStyle='#ffde73';ctx.beginPath();ctx.arc(x,y+7,4+Number(c),0,Math.PI*2);ctx.fill()
+   }
+ }
+ get(label).textContent=burned+' ignited'
+}
+function render(){
+ const n=Number(slider.value),key=get('trial').value
+ draw('coarse','a',2,n,key); draw('fine','b',4,n,key)
+ document.querySelector('output').textContent=(n/2).toFixed(1)+' s'
+ get('finding').textContent=notes[key]
+}
+let running=true
+function play(on){running=on;get('play').textContent=on?'Pause':'Play'}
+get('play').onclick=()=>play(!running)
+get('breach').onclick=()=>{play(false);slider.value=44;render()}
+get('restart').onclick=()=>{slider.value=0;play(true);render()}
+get('trial').onchange=render
+slider.oninput=()=>{play(false);render()}
+setInterval(()=>{if(running){slider.value=(Number(slider.value)+1)%121;render()}},125)
+render()
+</script>

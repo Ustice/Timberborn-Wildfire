@@ -19,7 +19,7 @@ namespace Wildfire.Playground
             var dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
             var source=AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Grove.compute");
             foreach (int scale in new[]{2,4})
-            foreach (string scenario in new[]{"wind","wet","gap","still"})
+            foreach (string scenario in new[]{"wind","wet","gap","still","flood","late","wide","early"})
             {
                 var shader=UnityEngine.Object.Instantiate(source);
                 try
@@ -29,6 +29,21 @@ namespace Wildfire.Playground
                 }
                 finally { UnityEngine.Object.DestroyImmediate(shader); }
             }
+        }
+
+        private static double Water(string scenario, int x, int tick)
+        {
+            const double shallow = .2463977;
+            if (scenario == "wide" && x == 8) return shallow;
+            if (x != 7) return 0;
+            return scenario switch
+            {
+                "flood" => 1.29252827,
+                "early" when tick >= 4*40 => shallow,
+                "late" when tick >= 8*40 => shallow,
+                "wet" or "wide" => shallow,
+                _ => 0
+            };
         }
 
         private static void Simulate(ComputeShader shader,int scale,string scenario,TextWriter file)
@@ -61,7 +76,7 @@ namespace Wildfire.Playground
                 {
                     var f=trees[i];
                     if(f==null) continue;
-                    double water=scenario=="wet" && i%16==7 ? .2463977 : 0;
+                    double water=Water(scenario,i%16,t);
                     double spark=t==40 && i==3+16*4 ? 1 : 0;
                     // One empty tile pads every side of the fixture.
                     float side=previous[i-1]+previous[i+1]+previous[i-16]+previous[i+16];
