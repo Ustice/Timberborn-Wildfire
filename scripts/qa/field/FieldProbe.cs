@@ -35,11 +35,12 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
     private Mesh mesh;
     private int frame, hold, ending;
     private double elapsed;
-    private bool active, finished;
+    private bool active, finished, released;
 
     public void UpdateSingleton()
     {
         if (finished || loader.LoadedSave?.SaveName != "QA-Field90-Disposable") return;
+        if (frame == 0 && string.IsNullOrEmpty(path)) { finished=true; return; }
         if (++frame < 60) { speed.ChangeSpeed(0); return; }
         if (frame == 60)
         {
@@ -59,7 +60,7 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (speed.CurrentSpeed != 0) return;
             hold++;
             if (hold == 10) Capture("close");
-            if (hold == 35) camera.RestoreState(new CameraState(new Vector3(38,7,29),.38f,35,50));
+            if (hold == 35) camera.RestoreState(new CameraState(new Vector3(38,7,29),1.1f,35,50));
             if (hold == 80) Capture("settlement");
             if (hold == 100) speed.ChangeSpeed(3);
         }
@@ -77,7 +78,7 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
         mesh = Billboards(air.Count+200);
         display.AddComponent<MeshFilter>().sharedMesh = mesh;
         display.AddComponent<MeshRenderer>().sharedMaterial = material;
-        camera.RestoreState(new CameraState(Pine+Vector3.up*1.5f,.04f,35,40));
+        camera.RestoreState(new CameraState(Pine+Vector3.up*1.5f,-3.8f,35,34));
         speed.ChangeSpeed(1);
         active = true;
         Debug.Log("FIELD ready");
@@ -135,13 +136,20 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
         active=false;
         finished=true;
         speed.ChangeSpeed(0);
+        Dispose();
         Debug.Log("FIELD done");
     }
 
     public void Dispose()
     {
         active=false;
-        if(display) UnityEngine.Object.Destroy(display);
+        if (released) return;
+        released=true;
+        if(display)
+        {
+            display.SetActive(false);
+            UnityEngine.Object.Destroy(display);
+        }
         if(material) UnityEngine.Object.Destroy(material);
         if(mesh) UnityEngine.Object.Destroy(mesh);
         air?.Dispose();

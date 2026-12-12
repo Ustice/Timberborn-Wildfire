@@ -57,14 +57,14 @@ Shader "Wildfire/Research/Field"
                         float age=Clock-1-born*.02;
                         float u=age/(3+randomValue(id,5));
                         float angle=6.283*randomValue(id,2);
-                        float r=.28+.62*randomValue(id,3);
+                        float r=.19+.48*randomValue(id,3);
                         float gust=min(age,max(Clock-4,0));
                         p+=float3(r*cos(angle)+.12*Wind*gust*gust,.35+age*(.75+.5*randomValue(id,1)),
                             r*sin(angle)+.11*sin(4*age+angle));
-                        size=(.17+.17*randomValue(id,8))*(1-smoothstep(.28,1,u))*Burn;
-                        float3 tint=lerp(float3(1,.6,.028),float3(1,.061,.003),smoothstep(.12,.78,u));
+                        size=(.135+.135*randomValue(id,8))*(1-smoothstep(.28,1,u))*Burn;
+                        float3 tint=lerp(float3(1,.38,.014),float3(1,.061,.003),smoothstep(.12,.78,u));
                         float a=saturate(1-u)*smoothstep(0,.1,u);
-                        color=float4(tint*1.8*a,.51*a);
+                        color=float4(tint*.85*a,.69*a);
                     }
                 }
                 Varying result;
