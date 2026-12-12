@@ -33,6 +33,28 @@ internal sealed class GroveSite
     public Vector3Int Position(int index) =>
         origin + new Vector3Int(index%GroveFuel.Width,index/GroveFuel.Width,0);
 
+    public ReadOnlySpan<Guid> Owners => owners;
+
+    public int BindIncident(GroveFuel fuel,Guid[] saved)
+    {
+        int count=0;
+        for (int i=0;i<saved.Length;i++)
+        {
+            if ((saved[i]==Guid.Empty)!=(fuel[i]==null))
+                throw new InvalidDataException("Fire and pine layout disagree");
+            if (saved[i]==Guid.Empty) continue;
+            owners[i]=saved[i];
+            bool exhausted=fuel[i].Damage==PineDamage.Exhausted;
+            if (Original(i).IsDead!=exhausted)
+                throw new InvalidDataException($"Native mortality differs at {i}");
+            settled[i]=exhausted;
+            if (exhausted) alreadyDead++;
+            count++;
+        }
+        Debug.Log($"GROVE bound {count} original pines, {alreadyDead} previously exhausted");
+        return count;
+    }
+
     public string CaptureScars(GroveFuel fuel) => GroveScars.Capture(fuel,owners);
 
     public int RestoreScars(GroveFuel fuel, string payload)
@@ -133,6 +155,16 @@ internal sealed class GroveSite
         Debug.Log($"GROVE outcome intact={intact} scorched={scorched} exhausted={exhausted} deaths={deaths} alreadyDead={alreadyDead}");
     }
 
+    private LivingNaturalResource Original(int i)
+    {
+        var tree=entities.GetEntity(owners[i]);
+        if (!tree || tree.Deleted || !tree.Initialized || tree.EntityId!=owners[i] ||
+            !tree.TryGetComponent(out BlockObject block) || !block.Positioned || block.IsPreview ||
+            block.Coordinates!=Position(i) || tree.GetComponent<TemplateSpec>().TemplateName!="Pine")
+            throw new InvalidDataException($"Original pine lost at {i}");
+        return tree.GetComponent<LivingNaturalResource>();
+    }
+
     // This intentionally changes the disposable living stand. Never find a
     // replacement by tile if the original pine was cut or otherwise removed.
     public void ApplyMortality(GroveFuel fuel, int tick)
@@ -141,12 +173,7 @@ internal sealed class GroveSite
         for (int i=0; i<owners.Length; i++)
         {
             if (settled[i] || fuel[i]?.Damage!=PineDamage.Exhausted) continue;
-            var tree=entities.GetEntity(owners[i]);
-            if (!tree || tree.Deleted || !tree.Initialized || tree.EntityId!=owners[i] ||
-                !tree.TryGetComponent(out BlockObject block) || !block.Positioned || block.IsPreview ||
-                block.Coordinates!=Position(i) || tree.GetComponent<TemplateSpec>().TemplateName!="Pine")
-                throw new InvalidDataException($"Original pine lost at {i}");
-            var living=tree.GetComponent<LivingNaturalResource>();
+            var living=Original(i);
             settled[i]=true;
             if (living.IsDead)
             {

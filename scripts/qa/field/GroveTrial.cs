@@ -21,6 +21,7 @@ internal sealed class GroveTrial
     internal string? Reserve { get; }
     internal int OffsetTicks { get; }
     internal string? Recording { get; }
+    internal bool SaveIncident { get; }
     internal bool Sensor { get; }
     internal int Pace { get; }
     internal int Checkpoint { get; }
@@ -77,6 +78,9 @@ internal sealed class GroveTrial
             Recording=Path.Combine(path,"wind.csv");
         }
         Sensor=Has("sensor-outlet");
+        SaveIncident=Has("save-incident");
+        if (SaveIncident && (Recording==null || OffsetTicks!=500 || Sensor || !ExportAftermath || !ExportScars))
+            throw new InvalidDataException("Expected dry recorded wind at 300 seconds with aftermath and scars");
         bool channel=Has("patch-channel");
         if (Sensor)
         {

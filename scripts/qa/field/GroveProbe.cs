@@ -53,7 +53,10 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private static readonly SingletonKey Section = new("WildfireGroveResearch");
     private static readonly PropertyKey<string> Payload = new("PacedDryV1");
     private static readonly PropertyKey<string> Scars = new("LivingScarsV1");
-    private string pending, scars;
+    private static readonly PropertyKey<string> Incident = new("LivingWindV1");
+    private string pending, scars, loadedIncident;
+    private GroveIncident incident;
+    private bool captureIncident;
     private bool exportQueued;
 
     public void Load()
@@ -63,13 +66,23 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         {
             if (state.Has(Payload)) pending=state.Get(Payload);
             if (state.Has(Scars)) scars=state.Get(Scars);
+            if (state.Has(Incident)) loadedIncident=state.Get(Incident);
         }
     }
 
     public void Save(ISingletonSaver saver)
     {
-        // Capture only prebuilt payloads. Never read GPU buffers in a
-        // background serializer. Preserve any pending load before initialization.
+        // This disposable export exercises capture in the host serializer.
+        // The incident refuses to call the GPU outside the owner thread.
+        if (captureIncident)
+        {
+            var timer=Stopwatch.StartNew();
+            string payload=incident.Capture(site.Owners,grove.Capture);
+            saver.GetSingleton(Section).Set(Incident,payload);
+            Debug.Log($"GROVE incident captured in Save at {grove.Tick} ms={timer.Elapsed.TotalMilliseconds:F3}");
+            return;
+        }
+        if (loadedIncident!=null) saver.GetSingleton(Section).Set(Incident,loadedIncident);
         if (scars!=null) saver.GetSingleton(Section).Set(Scars,scars);
         if (pending!=null) saver.GetSingleton(Section).Set(Payload,pending);
     }
@@ -84,6 +97,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             {
                 bool repeat=File.Exists(Path.Combine(path,"second-fire"));
                 bool verify=File.Exists(Path.Combine(path,"verify-scars"));
+                if (loadedIncident!=null && (scars!=null || pending!=null || verify || repeat))
+                    throw new InvalidDataException("Mixed incident and other saved state");
                 if (repeat && (scars==null || verify || pending!=null))
                     throw new InvalidDataException("Expected an aftermath for the second fire");
                 if (!repeat && (scars!=null || verify))
@@ -97,6 +112,9 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                     return;
                 }
                 trial=new GroveTrial(path,Environment.GetEnvironmentVariable("GROVE_RELEASE"),pending!=null,repeat);
+                if (trial.SaveIncident) incident=new GroveIncident(trial.Recording,trial.OffsetTicks);
+                if (loadedIncident!=null && incident==null)
+                    throw new InvalidDataException("Loaded fire needs save-incident");
                 releaseTrialStart=trial.Release;
                 drainDelay=trial.DrainDelay;
                 if (trial.Patch && releaseTrialStart!=0) Debug.Log($"GROVE gate {releaseTrialStart} delay={drainDelay}");
@@ -185,13 +203,26 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     {
         var atmosphere=bundle.LoadAsset<ComputeShader>("Atmosphere");
         var exchange=bundle.LoadAsset<ComputeShader>("Grove");
-        if (trial.NativeWind) grove=GroveVolume.WithWind(atmosphere,exchange);
-        else if (pending!=null) grove=GroveVolume.Resume(atmosphere,exchange,Convert.FromBase64String(pending));
-        else grove=new GroveVolume(atmosphere,exchange);
-        if (pending!=null) Debug.Log($"GROVE resumed at {grove.Tick}");
-        bool native=trial.NativePines;
-        int count=scars==null ? site.Populate(grove.Fuel,native,pending!=null) :
-            site.RestoreScars(grove.Fuel,scars);
+        int count;
+        if (loadedIncident!=null)
+        {
+            var (owners,volume)=incident.Read(loadedIncident);
+            grove=GroveVolume.Resume(atmosphere,exchange,volume);
+            if (!grove.Directional || grove.Tick!=2000) throw new InvalidDataException("Unexpected incident step or wind mode");
+            count=site.BindIncident(grove.Fuel,owners);
+            loadedIncident=null;
+            Debug.Log($"GROVE incident resumed at {grove.Tick}");
+        }
+        else
+        {
+            if (trial.NativeWind) grove=GroveVolume.WithWind(atmosphere,exchange);
+            else if (pending!=null) grove=GroveVolume.Resume(atmosphere,exchange,Convert.FromBase64String(pending));
+            else grove=new GroveVolume(atmosphere,exchange);
+            if (pending!=null) Debug.Log($"GROVE resumed at {grove.Tick}");
+            bool native=trial.NativePines;
+            count=scars==null ? site.Populate(grove.Fuel,native,pending!=null) :
+                site.RestoreScars(grove.Fuel,scars);
+        }
         if (scars!=null)
         {
             if (grove.Fuel[trial.Ignition]?.Damage!=PineDamage.Scorched)
@@ -254,6 +285,12 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         watch.Stop();
         if (trial.Mortality) site.ApplyMortality(grove.Fuel,grove.Tick);
         view.Capture(trial.Pace);
+        if (trial.SaveIncident && grove.Tick==2000)
+        {
+            active=false;
+            speed.ChangeSpeed(0);
+            exportQueued=true;
+        }
         if (trial.Pace==6 && !wet && trial.Checkpoint>0 && grove.Tick==trial.Checkpoint)
         {
             speed.ChangeSpeed(0);
@@ -316,6 +353,15 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private void ExportCheckpoint()
     {
         ticker.FinishFullTick();
+        if (trial.SaveIncident)
+        {
+            if (grove.Tick!=2000) throw new InvalidOperationException("Incident moved before export");
+            captureIncident=true;
+            try { WriteArchive("incident.timber"); }
+            finally { captureIncident=false; }
+            Finish();
+            return;
+        }
         if (pending==null || grove.Tick!=trial.Checkpoint)
             throw new InvalidOperationException("Grove moved before export");
         WriteArchive("checkpoint.timber");

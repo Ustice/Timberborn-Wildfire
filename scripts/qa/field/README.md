@@ -152,3 +152,11 @@ At five minutes 37, 31 and 28 original pines were dead in the blocked, 12-second
 The three runs used the combustion code at 97c331e7. The subsequent fractional fuel fix was kept out of the matched set. Use python3 docs/research/grove/timeline.py with the sweep.csv file to regenerate the mobile comparison after check_window.py.
 
 Reload a copy of the short recorded trial with verify-scars. The fixture ignores a stale exhausted scar only if the old owner is absent from the entity registry. A moved owner or unmatched partial loss fails the check. Run python3 -B check_replacement.py with the original archive, the short trial aftermath.timber and the reload game.log. In the verified reload the 40 remaining damaged owners kept their individual losses. The replacement at tile 66 was alive and had its full native fuel of 0.730685. The reload issued no new death calls.
+
+### Active recorded-wind export
+
+Use the 300-second replay markers, export-aftermath, export-scars and save-incident. Omit sensor-outlet and tank-reserve. The dry trial pauses at step 2000 and calls the native serializer. This path captures the volume during the Save callback only for a scheduled research export and rejects any other thread before calling the GPU. The recorded wind must match the saved offset and digest. A directional volume uses version three and the earlier fixed-wind formats retain their boundary mode.
+
+Load a separate copy of incident.timber with the same markers. Run python3 -B check_incident.py with the original archive, the blocked control directory, the save directory and the reload directory. The verified archive contained 2,364,388 bytes of incident data before encoding, with 37 original deaths and nine burning pines. Capture including encoding took 8.557 ms on one Mac. All 500 ticks before the export and 200 after the reload matched the control. Ten later deaths, their timing and the 47 final records matched. The separately verified shader resume trial matched full snapshots at 88 points for each boundary mode.
+
+This test excludes active water and changed pine owners. Both the source and consuming save are disposable. It does not enable general manual or automatic incident saves.

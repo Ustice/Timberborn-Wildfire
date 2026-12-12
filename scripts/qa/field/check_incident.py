@@ -1,0 +1,77 @@
+"""Validate an active export, its native reload, and the uninterrupted control."""
+import base64
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import struct
+import sys
+from uuid import UUID
+import zipfile
+from check_aftermath import pines
+from check_scars import fuel_records
+from check_window import board, read_trial
+
+
+def snapshot(before, path):
+    at_save=pines(path)
+    with zipfile.ZipFile(path) as archive:
+        data=json.loads(archive.read("world.json"))["Singletons"]["WildfireGroveResearch"]
+    assert set(data)=={"LivingWindV1"}
+    raw=base64.b64decode(data["LivingWindV1"],validate=True)
+    assert struct.unpack_from("<i",raw)[0]==500
+    assert raw[4:36]==sha256((board/"wind.csv").read_bytes()).digest()
+    pos=36+128*16
+    assert struct.unpack_from("<ii",raw,pos)==(0x03465247,2000)
+    pos+=8
+    lost=set()
+    burning=0
+    for i in range(128):
+        guid=UUID(bytes_le=raw[36+16*i:52+16*i])
+        dose,present=struct.unpack_from("<fB",raw,pos)
+        pos+=5
+        assert (i in before)==(guid.int!=0) and present==int(i in before)
+        if not present:
+            continue
+        assert before[i][0]==str(guid)==at_save[i][0]
+        left,heat,moisture,rate,initial=struct.unpack_from("<5d",raw,pos)
+        pos+=40
+        assert 0<=left<=initial<=14 and 0<=rate<=1 and 0<=moisture<=1 and heat>=0
+        assert at_save[i][1]==(left==0)
+        if left==0:
+            lost.add(i)
+        if rate>0:
+            burning+=1
+    assert len(raw)-pos==64*48*32*24 and burning>0
+    print(len(raw),"bytes,",len(lost),"dead,",burning,"burning")
+    return lost,burning
+
+
+def verify(original,control,save,reload):
+    before=pines(original,original=True)
+    wind,reports,_,deaths,lost,_=read_trial(before,control,0)
+    at_save,burning=snapshot(before,save/"incident.timber")
+    assert at_save==set(lost) and int(reports[499][3])==burning
+    first=(save/"game.log").read_text()
+    last=(reload/"game.log").read_text()
+    assert "GROVE incident captured in Save at 2000" in first
+    assert "GROVE incident resumed at 2000" in last
+    assert f"GROVE bound 59 original pines, {len(lost)} previously exhausted" in last
+    for log,start,end in ((first,0,500),(last,500,700)):
+        assert "Exception:" not in log and "Shader error" not in log and "STAND done" in log
+        vectors=[s.split()[2:] for s in log.splitlines() if s.startswith("GROVE wind ")]
+        samples=[s.split()[3:8] for s in log.splitlines() if s.startswith("STAND data ")]
+        assert vectors==wind[start:end]
+        assert samples==[r[1:] for r in reports[start:end]]
+        events=[(int(tile),int(tick)) for tick,tile in re.findall(r"^GROVE death (\d+) (\d+) ",log,re.M)]
+        assert events==[(i,t) for i,t in deaths.items() if start*4<t<=end*4]
+    def result(folder):
+        after=folder/"aftermath.timber"
+        cohort=pines(after)
+        return {i:cohort[i] for i in before},fuel_records(before,after,cohort)
+    assert result(reload)==result(control)
+    print("Matched 500 prior ticks, 200 resumed ticks, every original death and final scar")
+
+
+if __name__=="__main__":
+    verify(*map(Path,sys.argv[1:]))

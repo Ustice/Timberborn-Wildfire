@@ -13,15 +13,18 @@ namespace Wildfire.Playground
         private const int UniformFormat = 0x01465247;
         private const int Format = 0x02465247;
 
+        // Previous formats always use the fixed positive-wind boundaries.
+        private const int DirectionalFormat = 0x03465247;
+        public bool Directional => air.Directional;
+
         public byte[] Capture()
         {
-            if (air.Directional) throw new InvalidOperationException("Wind boundary mode is not in this checkpoint format");
             if (Tick == 0 || Tick % Interval != 0 || period != Interval ||
                 pressure != Iterations || air.Width != 16 * Scale)
                 throw new InvalidOperationException("Expected a completed fixed-grid exchange");
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
-            writer.Write(Format);
+            writer.Write(Directional ? DirectionalFormat : Format);
             writer.Write(Tick);
             for (int i = 0; i < GroveFuel.Count; i++)
             {
@@ -54,10 +57,12 @@ namespace Wildfire.Playground
             using var stream = new MemoryStream(bytes, false);
             using var reader = new BinaryReader(stream);
             int version = reader.ReadInt32();
-            if (version != Format && version != UniformFormat) throw new InvalidDataException("Unknown grove checkpoint");
+            if (version != DirectionalFormat && version != Format && version != UniformFormat) throw new InvalidDataException("Unknown grove checkpoint");
             int tick = reader.ReadInt32();
             if (tick <= 0 || tick % Interval != 0) throw new InvalidDataException("Incomplete exchange");
-            var grove = new GroveVolume(atmosphere, transfer);
+            var grove = version == DirectionalFormat
+                ? WithWind(atmosphere, transfer)
+                : new GroveVolume(atmosphere, transfer);
             try
             {
                 for (int i = 0; i < GroveFuel.Count; i++)
@@ -65,7 +70,9 @@ namespace Wildfire.Playground
                     float value = reader.ReadSingle();
                     if (!float.IsFinite(value) || value < 0) throw new InvalidDataException("Invalid dose");
                     grove.dose[i] = value;
-                    if (!reader.ReadBoolean()) continue;
+                    byte flag = reader.ReadByte();
+                    if (flag == 0) continue;
+                    if (flag != 1) throw new InvalidDataException("Invalid tree presence flag");
                     var fuel = new TreeFuelState(reader.ReadDouble(), reader.ReadDouble(),
                         reader.ReadDouble(), reader.ReadDouble(),
                         version == UniformFormat ? TreeFuel.Capacity : reader.ReadDouble());
