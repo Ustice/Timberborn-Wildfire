@@ -32,9 +32,13 @@ Run `bun scripts/qa/forest/play.ts crew` for the development panel on the same i
 
 The travel times come from [recorded native walkers](../native/README.md#running-versus-passing). No workers are assigned in the settlement. Every arrival rechecks free stock, spends one Water at the designated tank and queues 0.2 clean water at the pond. It stops on the first refusal. The launcher verifies the receipts against the alarm, chosen schedule, receiving tile and current reservations after restoring the original mod. An active fire retains the plume, fallout and fuel.
 
-When the crew finishes and the pond, roots and tree bases are dry, the launcher records checksums and prints a `follow` command if any trees are still burning. Use it to continue from minute eight in a new disposable copy. This mode keeps the last wind vector through minute 16. It does not dispatch a second crew or rebuild the temporary banks. The continuation stops on renewed water contact or wet roots. The launcher verifies all 800 wind and fire observations and rejects any further tank order. Wet pond restarts are unsupported. The dry crew continuation still needs an actual in-game run.
+When the crew finishes and the pond, roots and tree bases are dry, the launcher records checksums and prints a `follow` command if any trees are still burning. Use it to continue from minute eight in a new disposable copy. This mode keeps the last wind vector through minute 16. It does not dispatch a second crew or rebuild the temporary banks. The continuation stops on renewed water contact or wet roots. The launcher verifies all 800 wind and fire observations and rejects any further tank order. Wet pond restarts are unsupported.
 
-These controls have compiled and the payment path has run in the editor. The panel, timing in a running game, archive and linked receipts still need a copied-save playtest.
+### In-game restart check
+
+Choose runners, first flame, one bucket, protect 120, near left, forecast 240. In the live Mac run the first payment reduced the tank from 177 to 176. The fire reached 45 new deaths with two active flames at minute eight. A separate game process reloaded the private archive, spent no additional water and finished with 47 new deaths. The second half keeps the last wind constant. This checks one dry restart with recorded worker timings.
+
+Run `python3 -B scripts/qa/field/check_crew_resume.py FIRST SECOND FOLLOW/plan0/none` using the two trial folders and the uninterrupted [Unity comparison](../field/README.md#send-the-measured-crews-to-the-pond). Every row matched exactly across 224,000 tree readings and 16,384 ash samples.
 
 ## Fixture and scope
 
