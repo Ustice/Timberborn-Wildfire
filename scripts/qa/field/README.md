@@ -124,3 +124,9 @@ For a second incident load another fresh copy of that first aftermath with secon
 For a scripted first-flame replay, add tank-reserve containing 100 or 148 to the patch-channel setup with gate.csv set to 816,480. The designated medium tank contains 177 free goods at release. The native workshop conversion is checked before withdrawal. The trial spends 30 unreserved Water goods through TakeConsumed for six tiles of volume, only if at least the specified minimum would remain. There is no pipe or hauler simulation yet. A protected release skips the pulse entirely.
 
 Run python3 check_tank.py with the original archive and these directories in order — the free 20.4-second channel, the paid run, the dry control and the protected run. All 200 observations agreed within each pair. The 100 minimum allowed the withdrawal, leaving 147 in the tank at release and 31 surviving pines. A 148 minimum blocked it, leaving 177 and 12 survivors. Haulers later transferred 21 water goods to the tank in both cases. The three stored inventories contained 280 and 310 water goods respectively at export.
+
+### Player reserve preview
+
+Combine interactive and tank-reserve with the living-patch and mortality markers. Leave out patch-channel, patch-spill and gate.csv. The planning panel previews free stock at pause, supports changing the minimum one good at a time, and offers automatic or manual release and an outlet policy. The trial checks unreserved stock again at the actual release tick. The protected minimum applies to the designated tank, not the entire district.
+
+For the boundary test start with 148, click minus once and leave the first-flame rule and 12-second outlet unchanged. The preview should switch from blocked to 147 remaining. Use check_tank.py with the interactive directory in place of the scripted paid run and check_response.py with the dry control. The two reports cover actual cost, trigger source, timing and native survival.

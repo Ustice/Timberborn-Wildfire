@@ -129,10 +129,11 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                     releaseTrialStart=960;
                     wet=true;
                 }
+                bool interactive=File.Exists(Path.Combine(path,"interactive"));
                 string reserve=Path.Combine(path,"tank-reserve");
                 if (File.Exists(reserve))
                 {
-                    if (!channel || !mortality) throw new InvalidDataException("Tank trial needs the living channel with mortality");
+                    if ((!channel && !interactive) || !mortality) throw new InvalidDataException("Expected a living flood trial with mortality");
                     tank=new GroveTank(entities,reserve);
                 }
                 string schedule=Path.Combine(path,"gate.csv");
@@ -149,7 +150,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 }
                 if (repeat)
                 {
-                    if (!mortality || wet || pace!=1 || File.Exists(Path.Combine(path,"interactive")) ||
+                    if (!mortality || wet || pace!=1 || interactive ||
                         !File.Exists(Path.Combine(path,"export-scars")))
                         throw new InvalidDataException("Expected a dry living patch and damage export for second fire");
                     ignition=23;
@@ -158,12 +159,12 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 site=new GroveSite(entities,patch);
                 var center=site.Center;
                 camera.RestoreState(new CameraState(center+new Vector3(0,-1,-1),-1.75f,0,58));
-                if (File.Exists(Path.Combine(path,"interactive")))
+                if (interactive)
                 {
                     if (!patch || !mortality || wet || pace!=1)
                         throw new InvalidDataException("Interactive trial needs fresh, fast living patch with mortality and no water markers");
                     controls=new GameObject("Wildfire trial controls").AddComponent<GroveControls>();
-                    controls.MarkStrip(site);
+                    controls.Configure(site,tank);
                 }
                 else Start();
             }
@@ -177,6 +178,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 }
                 wet=true;
                 unconfined=controls.OpenGround;
+                if (controls.Hold) drainDelay=0;
                 Debug.Log($"GROVE plan open={unconfined} automatic={controls.Automatic}");
                 Start();
             }
@@ -312,7 +314,12 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         int start=releaseTrialStart==0 ? 144 : releaseTrialStart;
         if (grove.Tick==start)
         {
-            if (tank!=null && !tank.TrySupply(ChannelLength)) return;
+            if (tank!=null && !tank.TrySupply(ChannelLength))
+            {
+                if (controls) controls.Denied();
+                return;
+            }
+            if (controls) controls.ConfirmRelease();
             float depth=releaseTrialStart==0 ? .25f : 1f;
             for(int y=1;y<=ChannelLength;y++) service.AddCleanWater(ChannelTile(y),depth);
         }
