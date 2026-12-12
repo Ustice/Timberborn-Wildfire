@@ -22,6 +22,8 @@ For verification run GroveForestStudy.Ignitions with 0 and 50 on separate lines 
 
 Run `bun scripts/qa/forest/play.ts pond` to plan against an empty riverbed. The launcher needs Python 3. It makes a new copy with no initial water, outflows or soil moisture. The springs are still open. The pond and its temporary water barriers are preplaced. A 160-unit reserve holds the water back. A 120-unit reserve lets the tank spend 30 units on the pond. Water delivery is instantaneous. Timberborn handles flow, soil transport and each pine’s dry state.
 
+Use `bun scripts/qa/forest/play.ts pond isolated` to repeat the decision without the three upstream springs. This is a synthetic dry start. It does not advance the calendar into drought. Add `film` after `isolated` or `river` for 275 screenshots, roughly 900 MB per trial at 1080p. The paired video tool is `bun scripts/qa/field/pond-film.ts FILLED_TRIAL HELD_TRIAL NEW_DIRECTORY`. It uses ffmpeg and rsvg-convert.
+
 The pond trial enables experimental moisture uptake for living pines. At every host tick, roots.csv records changes in the pine’s dry state and the moisture reading at its base. The other drills retain their original drying rule. To reproduce the pond fire, place roots.csv beside forest.csv and wind.csv under AIR_OUTPUT, then run GroveForestStudy.Reservoir in Unity. Check the results with `python3 -B scripts/qa/field/check_pond.py COPIED_SAVE TRIAL_DIRECTORY EDITOR_OUTPUT`. The verifier compares the native inventory debit, dry states, deaths, fuel and ash. The original dry copy is in the trial’s copy directory.
 
 ## Fixture and scope

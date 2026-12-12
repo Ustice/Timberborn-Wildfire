@@ -29,7 +29,7 @@ function requireIdle() {
   if (running("Timberborn") || running("Unity")) throw new Error("A game or editor is already running");
 }
 
-type Drill = { start: number; mode: "cut" } | { mode: "burn" } | { mode: "pond" } | { mode: "follow"; source: string };
+type Drill = { start: number; mode: "cut" } | { mode: "burn" } | { mode: "pond"; water: "river" | "isolated"; film: boolean } | { mode: "follow"; source: string };
 
 function sourceSave(drill: Drill) {
   const fixture = join(input, "forest.timber");
@@ -67,7 +67,10 @@ function prepare(name: string, drill: Drill) {
   const flags = drill.mode === "follow" ? ["follow-burn"]
     : drill.mode === "pond" ? ["plan-pond", "root-water"]
     : ["trace-traffic", "plan-break"];
-  if (drill.mode === "pond") writeFileSync(join(path, "tank-reserve"), "160");
+  if (drill.mode === "pond") {
+    writeFileSync(join(path, "tank-reserve"), "160");
+    if (drill.film) flags.push("pond-film");
+  }
   if (drill.mode === "burn") flags.push("plan-ignition");
   for (const flag of ["forest", "ridge-pines", "terrain", "export-scars", "export-aftermath",
     "trace-pines", "native-wind", "paced", "living-patch", "apply-mortality", ...flags]) {
@@ -79,7 +82,7 @@ function prepare(name: string, drill: Drill) {
   mkdirSync(join(path, "copy"));
   const copy = join(path, "copy", name + ".timber");
   if (drill.mode === "pond") {
-    const dry = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/dry_forest.py"), original, copy],
+    const dry = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/dry_forest.py"), original, copy, drill.water],
       { stdout: "inherit", stderr: "inherit" });
     if (!dry.success) throw new Error("Could not create the empty riverbed");
   } else {
@@ -132,6 +135,10 @@ requireIdle();
 const [command = "240", id, ...extra] = Bun.argv.slice(2);
 if (command === "restore" && id && !extra.length) restore(layout, id);
 else if (command === "follow" && id && !extra.length) await play({ mode: "follow", source: id });
-else if ((command === "burn" || command === "pond") && id === undefined) await play({ mode: command });
+else if (command === "pond" && (id === undefined || id === "river" || id === "isolated") &&
+  (!extra.length || (extra.length === 1 && extra[0] === "film"))) {
+  await play({ mode: "pond", water: id ?? "river", film: extra.length > 0 });
+}
+else if (command === "burn" && id === undefined) await play({ mode: "burn" });
 else if (/^(0|30|60|90|120|150|180|210|240)$/.test(command) && id === undefined) await play({ mode: "cut", start: Number(command) });
-else throw new Error("Expected pond, burn, a wind offset in seconds (0–240, every 30) or follow/restore QA-Wildfire-…");
+else throw new Error("Expected pond [river|isolated] [film], burn, a wind offset in seconds (0–240, every 30) or follow/restore QA-Wildfire-…");

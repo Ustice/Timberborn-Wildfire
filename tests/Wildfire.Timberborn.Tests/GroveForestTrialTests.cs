@@ -99,6 +99,13 @@ public sealed partial class GroveTrialTests
         Assert.True(Read().Planning);
         Assert.True(Read().Irrigation);
         Assert.False(Read().Traffic);
+        Mark("pond-film");
+        var film=Read();
+        Assert.True(film.CaptureFrame(4));
+        Assert.True(film.CaptureFrame(400));
+        Assert.False(film.CaptureFrame(404));
+        Assert.True(film.CaptureFrame(3200));
+        Assert.Equal(275,Enumerable.Range(0,3201).Count(film.CaptureFrame));
         Set("weather-start","210");
         Assert.Throws<InvalidDataException>(()=>Read());
     }

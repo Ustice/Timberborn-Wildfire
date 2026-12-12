@@ -86,7 +86,9 @@ internal sealed class GroveTrial
     internal bool Film { get; }
     internal bool RidgeFilm { get; }
     internal bool ForestFilm { get; }
+    internal bool PondFilm { get; }
     internal bool CaptureFrame(int step) =>
+        PondFilm ? step>=4 && step<=3200 && (step<=400 ? step%4==0 : step%16==0) :
         ForestFilm ? step>=16 && step<=3200 && step%16==0 :
         RidgeFilm ? step>=48 && step<=1640 && step%8==0 : Film && FilmStep(step);
     // One frame per host tick for the arrival, then every other tick
@@ -311,6 +313,8 @@ internal sealed class GroveTrial
         }
         PlanPond=Has("plan-pond");
         Irrigation=Has("irrigation") || PlanPond;
+        PondFilm=Has("pond-film");
+        if (PondFilm && !PlanPond) throw new InvalidDataException("Pond film requires the water reserve planner");
         if (Irrigation && (!RootWater || !Has("tank-reserve") || OffsetTicks!=400 ||
             Ignition!=ForestIndex(22) || PlanBreak || ClearTiles!=null || Film || ProfileExchange))
             throw new InvalidDataException("Expected an uncut forest with root uptake and a tank reserve");
