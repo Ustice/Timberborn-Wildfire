@@ -92,6 +92,33 @@ namespace Wildfire.Playground
             Trial(Scene.Full,"none",data,winds,rows,trace,rootFolder:dir);
         }
 
+        // Input is an actual disposable game's serialized incident, including
+        // its private owner envelope. Only the simulation volume reaches Unity.
+        public static void ReplayArchive()
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var heights=ReadTiles(dir).Select(t=>t.Height).ToArray();
+            var wind=GroveReliefStudy.ReadWinds(dir,350).Last();
+            byte[] bytes=File.ReadAllBytes(Path.Combine(dir,"incident.bin"));
+            const int prefix=40+512*17;
+            var volume=new ArraySegment<byte>(bytes,prefix,bytes.Length-prefix);
+            using var grove=GroveVolume.Resume(Load("Atmosphere"),Load("Grove"),volume,Load("GroveFallout"));
+            if (grove.Tick!=3400 || !grove.MatchesTerrain(heights,3) ||
+                !grove.Capture(bytes.Take(prefix).ToArray()).AsSpan().SequenceEqual(bytes))
+                throw new InvalidDataException("Re-saved archive differs");
+            var pines=Enumerable.Range(0,heights.Length).Where(i=>grove.Fuel[i]!=null).ToArray();
+            if (pines.Length!=139 || grove.Fuel[142]!=null || !pines.Any(i=>grove.Fuel[i].Rate>0))
+                throw new InvalidDataException("Expected active late northern burn");
+            var water=new double[heights.Length];
+            using var trace=new Trace(Path.Combine(dir,"resumed"));
+            while (grove.Tick<6400)
+            {
+                for (int j=0;j<GroveVolume.Interval;j++) grove.Step(water,wind);
+                trace.Write(grove,pines,heights,water);
+            }
+            Debug.Log($"ARCHIVE matched {bytes.Length} bytes, continued to {grove.Tick}");
+        }
+
         // Run in a new editor process. The dry tail has no more orders,
         // no water and a constant wind. The full final state includes air,
         // tagged fallout, exposure in transit and partially burned trees.
