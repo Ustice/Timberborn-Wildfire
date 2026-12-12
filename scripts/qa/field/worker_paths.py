@@ -121,7 +121,7 @@ def check_detour(directory, log, path, turn, unload):
 
 
 def runner(directory, expect_return=True, challenge=None, require_plan=False, pair=False):
-    require(challenge in (None, 'recall', 'front', 'detour'), 'Unknown runner challenge')
+    require(challenge in (None, 'recall', 'front', 'detour', 'interrupt'), 'Unknown runner challenge')
     log, rows = samples(directory)
 
     def event(label, pattern=''):
@@ -134,11 +134,13 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False, pa
     alarm, = event('alarm')
     accepted, = event('accepted')
     pickup, stock, free, after = event('pickup', r' stock=(\d+) free=(\d+) after=(\d+) slow=True')
-    home, = event('home')
+    interrupted = challenge == 'interrupt'
+    home, = event('released' if interrupted else 'home')
     require(stock >= free > (20 if challenge == 'recall' else 120) and after == stock-1, 'Missing or unauthorized withdrawal')
     if challenge:
         require('RUNNER poured ' not in log, 'Unexpected pour after recall')
-        turn, = event('recall', ' reason=flame' if challenge in ('front', 'detour') else ' reason=drill')
+        reason = {'interrupt':'workplace', 'recall':'drill'}.get(challenge, 'flame')
+        turn, = event('recall', ' reason='+reason)
         if challenge == 'recall':
             require(turn == pickup + 48, 'Wrong drill recall time')
         unload, before, restored = event('refund', r' stock=(\d+) after=(\d+)')
@@ -146,7 +148,8 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False, pa
     else:
         require('RUNNER recall ' not in log and 'RUNNER refund ' not in log, 'Unexpected recall')
         unload, = event('poured', r' at=\([^)]+\) tile=110 volume=0\.2')
-    require(alarm == 44 and alarm <= accepted <= pickup < unload < home, 'Wrong trip order')
+    require(alarm == 44 and alarm <= accepted <= pickup < unload and
+            (unload == home if interrupted else unload < home), 'Wrong trip order')
     positions = [line.split()[2:] for line in log.splitlines() if line.startswith('RUNNER position ')]
     require([int(p[0]) for p in positions] == list(range(accepted+4, home+1, 4)), 'Incomplete route')
     actors = {row['beaver'] for row in rows}
@@ -193,9 +196,15 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False, pa
         else:
             end = next(int(r['step']) for r in rows if r['flag'] == '2')
         require(home < mark < resumed < end, 'Timber job did not follow the response')
-        logs = track(rows, actor, 'logs')
+        logger = actor
+        if interrupted:
+            from check_interruption import reconcile
+            logger = reconcile(log,rows,actor,info,mark,resumed,end)
+            info['sameWorker'] = actor == logger
+            info['released'] = info.pop('home')
+        logs = track(rows, logger, 'logs')
         require(all(n == (2 if resumed <= t < end else 0) for t, _, _, n in logs if home <= t <= end),
-                'The responder did not carry both logs to the flag')
+                'The assigned worker did not deliver both logs')
         info.update(mark=mark, resumed=resumed, delivered=end)
         if pair:
             from two_flags import verify
@@ -205,17 +214,17 @@ def runner(directory, expect_return=True, challenge=None, require_plan=False, pa
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] in ('--recall', '--front', '--detour', '--dispatch', '--pair', '--busy')):
+    if len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] in ('--recall', '--front', '--detour', '--interrupt', '--dispatch', '--pair', '--busy')):
         mode = sys.argv[2] if len(sys.argv) == 3 else '--dispatch'
         pair = mode[2:] if mode in ('--pair','--busy') else None
         result = runner(Path(sys.argv[1]), challenge=None if mode == '--dispatch' or pair else mode[2:], pair=pair,
                         require_plan=len(sys.argv) == 3)
         del result['path']
-        print('Verified one worker through the return to logging', result)
+        print('Verified bucket accounting and return to logging', result)
     elif len(sys.argv) == 4:
         with (grove / 'forest.csv').open() as f:
             trees = [[int(r['x'])+8, int(r['y'])+2, int(r['dead'])] for r in csv.DictReader(f) if float(r['growth']) > 0]
         data = {'fire': runner(Path(sys.argv[1])), 'wood': recovery(Path(sys.argv[2])), 'trees': trees}
         Path(sys.argv[3]).write_text('const workerPaths=' + json.dumps(data, separators=(',', ':')) + '\n')
     else:
-        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | --detour | --pair | --busy | RECOVERY OUTPUT.js]')
+        raise SystemExit('Expected RUNNER [--dispatch | --recall | --front | --detour | --interrupt | --pair | --busy | RECOVERY OUTPUT.js]')

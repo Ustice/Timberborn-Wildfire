@@ -80,6 +80,7 @@ internal sealed class RunnerDuty
     internal Vector3Int Tree;
     internal IWaterService Water;
     internal bool Complete;
+    internal bool Detached;
     internal bool Allow=true;
     internal WaterReserve Reserve;
     internal bool Recall;
@@ -105,6 +106,7 @@ internal sealed class RunnerDuty
         }
         return null;
     }
+    private RunnerInterruption interruption;
     private RunnerTimber timber;
 
     internal static RunnerDuty Prepare(EntityRegistry registry,GroveSite site,IWaterService water,TreeCuttingArea area,GroveFuel fuel,GroveTrial trial)
@@ -123,6 +125,7 @@ internal sealed class RunnerDuty
             offer.Access=RunnerRoutes.Accesses(offer.GetComponent<EntityComponent>()).Single();
             offer.Duty=post;
         }
+        if (trial.Interrupt) post.interruption=new RunnerInterruption();
         post.Recall=trial.Recall;
         // Exercise a changing route with ordinary dry spread. This delays
         // pickup only. The observed flames decide whether to turn around.
@@ -150,6 +153,7 @@ internal sealed class RunnerDuty
     internal void Observe(int step,bool burning)
     {
         Step=step;
+        interruption?.Observe(this,worker);
         if (worker && !Complete)
         {
             Routes.ReadFire();
@@ -158,7 +162,9 @@ internal sealed class RunnerDuty
             int units=hands.IsCarrying ? hands.CarriedGood.GoodAmount.Amount : 0;
             Debug.Log(FormattableString.Invariant($"RUNNER position {step} {p.x:R} {p.z:R} {p.y:R} {units}"));
         }
-        if (Complete) timber.AfterReturn(this,worker);
+        if (Complete && !Detached) timber.AfterReturn(this,worker);
+        if (Complete && Detached && Donor && Donor.Enabled && Donor.NumberOfAssignedWorkers==1)
+            timber.AfterReturn(this,Donor.AssignedWorkers.Single().GetComponent<RunnerTrip>());
         if (Open && !burning)
         {
             Open=Allow=false;

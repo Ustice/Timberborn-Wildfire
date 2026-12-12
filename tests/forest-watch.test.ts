@@ -56,3 +56,9 @@ test("the overlapping timber haul can be watched without changing the job or fil
   expect(() => markers({ ...trial, challenge: "pair" }, false)).toThrow();
   expect(() => markers({ ...trial, film: true }, false)).toThrow();
 });
+
+test("a paused workplace uses the single flag fixture with no saved job or extra ignition", () => {
+  const trial = { mode: "runner", challenge: "interrupt", watch: false, film: false } as const;
+  expect(markers(trial, false)).toEqual(["runner", "root-water", "trace-traffic", "interrupt"]);
+  expect(() => markers({ ...trial, resume: "QA-Wildfire-" + "a".repeat(32) }, false)).toThrow();
+});

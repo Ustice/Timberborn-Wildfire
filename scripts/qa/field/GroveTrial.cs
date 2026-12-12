@@ -30,6 +30,7 @@ internal sealed class GroveTrial
     internal bool Runner { get; }
     internal bool Recall { get; }
     internal bool Front { get; }
+    internal bool Interrupt { get; }
     internal bool Busy { get; }
     internal bool Pair { get; }
     internal bool Detour { get; }
@@ -346,11 +347,14 @@ internal sealed class GroveTrial
         WatchFilm=Has("watch-film");
         SaveBucket=Has("save-bucket");
         ResumeBucket=Has("resume-bucket");
+        Interrupt=Has("interrupt");
         Busy=Has("busy");
         Pair=Has("pair") || Busy;
         Recall=Has("recall");
         Detour=Has("detour");
         Front=Has("front") || Detour;
+        if (Interrupt && (!Runner || Pair || Recall || Front || SaveBucket || ResumeBucket || WatchFilm))
+            throw new InvalidDataException("Expected a separate interrupted trip");
         if (Pair && (WatchFilm || (Watch && !Busy) || (Busy && Has("pair")) || !Runner || Recall || Front || SaveBucket || ResumeBucket))
             throw new InvalidDataException("Expected a fresh two-flag trial");
         if ((Detour && Has("front")) || (Recall && Front) || ((Recall || Front) && (!Runner || Watch)))

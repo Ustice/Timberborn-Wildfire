@@ -63,6 +63,16 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
     {
         if (!GetComponent<BehaviorManager>().IsRunningExecutor<RunnerTrip>())
             throw new InvalidOperationException("Trip does not own movement");
+        if (!order.Detached && (!order.Donor || !order.Donor.Enabled ||
+            GetComponent<Worker>().Workplace!=order.Donor))
+        {
+            // A paused workplace dismisses its workers but leaves an active
+            // executor running. Latch the cancellation even if it reopens.
+            order.Detached=true;
+            Debug.Log($"RUNNER detached {order.Step} loaded={order.Loaded}");
+            if (order.Loaded && leg==Leg.Deliver) return TurnBack("workplace");
+        }
+        if (order.Detached && !order.Loaded) return ReleaseDuty();
         if (leg==Leg.Deliver && RecallReason() is string reason)
             return TurnBack(reason);
         if (leg==Leg.Holding) return order.Step<retry ? ExecutorStatus.Running : ResumeReturn();
@@ -93,6 +103,17 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
         order.Complete=true;
         order.Activity="Worker back at the flag";
         Debug.Log($"RUNNER home {order.Step}");
+        return ExecutorStatus.Success;
+    }
+
+    private ExecutorStatus ReleaseDuty()
+    {
+        if (!Free) throw new InvalidDataException("Outstanding cargo after release");
+        movement.Stop();
+        movement.ReleasePause();
+        order.Complete=true;
+        order.Activity="Fire duty ended";
+        Debug.Log($"RUNNER released {order.Step}");
         return ExecutorStatus.Success;
     }
 
@@ -218,7 +239,7 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
         order.Activity="Water returned to storage";
         order.Receipt="No water spent";
         Debug.Log($"RUNNER refund {order.Step} stock={before} after={tank.AmountInStock("Water")}");
-        return ResumeReturn();
+        return order.Detached ? ReleaseDuty() : ResumeReturn();
     }
 }
 #endif
