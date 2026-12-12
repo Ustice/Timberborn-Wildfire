@@ -1,0 +1,27 @@
+#pragma kernel Exchange
+RWStructuredBuffer<float2> Gas;
+StructuredBuffer<float> Rate;
+RWStructuredBuffer<float> Exposure;
+int Scale;
+float Dt;
+int Sample;
+
+// One thread per tile. All trees are level, and each footprint owns its
+// column. Average low canopy heat before injecting this step's emissions.
+[numthreads(4,4,1)]
+void Exchange(uint3 c:SV_DispatchThreadID)
+{
+    uint tile=c.x+16*c.y;
+    float heat=0;
+    float emit=Rate[tile]*Dt;
+    for(int z=0;z<Scale;z++)
+    for(int x=0;x<Scale;x++)
+    for(int y=Scale;y<Scale*3;y++)
+    {
+        uint i=c.x*Scale+x+16*Scale*(y+12*Scale*(c.y*Scale+z));
+        float2 air=Gas[i];
+        heat+=air.y;
+        if(y<Scale*2) Gas[i]=air+float2(emit,3*emit);
+    }
+    if(Sample) Exposure[tile]=heat/(2*Scale*Scale*Scale);
+}

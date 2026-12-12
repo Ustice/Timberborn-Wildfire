@@ -1,0 +1,80 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using Wildfire.Core;
+
+namespace Wildfire.Playground
+{
+    public static class GroveStudy
+    {
+        // Pine positions from the level patch at (35,3,3) in the disposable save.
+        private static readonly string[] Rows = {
+            ".....PPPPP.PPP", "..PPPPP.PPPP.P", "PPPPPPPP.PPPPP",
+            "PPPPPPP.PP.PPP", "PPPPPP.PP.....", "PPP.PPPPP....."
+        };
+
+        public static void Run()
+        {
+            var dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var source=AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Grove.compute");
+            foreach (int scale in new[]{2,4})
+            foreach (string scenario in new[]{"wind","wet","gap","still"})
+            {
+                var shader=UnityEngine.Object.Instantiate(source);
+                try
+                {
+                    using var file=File.CreateText(Path.Combine(dir,$"{scenario}-{scale}.csv"));
+                    Simulate(shader,scale,scenario,file);
+                }
+                finally { UnityEngine.Object.DestroyImmediate(shader); }
+            }
+        }
+
+        private static void Simulate(ComputeShader shader,int scale,string scenario,TextWriter file)
+        {
+            const int count=16*8;
+            var trees=new TreeFuel[count];
+            var rates=new float[count];
+            var heat=new float[count];
+            var ignition=new int[count];
+            for(int z=0;z<6;z++)
+            for(int x=0;x<14;x++)
+                if(Rows[z][x]=='P' && !(scenario=="gap" && x==6))
+                    trees[x+1+16*(z+1)]=new TreeFuel();
+
+            using var air=new AirVolume(AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Atmosphere.compute"),scale,AirScene.Still);
+            air.Wind=scenario=="still" ? 0 : .85f;
+            using var input=new ComputeBuffer(count,4);
+            using var output=new ComputeBuffer(count,4);
+            int k=shader.FindKernel("Exchange");
+            shader.SetInt("Scale",scale);
+            shader.SetFloat("Dt",AirVolume.StepSeconds);
+            shader.SetBuffer(k,"Exposure",output);
+            shader.SetBuffer(k,"Rate",input);
+            file.WriteLine("tick,x,z,rate,fuel,heat,air,moisture");
+            for(int t=0;t<2400;t++)
+            {
+                for(int i=0;i<count;i++)
+                {
+                    var f=trees[i];
+                    if(f==null) continue;
+                    double water=scenario=="wet" && i%16==7 ? .2463977 : 0;
+                    double spark=t==40 && i==3+16*4 ? 1 : 0;
+                    f.Step(water,spark+TreeFuel.StepSeconds*3*heat[i]);
+                    rates[i]=(float)f.Rate;
+                    if(f.Rate>0 && ignition[i]==0) ignition[i]=t+1;
+                    if(t%20==19) file.WriteLine(FormattableString.Invariant($"{t+1},{i%16},{i/16},{f.Rate:F4},{f.Remaining:F4},{f.Heat:F4},{heat[i]:F4},{f.Moisture:F4}"));
+                }
+                air.Step(24,0);
+                input.SetData(rates);
+                shader.SetBuffer(k,"Gas",air.Gas);
+                bool sample=t%4==3;
+                shader.SetInt("Sample",sample?1:0);
+                shader.Dispatch(k,4,2,1);
+                if(sample) output.GetData(heat);
+            }
+            Debug.Log($"GROVE {scale} {scenario} ignited {Array.FindAll(ignition,t=>t>0).Length}");
+        }
+    }
+}
