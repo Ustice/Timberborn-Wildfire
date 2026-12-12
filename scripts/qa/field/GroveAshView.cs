@@ -1,0 +1,79 @@
+using System;
+using System.IO;
+using Timberborn.SoilContaminationSystem;
+using UnityEngine;
+using Wildfire.Core;
+using Wildfire.Playground;
+
+namespace Wildfire.Research;
+
+// Research overlay. No soil writes. Snapshot native conditions at ignition setup,
+// or explicitly label one source for the paired transport experiment.
+internal sealed class GroveAshView : IDisposable
+{
+    private readonly GroveFallout fallout;
+    private readonly string legend;
+    private readonly StreamWriter samples;
+    private readonly Vector4[] columns;
+    private readonly Color[] colors=new Color[GroveFuel.Count];
+    private double settled,tagged;
+
+    public GroveAshView(string path,GroveSite site,GroveTrial plan,ISoilContaminationService soil,
+        GroveVolume grove,ComputeShader shader)
+    {
+        int count=0;
+        var fractions=new float[GroveFuel.Count];
+        for (int i=0;i<fractions.Length;i++)
+        {
+            if (grove.Fuel[i]==null || !soil.SoilIsContaminated(site.Position(i))) continue;
+            fractions[i]=1;
+            count++;
+        }
+        Debug.Log($"GROVE contaminated soil under {count} pines");
+        legend="Soil at start";
+        if (plan.TagSpark)
+        {
+            Array.Clear(fractions,0,fractions.Length);
+            fractions[plan.Ignition]=1;
+            legend="Test tag on first pine";
+        }
+        fallout=grove.TrackFallout(shader,fractions);
+        columns=new Vector4[fallout.Columns.count];
+        samples=new StreamWriter(new FileStream(Path.Combine(path,"deposits.csv"),FileMode.CreateNew,FileAccess.Write,FileShare.Read));
+        samples.WriteLine("tick,x,y,ash,tagged");
+    }
+
+    public void Observe(int step)
+    {
+        int tick=step/GroveVolume.Interval;
+        if (tick%50!=0) return;
+        fallout.Columns.GetData(columns);
+        settled=tagged=0;
+        for (int i=0;i<colors.Length;i++)
+        {
+            var (mass,part)=GroveFallout.Deposit(columns,i);
+            int x=i%GroveFuel.Width, y=i/GroveFuel.Width;
+            samples.WriteLine(FormattableString.Invariant($"{tick},{x},{y},{mass:R},{part:R}"));
+            settled+=mass;
+            tagged+=part;
+            var tint=Color.Lerp(new Color(1,.78f,.48f),new Color(.78f,.44f,1f),mass>0 ? (float)(part/mass) : 0);
+            colors[i]=Color.Lerp(new Color(.13f,.22f,.26f),tint,Mathf.Sqrt((float)mass*.25f));
+        }
+        Debug.Log(FormattableString.Invariant($"GROVE ash {tick} {settled:F6} {tagged:F6}"));
+    }
+
+    internal void Draw()
+    {
+        GUI.color=new Color(1,.78f,.48f);
+        GUI.Label(new Rect(14,194,248,22),$"ASH     {settled:0.00}      Tagged     {tagged:0.00}");
+        for (int i=0;i<colors.Length;i++)
+        {
+            GUI.color=colors[i];
+            GUI.DrawTexture(new Rect(15+i%16*15,223+(7-i/16)*15,14,14),Texture2D.whiteTexture);
+        }
+        GUI.color=new Color(.85f,.65f,1f);
+        GUI.Label(new Rect(14,348,248,22),$"Purple    /    {legend}");
+    }
+
+    public void Dispose() => samples.Dispose();
+}

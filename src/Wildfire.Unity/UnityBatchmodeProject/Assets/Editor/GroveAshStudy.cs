@@ -95,14 +95,7 @@ namespace Wildfire.Playground
             for(int y=0;y<GroveFuel.Depth;y++)
             for(int x=0;x<GroveFuel.Width;x++)
             {
-                double total=0,part=0;
-                for(int j=0;j<Scale;j++)
-                for(int i=0;i<Scale;i++)
-                {
-                    var cell=columns[x*Scale+i+GroveFuel.Width*Scale*(y*Scale+j)];
-                    total+=cell.x;
-                    part+=cell.y;
-                }
+                var (total,part)=GroveFallout.Deposit(columns,x+y*GroveFuel.Width);
                 atlas.WriteLine(FormattableString.Invariant($"{name},{tick},{x},{y},{total:R},{part:R}"));
             }
         }

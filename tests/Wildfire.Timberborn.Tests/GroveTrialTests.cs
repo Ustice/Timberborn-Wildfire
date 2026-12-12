@@ -240,6 +240,23 @@ public sealed class GroveTrialTests : IDisposable
         Assert.Throws<InvalidDataException>(()=>Read());
     }
 
+    [Theory]
+    [InlineData("soil",false)]
+    [InlineData("spark",true)]
+    public void AshRequiresExplicitSourceAndTrace(string source,bool spark)
+    {
+        var marker=Path.Combine(folder.FullName,"ash-source");
+        File.WriteAllText(marker,source);
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("living-patch","apply-mortality","paced","native-wind","wind.csv","trace-pines");
+        File.WriteAllText(Path.Combine(folder.FullName,"weather-start"),"240");
+        var plan=Read();
+        Assert.True(plan.Ash);
+        Assert.Equal(spark,plan.TagSpark);
+        File.WriteAllText(marker,"");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
     [Fact]
     public void FilmTargetsOnlyTheTwoVisibleWindows()
     {

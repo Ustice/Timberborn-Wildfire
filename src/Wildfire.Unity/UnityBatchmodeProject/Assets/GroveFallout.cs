@@ -55,6 +55,21 @@ namespace Wildfire.Playground
             catch { Dispose(); throw; }
         }
 
+        public static (double Total,double Tagged) Deposit(ReadOnlySpan<Vector4> columns,int tile)
+        {
+            const int n=GroveVolume.Scale;
+            int x=tile%GroveFuel.Width, y=tile/GroveFuel.Width;
+            double mass=0,part=0;
+            for (int j=0;j<n;j++)
+            for (int i=0;i<n;i++)
+            {
+                var column=columns[x*n+i+GroveFuel.Width*n*(y*n+j)];
+                mass+=column.x;
+                part+=column.y;
+            }
+            return (mass,part);
+        }
+
         internal void Step(AirVolume air)
         {
             shader.SetInt("First",air.Tick==1 ? 1 : 0);

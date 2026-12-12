@@ -15,6 +15,8 @@ internal sealed class GroveTrial
     internal bool Interactive { get; }
     internal bool Record { get; }
     internal bool Trace { get; }
+    internal bool Ash { get; }
+    internal bool TagSpark { get; }
     internal bool Film { get; }
     // One frame per host tick for the arrival, then every other tick
     // while the fires take different paths. Times are solver steps.
@@ -100,6 +102,17 @@ internal sealed class GroveTrial
         Trace=Has("trace-pines");
         if (Trace && (Recording==null || SaveIncident))
             throw new InvalidDataException("Tree traces require a complete wind replay without incident saves");
+        Ash=Has("ash-source");
+        if (Ash)
+        {
+            if (!Trace) throw new InvalidDataException("Ash needs a complete tree trace");
+            TagSpark=File.ReadAllText(Path.Combine(path,"ash-source")).Trim() switch
+            {
+                "spark" => true,
+                "soil" => false,
+                _ => throw new InvalidDataException("Expected soil or spark as ash source")
+            };
+        }
         Traffic=Has("trace-traffic");
         if (Traffic && !Trace)
             throw new InvalidDataException("Worker positions require a matching tree trace");

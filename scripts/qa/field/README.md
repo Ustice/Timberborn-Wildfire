@@ -222,3 +222,13 @@ The forecast can be blocked at current stock while paused. In the captured fixtu
 Add bucket-film to both copies and select runners with different wall heights. Capture at 1920 × 1080. Check each run with check_buckets.py and compare trees.csv against a matching unfilmed trial. A dropped screenshot should fail assembly. Avoid using these runs for performance measurements.
 
 Run `bun scripts/qa/field/film.ts low-directory high-directory new-output-directory` with rsvg-convert and ffmpeg installed. The 262 samples per run cover 102–192 s every tick and 300–432 s every other tick. The crop omits UI. Labels count current burning pines, water contact outside the strip in the first window and cumulative native deaths in the second. Counts come from that run's log and tree trace. The film plays at 12 fps with a cut between windows.
+
+### Follow smoke into ash
+
+Use ash-source with a complete trace-pines run, a new output directory and the rebuilt field bundle. The value soil queries Timberborn's SoilIsContaminated at each original trunk before stepping. The value spark tags only the original ignition source for a controlled comparison. The native sample is binary and fixed for that incident. This experiment never writes contamination to the host.
+
+The interactive trial panel adds a map with one cell per horizontal tile. Gold marks untagged deposits and purple marks tagged material. Brightness increases with the square root of deposited amount. Every 50 ticks (30 game seconds) the probe reads the columns and records deposits.csv. The solver uses a tag field at the same resolution as smoke on every step. The display cadence does not set the simulation rate.
+
+Run `python3 check_ash.py native-directory control-directory replay-directory` with the matched untagged control and GroveAshStudy output. The checker uses every tree row and every tile at every map time, including empty ground. The soil comparison currently requires an uncontaminated stand. Timings cover stepping and the existing thermal readback. The periodic map read, CSV writes and drawing are outside the timer.
+
+With low walls and the runner schedule, Timberborn on Metal matched all 47,200 earlier tree readings and all 2,048 ash and tracer pairs at export precision. All 59 trunk sites started on clean soil. The spark test marked 4.585352 of 64.769298 settled units. The native median time for four simulation steps and a heat readback was 4.15 ms, versus 4.20 ms for one earlier control. Treat these timings as a sanity check. They were recorded in separate sessions under different load. The tag uses 819,712 extra GPU buffer bytes for this patch.

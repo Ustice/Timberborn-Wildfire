@@ -11,6 +11,7 @@ public sealed class GroveControls : MonoBehaviour
     public bool Automatic { get; private set; } = true;
     private bool hold;
     private GroveTrial trial;
+    internal GroveAshView Ash { get; set; }
     internal BucketPlan Buckets { get; private set; }
     internal int Delay => trial.OutletSteps(hold);
     internal bool Manual => requested;
@@ -184,7 +185,7 @@ public sealed class GroveControls : MonoBehaviour
         var prior=GUI.color;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         MarkTiles(scale);
-        int height=Running ? 206 : tank==null ? 224 : 320;
+        int height=Running ? (Ash==null ? 206 : 382) : tank==null ? 224 : 320;
         GUI.BeginGroup(new Rect(Screen.width/scale-286,128,270,height));
         GUI.color=new Color(.06f,.12f,.14f,.96f);
         GUI.DrawTexture(new Rect(0,0,270,height),Texture2D.whiteTexture);
@@ -193,6 +194,7 @@ public sealed class GroveControls : MonoBehaviour
         GUI.color=Color.white;
         if (Running) Status();
         else Plan();
+        Ash?.Draw();
         GUI.EndGroup();
         GUI.matrix=matrix;
         GUI.color=prior;
