@@ -26,6 +26,13 @@ label{margin-top:6px}
 #result{border-left:3px solid #eeb472;padding-left:10px}
 @media(max-width:440px){body{font-size:15px}select{font-size:14px}nav{gap:4px}}
 @media(max-width:350px){figure p,button,button:first-child,#pond button,select{font-size:12px}#pond strong{font-size:17px}}
+#supply{margin-top:18px;font-size:15px;border-spacing:3px;text-align:center}
+#supply td,#supply th{padding:6px 1px}
+#supply td.bad{background:#633629;color:#ffcab0}
+#supply td.warn{background:#4a4034;color:#f7cb99}
+#supply th:first-child{text-align:left}
+#supply caption{text-align:left;font-weight:600}
+@media(max-width:370px){#supply{font-size:13px}}
 </style>
 <header><small>WILDFIRE / POND TRIALS</small><a href="./">All trials</a></header>
 <h1>Move the outlet one tile</h1>
@@ -47,6 +54,19 @@ label{margin-top:6px}
 <h2>More water can make things worse</h2>
 <p>Without water, 48 pines died. Wait 30 seconds to send one bucket to the near middle and 95 die. Wait a full minute and 41 die. Two early buckets held losses to one from every outlet.</p>
 <p>The <a href="pond-winds.html">wind at the time of the fire</a> matters. This sharp reversal needs investigation before it can make a fair planning rule. The current fire model gives the same boost to a pine on barely moist soil as one on saturated soil.</p>
+<section id="roots-test">
+<h2>How damp is damp enough?</h2>
+<p>We repeated nine orders with five ways to supply the roots. The first column gives trees full uptake on any moist soil. The others let uptake increase gradually with the native moisture reading. The number above each column is the reading where roots get full supply.</p>
+<table id="supply">
+<caption>New deaths with different uptake rules</caption>
+<thead><tr><th>Order</th><th>Any</th><th>1</th><th>2</th><th>4</th><th>8</th></tr></thead>
+<tbody></tbody>
+</table>
+<aside>L and M mean near left and near middle. The numbers in front count buckets. Each group starts at first flame, 30 seconds later or 60 seconds later.</aside>
+<p>For one early bucket in the middle, the loss jumped from one to 96 when the full supply point rose from 1 to 2. This is a sensitivity test. Timberborn’s moisture reading describes how far irrigation can reach. We don’t yet know how it should map to the water in a tree. We left the existing rule in the game trial.</p>
+<h2>Did the save change the outcome?</h2>
+<p>Three fires were still burning at minute eight. We saved each one, shut down the Unity editor and reloaded them in a new process. Every subsequent tree and ash reading matched its uninterrupted run. The final simulation states matched byte for byte. The crew restart in a running settlement still needs testing.</p>
+</section>
 <h2>What ran where?</h2>
 <p>These 36 simulations use the same isolated valley and a fixed delivery schedule from three native runners. Moving the outlet does not change travel time. Each arrival adds 0.2 tile volumes to one cell. Timberborn’s water and soil tasks run for eight minutes. The pond and all roots dry within that window.</p>
 <p>Wildfire replays the measured moisture changes on the GPU. After eight minutes it holds the last recorded wind for another eight. All 36 fires went out. The crew and the chosen outlets still need an in-game test.</p>
@@ -55,5 +75,6 @@ label{margin-top:6px}
 <script src="outlets-data.js"></script>
 <script src="fire-clock.js"></script>
 <script src="pond-view.js"></script>
+<script src="uptake-data.js"></script>
 <script src="outlets.js"></script>
 </html>

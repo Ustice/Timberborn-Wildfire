@@ -33,6 +33,14 @@
   el('water').onclick=()=>jump(trial(choice).arrivals[0]+1)
   el('roots').onclick=()=>jump(trial(choice).arrivals[0]+22)
   document.querySelectorAll('select').forEach(s=>s.onchange=update)
+  for(const i of uptakeStudy.plans){
+    const row=document.querySelector('#supply tbody').insertRow()
+    const label=(i%12===6?'2 L':i%12===1?'1 M':'1 L')+' · '+['now','+30 s','+60 s'][Math.floor(i/12)]
+    row.innerHTML='<th>'+label+'</th>'+uptakeStudy.cases[i].map(([lost])=>{
+      const mark=lost>48?'bad':lost>10?'warn':''
+      return '<td class="'+mark+'">'+lost+'</td>'
+    }).join('')
+  }
   fireClock(render)
   update()
 }
