@@ -10,6 +10,8 @@ from uuid import UUID
 from check_felled import world
 from check_forest import compare, trees
 from check_ground import check
+from check_scars import fuel_records
+from check_stumps import single
 from check_stumps import single
 
 
@@ -65,7 +67,7 @@ def incident(before,save):
     return killed
 
 
-def verify(original,control,save,resume,study):
+def verify(original,control,save,resume,study,reload=None):
     compare(original,control,study)
     before=trees(original)
     dead=incident(before,save)
@@ -93,8 +95,33 @@ def verify(original,control,save,resume,study):
     actual=resume/'aftermath.timber'
     assert state(ref)==state(actual)
     old,new=trees(ref),trees(actual)
-    assert all(old[i][:2]==new[i][:2] for i in before)
-    print('Both halves match all 800 exchanges, deaths, original owners, scars and ground deposits')
+    # Native regrowth can replace a dead original between fire ticks. Only
+    # allow it for an exhausted owner absent from the entire registry.
+    replaced={i for i in before if old[i][0]!=new[i][0]}
+    assert replaced<={int(i) for _,i in losses(c)}
+    assert all(old[i][:2]==new[i][:2] for i in before.keys()-replaced)
+    ids={e['Id'] for e in world(actual)['Entities']}
+    for i in replaced:
+        assert old[i][0]==before[i][0] and old[i][1] and old[i][0] not in ids
+        assert not new[i][1] and 0<=new[i][3]<1
+    if replaced:
+        scars=fuel_records({i:v[:2] for i,v in before.items()},actual,
+                           {i:v[:2] for i,v in new.items()},prior={i for i,v in before.items() if v[1]},replaced=replaced)
+        assert all(scars[i][1]==0 for i in replaced)
+        print('New saplings in place of exhausted owners',sorted(replaced))
+    if reload:
+        check(resume,reload)
+        report=(reload/'game.log').read_text()
+        fresh={int(i):(single(size),float(value),dead=='True') for i,size,value,dead in
+               re.findall(r'^GROVE fresh tile=(\d+) growth=(\S+) available=(\S+) dead=(\w+)$',report,re.M)}
+        if replaced:
+            assert f'GROVE retired {len(replaced)} absent exhausted owners' in report
+            assert f'GROVE scars restored {len(scars)-len(replaced)} ' in report
+        for i in replaced:
+            assert fresh[i]==(new[i][3],14*new[i][3],False)
+            assert f'GROVE scar tile={i} ' not in report
+        print('Reload kept fresh fuel on',len(replaced),'replacement pines')
+    print('Both halves match all 800 exchanges, deaths, original scar records and ground deposits')
 
 
 if __name__=='__main__':
