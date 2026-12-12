@@ -95,6 +95,7 @@ namespace Wildfire.Playground
                     Floors.SetData(Array.ConvertAll(heights,h=>h*scale));
                     foreach (int k in new[] { predict, divergence, pressure, project, transport })
                         shader.SetBuffer(k,"Floors",Floors);
+                    BindPressureFloors(scale);
                 }
                 if (!openGrove)
                 {
@@ -126,6 +127,24 @@ namespace Wildfire.Playground
             buffers.Add(b);
             Bytes += (long)Count * stride;
             return b;
+        }
+
+        // Five 5-bit tile heights per horizontal air column. At this resolution
+        // a sentinel of 31 clears even the highest possible roof (12+9).
+        private void BindPressureFloors(int scale)
+        {
+            uint At(int x,int z) => x<0 || x>=Width || z<0 || z>=Depth
+                ? 31u : elevations[x/scale+16*(z/scale)];
+            var packed=new uint[Width*Depth];
+            for (int z=0;z<Depth;z++)
+            for (int x=0;x<Width;x++)
+                packed[x+Width*z]=At(x,z) | At(x+1,z)<<5 | At(x-1,z)<<10 |
+                    At(x,z+1)<<15 | At(x,z-1)<<20;
+            var stencil=new ComputeBuffer(packed.Length,sizeof(uint));
+            buffers.Add(stencil);
+            Bytes+=packed.Length*sizeof(uint);
+            stencil.SetData(packed);
+            shader.SetBuffer(pressure,"PressureFloors",stencil);
         }
 
         private void Dispatch(int k) => shader.Dispatch(k, Width/8, Height/4, Depth/4);

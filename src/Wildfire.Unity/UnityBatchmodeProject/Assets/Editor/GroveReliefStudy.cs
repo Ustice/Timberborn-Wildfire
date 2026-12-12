@@ -15,11 +15,8 @@ namespace Wildfire.Playground
         private const int N=GroveVolume.Scale;
         private const int W=GroveFuel.Width*N, D=GroveFuel.Depth*N;
         private const int Seed=101;
-        public static void Run()
-        {
-            var dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
-            var stand=File.ReadAllLines(Path.Combine(dir,"pines.csv"));
-            var terrain=File.ReadLines(Path.Combine(dir,"relief.csv")).Skip(1).Select((line,i)=>
+        internal static int[] ReadTerrain(string dir) =>
+            File.ReadLines(Path.Combine(dir,"relief.csv")).Skip(1).Select((line,i)=>
             {
                 var row=line.Split(',');
                 if (int.Parse(row[0])+16*int.Parse(row[1])!=i) throw new InvalidDataException("Wrong relief order");
@@ -27,12 +24,21 @@ namespace Wildfire.Playground
                 if (row[4]=="1" && h!=3) throw new InvalidDataException("Original pine moved");
                 return h;
             }).ToArray();
-            var winds=File.ReadLines(Path.Combine(dir,"wind.csv")).Skip(401).Select(line=>
+
+        internal static Vector2[] ReadWinds(string dir) =>
+            File.ReadLines(Path.Combine(dir,"wind.csv")).Skip(401).Select(line=>
             {
                 var row=line.Split(',');
                 float Read(int i)=>float.Parse(row[i],CultureInfo.InvariantCulture);
                 return new Vector2(Read(1),-Read(2))*Read(3);
             }).ToArray();
+
+        public static void Run()
+        {
+            var dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var stand=File.ReadAllLines(Path.Combine(dir,"pines.csv"));
+            var terrain=ReadTerrain(dir);
+            var winds=ReadWinds(dir);
             if (terrain.Length!=128 || winds.Length!=800) throw new InvalidDataException("Wrong relief inputs");
             var air=AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Atmosphere.compute");
             var exchange=AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Grove.compute");

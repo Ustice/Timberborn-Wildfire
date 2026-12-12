@@ -13,7 +13,10 @@ namespace Wildfire.Playground
     // include readback of the usual tree transfers. Checkpoints are separate.
     public static class GrovePressure
     {
-        public static void Run()
+        public static void Run() => Benchmark(false);
+        public static void Terrain() => Benchmark(true);
+
+        private static void Benchmark(bool terrain)
         {
             string path=AssetDatabase.GenerateUniqueAssetPath("Assets/Editor/ReferencePressure.compute");
             try
@@ -23,24 +26,35 @@ namespace Wildfire.Playground
                     throw new InvalidDataException("Missing general pressure switch");
                 File.WriteAllText(path,"#define REFERENCE_PRESSURE 1\n"+source);
                 AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
-                Compare(AssetDatabase.LoadAssetAtPath<ComputeShader>(path));
+                Compare(AssetDatabase.LoadAssetAtPath<ComputeShader>(path),terrain);
             }
             finally { AssetDatabase.DeleteAsset(path); }
         }
 
-        private static void Compare(ComputeShader baseline)
+        private static void Compare(ComputeShader baseline,bool terrain)
         {
             string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
             var inputs=File.ReadAllLines(Path.Combine(dir,"pines.csv"));
-            var winds=File.ReadLines(Path.Combine(dir,"wind.csv")).Skip(401)
+            var winds=terrain ? GroveReliefStudy.ReadWinds(dir) : File.ReadLines(Path.Combine(dir,"wind.csv")).Skip(401)
                 .Select(row=>row.Split(',')).Select(r=>new Vector2(
                     float.Parse(r[4],CultureInfo.InvariantCulture),
                     float.Parse(r[5],CultureInfo.InvariantCulture))).ToArray();
             if (winds.Length!=800) throw new InvalidDataException("Expected eight minutes of wind");
             var air=AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Atmosphere.compute");
             var exchange=AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Grove.compute");
-            using var reference=GroveVolume.WithWind(baseline,exchange);
-            using var fast=GroveVolume.WithWind(air,exchange);
+            var heights=terrain ? GroveReliefStudy.ReadTerrain(dir) : null;
+            GroveVolume Open(ComputeShader source) => terrain ?
+                GroveVolume.WithTerrain(source,exchange,heights,3) : GroveVolume.WithWind(source,exchange);
+            using var reference=Open(baseline);
+            using var fast=Open(air);
+            if (terrain)
+            {
+                var ash=AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/GroveFallout.compute");
+                var sources=new float[GroveFuel.Count];
+                sources[101]=1;
+                reference.TrackFallout(ash,sources);
+                fast.TrackFallout(ash,sources);
+            }
             GrovePineStudy.Plant(inputs,reference.Fuel,"patch",true,true);
             GrovePineStudy.Plant(inputs,fast.Fuel,"patch",true,true);
             var water=new double[GroveFuel.Count];
@@ -56,7 +70,7 @@ namespace Wildfire.Playground
                 output.WriteLine(FormattableString.Invariant($"{fast.Tick},{(refFirst?"reference":"fast")},{(refFirst?a:b):F4},{(refFirst?b:a):F4}"));
             }
             double spent=Enumerable.Range(0,GroveFuel.Count).Sum(i=>fast.Fuel[i]?.Spent ?? 0);
-            if (Math.Abs(spent-296.906812)>.001) throw new InvalidDataException("Unexpected dry grove result");
+            if (Math.Abs(spent-(terrain ? 296.820297 : 296.906812))>.001) throw new InvalidDataException("Unexpected dry grove result");
             Debug.Log($"PRESSURE 200 byte matches, spent {spent:F6}");
 
             double TimeBurst(GroveVolume grove)

@@ -2,6 +2,7 @@
 #if defined(RELIEF_GROVE)
 #define WIND_GROVE 1
 StructuredBuffer<uint> Floors;
+StructuredBuffer<uint> PressureFloors;
 int GroundDatum;
 #endif
 #if defined(WIND_GROVE)
@@ -166,7 +167,19 @@ void Pressure(int3 c:SV_DispatchThreadID)
 {
     if (!inside(c)) return;
     uint i=idx(c);
-#if defined(CLOSED_RIGHT) && !defined(REFERENCE_PRESSURE) && !defined(RELIEF_GROVE)
+#if defined(RELIEF_GROVE) && !defined(REFERENCE_PRESSURE)
+    // Terrain is fixed at four cells per tile. One load supplies all
+    // horizontal wall tests, including reflective outer boundaries.
+    uint floors=PressureFloors[c.x+Size.x*c.z];
+    uint baseY=(floors & 31u)*4u;
+    if ((uint)c.y<baseY) { POut[i]=0; return; }
+    uint level=(uint)c.y>>2;
+    uint sx=Size.x, plane=sx*Size.y;
+    float p=P[i];
+    float sum=neighbor(level<((floors>>5)&31u),i+1,p)+neighbor(level<((floors>>10)&31u),i-1,p)
+             +neighbor(c.y+1>=Size.y,i+sx,0)+neighbor((uint)c.y==baseY,i-sx,p)
+             +neighbor(level<((floors>>15)&31u),i+plane,p)+neighbor(level<((floors>>20)&31u),i-plane,p);
+#elif defined(CLOSED_RIGHT) && !defined(REFERENCE_PRESSURE)
     // Preserve summation order. Even algebraically equivalent changes
     // to the edge selections changed the low bits on Metal.
     uint sx=Size.x, plane=sx*Size.y;
