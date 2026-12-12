@@ -1,4 +1,7 @@
-#pragma multi_compile_local _ OPEN_GROVE
+#pragma multi_compile_local _ OPEN_GROVE WIND_GROVE
+#if defined(WIND_GROVE)
+#define OPEN_GROVE 1
+#endif
 #pragma kernel Initialize
 #pragma kernel Predict
 #pragma kernel Divergence
@@ -10,7 +13,7 @@
 // spacing in the pressure solve, world units for velocity and transport.
 int3 Size;
 int Scene, Frame, WarmStart;
-float H, Dt, Wind, Emission;
+float H, Dt, Wind, WindZ, Emission;
 StructuredBuffer<uint> Walls;
 RWStructuredBuffer<uint> InitWalls;
 StructuredBuffer<float3> V;
@@ -65,7 +68,11 @@ void Initialize(int3 c:SV_DispatchThreadID)
 
 float3 velocity(int3 c)
 {
+#if defined(WIND_GROVE)
+    if (c.x<0 || c.z<0) return float3(Wind,0,WindZ);
+#else
     if (c.x<0) return float3(Wind,0,0);
+#endif
     if (c.y<0 || c.z<0) return 0; // No face exists below the floor or behind the back wall.
     return V[idx(clamp(c,0,Size-1))];
 }
@@ -84,6 +91,12 @@ float3 bounded(int3 c,float3 v)
     if (wall(c+X)) v.x=0;
     if (wall(c+Y)) v.y=0;
     if (wall(c+Z)) v.z=0;
+#if defined(WIND_GROVE)
+    // The low faces live in velocity(). Prescribe the same flux at the
+    // opposite edges and leave the roof open for vertical exhaust.
+    if (c.x==Size.x-1) v.x=Wind;
+    if (c.z==Size.z-1) v.z=WindZ;
+#endif
     return v;
 }
 [numthreads(8,4,4)]
@@ -96,6 +109,9 @@ void Predict(int3 c:SV_DispatchThreadID)
     float3 change=difference(c,X,v.x,v)+difference(c,Y,v.y,v)+difference(c,Z,v.z,v);
     float thermal=.5*(Air[i].y+gas(c+Y).y);
     float3 body=float3(1.5*(Wind-v.x), 4*thermal-.22*v.y, -.22*v.z);
+#if defined(WIND_GROVE)
+    body.z=1.5*(WindZ-v.z);
+#endif
     // Deterministic perturbation breaks symmetry without adding smoke.
     float time=Frame*Dt;
     body.xz+=thermal*.48*float2(sin(time*3.7+c.y*H),cos(time*2.1));
@@ -116,6 +132,9 @@ void Divergence(int3 c:SV_DispatchThreadID)
 // Neumann walls and prescribed left inflow. Zero pressure at top and right.
 float pressureAt(int3 c,float center)
 {
+#if defined(WIND_GROVE)
+    if (c.x>=Size.x) return center;
+#endif
     if (c.x<0 || wall(c)) return center;
     if (!inside(c)) return 0;
     return P[idx(c)];

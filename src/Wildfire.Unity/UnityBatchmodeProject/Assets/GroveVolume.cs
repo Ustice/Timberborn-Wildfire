@@ -20,6 +20,9 @@ namespace Wildfire.Playground
         public int Tick => air.Tick;
         public float Transfer(int index) => dose[index];
 
+        public static GroveVolume WithWind(ComputeShader atmosphere, ComputeShader transfer) =>
+            new GroveVolume(AirVolume.OpenGrove(atmosphere,Scale,true),transfer);
+
         public GroveVolume(ComputeShader atmosphere, ComputeShader transfer)
             : this(AirVolume.OpenGrove(atmosphere,Scale),transfer) {}
 
@@ -55,9 +58,17 @@ namespace Wildfire.Playground
             catch { Dispose(); throw; }
         }
 
-        public void Step(ReadOnlySpan<double> water, float wind, int ignition = -1)
+        public void Step(ReadOnlySpan<double> water, float wind, int ignition = -1) =>
+            Step(water,new Vector2(wind,0),ignition);
+
+        public void Step(ReadOnlySpan<double> water, Vector2 wind, int ignition = -1)
         {
-            Dispatch(water,wind,ignition);
+            if (!air.Directional && (wind.y!=0 || wind.x<0))
+                throw new InvalidOperationException("Use WithWind for signed wind vectors");
+            if (!float.IsFinite(wind.x) || !float.IsFinite(wind.y))
+                throw new ArgumentException("Nonfinite wind");
+            air.WindZ=wind.y;
+            Dispatch(water,wind.x,ignition);
             if (Tick%period != 0) return;
             // Integrate every step on GPU, then spend the full debit once
             // over the next period. The last packet remains in transit.

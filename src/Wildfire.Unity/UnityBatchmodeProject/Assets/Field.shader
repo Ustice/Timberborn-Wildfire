@@ -18,7 +18,7 @@ Shader "Wildfire/Research/Field"
             StructuredBuffer<float2> TreeRates;
             int Grove;
             float Progress;
-            float Burn, Clock, Wind;
+            float Burn, Clock, Wind, WindZ;
             float3 Origin;
             struct Varying {
                 float4 pos : SV_POSITION;
@@ -73,7 +73,7 @@ Shader "Wildfire/Research/Field"
                         float r=.19+.48*randomValue(id,3);
                         float gust=min(age,max(Clock-4,0));
                         p+=float3(r*cos(angle)+.12*Wind*gust*gust,.35+age*(.75+.5*randomValue(id,1)),
-                            r*sin(angle)+.11*sin(4*age+angle));
+                            r*sin(angle)+.11*sin(4*age+angle)+.12*WindZ*gust*gust);
                         size=(.135+.135*randomValue(id,8))*(1-smoothstep(.28,1,u))*strength;
                         float3 tint=lerp(float3(1,.38,.014),float3(1,.061,.003),smoothstep(.12,.78,u));
                         float a=saturate(1-u)*smoothstep(0,.1,u);

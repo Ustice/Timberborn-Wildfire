@@ -26,17 +26,20 @@ namespace Wildfire.Playground
         private readonly int init, predict, divergence, pressure, project, transport;
         private ComputeBuffer velocity, nextVelocity, nextGas, p, nextP, div;
         public float Wind { get; set; }
+        internal float WindZ { get; set; }
+        internal bool Directional { get; }
 
         // No interior solids or per-cell conservation ledger in this open stand.
-        internal static AirVolume OpenGrove(ComputeShader source, int scale) =>
-            new AirVolume(source,scale,AirScene.Still,true,true);
+        internal static AirVolume OpenGrove(ComputeShader source, int scale, bool directional=false) =>
+            new AirVolume(source,scale,AirScene.Still,true,true,directional);
 
         public AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart = true)
             : this(source,scale,scene,warmStart,false) {}
 
-        private AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart, bool openGrove)
+        private AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart, bool openGrove, bool directional=false)
         {
             if (scale < 2 || scale > 4) throw new ArgumentOutOfRangeException(nameof(scale));
+            Directional=directional;
             Width = 16*scale;
             Height = 12*scale;
             Depth = 8*scale;
@@ -47,9 +50,10 @@ namespace Wildfire.Playground
             {
                 if (openGrove)
                 {
-                    shader.EnableKeyword("OPEN_GROVE");
-                    if (!shader.IsKeywordEnabled("OPEN_GROVE"))
-                        throw new NotSupportedException("Rebuild the field bundle for OPEN_GROVE");
+                    string keyword=directional ? "WIND_GROVE" : "OPEN_GROVE";
+                    shader.EnableKeyword(keyword);
+                    if (!shader.IsKeywordEnabled(keyword))
+                        throw new NotSupportedException("Rebuild the field bundle for "+keyword);
                 }
                 init = Kernel("Initialize");
                 predict = Kernel("Predict");
@@ -123,7 +127,8 @@ namespace Wildfire.Playground
         {
             shader.SetInt("Frame",Tick);
             shader.SetFloat("Emission", emission);
-            shader.SetFloat("Wind", Mathf.Clamp(Wind,0,1.6f));
+            shader.SetFloat("Wind", Mathf.Clamp(Wind,Directional ? -1.6f : 0,1.6f));
+            if (Directional) shader.SetFloat("WindZ", Mathf.Clamp(WindZ,-1.6f,1.6f));
             shader.SetBuffer(predict,"Air",Gas);
             Move(predict);
             if (iterations > 0) Project(iterations);
