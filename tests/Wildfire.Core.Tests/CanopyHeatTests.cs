@@ -41,6 +41,25 @@ public sealed class CanopyHeatTests
         Assert.Throws<ArgumentException>(()=>new GroveFuel(new byte[127]));
 
     [Fact]
+    public void OnlyUnburnedFuelCanLeaveDuringSetup()
+    {
+        int i=3*GroveFuel.Width+3;
+        var grove=new GroveFuel();
+        grove.Plant(3,3);
+        grove.Plant(4,3);
+        grove.Restore(5,3,new TreeFuelState(10,0,0,0));
+        grove.Restore(6,3,new TreeFuelState(14,.25,0,0));
+        grove.ClearBeforeStart(i);
+        Assert.Null(grove[i]);
+        Assert.Throws<InvalidOperationException>(()=>grove.ClearBeforeStart(i));
+        Assert.Throws<InvalidOperationException>(()=>grove.ClearBeforeStart(i+2));
+        Assert.Throws<InvalidOperationException>(()=>grove.ClearBeforeStart(i+3));
+        grove.Step(new double[GroveFuel.Count],new float[GroveFuel.Count],i);
+        Assert.Throws<InvalidOperationException>(()=>grove.ClearBeforeStart(i+1));
+        Assert.Equal(0,grove[i+1]!.Heat);
+    }
+
+    [Fact]
     public void NeighborBurnsBeforeDiagonalAndWaterProtects()
     {
         var grove = new GroveFuel();

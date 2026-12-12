@@ -11,6 +11,7 @@ namespace Wildfire.Core
         private readonly TreeFuel?[] trees = new TreeFuel?[Count];
         private readonly float[] previous = new float[Count];
         private readonly byte[]? elevations;
+        private bool started;
 
         public GroveFuel() {}
 
@@ -21,6 +22,15 @@ namespace Wildfire.Core
         }
 
         public TreeFuel? this[int index] => trees[index];
+
+        // The host can finish an actual harvest during setup. Once heat or
+        // transfer packets are in flight, clearing needs a separate handoff.
+        public void ClearBeforeStart(int tile)
+        {
+            if (started || trees[tile] is not { Damage: PineDamage.Intact, Heat: 0, Rate: 0 })
+                throw new InvalidOperationException("Expected an untouched tree before the first fire step.");
+            trees[tile]=null;
+        }
 
         public void Plant(int x, int z) => Add(x, z, new TreeFuel());
 
@@ -48,6 +58,7 @@ namespace Wildfire.Core
         {
             if (water.Length != Count || absorbed.Length != Count)
                 throw new ArgumentException("Expected one sample per tile.");
+            started=true;
             for (int i=0; i<Count; i++)
                 previous[i] = (float)(trees[i]?.Rate ?? 0);
 
