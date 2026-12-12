@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saving a moving fire · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:720px;padding:0 min(22px,4vw)}
+h1{margin-bottom:14px}
+figure{margin:17px 0 10px;padding:14px}
+figcaption{font-weight:600}
+dl{margin:12px 0}
+dt{display:flex;justify-content:space-between;font-size:14px;color:#c2d4da}
+dd{margin:4px 0 12px;background:#091a22;border-radius:5px}
+dd div{height:13px;border-radius:5px;background:#5ecfba}
+dd:first-of-type div{background:#ecb97a}
+aside{color:#b3c8d0;font-size:14px}
+td,th{padding:8px 5px}
+@media(max-width:440px){body{font-size:15px}table,dt{font-size:14px}}
+</style>
+<header><small>WILDFIRE / PERFORMANCE</small><a href="./">All trials</a></header>
+<h1>Save a fire without losing a spark</h1>
+<p>We took an active fire saved inside Timberborn and opened it with the updated simulator in Unity. Saving it again reproduced all <strong>13,913,069 bytes</strong> of fire data.</p>
+<p>Then we let it burn for another seven and a half game minutes. All 104,250 tree readings and 7,680 ash readings matched the earlier in-game continuation exactly.</p>
+<h2>Less temporary memory</h2>
+<p>The game needs the moving air and smoke as well as the state of each tree. We now copy the largest fields in smaller pieces.</p>
+<figure>
+<figcaption>Temporary arrays per operation</figcaption>
+<dl>
+<dt>Original save or load <span>13.25 MiB</span></dt><dd><div style="width:100%"></div></dd>
+<dt>New save <span>1.00 MiB</span></dt><dd><div style="width:7.55%"></div></dd>
+<dt>New load <span>7.75 MiB</span></dt><dd><div style="width:58.49%"></div></dd>
+</dl>
+<aside>Calculated from the element counts and types of the temporary arrays for one 32 × 16 forest. The final save data, other allocations and GPU memory are excluded.</aside>
+</figure>
+<h2>How much time did it take?</h2>
+<table><thead><tr><th>Operation</th><th>Original</th><th>New</th></tr></thead>
+<tbody><tr><th>Capture</th><td>4.38–4.62 ms</td><td>3.02–3.10 ms</td></tr>
+<tr><th>Restore</th><td>13.62–14.70 ms</td><td>14.01–14.18 ms</td></tr></tbody></table>
+<p>Capture got faster. Reload times overlapped. Using equally small pieces in both directions raised one reload median to 22.19 ms, so the loader uses larger pieces.</p>
+<p>Each number is a run median or the range of run medians. We used 25 timed operations per run in fresh Unity processes on one Mac. Each operation checked the same active forest against the original bytes.</p>
+<p>The timings use a second, uncut stand at minute eight. They exclude disk access, the conversion to text and Timberborn’s save system. Frame rate, total game memory and performance on other machines still need measurement.</p>
+<p><a href="checkpoint.csv">Download 225 measurements</a>　<a href="outlets.html#roots-test">Three cold restarts →</a></p>
+</html>
