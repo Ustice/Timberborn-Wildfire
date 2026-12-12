@@ -47,7 +47,7 @@ td.full{background:#502f24;color:#ffd49b}
 <header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#stock">Tank trial ↓</a><a href="#damage-save">Second fire ↓</a><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
 <div id="now">
-<p><strong>Dec 12 · Native trial</strong>　Three fewer trees lost at five minutes. Two more lost by eight. <a href="#reversal">See the fire turn ↓</a></p>
+<p><strong>Dec 12 · Native trial</strong>　A wind change one game tick later cost five more pines in a replay. <a href="#shift">Try the timing ↓</a>　<a href="#harvest">See what the crew salvaged ↓</a></p>
 </div>
 <div id="spark">
 <h2><a href="trials.html">Pick a spark in the grove →</a></h2>
@@ -63,8 +63,29 @@ td.full{background:#502f24;color:#ffd49b}
 <p>● Standing　<span style="color:#ffae59">▲ Burning　× Lost</span>　Blue marks the strip. Orange marks active fire, including the last flicker on a dying tree.</p>
 <div class="stands"></div>
 <p>Watch the first pine across the gap to the right of the blue strip, third row from the top. In the dry grove it caught at 208.8 seconds, burned briefly and survived. With the short flood it caught at 248.4 seconds, burned through all its fuel and died. Its neighbor died at 400.2 seconds. That put the short flood ahead of the dry fire in losses. Neither tree caught with the longer hold.</p>
-<p>At eight minutes all fires were out. The dry grove lost 34, the short hold lost 36 and the long hold lost 28. The wind changed between the two ignitions. We’re testing how much that mattered.</p>
+<p>At eight minutes all fires were out. The dry grove lost 34, the short hold lost 36 and the long hold lost 28. The wind changed between the two ignitions. The next experiment moves that change through the fire.</p>
 <p>The controls reproduced all 800 samples per run in three more disposable saves. The test delivers water instantly between temporary walls. <a href="native-edge.csv">Download the measurements</a></p>
+</div>
+<div id="shift">
+<h2>What difference can one tick make?</h2>
+<p>We replayed the same three plans in Unity with the water depth measured at each trunk. When the wind changed at 203.4 seconds, the short flood saved three trees by the end of the trial. Move the wind change one game tick later, to 204 seconds, and it cost two trees compared with dry ground.</p>
+<label for="shiftTime">Wind changes at　<output for="shiftTime"></output></label>
+<input id="shiftTime" type="range" min="0" step="1" style="display:block;width:100%;margin:14px 0">
+<nav aria-label="Wind transition timing"><button data-shift="339">203.4 s</button><button data-shift="340">204 s</button><button data-shift="367">Recorded</button></nav>
+<table>
+<thead><tr><th>Hold</th><th>Lost</th><th>Burning</th><th>Lost vs dry</th></tr></thead>
+<tbody>
+<tr><th>Dry</th><td></td><td></td><td></td></tr>
+<tr><th>12 s</th><td></td><td></td><td></td></tr>
+<tr><th>72 s</th><td></td><td></td><td></td></tr>
+</tbody>
+</table>
+<p>Counts at eight minutes. Each slider position is a tested time. The steps are closer together near the sudden change. The recorded transition is at 220.2 seconds. Only that timing varies across the 39 sets. These results describe one starting pine in one grove. <a href="shift.csv">Download 117 runs</a></p>
+</div>
+<div id="harvest">
+<h2>What can the lumberjacks recover?</h2>
+<p>We marked the 36 dead pines from the short flood for cutting. The 18 mature trees still offered two logs each. The immature trees offered none. A lumberjack cut the original ignition pine and delivered two logs. After a reload the stump stayed empty, and a different pine brought the flag to four logs.</p>
+<p>In a separate trial, fire damage felled one mature dead pine. A single loose log persisted on that tile after reloading. We verified the pile, but haven’t seen it hauled yet. These are two alternative outcomes under study.</p>
 </div>
 <div id="stock">
 <h2>Will the tank have enough?</h2>
@@ -308,6 +329,7 @@ td.full{background:#502f24;color:#ffd49b}
 </section>
 <footer><a href="tree.html">Tree and smoke</a><a href="air.html">Air laboratory</a><a href="channel.html">Water replay</a><a href="results.csv">Results</a></footer>
 <script src="weather-data.js"></script><script src="weather.js"></script><script src="reserve.js"></script><script src="scenes.js"></script><script src="mortality.js"></script><script src="pine-map.js?v=2"></script><script src="survival.js"></script><script src="timeline-data.js"></script><script src="edge-data.js"></script><script src="edge-fire.js"></script><script src="timeline.js?v=3"></script>
+<script src="shift-data.js"></script><script src="shift.js"></script>
 <script src="grove.js?v=3"></script>
 <script>
 for(const [key,selector] of [['gust','#gustClip'],['grove','#groveClip'],['jump','#field video']]){

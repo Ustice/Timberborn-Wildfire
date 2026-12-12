@@ -35,7 +35,7 @@ namespace Wildfire.Playground
                     depth[i]=float.Parse(r[2],CultureInfo.InvariantCulture);
                     if (!(depth[i]>=0 && depth[i]<=1)) throw new InvalidDataException("Invalid water");
                 }
-                trial.Advance(false,depth);
+                trial.AdvanceRecorded(depth,t-1);
                 foreach (int i in input.Sites)
                 {
                     TreeFuel tree=trial.Tree(i);

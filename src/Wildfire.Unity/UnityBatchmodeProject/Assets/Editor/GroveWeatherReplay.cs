@@ -69,22 +69,30 @@ namespace Wildfire.Playground
             internal TreeFuel Tree(int tile) => grove.Fuel[tile];
             internal float NextDose(int tile) => grove.Transfer(tile);
 
-            public void Advance(bool observeCooling, ReadOnlySpan<double> recordedDepth=default)
+            public void AdvanceRecorded(ReadOnlySpan<double> depth, int weatherTick)
             {
-                int n=Tick;
-                if (!recordedDepth.IsEmpty)
+                if (mode!=0 || depth.Length!=water.Length)
+                    throw new InvalidDataException("Cannot mix native depth with a scripted outlet");
+                depth.CopyTo(water);
+                Exchange(false,weatherTick);
+            }
+
+            public void Advance(bool observeCooling)
+            {
+                if (mode>0 && Trigger>0)
                 {
-                    if (mode!=0 || recordedDepth.Length!=water.Length)
-                        throw new InvalidDataException("Cannot mix native depth with a scripted outlet");
-                    recordedDepth.CopyTo(water);
-                }
-                else if (mode>0 && Trigger>0)
-                {
-                    int k=n-Trigger;
+                    int k=Tick-Trigger;
                     double depth=k<input.curve.Length ? input.curve[k][mode] : 0;
                     for (int i=7;i<water.Length;i+=GroveFuel.Width) water[i]=depth;
                 }
-                Vector2 flow=input.wind[(offset+n)%input.Length];
+                Exchange(observeCooling,Tick);
+            }
+
+            private void Exchange(bool observeCooling,int sample)
+            {
+                if (sample<0 || sample>=input.Length)
+                    throw new InvalidDataException("Wind sample outside the replay");
+                Vector2 flow=input.wind[(offset+sample)%input.Length];
                 for (int j=0;j<GroveVolume.Interval;j++)
                     grove.Step(water,flow,grove.Tick==40 ? seed : -1);
                 burning=0;
