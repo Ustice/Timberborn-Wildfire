@@ -36,10 +36,10 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
     private WardenExecutor actor;
     private string last;
     private int held;
-    private bool pause;
+    private string mode;
     private readonly SprayReview spray = new();
     private ResponseFilm film, crown;
-    private bool filming, continued, photographed;
+    private bool filming, continued, photographed, aftermath, capturedSalvage;
     private LivingNaturalResource pine;
 
     public void UpdateSingleton()
@@ -51,7 +51,7 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
             if (frames == 60)
             {
                 filming = File.Exists(FileAt("film"));
-                pause = File.ReadAllText(FileAt("warden")) == "pause";
+                mode = File.ReadAllText(FileAt("warden"));
                 actor = entities.Entities.Select(e => e.GetComponent<WardenExecutor>())
                     .Single(a => a && a.Phase == WardenPhase.Applying && a.GetComponent<WardenEquipment>().Loaded);
                 station = entities.Entities.Select(e => e.GetComponent<WardenStation>())
@@ -65,25 +65,37 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
             if (frames < 95) return;
             if (frames == 95)
             {
-                if (pause) station.GetComponent<PausableBuilding>().Pause();
+                if (mode == "pause") station.GetComponent<PausableBuilding>().Pause();
                 speed.ChangeSpeed(1);
                 return;
             }
-            if (field.Revision - revision < (continued ? 42 : 7) && Time.realtimeSinceStartup - start < 75) return;
+            if (Time.realtimeSinceStartup - start >= 110) throw new TimeoutException("Warden trial stalled");
+            int checkpoint = aftermath ? 102 : continued ? 42 : 7;
+            if (field.Revision - revision < checkpoint) return;
             speed.ChangeSpeed(0);
             if (speed.CurrentSpeed != 0) return;
             ticker.FinishFullTick();
             Observe();
-            using var stream = new FileStream(FileAt(continued ? "outcome.timber" : "after.timber"), FileMode.CreateNew);
+            string save = aftermath ? "salvage.timber" : continued ? "outcome.timber" : "after.timber";
+            using var stream = new FileStream(FileAt(save), FileMode.CreateNew);
             saver.SaveWithoutFinishingTick(stream);
             if (!continued)
             {
                 continued = true;
+                if (mode == "recall") station.GetComponent<PausableBuilding>().Pause();
                 if (film) film.Save(GroveDrill.Directory);
                 speed.ChangeSpeed(1);
                 return;
             }
-            spray.Finish(pause);
+            var yield = pine.GetComponent<Cuttable>().Yielder;
+            Debug.Log($"PINE step={field.Revision - revision} dead={pine.IsDead} removed={yield.IsYieldRemoved} logs={yield.Yield.Amount}");
+            if (mode == "recall" && !aftermath)
+            {
+                aftermath = true;
+                speed.ChangeSpeed(3);
+                return;
+            }
+            spray.Finish(mode switch { "pause" => 0, "recall" => 1, _ => 2 });
             if (crown) crown.Save(Directory.CreateDirectory(FileAt("crown")).FullName);
             Debug.Log($"WARDEN finished dead={pine.IsDead} yieldRemoved={pine.GetComponent<Cuttable>().Yielder.IsYieldRemoved}");
         }
@@ -101,6 +113,11 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
         if (field.Revision - revision >= 39)
         {
             camera.RestoreState(new CameraState(new Vector3(27.5f, 5.1f, 10.5f), -6.2f, 182, 22));
+            if (aftermath && !capturedSalvage && field.Revision - revision >= 98)
+            {
+                capturedSalvage = true;
+                ScreenCapture.CaptureScreenshot(FileAt("salvage.png"));
+            }
             if (!photographed && field.Revision - revision >= 41)
             {
                 photographed = true;

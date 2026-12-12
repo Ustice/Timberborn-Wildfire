@@ -52,9 +52,9 @@ internal sealed class SprayReview
         Debug.Log($"JET start distance={distance:F4} facing={model.forward}");
     }
 
-    public void Finish(bool paused)
+    public void Finish(int expected)
     {
-        if (current is not null || count != (paused ? 0 : 2)) throw new InvalidDataException("Unexpected spray count");
+        if (current is not null || count != expected) throw new InvalidDataException("Unexpected spray count");
         Debug.Log($"JET verified count={count} cleared=True");
     }
 }

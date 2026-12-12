@@ -5,7 +5,7 @@ import { stageResponse } from "../field/response";
 import { checksum } from "../forest/session";
 
 const [mode = "observe", ...extra] = Bun.argv.slice(2);
-if (extra.length || (mode !== "observe" && mode !== "pause")) throw new Error("Expected observe or pause");
+if (extra.length || !["observe", "pause", "recall"].includes(mode)) throw new Error("Expected observe, pause or recall");
 const film = Bun.env.WILDFIRE_SPRAY_FILM === "1";
 if (film && mode !== "observe") throw new Error("Film the ordinary response with observe");
 const name = newTrial();

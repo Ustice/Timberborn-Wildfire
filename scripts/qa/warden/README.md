@@ -5,6 +5,8 @@ Timberborn and the Unity editor closed. Accept the normal mod prompt.
 
 - `bun scripts/qa/warden/play.ts observe` resumes a Warden carrying one charge.
 - `bun scripts/qa/warden/play.ts pause` pauses the station before unpausing time.
+- `bun scripts/qa/warden/play.ts recall` pauses the station after the refill at
+  step 91, then follows the tree past burnout to step 186.
 
 The launcher checks the private applying save by SHA-256, copies it under
 a disposable name, and uses the same lock and verified restoration as the
@@ -33,8 +35,17 @@ both heights in the save and follows the same tree and beaver through 126.
 The station was back at 20 by the end of both runs. The station count alone
 does not measure the cost. The first charge was already on the worker and the
 settlement continued moving goods. The two jets followed two applications.
-These runs do not measure the minimum number needed to save the pine.
 Hand contact and hose clearance on other approaches still need review.
+
+The recall trial isolates the second trip. Compare it with the ordinary run
+using `python3 -B scripts/qa/warden/check.py OBSERVE_FOLDER RECALL_FOLDER`.
+The full Wildfire snapshots matched at step 91, just before the station pause.
+The Warden withdrew with the second charge and never fired it. The tree died
+at step 114. At 126 the base was wet and the upper cell was burning. The
+dead tree still listed two logs. At 150 the last flame went out. By 186 the
+tree was a stump with zero cuttable logs. No harvest was attempted. A single
+spray bought time in this incident but did not save the tree or preserve its
+yield through burnout. Other fuels, weather and approaches remain untested.
 
 ## Capture the two applications
 

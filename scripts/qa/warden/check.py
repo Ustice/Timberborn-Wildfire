@@ -11,10 +11,18 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def world(path):
+def read_world(path):
     with zipfile.ZipFile(path) as archive:
-        saved = json.loads(archive.read("world.json"))
-    cells = saved["Singletons"]["WildfireRuntime"]["Snapshot"].splitlines()[1].split("\t")
+        return json.loads(archive.read("world.json"))
+
+
+def snapshot(saved):
+    return saved["Singletons"]["WildfireRuntime"]["Snapshot"]
+
+
+def world(path):
+    saved = read_world(path)
+    cells = snapshot(saved).splitlines()[1].split("\t")
     require(cells[:4] == ["FIRE", "100", "50", "23"], "Wrong world")
     grid = base64.b64decode(cells[5], validate=True)
     tree = tuple(struct.unpack_from("<H", grid, index * 2)[0] for index in (21027, 26027))
@@ -32,8 +40,9 @@ def check(folder):
     last, end, after = world(folder / "after.timber")
     final, finish, outcome = world(folder / "outcome.timber")
     mode = (folder / "warden").read_text()
-    require(mode in ("pause", "observe"), "Unexpected mode")
+    jets = {"pause": 0, "recall": 1, "observe": 2}[mode]
     paused = mode == "pause"
+    stopped = mode != "observe"
     log = (folder / "game.log").read_text()
     require("WARDEN finished" in log and not any(s in log for s in
             ("Exception:", "WARDEN failed", "wildfire_warden_gear status=unavailable",
@@ -53,24 +62,58 @@ def check(folder):
     else:
         require("phase=Returning loaded=False" in log and after == (6934, 37671) and
                 last[beaver]["Wildfire.WardenExecutor"]["Phase"] == 2, "Expected delivery and refill")
-    require(f"JET verified count={0 if paused else 2} cleared=True" in log, "Missing nozzle check")
+    require(f"JET verified count={jets} cleared=True" in log, "Missing nozzle check")
     require("FIT Idle parts=0" in log and "Wildfire.WardenExecutor" not in final[beaver], "Still responding")
-    require(stock(final[station], "Wildfire.WardenStation") == 20, "Unexpected final water")
-    if paused:
+    require(final[station].get("PausableBuilding", {}).get("Paused", False) == stopped, "Wrong station state")
+    remaining = stock(final[station], "Wildfire.WardenStation")
+    require(remaining == 20, "Unexpected final water")
+    if stopped:
+        require("phase=Returning loaded=True paused=True" in log, "Missing withdrawal")
         require(stock(final[beaver], "Wildfire.WardenEquipment") == 1, "Lost the unused charge")
-        require(outcome == (4096, 0), "Expected exhausted fuel")
     else:
         require("Inventory:Wildfire.WardenEquipment" not in final[beaver], "Expected empty pack")
-        require(outcome == (6918, 6918), "Expected two wet cells with fuel remaining")
+    if mode == "recall":
+        base, crown = outcome
+        require(base == 6918 and crown >> 13 and 0 < (crown & 15) < 7, "Expected a burning crown")
+    else:
+        require(outcome == ((4096, 0) if paused else (6918, 6918)), "Unexpected final fuel or water")
     (pine,) = [key for key, e in first.items() if e.get("BlockObject", {}).get("Coordinates") ==
                {"X": 27, "Y": 10, "Z": 4} and "Yielder:Cuttable" in e]
-    require(final[pine].get("LivingNaturalResource", {}).get("IsDead", False) == paused and
-            f"WARDEN finished dead={paused} yieldRemoved={paused}" in log, "Wrong pine outcome")
+    require(final[pine].get("LivingNaturalResource", {}).get("IsDead", False) == stopped, "Wrong pine outcome")
+    if mode == "recall":
+        require("PINE step=42 dead=True removed=False logs=2" in log, "Wrong yield while burning")
+        check_salvage(folder, log, pine, beaver)
+    else:
+        require(f"WARDEN finished dead={paused} yieldRemoved={paused}" in log, "Unexpected wood yield")
     if paused:
-        require(final[pine]["Yielder:Cuttable"]["Yield"]["Amount"] == 0, "Dead pine still has logs")
-    print(mode, "station at", end, stock(last[station], "Wildfire.WardenStation"),
-          "pine at", finish, "dead" if paused else "alive", outcome)
+        require(final[pine]["Yielder:Cuttable"]["Yield"]["Amount"] == 0, "Stump still has logs")
+    print(mode, "jets", jets, "station at", end, stock(last[station], "Wildfire.WardenStation"), "final", remaining,
+          "pine at", finish, "dead" if stopped else "alive", outcome)
+
+
+def check_salvage(folder, log, pine, beaver):
+    final, step, (base, crown) = world(folder / "salvage.timber")
+    require(step == 186 and not (base >> 13 or crown >> 13), "Expected the fire to have gone out")
+    require(final[pine]["LivingNaturalResource"]["IsDead"], "Expected the same dead pine")
+    require(stock(final[beaver], "Wildfire.WardenEquipment") == 1, "Lost the returned charge")
+    require((base & 15, crown & 15) == (0, 0), "Expected exhausted fuel")
+    require("PINE step=102 dead=True removed=True logs=0" in log and
+            final[pine]["Yielder:Cuttable"]["Yield"]["Amount"] == 0, "Expected a stump without wood")
+    print("After recall the dead pine fell from two potential logs at 126 to zero at", step)
+
+
+def compare(ordinary, recall):
+    require((ordinary / "warden").read_text() == "observe" and (recall / "warden").read_text() == "recall",
+            "Expected the ordinary trial followed by the recall trial")
+    check(ordinary)
+    check(recall)
+    require(snapshot(read_world(ordinary / "after.timber")) == snapshot(read_world(recall / "after.timber")),
+            "Simulation differed before recall")
+    print("Matching Wildfire snapshots before the second trip was interrupted at step 91")
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]))
+    if len(sys.argv) == 3:
+        compare(Path(sys.argv[1]), Path(sys.argv[2]))
+    else:
+        check(Path(sys.argv[1]))
