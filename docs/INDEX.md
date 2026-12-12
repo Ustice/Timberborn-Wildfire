@@ -9,6 +9,7 @@ Use the entry point that matches the work. Source and fresh validation establish
 - [Gameplay design](DESIGN.md) describes the intended player experience.
 - [Implementation baseline](BASELINE.md) preserves the previous simulation model and packed formats.
 - [Native water and fire](research/native-water-and-fire.md) describes the stacked channel experiment.
+- [Grid cost](research/grid-cost.md) compares the existing Metal kernel across four grid sizes.
 - [Architecture](ARCHITECTURE.md): project ownership, actual execution paths, and compatibility seams.
 - [Source map](source-map.md): concepts mapped to code and tests.
 - [Validation](TEST_PLAN.md): portable checks, shader execution, native game QA, and evidence.

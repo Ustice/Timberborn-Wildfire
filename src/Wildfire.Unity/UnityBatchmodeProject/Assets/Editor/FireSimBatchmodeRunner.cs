@@ -39,7 +39,7 @@ namespace Wildfire.UnityBatchmode
             }
         }
 
-        private static ComputeShader LoadComputeShader(string shaderPath)
+        internal static ComputeShader LoadComputeShader(string shaderPath)
         {
             LogPhase("compile", "start", "shader=" + shaderPath);
             if (!File.Exists(shaderPath))
@@ -204,7 +204,7 @@ namespace Wildfire.UnityBatchmode
             }
         }
 
-        private static void Bind(
+        internal static void Bind(
             ComputeShader shader,
             int kernel,
             Fixture fixture,
