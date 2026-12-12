@@ -63,7 +63,8 @@ public sealed class WatchPanel : MonoBehaviour
         Line(42,timing,Color.white);
         Line(70,remaining>0 ? "Waiting for morning" : duty.Activity,Mint);
         var tank=duty.Plan?.Source;
-        Line(99,tank ? $"Tank   {tank.UnreservedAmountInStock("Water")} free now     /     {duty.Paid} spent on fire" :
+        string water=duty.Loaded ? "1 in transit" : $"{duty.Paid} spent on fire";
+        Line(99,tank ? $"Tank   {tank.UnreservedAmountInStock("Water")} free now     /     {water}" :
             "No tank selected    /    0 spent on fire",Color.white);
         Line(126,$"Pines   {120-lost} alive     /     {lost} lost",Amber);
         Line(153,flag==2 ? "Back to logging   /   2 logs at flag" : duty.Receipt,Color.white);
