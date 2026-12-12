@@ -149,6 +149,33 @@ namespace Wildfire.Playground
 
         // Repeat the same wind and ignition with different native delivery
         // histories. A single editor keeps setup out of each comparison.
+        // Shift the same sequence of pond deliveries through the recorded
+        // wind. Keep the length of each forecast and extrapolation identical.
+        public static void PondWindows()
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var data=ReadTiles(dir);
+            var weather=GroveReliefStudy.ReadWinds(dir,0);
+            if (data.Length!=512 || weather.Length!=1200) throw new InvalidDataException("Expected forest inputs");
+            var folders=PondFolders(dir);
+            for (int offset=0;offset<=400;offset+=50)
+            {
+                var winds=ExtendWind(weather.Skip(offset).Take(800).ToArray());
+                foreach (var folder in folders)
+                {
+                    string key=$"start-{offset*3/5}/{Path.GetFileName(folder)}";
+                    string target=Path.Combine(dir,key);
+                    Directory.CreateDirectory(target);
+                    File.Copy(Path.Combine(folder,"roots.csv"),Path.Combine(target,"roots.csv"));
+                    Debug.Log($"POND {key}");
+                    WaterTrial(target,data,winds);
+                }
+            }
+        }
+
+        private static Vector2[] ExtendWind(Vector2[] winds) =>
+            winds.Concat(Enumerable.Repeat(winds[799],800)).ToArray();
+
         public static void ReservoirPlans() => BatchWater(false);
         public static void FollowDryPond() => BatchWater(true);
         private static void BatchWater(bool extend)
@@ -159,16 +186,21 @@ namespace Wildfire.Playground
             if (data.Length!=512 || winds.Length!=800) throw new InvalidDataException("Expected forest inputs");
             // One-bucket controls can still be burning after the last
             // measured wind. Extend only after every root has dried.
-            if (extend) winds=winds.Concat(Enumerable.Repeat(winds[799],800)).ToArray();
-            var folders=Directory.GetDirectories(dir).Where(p=>File.Exists(Path.Combine(p,"roots.csv")))
-                .OrderBy(p=>p,StringComparer.Ordinal).ToArray();
-            if (folders.Length==0 || folders.Any(p=>File.Exists(Path.Combine(p,"result.csv"))))
-                throw new InvalidDataException("Expected fresh pond trials");
-            foreach (string folder in folders)
+            if (extend) winds=ExtendWind(winds);
+            foreach (string folder in PondFolders(dir))
             {
                 Debug.Log($"POND {Path.GetFileName(folder)}");
                 WaterTrial(folder,data,winds);
             }
+        }
+
+        private static string[] PondFolders(string dir)
+        {
+            var folders=Directory.GetDirectories(dir).Where(p=>File.Exists(Path.Combine(p,"roots.csv")))
+                .OrderBy(p=>p,StringComparer.Ordinal).ToArray();
+            if (folders.Length==0 || folders.Any(p=>File.Exists(Path.Combine(p,"result.csv"))))
+                throw new InvalidDataException("Expected fresh pond trials");
+            return folders;
         }
 
         private static void WaterTrial(string dir,Tile[] data,Vector2[] winds)
