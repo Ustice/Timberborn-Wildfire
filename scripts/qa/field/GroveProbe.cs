@@ -142,7 +142,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 unconfined=trial.Spill;
                 if (trial.Reserve!=null) tank=new GroveTank(entities,trial.Reserve);
                 bundle=AssetBundle.LoadFromFile(Path.Combine(path,"field"));
-                site=new GroveSite(entities,trial.Patch);
+                site=new GroveSite(entities,trial.Patch,trial.WaitForCooling ? new SalvageDelay() : null);
                 var center=site.Center;
                 camera.RestoreState(new CameraState(center+new Vector3(0,-1,-1),-1.75f,0,58));
                 if (trial.Interactive)

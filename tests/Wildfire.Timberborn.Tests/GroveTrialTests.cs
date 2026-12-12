@@ -178,6 +178,17 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void DelayingJobsRequiresFelling()
+    {
+        Mark("cool-salvage","living-patch","paced","native-wind","apply-mortality","wind.csv",
+            "trace-pines","export-aftermath","export-scars");
+        File.WriteAllText(Path.Combine(folder.FullName,"weather-start"),"240");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("fell-pines");
+        Assert.True(Read().WaitForCooling);
+    }
+
+    [Fact]
     public void SecondFireNeedsColdDamageExport()
     {
         Mark("living-patch","apply-mortality","export-scars");

@@ -18,14 +18,17 @@ internal sealed class GroveSite
     private readonly Vector3Int origin;
     private readonly Guid[] owners = new Guid[GroveFuel.Count];
     private readonly bool[] settled = new bool[GroveFuel.Count];
+    private readonly SalvageDelay delay;
+    private readonly List<int> pending=new();
     private int deaths, alreadyDead;
 
     public bool LivingPatch { get; }
     public Vector3 Center => new(origin.x+8,origin.z+2,origin.y+4);
 
-    public GroveSite(EntityRegistry entities, bool livingPatch)
+    public GroveSite(EntityRegistry entities, bool livingPatch, SalvageDelay delay=null)
     {
         this.entities=entities;
+        this.delay=delay;
         LivingPatch=livingPatch;
         origin=livingPatch ? new Vector3Int(34,2,3) : new Vector3Int(16,0,4);
     }
@@ -183,8 +186,18 @@ internal sealed class GroveSite
             living.Die();
             if (!living.IsDead) throw new InvalidOperationException($"Death did not persist at {i}");
             Debug.Log($"GROVE death {tick} {i} {++deaths}");
-            if (fell && FallenPine.TryFell(entities.GetEntity(owners[i])))
+            if (fell) pending.Add(i);
+        }
+        if (delay!=null && !delay.Observe(tick,fuel)) return;
+        foreach (int i in pending)
+        {
+            // A job or a sapling may have replaced the dead tree while
+            // we waited. Never use another tree at the same coordinates.
+            var tree=entities.GetEntity(owners[i]);
+            if (!tree || tree.Deleted) continue;
+            if (Original(i).IsDead && FallenPine.TryFell(tree))
                 Debug.Log($"GROVE fallen {tick} {i}");
         }
+        pending.Clear();
     }
 }

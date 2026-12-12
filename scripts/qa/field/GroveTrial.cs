@@ -16,6 +16,7 @@ internal sealed class GroveTrial
     internal bool Record { get; }
     internal bool Trace { get; }
     internal bool Fell { get; }
+    internal bool WaitForCooling { get; }
     internal bool Traffic { get; }
     internal bool Spill { get; }
     internal bool ExportScars { get; }
@@ -98,6 +99,9 @@ internal sealed class GroveTrial
         Fell=Has("fell-pines");
         if (Fell && (!Trace || !ExportAftermath || !ExportScars))
             throw new InvalidDataException("Felling needs a traced wind replay with full aftermath export");
+        WaitForCooling=Has("cool-salvage");
+        if (WaitForCooling && !Fell)
+            throw new InvalidDataException("Delayed salvage requires fell-pines");
         if (Has("spark-tile"))
         {
             if (Recording==null || SaveIncident ||
