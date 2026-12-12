@@ -1,0 +1,10 @@
+#pragma kernel Snapshot
+StructuredBuffer<float2> Gas;
+RWStructuredBuffer<float2> History;
+int First;
+[numthreads(128,1,1)]
+void Snapshot(uint3 id : SV_DispatchThreadID)
+{
+    float q = Gas[id.x].x;
+    History[id.x] = float2(First ? q : History[id.x].y, q);
+}

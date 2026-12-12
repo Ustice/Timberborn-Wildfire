@@ -14,7 +14,8 @@ Shader "Wildfire/Research/Field"
             #pragma target 4.5
             #include "UnityCG.cginc"
 
-            StructuredBuffer<float2> Gas;
+            StructuredBuffer<float2> History;
+            float Progress;
             float Burn, Clock, Wind;
             float3 Origin;
             struct Varying {
@@ -38,7 +39,8 @@ Shader "Wildfire/Research/Field"
                 float4 color=0;
                 if(index<12288)
                 {
-                    float density=Gas[index].x;
+                    float2 pair=History[index];
+                    float density=lerp(pair.x,pair.y,Progress);
                     if(density>.001)
                     {
                         float3 cell=float3(index%32,(index/32)%24,index/768);
@@ -64,12 +66,12 @@ Shader "Wildfire/Research/Field"
                         size=(.135+.135*randomValue(id,8))*(1-smoothstep(.28,1,u))*Burn;
                         float3 tint=lerp(float3(1,.38,.014),float3(1,.061,.003),smoothstep(.12,.78,u));
                         float a=saturate(1-u)*smoothstep(0,.1,u);
-                        color=float4(tint*.85*a,.69*a);
+                        color=float4(tint*1.02*a,.64*a);
                     }
                 }
                 Varying result;
                 float3 eye=mul(UNITY_MATRIX_V,float4(p,1)).xyz;
-                eye.xy+=uv*size;
+                eye.xy+=uv*size*(index<12288 ? float2(1,1) : float2(.88,1.36));
                 result.pos=mul(UNITY_MATRIX_P,float4(eye,1));
                 result.uv=uv;
                 result.color=color;

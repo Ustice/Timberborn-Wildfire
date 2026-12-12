@@ -33,6 +33,13 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
     private Material material;
     private GameObject display;
     private Mesh mesh;
+    private ComputeShader snapshot;
+    private ComputeBuffer history;
+    private int kernel;
+    private bool record;
+    private float nextCapture;
+    private int sequence;
+    private float lastRate, lastWind, lastTime, progress;
     private int frame, hold, ending;
     private double elapsed;
     private bool active, finished, released;
@@ -48,10 +55,17 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
             catch (Exception e) { Debug.LogException(e); Finish(); }
             return;
         }
+        Present();
+        if (record && Time.unscaledTime >= nextCapture)
+        {
+            Capture($"frame-{sequence++:D4}");
+            Debug.Log($"FIELD capture {sequence} {Time.unscaledTime:R} {air.Tick} {progress:R}");
+            nextCapture=Time.unscaledTime+.075f;
+        }
         if (air.Tick >= 720)
         {
             speed.ChangeSpeed(0);
-            if (++ending == 5) Capture("end");
+            if (++ending == 5 && !record) Capture("end");
             if (ending >= 50) Finish();
         }
         else if (air.Tick >= 240 && hold < 100)
@@ -59,21 +73,27 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
             speed.ChangeSpeed(0);
             if (speed.CurrentSpeed != 0) return;
             hold++;
-            if (hold == 10) Capture("close");
+            if (hold == 10 && !record) Capture("close");
             if (hold == 35) camera.RestoreState(new CameraState(new Vector3(38,7,29),1.1f,35,50));
-            if (hold == 80) Capture("settlement");
+            if (hold == 80 && !record) Capture("settlement");
             if (hold == 100) speed.ChangeSpeed(3);
         }
     }
 
     private void Initialize()
     {
+        record = File.Exists(Path.Combine(path,"record"));
         bundle = AssetBundle.LoadFromFile(Path.Combine(path,"field"));
         air = new AirVolume(bundle.LoadAsset<ComputeShader>("Atmosphere"),2,AirScene.Still);
         material = new Material(bundle.LoadAsset<Shader>("Field"));
         if (!material.shader.isSupported) throw new NotSupportedException("Field shader");
         material.SetVector("Origin",Pine);
-        material.SetBuffer("Gas",air.Gas);
+        snapshot = bundle.LoadAsset<ComputeShader>("FieldHistory");
+        kernel = snapshot.FindKernel("Snapshot");
+        history = new ComputeBuffer(air.Count,8);
+        snapshot.SetBuffer(kernel,"History",history);
+        Snapshot();
+        material.SetBuffer("History",history);
         display = new GameObject("Wildfire field probe");
         mesh = Billboards(air.Count+200);
         display.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -106,10 +126,31 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
         return new Mesh { vertices=points, uv=uv, triangles=indices, bounds=new Bounds(Pine,Vector3.one*32) };
     }
 
+    private void Snapshot()
+    {
+        snapshot.SetBuffer(kernel,"Gas",air.Gas);
+        snapshot.SetInt("First",air.Tick==0 ? 1 : 0);
+        snapshot.Dispatch(kernel,air.Count/128,1,1);
+    }
+
+    // Visual interpolation only. The next fuel update never samples the display.
+    private void Present()
+    {
+        progress = speed.CurrentSpeed == 0 ? 1 :
+            Mathf.Min(1,progress+Time.unscaledDeltaTime*speed.CurrentSpeed/clock.TickIntervalInSeconds);
+        material.SetFloat("Progress",progress);
+        material.SetFloat("Burn",Mathf.Lerp(lastRate,(float)fuel.Rate,progress));
+        material.SetFloat("Clock",Mathf.Lerp(lastTime,air.Tick*AirVolume.StepSeconds,progress));
+        material.SetFloat("Wind",Mathf.Lerp(lastWind,air.Wind,progress));
+    }
+
     public void Tick()
     {
         if (!active || air.Tick >= 720) return;
         var watch=Stopwatch.StartNew();
+        lastRate=(float)fuel.Rate;
+        lastTime=air.Tick*AirVolume.StepSeconds;
+        lastWind=air.Wind;
         elapsed+=clock.TickIntervalInSeconds;
         while (elapsed+1e-8 >= TreeFuel.StepSeconds && air.Tick<720)
         {
@@ -119,12 +160,10 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
             air.Step(24,(float)fuel.Rate);
             elapsed-=TreeFuel.StepSeconds;
         }
-        air.Gas.GetData(fence,0,0,1);
+        Snapshot();
+        progress=0;
+        history.GetData(fence,0,0,1);
         watch.Stop();
-        material.SetBuffer("Gas",air.Gas);
-        material.SetFloat("Burn",(float)fuel.Rate);
-        material.SetFloat("Clock",air.Tick*AirVolume.StepSeconds);
-        material.SetFloat("Wind",air.Wind);
         Debug.Log(FormattableString.Invariant($"FIELD tick {air.Tick} {speed.CurrentSpeed} {watch.Elapsed.TotalMilliseconds:F3} {fuel.Remaining:F6}"));
     }
 
@@ -152,6 +191,7 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
         }
         if(material) UnityEngine.Object.Destroy(material);
         if(mesh) UnityEngine.Object.Destroy(mesh);
+        history?.Dispose();
         air?.Dispose();
         if(bundle) bundle.Unload(true);
     }
