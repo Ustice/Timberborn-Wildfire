@@ -37,6 +37,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private GroveView view;
     private GroveSite site;
     private GroveControls controls;
+    private GroveTank tank;
     private bool mortality, unconfined;
     private int finalStep;
     private bool active, wet, finished;
@@ -127,6 +128,12 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                     if (!patch || pace!=1) throw new InvalidDataException("Expected fast living patch");
                     releaseTrialStart=960;
                     wet=true;
+                }
+                string reserve=Path.Combine(path,"tank-reserve");
+                if (File.Exists(reserve))
+                {
+                    if (!channel || !mortality) throw new InvalidDataException("Tank trial needs the living channel with mortality");
+                    tank=new GroveTank(entities,reserve);
                 }
                 string schedule=Path.Combine(path,"gate.csv");
                 if (File.Exists(schedule))
@@ -305,6 +312,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         int start=releaseTrialStart==0 ? 144 : releaseTrialStart;
         if (grove.Tick==start)
         {
+            if (tank!=null && !tank.TrySupply(ChannelLength)) return;
             float depth=releaseTrialStart==0 ? .25f : 1f;
             for(int y=1;y<=ChannelLength;y++) service.AddCleanWater(ChannelTile(y),depth);
         }

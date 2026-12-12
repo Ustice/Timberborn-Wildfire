@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Timberborn.BlockSystem;
+using Timberborn.EntitySystem;
+using Timberborn.Goods;
+using Timberborn.InventorySystem;
+using Timberborn.TemplateSystem;
+using UnityEngine;
+using Wildfire.Core;
+
+namespace Wildfire.Research;
+
+// A single designated tank in the disposable trial. Distribution is still
+// instantaneous. The inventory and the clean water both belong to the host.
+internal sealed class GroveTank
+{
+    private readonly Guid id;
+    private readonly WaterReserve reserve;
+    private readonly EntityRegistry entities;
+    private static readonly Vector3Int Position=new(25,18,4);
+
+    public GroveTank(EntityRegistry entities, string path)
+    {
+        this.entities=entities;
+        if (!int.TryParse(File.ReadAllText(path),out int floor) || floor<0)
+            throw new InvalidDataException("Expected nonnegative water reserve");
+        reserve=new WaterReserve(floor);
+        id=entities.Entities.Single(e=>e.TryGetComponent(out BlockObject block) &&
+            block.Positioned && !block.IsPreview && block.Coordinates==Position &&
+            e.GetComponent<TemplateSpec>().TemplateName=="MediumTank.Folktails").EntityId;
+    }
+
+    public bool TrySupply(int tiles)
+    {
+        var owner=entities.GetEntity(id);
+        if (!owner || owner.Deleted || !owner.Initialized || owner.EntityId!=id ||
+            owner.GetComponent<BlockObject>().Coordinates!=Position)
+            throw new InvalidOperationException("Designated tank missing");
+        var inventories=new List<Inventory>();
+        owner.GetComponents<Inventory>(inventories);
+        var tank=inventories.Single(i=>i.ComponentName=="Stockpile");
+        if (!tank.Enabled) throw new InvalidOperationException("Disabled trial tank");
+        int cost=5*tiles;
+        // Fail before debiting if this game version changes the unit conversion.
+        var converter=Assembly.Load("Timberborn.WaterWorkshops")
+            .GetType("Timberborn.WaterWorkshops.WaterGoodToWaterAmountConverter",true);
+        var convert=converter.GetMethod("GetWaterAmount",BindingFlags.Public|BindingFlags.Static);
+        var goods=new[]{new GoodAmountSpec { Id="Water",Amount=cost }};
+        float volume=(float)convert.Invoke(null,new object[]{goods});
+        if (volume!=tiles) throw new InvalidDataException("Unexpected native water conversion");
+        int stock=tank.AmountInStock("Water"), free=tank.UnreservedAmountInStock("Water");
+        bool release=reserve.CanRelease(free,cost);
+        if (release) tank.TakeConsumed(new GoodAmount("Water",cost));
+        int after=tank.AmountInStock("Water");
+        if (after!=stock-(release ? cost : 0))
+            throw new InvalidOperationException("Unexpected stock change");
+        Debug.Log($"GROVE tank stock={stock} free={free} floor={reserve.Protected} after={after} volume={(release ? tiles : 0)}");
+        return release;
+    }
+}
