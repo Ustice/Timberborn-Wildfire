@@ -5,6 +5,7 @@ using Bindito.Core;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.Cutting;
+using Timberborn.Localization;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.EntitySystem;
 using Timberborn.GameSaveRuntimeSystem;
@@ -25,7 +26,7 @@ public sealed class ObserveBellConfiguration : Configurator
 }
 
 public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
-    EntityRegistry entities, Ticker ticker, GameSaver saver) : IUpdatableSingleton
+    EntityRegistry entities, Ticker ticker, GameSaver saver, FireBellMobilization response, ILoc loc) : IUpdatableSingleton
 {
     private int frames;
     private bool finished;
@@ -84,7 +85,7 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
         var state = $"ready={field.Ready} keeper={bell.HasKeeper} burning={field.IsBurning(21023)} " +
             $"phase={actor.Phase} owned={actor.NativeExecutionOwned} loaded={actor.GetComponent<WardenEquipment>().Loaded} " +
             $"assigned={donor.Workplace.AssignedWorkers.Any(w => w.GetComponent<BorrowedDutyExecutor>() == actor)} " +
-            $"paused={donor.GetComponent<PausableBuilding>().Paused} status={bell.ResponseStatus}";
+            $"paused={donor.GetComponent<PausableBuilding>().Paused} status={response.Describe(bell, loc)}";
         if (last == state) return;
         last = state;
         Debug.Log($"BELL change={field.Revision-revision} location={actor.Transform.position} {state}");

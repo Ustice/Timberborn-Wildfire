@@ -14,7 +14,13 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     private FireBellStation? _bell;
     private FireBrigadeWorkplace? _donor;
 
-    public FireBellPreparationFragment(ILoc loc) => _loc = loc;
+    private readonly FireBellMobilization _mobilization;
+
+    public FireBellPreparationFragment(ILoc loc, FireBellMobilization mobilization)
+    {
+        _loc = loc;
+        _mobilization = mobilization;
+    }
 
     public VisualElement InitializeFragment()
     {
@@ -63,7 +69,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
             _status.text = !station.Finished ? _loc.T("Wildfire.FireBell.Construction") :
                 !station.Operational ? _loc.T("Wildfire.FireBell.Paused") :
                 _loc.T("Wildfire.FireBell.Keepers", station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers);
-            _status.text += "\n" + station.ResponseStatus;
+            if (station.Operational) _status.text += "\n" + _mobilization.Describe(station, _loc);
             _status.text += "\n" + _loc.T("Wildfire.FireBell.Coverage", FireBellStation.ResponseRange, FireBellStation.BrigadeLimit);
             return;
         }

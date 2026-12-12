@@ -1,5 +1,6 @@
 using Timberborn.EntitySystem;
 using Timberborn.GameDistricts;
+using Timberborn.Localization;
 using Timberborn.SingletonSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
@@ -44,28 +45,39 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         {
             foreach (var pair in _offers.ToArray())
                 if (!OfferUsable(pair.Value)) _offers.Remove(pair.Key);
-            foreach (var bell in bells) Prepare(bell!);
+            foreach (var bell in bells) bell!.Standby = Prepare(bell);
         }
         catch (Exception failure)
         {
             _failed = true;
             _offers.Clear();
             foreach (var actor in _active.Keys) actor.RequestCancel();
-            foreach (var bell in bells) bell!.ResponseStatus = "Response unavailable; see Wildfire log";
+            foreach (var bell in bells) bell!.Standby = BellStandby.Error;
             Debug.LogError($"wildfire_firebell_mobilization_failed error={failure}");
         }
     }
 
-    private void Prepare(FireBellStation bell)
+    public string Describe(FireBellStation bell, ILoc loc)
     {
-        if (!_field.Ready || _resources.IsIndeterminate) { bell.ResponseStatus = "Fire response unavailable"; return; }
-        if (!bell.HasKeeper || bell.Access.Accesses.Count == 0) { bell.ResponseStatus = "Waiting for keeper at bell"; return; }
+        var activity = new BrigadeActivity();
+        foreach (var pair in _active)
+            if (pair.Key && ReferenceEquals(pair.Value, bell)) activity = activity.Include(pair.Key.Phase);
+        var key = activity.Message(bell.Standby, PendingCount(bell));
+        return key == "Wildfire.FireBell.Crew"
+            ? loc.T(key, activity.Fetching, activity.Delivering, activity.Returning)
+            : loc.T(key);
+    }
+
+    private BellStandby Prepare(FireBellStation bell)
+    {
+        if (!_field.Ready || _resources.IsIndeterminate) return BellStandby.Unavailable;
+        if (!bell.HasKeeper || bell.Access.Accesses.Count == 0) return BellStandby.NoKeeper;
         int active = ActiveCount(bell);
-        if (active >= FireBellStation.BrigadeLimit) { bell.ResponseStatus = $"Responding: {active}/{FireBellStation.BrigadeLimit}"; return; }
+        if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
         var anchor = bell.Access.Accesses[0];
         if (!_targets.TryFindTargetInRange(anchor, anchor, FireBellStation.ResponseRange, out _))
-        { bell.ResponseStatus = "Watching: no safely reachable fire"; return; }
-        bell.ResponseStatus = active > 0 ? $"Responding: {active}/{FireBellStation.BrigadeLimit}" : "Waiting for volunteering workers";
+            return BellStandby.Watching;
+        var standby = BellStandby.NoVolunteer;
         var donors = _entities.Entities.Select(entity => entity.GetComponent<FireBrigadeWorkplace>())
             .Where(donor => donor is not null && Authorized(bell, donor)).ToArray();
         foreach (var donor in donors)
@@ -80,22 +92,20 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                 if ((origin - anchor).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange) continue;
                 if (!_targets.TryFindTargetInRange(origin, anchor, FireBellStation.ResponseRange, out var target)) continue;
                 var storage = actor.FindReturnInventory(origin);
-                if (storage is null) { bell.ResponseStatus = "No reachable space to return unused water"; continue; }
+                if (storage is null) { standby = BellStandby.NoStorage; continue; }
                 foreach (var candidate in _shore.Routes(origin, target.Approach, FireBellStation.ResponseRange, _field))
                 {
                     if (!_sources.TryGetOrCreate(candidate.Input, candidate.Shore, out var source)) continue;
                     var trip = new BorrowedWaterTrip(_sources, source, candidate.Shore, target.CellIndex, target.Approach,
                         storage, () => Authorized(bell, donor));
                     _offers.Add(donor.Workplace, new Offer(bell, donor, actor, trip));
-                    bell.ResponseStatus = $"Mobilizing volunteers: {active}/{FireBellStation.BrigadeLimit}";
                     break;
                 }
                 if (_offers.ContainsKey(donor.Workplace)) break;
-                bell.ResponseStatus = "No clean reachable shore; drinking water protected";
+                standby = BellStandby.NoShore;
             }
         }
-        if (PendingCount(bell) > 0)
-            bell.ResponseStatus = $"Mobilizing volunteers: {active}/{FireBellStation.BrigadeLimit}";
+        return standby;
     }
 
     private bool Authorized(FireBellStation bell, FireBrigadeWorkplace donor) =>
@@ -125,7 +135,6 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         finally { if (!launched) _active.Remove(actor); }
         if (!launched) return false;
         _offers.Remove(workplace);
-        offer.Bell.ResponseStatus = $"Responding: {ActiveCount(offer.Bell)}/{FireBellStation.BrigadeLimit}";
         return true;
     }
 

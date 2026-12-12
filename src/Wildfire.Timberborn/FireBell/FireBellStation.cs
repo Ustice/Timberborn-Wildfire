@@ -24,7 +24,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
         worker.Employed && ReferenceEquals(worker.Workplace, Workplace) &&
         worker.GetComponent<WorkerWorkingHours>().AreWorkingHours &&
         ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, GetComponent<Enterable>()));
-    public string ResponseStatus { get; internal set; } = "Waiting for keeper";
+    internal BellStandby Standby { get; set; }
 
     public void Awake()
     {
