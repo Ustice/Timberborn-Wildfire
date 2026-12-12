@@ -138,6 +138,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 {
                     if (pending!=null || scars==null) throw new InvalidDataException("Expected only a completed living fire");
                     var review=new GroveSite(entities,true);
+                    if (File.Exists(Path.Combine(path,"ridge-pines"))) review.ReadHeights(terrain,true);
                     var fuel=new GroveFuel();
                     review.RestoreScars(fuel,scars);
                     review.Report(fuel);

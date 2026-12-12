@@ -3,6 +3,7 @@ using System.IO;
 using System.Collections.Generic;
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
+using Timberborn.Cutting;
 using Timberborn.Growing;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.TemplateSystem;
@@ -91,7 +92,8 @@ internal sealed class GroveSite
     {
         var scars=GroveScars.Read(payload);
         int total=scars.Count;
-        int trees=Populate(fuel,true,false,scars);
+        int trees=Populate(fuel,true,false,scars,out int harvestedScars);
+        total-=harvestedScars;
         // Native growth can replace a burned pine before we save. Only
         // retire exhausted owners that have actually left the registry.
         foreach (var entry in scars)
@@ -107,11 +109,13 @@ internal sealed class GroveSite
         return trees;
     }
 
-    public int Populate(GroveFuel fuel, bool native, bool restored) => Populate(fuel,native,restored,null);
+    public int Populate(GroveFuel fuel, bool native, bool restored) => Populate(fuel,native,restored,null,out _);
 
-    private int Populate(GroveFuel fuel, bool native, bool restored, Dictionary<Guid,PineScar> scars)
+    private int Populate(GroveFuel fuel, bool native, bool restored, Dictionary<Guid,PineScar> scars,
+        out int harvestedScars)
     {
-        int count=0, dead=0, growing=0;
+        harvestedScars=0;
+        int count=0, dead=0, growing=0, stumps=0;
         double initialFuel=0;
         foreach (var entity in entities.Entities)
         {
@@ -124,6 +128,21 @@ internal sealed class GroveSite
                 throw new InvalidDataException("Missing or duplicate pine identity");
             if (block.Coordinates!=Position(i))
                 throw new InvalidDataException("Expected a pine on the sampled surface");
+            // A mature harvested pine can remain in the registry with growth 1.
+            // A zero cuttable yield leaves no standing wood. Keep an exhausted
+            // fire scar for its history but never give a stump fresh fuel.
+            if (native && !restored && entity.GetComponent<Cuttable>().Yielder.IsYieldRemoved)
+            {
+                if (!entity.GetComponent<LivingNaturalResource>().IsDead)
+                    throw new InvalidDataException("Living pine with no standing yield");
+                if (scars==null || !scars.TryGetValue(entity.EntityId,out var old) || old.Remaining>0)
+                {
+                    if (scars!=null && scars.Remove(entity.EntityId)) harvestedScars++;
+                    stumps++;
+                    Debug.Log($"GROVE stump {i}");
+                    continue;
+                }
+            }
             owners[i]=entity.EntityId;
             if (restored)
             {
@@ -155,7 +174,7 @@ internal sealed class GroveSite
             count++;
         }
         int expected=ridgePines ? 66 : LivingPatch ? 59 : 47;
-        if ((scars==null ? count!=expected : count<expected) || fuel[67]==null)
+        if ((scars==null ? count!=expected : count+stumps<expected) || fuel[67]==null)
             throw new InvalidDataException($"Expected {expected} pines with ignition tile. Found {count}.");
         for (int i=0; i<owners.Length; i++)
             if (fuel[i]!=null && owners[i]==Guid.Empty) throw new InvalidDataException("Orphaned fuel");
