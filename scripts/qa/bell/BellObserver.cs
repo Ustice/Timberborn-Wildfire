@@ -6,6 +6,7 @@ using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.Cutting;
 using Timberborn.CameraSystem;
+using Timberborn.CharacterModelSystem;
 using Timberborn.SelectionSystem;
 using Timberborn.Localization;
 using Timberborn.NaturalResourcesLifecycle;
@@ -40,6 +41,7 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
     private BorrowedDutyExecutor actor;
     private string last;
     private int held;
+    private bool gear;
     private bool pauseLoaded;
     private bool savingReturn;
     private int duration = 25;
@@ -65,7 +67,9 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
                     : donor.Workplace.AssignedWorkers.Single().GetComponent<BorrowedDutyExecutor>();
                 pine = entities.Entities.Select(e => e.GetComponent<LivingNaturalResource>())
                     .Single(t => t && t.GetComponent<BlockObject>().Coordinates == new Vector3Int(23,10,4));
-                selection.Select(bell);
+                gear = File.Exists(FileAt("gear"));
+                if (gear) selection.Unselect();
+                else selection.Select(bell);
                 camera.RestoreState(new CameraState(new Vector3(25,4,14), -.3f, 0, 52));
                 start = Time.realtimeSinceStartup;
                 revision = field.Revision;
@@ -118,18 +122,49 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
 
     private void Observe()
     {
+        if (gear)
+        {
+            var point = actor.GetComponent<CharacterModel>().Position;
+            camera.RestoreState(new CameraState(point + Vector3.up * .36f, -6.8f, 0, 26));
+        }
         var state = $"ready={field.Ready} keeper={bell.HasKeeper} burning={field.IsBurning(21023)} " +
             $"phase={actor.Phase} owned={actor.NativeExecutionOwned} loaded={actor.GetComponent<WardenEquipment>().Loaded} " +
             $"assigned={donor.Workplace.AssignedWorkers.Any(w => w.GetComponent<BorrowedDutyExecutor>() == actor)} " +
             $"paused={donor.GetComponent<PausableBuilding>().Paused} status={response.Describe(bell, loc)}";
         if (last == state)
         {
-            if (++held == 6)
-                ScreenCapture.CaptureScreenshot(FileAt($"bell-{actor.Phase}-{field.Revision-revision}.png"));
+            ++held;
+            if (gear && held is 4 or 15 or 26 or 41) InspectGear();
+            if (held == 6 || (gear && held is 16 or 28 or 42))
+                ScreenCapture.CaptureScreenshot(FileAt($"bell-{actor.Phase}-{field.Revision-revision}-{held}.png"));
             return;
         }
         held = 0;
         last = state;
         Debug.Log($"BELL change={field.Revision-revision} location={actor.Transform.position} {state}");
+    }
+
+    private void InspectGear()
+    {
+        var model = actor.GetComponent<CharacterModel>().Model;
+        var renderers = model.GetComponentsInChildren<Renderer>(true);
+        Renderer Find(string part) => renderers.SingleOrDefault(r =>
+            r.transform.parent.name.StartsWith("wildfire/characters/attachments/brigade" + part + ".folktails",
+                StringComparison.Ordinal));
+        var bucket = Find("bucket");
+        var water = Find("water");
+        var active = actor.NativeExecutionOwned && actor.Phase != BorrowedDutyPhase.Idle;
+        var loaded = actor.GetComponent<WardenEquipment>().Loaded;
+        bool Visible(Renderer r) => r && r.enabled && r.gameObject.activeInHierarchy;
+        if (Visible(bucket) != active || Visible(water) != (active && loaded))
+            throw new InvalidDataException($"Bucket visibility disagrees with duty or inventory during {actor.Phase}");
+        if (active)
+        {
+            var center = model.InverseTransformPoint(bucket.bounds.center);
+            if (center.z < .14f || center.y < .12f || center.y > .43f || Mathf.Abs(center.x) > .11f ||
+                (loaded && Vector3.Distance(water.bounds.center, bucket.bounds.center) > .05f))
+                throw new InvalidDataException($"Pail outside its clearance bounds at {center}");
+        }
+        Debug.Log($"GEAR {actor.Phase} bucket={Visible(bucket)} water={Visible(water)}");
     }
 }

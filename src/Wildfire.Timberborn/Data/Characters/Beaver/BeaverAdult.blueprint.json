@@ -9,6 +9,24 @@
         "Rotation": { "X": 0.0, "Y": 0.0, "Z": 0.0 },
         "Scale": { "X": 0.5, "Y": 0.5, "Z": 0.5 },
         "CreateInstantly": false
+      },
+      {
+        "AttachmentId": "Wildfire.BrigadeBucket.Folktails",
+        "Prefab": "Wildfire/Characters/Attachments/BrigadeBucket.Folktails",
+        "Parent": "Model_Preserved",
+        "Position": { "X": -0.325, "Y": -0.11, "Z": -0.325 },
+        "Rotation": { "X": 0.0, "Y": 0.0, "Z": 0.0 },
+        "Scale": { "X": 0.65, "Y": 0.65, "Z": 0.65 },
+        "CreateInstantly": false
+      },
+      {
+        "AttachmentId": "Wildfire.BrigadeWater.Folktails",
+        "Prefab": "Wildfire/Characters/Attachments/BrigadeWater.Folktails",
+        "Parent": "Model_Preserved",
+        "Position": { "X": -0.325, "Y": -0.11, "Z": -0.325 },
+        "Rotation": { "X": 0.0, "Y": 0.0, "Z": 0.0 },
+        "Scale": { "X": 0.65, "Y": 0.65, "Z": 0.65 },
+        "CreateInstantly": false
       }
     ]
   }

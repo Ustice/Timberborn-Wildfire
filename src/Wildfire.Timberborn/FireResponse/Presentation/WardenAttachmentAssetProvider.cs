@@ -18,6 +18,8 @@ public sealed class WardenAttachmentAssetProvider : IAssetProvider
         "wildfire/characters/attachments/wardentank.ironteeth" => "Equipment/FireResponse/WardenTank.IronTeeth",
         "wildfire/characters/attachments/wardenwand.ironteeth" => "Equipment/FireResponse/WardenWand.IronTeeth",
         "wildfire/characters/attachments/wardenhose.ironteeth" => "Equipment/FireResponse/WardenHose.IronTeeth",
+        "wildfire/characters/attachments/brigadebucket.folktails" => "Equipment/FireResponse/BrigadeBucket.Folktails",
+        "wildfire/characters/attachments/brigadewater.folktails" => "Equipment/FireResponse/BrigadeWater.Folktails",
         _ => null,
     };
 
@@ -29,9 +31,11 @@ public sealed class WardenAttachmentAssetProvider : IAssetProvider
         {
             prefab = new GameObject(path) { hideFlags = HideFlags.HideAndDontSave };
             prefab.AddComponent<TimbermeshDescription>().SetModelName(modelName);
-            // Helmet instances remain hidden even if native material registration fails
+            // Worn meshes remain hidden even if native material registration fails
             // before our presentation component can acquire its visibility toggle.
-            if (modelName == "Equipment/FireResponse/WardenHelmet.IronTeeth") prefab.SetActive(false);
+            if (modelName is "Equipment/FireResponse/WardenHelmet.IronTeeth"
+                or "Equipment/FireResponse/BrigadeBucket.Folktails"
+                or "Equipment/FireResponse/BrigadeWater.Folktails") prefab.SetActive(false);
             _prefabs[path] = prefab;
         }
         // Namespace ownership, not a high override priority, selects these assets.

@@ -1,4 +1,5 @@
 using Bindito.Core;
+using Wildfire.Timberborn.FireResponse.Presentation;
 using Wildfire.Timberborn.Qa;
 using Timberborn.Beavers;
 using Timberborn.TemplateInstantiation;
@@ -16,6 +17,7 @@ public sealed class BorrowedDutyConfigurator : Configurator
         Bind<ITimberbornQaBorrowedDuty>().To<BorrowedDutyQaApi>().AsSingleton();
         Bind<BorrowedDutyBehavior>().AsTransient();
         Bind<BorrowedDutyExecutor>().AsTransient();
+        Bind<BrigadeBucketPresentation>().AsTransient();
         Bind<BorrowedDutyWorkplaceBehavior>().AsTransient();
         MultiBind<TemplateModule>().ToProvider<Module>().AsSingleton();
     }
@@ -26,6 +28,7 @@ public sealed class BorrowedDutyConfigurator : Configurator
             TemplateModule.Builder builder = new();
             builder.AddDecorator<AdultSpec, BorrowedDutyBehavior>();
             builder.AddDecorator<AdultSpec, BorrowedDutyExecutor>();
+            builder.AddDecorator<AdultSpec, BrigadeBucketPresentation>();
             builder.AddDecorator<Workplace, BorrowedDutyWorkplaceBehavior>();
             return builder.Build();
         }

@@ -65,21 +65,8 @@ public sealed class WardenHelmetPresentation : BaseComponent, IAwakableComponent
         }
     }
 
-    private TemplateAttachmentVisibilityToggle CreateHelmet()
-    {
-        var heads = GameObject.GetComponentsInChildren<Transform>(true)
-            .Where(transform => transform.name == ParentName).ToArray();
-        if (heads.Length != 1 || !_model.Model || !heads[0].IsChildOf(_model.Model))
-            throw new InvalidOperationException("Expected exactly one #Head below the native character model.");
-        var attachment = _attachments.GetOrCreateAttachment(AttachmentId);
-        if (attachment.Transform.parent != heads[0])
-            throw new InvalidOperationException("Native helmet attachment did not bind to the verified #Head.");
-        if (!attachment.GameObject.GetComponentsInChildren<Renderer>(true).Any())
-            throw new InvalidOperationException("Native helmet import produced no renderers.");
-        var toggle = attachment.GetVisibilityToggle();
-        toggle.Hide();
-        return toggle;
-    }
+    private TemplateAttachmentVisibilityToggle CreateHelmet() =>
+        ResponseAttachment.Acquire(GameObject, _model, _attachments, AttachmentId, ParentName).Visibility;
 
     private void OnDied(object sender, EventArgs args) => HideForExit();
 

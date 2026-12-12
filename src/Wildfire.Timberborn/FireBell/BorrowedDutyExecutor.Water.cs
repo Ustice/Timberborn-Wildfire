@@ -13,6 +13,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
 {
     private BorrowedWaterTrip? _waterTrip;
     private bool _waterIntent, _waterRoutePending;
+    internal bool CarriesBucket => _waterIntent || _returnOnly;
     internal bool WaterIntent => _waterIntent;
     internal string? WaterAbortReason { get; private set; }
     internal float? WaterAbortHours { get; private set; }

@@ -60,6 +60,7 @@ if (command === "steady") {
   if (checksum(copy) !== digest) throw new Error("Fixture copy differs");
 }
 writeFileSync(join(path, "bell"), mode);
+if (Bun.env.WILDFIRE_GEAR_REVIEW === "1") writeFileSync(join(path, "gear"), "review");
 const build = Bun.spawnSync(["dotnet", "build", join(import.meta.dir, "BellObserver.csproj"),
   "--nologo", "-c", "Release", "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=" + path,
   "-o", join(path, "build")], { stdout: "inherit", stderr: "inherit" });

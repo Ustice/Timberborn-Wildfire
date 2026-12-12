@@ -12,7 +12,7 @@ public sealed class NativeWardenHelmetTests
     private const string Id = "Wildfire.WardenHelmet.IronTeeth";
 
     [Fact]
-    public void ActualNativeBlueprintMergePreservesEveryAdultAttachmentAndAddsOneLazyHelmet()
+    public void ActualNativeBlueprintMergePreservesEveryAdultAttachmentAndAddsLazyResponseGear()
     {
         using var native = new NativeManagedTestContext();
         using var zip = ZipFile.OpenRead(Path.Combine(native.ManagedPath, "../StreamingAssets/Modding/Blueprints.zip"));
@@ -30,13 +30,20 @@ public sealed class NativeWardenHelmetTests
         var rows = result["TemplateAttachmentsSpec"]!["Attachments"]!.AsArray();
         var before = JsonNode.Parse(original)!;
         var originals = before["TemplateAttachmentsSpec"]!["Attachments"]!.AsArray();
-        Assert.Equal(originals.Count + 1, rows.Count);
+        Assert.Equal(originals.Count + 3, rows.Count);
         foreach (var row in originals)
             Assert.True(JsonNode.DeepEquals(row, rows.Single(actual => actual!["AttachmentId"]!.GetValue<string>() == row!["AttachmentId"]!.GetValue<string>())));
         var helmet = Assert.Single(rows, row => row!["AttachmentId"]!.GetValue<string>() == Id)!;
         Assert.Equal("#Head", helmet["Parent"]!.GetValue<string>());
         Assert.Equal("Wildfire/Characters/Attachments/WardenHelmet.IronTeeth", helmet["Prefab"]!.GetValue<string>());
         Assert.False(helmet["CreateInstantly"]!.GetValue<bool>());
+        foreach (var name in new[] { "BrigadeBucket.Folktails", "BrigadeWater.Folktails" })
+        {
+            var part = Assert.Single(rows, row => row!["AttachmentId"]!.GetValue<string>() == "Wildfire." + name)!;
+            Assert.Equal(before["CharacterModelSpec"]!["ModelName"]!.GetValue<string>(), part["Parent"]!.GetValue<string>());
+            Assert.Equal("Wildfire/Characters/Attachments/" + name, part["Prefab"]!.GetValue<string>());
+            Assert.False(part["CreateInstantly"]!.GetValue<bool>());
+        }
         // Outfit/carry/animation declarations must not change as a side effect of the patch.
         foreach (var pair in before.AsObject().Where(pair => pair.Key != "TemplateAttachmentsSpec"))
             Assert.True(JsonNode.DeepEquals(pair.Value, result[pair.Key]));

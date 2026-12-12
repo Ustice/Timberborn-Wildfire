@@ -30,7 +30,10 @@ def run(command, log, **kwargs):
 
 
 def prepare(output, managed):
-    project = output / 'UnityProject'
+    # Mirror the relative local package dependency without exposing source
+    # files to Unity's importer or modifying the development project.
+    project = output / 'Wildfire.Unity/UnityBatchmodeProject'
+    shutil.copytree(ROOT / 'src/Wildfire.Core/Combustion', output / 'Wildfire.Core/Combustion')
     source = ROOT / 'src/Wildfire.Unity/UnityBatchmodeProject'
     for folder in ('Packages', 'ProjectSettings'):
         shutil.copytree(source / folder, project / folder)

@@ -18,3 +18,15 @@ The controller paused the flag on the way to the fire. At fire tick 846 the nati
 With normal weather the two final wind vectors differed. Four packed fire cells and ten transport cells differed. With the next wind change postponed past the trial, all 115,000 cells in each field matched. The check requires exact field equality in steady mode. Under normal weather it reports differences and checks the worker, inventory, fire outcome and intake independently. This comparison aligns fire steps. The host clock and other beaver jobs can advance differently across runs.
 
 To audit a completed restart locally use `python3 -B scripts/qa/bell/check.py RESTART_FOLDER CONTROL_FOLDER`. Use the paired folders from the launcher. A restart may complete recovery without an observable needs break.
+
+## Inspect volunteer equipment
+
+Prefix each command above with `WILDFIRE_GEAR_REVIEW=1` to follow the volunteer
+with a close camera. The observer leaves the beaver unselected, samples the
+native pail and water renderers in sustained phases, checks their bounds and
+saves local frames. The checker requires an empty outbound bucket, a full
+approach and an empty return in the ordinary case. Pausing the flag requires
+a full return, including after restart. All runs require the hidden idle state.
+Brief phases can pass between samples. Inspect the frames separately for hand
+contact and clipping. This mode checks the existing single carrier, with no
+bucket passing or animated pour.

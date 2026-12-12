@@ -83,6 +83,14 @@ def check(folder, control=None):
     require(log.count("BELL paused flag") == int(mode == "pause"), "Wrong pause count")
     require(log.count("BELL finished dead=False yieldRemoved=False") == 1, "Pine health or yield changed")
 
+    if (folder / "gear").exists():
+        require("wildfire_brigade_bucket status=unavailable" not in log, "Bucket presentation failed")
+        required = {"GEAR Idle bucket=False water=False", f"GEAR Returning bucket=True water={paused}"}
+        if not resume:
+            required.add("GEAR FetchingWater bucket=True water=False")
+        if not paused:
+            required.add("GEAR ApproachingFire bucket=True water=True")
+        require(required <= set(log.splitlines()), "Missing visible bucket transition")
     original, start, initial = world(source / "copy" / (source.name + ".timber"))
     final, end, tree = world(folder / "after.timber")
     require(start == 841 and end == 866 and initial == [13224, 4872, 4872], "Wrong fire checkpoint")
