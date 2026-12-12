@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../../build/Timberborn.Managed.props" />
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>Wildfire.Timberborn.UnityTests</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants>$(DefineConstants);STANDING_SALVAGE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Wildfire.Timberborn/Wildfire.Timberborn.csproj" />
+    <Compile Include="../field/StandingSalvage.cs" />
+    <Reference Include="$(TimberbornManagedPath)/Timberborn.*.dll;$(TimberbornManagedPath)/UnityEngine.*.dll;$(TimberbornManagedPath)/Bindito.Core.dll;$(TimberbornManagedPath)/System.Collections.Immutable.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

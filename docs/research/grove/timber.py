@@ -5,7 +5,7 @@ import re
 import sys
 
 qa=Path(__file__).resolve().parents[3]/'scripts'/'qa'
-sys.path[:0]=[str(qa/'field'),str(qa/'plant')]
+sys.path[:0]=[str(qa/'field'),str(qa/'native')]
 from audit import audit
 from check_forest import trees
 from check_felled import world

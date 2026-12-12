@@ -16,4 +16,4 @@ A trial that called DecreaseYield expecting to leave one log on the tree failed.
 
 ## Keeping the log on the tree
 
-The [standing timber check](../plant/README.md) uses the installed cut, reservation and carrying code across three Unity processes. Only a real harvest should create cargo. This is a separate prototype from the two in-game experiments above.
+The [standing timber check](../native/README.md) uses the installed cut, reservation and carrying code across three Unity processes. Only a real harvest should create cargo. This is a separate prototype from the two in-game experiments above.

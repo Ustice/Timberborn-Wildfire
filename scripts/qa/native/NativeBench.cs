@@ -1,0 +1,86 @@
+using System.Reflection;
+using System.Runtime.Serialization;
+using Timberborn.BaseComponentSystem;
+using Timberborn.EntitySystem;
+using Timberborn.WorldSerialization;
+using Timberborn.Goods;
+using Timberborn.SerializationSystem;
+using Timberborn.WorldPersistence;
+using UnityEngine;
+
+namespace Wildfire.Research;
+
+public static class NativeBench
+{
+    public static void Run()
+    {
+        string phase = Environment.GetEnvironmentVariable("NATIVE_PHASE");
+        string directory = Environment.GetEnvironmentVariable("NATIVE_OUTPUT");
+        PlantBench.Run(phase, directory);
+        WaterBench.Run(phase, directory);
+        Debug.Log($"BENCH complete {phase}");
+    }
+
+    internal static IGoodService Goods(string id)
+    {
+        var goods = (IGoodService)FormatterServices.GetUninitializedObject(typeof(GoodAmount).Assembly.GetType("Timberborn.Goods.GoodService", true));
+        Set(goods, "_goodSpecsById", new Dictionary<string, GoodSpec> { [id] = new GoodSpec { Id = id } });
+        return goods;
+    }
+
+    internal static SerializedWorld ReadWorld(string file)
+    {
+        using var stream = File.OpenRead(file);
+        return new WorldSerializer(new SerializedObjectReaderWriter(null)).ReadFromSaveEntryStream(stream);
+    }
+
+    internal static void WriteWorld(string file, params SerializedEntity[] entities)
+    {
+        var world = new SerializedWorld(global::Timberborn.Versioning.Version.Create("1.1.2.9-2ca4f6e-xsm"));
+        foreach (var entity in entities) world.AddEntity(entity);
+        // Unity's Json.NET lacks the one-argument JToken.WriteTo used by the
+        // stream writer. Use the game's string overload in the editor.
+        // NativePlantWorldTests exercises the game stream path separately.
+        var serialize = typeof(WorldSerializer).GetMethod("SerializeSave", BindingFlags.Static | BindingFlags.NonPublic);
+        var data = (SerializedObject)serialize.Invoke(null, new object[] { world });
+        using var writer = new StreamWriter(new FileStream(file, FileMode.CreateNew));
+        writer.Write(new SerializedObjectReaderWriter(null).WriteJson(data));
+    }
+
+    private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
+    internal static T Empty<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
+    internal static void SetState(object owner, string field, string value)
+    {
+        var type = owner.GetType().GetField(field, Private).FieldType;
+        Set(owner, field, Enum.Parse(type, value));
+    }
+
+    internal static void Set(object holder, string name, object value)
+    {
+        var field = holder.GetType().GetField(name, Private) ?? typeof(BaseComponent).GetField(name, Private);
+        if (field == null) throw new MissingFieldException(holder.GetType().FullName, name);
+        field.SetValue(holder, value);
+    }
+    internal static void Bind(GameObject host, params object[] parts)
+    {
+        // Keep Timberborn's real type lookup and Unity object liveness. Only
+        // the cached associations normally built by the template factory are
+        // supplied here. The fixture has no scene, map, movement or jobs.
+        var assembly = typeof(BaseComponent).Assembly;
+        var cacheType = assembly.GetType("Timberborn.BaseComponentSystem.ComponentCache", true);
+        object cache = FormatterServices.GetUninitializedObject(cacheType);
+        Set(cache, "<CachedGameObject>k__BackingField", host);
+        Set(cache, "<CachedTransform>k__BackingField", host.transform);
+        Set(cache, "_components", parts.ToList());
+        var map = Activator.CreateInstance(assembly.GetType("Timberborn.BaseComponentSystem.TypeIndexMap", true));
+        var list = cacheType.GetProperty("AllComponents").GetValue(cache);
+        foreach (var type in parts.Select(c => c.GetType()).Concat(new[] { typeof(INamedComponent), typeof(IPersistentEntity), typeof(IPostLoadableEntity) }).Distinct())
+            map.GetType().GetMethod("CacheType").MakeGenericMethod(type).Invoke(map, new[] { list });
+        Set(cache, "_typeIndexMap", map);
+        foreach (var part in parts.OfType<BaseComponent>()) Set(part, "_componentCache", cache);
+    }
+    internal static void Require(bool result, string message)
+    {
+        if (!result) throw new InvalidDataException(message);
+    }
+}

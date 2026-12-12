@@ -1,0 +1,207 @@
+using System.Collections.Immutable;
+using System.Reflection;
+using System.Runtime.Serialization;
+using Timberborn.BlockSystem;
+using Timberborn.EntitySystem;
+using Timberborn.SingletonSystem;
+using Wildfire.Timberborn.FireResponse;
+using Timberborn.TickSystem;
+using Timberborn.WaterBuildings;
+using Timberborn.WaterSystem;
+using Timberborn.WorldPersistence;
+using Timberborn.WorldSerialization;
+using UnityEngine;
+using Wildfire.Timberborn.FireBell;
+using Wildfire.Timberborn.Resources;
+using static Wildfire.Research.NativeBench;
+
+namespace Wildfire.Research;
+
+// Follow the original worker request, water task, metered credit and save
+// path. A new process supplies an equivalent column after each save.
+internal sealed class WaterBench : ISingletonRepository, IDisposable
+{
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private readonly GameObject host = new("Intake");
+    private readonly EntityComponent entity = Empty<EntityComponent>();
+    private readonly Vector3Int coordinate = new(4, 5, 4);
+    private readonly ITickableSingletonService scheduler;
+    private readonly NativeResourceCoordinator resources = new();
+    private readonly TimberbornWaterCreditBoundary boundary;
+    private readonly TimberbornNaturalWaterSource source;
+    private readonly WaterInputService credit;
+    private readonly IWaterRemovalService changes;
+    private readonly BenchColumn column;
+    private float Clean => boundary.Contract.Buffer(source.Input).Clean;
+    private object loadStage;
+
+    private static object SingleEntry<T>(object entry) => ImmutableArray.Create((T)entry);
+
+    private WaterBench(Guid id, float depth)
+    {
+        var water = typeof(IWaterService).Assembly;
+        changes = (IWaterRemovalService)Activator.CreateInstance(water.GetType("Timberborn.WaterSystem.WaterChangeService", true));
+        column = new BenchColumn(coordinate, depth, changes);
+        credit = new WaterInputService(changes);
+        var type = typeof(ITickableSingletonService).Assembly.GetType("Timberborn.TickSystem.TickableSingletonService", true);
+        scheduler = (ITickableSingletonService)Activator.CreateInstance(type, this, null, null, null, null);
+        var metered = type.GetNestedType("MeteredSingleton", BindingFlags.NonPublic);
+        var slot = Activator.CreateInstance(metered, credit, null, false);
+        var array = typeof(WaterBench).GetMethod(nameof(SingleEntry), BindingFlags.Static | BindingFlags.NonPublic)
+            .MakeGenericMethod(metered).Invoke(null, new[] { slot });
+        Set(scheduler, "_tickableSingletons", array);
+        Set(scheduler, "<ParalleTicklIsFinished>k__BackingField", true);
+        boundary = new TimberbornWaterCreditBoundary(credit, scheduler, this, resources);
+        source = new TimberbornNaturalWaterSource(boundary);
+        var block = Empty<BlockObject>();
+        var state = FormatterServices.GetUninitializedObject(typeof(BlockObject).Assembly.GetType("Timberborn.BlockSystem.BlockObjectState", true));
+        SetState(state, "_state", "Finished");
+        Set(block, "_blockObjectState", state);
+        var blocks = Empty<Blocks>();
+        Set(blocks, "<Size>k__BackingField", Vector3Int.one);
+        Set(block, "_blocks", blocks);
+        Set(block, "<Coordinates>k__BackingField", coordinate);
+        Set(block, "<AddedToService>k__BackingField", true);
+        Set(entity, "<EntityId>k__BackingField", id);
+        SetState(entity, "_entityState", "Initialized");
+        Bind(host, entity, block, NewInput(), new WaterInputSpec(), source);
+        source.Awake();
+        Require(boundary.Installed, "Expected exactly one scheduler entry");
+    }
+
+    private WaterInput NewInput()
+    {
+        var assembly = typeof(IWaterService).Assembly;
+        var service = (IWaterService)Activator.CreateInstance(assembly.GetType("Timberborn.WaterSystem.WaterService", true),
+            null, changes, null, null);
+        var input = new WaterInput(service, column.Map, credit);
+        var provider = FormatterServices.GetUninitializedObject(typeof(WaterInput).Assembly.GetType("Timberborn.WaterBuildings.WaterInputFixedCoordinates", true));
+        Set(provider, "<Coordinates>k__BackingField", coordinate);
+        Set(input, "_inputCoordinates", provider);
+        input.OnEnterFinishedState();
+        return input;
+    }
+
+    public IEnumerable<T> GetSingletons<T>() => new[] { loadStage }.OfType<T>();
+
+    private void CompleteDemand()
+    {
+        column.Complete();
+        scheduler.GetType().GetMethod("TickSingletons", Private).Invoke(scheduler, null);
+        Debug.Log($"BENCH depth={column.Depth:R} clean={Clean:R}");
+        resources.ThrowIfSaveUnsafe();
+    }
+
+    private void AwaitCredit(WaterCarrier carrier)
+    {
+        float before = Clean;
+        Require(carrier.Fill(source) == NaturalWaterFillResult.AwaitingCredit && carrier.Stock == 0 &&
+            carrier.Loads == 0 && Clean == before, "Demand spent water before credit");
+    }
+
+    private void Save(string file, WaterCarrier carrier)
+    {
+        var saved = new SerializedEntity(entity.EntityId, "Intake");
+        var saver = new EntitySaver(saved);
+        source.Input.Save(saver);
+        source.Save(saver);
+        WriteWorld(file, saved, carrier.Save());
+    }
+
+    private void Load(SerializedEntity saved)
+    {
+        loadStage = FormatterServices.GetUninitializedObject(typeof(EntityLoader).Assembly.GetType("Timberborn.WorldPersistence.WorldEntitiesLoader", true));
+        var members = new List<InstantiatedSerializedEntity> { new(entity, saved) };
+        Set(loadStage, "_instantiatedSerializedEntities", members);
+        var loader = new EntityLoader(saved);
+        source.Input.Load(loader);
+        source.Load(loader);
+        Require(!source.Armed, "Source armed before PostLoad");
+        boundary.PostLoad();
+        loadStage = null;
+    }
+
+    internal static void Run(string phase, string directory)
+    {
+        string first = Path.Combine(directory, "source.json"), second = Path.Combine(directory, "shared.json");
+        if (phase == "save")
+        {
+            using var original = new WaterBench(Guid.NewGuid(), 1f);
+            original.boundary.PostLoad();
+            Require(original.source.TryArmNewSource() && original.source.Ready, "Cannot arm original");
+            using var empty = new WaterCarrier(original.resources);
+            original.AwaitCredit(empty);
+            original.CompleteDemand();
+            Require(original.Clean == 1f - .8f && !original.source.HasCleanBucketCredit, "Short receipt rounded to a bucket");
+            original.AwaitCredit(empty);
+            original.CompleteDemand();
+            Require(original.source.HasCleanBucketCredit && original.column.Depth == .6f &&
+                original.Clean == 1f - .6f && empty.Stock == 0, "Expected one full bucket plus change");
+            original.Save(first, empty);
+            Debug.Log("BENCH intake credited");
+            return;
+        }
+        string clean = Path.Combine(directory, "bucket.json");
+        if (phase == "verify")
+        {
+            Verify(clean, false);
+            Verify(second, true);
+            return;
+        }
+        var world = ReadWorld(first);
+        var saved = world.Entities().Single(e => e.TemplateName == "Intake");
+        using var next = new WaterBench(saved.Id, .6f);
+        next.Load(saved);
+        var source = next.source;
+        using var carrier = new WaterCarrier(next.resources, world.Entities().Single(e => e.TemplateName == "Warden"));
+        Require(carrier.Stock == 0, "Water created on load");
+        Require(source.Ready && source.HasCleanBucketCredit && next.Clean == 1f - .6f, "Lost ownership or changed volume after native save");
+        next.column.Publish(.5f);
+        Require(carrier.Fill(source) == NaturalWaterFillResult.Unavailable && carrier.Stock == 0 &&
+            carrier.Loads == 0 && next.Clean == 1f - .6f, "Contaminated intake allowed a fill");
+        next.column.Publish();
+        Require(carrier.Fill(source) == NaturalWaterFillResult.Filled && carrier.Stock == 1 && carrier.Loads == 1 &&
+            !source.HasCleanBucketCredit, "Failed to debit one full bucket");
+        Require(carrier.Fill(source) == NaturalWaterFillResult.Unavailable && carrier.Stock == 1 && carrier.Loads == 1,
+            "Full bucket filled twice");
+        Debug.Log("BENCH one restored credit filled one bucket");
+        Require(next.Clean == (1f - .6f) - .2f, "Remainder changed");
+        using var secondCarrier = new WaterCarrier(next.resources);
+        next.Save(clean, carrier);
+        next.AwaitCredit(secondCarrier);
+        var other = next.NewInput();
+        next.CompleteDemand();
+        Require(next.boundary.Contract.Buffer(other).Clean > 0 && next.Clean >= .2f, "Expected shared native receipt");
+        other.OnExitFinishedState();
+        Require(source.Tainted && !source.Ready && !source.HasCleanBucketCredit, "Shared credit still usable");
+        Require(secondCarrier.Fill(source) == NaturalWaterFillResult.Unavailable && secondCarrier.Stock == 0 &&
+            secondCarrier.Loads == 0, "Ambiguous refill touched the bucket");
+        next.Save(second, carrier);
+        Debug.Log("BENCH shared credit refused");
+    }
+
+    private static void Verify(string file, bool shared)
+    {
+        var world = ReadWorld(file);
+        var saved = world.Entities().Single(e => e.TemplateName == "Intake");
+        using var next = new WaterBench(saved.Id, shared ? .6f - .2f : .6f);
+        next.Load(saved);
+        var source = next.source;
+        using var loaded = new WaterCarrier(next.resources, world.Entities().Single(e => e.TemplateName == "Warden"));
+        Require(loaded.Stock == 1 && loaded.Loads == 0, "Bucket did not survive reload");
+        if (shared)
+        {
+            Require(source.Tainted && !source.Armed && !source.TryArmNewSource() && !source.HasCleanBucketCredit,
+                "Reload laundered shared water");
+            Debug.Log("BENCH ambiguous intake still refused after reload");
+            return;
+        }
+        Require(source.Ready && !source.HasCleanBucketCredit && next.Clean == (1f - .6f) - .2f &&
+            next.column.Depth + next.Clean + .2f == 1f, "Clean column, buffer and cargo did not balance");
+        using var waiting = new WaterCarrier(next.resources);
+        next.AwaitCredit(waiting);
+        Debug.Log($"BENCH reloaded depth={next.column.Depth:R} clean={next.Clean:R} bucket={loaded.Stock}");
+    }
+
+    public void Dispose() => UnityEngine.Object.DestroyImmediate(host);
+}

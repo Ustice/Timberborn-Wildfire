@@ -27,17 +27,17 @@ if (process.platform !== "darwin") throw new Error("The local QA session check r
 requireIdle();
 const base = join(root, "artifacts/grove");
 mkdirSync(base, { recursive: true });
-const output = mkdtempSync(join(base, "plant-"));
-console.log("Plant bench", output);
+const output = mkdtempSync(join(base, "native-"));
+console.log("Native bench", output);
 const build = join(output, "build");
-run(["dotnet", "build", join(import.meta.dir, "PlantBench.csproj"), "--nologo", "-o", build,
+run(["dotnet", "build", join(import.meta.dir, "NativeBench.csproj"), "--nologo", "-o", build,
   "-p:TimberbornManagedPath=" + managed]);
 for (const phase of ["save", "load", "verify"]) {
   requireIdle();
   const log = join(output, phase + ".log");
   run([editor, "-batchmode", "-nographics", "-quit", "-projectPath", project, "-executeMethod",
-    "Wildfire.Playground.PlantBenchRunner.Run", "-logFile", log], {
-    PLANT_PHASE: phase, PLANT_OUTPUT: output, TIMBERBORN_MANAGED: managed, PLANT_BENCH: join(build, "PlantBench.dll"),
+    "Wildfire.Playground.NativeBenchRunner.Run", "-logFile", log], {
+    NATIVE_PHASE: phase, NATIVE_OUTPUT: output, TIMBERBORN_MANAGED: managed, NATIVE_BENCH: join(build, "Wildfire.Timberborn.UnityTests.dll"),
   });
   const text = readFileSync(log, "utf8");
   if (!text.includes("BENCH complete " + phase) || /Exception:|error CS/.test(text)) throw new Error("See " + log);

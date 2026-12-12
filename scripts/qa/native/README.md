@@ -1,0 +1,33 @@
+# Native component checks
+
+Run `bun scripts/qa/native/check.ts` on the development Mac with Timberborn and Unity closed. The check needs a licensed Unity editor and the installed Timberborn 1.1.2.9 managed assemblies. Optional paths are `WILDFIRE_UNITY_EXECUTABLE` and `TIMBERBORN_MANAGED`. Each run writes a new directory under `artifacts/grove/native-*`. It never launches the game, deploys a mod or opens a settlement.
+
+## Standing timber after a fire
+
+A real worker should still need to cut a burned tree. Calling DecreaseYield for fire damage triggers Cuttable's harvest callback immediately. The [alternative trial](../salvage/README.md) used that behavior to drop a log and attracted workers into a burning stand. Here a mature two-log pine loses one log silently on exhaustion. Previously reserved work keeps its original offer for this experiment. An immature pine supplies nothing.
+
+### Three editor processes
+
+1. Build synthetic entities backed by Unity game objects and the installed components. Exercise native mortality, the optional standing salvage adapter, Cuttable.Awake and YielderRemover.ReserveForRemoval. Serialize each named reservation and tree.
+2. In a fresh editor load both entities, restore yield before native reservation reconciliation and call CompleteReservation. Require one cut, the right cargo, zero loose inventory, an overridable stump and a released reservation. Save again.
+3. In a third editor reload the stump and carrier. Require zero cuts on load and the same cargo. An independent Python check compares all six world entries by identity, including the named cuttable reference.
+
+| Mature pine | Saved standing logs | Logs in hands after pickup and reload |
+| --- | ---: | ---: |
+| Unburned | 2 | 2 |
+| Burned before reservation | 1 | 1 |
+| Burned after reservation | 2 | 2 |
+
+The check supplies a small component cache, inventory, growth timer and goods catalog. It invokes the installed game methods on the Unity runtime. The editor's JSON library needs the game's string writer. The [managed tests](../../../tests/Wildfire.Timberborn.Tests/NativePlantWorldTests.cs) exercise the native stream reader and writer with the game's JSON library.
+
+This isolates stock conservation. It does not verify a real worker's route, deposits at a flag, the complete game loader or other mods. The after-reservation rule also leaves a potential balance exploit if a job is abandoned. The rule is experimental. The ordinary forest launch and public damage action do not enable it. The field project can compile it for an isolated pond study with `-p:StandingSalvage=true`.
+
+## How much water makes a bucket?
+
+The first editor arms a synthetic fixed intake over one clean, unpressurized column. A real WardenEquipment pickup requests water. WaterChangeService.Tick and UpdateWaterChangesTask.Run run synchronously, then TickableSingletonService invokes the wrapped native credit service. The column falls from 1 to 0.8. Floating-point subtraction returns 0.199999988, just under one Water good. The bucket stays empty. A second full demand leaves depth 0.6 and saves credit 0.399999976.
+
+The next editor restores both entities. A contaminated map snapshot blocks pickup. A clean snapshot permits exactly one fill. The test saves one Water in the named bucket and 0.199999973 remaining at the intake. The last editor reloads this pair and proves the remainder cannot fund a second fill.
+
+A branch of the same test registers another intake at the coordinate during the next credit. Both native inputs receive the same receipt. Wildfire refuses the ambiguous credit even after the other intake leaves and after a cold reload. This protects the Wildfire pickup path only. It does not repair duplicate credit in other game systems.
+
+The fixture supplies the component cache, goods, one scheduler slot, load list and column snapshots. Only the intake and carrier are serialized here. The equivalent column depth is supplied on restart. The [managed removal tests](../../../tests/Wildfire.Timberborn.Tests/NativeWaterRemovalTaskTests.cs) cover pressure, vertical selection and mixed grades separately. There is no settlement, walking, parallel fluid tick or suppression in this test. The normal mod does not place this intake.

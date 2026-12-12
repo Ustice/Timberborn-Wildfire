@@ -1,4 +1,4 @@
-"""Check all six synthetic native save entries independently of the editor."""
+"""Check synthetic native save entries independently of the editor."""
 import json
 from pathlib import Path
 import sys
@@ -30,7 +30,29 @@ def audit(folder):
     print('Three reservations matched their original pines and final cargo. All three stumps were empty.')
 
 
+def audit_water(folder):
+    identity=None
+    for name,clean,loaded,tainted in [
+        ('source',0.399999976,False,False),
+        ('bucket',0.199999973,True,False),
+        ('shared',0.399999976,True,True),
+    ]:
+        intake,carrier=json.loads((folder/(name+'.json')).read_text())['Entities']
+        assert intake['Template']=='Intake' and carrier['Template']=='Warden'
+        ids=intake['Id'],carrier['Id']
+        assert ids[0]!=ids[1] and identity in (None,ids)
+        identity=ids
+        assert intake['Components']=={
+            'WaterInput':{'CleanWaterAmount':clean,'ContaminatedWaterAmount':0},
+            'Wildfire.NaturalWaterOwnership':{'Version':1,'Tainted':tainted,'Owner':ids[0],'X':4,'Y':5,'Z':4},
+        }
+        stock={'Storage':{'Goods':[{'Good':'Water','Amount':1}]}}
+        assert carrier['Components']==({'Inventory:Wildfire.WardenEquipment':stock} if loaded else {})
+    print('Same intake and carrier. One bucket debited, ambiguous credit refused.')
+
+
 if __name__=='__main__':
     if not __debug__:
         raise RuntimeError('Run with assertions enabled')
     audit(Path(sys.argv[1]))
+    audit_water(Path(sys.argv[1]))
