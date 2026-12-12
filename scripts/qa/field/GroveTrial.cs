@@ -82,6 +82,14 @@ internal sealed class GroveTrial
         SaveIncident=Has("save-incident");
         if (SaveIncident && (Recording==null || OffsetTicks!=500 || !ExportAftermath || !ExportScars))
             throw new InvalidDataException("Expected recorded wind at 300 seconds with aftermath and scars");
+        if (Has("spark-tile"))
+        {
+            if (Recording==null || SaveIncident ||
+                !int.TryParse(File.ReadAllText(Path.Combine(path,"spark-tile")),out int tile) ||
+                tile/16<1 || tile/16>6 || tile%16<1 || tile%16>14)
+                throw new InvalidDataException("Expected an interior ignition in a recorded trial");
+            Ignition=tile;
+        }
         bool channel=Has("patch-channel");
         if (Sensor)
         {

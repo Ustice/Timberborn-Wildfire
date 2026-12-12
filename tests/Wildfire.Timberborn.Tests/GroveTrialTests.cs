@@ -90,6 +90,25 @@ public sealed class GroveTrialTests : IDisposable
         Assert.Throws<InvalidDataException>(()=>Read());
     }
 
+    [Theory]
+    [InlineData("101",true)]
+    [InlineData("96",false)]
+    [InlineData("111",false)]
+    [InlineData("-2",false)]
+    [InlineData("145",false)]
+    public void ReplaySparkMustBeInsideTheGrove(string tile, bool valid)
+    {
+        Mark("living-patch","paced","apply-mortality","native-wind","wind.csv");
+        File.WriteAllText(Path.Combine(folder.FullName,"weather-start"),"240");
+        File.WriteAllText(Path.Combine(folder.FullName,"spark-tile"),tile);
+        if (valid)
+        {
+            Assert.Equal(101,Read().Ignition);
+            Assert.Equal(3200,Read().FinalStep);
+        }
+        else Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
     [Fact]
     public void SecondFireNeedsColdDamageExport()
     {

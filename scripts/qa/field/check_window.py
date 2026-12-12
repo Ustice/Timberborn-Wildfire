@@ -30,12 +30,15 @@ def verify_replacements(before, after, archive):
     return changed
 
 
-def read_trial(before, folder, delay):
+def read_trial(before, folder, delay, *, offset=300, tile=67):
     log = (folder/"game.log").read_text()
     assert "Exception:" not in log and "Shader error" not in log and "STAND done" in log
-    replay="GROVE replay 500" in log
-    assert replay!=("GROVE waited 500" in log) and "GROVE pace 6" in log
-    length=700 if replay else 1200
+    start=offset*5//3
+    replay=f"GROVE replay {start}\n" in log
+    assert replay!=(f"GROVE waited {start}\n" in log) and "GROVE pace 6" in log
+    if tile!=67:
+        assert f"GROVE ignition tile {tile}\n" in log
+    length=1200-start if replay else 1200
     assert "GROVE native dead=0 immature=25 fuel=591.985302" in log
     after = pines(folder/"aftermath.timber")
     replaced=verify_replacements(before,after,folder/"aftermath.timber")
@@ -46,11 +49,11 @@ def read_trial(before, folder, delay):
     for n,(v,r) in enumerate(zip(wind,reports)):
         assert int(v[0])==4*n and r[:2]==["True",str(4*n+4)]
     with (board/"wind.csv").open() as f:
-        recorded=list(csv.reader(f))[501:]
+        recorded=list(csv.reader(f))[start+1:]
     matches=sum(v[1:]==r[1:6] for v,r in zip(wind,recorded))
     print("Matched original wind",matches,"of",len(recorded))
     if replay:
-        assert matches==700
+        assert matches==length
         step=payment(log,reports,delay)
     else:
         assert "GROVE sensor " not in log and "GROVE tank " not in log and "GROVE opened " not in log

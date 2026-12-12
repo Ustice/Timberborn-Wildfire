@@ -248,6 +248,12 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 throw new InvalidDataException("Second fire needs the original scorched pine");
             Debug.Log($"GROVE second ignition {trial.Ignition}");
         }
+        if (recording!=null)
+        {
+            if (grove.Fuel[trial.Ignition]==null)
+                throw new InvalidDataException("The selected ignition tile has no pine");
+            Debug.Log($"GROVE ignition tile {trial.Ignition}");
+        }
         view=new GroveView(bundle,grove,site.Center);
         elapsed=0;
         cooldown=0;
