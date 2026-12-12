@@ -14,6 +14,7 @@ using Timberborn.EntitySystem;
 using Timberborn.Forestry;
 using Timberborn.Cutting;
 using Timberborn.Goods;
+using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
 using Timberborn.Navigation;
 using Timberborn.TemplateInstantiation;
@@ -58,8 +59,10 @@ public sealed class RunnerOffer : WorkplaceBehavior
     private bool open;
     private RunnerTrip worker;
     internal int Step;
-    internal Inventory Source;
-    internal Vector3 Tap,Stand,Home;
+    internal RunnerRoutes Routes;
+    internal RunnerPlan Plan;
+    internal int Ignition;
+    internal Vector3 Home;
     internal Vector3Int Tree;
     internal IWaterService Water;
     internal bool Complete;
@@ -76,28 +79,23 @@ public sealed class RunnerOffer : WorkplaceBehavior
     private bool marked,carried;
     private int cuts;
 
-    internal static RunnerOffer Prepare(EntityRegistry registry,GroveSite site,IWaterService water,TreeCuttingArea area)
+    internal static RunnerOffer Prepare(EntityRegistry registry,GroveSite site,IWaterService water,TreeCuttingArea area,GroveFuel fuel,int ignition)
     {
         EntityComponent Find(string template, Vector3Int at) => registry.Entities.Single(e=>
             e.TryGetComponent(out BlockObject b) && b.Positioned && !b.IsPreview && b.Coordinates==at &&
             e.GetComponent<TemplateSpec>().TemplateName==template);
         var flag=Find("LumberjackFlag.Folktails",new Vector3Int(25,16,4));
-        var tank=Find("MediumTank.Folktails",new Vector3Int(25,18,4));
-        var sources=new List<Inventory>();
-        tank.GetComponents(sources);
         var post=flag.GetComponent<RunnerOffer>();
         post.cutting=area;
         post.target=Find("Pine",Timber[0]).GetComponent<Cuttable>();
         if (area.CuttingArea.Any() || post.target.Yielder.Yield.Amount!=2)
             throw new InvalidDataException("Expected one unmarked control pine");
-        post.Source=sources.Single(i=>i.ComponentName=="Stockpile");
-        post.Tap=Entrance(tank);
-        post.Home=Entrance(flag);
-        post.Tree=site.Position(110);
-        var neighbor=site.Position(142);
-        post.Stand=new Vector3(neighbor.x+.5f,neighbor.z,neighbor.y+.5f);
+        post.Routes=new RunnerRoutes(registry,site,fuel,flag.GetComponent<DistrictBuilding>());
+        post.Home=RunnerRoutes.Accesses(flag).Single();
+        post.Ignition=ignition;
+        post.Tree=site.Position(ignition);
         post.Water=water;
-        Debug.Log($"RUNNER ready tap={post.Tap} stand={post.Stand} home={post.Home} workers={flag.GetComponent<Workplace>().NumberOfAssignedWorkers}");
+        Debug.Log($"RUNNER ready target={post.Tree} home={post.Home} workers={flag.GetComponent<Workplace>().NumberOfAssignedWorkers}");
         return post;
     }
 
@@ -124,14 +122,6 @@ public sealed class RunnerOffer : WorkplaceBehavior
     }
 
     private void OnCut(object sender,EventArgs args) => cuts++;
-
-    private static Vector3 Entrance(EntityComponent e)
-    {
-        var list=new List<Accessible>();
-        e.GetComponents(list);
-        return list.Where(a=>a.ValidAccessible && a.UnblockedSingleAccess.HasValue)
-            .Select(a=>a.UnblockedSingleAccess.Value).Distinct().Single();
-    }
 
     internal void Observe(int step,bool burning)
     {
@@ -168,6 +158,14 @@ public sealed class RunnerOffer : WorkplaceBehavior
         var trip=agent.GetComponent<RunnerTrip>();
         if (!trip || !trip.Free) return Decision.ReleaseNow();
         open=false;
+        Plan=trip.Choose(this);
+        if (Plan==null)
+        {
+            Activity="No safe trip with spare water";
+            Allow=false;
+            Debug.Log($"RUNNER unavailable {Step}");
+            return Decision.ReleaseNow();
+        }
         worker=trip;
         Activity="Heading to the tank";
         Debug.Log($"RUNNER accepted {Step}");
@@ -187,12 +185,15 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
     internal bool Free => !GetComponent<GoodCarrier>().IsCarrying &&
         !GetComponent<GoodReserver>().HasReservedStock && !GetComponent<GoodReserver>().HasReservedCapacity;
 
+    internal RunnerPlan Choose(RunnerOffer offer) =>
+        offer.Routes.Choose(navigation,GetComponent<Navigator>().CurrentAccessOrPosition(),offer.Home,offer.Ignition);
+
     internal bool Start(RunnerOffer offer)
     {
         order=offer;
         walk=GetComponent<WalkToPositionExecutor>();
         hands=GetComponent<GoodCarrier>();
-        return Launch(Leg.Fetch,order.Tap);
+        return Launch(Leg.Fetch,order.Plan.Tap);
     }
 
     private bool Launch(Leg next,Vector3 point)
@@ -215,7 +216,7 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
             throw new InvalidDataException($"Runner failed {leg} at {current}");
         if (leg==Leg.Fetch)
         {
-            var tank=order.Source;
+            var tank=order.Plan.Source;
             var free=tank.UnreservedAmountInStock("Water");
             if (!tank.Enabled || !Free || !RunnerOffer.Reserve.CanRelease(free,1))
             {
@@ -232,7 +233,7 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
             order.Activity="Carrying water to the fire";
             order.Receipt=$"Pickup   {before} to {before-1}     /     reserve 120";
             Debug.Log($"RUNNER pickup {order.Step} stock={before} free={free} after={tank.AmountInStock("Water")} slow={hands.IsMovementSlowed}");
-            return Launch(Leg.Deliver,order.Stand) ? ExecutorStatus.Running : ExecutorStatus.Failure;
+            return Launch(Leg.Deliver,order.Plan.Stand) ? ExecutorStatus.Running : ExecutorStatus.Failure;
         }
         if (leg==Leg.Deliver)
         {
@@ -242,7 +243,7 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
             order.Water.AddCleanWater(order.Tree,.2f);
             order.Loaded=false;
             order.Activity="Poured one bucket   /   returning";
-            Debug.Log($"RUNNER poured {order.Step} at={current} tile=110 volume=0.2");
+            Debug.Log($"RUNNER poured {order.Step} at={current} tile={order.Ignition} volume=0.2");
             return Launch(Leg.Return,order.Home) ? ExecutorStatus.Running : ExecutorStatus.Failure;
         }
         if (hands.IsCarrying || GetComponent<Worker>().Workplace!=order.GetComponent<Workplace>())

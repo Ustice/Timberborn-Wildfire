@@ -1,0 +1,131 @@
+#if RUNNER_DRILL
+using Timberborn.BlockSystem;
+using Timberborn.EntitySystem;
+using Timberborn.GameDistricts;
+using Timberborn.InventorySystem;
+using Timberborn.Navigation;
+using Timberborn.Stockpiles;
+using UnityEngine;
+using Wildfire.Core;
+
+namespace Wildfire.Research;
+
+internal sealed record RunnerPlan(Inventory Source, Vector3 Tap, Vector3 Stand, int Tile, Wildfire.Core.BucketRoute Cost);
+
+// Only the alarm and donor flag are fixtures. Resolve the water and both
+// directions of the walk when a worker actually becomes available.
+internal sealed class RunnerRoutes(EntityRegistry registry, GroveSite site, GroveFuel fuel, DistrictBuilding flag)
+{
+    private readonly List<PathCorner> corners = new();
+    private readonly List<BurningColumn> flames = new();
+
+    internal static IEnumerable<Vector3> Accesses(EntityComponent entity)
+    {
+        var list = new List<Accessible>();
+        entity.GetComponents(list);
+        return list.Where(a => a.ValidAccessible && a.UnblockedSingleAccess.HasValue)
+            .Select(a => a.UnblockedSingleAccess.Value).Distinct()
+            .OrderBy(p => p.x).ThenBy(p => p.z).ThenBy(p => p.y);
+    }
+
+    private IEnumerable<EntityComponent> Stockpiles()
+    {
+        var district = flag.District;
+        if (!district) yield break;
+        foreach (var e in registry.Entities)
+        {
+            if (!e.Initialized || e.Deleted || !e.TryGetComponent(out Stockpile store) ||
+                !e.TryGetComponent(out BlockObject b) || !b.Positioned || b.IsPreview ||
+                !e.TryGetComponent(out DistrictBuilding building) || building.District != district)
+                continue;
+            var stock = store.Inventory;
+            if (stock && stock.Enabled && stock.Stock.Any(g => g.GoodId == "Water")) yield return e;
+        }
+    }
+
+    private IEnumerable<int> Neighbors(int target)
+    {
+        int width = site.Extent.Columns;
+        if (target >= width) yield return target - width;
+        if (target % width > 0) yield return target - 1;
+        if (target % width < width - 1) yield return target + 1;
+        if (target + width < site.Extent.Count) yield return target + width;
+    }
+
+    internal void ReadFire()
+    {
+        flames.Clear();
+        for (int i = 0; i < site.Extent.Count; i++)
+        {
+            if (!(fuel[i]?.Rate > 0)) continue;
+            var cell = site.Position(i);
+            flames.Add(new BurningColumn(cell.x, cell.y));
+        }
+    }
+
+    internal bool Clear(Vector3 from, Vector3 to)
+    {
+        foreach (var flame in flames)
+            if (flame.Crosses(from.x, from.z, to.x, to.z)) return false;
+        return true;
+    }
+
+    internal float? Distance(INavigationService nav, Vector3 start, Vector3 end)
+    {
+        corners.Clear();
+        if (!nav.FindPath(start, end, corners)) return null;
+        float distance = 0;
+        foreach (var corner in corners)
+        {
+            if (!Clear(start, corner.Position)) return null;
+            distance += Vector3.Distance(start, corner.Position);
+            start = corner.Position;
+        }
+        if (!nav.InStoppingProximity(start, end) || !Clear(start, end)) return null;
+        return distance + Vector3.Distance(start, end);
+    }
+
+    internal RunnerPlan Choose(INavigationService nav, Vector3 start, Vector3 home, int target)
+    {
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        ReadFire();
+        RunnerPlan best = null;
+        int paths = 0;
+        var alternatives = new List<(int tile, Vector3 point, float back)>();
+        foreach (int tile in Neighbors(target))
+        {
+            var cell = site.Position(tile);
+            if (!site.GroundAt(tile) || cell.z != site.Position(target).z) continue;
+            var stand = new Vector3(cell.x + .5f, cell.z, cell.y + .5f);
+            paths++;
+            if (Distance(nav, stand, home) is float back) alternatives.Add((tile, stand, back));
+        }
+        var sources = Stockpiles().OrderBy(e => e.GetComponent<BlockObject>().Coordinates.x)
+            .ThenBy(e => e.GetComponent<BlockObject>().Coordinates.y)
+            .ThenBy(e => e.GetComponent<BlockObject>().Coordinates.z);
+        foreach (var e in sources)
+        {
+            var stock = e.GetComponent<Stockpile>().Inventory;
+            int free = stock.UnreservedAmountInStock("Water");
+            bool allowed = RunnerOffer.Reserve.CanRelease(free, 1);
+            Debug.Log($"ROUTE supply at={e.GetComponent<BlockObject>().Coordinates} free={free} eligible={allowed}");
+            if (!allowed) continue;
+            foreach (var tap in Accesses(e))
+            {
+                paths++;
+                if (Distance(nav, start, tap) is not float fetch) continue;
+                foreach (var (tile, point, back) in alternatives)
+                {
+                    paths++;
+                    if (Distance(nav, tap, point) is not float carry) continue;
+                    var cost = new Wildfire.Core.BucketRoute(fetch, carry, back);
+                    Debug.Log(FormattableString.Invariant($"ROUTE option tile={tile} fetch={fetch:R} carry={carry:R} home={back:R}"));
+                    if (cost.FasterThan(best?.Cost)) best = new RunnerPlan(stock, tap, point, tile, cost);
+                }
+            }
+        }
+        Debug.Log(FormattableString.Invariant($"ROUTE selected tile={best?.Tile} tap={best?.Tap} paths={paths} ms={timer.Elapsed.TotalMilliseconds:F3}"));
+        return best;
+    }
+}
+#endif
