@@ -25,7 +25,7 @@ def pines(archive, *, original=False):
     return result
 
 
-def compare(before, after, log):
+def compare(before, after, log, *, final_step=4800):
     assert len(before)==59 and before.keys() <= after.keys(), "Lost original pine tile"
     assert len({identity for identity,_ in after.values()})==len(after), "Duplicate pine identity"
     newcomers = after.keys() - before.keys()
@@ -44,7 +44,7 @@ def compare(before, after, log):
     intact, scorched, spent, deaths, prior = map(int,outcomes[0])
     assert intact + scorched + spent == 59
     assert spent == deaths == len(rows) > 0 and not prior
-    assert "GROVE exported at 4800" in log
+    assert f"GROVE exported at {final_step}\n" in log
     print(f"Verified {deaths} native deaths, {intact} intact and {scorched} scorched")
 
 

@@ -41,11 +41,13 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private GroveTank tank;
     private bool unconfined;
     private GroveTrial trial;
+    private GroveWind recording;
     private bool active, wet, finished;
     private int frames, cooldown, sequence;
     private float nextCapture;
     private int releaseTrialStart;
-    private int drainDelay=480;
+    private int drainDelay, waiting;
+    private bool supplied, releaseShot;
     private double elapsed;
 
     private static readonly SingletonKey Section = new("WildfireGroveResearch");
@@ -98,7 +100,13 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 releaseTrialStart=trial.Release;
                 drainDelay=trial.DrainDelay;
                 if (trial.Patch && releaseTrialStart!=0) Debug.Log($"GROVE gate {releaseTrialStart} delay={drainDelay}");
-                wet=releaseTrialStart!=0;
+                wet=releaseTrialStart!=0 || trial.Sensor;
+                if (trial.Recording==null) waiting=trial.OffsetTicks;
+                else
+                {
+                    recording=new GroveWind(trial.Recording,trial.OffsetTicks);
+                    Debug.Log($"GROVE replay {trial.OffsetTicks}");
+                }
                 unconfined=trial.Spill;
                 if (trial.Reserve!=null) tank=new GroveTank(entities,trial.Reserve);
                 bundle=AssetBundle.LoadFromFile(Path.Combine(path,"field"));
@@ -138,10 +146,10 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"paced.png"));
                 sequence++;
             }
-            if (controls && !trial.Record && sequence==0 && releaseTrialStart>0 && grove.Tick>releaseTrialStart)
+            if ((controls || trial.Sensor) && !trial.Record && !releaseShot && releaseTrialStart>0 && grove.Tick>releaseTrialStart)
             {
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"release.png"));
-                sequence++;
+                releaseShot=true;
             }
             if (trial.Record && Time.unscaledTime>=nextCapture)
             {
@@ -210,6 +218,13 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     {
         if (!phase.ParalleTicklIsFinished || phase.IsStartingParallelTick)
             throw new InvalidOperationException("Water map in use");
+        // Keep the original cohort and fuel fixed while the host advances to
+        // the desired weather window. No solver or water edits during the wait.
+        if (waiting>0)
+        {
+            if (--waiting==0) Debug.Log($"GROVE waited {trial.OffsetTicks}");
+            return;
+        }
         if (wet && grove.Tick==0) PrepareChannel();
         float contact=0;
         for(int i=0;i<GroveFuel.Count;i++)
@@ -224,10 +239,10 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         if (trial.NativeWind)
         {
             // Native particle force uses X and negated Y as Unity X and Z.
-            var d=wind.WindDirection;
-            flow=new Vector2(d.x,-d.y)*wind.WindStrength;
+            var (d,strength)=recording==null ? (wind.WindDirection,wind.WindStrength) : recording.At(grove.Tick);
+            flow=new Vector2(d.x,-d.y)*strength;
             view.SetWind(flow);
-            Debug.Log(FormattableString.Invariant($"GROVE wind {grove.Tick} {d.x:R} {d.y:R} {wind.WindStrength:R} {flow.x:R} {flow.y:R}"));
+            Debug.Log(FormattableString.Invariant($"GROVE wind {grove.Tick} {d.x:R} {d.y:R} {strength:R} {flow.x:R} {flow.y:R}"));
         }
         var watch=Stopwatch.StartNew();
         elapsed+=clock.TickIntervalInSeconds/trial.Pace;
@@ -250,19 +265,31 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         else if (pending!=null) pending=null;
         double spent=0,far=0;
         int burning=0;
+        bool threatened=false;
         for(int i=0;i<GroveFuel.Count;i++)
         {
             var tree=grove.Fuel[i];
             if (tree==null) continue;
-            if(tree.Rate>0) burning++;
+            if (tree.Rate>0)
+            {
+                burning++;
+                if (i%GroveFuel.Width==7) threatened=true;
+            }
             spent+=tree.Spent;
             if(i%16>7) far+=tree.Spent;
         }
         Debug.Log(FormattableString.Invariant($"STAND data {wet} {grove.Tick} {contact:F6} {burning} {spent:F6} {far:F6} {watch.Elapsed.TotalMilliseconds:F3}"));
+        if (grove.Tick==2000 && trial.NativeWind) site.ReportCutoff(grove.Fuel);
         if (!wet) return;
+        if (trial.Sensor && releaseTrialStart==0)
+        {
+            if (!threatened) return;
+            releaseTrialStart=grove.Tick;
+            Debug.Log($"GROVE sensor {grove.Tick} delay={drainDelay}");
+        }
         if (controls)
         {
-            if (controls.Observe(grove.Tick,grove.Fuel,burning,contact/5)) releaseTrialStart=grove.Tick;
+            if (controls.Observe(grove.Tick,grove.Fuel,burning,contact/5,threatened)) releaseTrialStart=grove.Tick;
             if (releaseTrialStart==0) return;
         }
         int start=releaseTrialStart==0 ? 144 : releaseTrialStart;
@@ -273,13 +300,17 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 if (controls) controls.Denied();
                 return;
             }
+            supplied=true;
             if (controls) controls.ConfirmRelease();
             float depth=releaseTrialStart==0 ? .25f : 1f;
             for(int y=1;y<=ChannelLength;y++) service.AddCleanWater(ChannelTile(y),depth);
         }
         // Default to twelve seconds of retention. Zero leaves the outlet closed.
-        if (!unconfined && releaseTrialStart!=0 && drainDelay!=0 && grove.Tick==start+drainDelay)
+        if (supplied && !unconfined && releaseTrialStart!=0 && drainDelay!=0 && grove.Tick==start+drainDelay)
+        {
             service.RemoveFullObstacle(ChannelTile(site.LivingPatch ? ChannelLength+1 : 0));
+            Debug.Log($"GROVE opened {grove.Tick}");
+        }
     }
 
     private void ExportCheckpoint()

@@ -60,6 +60,36 @@ public sealed class GroveTrialTests : IDisposable
         else Assert.Throws<InvalidDataException>(()=>Read());
     }
 
+    [Theory]
+    [InlineData("300","12",500,80)]
+    [InlineData("420","72",700,480)]
+    [InlineData("0","72",0,480)]
+    [InlineData("301","12",-1,0)]
+    [InlineData("300","13",-1,0)]
+    [InlineData("450","72",-1,0)]
+    public void PaidWindTrialUsesGameTime(string offset, string outlet, int ticks, int steps)
+    {
+        Mark("living-patch","paced","apply-mortality","native-wind");
+        File.WriteAllText(Path.Combine(folder.FullName,"weather-start"),offset);
+        File.WriteAllText(Path.Combine(folder.FullName,"sensor-outlet"),outlet);
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("tank-reserve");
+        if (ticks<0)
+        {
+            Assert.Throws<InvalidDataException>(()=>Read());
+            return;
+        }
+        var plan=Read();
+        Assert.True(plan.Sensor);
+        Assert.Equal(ticks,plan.OffsetTicks);
+        Assert.Equal(steps,plan.DrainDelay);
+        Assert.Equal(4800,plan.FinalStep);
+        Mark("wind.csv");
+        Assert.Equal(4800-4*ticks,Read().FinalStep);
+        Mark("patch-channel");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
     [Fact]
     public void SecondFireNeedsColdDamageExport()
     {

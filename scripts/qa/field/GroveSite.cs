@@ -100,6 +100,14 @@ internal sealed class GroveSite
         return count;
     }
 
+    public void ReportCutoff(GroveFuel fuel)
+    {
+        var caught=new List<int>();
+        for (int i=0;i<owners.Length;i++)
+            if (fuel[i]?.Spent>0) caught.Add(i);
+        Debug.Log($"GROVE cutoff {string.Join(" ",caught)}");
+    }
+
     public void Report(GroveFuel fuel)
     {
         int intact=0, scorched=0, exhausted=0;

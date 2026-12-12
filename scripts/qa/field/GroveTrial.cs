@@ -19,12 +19,15 @@ internal sealed class GroveTrial
     internal bool ExportAftermath { get; }
     internal bool ExportCheckpoint { get; }
     internal string? Reserve { get; }
+    internal int OffsetTicks { get; }
+    internal string? Recording { get; }
+    internal bool Sensor { get; }
     internal int Pace { get; }
     internal int Checkpoint { get; }
     internal int Ignition { get; }
     internal int Release { get; }
     internal int DrainDelay { get; }=480;
-    internal int FinalStep => Patch ? 4800 : 2400;
+    internal int FinalStep => Recording!=null ? 4800-4*OffsetTicks : Patch ? 4800 : 2400;
 
     internal GroveTrial(string path, string? release, bool resuming, bool repeat)
     {
@@ -60,7 +63,29 @@ internal sealed class GroveTrial
             throw new InvalidDataException("Mortality and native wind require the living patch");
         if (Patch && (Release!=0 || Checkpoint!=0 || resuming))
             throw new InvalidDataException("Living patch needs a fresh run without GROVE_RELEASE or checkpoint");
+        if (Has("weather-start"))
+        {
+            if (!NativeWind || !Mortality || Pace!=6 ||
+                !int.TryParse(File.ReadAllText(Path.Combine(path,"weather-start")),out int start) ||
+                start<0 || start>420 || start%30!=0)
+                throw new InvalidDataException("Expected a living paced wind trial with a start from 0 to 420 in 30-second intervals");
+            OffsetTicks=start/30*50;
+        }
+        if (Has("wind.csv"))
+        {
+            if (!Has("weather-start")) throw new InvalidDataException("Wind replay requires a weather window");
+            Recording=Path.Combine(path,"wind.csv");
+        }
+        Sensor=Has("sensor-outlet");
         bool channel=Has("patch-channel");
+        if (Sensor)
+        {
+            if (!Has("weather-start") || !Has("tank-reserve") || Spill || channel || Interactive ||
+                !int.TryParse(File.ReadAllText(Path.Combine(path,"sensor-outlet")),out int seconds) ||
+                (seconds!=12 && seconds!=72))
+                throw new InvalidDataException("Expected a paid wind trial with a 12 or 72 second outlet");
+            DrainDelay=seconds/3*20;
+        }
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
         if (channel || Spill)
         {
@@ -74,7 +99,7 @@ internal sealed class GroveTrial
         }
         if (Has("tank-reserve"))
         {
-            if ((!channel && !Interactive) || !Mortality)
+            if ((!channel && !Interactive && !Sensor) || !Mortality)
                 throw new InvalidDataException("Expected a living flood trial with mortality");
             Reserve=Path.Combine(path,"tank-reserve");
         }

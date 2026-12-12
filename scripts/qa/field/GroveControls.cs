@@ -43,19 +43,17 @@ public sealed class GroveControls : MonoBehaviour
         }
     }
 
-    public bool Observe(int tick, GroveFuel fuel, int fires, float meanDepth)
+    public bool Observe(int tick, GroveFuel fuel, int fires, float meanDepth, bool threatened)
     {
         step=tick;
         burning=fires;
         depth=meanDepth;
         dead=0;
-        bool threatened=false;
         for (int i=0;i<GroveFuel.Count;i++)
         {
             var tree=fuel[i];
             if (tree==null) continue;
             if (tree.Damage==PineDamage.Exhausted) dead++;
-            if (i%GroveFuel.Width==7 && tree.Rate>0) threatened=true;
         }
         if (released>0 || !(requested || (Automatic && threatened))) return false;
         released=tick;
