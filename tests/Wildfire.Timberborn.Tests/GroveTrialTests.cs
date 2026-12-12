@@ -154,6 +154,18 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void FellingRequiresACompleteTraceAndAftermath()
+    {
+        Mark("fell-pines","living-patch","paced","native-wind","apply-mortality","wind.csv");
+        File.WriteAllText(Path.Combine(folder.FullName,"weather-start"),"240");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("trace-pines","export-aftermath");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("export-scars");
+        Assert.True(Read().Fell);
+    }
+
+    [Fact]
     public void SecondFireNeedsColdDamageExport()
     {
         Mark("living-patch","apply-mortality","export-scars");

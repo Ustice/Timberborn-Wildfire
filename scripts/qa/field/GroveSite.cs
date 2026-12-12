@@ -167,7 +167,7 @@ internal sealed class GroveSite
 
     // This intentionally changes the disposable living stand. Never find a
     // replacement by tile if the original pine was cut or otherwise removed.
-    public void ApplyMortality(GroveFuel fuel, int tick)
+    public void ApplyMortality(GroveFuel fuel, int tick, bool fell)
     {
         if (!LivingPatch) throw new InvalidOperationException("Expected living fixture");
         for (int i=0; i<owners.Length; i++)
@@ -183,6 +183,8 @@ internal sealed class GroveSite
             living.Die();
             if (!living.IsDead) throw new InvalidOperationException($"Death did not persist at {i}");
             Debug.Log($"GROVE death {tick} {i} {++deaths}");
+            if (fell && FallenPine.TryFell(entities.GetEntity(owners[i])))
+                Debug.Log($"GROVE fallen {tick} {i}");
         }
     }
 }

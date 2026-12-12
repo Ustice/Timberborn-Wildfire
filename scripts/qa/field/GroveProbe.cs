@@ -314,7 +314,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             elapsed-=TreeFuel.StepSeconds;
         }
         watch.Stop();
-        if (trial.Mortality) site.ApplyMortality(grove.Fuel,grove.Tick);
+        if (trial.Mortality) site.ApplyMortality(grove.Fuel,grove.Tick,trial.Fell);
         view.Capture(trial.Pace);
         if (trial.SaveIncident && grove.Tick==trial.IncidentStep)
         {

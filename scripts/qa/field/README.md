@@ -180,3 +180,9 @@ Use the same living patch, paced, native-wind, wind.csv, weather-start, tank-res
 The panel holds the game paused for planning. Keep the automatic trigger or request water manually, choose 12 or 72 game seconds before drainage, and set the protected stock. The menu shows the stock free at planning time. During play it samples again every six game seconds and checks actual availability on the withdrawal tick. A refusal ends the one-shot request. The original accelerated challenge retains its open-ground and permanently closed options.
 
 Add trace-pines to a fresh recorded run to write trees.csv. Each row follows four solver steps and includes the water input, tree state and per-step heat transfer pending for the next four steps. This extra I/O is for verification only. Run python3 -B check_trace.py with the trial directory. To compare against a scripted reversal run, also pass the original disposable save, scripted folder and hold time (0 for the blocked 72-second run).
+
+## Native salvage during an active fire
+
+For the tile 101 short hold at offset 240 use the paid sensor, a reserve of 148, trace-pines, export-scars, export-aftermath and fell-pines. This option only acts on newly exhausted dead pines, leaving disabled or reserved yields alone. It uses a native cut to turn a two-log offer into one loose log. The normal trial leaves the dead tree standing. See the separate salvage probe for a paused single-pine trial.
+
+Pass the original, standing short-hold folder and fallen short-hold folder to check_felled.py. Fire, water and projected heat matched the standing trial at all 47,200 tree observations. Of the 36 deaths, 18 mature trees produced one log each. No cutting area was set. At eight minutes the flag held 14 logs and four remained in on-site inventories. The original and control started and ended with no logs in inventories. These loose goods do not feed the fire yet. Potential exposure of workers needs separate measurement.

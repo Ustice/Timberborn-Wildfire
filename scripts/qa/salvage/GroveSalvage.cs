@@ -8,7 +8,6 @@ using Timberborn.CameraSystem;
 using Timberborn.Cutting;
 using Timberborn.EntitySystem;
 using Timberborn.Forestry;
-using Timberborn.Goods;
 using Timberborn.GoodStackSystem;
 using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.InventorySystem;
@@ -74,12 +73,7 @@ public sealed class GroveSalvage(GameLoader loader, SpeedManager speed, CameraSe
         var offer=cut.Yielder.Yield;
         int logs=pile.AmountInStock("Log");
         if (offer.GoodId!="Log") throw new InvalidDataException("Expected log yield");
-        if (offer.Amount==2 && logs==0)
-        {
-            cut.WasCut+=(_,_)=>cuts++;
-            cut.Yielder.DecreaseYield(new GoodAmount("Log",1));
-            if (cuts!=1) throw new InvalidDataException("Expected a native cut");
-        }
+        if (FallenPine.TryFell(tree)) cuts++;
         else if (offer.Amount!=0 || logs!=1)
             throw new InvalidDataException("Expected one uncollected log");
         Debug.Log($"SALVAGE fall original={offer.Amount} pile={logs} cuts={cuts} remaining={cut.Yielder.Yield.Amount} stacked={pile.AmountInStock("Log")}");
