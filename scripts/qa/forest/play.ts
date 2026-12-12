@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { checksum, install, restore } from "./session";
 import { dispatched, type Drill, freshStart, instructions, markers } from "./drill";
 import { checkCrew, checkWind, windOffset } from "./crew";
-import { bucketSource, sealBucket } from "./bucket";
+import { bucketSource, latestBucket, sealBucket } from "./bucket";
 import { sealSalvage, salvageSource } from "./salvage";
 import { dryCrewSource, sealCrew, checkContinuation } from "./continue-crew";
 
@@ -148,6 +148,9 @@ async function play(drill: Drill) {
     console.log("To harvest, run bun scripts/qa/forest/play.ts recover " + name);
   }
   if (drill.mode === "runner" && drill.resume) {
+    const reviews = result.split(/\r?\n/).filter(row => row.startsWith("WATCH "));
+    if (drill.watch ? reviews.length !== 1 || reviews[0] !== "WATCH resumed 220" : reviews.length !== 0)
+      throw new Error("Unexpected resume policy");
     const audit = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/check_bucket.py"),
       join(layout.runs, drill.resume), path], { stdout: "inherit", stderr: "inherit" });
     if (!audit.success) throw new Error("Could not verify resumed delivery");
@@ -191,6 +194,8 @@ else if (command === "save-bucket" && id === undefined) await play({ mode: "runn
 else if (command === "resume-bucket" && id && !extra.length) await play({ mode: "runner", watch: false, film: false, resume: id });
 else if ((command === "recall" || command === "front" || command === "detour") && id === undefined) await play({ mode: "runner", watch: false, film: false, challenge: command });
 else if (command === "runner" && id === undefined) await play({ mode: "runner", watch: false, film: false });
+else if (command === "watch" && !extra.length && id === "resume")
+  await play({ mode: "runner", watch: true, film: false, resume: latestBucket(layout.runs) });
 else if (command === "watch" && !extra.length && (id === undefined || id === "film"))
   await play({ mode: "runner", watch: true, film: id === "film" });
 else if (command === "salvage" && id === undefined) await play({ mode: "salvage" });
@@ -205,4 +210,4 @@ else if (command === "crew" && !extra.length) {
 }
 else if (command === "burn" && id === undefined) await play({ mode: "burn" });
 else if (id === undefined) await play({ mode: "cut", start: windOffset(command) });
-else throw new Error("Expected watch [film], runner, save-bucket, resume-bucket QA-Wildfire-…, recall, front, detour, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");
+else throw new Error("Expected watch [film|resume], runner, save-bucket, resume-bucket QA-Wildfire-…, recall, front, detour, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");

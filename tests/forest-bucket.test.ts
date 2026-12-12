@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bucketSource, sealBucket } from "../scripts/qa/forest/bucket";
+import { bucketSource, latestBucket, sealBucket } from "../scripts/qa/forest/bucket";
 import { markers } from "../scripts/qa/forest/drill";
 
 const base = { mode: "runner", film: false, watch: false } as const;
@@ -14,7 +14,8 @@ test("a loaded continuation takes exactly one approved source", () => {
   for (const bad of ["", "../" + resume, "archive", resume + "/copy"]) {
     expect(() => markers({ ...base, resume: bad }, false)).toThrow();
   }
-  expect(() => markers({ ...base, resume, watch: true }, false)).toThrow();
+  expect(markers({ ...base, resume, watch: true }, false)).toContain("watch");
+  expect(() => markers({ ...base, resume, watch: true, film: true }, false)).toThrow();
   expect(() => markers({ ...base, resume, challenge: "front" }, false)).toThrow();
 });
 
@@ -51,5 +52,19 @@ test("a checkpoint requires its recorded control and restored installation", () 
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("resume only selects sealed test copies", () => {
+  const root = mkdtempSync(join(tmpdir(), "wildfire-resume-"));
+  try {
+    mkdirSync(join(root, "unrelated"));
+    writeFileSync(join(root, "unrelated", "bucket.sha256"), "unrelated");
+    mkdirSync(join(root, resume));
+    expect(() => latestBucket(root)).toThrow();
+    writeFileSync(join(root, resume, "bucket.sha256"), "sealed");
+    expect(latestBucket(root)).toBe(resume);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

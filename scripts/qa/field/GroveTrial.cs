@@ -340,6 +340,7 @@ internal sealed class GroveTrial
         }
         Runner=Has("runner");
         Watch=Has("watch");
+        WatchFilm=Has("watch-film");
         SaveBucket=Has("save-bucket");
         ResumeBucket=Has("resume-bucket");
         Recall=Has("recall");
@@ -347,9 +348,8 @@ internal sealed class GroveTrial
         Front=Has("front") || Detour;
         if ((Detour && Has("front")) || (Recall && Front) || ((Recall || Front) && (!Runner || Watch)))
             throw new InvalidDataException("Expected one automatic runner challenge");
-        if ((SaveBucket || ResumeBucket) && (!Runner || Watch || Recall || Front || SaveBucket==ResumeBucket))
+        if ((SaveBucket || ResumeBucket) && (!Runner || (Watch && !ResumeBucket) || WatchFilm || Recall || Front || SaveBucket==ResumeBucket))
             throw new InvalidDataException("Expected an isolated runner snapshot or continuation");
-        WatchFilm=Has("watch-film");
         if ((WatchFilm && !Watch) || (Watch && !Runner))
             throw new InvalidDataException("Watch needs a runner trial");
         if (Runner && (!Forest || !Traffic || !RootWater || OffsetTicks!=400 || Ignition!=110 ||

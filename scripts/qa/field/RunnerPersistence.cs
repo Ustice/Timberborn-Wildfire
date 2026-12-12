@@ -71,6 +71,8 @@ public sealed partial class RunnerTrip
         RequireBucket();
         order.Loaded=true;
         order.Paid=1;
+        order.Activity="Carrying water to the fire";
+        order.Receipt="One bucket taken before the save";
         order.Step=GroveTrial.BucketStep;
         order.Routes.ReadFire();
         Restoring=false;

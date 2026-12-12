@@ -21,7 +21,7 @@ export function markers(drill: Drill, followCrew: boolean) {
   switch (drill.mode) {
     case "runner": {
       if (drill.film && !drill.watch) throw new Error("Recording needs the watch panel");
-      if (drill.resume !== undefined && (drill.challenge || drill.watch || !/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.resume)))
+      if (drill.resume !== undefined && (drill.challenge || drill.film || !/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.resume)))
         throw new Error("Expected an isolated bucket continuation");
       if (drill.challenge && drill.watch) throw new Error("Challenges are automatic trials");
       const files = ["runner", "root-water", "trace-traffic"];
@@ -43,7 +43,8 @@ export function markers(drill: Drill, followCrew: boolean) {
 export function instructions(drill: Drill) {
   switch (drill.mode) {
     case "runner": return drill.watch
-      ? "Choose a water policy in Timberborn. Finish review closes the game."
+      ? (drill.resume ? "Choose Continue trip in Timberborn. Finish review closes the game." :
+        "Choose a water policy in Timberborn. Finish review closes the game.")
       : "Responding with a native worker.";
     case "recover":
     case "salvage": return "Automatic standing timber trial.";

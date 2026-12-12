@@ -39,6 +39,20 @@ public sealed class WatchPanel : MonoBehaviour
         GUI.Label(new Rect(15,y,308,26),text);
     }
 
+    private void Resume()
+    {
+        Line(42,"Saved during a fire",Amber);
+        Line(73,$"Fire clock   {duty.Step*.15f:0.0} s     /     paused",Color.white);
+        Line(108,"The lumberjack is carrying one water.",Mint);
+        Line(136,"The tank has already paid for this trip.",Color.white);
+        Line(164,"The worker will try to reach the pine.",Color.white);
+        Line(192,"Watch for the Water marker.",Amber);
+        GUI.color=Mint;
+        if (!GUI.Button(new Rect(14,233,304,40),"Continue trip")) return;
+        Started=true;
+        Debug.Log($"WATCH resumed {duty.Step}");
+    }
+
     private void Plan()
     {
         Line(41,"A pine will ignite after the next shift starts.",Color.white);
@@ -94,7 +108,7 @@ public sealed class WatchPanel : MonoBehaviour
         var matrix=GUI.matrix;
         var color=GUI.color;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
-        if (!Started || remaining>0 || duty.Step<=40)
+        if (remaining>0 || duty.Step<=40)
             Marker(new Vector3(duty.Tree.x+.5f,duty.Tree.z+2,duty.Tree.y+.5f),scale,"Spark",Amber);
         if (duty.Position is Vector3 point)
             Marker(point+Vector3.up*1.4f,scale,duty.Loaded ? "Water" : "Runner",Mint);
@@ -102,7 +116,9 @@ public sealed class WatchPanel : MonoBehaviour
         GUI.color=Ink;
         GUI.DrawTexture(new Rect(0,0,334,300),Texture2D.whiteTexture);
         Line(10,"WILDFIRE     /     FOREST WATCH",Amber);
-        if (Started) Live(); else Plan();
+        if (Started) Live();
+        else if (duty.Loaded) Resume();
+        else Plan();
         GUI.EndGroup();
         GUI.color=color;
         GUI.matrix=matrix;

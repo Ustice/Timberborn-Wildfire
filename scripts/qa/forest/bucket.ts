@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checksum } from "./session";
 import { checkWind } from "./crew";
@@ -23,4 +23,17 @@ export function bucketSource(path: string, name: string) {
   if (readFileSync(join(path, "bucket.sha256"), "utf8") !== inspect(path, name))
     throw new Error("Bucket checkpoint or control changed");
   return join(path, "bucket.timber");
+}
+
+// Only look inside the private drill directory. Source validation and
+// checksums still run in bucketSource before any save is staged.
+export function latestBucket(runs: string) {
+  const [recent] = readdirSync(runs, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && /^QA-Wildfire-[a-f0-9]{32}$/.test(entry.name))
+    .map(entry => ({ name: entry.name, seal: join(runs, entry.name, "bucket.sha256") }))
+    .filter(entry => existsSync(entry.seal))
+    .map(({ name, seal }) => ({ name, time: statSync(seal).mtimeMs }))
+    .sort((a, b) => b.time - a.time);
+  if (!recent) throw new Error("First run bun scripts/qa/forest/play.ts save-bucket");
+  return recent.name;
 }

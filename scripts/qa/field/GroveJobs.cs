@@ -14,6 +14,7 @@ public sealed partial class GroveProbe
         if (!panel.Started)
         {
             speed.ChangeSpeed(0);
+            if (trial.ResumeBucket) view.Present(0,clock.TickIntervalInSeconds);
             if (frames==85) UnityEngine.ScreenCapture.CaptureScreenshot(Path.Combine(path,"plan.png"));
             return true;
         }
