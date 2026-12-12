@@ -129,25 +129,45 @@ void Divergence(int3 c:SV_DispatchThreadID)
     DivOut[idx(c)]=wall(c)?0:divergence(c);
     if (Frame==0 || WarmStart==0) POut[idx(c)]=0;
 }
-// Neumann walls and prescribed left inflow. Zero pressure at top and right.
+// The directional grove has no interior obstacles. All sides reflect
+// pressure except the open top. The positive-X-only scene opens the
+// right boundary too, so it stays on the general stencil.
+#if defined(WIND_GROVE)
+#define CLOSED_RIGHT
+#endif
 float pressureAt(int3 c,float center)
 {
-#if defined(WIND_GROVE)
+#ifdef CLOSED_RIGHT
     if (c.x>=Size.x) return center;
 #endif
     if (c.x<0 || wall(c)) return center;
     if (!inside(c)) return 0;
     return P[idx(c)];
 }
+float neighbor(bool boundary,uint i,float edge)
+{
+    if (boundary) return edge;
+    return P[i];
+}
 [numthreads(8,4,4)]
 void Pressure(int3 c:SV_DispatchThreadID)
 {
     if (!inside(c)) return;
     uint i=idx(c);
+#if defined(CLOSED_RIGHT) && !defined(REFERENCE_PRESSURE)
+    // Preserve summation order. Even algebraically equivalent changes
+    // to the edge selections changed the low bits on Metal.
+    uint sx=Size.x, plane=sx*Size.y;
+    float p=P[i];
+    float sum=neighbor(c.x+1>=Size.x,i+1,p)+neighbor(c.x<1,i-1,p)
+             +neighbor(c.y+1>=Size.y,i+sx,0)+neighbor(c.y<1,i-sx,p)
+             +neighbor(c.z+1>=Size.z,i+plane,p)+neighbor(c.z<1,i-plane,p);
+#else
     if (wall(c)) { POut[i]=0; return; }
     float p=P[i];
     float sum=pressureAt(c+X,p)+pressureAt(c-X,p)+pressureAt(c+Y,p)
              +pressureAt(c-Y,p)+pressureAt(c+Z,p)+pressureAt(c-Z,p);
+#endif
     POut[i]=lerp(p,(sum-Div[i])/6,.8);
 }
 [numthreads(8,4,4)]
