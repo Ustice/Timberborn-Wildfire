@@ -1,9 +1,8 @@
-{
-  const root = document.querySelector('#matched')
+function showNativeTrial(root, samples, trigger) {
   const time = root.querySelector('input')
   const plans = [[0, 'Blocked'], [12, 'Open after 12 s'], [72, 'Open after 72 s']]
   const render = plans.map(([delay, label]) => {
-    const ticks = nativeTicks[delay]
+    const ticks = samples[delay]
     const losses = {}
     ticks.forEach(([, , dead], index) => {
       dead.forEach(tile => { losses[tile] = index + 1 })
@@ -21,7 +20,7 @@
       const alive = draw(tick)
       const [burning, depth] = ticks[tick - 1] ?? [0,0]
       outcome.textContent = (59 - alive) + ' lost · ' + burning + ' burning · ' + alive + ' standing'
-      water.textContent = 'Mean depth ' + depth.toFixed(2) + ' · ' + (tick >= 243 && delay ? 30 : 0) + ' water spent'
+      water.textContent = 'Mean depth ' + depth.toFixed(2) + ' · ' + (tick >= trigger && delay ? 30 : 0) + ' water spent'
     }
   })
 
@@ -40,3 +39,6 @@
   })
   showTick()
 }
+
+showNativeTrial(document.querySelector('#matched'), nativeTicks, 243)
+showNativeTrial(document.querySelector('#reversal'), edgeTicks, 181)
