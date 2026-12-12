@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When the bell goes quiet · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:880px}
+header,figcaption{flex-wrap:wrap}
+p{max-width:68ch}
+figure{overflow:hidden;padding:0;margin:14px 0}
+figcaption{padding:12px;color:#c3d6df}
+img,video{display:block;width:100%;height:auto}
+video{aspect-ratio:1240/760;max-width:none;margin:0}
+button{min-height:44px}
+#replay{flex:1;background:#9ce0d8}
+section,footer{border-top:1px solid #344b56;margin-top:20px;padding-top:18px}
+h2{margin:0}
+.row{display:grid;grid-template-columns:1fr 124px;gap:12px;align-items:center}
+.row img{max-width:120px}
+.inset{padding:6px 16px 14px}
+.inset figcaption{padding:8px 0 12px}
+.inset img{width:auto;max-width:100%;margin:auto}
+#study{display:grid;grid-template-columns:1fr 1fr;gap:0}
+#study figcaption{display:flex;flex-direction:column;align-items:stretch;justify-content:center}
+nav{display:grid;grid-template-columns:repeat(4,1fr)}
+nav button,nav button:first-child{min-width:0;background:#285468;color:white}
+nav button[aria-pressed=true]{background:#efb778;color:#102129}
+output{font-size:24px;font-weight:700}
+#level{max-width:440px;align-self:center;margin:auto}
+#reading{min-height:4.6em}
+@media(max-width:600px){
+.row{grid-template-columns:1fr 82px;gap:8px}
+#study{grid-template-columns:1fr}
+#level{max-height:290px;object-fit:contain}
+.inset{padding:3px 8px 12px}
+}
+</style>
+<header><small>WILDFIRE　 /　 DEC 12</small><a href="./">Grove trials ↑</a></header>
+<h1>When the bell goes quiet</h1>
+<p>Watch the volunteer in the distance, then the bell in the foreground. The bell swings while the keeper sees a fire the crew can reach. Once the water lands, the bell settles as the volunteer heads home.</p>
+<figure>
+<video muted playsinline controls preload="metadata" poster="alarm.webp" src="folktails-alarm.mp4" aria-label="The bell swings as a volunteer approaches a burning pine. The volunteer pours a bucket on it and the bell comes to rest."></video>
+<figcaption><button id="replay" type="button">Replay at ½ speed</button><a href="folktails-alarm.mp4">Open video</a></figcaption>
+</figure>
+<div class="row">
+<div><small>FOLKTAILS</small><h2>Fire Bell</h2>
+<p>The bell can keep swinging even if nobody answers. When we paused the volunteer’s hauling flag after pickup, the bucket went back to storage. The pine kept burning and the keeper kept calling.</p></div>
+<img src="bell-model.png" width="256" height="256" alt="Model of the Fire Bell with a pitched reed roof and a hanging pull.">
+</div>
+<p>The shell, clapper and pull move separately. The alarm is visual for now. <a href="bucket-gear.html?study=94">See the bucket up close →</a></p>
+<figure class="inset">
+<figcaption>Look for the bell at the right of the Water menu.</figcaption>
+<img width="650" height="80" src="bell-tools.webp" alt="The Folktails Water menu ends with a gold bell under a pitched roof.">
+</figure>
+
+<section>
+<div class="row">
+<div><small>IRON TEETH</small><h2>Warden station</h2>
+<p>How much does it help to keep water at the station when there are two full tanks just outside?</p></div>
+<img width="256" height="256" src="station-model.png" alt="Station model with a green roof, orange sign and reservoir.">
+</div>
+<figure>
+<img width="1136" height="832" src="station-front.webp" alt="The Warden station between the settlement’s two outdoor water tanks.">
+<figcaption>Look for the orange marker above the valve. It moves with the water in the station.</figcaption>
+</figure>
+<p>We ran the same fire twice at each starting level. Every time, the Warden started with one charge in the pack, and each outdoor tank held 30. We changed only the station’s starting stock in the copied save.</p>
+<table>
+<thead><tr><th>Station start</th><th>Trunk out</th><th>Branches out</th></tr></thead>
+<tbody>
+<tr><th>20 units</th><td>85</td><td>96 both times</td></tr>
+<tr><th>Empty</th><td>85</td><td>104 and 107</td></tr>
+</tbody>
+</table>
+<p>Times are simulation steps. Each trial began at 84. With an empty station the Warden had to wait for water. The branches burned for <strong>8 or 11 extra steps</strong>. The pine survived all four times. Waiting for the refill cost it one more unit of fuel in the upper branches.</p>
+<h2>Read the tank</h2>
+<p>Tap a water level to compare actual in-game views. The marks are five units apart. The pack has its own supply.</p>
+<figure id="study">
+<img id="level" width="510" height="492" src="level-0.webp" alt="The orange marker is at the bottom.">
+<figcaption>
+<nav aria-label="Water at the station">
+<button aria-pressed="true">0</button>
+<button aria-pressed="false">7</button>
+<button aria-pressed="false">14</button>
+<button aria-pressed="false">20</button>
+</nav>
+<div aria-live="polite"><output>0 / 20</output><p id="reading">The station started empty. The first charge was already on the Warden.</p></div>
+</figcaption>
+</figure>
+<p>The empty station received a single unit first. The Warden took it back to the pine. Further deliveries brought the station up to 7, then 14. The full reading comes from a stocked run.</p>
+<figure class="inset">
+<figcaption>The last button in the Iron Teeth Water menu shows a station with a tank.</figcaption>
+<img width="532" height="80" src="station-tools.webp" alt="The Iron Teeth Water menu with the station icon at the right.">
+</figure>
+<p><a href="warden.html?study=94">See what happens if the Warden never returns →</a></p>
+</section>
+<footer><small>TIMBERBORN　 /　 MAC</small>
+<p>The two small illustrations are Blender renders. The video, toolbar strips, station and gauge views are game captures. All trials used copied settlements. Different routes and staffing can change response times.</p></footer>
+<script>
+const clip = document.querySelector('video')
+const replay = document.querySelector('#replay')
+function reset() {
+  clip.playbackRate = 1
+  replay.textContent = 'Replay at ½ speed'
+}
+clip.addEventListener('ended', reset)
+replay.addEventListener('click', () => {
+  const slow = clip.playbackRate !== .5
+  clip.currentTime = 0
+  clip.playbackRate = slow ? .5 : 1
+  replay.textContent = slow ? 'Replay at normal speed' : 'Replay at ½ speed'
+  clip.play().catch(reset)
+})
+const marker = document.querySelector('#level')
+const reading = document.querySelector('#reading')
+const labels = {
+  0: [marker.alt, reading.textContent],
+  7: ['The marker is above the first quarter mark.', 'The Warden has taken a refill. A new delivery has arrived.'],
+  14: ['The marker is just below the three-quarter mark.', 'A second delivery brings the station to 14. It still held 14 at step 126.'],
+  20: ['The marker is at the top.', 'The stocked station began full. The refill dropped it to 19, then a delivery brought it back to 20.']
+}
+const buttons = document.querySelectorAll('nav button')
+for (const button of buttons) button.addEventListener('click', () => {
+  const units = button.textContent
+  for (const other of buttons) other.setAttribute('aria-pressed', String(other === button))
+  marker.src = 'level-' + units + '.webp'
+  marker.alt = labels[units][0]
+  document.querySelector('output').textContent = units + ' / 20'
+  reading.textContent = labels[units][1]
+})
+</script>
+</html>
