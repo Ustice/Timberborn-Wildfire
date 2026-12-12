@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where does the bucket go? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}
+header{flex-wrap:wrap}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+nav button,nav button:first-child{background:#1d3947;color:white;padding:11px 2px;min-width:0}
+nav button[aria-pressed=true]{background:#a4e2d6;color:#0b1922;font-weight:650}
+figure{padding:12px}
+#full,img{display:block;width:100%;border-radius:6px}
+figcaption{font-size:14px;margin:9px 0 4px;color:#bbced4}
+#clock{color:#ffcb82;font-weight:bold}
+#caption{min-height:4.5em;color:#e0eef0}
+dl{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0;text-align:center}
+dl div+div{border-left:1px solid #395363}
+dt{font-size:14px;color:#bdd0d5}
+dd{margin:2px 0 0;font-size:clamp(20px,6vw,28px);font-weight:650}
+#hands{color:#a4e2d6}
+summary{color:#9ce0d8;cursor:pointer;padding:12px 0}
+@media(max-width:500px){
+ #caption{min-height:7em}
+ figure{margin:0 -5px}
+ nav button,nav button:first-child{font-size:14px}
+ dt{font-size:13px}
+}
+</style>
+<header><small>FOREST WATCH　 /　 DEC 12</small><a href="./">All trials</a></header>
+<h1>Where does the bucket go?</h1>
+<p>The lumberjack was already walking back when the tank went offline. The only other tank was full.</p>
+<figure>
+<nav aria-label="Moments in the storage drill">
+<button aria-pressed="false" data-step="carry">Pickup</button>
+<button aria-pressed="true" data-step="wait">Wait</button>
+<button aria-pressed="false" data-step="walk">Reroute</button>
+<button aria-pressed="false" data-step="home">Home</button>
+</nav>
+<a id="full" href="storage-wait.jpg"><img src="storage-wait.jpg" width="1920" height="1080" style="height:auto" alt="Water marker on a stopped lumberjack between the tanks and the burning pine."></a>
+<figcaption><span id="clock">39.0 game seconds</span>Open image to zoom</figcaption>
+<div aria-live="polite">
+<dl>
+<div><dt>First tank</dt><dd id="source">Offline</dd></div>
+<div><dt>In hand</dt><dd id="hands">1</dd></div>
+<div><dt>Small tank</dt><dd id="stock">30 / 30</dd></div>
+</dl>
+<p id="caption">The worker gave up the reserved space in the first tank and stood still for six game seconds, still carrying the water.</p>
+</div>
+</figure>
+<h2>What if the alarm stays active?</h2>
+<p>We ran the outage again without calling the worker back. The first tank shut down at 36 seconds. The lumberjack already had water and a clear route, so the bucket reached the pine at 40.2 seconds. <strong>One pine died instead of 48.</strong></p>
+<figure>
+<a href="storage-pour.jpg"><img src="storage-pour.jpg" width="1920" height="1080" style="height:auto" alt="A worker turns away from the burning pine. Forest Watch shows one bucket poured and the pickup tank offline."></a>
+<figcaption>41.4 seconds　/　The water reached the roots.</figcaption>
+</figure>
+<h2>Who refilled the small tank?</h2>
+<p>We ran the delivery twice. Both times, fire duty ended at 47.4 seconds. Then Timberborn handed out different jobs.</p>
+<p><strong>First delivery.</strong> The same lumberjack picked up water again, this time with a space reserved in the small tank. We tracked the worker to the entrance and saw the water leave their hands. Our stock counter had already stopped, so we extended the recording for the next run.</p>
+<p><strong>Repeat delivery.</strong> The lumberjack carried berries. Another worker hauled one water to the small tank. This time we saw its stock rise from 29 to 30 as that worker unloaded. The lumberjack brought in two logs in both runs.</p>
+<figure>
+<a href="storage-haul.jpg"><img src="storage-haul.jpg" width="1920" height="1080" style="height:auto" alt="The two workers pass the tanks at the top left after the fire assignment ends."></a>
+<figcaption>74.4 seconds　/　Two workers by the tanks, top left.</figcaption>
+</figure>
+<h2>A reserve only limits withdrawals</h2>
+<p>The settlement protects 120 water at each pickup. A tank holding just 30 could never supply this trip, but it could take the bucket back. The worker reserved the opening and walked there. <strong>The small tank only filled on arrival.</strong></p>
+<p>In the first run the lumberjack also delivered two logs. The fire kept spreading because we deliberately recalled the bucket to test how unused water gets back into storage.</p>
+<details>
+<summary>What changed in Timberborn?</summary>
+<p>We disabled the first tank’s inventory at 36 seconds in a disposable Folktails settlement. Its 239 water stayed inside. At 42 seconds the drill simulated consumption of one unit from the small tank. In the recall run the lumberjack deposited the bucket at 50.4 seconds. We re-enabled the first tank at 72 seconds. Demolition remains untested.</p>
+<p>We compared the starting settlements, 800 wind samples and 9,520 tree readings before water reached the roots. Workers kept moving goods. The pickup left 239 in the first run and 232 in the second. In both runs the first tank held 239 when it shut down.</p>
+<p>We checked the worker’s position, hands and storage reservation against the stock transfers. The two searches with no space took 0.271 and 0.025 ms. The successful search took 0.808 ms and asked for one path. Those timings cover the search on this map in one run.</p>
+</details>
+<p><a href="backup.html">What if the workplace closes instead? →</a></p>
+<script>
+const scenes = {
+ carry: [29.4, "239", 1, 30, "The first tank went from 240 to 239. The worker took one water and reserved the space it left behind. The drill called the worker back at 33.6 seconds.", "A lumberjack carries water away from the larger tank."],
+ wait: [39, "Offline", 1, 30, document.querySelector("#caption").textContent, document.querySelector("img").alt],
+ walk: [45.6, "Offline", 1, 29, "The drill simulated someone using one water. The worker claimed the newly opened space in the small tank. The bucket is still on the road.", "The Water marker approaches the smaller tank, which still holds 29."],
+ home: [52.8, "Offline", 0, 30, "At the small tank the worker emptied the bucket. All 30 spaces are full again. The lumberjack reached the flag 2.4 seconds later.", "The worker is back at the flag and the small tank is full."]
+}
+const buttons = document.querySelectorAll("nav button")
+for (const button of buttons) button.onclick = () => {
+ const key = button.dataset.step
+ const [time,source,hands,stock,caption,alt] = scenes[key]
+ for (const b of buttons) b.setAttribute("aria-pressed",String(b===button))
+ const photo = document.querySelector("img")
+ photo.alt = alt
+ photo.src = "storage-" + key + ".jpg"
+ document.querySelector("#full").href = photo.src
+ document.querySelector("#clock").textContent = time.toFixed(1) + " game seconds"
+ document.querySelector("#source").textContent = source
+ document.querySelector("#hands").textContent = hands
+ document.querySelector("#stock").textContent = stock + " / 30"
+ document.querySelector("#caption").textContent = caption
+}
+</script>
+</html>
