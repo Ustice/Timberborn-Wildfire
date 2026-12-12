@@ -1,5 +1,7 @@
 #if RUNNER_DRILL
 using Timberborn.BlockSystem;
+using Timberborn.BlockingSystem;
+using Timberborn.Goods;
 using Timberborn.EntitySystem;
 using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
@@ -44,6 +46,36 @@ internal sealed class RunnerRoutes(GroveSite site, GroveFuel fuel, DistrictBuild
         stock && stock.Enabled && flag.District &&
         stock.TryGetComponent(out Stockpile store) && store.Inventory == stock &&
         stock.TryGetComponent(out DistrictBuilding building) && building.District == flag.District;
+
+    internal bool CanStore(Inventory tank) => IsSource(tank) &&
+        tank.GetComponent<IInventoryValidator>() is { ValidInventory:true } &&
+        tank.GetComponent<BlockableObject>() is { IsUnblocked:true } && tank.Takes("Water");
+
+    internal (Inventory tank,Vector3 tap)? FindStorage(INavigationService nav,Vector3 start,GoodAmount amount)
+    {
+        if (!flag.District) return null;
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        int paths=0;
+        var options=flag.District.GetComponent<DistrictInventoryRegistry>().ActiveInventoriesWithCapacity(amount.GoodId);
+        (Inventory,Vector3)? best=null;
+        float shortest=float.PositiveInfinity;
+        var tanks=new List<Inventory>();
+        foreach (var tank in options)
+            if (CanStore(tank) && tank.HasUnreservedCapacity(amount)) tanks.Add(tank);
+        foreach (var tank in tanks.OrderBy(t=>t.GetComponent<BlockObject>().Coordinates.x)
+            .ThenBy(t=>t.GetComponent<BlockObject>().Coordinates.y).ThenBy(t=>t.GetComponent<BlockObject>().Coordinates.z))
+        {
+            foreach (var tap in Accesses(tank.GetComponent<EntityComponent>()))
+            {
+                paths++;
+                if (Distance(nav,start,tap) is not float length || length>=shortest) continue;
+                best=(tank,tap);
+                shortest=length;
+            }
+        }
+        Debug.Log(FormattableString.Invariant($"ROUTE storage tanks={tanks.Count} paths={paths} ms={timer.Elapsed.TotalMilliseconds:F3}"));
+        return best;
+    }
 
     internal bool StillBurning(int tile) => fuel[tile]?.Rate > 0;
 

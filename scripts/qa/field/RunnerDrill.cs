@@ -113,6 +113,9 @@ internal sealed class RunnerDuty
         }
         return null;
     }
+    private RunnerOutage outage;
+    internal bool OutageTrial => outage!=null;
+    internal string StorageStatus => outage?.Offline==true ? outage.Storage : null;
     private RunnerInterruption interruption;
     private RunnerTimber timber;
 
@@ -136,7 +139,8 @@ internal sealed class RunnerDuty
             offer.Duty=post;
         }
         if (trial.Interrupt) post.interruption=new RunnerInterruption();
-        post.Recall=trial.Recall;
+        if (trial.Outage) post.outage=new RunnerOutage(registry);
+        post.Recall=trial.Recall || trial.Outage;
         // Exercise a changing route with ordinary dry spread. This delays
         // pickup only. The observed flames decide whether to turn around.
         post.EarliestPickup=trial.Front ? 560 : 0;
@@ -166,6 +170,7 @@ internal sealed class RunnerDuty
     internal void Observe(int step,bool burning)
     {
         Step=step;
+        outage?.Observe(this,worker);
         interruption?.Observe(this,worker);
         if (worker && !Complete)
         {

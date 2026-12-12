@@ -54,6 +54,20 @@ public sealed class WatchPanel : MonoBehaviour
         Debug.Log($"WATCH resumed {duty.Step}");
     }
 
+    private void StorageDrill()
+    {
+        Line(42,"Practice returning a bucket",Amber);
+        Line(76,"A worker will take water, then turn back.",Color.white);
+        Line(103,"The first tank will go offline.",Color.white);
+        Line(130,"Watch what happens when another tank",Mint);
+        Line(153,"has room for the water.",Mint);
+        Line(194,"Drill only   /   the fire will keep spreading",Amber);
+        GUI.color=Mint;
+        if (!GUI.Button(new Rect(14,233,304,40),"Start drill")) return;
+        Started=true;
+        Debug.Log("WATCH selected allow=True");
+    }
+
     private void BackupPlan()
     {
         Line(41,"The first flag will pause mid-trip.",Color.white);
@@ -96,12 +110,14 @@ public sealed class WatchPanel : MonoBehaviour
         Line(70,remaining>0 ? "Waiting for morning" : duty.Activity,Mint);
         var tank=duty.Plan?.Source;
         string water=duty.Loaded ? "1 in transit" : $"{duty.Paid} spent on fire";
-        Line(99,tank ? $"Tank   {tank.UnreservedAmountInStock("Water")} free now     /     {water}" :
-            "No tank selected    /    0 spent on fire",Color.white);
+        var status=duty.StorageStatus ?? (tank && tank.Enabled
+            ? $"Tank   {tank.UnreservedAmountInStock("Water")} free now" : "No active tank");
+        Line(99,$"{status}     /     {water}",Color.white);
         Line(126,$"Pines   {120-lost} alive     /     {lost} lost",Amber);
         var receipt=duty.Pair && duty.Donor
             ? $"{duty.Station} flag responded   /   reserve {duty.Reserve.Protected}"
             : duty.Receipt;
+        if (duty.StorageStatus!=null) receipt=duty.Loaded ? "Pickup tank offline" : "Bucket returned to the small tank";
         if (duty.BackupTrial && duty.Detached) receipt=duty.Loaded ? $"{duty.Station} flag   /   one bucket to return" : "Water returned   /   stood down";
         if (duty.BackupTrial && duty.Reassigned) receipt=duty.Donor ? $"Backup from {duty.Station} flag" : "Water returned   /   alarm reopened";
         if (flag==2 && duty.Complete)
@@ -144,6 +160,7 @@ public sealed class WatchPanel : MonoBehaviour
         GUI.DrawTexture(new Rect(0,0,334,300),Texture2D.whiteTexture);
         Line(10,"WILDFIRE     /     FOREST WATCH",Amber);
         if (Started) Live();
+        else if (duty.OutageTrial) StorageDrill();
         else if (duty.BackupTrial) BackupPlan();
         else if (duty.Loaded) Resume();
         else Plan();

@@ -28,6 +28,7 @@ internal sealed class GroveTrial
     internal bool RootWater { get; }
     internal bool Irrigation { get; }
     internal bool Runner { get; }
+    internal bool Outage { get; }
     internal bool Recall { get; }
     internal bool Front { get; }
     internal bool Backup { get; }
@@ -115,6 +116,7 @@ internal sealed class GroveTrial
     internal PondRoutes? Routes { get; }
     internal bool PondFilm { get; }
     internal bool CaptureFrame(int step) =>
+        Watch && Outage ? step is 176 or 196 or 224 or 236 or 244 or 260 or 276 or 284 or 304 or 332 or 352 or 364 or 388 or 424 or 640 or 800 :
         Watch && Backup ? step is 200 or 220 or 236 or 264 or 292 or 312 or 340 or 364 or 388 or 412 or 440 or 460 or 480 or 500 or 520 or 560 or 600 or 808 :
         Watch && Pair ? step is 44 or 48 or 52 or 56 or 68 or 80 or 112 or 140 or 160 or 172 or 180 or 196 or 480 :
         WatchFilm ? step>=4 && step<=800 && step%4==0 :
@@ -355,6 +357,10 @@ internal sealed class GroveTrial
         if (Backup && (Has("interrupt") || Has("pair") || Busy))
             throw new InvalidDataException("Expected one backup trial");
         Pair=Has("pair") || Busy || Backup;
+        Outage=Has("outage");
+        if (Outage && (Has("recall") || Has("front") || Has("detour") || !Runner ||
+            WatchFilm || SaveBucket || ResumeBucket || Pair || Interrupt))
+            throw new InvalidDataException("Expected a separate storage outage trial");
         Recall=Has("recall");
         Detour=Has("detour");
         Front=Has("front") || Detour;

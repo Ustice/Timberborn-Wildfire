@@ -41,6 +41,15 @@ test("recall and advancing flame are separate automatic fixtures", () => {
   expect(() => dispatched("WATCH selected allow=False\nRUNNER held 44\nRUNNER refund 188", true)).toThrow();
 });
 
+test("the storage drill keeps one worker and a fresh map", () => {
+  const trial = { mode: "runner", watch: true, film: false, challenge: "outage" } as const;
+  expect(twoFlags(trial)).toBe(false);
+  expect(markers(trial, false)).toEqual(["runner", "root-water", "trace-traffic", "outage", "watch"]);
+  expect(markers({ ...trial, watch: false }, false)).not.toContain("watch");
+  expect(() => markers({ ...trial, film: true }, false)).toThrow();
+  expect(() => markers({ ...trial, resume: "QA-Wildfire-" + "a".repeat(32) }, false)).toThrow();
+});
+
 test("two staffed flags use the same wind and keep checkpoint trials separate", () => {
   for (const challenge of ["pair", "busy"] as const) {
     const trial = { mode: "runner", watch: false, film: false, challenge } as const;

@@ -1,4 +1,4 @@
-const challenges = ["recall", "front", "detour", "pair", "interrupt", "backup", "busy", "save-bucket", "save-return"] as const;
+const challenges = ["outage", "recall", "front", "detour", "pair", "interrupt", "backup", "busy", "save-bucket", "save-return"] as const;
 type Challenge = typeof challenges[number];
 
 export function isChallenge(value: string): value is Challenge {
@@ -34,8 +34,8 @@ export function markers(drill: Drill, followCrew: boolean) {
       if (drill.film && !drill.watch) throw new Error("Recording needs the watch panel");
       if (drill.resume !== undefined && ((drill.challenge && drill.challenge !== "save-return") || drill.film || !/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.resume)))
         throw new Error("Expected an isolated bucket continuation");
-      if (drill.challenge && drill.watch && ((drill.challenge !== "busy" && drill.challenge !== "backup") || drill.film))
-        throw new Error("Expected an interactive two-flag job");
+      if (drill.challenge && drill.watch && ((drill.challenge !== "busy" && drill.challenge !== "backup" && drill.challenge !== "outage") || drill.film))
+        throw new Error("Expected an interactive scenario");
       const files = ["runner", "root-water", "trace-traffic"];
       if (drill.resume) files.push("resume-bucket");
       if (drill.challenge === "save-return") {
@@ -59,6 +59,7 @@ export function instructions(drill: Drill) {
   switch (drill.mode) {
     case "runner":
       if (!drill.watch) return "Responding with a native worker.";
+      if (drill.challenge === "outage") return "Start the storage drill. Finish review closes the game.";
       if (drill.challenge === "backup") return "Choose whether to send backup. Finish review closes the game.";
       if (drill.resume) return "Choose Continue trip in Timberborn. Finish review closes the game.";
       return "Choose a water policy in Timberborn. Finish review closes the game.";

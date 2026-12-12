@@ -27,7 +27,13 @@ Open [Backup Watch.command](Backup%20Watch.command) or run `bun scripts/qa/fores
 
 In both policies the carrier walks the unused water back to the tank. The tank holds a return slot until the actual deposit. If backup is allowed and the pine is still burning, the other flag can then offer the job. Its worker must choose a viable route and recheck the 120-unit reserve before taking water. Other deliveries still change tank stock. A trip that has already poured cannot reopen the alarm.
 
-Run `bun scripts/qa/forest/play.ts interrupt` for the single-flag cancellation or `bun scripts/qa/forest/play.ts backup` for automatic replacement. The local checks reconcile the worker’s hands, employment, reservation, tank stock event and the later timber deposits. The job can go to a newly hired worker. These tests cover a paused flag while carrying water. Loss of the tank still needs a separate trial.
+Run `bun scripts/qa/forest/play.ts interrupt` for the single-flag cancellation or `bun scripts/qa/forest/play.ts backup` for automatic replacement. The local checks reconcile the worker’s hands, employment, reservation, tank stock event and the later timber deposits. The job can go to a newly hired worker. These tests cover a paused flag while carrying water.
+
+## Returning water during a storage outage
+
+Open [Storage Watch.command](Storage%20Watch.command) or run `bun scripts/qa/forest/play.ts watch outage` and choose **Start drill**. Use `bun scripts/qa/forest/play.ts outage` for an automatic run. This single-flag trial recalls the bucket after 48 loaded steps. The source inventory goes offline on the return trip. The small tank is full. After six game seconds the fixture consumes one unit there, opening space for a deposit. The 120-unit withdrawal rule still applies. A tank below the reserve can receive water.
+
+The audit checks the initial walk, release of the disabled tank’s reservation, a stationary wait with the bucket still in hand, a new reservation, movement to the second entrance, the stock transfer and the later timber delivery. The inventory is enabled again at step 480. This covers an outage in the disposable trial. Demolition and saving during a storage search are separate cases.
 
 ## Pre-fire logging
 

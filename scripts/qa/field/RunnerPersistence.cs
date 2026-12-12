@@ -33,6 +33,8 @@ public sealed partial class RunnerTrip
         if (order.Step!=GroveTrial.BucketStep || leg!=(order.Detached ? Leg.Refill : Leg.Deliver) || !order.Loaded)
             throw new InvalidDataException("Expected a loaded delivery or interrupted return");
         RequireBucket();
+        if (!OwnsSlot() || storage!=order.Plan.Source)
+            throw new InvalidDataException("Missing saved return slot");
         var saved = saver.GetComponent(Key);
         if (order.Detached) saved.Set(Returning,true);
         saved.Set(SavedStep,order.Step);
@@ -77,9 +79,13 @@ public sealed partial class RunnerTrip
         order.Detached=returning;
         var stand=new Vector3(cell.x+.5f,cell.z,cell.y+.5f);
         var tap=RunnerRoutes.Accesses(savedTank.GetComponent<global::Timberborn.EntitySystem.EntityComponent>()).Single();
+        storage=savedTank;
+        returnTap=tap;
         destination=returning ? tap : stand;
         order.Plan=new RunnerPlan(savedTank,tap,stand,savedStand,default);
         RequireBucket();
+        if (!OwnsSlot() || storage!=order.Plan.Source)
+            throw new InvalidDataException("Missing saved return slot");
         order.Loaded=true;
         order.Paid=1;
         order.Activity=returning ? "Returning unused water" : "Carrying water to the fire";

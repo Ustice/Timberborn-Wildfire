@@ -24,6 +24,8 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
     private int pickup, retry;
     private TimberbornOwnedWalker movement;
     private GoodReserver reservations;
+    private Inventory storage;
+    private Vector3 returnTap;
     private Walker walker;
     private Leg leg;
     internal bool Free => !GetComponent<GoodCarrier>().IsCarrying &&
@@ -73,8 +75,13 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
             if (order.Loaded && leg==Leg.Deliver) return TurnBack("workplace");
         }
         if (order.Detached && !order.Loaded) return ReleaseDuty();
+        // The bucket already exists. A missing pickup tank does not cancel
+        // a safe pour, but it must not keep a slot until the tank reopens.
+        if (leg==Leg.Deliver && OwnsSlot() && !order.Routes.IsSource(storage)) ReleaseSlot();
         if (leg==Leg.Deliver && RecallReason() is string reason)
             return TurnBack(reason);
+        if (order.Loaded && (leg is Leg.Waypoint or Leg.Refill) && !ValidSlot())
+            return ResumeReturn();
         if (leg==Leg.Holding) return order.Step<retry ? ExecutorStatus.Running : ResumeReturn();
         if ((leg is Leg.Waypoint or Leg.Refill or Leg.Return) && !PathClear())
             return ResumeReturn();
@@ -134,6 +141,8 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
         tank.TakeExisting(Unit);
         // Hold the vacated slot while the worker is away. Never refund
         // remotely, and let another hauler fill it once the water is used.
+        storage=tank;
+        returnTap=order.Plan.Tap;
         reservations.ReserveCapacity(tank,Unit);
         pickup=order.Step;
         hands.PutGoodsInHands(new CarriedGood(Unit,CarriedGoodType.Available));
@@ -183,7 +192,17 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
     private ExecutorStatus ResumeReturn()
     {
         var current=GetComponent<Navigator>().CurrentAccessOrPosition();
-        var end=order.Loaded ? order.Plan.Tap : order.Home;
+        if (order.Loaded && !ValidSlot())
+        {
+            ReleaseSlot();
+            storage=null;
+            if (order.Routes.FindStorage(navigation,current,Unit) is not { } replacement)
+                return WaitForRoute("Waiting for space in a water tank",20);
+            (storage,returnTap)=replacement;
+            reservations.ReserveCapacity(storage,Unit);
+            Debug.Log($"RUNNER reroute {order.Step} tap={returnTap}");
+        }
+        var end=order.Loaded ? returnTap : order.Home;
         var route=order.Routes.ReturnPoint(navigation,current,end,order.Step);
         if (route is Vector3 point)
         {
@@ -191,45 +210,62 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
             if (Launch(next,point) && PathClear())
             {
                 if (next==Leg.Waypoint) order.Activity="Going around the fire";
+                else if (next==Leg.Refill && storage!=order.Plan.Source) order.Activity="Taking water to another tank";
                 else if (next==Leg.Refill) order.Activity=order.Detached ? "Flag paused   /   returning water" : "Taking unused water back";
                 else order.Activity="Returning to the flag";
                 return ExecutorStatus.Running;
             }
         }
 
-        // No validated path. Stop the installed walk before the late mover
-        // advances. Preserve both the bucket and its return reservation.
+        return order.Routes.Searching ? WaitForRoute("Looking for a way around",4)
+            : WaitForRoute("Waiting for a clear path",20);
+    }
+
+    private ExecutorStatus WaitForRoute(string reason,int delay)
+    {
+        // Cancel the installed walk before the late mover advances.
+        order.Activity=reason;
         if (leg!=Leg.Holding)
         {
             movement.Stop();
             movement.ReleasePause();
             leg=Leg.Holding;
-            order.Activity=order.Routes.Searching ? "Looking for a way around" : "Waiting for a clear path";
             Debug.Log($"RUNNER hold {order.Step}");
         }
-        retry=order.Step+(order.Routes.Searching ? 4 : 20);
+        retry=order.Step+delay;
         return ExecutorStatus.Running;
     }
 
-    private void RequireBucket()
+    private bool OwnsSlot()
     {
         var hold=reservations.CapacityReservation;
+        // HasReservedCapacity becomes false as soon as the tank is disabled,
+        // even though the worker still owns the recorded slot.
+        return hold.Inventory is not null && ReferenceEquals(hold.Inventory,storage) &&
+            hold.GoodAmount.Equals(Unit) && hold.FixedAmount && !hold.ConsumeGood;
+    }
+
+    private bool ValidSlot() => OwnsSlot() && order.Routes.CanStore(storage);
+
+    private void RequireBucket()
+    {
         if (!hands.IsCarrying || !hands.CarriedGood.GoodAmount.Equals(Unit) ||
-            !reservations.HasReservedCapacity || hold.Inventory!=order.Plan.Source ||
-            !hold.GoodAmount.Equals(Unit))
-            throw new InvalidDataException("Runner lost the bucket or its return slot");
+            reservations.StockReservation.Inventory is not null ||
+            (reservations.CapacityReservation.Inventory is not null && !OwnsSlot()))
+            throw new InvalidDataException("Unexpected runner cargo or reservation");
     }
 
     private void ReleaseSlot()
     {
         RequireBucket();
+        if (!OwnsSlot()) return;
         reservations.UnreserveCapacity();
     }
 
     private ExecutorStatus Refill()
     {
-        var tank=order.Plan.Source;
-        if (!order.Routes.IsSource(tank)) throw new InvalidDataException("Missing return tank");
+        if (!ValidSlot()) return ResumeReturn();
+        var tank=storage;
         int before=tank.AmountInStock("Water");
         ReleaseSlot();
         tank.GiveExisting(Unit);
