@@ -18,6 +18,7 @@
     <Compile Include="../../../src/Wildfire.Timberborn/Compatibility/TimberbornWorkplaceList.cs" />
     <Compile Include="../../../src/Wildfire.Timberborn/Compatibility/TimberbornOwnedWalker.cs" />
     <Compile Include="../../../src/Wildfire.Timberborn/FireBell/BorrowedDutyWorkplaceOrder.cs" />
+    <Compile Include="../../../src/Wildfire.Timberborn/FireResponse/ResponseWorkplace.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(ForestDrill)' != ''">
     <AssemblyMetadata Include="ForestDrill" Value="$(ForestDrill)" />

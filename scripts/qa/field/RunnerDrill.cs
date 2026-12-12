@@ -6,7 +6,6 @@ using Bindito.Core;
 using Timberborn.Beavers;
 using Timberborn.BehaviorSystem;
 using Timberborn.BlockSystem;
-using Timberborn.Buildings;
 using Timberborn.Carrying;
 using Timberborn.Cutting;
 using Timberborn.EntitySystem;
@@ -18,6 +17,7 @@ using Timberborn.WaterSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireBell;
+using Wildfire.Timberborn.FireResponse;
 using Wildfire.Core;
 
 namespace Wildfire.Research;
@@ -50,7 +50,7 @@ public sealed class RunnerOffer : WorkplaceBehavior
     private readonly BorrowedDutyWorkplaceOrder priority=new();
     internal RunnerDuty Duty;
     internal Workplace Post => GetComponent<Workplace>();
-    internal bool Available => Post.Enabled && !GetComponent<PausableBuilding>().Paused;
+    internal bool Available => ResponseWorkplace.Available(Post);
     internal Vector3? Entrance => Available
         ? RunnerRoutes.Accesses(GetComponent<EntityComponent>()).Select(p=>(Vector3?)p).SingleOrDefault()
         : null;
@@ -210,7 +210,7 @@ internal sealed class RunnerDuty
             Ring();
         }
         if (Complete && worker && !Detached && Incidents==1) timber.AfterReturn(this,worker);
-        if (Complete && Detached && Donor && Donor.Enabled && Donor.NumberOfAssignedWorkers==1)
+        if (Complete && Detached && ResponseWorkplace.Available(Donor) && Donor.NumberOfAssignedWorkers==1)
             timber.AfterReturn(this,Donor.AssignedWorkers.Single().GetComponent<RunnerTrip>());
         if (Open && !burning)
         {

@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Runtime.Serialization;
 using Timberborn.BehaviorSystem;
+using Timberborn.Buildings;
+using Wildfire.Timberborn.FireResponse;
 using Timberborn.Metrics;
 using Timberborn.WorkSystem;
 using UnityEngine;
@@ -39,7 +41,15 @@ internal static class WorkBench
             var workplace = Empty<Workplace>();
             Set(workplace, "_workplaceBehaviors", new List<WorkplaceBehavior>());
             var order = new BorrowedDutyWorkplaceOrder();
-            Bind(host, workplace, idle, bell, field);
+            var pause = Empty<PausableBuilding>();
+            Bind(host, workplace, idle, bell, field, pause);
+            workplace.EnableComponent();
+            Require(ResponseWorkplace.Available(workplace), "Open workplace rejected");
+            Set(pause, "<Paused>k__BackingField", true);
+            Require(workplace.Enabled && !ResponseWorkplace.Available(workplace), "Paused workplace accepted");
+            Set(pause, "<Paused>k__BackingField", false);
+            Require(ResponseWorkplace.Available(workplace), "Reopened workplace rejected");
+            Debug.Log("BENCH paused workplace excluded while Enabled remained true");
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(Workplace).GetMethod("ValidateWorkplaceBehaviors", flags).Invoke(workplace, null);
             var worker = Empty<Worker>();

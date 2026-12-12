@@ -10,6 +10,7 @@ using Timberborn.WalkingSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
 using Wildfire.Timberborn.Compatibility;
+using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Research;
 
@@ -67,7 +68,7 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
     {
         if (!GetComponent<BehaviorManager>().IsRunningExecutor<RunnerTrip>())
             throw new InvalidOperationException("Trip does not own movement");
-        if (!order.Detached && (!order.Donor || !order.Donor.Enabled ||
+        if (!order.Detached && (!ResponseWorkplace.Available(order.Donor) ||
             GetComponent<Worker>().Workplace!=order.Donor))
         {
             // A paused workplace dismisses its workers but leaves an active

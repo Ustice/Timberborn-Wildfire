@@ -84,7 +84,7 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
     }
     internal bool TryLaunch(Workplace donor, Vector3 point)
     {
-        if (Phase != BorrowedDutyPhase.Idle || !_field.Ready || donor.GetComponent<WardenStation>() is not null) return false;
+        if (Phase != BorrowedDutyPhase.Idle || !_field.Ready || !ResponseWorkplace.Available(donor) || donor.GetComponent<WardenStation>() is not null) return false;
         var district = donor.GetComponent<DistrictBuilding>();
         var eligibility = new BorrowedDutyEligibility(_worker.Employed && ReferenceEquals(_worker.Workplace, donor),
             district is not null && _citizen.HasAssignedDistrict && ReferenceEquals(_citizen.AssignedDistrict, district.District),
@@ -114,7 +114,7 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
         _progress.Advance(hours);
         if (_progress.Hours >= 2 || !_field.ObservationAvailable) return Finish();
         if (Phase != BorrowedDutyPhase.Returning &&
-            (_progress.CancellationRequested || !_field.Ready || _donor is null || !_donor || !_donor.Enabled ||
+            (_progress.CancellationRequested || !_field.Ready || _donor is null || !ResponseWorkplace.Available(_donor) ||
              !_worker.Employed || !ReferenceEquals(_worker.Workplace, _donor) || !_hours.AreWorkingHours ||
              _refuser.RefusesWork || _needs.AnyNeedIsInCriticalState() || _carrier.IsCarrying ||
              _reserver.StockReservation.Inventory is not null || _reserver.CapacityReservation.Inventory is not null)) return Return();

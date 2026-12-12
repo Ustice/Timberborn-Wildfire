@@ -100,7 +100,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
 
     private bool Authorized(FireBellStation bell, FireBrigadeWorkplace donor) =>
         _field.Ready && !_resources.IsIndeterminate && bell && bell.HasKeeper && donor && donor.Supported && donor.Volunteers &&
-        donor.Workplace.Enabled && bell.GetComponent<DistrictBuilding>()?.District is { } district &&
+        ResponseWorkplace.Available(donor.Workplace) && bell.GetComponent<DistrictBuilding>()?.District is { } district &&
         ReferenceEquals(donor.GetComponent<DistrictBuilding>()?.District, district);
 
     private int ActiveCount(FireBellStation bell) => _active.Count(pair => ReferenceEquals(pair.Value, bell));

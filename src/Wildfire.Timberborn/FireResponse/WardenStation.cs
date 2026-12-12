@@ -28,7 +28,7 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     public bool Finished => _finished;
     public bool Restocking { get; private set; }
     public const int WaterCapacity = 20;
-    public bool Operational => _finished && Workplace.Enabled && Inventory.Enabled;
+    public bool Operational => _finished && ResponseWorkplace.Available(Workplace) && Inventory.Enabled;
     public string Status { get; private set; } = "Waiting for construction";
 
     public void InitializeInventory(Inventory inventory) => Inventory = inventory;

@@ -2,6 +2,10 @@
 
 Run `bun scripts/qa/native/check.ts` on the development Mac with Timberborn and Unity closed. The check needs a licensed Unity editor and the installed Timberborn 1.1.2.9 managed assemblies. Optional paths are `WILDFIRE_UNITY_EXECUTABLE` and `TIMBERBORN_MANAGED`. Each run writes a new directory under `artifacts/grove/native-*`. It never launches the game, deploys a mod or opens a settlement.
 
+## Fire response checks
+
+The first editor session installs a diagonal path using the game’s Walker. A tiny corner crossing must stop the mover before it advances. After the cell clears, the identical path must allow movement. A separate check uses supplied leg distances to rank clean intakes, reject a blocked delivery and measure a shared shoreline once. The workplace check supplies an open, paused and reopened state while the component remains enabled. These isolate the actual movement callback, ranking and pause checks. They do not establish native pathfinding or dispatch for a complete settlement.
+
 ## Standing timber after a fire
 
 A real worker should still need to cut a burned tree. Calling DecreaseYield for fire damage triggers Cuttable's harvest callback immediately. The [alternative trial](../salvage/README.md) used that behavior to drop a log and attracted workers into a burning stand. Here a mature two-log pine loses one log silently on exhaustion. Previously reserved work keeps its original offer for this experiment. An immature pine supplies nothing.

@@ -5,6 +5,7 @@ using Timberborn.Buildings;
 using Timberborn.Navigation;
 using Timberborn.WorkSystem;
 using Timberborn.EnterableSystem;
+using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.FireBell;
 
@@ -18,7 +19,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     public Workplace Workplace { get; private set; } = null!;
     public Accessible Access { get; private set; } = null!;
     public bool Finished { get; private set; }
-    public bool Operational => Finished && Workplace.Enabled;
+    public bool Operational => Finished && ResponseWorkplace.Available(Workplace);
     public bool HasKeeper => Operational && Workplace.AssignedWorkers.Any(worker =>
         worker.Employed && ReferenceEquals(worker.Workplace, Workplace) &&
         worker.GetComponent<WorkerWorkingHours>().AreWorkingHours &&

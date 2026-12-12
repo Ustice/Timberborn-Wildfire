@@ -62,7 +62,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
 
     private bool CanBorrow(Workplace donor)
     {
-        if (!_field.Ready || !donor || !donor.Enabled || donor.GetComponent<WardenStation>() is not null) return false;
+        if (!_field.Ready || !ResponseWorkplace.Available(donor) || donor.GetComponent<WardenStation>() is not null) return false;
         var district = donor.GetComponent<DistrictBuilding>();
         return new BorrowedDutyEligibility(_worker.Employed && ReferenceEquals(_worker.Workplace, donor),
             district is not null && _citizen.HasAssignedDistrict && ReferenceEquals(_citizen.AssignedDistrict, district.District),
@@ -75,7 +75,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         _waterIntent && trip.Authorized && ReferenceEquals(_waterTrip, trip) && !_restored && NativeExecutionOwned &&
         !_resources.IsIndeterminate && !_mortal.Dead && !_mortal.ShouldDie && !_needs.AnyNeedIsInCriticalState() &&
         !_carrier.IsCarrying && !HasReservations && !_progress.CancellationRequested && _progress.Hours < 2 &&
-        _donor is not null && _donor && _donor.Enabled && _worker.Employed && ReferenceEquals(_worker.Workplace, _donor) &&
+        _donor is not null && ResponseWorkplace.Available(_donor) && _worker.Employed && ReferenceEquals(_worker.Workplace, _donor) &&
         _hours.AreWorkingHours && !_refuser.RefusesWork && _citizen.HasAssignedDistrict &&
         _donor.GetComponent<DistrictBuilding>() is { } district && ReferenceEquals(district.District, _citizen.AssignedDistrict) &&
         _returnBehavior.RecoveryReady && ReferenceEquals(_returnBehavior.ReturnDestination, trip.ReturnInventory);
