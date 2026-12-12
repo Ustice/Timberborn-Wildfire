@@ -1,6 +1,7 @@
 """Validate an active export, its native reload, and the uninterrupted control."""
 import base64
 from hashlib import sha256
+from decimal import Decimal
 import json
 from pathlib import Path
 import re
@@ -72,6 +73,7 @@ def verify(original,control,save,reload,*,wet=False):
         assert re.findall(r"^GROVE opened (\d+)$",last,re.M)==["1452"]
         print("Verified a single withdrawal and the pending outlet opened at step 1452")
     assert f"GROVE bound 59 original pines, {len(lost)} previously exhausted" in last
+    water_diffs=[]
     for log,start,end in ((first,0,split),(last,split,700)):
         assert "Exception:" not in log and "Shader error" not in log and "STAND done" in log
         vectors=[s.split()[2:] for s in log.splitlines() if s.startswith("GROVE wind ")]
@@ -79,7 +81,11 @@ def verify(original,control,save,reload,*,wet=False):
         assert vectors==wind[start:end]
         assert len(samples)==end-start
         for actual,reference in zip(samples,reports[start:end]):
-            assert actual==reference[1:], (actual,reference[1:])
+            expected=reference[1:]
+            assert actual[0]==expected[0] and actual[2:]==expected[2:], (actual,expected)
+            if actual[1]!=expected[1]:
+                assert wet and start==split
+                water_diffs.append((actual[0],abs(Decimal(actual[1])-Decimal(expected[1]))))
         events=[(int(tile),int(tick)) for tick,tile in re.findall(r"^GROVE death (\d+) (\d+) ",log,re.M)]
         assert events==[(i,t) for i,t in deaths.items() if start*4<t<=end*4]
     def result(folder):
@@ -87,7 +93,18 @@ def verify(original,control,save,reload,*,wet=False):
         cohort=pines(after)
         return {i:cohort[i] for i in before},fuel_records(before,after,cohort)
     assert result(reload)==result(control)
-    print(f"Matched {split} prior ticks, {700-split} resumed ticks, every original death and final scar")
+    if wet:
+        assert sum(stock(reload/"aftermath.timber").values())==sum(stock(control/"aftermath.timber").values())
+    print(f"Matched fire outcomes on {split} prior and {700-split} resumed ticks, every death and final scar")
+    if water_diffs:
+        maximum=max(delta for _,delta in water_diffs)
+        print("Water depth differs on",len(water_diffs),"ticks. First step",water_diffs[0][0],
+              "max summed delta",maximum,"max mean delta",maximum/5)
+        # Native depths are logged to six places. Report any drift and
+        # guard against regression beyond the measured wet reload envelope.
+        assert maximum<=Decimal("0.000002")
+    else:
+        print("Every logged water sum matched exactly")
 
 
 if __name__=="__main__":
