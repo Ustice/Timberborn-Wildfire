@@ -10,6 +10,10 @@ namespace Wildfire.Playground
     {
         // Local research format. Only the gameplay resolution at completed exchanges.
         // The next exchange overwrites uptake. Budget is diagnostic only.
+        // On Metal, many small uploads cost substantially more than reads.
+        // These bounds limit temporary arrays without changing field layout.
+        private const int ReadbackBlock = 32768;
+        private const int UploadBlock = 131072;
         private const int UniformFormat = 0x01465247;
         private const int Format = 0x02465247;
 
@@ -82,9 +86,8 @@ namespace Wildfire.Playground
             {
                 // Bound temporary CPU storage even when the plume is large.
                 // Unity offsets count typed elements, not bytes.
-                const int block=32768;
-                var data = new T[Math.Min(buffer.count,block)];
-                for (int start=0;start<buffer.count;start+=block)
+                var data = new T[Math.Min(buffer.count,ReadbackBlock)];
+                for (int start=0;start<buffer.count;start+=ReadbackBlock)
                 {
                     int length=Math.Min(data.Length,buffer.count-start);
                     buffer.GetData(data,0,start,length);
@@ -144,9 +147,13 @@ namespace Wildfire.Playground
                 }
                 // Finish the initialization dispatch before uploading saved buffers.
                 grove.Gas.GetData(new Vector2[1], 0, 0, 1);
-                var gas = Read<Vector2>(grove.Gas);
-                Read<Vector3>(grove.air.Velocity);
-                Read<float>(grove.air.Pressure);
+                // Tagged smoke is a subset of gas, checked after its field
+                // arrives. Other volumes need only a single block at a time.
+                Vector2[] gas=null;
+                if (tagged) gas=Read<Vector2>(grove.Gas);
+                else Upload<Vector2>(grove.Gas);
+                Upload<Vector3>(grove.air.Velocity);
+                Upload<float>(grove.air.Pressure);
                 if (tagged)
                 {
                     var fractions = new float[grove.Extent.Count];
@@ -199,6 +206,17 @@ namespace Wildfire.Playground
                     throw new InvalidDataException("Invalid tagged smoke or ash");
             }
 
+            void Upload<T>(ComputeBuffer buffer) where T : unmanaged
+            {
+                var data = new T[Math.Min(buffer.count,UploadBlock)];
+                for (int start=0;start<buffer.count;start+=UploadBlock)
+                {
+                    int length=Math.Min(data.Length,buffer.count-start);
+                    ReadFloats(MemoryMarshal.AsBytes(data.AsSpan(0,length)));
+                    buffer.SetData(data,0,start,length);
+                }
+            }
+
             T[] Read<T>(ComputeBuffer buffer) where T : unmanaged
             {
                 var data = ReadData<T>(buffer.count);
@@ -209,11 +227,15 @@ namespace Wildfire.Playground
             T[] ReadData<T>(int count) where T : unmanaged
             {
                 var data = new T[count];
-                var raw = MemoryMarshal.AsBytes(data.AsSpan());
+                ReadFloats(MemoryMarshal.AsBytes(data.AsSpan()));
+                return data;
+            }
+
+            void ReadFloats(Span<byte> raw)
+            {
                 if (stream.Read(raw) != raw.Length) throw new EndOfStreamException();
                 foreach (float value in MemoryMarshal.Cast<byte,float>(raw))
                     if (!float.IsFinite(value)) throw new InvalidDataException("Nonfinite field");
-                return data;
             }
         }
     }

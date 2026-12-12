@@ -6,16 +6,41 @@ using Stopwatch=System.Diagnostics.Stopwatch;
 
 namespace Wildfire.Playground
 {
-    // Time only a settled capture. This deliberately excludes GPU backlog,
-    // the host serializer and the cost of converting bytes to save text.
+    // Measure capture and reload separately. Both deliberately exclude the
+    // host serializer, the cost of converting to save text and disk I/O.
     public static class GroveCaptureStudy
     {
+        public static void LoadSeries()
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var reference=File.ReadAllBytes(Path.Combine(dir,"fire-3200.bin"));
+            var atmosphere=Load("Atmosphere");
+            var transfer=Load("Grove");
+            var settling=Load("GroveFallout");
+            var barrier=new Vector2[1];
+            using var rows=new StreamWriter(new FileStream(Path.Combine(dir,"measure.csv"),FileMode.CreateNew));
+            rows.WriteLine("sample,bytes,ms");
+            var timer=new Stopwatch();
+            for (int i=-3;i<25;i++)
+            {
+                timer.Restart();
+                using var grove=GroveVolume.Resume(atmosphere,transfer,reference,settling);
+                grove.Gas.GetData(barrier,0,0,1);
+                timer.Stop();
+                if (grove.Tick!=3200 || !grove.Capture().AsSpan().SequenceEqual(reference))
+                    throw new InvalidDataException("Reload differs from the source snapshot");
+                if (i>=0) rows.WriteLine(FormattableString.Invariant($"{i},{reference.Length},{timer.Elapsed.TotalMilliseconds:F5}"));
+            }
+            Debug.Log($"CAPTURE verified 25 reloads of {reference.Length} bytes");
+        }
+
+        private static ComputeShader Load(string name) =>
+            AssetDatabase.LoadAssetAtPath<ComputeShader>($"Assets/{name}.compute");
+
         public static void Run()
         {
             string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
             var reference=File.ReadAllBytes(Path.Combine(dir,"fire-3200.bin"));
-            ComputeShader Load(string name) =>
-                AssetDatabase.LoadAssetAtPath<ComputeShader>($"Assets/{name}.compute");
             using var grove=GroveVolume.Resume(Load("Atmosphere"),Load("Grove"),reference,Load("GroveFallout"));
             if (grove.Tick!=3200 || grove.Extent.Count!=512 || grove.Fallout==null)
                 throw new InvalidDataException("Expected an active eight-minute forest checkpoint");
