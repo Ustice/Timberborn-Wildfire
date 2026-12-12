@@ -24,9 +24,12 @@ internal sealed class GroveWind
                 throw new InvalidDataException("Missing or misaligned wind sample");
             var d=new Vector2(Read(1),Read(2));
             float strength=Read(3);
+            // Materialize the same single-precision vector used by the fire.
+            // Some Mono builds keep scalar products in wider registers.
+            var flow=new Vector2(d.x,-d.y)*strength;
             if (!float.IsFinite(d.x) || !float.IsFinite(d.y) || !float.IsFinite(strength) ||
-                strength<0 || d.x*strength!=Read(4) || -d.y*strength!=Read(5))
-                throw new InvalidDataException("Wind conversion mismatch");
+                strength<0 || flow.x!=Read(4) || flow.y!=Read(5))
+                throw new InvalidDataException($"Wind conversion mismatch at {row[0]}, got {flow.x:R},{flow.y:R} expected {row[4]},{row[5]}");
             samples[n]=(d,strength);
         }
     }
