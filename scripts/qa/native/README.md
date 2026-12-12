@@ -31,3 +31,7 @@ The next editor restores both entities. A contaminated map snapshot blocks picku
 A branch of the same test registers another intake at the coordinate during the next credit. Both native inputs receive the same receipt. Wildfire refuses the ambiguous credit even after the other intake leaves and after a cold reload. This protects the Wildfire pickup path only. It does not repair duplicate credit in other game systems.
 
 The fixture supplies the component cache, goods, one scheduler slot, load list and column snapshots. Only the intake and carrier are serialized here. The equivalent column depth is supplied on restart. The [managed removal tests](../../../tests/Wildfire.Timberborn.Tests/NativeWaterRemovalTaskTests.cs) cover pressure, vertical selection and mixed grades separately. There is no settlement, walking, parallel fluid tick or suppression in this test. The normal mod does not place this intake.
+
+## Rejecting an unsafe route
+
+WalkBench supplies a four-unit route and calls the real Walker.GoTo. The native StartedNewPath callback runs after the follower has its path but before the walker publishes its destination. Wildfire pauses the late mover there, then stops the walker after GoTo returns. The check covers the real model transform reset, a subsequent stationary late tick and an unrelated pause that Wildfire must leave alone. The managed fault test separately starts a follower with a live path before inducing animation failure. Neither test decides which routes are safe or finds a path through a settlement.

@@ -17,6 +17,7 @@ public static class NativeBench
         string phase = Environment.GetEnvironmentVariable("NATIVE_PHASE");
         string directory = Environment.GetEnvironmentVariable("NATIVE_OUTPUT");
         PlantBench.Run(phase, directory);
+        if (phase == "save") WalkBench.Run();
         WaterBench.Run(phase, directory);
         Debug.Log($"BENCH complete {phase}");
     }

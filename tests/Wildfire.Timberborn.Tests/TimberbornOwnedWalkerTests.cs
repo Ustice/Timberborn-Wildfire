@@ -35,12 +35,16 @@ public sealed class TimberbornOwnedWalkerTests
         var endpoint = Activator.CreateInstance(vectorType, 3.6f, 0f, 0f)!;
         corners.Add(Activator.CreateInstance(cornerType, endpoint, 1f, 1)!);
         Field(walkerType, "_pathCorners").SetValue(walker, corners);
+        followerType.GetMethod("StartMovingAlongPath")!.Invoke(follower, [corners]);
+        Assert.Same(corners, Field(followerType, "_pathCorners").GetValue(follower));
         var helperType = mod.GetType("Wildfire.Timberborn.Compatibility.TimberbornOwnedWalker")!;
         var helper = Activator.CreateInstance(helperType, walker, mover)!;
         var destinationProperty = helperType.GetProperty("CurrentDestination", BindingFlags.Instance | BindingFlags.NonPublic)!;
         Assert.Same(Field(walkerType, "_currentDestination").GetValue(walker), destinationProperty.GetValue(helper));
         helperType.GetMethod("RejectRoute")!.Invoke(helper, null);
         Assert.Equal(false, baseType.GetProperty("Enabled")!.GetValue(mover));
+        Assert.Same(corners, Field(followerType, "_pathCorners").GetValue(follower));
+        Assert.NotNull(destinationProperty.GetValue(helper));
         var tickAssembly = native.LoadNative("Timberborn.TickSystem");
         var meteredType = tickAssembly.GetType("Timberborn.TickSystem.MeteredTickableComponent")!;
         var metered = RuntimeHelpers.GetUninitializedObject(meteredType);

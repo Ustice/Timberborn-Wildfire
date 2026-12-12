@@ -36,6 +36,10 @@ internal static class NativeAssemblyProfile
         "49aef9433b68891abbeb9fc12c91f5932220b501d19b63b4e059110abd2baec1",
         "f4a7de1316bb996d84885d76ee8c6a830497b521696f8680ff12796bb4828f58");
 
+    internal static readonly Library CharacterMovementSystem = new("CharacterMovementSystem",
+        "e39989352ceaaa6571ae403d06d5ab73ca60d627ffd35ae015b3c83e747a5aa4",
+        "7779309a073f26c6b4f7197c34c23ba3f27c6d72dc126d868451808b1238a5a3");
+
     internal static readonly Library Cutting = new("Cutting",
         "cd57d0a80d5964130228ad5df79bab15aeb94c527a9cef26ae893b85083fdbcd",
         "306ca956a05c981a866821f9683c672658798e3ed95afc8537bb991f9439b780");
@@ -95,6 +99,10 @@ internal static class NativeAssemblyProfile
     internal static readonly Library TimeSystem = new("TimeSystem",
         "e4d1f60b5a4bca37927659b28412f6fcd9b1ef02f85a6329c2a84bd8d2a4d20e",
         "9402c83d774a2e51aea6e71a6952805e64142ae26c093529373c6a4929ec1b53");
+
+    internal static readonly Library WalkingSystem = new("WalkingSystem",
+        "458ef206ef59c4af6cff0a11c050abc188376e412ca170da2762cd8f91672061",
+        "10b921d7d77b580eca43eef13c05d90bf29e41a7ef4c46e3d743f26a7c307dad");
 
     internal static readonly Library WaterBuildings = new("WaterBuildings",
         "f006ae2661e3c3682cb55cba4ee75c58f1ebff7c9028edc775c823490c9106f3",
