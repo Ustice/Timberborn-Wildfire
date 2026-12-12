@@ -93,7 +93,7 @@ namespace Wildfire.Playground
             }
             if (trial.Tick%10!=0) return;
             trial.MeasureAirHeat(gas);
-            ash.Airborne.GetData(tagged);
+            ash.ReadTags(tagged);
             ash.Columns.GetData(columns);
             double smoke=0,tracer=0,deposit=0,dirty=0,escaped=0,outside=0;
             for (int i=0;i<gas.Length;i++)

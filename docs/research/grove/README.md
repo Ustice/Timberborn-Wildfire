@@ -188,3 +188,11 @@ Of 128 columns, 95 have a top surface at three, 17 at four, nine at two and seve
 The clean trial lost 29 trees, all from fire. With badwater, Timberborn flagged 55 root sites and 54 original pines were already dead when observed before a fire update. The mod killed one additional pine. The identities and 55 deaths were checked against the exported native save. Of 29 exhausted pines, 28 were already dead. A cause cannot be assigned just by looking at the final fuel level.
 
 Both native deposit maps matched all 2,048 pairs from the separate replays. The whole sampled plume in the badwater case carried a tag because the soil flags reached every emitting tree in time. The tag is a model assumption, with no native toxicity change from the smoke. To export the viewer, run scripts/qa/field/soil_maps.py with the starting archive, clean and badwater game directories, matching editor directories in the same order and docs/research/grove/soil-data.js.
+
+### Defer the two airborne tag buffers
+
+The optional ash system now starts at 33,284 GPU buffer bytes when all sources are clean. It adds 786,432 bytes at the first tag, bringing the total to 819,716. This only counts buffers added by the ash system. The atmosphere, trees and renderer are separate. Previously clean smoke cost the same as a mixed plume. After activation, both tag buffers stay live even when every source turns clean. A loaded checkpoint can skip them only when both the sources and the airborne tag field are zero. Checkpoint format and size stay unchanged.
+
+A separate shader kernel for clean smoke changed an escaped mass value by one low bit after 60 steps. Switching paths inside the same kernel kept the full checkpoint identical at all 160 exchange boundaries, including a clean reload, late tag activation, clearing the source and restoring an airborne tag. The existing three 88-point save tests passed. Replaying the changing soil masks produced the original ash histories and maps byte for byte.
+
+[First run](ash-deferred.csv) and [repeat](ash-deferred-repeat.csv) gave median paired overheads of 9.1% and 8.7% for clean smoke, 13.5% and 13.6% with a tag. The small savings apply to clean regions. The tagged cases measured a slightly larger overhead than in the initial session. Absolute times varied substantially across sessions.

@@ -5,7 +5,7 @@
 // Each thread owns a vertical column and writes a separate next tag field.
 uint3 Size;
 uint Scale;
-int First;
+int First, Tracking;
 float H, Dt, Wind, WindZ;
 StructuredBuffer<float3> Velocity;
 StructuredBuffer<float2> PreviousGas;
@@ -28,20 +28,24 @@ void Settle(uint3 c:SV_DispatchThreadID)
     {
         uint i=c.x+y*width+plane*c.y;
         float3 v=Velocity[i];
-        float t=Tagged[i];
+        float t=0, transported=0;
         bool left=c.x==0, back=c.y==0, bottom=y==0;
         bool right=c.x+1==width, front=c.y+1==Size.z, top=y+1==Size.y;
         float vx=left ? Wind : Velocity[left ? i : i-1].x;
         float vy=bottom ? 0 : Velocity[bottom ? i : i-width].y;
         float vz=back ? WindZ : Velocity[back ? i : i-plane].z;
-        float x=v.x*(v.x>0 ? t : (right ? 0 : Tagged[right ? i : i+1]));
-        float u=v.y*(v.y>0 ? t : (top ? 0 : Tagged[top ? i : i+width]));
-        float z=v.z*(v.z>0 ? t : (front ? 0 : Tagged[front ? i : i+plane]));
-        float a=vx*(vx>0 ? (left ? 0 : Tagged[left ? i : i-1]) : t);
-        float b=vy*(vy>0 ? (bottom ? 0 : Tagged[bottom ? i : i-width]) : t);
-        float d=vz*(vz>0 ? (back ? 0 : Tagged[back ? i : i-plane]) : t);
-        float transported=t+Dt/H*(a+b+d-x-u-z);
-        if (y>=Scale && y<2*Scale) transported+=source;
+        [branch] if (Tracking)
+        {
+            t=Tagged[i];
+            float x=v.x*(v.x>0 ? t : (right ? 0 : Tagged[right ? i : i+1]));
+            float u=v.y*(v.y>0 ? t : (top ? 0 : Tagged[top ? i : i+width]));
+            float z=v.z*(v.z>0 ? t : (front ? 0 : Tagged[front ? i : i+plane]));
+            float a=vx*(vx>0 ? (left ? 0 : Tagged[left ? i : i-1]) : t);
+            float b=vy*(vy>0 ? (bottom ? 0 : Tagged[bottom ? i : i-width]) : t);
+            float d=vz*(vz>0 ? (back ? 0 : Tagged[back ? i : i-plane]) : t);
+            transported=t+Dt/H*(a+b+d-x-u-z);
+            if (y>=Scale && y<2*Scale) transported+=source;
+        }
 
         // Outgoing volume through all open faces, including negative winds.
         float outflow=(left ? max(-vx,0) : 0)+(right ? max(v.x,0) : 0)
@@ -52,7 +56,7 @@ void Settle(uint3 c:SV_DispatchThreadID)
         float2 mass=float2(air.x,transported);
         float2 kept=mass-mass*(Dt*.24/(1+(y+.5)*H));
         Gas[i]=float2(kept.x,air.y);
-        NextTagged[i]=kept.y;
+        if (Tracking) NextTagged[i]=kept.y;
         total+=float4(mass-kept,escaped);
     }
     Fallout[column]=(First ? 0 : Fallout[column])+total*(H*H*H);

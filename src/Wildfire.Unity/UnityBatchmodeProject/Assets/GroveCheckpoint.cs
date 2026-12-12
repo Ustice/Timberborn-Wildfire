@@ -46,7 +46,9 @@ namespace Wildfire.Playground
             if (Fallout!=null)
             {
                 foreach (float fraction in Fallout.Fractions) writer.Write(fraction);
-                Write<float>(Fallout.Airborne);
+                var tags = new float[Fallout.AirCellCount];
+                Fallout.ReadTags(tags);
+                stream.Write(MemoryMarshal.AsBytes(tags.AsSpan()));
                 Write<Vector4>(Fallout.Columns);
             }
             return stream.ToArray();
@@ -104,8 +106,9 @@ namespace Wildfire.Playground
                         fractions[i] = value;
                     }
                     var ash = grove.TrackFallout(settling, fractions);
-                    var airborne = Read<float>(ash.Airborne);
+                    var airborne = ReadData<float>(ash.AirCellCount);
                     for (int i = 0; i < airborne.Length; i++) Check(gas[i].x, airborne[i]);
+                    ash.RestoreTags(airborne);
                     foreach (var column in Read<Vector4>(ash.Columns))
                     {
                         Check(column.x, column.y);
@@ -126,12 +129,18 @@ namespace Wildfire.Playground
 
             T[] Read<T>(ComputeBuffer buffer) where T : unmanaged
             {
-                var data = new T[buffer.count];
+                var data = ReadData<T>(buffer.count);
+                buffer.SetData(data);
+                return data;
+            }
+
+            T[] ReadData<T>(int count) where T : unmanaged
+            {
+                var data = new T[count];
                 var raw = MemoryMarshal.AsBytes(data.AsSpan());
                 if (stream.Read(raw) != raw.Length) throw new EndOfStreamException();
                 foreach (float value in MemoryMarshal.Cast<byte,float>(raw))
                     if (!float.IsFinite(value)) throw new InvalidDataException("Nonfinite field");
-                buffer.SetData(data);
                 return data;
             }
         }

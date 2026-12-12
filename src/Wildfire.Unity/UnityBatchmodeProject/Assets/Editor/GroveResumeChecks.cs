@@ -17,6 +17,58 @@ namespace Wildfire.Playground
             var settling = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/GroveFallout.compute");
             if (!settling) throw new InvalidDataException("Missing fallout kernel");
             Check(atmosphere, exchange, true, settling);
+            CheckTagLifetime(atmosphere, exchange, settling);
+        }
+
+        // The clean path may skip a buffer only while there is no tag in flight.
+        private static void CheckTagLifetime(ComputeShader air, ComputeShader exchange, ComputeShader settle)
+        {
+            var clear = new float[GroveFuel.Count];
+            var marked = new float[GroveFuel.Count];
+            marked[67] = .75f;
+            var water = new double[GroveFuel.Count];
+            using var eager = GroveVolume.WithWind(air, exchange);
+            using var lazy = GroveVolume.WithWind(air, exchange);
+            GroveStudy.PlantConnected(eager.Fuel);
+            GroveStudy.PlantConnected(lazy.Fuel);
+            eager.TrackFallout(settle, marked).UpdateSources(clear);
+            lazy.TrackFallout(settle, clear);
+            if (!eager.Fallout.TracksTags || lazy.Fallout.TracksTags)
+                throw new InvalidDataException("Unexpected initial tag allocation");
+
+            void Compare(GroveVolume other, int stop)
+            {
+                while (other.Tick < stop)
+                {
+                    var wind = new Vector2(.16f, -.27f);
+                    int seed = eager.Tick == 40 ? 67 : -1;
+                    eager.Step(water, wind, seed);
+                    other.Step(water, wind, seed);
+                    if (eager.Tick % 4 != 0) continue;
+                    var a=eager.Capture();
+                    var b=other.Capture();
+                    if (a.AsSpan().SequenceEqual(b)) continue;
+                    int first=0;
+                    while (a[first]==b[first]) first++;
+                    int idx=first/4*4;
+                    throw new InvalidDataException($"Tag lifetime mismatch at {other.Tick} byte {first}/{a.Length} ledger {a.Length-32768} {BitConverter.ToSingle(a,idx):R}/{BitConverter.ToSingle(b,idx):R}");
+                }
+            }
+
+            Compare(lazy, 120);
+            using var fresh = GroveVolume.Resume(air, exchange, lazy.Capture(), settle);
+            if (fresh.Fallout.TracksTags) throw new Exception("Clean save allocated tracers");
+            Compare(fresh, 160);
+            fresh.Fallout.UpdateSources(marked);
+            eager.Fallout.UpdateSources(marked);
+            Compare(fresh, 240);
+            fresh.Fallout.UpdateSources(clear);
+            eager.Fallout.UpdateSources(clear);
+            Compare(fresh, 256);
+            using var plume = GroveVolume.Resume(air, exchange, fresh.Capture(), settle);
+            if (!plume.Fallout.TracksTags) throw new Exception("Lost airborne tags after source cleared");
+            Compare(plume, 640);
+            Debug.Log("RESUME matched all 160 tag transitions and two reloads");
         }
 
         private static void Check(ComputeShader atmosphere, ComputeShader exchange, bool directional,
@@ -61,7 +113,7 @@ namespace Wildfire.Playground
             {
                 Reject(saved, null);
                 int ledger = saved.Length - original.Fallout.Columns.count*16;
-                int tag = ledger - original.Fallout.Airborne.count*4;
+                int tag = ledger - original.Fallout.AirCellCount*4;
                 var columns = new Vector4[original.Fallout.Columns.count];
                 original.Fallout.Columns.GetData(columns);
                 if (!Array.Exists(columns,c=>c.y>0 && c.y<c.x))

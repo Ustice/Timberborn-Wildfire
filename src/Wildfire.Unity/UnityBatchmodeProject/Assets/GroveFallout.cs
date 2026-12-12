@@ -20,13 +20,14 @@ namespace Wildfire.Playground
     public sealed class GroveFallout : IDisposable
     {
         private readonly ComputeShader shader;
-        private readonly int kernel;
-        private readonly ComputeBuffer sources;
+        private readonly int kernel,count;
+        private readonly ComputeBuffer sources,unused;
         internal ReadOnlySpan<float> Fractions => fractions;
         private readonly float[] fractions;
         private ComputeBuffer tracer,next;
         public ComputeBuffer Columns { get; }
-        public ComputeBuffer Airborne => tracer;
+        public bool TracksTags => tracer!=null;
+        public int AirCellCount => count;
 
         internal GroveFallout(ComputeShader source,AirVolume air,ComputeBuffer trees,float[] fractions)
         {
@@ -36,11 +37,11 @@ namespace Wildfire.Playground
             shader=UnityEngine.Object.Instantiate(source);
             try
             {
+                count=air.Count;
                 kernel=shader.FindKernel("Settle");
-                if (!shader.IsSupported(kernel)) throw new NotSupportedException("Settle");
-                tracer=new ComputeBuffer(air.Count,4);
-                tracer.SetData(new float[air.Count]);
-                next=new ComputeBuffer(air.Count,4);
+                if (!shader.IsSupported(kernel))
+                    throw new NotSupportedException("Settle");
+                if (Array.Exists(fractions,v=>v>0)) BeginTracking();
                 sources=new ComputeBuffer(GroveFuel.Count,4);
                 sources.SetData(this.fractions);
                 Columns=new ComputeBuffer(air.Width*air.Depth,16);
@@ -51,8 +52,32 @@ namespace Wildfire.Playground
                 shader.SetBuffer(kernel,"SourceFraction",sources);
                 shader.SetBuffer(kernel,"Trees",trees);
                 shader.SetBuffer(kernel,"Fallout",Columns);
+                // Metal requires bound buffers even when the uniform skips transport.
+                unused=new ComputeBuffer(1,4);
             }
             catch { Dispose(); throw; }
+        }
+
+        // A source can turn clean while tagged smoke is still in flight.
+        // Once activated the two buffers live as long as the air volume.
+        private void BeginTracking(float[] saved=null)
+        {
+            tracer=new ComputeBuffer(count,4);
+            next=new ComputeBuffer(count,4);
+            tracer.SetData(saved ?? new float[count]);
+        }
+
+        public void ReadTags(float[] data)
+        {
+            if (data.Length!=count) throw new ArgumentException("Wrong tag volume");
+            if (TracksTags) tracer.GetData(data);
+            else Array.Clear(data,0,data.Length);
+        }
+
+        internal void RestoreTags(float[] data)
+        {
+            if (TracksTags) tracer.SetData(data);
+            else if (Array.Exists(data,v=>v!=0)) BeginTracking(data);
         }
 
         public static (double Total,double Tagged) Deposit(ReadOnlySpan<Vector4> columns,int tile)
@@ -77,20 +102,22 @@ namespace Wildfire.Playground
             if (values.Length!=fractions.Length || Array.Exists(values,x=>!(x>=0 && x<=1)))
                 throw new ArgumentException("Expected a fraction per tile");
             if (values.AsSpan().SequenceEqual(fractions)) return;
+            if (!TracksTags) BeginTracking();
             values.CopyTo(fractions,0);
             sources.SetData(fractions);
         }
 
         internal void Step(AirVolume air)
         {
+            shader.SetInt("Tracking",TracksTags ? 1 : 0);
             shader.SetInt("First",air.Tick==1 ? 1 : 0);
             shader.SetFloat("Wind",Mathf.Clamp(air.Wind,-1.6f,1.6f));
             shader.SetFloat("WindZ",Mathf.Clamp(air.WindZ,-1.6f,1.6f));
             shader.SetBuffer(kernel,"PreviousGas",air.PreviousGas);
             shader.SetBuffer(kernel,"Gas",air.Gas);
             shader.SetBuffer(kernel,"Velocity",air.Velocity);
-            shader.SetBuffer(kernel,"Tagged",tracer);
-            shader.SetBuffer(kernel,"NextTagged",next);
+            shader.SetBuffer(kernel,"Tagged",tracer ?? sources);
+            shader.SetBuffer(kernel,"NextTagged",next ?? unused);
             shader.Dispatch(kernel,air.Width/8,air.Depth/8,1);
             (tracer,next)=(next,tracer);
         }
@@ -100,6 +127,7 @@ namespace Wildfire.Playground
             tracer?.Dispose();
             next?.Dispose();
             sources?.Dispose();
+            unused?.Dispose();
             Columns?.Dispose();
             if (!shader) return;
             if (Application.isPlaying) UnityEngine.Object.Destroy(shader);
