@@ -39,7 +39,7 @@ public sealed partial class GroveProbe
         if (!trial.Runner || trial.Irrigation) throw new InvalidDataException("Wrong runner fixture");
         // The copy starts close to the end of a shift. Leave employment,
         // working hours and personal needs alone and wait until morning.
-        waiting=RunnerOffer.Preparation;
+        waiting=trial.ResumeBucket ? 0 : RunnerOffer.Preparation;
         runner=RunnerOffer.Prepare(entities,site,service,cutting,grove.Fuel,trial);
         if (trial.Watch)
         {

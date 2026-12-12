@@ -1,0 +1,55 @@
+import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { bucketSource, sealBucket } from "../scripts/qa/forest/bucket";
+import { markers } from "../scripts/qa/forest/drill";
+
+const base = { mode: "runner", film: false, watch: false } as const;
+const resume = "QA-Wildfire-" + "a".repeat(32);
+
+test("a loaded continuation takes exactly one approved source", () => {
+  expect(markers({ ...base, resume }, false)).toEqual(["runner", "root-water", "trace-traffic", "resume-bucket"]);
+  expect(markers({ ...base, challenge: "save-bucket" }, false)).toContain("save-bucket");
+  for (const bad of ["", "../" + resume, "archive", resume + "/copy"]) {
+    expect(() => markers({ ...base, resume: bad }, false)).toThrow();
+  }
+  expect(() => markers({ ...base, resume, watch: true }, false)).toThrow();
+  expect(() => markers({ ...base, resume, challenge: "front" }, false)).toThrow();
+});
+
+test("a checkpoint requires its recorded control and restored installation", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wildfire-checkpoint-"));
+  const put = (name: string, text = "") => writeFileSync(join(dir, name), text);
+  try {
+    const wind = readFileSync(join(import.meta.dir, "../docs/research/grove/wind.csv"), "utf8");
+    const log = [
+      ...wind.trim().split("\n").slice(401).map((line, i) =>
+        "GROVE wind " + i*4 + " " + line.split(",").slice(1, 6).join(" ")),
+      "RUNNER saved 220 pickup=172 tile=142", "GROVE incident captured in Save at 220 ms=10", "STAND done",
+    ].join("\n");
+    mkdirSync(join(dir, "completed-lock"));
+    mkdirSync(join(dir, "copy"));
+    put("wind.csv", wind);
+    put("save-bucket");
+    const files = ["copy/" + resume + ".timber", "bucket.timber", "traffic.csv", "trees.csv"];
+    for (const name of files) put(name, "recorded");
+    put("game.log", log);
+    expect(() => sealBucket(dir, resume)).toThrow();
+    put("completed-lock/lock.json");
+    for (const bad of [log.replace("saved 220", "saved 240"), log.replace("STAND done", ""), log + "\nException:"]) {
+      put("game.log", bad);
+      expect(() => sealBucket(dir, resume)).toThrow();
+    }
+    put("game.log", log);
+    sealBucket(dir, resume);
+    expect(bucketSource(dir, resume)).toBe(join(dir, "bucket.timber"));
+    for (const name of files) {
+      put(name, "different");
+      expect(() => bucketSource(dir, resume)).toThrow();
+      put(name, "recorded");
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

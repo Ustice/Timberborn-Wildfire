@@ -1,5 +1,5 @@
 export type Drill =
-  | { mode: "runner"; watch: boolean; film: boolean; challenge?: "recall" | "front" | "detour" }
+  | { mode: "runner"; watch: boolean; film: boolean; challenge?: "recall" | "front" | "detour" | "save-bucket"; resume?: string }
   | { mode: "salvage" }
   | { mode: "recover"; source: string }
   | { mode: "cut"; start: number }
@@ -21,8 +21,11 @@ export function markers(drill: Drill, followCrew: boolean) {
   switch (drill.mode) {
     case "runner": {
       if (drill.film && !drill.watch) throw new Error("Recording needs the watch panel");
+      if (drill.resume !== undefined && (drill.challenge || drill.watch || !/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.resume)))
+        throw new Error("Expected an isolated bucket continuation");
       if (drill.challenge && drill.watch) throw new Error("Challenges are automatic trials");
       const files = ["runner", "root-water", "trace-traffic"];
+      if (drill.resume) files.push("resume-bucket");
       if (drill.challenge) files.push(drill.challenge);
       if (drill.watch) files.push("watch");
       if (drill.film) files.push("watch-film");

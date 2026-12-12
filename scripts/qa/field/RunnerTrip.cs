@@ -13,7 +13,7 @@ using Wildfire.Timberborn.Compatibility;
 
 namespace Wildfire.Research;
 
-public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, IExecutor
+public sealed partial class RunnerTrip(INavigationService navigation, global::Timberborn.WorldPersistence.ReferenceSerializer references) : BaseComponent, IExecutor
 {
     private static readonly GoodAmount Unit=new("Water",1);
     private RunnerOffer order;
@@ -34,13 +34,18 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
 
     internal bool Start(RunnerOffer offer)
     {
+        BindTrip(offer);
+        return Launch(Leg.Fetch,order.Plan.Tap);
+    }
+
+    private void BindTrip(RunnerOffer offer)
+    {
         order=offer;
         walk=GetComponent<WalkToPositionExecutor>();
         hands=GetComponent<GoodCarrier>();
         reservations=GetComponent<GoodReserver>();
         walker=GetComponent<Walker>();
         movement=new TimberbornOwnedWalker(walker,GetComponent<WalkerMover>());
-        return Launch(Leg.Fetch,order.Plan.Tap);
     }
 
     private bool Launch(Leg next,Vector3 point)
@@ -183,13 +188,18 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
         return ExecutorStatus.Running;
     }
 
-    private void ReleaseSlot()
+    private void RequireBucket()
     {
         var hold=reservations.CapacityReservation;
         if (!hands.IsCarrying || !hands.CarriedGood.GoodAmount.Equals(Unit) ||
             !reservations.HasReservedCapacity || hold.Inventory!=order.Plan.Source ||
             !hold.GoodAmount.Equals(Unit))
             throw new InvalidDataException("Runner lost the bucket or its return slot");
+    }
+
+    private void ReleaseSlot()
+    {
+        RequireBucket();
         reservations.UnreserveCapacity();
     }
 
@@ -208,8 +218,5 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
         Debug.Log($"RUNNER refund {order.Step} stock={before} after={tank.AmountInStock("Water")}");
         return ResumeReturn();
     }
-
-    public void Save(global::Timberborn.WorldPersistence.IEntitySaver saver) {}
-    public void Load(global::Timberborn.WorldPersistence.IEntityLoader loader) {}
 }
 #endif

@@ -96,6 +96,12 @@ public sealed class RunnerOffer : WorkplaceBehavior
         post.Ignition=trial.Ignition;
         post.Tree=site.Position(trial.Ignition);
         post.Water=water;
+        if (trial.ResumeBucket)
+        {
+            post.worker=registry.Entities.Where(e=>e.TryGetComponent(out RunnerTrip trip) && trip.Restoring)
+                .Single().GetComponent<RunnerTrip>();
+            post.worker.Resume(post,site);
+        }
         Debug.Log($"RUNNER ready target={post.Tree} home={post.Home} workers={flag.GetComponent<Workplace>().NumberOfAssignedWorkers}");
         return post;
     }

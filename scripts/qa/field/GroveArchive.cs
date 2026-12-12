@@ -73,6 +73,19 @@ public sealed partial class GroveProbe
     private void ExportCheckpoint()
     {
         ticker.FinishFullTick();
+#if RUNNER_DRILL
+        if (trial.SaveBucket)
+        {
+            if (grove.Tick!=GroveTrial.BucketStep || !runner.Loaded)
+                throw new InvalidDataException("Expected a worker carrying water at the snapshot");
+            captureIncident=true;
+            try { WriteArchive("bucket.timber"); }
+            finally { captureIncident=false; }
+            active=true;
+            speed.ChangeSpeed(3);
+            return;
+        }
+#endif
         if (trial.SaveIncident)
         {
             if (grove.Tick!=trial.IncidentStep) throw new InvalidOperationException("Incident moved before export");

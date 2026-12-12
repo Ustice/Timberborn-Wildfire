@@ -123,7 +123,8 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                     trial.RestoreBurnPlan(loadedPlan);
                 }
                 else if (loadedPlan!=null) throw new InvalidDataException("Active drill needs a matching continuation");
-                if (trial.SaveIncident || trial.Continuing) incident=new GroveIncident(trial.Recording,trial.OffsetTicks,trial.Forest);
+                if (trial.ResumeBucket && loadedIncident==null) throw new InvalidDataException("Missing bucket fire");
+                if (trial.SaveIncident || trial.Continuing || trial.ResumeBucket || trial.SaveBucket) incident=new GroveIncident(trial.Recording,trial.OffsetTicks,trial.Forest);
                 if (loadedIncident!=null && incident==null)
                     throw new InvalidDataException("Loaded fire needs save-incident");
                 releaseTrialStart=trial.Release;
@@ -416,7 +417,8 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         if (!sampled) traffic?.Observe(grove.Tick);
         ash?.Observe(grove.Tick);
         view.Capture(trial.Pace);
-        if (trial.SaveIncident && grove.Tick==trial.IncidentStep)
+        if ((trial.SaveIncident && grove.Tick==trial.IncidentStep) ||
+            (trial.SaveBucket && grove.Tick==GroveTrial.BucketStep))
         {
             active=false;
             speed.ChangeSpeed(0);

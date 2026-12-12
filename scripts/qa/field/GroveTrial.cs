@@ -31,6 +31,9 @@ internal sealed class GroveTrial
     internal bool Recall { get; }
     internal bool Front { get; }
     internal bool Detour { get; }
+    internal const int BucketStep=220;
+    internal bool SaveBucket { get; }
+    internal bool ResumeBucket { get; }
     internal bool Watch { get; }
     internal bool WatchFilm { get; }
     internal bool PlanPond { get; }
@@ -128,7 +131,7 @@ internal sealed class GroveTrial
     internal int OffsetTicks { get; }
     internal string? Recording { get; }
     internal bool SaveIncident { get; }
-    internal int IncidentStep => FollowBurn ? 3400 : FollowCrew ? 3200 : Forest ? 1408 : Sensor ? 1012 : 2000;
+    internal int IncidentStep => ResumeBucket ? BucketStep : FollowBurn ? 3400 : FollowCrew ? 3200 : Forest ? 1408 : Sensor ? 1012 : 2000;
     internal bool Sensor { get; }
     internal BucketPlan? Buckets { get; }
     internal int Pace { get; }
@@ -337,11 +340,15 @@ internal sealed class GroveTrial
         }
         Runner=Has("runner");
         Watch=Has("watch");
+        SaveBucket=Has("save-bucket");
+        ResumeBucket=Has("resume-bucket");
         Recall=Has("recall");
         Detour=Has("detour");
         Front=Has("front") || Detour;
         if ((Detour && Has("front")) || (Recall && Front) || ((Recall || Front) && (!Runner || Watch)))
             throw new InvalidDataException("Expected one automatic runner challenge");
+        if ((SaveBucket || ResumeBucket) && (!Runner || Watch || Recall || Front || SaveBucket==ResumeBucket))
+            throw new InvalidDataException("Expected an isolated runner snapshot or continuation");
         WatchFilm=Has("watch-film");
         if ((WatchFilm && !Watch) || (Watch && !Runner))
             throw new InvalidDataException("Watch needs a runner trial");

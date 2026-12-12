@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { checksum, install, restore } from "./session";
 import { dispatched, type Drill, freshStart, instructions, markers } from "./drill";
 import { checkCrew, checkWind, windOffset } from "./crew";
+import { bucketSource, sealBucket } from "./bucket";
 import { sealSalvage, salvageSource } from "./salvage";
 import { dryCrewSource, sealCrew, checkContinuation } from "./continue-crew";
 
@@ -37,6 +38,10 @@ function sourceSave(drill: Drill) {
   const fixture = join(input, "forest.timber");
   const expected = "47721b5c6f9ab31db62d9491ab8ee10b90360d56ce15a4b995047c788b7b9842";
   if (checksum(fixture) !== expected) throw new Error("Only the isolated forest fixture is supported");
+  if (drill.mode === "runner" && drill.resume !== undefined) {
+    markers(drill, false);
+    return { file: bucketSource(join(layout.runs, drill.resume), drill.resume), start: 240, crew: false };
+  }
   if (drill.mode !== "follow" && drill.mode !== "recover") {
     return { file: fixture, start: freshStart(drill), crew: false };
   }
@@ -90,7 +95,7 @@ function prepare(name: string, drill: Drill) {
   writeFileSync(join(path, "spark-tile"), "22");
   mkdirSync(join(path, "copy"));
   const copy = join(path, "copy", name + ".timber");
-  if (drill.mode === "pond" || drill.mode === "salvage" || drill.mode === "runner") {
+  if (drill.mode === "pond" || drill.mode === "salvage" || (drill.mode === "runner" && !drill.resume)) {
     const dry = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/dry_forest.py"), original, copy, drill.mode === "pond" ? drill.water : "isolated"],
       { stdout: "inherit", stderr: "inherit" });
     if (!dry.success) throw new Error("Could not create the empty riverbed");
@@ -142,6 +147,12 @@ async function play(drill: Drill) {
     sealSalvage(path, name);
     console.log("To harvest, run bun scripts/qa/forest/play.ts recover " + name);
   }
+  if (drill.mode === "runner" && drill.resume) {
+    const audit = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/check_bucket.py"),
+      join(layout.runs, drill.resume), path], { stdout: "inherit", stderr: "inherit" });
+    if (!audit.success) throw new Error("Could not verify resumed delivery");
+    return;
+  }
   if (drill.mode === "runner") {
     checkWind(result, readFileSync(join(path, "wind.csv"), "utf8"), 240);
     for (const line of result.split("\n")) {
@@ -149,9 +160,10 @@ async function play(drill: Drill) {
     }
     if (dispatched(result, drill.watch)) {
       const audit = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/worker_paths.py"), path,
-        "--" + (drill.challenge ?? "dispatch")],
+        "--" + (drill.challenge === "save-bucket" ? "dispatch" : drill.challenge ?? "dispatch")],
         { stdout: "inherit", stderr: "inherit" });
       if (!audit.success) throw new Error("Could not verify the bucket and return to logging");
+      if (drill.challenge === "save-bucket") sealBucket(path, name);
     }
   }
   if (followCrew) checkContinuation(result, readFileSync(join(path, "wind.csv"), "utf8"), start, active);
@@ -175,6 +187,8 @@ if (process.platform !== "darwin") throw new Error("This fixture currently requi
 requireIdle();
 const [command = "240", id, ...extra] = Bun.argv.slice(2);
 if (command === "restore" && id && !extra.length) restore(layout, id);
+else if (command === "save-bucket" && id === undefined) await play({ mode: "runner", watch: false, film: false, challenge: "save-bucket" });
+else if (command === "resume-bucket" && id && !extra.length) await play({ mode: "runner", watch: false, film: false, resume: id });
 else if ((command === "recall" || command === "front" || command === "detour") && id === undefined) await play({ mode: "runner", watch: false, film: false, challenge: command });
 else if (command === "runner" && id === undefined) await play({ mode: "runner", watch: false, film: false });
 else if (command === "watch" && !extra.length && (id === undefined || id === "film"))
@@ -191,4 +205,4 @@ else if (command === "crew" && !extra.length) {
 }
 else if (command === "burn" && id === undefined) await play({ mode: "burn" });
 else if (id === undefined) await play({ mode: "cut", start: windOffset(command) });
-else throw new Error("Expected watch [film], runner, recall, front, detour, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");
+else throw new Error("Expected watch [film], runner, save-bucket, resume-bucket QA-Wildfire-…, recall, front, detour, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");
