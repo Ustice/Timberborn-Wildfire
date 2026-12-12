@@ -1,4 +1,6 @@
+#nullable enable
 using Timberborn.WorkSystem;
+using Wildfire.Timberborn.Compatibility;
 
 namespace Wildfire.Timberborn.FireBell;
 
@@ -11,7 +13,7 @@ internal sealed class BorrowedDutyWorkplaceOrder
     internal void Update(Workplace workplace, WorkplaceBehavior offer, bool armed)
     {
         if (!armed) { Restore(offer); return; }
-        var list = TimberbornWorkplaceBehaviors.Mutable(workplace);
+        var list = TimberbornWorkplaceList.Mutable(workplace);
         if (list.Count == 0) return; // Native PostLoadEntity has not populated the list yet.
         if (ReferenceEquals(_list, list) && ReferenceEquals(list[0], offer)) return;
         Restore(offer);
