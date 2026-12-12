@@ -6,7 +6,7 @@ import sys
 import zipfile
 
 
-def pines(archive):
+def pines(archive, *, original=False):
     with zipfile.ZipFile(archive) as save:
         entities = json.loads(save.read("world.json"))["Entities"]
     result = {}
@@ -20,12 +20,17 @@ def pines(archive):
             tile = x + 16*y
             assert tile not in result
             result[tile] = (entity["Id"], parts.get("LivingNaturalResource", {}).get("IsDead",False))
-    assert len(result) == 59
+    if original:
+        assert len(result) == 59
     return result
 
 
 def compare(before, after, log):
-    assert before.keys() == after.keys()
+    assert len(before)==59 and before.keys() <= after.keys(), "Lost original pine tile"
+    assert len({identity for identity,_ in after.values()})==len(after), "Duplicate pine identity"
+    newcomers = after.keys() - before.keys()
+    if newcomers:
+        print("Excluded new pine tiles from original cohort",sorted(newcomers))
     for i, (identity, dead) in before.items():
         assert identity == after[i][0], f"Tree replaced at {i}"
         assert not dead, "Expected the original all-living grove"
@@ -33,7 +38,7 @@ def compare(before, after, log):
     tiles = [int(row[1]) for row in rows]
     assert len(set(tiles)) == len(rows)
     assert [int(row[2]) for row in rows] == list(range(1,len(rows)+1))
-    assert set(tiles) == {i for i, (_,dead) in after.items() if dead}
+    assert set(tiles) == {i for i in before if after[i][1]}
     outcomes = re.findall(r"^GROVE outcome intact=(\d+) scorched=(\d+) exhausted=(\d+) deaths=(\d+) alreadyDead=(\d+)",log,re.M)
     assert len(outcomes) == 1
     intact, scorched, spent, deaths, prior = map(int,outcomes[0])
@@ -45,4 +50,4 @@ def compare(before, after, log):
 
 if __name__ == "__main__":
     folder = Path(sys.argv[2])
-    compare(pines(sys.argv[1]),pines(folder/"aftermath.timber"),(folder/"game.log").read_text())
+    compare(pines(sys.argv[1], original=True),pines(folder/"aftermath.timber"),(folder/"game.log").read_text())

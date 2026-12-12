@@ -23,7 +23,7 @@ def response(before, dry_rows, folder):
 
 
 if __name__ == "__main__":
-    before = pines(sys.argv[1])
+    before = pines(sys.argv[1], original=True)
     _, dry = trial(before, Path(sys.argv[2]), False)
     for directory in sys.argv[3:]:
         response(before, dry, Path(directory))

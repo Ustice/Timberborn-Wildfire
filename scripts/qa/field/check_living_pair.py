@@ -14,11 +14,11 @@ def trial(before, folder, wet):
     assert "GROVE native dead=0 immature=25 fuel=591.985302" in log
     rows = [r.split()[2:8] for r in log.splitlines() if r.startswith("STAND data ")]
     assert [(r[0],int(r[1])) for r in rows] == [(str(wet),i) for i in range(24,4801,24)]
-    return {i for i,(_,dead) in after.items() if dead},rows
+    return {i for i in before if after[i][1]},rows
 
 
 if __name__ == "__main__":
-    before = pines(sys.argv[1])
+    before = pines(sys.argv[1], original=True)
     dry, a = trial(before,Path(sys.argv[2]),False)
     wet, b = trial(before,Path(sys.argv[3]),True)
     assert [r[1:] for r in a[:40]] == [r[1:] for r in b[:40]]

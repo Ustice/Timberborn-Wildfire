@@ -44,6 +44,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private float nextCapture;
     private bool record;
     private int releaseTrialStart;
+    private int drainDelay=480;
     private double elapsed;
     private int pace=1;
 
@@ -106,6 +107,18 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                     if (!patch || pace!=1) throw new InvalidDataException("Expected fast living patch");
                     releaseTrialStart=960;
                     wet=true;
+                }
+                string schedule=Path.Combine(path,"gate.csv");
+                if (File.Exists(schedule))
+                {
+                    if (!channel) throw new InvalidDataException("Gate replay needs patch-channel");
+                    var times=File.ReadAllText(schedule).Trim().Split(',');
+                    if (times.Length!=2 || !int.TryParse(times[0],out releaseTrialStart) ||
+                        !int.TryParse(times[1],out drainDelay) ||
+                        releaseTrialStart<24 || releaseTrialStart>=4800 || releaseTrialStart%24!=0 ||
+                        drainDelay<0 || drainDelay%24!=0 || drainDelay>4800-releaseTrialStart)
+                        throw new InvalidDataException("Expected release step and drain delay in multiples of 24. Zero delay keeps the outlet shut.");
+                    Debug.Log($"GROVE gate {releaseTrialStart} delay={drainDelay}");
                 }
                 finalStep=patch ? 4800 : 2400;
                 site=new GroveSite(entities,patch);
@@ -259,8 +272,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             float depth=releaseTrialStart==0 ? .25f : 1f;
             for(int y=1;y<=ChannelLength;y++) service.AddCleanWater(ChannelTile(y),depth);
         }
-        // Open the downhill end after twelve solver seconds.
-        if (!unconfined && releaseTrialStart!=0 && grove.Tick==start+480)
+        // Default to twelve seconds of retention. Zero leaves the outlet closed.
+        if (!unconfined && releaseTrialStart!=0 && drainDelay!=0 && grove.Tick==start+drainDelay)
             service.RemoveFullObstacle(ChannelTile(site.LivingPatch ? ChannelLength+1 : 0));
     }
 
