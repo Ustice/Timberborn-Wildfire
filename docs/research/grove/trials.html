@@ -16,7 +16,7 @@ main{display:grid;grid-template-columns:1.2fr 1fr;gap:26px;margin:20px 0}
 button{background:#192d38;border:1px solid transparent;color:inherit;font:inherit;border-radius:8px;padding:8px 12px;cursor:pointer;touch-action:manipulation}
 button:hover{border-color:#94dacc}button:focus-visible{outline:2px solid white;z-index:2}
 button[aria-pressed=true]{background:#ace4d3;color:#122431}
-nav{justify-content:start;margin:12px 0}
+nav[hidden]{display:none}nav{justify-content:start;margin:12px 0}
 #map{display:grid;grid-template-columns:repeat(14,1fr);background:#13232f;border-radius:12px;overflow:hidden;margin:10px 0}
 #map>*{aspect-ratio:1;min-width:0;padding:0;border-radius:0}
 #map button{background:transparent;color:#91c7ba;font-size:clamp(15px,2.2vw,25px);line-height:1}
@@ -47,7 +47,7 @@ details{border-top:1px solid #29404b;padding:14px 0;margin:16px 0}
 </style>
 <header><small>WILDFIRE　 /　 885 TRIALS</small><a href="./#forecast">← Grove trials</a></header>
 <h1>Pick the spark</h1>
-<p>Tap a pine to start a fire. Slide through the recorded wind and choose when the channel drains. Each replay runs for five minutes of game time.</p>
+<p>Tap a pine to start a fire. Slide through the recorded wind and choose when the channel drains. Every start runs for five minutes. The 61 fires that reached the channel from outside also have longer replays.</p>
 <main>
 <section>
 <div class="line"><label for="weather">Weather starts at <output id="offset" for="weather"></output></label><span id="site"></span></div>
@@ -57,25 +57,32 @@ details{border-top:1px solid #29404b;padding:14px 0;margin:16px 0}
 <p class="key">Gold outline marks the spark. Blue marks the channel.</p>
 </section>
 <section>
-<table aria-label="Pines after five minutes">
+<nav id="periods" aria-label="Compare checkpoints"></nav>
+<p id="horizon"></p>
+<table aria-label="Pines at the selected time">
 <thead><tr><th>Open outlet</th><th>Caught</th><th>Lost</th><th>Burning</th></tr></thead>
 <tbody id="options"></tbody>
 </table>
 <div aria-live="polite"><p id="result"></p><p id="trigger"></p></div>
 </section>
 </main>
-<h2>How much does timing matter?</h2>
+<h2>Five-minute losses across all starts</h2>
 <p id="pattern"></p>
 <div id="windows" role="group" aria-label="Losses by weather start time in seconds"></div>
 <h2>Try another fire</h2>
 <nav id="examples" aria-label="Examples"></nav>
 <p id="overall"></p>
+<h2>Did the advantage last?</h2>
+<p>We extended all 61 outside releases to twelve minutes, repeating wind from the start when the recording ran out. With a short hold, 43 fires lost fewer trees than dry, 17 tied and one lost two more. The longer hold reduced losses in 57 and tied in four.</p>
+<p>The extra two losses happened before the wind repeated. Pick “More lost after flooding” above and compare five minutes with 480 seconds.</p>
 <details><summary>What these results mean</summary>
 <p>Each tap selects a precomputed Unity replay. We reset 59 pines and the air for each of 15 overlapping slices of one Timberborn wind recording. The spark comes six seconds into each run. These counts describe this patch and weather record only.</p>
 <p>When a trunk in the blue strip first burns, the model floods six cells with the equivalent of 30 water goods. The outlet opens 12 or 72 seconds after release. If the strip never burns, both plans show the dry result and use no water.</p>
+<p>For longer runs, the middle button shows the end of the original recording. The last button shows a full 12 minutes, cycling the same recording back to the beginning. Selecting a different tree or start time resets the comparison to five minutes.</p>
 <p>We replayed the average water depth from game trials across the strip. For the later opening we estimated drainage from the earlier opening. The replay does not simulate a tank or water flow.</p>
 <p>“Caught” counts pines that used any fuel. “Lost” means all fuel was consumed. “Standing” includes scorched and still burning pines. Active fires could change the outcome after the cutoff. The wind conversion is experimental.</p>
 </details>
 <script src="sweep-data.js"></script>
+<script src="follow-data.js"></script>
 <script src="trials.js"></script>
 </html>
