@@ -29,8 +29,8 @@ output{font-variant-numeric:tabular-nums;min-width:54px}
 </style>
 <header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="tree.html">First flame ↗</a></header>
 <h1>Will a wet strip hold?</h1>
-<p>59 pines. One ignition. Wind blows to the right. Compare two resolutions of the same air simulation.</p>
-<nav><select id="trial" aria-label="Intervention">
+<p>Two pine stands. One ignition. Compare the same intervention at two air resolutions. Wind, when present, blows right.</p>
+<nav><select id="stand" aria-label="Pine stand"><option value="patch">59 pines · patchy</option><option value="connected">47 pines · continuous row</option></select><select id="trial" aria-label="Intervention">
 <option value="wet">Shallow water · one tile</option>
 <option value="wide">Shallow water · two tiles</option>
 <option value="early">Shallow water · start at 4 s</option>
@@ -46,10 +46,12 @@ output{font-variant-numeric:tabular-nums;min-width:54px}
 </main>
 <section><button id="play">Pause</button><input type="range" min="0" max="120" value="0" aria-label="Time in half seconds"><output></output><button id="restart">Restart</button></section>
 <p>Green pines are intact. Orange flames show burn rate. Brown trees retain fuel. Black stumps are spent. Blue marks water at the trunks.</p>
+<p id="loss"></p>
 <strong id="finding"></strong>
 <p>This is a recorded Unity experiment using tree positions from a copied Timberborn save. All pines start with equal fuel. Water is held at a prescribed depth. The replay advances four simulation seconds per second.</p>
+<p><a href="#timing" id="timing">Inspect the 27-tree discrepancy</a>　·　<a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/docs/research/grove">Study notes</a></p>
 <footer><a href="tree.html">Tree and smoke</a><a href="air.html">Air laboratory</a><a href="channel.html">Water replay</a><a href="results.csv">Results</a></footer>
-<script src="grove.js"></script>
+<script src="grove.js?v=2"></script>
 <script>
 const get=id=>document.getElementById(id), slider=document.querySelector('input')
 const notes={
@@ -61,8 +63,17 @@ const notes={
  gap:'Removing five trees stopped spread on both grids. This model has no long-range embers.',
  wind:'All 59 trees burn. The first ignition beyond column seven shows up at 8.5 seconds.',
  still:'No wind here. Heat exchanged between adjacent crowns carries the fire to all 59 pines.'}
+const connectedNotes={
+ wet:'A shallow strip in place from the beginning protected all 27 downwind trees on both grids.',
+ early:'The most sensitive case. At four seconds the same intervention saves 27 downwind pines on the fine grid and none on the coarse grid.',
+ late:'Starting at eight seconds is too late on both grids. Every downwind pine burns out.',
+ wide:'Wetting two columns from the start worked here. A single wet column also held in this stand.',
+ gap:'Clearing four trees stopped the fire on both grids. The test excludes burnable debris.',
+ flood:'All 16 pines on the ignition side burn out. The flooded trees and those beyond them keep all their fuel.',
+ wind:'The first downwind fuel loss shows up at about ten seconds. All 47 pines burn out.',
+ still:'Without wind, direct heating between crowns still spreads fire to every tree.'}
 function draw(id,label,scale,n,key){
- const ctx=get(id).getContext('2d'),frame=runs[key+'-'+scale][n]
+ const ctx=get(id).getContext('2d'),frame=runs[get('stand').value+'-'+key+'-'+scale][n]
  ctx.clearRect(0,0,840,360)
  const wet=['wet','flood','wide','early','late'].includes(key)
  if(wet&&n>=(key==='early'?8:key==='late'?16:0)){
@@ -89,15 +100,24 @@ function render(){
  const n=Number(slider.value),key=get('trial').value
  draw('coarse','a',2,n,key); draw('fine','b',4,n,key)
  document.querySelector('output').textContent=(n/2).toFixed(1)+' s'
- get('finding').textContent=notes[key]
+ const stand=get('stand').value
+ const stat=totals[stand+'-'+key]
+ const desc=stat.map(v=>Number(v.toFixed(4))).join(' vs ')
+ get('loss').textContent='Fuel spent beyond column 7 by 60 s · '+desc+' units (coarse vs fine). One pine holds 14.'
+ get('finding').textContent=stand==='patch'?notes[key]:connectedNotes[key]
 }
 let running=true
 function play(on){running=on;get('play').textContent=on?'Pause':'Play'}
 get('play').onclick=()=>play(!running)
 get('breach').onclick=()=>{play(false);slider.value=44;render()}
 get('restart').onclick=()=>{slider.value=0;play(true);render()}
+get('stand').onchange=render
 get('trial').onchange=render
 slider.oninput=()=>{play(false);render()}
+get('timing').onclick=()=>{
+ get('stand').value='connected';get('trial').value='early';slider.value=64;play(false);render()
+}
+if(location.hash==='#timing')get('timing').onclick()
 setInterval(()=>{if(running){slider.value=(Number(slider.value)+1)%121;render()}},125)
 render()
 </script>
