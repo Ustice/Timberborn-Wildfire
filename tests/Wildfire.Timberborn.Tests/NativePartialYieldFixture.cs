@@ -59,7 +59,11 @@ internal sealed class NativePartialYieldFixture : IDisposable
     internal int RawQuantity(object yielder) => AmountQuantity(Get(yielder, "_yield"));
     internal int InitialQuantity(object yielder) => AmountQuantity(Get(yielder, "_initialYield"));
     internal int AmountQuantity(object amount) => (int)AmountType.GetProperty("Amount")!.GetValue(amount)!;
-    internal object SaveLoad()
+    internal bool HasPersistenceFlag => YielderType.GetField("_persistYield", BindingFlags.Instance | BindingFlags.NonPublic) != null;
+    internal void Decrease(int amount) => YielderType.GetMethod("DecreaseYield")!.Invoke(Yielder,
+        [Activator.CreateInstance(AmountType, "Carrot", amount)]);
+    internal object SaveLoad() => SaveLoadNative();
+    internal object SaveLoadNative()
     {
         var goodSpecType = Type("Timberborn.Goods", "Timberborn.Goods.GoodSpec");
         var spec = Activator.CreateInstance(goodSpecType)!;

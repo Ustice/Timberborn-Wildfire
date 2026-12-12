@@ -7,6 +7,18 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativePartialYieldTests
 {
     [Fact]
+    public void PlantOptOutDropsPositivePartialsButStillSerializesZero()
+    {
+        using var f = new NativePartialYieldFixture();
+        if (!f.HasPersistenceFlag) return; // Old releases persist every yield.
+        f.Decrease(2);
+        Assert.Equal(3, f.Current);
+        Assert.Equal(5, f.Quantity(f.SaveLoadNative()));
+        f.Decrease(3);
+        Assert.Equal(0, f.Quantity(f.SaveLoadNative()));
+    }
+
+    [Fact]
     public void NativeFiveToThreePersistsAndNextCycleRetainsOriginalCapacity()
     {
         using var f = new NativePartialYieldFixture();
