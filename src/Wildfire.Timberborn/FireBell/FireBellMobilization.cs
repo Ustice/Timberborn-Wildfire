@@ -72,11 +72,13 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
     {
         if (!_field.Ready || _resources.IsIndeterminate) return BellStandby.Unavailable;
         if (!bell.HasKeeper || bell.Access.Accesses.Count == 0) return BellStandby.NoKeeper;
-        int active = ActiveCount(bell);
-        if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
+        // Check the incident even with a full crew. Returning volunteers
+        // still occupy slots after the last reachable fire has gone out.
         var anchor = bell.Access.Accesses[0];
         if (!_targets.TryFindTargetInRange(anchor, anchor, FireBellStation.ResponseRange, out _))
             return BellStandby.Watching;
+        int active = ActiveCount(bell);
+        if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
         var standby = BellStandby.NoVolunteer;
         var donors = _entities.Entities.Select(entity => entity.GetComponent<FireBrigadeWorkplace>())
             .Where(donor => donor is not null && Authorized(bell, donor)).ToArray();
