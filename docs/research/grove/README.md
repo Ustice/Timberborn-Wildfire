@@ -168,3 +168,9 @@ The low-wall release reduced total deposition by about 30% compared with no rele
 GroveResumeChecks.Run in the Unity editor tests an optional fourth local checkpoint format. It stores one source fraction per tile, the active airborne tag field, and the four cumulative column totals. The old gas field and inactive tag buffer are overwritten before use. Existing untagged snapshots keep their original encoding. Loading a tagged checkpoint requires the settling shader.
 
 A mixed-source fire saved at step 312 matched an uninterrupted run byte for byte at 88 points through step 2400, including a change of wind and a flood. The tagged payload grew from 2,361,824 to 2,788,320 bytes. The two original wind modes also matched at all 88 points. The test rejects missing shaders, impossible fractions, invalid tree presence and tags larger than their carriers. This is a solver round trip, separate from saving a Timberborn settlement.
+
+### Measure the cost of settling
+
+Stage pines.csv, water-curve.csv and wind.csv in AIR_OUTPUT and run Wildfire.Playground.GroveAshCost.Run. The benchmark rotates dispatch order between an unmodified fire, settling with clean smoke, and settling with one tagged source. It excludes reading the map or rendering. A block contains 16 solver substeps and four synchronous heat readbacks. Each of 200 blocks must match the control exactly on all 59 trees' fuel, heat, moisture, rate and next dose.
+
+[Initial Metal measurements](ash-cost.csv) used the same tag transport code in both settling cases. Discarding the first eight blocks and pairing each with its own control gave a median overhead of 12.3% with clean sources and 11.3% with a tagged pine. The unmodified median was 14.9 ms per block in this run. Machine load varies across sessions, so compare within a run.
