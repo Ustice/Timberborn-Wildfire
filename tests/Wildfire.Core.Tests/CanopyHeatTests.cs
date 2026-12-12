@@ -44,4 +44,27 @@ public sealed class CanopyHeatTests
         Assert.Throws<ArgumentOutOfRangeException>(()=>grove.Plant(0,3));
         Assert.Throws<InvalidOperationException>(()=>grove.Plant(2,3));
     }
+
+    [Theory]
+    [InlineData(4, true)]
+    [InlineData(20, false)]
+    public void DrainedStripCanIgniteWhileNeighborsStillBurn(int seconds, bool spreads)
+    {
+        var grove = new GroveFuel();
+        for (int x=2;x<=4;x++) grove.Plant(x,3);
+        int middle = 3*GroveFuel.Width+3;
+        var water = new double[GroveFuel.Count];
+        var dose = new float[GroveFuel.Count];
+        water[middle] = 1;
+        grove.Step(water,dose,middle-1);
+        grove.Step(water,dose,middle+1);
+        for (int t=2;t<seconds/TreeFuel.StepSeconds;t++) grove.Step(water,dose);
+        var protectedTree = grove[middle]!;
+        Assert.Equal(TreeFuel.Capacity,protectedTree.Remaining);
+        Assert.Equal(0,protectedTree.Rate);
+
+        water[middle] = 0;
+        for (int t=0;t<10/TreeFuel.StepSeconds;t++) grove.Step(water,dose);
+        Assert.Equal(spreads,protectedTree.Remaining < TreeFuel.Capacity);
+    }
 }

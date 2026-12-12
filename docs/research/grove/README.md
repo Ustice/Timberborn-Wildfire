@@ -22,3 +22,11 @@ The probe uses four cells per tile, 24 pressure iterations and four 25 ms steps 
 ## Reproduction
 
 Follow the [air study setup](../air/README.md) with separate AIR_OUTPUT directories for Wildfire.Playground.GroveStudy.Run, Wildfire.Playground.GroveStudy.Sensitivity and Wildfire.Playground.GroveChecks.Run. From this directory run python3 replay.py with the first directory and python3 sensitivity.py with the second. Copy display.csv from the third. Replay samples every half second and can miss brief peaks.
+
+## Drainage and cooling
+
+[32 fixed-grid pulses](pulse.csv) isolate water residence time. Run Wildfire.Playground.GrovePulse.Run and pass its pulse.csv to python3 pulse.py. Zero-duration controls must spend all 378 units beyond the strip. Each other run starts water at four or eight seconds, holds it at a quarter tile or a full tile, then drains it instantly. All runs end at 60 seconds. The reported first return is the absolute time of the first positive strip burn rate after a quiet step at or after drainage. This may be the first ignition of a previously protected tree.
+
+At four seconds, a full tile held for eight seconds left the whole strip quiet at drainage. The first flame appeared at 12.275 seconds and all 378 units beyond the strip burned. Holding for 16 seconds still allowed a brief ignition at 20.25 seconds but cost only 1.8417 units within the strip and none beyond it. Local flame status alone cannot establish containment. Core tests isolate the effect of neighboring radiation with two burning trees and no gas input.
+
+These are controlled trials with abrupt drainage. The in-game pulse remained enclosed and did not drain during the comparison. Do not translate these times into sluice settings without a native test.
