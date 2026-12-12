@@ -1,5 +1,7 @@
 # Wildfire Architecture
 
+This describes the existing implementation. The [gameplay design](DESIGN.md) leaves the next atmospheric solver open pending comparison.
+
 Wildfire separates simulation state and rules from host gameplay. Core owns the shared GPU protocol and tick coordinator; Unity and Timberborn supply compute backends. The shared shader remains authoritative for fire spread.
 
 ## Ownership and entry points

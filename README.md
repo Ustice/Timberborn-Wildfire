@@ -1,8 +1,12 @@
 # Wildfire
 
-[Wildfire](https://steamcommunity.com/sharedfiles/filedetails/?id=3730392791) is a Timberborn mod built around a reusable cellular automata fire simulation. GPU shaders own fire rules; Timberborn supplies world observations and applies gameplay consequences.
+[Wildfire](https://steamcommunity.com/sharedfiles/filedetails/?id=3730392791) brings fire into Timberborn’s water management, settlement planning and recovery.
 
-Start with the [documentation index](docs/INDEX.md), [source map](docs/source-map.md), or [GitHub Issues](https://github.com/Ustice/Timberborn-Wildfire/issues). Read the document relevant to your change; the index distinguishes current contracts from historical plans and evidence.
+Development happens on `codex/wildfire-next`. Read the [gameplay design](docs/DESIGN.md) for intent and the [architecture](docs/ARCHITECTURE.md) for the existing implementation. The first experiment tests a burning tree beneath an elevated water channel.
+
+Use [GitHub milestones](https://github.com/Ustice/Timberborn-Wildfire/milestones) in numbered order. Pick an open issue in the earliest unfinished milestone. When pausing substantial work, leave the tested commit, outcome and next unresolved question on that issue. Older issue templates and dated notes provide context only.
+
+The [documentation index](docs/INDEX.md) includes the original [simulation specifications](docs/BASELINE.md) and [research](docs/research/native-water-and-fire.md).
 
 ## Project layout
 

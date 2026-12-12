@@ -6,7 +6,9 @@ Use the entry point that matches the work. Source and fresh validation establish
 
 - [Visible effect performance](qa/visible-effect-compaction-live.md): GPU compaction, populated-map counterfactual and active forest verification.
 - [Player settings](player-settings.md): master switch, visual intensity and verified recovery limits.
-- [Design](DESIGN.md): simulation model, packed formats, and gameplay boundaries.
+- [Gameplay design](DESIGN.md) describes the intended player experience.
+- [Implementation baseline](BASELINE.md) preserves the previous simulation model and packed formats.
+- [Native water and fire](research/native-water-and-fire.md) describes the stacked channel experiment.
 - [Architecture](ARCHITECTURE.md): project ownership, actual execution paths, and compatibility seams.
 - [Source map](source-map.md): concepts mapped to code and tests.
 - [Validation](TEST_PLAN.md): portable checks, shader execution, native game QA, and evidence.

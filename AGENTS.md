@@ -1,10 +1,6 @@
 # Wildfire
 
-- Keep `Wildfire.Core` host-agnostic. The simulator owns fire rules; Timberborn translates world inputs and applies outputs through adapter contracts.
-- Use Bun and .NET 10. Development commands are in [README.md](README.md).
-- Native tests require Timberborn assemblies; shader tests require licensed Unity. See [validation commands](docs/TEST_PLAN.md).
-- [GitHub Issues](https://github.com/Ustice/Timberborn-Wildfire/issues) is the backlog.
-- One agent controls the shared Timberborn session at a time. Check the QA lock and current process state; use disposable or copied saves for experiments.
-- Launch Timberborn normally without CLI arguments; argument-based launches interfere with startup on this machine.
-
-Project knowledge: [design](docs/DESIGN.md), [architecture](docs/ARCHITECTURE.md), [source map](docs/source-map.md), and [technical references](docs/INDEX.md).
+- Follow the [gameplay design](docs/DESIGN.md). Use [GitHub milestones](https://github.com/Ustice/Timberborn-Wildfire/milestones) and issues for ongoing work.
+- Keep simulation rules independent of Timberborn. Share the implementation between experiments and the game.
+- Use Bun and .NET 10. See [README](README.md) for checks. Distinguish portable tests, Unity shader execution and live gameplay evidence.
+- Check the QA lock and running processes before controlling Timberborn. Use one controller and disposable or copied saves. Launch normally without CLI arguments.
