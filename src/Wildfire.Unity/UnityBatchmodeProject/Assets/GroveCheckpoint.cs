@@ -71,9 +71,8 @@ namespace Wildfire.Playground
             if (Fallout!=null)
             {
                 foreach (float fraction in Fallout.Fractions) writer.Write(fraction);
-                var tags = new float[Fallout.AirCellCount];
-                Fallout.ReadTags(tags);
-                stream.Write(MemoryMarshal.AsBytes(tags.AsSpan()));
+                if (Fallout.TracksTags) Write<float>(Fallout.TagBuffer);
+                else stream.Position+=Fallout.AirCellCount*sizeof(float); // Fresh output is zeroed.
                 Write<Vector4>(Fallout.Columns);
             }
             if (stream.Position!=bytes.Length) throw new InvalidDataException("Unexpected capture length");
@@ -81,9 +80,16 @@ namespace Wildfire.Playground
 
             void Write<T>(ComputeBuffer buffer) where T : unmanaged
             {
-                var data = new T[buffer.count];
-                buffer.GetData(data);
-                stream.Write(MemoryMarshal.AsBytes(data.AsSpan()));
+                // Bound temporary CPU storage even when the plume is large.
+                // Unity offsets count typed elements, not bytes.
+                const int block=32768;
+                var data = new T[Math.Min(buffer.count,block)];
+                for (int start=0;start<buffer.count;start+=block)
+                {
+                    int length=Math.Min(data.Length,buffer.count-start);
+                    buffer.GetData(data,0,start,length);
+                    stream.Write(MemoryMarshal.AsBytes(data.AsSpan(0,length)));
+                }
             }
         }
 

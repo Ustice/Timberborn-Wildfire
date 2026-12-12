@@ -26,6 +26,7 @@ namespace Wildfire.Playground
         private readonly float[] fractions;
         private ComputeBuffer tracer,next;
         public ComputeBuffer Columns { get; }
+        internal ComputeBuffer TagBuffer => tracer;
         public bool TracksTags => tracer!=null;
         public int AirCellCount => count;
 
