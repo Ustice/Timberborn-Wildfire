@@ -2,6 +2,7 @@
   <Import Project="../../build/Timberborn.Managed.props" />
   <ItemGroup>
     <Compile Include="../../scripts/qa/field/GroveTrial.cs" />
+    <Compile Include="../../scripts/qa/field/GroveIncident.cs" />
     <AssemblyMetadata Include="TimberbornManagedPath" Value="$(TimberbornManagedPath)" />
   </ItemGroup>
   <ItemGroup>
