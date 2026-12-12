@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can a fire crew change shifts across a save? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:810px}
+header{flex-wrap:wrap}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0 10px}
+nav button,nav button:first-child{background:#1d3947;color:white;font-size:16px}
+nav button[aria-pressed=true]{background:#a4e2d6;color:#0b1922;font-weight:650}
+#hold[aria-pressed=true]{background:#f4c180}
+figure{padding:12px}
+figure img{width:100%;height:auto;border-radius:7px;display:block}
+figcaption{margin:10px 0 4px;font-size:14px;color:#bdd0d5}
+figcaption button{padding:8px 12px;font-size:15px}
+dl{display:grid;grid-template-columns:repeat(3,1fr);margin:13px 0;text-align:center}
+dl div+div{border-left:1px solid #395363}
+dt{font-size:14px;color:#bdd0d5}
+dd{margin:2px 0 0;font-size:clamp(20px,6vw,28px);font-weight:650}
+#lost{color:#f4c180}#alive{color:#a4e2d6}
+table{width:100%;text-align:right;font-size:15px}
+td,th{padding:8px 4px;vertical-align:top}
+td:first-child,th:first-child{text-align:left}
+#story{color:#e1edf1;min-height:4.5em}
+summary{color:#9ce0d8;cursor:pointer;padding:12px 0}
+#notes{font-size:14px}
+@media(max-width:500px){#story{min-height:7em}figure{margin:0 -5px}dt{font-size:13px}table{font-size:14px}}
+</style>
+<header><small>FOREST WATCH　 /　 DEC 12</small><a href="./">All trials</a></header>
+<h1>Who answers after a restart?</h1>
+<p>At 33 game seconds we paused the first responder’s lumberjack flag. We saved the settlement with the worker carrying water back to the tank. Then we let the fire play out twice, once straight through and once after quitting Timberborn and loading the save.</p>
+<p>Pick the order the settlement had given before the save.</p>
+<nav aria-label="Policy saved with the settlement">
+<button id="send" aria-pressed="true">Send backup</button>
+<button id="hold" aria-pressed="false">Stand down</button>
+</nav>
+<figure>
+<a id="full" href="restart-send-plan.jpg"><img src="restart-send-plan.jpg" width="1920" height="1080" alt="Forest Watch paused on the returning worker after a reload."></a>
+<figcaption><span id="scene"></span><button id="flip">See the outcome</button></figcaption>
+<div aria-live="polite">
+<dl>
+<div><dt>Water spent</dt><dd id="paid"></dd></div>
+<div><dt>Pines alive</dt><dd id="alive"></dd></div>
+<div><dt>Pines lost</dt><dd id="lost"></dd></div>
+</dl>
+<p id="story"></p>
+</div>
+</figure>
+<h2>Did the timing change?</h2>
+<table><thead><tr><th>Game seconds</th><th>Straight through</th><th>Reloaded</th></tr></thead><tbody></tbody></table>
+<p id="drift"></p>
+<p>Each flag received two logs. The reopened job can go to a different worker.</p>
+<details>
+<summary>What we measured</summary>
+<p id="evidence"></p>
+<p id="cost"></p>
+<p id="capture"></p>
+<p id="notes">Each policy had its own save. A different flag answered first in each. The timing covers four fire steps per sample. It excludes movement, rendering and most of the game. The checkpoint measurement covers the fire data inside Timberborn’s save operation. These numbers come from a small Folktails settlement on one Mac.</p>
+</details>
+<p><a href="backup.html">Follow the original two-flag trial →</a></p>
+<script src="restart-data.js"></script>
+<script src="restart.js"></script>
+</html>
