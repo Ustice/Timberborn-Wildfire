@@ -107,6 +107,10 @@ To rebuild the [recall comparison](https://ustice.github.io/Timberborn-Wildfire/
 
 ### Reload a loaded walk
 
+Open [Resume Forest Watch.command](Resume%20Forest%20Watch.command) on the development Mac to open a fresh copy of the most recent verified loaded checkpoint. Choose **Continue trip** in the game, then **Finish review** at the end. The terminal command is `bun scripts/qa/forest/play.ts watch resume`. If no checkpoint is present, create one with the automatic trial below.
+
+The [motion comparison](https://ustice.github.io/Timberborn-Wildfire/loaded.html) uses `python3 -B scripts/qa/field/loaded_walk.py CONTROL AUTOMATIC PANEL OUTPUT.js`. It requires both reloaded movement traces to agree and exports the distance from the uninterrupted worker only. The first pair of reloads differed from the original walk by up to 0.55 tiles. The strict motion check failed. Tree state, ash and delivery timing matched.
+
 Run `bun scripts/qa/forest/play.ts save-bucket` for a delivery that saves at step 220 and continues to the end. The native save must capture one bucket in the runner’s hands, a capacity reservation for that unit, an active workplace offer and the same walking destination. The checkpoint is for this fixed exercise only. Keep the original result folder intact.
 
 Run `bun scripts/qa/forest/play.ts resume-bucket QA-Wildfire-…` using the completed control folder name. The launcher checks the local seal, copies the checkpoint and verifies the remainder in a fresh process. No worker is dispatched on reload. Only a loaded outbound walk at this checkpoint is supported. The game owns movement and the return reservation, while the mod restores the order and active fire.
