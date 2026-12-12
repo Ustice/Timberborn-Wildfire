@@ -29,21 +29,13 @@ internal sealed class WaterCarrier : IDisposable
         SetState(owner, "_entityState", "Initialized");
         Set(owner, "<EntityId>k__BackingField", saved?.Id ?? Guid.NewGuid());
         var goods = Goods("Water");
-        var serializer = new GoodAmountSerializer(new SerializedGoodValueSerializer(goods));
-        foreach (string field in new[] { "_storage", "_reservedStock", "_reservedCapacity" })
-            Set(bucket, field, new GoodRegistry());
-        Set(bucket, "_allowedGoods", new StorableGoodRegistry());
-        Set(bucket, "_goodRegistryValueSerializer", new GoodRegistryValueSerializer(serializer));
         equipment = new WardenEquipment(resources);
         var character = Empty<Character>();
         Set(character, "<Alive>k__BackingField", true);
         var mortal = Empty<Mortal>();
         Set(mortal, "_character", character);
         Bind(host, owner, bucket, new Inventories(), mortal, Empty<Citizen>(), character, equipment);
-        var initializer = new InventoryInitializerFactory(goods).Create(bucket, 1, "Wildfire.WardenEquipment");
-        initializer.AddAllowedGood(new StorableGoodAmount(StorableGood.CreateAsGivable("Water"), 1));
-        initializer.Initialize();
-        bucket.Enable();
+        ConfigureStorage(bucket, goods, "Water", "Wildfire.WardenEquipment");
         equipment.InitializeInventory(bucket);
         equipment.Awake();
         if (saved != null) bucket.Load(new EntityLoader(saved));

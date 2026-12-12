@@ -39,3 +39,9 @@ WalkBench supplies a four-unit route and calls the real Walker.GoTo. The native 
 ## Who gets the next job?
 
 WorkBench passes controlled offers to the installed workplace validator and WorkerRootBehavior selection loop. It checks normal work, first refusal by the bell, fallback to field work when the offer declines and restoration of ordinary ordering during acceptance. It supplies the decisions. The separate managed tests exercise real ash-gathering and fertilizer components in both unarmed and armed states. This does not launch a brigade.
+
+## Interrupting a loaded delivery
+
+CarryBench starts with an existing Water good in native hands and reserves one space in a depot. It supplies the initial delivery owner and pauses that walk through Wildfire's checked executor swap. The installed BehaviorManager ticks the emergency with synthetic clock values, then saves its own behavior, executor and elapsed time. Native GoodCarrier and GoodReserver save the cargo and named depot reservation separately.
+
+A second Unity process reloads the pair, including the native post-load capacity check. The experiment returns movement ownership and supplies completed travel, then invokes CarryRootBehavior.CompleteDelivery. A third process checks for empty hands, zero reservations and exactly one Water at the same depot. A missing-depot control verifies that reload leaves cargo in the original hands without claiming an unrelated inventory. This measures save consistency and settlement of an existing reservation. It does not test deciding when to escape or traveling to a safe depot.

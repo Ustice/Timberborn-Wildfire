@@ -44,6 +44,10 @@ internal static class NativeAssemblyProfile
         "49aef9433b68891abbeb9fc12c91f5932220b501d19b63b4e059110abd2baec1",
         "f4a7de1316bb996d84885d76ee8c6a830497b521696f8680ff12796bb4828f58");
 
+    internal static readonly Library Carrying = new("Carrying",
+        "0c1c05da9f2b0701c6ec8bedaeb8b9b631ca7e6fc0f44164f1dd708a7ffbe08c",
+        "738e95c9f48abfd580eb0d779fc881ffa8d6b61e98438eaab6766e797adaa3ee");
+
     internal static readonly Library CharacterMovementSystem = new("CharacterMovementSystem",
         "e39989352ceaaa6571ae403d06d5ab73ca60d627ffd35ae015b3c83e747a5aa4",
         "7779309a073f26c6b4f7197c34c23ba3f27c6d72dc126d868451808b1238a5a3");
@@ -51,6 +55,10 @@ internal static class NativeAssemblyProfile
     internal static readonly Library Cutting = new("Cutting",
         "cd57d0a80d5964130228ad5df79bab15aeb94c527a9cef26ae893b85083fdbcd",
         "306ca956a05c981a866821f9683c672658798e3ed95afc8537bb991f9439b780");
+
+    internal static readonly Library EnterableSystem = new("EnterableSystem",
+        "3a25b059edaebac237b089724233527d3c33ff29ccedbccee3cbc01f860c1a6a",
+        "a9dfd8627526cab1ab03b0280e7113c07f89f082e41d1cb867492fd82a6f63cb");
 
     internal static readonly Library EntitySystem = new("EntitySystem",
         "c198cf97f6c57a50117c2593a686aa7874cd8eeb567fd25f3409e18d29a0635e",
@@ -63,6 +71,10 @@ internal static class NativeAssemblyProfile
     internal static readonly Library Goods = new("Goods",
         "18a2514e0984bfb4105e2deb918b149b6cacf20b379caef0366df22587e8da7b",
         "5594543a706a6bf4c760344cec1a557bac687c3b08f22320b2992e644bf4dda1");
+
+    internal static readonly Library InventorySystem = new("InventorySystem",
+        "ba109660d20d82d88c8348965957a4c2fdb3d172a8e60033a2afd794b9d12f8f",
+        "f1ad8303b75f9da7506f984b8d9caa1af58da1389fb2277e6e2819568d87d4e3");
 
     internal static readonly Library MapIndexSystem = new("MapIndexSystem",
         "98835422a1ece2779495dfd3751ec5346734bdf279393f63da4f76828483220e",

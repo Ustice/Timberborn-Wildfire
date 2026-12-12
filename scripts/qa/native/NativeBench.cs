@@ -4,6 +4,7 @@ using Timberborn.BaseComponentSystem;
 using Timberborn.EntitySystem;
 using Timberborn.WorldSerialization;
 using Timberborn.Goods;
+using Timberborn.InventorySystem;
 using Timberborn.SerializationSystem;
 using Timberborn.WorldPersistence;
 using UnityEngine;
@@ -23,6 +24,7 @@ public static class NativeBench
             WorkBench.Run();
         }
         WaterBench.Run(phase, directory);
+        CarryBench.Run(phase, directory);
         Debug.Log($"BENCH complete {phase}");
     }
 
@@ -31,6 +33,19 @@ public static class NativeBench
         var goods = (IGoodService)FormatterServices.GetUninitializedObject(typeof(GoodAmount).Assembly.GetType("Timberborn.Goods.GoodService", true));
         Set(goods, "_goodSpecsById", new Dictionary<string, GoodSpec> { [id] = new GoodSpec { Id = id } });
         return goods;
+    }
+
+    internal static void ConfigureStorage(Inventory bucket, IGoodService goods, string good, string name)
+    {
+        var serializer = new GoodAmountSerializer(new SerializedGoodValueSerializer(goods));
+        foreach (string field in new[] { "_storage", "_reservedStock", "_reservedCapacity" })
+            Set(bucket, field, new GoodRegistry());
+        Set(bucket, "_allowedGoods", new StorableGoodRegistry());
+        Set(bucket, "_goodRegistryValueSerializer", new GoodRegistryValueSerializer(serializer));
+        var initializer = new InventoryInitializerFactory(goods).Create(bucket, 1, name);
+        initializer.AddAllowedGood(new StorableGoodAmount(StorableGood.CreateAsGivable(good), 1));
+        initializer.Initialize();
+        bucket.Enable();
     }
 
     internal static SerializedWorld ReadWorld(string file)
@@ -81,6 +96,7 @@ public static class NativeBench
         var list = cacheType.GetProperty("AllComponents").GetValue(cache);
         var lookups = new[] {
             typeof(INamedComponent), typeof(IPersistentEntity), typeof(IPostLoadableEntity),
+            typeof(global::Timberborn.BehaviorSystem.IExecutor), typeof(global::Timberborn.BehaviorSystem.Behavior),
             typeof(global::Timberborn.WorkSystem.WorkplaceBehavior),
             typeof(global::Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior)
         };

@@ -51,8 +51,30 @@ def audit_water(folder):
     print('Same intake and carrier. One bucket debited, ambiguous credit refused.')
 
 
+def audit_delivery(folder):
+    held,depot=json.loads((folder/'carrier.json').read_text())['Entities']
+    done,stock=json.loads((folder/'delivered.json').read_text())['Entities']
+    for before,after,kind in [(held,done,'Carrier'),(depot,stock,'Depot')]:
+        assert before['Id']==after['Id'] and before['Template']==after['Template']==kind
+    assert held['Id']!=depot['Id'] and depot['Components']=={}
+    water={'Good':'Water','Amount':1}
+    root={'RunningBehavior':held['Id']+':CarryRootBehavior','TimestampedBehaviorLog':[]}
+    assert held['Components']=={
+        'GoodCarrier':{'CarriedGood':{'GoodAmount':water,'Type':'Available'}},
+        'GoodReserver':{'CapacityReservation':{'Inventory':depot['Id']+':Depot','GoodAmount':water,
+                                              'FixedAmount':True,'ConsumeGood':False}},
+        'BehaviorManager':dict(root,ReturnToBehavior=False,RunningExecutorId='WildfireCarryEmergencyExecutor',
+                               RunningExecutorElapsedTime=0.6),
+        'Wildfire.CarryEmergency':{'Version':1,'Phase':2,'Reason':2,'Hours':0.25},
+    }
+    assert done['Components']=={'BehaviorManager':dict(root,ReturnToBehavior=True)}
+    assert stock['Components']=={'Inventory:Depot':{'Storage':{'Goods':[water]}}}
+    print('One paused delivery matched its reservation. Only the original depot ended with water.')
+
+
 if __name__=='__main__':
     if not __debug__:
         raise RuntimeError('Run with assertions enabled')
     audit(Path(sys.argv[1]))
     audit_water(Path(sys.argv[1]))
+    audit_delivery(Path(sys.argv[1]))
