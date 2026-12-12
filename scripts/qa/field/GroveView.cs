@@ -48,6 +48,12 @@ internal sealed class GroveView : IDisposable
         catch { Dispose(); throw; }
     }
 
+    public void SetWind(Vector2 wind)
+    {
+        material.SetFloat("Wind",wind.x);
+        material.SetFloat("WindZ",wind.y);
+    }
+
     public void Capture(int pace)
     {
         display.Refresh(grove);

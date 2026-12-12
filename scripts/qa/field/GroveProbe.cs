@@ -10,6 +10,7 @@ using Timberborn.WorldPersistence;
 using Timberborn.TickSystem;
 using Timberborn.TimeSystem;
 using Timberborn.WaterSystem;
+using Timberborn.WindSystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Playground;
@@ -28,7 +29,7 @@ public sealed class GroveConfiguration : Configurator
 public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraService camera,
     ITickService clock, EntityRegistry entities, IThreadSafeWaterMap water, IWaterService service,
     ITickableSingletonService phase, ISingletonLoader saves,
-    Ticker ticker, GameSaver gameSaver) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
+    WindService wind, Ticker ticker, GameSaver gameSaver) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
 {
     private readonly string path = Environment.GetEnvironmentVariable("FIELD_DIR");
     private readonly double[] depths = new double[GroveFuel.Count];
@@ -38,7 +39,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private GroveSite site;
     private GroveControls controls;
     private GroveTank tank;
-    private bool mortality, unconfined;
+    private bool mortality, unconfined, nativeWind;
     private int finalStep;
     private bool active, wet, finished;
     private int frames, cooldown, sequence;
@@ -116,6 +117,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 if (pending!=null && (pace!=6 || wet))
                     throw new InvalidDataException("A saved paced grove needs the dry paced fixture");
                 bool patch=File.Exists(Path.Combine(path,"living-patch"));
+                nativeWind=File.Exists(Path.Combine(path,"native-wind"));
+                if (nativeWind && !patch) throw new InvalidDataException("Native wind needs a living patch");
                 mortality=File.Exists(Path.Combine(path,"apply-mortality"));
                 if (mortality && !patch) throw new InvalidDataException("Mortality needs the living patch");
                 if (patch && (wet || checkpoint!=0 || pending!=null))
@@ -233,8 +236,9 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     {
         var atmosphere=bundle.LoadAsset<ComputeShader>("Atmosphere");
         var exchange=bundle.LoadAsset<ComputeShader>("Grove");
-        grove=pending==null ? new GroveVolume(atmosphere,exchange) :
-            GroveVolume.Resume(atmosphere,exchange,Convert.FromBase64String(pending));
+        if (nativeWind) grove=GroveVolume.WithWind(atmosphere,exchange);
+        else if (pending!=null) grove=GroveVolume.Resume(atmosphere,exchange,Convert.FromBase64String(pending));
+        else grove=new GroveVolume(atmosphere,exchange);
         if (pending!=null) Debug.Log($"GROVE resumed at {grove.Tick}");
         bool native=site.LivingPatch || File.Exists(Path.Combine(path,"native-pines"));
         int count=scars==null ? site.Populate(grove.Fuel,native,pending!=null) :
@@ -275,11 +279,20 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 ? Math.Clamp(water.WaterDepth(pos)-(pos.z-floor),0,1) : 0;
             if(i%16==7) contact+=(float)depths[i];
         }
+        var flow=new Vector2(.85f,0);
+        if (nativeWind)
+        {
+            // Native particle force uses X and negated Y as Unity X and Z.
+            var d=wind.WindDirection;
+            flow=new Vector2(d.x,-d.y)*wind.WindStrength;
+            view.SetWind(flow);
+            Debug.Log(FormattableString.Invariant($"GROVE wind {grove.Tick} {d.x:R} {d.y:R} {wind.WindStrength:R} {flow.x:R} {flow.y:R}"));
+        }
         var watch=Stopwatch.StartNew();
         elapsed+=clock.TickIntervalInSeconds/pace;
         while (elapsed+1e-8>=TreeFuel.StepSeconds && grove.Tick<finalStep)
         {
-            grove.Step(depths,.85f,grove.Tick==40 ? ignition : -1);
+            grove.Step(depths,flow,grove.Tick==40 ? ignition : -1);
             elapsed-=TreeFuel.StepSeconds;
         }
         watch.Stop();
