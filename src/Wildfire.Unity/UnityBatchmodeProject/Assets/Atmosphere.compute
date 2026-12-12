@@ -59,6 +59,7 @@ void Initialize(int3 c:SV_DispatchThreadID)
 float3 velocity(int3 c)
 {
     if (c.x<0) return float3(Wind,0,0);
+    if (c.y<0 || c.z<0) return 0; // No face exists below the floor or behind the back wall.
     return V[idx(clamp(c,0,Size-1))];
 }
 float2 gas(int3 c)

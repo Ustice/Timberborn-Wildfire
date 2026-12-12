@@ -24,6 +24,7 @@ namespace Wildfire.Playground
             {
                 using var volume = new AirVolume(shader,scale,scene);
                 var data = new Vector2[volume.Count];
+                var raw = new byte[volume.Count*8];
                 var ledger = new Vector4[volume.Count];
                 var walls = new uint[volume.Count];
                 volume.Walls.GetData(walls);
@@ -40,8 +41,7 @@ namespace Wildfire.Playground
                     volume.Gas.GetData(fence,0,0,1);
                     clock.Stop();
                     volume.Gas.GetData(data);
-                    var raw = new byte[volume.Count*8];
-                    Buffer.BlockCopy(ToFloats(data),0,raw,0,raw.Length);
+                    System.Runtime.InteropServices.MemoryMarshal.AsBytes(data.AsSpan()).CopyTo(raw);
                     file.Write(raw);
                     if (volume.Tick % 80 != 0) continue;
                     volume.Budget.GetData(ledger);
@@ -49,13 +49,6 @@ namespace Wildfire.Playground
                     clock.Reset();
                 }
             }
-        }
-
-        private static float[] ToFloats(Vector2[] pairs)
-        {
-            var values = new float[2*pairs.Length];
-            for (int i=0;i<pairs.Length;i++) { values[i*2]=pairs[i].x; values[2*i+1]=pairs[i].y; }
-            return values;
         }
 
         private static void Report(AirVolume v, AirScene scene, int it, StreamWriter table, double ms,
@@ -81,7 +74,7 @@ namespace Wildfire.Playground
                 if(walls[i]==0) fluid++;
             }
             double error=(retained+escaped-emitted)/emitted;
-            if (Math.Abs(error)>1e-4 || emitted<=0 || (scene==AirScene.Sealed && above>0))
+            if (!(Math.Abs(error)<=1e-4) || !(emitted>0) || (scene==AirScene.Sealed && above>0))
                 throw new InvalidDataException($"Budget failed {scene} {v.Tick} {emitted} {retained} {escaped} {above}");
             var row=FormattableString.Invariant($"{scene},{1/v.H},{it},{v.Tick},{v.Bytes},{ms:F4},{emitted:F6},{retained:F6},{escaped:F6},{error:E4},{above:F6},{x/retained:F3},{y/retained:F3},{peak:F4},{Math.Sqrt(div/((double)fluid*v.Tick)):F5}");
             table.WriteLine(row);
