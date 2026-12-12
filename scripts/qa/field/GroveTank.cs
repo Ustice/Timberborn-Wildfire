@@ -2,19 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
-using Timberborn.Goods;
 using Timberborn.InventorySystem;
 using Timberborn.TemplateSystem;
+using Timberborn.WaterSystem;
 using UnityEngine;
 using Wildfire.Core;
 
 namespace Wildfire.Research;
 
-// A single designated tank in the disposable trial. Distribution is still
-// instantaneous. The inventory and the clean water both belong to the host.
+// A single designated tank in the disposable trial. The full release is
+// immediate. Crew replay checks and pays for each measured arrival.
 internal sealed class GroveTank
 {
     private readonly Guid id;
@@ -53,22 +52,10 @@ internal sealed class GroveTank
     public bool TrySupply(int tiles)
     {
         var tank=Stockpile();
-        int cost=Cost;
-        // Fail before debiting if this game version changes the unit conversion.
-        var converter=Assembly.Load("Timberborn.WaterWorkshops")
-            .GetType("Timberborn.WaterWorkshops.WaterGoodToWaterAmountConverter",true);
-        var convert=converter.GetMethod("GetWaterAmount",BindingFlags.Public|BindingFlags.Static);
-        var goods=new[]{new GoodAmountSpec { Id="Water",Amount=cost }};
-        float volume=(float)convert.Invoke(null,new object[]{goods});
-        if (volume!=tiles) throw new InvalidDataException("Unexpected native water conversion");
-        int stock=tank.AmountInStock("Water"), free=tank.UnreservedAmountInStock("Water");
-        bool release=Reserve.CanRelease(free,cost);
-        if (release) tank.TakeConsumed(new GoodAmount("Water",cost));
-        int after=tank.AmountInStock("Water");
-        if (after!=stock-(release ? cost : 0))
-            throw new InvalidOperationException("Unexpected stock change");
-        Debug.Log($"GROVE tank stock={stock} free={free} floor={Reserve.Protected} after={after} volume={(release ? tiles : 0)}");
-        Receipt=release ? $"Spent {cost} water     {after} left in tank" : $"Protected {Reserve.Protected}     No water spent";
+        bool release=PondPayment.TrySpend(tank,Reserve,Cost,tiles);
+        Receipt=release ? $"Spent {Cost} water     {tank.AmountInStock("Water")} left in tank" : $"Protected {Reserve.Protected}     No water spent";
         return release;
     }
+
+    internal bool TryBucket(IWaterService water,Vector3Int cell)=>PondPayment.TryPour(Stockpile(),Reserve,water,cell);
 }

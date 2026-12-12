@@ -86,6 +86,7 @@ internal sealed class GroveTrial
     internal bool Film { get; }
     internal bool RidgeFilm { get; }
     internal bool ForestFilm { get; }
+    internal PondRoutes? Routes { get; }
     internal bool PondFilm { get; }
     internal bool CaptureFrame(int step) =>
         PondFilm ? step>=4 && step<=3200 && (step<=400 ? step%4==0 : step%16==0) :
@@ -317,6 +318,12 @@ internal sealed class GroveTrial
         if (!Irrigation || Fell) throw new InvalidDataException("Standing salvage requires the uncut pond trial");
 #endif
         PondFilm=Has("pond-film");
+        if (Has("crew.csv"))
+        {
+            if (!PlanPond || PondFilm || Has("irrigation") || SaveIncident)
+                throw new InvalidDataException("Crew replay needs a fresh pond plan");
+            Routes=new PondRoutes(File.ReadAllLines(Path.Combine(path,"crew.csv")));
+        }
         if (PondFilm && !PlanPond) throw new InvalidDataException("Pond film requires the water reserve planner");
         if (Irrigation && (!RootWater || !Has("tank-reserve") || OffsetTicks!=400 ||
             Ignition!=ForestIndex(22) || PlanBreak || ClearTiles!=null || Film || ProfileExchange))

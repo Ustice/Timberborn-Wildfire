@@ -13,11 +13,19 @@ internal sealed class GroveIrrigation
 {
     private readonly List<Vector3Int> cells=new();
     private readonly IThreadSafeWaterMap water;
+    private readonly IWaterService service;
+    private readonly GroveTank tank;
+    private readonly PondOrder order;
+    private bool burning;
+
 
     internal GroveIrrigation(GroveSite site,GroveFuel fuel,IThreadSafeWaterMap water,
-                             IWaterService service,GroveTank tank)
+                             IWaterService service,GroveTank tank,PondOrder order)
     {
         this.water=water;
+        this.service=service;
+        this.tank=tank;
+        this.order=order;
         var walls=new List<Vector3Int>();
         for (int y=8;y<=11;y++)
         for (int x=10;x<=14;x++)
@@ -41,12 +49,23 @@ internal sealed class GroveIrrigation
             }
         }
         foreach (var p in walls) service.AddFullObstacle(p);
-        if (!tank.TrySupply(cells.Count)) return;
+        if (order!=null || !tank.TrySupply(cells.Count)) return;
         foreach (var p in cells) service.AddCleanWater(p,1);
     }
 
+    internal void ReportFire(int active)=>burning=active>0;
+
+    private bool Deliver()=>tank.TryBucket(service,cells[0]);
+
     internal void Observe(int step)
     {
+        if (order!=null)
+        {
+            int tick=step/4;
+            bool due=order.Next==tick;
+            order.Advance(tick,burning,Deliver);
+            if (due) Debug.Log($"GROVE pond delivery tick={tick} delivered={order.Delivered} denied={order.Denied}");
+        }
         if (step%40!=0 && step!=4) return;
         double volume=0;
         foreach (var p in cells) volume+=water.WaterDepth(p);

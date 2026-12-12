@@ -10,6 +10,8 @@
   <ItemGroup>
     <ProjectReference Include="../../../src/Wildfire.Timberborn/Wildfire.Timberborn.csproj" />
     <Compile Include="../field/StandingSalvage.cs" />
+    <Compile Include="../field/PondPayment.cs" />
+    <Compile Include="../field/PondOrder.cs" />
     <Reference Include="$(TimberbornManagedPath)/Timberborn.*.dll;$(TimberbornManagedPath)/UnityEngine.*.dll;$(TimberbornManagedPath)/Bindito.Core.dll;$(TimberbornManagedPath)/System.Collections.Immutable.dll">
       <Private>false</Private>
     </Reference>

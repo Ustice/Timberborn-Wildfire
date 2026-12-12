@@ -6,7 +6,7 @@ namespace Wildfire.Research;
 
 // Paused planning and review for the disposable ridge. The interface can
 // submit one marking plan. The native workplace chooses who does the job.
-public sealed class GroveBreakControls : MonoBehaviour
+public sealed partial class GroveBreakControls : MonoBehaviour
 {
     private static readonly string[] Compass={"E","NE","N","NW","W","SW","S","SE"};
     private static readonly Color Amber=new(1f,.77f,.43f);
@@ -17,7 +17,7 @@ public sealed class GroveBreakControls : MonoBehaviour
     private int North => Spark+site.Extent.Columns;
     private int delivered,hydrated,available;
     private GroveTank tank;
-    internal int ProtectedWater => selection=="fill" ? 120 : 160;
+    internal int ProtectedWater => trial.Routes!=null ? reserve : selection=="fill" ? 120 : 160;
     private Vector3[] points;
     private GroveTrial trial;
     private string atSpark,nextWind;
@@ -182,10 +182,10 @@ public sealed class GroveBreakControls : MonoBehaviour
         float prep=trial.GameSeconds(waiting*GroveVolume.Interval);
         bool harvest=!trial.PlanPond && selection!="none";
         if (trial.PlanPond)
-            GUI.Label(new Rect(16,42,300,24),tank.Receipt ?? "Waiting for the tank");
+            GUI.Label(new Rect(16,42,300,24),Order==null ? tank.Receipt ?? "Waiting for the tank" : CrewStatus());
         else
             GUI.Label(new Rect(16,42,300,24),harvest ? $"Harvest {selection}     /     {prep:0.0} s of preparation" : "Intact grove    /    no harvest");
-        if (step==0)
+        if (step==0 && !trial.PlanPond)
         {
             GUI.color=Mint;
             GUI.Label(new Rect(16,80,300,24),"Waiting for the lumberjack");
@@ -218,7 +218,7 @@ public sealed class GroveBreakControls : MonoBehaviour
         if (!Submitted) Plan(scale);
         else if (!trial.PlanPond && step==0 && selection!="none")
             Marker(selection=="east" ? Spark+1 : North,scale,"X",Mint);
-        int height=!Submitted && trial.PlanIgnition ? 366 : Submitted && step<trial.FinalStep ? 182 : 266;
+        int height=!Submitted && (trial.PlanIgnition || trial.Routes!=null) ? 366 : Submitted && step<trial.FinalStep ? 182 : 266;
         GUI.BeginGroup(new Rect(Screen.width/scale-344,132,328,height));
         GUI.color=Ink;
         GUI.DrawTexture(new Rect(0,0,328,height),Texture2D.whiteTexture);
@@ -226,6 +226,7 @@ public sealed class GroveBreakControls : MonoBehaviour
         GUI.Label(new Rect(16,10,300,23),trial.PlanPond ? "WILDFIRE     /     IRRIGATION" : trial.Forest ? "WILDFIRE     /     FOREST DRILL" : "WILDFIRE     /     RIDGE CLEARING");
         GUI.color=Color.white;
         if (Submitted) Status();
+        else if (trial.Routes!=null) Crew();
         else if (trial.PlanPond) Pond();
         else Choose();
         GUI.EndGroup();

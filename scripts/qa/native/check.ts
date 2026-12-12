@@ -37,6 +37,7 @@ for (const phase of ["save", "load", "verify"]) {
   const log = join(output, phase + ".log");
   run([editor, "-batchmode", "-nographics", "-quit", "-projectPath", project, "-executeMethod",
     "Wildfire.Playground.NativeBenchRunner.Run", "-logFile", log], {
+    NATIVE_ROUTES: join(import.meta.dir, "../field/crew.csv"),
     NATIVE_PHASE: phase, NATIVE_OUTPUT: output, TIMBERBORN_MANAGED: managed, NATIVE_BENCH: join(build, "Wildfire.Timberborn.UnityTests.dll"),
   });
   const text = readFileSync(log, "utf8");

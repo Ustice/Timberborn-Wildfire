@@ -52,6 +52,10 @@ RelayBench reloads the one paid Water from the clean intake, passes it to a seco
 
 BrigadeBench starts a separate 30-Water tank and three empty workers. After 15 rounds it saves 15 in supply, three in buckets and 12 delivered. From that checkpoint one crew finishes, another keeps ten back and a third returns all three buckets to the tank. A third editor reloads all three outcomes. The Python audit checks identities, stock and the full transfer history. Each round processes the receiver first, freeing capacity before the next worker can pass. These are supplied meetings with no elapsed walking time. They isolate accounting from the cost of reaching each other.
 
+## Paying for pond arrivals
+
+PondBench compares the freshly walked paths with crew.csv. A separate tank starts with 30 Water. Another worker claims eight. With 20 protected, the first two deliveries succeed and a third is refused. This exercises the payment code shared with the field probe, the real WaterService and a single-column native water task. Both a one-tick handoff and runners finish with 28 stock and 0.4 depth. Releasing the unrelated claim leaves all 28 free. A separate full-release check verifies the original 30-for-six conversion.
+
 ## Running versus passing
 
 CourseBench puts three GameObjects at one supply. The installed Walker.GoTo, WalkerSpeedManager, WalkerMover and PathFollower advance their transforms every 0.6 game seconds. WalkRig supplies dry, straight paths of speed multiplier one and an animation sink. The destination test uses the native stopping radius, so a worker can stop a fraction of a tile short. Compare with the [earlier continuous sketch](../../../docs/research/grove/buckets.html), which used five units per trip and rounded only at discharge.

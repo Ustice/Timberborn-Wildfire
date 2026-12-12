@@ -20,6 +20,8 @@ methods=('bucket0','bucket1')
 
 def routes(native):
     times,_=audit_courses(native)
+    with Path(__file__).with_name('crew.csv').open() as f:
+        assert list(csv.reader(f))==[['23',key,*map(str,times[23][key])] for key in methods]
     return times[23]
 
 

@@ -156,6 +156,8 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                 }
                 // Unity's test panel can also select the tree behind a button.
                 selection.Unselect();
+                if (trial.Routes!=null && planner.Order==null)
+                    throw new InvalidOperationException("Missing pond dispatch plan");
                 if (trial.PlanPond) tank.Reserve=new WaterReserve(planner.ProtectedWater);
                 else trial.SubmitClearing(planner.Selection);
                 Debug.Log($"GROVE selected {planner.Selection}");
@@ -219,7 +221,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                 if (speed.CurrentSpeed!=0) return;
                 active=false;
                 ticker.FinishFullTick();
-                if (trial.PlanIgnition || trial.FollowBurn) ExportForestResult();
+                if (trial.PlanIgnition || trial.FollowBurn || trial.Routes!=null) ExportForestResult();
                 else ExportDamage();
             }
             if (site.LivingPatch || wet || trial.Pace!=1) { Finish(); return; }
@@ -337,7 +339,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             GrovePool.Observe(site,water,service,grove.Tick,badwater);
         }
         if (trial.Irrigation && grove.Tick==0)
-            irrigation=new GroveIrrigation(site,grove.Fuel,water,service,tank);
+            irrigation=new GroveIrrigation(site,grove.Fuel,water,service,tank,planner?.Order);
         irrigation?.Observe(grove.Tick);
         roots?.Observe(grove.Tick,grove.Fuel);
         ash?.SampleSources(grove.Tick,site,grove.Fuel,soil);
@@ -415,6 +417,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             if(i%site.Extent.Columns>=site.Extent.Columns/2) far+=tree.Spent;
         }
         Debug.Log(FormattableString.Invariant($"STAND data {wet} {grove.Tick} {contact:F6} {burning} {spent:F6} {far:F6} {watch.Elapsed.TotalMilliseconds:F3}"));
+        irrigation?.ReportFire(burning);
         planner?.Observe(grove,burning,traffic?.AtFlag ?? 0,roots);
         if (grove.Tick==2000 && trial.NativeWind) site.ReportCutoff(grove.Fuel);
         if (!wet) return;

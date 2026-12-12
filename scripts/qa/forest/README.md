@@ -26,6 +26,14 @@ Use `bun scripts/qa/forest/play.ts pond isolated` to repeat the decision without
 
 The pond trial enables experimental moisture uptake for living pines. At every host tick, roots.csv records changes in the pine’s dry state and the moisture reading at its base. The other drills retain their original drying rule. To reproduce the pond fire, place roots.csv beside forest.csv and wind.csv under AIR_OUTPUT, then run GroveForestStudy.Reservoir in Unity. Check the results with `python3 -B scripts/qa/field/check_pond.py COPIED_SAVE TRIAL_DIRECTORY EDITOR_OUTPUT`. The verifier compares the native inventory debit, dry states, deaths, fuel and ash. The original dry copy is in the trial’s copy directory.
 
+## Pond crew replay
+
+Run `bun scripts/qa/forest/play.ts crew` for the development panel on the same isolated riverbed. The disposable copy should start paused. Pick runners or a brigade, a delay after the first flame, a maximum order and the amount of water to protect. The default requests two units immediately via runners with 120 protected. Zero water is the control.
+
+The travel times come from [recorded native walkers](../native/README.md#running-versus-passing). No workers are assigned in the settlement. Every arrival rechecks free stock, spends one Water at the designated tank and queues 0.2 clean water at the pond. It stops on the first refusal. The launcher verifies the receipts against the alarm, chosen schedule and current reservations after restoring the original mod. The active-fire archive includes the plume and fuel but the existing follow command is for the late controlled burn only.
+
+These controls have compiled and the payment path has run in the editor. The panel, timing in a running game, archive and linked receipts still need a copied-save playtest.
+
 ## Fixture and scope
 
 The Mac mini has two private inputs under the ignored directory `artifacts/grove/drills/input`. Keep forest.timber local. The launcher accepts only the identified test archive. Build field with the Unity editor’s Wildfire.Playground.FieldBundle.Build and AIR_OUTPUT set to that input directory if the shaders change. The launcher compiles FieldProbe for one new save name. It needs Bun, .NET 10, the Mac Steam installation with the experimental saves folder and the existing Wildfire development mod enabled.

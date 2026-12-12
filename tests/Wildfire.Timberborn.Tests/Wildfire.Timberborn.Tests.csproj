@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../../build/Timberborn.Managed.props" />
   <ItemGroup>
+    <None Include="../../scripts/qa/field/crew.csv" Link="crew.csv" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../scripts/qa/field/PondOrder.cs" />
     <Compile Include="../../scripts/qa/field/GroveTrial.cs" />
     <Compile Include="../../scripts/qa/field/PaidOutlet.cs" />
     <Compile Include="../../scripts/qa/field/BucketRoute.cs" />
