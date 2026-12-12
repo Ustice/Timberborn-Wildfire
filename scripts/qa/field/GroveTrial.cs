@@ -16,6 +16,7 @@ internal sealed class GroveTrial
     internal bool Record { get; }
     internal bool Trace { get; }
     internal bool Fell { get; }
+    internal bool Traffic { get; }
     internal bool Spill { get; }
     internal bool ExportScars { get; }
     internal bool ExportAftermath { get; }
@@ -91,6 +92,9 @@ internal sealed class GroveTrial
         Trace=Has("trace-pines");
         if (Trace && (Recording==null || SaveIncident))
             throw new InvalidDataException("Tree traces require a complete wind replay without incident saves");
+        Traffic=Has("trace-traffic");
+        if (Traffic && !Trace)
+            throw new InvalidDataException("Worker positions require a matching tree trace");
         Fell=Has("fell-pines");
         if (Fell && (!Trace || !ExportAftermath || !ExportScars))
             throw new InvalidDataException("Felling needs a traced wind replay with full aftermath export");

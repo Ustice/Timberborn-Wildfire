@@ -192,3 +192,9 @@ Pass the original, standing short-hold folder and fallen short-hold folder to ch
 For the tile 101 short hold above, leave the pines standing. Instead of copying wind.csv use `python3 -B check_shift.py DIRECTORY 339` before launching. Repeat with 340 in a new directory. These replace the end of one wind interval with the next reading. Keep weather-start 240. Only the input to the fire solver is scripted.
 
 Run `python3 -B compare_shift.py ORIGINAL.timber EARLY LATE` after collecting both trials with trace-pines. It checks the input files, paid releases, channel depths, first ignition of tiles 73 and 74, final spent fuel and dead sets against the Unity timing sweep. It regenerates paired-data.js for the board. The inputs differ at tick 340 only. The next heat transfer first differs at 340, trunk heat at 341 and fuel spent at 342. Tiles 73, 74, 88, 89 and 105 die only in the later run.
+
+## Track a crew
+
+Add trace-traffic alongside trace-pines in the paid short-hold trial. Compare a standing run with the fell-pines treatment. Pass the folders to check_traffic.py. The probe records local actor indices, transforms, logs held by GoodCarrier, its movement flag, pine piles and the lumberjack flag. An actor's Inventory components alone miss carried goods. At each exchange, the number dropped must equal the logs on site, in transit and at the flag combined. This assumes the copied settlement has no other log traffic.
+
+The observer counts positions within the original rectangle and less than half a tile above or below the trunks. Each beaver counts once per tick even near multiple fires. The distance estimate compares nonzero horizontal displacements on consecutive samples at the grove's elevation with unchanged load and movement flags. It omits other goods, pickup transitions, ramps and pauses. It measures chord lengths between samples, so turns can shorten them. Only the instantaneous tile of the beaver is sampled for fire proximity.

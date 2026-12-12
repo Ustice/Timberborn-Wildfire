@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using Bindito.Core;
 using Timberborn.CameraSystem;
+using Timberborn.Characters;
 using Timberborn.EntitySystem;
 using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.SingletonSystem;
@@ -29,7 +30,7 @@ public sealed class GroveConfiguration : Configurator
 public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraService camera,
     ITickService clock, EntityRegistry entities, IThreadSafeWaterMap water, IWaterService service,
     ITickableSingletonService phase, ISingletonLoader saves,
-    WindService wind, Ticker ticker, GameSaver gameSaver) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
+    WindService wind, Ticker ticker, GameSaver gameSaver, CharacterPopulation population) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
 {
     private readonly string path = Environment.GetEnvironmentVariable("FIELD_DIR");
     private readonly double[] depths = new double[GroveFuel.Count];
@@ -43,6 +44,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private GroveTrial trial;
     private GroveWind recording;
     private StreamWriter trace;
+    private GroveTraffic traffic;
     private bool active, wet, finished;
     private int frames, cooldown, sequence;
     private float nextCapture;
@@ -260,6 +262,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             trace=new StreamWriter(new FileStream(Path.Combine(path,"trees.csv"),FileMode.CreateNew,FileAccess.Write,FileShare.Read));
             trace.WriteLine("step,tile,water,heat,moisture,rate,spent,next_dose");
         }
+        if (trial.Traffic) traffic=new GroveTraffic(path,population,entities,site);
         view=new GroveView(bundle,grove,site.Center);
         elapsed=0;
         cooldown=0;
@@ -315,6 +318,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         }
         watch.Stop();
         if (trial.Mortality) site.ApplyMortality(grove.Fuel,grove.Tick,trial.Fell);
+        traffic?.Observe(grove.Tick);
         view.Capture(trial.Pace);
         if (trial.SaveIncident && grove.Tick==trial.IncidentStep)
         {
@@ -451,6 +455,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private void ResetTrial()
     {
         active=false;
+        traffic?.Dispose();
+        traffic=null;
         trace?.Dispose();
         trace=null;
         view?.Dispose();

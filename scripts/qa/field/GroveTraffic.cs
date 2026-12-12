@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Timberborn.Beavers;
+using Timberborn.BlockSystem;
+using Timberborn.Carrying;
+using Timberborn.TemplateSystem;
+using Timberborn.Characters;
+using Timberborn.EntitySystem;
+using Timberborn.GoodStackSystem;
+using Timberborn.InventorySystem;
+using UnityEngine;
+using Wildfire.Core;
+
+namespace Wildfire.Research;
+
+// Disposable trace. Use the same transform that Character.Save serializes.
+// Local numbers identify samples only within a run. No names or native IDs.
+internal sealed class GroveTraffic : IDisposable
+{
+    private readonly Dictionary<Character,int> indices=new();
+    private readonly Inventory[] piles=new Inventory[GroveFuel.Count];
+    private readonly List<Inventory> stores=new();
+    private readonly StreamWriter file;
+    private readonly Vector3Int origin;
+    private readonly CharacterPopulation population;
+
+    internal GroveTraffic(string path, CharacterPopulation population, EntityRegistry entities, GroveSite site)
+    {
+        this.population=population;
+        origin=site.Position(0);
+        for (int i=0;i<piles.Length;i++)
+        {
+            var id=site.Owners[i];
+            if (id==Guid.Empty) continue;
+            piles[i]=entities.GetEntity(id).GetComponent<GoodStack>().Inventory;
+        }
+        var post=entities.Entities.Single(e=>e.TryGetComponent(out BlockObject b) && b.Positioned &&
+            b.Coordinates==new Vector3Int(25,16,4) && e.GetComponent<TemplateSpec>().TemplateName=="LumberjackFlag.Folktails");
+        post.GetComponents<Inventory>(stores);
+        if (stores.Count==0) throw new InvalidDataException("Expected lumberjack flag inventory");
+        file=new StreamWriter(new FileStream(Path.Combine(path,"traffic.csv"),FileMode.CreateNew,FileAccess.Write,FileShare.Read));
+        file.WriteLine("step,beaver,x,y,height,logs,piles,flag,slowed");
+    }
+
+    internal void Observe(int step)
+    {
+        int logs=0;
+        foreach (var pile in piles)
+            if (pile && pile.Enabled) logs+=pile.AmountInStock("Log");
+        int flag=0;
+        foreach (var store in stores) flag+=store.AmountInStock("Log");
+        foreach (var actor in population.Characters)
+        {
+            if (!actor.Alive || !actor.TryGetComponent(out Beaver _)) continue;
+            if (!indices.TryGetValue(actor,out int key))
+            {
+                key=indices.Count;
+                indices.Add(actor,key);
+            }
+            Vector3 p=actor.Transform.position;
+            var carrier=actor.GetComponent<GoodCarrier>();
+            int carried=carrier && carrier.IsCarrying && carrier.CarriedGoodId=="Log"
+                ? carrier.CarriedGood.GoodAmount.Amount : 0;
+            int slowed=carrier && carrier.IsMovementSlowed ? 1 : 0;
+            file.WriteLine(FormattableString.Invariant($"{step},{key},{p.x-origin.x:R},{p.z-origin.y:R},{p.y-origin.z:R},{carried},{logs},{flag},{slowed}"));
+        }
+    }
+
+    public void Dispose() => file.Dispose();
+}
