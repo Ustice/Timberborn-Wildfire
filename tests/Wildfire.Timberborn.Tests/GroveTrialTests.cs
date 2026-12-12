@@ -345,6 +345,33 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void TimedHarvestRequiresOneEasternTargetAndExactHostTicks()
+    {
+        Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced","terrain","ridge-pines",
+             "trace-traffic","export-aftermath","export-scars","forest");
+        void Set(string name,string value) => File.WriteAllText(Path.Combine(folder.FullName,name),value);
+        Set("weather-start","240");
+        Set("ash-source","spark");
+        Set("spark-tile","22");
+        Set("clearing","east");
+        Assert.Null(Read().PreparationTicks);
+        Set("preparation","0");
+        Assert.Equal(0,Read().PreparationTicks);
+        Set("preparation","135");
+        Assert.Equal(225,Read().PreparationTicks);
+        foreach (string bad in new[]{"-3","181","183","1"," "})
+        {
+            Set("preparation",bad);
+            Assert.Throws<InvalidDataException>(()=>Read());
+        }
+        Set("preparation","180");
+        Set("clearing","north");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Set("clearing","corner");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void ProfileUsesTheSameUnfilmedTerrainRunForBothExchangeModes()
     {
         Mark("profile-exchange");

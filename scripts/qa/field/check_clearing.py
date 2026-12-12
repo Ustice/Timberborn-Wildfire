@@ -38,7 +38,7 @@ def harvest(original, game, study):
     validate(original,game,study,plan=plan,cleared=cut)
 
 
-def verify_delivery(game,after,plan,count,ticks):
+def verify_delivery(game,after,plan,count,ticks,*,lead=None):
     assert not after['Singletons']['TreeCuttingArea']['CuttingArea']
     remaining=log_stock(after)
     delivered=remaining.pop(('LumberjackFlag.Folktails','Inventory:SimpleOutputInventory'),0)
@@ -60,11 +60,16 @@ def verify_delivery(game,after,plan,count,ticks):
                     seen.append(t)
             assert total<=flag+piles+carried<=2*count
             total=flag+piles+carried
-            if t>0:
+            if len(steps)>=ticks:
                 assert piles==0 and total==2*count
-    assert steps==list(range(-1,-ticks-1,-1))+list(range(4,3201,4))
-    assert seen and seen[0]<0 and flag==delivered and carried==moving
-    print('Prepared',plan,'in',round(ticks*.6,1),'game seconds, logs at post / in transit',delivered,moving)
+    prep=ticks if lead is None else lead
+    assert steps==list(range(-1,-prep-1,-1))+list(range(4,3201,4))
+    assert flag==delivered and carried==moving
+    if count:
+        assert seen and seen[0]==steps[ticks-1]
+        print('Collected',plan,'in',round(ticks*.6,1),'game seconds, logs at post / in transit',delivered,moving)
+    else:
+        assert not seen and total==0
 
 
 if __name__=='__main__':

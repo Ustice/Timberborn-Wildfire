@@ -8,17 +8,20 @@ using Timberborn.GoodStackSystem;
 using Timberborn.InventorySystem;
 using UnityEngine;
 using Wildfire.Core;
+using Wildfire.Playground;
 
 namespace Wildfire.Research;
 
 // A marked tree remains fuel until the host actually cuts it and hauls away
-// its logs. The trial freezes the ignition clock during this preparation.
+// its logs. An optional deadline lets the fire start during preparation.
 internal sealed class GroveClearing : IDisposable
 {
     private readonly TreeCuttingArea area;
     private readonly Vector3Int[] coordinates;
     private readonly Target[] targets;
+    private readonly int? preparation;
     private int ticks;
+    internal bool Complete { get; private set; }
 
     private sealed class Target : IDisposable
     {
@@ -51,9 +54,10 @@ internal sealed class GroveClearing : IDisposable
         }
     }
 
-    public GroveClearing(TreeCuttingArea area,EntityRegistry entities,GroveSite site,int[] tiles)
+    public GroveClearing(TreeCuttingArea area,EntityRegistry entities,GroveSite site,int[] tiles,int? preparation)
     {
         this.area=area;
+        this.preparation=preparation;
         if (area.CuttingArea.Any()) throw new InvalidDataException("Expected no existing cutting orders");
         coordinates=tiles.Select(site.Position).ToArray();
         targets=new Target[tiles.Length];
@@ -71,15 +75,35 @@ internal sealed class GroveClearing : IDisposable
         catch { Dispose(); throw; }
     }
 
-    public bool Advance(GroveFuel fuel,GroveTraffic traffic)
+    // Sample the worker once per host tick. When work overlaps the fire,
+    // positive timestamps identify the exchange about to start.
+    public bool HoldClock(GroveVolume grove,GroveTraffic traffic)
     {
         ticks++;
-        var stock=traffic.Observe(-ticks);
+        bool hold=preparation==null || ticks<=preparation.Value;
+        var stock=traffic.Observe(hold ? -ticks : grove.Tick+GroveVolume.Interval);
         if (ticks>1200) throw new InvalidDataException("Native harvest did not finish within 720 game seconds");
-        if (stock.OnSite!=0 || stock.Carried+stock.Delivered!=2*targets.Length) return false;
-        if (!targets.All(t=>t.Ready)) return false;
-        foreach (var target in targets) fuel.ClearBeforeStart(target.Tile);
+        if (Complete || stock.OnSite!=0 || stock.Carried+stock.Delivered!=2*targets.Length) return hold;
+        if (!targets.All(t=>t.Ready)) return hold;
+        foreach (var target in targets)
+        {
+            if (grove.Tick==0) grove.Fuel.ClearBeforeStart(target.Tile);
+            else grove.HarvestUnburned(target.Tile);
+        }
+        Complete=true;
         Debug.Log($"GROVE cleared {targets.Length} trees after {ticks} ticks");
+        Debug.Log($"GROVE pickup before step {grove.Tick+1}");
+        return hold;
+    }
+
+    internal bool Released => Complete && (preparation==null || ticks>=preparation.Value);
+
+    public bool CancelIfBurning(GroveVolume grove)
+    {
+        if (Complete || preparation==null) return false;
+        int tile=targets[0].Tile;
+        if (grove.Fuel[tile].Damage==PineDamage.Intact) return false;
+        Debug.Log($"GROVE cancelled {tile} at {grove.Tick}");
         return true;
     }
 

@@ -314,14 +314,14 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             Debug.Log($"GROVE ignition tile {trial.Ignition}");
         }
         depths=new double[grove.Extent.Count];
-        if (trial.Trace) trace=new GroveTrace(path,grove,depths,trial.ProfileExchange);
+        if (trial.Trace) trace=new GroveTrace(path,grove,depths,trial);
         if (trial.Ash)
         {
             ash=new GroveAshView(path,site,trial,soil,grove,bundle.LoadAsset<ComputeShader>("GroveFallout"));
             if (controls) controls.Ash=ash;
         }
         if (trial.Traffic) traffic=new GroveTraffic(path,population,entities,site);
-        if (trial.ClearTiles is { Length: >0 }) clearing=new GroveClearing(cutting,entities,site,trial.ClearTiles);
+        if (trial.ClearTiles is { Length: >0 }) clearing=new GroveClearing(cutting,entities,site,trial.ClearTiles,trial.PreparationTicks);
         view=new GroveView(bundle,grove,site);
         elapsed=0;
         cooldown=0;
@@ -349,15 +349,15 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (--waiting==0) Debug.Log($"GROVE waited {trial.OffsetTicks}");
             return;
         }
-        if (clearing!=null)
+        trace?.Collect();
+        bool sampled=clearing!=null;
+        if (sampled)
         {
             planner?.Waiting();
-            if (!clearing.Advance(grove.Fuel,traffic)) return;
-            clearing.Dispose();
-            clearing=null;
-            return;
+            bool hold=clearing.HoldClock(grove,traffic);
+            if (clearing.Released) EndClearing();
+            if (hold) return;
         }
-        trace?.Collect();
         if (trial.BadwaterPool is bool badwater)
         {
             site.ObserveHostDeaths(grove.Tick);
@@ -402,7 +402,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         trace?.Record(defer,watch.Elapsed.TotalMilliseconds);
         if (grove.Tick==trial.FinalStep) trace?.Collect();
         if (trial.Mortality) site.ApplyMortality(grove.Fuel,grove.Tick,trial.Fell);
-        traffic?.Observe(grove.Tick);
+        if (clearing?.CancelIfBurning(grove)==true) EndClearing();
+        if (!sampled) traffic?.Observe(grove.Tick);
         ash?.Observe(grove.Tick);
         view.Capture(trial.Pace);
         if (trial.SaveIncident && grove.Tick==trial.IncidentStep)
@@ -557,13 +558,18 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             throw new InvalidOperationException($"Not a dry flat site at {p}");
     }
 
+    private void EndClearing()
+    {
+        clearing?.Dispose();
+        clearing=null;
+    }
+
     private void ResetTrial()
     {
         active=false;
         ash?.Dispose();
         ash=null;
-        clearing?.Dispose();
-        clearing=null;
+        EndClearing();
         traffic?.Dispose();
         traffic=null;
         trace?.Dispose();

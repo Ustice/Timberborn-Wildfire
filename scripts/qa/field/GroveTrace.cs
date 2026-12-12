@@ -13,16 +13,18 @@ internal sealed class GroveTrace : IDisposable
     private readonly StreamWriter timings;
     private readonly GroveVolume grove;
     private readonly double[] water;
+    private readonly bool paired;
     private int queued;
     private double submitMs;
 
-    internal GroveTrace(string path,GroveVolume grove,double[] water,bool profile)
+    internal GroveTrace(string path,GroveVolume grove,double[] water,GroveTrial trial)
     {
         this.grove=grove;
         this.water=water;
         trees=Create("trees.csv");
         trees.WriteLine("step,tile,water,heat,moisture,rate,spent,next_dose");
-        if (profile)
+        paired=trial.ProfileExchange;
+        if (paired || trial.Forest)
         {
             timings=Create("exchange.csv");
             timings.WriteLine("step,deferred,submit_ms,collect_ms");
@@ -33,7 +35,7 @@ internal sealed class GroveTrace : IDisposable
     }
 
     // Alternate AB then BA so each pair has nearly identical fire activity.
-    internal bool Defer => timings!=null && (grove.Tick/GroveVolume.Interval)%4 is 1 or 2;
+    internal bool Defer => timings!=null && (!paired || (grove.Tick/GroveVolume.Interval)%4 is 1 or 2);
 
     internal void Record(bool deferred,double elapsed)
     {

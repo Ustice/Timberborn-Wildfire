@@ -45,11 +45,27 @@ def compare(original,game,study,reload=None):
     plan=(game/'clearing').read_text().strip() if (game/'clearing').exists() else 'upper' if spark==109 else 'none'
     assert spark==(109 if plan=='upper' else 110)
     cuts={'none':set(),'upper':set(),'east':{111},'north':{142}}[plan]
+    lead=None
+    harvested=None
+    if (game/'preparation').exists():
+        assert plan=='east'
+        lead=int((game/'preparation').read_text())*5//3
+        assert not log_stock(world(original))
+        if 'GROVE cancelled' in log:
+            assert 'GROVE cancelled 111 at 568' in log and 'GROVE cleared' not in log
+            cuts=set()
+            plan='none'
+            verify_delivery(game,world(archive),plan,0,0,lead=lead)
     assert set(map(int,re.findall(r'^GROVE cut (\d+)$',log,re.M)))==cuts
     if cuts:
         [ticks]=map(int,re.findall(r'^GROVE cleared 1 trees after (\d+) ticks$',log,re.M))
         assert not log_stock(world(original))
-        verify_delivery(game,world(archive),plan,len(cuts),ticks)
+        verify_delivery(game,world(archive),plan,len(cuts),ticks,lead=lead)
+        if lead is not None and ticks>lead+1:
+            tick=ticks-lead-1
+            assert f'GROVE pickup before step {tick*4+1}\n' in log
+            plan=f'pickup-{tick}'
+            harvested=111,tick*4
     for i in cuts:
         assert after[i][0]==before[i][0] and after[i][1] and after[i][4]==0
         del before[i]
@@ -69,8 +85,11 @@ def compare(original,game,study,reload=None):
             assert float(r['initial'])==14*size
             expected[i]=float(r['spent'])
     latest={}
-    for step,i,r in samples(game,count=len(before),width=32):
+    for step,i,r in samples(game,count=len(before),width=32,harvested=harvested):
         assert float(r['water'])==0
+        if i not in before:
+            assert harvested and i==111 and step<=harvested[1] and not float(r['spent'])
+            continue
         latest[i]=float(r['spent'])
     assert step==3200 and latest==expected
     exhausted={i for i,r in enumerate(rows) if r['exhausted']=='True'}
@@ -90,9 +109,14 @@ def compare(original,game,study,reload=None):
         for key in ['ash','tagged']:
             assert float(r[key])==(float(rows[i][key]) if heights[i] else 0)
     costs=[float(line.split()[-1]) for line in log.splitlines() if line.startswith('STAND data False ')]
+    if (game/'exchange.csv').exists():
+        with (game/'exchange.csv').open() as f:
+            waits=list(csv.DictReader(f))
+        assert [int(r['step']) for r in waits]==list(range(4,3201,4))
+        costs=[float(r['submit_ms'])+float(r['collect_ms']) for r in waits]
     for file in ('trees.csv','deposits.csv'):
         assert (game/file).read_bytes()==(study/plan/file).read_bytes(),file
-    print(plan,len(before)*800,'samples verified,',len(prior),'prior dead,',len(killed),'killed,',len(scars),'scars')
+    print(plan,len(before)*800+(harvested[1]//4 if harvested else 0),'samples verified,',len(prior),'prior dead,',len(killed),'killed,',len(scars),'scars')
     print('New pine tiles',sorted(after.keys()-before.keys()-cuts),'replaced',sorted(replaced))
     print('4-step groups median / p95 ms', statistics.median(costs),statistics.quantiles(costs,n=100)[94])
     if reload:

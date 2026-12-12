@@ -6,7 +6,7 @@ import re
 import sys
 
 
-def samples(folder, *, allow_spill=False, count=59, width=16):
+def samples(folder, *, allow_spill=False, count=59, width=16, harvested=None):
     log=(folder/"game.log").read_text()
     assert "STAND done" in log and "Exception:" not in log
     rows=(line.split() for line in log.splitlines() if line.startswith("STAND data "))
@@ -19,7 +19,8 @@ def samples(folder, *, allow_spill=False, count=59, width=16):
         for step,report in reports.items():
             current={}
             contact=burning=0
-            for _ in range(count):
+            on_site=harvested and step<=harvested[1]
+            for _ in range(count+int(bool(on_site))):
                 r=next(reader)
                 tile=int(r["tile"])
                 assert int(r["step"])==step and tile not in current
@@ -37,6 +38,8 @@ def samples(folder, *, allow_spill=False, count=59, width=16):
                     assert tile%width==7
                 yield step,tile,r
             assert abs(contact-float(report[0]))<.000001 and burning==int(report[1])
+            if harvested and step==harvested[1]+4:
+                assert previous.pop(harvested[0])==0
             assert not previous or current.keys()==previous.keys()
             assert f"{sum(current.values()):.6f}"==report[2]
             assert f"{sum(v for i,v in current.items() if i%width>=width//2):.6f}"==report[3]

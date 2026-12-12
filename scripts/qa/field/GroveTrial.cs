@@ -27,6 +27,7 @@ internal sealed class GroveTrial
     internal static int ForestIndex(int tile) => 8+tile%16+(2+tile/16)*ForestExtent.Columns;
     internal int[]? ClearTiles { get; private set; }
     internal bool PlanBreak { get; }
+    internal int? PreparationTicks { get; }
     internal void SubmitClearing(string selection)
     {
         if (!PlanBreak || ClearTiles!=null) throw new InvalidOperationException("No open clearing plan");
@@ -228,6 +229,14 @@ internal sealed class GroveTrial
                 throw new InvalidDataException("Expected a traced ridge aftermath without the small-grove camera or planner");
             Ignition=ForestIndex(Ignition);
             if (ClearTiles!=null) ClearTiles=Array.ConvertAll(ClearTiles,ForestIndex);
+        }
+        if (Has("preparation"))
+        {
+            if (!Forest || ClearTiles is not { Length: 1 } || ClearTiles[0]!=ForestIndex(23) ||
+                !int.TryParse(File.ReadAllText(Path.Combine(path,"preparation")),out int seconds) ||
+                seconds<0 || seconds>180 || seconds%3!=0)
+                throw new InvalidDataException("Expected an eastern forest cut with 0 to 180 seconds in multiples of three");
+            PreparationTicks=seconds/3*5;
         }
         ForestFilm=Has("forest-film");
         if (ForestFilm && !Forest) throw new InvalidDataException("Forest camera requires forest");
