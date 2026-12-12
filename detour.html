@@ -16,6 +16,9 @@ nav button{font-size:15px;flex:auto;padding:9px 6px}
 .keyline{display:flex;justify-content:space-between;font-weight:650;font-size:14px}
 #direct{color:#d2beb1}#around{color:#79d2ff}
 a{white-space:normal}
+#watch img{width:100%;height:auto;border-radius:8px;display:block;margin-bottom:9px}
+#watch figcaption{display:block;font-size:15px;font-weight:400;color:#c0d0d7}
+#watch{scroll-margin-top:12px}
 </style>
 <header><small>FOREST WATCH　/　FIELD NOTES</small><a href="./">Status board</a></header>
 <h1>A second spark cuts off the way back</h1>
@@ -39,6 +42,23 @@ a{white-space:normal}
 <h2>What happens during a longer search?</h2>
 <p>In a third run, the worker stopped for 1.8 game seconds, still holding the bucket. This let the game check six possible turns per tick. The longest of four batches took 1.55 milliseconds, excluding the final route check. We measured the search itself in one run. Overall frame rate still needs testing.</p>
 <p>The worker took the same detour and reached the tank in 14.4 game seconds. The new version spreads the work across ticks at the cost of a short wait. A fire with no clear way around still needs a separate test.</p>
+<section id="watch">
+<h2>What the player sees in Forest Watch</h2>
+<p>In a new playthrough we allowed one bucket. The trial delayed pickup until 84 game seconds. The worker turned back when the pouring spot caught fire at 94.2 seconds. A second spark then blocked the original way home. Follow the blue Water marker in these screenshots.</p>
+<figure>
+<a href="retreat-0644.jpg"><img src="retreat-0644.jpg" width="1920" height="1080" loading="lazy" alt="The worker is between the original fire and a new flame just to the left."></a>
+<figcaption><strong>96.6 seconds</strong>　The worker looked for a way around the new flame. The search made 48 path queries in four batches. The slowest batch took 0.89 ms on this Mac.</figcaption>
+</figure>
+<figure>
+<a href="retreat-0664.jpg"><img src="retreat-0664.jpg" width="1920" height="1080" loading="lazy" alt="The Water marker is now above and left of the second fire."></a>
+<figcaption><strong>99.6 seconds</strong>　The worker passed the burning tree with the bucket still full.</figcaption>
+</figure>
+<figure>
+<a href="retreat-0740.jpg"><img src="retreat-0740.jpg" width="1920" height="1080" loading="lazy" alt="The panel shows the bucket returned and zero water spent."></a>
+<figcaption><strong>111 seconds</strong>　The worker had put the water back at 108.6 seconds, raising the tank from 274 to 275. Three trees were still burning near the first spark. The worker picked up two logs at 143.4 seconds and delivered them to the flag at 146.4.</figcaption>
+</figure>
+<p>All sampled worker positions stayed clear of burning trees. The worker returned the full bucket and resumed logging. With no water reaching the fire, 49 of the 120 living pines died.</p>
+</section>
 <footer><a href="dispatch.html?study=74">See why the worker turned back →</a></footer>
 <script src="detour-data.js"></script>
 <script src="detour.js"></script>
