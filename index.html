@@ -31,7 +31,7 @@ summary{cursor:pointer;color:#ace4d3}table{width:100%;text-align:center;max-widt
 td{padding:7px 1px;border-radius:5px;background:#1d4546;color:#ace4d3}
 td.full{background:#502f24;color:#ffd49b}
 </style>
-<header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#field">In-game video ↓</a></header>
+<header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#pair">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
 <p>Two pine stands. One ignition. The same intervention runs on two experimental air grids. The game probe now keeps its physics fixed when display quality changes. Wind, when present, blows right.</p>
 <nav><select id="stand" aria-label="Pine stand"><option value="patch">59 pines · patchy</option><option value="connected">47 pines · continuous row</option></select><select id="trial" aria-label="Intervention">
@@ -68,6 +68,14 @@ td.full{background:#502f24;color:#ffd49b}
 <details><summary>Live Timberborn test · 1×, pause and 3×</summary>
 <p>The same tree ran on Timberborn’s clock in a disposable save. Fuel, heat, moisture and burn rate matched at all 36 checkpoints. During a mid-burn pause the tree kept its nine fuel units across 90 frames. This tested the fuel rule with scripted water. A separate test below runs the plume in the game.</p>
 <a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/scripts/qa/tree-clock">Read the native clock trace</a></details>
+<div id="pair">
+<h2>One spark, two outcomes</h2>
+<p><strong>Top · dry</strong>　/　<strong>Bottom · four watered trunks</strong></p>
+<video controls playsinline muted preload="metadata" poster="pair.jpg" src="pair.mp4" style="aspect-ratio:6/5"></video>
+<p>The dry run spent all 378 fuel units in the 27 pines beyond the strip. The wet run spent zero there. Watch the ground turn green as Timberborn distributes a single pulse of water. <a href="pair.mp4">Open video</a></p>
+<p>Both runs use the same 47 pine positions and fixed wind. The second starts later in the game day. Temporary invisible walls hold the water. The probe reads depth at each trunk and resets fuel between runs. It leaves the actual trees standing. Most were already dead.</p>
+<p>Paired by game tick at 3× speed. The simulation took a median 22 ms per game tick during capture. <a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/scripts/qa/field">Native test notes</a></p>
+</div>
 <section id="field">
 <h2>First fire in Timberborn</h2>
 <p>A dry pine on the ledge above the district center. The camera pulls back while the game is paused, then the simulation resumes at 3× speed.</p>
@@ -80,7 +88,7 @@ td.full{background:#502f24;color:#ffd49b}
 <script>
 for(const button of document.querySelectorAll('[data-jump]')){
  button.onclick=()=>{
-  const clip=document.querySelector('video')
+  const clip=document.querySelector('#field video')
   clip.currentTime=Number(button.dataset.jump)
   clip.play()
  }
