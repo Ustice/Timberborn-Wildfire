@@ -57,6 +57,31 @@ namespace Wildfire.Playground
             }
         }
 
+        // Everyone starts on the same forecast. Wind and drying continue while
+        // the player waits. Allow equal time after every ignition.
+        public static void Ignitions()
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var data=ReadTiles(dir);
+            var weather=GroveReliefStudy.ReadWinds(dir,350);
+            if (data.Length!=512 || weather.Length!=850) throw new InvalidDataException("Expected the full forest and forecast");
+            foreach (string line in File.ReadLines(Path.Combine(dir,"delays.csv")))
+            {
+                int wait=int.Parse(line);
+                if (wait<0 || wait>50) throw new InvalidDataException("Wait must fit the recorded wind");
+                string folder=Path.Combine(dir,$"wait-{wait}");
+                if (Directory.Exists(folder)) throw new InvalidDataException("Duplicate ignition");
+                Directory.CreateDirectory(folder);
+                using var rows=Results(folder);
+                var winds=weather.Take(800+wait).ToArray();
+                foreach (string plan in new[]{"none","east","north"})
+                {
+                    using var trace=new Trace(Path.Combine(folder,plan));
+                    Trial(Scene.Full,plan,data,winds,rows,trace,ignite:40+wait*GroveVolume.Interval);
+                }
+            }
+        }
+
         public static void Pickup()
         {
             string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
@@ -103,7 +128,7 @@ namespace Wildfire.Playground
 
         private static bool Original(int x,int y) => x>0 && x<15 && y>0 && y<7;
 
-        private static void Trial(Scene scene,string plan,Tile[] data,Vector2[] winds,StreamWriter rows,Trace trace,int pickup=-1)
+        private static void Trial(Scene scene,string plan,Tile[] data,Vector2[] winds,StreamWriter rows,Trace trace,int pickup=-1,int ignite=40)
         {
             var size=scene==Scene.Ridge ? GroveExtent.Standard :
                 scene>=Scene.Far ? new GroveExtent(32,16) : new GroveExtent(24,12);
@@ -159,7 +184,7 @@ namespace Wildfire.Playground
                 }
                 for (int step=0;step<GroveVolume.Interval;step++)
                 {
-                    grove.Step(water,wind,grove.Tick==40 ? spark : -1);
+                    grove.Step(water,wind,grove.Tick==ignite ? spark : -1);
                     foreach (int i in pines)
                     {
                         if (grove.Fuel[i].Rate<=0) continue;
