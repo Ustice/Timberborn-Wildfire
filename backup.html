@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the first flag closes · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}h1{max-width:17em}
+figure{margin:18px 0 12px;padding:12px}
+nav button{flex:1;padding:9px 5px;font-size:16px}
+nav button:first-child{background:#1d3947;color:white}
+nav button[aria-pressed=true]{background:#9ce0d8;color:#0b181e;font-weight:630}
+#off[aria-pressed=true]{background:#f1bc72}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin:12px 0;font-size:14px;color:#bed3df}
+.stats b{display:block;font-size:28px;color:#fff}
+img{display:block;width:100%;height:auto;border-radius:6px}
+figcaption{font-weight:400;font-size:14px;color:#b2c7cf;margin-top:10px}
+figcaption button{flex:none;font-size:14px;padding:7px 9px}
+#caption{min-height:3em}
+table{text-align:left;font-size:15px;line-height:1.35}
+th,td{padding:8px 6px}
+th{font-weight:550}
+td:nth-child(2),th:nth-child(2){text-align:right;white-space:nowrap}
+td:last-child,th:last-child{text-align:center}
+#decision{min-height:3em}
+summary{cursor:pointer;color:#9ce0d8;margin-top:16px}
+footer{margin-top:24px;padding-bottom:18px}
+@media(max-width:430px){nav button{font-size:14px}table{font-size:14px}td,th{padding:6px 3px}header small{letter-spacing:.7px}}
+</style>
+<header><small>FOREST WATCH　/　FIELD NOTES</small><a href="./">Status board</a></header>
+<h1>When the first flag closes</h1>
+<p>The lumberjack is on the way to a burning pine when the flag pauses. Timberborn dismisses the worker, who is still carrying a bucket of water.</p>
+<p>In both trials the worker walks back to the tank and puts the water away. You decide what the other flag can do next.</p>
+<figure>
+<nav aria-label="Choose the settlement policy">
+<button id="on" aria-pressed="true">Send backup</button>
+<button id="off" aria-pressed="false">Stand down</button>
+</nav>
+<div class="stats" aria-live="polite">
+<div><b id="alive"></b>Pines alive</div><div><b id="lost"></b>Pines lost</div><div><b id="spent"></b>Water spent</div>
+</div>
+<a id="full" href="backup-on.jpg"><img id="scene" width="1920" height="1080" src="backup-on.jpg" alt="Settlement after the fire"></a>
+<figcaption><div id="caption"></div><button id="flip">See the trip</button></figcaption>
+</figure>
+<p id="decision"></p>
+<h2>Follow the water</h2>
+<table>
+<thead><tr><th>Game time</th><th>Tank stock</th><th>Fire duty</th></tr></thead>
+<tbody id="ledger"></tbody>
+</table>
+<p id="bill"></p>
+<p>Each row shows the tank immediately before and after one transfer. Other workers keep moving goods between these events. Both flags protect 120 units of unreserved water at pickup.</p>
+<details><summary>How we checked the comparison</summary>
+<p>We ran two copies of the same Folktails settlement. The trial paused the responding workplace at 33 game seconds and reopened it at 51. The workers chose their jobs through Timberborn’s normal work system.</p>
+<p id="proof"></p>
+<p>In the backup trial the first route search took 6.7 milliseconds and the replacement search took 1.2 milliseconds on the development Mac. Each made four path queries.</p>
+<p>The original worker kept the water and a reserved space in the tank until reaching it. We checked the stock change at the tank and both flags’ next timber deliveries. Neither policy required picking a beaver.</p>
+<p>This trial tests a closed workplace. A missing tank or a save during the return trip still needs separate testing.</p>
+</details>
+<footer><a href="flags.html">See two lumberjacks handle the alarm →</a></footer>
+<script src="backup-data.js"></script>
+<script src="backup.js"></script>
+</html>
