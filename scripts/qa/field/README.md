@@ -186,3 +186,9 @@ Add trace-pines to a fresh recorded run to write trees.csv. Each row follows fou
 For the tile 101 short hold at offset 240 use the paid sensor, a reserve of 148, trace-pines, export-scars, export-aftermath and fell-pines. This option only acts on newly exhausted dead pines, leaving disabled or reserved yields alone. It uses a native cut to turn a two-log offer into one loose log. The normal trial leaves the dead tree standing. See the separate salvage probe for a paused single-pine trial.
 
 Pass the original, standing short-hold folder and fallen short-hold folder to check_felled.py. Fire, water and projected heat matched the standing trial at all 47,200 tree observations. Of the 36 deaths, 18 mature trees produced one log each. No cutting area was set. At eight minutes the flag held 14 logs and four remained in on-site inventories. The original and control started and ended with no logs in inventories. These loose goods do not feed the fire yet. Potential exposure of workers needs separate measurement.
+
+## Move a single wind change
+
+For the tile 101 short hold above, leave the pines standing. Instead of copying wind.csv use `python3 -B check_shift.py DIRECTORY 339` before launching. Repeat with 340 in a new directory. These replace the end of one wind interval with the next reading. Keep weather-start 240. Only the input to the fire solver is scripted.
+
+Run `python3 -B compare_shift.py ORIGINAL.timber EARLY LATE` after collecting both trials with trace-pines. It checks the input files, paid releases, channel depths, first ignition of tiles 73 and 74, final spent fuel and dead sets against the Unity timing sweep. It regenerates paired-data.js for the board. The inputs differ at tick 340 only. The next heat transfer first differs at 340, trunk heat at 341 and fuel spent at 342. Tiles 73, 74, 88, 89 and 105 die only in the later run.

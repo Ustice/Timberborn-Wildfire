@@ -30,7 +30,7 @@ def verify_replacements(before, after, archive):
     return changed
 
 
-def read_trial(before, folder, delay, *, offset=300, tile=67):
+def read_trial(before, folder, delay, *, offset=300, tile=67, weather=board/"wind.csv"):
     log = (folder/"game.log").read_text()
     assert "Exception:" not in log and "Shader error" not in log and "STAND done" in log
     start=offset*5//3
@@ -48,7 +48,7 @@ def read_trial(before, folder, delay, *, offset=300, tile=67):
     assert len(wind)==len(reports)==length
     for n,(v,r) in enumerate(zip(wind,reports)):
         assert int(v[0])==4*n and r[:2]==["True",str(4*n+4)]
-    with (board/"wind.csv").open() as f:
+    with weather.open() as f:
         recorded=list(csv.reader(f))[start+1:]
     matches=sum(v[1:]==r[1:6] for v,r in zip(wind,recorded))
     print("Matched original wind",matches,"of",len(recorded))
