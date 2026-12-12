@@ -1,5 +1,5 @@
 export type Drill =
-  | { mode: "runner"; watch: boolean; film: boolean }
+  | { mode: "runner"; watch: boolean; film: boolean; recall?: true }
   | { mode: "salvage" }
   | { mode: "recover"; source: string }
   | { mode: "cut"; start: number }
@@ -21,7 +21,9 @@ export function markers(drill: Drill, followCrew: boolean) {
   switch (drill.mode) {
     case "runner": {
       if (drill.film && !drill.watch) throw new Error("Recording needs the watch panel");
+      if (drill.recall && drill.watch) throw new Error("Recall is an automatic trial");
       const files = ["runner", "root-water", "trace-traffic"];
+      if (drill.recall) files.push("recall");
       if (drill.watch) files.push("watch");
       if (drill.film) files.push("watch-film");
       return files;
@@ -52,7 +54,7 @@ export function dispatched(log: string, watch: boolean) {
   const records = log.split(/\r?\n/);
   const selected = records.filter(row => row.startsWith("WATCH selected "));
   const held = records.filter(row => row.startsWith("RUNNER held "));
-  const responding = records.some(row => /^RUNNER (alarm|accepted|walk|pickup|position|poured|mark|home|resumed) /.test(row));
+  const responding = records.some(row => /^RUNNER (alarm|accepted|walk|pickup|position|poured|recall|refund|mark|home|resumed) /.test(row));
   if (watch && selected.length === 1 && selected[0] === "WATCH selected allow=False") {
     if (held.length !== 1 || held[0] !== "RUNNER held 44" || responding)
       throw new Error("Unexpected response while protecting the tank");

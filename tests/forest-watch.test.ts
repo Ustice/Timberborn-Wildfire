@@ -31,3 +31,10 @@ test("a protected tank has a single unambiguous refusal and no work", () => {
   expect(() => dispatched(hold, false)).toThrow();
   expect(() => dispatched(order, false)).toThrow();
 });
+
+test("only the automatic recall fixture turns a loaded worker around", () => {
+  const recall = { mode: "runner", watch: false, film: false, recall: true } as const;
+  expect(markers(recall, false)).toEqual(["runner", "root-water", "trace-traffic", "recall"]);
+  expect(() => markers({ ...recall, watch: true }, false)).toThrow();
+  expect(() => dispatched("WATCH selected allow=False\nRUNNER held 44\nRUNNER refund 188", true)).toThrow();
+});

@@ -67,7 +67,8 @@ public sealed class RunnerOffer : WorkplaceBehavior
     internal IWaterService Water;
     internal bool Complete;
     internal bool Allow=true;
-    internal static readonly WaterReserve Reserve=new(120);
+    internal WaterReserve Reserve;
+    internal bool Recall;
     internal string Activity="Watching the grove";
     internal string Receipt="No water used";
     internal int Paid;
@@ -79,7 +80,7 @@ public sealed class RunnerOffer : WorkplaceBehavior
     private bool marked,carried;
     private int cuts;
 
-    internal static RunnerOffer Prepare(EntityRegistry registry,GroveSite site,IWaterService water,TreeCuttingArea area,GroveFuel fuel,int ignition)
+    internal static RunnerOffer Prepare(EntityRegistry registry,GroveSite site,IWaterService water,TreeCuttingArea area,GroveFuel fuel,GroveTrial trial)
     {
         EntityComponent Find(string template, Vector3Int at) => registry.Entities.Single(e=>
             e.TryGetComponent(out BlockObject b) && b.Positioned && !b.IsPreview && b.Coordinates==at &&
@@ -90,10 +91,13 @@ public sealed class RunnerOffer : WorkplaceBehavior
         post.target=Find("Pine",Timber[0]).GetComponent<Cuttable>();
         if (area.CuttingArea.Any() || post.target.Yielder.Yield.Amount!=2)
             throw new InvalidDataException("Expected one unmarked control pine");
-        post.Routes=new RunnerRoutes(registry,site,fuel,flag.GetComponent<DistrictBuilding>());
+        post.Recall=trial.Recall;
+        // The recall comparison opens both tanks to exercise route ranking.
+        post.Reserve=new WaterReserve(trial.Recall ? 20 : 120);
+        post.Routes=new RunnerRoutes(site,fuel,flag.GetComponent<DistrictBuilding>(),post.Reserve);
         post.Home=RunnerRoutes.Accesses(flag).Single();
-        post.Ignition=ignition;
-        post.Tree=site.Position(ignition);
+        post.Ignition=trial.Ignition;
+        post.Tree=site.Position(trial.Ignition);
         post.Water=water;
         Debug.Log($"RUNNER ready target={post.Tree} home={post.Home} workers={flag.GetComponent<Workplace>().NumberOfAssignedWorkers}");
         return post;
@@ -128,6 +132,7 @@ public sealed class RunnerOffer : WorkplaceBehavior
         Step=step;
         if (worker && !Complete)
         {
+            Routes.ReadFire();
             var p=worker.Transform.position;
             var hands=worker.GetComponent<GoodCarrier>();
             int units=hands.IsCarrying ? hands.CarriedGood.GoodAmount.Amount : 0;
@@ -180,7 +185,10 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
     private WalkToPositionExecutor walk;
     private GoodCarrier hands;
     private Vector3 destination;
-    private enum Leg { Fetch, Deliver, Return }
+    private enum Leg { Fetch, Deliver, Refill, Return }
+    private int pickup;
+    private GoodReserver reservations;
+    private Walker walker;
     private Leg leg;
     internal bool Free => !GetComponent<GoodCarrier>().IsCarrying &&
         !GetComponent<GoodReserver>().HasReservedStock && !GetComponent<GoodReserver>().HasReservedCapacity;
@@ -193,6 +201,8 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
         order=offer;
         walk=GetComponent<WalkToPositionExecutor>();
         hands=GetComponent<GoodCarrier>();
+        reservations=GetComponent<GoodReserver>();
+        walker=GetComponent<Walker>();
         return Launch(Leg.Fetch,order.Plan.Tap);
     }
 
@@ -209,6 +219,8 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
     {
         if (!GetComponent<BehaviorManager>().IsRunningExecutor<RunnerTrip>())
             throw new InvalidOperationException("Trip does not own movement");
+        if (leg==Leg.Deliver && RecallReason() is string reason)
+            return TurnBack(reason);
         var status=walk.Tick(hours);
         if (status==ExecutorStatus.Running) return status;
         var current=GetComponent<Navigator>().CurrentAccessOrPosition();
@@ -217,8 +229,9 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
         if (leg==Leg.Fetch)
         {
             var tank=order.Plan.Source;
-            var free=tank.UnreservedAmountInStock("Water");
-            if (!tank.Enabled || !Free || !RunnerOffer.Reserve.CanRelease(free,1))
+            var free=order.Routes.IsSource(tank) ? tank.UnreservedAmountInStock("Water") : 0;
+            if (!Free || !order.Reserve.CanRelease(free,1) || !order.Routes.StillBurning(order.Ignition) ||
+                !order.Routes.Distance(navigation,current,order.Plan.Stand).HasValue)
             {
                 order.Activity="No water taken";
                 order.Allow=false;
@@ -227,18 +240,22 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
             }
             int before=tank.AmountInStock("Water");
             tank.TakeExisting(Unit);
+            // Hold the vacated slot while the worker is away. Never refund
+            // remotely, and let another hauler fill it once the water is used.
+            reservations.ReserveCapacity(tank,Unit);
+            pickup=order.Step;
             hands.PutGoodsInHands(new CarriedGood(Unit,CarriedGoodType.Available));
             order.Paid=1;
             order.Loaded=true;
             order.Activity="Carrying water to the fire";
-            order.Receipt=$"Pickup   {before} to {before-1}     /     reserve 120";
+            order.Receipt=$"Pickup   {before} to {before-1}     /     reserve {order.Reserve.Protected}";
             Debug.Log($"RUNNER pickup {order.Step} stock={before} free={free} after={tank.AmountInStock("Water")} slow={hands.IsMovementSlowed}");
-            return Launch(Leg.Deliver,order.Plan.Stand) ? ExecutorStatus.Running : ExecutorStatus.Failure;
+            return Launch(Leg.Deliver,order.Plan.Stand) ? ExecutorStatus.Running : TurnBack("blocked");
         }
+        if (leg==Leg.Refill) return Refill();
         if (leg==Leg.Deliver)
         {
-            if (!hands.IsCarrying || !hands.CarriedGood.GoodAmount.Equals(Unit))
-                throw new InvalidDataException("Runner lost the bucket");
+            ReleaseSlot();
             hands.EmptyHands();
             order.Water.AddCleanWater(order.Tree,.2f);
             order.Loaded=false;
@@ -246,12 +263,62 @@ public sealed class RunnerTrip(INavigationService navigation) : BaseComponent, I
             Debug.Log($"RUNNER poured {order.Step} at={current} tile={order.Ignition} volume=0.2");
             return Launch(Leg.Return,order.Home) ? ExecutorStatus.Running : ExecutorStatus.Failure;
         }
-        if (hands.IsCarrying || GetComponent<Worker>().Workplace!=order.GetComponent<Workplace>())
+        if (!Free || GetComponent<Worker>().Workplace!=order.GetComponent<Workplace>())
             throw new InvalidDataException("Wrong donor or cargo after trip");
         order.Complete=true;
         order.Activity="Worker back at the flag";
         Debug.Log($"RUNNER home {order.Step}");
         return ExecutorStatus.Success;
+    }
+
+    private string RecallReason()
+    {
+        if (order.Recall && order.Step-pickup>=48) return "drill";
+        if (!order.Routes.StillBurning(order.Ignition)) return "out";
+        var previous=Transform.position;
+        foreach (var corner in walker.PathCorners)
+        {
+            if (!order.Routes.Clear(previous,corner.Position)) return "flame";
+            previous=corner.Position;
+        }
+        return order.Routes.Clear(previous,destination) ? null : "flame";
+    }
+
+    private ExecutorStatus TurnBack(string reason)
+    {
+        var current=GetComponent<Navigator>().CurrentAccessOrPosition();
+        if (!order.Routes.Distance(navigation,current,order.Plan.Tap).HasValue ||
+            !Launch(Leg.Refill,order.Plan.Tap))
+            throw new InvalidDataException("No safe route back to the original tank");
+        Debug.Log($"RUNNER recall {order.Step} reason={reason}");
+        order.Activity="Taking unused water back";
+        return ExecutorStatus.Running;
+    }
+
+    private void ReleaseSlot()
+    {
+        var hold=reservations.CapacityReservation;
+        if (!hands.IsCarrying || !hands.CarriedGood.GoodAmount.Equals(Unit) ||
+            !reservations.HasReservedCapacity || hold.Inventory!=order.Plan.Source ||
+            !hold.GoodAmount.Equals(Unit))
+            throw new InvalidDataException("Runner lost the bucket or its return slot");
+        reservations.UnreserveCapacity();
+    }
+
+    private ExecutorStatus Refill()
+    {
+        var tank=order.Plan.Source;
+        if (!order.Routes.IsSource(tank)) throw new InvalidDataException("Missing return tank");
+        int before=tank.AmountInStock("Water");
+        ReleaseSlot();
+        tank.GiveExisting(Unit);
+        hands.EmptyHands();
+        order.Loaded=false;
+        order.Paid=0;
+        order.Activity="Water returned to storage";
+        order.Receipt="No water spent";
+        Debug.Log($"RUNNER refund {order.Step} stock={before} after={tank.AmountInStock("Water")}");
+        return Launch(Leg.Return,order.Home) ? ExecutorStatus.Running : ExecutorStatus.Failure;
     }
 
     public void Save(global::Timberborn.WorldPersistence.IEntitySaver saver) {}

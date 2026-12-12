@@ -14,7 +14,7 @@ internal sealed record RunnerPlan(Inventory Source, Vector3 Tap, Vector3 Stand, 
 
 // Only the alarm and donor flag are fixtures. Resolve the water and both
 // directions of the walk when a worker actually becomes available.
-internal sealed class RunnerRoutes(EntityRegistry registry, GroveSite site, GroveFuel fuel, DistrictBuilding flag)
+internal sealed class RunnerRoutes(GroveSite site, GroveFuel fuel, DistrictBuilding flag, WaterReserve reserve)
 {
     private readonly List<PathCorner> corners = new();
     private readonly List<BurningColumn> flames = new();
@@ -32,16 +32,20 @@ internal sealed class RunnerRoutes(EntityRegistry registry, GroveSite site, Grov
     {
         var district = flag.District;
         if (!district) yield break;
-        foreach (var e in registry.Entities)
+        var stocks = district.GetComponent<DistrictInventoryRegistry>().ActiveInventoriesWithStock("Water");
+        foreach (var stock in stocks)
         {
-            if (!e.Initialized || e.Deleted || !e.TryGetComponent(out Stockpile store) ||
-                !e.TryGetComponent(out BlockObject b) || !b.Positioned || b.IsPreview ||
-                !e.TryGetComponent(out DistrictBuilding building) || building.District != district)
-                continue;
-            var stock = store.Inventory;
-            if (stock && stock.Enabled && stock.Stock.Any(g => g.GoodId == "Water")) yield return e;
+            if (!IsSource(stock)) continue;
+            yield return stock.GetComponent<EntityComponent>();
         }
     }
+
+    internal bool IsSource(Inventory stock) =>
+        stock && stock.Enabled && flag.District &&
+        stock.TryGetComponent(out Stockpile store) && store.Inventory == stock &&
+        stock.TryGetComponent(out DistrictBuilding building) && building.District == flag.District;
+
+    internal bool StillBurning(int tile) => fuel[tile]?.Rate > 0;
 
     private IEnumerable<int> Neighbors(int target)
     {
@@ -107,7 +111,7 @@ internal sealed class RunnerRoutes(EntityRegistry registry, GroveSite site, Grov
         {
             var stock = e.GetComponent<Stockpile>().Inventory;
             int free = stock.UnreservedAmountInStock("Water");
-            bool allowed = RunnerOffer.Reserve.CanRelease(free, 1);
+            bool allowed = reserve.CanRelease(free, 1);
             Debug.Log($"ROUTE supply at={e.GetComponent<BlockObject>().Coordinates} free={free} eligible={allowed}");
             if (!allowed) continue;
             foreach (var tap in Accesses(e))
@@ -119,7 +123,7 @@ internal sealed class RunnerRoutes(EntityRegistry registry, GroveSite site, Grov
                     paths++;
                     if (Distance(nav, tap, point) is not float carry) continue;
                     var cost = new Wildfire.Core.BucketRoute(fetch, carry, back);
-                    Debug.Log(FormattableString.Invariant($"ROUTE option tile={tile} fetch={fetch:R} carry={carry:R} home={back:R}"));
+                    Debug.Log(FormattableString.Invariant($"ROUTE option tap={tap} tile={tile} fetch={fetch:R} carry={carry:R} home={back:R}"));
                     if (cost.FasterThan(best?.Cost)) best = new RunnerPlan(stock, tap, point, tile, cost);
                 }
             }

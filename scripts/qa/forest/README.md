@@ -9,7 +9,7 @@ On the development Mac, leave Steam running, quit Timberborn and the Unity edito
 
 Choose **Start trial**. Preparation lasts 192 game seconds (about a minute at 3×). The spark comes six game seconds into the next eight minutes. The worker moves under native control, with a marker over their head while on duty. The normal speed controls work. The review pauses at the end. **Finish review** exits the game, restores the original mod and checks the results. Relaunch to try the other policy.
 
-The launcher uses local inputs outside Git. This is one scene with a fixed water source, an adjacent pouring position and a recorded wind sequence. Work accepted before the alarm, shift changes and the worker’s other needs can affect response time. The worker path is chosen by Timberborn and has no added fire avoidance. The trial cannot restore a trip in progress.
+The launcher uses local inputs outside Git. This scene fixes the flag, spark and wind sequence. The worker chooses a tank and a neighboring pouring position when accepting the job. Work accepted before the alarm, shift changes and the worker’s other needs can affect response time. The trial screens Timberborn paths for burning columns. It does not yet check smoke or heat ahead of flames. The trial cannot restore a trip in progress.
 
 For a film, use `bun scripts/qa/forest/play.ts watch film` and allow the bucket. Keep the camera still at 3×. This records 200 frames (roughly 700 MB at 1080p) during the first two fire minutes. After the review, run `bun scripts/qa/forest/watch-film.ts TRIAL_FOLDER NEW_OUTPUT_FOLDER` with FFmpeg installed. The encoder checks the job and requires all frames.
 
@@ -95,4 +95,6 @@ At acceptance the flag considers district stockpiles with more than 120 free wat
 
 Run `python3 -B scripts/qa/field/worker_paths.py RUNNER RECOVERY OUTPUT.js` to rebuild the [two worker paths](https://ustice.github.io/Timberborn-Wildfire/worker.html). RECOVERY is the independent burned timber trial above. The checker reconciles movement, cargo, tank counts, tree contact and flag stock. It publishes local positions and amounts only.
 
-This harness has a fixed donor and spark. It checks flame positions at dispatch only and cannot recover an interrupted trip. Do not save during a trip. Its executor is only compiled into the disposable launch. A single successful job does not establish reliable availability across different shifts, paths or needs.
+Run `bun scripts/qa/forest/play.ts recall` for a separate routing and cancellation test. This automatic drill lowers the per-tank floor to 20 so both taps can compete. It recalls the worker 12 host ticks after pickup. The worker must carry the same water back to its reserved slot at the selected tap, return to the flag and deliver two logs. The tree must stay dry. With a normal delivery the slot is released at the pour.
+
+This harness checks the loaded walk for new flame and recalls a bucket if the target goes out. The return needs the original tank and a clear path. Losing either, losing the native job or saving during a trip is still unsupported. Do not save during a trip. Its executor is only compiled into the disposable launch. A single successful job does not establish reliable availability across different shifts, paths or needs.

@@ -40,7 +40,7 @@ public sealed partial class GroveProbe
         // The copy starts close to the end of a shift. Leave employment,
         // working hours and personal needs alone and wait until morning.
         waiting=RunnerOffer.Preparation;
-        runner=RunnerOffer.Prepare(entities,site,service,cutting,grove.Fuel,trial.Ignition);
+        runner=RunnerOffer.Prepare(entities,site,service,cutting,grove.Fuel,trial);
         if (trial.Watch)
         {
             panel=new UnityEngine.GameObject("Wildfire watch").AddComponent<WatchPanel>();

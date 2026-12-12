@@ -1,6 +1,8 @@
 """Reconcile a worker's inventory with observed positions before exporting a local path."""
 import csv
 import json
+from math import dist
+import re
 import sys
 from pathlib import Path
 
@@ -41,8 +43,29 @@ def recovery(directory):
     return {'pickup': pickup, 'end': end, 'path': path}
 
 
-def runner(directory, expect_return=True):
-    import re
+def check_route(log, path, pickup, unload, recall):
+    def local(tap):
+        x, height, y = map(float, tap.split(', '))
+        return x - 26, y
+
+    options = re.findall(r'^ROUTE option tap=\(([^)]+)\) tile=(\d+) fetch=(\S+) carry=(\S+) home=(\S+)$', log, re.M)
+    choices = re.findall(r'^ROUTE selected tile=(\d+) tap=\(([^)]+)\) paths=\d+ ms=\S+$', log, re.M)
+    require(options and len(choices) == 1, 'Missing plan or route alternatives')
+    tap, tile, *_ = min(options, key=lambda o: (float(o[2]) + 2 * float(o[3]), float(o[4])))
+    require(choices[0] == (tile, tap), 'Selected route did not win')
+    require(int(tile) in (78, 109, 111, 142), 'Expected a neighboring stand')
+    by_step = {t: (x, y) for t, x, y, _ in path}
+    require(dist(by_step[pickup], local(tap)) < .25, 'Pickup away from chosen tap')
+    stand = (int(tile) % 32 + .5, int(tile) // 32 + .5)
+    require(dist(by_step[unload], local(tap) if recall else stand) < .25, 'Unloaded away from the chosen site')
+    if recall:
+        require(len({o[0] for o in options}) >= 2, 'Recall fixture did not test competing taps')
+    else:
+        require('ROUTE supply at=(23, 18, 4) free=30 eligible=False' in log, 'Small tank not protected')
+        require(all(local(o[0])[0] != -2.5 for o in options), 'Protected tap offered')
+
+
+def runner(directory, expect_return=True, recall=False, require_plan=False):
     log, rows = samples(directory)
 
     def event(label, pattern=''):
@@ -55,15 +78,22 @@ def runner(directory, expect_return=True):
     alarm, = event('alarm')
     accepted, = event('accepted')
     pickup, stock, free, after = event('pickup', r' stock=(\d+) free=(\d+) after=(\d+) slow=True')
-    pour, = event('poured', r' at=\([^)]+\) tile=110 volume=0\.2')
     home, = event('home')
-    require(alarm == 44 and alarm <= accepted <= pickup < pour < home, 'Wrong trip order')
-    require(stock >= free > 120 and after == stock-1, 'Missing or unauthorized withdrawal')
+    require(stock >= free > (20 if recall else 120) and after == stock-1, 'Missing or unauthorized withdrawal')
+    if recall:
+        require('RUNNER poured ' not in log, 'Unexpected pour after recall')
+        turn, = event('recall', r' reason=drill')
+        unload, before, restored = event('refund', r' stock=(\d+) after=(\d+)')
+        require(turn == pickup + 48 and turn < unload and restored == before+1, 'Invalid tank return')
+    else:
+        require('RUNNER recall ' not in log and 'RUNNER refund ' not in log, 'Unexpected recall')
+        unload, = event('poured', r' at=\([^)]+\) tile=110 volume=0\.2')
+    require(alarm == 44 and alarm <= accepted <= pickup < unload < home, 'Wrong trip order')
     positions = [line.split()[2:] for line in log.splitlines() if line.startswith('RUNNER position ')]
     require([int(p[0]) for p in positions] == list(range(accepted+4, home+1, 4)), 'Incomplete route')
     actors = {row['beaver'] for row in rows}
     for step, x, y, height, amount in positions:
-        require(int(amount) == int(pickup < int(step) <= pour), 'Bucket changed outside transfer')
+        require(int(amount) == int(pickup < int(step) <= unload), 'Bucket changed outside transfer')
         actors &= {r['beaver'] for r in rows if r['step'] == step and r['water'] == amount and
                    abs(float(r['x']) + 26 - float(x)) < .00001 and abs(float(r['y']) - float(y)) < .00001 and
                    abs(float(r['height']) + 3 - float(height)) < .00001 and (amount == '0' or r['slowed'] == '1')}
@@ -71,12 +101,22 @@ def runner(directory, expect_return=True):
     actor = actors.pop()
     with (directory / 'trees.csv').open() as f:
         trees = {int(row['step']): row for row in csv.DictReader(f) if row['tile'] == '110'}
-    wet = min(t for t, r in trees.items() if float(r['water']) > 0)
-    require(wet == pour + 8 and abs(float(trees[wet]['water']) - .2) < .00001, 'Missing clean water at the tree')
-    require(float(trees[pour]['rate']) > 0, 'The pine was no longer burning')
     path = track(rows, actor, 'water')
     require([p[0] for p in path] == list(range(4, 3201, 4)), 'Incomplete work history')
-    info = dict(alarm=alarm, accepted=accepted, pickup=pickup, pour=pour, wet=wet, home=home, stock=stock, after=after)
+    if 'ROUTE option tap=' in log or recall or require_plan:
+        check_route(log, path, pickup, unload, recall)
+    info = dict(alarm=alarm, accepted=accepted, pickup=pickup, home=home, stock=stock, after=after)
+    if recall:
+        require(all(float(r['water']) == 0 for r in trees.values()), 'Wet tree despite recall')
+        by_step = {t: (x, y) for t, x, y, _ in path}
+        require(dist(by_step[pickup], by_step[turn]) > 5, 'No loaded walk before recall')
+        require(dist(by_step[pickup], by_step[unload]) < .25, 'Water did not return to the tap')
+        info.update(turn=turn, returned=unload, before=before, restored=restored)
+    else:
+        wet = min(t for t, r in trees.items() if float(r['water']) > 0)
+        require(wet == unload + 8 and abs(float(trees[wet]['water']) - .2) < .00001, 'Missing clean water at the tree')
+        require(float(trees[unload]['rate']) > 0, 'The pine was no longer burning')
+        info.update(pour=unload, wet=wet)
     end = home
     if expect_return:
         mark, = event('mark')
@@ -92,8 +132,8 @@ def runner(directory, expect_return=True):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 2:
-        result = runner(Path(sys.argv[1]))
+    if len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[2] in ('--recall', '--dispatch')):
+        result = runner(Path(sys.argv[1]), recall=sys.argv[-1] == '--recall', require_plan=len(sys.argv) == 3)
         del result['path']
         print('Verified one worker through the return to logging', result)
     elif len(sys.argv) == 4:
@@ -102,4 +142,4 @@ if __name__ == '__main__':
         data = {'fire': runner(Path(sys.argv[1])), 'wood': recovery(Path(sys.argv[2])), 'trees': trees}
         Path(sys.argv[3]).write_text('const workerPaths=' + json.dumps(data, separators=(',', ':')) + '\n')
     else:
-        raise SystemExit('Expected RUNNER [RECOVERY OUTPUT.js]')
+        raise SystemExit('Expected RUNNER [--dispatch | --recall | RECOVERY OUTPUT.js]')
