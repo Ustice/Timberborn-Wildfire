@@ -51,7 +51,8 @@ dl div{background:#13232d;padding:9px 15px;border-radius:8px}
 </main>
 <p>Overhead water sits above a sealed floor and never touches the tree. Shallow water reaches the trunk at 6 s. Immersion raises it from 0.25 to 1.29 tiles at 9 s. All water drains at 12 s.</p>
 <p>Watch the pale ash trail extend downwind after the last flame goes out. In the immersion run, 6.70 of 14 fuel units survive. At 18 seconds, 2.27 units have settled, 4.94 have drifted out of view and 0.09 remain airborne.</p>
-<p>Unity experiment using recorded Timberborn water samples. The blue patch marks contact. The water and tree art are illustrative. Next up is comparing the flame with the native campfire.</p>
+<p>Unity experiment using recorded Timberborn water samples. The blue patch marks contact. The water and tree art are illustrative. The hybrid flame uses original particles informed by the native campfire. Testing in a settlement is still ahead.</p>
+<p><strong>Contaminated smoke</strong>　In a separate run, 65% of every smoke parcel was tagged. Of the 2.27 ash units on the ground, 1.48 carried contamination. The source stayed uniform throughout.</p>
 <footer><a href="channel.html">Water replay</a><a href="tree/tree.csv">Measurements</a><a href="https://github.com/Ustice/Timberborn-Wildfire/issues/90">Follow the work ↗</a></footer>
 <script src="tree/readings.js"></script>
 <script>
@@ -71,8 +72,8 @@ function load(){
  video.autoplay=!paused
  video.onloadedmetadata=()=>{video.currentTime=time;video.playbackRate=speed;update()}
  const file='tree/'+scene+(close?'-close':'-wide')
- video.poster=file+'.jpg'
- video.src=file+'.mp4'
+ video.poster=file+'.jpg?v=2'
+ video.src=file+'.mp4?v=2'
  for(const name of Object.keys(readings))el(name).setAttribute('aria-pressed',name===scene)
  el('lens').textContent=close?'Wide view':'Close view'
 }
