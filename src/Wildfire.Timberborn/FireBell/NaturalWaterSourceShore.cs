@@ -3,6 +3,8 @@ using Timberborn.MapStateSystem;
 using Timberborn.TerrainSystem;
 using Timberborn.WaterSystem;
 using UnityEngine;
+using Wildfire.Core;
+using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.FireBell;
 
@@ -29,7 +31,37 @@ internal sealed class NaturalWaterSourceShore
         return float.IsFinite(contamination) && contamination == 0 && _navigation.IsOnNavMesh(point);
     }
 
-    internal IEnumerable<(Vector3Int Input, Vector3 Shore)> Candidates(Vector3 origin, int range)
+    internal IEnumerable<(Vector3Int Input, Vector3 Shore)> Routes(Vector3 origin, Vector3 approach,
+        int range, FireSafetyField field) => Rank(Candidates(origin, range), origin, approach,
+            (a, b) => field.SafeDistance(a, b));
+
+    internal static IEnumerable<(Vector3Int Input, Vector3 Shore)> Rank(
+        IEnumerable<(Vector3Int Input, Vector3 Shore)> candidates, Vector3 origin, Vector3 approach,
+        Func<Vector3, Vector3, double?> distance)
+    {
+        var start = FireSafetyField.Point(origin);
+        var end = FireSafetyField.Point(approach);
+        // Volunteer equipment leaves native speed unchanged. Dry land can
+        // border more than one intake, so check a given footing only once.
+        var distances = new Dictionary<Vector3, double?>();
+        double? Measure(Vector3 shore)
+        {
+            if (distances.TryGetValue(shore, out var cached)) return cached;
+            var fetch = distance(origin, shore);
+            var length = fetch.HasValue ? fetch + distance(shore, approach) : null;
+            distances.Add(shore, length);
+            return length;
+        }
+        return WaterPickupSearch.ByDistance(candidates,
+            candidate =>
+            {
+                var shore = FireSafetyField.Point(candidate.Shore);
+                return start.DistanceTo(shore) + shore.DistanceTo(end);
+            },
+            candidate => Measure(candidate.Shore));
+    }
+
+    private IEnumerable<(Vector3Int Input, Vector3 Shore)> Candidates(Vector3 origin, int range)
     {
         var size = _map.TotalSize;
         var candidates = new List<(Vector3Int Input, Vector3 Shore)>();
@@ -43,7 +75,7 @@ internal sealed class NaturalWaterSourceShore
             var point = new Vector3(sx + .5f, _terrain.GetTerrainHeight(new Vector3Int(sx, sy, 0)), sy + .5f);
             if ((point - origin).sqrMagnitude <= range * range && IsUsable(input, point)) candidates.Add((input, point));
         }
-        return candidates.OrderBy(candidate => (candidate.Shore - origin).sqrMagnitude);
+        return candidates;
     }
 
     private static readonly Vector2Int[] Cardinal = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };

@@ -81,9 +81,8 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                 if (!_targets.TryFindTargetInRange(origin, anchor, FireBellStation.ResponseRange, out var target)) continue;
                 var storage = actor.FindReturnInventory(origin);
                 if (storage is null) { bell.ResponseStatus = "No reachable space to return unused water"; continue; }
-                foreach (var candidate in _shore.Candidates(origin, FireBellStation.ResponseRange))
+                foreach (var candidate in _shore.Routes(origin, target.Approach, FireBellStation.ResponseRange, _field))
                 {
-                    if (!_field.SafeRoute(origin, candidate.Shore) || !_field.SafeRoute(candidate.Shore, target.Approach)) continue;
                     if (!_sources.TryGetOrCreate(candidate.Input, candidate.Shore, out var source)) continue;
                     var trip = new BorrowedWaterTrip(_sources, source, candidate.Shore, target.CellIndex, target.Approach,
                         storage, () => Authorized(bell, donor));

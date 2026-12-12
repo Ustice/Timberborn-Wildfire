@@ -26,19 +26,22 @@ public sealed class FireSafetyField
     public bool IsBurning(int cellIndex) => TryObserve(out var field) &&
         cellIndex >= 0 && cellIndex < field.Cells.Count && PackedCell.BurningLevel(field.Cells[cellIndex]) > 0;
 
-    public bool SafeRoute(Vector3 start, Vector3 end, bool escaping = false)
+    public bool SafeRoute(Vector3 start, Vector3 end, bool escaping = false) =>
+        SafeDistance(start, end, escaping).HasValue;
+
+    internal double? SafeDistance(Vector3 start, Vector3 end, bool escaping = false)
     {
-        if (!TryObserve(out var field)) return false;
+        if (!TryObserve(out var field)) return null;
         var hazards = Hazards(field);
-        if (hazards.Risk(Point(end)) is < 0 or >= 2 || hazards.Risk(Point(start)) < 0) return false;
+        if (hazards.Risk(Point(end)) is < 0 or >= 2 || hazards.Risk(Point(start)) < 0) return null;
         _path.Clear();
-        if (!_navigation.FindPath(start, end, _path)) return false;
+        if (!_navigation.FindPath(start, end, _path)) return null;
         var last = _path.Count == 0 ? start : _path[_path.Count - 1].Position;
-        if (!_navigation.InStoppingProximity(last, end)) return false;
+        if (!_navigation.InStoppingProximity(last, end)) return null;
         var walk = new FireWalk(hazards, Point(start), escaping);
         foreach (var corner in _path)
-            if (!walk.Advance(Point(corner.Position))) return false;
-        return walk.Advance(Point(end)) && walk.CanStop;
+            if (!walk.Advance(Point(corner.Position))) return null;
+        return walk.Advance(Point(end)) && walk.CanStop ? walk.Distance : null;
     }
 
     public bool SafeInstalledPath(Vector3 start, IEnumerable<PathCorner> path, bool escaping) =>
@@ -53,7 +56,7 @@ public sealed class FireSafetyField
         return walk.CanStop;
     }
 
-    private static WalkPoint Point(Vector3 point) => new(point.x, point.z, point.y);
+    internal static WalkPoint Point(Vector3 point) => new(point.x, point.z, point.y);
 
     private static WalkHazards Hazards(FireFieldObservation field) =>
         new(new FireGrid(field.Width, field.Height, field.Depth), field.Cells, field.TransportFields);

@@ -1,7 +1,14 @@
 namespace Wildfire.Core;
 
 // Grid coordinates use Z for height. A worker occupies the foot and head cells.
-public readonly record struct WalkPoint(double X, double Y, double Z);
+public readonly record struct WalkPoint(double X, double Y, double Z)
+{
+    public double DistanceTo(WalkPoint other)
+    {
+        double dx = X - other.X, dy = Y - other.Y, dz = Z - other.Z;
+        return Math.Sqrt(dx * dx + dy * dy + dz * dz);
+    }
+}
 
 public readonly struct WalkHazards
 {
@@ -85,7 +92,7 @@ public struct FireWalk
         var x = new Axis(_from.X, to.X);
         var y = new Axis(_from.Y, to.Y);
         var z = new Axis(_from.Z, to.Z);
-        double length = Math.Sqrt(x.Delta*x.Delta + y.Delta*y.Delta + z.Delta*z.Delta);
+        double length = _from.DistanceTo(to);
         while (true)
         {
             double next = Math.Min(x.Next, Math.Min(y.Next, z.Next));
@@ -113,7 +120,7 @@ public struct FireWalk
     {
         private readonly double _origin;
         private readonly int _end;
-        public readonly double Delta;
+        private readonly double _delta;
         public readonly int Step;
         public int Cell { get; private set; }
         public double Next { get; private set; }
@@ -122,8 +129,8 @@ public struct FireWalk
         {
             _origin = start;
             _end = (int)end;
-            Delta = end - start;
-            Step = Math.Sign(Delta);
+            _delta = end - start;
+            Step = Math.Sign(_delta);
             Cell = (int)start;
             Next = double.PositiveInfinity;
             Next = Boundary();
@@ -132,7 +139,7 @@ public struct FireWalk
         // Recompute from the original coordinate, avoiding accumulated error
         // and extra crossings at a negative-direction integer endpoint.
         private double Boundary() => Cell == _end ? double.PositiveInfinity :
-            (Cell + (Step > 0 ? 1 : 0) - _origin) / Delta;
+            (Cell + (Step > 0 ? 1 : 0) - _origin) / _delta;
 
         public void Cross(double time)
         {

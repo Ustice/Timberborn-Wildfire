@@ -14,6 +14,7 @@ internal static class WalkBench
 {
     internal static void Run()
     {
+        CheckShoreRoutes();
         CheckCorner();
         var host = new GameObject("Walker");
         try
@@ -59,6 +60,26 @@ internal static class WalkBench
             Debug.Log("BENCH route rejected during callback, walker and animation stopped, external pause preserved");
         }
         finally { UnityEngine.Object.DestroyImmediate(host); }
+    }
+
+    private static void CheckShoreRoutes()
+    {
+        Vector3 home = new(1, 0, 1), fire = new(8, 0, 1);
+        Vector3 near = new(2, 0, 1), across = new(6, 0, 2), blocked = new(3, 0, 1);
+        int queries = 0;
+        double? Measure(Vector3 from, Vector3 to)
+        {
+            queries++;
+            if (from == blocked) return null;
+            if (from == near) return 12;
+            return Vector3.Distance(from, to);
+        }
+        var columns = new[] { (Vector3Int.zero, near), (Vector3Int.right, across),
+            (Vector3Int.up, blocked), (Vector3Int.forward, across) };
+        var order = Wildfire.Timberborn.FireBell.NaturalWaterSourceShore.Rank(columns, home, fire, Measure).ToArray();
+        Require(order.Length == 3 && order[0].Input == Vector3Int.right && order[1].Input == Vector3Int.forward &&
+            order[2].Shore == near && queries == 6, "Shore ordering or shared approach failed");
+        Debug.Log("BENCH shorter complete water route won, blocked path skipped, duplicate footing measured once");
     }
 
     private sealed class Diagonal : IDestination
