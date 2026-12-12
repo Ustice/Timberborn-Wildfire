@@ -27,6 +27,11 @@ summary{color:#9ce0d8;cursor:pointer;padding:12px 0}
  nav button,nav button:first-child{font-size:14px}
  dt{font-size:13px}
 }
+#demolition{margin-top:22px;scroll-margin-top:12px}
+#demolition figure{margin:12px 0}
+#demolition img{height:auto}
+#demolition figcaption{display:block}
+#demolition a{display:block}
 </style>
 <header><small>FOREST WATCH　 /　 DEC 12</small><a href="./">All trials</a></header>
 <h1>Where does the bucket go?</h1>
@@ -68,10 +73,28 @@ summary{color:#9ce0d8;cursor:pointer;padding:12px 0}
 <p>In the first run the lumberjack also delivered two logs. The fire kept spreading because we deliberately recalled the bucket to test how unused water gets back into storage.</p>
 <details>
 <summary>What changed in Timberborn?</summary>
-<p>We disabled the first tank’s inventory at 36 seconds in a disposable Folktails settlement. Its 239 water stayed inside. At 42 seconds the drill simulated consumption of one unit from the small tank. In the recall run the lumberjack deposited the bucket at 50.4 seconds. We re-enabled the first tank at 72 seconds. Demolition remains untested.</p>
+<p>We disabled the first tank’s inventory at 36 seconds in a disposable Folktails settlement. Its 239 water stayed inside. At 42 seconds the drill simulated consumption of one unit from the small tank. In the recall run the lumberjack deposited the bucket at 50.4 seconds. We re-enabled the first tank at 72 seconds. We tested demolition separately below.</p>
 <p>We compared the starting settlements, 800 wind samples and 9,520 tree readings before water reached the roots. Workers kept moving goods. The pickup left 239 in the first run and 232 in the second. In both runs the first tank held 239 when it shut down.</p>
 <p>We checked the worker’s position, hands and storage reservation against the stock transfers. The two searches with no space took 0.271 and 0.025 ms. The successful search took 0.808 ms and asked for one path. Those timings cover the search on this map in one run.</p>
 </details>
+<section id="demolition">
+<small>FOLLOW-UP　 /　 TANK DEMOLITION</small>
+<h2>Where did the 239 water go?</h2>
+<p>We ran the recall again and removed the tank from a disposable settlement. Timberborn left four piles on the old footprint. <strong>60 + 60 + 60 + 59 = 239.</strong> The worker was carrying one more water, already outside the tank.</p>
+<figure>
+<a href="demolition-before.jpg"><img loading="lazy" src="demolition-before.jpg" width="1920" height="1080" alt="Two tanks beside the road. A lumberjack with a Water marker walks back toward the larger tank."></a>
+<figcaption><span>35.4 s</span>　The large tank holds 239. That’s 14 more than it held just after pickup.</figcaption>
+</figure>
+<figure>
+<a href="demolition-wait.jpg"><img loading="lazy" src="demolition-wait.jpg" width="1920" height="1080" alt="Dust over the demolished tank. The worker waits with a full bucket and the small tank is full."></a>
+<figcaption><span>39.0 s</span>　The tank is gone. Its water is on the ground. The worker stopped with the bucket still in hand.</figcaption>
+</figure>
+<figure>
+<a href="demolition-after.jpg"><img loading="lazy" src="demolition-after.jpg" width="1920" height="1080" alt="Recovery piles where the large tank stood, beside the full small tank."></a>
+<figcaption><span>52.8 s</span>　The drill simulated one unit of consumption. The worker carried the bucket to that opening and refilled the small tank at 49.2 seconds.</figcaption>
+</figure>
+<p>The four amounts come from the game’s recovered inventories, sampled at 36.6 seconds. They account for the water in this tank at demolition. We haven’t tested what happens when the piles themselves catch fire.</p>
+</section>
 <p><a href="backup.html">What if the workplace closes instead? →</a></p>
 <script>
 const scenes = {
