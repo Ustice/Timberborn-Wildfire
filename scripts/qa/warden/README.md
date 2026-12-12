@@ -60,3 +60,27 @@ The encoder checks both impacts and produces two silent clips at measured
 game timing. The station walk between clips is omitted. The separate
 `pine.png` shows the outcome near step 125 in either mode. Inspect and crop
 media before sharing. Keep all saves, trial directories and logs private.
+
+## Station stock and response time
+
+```sh
+WILDFIRE_STATION_CAMERA=1 bun scripts/qa/warden/play.ts observe
+WILDFIRE_STATION_CAMERA=1 bun scripts/qa/warden/play.ts empty
+python3 -B scripts/qa/warden/check.py OBSERVE_FOLDER EMPTY_FOLDER
+```
+
+The empty variant removes only the station’s 20 stored Water from a
+disposable copy. Every other uncompressed save entry and the rest of
+world.json must match. Both outdoor tanks start with 30 units each. The
+Warden already carries one. The observer opens the Water menu and checks
+the loaded station sprite and the marker against native inventory. The
+station camera and the sprayer camera are separate options.
+
+On December 12 two stocked and two empty runs put out the lower cell at
+step 85. At 91 both stocked Wardens had a refill and both empty-station
+Wardens were waiting. The second application came at 96 in both stocked
+runs and at 104 and 107 in the empty runs. Both empty stations went from
+0 to 1 and back to 0 before rising to 7 and 14. At step 126 all four trees
+were alive. The upper cell retained six fuel units with a reserve and five
+without. The observation is specific to this layout. It does not establish
+a fixed travel penalty or a minimum stock target.

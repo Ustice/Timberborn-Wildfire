@@ -11,6 +11,9 @@ if (extra.length || (mode === "resume" ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(id ?
   throw new Error("Expected observe, pause, steady or resume QA-Wildfire-…");
 const film = Bun.env.WILDFIRE_POUR_FILM === "1";
 if (film && mode !== "observe") throw new Error("Film the ordinary delivery with observe");
+const tower = Bun.env.WILDFIRE_BELL_CAMERA === "1";
+if (tower && (film || Bun.env.WILDFIRE_GEAR_REVIEW === "1" || mode === "resume"))
+  throw new Error("Use observe or pause with only the bell camera");
 const name = newTrial();
 const path = join(layout.runs, name);
 const original = join(layout.saves, "QA Generated Folktails 2026-09-10", "QA-FireBell-FinalPositive841.timber");
@@ -64,6 +67,7 @@ if (command === "steady") {
 }
 writeFileSync(join(path, "bell"), mode);
 if (film) writeFileSync(join(path, "film"), "review");
+if (tower) writeFileSync(join(path, "tower"), "review");
 if (film || Bun.env.WILDFIRE_GEAR_REVIEW === "1") writeFileSync(join(path, "gear"), "review-pour");
 stageResponse(path, "bell");
 await launch(name, "Observing the staffed bell on the disposable copy.");

@@ -15,6 +15,7 @@ using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
 using Timberborn.TimeSystem;
+using Timberborn.ToolSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.FireResponse;
@@ -30,7 +31,7 @@ public sealed class ObserveBellConfiguration : Configurator
 
 public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     EntityRegistry entities, Ticker ticker, GameSaver saver, FireBellMobilization response, ILoc loc,
-    CameraService camera, EntitySelectionService selection) : IUpdatableSingleton
+    ToolGroupService groups, CameraService camera, EntitySelectionService selection) : IUpdatableSingleton
 {
     private int frames;
     private bool finished;
@@ -42,6 +43,7 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
     private string last;
     private int held;
     private bool gear;
+    private AlarmReview tower;
     private BellPourReview pour;
     private bool pauseLoaded;
     private bool savingReturn;
@@ -53,10 +55,16 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
         if (finished || loader.LoadedSave?.SaveName != GroveDrill.Name) return;
         try
         {
-            if (++frames < 60) { speed.ChangeSpeed(0); return; }
+            if (++frames < 60)
+            {
+                speed.ChangeSpeed(0);
+                ResponseIcon.Inspect(groups, frames);
+                return;
+            }
             if (frames == 60)
             {
                 bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
+                ResponseIcon.Verify(bell, "FireBell");
                 donor = entities.Entities.Select(e => e.GetComponent<FireBrigadeWorkplace>()).Single(d => d && d.Volunteers);
                 var mode = File.ReadAllText(FileAt("bell"));
                 pauseLoaded = mode == "pause";
@@ -69,7 +77,12 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
                 pine = entities.Entities.Select(e => e.GetComponent<LivingNaturalResource>())
                     .Single(t => t && t.GetComponent<BlockObject>().Coordinates == new Vector3Int(23,10,4));
                 gear = File.Exists(FileAt("gear"));
-                if (gear)
+                if (File.Exists(FileAt("tower")))
+                {
+                    selection.Unselect();
+                    tower = new AlarmReview(bell, mode == "observe");
+                }
+                else if (gear)
                 {
                     selection.Unselect();
                     pour = new BellPourReview(mode == "observe", File.Exists(FileAt("film")));
@@ -111,6 +124,7 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
             Observe();
             Export("after.timber");
             pour?.Finish(GroveDrill.Directory);
+            tower?.Finish(GroveDrill.Directory);
             Debug.Log($"BELL finished dead={pine.IsDead} yieldRemoved={pine.GetComponent<Cuttable>().Yielder.IsYieldRemoved}");
         }
         catch (Exception e) { Debug.LogError("BELL failed " + e); }
@@ -128,6 +142,7 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
 
     private void Observe()
     {
+        tower?.Inspect(field.Revision - revision, field.IsBurning(21023), camera, speed);
         if (gear)
         {
             var model = actor.GetComponent<CharacterModel>();
@@ -143,7 +158,7 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
         {
             ++held;
             if (gear && held is 4 or 15 or 26 or 41) InspectGear();
-            if (pour?.Recording != true && (held == 6 || (gear && held is 16 or 28 or 42)))
+            if (tower is null && pour?.Recording != true && (held == 6 || (gear && held is 16 or 28 or 42)))
                 ScreenCapture.CaptureScreenshot(FileAt($"bell-{actor.Phase}-{field.Revision-revision}-{held}.png"));
             return;
         }

@@ -60,6 +60,9 @@ def check(folder, control=None):
     lines = [s for s in log.splitlines() if s.startswith("BELL change=")]
     require(lines and "ready=True keeper=True burning=True" in lines[0], "No staffed incident")
     require(not any(error in log for error in ("Exception:", "Shader error", "BELL failed")), "Trial failed")
+    if (folder / "tower").exists():
+        require("wildfire_bell_motion status=unavailable" not in log and
+                f"ALARM verified settled={not paused} continued={paused}" in log, "Wrong alarm motion")
     phases = []
     for line in lines:
         step = (line.split("phase=")[1].split()[0], "loaded=True" in line)

@@ -12,12 +12,15 @@ public sealed class ResponseFilm : MonoBehaviour
     private readonly List<Texture2D> frames = new();
     public string Segment { get; set; } = "FILM";
 
+    public float FramePeriod { get; set; }
+
     private IEnumerator Start()
     {
         var end = new WaitForEndOfFrame();
+        float first = Time.time;
         for (int index = 0; index < 112; index++)
         {
-            yield return end;
+            do { yield return end; } while (Time.time < first + index * FramePeriod);
             var image = new Texture2D(1240, 760, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(340, 172, 1240, 760), 0, 0, false);
             frames.Add(image);

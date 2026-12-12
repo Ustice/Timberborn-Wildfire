@@ -57,3 +57,22 @@ showed zero throws and left the tank at 280. All 115,000 cells in each field
 matched at step 866 in steady wind. The animation follows the simulation
 commit, so the flames start to fade before the visible droplets arrive. These
 runs cover a level approach from one direction with a single volunteer.
+
+## Inspect the Fire Bell in motion
+
+```sh
+WILDFIRE_BELL_CAMERA=1 bun scripts/qa/bell/play.ts observe
+python3 -B scripts/qa/bell/film.py OBSERVE_FOLDER
+WILDFIRE_BELL_CAMERA=1 bun scripts/qa/bell/play.ts pause
+```
+
+The observer opens the Water menu before play and checks the building’s
+actual sprite. The bell camera checks both swing directions on the imported
+model, the fixed axle, striker and pull. It records a cropped, silent clip
+of the ordinary response starting at the eighth fire step after loading.
+Use the bell camera separately from the volunteer camera.
+
+In the December 12 Mac trials the bell came to rest after the volunteer
+extinguished the pine. Pausing the donor flag left the fire burning, the
+water returned and the bell still swinging after the volunteer went idle.
+The keeper stayed at work in both cases. Audio is still open.

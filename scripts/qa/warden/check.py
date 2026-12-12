@@ -1,5 +1,6 @@
 import base64
 import json
+import re
 import struct
 import sys
 import zipfile
@@ -30,6 +31,8 @@ def world(path):
 
 
 def stock(entity, name):
+    if "Inventory:" + name not in entity:
+        return 0  # Timberborn omits empty inventories from this save.
     goods = entity["Inventory:" + name]["Storage"]["Goods"]
     require(len(goods) == 1 and goods[0]["Good"] == "Water", "Expected only stored water")
     return goods[0]["Amount"]
@@ -40,9 +43,10 @@ def check(folder):
     last, end, after = world(folder / "after.timber")
     final, finish, outcome = world(folder / "outcome.timber")
     mode = (folder / "warden").read_text()
-    jets = {"pause": 0, "recall": 1, "observe": 2}[mode]
+    jets = {"pause": 0, "recall": 1, "observe": 2, "empty": 2}[mode]
     paused = mode == "pause"
-    stopped = mode != "observe"
+    stopped = jets < 2
+    empty = mode == "empty"
     log = (folder / "game.log").read_text()
     require("WARDEN finished" in log and not any(s in log for s in
             ("Exception:", "WARDEN failed", "wildfire_warden_gear status=unavailable",
@@ -52,11 +56,18 @@ def check(folder):
     (beaver,) = [key for key, e in first.items() if "Wildfire.WardenExecutor" in e]
     station = first[beaver]["Wildfire.WardenExecutor"]["Station"].split(":")[0]
     require(last[station].get("PausableBuilding", {}).get("Paused", False) == paused, "Unexpected pause")
-    require(stock(first[station], "Wildfire.WardenStation") == 20 and
-            stock(last[station], "Wildfire.WardenStation") == (20 if paused else 19), "Unexpected station charge")
-    for snapshot in (first, last):
-        require(stock(snapshot[beaver], "Wildfire.WardenEquipment") == 1, "Wrong carried amount")
-    if paused:
+    if (folder / "gauge").exists():
+        require("ICON verified WardenStation" in log and "GAUGE verified" in log, "Missing building review")
+    require(stock(first[station], "Wildfire.WardenStation") == (0 if empty else 20) and
+            stock(last[station], "Wildfire.WardenStation") == (0 if empty else 20 if paused else 19), "Unexpected station charge")
+    require(stock(first[beaver], "Wildfire.WardenEquipment") == 1 and
+            stock(last[beaver], "Wildfire.WardenEquipment") == (0 if empty else 1), "Wrong carried amount")
+    if empty:
+        require("Waiting for water" in log and "Wildfire.WardenExecutor" not in last[beaver] and
+                after == (6934, 37671), "Expected a supply delay before the second trip")
+        levels = [int(n) for n in re.findall(r"^GAUGE stock=(\d+) ", log, re.M)]
+        require(levels[:3] == [0, 1, 0] and all(0 <= n <= 20 for n in levels), "Wrong refill sequence")
+    elif paused:
         require("FIT Idle parts=0" in log and "Wildfire.WardenExecutor" not in last[beaver] and
                 "phase=Returning loaded=True" in log and after == (37670, 37671), "Expected an unused charge")
     else:
@@ -66,13 +77,19 @@ def check(folder):
     require("FIT Idle parts=0" in log and "Wildfire.WardenExecutor" not in final[beaver], "Still responding")
     require(final[station].get("PausableBuilding", {}).get("Paused", False) == stopped, "Wrong station state")
     remaining = stock(final[station], "Wildfire.WardenStation")
-    require(remaining == 20, "Unexpected final water")
+    if empty:
+        require(0 < remaining == levels[-1], "Gauge differs from final inventory")
+    else:
+        require(remaining == 20, "Unexpected final water")
     if stopped:
         require("phase=Returning loaded=True paused=True" in log, "Missing withdrawal")
         require(stock(final[beaver], "Wildfire.WardenEquipment") == 1, "Lost the unused charge")
     else:
         require("Inventory:Wildfire.WardenEquipment" not in final[beaver], "Expected empty pack")
-    if mode == "recall":
+    if empty:
+        require(outcome[0] == 6918 and (outcome[1] & ~15) == 6912 and 0 < (outcome[1] & 15) <= 6,
+                "Expected two wet cells after resupply")
+    elif mode == "recall":
         base, crown = outcome
         require(base == 6918 and crown >> 13 and 0 < (crown & 15) < 7, "Expected a burning crown")
     else:
@@ -103,10 +120,20 @@ def check_salvage(folder, log, pine, beaver):
 
 
 def compare(ordinary, recall):
-    require((ordinary / "warden").read_text() == "observe" and (recall / "warden").read_text() == "recall",
-            "Expected the ordinary trial followed by the recall trial")
+    mode = (recall / "warden").read_text()
+    require((ordinary / "warden").read_text() == "observe" and mode in ("recall", "empty"),
+            "Expected observe followed by recall or empty")
     check(ordinary)
     check(recall)
+    if mode == "empty":
+        from supply import verify
+        verify(ordinary / "copy" / (ordinary.name + ".timber"), recall / "copy" / (recall.name + ".timber"))
+        for trial in (ordinary, recall):
+            log = (trial / "game.log").read_text()
+            steps = re.findall(r"^WARDEN step=(\d+) .* Water applied$", log, re.M)
+            require(len(steps) == 2 and steps[0] == "1", "Unexpected application sequence")
+            print((trial / "warden").read_text(), "second application at", 84 + int(steps[1]))
+        return
     require(snapshot(read_world(ordinary / "after.timber")) == snapshot(read_world(recall / "after.timber")),
             "Simulation differed before recall")
     print("Matching Wildfire snapshots before the second trip was interrupted at step 91")

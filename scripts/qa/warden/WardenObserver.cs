@@ -13,6 +13,7 @@ using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
 using Timberborn.TimeSystem;
+using Timberborn.ToolSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireResponse;
 using Wildfire.Timberborn.FireSafety;
@@ -26,7 +27,7 @@ public sealed class ObserveWardenConfiguration : Configurator
 }
 
 public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
-    EntityRegistry entities, Ticker ticker, GameSaver saver, CameraService camera) : IUpdatableSingleton
+    EntityRegistry entities, Ticker ticker, GameSaver saver, ToolGroupService groups, CameraService camera) : IUpdatableSingleton
 {
     private int frames;
     private bool finished;
@@ -41,13 +42,19 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
     private ResponseFilm film, crown;
     private bool filming, continued, photographed, aftermath, capturedSalvage;
     private LivingNaturalResource pine;
+    private StationReview gauge;
 
     public void UpdateSingleton()
     {
         if (finished || loader.LoadedSave?.SaveName != GroveDrill.Name) return;
         try
         {
-            if (++frames < 60) { speed.ChangeSpeed(0); return; }
+            if (++frames < 60)
+            {
+                speed.ChangeSpeed(0);
+                ResponseIcon.Inspect(groups, frames);
+                return;
+            }
             if (frames == 60)
             {
                 filming = File.Exists(FileAt("film"));
@@ -56,6 +63,8 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
                     .Single(a => a && a.Phase == WardenPhase.Applying && a.GetComponent<WardenEquipment>().Loaded);
                 station = entities.Entities.Select(e => e.GetComponent<WardenStation>())
                     .Single(s => s && s.Workplace.AssignedWorkers.Any(w => w.GetComponent<WardenExecutor>() == actor));
+                ResponseIcon.Verify(station, "WardenStation");
+                gauge = new StationReview(station, File.Exists(FileAt("gauge")));
                 pine = entities.Entities.Select(e => e.GetComponent<LivingNaturalResource>())
                     .Single(t => t && t.GetComponent<BlockObject>().Coordinates == new Vector3Int(27,10,4));
                 start = Time.realtimeSinceStartup;
@@ -95,6 +104,7 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
                 speed.ChangeSpeed(3);
                 return;
             }
+            gauge.Finish(mode);
             spray.Finish(mode switch { "pause" => 0, "recall" => 1, _ => 2 });
             if (crown) crown.Save(Directory.CreateDirectory(FileAt("crown")).FullName);
             Debug.Log($"WARDEN finished dead={pine.IsDead} yieldRemoved={pine.GetComponent<Cuttable>().Yielder.IsYieldRemoved}");
@@ -136,6 +146,7 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
             }
         }
         else camera.RestoreState(new CameraState(model.position + Vector3.up * .36f, -6.8f, angle, 24));
+        gauge.Inspect(camera, frames);
         spray.Inspect(actor, model);
         var state = $"upper={field.IsBurning(26027)} dead={pine.IsDead} phase={actor.Phase} loaded={actor.GetComponent<WardenEquipment>().Loaded} " +
             $"paused={station.GetComponent<PausableBuilding>().Paused} burning={field.IsBurning(21027)}";
