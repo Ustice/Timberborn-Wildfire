@@ -10,7 +10,7 @@ namespace Wildfire.Playground
 
         public GroveFallout TrackFallout(ComputeShader source,float[] fractions)
         {
-            if (!Directional || Tick!=0 || Fallout!=null || air.Width!=Scale*GroveFuel.Width)
+            if (!Directional || Tick!=0 || Fallout!=null || air.Width!=Scale*Extent.Columns)
                 throw new InvalidOperationException("Expected a fresh directional grove");
             return Fallout=new GroveFallout(source,air,treeInput,fractions);
         }
@@ -31,7 +31,7 @@ namespace Wildfire.Playground
 
         internal GroveFallout(ComputeShader source,AirVolume air,ComputeBuffer trees,float[] fractions)
         {
-            if (fractions.Length!=GroveFuel.Count || Array.Exists(fractions,x=>!(x>=0 && x<=1)))
+            if (fractions.Length!=air.Extent.Count || Array.Exists(fractions,x=>!(x>=0 && x<=1)))
                 throw new ArgumentException("Expected a fraction per tile");
             this.fractions=(float[])fractions.Clone();
             shader=UnityEngine.Object.Instantiate(source);
@@ -44,7 +44,7 @@ namespace Wildfire.Playground
                     throw new NotSupportedException("Settle");
                 if (air.Floors!=null) shader.SetBuffer(kernel,"Floors",air.Floors);
                 if (Array.Exists(fractions,v=>v>0)) BeginTracking();
-                sources=new ComputeBuffer(GroveFuel.Count,4);
+                sources=new ComputeBuffer(fractions.Length,4);
                 sources.SetData(this.fractions);
                 Columns=new ComputeBuffer(air.Width*air.Depth,16);
                 shader.SetInts("Size",air.Width,air.Height,air.Depth);
@@ -82,15 +82,20 @@ namespace Wildfire.Playground
             else if (Array.Exists(data,v=>v!=0)) BeginTracking(data);
         }
 
-        public static (double Total,double Tagged) Deposit(ReadOnlySpan<Vector4> columns,int tile)
+        public static (double Total,double Tagged) Deposit(ReadOnlySpan<Vector4> columns,int tile) =>
+            Deposit(columns,tile,GroveExtent.Standard);
+
+        public static (double Total,double Tagged) Deposit(ReadOnlySpan<Vector4> columns,int tile,GroveExtent extent)
         {
             const int n=GroveVolume.Scale;
-            int x=tile%GroveFuel.Width, y=tile/GroveFuel.Width;
+            if (columns.Length!=extent.Count*n*n || (uint)tile>=extent.Count)
+                throw new ArgumentException("Expected a tile within the ash field");
+            int x=tile%extent.Columns, y=tile/extent.Columns;
             double mass=0,part=0;
             for (int j=0;j<n;j++)
             for (int i=0;i<n;i++)
             {
-                var column=columns[x*n+i+GroveFuel.Width*n*(y*n+j)];
+                var column=columns[x*n+i+extent.Columns*n*(y*n+j)];
                 mass+=column.x;
                 part+=column.y;
             }

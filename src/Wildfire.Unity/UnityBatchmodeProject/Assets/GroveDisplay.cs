@@ -31,6 +31,8 @@ namespace Wildfire.Playground
         {
             // Keep the visible window at the original stand elevation even
             // when the solver has extra layers below the nominal surface.
+            if (grove.Extent.Columns!=16 || grove.Extent.Rows!=8)
+                throw new ArgumentException("Expected a 16 by 8 display window");
             int layers=grove.Gas.count/(64*32);
             if (layers<48) throw new ArgumentException("Display needs the fixed gameplay resolution");
             shader.SetInt("SourceLayers",layers);

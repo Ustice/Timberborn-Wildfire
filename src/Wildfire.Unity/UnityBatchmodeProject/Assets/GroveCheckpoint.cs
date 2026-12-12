@@ -23,7 +23,7 @@ namespace Wildfire.Playground
         public byte[] Capture()
         {
             if (Tick == 0 || Tick % Interval != 0 || period != Interval ||
-                pressure != Iterations || air.Width != 16 * Scale)
+                pressure != Iterations || air.Width != 16 * Scale || air.Depth != 8 * Scale)
                 throw new InvalidOperationException("Expected a completed fixed-grid exchange");
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);

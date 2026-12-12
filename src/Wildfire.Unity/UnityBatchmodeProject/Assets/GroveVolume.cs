@@ -12,8 +12,9 @@ namespace Wildfire.Playground
         private readonly int period, pressure, kernel;
         private readonly ComputeShader exchange;
         private readonly ComputeBuffer treeInput, uptake;
-        private readonly Vector2[] state = new Vector2[GroveFuel.Count];
-        private readonly float[] dose = new float[GroveFuel.Count];
+        private readonly Vector2[] state;
+        private readonly float[] dose;
+        public GroveExtent Extent => air.Extent;
         private readonly AirVolume air;
         public GroveFuel Fuel { get; }
         public ComputeBuffer Gas => air.Gas;
@@ -29,7 +30,11 @@ namespace Wildfire.Playground
         // Test projection only. A zero-height entry locates the solver floor.
         // The caller separately retains the mask of columns with no solid ground.
         public static GroveVolume WithTerrain(ComputeShader atmosphere, ComputeShader transfer,int[] heights,int datum) =>
-            new GroveVolume(AirVolume.Terrain(atmosphere,Scale,heights ?? throw new ArgumentNullException(nameof(heights)),datum),transfer);
+            WithTerrain(atmosphere,transfer,GroveExtent.Standard,heights,datum);
+
+        public static GroveVolume WithTerrain(ComputeShader atmosphere,ComputeShader transfer,
+            GroveExtent extent,int[] heights,int datum) =>
+            new GroveVolume(AirVolume.Terrain(atmosphere,extent,heights,datum),transfer);
 
 #if UNITY_EDITOR
         public ComputeBuffer VelocityField => air.Velocity;
@@ -49,16 +54,19 @@ namespace Wildfire.Playground
             air = volume;
             try
             {
-                Fuel = air.Floors==null ? new GroveFuel() : new GroveFuel(air.Elevations);
+                state = new Vector2[Extent.Count];
+                dose = new float[Extent.Count];
+                Fuel = air.Floors==null ? new GroveFuel() : new GroveFuel(Extent,air.Elevations);
                 exchange = UnityEngine.Object.Instantiate(transfer);
                 if (air.Floors!=null) exchange.EnableKeyword("RELIEF_GROVE");
                 kernel = exchange.FindKernel("Exchange");
                 if (kernel < 0 || !exchange.IsSupported(kernel)) throw new NotSupportedException("Canopy exchange");
                 if (air.Floors!=null) exchange.SetBuffer(kernel,"Floors",air.Floors);
-                treeInput = new ComputeBuffer(GroveFuel.Count,8);
-                if (shared.Buffer==null) uptake = new ComputeBuffer(GroveFuel.Count,4);
+                treeInput = new ComputeBuffer(Extent.Count,8);
+                if (shared.Buffer==null) uptake = new ComputeBuffer(Extent.Count,4);
                 exchange.SetInt("Layers",air.Height);
-                exchange.SetInt("Scale",air.Width/GroveFuel.Width);
+                exchange.SetInt("Scale",air.Width/Extent.Columns);
+                exchange.SetInt("Columns",Extent.Columns);
                 exchange.SetInt("ExposureOffset",shared.Offset);
                 exchange.SetFloat("Dt",AirVolume.StepSeconds);
                 exchange.SetFloat("Absorption",CanopyHeat.Uptake);
@@ -99,7 +107,7 @@ namespace Wildfire.Playground
             treeInput.SetData(state);
             exchange.SetBuffer(kernel,"Gas",air.Gas);
             exchange.SetInt("First",(Tick-1)%period==0 ? 1 : 0);
-            exchange.Dispatch(kernel,GroveFuel.Width/4,GroveFuel.Depth/4,1);
+            exchange.Dispatch(kernel,Extent.Columns/4,Extent.Rows/4,1);
             Fallout?.Step(air);
         }
 

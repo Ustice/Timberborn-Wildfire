@@ -97,6 +97,7 @@ namespace Wildfire.Playground
             gas.SetData(data);
             shader.SetInt("Scale",scale);
             shader.SetInt("Layers",12*scale);
+            shader.SetInt("Columns",16);
             shader.SetFloat("Dt",AirVolume.StepSeconds);
             shader.SetFloat("Absorption",CanopyHeat.Uptake);
             shader.SetBuffer(k,"Exposure",uptake);

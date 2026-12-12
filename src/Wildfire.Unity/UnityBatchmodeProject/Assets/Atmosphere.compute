@@ -40,8 +40,8 @@ bool wall(int3 c)
 {
     if (!inside(c)) return c.y<0 || c.z<0 || c.z>=Size.z;
 #if defined(RELIEF_GROVE)
-    uint n=(uint)Size.x/16u;
-    return (uint)c.y<Floors[(uint)c.x/n+16*((uint)c.z/n)];
+    // Relief uses four air cells per terrain tile.
+    return (uint)c.y<Floors[(uint)c.x/4u+((uint)Size.x/4u)*((uint)c.z/4u)];
 #elif defined(OPEN_GROVE)
     return false;
 #else

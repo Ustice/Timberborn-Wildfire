@@ -25,7 +25,7 @@ void Settle(uint3 c:SV_DispatchThreadID)
 {
     uint width=Size.x, plane=Size.x*Size.y;
     uint column=c.x+width*c.y;
-    uint tile=c.x/Scale+16*(c.y/Scale);
+    uint tile=c.x/Scale+(Size.x/Scale)*(c.y/Scale);
     uint baseY=0;
 #if defined(RELIEF_GROVE)
     baseY=Floors[tile];

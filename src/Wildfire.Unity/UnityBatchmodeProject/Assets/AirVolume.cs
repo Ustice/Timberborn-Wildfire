@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Wildfire.Core;
 
 namespace Wildfire.Playground
 {
@@ -38,21 +39,32 @@ namespace Wildfire.Playground
         internal static AirVolume OpenGrove(ComputeShader source, int scale, bool directional=false) =>
             new AirVolume(source,scale,AirScene.Still,true,true,directional);
 
-        internal static AirVolume Terrain(ComputeShader source, int scale, int[] heights, int datum) =>
-            new AirVolume(source,scale,AirScene.Still,true,true,true,heights,datum);
+        internal GroveExtent Extent { get; }
+
+        internal static AirVolume Terrain(ComputeShader source,GroveExtent extent,int[] heights,int datum)
+        {
+            if (extent==null) throw new ArgumentNullException(nameof(extent));
+            if (extent.Columns%4!=0 || extent.Rows%4!=0)
+                throw new ArgumentException("Exchange requires complete 4 by 4 tile groups.");
+            if (heights==null || heights.Length!=extent.Count || Array.Exists(heights,h=>h<0 || h>MaxElevation))
+                throw new ArgumentException("Expected a floor height per tile with space for canopy");
+            return new AirVolume(source,GroveVolume.Scale,AirScene.Still,true,true,true,heights,datum,extent);
+        }
 
         public AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart = true)
             : this(source,scale,scene,warmStart,false) {}
 
-        private AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart, bool openGrove, bool directional=false, int[] heights=null, int datum=0)
+        private AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart, bool openGrove, bool directional=false, int[] heights=null, int datum=0, GroveExtent extent=null)
         {
             if (scale < 2 || scale > 4) throw new ArgumentOutOfRangeException(nameof(scale));
             Directional=directional;
-            Width = 16*scale;
+            Extent = extent ?? GroveExtent.Standard;
+            Width = checked(Extent.Columns*scale);
             if (datum<0 || datum>MaxElevation || (datum!=0 && scale!=4))
                 throw new ArgumentOutOfRangeException(nameof(datum));
             Height = (12+datum)*scale;
-            Depth = 8*scale;
+            Depth = checked(Extent.Rows*scale);
+            _ = checked(Width*Height*Depth);
             H = 1f/scale;
             Wind = scene == AirScene.Still || scene == AirScene.Sealed ? 0 : .85f;
             shader = UnityEngine.Object.Instantiate(source);
@@ -85,8 +97,6 @@ namespace Wildfire.Playground
                 div = Buffer(4);
                 if (heights!=null)
                 {
-                    if (heights.Length!=16*8 || Array.Exists(heights,h=>h<0 || h>MaxElevation))
-                        throw new ArgumentException("Expected 128 floor heights with space for canopy");
                     elevations=Array.ConvertAll(heights,h=>(byte)h);
                     shader.SetInt("GroundDatum",datum*scale);
                     Floors=new ComputeBuffer(heights.Length,sizeof(uint));
@@ -134,7 +144,7 @@ namespace Wildfire.Playground
         private void BindPressureFloors(int scale)
         {
             uint At(int x,int z) => x<0 || x>=Width || z<0 || z>=Depth
-                ? 31u : elevations[x/scale+16*(z/scale)];
+                ? 31u : elevations[x/scale+Extent.Columns*(z/scale)];
             var packed=new uint[Width*Depth];
             for (int z=0;z<Depth;z++)
             for (int x=0;x<Width;x++)
