@@ -1,0 +1,88 @@
+#pragma kernel Render
+#pragma kernel PackVolume
+Texture3D<float2> Density;
+SamplerState sampler_Density;
+StructuredBuffer<uint> Solid;
+RWTexture2D<float4> Screen;
+int3 Size;
+int Width, Height;
+float Time;
+static const float3 Extent=float3(16,12,8);
+
+float hash(float2 p) { return frac(52.982*(frac(dot(p,float2(.06711056,.00583715))))); }
+bool obstacle(float3 p)
+{
+    int3 c=clamp(int3(p*Size/Extent),0,Size-1);
+    return Solid[c.x+Size.x*(c.y+Size.y*c.z)]!=0;
+}
+float2 sampleAir(float3 p)
+{
+    return Density.SampleLevel(sampler_Density,saturate(p/Extent),0);
+}
+float grid(float v, float width)
+{
+    return 1-smoothstep(width,width+.026,abs(frac(v+.5)-.5));
+}
+
+[numthreads(8,8,1)]
+void Render(int3 id:SV_DispatchThreadID)
+{
+    if (id.x>=Width || id.y>=Height) return;
+    float2 uv=(id.xy+.5)/float2(Width,Height);
+    float2 q=(uv-.5)*float2(18.4,13.8);
+    float3 dir=normalize(float3(-.125,-.135,1));
+    float3 start=float3(q.x+8,6-q.y,4)-dir*5;
+    float3 bg=lerp(float3(.05,.087,.133),float3(.127,.211,.245),uv.y);
+    bg+=.018*max(grid(q.x,.005),grid(q.y,.005));
+    float3 C=0;
+    float T=1;
+    float ds=.105;
+    float jitter=hash(id.xy);
+    for (int j=0;j<96;j++)
+    {
+        float3 p=start+dir*ds*(j+jitter);
+        if (any(p<0) || any(p>=Extent)) continue;
+        float3 r=p-float3(6,1.5,4);
+        float radius=length(r);
+        if (obstacle(p))
+        {
+            float edge=grid(p.x,.013);
+            float3 wood=lerp(float3(.51,.31,.198),float3(.905,.683,.406),.55+.23*cos(18*p.y)-.38*edge);
+            if (obstacle(p-dir*.18)) wood*=.84;
+            C+=T*wood;
+            T=0;
+            break;
+        }
+        float2 a=sampleAir(p);
+        float glow=saturate(a.y*.34)*exp(-radius*.82);
+        float3 sun=float3(-.38,.85,-.37);
+        float shade=0;
+        if (a.x>.0002)
+        {
+            shade=sampleAir(p+sun*.45).x+sampleAir(p+sun).x+sampleAir(p+sun*1.8).x;
+            if (obstacle(p+sun*.75)) shade+=.48;
+        }
+        float3 col=lerp(float3(.32,.38,.46),float3(.97,.949,.84),.87*exp(-1.55*shade));
+        col+=glow*float3(1,.28,.015);
+        float opacity=1-exp(-3.8*a.x*ds);
+        C+=T*opacity*col;
+        T*=1-opacity;
+        if (Time<=6)
+        {
+            C+=T*float3(1,.32,.026)*ds*(.28*exp(-radius*1.8)+5*exp(-dot(r,r)*7));
+        }
+        if(T<.003)break;
+    }
+    C+=T*bg;
+    if(q.y>6.1 && q.y<6.14 && abs(q.x)<8)
+        C=float3(.39,.57,.61);
+    Screen[id.xy]=float4(saturate(C),1);
+}
+
+StructuredBuffer<float2> Gas;
+RWTexture3D<float2> Packed;
+[numthreads(8,4,4)]
+void PackVolume(int3 c:SV_DispatchThreadID)
+{
+    Packed[c]=Gas[c.x+Size.x*(c.y+Size.y*c.z)];
+}

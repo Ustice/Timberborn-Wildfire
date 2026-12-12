@@ -13,18 +13,17 @@ namespace Wildfire.Playground
         {
             var path = Environment.GetEnvironmentVariable("AIR_OUTPUT");
             var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Atmosphere.compute");
-            var brief = Environment.GetEnvironmentVariable("AIR_BRIEF") == "1";
+            Directory.CreateDirectory(path);
             Debug.Log($"AIR device {SystemInfo.graphicsDeviceType} {SystemInfo.graphicsDeviceName}");
             using var table = new StreamWriter(Path.Combine(path,"metrics.csv"));
             table.AutoFlush = true;
             table.WriteLine("scene,scale,iterations,tick,bytes,msPerTick,emitted,retained,escaped,massError,above,centroidX,centroidY,maxDensity,rmsDivergence");
-            foreach (int scale in brief ? new[] { 2 } : new[] { 2,4 })
+            foreach (int scale in new[] { 2,4 })
             foreach (AirScene scene in Enum.GetValues(typeof(AirScene)))
-            foreach (int iterations in new[] { 0, 24 })
+            foreach (int iterations in new[] { 0, 8, 24, 64 })
             {
-                using var volume = new AirVolume(shader,scale,scene);
+                using var volume = new AirVolume(shader,scale,scene, Environment.GetEnvironmentVariable("AIR_COLD") != "1");
                 var data = new Vector2[volume.Count];
-                var raw = new byte[volume.Count*8];
                 var ledger = new Vector4[volume.Count];
                 var walls = new uint[volume.Count];
                 volume.Walls.GetData(walls);
@@ -33,17 +32,14 @@ namespace Wildfire.Playground
                 var clock = new Stopwatch();
                 var fence = new Vector2[1];
                 volume.Gas.GetData(fence,0,0,1);
-                using var file = new BinaryWriter(File.Create(Path.Combine(path,$"{scene}-{scale}-{iterations}.bin")));
-                for (int j=0;j<(brief?40:100);j++)
+                for (int j=0;j<100;j++)
                 {
                     clock.Start();
                     for(int t=0;t<4;t++) volume.Step(iterations);
                     volume.Gas.GetData(fence,0,0,1);
                     clock.Stop();
-                    volume.Gas.GetData(data);
-                    System.Runtime.InteropServices.MemoryMarshal.AsBytes(data.AsSpan()).CopyTo(raw);
-                    file.Write(raw);
                     if (volume.Tick % 80 != 0) continue;
+                    volume.Gas.GetData(data);
                     volume.Budget.GetData(ledger);
                     Report(volume,scene,iterations,table,clock.Elapsed.TotalMilliseconds/80,data,ledger,walls);
                     clock.Reset();
@@ -60,7 +56,7 @@ namespace Wildfire.Playground
             for (int i=0;i<data.Length;i++)
             {
                 float q=data[i].x;
-                if (!(q>=0 && q<float.PositiveInfinity) || (walls[i]!=0 && q!=0) || ledger[i].w!=0)
+                if (!float.IsFinite(data[i].y) || !float.IsFinite(ledger[i].z) || !(q>=0 && q<float.PositiveInfinity) || (walls[i]!=0 && q!=0) || ledger[i].w!=0)
                     throw new InvalidDataException($"Invalid density or wall flux at {i} in {scene}");
                 double h=(i/v.Width%v.Height+.5)*v.H;
                 emitted+=ledger[i].x*dv;

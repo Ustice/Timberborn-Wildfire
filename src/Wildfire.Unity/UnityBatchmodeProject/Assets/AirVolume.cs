@@ -22,16 +22,16 @@ namespace Wildfire.Playground
         private readonly List<ComputeBuffer> buffers = new List<ComputeBuffer>();
         private readonly int init, predict, divergence, pressure, project, transport;
         private ComputeBuffer velocity, nextVelocity, nextGas, p, nextP, div;
-        private readonly AirScene scene;
+        public float Wind { get; set; }
 
-        public AirVolume(ComputeShader source, int scale, AirScene scene)
+        public AirVolume(ComputeShader source, int scale, AirScene scene, bool warmStart = true)
         {
             if (scale != 2 && scale != 4) throw new ArgumentOutOfRangeException(nameof(scale));
             Width = 16*scale;
             Height = 12*scale;
             Depth = 8*scale;
             H = 1f/scale;
-            this.scene = scene;
+            Wind = scene == AirScene.Still || scene == AirScene.Sealed ? 0 : .85f;
             shader = UnityEngine.Object.Instantiate(source);
             try
             {
@@ -45,6 +45,7 @@ namespace Wildfire.Playground
                 shader.SetFloat("H", H);
                 shader.SetFloat("Dt", StepSeconds);
                 shader.SetInt("Scene", (int)scene);
+                shader.SetInt("WarmStart", warmStart ? 1 : 0);
                 Gas = Buffer(8);
                 nextGas = Buffer(8);
                 Walls = Buffer(4);
@@ -102,7 +103,7 @@ namespace Wildfire.Playground
         public void Step(int iterations)
         {
             shader.SetInt("Frame",Tick);
-            shader.SetFloat("Wind", scene == AirScene.Still || scene == AirScene.Sealed ? 0 : .85f);
+            shader.SetFloat("Wind", Mathf.Clamp(Wind,0,1.6f));
             shader.SetBuffer(predict,"Air",Gas);
             Move(predict);
             if (iterations > 0) Project(iterations);

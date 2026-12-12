@@ -8,7 +8,7 @@
 // Y is up. Each cell owns its three positive face velocities. Unit grid
 // spacing in the pressure solve, world units for velocity and transport.
 int3 Size;
-int Scene, Frame;
+int Scene, Frame, WarmStart;
 float H, Dt, Wind;
 StructuredBuffer<uint> Walls;
 RWStructuredBuffer<uint> InitWalls;
@@ -104,7 +104,7 @@ void Divergence(int3 c:SV_DispatchThreadID)
 {
     if (!inside(c)) return;
     DivOut[idx(c)]=wall(c)?0:divergence(c);
-    POut[idx(c)]=0;
+    if (Frame==0 || WarmStart==0) POut[idx(c)]=0;
 }
 // Neumann walls and prescribed left inflow. Zero pressure at top and right.
 float pressureAt(int3 c,float center)
