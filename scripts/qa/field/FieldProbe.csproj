@@ -10,6 +10,7 @@
   <ItemGroup Condition="'$(ForestDrill)' != ''">
     <AssemblyMetadata Include="ForestDrill" Value="$(ForestDrill)" />
   </ItemGroup>
+  <Import Project="../plant/StandingSalvage.props" Condition="'$(StandingSalvage)' == 'true'" />
   <ItemGroup>
     <Compile Include="../../../src/Wildfire.Core/Combustion/*.cs" />
     <Compile Include="../../../src/Wildfire.Unity/UnityBatchmodeProject/Assets/AirVolume.cs" />

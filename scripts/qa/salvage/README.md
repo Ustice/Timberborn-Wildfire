@@ -13,3 +13,7 @@ This is native recovery with no fire penalty to log yield. Combustible fuel was 
 Add the fallen-log marker in a fresh folder for each of two launches. Use the short-hold aftermath and then a copy of the first harvest.timber. Pass the original aftermath and both trial folders to check_fall.py. The fixture stays paused. No cutting area is designated.
 
 A trial that called DecreaseYield expecting to leave one log on the tree failed. Timberborn treats a decrease as a cut. The remaining log becomes a GoodStack inventory on the same entity. The separate fallen-log trial verifies that behavior on the mature, exhausted ignition pine at tile 101. A fresh process restored zero cuttable logs and one stacked log with no second cut. This is an alternative to the standing salvage trial. It proves neither hauling nor how loose fuel should burn.
+
+## Keeping the log on the tree
+
+The [standing timber check](../plant/README.md) uses the installed cut, reservation and carrying code across three Unity processes. Only a real harvest should create cargo. This is a separate prototype from the two in-game experiments above.

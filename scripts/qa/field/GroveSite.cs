@@ -272,6 +272,9 @@ internal sealed class GroveSite
             living.Die();
             if (!living.IsDead) throw new InvalidOperationException($"Death did not persist at {i}");
             Debug.Log($"GROVE death {tick} {i} {++deaths}");
+#if STANDING_SALVAGE
+            StandingSalvage.Damage(entities.GetEntity(owners[i]),i);
+#endif
             if (fell) pending.Add(i);
         }
         if (delay!=null && !delay.Observe(tick,fuel)) return;

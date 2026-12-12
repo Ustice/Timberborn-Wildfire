@@ -313,6 +313,9 @@ internal sealed class GroveTrial
         }
         PlanPond=Has("plan-pond");
         Irrigation=Has("irrigation") || PlanPond;
+#if STANDING_SALVAGE
+        if (!Irrigation || Fell) throw new InvalidDataException("Standing salvage requires the uncut pond trial");
+#endif
         PondFilm=Has("pond-film");
         if (PondFilm && !PlanPond) throw new InvalidDataException("Pond film requires the water reserve planner");
         if (Irrigation && (!RootWater || !Has("tank-reserve") || OffsetTicks!=400 ||
