@@ -82,6 +82,31 @@ namespace Wildfire.Playground
             }
         }
 
+        // Complete the two missing controls between Windows/start-240 and
+        // Ignitions/wait-50. The spark and all subsequent winds are identical.
+        public static void Conditioning()
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var data=ReadTiles(dir);
+            var weather=GroveReliefStudy.ReadWinds(dir,350);
+            if (data.Length!=512 || weather.Length!=850) throw new InvalidDataException("Incomplete forest inputs");
+            foreach (var mode in new[]{Condition.AirOnly,Condition.DryingOnly})
+            {
+                string folder=Path.Combine(dir,mode.ToString());
+                Directory.CreateDirectory(folder);
+                using var rows=Results(folder);
+                bool air=mode==Condition.AirOnly;
+                var winds=air ? weather : weather.Skip(50).ToArray();
+                foreach (string plan in new[]{"none","east","north"})
+                {
+                    using var trace=new Trace(Path.Combine(folder,plan));
+                    Trial(Scene.Full,plan,data,winds,rows,trace,ignite:air ? 240 : 40,condition:mode);
+                }
+            }
+        }
+
+        private enum Condition { Normal, AirOnly, DryingOnly }
+
         public static void Pickup()
         {
             string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
@@ -128,7 +153,7 @@ namespace Wildfire.Playground
 
         private static bool Original(int x,int y) => x>0 && x<15 && y>0 && y<7;
 
-        private static void Trial(Scene scene,string plan,Tile[] data,Vector2[] winds,StreamWriter rows,Trace trace,int pickup=-1,int ignite=40)
+        private static void Trial(Scene scene,string plan,Tile[] data,Vector2[] winds,StreamWriter rows,Trace trace,int pickup=-1,int ignite=40,Condition condition=Condition.Normal)
         {
             var size=scene==Scene.Ridge ? GroveExtent.Standard :
                 scene>=Scene.Far ? new GroveExtent(32,16) : new GroveExtent(24,12);
@@ -165,11 +190,33 @@ namespace Wildfire.Playground
             sources[spark]=1;
             var ash=grove.TrackFallout(Load("GroveFallout"),sources);
             var water=new double[size.Count];
+            if (condition==Condition.DryingOnly)
+            {
+                foreach (int i in pines)
+                    for (int t=0;t<200;t++) grove.Fuel[i].Step(0);
+            }
+            if (condition==Condition.AirOnly)
+            {
+                // Exact equilibrium for a cool, living pine at 0.4 moisture.
+                // Keep dead wood dry. Remove all contact before the normal run.
+                foreach (int i in pines)
+                    if (!At(X(i),Y(i)).Dead) water[i]=.012;
+            }
             var first=new int[size.Count];
             var last=new int[size.Count];
             var watch=System.Diagnostics.Stopwatch.StartNew();
             foreach (var wind in winds)
             {
+                if (condition==Condition.AirOnly && grove.Tick==200)
+                {
+                    foreach (int i in pines)
+                    {
+                        var tree=grove.Fuel[i];
+                        if (tree.Moisture!=(At(X(i),Y(i)).Dead ? 0 : .4) || tree.Heat!=0 || tree.Spent!=0)
+                            throw new InvalidDataException("Fuel changed while conditioning air");
+                    }
+                    Array.Clear(water,0,water.Length);
+                }
                 if (grove.Tick==pickup*GroveVolume.Interval)
                 {
                     int target=Index(7,1);
@@ -192,7 +239,7 @@ namespace Wildfire.Playground
                         last[i]=grove.Tick;
                     }
                 }
-                trace?.Write(grove,pines,heights);
+                trace?.Write(grove,pines,heights,water);
             }
             watch.Stop();
             var columns=Balance(grove,pines.Sum(i=>grove.Fuel[i].Spent),grove.Fuel[spark].Spent);
@@ -226,12 +273,12 @@ namespace Wildfire.Playground
                 ground.WriteLine("tick,x,y,ash,tagged");
             }
 
-            internal void Write(GroveVolume grove,int[] pines,int[] heights)
+            internal void Write(GroveVolume grove,int[] pines,int[] heights,double[] water)
             {
                 foreach (int i in pines)
                 {
                     var tree=grove.Fuel[i];
-                    trees.WriteLine(FormattableString.Invariant($"{grove.Tick},{i},0,{tree.Heat:R},{tree.Moisture:R},{tree.Rate:R},{tree.Spent:R},{grove.Transfer(i):R}"));
+                    trees.WriteLine(FormattableString.Invariant($"{grove.Tick},{i},{water[i]:R},{tree.Heat:R},{tree.Moisture:R},{tree.Rate:R},{tree.Spent:R},{grove.Transfer(i):R}"));
                 }
                 int tick=grove.Tick/GroveVolume.Interval;
                 if (tick%50!=0) return;

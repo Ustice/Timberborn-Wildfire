@@ -276,3 +276,22 @@ At tick 141 the target still held all its fuel. At tick 142 it had lost less tha
 GroveForestStudy.Windows replays nine overlapping 480-second windows from the same 720-second recording. Start times are 0 through 240 in increments of 30 game seconds. Each window starts with fresh air and the original stand, with no cut, an eastern cut or a northern cut. In the first eight windows, only the spark pine lost fuel under all three plans. In the last window the respective death counts were 48, one and 23. These are overlapping samples from one site and cannot estimate the probability of spread.
 
 The final two windows have identical readings at ignition and 90 seconds later. They differ in when the eastward wind strengthens, 85.2 versus 55.2 seconds after ignition. The in-game planner now shows the first wind change. In the northern drill the native lumberjack collected both logs in 202.8 game seconds and returned them to the flag. The archive preserved 24 scars. The replay matched 111,200 tree observations and 8,192 ash pairs. The other 20 dead pines predated the trial.
+
+### Wait before lighting the same pine
+
+Resetting a weather window changes how long the trees have been drying. GroveForestStudy.Ignitions starts all trials at second 210 of the same recording. Stage forest.csv, wind.csv and delays.csv with one host tick count per line. We tried 0, 10, 20, 30, 40 and 50 ticks. The spark comes six seconds after the chosen delay. Every run continues for 474 game seconds after the spark.
+
+| Extra wait in game seconds | No cut | East | North | Still burning after north cut |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 1 | 1 | 1 | 0 |
+| 6 | 1 | 1 | 1 | 0 |
+| 12 | 1 | 1 | 1 | 0 |
+| 18 | 48 | 1 | 80 | 12 |
+| 24 | 48 | 1 | 82 | 10 |
+| 30 | 48 | 1 | 85 | 8 |
+
+The first three result columns count new deaths at the cutoff. An additional six pines that were dead before the test burned out in each of the last three northern runs. The zero wait traces match the 210-second window byte for byte.
+
+For a 30-second wait, the spark lands at exactly the same point in the wind recording as the earlier reset at second 240. The northern cut flipped from 23 to 85 new deaths. To isolate the cause, run GroveForestStudy.Conditioning on the same inputs. One control advances the tree model 200 times with no external heat before starting the air. The other advances the air for 200 steps but holds the cool living pines at their exact initial moisture using 0.012 contact. Dead trees stay dry. Remove contact at the end of preparation. Check all four cases with `python3 ignition.py WINDOWS IGNITIONS CONDITIONING`.
+
+Starting moisture at the spark was 0.393 in both fresh cases and 0.359 in both dried cases. For each of the three cuts, fresh fuel gave identical sets of losses and active trees with either air history. The two dried cases also agreed. This points to fuel moisture as the reason for the reversal on this site. The model uses an experimental drying rate. The finding needs tests under other conditions before it can guide balance.
