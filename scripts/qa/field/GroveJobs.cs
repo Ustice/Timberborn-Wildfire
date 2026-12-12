@@ -50,7 +50,7 @@ public sealed partial class GroveProbe
         if (trial.Watch)
         {
             panel=new UnityEngine.GameObject("Wildfire watch").AddComponent<WatchPanel>();
-            panel.Configure(runner,waiting);
+            panel.Configure(runner,waiting,trial);
         }
 #endif
     }

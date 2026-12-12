@@ -120,6 +120,7 @@ internal sealed class GroveTrial
     internal PondRoutes? Routes { get; }
     internal bool PondFilm { get; }
     internal bool CaptureFrame(int step) =>
+        Watch && Front ? step is 184 or 548 or 560 or 576 or 604 or 624 or 628 or 632 or 644 or 664 or 684 or 712 or 740 or 780 or 840 or 1000 :
         Watch && Demand ? step is 180 or 196 or 204 or 208 or 212 or 216 or 224 or 236 or 248 or 268 or 292 or 316 or 340 or 380 or 416 or 840 :
         Watch && Outage ? step is 176 or 196 or 224 or 236 or 244 or 260 or 276 or 284 or 304 or 332 or 352 or 364 or 388 or 424 or 460 or 480 or 492 or 496 or 504 or 520 or 640 or 800 :
         Watch && Backup ? step is 200 or 220 or 236 or 264 or 292 or 312 or 340 or 364 or 388 or 412 or 440 or 460 or 480 or 500 or 520 or 560 or 600 or 808 :
@@ -380,8 +381,8 @@ internal sealed class GroveTrial
             throw new InvalidDataException("Expected a separate interrupted trip");
         if (Pair && (WatchFilm || (Watch && !Busy && !Backup) || (Busy && Has("pair")) || !Runner || Recall || Front || (!Backup && (SaveBucket || ResumeBucket))))
             throw new InvalidDataException("Expected a fresh two-flag trial");
-        if ((Detour && Has("front")) || (Recall && Front) || ((Recall || Front) && (!Runner || Watch)))
-            throw new InvalidDataException("Expected one automatic runner challenge");
+        if ((Detour && Has("front")) || (Recall && (Front || Watch)) || ((Recall || Front) && (!Runner || WatchFilm)))
+            throw new InvalidDataException("Expected one runner challenge without recording");
         if ((SaveBucket || ResumeBucket) && (!Runner || (Watch && !ResumeBucket && !Backup) || WatchFilm || Recall || Front || SaveBucket==ResumeBucket))
             throw new InvalidDataException("Expected an isolated runner snapshot or continuation");
         if ((WatchFilm && !Watch) || (Watch && !Runner))

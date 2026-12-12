@@ -8,6 +8,7 @@ namespace Wildfire.Research;
 public sealed class WatchPanel : MonoBehaviour
 {
     private RunnerDuty duty;
+    private GroveTrial trial;
     private int remaining,burning,lost,flag,initialLogs;
     internal bool Started { get; private set; }
     internal bool Reviewed { get; private set; }
@@ -16,9 +17,10 @@ public sealed class WatchPanel : MonoBehaviour
     private static readonly Color Mint=new(.52f,.94f,.82f);
     private static readonly Color Ink=new(.045f,.10f,.14f,.97f);
 
-    internal void Configure(RunnerDuty offer,int ticks)
+    internal void Configure(RunnerDuty offer,int ticks,GroveTrial settings)
     {
         duty=offer;
+        trial=settings;
         remaining=ticks;
     }
 
@@ -114,19 +116,51 @@ public sealed class WatchPanel : MonoBehaviour
 
     private void Plan()
     {
-        Line(41,"A pine will ignite after the next shift starts.",Color.white);
+        Line(41,trial.Front ? "A late pickup   /   fire spreads ahead" :
+            "A pine will ignite after the next shift starts.",Color.white);
         Line(66,duty.Pair ? "May either flag send a free worker?" : "May the flag lend a worker to carry water?",Amber);
         GUI.color=duty.Allow ? Mint : Color.white;
         if (GUI.Button(new Rect(14,100,148,40),"Allow one bucket")) duty.Allow=true;
         GUI.color=duty.Allow ? Color.white : Mint;
         if (GUI.Button(new Rect(170,100,148,40),"Keep all water")) duty.Allow=false;
         Line(150,duty.Allow ? "Leave at least 120 free at pickup." : "No dispatch. Keep workers on logging.",Mint);
-        Line(174,duty.Pair ? "Watch the log carrier finish the haul." : "Other workers can still use the tank.",Color.white);
-        Line(201,"One dry valley   /   120 living pines",Color.white);
+        if (trial.Front)
+        {
+            Line(174,$"This trial delays pickup until {duty.EarliestPickup*.15f:0} s.",Color.white);
+            Line(201,trial.Detour ? "A second spark threatens the way back." : "Can the worker still reach the tree?",Amber);
+        }
+        else
+        {
+            Line(174,duty.Pair ? "Watch the log carrier finish the haul." : "Other workers can still use the tank.",Color.white);
+            Line(201,"One dry valley   /   120 living pines",Color.white);
+        }
         GUI.color=Mint;
         if (!GUI.Button(new Rect(14,233,304,40),"Start trial")) return;
         Started=true;
         Debug.Log($"WATCH selected allow={duty.Allow}");
+    }
+
+    private string Receipt()
+    {
+        bool logged=flag==2 && duty.Complete;
+        if (duty.Retreated)
+        {
+            if (duty.Loaded) return "Flames ahead   /   turning back";
+            return logged ? "Retreated   /   water back   /   2 logs" : "Retreated   /   bucket returned";
+        }
+        if (logged) return duty.Pair ? $"{duty.Station} worker delivered 2 logs" : "Back to logging   /   2 logs at flag";
+        if (duty.BackupTrial && duty.Reassigned)
+            return duty.Donor ? $"Backup from {duty.Station} flag" : "Water returned   /   alarm reopened";
+        if (duty.BackupTrial && duty.Detached)
+            return duty.Loaded ? $"{duty.Station} flag   /   one bucket to return" : "Water returned   /   stood down";
+        if (duty.StorageStatus!=null)
+        {
+            if (duty.Loaded) return duty.Removal!=null ? "Pickup tank demolished" : "Pickup tank offline";
+            return duty.Paid==0 ? "Bucket returned to the small tank" : "One bucket poured   /   tank offline";
+        }
+        if (duty.Demand!=null && duty.Step>=200 && duty.Step<240 && !duty.Loaded)
+            return $"20 free   /   protect {duty.Reserve.Protected} per tank";
+        return duty.Pair && duty.Donor ? $"{duty.Station} flag responded   /   reserve {duty.Reserve.Protected}" : duty.Receipt;
     }
 
     private void Live()
@@ -138,22 +172,10 @@ public sealed class WatchPanel : MonoBehaviour
         var tank=duty.Plan?.Source;
         string water=duty.Loaded ? "1 in transit" : $"{duty.Paid} spent on fire";
         var status=duty.StorageStatus ?? (tank && tank.Enabled
-            ? $"Tank   {tank.UnreservedAmountInStock("Water")} free now" : "No active tank");
+            ? $"Tank   {tank.UnreservedAmountInStock("Water")} free now" : duty.Plan==null ? "No tank selected" : "Tank offline");
         Line(99,$"{status}     /     {water}",Color.white);
         Line(126,$"Pines   {120-lost} alive     /     {lost} lost",Amber);
-        var receipt=duty.Pair && duty.Donor
-            ? $"{duty.Station} flag responded   /   reserve {duty.Reserve.Protected}"
-            : duty.Receipt;
-        if (duty.Demand!=null && duty.Step>=200 && duty.Step<240 && !duty.Loaded)
-            receipt=$"20 free   /   protect {duty.Reserve.Protected} per tank";
-        if (duty.StorageStatus!=null)
-            receipt=duty.Loaded ? "Pickup tank offline" : duty.Paid==0 ? "Bucket returned to the small tank" : "One bucket poured   /   tank offline";
-        if (duty.BackupTrial && duty.Detached) receipt=duty.Loaded ? $"{duty.Station} flag   /   one bucket to return" : "Water returned   /   stood down";
-        if (duty.BackupTrial && duty.Reassigned) receipt=duty.Donor ? $"Backup from {duty.Station} flag" : "Water returned   /   alarm reopened";
-        if (duty.Removal!=null && duty.StorageStatus!=null && duty.Loaded) receipt="Pickup tank demolished";
-        if (flag==2 && duty.Complete)
-            receipt=duty.Pair ? $"{duty.Station} worker delivered 2 logs" : "Back to logging   /   2 logs at flag";
-        Line(153,receipt,Color.white);
+        Line(153,Receipt(),Color.white);
         if (!Complete) return;
         Line(191,burning==0 ? "Fire out    /    trial paused" : "Time limit    /    fire still active",Mint);
         GUI.color=Mint;

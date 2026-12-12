@@ -222,4 +222,4 @@ else if (command === "crew" && !extra.length) {
 }
 else if (command === "burn" && id === undefined) await play({ mode: "burn" });
 else if (id === undefined) await play({ mode: "cut", start: windOffset(command) });
-else throw new Error("Expected watch [film|resume|resume-backup|busy|backup|reserve|demolition|outage|outage-delivery], runner, save-return, resume-return QA-Wildfire-…, save-bucket, resume-bucket QA-Wildfire-…, reserve, demolition, outage, outage-delivery, recall, front, detour, pair, busy, interrupt, backup, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");
+else throw new Error("Expected watch [film|resume|resume-backup|busy|backup|front|detour|reserve|demolition|outage|outage-delivery], runner, save-return, resume-return QA-Wildfire-…, save-bucket, resume-bucket QA-Wildfire-…, reserve, demolition, outage, outage-delivery, recall, front, detour, pair, busy, interrupt, backup, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");

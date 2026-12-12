@@ -32,6 +32,16 @@ test("a protected tank has a single unambiguous refusal and no work", () => {
   expect(() => dispatched(order, false)).toThrow();
 });
 
+test("Forest Watch can follow both flame retreats with the normal water policy", () => {
+  for (const challenge of ["front", "detour"] as const) {
+    const trial = { mode: "runner", watch: true, film: false, challenge } as const;
+    expect(markers(trial, false)).toEqual(["runner", "root-water", "trace-traffic", challenge, "watch"]);
+    expect(twoFlags(trial)).toBe(false);
+    expect(() => markers({ ...trial, film: true }, false)).toThrow();
+    expect(() => markers({ ...trial, resume: "QA-Wildfire-" + "a".repeat(32) }, false)).toThrow();
+  }
+});
+
 test("recall and advancing flame are separate automatic fixtures", () => {
   const recall = { mode: "runner", watch: false, film: false, challenge: "recall" } as const;
   expect(markers(recall, false)).toEqual(["runner", "root-water", "trace-traffic", "recall"]);

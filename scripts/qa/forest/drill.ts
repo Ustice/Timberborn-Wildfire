@@ -15,7 +15,7 @@ export type Drill =
   | { mode: "follow"; source: string };
 
 export function interactive(value: string | undefined) {
-  return value === "reserve" || value === "busy" || value === "backup" || value === "demolition" || value === "outage" || value === "outage-delivery";
+  return value === "front" || value === "detour" || value === "reserve" || value === "busy" || value === "backup" || value === "demolition" || value === "outage" || value === "outage-delivery";
 }
 
 export function twoFlags(drill: Drill) {

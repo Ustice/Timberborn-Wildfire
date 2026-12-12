@@ -96,6 +96,7 @@ internal sealed class RunnerDuty
     internal WaterReserve Reserve;
     internal RunnerDemand Demand;
     internal bool Recall;
+    internal bool Retreated;
     internal int EarliestPickup;
     internal string Activity="Watching the grove";
     internal string Receipt="No water used";

@@ -102,6 +102,7 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
         if (leg==Leg.Fetch && order.Step<order.EarliestPickup)
         {
             leg=Leg.WaitAtTap;
+            order.Activity=$"Waiting at the tank until {order.EarliestPickup*.15f:0} s";
             Debug.Log($"RUNNER waiting {order.Step} until={order.EarliestPickup}");
             return ExecutorStatus.Running;
         }
@@ -211,6 +212,7 @@ public sealed partial class RunnerTrip(INavigationService navigation, global::Ti
 
     private ExecutorStatus TurnBack(string reason)
     {
+        if (reason=="flame") order.Retreated=true;
         Debug.Log($"RUNNER recall {order.Step} reason={reason}");
         return ResumeReturn();
     }
