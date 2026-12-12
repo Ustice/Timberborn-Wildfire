@@ -1,0 +1,80 @@
+#if UNITY_EDITOR
+using System;
+using UnityEngine;
+using Wildfire.Core;
+
+namespace Wildfire.Playground
+{
+    public sealed partial class GroveVolume
+    {
+        private GroveFallout fallout;
+
+        public GroveFallout TrackFallout(ComputeShader source,float[] fractions)
+        {
+            if (!Directional || Tick!=0 || fallout!=null || air.Width!=Scale*GroveFuel.Width)
+                throw new InvalidOperationException("Expected a fresh directional grove");
+            return fallout=new GroveFallout(source,air,treeInput,fractions);
+        }
+    }
+
+    // The grove owns the lifetime. Only the study reads the buffers back.
+    public sealed class GroveFallout : IDisposable
+    {
+        private readonly ComputeShader shader;
+        private readonly int kernel;
+        private readonly ComputeBuffer sources;
+        private ComputeBuffer tracer,next;
+        public ComputeBuffer Columns { get; }
+        public ComputeBuffer Airborne => tracer;
+
+        internal GroveFallout(ComputeShader source,AirVolume air,ComputeBuffer trees,float[] fractions)
+        {
+            if (fractions.Length!=GroveFuel.Count || Array.Exists(fractions,x=>!(x>=0 && x<=1)))
+                throw new ArgumentException("Expected a fraction per tile");
+            shader=UnityEngine.Object.Instantiate(source);
+            try
+            {
+                kernel=shader.FindKernel("Settle");
+                if (!shader.IsSupported(kernel)) throw new NotSupportedException("Settle");
+                tracer=new ComputeBuffer(air.Count,4);
+                tracer.SetData(new float[air.Count]);
+                next=new ComputeBuffer(air.Count,4);
+                sources=new ComputeBuffer(GroveFuel.Count,4);
+                sources.SetData(fractions);
+                Columns=new ComputeBuffer(air.Width*air.Depth,16);
+                shader.SetInts("Size",air.Width,air.Height,air.Depth);
+                shader.SetInt("Scale",GroveVolume.Scale);
+                shader.SetFloat("H",air.H);
+                shader.SetFloat("Dt",AirVolume.StepSeconds);
+                shader.SetBuffer(kernel,"SourceFraction",sources);
+                shader.SetBuffer(kernel,"Trees",trees);
+                shader.SetBuffer(kernel,"Fallout",Columns);
+            }
+            catch { Dispose(); throw; }
+        }
+
+        internal void Step(AirVolume air)
+        {
+            shader.SetInt("First",air.Tick==1 ? 1 : 0);
+            shader.SetFloat("Wind",Mathf.Clamp(air.Wind,-1.6f,1.6f));
+            shader.SetFloat("WindZ",Mathf.Clamp(air.WindZ,-1.6f,1.6f));
+            shader.SetBuffer(kernel,"PreviousGas",air.PreviousGas);
+            shader.SetBuffer(kernel,"Gas",air.Gas);
+            shader.SetBuffer(kernel,"Velocity",air.Velocity);
+            shader.SetBuffer(kernel,"Tagged",tracer);
+            shader.SetBuffer(kernel,"NextTagged",next);
+            shader.Dispatch(kernel,air.Width/8,air.Depth/8,1);
+            (tracer,next)=(next,tracer);
+        }
+
+        public void Dispose()
+        {
+            tracer?.Dispose();
+            next?.Dispose();
+            sources?.Dispose();
+            Columns?.Dispose();
+            if (shader) UnityEngine.Object.DestroyImmediate(shader);
+        }
+    }
+}
+#endif

@@ -146,3 +146,19 @@ The route diagram in buckets.html shows six deliveries from a single tap. The sl
 The game tests use just the default three workers, 23 tiles and one-tick passes. See [bucket arrivals](../../../scripts/qa/field/README.md#compare-bucket-arrivals) for the disposable setup. Run GroveTraceReplay.Spill with the same input files as GroveTraceReplay.Run. The first replay must match every game observation. Then repeat using only channel depths, only depths at pines beyond the walls and neither. The masks change the cooling inputs without redistributing water. To rebuild bucket-data.js pass the initial save and four directories to scripts/qa/field/bucket_replay.py in order of runners game, runners replay, relay game, relay replay.
 
 In the 23-tile comparison both schedules triggered at 108.6 seconds. The relay got there at 126.0 seconds, the runners at 126.6. Spilling outside the walls wet four original pines for the relay and ten for the runners. Both runs had 18 dead and three burning at five minutes. At eight minutes the runners lost 21, the relay 28. The replays reproduced all 94,400 observations. Turning off only the cooling beyond the channel raised the runner losses to 28. Relay losses stayed at 28. With no water the identical wind and spark cost 34. All of this is one incident in a disposable settlement.
+
+## Where does the smoke land?
+
+Use the tile 101, weather-start 240 tree traces for low and high wall runner deliveries and a no-release control. For each, stage trees.csv, spark-tile, wind.csv, weather-start, pines.csv and water-curve.csv as for GroveTraceReplay.Run. Run Wildfire.Playground.GroveAshStudy.Run in Unity with AIR_OUTPUT pointing at that directory and -logFile set to run.log there. Keep the three outputs separate. Run `python3 docs/research/grove/ash.py low high dry` with those paths to regenerate [the map](https://ustice.github.io/Timberborn-Wildfire/ash.html).
+
+One smoke unit per fuel unit. Each substep transfers a fraction of smoke to the flat ground under it. That fraction is 0.24 times the solver time step (0.025 s), divided by one plus cell height in tiles. This is a prototype coefficient. Wind, heat and water still follow the original solver. A passive tag rides the same upwind flux, so smoke with different origins can mix. Both tracers account for material leaving the box through the sides and top. The study keeps the remaining smoke airborne at the end of the recording. It cannot use the thermal early exit. No soil or water contamination is changed.
+
+On Metal all four tag partitions (first pine, remaining pines, all, none) reproduced all 47,200 native tree observations per plan. Across three plans the worst mass discrepancy was below 0.0001 units sampled every ten ticks. At all 16 map times over 128 tiles the complementary tags summed to the total within 0.000005 per tile. These are repeat observations of three fires. The tag is artificial. This does not establish a toxicity threshold.
+
+| At 480 game seconds | Emitted | In air | Settled | Escaped | Settled from pine 101 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Low walls | 204.40 | 4.77 | 64.77 | 134.85 | 4.585 |
+| High walls | 257.32 | 5.29 | 78.22 | 173.80 | 4.588 |
+| No release | 296.91 | 6.16 | 91.93 | 198.82 | 4.596 |
+
+The low-wall release reduced total deposition by about 30% compared with no release. The first pine had already emitted most of its smoke before water arrived. Its contribution to deposits changed by less than 0.3%. About 73% of that deposited tag fell outside the first pine's tile in each case. We need larger or connected regions to judge the fate of the escaped smoke.

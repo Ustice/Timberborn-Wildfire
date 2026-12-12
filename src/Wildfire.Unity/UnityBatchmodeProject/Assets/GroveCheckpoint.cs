@@ -19,6 +19,9 @@ namespace Wildfire.Playground
 
         public byte[] Capture()
         {
+#if UNITY_EDITOR
+            if (fallout!=null) throw new InvalidOperationException("Ash needs a separate snapshot format");
+#endif
             if (Tick == 0 || Tick % Interval != 0 || period != Interval ||
                 pressure != Iterations || air.Width != 16 * Scale)
                 throw new InvalidOperationException("Expected a completed fixed-grid exchange");

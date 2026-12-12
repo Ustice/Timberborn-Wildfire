@@ -66,6 +66,9 @@ namespace Wildfire.Playground
                 catch { grove.Dispose(); throw; }
             }
 
+            internal GroveFallout TrackFallout(ComputeShader shader,float[] sources) =>
+                grove.TrackFallout(shader,sources);
+
             internal TreeFuel Tree(int tile) => grove.Fuel[tile];
             internal float NextDose(int tile) => grove.Transfer(tile);
 

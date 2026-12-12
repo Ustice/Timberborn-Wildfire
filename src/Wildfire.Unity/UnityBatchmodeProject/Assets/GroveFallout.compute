@@ -1,0 +1,59 @@
+#pragma kernel Settle
+
+// Flat, directional grove. The main transport already moved the smoke.
+// Move only its tagged fraction with the same signed upwind fluxes.
+// Each thread owns a vertical column and writes a separate next tag field.
+uint3 Size;
+uint Scale;
+int First;
+float H, Dt, Wind, WindZ;
+StructuredBuffer<float3> Velocity;
+StructuredBuffer<float2> PreviousGas;
+RWStructuredBuffer<float2> Gas;
+StructuredBuffer<float> Tagged;
+RWStructuredBuffer<float> NextTagged;
+StructuredBuffer<float2> Trees;
+StructuredBuffer<float> SourceFraction;
+RWStructuredBuffer<float4> Fallout; // deposited, tagged deposit, escaped, tagged escape
+
+[numthreads(8,8,1)]
+void Settle(uint3 c:SV_DispatchThreadID)
+{
+    uint width=Size.x, plane=Size.x*Size.y;
+    uint column=c.x+width*c.y;
+    uint tile=c.x/Scale+16*(c.y/Scale);
+    float source=Trees[tile].x*Dt*SourceFraction[tile];
+    float4 total=0;
+    for (uint y=0;y<Size.y;y++)
+    {
+        uint i=c.x+y*width+plane*c.y;
+        float3 v=Velocity[i];
+        float t=Tagged[i];
+        bool left=c.x==0, back=c.y==0, bottom=y==0;
+        bool right=c.x+1==width, front=c.y+1==Size.z, top=y+1==Size.y;
+        float vx=left ? Wind : Velocity[left ? i : i-1].x;
+        float vy=bottom ? 0 : Velocity[bottom ? i : i-width].y;
+        float vz=back ? WindZ : Velocity[back ? i : i-plane].z;
+        float x=v.x*(v.x>0 ? t : (right ? 0 : Tagged[right ? i : i+1]));
+        float u=v.y*(v.y>0 ? t : (top ? 0 : Tagged[top ? i : i+width]));
+        float z=v.z*(v.z>0 ? t : (front ? 0 : Tagged[front ? i : i+plane]));
+        float a=vx*(vx>0 ? (left ? 0 : Tagged[left ? i : i-1]) : t);
+        float b=vy*(vy>0 ? (bottom ? 0 : Tagged[bottom ? i : i-width]) : t);
+        float d=vz*(vz>0 ? (back ? 0 : Tagged[back ? i : i-plane]) : t);
+        float transported=t+Dt/H*(a+b+d-x-u-z);
+        if (y>=Scale && y<2*Scale) transported+=source;
+
+        // Outgoing volume through all open faces, including negative winds.
+        float outflow=(left ? max(-vx,0) : 0)+(right ? max(v.x,0) : 0)
+                     +(back ? max(-vz,0) : 0)+(front ? max(v.z,0) : 0)
+                     +(top ? max(v.y,0) : 0);
+        float2 escaped=float2(PreviousGas[i].x,t)*(Dt/H*outflow);
+        float2 air=Gas[i];
+        float2 mass=float2(air.x,transported);
+        float2 kept=mass-mass*(Dt*.24/(1+(y+.5)*H));
+        Gas[i]=float2(kept.x,air.y);
+        NextTagged[i]=kept.y;
+        total+=float4(mass-kept,escaped);
+    }
+    Fallout[column]=(First ? 0 : Fallout[column])+total*(H*H*H);
+}

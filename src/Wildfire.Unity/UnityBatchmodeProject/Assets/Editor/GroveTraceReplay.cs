@@ -22,12 +22,13 @@ namespace Wildfire.Playground
             Replay(false,false);
         }
 
-        private static void Replay(bool channel,bool outside)
+        internal static void Replay(bool channel,bool outside,GroveAshStudy ash=null)
         {
             string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
             var input=new GroveWeatherReplay(dir);
             int seed=ReadInt("spark-tile"), offset=ReadInt("weather-start");
             using var trial=new GroveWeatherReplay.Trial(input,seed,offset,0);
+            ash?.Start(trial);
             using var reader=File.OpenText(Path.Combine(dir,"trees.csv"));
             if (reader.ReadLine()!="step,tile,water,heat,moisture,rate,spent,next_dose")
                 throw new InvalidDataException("Expected a native tree trace");
@@ -49,6 +50,7 @@ namespace Wildfire.Playground
                     if (!(i%GroveFuel.Width==7 ? channel : outside)) depth[i]=0;
                 }
                 trial.AdvanceRecorded(depth,t-1);
+                ash?.Observe(trial);
                 if (!channel || !outside) continue;
                 foreach (int i in input.Sites)
                 {
