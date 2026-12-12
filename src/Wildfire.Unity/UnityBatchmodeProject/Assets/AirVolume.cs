@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Wildfire.Playground
+{
+    public enum AirScene { Still, Crosswind, Shelf, Sealed, Channel, Vent }
+
+    // One bounded experiment. Every buffer is local, including pressure scratch.
+    public sealed class AirVolume : IDisposable
+    {
+        public const float StepSeconds = .025f;
+        public readonly int Width, Height, Depth;
+        public readonly float H;
+        public int Count => Width * Height * Depth;
+        public long Bytes { get; private set; }
+        public int Tick { get; private set; }
+        public ComputeBuffer Gas { get; private set; }
+        public ComputeBuffer Walls { get; }
+        public ComputeBuffer Budget { get; }
+        private readonly ComputeShader shader;
+        private readonly List<ComputeBuffer> buffers = new List<ComputeBuffer>();
+        private readonly int init, predict, divergence, pressure, project, transport;
+        private ComputeBuffer velocity, nextVelocity, nextGas, p, nextP, div;
+        private readonly AirScene scene;
+
+        public AirVolume(ComputeShader source, int scale, AirScene scene)
+        {
+            if (scale != 2 && scale != 4) throw new ArgumentOutOfRangeException(nameof(scale));
+            Width = 16*scale;
+            Height = 12*scale;
+            Depth = 8*scale;
+            H = 1f/scale;
+            this.scene = scene;
+            shader = UnityEngine.Object.Instantiate(source);
+            try
+            {
+                init = Kernel("Initialize");
+                predict = Kernel("Predict");
+                divergence = Kernel("Divergence");
+                pressure = Kernel("Pressure");
+                project = Kernel("Project");
+                transport = Kernel("Transport");
+                shader.SetInts("Size", Width, Height, Depth);
+                shader.SetFloat("H", H);
+                shader.SetFloat("Dt", StepSeconds);
+                shader.SetInt("Scene", (int)scene);
+                Gas = Buffer(8);
+                nextGas = Buffer(8);
+                Walls = Buffer(4);
+                Budget = Buffer(16);
+                velocity = Buffer(12);
+                nextVelocity = Buffer(12);
+                p = Buffer(4);
+                nextP = Buffer(4);
+                div = Buffer(4);
+                foreach (int k in new[] { predict, divergence, pressure, project, transport })
+                    shader.SetBuffer(k,"Walls",Walls);
+                shader.SetBuffer(init,"InitWalls",Walls);
+                shader.SetBuffer(init,"Budget",Budget);
+                shader.SetBuffer(transport,"Budget",Budget);
+                shader.SetBuffer(divergence,"DivOut",div);
+                shader.SetBuffer(pressure,"Div",div);
+                Reset();
+            }
+            catch { Dispose(); throw; }
+        }
+
+        private int Kernel(string name)
+        {
+            int k = shader.FindKernel(name);
+            if (k < 0 || !shader.IsSupported(k)) throw new InvalidOperationException(name);
+            return k;
+        }
+
+        private ComputeBuffer Buffer(int stride)
+        {
+            var b = new ComputeBuffer(Count,stride);
+            buffers.Add(b);
+            Bytes += (long)Count * stride;
+            return b;
+        }
+
+        private void Dispatch(int k) => shader.Dispatch(k, Width/8, Height/4, Depth/4);
+
+        public void Reset()
+        {
+            Tick = 0;
+            shader.SetBuffer(init,"AirOut",Gas);
+            shader.SetBuffer(init,"VOut",velocity);
+            Dispatch(init);
+        }
+
+        private void Move(int k)
+        {
+            shader.SetBuffer(k,"V",velocity);
+            shader.SetBuffer(k,"VOut",nextVelocity);
+            Dispatch(k);
+            (velocity,nextVelocity) = (nextVelocity,velocity);
+        }
+
+        public void Step(int iterations)
+        {
+            shader.SetInt("Frame",Tick);
+            shader.SetFloat("Wind", scene == AirScene.Still || scene == AirScene.Sealed ? 0 : .85f);
+            shader.SetBuffer(predict,"Air",Gas);
+            Move(predict);
+            if (iterations > 0) Project(iterations);
+            shader.SetBuffer(transport,"V",velocity);
+            shader.SetBuffer(transport,"Air",Gas);
+            shader.SetBuffer(transport,"AirOut",nextGas);
+            Dispatch(transport);
+            (Gas,nextGas) = (nextGas,Gas);
+            Tick++;
+        }
+
+        private void Project(int iterations)
+        {
+            shader.SetBuffer(divergence,"V",velocity);
+            shader.SetBuffer(divergence,"POut",p);
+            Dispatch(divergence);
+            for (int i=0; i<iterations; i++)
+            {
+                shader.SetBuffer(pressure,"P",p);
+                shader.SetBuffer(pressure,"POut",nextP);
+                Dispatch(pressure);
+                (p,nextP) = (nextP,p);
+            }
+            shader.SetBuffer(project,"P",p);
+            Move(project);
+        }
+
+        public void Dispose()
+        {
+            foreach (var b in buffers) b.Dispose();
+            buffers.Clear();
+            if (Application.isPlaying) UnityEngine.Object.Destroy(shader);
+            else UnityEngine.Object.DestroyImmediate(shader);
+        }
+    }
+}
