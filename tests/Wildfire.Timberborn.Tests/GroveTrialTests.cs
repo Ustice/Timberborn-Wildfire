@@ -301,8 +301,34 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void ElevatedSparksRequireTheTwoLevelStudy()
+    {
+        Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced","ridge-pines");
+        File.WriteAllText(Path.Combine(folder.FullName,"weather-start"),"240");
+        File.WriteAllText(Path.Combine(folder.FullName,"ash-source"),"spark");
+        File.WriteAllText(Path.Combine(folder.FullName,"spark-tile"),"21");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("terrain");
+        Assert.True(Read().RidgePines);
+        File.WriteAllText(Path.Combine(folder.FullName,"spark-tile"),"22");
+        Assert.Equal(22,Read().Ignition);
+        Assert.False(Read().CaptureFrame(48));
+        Mark("ridge-film");
+        var trial=Read();
+        var frames=Enumerable.Range(0,3201).Where(trial.CaptureFrame).ToArray();
+        Assert.Equal(200,frames.Length);
+        Assert.Equal(48,frames.First());
+        Assert.Equal(1640,frames.Last());
+        File.WriteAllText(Path.Combine(folder.FullName,"spark-tile"),"23");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void FilmTargetsOnlyTheTwoVisibleWindows()
     {
+        Mark("ridge-film");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        File.Delete(Path.Combine(folder.FullName,"ridge-film"));
         Mark("bucket-film");
         Assert.Throws<InvalidDataException>(()=>Read());
         var target=Enumerable.Range(0,3201).Where(GroveTrial.FilmStep).ToArray();

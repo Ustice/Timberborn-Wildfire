@@ -252,3 +252,11 @@ Add terrain to a dry living-patch run with paced, apply-mortality, native-wind, 
 Run Wildfire.Playground.GroveReliefStudy.Run as in docs/research/grove and then `python3 check_relief.py starting.timber game-directory editor-directory`. The measured terrain matched all 128 heights. The two paths agreed on all 47,200 tree readings and 2,048 ash pairs. The saved patch had 34 new deaths, one scorched survivor and 24 intact originals. The normal mod was restored after the trial. The four-step group took a median of 7.39 ms and a p95 of 9.23 ms on this Mac, with tracing. This is a single patch.
 
 With the pressure stencil cached, another native trial reproduced trees.csv and deposits.csv byte for byte and the same saved losses. Its four-step group took a median of 4.91 ms and a p95 of 5.75 ms. These are separate native runs, with the paired editor timings in docs/research/grove.
+
+### Include the seven shelf pines
+
+Use the dry terrain fixture above with ridge-pines and a spark on tile 101, 21 or 22. Rebuild the field bundle. The site samples the same 128 heights once, binds the topmost 66 interior pines and uses each root elevation for water contact and identity checks. The particle mesh stores the difference from the stand elevation in its second vertex coordinate so flames start at the actual tree. Smoke already samples the volume in world space.
+
+Export starting conditions with `python3 ridge.py starting.timber ridge.csv`, stage it with relief.csv and wind.csv in AIR_OUTPUT and run Wildfire.Playground.GroveRidgeStudy.Run. Use `python3 check_ridge.py starting.timber game-directory editor-directory` to match IDs, elevations, native growth for damaged trees, remaining fuel, deaths, ash and the complete trace. In the tile 101 run, three original pines on the higher shelf died in addition to 34 on the main level.
+
+The ridge-film option samples the same clock in both starting positions with one screenshot every two host ticks from step 48 through 1640. These runs use a camera centered closer to the ledge.

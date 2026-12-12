@@ -19,9 +19,10 @@ internal sealed class GroveView : IDisposable
     private readonly int kernel;
     private float progress, previous, current;
 
-    public GroveView(AssetBundle bundle,GroveVolume grove,Vector3 center)
+    public GroveView(AssetBundle bundle,GroveVolume grove,GroveSite site)
     {
         this.grove=grove;
+        var center=site.Center;
         try
         {
             display=new GroveDisplay(bundle.LoadAsset<ComputeShader>("GroveDisplay"),2);
@@ -38,7 +39,7 @@ internal sealed class GroveView : IDisposable
             material.SetVector("Origin",center-new Vector3(2,2,0));
             material.SetFloat("Wind",.85f);
             var tiles=Enumerable.Range(0,GroveFuel.Count).Where(i=>grove.Fuel[i]!=null).ToArray();
-            mesh=FieldProbe.Billboards(display.Field.count,center,tiles);
+            mesh=FieldProbe.Billboards(display.Field.count,center,tiles,site);
             Debug.Log($"GROVE mesh {mesh.vertexCount} vertices for {tiles.Length} trees");
             host=new GameObject("Wildfire grove preview");
             host.AddComponent<MeshFilter>().sharedMesh=mesh;

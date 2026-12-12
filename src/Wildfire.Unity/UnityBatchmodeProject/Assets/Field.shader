@@ -61,7 +61,7 @@ Shader "Wildfire/Research/Field"
                     {
                         float2 rates=TreeRates[tree];
                         strength=lerp(rates.x,rates.y,Progress);
-                        p+=float3(tree%16+.5,0,tree/16+.5)-float3(6,0,4);
+                        p+=float3(tree%16+.5,vertex.y,tree/16+.5)-float3(6,0,4);
                     }
                     float born=floor((Clock-1)*50)-(particle%200);
                     if(born>=0 && strength>0)

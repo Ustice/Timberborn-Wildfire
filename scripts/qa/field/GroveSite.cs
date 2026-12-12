@@ -35,26 +35,32 @@ internal sealed class GroveSite
         origin=livingPatch ? new Vector3Int(34,2,3) : new Vector3Int(16,0,4);
     }
 
-    public Vector3Int Position(int index) =>
-        origin + new Vector3Int(index%GroveFuel.Width,index/GroveFuel.Width,0);
+    public int Datum => origin.z;
+
+    public Vector3Int Position(int index) => new(
+        origin.x+index%GroveFuel.Width,origin.y+index/GroveFuel.Width,
+        terrainHeights==null ? Datum : terrainHeights[index]);
 
     public ReadOnlySpan<Guid> Owners => owners;
 
     private int[] terrainHeights;
+    private bool ridgePines;
     internal bool GroundAt(int tile) => terrainHeights==null || terrainHeights[tile]>0;
 
     // The flat experiments ignore all other elevations. The terrain trial uses
     // the topmost surface, never the contents of a cave or a later earthwork.
-    internal int[] ReadHeights(ITerrainService terrain)
+    internal int[] ReadHeights(ITerrainService terrain,bool includeRidge)
     {
+        ridgePines=includeRidge;
         if (!LivingPatch) throw new InvalidOperationException("Expected the original living stand");
-        terrainHeights=new int[GroveFuel.Count];
-        for (int i=0;i<terrainHeights.Length;i++)
+        var heights=new int[GroveFuel.Count];
+        for (int i=0;i<heights.Length;i++)
         {
             var column=Position(i);
             column.z=terrain.MaxTerrainHeight-1;
-            terrainHeights[i]=terrain.GetTerrainHeightBelow(column);
+            heights[i]=terrain.GetTerrainHeightBelow(column);
         }
+        terrainHeights=heights;
         Debug.Log($"GROVE heights {string.Join(",",terrainHeights)}");
         return terrainHeights;
     }
@@ -111,12 +117,12 @@ internal sealed class GroveSite
         {
             if (!entity.TryGetComponent(out BlockObject block) || !block.Positioned || block.IsPreview) continue;
             var c=block.Coordinates-origin;
-            if (c.z!=0 || c.x<1 || c.x>14 || c.y<1 || c.y>6) continue;
+            if ((!ridgePines && c.z!=0) || c.x<1 || c.x>14 || c.y<1 || c.y>6) continue;
             if (entity.GetComponent<TemplateSpec>().TemplateName!="Pine") continue;
             int i=c.x+c.y*GroveFuel.Width;
             if (owners[i]!=Guid.Empty || entity.EntityId==Guid.Empty)
                 throw new InvalidDataException("Missing or duplicate pine identity");
-            if (terrainHeights!=null && terrainHeights[i]!=origin.z)
+            if (block.Coordinates!=Position(i))
                 throw new InvalidDataException("Expected a pine on the sampled surface");
             owners[i]=entity.EntityId;
             if (restored)
@@ -148,7 +154,7 @@ internal sealed class GroveSite
             else fuel.Plant(c.x,c.y);
             count++;
         }
-        int expected=LivingPatch ? 59 : 47;
+        int expected=ridgePines ? 66 : LivingPatch ? 59 : 47;
         if ((scars==null ? count!=expected : count<expected) || fuel[67]==null)
             throw new InvalidDataException($"Expected {expected} pines with ignition tile. Found {count}.");
         for (int i=0; i<owners.Length; i++)

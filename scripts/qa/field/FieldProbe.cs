@@ -105,7 +105,7 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
         Debug.Log("FIELD ready");
     }
 
-    internal static Mesh Billboards(int smoke, Vector3 center, int[] tiles)
+    internal static Mesh Billboards(int smoke, Vector3 center, int[] tiles, GroveSite site=null)
     {
         const int particles=200;
         int count=smoke+particles*tiles.Length;
@@ -117,8 +117,11 @@ public sealed class FieldProbe(GameLoader loader, SpeedManager speed, CameraServ
             int b=i*4;
             // Preserve shader indices and random seeds across holes in the stand.
             int flame=i-smoke;
-            int id=i<smoke ? i : smoke+tiles[flame/particles]*particles+flame%particles;
-            for(int j=0;j<4;j++) points[b+j]=new Vector3(id,0,0);
+            int tile=i<smoke ? -1 : tiles[flame/particles];
+            int id=tile<0 ? i : smoke+tile*particles+flame%particles;
+            // The display volume starts at the original stand elevation.
+            int rise=tile<0 || site==null ? 0 : site.Position(tile).z-site.Datum;
+            for(int j=0;j<4;j++) points[b+j]=new Vector3(id,rise,0);
             uv[b]=new Vector2(-1,-1);
             uv[b+1]=new Vector2(1,-1);
             uv[b+2]=new Vector2(1,1);

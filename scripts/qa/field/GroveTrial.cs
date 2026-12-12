@@ -16,10 +16,14 @@ internal sealed class GroveTrial
     internal bool Record { get; }
     internal bool Trace { get; }
     internal bool Relief { get; }
+    internal bool RidgePines { get; }
     internal bool Ash { get; }
     internal bool? BadwaterPool { get; }
     internal bool TagSpark { get; }
     internal bool Film { get; }
+    internal bool RidgeFilm { get; }
+    internal bool CaptureFrame(int step) =>
+        RidgeFilm ? step>=48 && step<=1640 && step%8==0 : Film && FilmStep(step);
     // One frame per host tick for the arrival, then every other tick
     // while the fires take different paths. Times are solver steps.
     internal static bool FilmStep(int step) =>
@@ -173,10 +177,16 @@ internal sealed class GroveTrial
             };
         }
         Relief=Has("terrain");
-        if (Relief && (!Ash || !TagSpark || Sensor || Interactive || Fell || OffsetTicks!=400 || Ignition!=101))
+        RidgePines=Has("ridge-pines");
+        if (RidgePines && !Relief)
+            throw new InvalidDataException("Elevated pines require the terrain study");
+        bool ridgeSpark=RidgePines && (Ignition==21 || Ignition==22);
+        if (Relief && (!Ash || !TagSpark || Sensor || Interactive || Fell || OffsetTicks!=400 || (!ridgeSpark && Ignition!=101)))
             throw new InvalidDataException("Terrain requires the traced dry spark study");
-        Film=Has("bucket-film");
-        if (Film && Buckets==null) throw new InvalidDataException("Expected a bucket route to film");
+        RidgeFilm=Has("ridge-film");
+        if (RidgeFilm && !RidgePines) throw new InvalidDataException("Ridge film requires elevated pines");
+        if (Has("bucket-film") && Buckets==null) throw new InvalidDataException("Expected a bucket route to film");
+        Film=RidgeFilm || Has("bucket-film");
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
         if (channel || Spill)
         {

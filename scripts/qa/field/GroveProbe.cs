@@ -161,7 +161,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 bundle=AssetBundle.LoadFromFile(Path.Combine(path,"field"));
                 site=new GroveSite(entities,trial.Patch,trial.WaitForCooling ? new SalvageDelay() : null);
                 var center=site.Center;
-                camera.RestoreState(new CameraState(center+new Vector3(0,-1,-1),-1.75f,0,58));
+                var focus=trial.RidgeFilm ? new Vector3(-1,-1,-2.25f) : new Vector3(0,-1,-1);
+                camera.RestoreState(new CameraState(center+focus,-1.75f,0,58));
                 if (trial.Interactive)
                 {
                     controls=new GameObject("Wildfire trial controls").AddComponent<GroveControls>();
@@ -197,7 +198,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"paced.png"));
                 sequence++;
             }
-            if (trial.Film && grove.Tick!=lastFilmStep && GroveTrial.FilmStep(grove.Tick))
+            if (grove.Tick!=lastFilmStep && trial.CaptureFrame(grove.Tick))
             {
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,$"film-{grove.Tick:D4}.png"));
                 lastFilmStep=grove.Tick;
@@ -269,7 +270,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         else
         {
             if (trial.Relief)
-                grove=GroveVolume.WithTerrain(atmosphere,exchange,site.ReadHeights(terrain),site.Position(0).z);
+                grove=GroveVolume.WithTerrain(atmosphere,exchange,site.ReadHeights(terrain,trial.RidgePines),site.Datum);
             else if (trial.NativeWind) grove=GroveVolume.WithWind(atmosphere,exchange);
             else if (pending!=null) grove=GroveVolume.Resume(atmosphere,exchange,Convert.FromBase64String(pending));
             else grove=new GroveVolume(atmosphere,exchange);
@@ -301,7 +302,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (controls) controls.Ash=ash;
         }
         if (trial.Traffic) traffic=new GroveTraffic(path,population,entities,site);
-        view=new GroveView(bundle,grove,site.Center);
+        view=new GroveView(bundle,grove,site);
         elapsed=0;
         cooldown=0;
         active=true;

@@ -6,7 +6,7 @@ import re
 import sys
 
 
-def samples(folder, *, allow_spill=False):
+def samples(folder, *, allow_spill=False, count=59):
     log=(folder/"game.log").read_text()
     assert "STAND done" in log and "Exception:" not in log
     rows=(line.split() for line in log.splitlines() if line.startswith("STAND data "))
@@ -19,7 +19,7 @@ def samples(folder, *, allow_spill=False):
         for step,report in reports.items():
             current={}
             contact=burning=0
-            for _ in range(59):
+            for _ in range(count):
                 r=next(reader)
                 tile=int(r["tile"])
                 assert int(r["step"])==step and tile not in current
