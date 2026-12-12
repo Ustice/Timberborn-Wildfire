@@ -39,24 +39,20 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private GroveSite site;
     private GroveControls controls;
     private GroveTank tank;
-    private bool mortality, unconfined, nativeWind;
-    private int finalStep;
+    private bool unconfined;
+    private GroveTrial trial;
     private bool active, wet, finished;
     private int frames, cooldown, sequence;
     private float nextCapture;
-    private bool record;
     private int releaseTrialStart;
     private int drainDelay=480;
     private double elapsed;
-    private int pace=1;
 
     private static readonly SingletonKey Section = new("WildfireGroveResearch");
     private static readonly PropertyKey<string> Payload = new("PacedDryV1");
     private static readonly PropertyKey<string> Scars = new("LivingScarsV1");
     private string pending, scars;
-    private int checkpoint;
     private bool exportQueued;
-    private int ignition=67;
 
     public void Load()
     {
@@ -98,74 +94,19 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                     Finish();
                     return;
                 }
-                bundle=AssetBundle.LoadFromFile(Path.Combine(path,"field"));
-                record=File.Exists(Path.Combine(path,"record"));
-                releaseTrialStart=Environment.GetEnvironmentVariable("GROVE_RELEASE") switch
-                {
-                    "early" => 144,
-                    "late" => 312,
-                    null => 0,
-                    _ => throw new InvalidDataException("Expected early or late for GROVE_RELEASE")
-                };
+                trial=new GroveTrial(path,Environment.GetEnvironmentVariable("GROVE_RELEASE"),pending!=null,repeat);
+                releaseTrialStart=trial.Release;
+                drainDelay=trial.DrainDelay;
+                if (trial.Patch && releaseTrialStart!=0) Debug.Log($"GROVE gate {releaseTrialStart} delay={drainDelay}");
                 wet=releaseTrialStart!=0;
-                if (File.Exists(Path.Combine(path,"paced")))
-                {
-                    if (record) throw new InvalidDataException("Pacing benchmark requires an unrecorded run");
-                    pace=6;
-                    if (!wet && File.Exists(Path.Combine(path,"checkpoint"))) checkpoint=312;
-                }
-                if (pending!=null && (pace!=6 || wet))
-                    throw new InvalidDataException("A saved paced grove needs the dry paced fixture");
-                bool patch=File.Exists(Path.Combine(path,"living-patch"));
-                nativeWind=File.Exists(Path.Combine(path,"native-wind"));
-                if (nativeWind && !patch) throw new InvalidDataException("Native wind needs a living patch");
-                mortality=File.Exists(Path.Combine(path,"apply-mortality"));
-                if (mortality && !patch) throw new InvalidDataException("Mortality needs the living patch");
-                if (patch && (wet || checkpoint!=0 || pending!=null))
-                    throw new InvalidDataException("Living patch needs a fresh run without channel or checkpoint");
-                bool channel=File.Exists(Path.Combine(path,"patch-channel"));
-                unconfined=File.Exists(Path.Combine(path,"patch-spill"));
-                if (channel && unconfined) throw new InvalidDataException("Choose one water treatment");
-                if (channel || unconfined)
-                {
-                    if (!patch || pace!=1) throw new InvalidDataException("Expected fast living patch");
-                    releaseTrialStart=960;
-                    wet=true;
-                }
-                bool interactive=File.Exists(Path.Combine(path,"interactive"));
-                string reserve=Path.Combine(path,"tank-reserve");
-                if (File.Exists(reserve))
-                {
-                    if ((!channel && !interactive) || !mortality) throw new InvalidDataException("Expected a living flood trial with mortality");
-                    tank=new GroveTank(entities,reserve);
-                }
-                string schedule=Path.Combine(path,"gate.csv");
-                if (File.Exists(schedule))
-                {
-                    if (!channel) throw new InvalidDataException("Gate replay needs patch-channel");
-                    var times=File.ReadAllText(schedule).Trim().Split(',');
-                    if (times.Length!=2 || !int.TryParse(times[0],out releaseTrialStart) ||
-                        !int.TryParse(times[1],out drainDelay) ||
-                        releaseTrialStart<24 || releaseTrialStart>=4800 || releaseTrialStart%24!=0 ||
-                        drainDelay<0 || drainDelay%24!=0 || drainDelay>4800-releaseTrialStart)
-                        throw new InvalidDataException("Expected release step and drain delay in multiples of 24. Zero delay keeps the outlet shut.");
-                    Debug.Log($"GROVE gate {releaseTrialStart} delay={drainDelay}");
-                }
-                if (repeat)
-                {
-                    if (!mortality || wet || pace!=1 || interactive ||
-                        !File.Exists(Path.Combine(path,"export-scars")))
-                        throw new InvalidDataException("Expected a dry living patch and damage export for second fire");
-                    ignition=23;
-                }
-                finalStep=patch ? 4800 : 2400;
-                site=new GroveSite(entities,patch);
+                unconfined=trial.Spill;
+                if (trial.Reserve!=null) tank=new GroveTank(entities,trial.Reserve);
+                bundle=AssetBundle.LoadFromFile(Path.Combine(path,"field"));
+                site=new GroveSite(entities,trial.Patch);
                 var center=site.Center;
                 camera.RestoreState(new CameraState(center+new Vector3(0,-1,-1),-1.75f,0,58));
-                if (interactive)
+                if (trial.Interactive)
                 {
-                    if (!patch || !mortality || wet || pace!=1)
-                        throw new InvalidDataException("Interactive trial needs fresh, fast living patch with mortality and no water markers");
                     controls=new GameObject("Wildfire trial controls").AddComponent<GroveControls>();
                     controls.Configure(site,tank);
                 }
@@ -192,38 +133,38 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 return;
             }
             view.Present(speed.CurrentSpeed,clock.TickIntervalInSeconds);
-            if (pace==6 && grove.Tick>=600 && sequence==0)
+            if (trial.Pace==6 && grove.Tick>=600 && sequence==0)
             {
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"paced.png"));
                 sequence++;
             }
-            if (controls && !record && sequence==0 && releaseTrialStart>0 && grove.Tick>releaseTrialStart)
+            if (controls && !trial.Record && sequence==0 && releaseTrialStart>0 && grove.Tick>releaseTrialStart)
             {
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"release.png"));
                 sequence++;
             }
-            if (record && Time.unscaledTime>=nextCapture)
+            if (trial.Record && Time.unscaledTime>=nextCapture)
             {
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,$"frame-{sequence++:D4}.png"));
                 Debug.Log($"FIELD capture {sequence} {Time.unscaledTime:R} {grove.Tick}");
                 nextCapture=Time.unscaledTime+.11f;
             }
-            if (grove.Tick<finalStep) return;
+            if (grove.Tick<trial.FinalStep) return;
             speed.ChangeSpeed(0);
             if (site.LivingPatch && cooldown==0) site.Report(grove.Fuel);
-            if (site.LivingPatch && cooldown==6 && !record)
+            if (site.LivingPatch && cooldown==6 && !trial.Record)
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"aftermath.png"));
             if (++cooldown<12) return;
-            if (site.LivingPatch && File.Exists(Path.Combine(path,"export-aftermath")))
+            if (site.LivingPatch && trial.ExportAftermath)
             {
                 if (speed.CurrentSpeed!=0) return;
                 active=false;
                 ticker.FinishFullTick();
-                if (mortality && File.Exists(Path.Combine(path,"export-scars")))
+                if (trial.Mortality && trial.ExportScars)
                     scars=site.CaptureScars(grove.Fuel);
                 WriteArchive("aftermath.timber");
             }
-            if (site.LivingPatch || wet || pace!=1) { Finish(); return; }
+            if (site.LivingPatch || wet || trial.Pace!=1) { Finish(); return; }
             ResetTrial();
             wet=true;
             site=new GroveSite(entities,false);
@@ -236,18 +177,18 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     {
         var atmosphere=bundle.LoadAsset<ComputeShader>("Atmosphere");
         var exchange=bundle.LoadAsset<ComputeShader>("Grove");
-        if (nativeWind) grove=GroveVolume.WithWind(atmosphere,exchange);
+        if (trial.NativeWind) grove=GroveVolume.WithWind(atmosphere,exchange);
         else if (pending!=null) grove=GroveVolume.Resume(atmosphere,exchange,Convert.FromBase64String(pending));
         else grove=new GroveVolume(atmosphere,exchange);
         if (pending!=null) Debug.Log($"GROVE resumed at {grove.Tick}");
-        bool native=site.LivingPatch || File.Exists(Path.Combine(path,"native-pines"));
+        bool native=trial.NativePines;
         int count=scars==null ? site.Populate(grove.Fuel,native,pending!=null) :
             site.RestoreScars(grove.Fuel,scars);
         if (scars!=null)
         {
-            if (grove.Fuel[ignition]?.Damage!=PineDamage.Scorched)
+            if (grove.Fuel[trial.Ignition]?.Damage!=PineDamage.Scorched)
                 throw new InvalidDataException("Second fire needs the original scorched pine");
-            Debug.Log($"GROVE second ignition {ignition}");
+            Debug.Log($"GROVE second ignition {trial.Ignition}");
         }
         view=new GroveView(bundle,grove,site.Center);
         elapsed=0;
@@ -255,12 +196,12 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         active=true;
         speed.ChangeSpeed(3);
         Debug.Log($"STAND start wet={wet} pines={count}");
-        Debug.Log($"GROVE pace {pace}");
+        Debug.Log($"GROVE pace {trial.Pace}");
     }
 
     public void Tick()
     {
-        if (!active || grove.Tick>=finalStep) return;
+        if (!active || grove.Tick>=trial.FinalStep) return;
         try { Advance(); }
         catch (Exception error) { Debug.LogException(error); Finish(); }
     }
@@ -280,7 +221,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if(i%16==7) contact+=(float)depths[i];
         }
         var flow=new Vector2(.85f,0);
-        if (nativeWind)
+        if (trial.NativeWind)
         {
             // Native particle force uses X and negated Y as Unity X and Z.
             var d=wind.WindDirection;
@@ -289,20 +230,20 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             Debug.Log(FormattableString.Invariant($"GROVE wind {grove.Tick} {d.x:R} {d.y:R} {wind.WindStrength:R} {flow.x:R} {flow.y:R}"));
         }
         var watch=Stopwatch.StartNew();
-        elapsed+=clock.TickIntervalInSeconds/pace;
-        while (elapsed+1e-8>=TreeFuel.StepSeconds && grove.Tick<finalStep)
+        elapsed+=clock.TickIntervalInSeconds/trial.Pace;
+        while (elapsed+1e-8>=TreeFuel.StepSeconds && grove.Tick<trial.FinalStep)
         {
-            grove.Step(depths,flow,grove.Tick==40 ? ignition : -1);
+            grove.Step(depths,flow,grove.Tick==40 ? trial.Ignition : -1);
             elapsed-=TreeFuel.StepSeconds;
         }
         watch.Stop();
-        if (mortality) site.ApplyMortality(grove.Fuel,grove.Tick);
-        view.Capture(pace);
-        if (pace==6 && !wet && checkpoint>0 && grove.Tick==checkpoint)
+        if (trial.Mortality) site.ApplyMortality(grove.Fuel,grove.Tick);
+        view.Capture(trial.Pace);
+        if (trial.Pace==6 && !wet && trial.Checkpoint>0 && grove.Tick==trial.Checkpoint)
         {
             speed.ChangeSpeed(0);
             pending=Convert.ToBase64String(grove.Capture());
-            exportQueued=File.Exists(Path.Combine(path,"export-checkpoint"));
+            exportQueued=trial.ExportCheckpoint;
             if (exportQueued) active=false;
             Debug.Log($"GROVE checkpoint ready at {grove.Tick}");
         }
@@ -344,7 +285,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private void ExportCheckpoint()
     {
         ticker.FinishFullTick();
-        if (pending==null || grove.Tick!=checkpoint)
+        if (pending==null || grove.Tick!=trial.Checkpoint)
             throw new InvalidOperationException("Grove moved before export");
         WriteArchive("checkpoint.timber");
         Finish();
