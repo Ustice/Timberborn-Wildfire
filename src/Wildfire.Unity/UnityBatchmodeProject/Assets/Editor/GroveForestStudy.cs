@@ -105,7 +105,35 @@ namespace Wildfire.Playground
             }
         }
 
-        private enum Condition { Normal, AirOnly, DryingOnly }
+        private enum Condition { Normal, AirOnly, DryingOnly, Irrigated }
+
+        // Replay the fully irrigated stand and dry control at the same spark.
+        // Earlier deaths in the control must not shut off the other run's roots.
+        public static void Irrigation()
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var data=ReadTiles(dir);
+            var winds=GroveReliefStudy.ReadWinds(dir);
+            if (data.Length!=512 || winds.Length!=800) throw new InvalidDataException("Expected forest inputs");
+            var plants=File.ReadLines(Path.Combine(dir,"roots.csv")).Skip(1)
+                .Select(line=>line.Split(',')).TakeWhile(row=>row[0]=="0").ToArray();
+            var living=Enumerable.Range(0,512).Where(i=>i%32>0 && i%32<31 && i/32>0 && i/32<15 &&
+                data[i].Growth>0 && !data[i].Dead).ToArray();
+            if (living.Length!=120 || !plants.Select(row=>int.Parse(row[1])).SequenceEqual(living) ||
+                plants.Any(row=>row.Length!=5 || row.Skip(2).Any(flag=>flag!="True")))
+                throw new InvalidDataException("Expected 120 irrigated living pines at the start");
+            foreach (var mode in new[]{Condition.Irrigated,Condition.Normal})
+            {
+                string folder=Path.Combine(dir,mode.ToString());
+                Directory.CreateDirectory(folder);
+                using var rows=Results(folder);
+                foreach (string plan in new[]{"none","north","east"})
+                {
+                    using var trace=new Trace(Path.Combine(folder,plan));
+                    Trial(Scene.Full,plan,data,winds,rows,trace,condition:mode);
+                }
+            }
+        }
 
         public static void FollowBurn()
         {
@@ -204,6 +232,12 @@ namespace Wildfire.Playground
             sources[spark]=1;
             var ash=grove.TrackFallout(Load("GroveFallout"),sources);
             var water=new double[size.Count];
+            var roots=Array.Empty<bool>();
+            if (condition==Condition.Irrigated)
+            {
+                roots=new bool[size.Count];
+                foreach (int i in pines) roots[i]=!At(X(i),Y(i)).Dead;
+            }
             if (condition==Condition.DryingOnly)
             {
                 foreach (int i in pines)
@@ -245,7 +279,7 @@ namespace Wildfire.Playground
                 }
                 for (int step=0;step<GroveVolume.Interval;step++)
                 {
-                    grove.Step(water,wind,grove.Tick==ignite ? spark : -1);
+                    grove.Step(water,wind,grove.Tick==ignite ? spark : -1,roots);
                     foreach (int i in pines)
                     {
                         if (grove.Fuel[i].Rate<=0) continue;

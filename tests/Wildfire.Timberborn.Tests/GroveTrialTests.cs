@@ -75,6 +75,25 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void ObservingRootsDoesNotEnableUptakeAndOldIncidentsDoNotAcquireIt()
+    {
+        Mark("living-patch","apply-mortality","paced","native-wind","trace-pines","trace-roots",
+            "export-aftermath","export-scars","wind.csv","terrain","ridge-pines");
+        void Set(string name,string value) => File.WriteAllText(Path.Combine(folder.FullName,name),value);
+        Set("spark-tile","22");
+        Set("ash-source","spark");
+        Set("weather-start","240");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("forest");
+        Assert.True(Read().TraceRoots);
+        Assert.False(Read().RootWater);
+        Mark("root-water");
+        Assert.True(Read().RootWater);
+        Mark("save-incident");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void ForestIncidentUsesTheUncutRecordedStand()
     {
         Mark("living-patch","apply-mortality","paced","native-wind","trace-pines",

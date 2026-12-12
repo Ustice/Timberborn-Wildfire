@@ -16,6 +16,8 @@ internal sealed class GroveTrial
     internal bool Interactive { get; }
     internal bool Record { get; }
     internal bool Trace { get; }
+    internal bool TraceRoots { get; }
+    internal bool RootWater { get; }
     internal bool ProfileExchange { get; }
     internal bool Relief { get; }
     internal bool RidgePines { get; }
@@ -282,6 +284,12 @@ internal sealed class GroveTrial
             throw new InvalidDataException("Forest incident requires the uncut lower spark without traffic or film");
         ProfileExchange=Has("profile-exchange");
         FollowBurn=Has("follow-burn");
+        RootWater=Has("root-water");
+        TraceRoots=Has("trace-roots") || RootWater;
+        if (RootWater && (PlanIgnition || PreparationTicks!=null))
+            throw new InvalidDataException("Active root uptake requires the fixed ignition study");
+        if (TraceRoots && (!Forest || SaveIncident || FollowBurn || !Trace))
+            throw new InvalidDataException("Root observations need a fresh forest trace");
         if (FollowBurn && (!Forest || OffsetTicks!=350 || SaveIncident || Ignition!=ForestIndex(22) ||
             PlanBreak || ClearTiles!=null || Film || Traffic || ProfileExchange))
             throw new InvalidDataException("Expected a recorded forest continuation without new orders");

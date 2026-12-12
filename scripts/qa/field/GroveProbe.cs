@@ -9,6 +9,7 @@ using Timberborn.Forestry;
 using Timberborn.SingletonSystem;
 using Timberborn.SelectionSystem;
 using Timberborn.SoilContaminationSystem;
+using Timberborn.SoilMoistureSystem;
 using Timberborn.Persistence;
 using Timberborn.WorldPersistence;
 using Timberborn.TickSystem;
@@ -34,7 +35,7 @@ public sealed class GroveConfiguration : Configurator
 public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, CameraService camera,
     ITickService clock, EntityRegistry entities, IThreadSafeWaterMap water, IWaterService service,
     ITickableSingletonService phase, ISingletonLoader saves, TreeCuttingArea cutting, EntitySelectionService selection,
-    ISoilContaminationService soil, ITerrainService terrain, WindService wind, Ticker ticker, GameSaver gameSaver, CharacterPopulation population) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
+    ISoilMoistureService moisture, ISoilContaminationService soil, ITerrainService terrain, WindService wind, Ticker ticker, GameSaver gameSaver, CharacterPopulation population) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
 {
 #if FOREST_DRILL
     private readonly string path = GroveDrill.Directory;
@@ -57,6 +58,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
     private GroveTrial trial;
     private GroveWind recording;
     private GroveTrace trace;
+    private GroveRoots roots;
     private GroveTraffic traffic;
     private GroveClearing clearing;
     private GroveAshView ash;
@@ -282,6 +284,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             Debug.Log($"GROVE ignition tile {trial.Ignition}");
         }
         depths=new double[grove.Extent.Count];
+        if (trial.TraceRoots) roots=new GroveRoots(path,entities,moisture,site);
         if (trial.Trace) trace=new GroveTrace(path,grove,depths,trial);
         if (trial.Ash)
         {
@@ -331,6 +334,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             site.ObserveHostDeaths(grove.Tick);
             GrovePool.Observe(site,water,service,grove.Tick,badwater);
         }
+        roots?.Observe(grove.Tick,grove.Fuel);
         ash?.SampleSources(grove.Tick,site,grove.Fuel,soil);
         if (wet && grove.Tick==0) PrepareChannel();
         if (buckets!=null)
@@ -358,12 +362,13 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         }
         bool defer=trace?.Defer==true;
         var watch=Stopwatch.StartNew();
+        ReadOnlySpan<bool> rooted=trial.RootWater ? roots.Supply : default;
         elapsed+=clock.TickIntervalInSeconds/trial.Pace;
         while (elapsed+1e-8>=TreeFuel.StepSeconds && grove.Tick<trial.FinalStep)
         {
             int spark=grove.Tick==trial.SparkStep ? trial.Ignition : -1;
-            if (defer) grove.QueueStep(depths,flow,spark);
-            else grove.Step(depths,flow,spark);
+            if (defer) grove.QueueStep(depths,flow,spark,rooted);
+            else grove.Step(depths,flow,spark,rooted);
             elapsed-=TreeFuel.StepSeconds;
         }
         watch.Stop();
@@ -513,6 +518,8 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         EndClearing();
         traffic?.Dispose();
         traffic=null;
+        roots?.Dispose();
+        roots=null;
         trace?.Dispose();
         trace=null;
         view?.Dispose();
