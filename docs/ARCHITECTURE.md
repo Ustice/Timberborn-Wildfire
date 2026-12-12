@@ -89,13 +89,19 @@ Runtime composition builds a complete `TimberbornRuntimeBindings` value and prep
 
 ## Gameplay and QA inputs
 
-[TimberbornSustainedIgnitionScheduler](../src/Wildfire.Timberborn/Runtime/TimberbornSustainedIgnitionScheduler.cs) repeats a finite input sequence and yields when other changes are already queued. It serves the player burn tool as well as QA. FireSystem advances and resets it directly.
+The Demolition menu’s **Plan a burn** action asks [Core](../src/Wildfire.Core/PlannedBurn.cs) to inspect occupied fuel and current wind once on selection and again on confirmation. Each cold object offers at most one spark, at the lowest fuel cell in grid order. A wet base blocks that object even when its crown is dry. Exposure counts unique adjacent fuel tiles at occupied heights, including diagonals. The downwind subset has positive alignment with the wind. Neither count predicts containment.
+
+[PlannedBurnService](../src/Wildfire.Timberborn/Tools/PlannedBurnService.cs) persists confirmed owner GUIDs and cells in a native singleton until fire dispatch. The adapter checks identity and eligibility again and submits a single conditional ignition per matching cell through the same path as spontaneous fire. Only observed transitions count as burning. A changed or missing tree cannot redirect an order to another cell. [Copied settlement comparisons](../scripts/qa/burn/README.md) cover cancellation, ignition, playback across a cold restart and ash reaching water.
+
+The simulator’s two synchronous inspection queries validate complete GPU state under the same capture guard as saves. Rechecking a prepared snapshot and listing targets with flame or heat use temporary readback buffers in place. No borrowed array leaves the coordinator. Saves and the initial planning snapshot still take independent copies.
+
+[TimberbornSustainedIgnitionScheduler](../src/Wildfire.Timberborn/Runtime/TimberbornSustainedIgnitionScheduler.cs) repeats a finite input sequence and yields when other changes are already queued. FireSystem advances and resets it directly for forced test inputs.
 
 [TimberbornQaController](../src/Wildfire.Timberborn/Qa/TimberbornQaController.cs) owns forced stimuli, pending burn-damage probes, repeated QA cycles, and burn-duration evidence. [TimberbornQaTargetSelector](../src/Wildfire.Timberborn/Qa/TimberbornQaTargetSelector.cs) selects imported or native consequence targets without queueing changes. Callers use `fireSystem.Qa`; the controller only receives grid/target observations and a queued-change boundary, not native buffer access.
 
 At each FireSystem tick, QA prepares pending spend inputs, the shared scheduler queues eligible sustained inputs, and QA completes its cycle preparation. Simulation and delta consumers then run before successful-tick evidence advances. Reinitialization and disposal clear pending stimulus state.
 
-[Adapter presets](../src/Wildfire.Timberborn/Simulation/TimberbornFireSimParameterPresets.cs) specify `SustainedIgnitionDispatchTicks`: 12 by default, 96 for `slow-reactable`. This is forced-input duration for tools and QA, not shader cadence. Status exposes `sustained_ignition_dispatch_ticks`. The old shader-unused `FireCellStepIntervalTicks` parameter was removed.
+[Adapter presets](../src/Wildfire.Timberborn/Simulation/TimberbornFireSimParameterPresets.cs) specify `SustainedIgnitionDispatchTicks`: 12 by default, 96 for `slow-reactable`. This controls forced test inputs. Normal sparks and shader cadence are independent. Status exposes `sustained_ignition_dispatch_ticks`. The old shader-unused `FireCellStepIntervalTicks` parameter was removed.
 
 ## Native resource work
 
@@ -192,5 +198,7 @@ Portable tests exercise the actual shared queue, encoder, and coordinator, plus 
 Keep this map synchronized with ownership changes. The [previous architecture record](history/2026-09-04/ARCHITECTURE.md) preserves superseded plans and execution descriptions.
 
 A [native water contamination prototype](qa/native-water-taint-prototype.md) now verifies volume-preserving authoritative column mutation, native map publication, save/reload and ordinary fluid spread. Its column writer is now used by the receipted washout producer.
+
+Automatic washout checks all three water, tick and map index assemblies against one supported release before registration. A mismatch leaves ash in place. A matched profile still requires a settled tick window, valid native column storage and a paired receipt.
 
 The [paired ash-water prototype](qa/native-ash-water-pairing.md) adds exclusive GPU washout receipts, a guarded development command and an automatic resource producer that converts native water only for confirmed removed tainted ash. Explicit and automatic conversion, exact reload, no replay during continued play, and native master-disable/re-enable behavior are live-verified. Submerged-ash work moves existing elapsed updates into the native settled tick window without adding fire time.

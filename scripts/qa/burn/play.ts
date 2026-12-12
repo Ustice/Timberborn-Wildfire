@@ -1,0 +1,56 @@
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { layout, launch, newTrial } from "../forest/launch";
+import { stageResponse } from "../field/response";
+import { checksum } from "../forest/session";
+
+const [mode = "allow", id, ...extra] = Bun.argv.slice(2);
+if (extra.length || (mode === "resume" ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(id ?? "")
+    : id !== undefined || !["allow", "corner", "clear", "stand"].includes(mode)))
+  throw new Error("Expected allow, corner, clear, stand or resume QA-Wildfire-…");
+const name = newTrial();
+const path = join(layout.runs, name);
+const original = join(layout.saves, "QA Generated Folktails 2026-09-10", "QA-Owned-FireBellPineReady.timber");
+const expected = "48b21ab5e3c2b814a8126644e06d7601aae554546686449dec6392f0cfc95672";
+if (JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8")).Id !== "JasonKleinberg.Wildfire"
+    || checksum(original) !== expected) throw new Error("Expected the development mod and prepared settlement");
+function steady(operation: "create" | "verify", file: string) {
+  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "../bell/wind.py"), operation, original, file, "owned"],
+    { stdout: "inherit", stderr: "inherit" });
+  if (!result.success) throw new Error("Unexpected wind fixture");
+}
+function audit(trial: string, prior?: string) {
+  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "check.py"), trial, ...(prior ? [prior] : [])],
+    { stdout: "inherit", stderr: "inherit" });
+  if (!result.success) throw new Error("Planned burn did not match native saves");
+}
+const control = id ? join(layout.runs, id) : undefined;
+if (control && (!existsSync(join(control, "completed-lock/lock.json")) ||
+    readFileSync(join(control, "burn"), "utf8") !== "allow"))
+  throw new Error("Expected completed allow trial");
+const fixed = control ? existsSync(join(control, "fixed")) : Bun.env.WILDFIRE_FIXED_BURN === "1";
+if (control) {
+  const start = join(control, "copy", id + ".timber");
+  if (fixed) steady("verify", start);
+  else if (checksum(start) !== expected) throw new Error("Unexpected starting settlement");
+  audit(control);
+}
+const source = control ? join(control, "queued.timber") : original;
+mkdirSync(path);
+console.log("Trial", path);
+mkdirSync(join(path, "copy"));
+const copy = join(path, "copy", name + ".timber");
+if (fixed) writeFileSync(join(path, "fixed"), "7");
+if (fixed && !control) steady("create", copy);
+else {
+  copyFileSync(source, copy);
+  if (checksum(copy) !== checksum(source)) throw new Error("Fixture copy differs");
+}
+writeFileSync(join(path, "burn"), mode);
+stageResponse(path, "burn");
+await launch(name, "Watching a planned burn in a copied settlement.");
+const log = readFileSync(join(path, "game.log"), "utf8");
+for (const line of log.split("\n")) if (line.startsWith("BURN ")) console.log(line);
+if (!existsSync(join(path, "after.timber")) || !log.includes("BURN finished") || /Exception:|Shader error|BURN failed/.test(log))
+  throw new Error("Incomplete planned burn");
+audit(path, control);

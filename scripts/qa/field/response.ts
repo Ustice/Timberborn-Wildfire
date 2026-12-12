@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { layout, root } from "../forest/launch";
 
 // Both settlement observers load release code, current source data and the installed Mac shaders.
-export function stageResponse(path: string, faction: "warden" | "bell") {
-  const observer = faction === "bell" ? "BellObserver" : "WardenObserver";
+export function stageResponse(path: string, faction: "warden" | "bell" | "burn") {
+  const observer = { bell: "BellObserver", warden: "WardenObserver", burn: "BurnObserver" }[faction];
   const build = Bun.spawnSync(["dotnet", "build", join(root, "scripts/qa", faction, observer + ".csproj"),
     "--nologo", "-c", "Release", "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=" + path,
     "-o", join(path, "build")], { stdout: "inherit", stderr: "inherit" });

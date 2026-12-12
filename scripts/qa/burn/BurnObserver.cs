@@ -1,0 +1,165 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Bindito.Core;
+using Timberborn.BlockSystem;
+using Timberborn.Buildings;
+using Wildfire.Timberborn.FireResponse;
+using Timberborn.CameraSystem;
+using Timberborn.CoreUI;
+using Timberborn.EntitySystem;
+using Timberborn.GameSaveRuntimeSystem;
+using Timberborn.NaturalResourcesLifecycle;
+using Timberborn.SingletonSystem;
+using Timberborn.TickSystem;
+using Timberborn.TimeSystem;
+using Timberborn.ToolSystem;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Wildfire.Timberborn.FireBell;
+using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.Tools;
+using Wildfire.Timberborn.Resources;
+
+namespace Wildfire.Research;
+
+[Context("Game")]
+public sealed class ObserveBurnConfiguration : Configurator
+{
+    protected override void Configure() => Bind<BurnObserver>().AsSingleton();
+}
+
+public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
+    EntityRegistry entities, Ticker ticker, GameSaver saver, TimberbornBurnSelectedEntityTool tool,
+    EntityService service, NativeResourceCoordinator resources, PanelStack panels, CameraService camera, ToolGroupService groups) : IUpdatableSingleton
+{
+    private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
+    private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
+    private int frame;
+    private bool settling;
+    private BorrowedDutyExecutor[] volunteers;
+    private bool done;
+    private float start;
+    private long initial, last = -1;
+    private BlockObject pine;
+    private FireBellStation bell;
+    private int root;
+    private DialogBox dialog;
+    private readonly string mode = File.ReadAllText(FileAt("burn"));
+
+    public void UpdateSingleton()
+    {
+        if (done || loader.LoadedSave?.SaveName != GroveDrill.Name) return;
+        try
+        {
+            if (settling)
+            {
+                if (field.Revision == initial && Time.realtimeSinceStartup - start < 15) return;
+                speed.ChangeSpeed(0);
+                if (speed.CurrentSpeed != 0) return;
+                ticker.FinishFullTick();
+                if (field.Revision - initial != 1) throw new InvalidDataException("Expected one preparation step");
+                settling = false;
+            }
+            if (++frame <= 120)
+            {
+                speed.ChangeSpeed(0);
+                Prepare();
+                return;
+            }
+            long step = field.Revision - initial;
+            if (last != step)
+            {
+                last = step;
+                string trips = string.Join(",", volunteers.Where(v => v.Phase != BorrowedDutyPhase.Idle)
+                    .Select(v => $"{v.Phase}/{v.GetComponent<WardenEquipment>().Loaded}"));
+                Debug.Log($"BURN step={step} base={field.IsBurning(root)} middle={field.IsBurning(root+5000)} top={field.IsBurning(root+10000)} keeper={bell.HasKeeper} dead={pine.GetComponent<LivingNaturalResource>().IsDead} active={trips}");
+                if (step is 1 or 6 or 12 or 25 or 45 or 65 or 80 or 110) ScreenCapture.CaptureScreenshot(FileAt($"burn-{step}.png"));
+                if (step == 1) { speed.ChangeSpeed(0); ticker.FinishFullTick(); Export("first.timber"); speed.ChangeSpeed(2); }
+            }
+            if (step < 120 && Time.realtimeSinceStartup - start < 120) return;
+            speed.ChangeSpeed(0);
+            if (speed.CurrentSpeed != 0) return;
+            ticker.FinishFullTick();
+            Export("after.timber");
+            Debug.Log("BURN " + typeof(NativeResourceCoordinator).GetMethod("DescribeAshWashout", Private)
+                .Invoke(resources, null));
+            Debug.Log($"BURN finished step={field.Revision-initial}");
+        }
+        catch (Exception e) { Debug.LogError("BURN failed " + e); }
+        done = true;
+        Application.Quit();
+    }
+
+    private void Prepare()
+    {
+        if (frame == 20)
+        {
+            var at = new Vector3Int(23, mode == "stand" ? 3 : 10, 4);
+            root = 20000 + at.y * 100 + at.x;
+            pine = entities.Entities.Select(e => e.GetComponent<BlockObject>())
+                .Single(b => b && b.Coordinates == at && b.GetComponent<LivingNaturalResource>());
+            bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
+            if (!field.Ready || field.IsBurning(root)) throw new InvalidDataException("Expected cold pine");
+            volunteers = entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>()).Where(v => v).ToArray();
+            if (mode != "resume" && File.Exists(FileAt("fixed"))) bell.GetComponent<PausableBuilding>().Pause();
+            if (mode is "corner" or "clear")
+            {
+                var neighbours = entities.Entities.Select(e => e.GetComponent<BlockObject>())
+                    .Where(b => b && b != pine && b.GetComponent<LivingNaturalResource>() &&
+                        b.Coordinates.x is 22 or 23 && b.Coordinates.y is 10 or 11 && b.Coordinates.z == 4 &&
+                        (mode == "clear" || b.Coordinates.x == 23 || b.Coordinates.y == 10)).ToArray();
+                if (neighbours.Length != (mode == "corner" ? 2 : 3) || neighbours.Any(b => b.Name != pine.Name))
+                    throw new InvalidDataException("Unexpected grove");
+                foreach (var b in neighbours) service.Delete(b);
+            }
+            camera.RestoreState(new CameraState(new Vector3(at.x + .5f,4,at.y + .5f), -4f, 0, 42));
+            groups.EnterToolGroup(groups.GetGroup("Demolishing"));
+        }
+        if (frame == 40) ScreenCapture.CaptureScreenshot(FileAt("tools.png"));
+        if (frame == 50)
+        {
+            groups.ExitToolGroup();
+            if (mode != "resume")
+            {
+                settling = true;
+                initial = field.Revision;
+                start = Time.realtimeSinceStartup;
+                speed.ChangeSpeed(1);
+            }
+        }
+        if (mode != "resume")
+        {
+            if (frame == 60 || frame == 95)
+            {
+                var at = pine.Coordinates;
+                typeof(TimberbornBurnSelectedEntityTool).GetMethod("ActionCallback", Private)
+                    .Invoke(tool, new object[] { new[] { pine }, at, at, false, false });
+                var top = typeof(PanelStack).GetProperty("TopPanel", Private).GetValue(panels);
+                dialog = (DialogBox)top.GetType().GetProperty("PanelController").GetValue(top);
+                var message = string.Join(" ", dialog.GetPanel().Query<Label>().ToList().Select(l => l.text));
+                Debug.Log("BURN review " + message.Replace("\n", " | "));
+                if (!message.Contains("Ignition points: 1")) throw new InvalidDataException("Unexpected dialog");
+            }
+            if (frame == 75) ScreenCapture.CaptureScreenshot(FileAt("review.png"));
+            if (frame == 80) dialog.OnUICancelled();
+            if (frame == 90) { ticker.FinishFullTick(); Export("cancelled.timber"); }
+            if (frame == 110) dialog.OnUIConfirmed();
+        }
+        if (frame == 120)
+        {
+            ticker.FinishFullTick();
+            Export("queued.timber");
+            initial = field.Revision;
+            start = Time.realtimeSinceStartup;
+            speed.ChangeSpeed(2);
+        }
+    }
+
+    private void Export(string file)
+    {
+        using var stream = new FileStream(FileAt(file), FileMode.CreateNew);
+        saver.SaveWithoutFinishingTick(stream);
+    }
+}
