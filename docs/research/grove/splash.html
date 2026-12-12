@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where should the water go? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:960px;margin:14px auto}
+header{margin-bottom:12px}
+.options,nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+select{background:#203c49;border:1px solid #52717e;padding:6px;color:white;border-radius:8px;min-height:42px;width:100%;font:inherit}
+nav{grid-template-columns:repeat(5,1fr)}
+button,button:first-child{padding:10px 0;min-width:0}
+figure{padding:6px 8px}
+figure p{text-align:center;font-size:14px;margin:1px 0}
+canvas{display:block;width:100%;background:#0b1d26;border-radius:6px;margin:4px 0;max-height:182px;object-fit:contain}
+figcaption strong{color:#ffce87}
+aside{color:#aec5cc;font-size:14px;margin:7px 0}
+label{margin-top:7px}
+#summary{border-left:3px solid #ffcf82;padding-left:12px}
+td.low{background:#59372b;color:#ffce9a}
+@media(max-width:740px){main{grid-template-columns:1fr;gap:6px}body{font-size:15px}select,button,button:first-child{font-size:14px}canvas{max-height:145px}}
+@media(max-width:390px){figure p,select,button,button:first-child{font-size:13px}select{padding:3px}nav,.options{gap:4px}}
+</style>
+<header><small>WILDFIRE / WATER CREWS</small><a href="./">All trials</a></header>
+<h1>Where should the water go?</h1>
+<p>Same crew, same budget. Fill a pond north of the fire or pour water at the base of the first burning pine.</p>
+<div class="options">
+<select id="start" aria-label="Dispatch delay"><option>At flame</option><option>+30 s</option><option selected>+60 s</option></select>
+<select id="method" aria-label="Crew"><option>Runners</option><option>Brigade</option></select>
+<select id="budget" aria-label="Budget"></select>
+</div>
+<label for="time">Trial clock <output></output></label>
+<input type="range" id="time" min="0" max="800" value="800">
+<nav><button id="play">Play</button><button id="arrival">Pour</button><button id="flow">Flow</button><button data-t="200">2 min</button><button data-t="800">8 min</button></nav>
+<main>
+<figure><figcaption><span>Pond · near left</span><strong></strong></figcaption><canvas width="828" height="420" aria-label="Pond trial"></canvas><p></p></figure>
+<figure><figcaption><span>At the spark</span><strong></strong></figcaption><canvas width="828" height="420" aria-label="Direct trial"></canvas><p></p></figure>
+</main>
+<p id="summary"></p>
+<aside>Blue shows water. The pond is shown as one reservoir. In the open plot, each blue square is a tile with surface water. Green pines have moist roots. Red pines died in this fire. Gray pines were dead before it began.</aside>
+<h2>One early bucket spreads to three tiles</h2>
+<p>Tap Flow. In the open plot the first pour touches the burning pine and then the pines immediately north and east. With one bucket, just three tiles hold water. With 30 buckets passed down the line, 101 tiles get wet at some point.</p>
+<p>All 36 direct orders lost the first pine. Even 30 buckets failed to save it. The difference is what happened to the rest of the stand. In the dry control, the first pine and 47 others died.</p>
+<h2>New deaths after the fire</h2>
+<p>Each pair shows the near-left pond outlet followed by a direct pour. The crew selector changes the schedules in this table.</p>
+<table><thead><tr><th>Water</th><th>At flame</th><th>+30 s</th><th>+60 s</th></tr></thead><tbody></tbody></table>
+<h2>How the comparison works</h2>
+<p>Three native walkers supplied the arrival times on a 23-tile course. The two destinations share those times. Each delivery adds 0.2 tile volumes of water. The direct trial removes the artificial pond walls. A fixed outlet keeps pouring there even after the first tree dies.</p>
+<p>Timberborn’s water and soil tasks determine spread across a 32 × 16 plot. Water can run off the edge. Wildfire reads depth at each trunk and moisture at living roots. There is no special firefighting bonus. The replay covers eight minutes. Where trees were still burning, we held the last recorded wind for eight more minutes to count final losses.</p>
+<p>These are component tests using the same settlement terrain. Crew travel inside the settlement and actual reach from a safe position remain untested. This wind brought the fire close to spreading. The results can change with different wind or soil.</p>
+<p><a href="outlets.html">Choose a different pond outlet →</a>　<a href="pond-winds.html">Shift the wind →</a></p>
+<script src="beyond-data.js"></script>
+<script src="delivery-data.js"></script>
+<script src="splash-data.js"></script>
+<script src="fire-clock.js"></script>
+<script src="pond-view.js"></script>
+<script src="splash.js"></script>
+</html>

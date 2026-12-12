@@ -26,14 +26,27 @@ function pondState(run,t) {
     if(at>t)break
     water=mask
   }
-  return {active,lost,green,trees,water,arrived}
+  let surface
+  if(run.spread){
+    surface=new Set()
+    for(const [at,i,on] of run.spread){
+      if(at>t)break
+      if(on)surface.add(i)
+      else surface.delete(i)
+    }
+  }
+  return {active,lost,green,trees,water,arrived,surface}
 }
-function drawStand(figure,{active,lost,green,trees,water,arrived},outlet=-1) {
+function drawStand(figure,{active,lost,green,trees,water,arrived,surface},outlet=-1) {
   const ctx=figure.querySelector('canvas').getContext('2d')
   ctx.setTransform(2,0,0,2,0,0)
-  ctx.clearRect(0,0,414,151)
-  for(let i=0;i<6;i++){
-    const x=148+i%3*13,y=i<3?20:7
+  const h=ctx.canvas.height/2
+  ctx.clearRect(0,0,414,h)
+  if(surface){
+    ctx.fillStyle='#2f93bf'
+    for(const i of surface)ctx.fillRect(5+13*(i%32),h-14-13*Math.floor(i/32),12,12)
+  }else for(let i=0;i<6;i++){
+    const x=148+i%3*13,y=h-151+(i<3?20:7)
     ctx.fillStyle=water&(1<<i)?'#399ccd':'#193943'
     ctx.fillRect(x,y,12,12)
     ctx.strokeStyle=i===outlet?'#ffd18c':'#8acdeb'
@@ -41,7 +54,7 @@ function drawStand(figure,{active,lost,green,trees,water,arrived},outlet=-1) {
     ctx.strokeRect(x,y,12,12)
   }
   for(const {i,color,burning} of trees) {
-    const x=11+13*(i%32),y=143-13*Math.floor(i/32)
+    const x=11+13*(i%32),y=h-8-13*Math.floor(i/32)
     ctx.beginPath()
     ctx.arc(x,y,4.8,0,2*Math.PI)
     ctx.fillStyle=color

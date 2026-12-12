@@ -52,16 +52,39 @@ td.full{background:#502f24;color:#ffd49b}
 #crew .stands{max-width:530px}
 #crew figcaption{color:#ace4d3}
 #crew table{font-variant-numeric:tabular-nums}
+#now{margin-top:16px}
+#now .lead{font-size:clamp(16px,2vw,19px);max-width:64ch;color:#d6e8e8}
+#now .jump{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+#now .jump a{padding:15px;border-radius:11px;text-decoration:none;background:#182f3b;line-height:1.35;font-weight:600}
+#now .jump a:first-child{background:#234640}
+#now .jump span{display:block;color:#c3d2d9;font-size:14px;font-weight:400;margin-top:4px}
+#now .jump a:focus-visible,#now .jump a:hover{outline:2px solid #9ee6d5}
+#now h2{margin:18px 0 8px}
+#now p{margin:8px 0}
+#now details{margin:14px 0}
+@media(max-width:610px){#now .jump{grid-template-columns:1fr;gap:7px}#now .jump a{padding:10px 13px}}
 </style>
 <header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#stock">Tank trial ↓</a><a href="#damage-save">Second fire ↓</a><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
-<h1>Will a wet strip hold?</h1>
+<h1>Can one bucket save a forest?</h1>
 <div id="now">
+<small>DEC 12　 /　 DEVELOPMENT BUILD</small>
+<p class="lead">In this valley, 48 living pines died without water. One bucket at the first burning tree kept losses to one, even when the crew set out a minute after the alarm.</p>
+<div class="jump">
+<a href="splash.html">Choose where to pour →<span>Compare a pond with a direct outlet.</span></a>
+<a href="pond.html#film">Watch in Timberborn →<span>Two in-game trials, side by side.</span></a>
+<a href="brigade.html">Race a bucket brigade →<span>Three workers, one tank, 23 tiles.</span></a>
+</div>
+<p><strong>What ran in the game?</strong>　The full and empty pond trials ran in disposable settlements. The crew results combine native walker, water and soil tests with GPU fire replays. The new crew planner still needs a live test.</p>
+<p><strong>What’s reliable?</strong>　Three fires resumed exactly in Unity. The outcome of irrigation still depends heavily on the <a href="pond-winds.html">wind forecast</a> and <a href="outlets.html#roots-test">how wet roots feed a tree</a>.</p>
+<h2>Explore the trials</h2>
+<p><a href="outlets.html">Outlet placement</a>　<a href="delivery.html">Water budgets</a>　<a href="burn.html">Controlled burns</a>　<a href="timber.html">Timber after fire</a>　<a href="barrier.html">Contaminated ash</a></p>
+<details><summary>Development history and test results</summary>
 <p><strong>Dec 12 · Three active fires survived a restart</strong>　Every tree and ash reading matched through eight more minutes in Unity. Changing how roots take up water had a much bigger effect. <a href="outlets.html#roots-test">See the 45 sensitivity tests →</a></p>
 <p><strong>Dec 12 · The wind changes the answer</strong>　In eight of nine overlapping forecasts, only the first pine died, with or without water. In the ninth, losses ranged from one to 95. <a href="pond-winds.html">Compare the 54 burns →</a></p>
 <p><strong>Dec 12 · One tile changed the fire</strong>　Move a single bucket from the corner to the middle and losses fall from 47 to one. Wait 30 seconds and that same middle outlet loses 95. <a href="outlets.html">Choose where the water goes →</a></p>
 <p><strong>Dec 12 · What’s a second bucket worth?</strong>　In a replay of the isolated pond, two early buckets protected as many pines as 30. A minute’s delay cost 34 more trees. <a href="delivery.html">Try all 36 crew plans →</a></p>
 <p><strong>Dec 12 · Three workers, one tank</strong>　The ordinary carry penalty is real, but a warden’s private bucket bypasses it. On a 23-tile path, runners finished 10.8 game seconds sooner. Passing cut the longest gap between deliveries from 16.8 seconds to 6. <a href="brigade.html">Race the crews →</a>　<a href="brigade.html#restart">Recall them mid-shift →</a></p>
-<p>The current Mac build passed all 2,299 Timberborn adapter tests. In Unity, a worker kept the same water through an emergency and reload, even when the original depot went missing and we supplied a replacement. Settlement routing still needs a live trial.</p>
+<p>The current Mac build passed all 2,300 Timberborn adapter tests. In Unity, a worker kept the same water through an emergency and reload, even when the original depot went missing and we supplied a replacement. Settlement routing still needs a live trial.</p>
 <p><strong>Dec 12 · Mind the corners</strong>　One missing corner let contamination from a single ash deposit reach 71 tiles. Closing it held the spread to one. <a href="barrier.html">Try 14 soil experiments →</a></p>
 <p><strong>One bucket after a reload</strong>　In a Unity component test, the first draw fell just short. A second draw supplied enough water. The bucket and the leftover water survived another reload. When two intakes claimed the same water, Wildfire refused the refill. Worker travel is still untested.</p>
 <p><strong>Dec 12 · What’s left to cut?</strong>　Of the 48 pines lost without irrigation, 25 were mature and 23 were saplings. A new Unity test kept one log on a burned tree until a worker cut it. <a href="timber.html">Compare the harvest estimates →</a></p>
@@ -77,6 +100,7 @@ td.full{background:#502f24;color:#ffd49b}
 <p><strong>Badwater trial</strong>　The same 29 pines burned in both trials. With badwater, 28 of those pines died before the fire finished burning them. <a href="soil.html">See which trees died first →</a></p>
 <p><strong>Delivery trial</strong>　The relay got there first. The runners saved seven more pines with low walls. Raise the walls and they tie. <a href="spill.html?study=44#walls">Watch both wall heights →</a> <a href="spill.html">See where the water went →</a>　<a href="buckets.html">Try passing buckets →</a>　<a href="#crew">Follow the lumberjack ↓</a></p>
 <p><strong>Smoke experiment</strong>　The low walls cut ash in the flat model by 30% compared with no release. They barely changed how much came from the first tree. <a href="ash.html">Track one pine’s smoke →</a></p>
+</details>
 </div>
 <div id="spark">
 <h2><a href="trials.html">Pick a spark in the grove →</a></h2>
