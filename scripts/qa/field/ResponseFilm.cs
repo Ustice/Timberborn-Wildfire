@@ -7,9 +7,11 @@ namespace Wildfire.Research;
 
 // Buffer a capped crop from the game framebuffer. Encode only after the trial
 // is paused so compression never blocks the handoff or the flight.
-public sealed class BellFilm : MonoBehaviour
+public sealed class ResponseFilm : MonoBehaviour
 {
     private readonly List<Texture2D> frames = new();
+    public string Segment { get; set; } = "FILM";
+
     private IEnumerator Start()
     {
         var end = new WaitForEndOfFrame();
@@ -19,7 +21,7 @@ public sealed class BellFilm : MonoBehaviour
             var image = new Texture2D(1240, 760, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(340, 172, 1240, 760), 0, 0, false);
             frames.Add(image);
-            Debug.Log($"FILM {index} {Time.time:F4}");
+            Debug.Log($"{Segment} {index} {Time.time:F4}");
         }
     }
 
@@ -31,5 +33,6 @@ public sealed class BellFilm : MonoBehaviour
             File.WriteAllBytes(Path.Combine(folder, $"pour-{i:D3}.jpg"), frames[i].EncodeToJPG(96));
             Destroy(frames[i]);
         }
+        frames.Clear();
     }
 }

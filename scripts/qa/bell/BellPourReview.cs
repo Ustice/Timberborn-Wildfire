@@ -12,7 +12,7 @@ internal sealed class BellPourReview(bool expected, bool film)
     private int count;
     private Transform current;
     private bool crossed, landed, tilted;
-    private BellFilm recorder;
+    private ResponseFilm recorder;
     private bool finished;
     public bool Recording => recorder && !finished;
 
@@ -23,7 +23,7 @@ internal sealed class BellPourReview(bool expected, bool film)
         {
             if (actor.Phase != BorrowedDutyPhase.ApproachingFire || position.x >= 27.2f) return false;
             speed.ChangeSpeed(1);
-            recorder = new GameObject("Bell camera").AddComponent<BellFilm>();
+            recorder = new GameObject("Bell camera").AddComponent<ResponseFilm>();
         }
         camera.RestoreState(new CameraState(new Vector3(24.55f, 4.5f, 10.5f), -6.94f, 0, 22));
         if (actor.Phase == BorrowedDutyPhase.Returning && position.z > 12)
@@ -46,18 +46,8 @@ internal sealed class BellPourReview(bool expected, bool film)
             current = root;
             if (++count > 1) throw new InvalidDataException("Repeated pour");
         }
-        if (!root.GetComponent<MeshRenderer>().enabled) throw new InvalidDataException("Invisible splash");
-        var mesh = root.GetComponent<MeshFilter>().sharedMesh;
-        var vertices = mesh.vertices;
-        var triangles = mesh.triangles;
-        for (int i = 0; i < triangles.Length; i += 3)
+        foreach (var point in WaterReview.Surface(root))
         {
-            var a = vertices[triangles[i]];
-            var ab = vertices[triangles[i + 1]] - a;
-            var ac = vertices[triangles[i + 2]] - a;
-            // Inactive drops have collapsed faces. Their positions cannot prove impact.
-            if (Vector3.Cross(ab, ac).sqrMagnitude < 1e-12f) continue;
-            var point = root.TransformPoint(a);
             crossed |= point.x > 24.2f && point.x < 24.6f && point.y > 4.35f;
             landed |= Vector3.Distance(point, new Vector3(23.5f, 4.08f, 10.5f)) < .24f;
         }

@@ -6,6 +6,8 @@ import { checksum } from "../forest/session";
 
 const [mode = "observe", ...extra] = Bun.argv.slice(2);
 if (extra.length || (mode !== "observe" && mode !== "pause")) throw new Error("Expected observe or pause");
+const film = Bun.env.WILDFIRE_SPRAY_FILM === "1";
+if (film && mode !== "observe") throw new Error("Film the ordinary response with observe");
 const name = newTrial();
 const path = join(layout.runs, name);
 const original = join(layout.saves, "QA Generated Warden 2026-09-09", "QA-Helmet-CleanApplying84.timber");
@@ -21,6 +23,7 @@ const copy = join(path, "copy", name + ".timber");
 copyFileSync(original, copy);
 if (checksum(copy) !== expected) throw new Error("Fixture copy differs");
 writeFileSync(join(path, "warden"), mode);
+if (film) writeFileSync(join(path, "film"), "review");
 stageResponse(path, "warden");
 await launch(name, "Observing the Warden on the disposable copy.");
 const log = readFileSync(join(path, "game.log"), "utf8");

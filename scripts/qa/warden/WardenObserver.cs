@@ -3,6 +3,9 @@ using System.IO;
 using System.Linq;
 using Bindito.Core;
 using Timberborn.Buildings;
+using Timberborn.BlockSystem;
+using Timberborn.NaturalResourcesLifecycle;
+using Timberborn.Cutting;
 using Timberborn.CameraSystem;
 using Timberborn.CharacterModelSystem;
 using Timberborn.EntitySystem;
@@ -34,6 +37,10 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
     private string last;
     private int held;
     private bool pause;
+    private readonly SprayReview spray = new();
+    private ResponseFilm film, crown;
+    private bool filming, continued, photographed;
+    private LivingNaturalResource pine;
 
     public void UpdateSingleton()
     {
@@ -43,11 +50,14 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
             if (++frames < 60) { speed.ChangeSpeed(0); return; }
             if (frames == 60)
             {
+                filming = File.Exists(FileAt("film"));
                 pause = File.ReadAllText(FileAt("warden")) == "pause";
                 actor = entities.Entities.Select(e => e.GetComponent<WardenExecutor>())
                     .Single(a => a && a.Phase == WardenPhase.Applying && a.GetComponent<WardenEquipment>().Loaded);
                 station = entities.Entities.Select(e => e.GetComponent<WardenStation>())
                     .Single(s => s && s.Workplace.AssignedWorkers.Any(w => w.GetComponent<WardenExecutor>() == actor));
+                pine = entities.Entities.Select(e => e.GetComponent<LivingNaturalResource>())
+                    .Single(t => t && t.GetComponent<BlockObject>().Coordinates == new Vector3Int(27,10,4));
                 start = Time.realtimeSinceStartup;
                 revision = field.Revision;
             }
@@ -59,14 +69,23 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
                 speed.ChangeSpeed(1);
                 return;
             }
-            if (field.Revision - revision < 7 && Time.realtimeSinceStartup - start < 32) return;
+            if (field.Revision - revision < (continued ? 42 : 7) && Time.realtimeSinceStartup - start < 75) return;
             speed.ChangeSpeed(0);
             if (speed.CurrentSpeed != 0) return;
             ticker.FinishFullTick();
             Observe();
-            using var stream = new FileStream(FileAt("after.timber"), FileMode.CreateNew);
+            using var stream = new FileStream(FileAt(continued ? "outcome.timber" : "after.timber"), FileMode.CreateNew);
             saver.SaveWithoutFinishingTick(stream);
-            Debug.Log("WARDEN finished");
+            if (!continued)
+            {
+                continued = true;
+                if (film) film.Save(GroveDrill.Directory);
+                speed.ChangeSpeed(1);
+                return;
+            }
+            spray.Finish(pause);
+            if (crown) crown.Save(Directory.CreateDirectory(FileAt("crown")).FullName);
+            Debug.Log($"WARDEN finished dead={pine.IsDead} yieldRemoved={pine.GetComponent<Cuttable>().Yielder.IsYieldRemoved}");
         }
         catch (Exception e) { Debug.LogError("WARDEN failed " + e); }
         finished = true;
@@ -79,8 +98,29 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
     {
         var model = actor.GetComponent<CharacterModel>().Model;
         var angle = frames < 72 ? 0 : frames < 84 ? -53 : frames < 95 ? 146 : 0;
-        camera.RestoreState(new CameraState(model.position + Vector3.up * .36f, -6.8f, angle, 24));
-        var state = $"phase={actor.Phase} loaded={actor.GetComponent<WardenEquipment>().Loaded} " +
+        if (field.Revision - revision >= 39)
+        {
+            camera.RestoreState(new CameraState(new Vector3(27.5f, 5.1f, 10.5f), -6.2f, 182, 22));
+            if (!photographed && field.Revision - revision >= 41)
+            {
+                photographed = true;
+                ScreenCapture.CaptureScreenshot(FileAt("pine.png"));
+            }
+        }
+        else if (filming && frames >= 91)
+        {
+            float height = continued ? 5 : 4.5f;
+            camera.RestoreState(new CameraState(new Vector3(26.5f, height, 10.5f), -6.94f, 182, 22));
+            if (!film) film = new GameObject("Warden camera").AddComponent<ResponseFilm>();
+            if (continued && !crown && actor.Phase == WardenPhase.Applying)
+            {
+                crown = new GameObject("Crown camera").AddComponent<ResponseFilm>();
+                crown.Segment = "CROWN";
+            }
+        }
+        else camera.RestoreState(new CameraState(model.position + Vector3.up * .36f, -6.8f, angle, 24));
+        spray.Inspect(actor, model);
+        var state = $"upper={field.IsBurning(26027)} dead={pine.IsDead} phase={actor.Phase} loaded={actor.GetComponent<WardenEquipment>().Loaded} " +
             $"paused={station.GetComponent<PausableBuilding>().Paused} burning={field.IsBurning(21027)}";
         if (state != last)
         {
@@ -108,7 +148,7 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
                 }
             }
             Debug.Log($"FIT {actor.Phase} parts={expected * 4}");
-            ScreenCapture.CaptureScreenshot(FileAt($"gear-{frames:D4}-{actor.Phase}.png"));
+            if (!filming) ScreenCapture.CaptureScreenshot(FileAt($"gear-{frames:D4}-{actor.Phase}.png"));
         }
     }
 }
