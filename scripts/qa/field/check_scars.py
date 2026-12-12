@@ -11,11 +11,7 @@ import zipfile
 from check_aftermath import compare, pines
 
 
-def read(before, folder):
-    archive = folder / "aftermath.timber"
-    log = (folder / "game.log").read_text()
-    after = pines(archive)
-    compare(before, after, log)
+def fuel_records(before, archive, after):
     with zipfile.ZipFile(archive) as save:
         state = json.loads(save.read("world.json"))["Singletons"]["WildfireGroveResearch"]
     assert set(state)=={"LivingScarsV1"}
@@ -27,8 +23,17 @@ def read(before, folder):
         assert tile not in records and 0 <= remaining < initial <= 14
         assert after[tile][1] == (remaining==0)
         records[tile] = initial,remaining
-    assert len(records)==31 and len(data)==992
     assert {i for i,(_,remaining) in records.items() if remaining==0} == {i for i in before if after[i][1]}
+    return records
+
+
+def read(before, folder):
+    archive = folder / "aftermath.timber"
+    log = (folder / "game.log").read_text()
+    after = pines(archive)
+    compare(before, after, log)
+    records = fuel_records(before, archive, after)
+    assert len(records)==31
     total = sum(initial-left for initial,left in records.values())
     assert f"GROVE scars saved 31 spent={total:.6f} bytes=992" in log
     assert f"{total:.6f}" == "279.592076"

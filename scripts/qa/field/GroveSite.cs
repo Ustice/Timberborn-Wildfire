@@ -35,17 +35,16 @@ internal sealed class GroveSite
 
     public string CaptureScars(GroveFuel fuel) => GroveScars.Capture(fuel,owners);
 
-    public void VerifyScars(string payload)
+    public int RestoreScars(GroveFuel fuel, string payload)
     {
         var scars=GroveScars.Read(payload);
         int total=scars.Count;
-        var fuel=new GroveFuel();
         int trees=Populate(fuel,true,false,scars);
         if (scars.Count!=0) throw new InvalidDataException($"Unmatched scars in the freshly exported stand: {scars.Count}");
         double spent=0;
         for (int i=0;i<GroveFuel.Count;i++) spent+=fuel[i]?.Spent ?? 0;
         Debug.Log(FormattableString.Invariant($"GROVE scars restored {total} spent={spent:F6} trees={trees}"));
-        Report(fuel);
+        return trees;
     }
 
     public int Populate(GroveFuel fuel, bool native, bool restored) => Populate(fuel,native,restored,null);
@@ -79,6 +78,7 @@ internal sealed class GroveSite
                     if (scar.Remaining==0 && !living.IsDead)
                         throw new InvalidDataException("Exhausted original tree is still alive");
                     state=scar.Reapply(growth,living.IsDead);
+                    settled[i]=scar.Remaining==0;
                     scars.Remove(entity.EntityId);
                     Debug.Log(FormattableString.Invariant($"GROVE scar tile={i} initial={state.Initial:R} remaining={state.Remaining:R}"));
                 }

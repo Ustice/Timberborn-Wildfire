@@ -54,6 +54,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private string pending, scars;
     private int checkpoint;
     private bool exportQueued;
+    private int ignition=67;
 
     public void Load()
     {
@@ -81,10 +82,17 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (++frames < 60) { speed.ChangeSpeed(0); return; }
             if (frames==60)
             {
-                if (scars!=null || File.Exists(Path.Combine(path,"verify-scars")))
+                bool repeat=File.Exists(Path.Combine(path,"second-fire"));
+                bool verify=File.Exists(Path.Combine(path,"verify-scars"));
+                if (repeat && (scars==null || verify || pending!=null))
+                    throw new InvalidDataException("Expected an aftermath for the second fire");
+                if (!repeat && (scars!=null || verify))
                 {
                     if (pending!=null || scars==null) throw new InvalidDataException("Expected only a completed living fire");
-                    new GroveSite(entities,true).VerifyScars(scars);
+                    var review=new GroveSite(entities,true);
+                    var fuel=new GroveFuel();
+                    review.RestoreScars(fuel,scars);
+                    review.Report(fuel);
                     Finish();
                     return;
                 }
@@ -131,6 +139,13 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                         drainDelay<0 || drainDelay%24!=0 || drainDelay>4800-releaseTrialStart)
                         throw new InvalidDataException("Expected release step and drain delay in multiples of 24. Zero delay keeps the outlet shut.");
                     Debug.Log($"GROVE gate {releaseTrialStart} delay={drainDelay}");
+                }
+                if (repeat)
+                {
+                    if (!mortality || wet || pace!=1 || File.Exists(Path.Combine(path,"interactive")) ||
+                        !File.Exists(Path.Combine(path,"export-scars")))
+                        throw new InvalidDataException("Expected a dry living patch and damage export for second fire");
+                    ignition=23;
                 }
                 finalStep=patch ? 4800 : 2400;
                 site=new GroveSite(entities,patch);
@@ -213,7 +228,14 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             GroveVolume.Resume(atmosphere,exchange,Convert.FromBase64String(pending));
         if (pending!=null) Debug.Log($"GROVE resumed at {grove.Tick}");
         bool native=site.LivingPatch || File.Exists(Path.Combine(path,"native-pines"));
-        int count=site.Populate(grove.Fuel,native,pending!=null);
+        int count=scars==null ? site.Populate(grove.Fuel,native,pending!=null) :
+            site.RestoreScars(grove.Fuel,scars);
+        if (scars!=null)
+        {
+            if (grove.Fuel[ignition]?.Damage!=PineDamage.Scorched)
+                throw new InvalidDataException("Second fire needs the original scorched pine");
+            Debug.Log($"GROVE second ignition {ignition}");
+        }
         view=new GroveView(bundle,grove,site.Center);
         elapsed=0;
         cooldown=0;
@@ -248,7 +270,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         elapsed+=clock.TickIntervalInSeconds/pace;
         while (elapsed+1e-8>=TreeFuel.StepSeconds && grove.Tick<finalStep)
         {
-            grove.Step(depths,.85f,grove.Tick==40 ? 67 : -1);
+            grove.Step(depths,.85f,grove.Tick==40 ? ignition : -1);
             elapsed-=TreeFuel.StepSeconds;
         }
         watch.Stop();

@@ -39,7 +39,7 @@ td.full{background:#502f24;color:#ffd49b}
 .grove-map .strip{background:#265472}
 #containment .lost{color:#ffa67c}
 </style>
-<header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
+<header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#damage-save">Second fire ↓</a><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
 <div id="response">
 <h2>One reserve, one decision</h2>
@@ -60,6 +60,27 @@ td.full{background:#502f24;color:#ffd49b}
 <p>The replay used the average depth at five trunks. It matched the manual death count but detected the first crossing 0.6 seconds later. The closed replay held depth constant after 12 seconds. Timberborn still simulates water loss. <a href="response.csv">See 16 Unity runs</a></p>
 </details>
 </div>
+<div id="damage-save">
+<h2>What survives a reload?</h2>
+<p>The first fire left 28 pines dead, three scorched and 28 untouched. We saved the damage, quit Timberborn and reopened a copy. All 31 damaged trees kept the exact amount of wood they had lost.</p>
+<table><thead><tr><th>Scorched pine</th><th>Fuel left</th><th>Reloaded</th><th>Loss kept</th></tr></thead>
+<tbody>
+<tr><th>23</th><td>13.950</td><td>13.950</td><td>0.050</td></tr>
+<tr><th>39</th><td>6.179</td><td>6.425</td><td>0.279</td></tr>
+<tr><th>71</th><td>1.006</td><td>1.258</td><td>0.001</td></tr>
+</tbody></table>
+<p>Two young pines had grown during the incident. On reload, we credited their new growth while preserving their losses. Numbers are rounded simulation units. The game still determines log yields.</p>
+<p>We lit pine 23 in another copy of the saved grove. The second fire killed 21 more pines. All 28 previously exhausted trees stayed empty. Ten of the original 59 survived both fires.</p>
+<p>The 31 damage records took 992 bytes before encoding. They track trees by identity. Saving a fire in progress still needs a much larger snapshot and has only been tested at a fixed point in a dry grove.</p>
+</div>
+<details id="cost"><summary>How much does one grove cost?</summary>
+<p>We removed the empty interior wall map and the per-cell diagnostic counters from the open grove. Air buffers dropped from 6.75 to 4.875 MiB. The display and game use additional memory.</p>
+<table><thead><tr><th>Median for 24 steps</th><th>Before</th><th>After</th></tr></thead><tbody>
+<tr><th>Unity</th><td>11.33 ms</td><td>7.59 ms</td></tr>
+<tr><th>Timberborn</th><td>22.48 ms</td><td>18.15 ms</td></tr></tbody></table>
+<p>Unity alternated both versions and compared full simulation snapshots. All 200 matched byte for byte. In two game launches all 200 aggregate samples and all 28 death events matched. Only the first game sprouted a new pine, outside the original set.</p>
+<p>Measured on one Mac with Metal. These numbers cover the solver during accelerated tests. The first ten ticks were excluded. <a href="perf.csv">Download paired Unity timings</a></p>
+</details>
 <div id="living">
 <h2>A timed flood saved 17 pines</h2>
 <p><strong>Top · dry, 12 survivors</strong><br><strong>Bottom · flooded, 29 survivors</strong></p>
