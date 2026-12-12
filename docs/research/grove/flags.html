@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Who’s free to fight the fire? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:680px}
+img{width:100%;display:block;border-radius:10px}
+figure{margin:16px 0}
+nav button{flex:1;padding:9px 5px;font-size:15px}
+nav button:first-child{background:#1d3947;color:white}
+nav button[aria-pressed=true]{background:#9ce0d8;color:#0b151b}
+canvas{display:block;width:100%;max-width:400px;margin:auto}
+label{margin-top:8px}
+input{width:100%;accent-color:#9ce0d8}
+#jobs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:10px 0;font-size:15px}
+#jobs span{display:block;font-weight:600}
+#north{color:#ffc479}#south{color:#97e4da}
+#note{min-height:3em}
+@media(max-width:380px){nav button,#jobs{font-size:14px}header small{letter-spacing:.6px}}
+</style>
+<header><small>FOREST WATCH　/　FIELD NOTES</small><a href="./">Status board</a></header>
+<h1>Who’s free to fight the fire?</h1>
+<p>We sounded the same alarm in two copies of a settlement. In one, the southern lumberjack was free. In the other, both workers were cutting trees. How long would the fire have to wait?</p>
+<figure>
+<nav aria-label="Initial logging order"><button id="one">One tree marked</button><button id="two">Two trees marked</button></nav>
+<div id="jobs"><div>North flag<span id="north"></span></div><div>South flag<span id="south"></span></div></div>
+<canvas width="720" height="760" aria-label="Recorded walks of the two lumberjacks between their flags, logging sites, water tank and burning pine"></canvas>
+<label for="time">Fire clock <output id="clock"></output></label>
+<input type="range" min="4" step="4" id="time">
+<nav aria-label="Jump to an event"><button id="play">Play</button><button id="alarm">Alarm</button><button id="pour">Pour</button><button id="logs">Logs in</button></nav>
+<p id="note"></p>
+</figure>
+<h2>Two loads on the road</h2>
+<a href="flags.jpg"><img src="flags.jpg" width="1920" height="1080" style="height:auto" alt="Forest Watch at 21 seconds. One beaver carries two logs near the tank and another carries water downhill to the burning pine."></a>
+<p>At 21 game seconds the northern lumberjack was still bringing home two logs. The southern worker had already delivered two, taken one unit of water and started downhill. Tap the screenshot for the in-game view.</p>
+<h2>What happened at the flags</h2>
+<p>With one pine marked, the southern lumberjack answered 0.6 game seconds after the alarm. With two marked, both workers were busy. The wait grew to 9.6 seconds. The southern worker reached the flag with two logs and took the emergency job in the same game tick. The northern worker kept hauling.</p>
+<p>Timberborn chooses when a worker is ready for another job. The first free lumberjack with a safe route can take the alarm. The other keeps working. When the responder gets back, we mark two more pines to see whether both workers can still cut and deliver logs.</p>
+<p>These are two runs on a copied Folktails settlement. The dots show recorded positions every 0.6 game seconds on a simplified map. The brown and blue centers show logs and water. The clock starts before ignition. The alarm opens at 6.6 seconds.</p>
+<p>The worker poured at 24.6 and 33.0 game seconds. One pine died in each run. Both flags received two more logs after the response. These tests cover two staffed Folktails flags in one district. A different shift, an unreachable tank or a third workplace could change the result.</p>
+<details><summary>How we checked the result</summary>
+<p>Both trials started with identical settlement data and wind. All 5,880 tree readings before the first water contact matched. We matched the carrier’s position to the tank and the pine, checked the stock change at each flag and followed both workers through their next logging jobs.</p>
+<p>The route search made four path queries per run. It took 6.2 and 6.0 milliseconds on the development Mac, including diagnostic logging. These are single decisions in a small settlement. They tell us little about a town with dozens of tanks.</p>
+</details>
+<a href="loaded.html">See the saved trip →</a>
+<script src="flags-data.js"></script>
+<script src="flags.js"></script>
+</html>
