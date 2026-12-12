@@ -11,6 +11,7 @@ namespace Wildfire.Research;
 // or explicitly label one source for the paired transport experiment.
 internal sealed class GroveAshView : IDisposable
 {
+    private readonly GroveSite site;
     private readonly GroveFallout fallout;
     private readonly string legend;
     private readonly StreamWriter samples;
@@ -29,6 +30,7 @@ internal sealed class GroveAshView : IDisposable
         for (int i=0;i<GroveFuel.Count;i++)
         {
             var (mass,part)=GroveFallout.Deposit(columns,i);
+            if (!site.GroundAt(i)) continue;
             if (part>mass+1e-5) throw new InvalidDataException("Excess tagged ash");
             ground.Add(i,new AshDeposit(mass,Math.Min(mass,part)));
         }
@@ -38,6 +40,7 @@ internal sealed class GroveAshView : IDisposable
     public GroveAshView(string path,GroveSite site,GroveTrial plan,ISoilContaminationService soil,
         GroveVolume grove,ComputeShader shader)
     {
+        this.site=site;
         int count=0;
         for (int i=0;i<fractions.Length;i++)
         {
@@ -86,9 +89,16 @@ internal sealed class GroveAshView : IDisposable
         fallout.Columns.GetData(columns);
         sampleStep=step;
         settled=tagged=0;
+        double lost=0,lostTag=0;
         for (int i=0;i<colors.Length;i++)
         {
             var (mass,part)=GroveFallout.Deposit(columns,i);
+            if (!site.GroundAt(i))
+            {
+                lost+=mass;
+                lostTag+=part;
+                mass=part=0;
+            }
             int x=i%GroveFuel.Width, y=i/GroveFuel.Width;
             samples.WriteLine(FormattableString.Invariant($"{tick},{x},{y},{mass:R},{part:R}"));
             settled+=mass;
@@ -96,6 +106,8 @@ internal sealed class GroveAshView : IDisposable
             var tint=Color.Lerp(new Color(1,.78f,.48f),new Color(.78f,.44f,1f),mass>0 ? (float)(part/mass) : 0);
             colors[i]=Color.Lerp(new Color(.13f,.22f,.26f),tint,Mathf.Sqrt((float)mass*.25f));
         }
+        if (lost>0)
+            Debug.Log(FormattableString.Invariant($"GROVE below {tick} {lost:R} {lostTag:R}"));
         Debug.Log(FormattableString.Invariant($"GROVE ash {tick} {settled:F6} {tagged:F6}"));
     }
 

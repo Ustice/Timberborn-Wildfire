@@ -15,6 +15,7 @@ internal sealed class GroveTrial
     internal bool Interactive { get; }
     internal bool Record { get; }
     internal bool Trace { get; }
+    internal bool Relief { get; }
     internal bool Ash { get; }
     internal bool? BadwaterPool { get; }
     internal bool TagSpark { get; }
@@ -171,6 +172,9 @@ internal sealed class GroveTrial
                 _ => throw new InvalidDataException("Expected clean or badwater")
             };
         }
+        Relief=Has("terrain");
+        if (Relief && (!Ash || !TagSpark || Sensor || Interactive || Fell || OffsetTicks!=400 || Ignition!=101))
+            throw new InvalidDataException("Terrain requires the traced dry spark study");
         Film=Has("bucket-film");
         if (Film && Buckets==null) throw new InvalidDataException("Expected a bucket route to film");
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");

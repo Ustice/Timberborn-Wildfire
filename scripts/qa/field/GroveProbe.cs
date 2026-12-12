@@ -10,6 +10,7 @@ using Timberborn.SoilContaminationSystem;
 using Timberborn.Persistence;
 using Timberborn.WorldPersistence;
 using Timberborn.TickSystem;
+using Timberborn.TerrainSystem;
 using Timberborn.TimeSystem;
 using Timberborn.WaterSystem;
 using Timberborn.WindSystem;
@@ -31,7 +32,7 @@ public sealed class GroveConfiguration : Configurator
 public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraService camera,
     ITickService clock, EntityRegistry entities, IThreadSafeWaterMap water, IWaterService service,
     ITickableSingletonService phase, ISingletonLoader saves,
-    ISoilContaminationService soil, WindService wind, Ticker ticker, GameSaver gameSaver, CharacterPopulation population) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
+    ISoilContaminationService soil, ITerrainService terrain, WindService wind, Ticker ticker, GameSaver gameSaver, CharacterPopulation population) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
 {
     private readonly string path = Environment.GetEnvironmentVariable("FIELD_DIR");
     private readonly double[] depths = new double[GroveFuel.Count];
@@ -267,7 +268,9 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         }
         else
         {
-            if (trial.NativeWind) grove=GroveVolume.WithWind(atmosphere,exchange);
+            if (trial.Relief)
+                grove=GroveVolume.WithTerrain(atmosphere,exchange,site.ReadHeights(terrain),site.Position(0).z);
+            else if (trial.NativeWind) grove=GroveVolume.WithWind(atmosphere,exchange);
             else if (pending!=null) grove=GroveVolume.Resume(atmosphere,exchange,Convert.FromBase64String(pending));
             else grove=new GroveVolume(atmosphere,exchange);
             if (pending!=null) Debug.Log($"GROVE resumed at {grove.Tick}");

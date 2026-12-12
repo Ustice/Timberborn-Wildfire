@@ -285,6 +285,22 @@ public sealed class GroveTrialTests : IDisposable
     }
 
     [Fact]
+    public void TerrainRequiresAMatchingDryPatch()
+    {
+        Mark("terrain");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced");
+        File.WriteAllText(Path.Combine(folder.FullName,"weather-start"),"240");
+        File.WriteAllText(Path.Combine(folder.FullName,"ash-source"),"spark");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        File.WriteAllText(Path.Combine(folder.FullName,"spark-tile"),"101");
+        Assert.True(Read().Relief);
+        Mark("tank-reserve");
+        File.WriteAllText(Path.Combine(folder.FullName,"sensor-outlet"),"72");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void FilmTargetsOnlyTheTwoVisibleWindows()
     {
         Mark("bucket-film");

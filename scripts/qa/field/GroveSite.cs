@@ -6,6 +6,7 @@ using Timberborn.EntitySystem;
 using Timberborn.Growing;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.TemplateSystem;
+using Timberborn.TerrainSystem;
 using UnityEngine;
 using Wildfire.Core;
 
@@ -38,6 +39,25 @@ internal sealed class GroveSite
         origin + new Vector3Int(index%GroveFuel.Width,index/GroveFuel.Width,0);
 
     public ReadOnlySpan<Guid> Owners => owners;
+
+    private int[] terrainHeights;
+    internal bool GroundAt(int tile) => terrainHeights==null || terrainHeights[tile]>0;
+
+    // The flat experiments ignore all other elevations. The terrain trial uses
+    // the topmost surface, never the contents of a cave or a later earthwork.
+    internal int[] ReadHeights(ITerrainService terrain)
+    {
+        if (!LivingPatch) throw new InvalidOperationException("Expected the original living stand");
+        terrainHeights=new int[GroveFuel.Count];
+        for (int i=0;i<terrainHeights.Length;i++)
+        {
+            var column=Position(i);
+            column.z=terrain.MaxTerrainHeight-1;
+            terrainHeights[i]=terrain.GetTerrainHeightBelow(column);
+        }
+        Debug.Log($"GROVE heights {string.Join(",",terrainHeights)}");
+        return terrainHeights;
+    }
 
     public int BindIncident(GroveFuel fuel,Guid[] saved)
     {
@@ -96,6 +116,8 @@ internal sealed class GroveSite
             int i=c.x+c.y*GroveFuel.Width;
             if (owners[i]!=Guid.Empty || entity.EntityId==Guid.Empty)
                 throw new InvalidDataException("Missing or duplicate pine identity");
+            if (terrainHeights!=null && terrainHeights[i]!=origin.z)
+                throw new InvalidDataException("Expected a pine on the sampled surface");
             owners[i]=entity.EntityId;
             if (restored)
             {
