@@ -127,6 +127,13 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (site.LivingPatch && cooldown==6 && !record)
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"aftermath.png"));
             if (++cooldown<12) return;
+            if (site.LivingPatch && File.Exists(Path.Combine(path,"export-aftermath")))
+            {
+                if (speed.CurrentSpeed!=0) return;
+                active=false;
+                ticker.FinishFullTick();
+                WriteArchive("aftermath.timber");
+            }
             if (site.LivingPatch || wet || pace!=1) { Finish(); return; }
             ResetTrial();
             wet=true;
@@ -222,12 +229,17 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         ticker.FinishFullTick();
         if (pending==null || grove.Tick!=checkpoint)
             throw new InvalidOperationException("Grove moved before export");
-        string target=Path.Combine(path,"checkpoint.timber");
+        WriteArchive("checkpoint.timber");
+        Finish();
+    }
+
+    private void WriteArchive(string name)
+    {
+        string target=Path.Combine(path,name);
         using (var stream=new FileStream(target+".partial",FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None))
             gameSaver.SaveWithoutFinishingTick(stream);
         File.Move(target+".partial",target);
         Debug.Log($"GROVE exported at {grove.Tick}");
-        Finish();
     }
 
     private void Enclose()
