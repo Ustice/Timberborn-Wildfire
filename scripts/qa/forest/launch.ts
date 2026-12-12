@@ -1,0 +1,58 @@
+import { copyFileSync, existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { install, restore } from "./session";
+
+export const root = resolve(import.meta.dir, "../../..");
+const home = homedir();
+const library = join(home, "Library");
+const game = join(home, "Documents/Timberborn");
+const locks = join(library, "Application Support/Timberborn/WildfireQA/locks");
+export const layout = {
+  mod: join(game, "Mods/Wildfire"),
+  saves: join(game, "ExperimentalSaves"),
+  lock: join(locks, "build-deploy.lock"),
+  runs: join(root, "artifacts/grove/drills"),
+};
+const log = join(library, "Logs/Mechanistry/Timberborn/Player.log");
+
+function running(app: string) {
+  const result = Bun.spawnSync(["/usr/bin/pgrep", "-x", app]);
+  if (result.exitCode === 1) return false;
+  if (!result.success) throw new Error("Could not check " + app);
+  return true;
+}
+
+export function requireIdle() {
+  if (process.platform !== "darwin") throw new Error("This fixture currently requires the Mac development setup");
+  if (running("Timberborn") || running("Unity")) throw new Error("A game or editor is already running");
+}
+
+export function newTrial() {
+  requireIdle();
+  if (existsSync(layout.lock)) throw new Error("Shared QA lock is held");
+  if (!running("steam_osx")) throw new Error("Start Steam first");
+  return "QA-Wildfire-" + crypto.randomUUID().replaceAll("-", "");
+}
+
+export async function launch(name: string, instructions: string) {
+  const path = join(layout.runs, name);
+  requireIdle();
+  const waitForExit = () => console.warn("Quit Timberborn to finish restoring the original mod.");
+  process.on("SIGINT", waitForExit);
+  process.on("SIGTERM", waitForExit);
+  install(layout, name);
+  try {
+    const launch = Bun.spawnSync(["/usr/bin/open", "steam://rungameid/1062090"]);
+    if (!launch.success) throw new Error("Steam launch failed");
+    for (let i = 0; i < 120 && !running("Timberborn"); i++) await Bun.sleep(500);
+    if (!running("Timberborn")) throw new Error("No Timberborn process appeared");
+    console.log(instructions);
+    while (running("Timberborn")) await Bun.sleep(1000);
+    copyFileSync(log, join(path, "game.log"));
+  } finally {
+    while (running("Timberborn")) await Bun.sleep(1000);
+    restore(layout, name);
+    console.log("Original mod verified. The disposable save is back in the trial folder.");
+  }
+}
