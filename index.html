@@ -47,6 +47,7 @@ td.full{background:#502f24;color:#ffd49b}
 <div id="spark">
 <h2><a href="trials.html">Pick a spark in the grove →</a></h2>
 <p>Choose any of 59 pines and try 15 weather windows. Compare the dry fire against two outlet plans. Of 130 fires that started outside the strip and spread beyond the first pine, only 61 triggered the release. The rest never reached a trunk in the strip during those five minutes.</p>
+<p><a href="trials.html?pine=101&amp;wind=240&amp;plan=1&amp;time=1">See where a short flood cost two more pines →</a> This result comes from a Unity replay. We’re checking the same fire in Timberborn.</p>
 </div>
 <div id="matched">
 <h2>What happened after five minutes?</h2>
@@ -147,6 +148,7 @@ td.full{background:#502f24;color:#ffd49b}
 <a href="resumed.jpg"><img src="resumed.jpg" alt="A line of burning pines beside blackened trunks immediately after a fresh game load" style="width:100%;height:auto;border-radius:12px" width="1920" height="1080" loading="lazy"></a>
 <p>We saved with nine pines burning and 37 dead, quit Timberborn, and loaded a copy in a new process. All 200 remaining ticks matched the continuous run. The same ten more trees died at the same times, the earlier deaths weren’t repeated and all final fuel records agreed.</p>
 <p>The snapshot included the air, heat on its way to trees, tree fuel and original identities. It took 2.25 MiB before encoding. Capture took 8.6 ms on one Mac, excluding the rest of the save. This was a scheduled export in a dry research grove with a recorded wind.</p>
+<p>We also saved six seconds into a paid flood with 14 trees burning. The outlet opened once, the tank paid once and all 447 resumed fire reports matched. Water depth differed slightly on 76 ticks, by at most 0.0000004 tiles on average across five trunks. All 29 final tree damage records matched.</p>
 </div>
 <details id="cost"><summary>How much does one grove cost?</summary>
 <p>We removed the empty interior wall map and the per-cell diagnostic counters from the open grove. Air buffers dropped from 6.75 to 4.875 MiB. The display and game use additional memory.</p>

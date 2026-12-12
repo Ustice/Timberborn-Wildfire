@@ -13,6 +13,7 @@
   }
 
   let addressTimer
+  let horizon = 0
   const params = new URLSearchParams(location.search)
   let current = all.find(c => c.site === params.get('pine') && c.offset === params.get('wind'))
     ?? all.find(c => c.site === '67' && c.offset === '300')
@@ -39,7 +40,7 @@
   }
   const table = plans.map((label, i) => {
     const tr = get('options').insertRow()
-    const choose = button(label, () => show(current, i))
+    const choose = button(label, () => show(current, i, horizon))
     tr.insertCell().append(choose)
     return {choose, caught: tr.insertCell(), lost: tr.insertCell(), burning: tr.insertCell()}
   })
@@ -79,10 +80,34 @@
     show(all.find(c => c.site === site && c.offset === offset), plan)
   }
 
-  function show(trial, choice) {
+  const follow = windowNumber => show(current, plan, windowNumber)
+  const periods = ['5 min', 'End of wind', '12 min'].map((name, i) => {
+    const pick = button(name, () => follow(i))
+    get('periods').append(pick)
+    return pick
+  })
+
+  function horizonRows(trial, index) {
+    const longer = followData[trial.site + '-' + trial.offset]
+    horizon = longer && (index === 1 || index === 2) ? index : 0
+    get('periods').hidden = !longer
+    periods.forEach((element, i) => element.setAttribute('aria-pressed', i === horizon))
+    const end = 720 - Number(trial.offset)
+    periods[1].textContent = end + ' s'
+    get('horizon').textContent = horizon === 2 ? '12 min · Wind repeats after ' + end + ' s.'
+      : horizon === 1 ? end + ' s · End of continuous wind record.'
+      : longer ? '5 min · This fire has a longer replay.' : '5 min · Only this cutoff was tested.'
+    if (!horizon) return trial.rows
+    return longer[horizon - 1].map(([caught, burning, tiles]) =>
+      ({tick: trial.dry.tick, caught, lost: tiles.length, burning, tiles: new Set(tiles)}))
+  }
+
+  function show(trial, choice, index = 0) {
     current = trial
     plan = choice
-    const {site, offset, rows, dry} = trial
+    const {site, offset} = trial
+    const rows = horizonRows(trial, index)
+    const dry = rows[0]
     const result = rows[choice]
     weather.value = offset
     timing(site, offset)
@@ -120,7 +145,7 @@
     if (/^https?:$/.test(location.protocol)) {
       clearTimeout(addressTimer)
       addressTimer = setTimeout(() => {
-        history.replaceState(null, '', '?pine=' + site + '&wind=' + offset + '&plan=' + choice)
+        history.replaceState(null, '', '?pine=' + site + '&wind=' + offset + '&plan=' + choice + '&time=' + horizon)
       }, 200)
     }
   }
@@ -130,6 +155,8 @@
     const cases = all.filter(condition).sort((a,b) => score(b) - score(a))
     if (cases.length) get('examples').append(button(label, () => show(cases[0], choice)))
   }
+  const reversal = all.find(c => c.site === '101' && c.offset === '240')
+  get('examples').append(button('More lost after flooding', () => show(reversal, 1, 1)))
   example('No release', c => !c.dry.tick, c => c.dry.lost)
   example('Biggest gap', c => c.dry.tick && Number(c.site) % 16 !== 7, c => c.dry.lost - c.late.lost)
   example('Same losses', c => c.dry.tick && c.dry.lost === c.late.lost, c => c.dry.lost)
@@ -147,5 +174,5 @@
     outside.length + ' releases triggered by fire arriving from outside, the 72-second hold reduced losses in ' +
     fewer.length + ' at five minutes. ' + (settled.length === 0 ? 'Every one of those comparisons still had at least one active fire.'
     : 'Both fires had ended in ' + settled.length + ' of those comparisons.')
-  show(current, plan)
+  show(current, plan, Number(params.get('time')))
 }
