@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The second bucket · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{margin:16px auto;max-width:930px}
+header{margin-bottom:12px}
+.options,nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+select{background:#1f3b47;color:white;border:1px solid #55717a;border-radius:9px;min-height:42px;font:inherit;width:100%;padding:5px}
+nav{grid-template-columns:repeat(5,1fr);gap:5px}
+button,button:first-child{min-width:0;padding:10px 1px}
+label{margin:10px 0 0}
+figure{padding:8px 9px}
+figcaption{font-size:14px}
+figure select{flex:1;color:#adf0e4;max-width:53%}
+figure strong{color:#ffc385;font-size:18px;letter-spacing:-.03em}
+figure p{margin:0;font-size:14px;text-align:center}
+canvas{width:100%;aspect-ratio:414/151;display:block;margin:5px 0;background:#0a1c24;border-radius:6px}
+aside{color:#b0c6cd;font-size:14px;margin:9px 0}
+#report{border-left:3px solid #eeb472;padding-left:12px}
+td{padding:8px 3px;background:#23424b;color:white}
+td.late{background:#552f27;color:#ffd4ac}
+table{font-size:15px}
+details{margin:18px 0;border-block:1px solid #224155;padding:14px 0}
+summary{color:#98dddb;cursor:pointer}
+@media(max-width:740px){main{grid-template-columns:1fr;gap:6px}body{font-size:15px}button{font-size:14px}canvas{max-height:168px;object-fit:contain}}
+@media(max-width:410px){button,select,table,figure p{font-size:14px}aside{font-size:13px}figure strong{font-size:17px}}
+@media(max-width:350px){button,select,table,figure p{font-size:12px}}
+</style>
+<header><small>WILDFIRE / POND TRIALS</small><a href="./">All trials</a></header>
+<h1>What’s a second bucket worth?</h1>
+<p>A fire starts near 120 living pines. Three workers can bring water to a dry pond, 23 tiles from the tank. Choose when they leave and how much they spend.</p>
+<div class="options">
+<select id="start" aria-label="Response delay"><option value="0">At first flame</option><option value="1">30 s later</option><option value="2">60 s later</option></select>
+<select id="method" aria-label="Crew"><option value="0">Runners</option><option value="1">Bucket brigade</option></select>
+</div>
+<label for="time">Trial clock <output></output></label>
+<input type="range" id="time" min="0" max="800" value="800">
+<nav><button id="play">Play</button><button data-t="11">Flame</button><button id="first">Arrival</button><button data-t="200">2 min</button><button data-t="800">8 min</button></nav>
+<main>
+<figure><figcaption><select aria-label="First water budget" id="a"></select><strong></strong></figcaption><canvas width="828" height="302" aria-label="First forest"></canvas><p></p></figure>
+<figure><figcaption><select aria-label="Second water budget" id="b"></select><strong></strong></figcaption><canvas width="828" height="302" aria-label="Second forest"></canvas><p></p></figure>
+</main>
+<aside><span style="color:#ff9582">Red</span> marks new deaths. Green roots have moisture. Gray pines were already dead. The white ring marks the first spark. The blue rectangle shows water in the pond.</aside>
+<p id="report"></p>
+<h2>New deaths after eight minutes</h2>
+<table><thead><tr><th>Water</th><th>Now</th><th>+30 s</th><th>+60 s</th></tr></thead><tbody></tbody></table>
+<p>Both crews produced the same death counts at every tested budget and delay. With no water, 48 pines died. An instant release of 30 water limited the loss to one.</p>
+<p>* Two pines were still burning. We extended those runs for another eight minutes, holding the last wind steady after the recording ended. Both pines died, bringing the total to 47.</p>
+<h2>Why did two work?</h2>
+<p>One bucket briefly supplied 48 root positions. Two reached 90. The water stayed in the pond while moisture traveled through the soil. Two early deliveries protected the stand as well as 30 in this particular valley. A minute’s delay cost 34 more pines even with the full 30.</p>
+<p>That sharp jump deserves a balance test. A tree currently takes up the same moisture from barely damp soil as from saturated soil. Pond shape, wind and the point of ignition also matter.</p>
+<details><summary>How much ran inside Timberborn?</summary>
+<p>The full and empty controls came from two disposable in-game trials. The 36 crew plans combine separate tests. Native walkers traveled a supplied path. We took the first deliveries up to each limit and shifted the start time. One bucket added 0.2 tile volumes to the same corner of the pond on the next water tick. Timberborn’s water and soil tasks ran in order on one thread. The Metal fire simulation then used the changing root conditions.</p>
+<p>We matched every recorded tree and ash sample in both in-game controls. At the full pond, 59 of 81 volume readings matched exactly. The others differed by less than 0.000003 tile volumes. All recorded wet-root arrivals matched. The crew plans have yet to run in a live settlement.</p>
+<p>The clock starts 6.6 game seconds before the first visible flame. “Now” means the crew starts at that first flame. The map updates every 0.6 seconds. There is no river inflow.</p></details>
+<p><a href="brigade.html">Race the crews →</a>　<a href="pond.html#film">Watch both in-game controls →</a></p>
+<script src="beyond-data.js"></script>
+<script src="delivery-data.js"></script>
+<script src="fire-clock.js"></script>
+<script src="delivery.js"></script>
+</html>
