@@ -154,6 +154,8 @@ public sealed class WatchPanel : MonoBehaviour
             Marker(new Vector3(duty.Tree.x+.5f,duty.Tree.z+2,duty.Tree.y+.5f),scale,"Spark",Amber);
         if (duty.OtherLoad() is Vector3 carrier)
             Marker(carrier+Vector3.up*1.4f,scale,"2 logs",Amber);
+        if (duty.WaterHaul is Vector3 haul)
+            Marker(haul+Vector3.up*1.4f,scale,"Haul",Amber);
         if (duty.Position is Vector3 point)
             Marker(point+Vector3.up*1.4f,scale,duty.Loaded ? "Water" : "Runner",Mint);
         GUI.BeginGroup(new Rect(Screen.width/scale-350,124,334,Started && !Complete ? 195 : 288));

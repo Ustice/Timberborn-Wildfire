@@ -96,6 +96,7 @@ internal sealed class RunnerDuty
     internal string Receipt="No water used";
     internal int Paid;
     internal bool Loaded;
+    internal Vector3? WaterHaul => timber.WaterHaul;
     internal Vector3? Position => worker && !Complete ? worker.Transform.position : null;
     internal bool Pair => posts.Length==2;
     internal bool North => Pair && Donor && Donor.GetComponent<BlockObject>().Coordinates.y==24;

@@ -55,6 +55,8 @@ internal sealed class RunnerTimber
         cuts++;
     }
 
+    internal Vector3? WaterHaul { get; private set; }
+
     internal void AfterReturn(RunnerDuty duty,RunnerTrip worker)
     {
         if (!marked)
@@ -74,9 +76,18 @@ internal sealed class RunnerTimber
             area.RemoveCoordinates(after);
             cleared=true;
         }
+        WaterHaul=null;
         if (carried) return;
         var hands=worker.GetComponent<GoodCarrier>();
-        if (!hands.IsCarrying || hands.CarriedGood.GoodAmount.GoodId!="Log") return;
+        duty.Activity="Fire duty ended";
+        if (!hands.IsCarrying) return;
+        if (hands.CarriedGood.GoodAmount.GoodId=="Water")
+        {
+            WaterHaul=worker.Transform.position;
+            duty.Activity="Off fire duty   /   hauling water";
+            return;
+        }
+        if (hands.CarriedGood.GoodAmount.GoodId!="Log") return;
         if (cuts<1 || hands.CarriedGood.GoodAmount.Amount!=2)
             throw new InvalidDataException("Unmatched lumberjack pickup");
         carried=true;

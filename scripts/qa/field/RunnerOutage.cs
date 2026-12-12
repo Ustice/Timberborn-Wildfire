@@ -22,7 +22,7 @@ internal sealed class RunnerOutage(EntityRegistry registry)
     internal void Observe(RunnerDuty duty,RunnerTrip worker)
     {
         int step=duty.Step;
-        if (step<240 || step>480) return;
+        if (step<240 || step>800) return;
         tick=step;
         var carrier=worker.GetComponent<GoodCarrier>();
         var reserver=worker.GetComponent<GoodReserver>();
@@ -45,10 +45,25 @@ internal sealed class RunnerOutage(EntityRegistry registry)
         var held=reserver.CapacityReservation.Inventory;
         var slot=held==source ? "source" : held==small ? "small" : held ? "other" : "none";
         var hands=carrier.IsCarrying ? carrier.CarriedGood.GoodAmount.GoodId : "empty";
+        // Once the source reopens, distinguish ordinary restocking from
+        // a fire duty refund. Keep watching through the next timber job.
+        if (step>480)
+        {
+            Debug.Log($"HAUL state {step} hands={hands} slot={slot} small={small.AmountInStock("Water")}");
+            if (step==800) small.InventoryStockChanged-=Restock;
+            return;
+        }
         Debug.Log($"OUTAGE state {step} hands={hands} slot={slot} source={source.AmountInStock("Water")} held={source.ReservedCapacity("Water")} small={small.AmountInStock("Water")} free={small.UnreservedCapacity("Water")}");
         if (step!=480) return;
         small.InventoryStockChanged-=Record;
+        small.InventoryStockChanged+=Restock;
         source.Enable();
+    }
+
+    private void Restock(object sender,InventoryStockChangedEventArgs change)
+    {
+        if (change.GoodAmount.GoodId=="Water")
+            Debug.Log($"HAUL transfer {tick} {change.StockChangeType} amount={change.GoodAmount.Amount} small={small.AmountInStock("Water")}");
     }
 
     private void Release(object sender,InventoryReservationChangedEventArgs change)
