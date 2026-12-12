@@ -222,3 +222,17 @@ Each of the 24 pressure iterations tested the same static heights. The terrain v
 GrovePressure.Terrain uses the same inputs as GroveReliefStudy.Run. It compares the general stencil against the cached version in alternating order, including the first pine's smoke tag. The [first run](pressure-terrain.csv) and [repeat](pressure-terrain-repeat.csv) each matched the full checkpoint byte for byte at all 200 boundaries. After dropping the first eight paired bursts, the median paired reductions were 33.5% and 33.4%. Each burst times 16 solver steps with four tree exchanges, excluding checkpoints. Median elapsed time divided by four fell from 2.92 to 1.98 ms both times in Unity batch mode on Metal. The complete five-case study also reproduced the original histories, deposit maps and tree records byte for byte. Gameplay rendering and native interfaces add their own costs.
 
 For the [terrain comparison](terrain.html), run scripts/qa/field/relief_maps.py with the starting archive, terrain game directory, editor study directory and terrain-data.js output path. The view pairs the flat field with the terrain replay after verifying it against the native trial. Flame and loss markers use the native log and trace. Seven missing columns have zero deposited mass on land.
+
+### Can a fire climb the ridge?
+
+Seven more original pines occupy the shelf one tile above the 59-tree grove. For [this stand](ridge.csv), direct radiation between adjacent trees scales with the vertical overlap of their two-tile crowns. A one-tile rise halves it. Crowns two or more levels apart can still exchange heat through the moving air. These are model choices. Native growth sets the fuel at the start, including five immature pines on the shelf.
+
+Stage ridge.csv, relief.csv and wind.csv in AIR_OUTPUT. GroveRidgeStudy.Run compares the whole 66-tree stand on the actual terrain with the same trees moved to a flat plane. Both runs have the same wind starting at 240 s and the same atmospheric roof and thermal reference. The first pine is tagged. Each run produces 52,800 tree observations and 2,048 ground samples. GroveRidgeStudy.Direct repeats all six with the air contribution removed.
+
+| First pine | Flat losses | Terrain losses | On shelf, terrain run |
+| --- | ---: | ---: | ---: |
+| 101, inside the grove | 37 | 37 | 3 |
+| 21, edge of shelf | 38 | 1 | 1 |
+| 22, foot of shelf | 54 | 36 | 0 |
+
+All six fires were out after 480 game seconds. In the [direct-only controls](ridge-direct.csv) each spark exhausted only the first pine. Disabling the air removes wind along with convection, so that comparison cannot isolate either one. These three deliberately chosen starts are a sensitivity check, not an estimate of a typical slope effect.
