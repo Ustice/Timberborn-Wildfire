@@ -106,7 +106,7 @@ namespace Wildfire.Playground
             }
         }
 
-        private enum Condition { Normal, AirOnly, DryingOnly, Irrigated, NativeRoots }
+        private enum Condition { Normal, AirOnly, DryingOnly, Irrigated }
 
         // Replay the fully irrigated stand and dry control at the same spark.
         // Earlier deaths in the control must not shut off the other run's roots.
@@ -144,14 +144,42 @@ namespace Wildfire.Playground
             var data=ReadTiles(dir);
             var winds=GroveReliefStudy.ReadWinds(dir);
             if (data.Length!=512 || winds.Length!=800) throw new InvalidDataException("Expected forest inputs");
-            using var rows=Results(dir);
-            using var trace=new Trace(Path.Combine(dir,"none"));
-            Trial(Scene.Full,"none",data,winds,rows,trace,condition:Condition.NativeRoots);
+            WaterTrial(dir,data,winds);
         }
 
-        private static Queue<(int Step,int Tile,bool Moist)> RootChanges(int[] owners)
+        // Repeat the same wind and ignition with different native delivery
+        // histories. A single editor keeps setup out of each comparison.
+        public static void ReservoirPlans() => BatchWater(false);
+        public static void FollowDryPond() => BatchWater(true);
+        private static void BatchWater(bool extend)
         {
             string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var data=ReadTiles(dir);
+            var winds=GroveReliefStudy.ReadWinds(dir);
+            if (data.Length!=512 || winds.Length!=800) throw new InvalidDataException("Expected forest inputs");
+            // One-bucket controls can still be burning after the last
+            // measured wind. Extend only after every root has dried.
+            if (extend) winds=winds.Concat(Enumerable.Repeat(winds[799],800)).ToArray();
+            var folders=Directory.GetDirectories(dir).Where(p=>File.Exists(Path.Combine(p,"roots.csv")))
+                .OrderBy(p=>p,StringComparer.Ordinal).ToArray();
+            if (folders.Length==0 || folders.Any(p=>File.Exists(Path.Combine(p,"result.csv"))))
+                throw new InvalidDataException("Expected fresh pond trials");
+            foreach (string folder in folders)
+            {
+                Debug.Log($"POND {Path.GetFileName(folder)}");
+                WaterTrial(folder,data,winds);
+            }
+        }
+
+        private static void WaterTrial(string dir,Tile[] data,Vector2[] winds)
+        {
+            using var rows=Results(dir);
+            using var trace=new Trace(Path.Combine(dir,"none"));
+            Trial(Scene.Full,"none",data,winds,rows,trace,rootFolder:dir);
+        }
+
+        private static Queue<(int Step,int Tile,bool Moist)> RootChanges(string dir,int[] owners)
+        {
             var changes=new Queue<(int Step,int Tile,bool Moist)>();
             int previous=0;
             foreach (var line in File.ReadLines(Path.Combine(dir,"roots.csv")).Skip(1))
@@ -236,7 +264,7 @@ namespace Wildfire.Playground
 
         private static bool Original(int x,int y) => x>0 && x<15 && y>0 && y<7;
 
-        private static void Trial(Scene scene,string plan,Tile[] data,Vector2[] winds,StreamWriter rows,Trace trace,int pickup=-1,int ignite=40,Condition condition=Condition.Normal)
+        private static void Trial(Scene scene,string plan,Tile[] data,Vector2[] winds,StreamWriter rows,Trace trace,int pickup=-1,int ignite=40,Condition condition=Condition.Normal,string rootFolder=null)
         {
             var size=scene==Scene.Ridge ? GroveExtent.Standard :
                 scene>=Scene.Far ? new GroveExtent(32,16) : new GroveExtent(24,12);
@@ -280,10 +308,12 @@ namespace Wildfire.Playground
                 foreach (int i in pines) roots[i]=!At(X(i),Y(i)).Dead;
             }
             Queue<(int Step,int Tile,bool Moist)> changes=null;
-            if (condition==Condition.NativeRoots)
+            if (rootFolder!=null)
             {
                 roots=new bool[size.Count];
-                changes=RootChanges(pines.Where(i=>!At(X(i),Y(i)).Dead).ToArray());
+                changes=RootChanges(rootFolder,pines.Where(i=>!At(X(i),Y(i)).Dead).ToArray());
+                if (winds.Length>800 && changes.GroupBy(c=>c.Tile).Any(group=>group.Last().Moist))
+                    throw new InvalidDataException("Cannot extend a wet pond without further soil observations");
             }
             if (condition==Condition.DryingOnly)
             {
