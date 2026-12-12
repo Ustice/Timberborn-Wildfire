@@ -25,20 +25,21 @@ def pines(archive, *, original=False):
     return result
 
 
-def compare(before, after, log, *, final_step=4800):
+def compare(before, after, log, *, final_step=4800, replaced=frozenset()):
     assert len(before)==59 and before.keys() <= after.keys(), "Lost original pine tile"
     assert len({identity for identity,_ in after.values()})==len(after), "Duplicate pine identity"
     newcomers = after.keys() - before.keys()
     if newcomers:
         print("Excluded new pine tiles from original cohort",sorted(newcomers))
+    assert replaced <= before.keys()
     for i, (identity, dead) in before.items():
-        assert identity == after[i][0], f"Tree replaced at {i}"
+        assert (identity != after[i][0]) == (i in replaced), f"Unexpected tree identity at {i}"
         assert not dead, "Expected the original all-living grove"
     rows = re.findall(r"^GROVE death (\d+) (\d+) (\d+)",log,re.M)
     tiles = [int(row[1]) for row in rows]
     assert len(set(tiles)) == len(rows)
     assert [int(row[2]) for row in rows] == list(range(1,len(rows)+1))
-    assert set(tiles) == {i for i in before if after[i][1]}
+    assert set(tiles) == replaced | {i for i in before if after[i][1]}
     outcomes = re.findall(r"^GROVE outcome intact=(\d+) scorched=(\d+) exhausted=(\d+) deaths=(\d+) alreadyDead=(\d+)",log,re.M)
     assert len(outcomes) == 1
     intact, scorched, spent, deaths, prior = map(int,outcomes[0])

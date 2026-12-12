@@ -42,7 +42,19 @@ td.full{background:#502f24;color:#ffd49b}
 <header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#supply">Tank trial ↓</a><a href="#damage-save">Second fire ↓</a><a href="#channel">Channel test ↓</a><a href="#living">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
 <div id="now">
-<p><strong>Dec 12 · In the lab</strong>　We’re testing all 59 ignition points against 15 wind windows. A second live run showed why we need recorded weather for fair comparisons. <a href="#repeat">See what changed ↓</a></p>
+<p><strong>Dec 12 · Native trial</strong>　The same 30 water goods saved seven or 19 pines depending on when the outlet opened. <a href="#matched">Scrub through the three runs ↓</a></p>
+</div>
+<div id="matched">
+<h2>What happened after five minutes?</h2>
+<p>In Timberborn we ran the same spark and wind three times. The strip caught at 145.8 seconds in each run. The first tank protected its reserves. The other two paid 30 water goods each. Move through the three saves together.</p>
+<label for="nativeTime">Time in the fire trial　<output for="nativeTime"></output></label>
+<input id="nativeTime" type="range" min="0" max="700" step="1" value="500" style="width:100%;display:block;margin:14px 0">
+<nav aria-label="Jump to a moment in the channel trials"><button data-tick="243">Trigger</button><button data-tick="264">First drain</button><button data-tick="364">Last drain</button><button data-tick="500">5 min</button><button data-tick="700">7 min</button></nav>
+<p>● Standing, including burning trees　<span style="color:#ffa67c">× Lost</span>　Blue marks the strip.</p>
+<div class="stands"></div>
+<p>At five minutes the short hold had just two trees burning. The fire spread again, and nine more died. At seven minutes all three fires were out. Twelve original pines survived without water, 19 with a 12-second hold and 31 with a 72-second hold.</p>
+<p>A new sapling replaced a dead tree in the short trial. We matched the original tree’s death and exhausted fuel by identity and counted its loss once. The sapling is outside the original 59.</p>
+<p>The trace covers 700 live ticks in each disposable save. Depth is measured at the five trunks in the channel. Our prototype delivers the tank water instantly. Channel walls are temporary test obstacles.</p>
 </div>
 <div id="wind">
 <h2>Watch the wind reverse</h2>
@@ -71,7 +83,7 @@ td.full{background:#502f24;color:#ffd49b}
 <p>Five replays reached 44–46 pines. All five still had fires at the cutoff. The other ten stopped at one. We used a single weather record and an experimental conversion from game particle force to air speed.</p>
 <h3 id="repeat">Does the weather repeat after loading?</h3>
 <p>We loaded another copy of the original settlement and waited 300 game seconds. We kept the original fuel and started the air simulation from rest. None of the next 700 wind samples matched the earlier run at the same time. The spark exhausted one pine, the strip stayed dry and no water was requested. All 58 other pines were intact after 12 minutes of fire simulation.</p>
-<p>To isolate the outlet timing, the next trials feed a recorded wind to the fire. Timberborn still handles water flow, stock and tree deaths.</p>
+<p>To isolate the outlet timing, the three outlet trials fed a recorded wind to the fire. Timberborn still handles water flow, stock and tree deaths.</p>
 <details><summary>Why the earlier fixed wind gives different results</summary>
 <p>At the same rightward wind, the earlier solver reached 48 trees and the new one reached 19 in 300 game seconds. We tested eight combinations of air entering and leaving the volume and drag on sideways motion. Stronger sideways drag gave 19 ignitions in all four combinations. With weaker drag, 47–59 pines ignited.</p>
 <p>Wind direction and strength matter, and the spread still depends on how the solver treats air movement. These counts are experimental. <a href="wind.csv">Game trace</a>　<a href="windows.csv">Window results</a>　<a href="factors.csv">Solver checks</a></p>
@@ -253,7 +265,7 @@ td.full{background:#502f24;color:#ffd49b}
 <p>Recorded in a disposable settlement. The mod draws the fire and transports smoke on the GPU. Water contact is scripted. The test leaves the actual pine and terrain untouched. <a href="field.mp4">Open video</a></p>
 </section>
 <footer><a href="tree.html">Tree and smoke</a><a href="air.html">Air laboratory</a><a href="channel.html">Water replay</a><a href="results.csv">Results</a></footer>
-<script src="weather-data.js"></script><script src="weather.js"></script><script src="reserve.js"></script><script src="scenes.js"></script><script src="mortality.js"></script><script src="pine-map.js"></script><script src="survival.js"></script>
+<script src="weather-data.js"></script><script src="weather.js"></script><script src="reserve.js"></script><script src="scenes.js"></script><script src="mortality.js"></script><script src="pine-map.js"></script><script src="survival.js"></script><script src="timeline-data.js"></script><script src="timeline.js"></script>
 <script src="grove.js?v=3"></script>
 <script>
 for(const [key,selector] of [['gust','#gustClip'],['grove','#groveClip'],['jump','#field video']]){

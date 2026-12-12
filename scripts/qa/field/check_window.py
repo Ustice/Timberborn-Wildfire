@@ -1,5 +1,7 @@
 """Test the 300-second weather window in a disposable settlement."""
 import csv
+import json
+import zipfile
 from pathlib import Path
 import re
 import sys
@@ -10,6 +12,24 @@ from check_scars import fuel_records
 board = Path(__file__).resolve().parents[3] / "docs/research/grove"
 
 
+def verify_replacements(before, after, archive):
+    # Accept a new living sapling only with an absent original, a logged
+    # death for that original tile and a fully spent scar under its old ID.
+    changed={i for i in before if before[i][0]!=after[i][0]}
+    if not changed:
+        return changed
+    with zipfile.ZipFile(archive) as save:
+        entities={e["Id"]:e for e in json.loads(save.read("world.json"))["Entities"]}
+    original_ids={identity for identity,_ in before.values()}
+    for i in changed:
+        identity,dead=after[i]
+        assert before[i][0] not in entities and identity not in original_ids and not dead
+        growth=entities[identity]["Components"]["Growable"]["GrowthProgress"]
+        assert 0<growth<1
+        print("New sapling excluded at",i,"growth",growth)
+    return changed
+
+
 def read_trial(before, folder, delay):
     log = (folder/"game.log").read_text()
     assert "Exception:" not in log and "Shader error" not in log and "STAND done" in log
@@ -18,7 +38,8 @@ def read_trial(before, folder, delay):
     length=700 if replay else 1200
     assert "GROVE native dead=0 immature=25 fuel=591.985302" in log
     after = pines(folder/"aftermath.timber")
-    compare(before,after,log,final_step=4*length)
+    replaced=verify_replacements(before,after,folder/"aftermath.timber")
+    compare(before,after,log,final_step=4*length,replaced=replaced)
     wind = [s.split()[2:] for s in log.splitlines() if s.startswith("GROVE wind ")]
     reports = [s.split()[2:8] for s in log.splitlines() if s.startswith("STAND data ")]
     assert len(wind)==len(reports)==length
@@ -42,9 +63,9 @@ def read_trial(before, folder, delay):
     lost=sorted(i for i,t in deaths.items() if t<=2000)
     assert set(lost)<=set(hits) and int(reports[-1][3])==0
     stored=sum(stock(folder/"aftermath.timber").values())
-    scars=fuel_records(before,folder/"aftermath.timber",after)
+    scars=fuel_records(before,folder/"aftermath.timber",after,replaced=replaced)
     assert f"{sum(a-b for a,b in scars.values()):.6f}"==reports[-1][4]
-    print("Delay",delay,"sensor",step*.15,"stored",stored)
+    print("Delay",delay,"sensor",round(step*.15,1),"stored",stored)
     print("At 300s",len(hits),"caught",len(lost),"dead",reports[499][3],"burning",reports[499][4],"spent")
     print(f"At {length*.6:g}s",len(deaths),"dead",reports[-1][4],"spent")
     return wind,reports,step,deaths,lost,hits
