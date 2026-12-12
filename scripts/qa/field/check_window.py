@@ -93,15 +93,26 @@ def payment(log,reports,delay):
     return step
 
 
+def trace(delay, rows, deaths):
+    for n,r in enumerate(rows,1):
+        lost_now=sorted(i for i,t in deaths.items() if t==n*4)
+        yield [delay,f"{n*.6:.1f}",f"{float(r[2])/5:.7f}",*r[3:]," ".join(map(str,lost_now))]
+
+
+def write_trace(filename, summary):
+    with (board/filename).open("w") as f:
+        writer=csv.writer(f,lineterminator="\n")
+        writer.writerow(["outlet_s","game_s","mean_depth","burning","spent","far_spent","lost_tiles"])
+        writer.writerows(summary)
+
+
 if __name__=="__main__":
     assert 3<=len(sys.argv)<=5
     before=pines(sys.argv[1],original=True)
     summary=[]
     for delay, directory in zip((0,72,12),sys.argv[2:]):
         wind,rows,step,deaths,lost,hits=read_trial(before,Path(directory),delay)
-        for n,r in enumerate(rows,1):
-            lost_now=sorted(i for i,t in deaths.items() if t==n*4)
-            summary.append([delay,f"{n*.6:.1f}",f"{float(r[2])/5:.7f}",*r[3:]," ".join(map(str,lost_now))])
+        summary.extend(trace(delay,rows,deaths))
         if not delay:
             control=wind,rows,step,deaths
         else:
@@ -110,7 +121,4 @@ if __name__=="__main__":
             print("Compared with dry",len(d.keys()-deaths.keys()),"spared",len(deaths.keys()-d.keys()),"new losses")
 
     if len(sys.argv)==5:
-        with (board/"native-window.csv").open("w") as f:
-            writer=csv.writer(f,lineterminator="\n")
-            writer.writerow(["outlet_s","game_s","mean_depth","burning","spent","far_spent","lost_tiles"])
-            writer.writerows(summary)
+        write_trace("native-window.csv",summary)
