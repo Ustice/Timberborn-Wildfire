@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Standing timber · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:900px}
+header a{font-size:15px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px}
+button,button:first-child{background:#213e4c;color:#eef6f6;padding:11px 5px}
+button[aria-pressed=true]{background:#efb778;color:#14252b;font-weight:650}
+figure{padding:12px 14px}
+svg{display:block;width:100%;background:#091a22;border-radius:8px;margin:8px 0}
+figure output{font-size:26px;font-weight:700;letter-spacing:-.04em}
+figcaption{font-weight:650}figcaption span{font-size:14px;font-weight:400}
+figure p{margin:4px 0;font-size:15px}
+.legend{display:flex;gap:8px 18px;flex-wrap:wrap;font-size:14px;margin:12px 0}
+.legend span:before{content:"";display:inline-block;width:9px;height:9px;background:var(--color);border-radius:2px;margin-right:6px}
+#result{border-left:3px solid #efb778;padding:2px 12px;margin-top:18px;color:#e7ecf0}
+section{background:#11242d;border-radius:12px;padding:14px 16px;margin-top:18px}
+h2{margin-top:10px}
+td,th{font-size:15px;padding:6px}
+th{font-weight:500}
+tr:nth-child(2) td{background:#583325;color:#ffd7a0}
+footer{margin:24px 0}
+@media(max-width:420px){.legend{gap:4px 10px}section{padding:12px}td,th{font-size:14px;padding:4px}}
+</style>
+<header><small>WILDFIRE / RECOVERY</small><a href="./">Status board</a></header>
+<h1>What’s left to cut?</h1>
+<p>Of the 120 living pines, 66 were ready to cut. The other 54 were still growing. The estimates below give a burned mature pine one log and an unburned one two.</p>
+<nav id="river" aria-label="Upstream water"><button aria-pressed="true">No inflow</button><button aria-pressed="false">River returns</button></nav>
+<main>
+<figure>
+<figcaption>Fill the pond<span>Spend 30 water</span></figcaption>
+<svg viewBox="0 0 320 159" role="img"></svg>
+<output></output><p></p>
+</figure>
+<figure>
+<figcaption>Protect the reserve<span>Spend 0</span></figcaption>
+<svg viewBox="0 0 320 159" role="img"></svg>
+<output></output><p></p>
+</figure>
+</main>
+<div class="legend">
+<span style="--color:#78dcb3">Mature</span><span style="--color:#5d8895">Young</span>
+<span style="--color:#ffa75f">Burned timber</span><span style="--color:#df695f">Lost sapling</span>
+</div>
+<nav id="harvest" aria-label="Which trees to cut"><button aria-pressed="true">All mature pines</button><button aria-pressed="false">Only burned pines</button></nav>
+<p id="result" aria-live="polite"></p>
+<p>These are estimates. The four fires ran in Timberborn. The maps use the original trees that survived or died in each save. We applied a proposed yield rule afterward. Each mature survivor offers two logs, each newly burned mature pine offers one, and a dead sapling offers none. No cutting orders were in progress. We excluded 20 previously dead trees and any new growth.</p>
+<section>
+<small>UNITY / NATIVE COMPONENT TEST</small>
+<h2>One log stays on the tree</h2>
+<p>Our first attempt at burning one log counted as a cut. The other log fell on the ground and could draw a lumberjack into the fire. Now the dead pine can stand until the settlement sends someone to cut it.</p>
+<table>
+<thead><tr><th>Order of events</th><th>On tree</th><th>Carried</th><th>Loose</th></tr></thead>
+<tbody>
+<tr><th>No fire</th><td>2</td><td>2</td><td>0</td></tr>
+<tr><th>Fire first</th><td>1</td><td>1</td><td>0</td></tr>
+<tr><th>Job reserved first</th><td>2</td><td>2</td><td>0</td></tr>
+</tbody>
+</table>
+<p>We saved a worker’s reservation, restarted Unity and completed the cut. After a second restart the worker still held the right cargo and the stump was empty. Each row shows the same wood before and after pickup.</p>
+<p>The test uses Timberborn’s components on synthetic trees. A settlement run with walking and delivery is still pending. Protecting an existing reservation avoids changing a worker’s job, but a cancelled job could shield wood from damage. That rule needs more work.</p>
+</section>
+<footer><a href="pond.html#film">Watch the two fires →</a>　<a href="clock.html">See the lumberjack race →</a></footer>
+<script src="timber-data.js"></script>
+<script src="timber.js"></script>
+</html>
