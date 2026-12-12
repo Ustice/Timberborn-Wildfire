@@ -1,18 +1,26 @@
 # Native positive-partial yield prototype
 
-The compatibility helper and exact native adapter entry are implemented but **not activated**. Public tree/crop ReduceYield still returns Unavailable until durable request lifetime, yield-generation and save authority are integrated. There is no process flag, alternate quantity ledger or local epoch.
+The compatibility helper and exact native adapter entry are implemented but **not activated**. Public tree/crop ReduceYield still returns Unavailable until durable request lifetime, yield-generation and save authority are integrated. The live quantity belongs to the native yielder. The current build needs a save supplement for positive partials.
 
 `TimberbornPartialYieldLoss` writes only the installed native `Yielder._yield` GoodAmount after checking its named component/resource, positive request, native reservation and Enabled state. It preserves `_initialYield`, native grower state, GoodStack and reservations. No YieldDecreased/Gathered/WasCut event is fabricated. The exact tree/crop internal entry resolves the current original Guid/family, selects the component by the native Cuttable/Gatherable yielder name and resource, and rejects a mismatched or ambiguous reference. Annual crops such as installed Carrot use Cuttable; repeat-yield plants can use Gatherable. The crop entry supports either exact native form. The caller must hold the existing shared outer resource guard.
 
-Compatibility is reviewed only for the six native assembly hashes embedded in the helper: Yielding, Gathering, Cutting, Goods, ReservableSystem and BaseComponentSystem. Both on-disk fingerprint and private field type/mutability are checked before mutation. Future live activation must call Verify at capability initialization, before advertising partial-yield support; a first-fire version failure is not acceptable capability discovery.
+The legacy and 1.1.2.9 profiles in `TimberbornYieldContract` each check a complete set of eleven assemblies and the private field shapes before mutation. A mixture of the two builds fails verification.
+
+## Timberborn 1.1.2.9
+
+CuttableSpec and GatherableSpec opt out of positive yield persistence. In the installed game, a plant reduced from five to three loads at five even before a grower runs. Zero still saves and loads. Repeating native Load alone cannot fix this. The helper never changes the native persistence flag.
+
+For these opt-out plants only, each positive remainder below capacity goes into the named entity component `Wildfire.PlantRemainderV1:<name>` with its good and original capacity. The decorator restores it before native initialization only if the original good, capacity and full initial yield agree. An existing native zero, conflicting capacity or invalid amount rejects the load. Full and depleted plants need no supplement. A subsequent save after depletion contains just the native zero for that yielder. Loading without the mod loses the positive remainder on this build.
+
+`NativePlantWorldTests` passes a synthetic dead pine through the installed world.json reader and writer in fresh managed contexts. A cuttable log survives two stream rewrites alongside zero gatherable resin. Depletion persists across another rewrite. The fixture does not run a settlement, simulate walking or claim a worker picked up a log.
 
 Reserved, inactive, missing-capability and no-yield outcomes return no removed quantity. Requests that would reach or cross zero return **DepletionRequired with zero removed**. They do not silently leave one unit after a partial application. The depletion/growth transition remains the next bounded native lifecycle proof, not permanent immunity for the final unit.
 
 Tree results now carry an actual YieldLost receipt. The sink increments its applied ledger by that amount, rejects negative/over-request/contradictory/unknown-status receipts, and never infers yield loss from terminal or visual success. Existing successful fake APIs explicitly report the loss they model.
 
-## Evidence
+## Earlier build evidence
 
-Twenty new cases plus the complete native suite pass: **857 tests, zero failures/skips** on this branch.
+These results predate the plant persistence change. See the current tests above for 1.1.2.9.
 
 - Actual helper5→3, zero harvest/yield-added callbacks, initial capacity5.
 - Actual Yielder.Save/Load using native EntitySaver/EntityLoader/SerializedEntity and GoodAmount serializers restores3; next native ResetYield returns5. This is native in-memory serialization, not a world save file or live-game reload.

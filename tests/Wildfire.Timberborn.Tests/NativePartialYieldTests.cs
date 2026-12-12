@@ -19,13 +19,25 @@ public sealed class NativePartialYieldTests
     }
 
     [Fact]
-    public void NativeFiveToThreePersistsAndNextCycleRetainsOriginalCapacity()
+    public void NativePersistenceStillOwnsOptedInRemainders()
     {
         using var f = new NativePartialYieldFixture();
+        f.Apply(2);
+        var loaded = f.SaveLoad(nativePersistence: true);
+        Assert.Equal(3, f.RawQuantity(loaded));
+        if (f.HasPersistenceFlag) Assert.Equal(true, NativePartialYieldFixture.Get(loaded, "_persistYield"));
+    }
+
+    [Theory]
+    [InlineData("Gatherable")]
+    [InlineData("Cuttable")]
+    public void CorrectedFiveToThreePersistsAndNextCycleRetainsOriginalCapacity(string family)
+    {
+        using var f = new NativePartialYieldFixture(family);
         int events = 0;
         f.YielderType.GetEvent("YieldAdded")!.AddEventHandler(f.Yielder, (EventHandler)((_, _) => events++));
         f.YielderType.GetEvent("YieldDecreased")!.AddEventHandler(f.Yielder, (EventHandler)((_, _) => events++));
-        var result = f.Apply(2);
+        var result = f.Apply(2, family);
         Assert.Equal("Applied", f.Status(result)); Assert.Equal(2, f.Removed(result));
         Assert.Equal(3, f.Current); Assert.Equal(5, f.Initial); Assert.Equal(0, events);
         var loaded = f.SaveLoad();
@@ -161,13 +173,11 @@ public sealed class NativePartialYieldTests
         using var f = new NativePartialYieldFixture();
         f.Apply(2);
         var gatherableType = f.Type("Timberborn.Gathering", "Timberborn.Gathering.Gatherable");
-        var gatherable = RuntimeHelpers.GetUninitializedObject(gatherableType);
-        NativePartialYieldFixture.Set(gatherable, "<Yielder>k__BackingField", f.Yielder);
+        var gatherable = NativePartialYieldFixture.Get(f.Correction(f.Yielder), "_gatherable");
+        NativePartialYieldFixture.Set(gatherable, "_goodService", f.GoodService());
         var stackType = f.Type("Timberborn.GoodStackSystem", "Timberborn.GoodStackSystem.GoodStack");
         NativePartialYieldFixture.Set(gatherable, "_goodStack", RuntimeHelpers.GetUninitializedObject(stackType)); // Empty disabled stack.
-        var harvestHandler = gatherableType.GetMethod("<PostInitializeEntity>b__20_0", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .CreateDelegate(typeof(EventHandler), gatherable);
-        f.YielderType.GetEvent("YieldDecreased")!.AddEventHandler(f.Yielder, harvestHandler);
+        gatherableType.GetMethod("PostInitializeEntity")!.Invoke(gatherable, null);
         int gathered = 0;
         gatherableType.GetEvent("Gathered")!.AddEventHandler(gatherable, (EventHandler)((_, _) => gathered++));
         var carrierType = f.Type("Timberborn.Carrying", "Timberborn.Carrying.GoodCarrier");

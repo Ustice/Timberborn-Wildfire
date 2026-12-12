@@ -2,9 +2,13 @@
 
 The installed native template factory puts the dedicated named Yielder before GatherableYieldGrower. GatherableSpec itself implements IYielderDecorable; the earlier inference that the yielder decorates Gatherable after its grower was incorrect. Actual native Gathering and Yielding template modules reproduce the order.
 
-Yielder.Load restores its named saved GoodAmount without events. A ripe GatherableYieldGrower then loads progress1, calls TimeTrigger.Finish and Yielder.ResetYield, and replaces that restored quantity with the original full yield. A native managed reproduction saves3 of initial5 and observes5 after the grower loads. This affects repeat-yield plants; annual Cuttable crops have a different lifecycle.
+On the original reviewed build, Yielder.Load restores its named saved GoodAmount without events. A ripe GatherableYieldGrower then loads progress1, calls TimeTrigger.Finish and Yielder.ResetYield, and replaces that restored quantity with the original full yield. A native managed reproduction saves3 of initial5 and observes5 after the grower loads. This affects repeat-yield plants; annual Cuttable crops have a different lifecycle.
 
-## Correction and native boundary
+## Current build
+
+Timberborn 1.1.2.9 only persists zero for both plant families. The [named remainder supplement](native-partial-yield-prototype.md#timberborn-1129) covers positive partials on that build. Both Cuttable and Gatherable have decorators in Game. Only Gatherable needs a second native Load after its grower. The verified contract now covers eleven assemblies, including Cutting, Goods and ReservableSystem. The supplement writes the private current quantity once after validation. The growth and reservation rules below still apply.
+
+## Original correction and native boundary
 
 This correction is production-registered for **all Gatherable entities in the Game context**, independently of wildfire settings or partial-yield activation. It is not a gated prototype action. Native Bindito automatic configurator discovery scans loaded assembly types for nonabstract IConfigurator implementations and matches Context("Game"); internal visibility does not exclude this configurator. MapEditor is not registered.
 

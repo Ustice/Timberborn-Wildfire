@@ -11,15 +11,19 @@ internal sealed class NativePartialYieldFixture : IDisposable
     internal readonly FieldInfo EnabledField;
     internal readonly object Yielder, Reservable;
     internal object LastNativeLoader = null!, LastNativeSaver = null!;
-    internal NativePartialYieldFixture()
+    private readonly string _family;
+    internal NativePartialYieldFixture(string family = "Gatherable")
     {
         Helper = _native.LoadMod().GetType("Wildfire.Timberborn.Compatibility.TimberbornPartialYieldLoss")!;
         YielderType = Type("Timberborn.Yielding", "Timberborn.Yielding.Yielder");
         AmountType = Type("Timberborn.Goods", "Timberborn.Goods.GoodAmount");
         EnabledField = YielderType.BaseType!.GetField("<Enabled>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        Yielder = NewYielder();
+        _family = family;
+        Yielder = NewYielder(family);
         Reservable = YielderType.GetProperty("Reservable")!.GetValue(Yielder)!;
     }
+    // Unity ships a different JToken.WriteTo overload than the xUnit host.
+    internal void UseGameJson() => _native.LoadNative("Newtonsoft.Json");
     internal Type ModType(string name) => _native.LoadMod().GetType(name)!;
     internal Type Type(string assembly, string name) => _native.LoadNative(assembly).GetType(name)!;
     internal void InitializePlantYield(object yielder, object spec, string good, int count)
@@ -33,18 +37,18 @@ internal sealed class NativePartialYieldFixture : IDisposable
             initialize.Invoke(yielder, [spec, amount, null, "Gather"]);
     }
 
-    internal object NewYielder(string name = "Gatherable", string good = "Carrot")
+    internal object NewYielder(string name = "Gatherable", string good = "Carrot", int capacity = 5)
     {
         var yielder = RuntimeHelpers.GetUninitializedObject(YielderType);
         var amountSpecType = Type("Timberborn.Goods", "Timberborn.Goods.GoodAmountSpec");
         var amountSpec = Activator.CreateInstance(amountSpecType)!;
         amountSpecType.GetProperty("Id")!.SetValue(amountSpec, good);
-        amountSpecType.GetProperty("Amount")!.SetValue(amountSpec, 5);
+        amountSpecType.GetProperty("Amount")!.SetValue(amountSpec, capacity);
         var specType = Type("Timberborn.Yielding", "Timberborn.Yielding.YielderSpec");
         var spec = Activator.CreateInstance(specType)!;
         specType.GetProperty("YielderComponentName")!.SetValue(spec, name);
         specType.GetProperty("Yield")!.SetValue(spec, amountSpec);
-        InitializePlantYield(yielder, spec, good, 5);
+        InitializePlantYield(yielder, spec, good, capacity);
         Set(yielder, "<Reservable>k__BackingField", Activator.CreateInstance(Type("Timberborn.ReservableSystem", "Timberborn.ReservableSystem.Reservable"))!);
         EnabledField.SetValue(yielder, true);
         return yielder;
@@ -62,29 +66,71 @@ internal sealed class NativePartialYieldFixture : IDisposable
     internal bool HasPersistenceFlag => YielderType.GetField("_persistYield", BindingFlags.Instance | BindingFlags.NonPublic) != null;
     internal void Decrease(int amount) => YielderType.GetMethod("DecreaseYield")!.Invoke(Yielder,
         [Activator.CreateInstance(AmountType, "Carrot", amount)]);
-    internal object SaveLoad() => SaveLoadNative();
-    internal object SaveLoadNative()
+    internal object Correction(object yielder)
+    {
+        var family = (string)YielderType.GetProperty("ComponentName")!.GetValue(yielder)!;
+        string assembly = family == "Gatherable" ? "Timberborn.Gathering" : "Timberborn.Cutting";
+        string field = "_" + family.ToLowerInvariant();
+        var specType = Type(assembly, $"{assembly}.{family}Spec");
+        var spec = Activator.CreateInstance(specType)!;
+        specType.GetProperty("Yielder")!.SetValue(spec, YielderType.GetProperty("YielderSpec")!.GetValue(yielder));
+        var plant = RuntimeHelpers.GetUninitializedObject(Type(assembly, $"{assembly}.{family}"));
+        Set(plant, field + "Spec", spec);
+        Set(plant, "<Yielder>k__BackingField", yielder);
+        var correction = Activator.CreateInstance(ModType($"Wildfire.Timberborn.Compatibility.Timberborn{family}YieldLoadCorrection"))!;
+        Set(correction, field, plant);
+        return correction;
+    }
+
+    internal void Restore(object loaded)
+    {
+        var correction = Correction(loaded);
+        correction.GetType().GetMethod("Load")!.Invoke(correction, [LastNativeLoader]);
+        correction.GetType().GetMethod("PreInitializeEntity")!.Invoke(correction, null);
+    }
+
+    internal object SaveLoadNative() => SaveLoad(false);
+    internal object GoodService(string good = "Carrot")
     {
         var goodSpecType = Type("Timberborn.Goods", "Timberborn.Goods.GoodSpec");
         var spec = Activator.CreateInstance(goodSpecType)!;
-        goodSpecType.GetProperty("Id")!.SetValue(spec, "Carrot");
+        goodSpecType.GetProperty("Id")!.SetValue(spec, good);
         var service = RuntimeHelpers.GetUninitializedObject(Type("Timberborn.Goods", "Timberborn.Goods.GoodService"));
         var dictionary = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(string), goodSpecType))!;
-        dictionary.Add("Carrot", spec);
+        dictionary.Add(good, spec);
         Set(service, "_goodSpecsById", dictionary);
+        return service;
+    }
+
+    internal object AmountSerializer(string good)
+    {
+        var service = GoodService(good);
         var goodSerializer = Activator.CreateInstance(Type("Timberborn.Goods", "Timberborn.Goods.SerializedGoodValueSerializer"), service)!;
-        var amountSerializer = Activator.CreateInstance(Type("Timberborn.Goods", "Timberborn.Goods.GoodAmountSerializer"), goodSerializer)!;
+        return Activator.CreateInstance(Type("Timberborn.Goods", "Timberborn.Goods.GoodAmountSerializer"), goodSerializer)!;
+    }
+
+    internal object SaveLoad(bool corrected = true, bool nativePersistence = false)
+    {
+        var amountSerializer = AmountSerializer("Carrot");
         Set(Yielder, "_goodAmountSerializer", amountSerializer);
         var serialized = Activator.CreateInstance(Type("Timberborn.WorldSerialization", "Timberborn.WorldSerialization.SerializedEntity"),
             Guid.NewGuid(), "Fixture.Crop")!;
         var saver = Activator.CreateInstance(Type("Timberborn.WorldPersistence", "Timberborn.WorldPersistence.EntitySaver"), serialized)!;
         LastNativeSaver = saver;
+        if (nativePersistence && HasPersistenceFlag) Set(Yielder, "_persistYield", true);
         YielderType.GetMethod("Save")!.Invoke(Yielder, [saver]);
-        var loaded = NewYielder();
+        if (corrected)
+        {
+            var correction = Correction(Yielder);
+            correction.GetType().GetMethod("Save")!.Invoke(correction, [saver]);
+        }
+        var loaded = NewYielder(_family);
+        if (nativePersistence && HasPersistenceFlag) Set(loaded, "_persistYield", true);
         Set(loaded, "_goodAmountSerializer", amountSerializer);
         var loader = Activator.CreateInstance(Type("Timberborn.WorldPersistence", "Timberborn.WorldPersistence.EntityLoader"), serialized)!;
         LastNativeLoader = loader;
         YielderType.GetMethod("Load")!.Invoke(loaded, [loader]);
+        if (corrected) Restore(loaded);
         return loaded;
     }
     internal static object Get(object target, string field) => target.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(target)!;

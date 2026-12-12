@@ -121,6 +121,9 @@ public sealed class NativeGatherableYieldLoadTests
         f.Native.Apply(2);
         var loaded = f.Native.SaveLoad();
         var correction = f.Correction(loaded);
+        // Zero always uses the native serializer, including opt-out plants.
+        f.Native.Decrease(3);
+        f.Native.SaveLoadNative();
         f.Call(correction, "Load", f.Native.LastNativeLoader);
         loaded.GetType().GetField("_goodAmountSerializer", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(loaded, null);
         var error = Assert.Throws<TargetInvocationException>(() => f.Call(correction, "PreInitializeEntity"));
@@ -180,15 +183,7 @@ public sealed class NativeGatherableYieldLoadTests
             specType.GetProperty("Yielder")!.SetValue(spec, Native.YielderType.GetProperty("YielderSpec")!.GetValue(yielder));
             return spec;
         }
-        internal object Correction(object yielder)
-        {
-            var gatherable = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.Gathering", "Timberborn.Gathering.Gatherable"));
-            NativePartialYieldFixture.Set(gatherable, "_gatherableSpec", GatherableSpec(yielder));
-            NativePartialYieldFixture.Set(gatherable, "<Yielder>k__BackingField", yielder);
-            var correction = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Compatibility.TimberbornGatherableYieldLoadCorrection"))!;
-            NativePartialYieldFixture.Set(correction, "_gatherable", gatherable);
-            return correction;
-        }
+        internal object Correction(object yielder) => Native.Correction(yielder);
         public void Dispose() => Native.Dispose();
     }
 }
