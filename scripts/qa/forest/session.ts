@@ -7,13 +7,23 @@ export function checksum(file: string) {
 }
 
 export function inventory(folder: string) {
+  return digestTree(folder, false);
+}
+
+function digestTree(folder: string, ignoreEmptyCopies: boolean) {
   if (!lstatSync(folder).isDirectory()) throw new Error("Expected a local directory at " + folder);
   const digest = createHash("sha256");
   function visit(relative: string) {
-    for (const name of readdirSync(join(folder, relative)).sort()) {
+    const names = readdirSync(join(folder, relative)).sort();
+    for (const name of names) {
       const key = join(relative, name);
       const path = join(folder, key);
       const entry = lstatSync(path);
+      // During a Mac trial we observed empty sibling directories such as
+      // Characters/Beaver 2. Only the probe recovery fallback can disregard them.
+      if (ignoreEmptyCopies && entry.isDirectory() && name.endsWith(" 2") &&
+          names.includes(name.slice(0, -2)) && lstatSync(path.slice(0, -2)).isDirectory() &&
+          readdirSync(path).length === 0) continue;
       digest.update(key + "\0");
       if (entry.isFile()) digest.update(checksum(path));
       else if (entry.isDirectory()) visit(key);
@@ -98,7 +108,10 @@ export function restore(layout: Layout, name: string) {
   if (existsSync(p.backup)) {
     if (inventory(p.backup) !== journal.original) throw new Error("Original mod backup differs");
     if (existsSync(layout.mod)) {
-      if (inventory(layout.mod) !== journal.staged) throw new Error("Another mod replaced the probe");
+      if (inventory(layout.mod) !== journal.staged) {
+        if (digestTree(layout.mod, true) !== journal.staged) throw new Error("Another mod replaced the probe");
+        console.warn("Verified probe with extra empty sibling folders. Preserving them in the trial archive.");
+      }
       move(layout.mod, p.stage);
     }
     move(p.backup, layout.mod);

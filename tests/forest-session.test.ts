@@ -71,3 +71,32 @@ test("do not touch another settlement or accept a path as a name", () => {
   expect(inventory(layout.mod)).toBe(before);
   expect(existsSync(layout.lock)).toBe(false);
 });
+
+test("archive empty numbered copies intact only when the remaining probe matches exactly", () => {
+  const { layout, run, before } = setup();
+  mkdirSync(join(run, "probe", "Characters", "Beaver"), { recursive: true });
+  install(layout, name);
+  mkdirSync(join(layout.mod, "Characters", "Beaver 2"));
+  const observed = inventory(layout.mod);
+  restore(layout, name);
+  expect(inventory(join(run, "probe"))).toBe(observed);
+  expect(inventory(layout.mod)).toBe(before);
+  expect(existsSync(layout.lock)).toBe(false);
+});
+
+for (const change of ["no sibling", "nonempty", "different file", "backup"]) {
+  test("empty copy fallback rejects " + change, () => {
+    const { layout, run } = setup();
+    if (change !== "no sibling") mkdirSync(join(run, "probe", "Beaver"));
+    install(layout, name);
+    const extra = join(layout.mod, "Beaver 2");
+    mkdirSync(extra);
+    if (change === "nonempty") writeFileSync(join(extra, "file"), "keep");
+    if (change === "different file") writeFileSync(join(layout.mod, "manifest.json"), "changed");
+    if (change === "backup") mkdirSync(join(run, "original", "Beaver 2"));
+    const observed = inventory(layout.mod);
+    expect(() => restore(layout, name)).toThrow();
+    expect(inventory(layout.mod)).toBe(observed);
+    expect(existsSync(layout.lock)).toBe(true);
+  });
+}
