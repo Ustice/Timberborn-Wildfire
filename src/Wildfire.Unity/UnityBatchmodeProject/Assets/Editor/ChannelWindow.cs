@@ -10,13 +10,21 @@ namespace Wildfire.Playground
         private ChannelReplay replay;
         private string source;
         private double next;
+        private ChannelPreview preview;
+        private bool cutaway = true;
+
+        private void OnDisable()
+        {
+            preview?.Dispose();
+            preview = null;
+        }
 
         [MenuItem("Wildfire/Channel replay")]
         public static void Open() => GetWindow<ChannelWindow>("Channel replay");
 
         private void OnEnable()
         {
-            minSize = new Vector2(420, 370);
+            minSize = new Vector2(440, 390);
             LoadExample();
         }
 
@@ -47,6 +55,7 @@ namespace Wildfire.Playground
             {
                 if (GUILayout.Button("Open trace", EditorStyles.toolbarButton)) Import();
                 if (GUILayout.Button("Example", EditorStyles.toolbarButton)) LoadExample();
+                cutaway = GUILayout.Toggle(cutaway, "3D cutaway", EditorStyles.toolbarButton);
                 GUILayout.FlexibleSpace();
                 GUILayout.Label(source, EditorStyles.miniLabel);
             }
@@ -54,6 +63,29 @@ namespace Wildfire.Playground
             EditorGUILayout.LabelField($"Tick {f.Tick}    ·    Wind force X {f.WindX:F2}    Z {f.WindZ:F2}", EditorStyles.boldLabel);
             EditorGUILayout.LabelField($"Lower contact {f.Low.Contact(4):P0}    ·    Upper contact {f.High.Contact(6):P0}");
             var box = GUILayoutUtility.GetRect(360, 230, GUILayout.ExpandHeight(true));
+            if (cutaway)
+            {
+                preview ??= new ChannelPreview();
+                preview.Show(box, f);
+                GUILayout.Label("Near walls hidden  ·  Tree shown for scale", EditorStyles.centeredGreyMiniLabel);
+            }
+            else DrawSection(box, f);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Reset")) replay.Seek(0);
+                if (GUILayout.Button(replay.Playing ? "Pause" : "Play"))
+                {
+                    if (replay.Playing) replay.Seek(replay.Index);
+                    else { replay.Play(); next = EditorApplication.timeSinceStartup + .2; }
+                }
+                if (GUILayout.Button("Step")) replay.Seek(replay.Index + 1);
+            }
+            var index = EditorGUILayout.IntSlider("Sample", replay.Index + 1, 1, replay.Frames.Length);
+            if (index != replay.Index + 1) replay.Seek(index - 1);
+        }
+
+        private static void DrawSection(Rect box, ChannelReplay.Frame f)
+        {
             EditorGUI.DrawRect(box, new Color(.065f, .12f, .15f));
             float unit = box.height / 5;
             float x = box.center.x - unit;
@@ -70,18 +102,6 @@ namespace Wildfire.Playground
             }
             if (f.Low.Ceiling == 6)
                 EditorGUI.DrawRect(new Rect(x - 5, box.yMax - 2 * unit - 2, unit * 2 + 10, 4), new Color(.92f,.72f,.46f));
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                if (GUILayout.Button("Reset")) replay.Seek(0);
-                if (GUILayout.Button(replay.Playing ? "Pause" : "Play"))
-                {
-                    if (replay.Playing) replay.Seek(replay.Index);
-                    else { replay.Play(); next = EditorApplication.timeSinceStartup + .2; }
-                }
-                if (GUILayout.Button("Step")) replay.Seek(replay.Index + 1);
-            }
-            var index = EditorGUILayout.IntSlider("Sample", replay.Index + 1, 1, replay.Frames.Length);
-            if (index != replay.Index + 1) replay.Seek(index - 1);
         }
 
         private void Import()
