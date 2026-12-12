@@ -43,7 +43,7 @@ def recovery(directory):
     return {'pickup': pickup, 'end': end, 'path': path}
 
 
-def check_route(log, path, pickup, unload, challenge):
+def check_route(log, path, pickup, unload, challenge, target=110):
     def local(tap):
         x, height, y = map(float, tap.split(', '))
         return x - 26, y
@@ -53,7 +53,8 @@ def check_route(log, path, pickup, unload, challenge):
     require(options and len(choices) == 1, 'Missing plan or route alternatives')
     tap, tile, *_ = min(options, key=lambda o: (float(o[2]) + 2 * float(o[3]), float(o[4])))
     require(choices[0] == (tile, tap), 'Selected route did not win')
-    require(int(tile) in (78, 109, 111, 142), 'Expected a neighboring stand')
+    require(abs(int(tile) % 32 - target % 32) + abs(int(tile) // 32 - target // 32) == 1,
+            'Expected a neighboring stand')
     by_step = {t: (x, y) for t, x, y, _ in path}
     require(dist(by_step[pickup], local(tap)) < .25, 'Pickup away from chosen tap')
     stand = (int(tile) % 32 + .5, int(tile) // 32 + .5)
@@ -62,7 +63,8 @@ def check_route(log, path, pickup, unload, challenge):
     if challenge == 'recall':
         require(len({o[0] for o in options}) >= 2, 'Recall fixture did not test competing taps')
     else:
-        require('ROUTE supply at=(23, 18, 4) free=30 eligible=False' in log, 'Small tank not protected')
+        small, = re.findall(r'^ROUTE supply at=\(23, 18, 4\) free=(\d+) eligible=False$', log, re.M)
+        require(int(small)==30 if target==110 else 0 < int(small) <= 120, 'Small tank not protected')
         require(all(local(o[0])[0] != -2.5 for o in options), 'Protected tap offered')
 
 

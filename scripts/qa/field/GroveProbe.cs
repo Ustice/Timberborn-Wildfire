@@ -406,6 +406,9 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             // Light an actual tree on the original return path, one native
             // tick after the worker turned away in the delayed control.
             if (trial.Detour && grove.Tick==628) spark=262;
+            // A new ignition in a different part of the grove. Only the
+            // simulator sees its location and time before it catches.
+            if (trial.Shift && grove.Tick==1200) spark=262;
 #endif
             if (defer) grove.QueueStep(depths,flow,spark,rooted);
             else grove.Step(depths,flow,spark,rooted);
@@ -415,7 +418,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         trace?.Record(defer,watch.Elapsed.TotalMilliseconds);
         if (grove.Tick==trial.FinalStep || (trial.SaveIncident && grove.Tick==trial.IncidentStep)) trace?.Collect();
 #if RUNNER_DRILL
-        runner.Observe(grove.Tick,grove.Fuel[trial.Ignition].Rate>0);
+        runner.Observe(grove.Tick,grove.Fuel,site);
 #endif
         if (trial.Mortality) site.ApplyMortality(grove.Fuel,grove.Tick,trial.Fell);
         if (clearing?.CancelIfBurning(grove)==true) EndClearing();

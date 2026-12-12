@@ -1,4 +1,4 @@
-const challenges = ["reserve", "demolition", "outage", "outage-delivery", "recall", "front", "detour", "pair", "interrupt", "backup", "busy", "save-bucket", "save-return"] as const;
+const challenges = ["shift", "reserve", "demolition", "outage", "outage-delivery", "recall", "front", "detour", "pair", "interrupt", "backup", "busy", "save-bucket", "save-return"] as const;
 type Challenge = typeof challenges[number];
 
 export function isChallenge(value: string): value is Challenge {
@@ -15,11 +15,11 @@ export type Drill =
   | { mode: "follow"; source: string };
 
 export function interactive(value: string | undefined) {
-  return value === "front" || value === "detour" || value === "reserve" || value === "busy" || value === "backup" || value === "demolition" || value === "outage" || value === "outage-delivery";
+  return value === "shift" || value === "front" || value === "detour" || value === "reserve" || value === "busy" || value === "backup" || value === "demolition" || value === "outage" || value === "outage-delivery";
 }
 
 export function twoFlags(drill: Drill) {
-  return drill.mode === "runner" && (drill.challenge === "pair" || drill.challenge === "busy" || drill.challenge === "backup");
+  return drill.mode === "runner" && (drill.challenge === "pair" || drill.challenge === "busy" || drill.challenge === "backup" || drill.challenge === "shift");
 }
 
 export function freshStart(drill: Exclude<Drill, { mode: "recover" | "follow" }>) {
@@ -35,10 +35,12 @@ export function freshStart(drill: Exclude<Drill, { mode: "recover" | "follow" }>
 export function markers(drill: Drill, followCrew: boolean) {
   switch (drill.mode) {
     case "runner": {
+      const backup = drill.challenge === "backup" || drill.challenge === "shift";
+      if (drill.challenge === "shift" && !drill.watch) throw new Error("The shift needs a watch policy");
       if (drill.film && !drill.watch) throw new Error("Recording needs the watch panel");
       if (drill.resume !== undefined) {
         const supported = !drill.challenge || drill.challenge === "save-return" ||
-          (drill.challenge === "backup" && drill.watch);
+          (backup && drill.watch);
         if (!supported || drill.film || !/^QA-Wildfire-[a-f0-9]{32}$/.test(drill.resume))
           throw new Error("Expected an isolated bucket continuation");
       }
@@ -46,7 +48,8 @@ export function markers(drill: Drill, followCrew: boolean) {
         throw new Error("Expected an interactive scenario");
       const files = ["runner", "root-water", "trace-traffic"];
       if (drill.resume) files.push("resume-bucket");
-      if (drill.challenge === "backup" && drill.watch && !drill.resume) files.push("save-bucket");
+      if (backup && drill.watch && !drill.resume) files.push("save-bucket");
+      if (drill.challenge === "shift") files.push("backup");
       if (drill.challenge === "save-return") {
         if (!drill.resume) files.push("save-bucket");
         files.push("interrupt");
@@ -68,6 +71,7 @@ export function instructions(drill: Drill) {
   switch (drill.mode) {
     case "runner":
       if (!drill.watch) return "Responding with a native worker.";
+      if (drill.challenge === "shift" && !drill.resume) return "Choose how long to stay on watch. Finish review closes the game.";
       if (drill.challenge === "reserve") return "Choose a protected reserve. Finish review closes the game.";
       if (drill.challenge === "demolition") return "Remove the pickup tank in this disposable copy. Finish review closes the game.";
       if (drill.challenge === "outage" || drill.challenge === "outage-delivery") return "Start the storage drill. Finish review closes the game.";

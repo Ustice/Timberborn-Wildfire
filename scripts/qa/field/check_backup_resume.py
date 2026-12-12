@@ -4,7 +4,7 @@ from math import dist
 from pathlib import Path
 import re
 
-from check_backup import backup, deposits, stood_down
+from check_backup import backup, deposits, first_response, stood_down
 from check_bucket import STEP, KEY, after, checkpoint, entities
 from check_interruption import dismissal
 from worker_paths import check_route, identify_worker, require, samples, track
@@ -90,7 +90,8 @@ def motion(original, replay, returned, strict):
 
 def compare(control, replay, strict=False):
     original, baseline, identity, duty, post, path, refund = original_trip(control)
-    log, rows = samples(replay)
+    full, rows = samples(replay)
+    log = first_response(replay, full)
     send = duty['BackupAllowed']
     require(lines(log, 'WATCH ') == ['WATCH resumed 220'], 'Policy was selected again instead of restored')
     require(lines(log, 'RUNNER policy ') == [f'RUNNER policy backup={send}'], 'Wrong restored policy')
@@ -119,8 +120,8 @@ def compare(control, replay, strict=False):
         result = dict(delivered=deposits(rows, mark))
     final = entities(replay / 'aftermath.timber')
     require(identity in final and not any(KEY in c for c in final.values()), 'Missing worker or open alarm')
-    require(lines(log,'GROVE wind ') == lines(original,'GROVE wind ')[STEP//4:], 'Weather diverged')
-    require(lines(log,'GROVE death ') == lines(original,'GROVE death '), 'Mortality diverged')
+    require(lines(full,'GROVE wind ') == lines(original,'GROVE wind ')[STEP//4:], 'Weather diverged')
+    require(lines(full,'GROVE death ') == lines(original,'GROVE death '), 'Mortality diverged')
     if send:
         for key in ('retry','second','refill','pour','wet','home'):
             require(result[key] == baseline[key], f'Backup timing diverged at {key}')

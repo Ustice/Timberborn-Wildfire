@@ -41,7 +41,7 @@ function sourceSave(drill: Drill) {
   if (drill.mode === "runner" && drill.resume !== undefined) {
     markers(drill, false);
     return { file: bucketSource(join(layout.runs, drill.resume), drill.resume,
-      drill.challenge === "backup" ? "backup" : drill.challenge === "save-return" ? "return" : "bucket"), start: 240, crew: false };
+      drill.challenge === "shift" || drill.challenge === "backup" ? drill.challenge : drill.challenge === "save-return" ? "return" : "bucket"), start: 240, crew: false };
   }
   if (drill.mode !== "follow" && drill.mode !== "recover") {
     return { file: fixture, start: freshStart(drill), crew: false };
@@ -149,6 +149,14 @@ async function play(drill: Drill) {
     sealSalvage(path, name);
     console.log("To harvest, run bun scripts/qa/forest/play.ts recover " + name);
   }
+  if (drill.mode === "runner" && drill.challenge === "shift") {
+    const control = drill.resume ? join(layout.runs, drill.resume) : path;
+    const audit = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/check_full_shift.py"), control,
+      ...(drill.resume ? [path] : [])], { stdout: "inherit", stderr: "inherit" });
+    if (!audit.success) throw new Error("Could not verify the shift");
+    if (!drill.resume) sealBucket(path, name, "shift");
+    return;
+  }
   if (drill.mode === "runner" && drill.resume) {
     const reviews = result.split(/\r?\n/).filter(row => row.startsWith("WATCH "));
     if (drill.watch ? reviews.length !== 1 || reviews[0] !== "WATCH resumed 220" : reviews.length !== 0)
@@ -204,6 +212,8 @@ else if (isChallenge(command) && id === undefined)
 else if (command === "runner" && id === undefined) await play({ mode: "runner", watch: false, film: false });
 else if (command === "watch" && !extra.length && interactive(id))
   await play({ mode: "runner", watch: true, film: false, challenge: id });
+else if (command === "watch" && !extra.length && id === "resume-shift")
+  await play({ mode: "runner", watch: true, film: false, challenge: "shift", resume: latestBucket(layout.runs, "shift") });
 else if (command === "watch" && !extra.length && id === "resume-backup")
   await play({ mode: "runner", watch: true, film: false, challenge: "backup", resume: latestBucket(layout.runs, "backup") });
 else if (command === "watch" && !extra.length && id === "resume")
@@ -222,4 +232,4 @@ else if (command === "crew" && !extra.length) {
 }
 else if (command === "burn" && id === undefined) await play({ mode: "burn" });
 else if (id === undefined) await play({ mode: "cut", start: windOffset(command) });
-else throw new Error("Expected watch [film|resume|resume-backup|busy|backup|front|detour|reserve|demolition|outage|outage-delivery], runner, save-return, resume-return QA-Wildfire-…, save-bucket, resume-bucket QA-Wildfire-…, reserve, demolition, outage, outage-delivery, recall, front, detour, pair, busy, interrupt, backup, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");
+else throw new Error("Expected watch [film|resume|resume-backup|shift|resume-shift|busy|backup|front|detour|reserve|demolition|outage|outage-delivery], runner, save-return, resume-return QA-Wildfire-…, save-bucket, resume-bucket QA-Wildfire-…, reserve, demolition, outage, outage-delivery, recall, front, detour, pair, busy, interrupt, backup, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");

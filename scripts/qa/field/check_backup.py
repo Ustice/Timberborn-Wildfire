@@ -7,8 +7,16 @@ from check_interruption import dismissal
 from worker_paths import check_route, identify_worker, require, runner, samples, track
 
 
+def first_response(directory, log):
+    if not (directory / 'shift').exists():
+        return log
+    first, _ = log.split('GROVE next incident ')
+    return first
+
+
 def backup(directory):
     log, rows = samples(directory)
+    log = first_response(directory, log)
 
     def events(label, pattern=''):
         entries = [line for line in log.splitlines() if line.startswith('RUNNER '+label+' ')]

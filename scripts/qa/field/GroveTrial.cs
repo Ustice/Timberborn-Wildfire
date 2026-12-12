@@ -36,6 +36,7 @@ internal sealed class GroveTrial
     internal bool Recall { get; }
     internal bool Front { get; }
     internal bool Backup { get; }
+    internal bool Shift { get; }
     internal bool Interrupt { get; }
     internal bool Busy { get; }
     internal bool Pair { get; }
@@ -123,6 +124,7 @@ internal sealed class GroveTrial
         Watch && Front ? step is 184 or 548 or 560 or 576 or 604 or 624 or 628 or 632 or 644 or 664 or 684 or 712 or 740 or 780 or 840 or 1000 :
         Watch && Demand ? step is 180 or 196 or 204 or 208 or 212 or 216 or 224 or 236 or 248 or 268 or 292 or 316 or 340 or 380 or 416 or 840 :
         Watch && Outage ? step is 176 or 196 or 224 or 236 or 244 or 260 or 276 or 284 or 304 or 332 or 352 or 364 or 388 or 424 or 460 or 480 or 492 or 496 or 504 or 520 or 640 or 800 :
+        Shift && step>=1200 ? step is 1204 or 1220 or 1260 or 1300 or 1340 or 1380 or 1420 or 1460 or 1500 or 1600 or 1800 :
         Watch && Backup ? step is 200 or 220 or 236 or 264 or 292 or 312 or 340 or 364 or 388 or 412 or 440 or 460 or 480 or 500 or 520 or 560 or 600 or 808 :
         Watch && Pair ? step is 44 or 48 or 52 or 56 or 68 or 80 or 112 or 140 or 160 or 172 or 180 or 196 or 480 :
         WatchFilm ? step>=4 && step<=800 && step%4==0 :
@@ -358,6 +360,9 @@ internal sealed class GroveTrial
         SaveBucket=Has("save-bucket");
         ResumeBucket=Has("resume-bucket");
         Backup=Has("backup");
+        Shift=Has("shift");
+        if (Shift && (!Backup || !Watch || SaveBucket==ResumeBucket))
+            throw new InvalidDataException("A full shift needs a two-flag checkpoint or continuation");
         Interrupt=Has("interrupt") || Backup;
         Busy=Has("busy");
         if (Backup && (Has("interrupt") || Has("pair") || Busy))

@@ -3,15 +3,20 @@ import { join } from "node:path";
 import { checksum } from "./session";
 import { checkWind } from "./crew";
 
-type Trip = "bucket" | "return" | "backup";
+type Trip = "bucket" | "return" | "backup" | "shift";
 
 function inspect(path: string, name: string, trip: Trip) {
   const log = readFileSync(join(path, "game.log"), "utf8");
-  if ((trip === "return") !== existsSync(join(path, "interrupt")) ||
-      (trip === "backup") !== existsSync(join(path, "backup")) ||
+  const backup = trip === "backup" || trip === "shift";
+  if ((trip === "shift") !== existsSync(join(path, "shift")) ||
+      (trip === "return") !== existsSync(join(path, "interrupt")) ||
+      backup !== existsSync(join(path, "backup")) ||
       (trip !== "bucket") !== log.includes("RUNNER detached 220 loaded=True"))
     throw new Error("Checkpoint does not match the requested trip");
-  if (trip === "backup" && (log.match(/^WATCH backup allow=(True|False)\r?$/gm) ?? []).length !== 1)
+  if (trip === "shift" && (!/^WATCH backup allow=True\r?$/m.test(log) ||
+      (log.match(/^GROVE watch stay=(True|False)\r?$/gm) ?? []).length !== 1))
+    throw new Error("Missing or ambiguous shift policy");
+  if (backup && (log.match(/^WATCH backup allow=(True|False)\r?$/gm) ?? []).length !== 1)
     throw new Error("Missing or ambiguous saved policy");
   checkWind(log, readFileSync(join(path, "wind.csv"), "utf8"), 240);
   if (!existsSync(join(path, "completed-lock/lock.json")) || !existsSync(join(path, "save-bucket")) ||
@@ -19,8 +24,9 @@ function inspect(path: string, name: string, trip: Trip) {
       !log.includes("GROVE incident captured in Save at 220 ") ||
       !/^RUNNER saved 220 pickup=\d+ tile=\d+$/m.test(log))
     throw new Error("Expected a completed delivery with a loaded checkpoint");
-  return [join("copy", name + ".timber"), "bucket.timber", "game.log", "wind.csv", "traffic.csv", "trees.csv"]
-    .map(file => checksum(join(path, file))).join("\n");
+  const files = [join("copy", name + ".timber"), "bucket.timber", "game.log", "wind.csv", "traffic.csv", "trees.csv"];
+  if (trip === "shift") files.push("deposits.csv", "aftermath.timber");
+  return files.map(file => checksum(join(path, file))).join("\n");
 }
 
 export function sealBucket(path: string, name: string, trip: Trip = "bucket") {
@@ -43,6 +49,6 @@ export function latestBucket(runs: string, trip: Trip = "bucket") {
     .map(({ name, seal }) => ({ name, time: statSync(seal).mtimeMs }))
     .sort((a, b) => b.time - a.time);
   if (!recent) throw new Error("First run bun scripts/qa/forest/play.ts " +
-    (trip === "backup" ? "watch backup" : "save-" + trip));
+    (trip === "backup" || trip === "shift" ? "watch " + trip : "save-" + trip));
   return recent.name;
 }

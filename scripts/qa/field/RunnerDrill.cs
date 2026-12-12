@@ -91,6 +91,12 @@ internal sealed class RunnerDuty
     internal bool Detached;
     internal bool BackupTrial => Pair && interruption!=null;
     internal bool AllowBackup=true;
+    private GroveAlarm alarm;
+    internal bool Shift { get; private set; }
+    internal bool StayOnWatch=true;
+    internal int Incidents { get; private set; }
+    internal int PreviousSpend { get; private set; }
+    internal bool Declined { get; private set; }
     internal bool Reassigned => dismissed.Count>0;
     internal bool Allow=true;
     internal WaterReserve Reserve;
@@ -142,6 +148,9 @@ internal sealed class RunnerDuty
                 throw new InvalidDataException("Expected one district");
             offer.Duty=post;
         }
+        post.Shift=trial.Shift;
+        post.alarm=new GroveAlarm(trial.ResumeBucket);
+        post.Incidents=trial.ResumeBucket ? 1 : 0;
         if (trial.Interrupt) post.interruption=new RunnerInterruption();
         if (trial.Outage) post.outage=new RunnerOutage(registry);
         post.Recall=trial.Recall || (trial.Outage && !trial.OutageDelivery);
@@ -175,9 +184,10 @@ internal sealed class RunnerDuty
 
     internal void MarkEarly() => timber.MarkEarly();
 
-    internal void Observe(int step,bool burning)
+    internal void Observe(int step,GroveFuel fuel,GroveSite site)
     {
         Step=step;
+        bool burning=Routes.StillBurning(Ignition);
         Demand?.Observe(this);
         outage?.Observe(this,worker);
         interruption?.Observe(this,worker);
@@ -198,7 +208,7 @@ internal sealed class RunnerDuty
             Detached=Complete=false;
             Ring();
         }
-        if (Complete && !Detached) timber.AfterReturn(this,worker);
+        if (Complete && !Detached && Incidents==1) timber.AfterReturn(this,worker);
         if (Complete && Detached && Donor && Donor.Enabled && Donor.NumberOfAssignedWorkers==1)
             timber.AfterReturn(this,Donor.AssignedWorkers.Single().GetComponent<RunnerTrip>());
         if (Open && !burning)
@@ -213,8 +223,13 @@ internal sealed class RunnerDuty
             armed=false;
         }
         if (step==800 && Allow && !Complete) throw new InvalidDataException("No completed runner trip within two minutes");
-        if (step!=44) return;
-        if (!burning) throw new InvalidDataException("Expected flame on the first pine");
+        if (!Shift && Incidents>0) return;
+        if (alarm.Observe(fuel) is not int tile) return;
+        if (Incidents>0 && !BeginNextIncident()) return;
+        Incidents++;
+        Ignition=tile;
+        Tree=site.Position(tile);
+        Debug.Log($"GROVE alert {step} fire={Incidents} tile={tile}");
         if (!Allow)
         {
             Activity="Dispatch disabled";
@@ -222,6 +237,30 @@ internal sealed class RunnerDuty
             return;
         }
         Ring();
+    }
+
+    private bool BeginNextIncident()
+    {
+        // Never overwrite a live job or its reservation. The interruption
+        // and timber cut belong to the first incident of this experiment.
+        if (!Complete || Loaded || Open) return false;
+        Debug.Log($"GROVE next incident {Step}");
+        if (!StayOnWatch)
+        {
+            Declined=true;
+            Activity="New fire   /   duty ended";
+            Debug.Log($"GROVE declined {Step}");
+            return false;
+        }
+        PreviousSpend+=Paid;
+        Paid=0;
+        Plan=null;
+        worker=null;
+        Donor=null;
+        dismissed.Clear();
+        Detached=Complete=Retreated=false;
+        Receipt="No water taken for this fire";
+        return true;
     }
 
     // Do not offer a second trip until the first has settled its cargo.

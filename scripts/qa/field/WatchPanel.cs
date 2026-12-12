@@ -51,7 +51,8 @@ public sealed class WatchPanel : MonoBehaviour
             Line(108,$"{duty.Station} flag paused   /   returning water",Mint);
             Line(136,"One bucket still in hand.",Color.white);
             Line(164,duty.AllowBackup ? "The other flag may respond after return." : "The other flag will stand down.",Color.white);
-            Line(192,$"Reserve   /   {duty.Reserve.Protected} per tank",Amber);
+            Line(192,trial.Shift ? (duty.StayOnWatch ? "Stay on watch for later fires" : "Stand down after this fire") :
+                $"Reserve   /   {duty.Reserve.Protected} per tank",Amber);
         }
         else
         {
@@ -95,6 +96,24 @@ public sealed class WatchPanel : MonoBehaviour
         if (!GUI.Button(new Rect(14,233,304,40),"Start drill")) return;
         Started=true;
         Debug.Log("WATCH selected allow=True");
+    }
+
+    private void ShiftPlan()
+    {
+        Line(41,"Two flags share the first emergency.",Color.white);
+        Line(66,"Who covers the rest of the shift?",Amber);
+        GUI.color=duty.StayOnWatch ? Mint : Color.white;
+        if (GUI.Button(new Rect(14,100,148,40),"Stay on watch")) duty.StayOnWatch=true;
+        GUI.color=duty.StayOnWatch ? Color.white : Mint;
+        if (GUI.Button(new Rect(170,100,148,40),"First fire only")) duty.StayOnWatch=false;
+        Line(150,"One bucket per fire   /   reserve 120",Mint);
+        Line(174,"Backup takes over if a flag closes.",Color.white);
+        Line(201,duty.StayOnWatch ? "Either flag may answer the next fire." : "Keep both crews logging afterward.",Amber);
+        GUI.color=Mint;
+        if (!GUI.Button(new Rect(14,233,304,40),"Start trial")) return;
+        Started=true;
+        Debug.Log($"GROVE watch stay={duty.StayOnWatch}");
+        Debug.Log($"WATCH backup allow={duty.AllowBackup}");
     }
 
     private void BackupPlan()
@@ -142,6 +161,9 @@ public sealed class WatchPanel : MonoBehaviour
 
     private string Receipt()
     {
+        if (duty.Declined) return "First fire only   /   no new withdrawal";
+        if (duty.Incidents>1 && !duty.Retreated)
+            return duty.Donor ? $"Fire {duty.Incidents}   /   {duty.Station} flag   /   reserve {duty.Reserve.Protected}" : "New fire   /   both flags on watch";
         bool logged=flag==2 && duty.Complete;
         if (duty.Retreated)
         {
@@ -170,7 +192,7 @@ public sealed class WatchPanel : MonoBehaviour
         Line(42,timing,Color.white);
         Line(70,remaining>0 ? "Waiting for morning" : duty.Activity,Mint);
         var tank=duty.Plan?.Source;
-        string water=duty.Loaded ? "1 in transit" : $"{duty.Paid} spent on fire";
+        string water=duty.Loaded ? "1 in transit" : $"{duty.PreviousSpend+duty.Paid} spent on fire";
         var status=duty.StorageStatus ?? (tank && tank.Enabled
             ? $"Tank   {tank.UnreservedAmountInStock("Water")} free now" : duty.Plan==null ? "No tank selected" : "Tank offline");
         Line(99,$"{status}     /     {water}",Color.white);
@@ -204,6 +226,8 @@ public sealed class WatchPanel : MonoBehaviour
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         if (remaining>0 || duty.Step<=40)
             Marker(new Vector3(duty.Tree.x+.5f,duty.Tree.z+2,duty.Tree.y+.5f),scale,"Spark",Amber);
+        if (duty.Incidents>1 && duty.Open)
+            Marker(new Vector3(duty.Tree.x+.5f,duty.Tree.z+2,duty.Tree.y+.5f),scale,"Fire",Amber);
         if (duty.OtherLoad() is Vector3 carrier)
             Marker(carrier+Vector3.up*1.4f,scale,"2 logs",Amber);
         if (duty.WaterHaul is Vector3 haul)
@@ -218,6 +242,7 @@ public sealed class WatchPanel : MonoBehaviour
         else if (duty.Demand!=null) ReservePlan();
         else if (duty.OutageTrial) StorageDrill();
         else if (duty.Loaded) Resume();
+        else if (trial.Shift) ShiftPlan();
         else if (duty.BackupTrial) BackupPlan();
         else Plan();
         GUI.EndGroup();

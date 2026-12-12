@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bucketSource, latestBucket, sealBucket } from "../scripts/qa/forest/bucket";
-import { markers } from "../scripts/qa/forest/drill";
+import { markers, twoFlags } from "../scripts/qa/forest/drill";
 
 const base = { mode: "runner", film: false, watch: false } as const;
 const resume = "QA-Wildfire-" + "a".repeat(32);
@@ -69,6 +69,19 @@ test("a checkpoint requires its recorded control and restored installation", () 
     put("game.log", control.replace("allow=False", "allow=True"));
     expect(() => bucketSource(dir, resume, "backup")).toThrow();
     expect(() => bucketSource(dir, resume)).toThrow();
+    put("shift");
+    put("deposits.csv", "ash");
+    put("aftermath.timber", "verified");
+    expect(() => sealBucket(dir, resume, "shift")).toThrow();
+    const shift = control.replace("allow=False", "allow=True") + "\nGROVE watch stay=False";
+    put("game.log", shift + "\nGROVE watch stay=True");
+    expect(() => sealBucket(dir, resume, "shift")).toThrow();
+    put("game.log", shift);
+    sealBucket(dir, resume, "shift");
+    expect(bucketSource(dir, resume, "shift")).toBe(join(dir, "bucket.timber"));
+    expect(() => bucketSource(dir, resume, "backup")).toThrow();
+    put("deposits.csv", "changed");
+    expect(() => bucketSource(dir, resume, "shift")).toThrow();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -103,5 +116,14 @@ test("restarting a two-flag backup never restages the original alarm", () => {
   expect(() => markers({ ...trial, watch: false }, false)).toThrow();
   expect(markers(trial, false)).toEqual(["runner","root-water","trace-traffic","resume-bucket","backup","watch"]);
   expect(() => markers({ ...trial, resume: "../" + resume }, false)).toThrow();
+  expect(() => markers({ ...trial, film: true }, false)).toThrow();
+});
+
+test("a full shift uses two flags and carries a separate policy across the restart", () => {
+  const trial = { ...base, watch: true, challenge: "shift" } as const;
+  expect(twoFlags(trial)).toBe(true);
+  expect(markers(trial, false)).toEqual(["runner","root-water","trace-traffic","save-bucket","backup","shift","watch"]);
+  expect(markers({ ...trial, resume }, false)).toEqual(["runner","root-water","trace-traffic","resume-bucket","backup","shift","watch"]);
+  expect(() => markers({ ...trial, watch: false }, false)).toThrow();
   expect(() => markers({ ...trial, film: true }, false)).toThrow();
 });
