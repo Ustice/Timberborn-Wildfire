@@ -42,6 +42,7 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
     private string last;
     private int held;
     private bool gear;
+    private BellPourReview pour;
     private bool pauseLoaded;
     private bool savingReturn;
     private int duration = 25;
@@ -68,7 +69,11 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
                 pine = entities.Entities.Select(e => e.GetComponent<LivingNaturalResource>())
                     .Single(t => t && t.GetComponent<BlockObject>().Coordinates == new Vector3Int(23,10,4));
                 gear = File.Exists(FileAt("gear"));
-                if (gear) selection.Unselect();
+                if (gear)
+                {
+                    selection.Unselect();
+                    pour = new BellPourReview(mode == "observe", File.Exists(FileAt("film")));
+                }
                 else selection.Select(bell);
                 camera.RestoreState(new CameraState(new Vector3(25,4,14), -.3f, 0, 52));
                 start = Time.realtimeSinceStartup;
@@ -105,6 +110,7 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
             ticker.FinishFullTick();
             Observe();
             Export("after.timber");
+            pour?.Finish(GroveDrill.Directory);
             Debug.Log($"BELL finished dead={pine.IsDead} yieldRemoved={pine.GetComponent<Cuttable>().Yielder.IsYieldRemoved}");
         }
         catch (Exception e) { Debug.LogError("BELL failed " + e); }
@@ -124,8 +130,10 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
     {
         if (gear)
         {
-            var point = actor.GetComponent<CharacterModel>().Position;
-            camera.RestoreState(new CameraState(point + Vector3.up * .36f, -6.8f, 0, 26));
+            var model = actor.GetComponent<CharacterModel>();
+            pour.Inspect(actor, model.Model);
+            if (!pour.Film(actor, model.Position, camera, speed))
+                camera.RestoreState(new CameraState(model.Position + Vector3.up * .36f, -6.8f, 0, 26));
         }
         var state = $"ready={field.Ready} keeper={bell.HasKeeper} burning={field.IsBurning(21023)} " +
             $"phase={actor.Phase} owned={actor.NativeExecutionOwned} loaded={actor.GetComponent<WardenEquipment>().Loaded} " +
@@ -135,7 +143,7 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
         {
             ++held;
             if (gear && held is 4 or 15 or 26 or 41) InspectGear();
-            if (held == 6 || (gear && held is 16 or 28 or 42))
+            if (pour?.Recording != true && (held == 6 || (gear && held is 16 or 28 or 42)))
                 ScreenCapture.CaptureScreenshot(FileAt($"bell-{actor.Phase}-{field.Revision-revision}-{held}.png"));
             return;
         }

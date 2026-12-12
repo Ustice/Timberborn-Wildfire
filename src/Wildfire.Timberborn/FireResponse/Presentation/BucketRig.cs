@@ -9,6 +9,11 @@ internal sealed class BucketRig
     private readonly Vector3 _grip;
     private readonly ResponseAttachment _pail, _water;
 
+    private static readonly Vector3 ThrowGrip = new(0, .365f, .235f);
+    private bool _splashUnavailable;
+    private BucketSplash? _splash;
+    private float _elapsed;
+
     internal BucketRig(Transform model, ResponseAttachment pail, ResponseAttachment water)
     {
         _model = model;
@@ -29,13 +34,45 @@ internal sealed class BucketRig
 
     internal void Hide()
     {
-        try { _water.Visibility.Hide(); }
-        finally { _pail.Visibility.Hide(); }
+        try { StopPour(); }
+        finally
+        {
+            try { _water.Visibility.Hide(); }
+            finally { _pail.Visibility.Hide(); }
+        }
+    }
+
+    internal void Pour(Vector3 target)
+    {
+        StopPour();
+        if (_splashUnavailable) return;
+        try
+        {
+            var origin = _model.TransformPoint(ThrowGrip + Vector3.forward * .11f - Vector3.up * .03f);
+            _splash = new BucketSplash(_model, _water.Transform, origin, target);
+            _elapsed = 0;
+        }
+        catch (Exception failure) { DisableSplash(failure); }
+    }
+
+    private void DisableSplash(Exception failure)
+    {
+        _splashUnavailable = true;
+        StopPour();
+        Debug.LogWarning($"wildfire_brigade_splash status=unavailable error={failure}");
+    }
+
+    private void StopPour()
+    {
+        if (_splash is null) return;
+        _splash.Dispose();
+        _splash = null;
+        _pail.Transform.localRotation = Quaternion.identity;
     }
 
     // In the native standing animation the hand socket folds into the torso.
     // Lower the pail onto the ground in front until the worker lifts it again.
-    internal void FollowHands()
+    internal void FollowHands(float speed)
     {
         var anchor = _model.InverseTransformPoint(_hands.position);
         float lift = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.17f, .32f, anchor.y));
@@ -44,7 +81,26 @@ internal sealed class BucketRig
         var raised = new Vector3(Mathf.Clamp(anchor.x, -.04f, .04f),
             Mathf.Min(anchor.y, .335f), Mathf.Clamp(anchor.z, .195f, .225f));
         var grip = Vector3.Lerp(resting, raised, lift);
-        _pail.Transform.localPosition = grip + _grip;
+        if (_splash is not null)
+        {
+            try { grip = AnimatePour(grip, speed); }
+            catch (Exception failure) { DisableSplash(failure); }
+        }
+        _pail.Transform.localPosition = grip + _pail.Transform.localRotation * _grip;
         _water.Transform.localPosition = grip + _grip;
+    }
+
+    private Vector3 AnimatePour(Vector3 grip, float speed)
+    {
+        _elapsed = BucketPour.Advance(_elapsed, Time.deltaTime, speed);
+        if (_elapsed >= BucketPour.Duration)
+        {
+            StopPour();
+            return grip;
+        }
+        var tilt = BucketPour.Tilt(_elapsed);
+        _pail.Transform.localRotation = Quaternion.AngleAxis(tilt * 92, Vector3.right);
+        _splash!.Draw(_elapsed);
+        return Vector3.Lerp(grip, ThrowGrip, tilt);
     }
 }

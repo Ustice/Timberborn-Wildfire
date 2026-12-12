@@ -6,6 +6,7 @@ using Timberborn.EntitySystem;
 using Timberborn.MortalSystem;
 using Timberborn.TemplateAttachmentSystem;
 using Timberborn.WalkingSystem;
+using Timberborn.TimeSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireBell;
 
@@ -16,6 +17,7 @@ namespace Wildfire.Timberborn.FireResponse.Presentation;
 public sealed class BrigadeBucketPresentation : BaseComponent, IAwakableComponent,
     IPostInitializableEntity, ILateUpdatableComponent, IDeletableEntity
 {
+    private const string Hold = "Wildfire.HoldBucket";
     private const string Carry = "CarryInHands";
     private BorrowedDutyExecutor _duty = null!;
     private CharacterAnimator _animator = null!;
@@ -26,6 +28,10 @@ public sealed class BrigadeBucketPresentation : BaseComponent, IAwakableComponen
     private BucketRig? _rig;
     private bool _ready, _failed, _posing;
     private BucketView _shown;
+
+    private readonly SpeedManager _speed;
+
+    public BrigadeBucketPresentation(SpeedManager speed) => _speed = speed;
 
     public void Awake()
     {
@@ -47,12 +53,15 @@ public sealed class BrigadeBucketPresentation : BaseComponent, IAwakableComponen
             if (_duty.Phase == BorrowedDutyPhase.Idle && _shown == BucketView.Hidden) return;
             var view = BucketDisplay.For(_duty.Phase, _duty.NativeExecutionOwned && _duty.CarriesBucket,
                 !_mortal.Dead && !_mortal.ShouldDie, _carrier.IsCarrying, _duty.WaterStock == 1);
-            if (view != _shown) Show(view);
+            var previous = _shown;
+            if (view != previous) Show(view);
             if (!_posing) return;
             // Losing a hauling job removes its backpack and resets the native
             // hand pose even when the same volunteer still owes a water return.
             _animator.SetBool(Carry, true);
-            _rig!.FollowHands();
+            var target = _duty.AppliedAt;
+            if (BucketPour.Starts(previous, view, target.HasValue)) _rig!.Pour(target.GetValueOrDefault());
+            _rig!.FollowHands(_speed.CurrentSpeed);
         }
         catch (Exception failure) { Disable(failure); }
     }
@@ -75,6 +84,7 @@ public sealed class BrigadeBucketPresentation : BaseComponent, IAwakableComponen
             _walking ??= GetComponent<WalkingEnforcer>().GetWalkingEnforcerToggle();
             _posing = true;
             _walking.EnableForcedWalking();
+            if (_animator.HasParameter(Hold)) _animator.SetBool(Hold, true);
         }
         _rig.Show(view);
         _shown = view;
@@ -86,6 +96,7 @@ public sealed class BrigadeBucketPresentation : BaseComponent, IAwakableComponen
         finally
         {
             if (_posing) _walking?.DisableForcedWalking();
+            if (_posing && _animator && _animator.HasParameter(Hold)) _animator.SetBool(Hold, false);
             // GoodCarrierAnimator takes over immediately when a real good is picked up.
             if (_posing && _animator && _carrier && !_carrier.IsCarrying) _animator.SetBool(Carry, false);
             _posing = false;

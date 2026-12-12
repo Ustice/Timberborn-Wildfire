@@ -8,6 +8,8 @@ const mode = command === "steady" ? "pause" : command;
 if (extra.length || (mode === "resume" ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(id ?? "")
     : id !== undefined || (mode !== "observe" && mode !== "pause")))
   throw new Error("Expected observe, pause, steady or resume QA-Wildfire-…");
+const film = Bun.env.WILDFIRE_POUR_FILM === "1";
+if (film && mode !== "observe") throw new Error("Film the ordinary delivery with observe");
 const name = newTrial();
 const path = join(layout.runs, name);
 const original = join(layout.saves, "QA Generated Folktails 2026-09-10", "QA-FireBell-FinalPositive841.timber");
@@ -60,7 +62,8 @@ if (command === "steady") {
   if (checksum(copy) !== digest) throw new Error("Fixture copy differs");
 }
 writeFileSync(join(path, "bell"), mode);
-if (Bun.env.WILDFIRE_GEAR_REVIEW === "1") writeFileSync(join(path, "gear"), "review");
+if (film) writeFileSync(join(path, "film"), "review");
+if (film || Bun.env.WILDFIRE_GEAR_REVIEW === "1") writeFileSync(join(path, "gear"), "review-pour");
 const build = Bun.spawnSync(["dotnet", "build", join(import.meta.dir, "BellObserver.csproj"),
   "--nologo", "-c", "Release", "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=" + path,
   "-o", join(path, "build")], { stdout: "inherit", stderr: "inherit" });

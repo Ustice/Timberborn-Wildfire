@@ -13,11 +13,14 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
     internal bool Authorized => Authorization?.Invoke() ?? true; // Explicit QA trips have their separate admission gate.
     // Waiting actors may use credited water after the river column drains; pickup enforces actual availability.
     internal bool SourceUsable => Sources.IsAccessible(Source, Shore);
-    internal bool TargetUsable(FireSafetyField field)
+    internal bool TargetUsable(FireSafetyField field) => TargetUsable(field, out _);
+
+    internal bool TargetUsable(FireSafetyField field, out Vector3 center)
     {
+        center = default;
         if (!field.Ready || !field.TryObserve(out var observation) || !field.IsBurning(FireCell)) return false;
         var coordinate = new FireGrid(observation.Width, observation.Height, observation.Depth).FromIndex(FireCell);
-        var center = new Vector3(coordinate.X + .5f, coordinate.Z, coordinate.Y + .5f);
+        center = new Vector3(coordinate.X + .5f, coordinate.Z, coordinate.Y + .5f);
         return WardenTargetSelector.InReach(center, Approach) && field.SafePosition(Approach);
     }
 }

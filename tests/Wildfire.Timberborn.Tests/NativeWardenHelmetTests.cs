@@ -44,7 +44,25 @@ public sealed class NativeWardenHelmetTests
             Assert.Equal("Wildfire/Characters/Attachments/" + name, part["Prefab"]!.GetValue<string>());
             Assert.False(part["CreateInstantly"]!.GetValue<bool>());
         }
-        // Outfit/carry/animation declarations must not change as a side effect of the patch.
+        // Remove exactly the two appended entries. Every original state, condition,
+        // parameter, outfit and native carry setting must survive merging unchanged.
+        var controller = result["TimbermeshAnimatorControllerSpec"]!;
+        var flags = controller["BoolParameters"]!.AsArray();
+        var states = controller["AnimatorStates"]!.AsArray();
+        Assert.Equal("Wildfire.HoldBucket", flags.Last()!.GetValue<string>());
+        var hold = states.Last()!;
+        var carry = Assert.Single(states, item => item!["StateName"]!.GetValue<string>() == "Walking carrying in hands")!;
+        Assert.Equal(carry["AnimationName"]!.GetValue<string>(), hold["AnimationName"]!.GetValue<string>());
+        Assert.Equal(0, hold["Speed"]!.GetValue<float>());
+        var conditions = hold["Conditions"]!.AsArray().ToDictionary(
+            row => row!["ParameterName"]!.GetValue<string>(), row => row!["MustBeTrue"]!.GetValue<bool>());
+        Assert.True(conditions["Wildfire.HoldBucket"]);
+        Assert.True(conditions["CarryInHands"]);
+        Assert.False(conditions["Walking"]);
+        Assert.False(conditions["Swimming"]);
+        Assert.False(conditions["Dead"]);
+        flags.RemoveAt(flags.Count - 1);
+        states.RemoveAt(states.Count - 1);
         foreach (var pair in before.AsObject().Where(pair => pair.Key != "TemplateAttachmentsSpec"))
             Assert.True(JsonNode.DeepEquals(pair.Value, result[pair.Key]));
     }

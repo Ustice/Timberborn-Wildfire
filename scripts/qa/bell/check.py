@@ -84,7 +84,13 @@ def check(folder, control=None):
     require(log.count("BELL finished dead=False yieldRemoved=False") == 1, "Pine health or yield changed")
 
     if (folder / "gear").exists():
-        require("wildfire_brigade_bucket status=unavailable" not in log, "Bucket presentation failed")
+        require("wildfire_brigade_bucket status=unavailable" not in log and
+                "wildfire_brigade_splash status=unavailable" not in log, "Bucket presentation failed")
+        if (folder / "film").exists():
+            require(mode == "observe" and len(list(folder.glob("pour-*.jpg"))) >= 12, "Missing film")
+        if (folder / "gear").read_text().strip() == "review-pour":
+            expected_pours = int(not paused)
+            require(log.count(f"POUR verified count={expected_pours} cleared=True") == 1, "Unexpected splash")
         required = {"GEAR Idle bucket=False water=False", f"GEAR Returning bucket=True water={paused}"}
         if not resume:
             required.add("GEAR FetchingWater bucket=True water=False")

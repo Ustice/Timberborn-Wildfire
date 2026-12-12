@@ -28,5 +28,32 @@ saves local frames. The checker requires an empty outbound bucket, a full
 approach and an empty return in the ordinary case. Pausing the flag requires
 a full return, including after restart. All runs require the hidden idle state.
 Brief phases can pass between samples. Inspect the frames separately for hand
-contact and clipping. This mode checks the existing single carrier, with no
-bucket passing or animated pour.
+contact and clipping. On a delivery the observer also requires one throw, a
+tilted pail, visible geometry across the gap and an impact near the pine. It
+ignores collapsed triangles and checks that the splash disappears. Paused
+workplace and restarted returns must have zero throws.
+
+## Record the final approach
+
+```sh
+WILDFIRE_POUR_FILM=1 bun scripts/qa/bell/play.ts observe
+python3 -B scripts/qa/bell/film.py TRIAL_FOLDER
+```
+
+The film option includes the gear checks. It holds the camera between the
+approach and the pine at normal game speed, then returns to the trial speed.
+The private observer buffers at most 112 cropped frames and defers JPEG
+encoding until the final save. This costs roughly 302 MiB of raw RGB data at
+the cap, plus Unity overhead. Keep it out of performance trials. The encoder
+requires ffmpeg, checks the trial and the recorded impact, and writes a silent
+30 fps MP4 using observed frame times. It refuses to replace an existing clip.
+Review the frames before publishing media. Never publish trial folders, saves
+or logs.
+
+In the December 12 Mac trials, both the filmed approach and the regular gear
+run showed one throw. Both left the pine out with all eight fuel units and
+the medium tank at 279. The interrupted return and its cold restart each
+showed zero throws and left the tank at 280. All 115,000 cells in each field
+matched at step 866 in steady wind. The animation follows the simulation
+commit, so the flames start to fade before the visible droplets arrive. These
+runs cover a level approach from one direction with a single volunteer.

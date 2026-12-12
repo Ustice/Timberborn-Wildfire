@@ -1,4 +1,23 @@
 {
+  "TimbermeshAnimatorControllerSpec": {
+    "BoolParameters#append": ["Wildfire.HoldBucket"],
+    "AnimatorStates#append": [
+      {
+        "StateName": "Wildfire.HoldBucket",
+        "AnimationName": "BeaverAdult_walk_bucket",
+        "Speed": 0.0,
+        "SpeedModifier": "",
+        "Looped": true,
+        "Conditions": [
+          { "ParameterName": "Wildfire.HoldBucket", "MustBeTrue": true },
+          { "ParameterName": "CarryInHands", "MustBeTrue": true },
+          { "ParameterName": "Walking", "MustBeTrue": false },
+          { "ParameterName": "Swimming", "MustBeTrue": false },
+          { "ParameterName": "Dead", "MustBeTrue": false }
+        ]
+      }
+    ]
+  },
   "TemplateAttachmentsSpec": {
     "Attachments#append": [
       {

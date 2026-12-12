@@ -13,6 +13,8 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
 {
     private BorrowedWaterTrip? _waterTrip;
     private bool _waterIntent, _waterRoutePending;
+    // Transient receipt for the current trip. A cancelled trip or a deposit never creates one.
+    internal Vector3? AppliedAt { get; private set; }
     internal bool CarriesBucket => _waterIntent || _returnOnly;
     internal bool WaterIntent => _waterIntent;
     internal string? WaterAbortReason { get; private set; }
@@ -53,6 +55,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
             !ReferenceEquals(_returnBehavior.ReturnDestination, trip.ReturnInventory)) return false;
         _origin = origin; _donor = donor; _waterTrip = trip;
         _waterIntent = true; _waterRoutePending = false; _restored = false;
+        AppliedAt = null;
         WaterAbortReason = null;
         WaterAbortHours = null;
         _progress.BeginWater();
@@ -154,23 +157,29 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     internal bool TryPrepareWaterApplication(out FireSimChange input, out Action commit)
     {
         input = default; commit = null!;
-        if (_waterTrip is not { } trip || !CanApply(trip)) return false;
+        if (_waterTrip is not { } trip || !CanApply(trip, out _)) return false;
         input = new FireSimChange(trip.FireCell, AddWater: 3);
         commit = () =>
         {
-            if (!CanApply(trip)) throw new InvalidOperationException("Borrowed water application lost its current ready owner.");
+            if (!CanApply(trip, out var center)) throw new InvalidOperationException("Borrowed water application lost its current ready owner.");
             _equipment.ConsumeBucket();
             if (!CurrentWaterActor(trip) || Phase != BorrowedDutyPhase.AwaitingApplication || !AtWaterPoint(trip.Approach) ||
                 _equipment.Inventory.Stock.Sum(good => good.Amount) != 0)
                 throw new InvalidOperationException("Borrowed water application changed during native consumption.");
             _progress.Applied();
+            AppliedAt = center;
             _returnBehavior.Returned(); // Empty equipment no longer needs retained-cargo recovery.
             _waterRoutePending = true;
         };
         return true;
     }
-    private bool CanApply(BorrowedWaterTrip trip) => Phase == BorrowedDutyPhase.AwaitingApplication && CurrentWaterActor(trip) &&
-        trip.TargetUsable(_field) && AtWaterPoint(trip.Approach) && BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory);
+    private bool CanApply(BorrowedWaterTrip trip, out Vector3 center)
+    {
+        center = default;
+        return Phase == BorrowedDutyPhase.AwaitingApplication && CurrentWaterActor(trip) &&
+            trip.TargetUsable(_field, out center) && AtWaterPoint(trip.Approach) &&
+            BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory);
+    }
     private ExecutorStatus AbortWater(string reason)
     {
         WaterAbortReason = reason;
@@ -197,6 +206,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     private ExecutorStatus FinishWater()
     {
         _movement.Stop(); _progress.Finish();
+        AppliedAt = null;
         _waterIntent = false; _waterTrip = null; _waterRoutePending = false;
         _movement.ReleasePause();
         return ExecutorStatus.Success;
