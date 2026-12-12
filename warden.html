@@ -14,18 +14,19 @@ figcaption{padding:10px 12px}
 button{min-height:44px}
 button:first-child{flex:1;background:#a5ebd9}
 h2 span{color:#efb778;font:600 15px monospace}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.pair{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
 img{display:block;width:100%;height:auto}
 .pair figcaption{display:block;color:#c1d6de}
 .pair strong{display:block;color:#a5ebd9}
-.pair figure+figure strong{color:#efb778}
+.pair figure:first-child strong{color:#efb778}
+.pair figure:nth-child(2) strong{color:#abe1ff}
 details,footer{margin-top:20px;border-top:1px solid #32515b;padding-top:16px}
 summary{cursor:pointer;color:#9ce0d8}
-@media(max-width:420px){.pair{gap:6px}.pair figcaption{padding:9px;font-size:14px}}
+@media(max-width:420px){.pair{gap:6px}.pair figcaption{padding:8px 5px;font-size:13px}}
 </style>
 <header><small>WILDFIRE　 /　 DEC 12</small><a href="./">Grove trials ↑</a></header>
 <h1>One pine, two trips</h1>
-<p>An Iron Teeth Warden found fire at two heights on the same pine. We let the station run, then tried the same save with the station paused. Nobody directed the beaver.</p>
+<p>An Iron Teeth Warden found fire at two heights on the same pine. We let the station run, then tried pausing it before the first spray or after the refill. Nobody directed the beaver.</p>
 
 <h2><span>01</span>　At the trunk</h2>
 <p>Watch the lowest branches as the Warden leaves. The flames at ground level fade, but the fire above them keeps burning.</p>
@@ -41,24 +42,27 @@ summary{cursor:pointer;color:#9ce0d8}
 <figcaption><button type="button" data-start="1.82">Replay at ¼ speed</button><a href="warden-crown.mp4">Open video</a></figcaption>
 </figure>
 
-<h2>What the station saved</h2>
-<p>By the end, neither tree was burning. Only one was alive.</p>
+<h2 id="outcomes">What the second trip saved</h2>
+<p>We started three runs from the same save. Here’s the pine at the same point in each run.</p>
 <div class="pair">
-<figure><img src="station-on.webp" width="640" height="920" alt="A green pine above a blackened patch of soil."><figcaption><strong>Station running</strong>Two sprays. The pine survived and still had wood to harvest.</figcaption></figure>
-<figure><img src="station-off.webp" width="640" height="920" alt="The same patch of soil with only a charred stump remaining."><figcaption><strong>Station paused</strong>No spray. The Warden kept the water. The pine died and had no logs left.</figcaption></figure>
+<figure><a href="station-off.webp"><img src="station-off.webp" width="640" height="920" alt="A black stump surrounded by ash."></a><figcaption><strong>No spray</strong>Stump</figcaption></figure>
+<figure><a href="station-recall.webp"><img src="station-recall.webp" width="640" height="920" alt="The trunk stands bare and blackened, with fire still burning above it."></a><figcaption><strong>One spray</strong>Dead tree</figcaption></figure>
+<figure><a href="station-on.webp"><img src="station-on.webp" width="640" height="920" alt="A living green pine above a blackened patch of soil."></a><figcaption><strong>Two sprays</strong>Living pine</figcaption></figure>
 </div>
+<p>With the station paused from the start, the pine burned down to a stump. When we paused it after the refill, the Warden brought the second charge back unused. The pine lived a little longer, but the fire in the branches killed it.</p>
+<p>The dead tree still listed <strong>two logs</strong> while it burned. We let the fire run its course. By the last check <a href="station-late.webp">only a stump remained</a>, with zero logs to cut. Only the pine that received both sprays survived.</p>
 <h2>Where did the water go?</h2>
-<p>Both runs began with <strong>20 units at the station and one in the pack</strong>. The first spray emptied the pack. Refilling took the station from 20 to 19. The second spray emptied the pack again.</p>
-<p>Workers kept moving goods. By the final check the station held 20 in both runs, so looking only at the station would miss the two charges spent.</p>
+<p>All three runs began with <strong>20 units at the station and one in the pack</strong>. In the full response, the first spray emptied the pack. Refilling took the station from 20 to 19. The second spray emptied the pack again.</p>
+<p>Workers kept moving goods. At step 126 the station held 20 in all three runs. The Warden still had one charge in each interrupted run. In the completed run the pack was empty.</p>
 <details>
 <summary>How we checked the result</summary>
 <p>Our earlier report called the pine extinguished after the first spray. We had checked only the lower part of the tree. At simulation step 91 the upper part was still burning. At step 96 the second spray put it out.</p>
-<p>Both runs started at step 84 with the Warden already in position. We checked both heights and the tree’s living state and wood yield through step 126. This comparison tests an active station against a paused one. It leaves open whether a single spray could have saved the tree.</p>
+<p>All three runs started at step 84 with the Warden already in position. The one-spray and two-spray runs had identical saved Wildfire simulations at step 91, just before we paused one station. We checked both heights and the same tree in each save. The recalled run continued until step 186 to check the stump. No one attempted to harvest the burning tree. One spray fell short here. Other trees, weather and response times could change the result.</p>
 <p>Each clip shows one application at normal speed. The refill walk falls between clips. The simulation spends water just before the visible stream arrives. We checked one approach on flat ground. Hand and hose placement on other approaches still need review.</p>
 </details>
 <footer><small>IN-GAME CAPTURES　 /　 MAC</small>
-<p><a href="bucket-gear.html?study=93#warden">Inspect the pack from three angles →</a></p>
-<p><a href="bucket-gear.html?study=93">Watch a Folktails volunteer use a bucket →</a></p></footer>
+<p><a href="bucket-gear.html?study=94#warden">Inspect the pack from three angles →</a></p>
+<p><a href="bucket-gear.html?study=94">Watch a Folktails volunteer use a bucket →</a></p></footer>
 <script>
 const clips = document.querySelectorAll('video')
 for (const clip of clips) {
