@@ -15,6 +15,9 @@ namespace Wildfire.Playground
         public int Count => Width * Height * Depth;
         public long Bytes { get; private set; }
         public int Tick { get; private set; }
+        internal ComputeBuffer Velocity => velocity;
+        internal ComputeBuffer Pressure => p;
+        internal void ResumeAt(int tick) => Tick = tick;
         public ComputeBuffer Gas { get; private set; }
         public ComputeBuffer Walls { get; }
         public ComputeBuffer Budget { get; }

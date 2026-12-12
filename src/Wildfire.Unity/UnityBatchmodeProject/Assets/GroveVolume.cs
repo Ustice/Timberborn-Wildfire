@@ -6,7 +6,7 @@ namespace Wildfire.Playground
 {
     // The shipping experiment has one gameplay grid and one exchange clock.
     // Only the editor sensitivity study varies these. Presentation reads Gas.
-    public sealed class GroveVolume : IDisposable
+    public sealed partial class GroveVolume : IDisposable
     {
         public const int Scale = 4, Interval = 4, Iterations = 24;
         private readonly int period, pressure, kernel;

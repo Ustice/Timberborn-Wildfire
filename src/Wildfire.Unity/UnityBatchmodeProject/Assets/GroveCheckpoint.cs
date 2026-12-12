@@ -1,0 +1,91 @@
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using UnityEngine;
+using Wildfire.Core;
+
+namespace Wildfire.Playground
+{
+    public sealed partial class GroveVolume
+    {
+        // Local research format. Only the fixed grid at completed exchange boundaries.
+        // The next exchange overwrites uptake. Budget is diagnostic only.
+        private const int Format = 0x01465247;
+
+        public byte[] Capture()
+        {
+            if (Tick == 0 || Tick % Interval != 0 || period != Interval ||
+                pressure != Iterations || air.Width != 16 * Scale)
+                throw new InvalidOperationException("Expected a completed fixed-grid exchange");
+            using var stream = new MemoryStream();
+            using var writer = new BinaryWriter(stream);
+            writer.Write(Format);
+            writer.Write(Tick);
+            for (int i = 0; i < GroveFuel.Count; i++)
+            {
+                writer.Write(dose[i]);
+                var tree = Fuel[i];
+                writer.Write(tree != null);
+                if (tree == null) continue;
+                var fuel = tree.Capture();
+                writer.Write(fuel.Remaining);
+                writer.Write(fuel.Heat);
+                writer.Write(fuel.Moisture);
+                writer.Write(fuel.Rate);
+            }
+            Write<Vector2>(Gas);
+            Write<Vector3>(air.Velocity);
+            Write<float>(air.Pressure);
+            return stream.ToArray();
+
+            void Write<T>(ComputeBuffer buffer) where T : unmanaged
+            {
+                var data = new T[buffer.count];
+                buffer.GetData(data);
+                stream.Write(MemoryMarshal.AsBytes(data.AsSpan()));
+            }
+        }
+
+        public static GroveVolume Resume(ComputeShader atmosphere, ComputeShader transfer, byte[] bytes)
+        {
+            using var stream = new MemoryStream(bytes, false);
+            using var reader = new BinaryReader(stream);
+            if (reader.ReadInt32() != Format) throw new InvalidDataException("Unknown grove checkpoint");
+            int tick = reader.ReadInt32();
+            if (tick <= 0 || tick % Interval != 0) throw new InvalidDataException("Incomplete exchange");
+            var grove = new GroveVolume(atmosphere, transfer);
+            try
+            {
+                for (int i = 0; i < GroveFuel.Count; i++)
+                {
+                    float value = reader.ReadSingle();
+                    if (!float.IsFinite(value) || value < 0) throw new InvalidDataException("Invalid dose");
+                    grove.dose[i] = value;
+                    if (!reader.ReadBoolean()) continue;
+                    var fuel = new TreeFuelState(reader.ReadDouble(), reader.ReadDouble(),
+                        reader.ReadDouble(), reader.ReadDouble());
+                    grove.Fuel.Restore(i % GroveFuel.Width, i / GroveFuel.Width, fuel);
+                }
+                // Finish the initialization dispatch before uploading saved buffers.
+                grove.Gas.GetData(new Vector2[1], 0, 0, 1);
+                Read<Vector2>(grove.Gas);
+                Read<Vector3>(grove.air.Velocity);
+                Read<float>(grove.air.Pressure);
+                if (stream.Position != stream.Length) throw new InvalidDataException("Trailing checkpoint data");
+                grove.air.ResumeAt(tick);
+                return grove;
+            }
+            catch { grove.Dispose(); throw; }
+
+            void Read<T>(ComputeBuffer buffer) where T : unmanaged
+            {
+                var data = new T[buffer.count];
+                var raw = MemoryMarshal.AsBytes(data.AsSpan());
+                if (stream.Read(raw) != raw.Length) throw new EndOfStreamException();
+                foreach (float value in MemoryMarshal.Cast<byte,float>(raw))
+                    if (!float.IsFinite(value)) throw new InvalidDataException("Nonfinite field");
+                buffer.SetData(data);
+            }
+        }
+    }
+}
