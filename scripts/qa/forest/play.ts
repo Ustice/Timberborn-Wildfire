@@ -29,7 +29,7 @@ function requireIdle() {
   if (running("Timberborn") || running("Unity")) throw new Error("A game or editor is already running");
 }
 
-function prepare(name: string, start: number) {
+function prepare(name: string, start: number, timing: boolean) {
   const path = join(layout.runs, name);
   const manifest = join(layout.mod, "manifest.json");
   if (JSON.parse(readFileSync(manifest, "utf8")).Id !== "JasonKleinberg.Wildfire") {
@@ -53,6 +53,7 @@ function prepare(name: string, start: number) {
     "trace-pines", "trace-traffic", "native-wind", "paced", "living-patch", "apply-mortality", "plan-break"]) {
     writeFileSync(join(path, flag), "");
   }
+  if (timing) writeFileSync(join(path, "plan-ignition"), "");
   writeFileSync(join(path, "weather-start"), String(start));
   writeFileSync(join(path, "ash-source"), "spark");
   writeFileSync(join(path, "spark-tile"), "22");
@@ -63,11 +64,11 @@ function prepare(name: string, start: number) {
   return path;
 }
 
-async function play(start: number) {
+async function play(start: number, timing = false) {
   if (existsSync(layout.lock)) throw new Error("Shared QA lock is held");
   if (!running("steam_osx")) throw new Error("Start Steam first");
   const name = "QA-Wildfire-" + crypto.randomUUID().replaceAll("-", "");
-  const path = prepare(name, start);
+  const path = prepare(name, start, timing);
   requireIdle();
   const waitForExit = () => console.warn("Quit Timberborn to finish restoring the original mod.");
   process.on("SIGINT", waitForExit);
@@ -87,10 +88,13 @@ async function play(start: number) {
     console.log("Original mod verified. The disposable save is back in the trial folder.");
   }
   const result = readFileSync(join(path, "game.log"), "utf8");
-  if (!existsSync(join(path, "aftermath.timber")) || !result.includes("STAND done") ||
+  const active = existsSync(join(path, "incident.timber"));
+  const cold = existsSync(join(path, "aftermath.timber"));
+  if (active === cold || (active && !result.includes("GROVE incident captured in Save")) || !result.includes("STAND done") ||
       !result.includes("GROVE starting forest drill") || /Exception:|Shader error/.test(result)) {
     throw new Error("Drill ended without a verified completion. See the trial log.");
   }
+  if (active) console.log("The last trees were still burning. Saved full state in incident.timber.");
   for (const line of result.split("\n")) {
     if (/^GROVE (selected|cleared|outcome|scars saved)/.test(line)) console.log(line);
   }
@@ -100,5 +104,6 @@ if (process.platform !== "darwin") throw new Error("This fixture currently requi
 requireIdle();
 const [command = "240", id, ...extra] = Bun.argv.slice(2);
 if (command === "restore" && id && !extra.length) restore(layout, id);
+else if (command === "burn" && id === undefined) await play(210, true);
 else if (/^(0|30|60|90|120|150|180|210|240)$/.test(command) && id === undefined) await play(Number(command));
-else throw new Error("Expected a wind offset in seconds (0–240, every 30) or restore QA-Wildfire-…");
+else throw new Error("Expected burn, a wind offset in seconds (0–240, every 30) or restore QA-Wildfire-…");

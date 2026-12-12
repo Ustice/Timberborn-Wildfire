@@ -10,6 +10,7 @@ from check_ground import check
 from check_scars import fuel_records
 from check_stumps import single
 from check_trace import samples
+from forest_packet import incident
 
 
 def trees(path):
@@ -33,7 +34,10 @@ def trees(path):
 
 
 def compare(original,game,study,reload=None):
-    archive=game/'aftermath.timber'
+    active=(game/'incident.timber').exists()
+    if active:
+        assert (game/'plan-ignition').exists() and not (game/'aftermath.timber').exists() and reload is None
+    archive=game/('incident.timber' if active else 'aftermath.timber')
     before=trees(original)
     after=trees(archive)
     assert len(before)==140
@@ -43,11 +47,16 @@ def compare(original,game,study,reload=None):
     assert 'STAND done' in log and 'Exception:' not in log and 'Shader error' not in log
     [spark]=map(int,re.findall(r'^GROVE ignition tile (\d+)$',log,re.M))
     plan=(game/'clearing').read_text().strip() if (game/'clearing').exists() else 'upper' if spark==109 else 'none'
+    final=3200
+    if (game/'plan-ignition').exists():
+        [light]=map(int,re.findall(r'^GROVE light at (40|240)$',log,re.M))
+        assert int((game/'weather-start').read_text())==210
+        final=3160+light
     if (game/'plan-break').exists():
         [plan]=re.findall(r'^GROVE selected (none|east|north)$',log,re.M)
         assert not (game/'clearing').exists()
         if plan=='none':
-            verify_delivery(game,world(archive),plan,0,0)
+            verify_delivery(game,world(archive),plan,0,0,final=final)
     assert spark==(109 if plan=='upper' else 110)
     cuts={'none':set(),'upper':set(),'east':{111},'north':{142}}[plan]
     lead=None
@@ -65,7 +74,7 @@ def compare(original,game,study,reload=None):
     if cuts:
         [ticks]=map(int,re.findall(r'^GROVE cleared 1 trees after (\d+) ticks$',log,re.M))
         assert not log_stock(world(original))
-        verify_delivery(game,world(archive),plan,len(cuts),ticks,lead=lead)
+        verify_delivery(game,world(archive),plan,len(cuts),ticks,lead=lead,final=final)
         if lead is not None and ticks>lead+1:
             tick=ticks-lead-1
             assert f'GROVE pickup before step {tick*4+1}\n' in log
@@ -96,20 +105,28 @@ def compare(original,game,study,reload=None):
             assert harvested and i==111 and step<=harvested[1] and not float(r['spent'])
             continue
         latest[i]=float(r['spent'])
-    assert step==3200 and latest==expected
+    assert step==final and latest==expected
     exhausted={i for i,r in enumerate(rows) if r['exhausted']=='True'}
     killed={int(i):int(step) for step,i in re.findall(r'^GROVE death (\d+) (\d+) ',log,re.M)}
-    assert exhausted==killed.keys() and exhausted.isdisjoint(prior)
+    assert exhausted-prior==killed.keys()
     assert all(t==4*((int(rows[i]['last'])+3)//4) for i,t in killed.items())
     replaced={i for i in before if i not in after or after[i][0]!=before[i][0]}
     assert replaced<=exhausted
     assert {i for i in before if after[i][1]}|replaced==prior|exhausted
-    scars=fuel_records({i:v[:2] for i,v in before.items()},archive,
-                       {i:v[:2] for i,v in after.items()},prior=prior,replaced=replaced)
-    assert {i:v for i,v in latest.items() if v}=={i:a-b for i,(a,b) in scars.items()}
+    if active:
+        state=world(archive)['Singletons']['WildfireGroveResearch']
+        ids={e['Id'] for e in world(archive)['Entities']}
+        assert all(before[i][0] not in ids for i in replaced)
+        assert incident(trees(original),after,state,game,final,350,cut=next(iter(cuts),-1))==killed.keys()
+        report='active checkpoint'
+    else:
+        scars=fuel_records({i:v[:2] for i,v in before.items()},archive,
+                           {i:v[:2] for i,v in after.items()},prior=prior,replaced=replaced,spent_dead=exhausted&prior)
+        assert {i:v for i,v in latest.items() if v}=={i:a-b for i,(a,b) in scars.items()}
+        report=f'{len(scars)} scars'
     with (game/'deposits.csv').open() as f:
         ground=list(csv.DictReader(f))
-    assert len(ground)==8192
+    assert len(ground)==512*(final//200)
     for i,r in enumerate(ground[-512:]):
         for key in ['ash','tagged']:
             assert float(r[key])==(float(rows[i][key]) if heights[i] else 0)
@@ -117,11 +134,11 @@ def compare(original,game,study,reload=None):
     if (game/'exchange.csv').exists():
         with (game/'exchange.csv').open() as f:
             waits=list(csv.DictReader(f))
-        assert [int(r['step']) for r in waits]==list(range(4,3201,4))
+        assert [int(r['step']) for r in waits]==list(range(4,final+1,4))
         costs=[float(r['submit_ms'])+float(r['collect_ms']) for r in waits]
     for file in ('trees.csv','deposits.csv'):
         assert (game/file).read_bytes()==(study/plan/file).read_bytes(),file
-    print(plan,len(before)*800+(harvested[1]//4 if harvested else 0),'samples verified,',len(prior),'prior dead,',len(killed),'killed,',len(scars),'scars')
+    print(plan,len(before)*(final//4)+(harvested[1]//4 if harvested else 0),'samples verified,',len(prior),'prior dead,',len(killed),'killed,',report)
     print('New pine tiles',sorted(after.keys()-before.keys()-cuts),'replaced',sorted(replaced))
     print('4-step groups median / p95 ms', statistics.median(costs),statistics.quantiles(costs,n=100)[94])
     if reload:

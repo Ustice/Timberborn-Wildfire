@@ -19,6 +19,7 @@ public sealed class GroveBreakControls : MonoBehaviour
     private Vector3[] points;
     private GroveTrial trial;
     private string atSpark,nextWind;
+    private GroveWind recording;
     private string selection="none";
     private int step,waiting,alive,burning,spent,scorched;
     internal bool Submitted { get; private set; }
@@ -30,20 +31,26 @@ public sealed class GroveBreakControls : MonoBehaviour
         this.site=site;
         points=new Vector3[site.Extent.Count];
         this.trial=trial;
-        const int start=40;
-        atSpark=Forecast(wind,start);
-        nextWind="No change in the recorded wind";
-        var first=wind.At(start);
-        for (int t=start+GroveVolume.Interval;t<trial.FinalStep;t+=GroveVolume.Interval)
-        {
-            if (wind.At(t).Equals(first)) continue;
-            nextWind=$"{trial.GameSeconds(t-start):0.0} s later          {Forecast(wind,t)}";
-            break;
-        }
+        recording=wind;
+        UpdateForecast();
         for (int i=0;i<points.Length;i++)
         {
             var p=site.Position(i);
             points[i]=new Vector3(p.x+.5f,p.z+1.65f,p.y+.5f);
+        }
+    }
+
+    private void UpdateForecast()
+    {
+        int start=trial.SparkStep;
+        atSpark=Forecast(recording,start);
+        nextWind="No change in the recorded wind";
+        var first=recording.At(start);
+        for (int t=start+GroveVolume.Interval;t<trial.FinalStep;t+=GroveVolume.Interval)
+        {
+            if (recording.At(t).Equals(first)) continue;
+            nextWind=$"{trial.GameSeconds(t-start):0.0} s later          {Forecast(recording,t)}";
+            break;
         }
     }
 
@@ -101,6 +108,14 @@ public sealed class GroveBreakControls : MonoBehaviour
         return flow.magnitude<.005f ? "Calm" : $"Toward {Compass[(8+octant)%8]}    {flow.magnitude:F2} tiles/s";
     }
 
+    private void Timing(int x,bool late,string title)
+    {
+        GUI.color=(trial.SparkStep==240)==late ? Mint : Color.white;
+        if (!GUI.Button(new Rect(x,239,144,36),title)) return;
+        trial.SetLateIgnition(late);
+        UpdateForecast();
+    }
+
     private void Choose()
     {
         GUI.Label(new Rect(16,40,300,24),trial.Forest ? "120 live pines    /    ! marks the first spark" : "66 pines    /    ! marks the first spark");
@@ -114,8 +129,17 @@ public sealed class GroveBreakControls : MonoBehaviour
         GUI.color=Color.white;
         GUI.Label(new Rect(16,180,300,24),selection=="none" ? "Keep every tree. Start without a delay." :
             "Wait for the lumberjack to collect two logs.");
+        if (trial.PlanIgnition)
+        {
+            GUI.color=Amber;
+            GUI.Label(new Rect(16,210,300,24),"Light the pine after preparation");
+            Timing(16,false,"After 6 s");
+            Timing(168,true,"After 36 s");
+            GUI.color=Color.white;
+            GUI.Label(new Rect(16,280,300,24),"Trees dry while you wait.");
+        }
         GUI.color=Mint;
-        if (GUI.Button(new Rect(16,210,296,40),"Start trial")) Submitted=true;
+        if (GUI.Button(new Rect(16,trial.PlanIgnition ? 310 : 210,296,40),"Start trial")) Submitted=true;
     }
 
     private void Status()
@@ -131,7 +155,8 @@ public sealed class GroveBreakControls : MonoBehaviour
             GUI.Label(new Rect(16,112,300,48),"The fire clock starts once both logs are\noff the ground.");
             return;
         }
-        GUI.Label(new Rect(16,74,300,22),$"Fire clock     {trial.GameSeconds(step):0.0} s     /     {burning} burning");
+        string activity=step<=trial.SparkStep ? $"Spark in {trial.GameSeconds(trial.SparkStep-step):0.0} s" : $"{burning} burning";
+        GUI.Label(new Rect(16,74,300,22),$"Fire clock     {trial.GameSeconds(step):0.0} s     /     {activity}");
         GUI.color=Mint;
         GUI.Label(new Rect(16,105,300,24),$"{alive} live pines    /    {spent} burned out");
         GUI.color=Color.white;
@@ -154,7 +179,7 @@ public sealed class GroveBreakControls : MonoBehaviour
         if (!Submitted) Plan(scale);
         else if (step==0 && selection!="none")
             Marker(selection=="east" ? Spark+1 : North,scale,"X",Mint);
-        int height=Submitted && step<trial.FinalStep ? 182 : 266;
+        int height=!Submitted && trial.PlanIgnition ? 366 : Submitted && step<trial.FinalStep ? 182 : 266;
         GUI.BeginGroup(new Rect(Screen.width/scale-344,132,328,height));
         GUI.color=Ink;
         GUI.DrawTexture(new Rect(0,0,328,height),Texture2D.whiteTexture);

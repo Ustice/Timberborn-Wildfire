@@ -12,7 +12,8 @@ public sealed partial class GroveProbe
     private static readonly SingletonKey Section = new("WildfireGroveResearch");
     private static readonly PropertyKey<string> Payload = new("PacedDryV1");
     private static readonly PropertyKey<string> Ground = new("GroundAshV1");
-    private string ground;
+    private static readonly PropertyKey<string> BurnPlan = new("BurnPlanV1");
+    private string ground,loadedPlan;
     private static readonly PropertyKey<string> Scars = new("LivingScarsV1");
     private static readonly PropertyKey<string> Incident = new("LivingWindV1");
     private static readonly PropertyKey<string> Outlet = new("PaidOutletV1");
@@ -26,6 +27,7 @@ public sealed partial class GroveProbe
         if (IsTrial &&
             saves.TryGetSingleton(Section, out var state))
         {
+            if (state.Has(BurnPlan)) loadedPlan=state.Get(BurnPlan);
             if (state.Has(Payload)) pending=state.Get(Payload);
             if (state.Has(Ground)) ground=state.Get(Ground);
             if (state.Has(Scars)) scars=state.Get(Scars);
@@ -49,10 +51,13 @@ public sealed partial class GroveProbe
             }
             string payload=incident.Capture(site.Owners,grove.Capture,site.PriorDead);
             if (gate!=null) saver.GetSingleton(Section).Set(Outlet,gate);
+            if (trial.PlanIgnition)
+                saver.GetSingleton(Section).Set(BurnPlan,trial.EncodeBurnPlan());
             saver.GetSingleton(Section).Set(Incident,payload);
             Debug.Log($"GROVE incident captured in Save at {grove.Tick} ms={timer.Elapsed.TotalMilliseconds:F3}");
             return;
         }
+        if (loadedPlan!=null) saver.GetSingleton(Section).Set(BurnPlan,loadedPlan);
         if (loadedOutlet!=null) saver.GetSingleton(Section).Set(Outlet,loadedOutlet);
         if (loadedIncident!=null) saver.GetSingleton(Section).Set(Incident,loadedIncident);
         if (ground!=null) saver.GetSingleton(Section).Set(Ground,ground);
@@ -66,9 +71,7 @@ public sealed partial class GroveProbe
         if (trial.SaveIncident)
         {
             if (grove.Tick!=trial.IncidentStep) throw new InvalidOperationException("Incident moved before export");
-            captureIncident=true;
-            try { WriteArchive("incident.timber"); }
-            finally { captureIncident=false; }
+            WriteIncident();
             Finish();
             return;
         }
@@ -76,6 +79,38 @@ public sealed partial class GroveProbe
             throw new InvalidOperationException("Grove moved before export");
         WriteArchive("checkpoint.timber");
         Finish();
+    }
+
+    private void WriteIncident()
+    {
+        captureIncident=true;
+        try { WriteArchive("incident.timber"); }
+        finally { captureIncident=false; }
+    }
+
+    private void ExportForestResult()
+    {
+        for (int i=0;i<grove.Extent.Count;i++)
+        {
+            if (!(grove.Fuel[i]?.Rate>0)) continue;
+            // A snapshot of fuel alone would extinguish the remaining trees.
+            incident=new GroveIncident(trial.Recording,trial.OffsetTicks,true);
+            WriteIncident();
+            return;
+        }
+        ExportDamage();
+    }
+
+    private void ExportDamage()
+    {
+        if (trial.Mortality && trial.ExportScars)
+            scars=site.CaptureScars(grove.Fuel);
+        if (ash!=null && scars!=null)
+        {
+            if (ground!=null) throw new InvalidOperationException("Cannot overwrite prior deposits");
+            ground=ash.Capture(grove.Tick).Encode();
+        }
+        WriteArchive("aftermath.timber");
     }
 
     private void WriteArchive(string name)

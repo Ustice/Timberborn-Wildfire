@@ -18,6 +18,40 @@ public sealed class GroveTrialTests : IDisposable
         new(folder.FullName,release,resuming,repeat);
 
     [Fact]
+    public void IgnitionChoiceKeepsEqualBurnTimeAndFitsTheWindRecording()
+    {
+        Mark("living-patch","apply-mortality","native-wind","wind.csv","trace-pines","paced","terrain","ridge-pines",
+             "trace-traffic","export-aftermath","export-scars","forest","plan-break");
+        void Set(string name,string value) => File.WriteAllText(Path.Combine(folder.FullName,name),value);
+        Set("weather-start","240");
+        Set("ash-source","spark");
+        Set("spark-tile","22");
+        Assert.Throws<InvalidOperationException>(()=>Read().SetLateIgnition(true));
+        Mark("plan-ignition");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Set("weather-start","210");
+        var trial=Read();
+        Assert.Equal(40,trial.SparkStep);
+        Assert.Equal(3200,trial.FinalStep);
+        trial.SetLateIgnition(true);
+        Assert.Equal(240,trial.SparkStep);
+        Assert.Equal(4800,trial.OffsetTicks*4+trial.FinalStep);
+        Assert.Equal(3160,trial.FinalStep-trial.SparkStep);
+        trial.SetLateIgnition(false);
+        Assert.Equal(3200,trial.FinalStep);
+        Assert.Throws<InvalidOperationException>(()=>trial.EncodeBurnPlan());
+        trial.SubmitClearing("none");
+        Assert.Equal("40,-1",trial.EncodeBurnPlan());
+        Assert.Throws<InvalidOperationException>(()=>trial.SetLateIgnition(true));
+        var delayed=Read();
+        delayed.SetLateIgnition(true);
+        delayed.SubmitClearing("north");
+        Assert.Equal("240,142",delayed.EncodeBurnPlan());
+        File.Delete(Path.Combine(folder.FullName,"plan-break"));
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
     public void ForestIncidentUsesTheUncutRecordedStand()
     {
         Mark("living-patch","apply-mortality","paced","native-wind","trace-pines",

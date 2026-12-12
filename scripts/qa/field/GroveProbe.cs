@@ -7,6 +7,7 @@ using Timberborn.EntitySystem;
 using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.Forestry;
 using Timberborn.SingletonSystem;
+using Timberborn.SelectionSystem;
 using Timberborn.SoilContaminationSystem;
 using Timberborn.Persistence;
 using Timberborn.WorldPersistence;
@@ -32,7 +33,7 @@ public sealed class GroveConfiguration : Configurator
 // water pulse. Never register in a persistent settlement.
 public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, CameraService camera,
     ITickService clock, EntityRegistry entities, IThreadSafeWaterMap water, IWaterService service,
-    ITickableSingletonService phase, ISingletonLoader saves, TreeCuttingArea cutting,
+    ITickableSingletonService phase, ISingletonLoader saves, TreeCuttingArea cutting, EntitySelectionService selection,
     ISoilContaminationService soil, ITerrainService terrain, WindService wind, Ticker ticker, GameSaver gameSaver, CharacterPopulation population) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
 {
 #if FOREST_DRILL
@@ -144,8 +145,11 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                     if (frames==85) ScreenCapture.CaptureScreenshot(Path.Combine(path,"plan.png"));
                     return;
                 }
+                // Unity's test panel can also select the tree behind a button.
+                selection.Unselect();
                 trial.SubmitClearing(planner.Selection);
                 Debug.Log($"GROVE selected {planner.Selection}");
+                if (trial.PlanIgnition) Debug.Log($"GROVE light at {trial.SparkStep}");
                 Start();
             }
             if (controls && grove==null)
@@ -205,14 +209,8 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                 if (speed.CurrentSpeed!=0) return;
                 active=false;
                 ticker.FinishFullTick();
-                if (trial.Mortality && trial.ExportScars)
-                    scars=site.CaptureScars(grove.Fuel);
-                if (ash!=null && scars!=null)
-                {
-                    if (ground!=null) throw new InvalidOperationException("Cannot overwrite prior deposits");
-                    ground=ash.Capture(grove.Tick).Encode();
-                }
-                WriteArchive("aftermath.timber");
+                if (trial.PlanIgnition) ExportForestResult();
+                else ExportDamage();
             }
             if (site.LivingPatch || wet || trial.Pace!=1) { Finish(); return; }
             ResetTrial();
@@ -352,7 +350,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         elapsed+=clock.TickIntervalInSeconds/trial.Pace;
         while (elapsed+1e-8>=TreeFuel.StepSeconds && grove.Tick<trial.FinalStep)
         {
-            int spark=grove.Tick==40 ? trial.Ignition : -1;
+            int spark=grove.Tick==trial.SparkStep ? trial.Ignition : -1;
             if (defer) grove.QueueStep(depths,flow,spark);
             else grove.Step(depths,flow,spark);
             elapsed-=TreeFuel.StepSeconds;

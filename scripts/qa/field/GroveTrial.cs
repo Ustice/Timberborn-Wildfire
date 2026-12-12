@@ -27,6 +27,19 @@ internal sealed class GroveTrial
     internal static int ForestIndex(int tile) => 8+tile%16+(2+tile/16)*ForestExtent.Columns;
     internal int[]? ClearTiles { get; private set; }
     internal bool PlanBreak { get; }
+    internal bool PlanIgnition { get; }
+    internal int SparkStep { get; private set; }=40;
+    internal void SetLateIgnition(bool late)
+    {
+        if (!PlanIgnition || ClearTiles!=null) throw new InvalidOperationException("Ignition time is fixed");
+        SparkStep=late ? 240 : 40;
+    }
+    internal string EncodeBurnPlan()
+    {
+        if (!PlanIgnition || ClearTiles==null) throw new InvalidOperationException("Missing burn plan");
+        int tile=ClearTiles.Length==0 ? -1 : ClearTiles[0];
+        return FormattableString.Invariant($"{SparkStep},{tile}");
+    }
     internal int? PreparationTicks { get; }
     internal void SubmitClearing(string selection)
     {
@@ -77,7 +90,7 @@ internal sealed class GroveTrial
     internal int Ignition { get; }
     internal int Release { get; }
     internal int DrainDelay { get; }=480;
-    internal int FinalStep => Forest ? 3200 : Recording!=null ? 4800-4*OffsetTicks : Patch ? 4800 : 2400;
+    internal int FinalStep => Forest ? 3160+SparkStep : Recording!=null ? 4800-4*OffsetTicks : Patch ? 4800 : 2400;
 
     // The legacy accelerated challenge also offers a permanently closed gate.
     internal float GameSeconds(int steps) => steps*Pace/40f;
@@ -219,6 +232,9 @@ internal sealed class GroveTrial
         if (Has("bucket-film") && Buckets==null) throw new InvalidDataException("Expected a bucket route to film");
         Film=RidgeFilm || Has("bucket-film");
         PlanBreak=Has("plan-break");
+        PlanIgnition=Has("plan-ignition");
+        if (PlanIgnition && (!Forest || !PlanBreak || OffsetTicks!=350))
+            throw new InvalidDataException("Choose ignition on the forest forecast beginning at 210 seconds");
         if (PlanBreak || Has("clearing"))
         {
             if (PlanBreak && Has("clearing")) throw new InvalidDataException("Choose a single cutting plan");
