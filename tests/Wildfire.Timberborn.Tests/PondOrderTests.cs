@@ -37,6 +37,60 @@ public sealed partial class GroveTrialTests
     }
 
     [Fact]
+    public void LauncherRequiresExactlyOneOrderOrContinuation()
+    {
+        string[] modes = ["plan-break", "plan-pond", "follow-burn", "follow-crew"];
+        Assert.False(GroveTrial.HasOneDrillMode(folder.FullName));
+        foreach (string mode in modes)
+        {
+            Mark(mode);
+            Assert.True(GroveTrial.HasOneDrillMode(folder.FullName));
+            foreach (string other in modes.Where(name => name != mode))
+            {
+                Mark(other);
+                Assert.False(GroveTrial.HasOneDrillMode(folder.FullName));
+                File.Delete(Path.Combine(folder.FullName, other));
+            }
+            File.Delete(Path.Combine(folder.FullName, mode));
+        }
+    }
+
+    [Fact]
+    public void DryContinuationFreezesTheWindAndCannotOrderOrReignite()
+    {
+        Mark("living-patch", "apply-mortality", "paced", "native-wind", "trace-pines", "forest",
+            "export-aftermath", "export-scars", "wind.csv", "terrain", "ridge-pines", "follow-crew");
+        Set("ash-source", "spark");
+        Set("spark-tile", "22");
+        for (int seconds = 0; seconds <= 240; seconds += 30)
+        {
+            Set("weather-start", seconds.ToString());
+            var trial = Read();
+            foreach (string? invalid in new[] { null, "", "240,-1", "40,142", "dry-pond-v2" })
+                Assert.Throws<InvalidDataException>(() => trial.RestoreBurnPlan(invalid));
+            trial.RestoreBurnPlan("dry-pond-v1");
+            Assert.Equal("dry-pond-v1", trial.EncodeBurnPlan());
+            Assert.True(trial.Continuing);
+            Assert.False(trial.Planning || trial.Irrigation || trial.TraceRoots || trial.RootWater);
+            Assert.Null(trial.Routes);
+            Assert.Null(trial.Reserve);
+            Assert.Equal(3200, trial.IncidentStep);
+            Assert.Equal(6400, trial.FinalStep);
+            Assert.True(trial.SparkStep < trial.IncidentStep);
+            Assert.Equal(3196, trial.WindStep(3200));
+            Assert.Equal(3196, trial.WindStep(6396));
+        }
+        Set("weather-start", "210");
+        foreach (string extra in new[] { "follow-burn", "plan-pond", "crew.csv", "root-water",
+            "save-incident", "plan-break", "tank-reserve", "trace-traffic" })
+        {
+            Mark(extra);
+            Assert.Throws<InvalidDataException>(() => Read());
+            File.Delete(Path.Combine(folder.FullName, extra));
+        }
+    }
+
+    [Fact]
     public void NeitherCrewLeavesBeforeTheAlarmOrExceedsItsBudget()
     {
         var routes = new PondRoutes(CrewData());

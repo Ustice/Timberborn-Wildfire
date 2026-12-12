@@ -1,5 +1,7 @@
+import { tmpdir } from "node:os";
+import { checkContinuation, dryCrewSource, sealCrew } from "../scripts/qa/forest/continue-crew";
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkCrew, checkWind, windOffset } from "../scripts/qa/forest/crew";
 
@@ -63,4 +65,63 @@ test("wind windows preserve all 800 observed vectors and their tick boundaries",
   }
   for (const value of ["-1", "1", "270", "", "30.0", " 0"])
     expect(() => windOffset(value)).toThrow();
+});
+
+const windFile = join(import.meta.dir, "../docs/research/grove/wind.csv");
+const wind = readFileSync(windFile, "utf8");
+function recordedWind(resume: boolean) {
+  const rows = wind.trim().split("\n").slice(401);
+  return rows.map((row, t) =>
+    "GROVE wind " + ((resume ? 3200 : 0) + 4*t) + " " +
+      (resume ? rows[799] : row).split(",").slice(1, 6).join(" ")).join("\n");
+}
+
+test("only an unmodified active crew trial with a completed order can be followed", () => {
+  const path = mkdtempSync(join(tmpdir(), "dry-crew-"));
+  const name = "QA-Wildfire-" + "f".repeat(32);
+  const write = (key: string, text = "") => writeFileSync(join(path, key), text);
+  try {
+    mkdirSync(join(path, "completed-lock"));
+    mkdirSync(join(path, "copy"));
+    write("copy/" + name + ".timber", "isolated forest");
+    write("completed-lock/lock.json");
+    write("plan-pond");
+    write("incident.timber", "active");
+    write("weather-start", "240");
+    write("wind.csv", wind);
+    write("crew.csv", routes);
+    const log = ["GROVE starting forest drill", sample(true, true), recordedWind(false),
+      "GROVE incident captured in Save at 3200 ms=5.000", "STAND done"].join("\n");
+    write("game.log", log);
+    expect(() => sealCrew(path, name)).toThrow();
+    write("game.log", log + "\nGROVE crew finished on dry ground");
+    expect(() => dryCrewSource(path, name, windFile)).toThrow();
+    sealCrew(path, name);
+    expect(dryCrewSource(path, name, windFile)).toBe(240);
+    expect(() => sealCrew(path, name)).toThrow();
+    expect(() => dryCrewSource(path, name, join(path, "crew.csv"))).toThrow();
+    write("incident.timber", "other");
+    expect(() => dryCrewSource(path, name, windFile)).toThrow();
+    write("incident.timber", "active");
+    write("copy/" + name + ".timber", "other");
+    expect(() => dryCrewSource(path, name, windFile)).toThrow();
+  } finally {
+    rmSync(path, { recursive: true, force: true });
+  }
+});
+
+test("continuation uses only the final sample and never spends water again", () => {
+  const rows = Array.from({length: 800}, (_, t) => "STAND data False " + (3204 + 4*t) + " 0.000000 0 0 0 0");
+  const log = ["GROVE incident resumed at 3200", recordedWind(true), ...rows, "GROVE exported at 6400"].join("\n");
+  checkContinuation(log, wind, 240, false);
+  for (const bad of [
+    log.replace("data False 3204", "data False 3200"),
+    log.replace("data False 3204 0.000000", "data False 3204 0.2"),
+    log.replace("wind 3216", "wind 3212"),
+    log.replace(/wind 3216 [^ ]+/, "wind 3216 1"),
+    log + "\nGROVE tank stock=150",
+    log + "\nGROVE pond delivery tick=802",
+    log.replace("GROVE exported at 6400", ""),
+  ]) expect(() => checkContinuation(bad, wind, 240, false)).toThrow();
+  expect(() => checkContinuation(log, wind, 240, true)).toThrow();
 });

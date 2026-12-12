@@ -32,10 +32,9 @@ public sealed class GroveDrill(GameSceneLoader scene,GameSaveRepository files) :
         if (attempted || ++frames!=90) return;
         attempted=true;
         const string prefix="QA-Wildfire-";
-        bool planning=File.Exists(Path.Combine(Directory,"plan-break")) || File.Exists(Path.Combine(Directory,"plan-pond"));
         if (!Name.StartsWith(prefix,StringComparison.Ordinal) || !Guid.TryParseExact(Name.Substring(prefix.Length),"N",out _) ||
             !Path.IsPathRooted(Directory) ||
-            planning==File.Exists(Path.Combine(Directory,"follow-burn")))
+            !GroveTrial.HasOneDrillMode(Directory))
             throw new InvalidDataException("Missing disposable drill folder");
         var save=files.GetAllSaves().SingleOrDefault(s=>s.SaveName==Name);
         if (save==null) throw new InvalidDataException("Missing disposable drill save");

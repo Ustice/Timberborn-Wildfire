@@ -51,8 +51,13 @@ public sealed partial class GroveProbe
             }
             string payload=incident.Capture(site.Owners,grove.Capture,site.PriorDead);
             if (gate!=null) saver.GetSingleton(Section).Set(Outlet,gate);
-            if (trial.PlanIgnition || trial.FollowBurn)
+            if (trial.PlanIgnition || trial.Continuing)
                 saver.GetSingleton(Section).Set(BurnPlan,trial.EncodeBurnPlan());
+            else if (trial.Routes!=null && grove.Tick==3200 && irrigation.SpentAndDry() && DryForest())
+            {
+                saver.GetSingleton(Section).Set(BurnPlan,GroveTrial.DryCrewPlan);
+                Debug.Log("GROVE crew finished on dry ground");
+            }
             saver.GetSingleton(Section).Set(Incident,payload);
             Debug.Log($"GROVE incident captured in Save at {grove.Tick} ms={timer.Elapsed.TotalMilliseconds:F3}");
             return;
@@ -86,6 +91,18 @@ public sealed partial class GroveProbe
         captureIncident=true;
         try { WriteArchive("incident.timber"); }
         finally { captureIncident=false; }
+    }
+
+    private bool DryForest()
+    {
+        for (int i=0;i<grove.Extent.Count;i++)
+        {
+            var tree=grove.Fuel[i];
+            if (tree==null || tree.Remaining<=0) continue;
+            var p=site.Position(i);
+            if (water.WaterDepth(p)>0 || (!site.PriorDead[i] && moisture.SoilIsMoist(p))) return false;
+        }
+        return true;
     }
 
     private void ExportForestResult()

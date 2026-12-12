@@ -9,6 +9,14 @@ namespace Wildfire.Research;
 // withdrawing water. All step counts here are solver steps.
 internal sealed class GroveTrial
 {
+    internal static bool HasOneDrillMode(string path)
+    {
+        int modes=0;
+        foreach (string marker in new[]{"plan-break","plan-pond","follow-burn","follow-crew"})
+            if (File.Exists(Path.Combine(path,marker))) modes++;
+        return modes==1;
+    }
+
     internal bool Patch { get; }
     internal bool Mortality { get; }
     internal bool NativeWind { get; }
@@ -34,10 +42,14 @@ internal sealed class GroveTrial
     internal bool PlanBreak { get; }
     internal bool PlanIgnition { get; }
     internal bool FollowBurn { get; }
+    internal bool FollowCrew { get; }
+    internal bool Continuing => FollowBurn || FollowCrew;
+    internal const string DryCrewPlan="dry-pond-v1";
     internal int Harvested { get; private set; }=-1;
 
     internal void RestoreBurnPlan(string? plan)
     {
+        if (FollowCrew && plan==DryCrewPlan) return;
         if (!FollowBurn || plan==null) throw new InvalidDataException("Missing controlled burn");
         Harvested=plan switch
         {
@@ -49,7 +61,7 @@ internal sealed class GroveTrial
         SparkStep=240;
     }
 
-    internal int WindStep(int tick) => FollowBurn ? Math.Min(tick,3396) : tick;
+    internal int WindStep(int tick) => Continuing ? Math.Min(tick,IncidentStep-4) : tick;
     internal int SparkStep { get; private set; }=40;
     internal void SetLateIgnition(bool late)
     {
@@ -58,6 +70,7 @@ internal sealed class GroveTrial
     }
     internal string EncodeBurnPlan()
     {
+        if (FollowCrew) return DryCrewPlan;
         if (FollowBurn) return FormattableString.Invariant($"{SparkStep},{Harvested}");
         if (!PlanIgnition || ClearTiles==null) throw new InvalidOperationException("Missing burn plan");
         int tile=ClearTiles.Length==0 ? -1 : ClearTiles[0];
@@ -108,7 +121,7 @@ internal sealed class GroveTrial
     internal int OffsetTicks { get; }
     internal string? Recording { get; }
     internal bool SaveIncident { get; }
-    internal int IncidentStep => FollowBurn ? 3400 : Forest ? 1408 : Sensor ? 1012 : 2000;
+    internal int IncidentStep => FollowBurn ? 3400 : FollowCrew ? 3200 : Forest ? 1408 : Sensor ? 1012 : 2000;
     internal bool Sensor { get; }
     internal BucketPlan? Buckets { get; }
     internal int Pace { get; }
@@ -116,7 +129,7 @@ internal sealed class GroveTrial
     internal int Ignition { get; }
     internal int Release { get; }
     internal int DrainDelay { get; }=480;
-    internal int FinalStep => FollowBurn ? 6400 : Forest ? 3160+SparkStep : Recording!=null ? 4800-4*OffsetTicks : Patch ? 4800 : 2400;
+    internal int FinalStep => Continuing ? 6400 : Forest ? 3160+SparkStep : Recording!=null ? 4800-4*OffsetTicks : Patch ? 4800 : 2400;
 
     // The legacy accelerated challenge also offers a permanently closed gate.
     internal float GameSeconds(int steps) => steps*Pace/40f;
@@ -290,13 +303,16 @@ internal sealed class GroveTrial
             throw new InvalidDataException("Forest incident requires the uncut lower spark without traffic or film");
         ProfileExchange=Has("profile-exchange");
         FollowBurn=Has("follow-burn");
+        FollowCrew=Has("follow-crew");
+        if (FollowCrew && (FollowBurn || OffsetTicks>400))
+            throw new InvalidDataException("Expected only one dry pond continuation");
         RootWater=Has("root-water");
         TraceRoots=Has("trace-roots") || RootWater;
         if (RootWater && (PlanIgnition || PreparationTicks!=null))
             throw new InvalidDataException("Active root uptake requires the fixed ignition study");
-        if (TraceRoots && (!Forest || SaveIncident || FollowBurn || !Trace))
+        if (TraceRoots && (!Forest || SaveIncident || Continuing || !Trace))
             throw new InvalidDataException("Root observations need a fresh forest trace");
-        if (FollowBurn && (!Forest || OffsetTicks!=350 || SaveIncident || Ignition!=ForestIndex(22) ||
+        if (Continuing && (!Forest || (FollowBurn && OffsetTicks!=350) || SaveIncident || Ignition!=ForestIndex(22) ||
             PlanBreak || ClearTiles!=null || Film || Traffic || ProfileExchange))
             throw new InvalidDataException("Expected a recorded forest continuation without new orders");
         if (ProfileExchange && (!Relief || Film || PlanBreak || ClearTiles!=null || SaveIncident))

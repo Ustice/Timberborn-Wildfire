@@ -106,13 +106,13 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                     return;
                 }
                 trial=new GroveTrial(path,Environment.GetEnvironmentVariable("GROVE_RELEASE"),pending!=null,repeat);
-                if (trial.FollowBurn)
+                if (trial.Continuing)
                 {
                     if (loadedIncident==null) throw new InvalidDataException("Missing active fire");
                     trial.RestoreBurnPlan(loadedPlan);
                 }
-                else if (loadedPlan!=null) throw new InvalidDataException("Active drill needs follow-burn");
-                if (trial.SaveIncident || trial.FollowBurn) incident=new GroveIncident(trial.Recording,trial.OffsetTicks,trial.Forest);
+                else if (loadedPlan!=null) throw new InvalidDataException("Active drill needs a matching continuation");
+                if (trial.SaveIncident || trial.Continuing) incident=new GroveIncident(trial.Recording,trial.OffsetTicks,trial.Forest);
                 if (loadedIncident!=null && incident==null)
                     throw new InvalidDataException("Loaded fire needs save-incident");
                 releaseTrialStart=trial.Release;
@@ -221,7 +221,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                 if (speed.CurrentSpeed!=0) return;
                 active=false;
                 ticker.FinishFullTick();
-                if (trial.PlanIgnition || trial.FollowBurn || trial.Routes!=null) ExportForestResult();
+                if (trial.PlanIgnition || trial.Continuing || trial.Routes!=null) ExportForestResult();
                 else ExportDamage();
             }
             if (site.LivingPatch || wet || trial.Pace!=1) { Finish(); return; }
@@ -247,7 +247,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
                 throw new InvalidDataException("Saved forest terrain or ash mode changed");
             if (!grove.Directional || grove.Tick!=trial.IncidentStep || trial.Sensor!=(loadedOutlet!=null)) throw new InvalidDataException("Unexpected incident step or wind mode");
             count=site.BindIncident(grove.Fuel,owners,prior,trial.Harvested);
-            if (trial.FollowBurn)
+            if (trial.Continuing)
             {
                 loadedPlan=null;
                 Debug.Log("GROVE holding final recorded wind for continuation");
@@ -340,6 +340,10 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         }
         if (trial.Irrigation && grove.Tick==0)
             irrigation=new GroveIrrigation(site,grove.Fuel,water,service,tank,planner?.Order);
+        // A dry continuation never recreates the temporary obstacles, issues
+        // a second water order or assumes a previously wet tree is now dry.
+        if (trial.FollowCrew && !DryForest())
+            throw new InvalidDataException("Dry continuation encountered water or moist roots");
         irrigation?.Observe(grove.Tick);
         roots?.Observe(grove.Tick,grove.Fuel);
         ash?.SampleSources(grove.Tick,site,grove.Fuel,soil);

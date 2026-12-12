@@ -59,6 +59,13 @@ internal sealed class GroveIrrigation
         foreach (var p in cells) service.AddCleanWater(p,1);
     }
 
+    internal bool SpentAndDry()
+    {
+        if (order==null || !order.Finished) return false;
+        foreach (var p in cells) if (water.WaterDepth(p)!=0) return false;
+        return true;
+    }
+
     internal void ReportFire(int active)=>burning=active>0;
 
     private bool Deliver()=>tank.TryBucket(service,outlet);
