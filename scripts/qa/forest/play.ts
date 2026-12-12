@@ -32,7 +32,13 @@ function requireIdle() {
   if (running("Timberborn") || running("Unity")) throw new Error("A game or editor is already running");
 }
 
-type Drill = { mode: "salvage" } | { mode: "recover"; source: string } | { start: number; mode: "cut" } | { mode: "burn" } | { mode: "pond"; water: "river" | "isolated"; film: boolean; crew?: { start: number } } | { mode: "follow"; source: string };
+type Drill =
+  | { mode: "runner" | "salvage" }
+  | { mode: "recover"; source: string }
+  | { mode: "cut"; start: number }
+  | { mode: "burn" }
+  | { mode: "pond"; water: "river" | "isolated"; film: boolean; crew?: { start: number } }
+  | { mode: "follow"; source: string };
 
 function sourceSave(drill: Drill) {
   const fixture = join(input, "forest.timber");
@@ -68,14 +74,15 @@ function prepare(name: string, drill: Drill) {
   mkdirSync(path);
   console.log("Trial", path);
   const build = Bun.spawnSync(["dotnet", "build", join(root, "scripts/qa/field/FieldProbe.csproj"),
-    "--nologo", "-p:ForestDrill=" + path, "-p:StandingSalvage=" + (drill.mode === "salvage" || drill.mode === "recover"), "-o", join(path, "build")], { stdout: "inherit", stderr: "inherit" });
+    "--nologo", "-p:ForestDrill=" + path, "-p:RunnerDrill=" + (drill.mode === "runner"), "-p:StandingSalvage=" + (drill.mode === "salvage" || drill.mode === "recover"), "-o", join(path, "build")], { stdout: "inherit", stderr: "inherit" });
   if (!build.success) throw new Error("Probe build failed");
   mkdirSync(join(path, "probe/Scripts"), { recursive: true });
   copyFileSync(manifest, join(path, "probe/manifest.json"));
   copyFileSync(join(path, "build/FieldProbe.dll"), join(path, "probe/Scripts/FieldProbe.dll"));
   copyFileSync(join(input, "field"), join(path, "field"));
   copyFileSync(join(root, "docs/research/grove/wind.csv"), join(path, "wind.csv"));
-  const flags = drill.mode === "salvage" ? ["irrigation", "root-water"]
+  const flags = drill.mode === "runner" ? ["runner", "root-water", "trace-traffic"]
+    : drill.mode === "salvage" ? ["irrigation", "root-water"]
     : drill.mode === "recover" ? ["verify-scars", "recover-log"]
     : drill.mode === "follow" ? [followCrew ? "follow-crew" : "follow-burn"]
     : drill.mode === "pond" ? ["plan-pond", "root-water"]
@@ -96,8 +103,8 @@ function prepare(name: string, drill: Drill) {
   writeFileSync(join(path, "spark-tile"), "22");
   mkdirSync(join(path, "copy"));
   const copy = join(path, "copy", name + ".timber");
-  if (drill.mode === "pond" || drill.mode === "salvage") {
-    const dry = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/dry_forest.py"), original, copy, drill.mode === "salvage" ? "isolated" : drill.water],
+  if (drill.mode === "pond" || drill.mode === "salvage" || drill.mode === "runner") {
+    const dry = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/dry_forest.py"), original, copy, drill.mode === "pond" ? drill.water : "isolated"],
       { stdout: "inherit", stderr: "inherit" });
     if (!dry.success) throw new Error("Could not create the empty riverbed");
   } else {
@@ -122,7 +129,7 @@ async function play(drill: Drill) {
     if (!launch.success) throw new Error("Steam launch failed");
     for (let i = 0; i < 120 && !running("Timberborn"); i++) await Bun.sleep(500);
     if (!running("Timberborn")) throw new Error("No Timberborn process appeared");
-    console.log(drill.mode === "recover" || drill.mode === "salvage" ? "Automatic standing timber trial."
+    console.log(drill.mode === "runner" ? "Responding with a native worker." : drill.mode === "recover" || drill.mode === "salvage" ? "Automatic standing timber trial."
       : drill.mode === "follow" ? "Continuing with the last recorded wind. The drill closes automatically."
       : "Choose a plan in Timberborn. Finish review closes the drill.");
     while (running("Timberborn")) await Bun.sleep(1000);
@@ -150,6 +157,15 @@ async function play(drill: Drill) {
     sealSalvage(path, name);
     console.log("To harvest, run bun scripts/qa/forest/play.ts recover " + name);
   }
+  if (drill.mode === "runner") {
+    checkWind(result, readFileSync(join(path, "wind.csv"), "utf8"), 240);
+    for (const line of result.split("\n")) {
+      if (line.startsWith("RUNNER ") && !line.startsWith("RUNNER position ")) console.log(line);
+    }
+    const audit = Bun.spawnSync(["python3", "-B", join(root, "scripts/qa/field/worker_paths.py"), path],
+      { stdout: "inherit", stderr: "inherit" });
+    if (!audit.success) throw new Error("Could not verify delivery and return to logging");
+  }
   if (followCrew) checkContinuation(result, readFileSync(join(path, "wind.csv"), "utf8"), start, active);
   let canFollow = drill.mode === "burn" && result.includes("GROVE incident captured in Save at 3400 ");
   if (drill.mode === "pond" && drill.crew) {
@@ -171,6 +187,7 @@ if (process.platform !== "darwin") throw new Error("This fixture currently requi
 requireIdle();
 const [command = "240", id, ...extra] = Bun.argv.slice(2);
 if (command === "restore" && id && !extra.length) restore(layout, id);
+else if (command === "runner" && id === undefined) await play({ mode: "runner" });
 else if (command === "salvage" && id === undefined) await play({ mode: "salvage" });
 else if (command === "recover" && id && !extra.length) await play({ mode: "recover", source: id });
 else if (command === "follow" && id && !extra.length) await play({ mode: "follow", source: id });
@@ -183,4 +200,4 @@ else if (command === "crew" && !extra.length) {
 }
 else if (command === "burn" && id === undefined) await play({ mode: "burn" });
 else if (id === undefined) await play({ mode: "cut", start: windOffset(command) });
-else throw new Error("Expected pond [river|isolated] [film], crew [offset], burn, a wind offset in seconds (0–240, every 30) or follow/restore QA-Wildfire-…");
+else throw new Error("Expected runner, salvage, pond [river|isolated] [film], crew [offset], burn, a wind offset (0–240, every 30) or follow/recover/restore QA-Wildfire-…");

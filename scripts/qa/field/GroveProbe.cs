@@ -61,9 +61,6 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
     private GroveRoots roots;
     private GroveIrrigation irrigation;
     private GroveTraffic traffic;
-    private GroveRecovery recovery;
-    private bool recovered;
-    private GroveClearing clearing;
     private GroveAshView ash;
     private bool active, wet, finished;
     private int frames, cooldown, sequence, lastFilmStep;
@@ -309,8 +306,7 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
             ash=new GroveAshView(path,site,trial,soil,grove,bundle.LoadAsset<ComputeShader>("GroveFallout"));
             if (controls) controls.Ash=ash;
         }
-        if (trial.Traffic) traffic=new GroveTraffic(path,population,entities,site);
-        if (trial.ClearTiles is { Length: >0 }) clearing=new GroveClearing(cutting,entities,site,trial.ClearTiles,trial.PreparationTicks);
+        PrepareJobs();
         view=new GroveView(bundle,grove,site);
         elapsed=0;
         cooldown=0;
@@ -341,7 +337,14 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         // the desired weather window. No solver or water edits during the wait.
         if (waiting>0)
         {
-            if (--waiting==0) Debug.Log($"GROVE waited {trial.OffsetTicks}");
+            if (--waiting==0)
+            {
+#if RUNNER_DRILL
+                Debug.Log($"RUNNER prepared {RunnerOffer.Preparation}");
+#else
+                Debug.Log($"GROVE waited {trial.OffsetTicks}");
+#endif
+            }
             return;
         }
         trace?.Collect();
@@ -405,6 +408,9 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         watch.Stop();
         trace?.Record(defer,watch.Elapsed.TotalMilliseconds);
         if (grove.Tick==trial.FinalStep || (trial.SaveIncident && grove.Tick==trial.IncidentStep)) trace?.Collect();
+#if RUNNER_DRILL
+        runner.Observe(grove.Tick,grove.Fuel[trial.Ignition].Rate>0);
+#endif
         if (trial.Mortality) site.ApplyMortality(grove.Fuel,grove.Tick,trial.Fell);
         if (clearing?.CancelIfBurning(grove)==true) EndClearing();
         if (!sampled) traffic?.Observe(grove.Tick);
@@ -534,12 +540,6 @@ public sealed partial class GroveProbe(GameLoader loader, SpeedManager speed, Ca
         if(!water.TryGetColumnFloor(p,out int floor) || floor!=p.z ||
             water.ColumnCeiling(p)<p.z+Math.Max(2,WallHeight+1) || water.WaterDepth(p)>0)
             throw new InvalidOperationException($"Not a dry flat site at {p}");
-    }
-
-    private void EndClearing()
-    {
-        clearing?.Dispose();
-        clearing=null;
     }
 
     private void ResetTrial()

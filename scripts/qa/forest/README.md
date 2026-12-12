@@ -71,3 +71,13 @@ Each offscreen timing is eight renders at 640 × 400 followed by a one-pixel blo
 ### Fixed outlet at the first tree
 
 In the crew replay, **At the spark** directs the whole order to the tile marked !. No pond banks are placed. The replay uses the same measured 23-tile arrival times for both destinations, regardless of terrain or worker safety. A bucket adds clean water to the surface. Only contact with the resulting flow and the tree’s own root response affect fuel. Delivery continues at the same tile even if the original pine dies. The reported irrigation volume for this option covers the target cell only. This control is experimental and still needs live verification on a disposable copy.
+
+## One autonomous runner
+
+Run `bun scripts/qa/forest/play.ts runner` for a copied settlement with one staffed Folktails lumberjack flag. The host advances 320 ticks to the next shift before the recorded weather and fire begin. The original fuel stays fixed during preparation. A workplace offer at the first flame waits for a free native decision. While armed, the offer goes before the flag’s idle and fallback work. The first version left the offer last and nobody took it within two game minutes. Accepting the offer restores normal job priority on the next observation.
+
+The worker walks to the designated tank, checks for more than 120 unreserved water, carries one Water in native hands, walks to the neighbor of the burning pine and pours 0.2 tile volumes. The game handles the water, path and movement penalty. After the worker returns to the flag, the test marks an ordinary two-log pine outside the fire volume. The trace must show the same worker carrying those logs to the flag.
+
+Run `python3 -B scripts/qa/field/worker_paths.py RUNNER RECOVERY OUTPUT.js` to rebuild the [two worker paths](https://ustice.github.io/Timberborn-Wildfire/worker.html). RECOVERY is the independent burned timber trial above. The checker reconciles movement, cargo, tank counts, tree contact and flag stock. It publishes local positions and amounts only.
+
+This harness has a fixed donor, source and destination, no dynamic hazard avoidance and no recovery for an interrupted trip. Do not save during a trip. Its executor is only compiled into the disposable launch. A single successful job does not establish reliable availability across different shifts, paths or needs.
