@@ -38,3 +38,13 @@ The [early](early.trace) and [late](late.trace) files use the same columns as gr
 The late result is close to a threshold. Opening at 19.8 seconds in an abrupt control loses all downwind fuel. At 20 seconds the earlier 32-case study preserved it. Both water start and end move together. The two experiments cannot establish a universal delay or a best opening time.
 
 Copy early.trace and late.trace into AIR_OUTPUT and run Wildfire.Playground.GrovePulse.MeanContact. The [mean-depth replay](mean.csv) distributes the measured sum evenly over four trunks each tick. It reproduces the first breach checkpoint and both final downwind losses. The late trial consumes 224 units in this approximation versus 224.012447 in-game. Keep per-trunk sampling for gameplay. The mean is a diagnostic and cannot reproduce the spatial water distribution.
+
+## Dry spread pacing
+
+For a separate pacing test create an empty paced file in FIELD_DIR, omit record and leave GROVE_RELEASE unset. The probe schedules four fixed steps per native tick instead of 24. This is one exchange instead of six. Particle motion uses game time. Air and heat use the slower solver clock. The [dashboard preview](https://ustice.github.io/Timberborn-Wildfire/#pace) retimes the Unity replay sampled every 0.5 solver seconds. Its maps do not show the field particles.
+
+The first positive rate at game tick 11 and first downstream loss at tick 95 are 50.4 game seconds apart (nominally 16.8 real seconds at 3×). These are observation points. They do not measure the time left to divert water. Native channel filling and drainage continue at full game speed. A slower dry clock cannot establish wet behavior by scaling the earlier test times.
+
+The 64 × 48 × 32 air buffers use 72 bytes per voxel, 6.75 MiB. Display and history at two cells per tile add 0.1875 MiB combined. The mesh adds about 3.76 MiB of vertex and index data at 104 bytes per quad for 37,888 quads. These are payload estimates. They exclude driver allocation, Unity copies, tree buffers and managed data. The present mesh reserves particles for every tile including empty ones.
+
+Run python3 check_pace.py to compare [600 ticks](paced.trace) against the original dry trace. All 100 shared checkpoints match in burning count, aggregate fuel and downwind fuel at six decimals. Stepping took 5.098 ms median, 6.828 ms p95, 8.053 ms maximum and 3.184 seconds summed across 600 ticks. Fast dry stepping took 22.634 ms median and 2.335 seconds summed across 100 ticks. The fast dry run recorded screenshots. The paced run did not. Unrecorded fast channel runs had medians of 20.95 and 21.45 ms. These measure scheduling cost on this host and do not establish whole-frame performance or efficiency gains.

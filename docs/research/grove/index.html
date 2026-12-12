@@ -49,10 +49,16 @@ td.full{background:#502f24;color:#ffd49b}
 <article><header>4 cells per tile<strong id="b"></strong></header><canvas width="840" height="360" id="fine" aria-label="Fine grove"></canvas></article>
 </main>
 <section><button id="play">Pause</button><input type="range" min="0" max="120" value="0" aria-label="Time in half seconds"><output></output><button id="restart">Restart</button></section>
+<nav id="pace"><button id="watch">Watch dry spread at game speed</button>
+<label>Game speed <select id="speed"><option value="3">3×</option><option value="1">1×</option></select></label></nav>
+<p id="elapsed" hidden></p>
+<details><summary>How long would I have to respond?</summary>
+<p>The first burning checkpoint was at 6.6 game seconds. The first downwind fuel loss was at 57. That leaves about 50 seconds at 1× or 17 at 3× between the two. A successful intervention may need to begin much earlier. The preview retimes the Unity recording. The clock beneath the trees shows solver time.</p>
+<p>Only the dry run has been measured at this pace. Timberborn water still flows on game time, so slower spread changes how long a channel needs to hold water.</p></details>
 <p>Green pines are intact. Orange flames show burn rate. Brown trees retain fuel. Black stumps are spent. Blue marks water at the trunks.</p>
 <p id="loss"></p>
 <strong id="finding"></strong>
-<p>This is a recorded Unity experiment using tree positions from a copied Timberborn save. All pines start with equal fuel. Water is held at a prescribed depth. The replay advances four simulation seconds per second.</p>
+<p>This is a recorded Unity experiment using tree positions from a copied Timberborn save. All pines start with equal fuel. Water is held at a prescribed depth. The default replay advances four simulation seconds per second. The game speed preview slows the dry run to the pacing benchmark. Each frame covers three game seconds.</p>
 <p><a href="#timing" id="timing">Replay the corrected four-second test</a>　·　<a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/docs/research/grove">Study notes</a></p>
 <p><a href="initial/index.html#timing">Original comparison</a>　·　<a href="display.csv">Display quality checks</a></p>
 <details><summary>When does a shallow strip fail?</summary>
@@ -180,24 +186,52 @@ function render(){
  draw('coarse','a',2,n,key); draw('fine','b',4,n,key)
  document.querySelector('output').textContent=(n/2).toFixed(1)+' s'
  const stand=get('stand').value
+ if(paced)get('elapsed').textContent=(n*3)+' game seconds · '+(n*3/Number(get('speed').value))+' seconds of playback. The 4-cell panel uses the tested grid.'
  const stat=totals[stand+'-'+key]
  const desc=stat.map(v=>Number(v.toFixed(4))).join(' / ')
  get('loss').textContent='Fuel spent beyond column 7 by 60 s · '+desc+' units (2, 3 and 4 cells per tile). One pine holds 14.'
  get('finding').textContent=stand==='patch'?notes[key]:connectedNotes[key]
 }
-let running=true
+let running=true, paced=false, timer
+function schedule(){
+ clearInterval(timer)
+ timer=setInterval(()=>{
+  if(!running)return
+  if(paced && Number(slider.value)===120){play(false);return}
+  slider.value=(Number(slider.value)+1)%121
+  render()
+ },paced?3000/Number(get('speed').value):125)
+}
+function setPace(on){
+ paced=on
+ get('elapsed').hidden=!on
+ get('watch').textContent=on?'Return to fast replay':'Watch dry spread at game speed'
+ schedule()
+}
+get('watch').onclick=()=>{
+ setPace(!paced)
+ if(paced){get('stand').value='connected';get('trial').value='wind'}
+ slider.value=0;play(true);render()
+}
+get('speed').onchange=()=>{schedule();render()}
+function selectTrial(){setPace(false);render()}
 function play(on){running=on;get('play').textContent=on?'Pause':'Play'}
-get('play').onclick=()=>play(!running)
+get('play').onclick=()=>{
+ if(!running && paced && Number(slider.value)===120){slider.value=0;render()}
+ play(!running)
+}
 get('breach').onclick=()=>{play(false);slider.value=44;render()}
 get('restart').onclick=()=>{slider.value=0;play(true);render()}
-get('stand').onchange=render
-get('trial').onchange=render
+get('stand').onchange=selectTrial
+get('trial').onchange=selectTrial
 slider.oninput=()=>{play(false);render()}
 get('timing').onclick=()=>{
+ setPace(false)
  get('stand').value='connected';get('trial').value='early';slider.value=64;play(false);render()
 }
 get('stand').value='connected';get('trial').value='early'
 if(location.hash==='#timing')get('timing').onclick()
-setInterval(()=>{if(running){slider.value=(Number(slider.value)+1)%121;render()}},125)
+if(location.hash==='#pace')get('watch').click()
+else schedule()
 render()
 </script>

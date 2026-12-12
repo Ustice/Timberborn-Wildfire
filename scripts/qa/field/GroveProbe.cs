@@ -40,6 +40,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private bool record;
     private int releaseTrialStart;
     private double elapsed;
+    private int pace=1;
 
     public void UpdateSingleton()
     {
@@ -59,6 +60,11 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                     _ => throw new InvalidDataException("Expected early or late for GROVE_RELEASE")
                 };
                 wet=releaseTrialStart!=0;
+                if (File.Exists(Path.Combine(path,"paced")))
+                {
+                    if (wet || record) throw new InvalidDataException("Pacing benchmark requires a dry, unrecorded run");
+                    pace=6;
+                }
                 camera.RestoreState(new CameraState(new Vector3(24,5,3),-1.75f,0,58));
                 Start();
             }
@@ -72,7 +78,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if (grove.Tick<2400) return;
             speed.ChangeSpeed(0);
             if (++cooldown<12) return;
-            if (wet) { Finish(); return; }
+            if (wet || pace!=1) { Finish(); return; }
             ResetTrial();
             wet=true;
             Start();
@@ -99,6 +105,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         active=true;
         speed.ChangeSpeed(3);
         Debug.Log($"STAND start wet={wet} pines={count}");
+        Debug.Log($"GROVE pace {pace}");
     }
 
     public void Tick()
@@ -123,14 +130,14 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if(i%16==7) contact+=(float)depths[i];
         }
         var watch=Stopwatch.StartNew();
-        elapsed+=clock.TickIntervalInSeconds;
+        elapsed+=clock.TickIntervalInSeconds/pace;
         while (elapsed+1e-8>=TreeFuel.StepSeconds && grove.Tick<2400)
         {
             grove.Step(depths,.85f,grove.Tick==40 ? 67 : -1);
             elapsed-=TreeFuel.StepSeconds;
         }
         watch.Stop();
-        view.Capture();
+        view.Capture(pace);
         double spent=0,far=0;
         int burning=0;
         for(int i=0;i<GroveFuel.Count;i++)

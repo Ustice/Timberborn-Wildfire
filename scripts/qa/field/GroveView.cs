@@ -40,12 +40,12 @@ internal sealed class GroveView : IDisposable
             host=new GameObject("Wildfire grove preview");
             host.AddComponent<MeshFilter>().sharedMesh=mesh;
             host.AddComponent<MeshRenderer>().sharedMaterial=material;
-            Capture();
+            Capture(1);
         }
         catch { Dispose(); throw; }
     }
 
-    public void Capture()
+    public void Capture(int pace)
     {
         display.Refresh(grove);
         snapshot.SetInt("First",grove.Tick==0?1:0);
@@ -54,7 +54,8 @@ internal sealed class GroveView : IDisposable
             pairs[i]=new Vector2(pairs[i].y,(float)(grove.Fuel[i]?.Rate??0));
         rates.SetData(pairs);
         previous=current;
-        current=grove.Tick*AirVolume.StepSeconds;
+        // Keep particle motion on game time while the plume follows the solver.
+        current=grove.Tick*AirVolume.StepSeconds*pace;
         progress=0;
     }
 
