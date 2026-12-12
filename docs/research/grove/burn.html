@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When to light the pine · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:740px}
+figure{padding:13px;margin:14px 0}
+img,svg{display:block;width:100%;height:auto;border-radius:9px}
+svg{background:#0c1c23;margin:6px 0}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+nav button,nav button:first-child{background:#23414f;color:white;min-width:0;font-size:15px;padding:10px 2px}
+button[aria-pressed=true],#play{background:#f4c17b;color:#10252c}
+nav button[aria-pressed=true]{background:#f4c17b;color:#10252c}
+#timing{grid-template-columns:repeat(6,1fr)}
+#replay{grid-template-columns:repeat(4,1fr)}
+#follow{width:100%;font-size:16px;color:#11323b;background:#8cdfc1;padding:10px;border:0;border-radius:7px}
+#numbers{display:flex;justify-content:space-around;gap:4px}
+#numbers div{text-align:center;background:#0e222b;padding:6px 2px;border-radius:6px;font-size:14px;flex:1}
+b{display:block;font-size:22px;color:#8ee1b2}
+#lost{color:#f98673}#active{color:#ffc371}
+#weather{font-size:14px;min-height:3em}
+#legend{font-size:14px;margin:8px 0}
+#time{min-height:32px}
+#foot{color:#ffd490;min-height:3em;margin-bottom:0;font-size:15px}
+table{font-size:15px}th:first-child{text-align:left}td{padding:5px}
+#plan{margin:14px 0}
+@media(max-width:375px){nav button,nav button:first-child,table{font-size:13px}}
+</style>
+<header><small>WILDFIRE / GROVE</small><a href="./">Status board</a></header>
+<h1>When to light the pine</h1>
+<p>The same wind is coming in all 18 runs. Try the northern cut. Move the spark from 18 to 24 seconds and watch what happens to the rest of the forest.</p>
+<figure>
+<small>HARVEST BEFORE THE BURN</small>
+<nav id="choices" aria-label="Harvest plan"><button>No cut</button><button>East</button><button>North</button></nav>
+<small>LIGHT THE PINE AFTER</small>
+<nav id="timing" aria-label="Ignition time"><button>6 s</button><button>12 s</button><button>18 s</button><button>24 s</button><button>30 s</button><button>36 s</button></nav>
+<p id="weather"></p>
+<div id="numbers">
+<div><b id="living"></b>Living</div>
+<div><b id="lost"></b>Fire deaths</div>
+<div><b id="active"></b>Burning</div>
+</div>
+<svg viewBox="0 0 320 148" role="img" aria-label="Pines colored by their state at the selected time"></svg>
+<p id="legend">Green is living, gray was already dead. Orange flames show active fire. Red marks new deaths. A cross marks the harvest.</p>
+<label for="time">Since ignition <output for="time"></output></label>
+<input id="time" type="range" min="0" max="790" value="790">
+<nav id="replay"><button id="play">Play</button><button data-t="0">Spark</button><button data-t="300">3 min</button><button data-t="790">End</button></nav>
+<p id="foot"></p>
+<button id="follow">Continue past the cutoff →</button>
+</figure>
+<p>Each run starts with 120 living pines, 20 dead pines and a fresh air simulation. Harvest removes one living pine before the clock begins. A strong eastward wind arrives at 91.2 seconds. The longer you wait, the drier the pines are when the fire starts.</p>
+<h2>Why did the northern cut backfire?</h2>
+<p>In the <a href="drill.html">earlier drill</a>, cutting north helped. Here, waiting 30 extra seconds before ignition made that cut worse than leaving the stand alone. We tested the air and the fuel separately to find out what changed.</p>
+<table><thead><tr><th>Northern cut</th><th>Fresh air</th><th>Air after 30 s</th></tr></thead>
+<tbody><tr><th>Original moisture</th><td>23</td><td>23</td></tr>
+<tr><th>30 s of drying</th><td>85</td><td>85</td></tr></tbody></table>
+<p>The table counts new deaths. All four sparks happened at the same point in the wind recording. The moisture at the spark fell from 0.393 to 0.359 in the model. The drier cases lost the same trees, even when we reset the air.</p>
+<p>These are results for one hill, one recording and an experimental drying rate. A tree can still be burning when the clock stops. The death count can keep rising.</p>
+<h2>Inside Timberborn</h2>
+<a href="burn-plan.jpg"><img id="plan" width="1440" height="810" src="burn-plan.jpg" alt="Paused drill with two marked pines and a choice of lighting after six or 36 seconds"></a>
+<p>In the local Mac drill you choose a cut and an ignition time. Timberborn chooses the worker and route. The clock begins when the logs leave the ground. The phone view replays measured Unity runs and adds four intermediate timings.</p>
+<p>In Timberborn the northern harvest took 203.4 game seconds and delivered two logs. We chose 36 seconds. At review, 85 living pines had died and six of the old dead pines had burned through. Eight trees were still burning. All 118,150 tree readings matched the replay.</p>
+<a href="burn-finish.jpg"><img width="1440" height="810" src="burn-finish.jpg" alt="Timberborn’s review panel shows 34 living pines, 85 burned out and eight still burning"></a>
+<h2>Eight burning, nine more lost</h2>
+<p>We closed Timberborn here and reopened the active fire in another copy. The recording had ended, so we held the last wind constant. By 113.4 seconds after reload, nine more pines had died. The last flames went out with 25 of the original living pines left standing and two logs at the flag.</p>
+<p>Choose north and 36 seconds above, then continue past the cutoff to see the spread. Across both sessions, 222,400 tree readings and 16,384 ash samples matched one uninterrupted Unity run. We checked the saved scars separately. Two traces of tagged ash were capped at the total ash present, each by less than 10<sup>−38</sup> game units.</p>
+<p><a href="clock.html">What if the fire starts during the harvest? →</a>　<a href="beyond.html">Watch the uncut forest →</a></p>
+<script src="beyond-data.js"></script>
+<script src="burn-data.js"></script>
+<script src="fire-clock.js"></script>
+<script src="burn.js"></script>
+</html>
