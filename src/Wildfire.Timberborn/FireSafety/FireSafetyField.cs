@@ -28,55 +28,41 @@ public sealed class FireSafetyField
 
     public bool SafeRoute(Vector3 start, Vector3 end, bool escaping = false)
     {
-        if (!SafePosition(end)) return false;
+        if (!TryObserve(out var field)) return false;
+        var hazards = Hazards(field);
+        if (hazards.Risk(Point(end)) is < 0 or >= 2 || hazards.Risk(Point(start)) < 0) return false;
         _path.Clear();
         if (!_navigation.FindPath(start, end, _path)) return false;
-        return SafeInstalledPath(start, _path, escaping);
+        var last = _path.Count == 0 ? start : _path[_path.Count - 1].Position;
+        if (!_navigation.InStoppingProximity(last, end)) return false;
+        var walk = new FireWalk(hazards, Point(start), escaping);
+        foreach (var corner in _path)
+            if (!walk.Advance(Point(corner.Position))) return false;
+        return walk.Advance(Point(end)) && walk.CanStop;
     }
 
-    public bool SafeInstalledPath(Vector3 start, IEnumerable<PathCorner> path, bool escaping)
+    public bool SafeInstalledPath(Vector3 start, IEnumerable<PathCorner> path, bool escaping) =>
+        TryObserve(out var field) && CheckInstalledPath(field, start, path, escaping);
+
+    internal static bool CheckInstalledPath(FireFieldObservation field, Vector3 start,
+        IEnumerable<PathCorner> path, bool escaping)
     {
-        var samples = new List<FireRouteSample> { new(0, RiskAt(start)) };
-        float distance = 0;
+        var walk = new FireWalk(Hazards(field), Point(start), escaping);
         foreach (var corner in path)
-        {
-            float segment = Vector3.Distance(start, corner.Position);
-            var steps = Math.Max(1, (int)Math.Ceiling(segment * 4));
-            for (var step = 1; step <= steps; step++)
-            {
-                float fraction = (float)step / steps;
-                samples.Add(new FireRouteSample(distance + segment * fraction,
-                    RiskAt(Vector3.Lerp(start, corner.Position, fraction))));
-            }
-            distance += segment;
-            start = corner.Position;
-        }
-        return FireRouteSafety.CanTraverse(samples, escaping);
+            if (!walk.Advance(Point(corner.Position))) return false;
+        return walk.CanStop;
     }
 
-    public bool SafePosition(Vector3 position) => RiskAt(position) is >= 0 and < 2;
+    private static WalkPoint Point(Vector3 point) => new(point.x, point.z, point.y);
+
+    private static WalkHazards Hazards(FireFieldObservation field) =>
+        new(new FireGrid(field.Width, field.Height, field.Depth), field.Cells, field.TransportFields);
+
+    public bool SafePosition(Vector3 position) =>
+        TryObserve(out var field) && Hazards(field).Risk(Point(position)) is >= 0 and < 2;
 
     internal bool AtSafeEndpoint(Vector3 actualPosition, Vector3 endpoint) =>
         SafePosition(actualPosition) && _navigation.InStoppingProximity(actualPosition, endpoint);
-
-    private int RiskAt(Vector3 position)
-    {
-        if (!TryObserve(out var field)) return -1;
-        int x = (int)Math.Floor(position.x), y = (int)Math.Floor(position.z), z = (int)Math.Floor(position.y);
-        if (x < 0 || y < 0 || z < 0 || x >= field.Width || y >= field.Height || z >= field.Depth) return -1;
-        var grid = new FireGrid(field.Width, field.Height, field.Depth);
-        int risk = 0;
-        for (var height = z; height <= Math.Min(z + 1, field.Depth - 1); height++)
-        {
-            var index = grid.ToIndex(x, y, height);
-            var cell = field.Cells[index];
-            var transport = WildfireTransportFieldState.Unpack(field.TransportFields[index]);
-            risk = Math.Max(risk, PackedCell.BurningLevel(cell) * 4 + PackedCell.Heat(cell));
-            risk = Math.Max(risk, transport.Smoke >= 3 ? 2 : 0);
-            risk = Math.Max(risk, transport.Smoke > 0 && transport.SmokeContamination > 0 ? 3 : 0);
-        }
-        return risk;
-    }
 
     public bool TryRetreat(Vector3 start, IEnumerable<Vector3> preferredAccesses, out Vector3 end)
     {

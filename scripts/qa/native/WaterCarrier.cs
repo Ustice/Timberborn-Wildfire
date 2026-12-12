@@ -26,6 +26,7 @@ internal sealed class WaterCarrier : IDisposable
     internal readonly GoodCarrier Hands = Empty<GoodCarrier>();
     private readonly WalkerSpeedManager speed;
     private readonly WalkRig rig;
+    internal WalkRig Movement => rig;
     internal bool At(float x) => rig.At(x);
     internal float Position => host.transform.position.x;
     internal int Stock => Bucket.AmountInStock("Water");

@@ -1,0 +1,144 @@
+namespace Wildfire.Core;
+
+// Grid coordinates use Z for height. A worker occupies the foot and head cells.
+public readonly record struct WalkPoint(double X, double Y, double Z);
+
+public readonly struct WalkHazards
+{
+    private readonly FireGrid _grid;
+    private readonly IReadOnlyList<ushort> _cells;
+    private readonly IReadOnlyList<uint> _transport;
+
+    public WalkHazards(FireGrid grid, IReadOnlyList<ushort> cells, IReadOnlyList<uint> transport)
+    {
+        _grid = grid;
+        _cells = cells;
+        _transport = transport;
+    }
+
+    internal bool Contains(WalkPoint p) =>
+        p.X >= 0 && p.X < _grid.Width && p.Y >= 0 && p.Y < _grid.Height && p.Z >= 0 && p.Z < _grid.Depth;
+
+    public int Risk(WalkPoint p) => Contains(p) ? Risk((int)p.X, (int)p.Y, (int)p.Z) : -1;
+
+    internal int Risk(int x, int y, int z)
+    {
+        if (_cells.Count != _grid.CellCount || _transport.Count != _grid.CellCount) return -1;
+        int risk = 0;
+        for (int h = z; h <= Math.Min(z + 1, _grid.Depth - 1); h++)
+        {
+            int index = _grid.ToIndex(x, y, h);
+            var cell = _cells[index];
+            var gas = WildfireTransportFieldState.Unpack(_transport[index]);
+            risk = Math.Max(risk, PackedCell.BurningLevel(cell) * 4 + PackedCell.Heat(cell));
+            if (gas.Smoke >= 3) risk = Math.Max(risk, 2);
+            if (gas.Smoke > 0 && gas.SmokeContamination > 0) risk = Math.Max(risk, 3);
+        }
+        return risk;
+    }
+}
+
+// One escape allowance for the entire walk, never renewed at a waypoint.
+public struct RouteExposure
+{
+    private readonly int _limit;
+    public bool Safe { get; private set; }
+
+    public RouteExposure(int initialRisk, bool escaping)
+    {
+        _limit = escaping ? initialRisk : 1;
+        Safe = initialRisk is >= 0 and < 2;
+    }
+
+    public bool Accept(double distance, int risk)
+    {
+        if (risk < 0 || _limit < 0) return false;
+        if (risk < 2) return Safe = true;
+        return !Safe && risk <= _limit && distance <= 1.5;
+    }
+}
+
+public struct FireWalk
+{
+    private readonly WalkHazards _field;
+    private RouteExposure _exposure;
+    private WalkPoint _from;
+    private bool _valid;
+    public double Distance { get; private set; }
+    public bool CanStop => _valid && _exposure.Safe;
+
+    public FireWalk(WalkHazards field, WalkPoint start, bool escaping)
+    {
+        _field = field;
+        _from = start;
+        int risk = field.Risk(start);
+        _exposure = new RouteExposure(risk, escaping);
+        _valid = _exposure.Accept(0, risk);
+        Distance = 0;
+    }
+
+    // Visit the occupied intervals in order. Test at each interval's exit
+    // so even a short stay past the escape limit is caught.
+    public bool Advance(WalkPoint to)
+    {
+        if (!_valid || !_field.Contains(to)) return _valid = false;
+        var x = new Axis(_from.X, to.X);
+        var y = new Axis(_from.Y, to.Y);
+        var z = new Axis(_from.Z, to.Z);
+        double length = Math.Sqrt(x.Delta*x.Delta + y.Delta*y.Delta + z.Delta*z.Delta);
+        while (true)
+        {
+            double next = Math.Min(x.Next, Math.Min(y.Next, z.Next));
+            double exit = Distance + Math.Min(1, next) * length;
+            if (!_exposure.Accept(exit, _field.Risk(x.Cell, y.Cell, z.Cell))) return _valid = false;
+            if (double.IsPositiveInfinity(next)) break;
+
+            // Do not squeeze between burning tiles meeting at a corner.
+            if (x.Next == next && y.Next == next)
+            {
+                int risk = Math.Max(_field.Risk(x.Cell + x.Step, y.Cell, z.Cell),
+                                    _field.Risk(x.Cell, y.Cell + y.Step, z.Cell));
+                if (risk >= 2 && !_exposure.Accept(exit, risk)) return _valid = false;
+            }
+            x.Cross(next);
+            y.Cross(next);
+            z.Cross(next);
+        }
+        Distance += length;
+        _from = to;
+        return true;
+    }
+
+    private struct Axis
+    {
+        private readonly double _origin;
+        private readonly int _end;
+        public readonly double Delta;
+        public readonly int Step;
+        public int Cell { get; private set; }
+        public double Next { get; private set; }
+
+        public Axis(double start, double end)
+        {
+            _origin = start;
+            _end = (int)end;
+            Delta = end - start;
+            Step = Math.Sign(Delta);
+            Cell = (int)start;
+            Next = double.PositiveInfinity;
+            Next = Boundary();
+        }
+
+        // Recompute from the original coordinate, avoiding accumulated error
+        // and extra crossings at a negative-direction integer endpoint.
+        private double Boundary() => Cell == _end ? double.PositiveInfinity :
+            (Cell + (Step > 0 ? 1 : 0) - _origin) / Delta;
+
+        public void Cross(double time)
+        {
+            if (Next != time) return;
+            Cell += Step;
+            Next = Boundary();
+        }
+    }
+}

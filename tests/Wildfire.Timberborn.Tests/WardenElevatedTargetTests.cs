@@ -46,6 +46,21 @@ public sealed class WardenElevatedTargetTests
         Assert.Equal(expected, fixture.InReach(x, y, z));
     }
 
+    [Fact]
+    public void ARouteThatStopsShortDoesNotMakeAFireReachable()
+    {
+        var fixture = new Fixture(1, partialPath: true);
+        Assert.False(fixture.Find(out _));
+    }
+
+    [Fact]
+    public void AShortCrossingOfABurningCornerStillBlocksTheRoute()
+    {
+        var fixture = new Fixture(1, cornerFire: true);
+        Assert.False(fixture.RouteTo(3.3f, 3.26f));
+        Assert.True(fixture.RouteTo(3.3f, 3.34f));
+    }
+
     // Real selector and FireSafetyField with supplied native navigation and field readback.
     // This establishes admission geometry, not native NavMesh availability or physical application.
     private sealed class Fixture
@@ -53,25 +68,29 @@ public sealed class WardenElevatedTargetTests
         private readonly NativeManagedTestContext _native = NativeManagedTestContext.ProxyContracts;
         private readonly Assembly _mod;
         private readonly object _selector;
+        private readonly object _safety;
         internal readonly int FireIndex;
         internal int PathQueries;
-        internal Fixture(int height, bool blockPaths = false, bool unsafeGround = false)
+        internal Fixture(int height, bool blockPaths = false, bool unsafeGround = false, bool partialPath = false, bool cornerFire = false)
         {
             _mod = _native.LoadMod();
             var grid = new FireGrid(9, 9, 5);
             var cells = new ushort[grid.CellCount];
             FireIndex = grid.ToIndex(4, 4, height);
             cells[FireIndex] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+            if (cornerFire) cells[grid.ToIndex(2, 1, 1)] = cells[FireIndex];
             if (unsafeGround)
                 foreach (var (x, y) in new[] { (2, 4), (6, 4), (4, 2), (4, 6) })
                     cells[grid.ToIndex(x, y, 1)] = PackedCell.Pack(1, 3, 0, 0, 1, 0);
             var navigation = NativePersistenceProxy.Create(T("Timberborn.Navigation", "INavigationService"), (method, args) =>
             {
+                if (method.Name == "InStoppingProximity")
+                    return new[] { "x", "y", "z" }.All(axis => Math.Abs(Coordinate(args[0]!, axis) - Coordinate(args[1]!, axis)) < .25f);
                 if (method.Name != "FindPath") throw new NotSupportedException(method.Name);
                 PathQueries++;
                 if (blockPaths || Coordinate(args[1]!, "y") != 1) return false;
                 var path = (IList)args[2]!;
-                path.Add(Activator.CreateInstance(T("Timberborn.Navigation", "PathCorner"), args[1], 1f, 0));
+                path.Add(Activator.CreateInstance(T("Timberborn.Navigation", "PathCorner"), partialPath ? args[0] : args[1], 1f, 0));
                 return true;
             });
             var runtime = RuntimeHelpers.GetUninitializedObject(Mod("Runtime.TimberbornFireRuntime"));
@@ -92,8 +111,11 @@ public sealed class WardenElevatedTargetTests
             Set(runtime, "_fireSystem", New("Runtime.TimberbornFireSystem", simulator));
             Set(runtime, "_observedCellsReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornCellFieldReader"), (_, _) => cells));
             Set(runtime, "_observedTransportReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornTransportFieldReader"), (_, _) => new uint[grid.CellCount]));
-            _selector = New("FireResponse.WardenTargetSelector", New("FireSafety.FireSafetyField", runtime, navigation));
+            _safety = New("FireSafety.FireSafetyField", runtime, navigation);
+            _selector = New("FireResponse.WardenTargetSelector", _safety);
         }
+        internal bool RouteTo(float x, float z) => (bool)_safety.GetType().GetMethod("SafeRoute")!
+            .Invoke(_safety, [Vector(1.5f, 1, 1.5f), Vector(x, 1, z), false])!;
         internal bool Find(out object? target)
         {
             var start = Vector(1.5f, 1, 1.5f);

@@ -1,4 +1,8 @@
+using Timberborn.WalkingSystem;
+using Timberborn.Navigation;
 using UnityEngine;
+using Wildfire.Core;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Compatibility;
 using static Wildfire.Research.NativeBench;
 
@@ -10,6 +14,7 @@ internal static class WalkBench
 {
     internal static void Run()
     {
+        CheckCorner();
         var host = new GameObject("Walker");
         try
         {
@@ -54,5 +59,55 @@ internal static class WalkBench
             Debug.Log("BENCH route rejected during callback, walker and animation stopped, external pause preserved");
         }
         finally { UnityEngine.Object.DestroyImmediate(host); }
+    }
+
+    private sealed class Diagonal : IDestination
+    {
+        public bool FindPath(Vector3 start, List<PathCorner> corners, out float distance)
+        {
+            var end = new Vector3(3.3f, 1, 3.26f);
+            distance = Vector3.Distance(start, end);
+            corners.Add(new PathCorner(start, 1, 1));
+            corners.Add(new PathCorner(end, 1, 1));
+            return true;
+        }
+    }
+
+    private static void CheckCorner()
+    {
+        using var carrier = new WaterCarrier(new Wildfire.Timberborn.Resources.NativeResourceCoordinator());
+        var rig = carrier.Movement;
+        var host = rig.Model.parent.gameObject;
+        var start = new Vector3(1.5f, 1, 1.5f);
+        host.transform.position = start;
+        carrier.Speed();
+        var walker = rig.Walker;
+        var owned = new TimberbornOwnedWalker(walker, rig.Mover);
+        var grid = new FireGrid(5, 5, 4);
+        var cells = new ushort[grid.CellCount];
+        var field = new FireFieldObservation(5, 5, 4, cells, new uint[grid.CellCount]);
+        int corner = grid.ToIndex(2, 1, 1);
+        cells[corner] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        int callbacks = 0;
+        walker.StartedNewPath += (_, _) =>
+        {
+            callbacks++;
+            if (!FireSafetyField.CheckInstalledPath(field, host.transform.position, walker.PathCorners, false))
+                owned.RejectRoute();
+        };
+        walker.GoTo(new Diagonal());
+        Require(callbacks == 1 && !rig.Mover.Enabled, "Corner crossing was admitted");
+        owned.Stop();
+        owned.ReleasePause();
+        walker.Tick();
+        rig.Mover.Tick();
+        Require(host.transform.position == start && walker.Stopped(), "Moved into a rejected crossing");
+        cells[corner] = 0;
+        walker.GoTo(new Diagonal());
+        Require(callbacks == 2 && rig.Mover.Enabled, "Clear route still blocked");
+        walker.Tick();
+        rig.Mover.Tick();
+        Require(host.transform.position != start, "Walker failed to move after the route cleared");
+        Debug.Log("BENCH burning corner rejected before motion, same route usable after clearing");
     }
 }

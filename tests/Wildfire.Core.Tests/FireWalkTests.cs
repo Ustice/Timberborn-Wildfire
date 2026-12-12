@@ -1,0 +1,89 @@
+namespace Wildfire.Core.Tests;
+
+public class FireWalkTests
+{
+    private static readonly FireGrid Grid = new(8, 8, 5);
+    private readonly ushort[] _cells = new ushort[Grid.CellCount];
+    private readonly uint[] _gas = new uint[Grid.CellCount];
+    private WalkHazards Field => new(Grid, _cells, _gas);
+
+    private void Ignite(int x, int y, int height = 1) =>
+        _cells[Grid.ToIndex(x,y,height)] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+
+    [Fact]
+    public void BothDirectionsAgreeWithClippingAgainstABurningTile()
+    {
+        Ignite(3, 4);
+        var column = new BurningColumn(3, 4);
+        var random = new Random(2651);
+        for (int i=0; i<10000; i++)
+        {
+            var a = new WalkPoint(random.NextDouble()*8, random.NextDouble()*8, 1);
+            var b = new WalkPoint(random.NextDouble()*8, random.NextDouble()*8, 1);
+            bool clear = !column.Crosses(a.X, a.Y, b.X, b.Y);
+            var forward = new FireWalk(Field, a, false);
+            var reverse = new FireWalk(Field, b, false);
+            Assert.Equal(clear, forward.Advance(b));
+            Assert.Equal(clear, reverse.Advance(a));
+        }
+    }
+
+    [Fact]
+    public void ASharedCornerAndAChangedFloorAreChecked()
+    {
+        Ignite(3, 2);
+        var ground = new FireWalk(Field, new(2.5, 2.5, 1), false);
+        Assert.False(ground.Advance(new(3.5, 3.5, 1)));
+        var bridge = new FireWalk(Field, new(2.5, 2.5, 2), false);
+        Assert.True(bridge.Advance(new(3.5, 3.5, 2)));
+        Assert.False(bridge.Advance(new(3.5, 2.5, 1)));
+        Assert.False(bridge.CanStop);
+    }
+
+    [Fact]
+    public void ExposureEndsAtTheFirstSafeCellAndCannotRestart()
+    {
+        Ignite(0, 1);
+        Ignite(2, 1);
+        var walk = new FireWalk(Field, new(.5,1.5,1), true);
+        Assert.False(walk.CanStop);
+        Assert.True(walk.Advance(new(1.1,1.5,1)));
+        Assert.True(walk.CanStop);
+        Assert.False(walk.Advance(new(2,1.5,1)));
+        Assert.False(walk.Advance(new(1.2,1.5,1)));
+    }
+
+    [Theory]
+    [InlineData(.5, true)]
+    [InlineData(.499, false)]
+    public void EscapeBudgetMeasuresDistanceThroughTheLastUnsafeCell(double start, bool allowed)
+    {
+        Ignite(0, 1);
+        Ignite(1, 1);
+        var walk = new FireWalk(Field, new(start,1.5,1), true);
+        Assert.True(walk.Advance(new(1.25,1.5,1)));
+        Assert.Equal(allowed,walk.Advance(new(2.5,1.5,1)));
+        Assert.Equal(allowed,walk.CanStop);
+    }
+
+    [Fact]
+    public void SmokeAtHeadHeightBlocksAWalkButSmokeAboveItDoesNot()
+    {
+        _gas[Grid.ToIndex(3, 1, 2)] = new WildfireTransportFieldState(0, 1, 1, 0, 0, false).Pack();
+        var walk = new FireWalk(Field, new(2,1,1), false);
+        Assert.False(walk.Advance(new(4,1,1)));
+        var below = new FireWalk(Field, new(4,1,0), false);
+        Assert.True(below.Advance(new(2,1,0)));
+        Assert.Equal(2, below.Distance);
+    }
+
+    [Fact]
+    public void InvalidCoordinatesAndTruncatedFieldsCannotAuthorizeAWalk()
+    {
+        Assert.False(new FireWalk(Field, new(double.NaN, 0, 0), false).CanStop);
+        var walk = new FireWalk(Field, new(1,1,1), true);
+        Assert.False(walk.Advance(new(1,1,5)));
+        var invalid = new WalkHazards(Grid, _cells, Array.Empty<uint>());
+        Assert.False(new FireWalk(invalid, new(0,0,1), false).CanStop);
+    }
+}
