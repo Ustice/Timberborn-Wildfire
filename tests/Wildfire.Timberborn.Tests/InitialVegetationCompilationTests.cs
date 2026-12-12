@@ -30,8 +30,7 @@ public sealed class InitialVegetationCompilationTests
         var spec = native.YielderType.GetProperty("YielderSpec")!.GetValue(yielder)!;
         var yieldSpec = spec.GetType().GetProperty("Yield")!.GetValue(spec)!;
         yieldSpec.GetType().GetProperty("Amount")!.SetValue(yieldSpec, declared);
-        native.YielderType.GetMethod("Initialize")!.Invoke(yielder,
-            [spec, Activator.CreateInstance(native.AmountType, good, declared), null, "Gather"]);
+        native.InitializePlantYield(yielder, spec, good, declared);
         int actual = declared - 1;
         NativePartialYieldFixture.Set(yielder, "_yield", Activator.CreateInstance(native.AmountType, good, actual)!);
         int callbacks = 0;

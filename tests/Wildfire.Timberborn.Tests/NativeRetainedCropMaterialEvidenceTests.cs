@@ -101,7 +101,7 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
             var spec = Native.YielderType.GetProperty("YielderSpec")!.GetValue(Yielder)!;
             var yield = spec.GetType().GetProperty("Yield")!.GetValue(spec)!;
             yield.GetType().GetProperty("Amount")!.SetValue(yield, amount);
-            Native.YielderType.GetMethod("Initialize")!.Invoke(Yielder, [spec, Activator.CreateInstance(Native.AmountType, good, amount), null, "Gather"]);
+            Native.InitializePlantYield(Yielder, spec, good, amount);
             Entity = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.EntitySystem", "Timberborn.EntitySystem.EntityComponent"));
             Crop = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.Fields", "Timberborn.Fields.Crop"));
             Cuttable = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.Cutting", "Timberborn.Cutting.Cuttable"));

@@ -22,6 +22,17 @@ internal sealed class NativePartialYieldFixture : IDisposable
     }
     internal Type ModType(string name) => _native.LoadMod().GetType(name)!;
     internal Type Type(string assembly, string name) => _native.LoadNative(assembly).GetType(name)!;
+    internal void InitializePlantYield(object yielder, object spec, string good, int count)
+    {
+        var initialize = YielderType.GetMethod("Initialize")!;
+        var amount = Activator.CreateInstance(AmountType, good, count);
+        // GatherableSpec and CuttableSpec both return false on Timberborn 1.1.2.9.
+        if (initialize.GetParameters() is [_, { Name: "persistYield" }, _, _, _])
+            initialize.Invoke(yielder, [spec, false, amount, null, "Gather"]);
+        else
+            initialize.Invoke(yielder, [spec, amount, null, "Gather"]);
+    }
+
     internal object NewYielder(string name = "Gatherable", string good = "Carrot")
     {
         var yielder = RuntimeHelpers.GetUninitializedObject(YielderType);
@@ -33,7 +44,7 @@ internal sealed class NativePartialYieldFixture : IDisposable
         var spec = Activator.CreateInstance(specType)!;
         specType.GetProperty("YielderComponentName")!.SetValue(spec, name);
         specType.GetProperty("Yield")!.SetValue(spec, amountSpec);
-        YielderType.GetMethod("Initialize")!.Invoke(yielder, [spec, Activator.CreateInstance(AmountType, good, 5), null, "Gather"]);
+        InitializePlantYield(yielder, spec, good, 5);
         Set(yielder, "<Reservable>k__BackingField", Activator.CreateInstance(Type("Timberborn.ReservableSystem", "Timberborn.ReservableSystem.Reservable"))!);
         EnabledField.SetValue(yielder, true);
         return yielder;

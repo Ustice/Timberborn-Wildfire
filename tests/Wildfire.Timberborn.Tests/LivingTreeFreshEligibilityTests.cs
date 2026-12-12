@@ -153,7 +153,7 @@ public sealed class LivingTreeFreshEligibilityTests
             var spec = _native.YielderType.GetProperty("YielderSpec")!.GetValue(yielder)!;
             var yield = spec.GetType().GetProperty("Yield")!.GetValue(spec)!;
             yield.GetType().GetProperty("Amount")!.SetValue(yield, amount);
-            _native.YielderType.GetMethod("Initialize")!.Invoke(yielder, [spec, Activator.CreateInstance(_native.AmountType, good, amount), null, "Gather"]);
+            _native.InitializePlantYield(yielder, spec, good, amount);
             _native.YielderType.BaseType!.GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(yielder, RuntimeHelpers.GetUninitializedObject(_native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.ComponentCache")));
             _native.EnabledField.SetValue(yielder, false);
