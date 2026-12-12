@@ -12,6 +12,12 @@ button{background:#192d38;border:1px solid transparent;color:inherit;font:inheri
 button:hover{border-color:#94dacc}button[aria-pressed=true]{background:#ace4d3;color:#122431}
 video{width:100%;aspect-ratio:1152/506;display:block;margin:18px 0;border-radius:14px;background:#0d1721}
 footer{border-top:1px solid #29404b;margin-top:26px;padding:18px 0}strong{color:#efb778}
+@media(max-width:600px){
+ body{margin:22px auto;font-size:15px}
+ button{padding:9px 12px}
+ nav{gap:7px}
+ video{margin:14px -4vw;width:100vw;border-radius:0}
+}
 </style>
 <header><small>WILDFIRE　/　01　 FIRST FLAME</small><a href="https://github.com/Ustice/Timberborn-Wildfire/issues/88">Experiment 88 ↗</a></header>
 <h1>What can a gap in a roof do?</h1>
@@ -19,6 +25,7 @@ footer{border-top:1px solid #29404b;margin-top:26px;padding:18px 0}strong{color:
 <nav aria-label="Scene"></nav>
 <video controls muted autoplay loop playsinline></video>
 <section aria-live="polite"><strong></strong><p id="note"></p></section>
+<p><a href="https://github.com/Ustice/Timberborn-Wildfire/tree/7bb0b0e2/docs/research/air">Measurements and method ↗</a>　·　Unity on Apple M2 Pro　·　Synthetic heat source</p>
 <footer><a href="channel.html">Earlier work · Water replay</a><a href="air/airflow.mp4">All six scenes</a><a href="https://github.com/Ustice/Timberborn-Wildfire/issues/89">Next · Burn and extinguish a tree ↗</a></footer>
 <script>
 const scenes = {
@@ -35,6 +42,7 @@ function show(name){
  const time=video.currentTime, paused=video.currentSrc && video.paused
  video.autoplay=!paused
  video.onloadedmetadata=()=>{video.currentTime=time}
+ video.poster='air/'+name+'.jpg'
  video.src='air/'+name+'.mp4'
  document.querySelector('strong').textContent='Smoke above height 5.5 at 10 s　·　'+left.toFixed(3)+' vs '+right.toFixed(3)+' of 6 units emitted'
  document.querySelector('#note').textContent=note
