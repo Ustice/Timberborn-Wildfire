@@ -270,3 +270,9 @@ The full atmospheric buffers use 25,593,856 bytes. That excludes ash, transfer, 
 Run GroveForestStudy.Pickup with forest.csv, wind.csv and a headerless pickup.csv in AIR_OUTPUT. Put one pickup tick on each line. We used 100, 113, 120, 140, 141 and 142. A tick represents four fire steps, or 0.6 game seconds. The tick 120 branch matches the native pickup observed at the beginning of host tick 121. The uncut control uses GroveForestStudy.Replay.
 
 At tick 141 the target still held all its fuel. At tick 142 it had lost less than 0.001 of 14 units. The experiment rejects any damaged harvest, so the loss count jumps from one to 48 across the two trials. This discontinuity is a consequence of the work rule. The native clock page compares two schedules well apart from each other.
+
+### Compare forecasts on the same stand
+
+GroveForestStudy.Windows replays nine overlapping 480-second windows from the same 720-second recording. Start times are 0 through 240 in increments of 30 game seconds. Each window starts with fresh air and the original stand, with no cut, an eastern cut or a northern cut. In the first eight windows, only the spark pine lost fuel under all three plans. In the last window the respective death counts were 48, one and 23. These are overlapping samples from one site and cannot estimate the probability of spread.
+
+The final two windows have identical readings at ignition and 90 seconds later. They differ in when the eastward wind strengthens, 85.2 versus 55.2 seconds after ignition. The in-game planner now shows the first wind change. In the northern drill the native lumberjack collected both logs in 202.8 game seconds and returned them to the flag. The archive preserved 24 scars. The replay matched 111,200 tree observations and 8,192 ash pairs. The other 20 dead pines predated the trial.

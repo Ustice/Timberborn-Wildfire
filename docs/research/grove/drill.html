@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Read the wind · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:740px}
+#game{background:#132831;border-radius:14px;padding:14px;margin:18px 0}
+#game h2{margin:0 0 4px}
+#game small{letter-spacing:.08em}
+img,svg{width:100%;height:auto;display:block;border-radius:8px}
+img{margin:6px 0 12px}
+picture{display:block}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+nav button,nav button:first-child{background:#244653;color:#fff;padding:10px 2px;font-size:15px;min-width:0}
+nav button[aria-pressed=true]{background:#f5bd71;color:#111}
+nav#weather{grid-template-columns:1fr 1fr}
+#decision{margin-bottom:3px}
+#result{padding:10px 4px 0;color:#a4eee0;font-size:18px;font-weight:700}
+#detail{margin:4px}
+#map{background:#09151d;margin:8px 0 0}
+h2{font-size:23px}
+svg text{fill:#fff;font:16px system-ui}
+#map text,#map path{paint-order:stroke;stroke:#09151d;stroke-width:4;stroke-linejoin:round}
+#map path{stroke:#fff;stroke-width:1.6}
+#chart{margin:0 auto 6px;max-width:440px}
+#compare{font-size:15px}
+@media(max-width:374px){nav button,nav button:first-child{font-size:14px}}
+</style>
+<header><small>WILDFIRE / GROVE</small><a href="./">Status board</a></header>
+<h1>Read the wind</h1>
+<p>One pine will catch fire. You can ask a lumberjack to harvest one of its neighbors first. Keep as many of the 120 living pines standing as you can.</p>
+<section id="game">
+<small>CHOOSE A FORECAST</small>
+<nav id="weather" aria-label="Forecast"><button aria-pressed="true">Early gust</button><button aria-pressed="false">Late gust</button></nav>
+<svg id="chart" viewBox="0 0 310 77" role="img" aria-label="Eastward wind before and after the change"></svg>
+<p id="forecast"></p>
+<svg id="map" viewBox="0 0 320 148" role="img" aria-label="The spark and two choices on the forest floor"></svg>
+<p id="decision">The spark is orange. Which pine would you cut?</p>
+<nav id="actions" aria-label="Harvest plan"><button>No cut</button><button>East</button><button>North</button></nav>
+<div aria-live="polite"><div id="result"></div><p id="detail"></p></div>
+</section>
+<p id="compare">Try both forecasts. Each choice shows an eight-minute Unity replay. The air and trees reset between runs. The weather comes from two overlapping parts of the same Timberborn recording, 30 game seconds apart.</p>
+<h2>In the game</h2>
+<p>We made the same choice available in a local Mac playtest. Timberborn chooses a worker and a path. The fire clock waits for pickup, so preparation time can vary.</p>
+<a href="drill-north.jpg"><img src="drill-north.jpg" width="1440" height="810" alt="In Timberborn the lumberjack has brought back two logs. Two trees are burning at 90 seconds."></a>
+<p>With the earlier gust, we marked the northern pine. The lumberjack collected two logs in 202.8 game seconds and delivered them to the flag. Fire killed 23 pines. Of the 96 living pines left, one was scorched. <a href="drill-finish.jpg">See the final stand →</a></p>
+<p>Twenty more pines were already dead before the experiment. They still provided fuel. This small test leaves newly planted trees, buildings and worker injuries out of the simulation.</p>
+<h2 id="resume">Could we leave and come back?</h2>
+<p>We saved the uncut forest with 20 pines burning and another 20 already lost to the fire. We closed Timberborn, reopened it and continued. Every one of the 48 deaths happened at the same step as in the uninterrupted run.</p>
+<p>All 112,000 tree observations and 8,192 ash readings matched exactly. This used a controlled save point. We still need to test ordinary autosaves.</p>
+<p><a href="clock.html">What if the fire won’t wait? →</a>　<a href="beyond.html">Watch the forest burn →</a></p>
+<script src="beyond-data.js"></script>
+<script src="drill.js"></script>
+</html>
