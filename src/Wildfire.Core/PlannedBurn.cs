@@ -4,10 +4,10 @@ namespace Wildfire.Core;
 public readonly record struct BurnSite(Guid Owner, int Cell);
 
 public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, int BorderTiles,
-    int DownwindTiles, int OverheadTiles, FireSimWind Wind)
+    int DownwindTiles, int OverheadTiles, FireSimWind Wind, bool TaintedFuel)
 {
     public static PlannedBurn Inspect(FireGrid grid, IReadOnlyList<ushort> field, FireSimWind wind,
-        IEnumerable<(Guid Owner, IEnumerable<int> Cells)> objects)
+        IEnumerable<(Guid Owner, IEnumerable<int> Cells)> objects, Func<int, uint>? materialAt = null)
     {
         if (grid.CellCount != field.Count) throw new ArgumentException("Incomplete fire field.", nameof(field));
         wind = wind.Normalized();
@@ -33,8 +33,10 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
         var border = new HashSet<int>();
         var downwind = new HashSet<int>();
         var above = new HashSet<int>();
+        bool tainted = false;
         foreach (int i in footprint)
         {
+            CheckSource(i);
             var (x, y, z) = grid.FromIndex(i);
             if (z + 1 < grid.Depth && OutsideFuel(i + layer)) above.Add(i % layer);
             for (int dx = -1; dx <= 1; dx++)
@@ -47,9 +49,21 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
                 if (wind.DirectionX * dx + wind.DirectionY * dy > 0f) downwind.Add(j % layer);
             }
         }
-        return new(sites.OrderBy(s => s.Cell).ToArray(), wet, hot, empty, border.Count, downwind.Count, above.Count, wind);
+        return new(sites.OrderBy(s => s.Cell).ToArray(), wet, hot, empty, border.Count, downwind.Count, above.Count, wind, tainted);
 
-        bool OutsideFuel(int i) => !footprint.Contains(i) && HasFuel(field[i]);
+        bool OutsideFuel(int i)
+        {
+            if (footprint.Contains(i) || !HasFuel(field[i])) return false;
+            CheckSource(i);
+            return true;
+        }
+
+        void CheckSource(int i)
+        {
+            if (!tainted && materialAt != null)
+                tainted = WildfireMaterialFieldState.Unpack(materialAt(i)).EmitsTaintedSmoke;
+        }
+
         static bool HasFuel(ushort cell) => PackedCell.Terrain(cell) == 1 && PackedCell.Fuel(cell) > 0;
     }
 }

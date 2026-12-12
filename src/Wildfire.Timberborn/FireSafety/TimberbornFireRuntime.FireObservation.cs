@@ -14,6 +14,9 @@ public sealed partial class TimberbornFireRuntime
     internal long FireObservationRevision => _resources.FieldRevision;
     internal bool FireResponseEnabled => IsAutoDispatchEnabled() && !_resources.IsIndeterminate;
 
+    internal Func<int, uint>? CreateBurnMaterialReader() =>
+        (_fireSystem?.Simulator as TimberbornComputeFireSimulator)?.CreateBurnMaterialReader();
+
     internal bool TryObserveFireField(out FireFieldObservation field)
     {
         field = null!;

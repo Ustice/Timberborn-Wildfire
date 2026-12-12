@@ -19,6 +19,26 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
 
     public FireSimSnapshotCapability SnapshotCapability => _step.SnapshotCapability;
 
+    // One synchronous selection review. Read only pages touching fuel and discard them
+    // before the dialog opens. Confirmation must sample the current GPU buffer again.
+    internal Func<int, uint> CreateBurnMaterialReader()
+    {
+        const int pageSize = 2048;
+        var pages = new Dictionary<int, uint[]>();
+        return cell =>
+        {
+            int start = cell / pageSize * pageSize;
+            if (!pages.TryGetValue(start, out var words))
+            {
+                ThrowIfDisposed();
+                words = new uint[Math.Min(pageSize, Grid.CellCount - start)];
+                _materialFields.GetData(words, 0, start, words.Length);
+                pages.Add(start, words);
+            }
+            return words[cell - start];
+        };
+    }
+
     public FireSimSnapshot CaptureSnapshot()
     {
         ThrowIfDisposed();

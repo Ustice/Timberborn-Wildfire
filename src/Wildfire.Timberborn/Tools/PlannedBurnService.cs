@@ -78,6 +78,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         lines.Add(_loc.T("Wildfire.Burn.Border", plan.BorderTiles, plan.DownwindTiles));
         if (plan.OverheadTiles > 0) lines.Add(_loc.T("Wildfire.Burn.Above", plan.OverheadTiles));
         lines.Add(_loc.T("Wildfire.Burn.Wind", (int)Math.Round(plan.Wind.Strength * 100)));
+        if (plan.TaintedFuel) lines.Add(_loc.T("Wildfire.Burn.Tainted"));
         lines.Add(_loc.T("Wildfire.Burn.Escape"));
         _dialogs.Create().SetMessage(string.Join("\n", lines))
             .SetConfirmButton(() => Confirm(owners, plan), _loc.T("Wildfire.Burn.Light"))
@@ -96,11 +97,14 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         _notices.SendNotification(_loc.T("Wildfire.Burn.Queued", _orders.Count));
     }
 
-    private PlannedBurn? Inspect(IEnumerable<Guid> owners)
+    private PlannedBurn? Inspect(IEnumerable<Guid> owners, bool review = true)
     {
         if (!_runtime.FireResponseEnabled || !_runtime.TryObserveFireField(out var field)) return null;
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
-        return PlannedBurn.Inspect(grid, field.Cells, _wind.CurrentWind, owners.Select(owner => (owner, Cells(owner))));
+        var materialAt = review ? _runtime.CreateBurnMaterialReader() : null;
+        if (review && materialAt == null) return null;
+        return PlannedBurn.Inspect(grid, field.Cells, _wind.CurrentWind,
+            owners.Select(owner => (owner, Cells(owner))), materialAt);
 
         IEnumerable<int> Cells(Guid owner)
         {
@@ -114,7 +118,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
 
     private void Prepare(TimberbornFireSystem system)
     {
-        if (_orders.Count == 0 || Inspect(_orders.Owners) is not { } plan) return;
+        if (_orders.Count == 0 || Inspect(_orders.Owners, review: false) is not { } plan) return;
         _submitted = _orders.TakeMatching(plan.Sites);
         foreach (int cell in _submitted)
             system.RegisterChange(new FireSimChange(cell, Ignite: true), "planned_burn", shouldLog: false);

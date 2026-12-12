@@ -25,6 +25,12 @@ public readonly record struct WildfireMaterialFieldState(
         WildfireAshQuality.None,
         WildfireContaminationBehavior.FailClosed);
 
+    // Match SourceContamination and the soil fallback in BuildAtmosphericField.
+    public bool EmitsTaintedSmoke =>
+        ContaminationBehavior is WildfireContaminationBehavior.TaintedSource or WildfireContaminationBehavior.FailClosed ||
+        AshQuality == WildfireAshQuality.Tainted ||
+        (ContaminationBehavior == WildfireContaminationBehavior.TaintIfSourceContaminated && SoilContamination > 0);
+
     public uint Pack()
     {
         return ((uint)MaterialClass & 0xFFu) |

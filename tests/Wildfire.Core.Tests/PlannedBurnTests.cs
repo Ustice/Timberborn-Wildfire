@@ -31,6 +31,34 @@ public sealed class PlannedBurnTests
         Assert.Equal(0, WithWind(new(1, 1, 0)).DownwindTiles);
     }
 
+    [Theory]
+    [InlineData(0, true)]  // selected root
+    [InlineData(8, true)]  // selected crown
+    [InlineData(13, true)] // diagonal at crown height
+    [InlineData(16, true)] // directly overhead
+    [InlineData(1, false)] // empty
+    [InlineData(2, false)] // beyond the perimeter
+    public void ReviewChecksOnlyExposedFuel(int contaminated, bool expected)
+    {
+        ushort[] field = new ushort[24];
+        foreach (int i in new[] { 0, 2, 8, 13, 16 }) field[i] = Dry;
+        var plan = PlannedBurn.Inspect(new(4, 2, 3), field, default, [(Pine, [0, 8])],
+            i => i == contaminated ? 0x0e500c04u : 0x00500c04u);
+        Assert.Equal(expected, plan.TaintedFuel);
+    }
+
+    [Fact]
+    public void ConditionalSourcesNeedSoilContaminationButTaintedFuelAndAshDoNot()
+    {
+        var clean = WildfireMaterialFieldState.Unpack(0x00500c04);
+        Assert.False(clean.EmitsTaintedSmoke);
+        Assert.True((clean with { SoilContamination = 1 }).EmitsTaintedSmoke);
+        Assert.True((clean with { AshQuality = WildfireAshQuality.Tainted }).EmitsTaintedSmoke);
+        Assert.True((clean with { ContaminationBehavior = WildfireContaminationBehavior.TaintedSource }).EmitsTaintedSmoke);
+        Assert.True(WildfireMaterialFieldState.Unknown.EmitsTaintedSmoke);
+        Assert.False((WildfireMaterialFieldState.Empty with { SoilContamination = 7 }).EmitsTaintedSmoke);
+    }
+
     [Fact]
     public void EdgesDoNotWrapAndSharedBasesReceiveOnlyOneSpark()
     {
