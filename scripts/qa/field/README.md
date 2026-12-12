@@ -23,3 +23,18 @@ After 3.6 simulated seconds in the second trial, four enclosed trunk columns eac
 Use the same bundle setup with a disposable copy named QA-Grove44-Disposable. Discard the entire copy after testing because the probe adds obstacles and water. With recording enabled, run python3 pair.py on the capture directory with game.log and 1920 × 1080 screenshots. The clip stacks the last available frame from each matching tick starting at 1.2 s. Rendering may lag by one tick.
 
 [Trace](grove.trace) columns are wet trial, simulation step, summed contact, burning count, total spent, spent beyond the strip and wall milliseconds for stepping including blocking GPU waits. The median was 22.02 ms and maximum 29.89 ms across 200 ticks during capture. This excludes presentation. Run python3 check_grove.py grove.trace with the path to connected/wind-4.csv from the [grove study](../../../docs/research/grove/README.md) as the last argument. All 20 shared dry checkpoints matched within export precision.
+
+## Opening the channel
+
+Set GROVE_RELEASE to early or late for a single 60-second trial per fresh disposable copy. Each starts from the same game state. The two runs add one tile of water to each of four columns at 3.6 or 7.8 seconds and remove the obstacle at (23,0,4) exactly 12 seconds later. The game then moves the water. Commands align to the 0.6-second game tick. The walls and water are test fixtures. This does not demonstrate that the identical channel can be constructed in-game.
+
+The [early](early.trace) and [late](late.trace) files use the same columns as grove.trace. Capture was disabled. Generate [matching controls](release.csv) with Wildfire.Playground.GrovePulse.ReleaseControls in Unity and run python3 check_release.py here. Controls hold depth constant and drain instantly at the same command times. Contact in the native run is sampled at the start of a tick and logged with the resulting end-of-tick fuel. Event times below use those checkpoint labels.
+
+| Water added | Outlet opened | Zero contact | First loss beyond strip | Native loss by 60 s | Abrupt control loss |
+| --- | --- | --- | --- | --- | --- |
+| 3.6 s | 15.6 s | 24 s | 25.8 s | 378 | 378 |
+| 7.8 s | 19.8 s | 28.2 s | None | 0 | 378 |
+
+The late result is close to a threshold. Opening at 19.8 seconds in an abrupt control loses all downwind fuel. At 20 seconds the earlier 32-case study preserved it. Both water start and end move together. The two experiments cannot establish a universal delay or a best opening time.
+
+Copy early.trace and late.trace into AIR_OUTPUT and run Wildfire.Playground.GrovePulse.MeanContact. The [mean-depth replay](mean.csv) distributes the measured sum evenly over four trunks each tick. It reproduces the first breach checkpoint and both final downwind losses. The late trial consumes 224 units in this approximation versus 224.012447 in-game. Keep per-trunk sampling for gameplay. The mean is a diagnostic and cannot reproduce the spatial water distribution.

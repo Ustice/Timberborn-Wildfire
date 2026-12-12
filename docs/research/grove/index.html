@@ -31,7 +31,7 @@ summary{cursor:pointer;color:#ace4d3}table{width:100%;text-align:center;max-widt
 td{padding:7px 1px;border-radius:5px;background:#1d4546;color:#ace4d3}
 td.full{background:#502f24;color:#ffd49b}
 </style>
-<header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#pair">In-game video ↓</a></header>
+<header><small>WILDFIRE　 /　 GROVE TRIALS</small><a href="#channel">Channel test ↓</a><a href="#pair">In-game video ↓</a></header>
 <h1>Will a wet strip hold?</h1>
 <p>Two pine stands. One ignition. The same intervention runs on two experimental air grids. The game probe now keeps its physics fixed when display quality changes. Wind, when present, blows right.</p>
 <nav><select id="stand" aria-label="Pine stand"><option value="patch">59 pines · patchy</option><option value="connected">47 pines · continuous row</option></select><select id="trial" aria-label="Intervention">
@@ -77,6 +77,15 @@ td.full{background:#502f24;color:#ffd49b}
 <tbody id="damage"></tbody></table>
 <p>Try a 12-second hold at full depth. The later start protected the far side. It also kept water in place four seconds longer into the fire. Compare both starts with a 16-second hold.</p>
 <p>These are Unity trials on the fixed gameplay grid. Depth stays constant until drainage. The in-game test below lets Timberborn move the water. <a href="pulse.csv">See all 32 trials</a></p>
+</div>
+<div id="channel">
+<h2>What if the water drains naturally?</h2>
+<p>In Timberborn, four flooded trunks took another 8.4 simulated seconds to dry after the channel opened. With the later opening, that extra contact kept fire from crossing.</p>
+<table><thead><tr><th>Open at</th><th>Instant drain</th><th>Game water</th><th>Mean replay</th></tr></thead>
+<tbody><tr><th>15.6 s</th><td class="full">378</td><td class="full">378</td><td class="full">378</td></tr>
+<tr><th>19.8 s</th><td class="full">378</td><td>0</td><td>0</td></tr></tbody></table>
+<p>Fuel spent beyond the strip by 60 seconds. Each channel filled 12 seconds before opening. The replay gives every trunk the measured average depth each tick. It reproduced both outcomes and the first breach at 25.8 seconds.</p>
+<p>Even a 0.2-second shift changed the instant-drain result near 20 seconds. These timings are experimental. <a href="https://github.com/Ustice/Timberborn-Wildfire/tree/codex/wildfire-next/scripts/qa/field#opening-the-channel">Read the measurements</a></p>
 </div>
 <div id="pair">
 <h2>One spark, two outcomes</h2>

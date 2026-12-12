@@ -38,6 +38,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private int frames, cooldown, sequence;
     private float nextCapture;
     private bool record;
+    private int releaseTrialStart;
     private double elapsed;
 
     public void UpdateSingleton()
@@ -50,6 +51,14 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             {
                 bundle=AssetBundle.LoadFromFile(Path.Combine(path,"field"));
                 record=File.Exists(Path.Combine(path,"record"));
+                releaseTrialStart=Environment.GetEnvironmentVariable("GROVE_RELEASE") switch
+                {
+                    "early" => 144,
+                    "late" => 312,
+                    null => 0,
+                    _ => throw new InvalidDataException("Expected early or late for GROVE_RELEASE")
+                };
+                wet=releaseTrialStart!=0;
                 camera.RestoreState(new CameraState(new Vector3(24,5,3),-1.75f,0,58));
                 Start();
             }
@@ -133,8 +142,16 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             if(i%16>7) far+=TreeFuel.Capacity-tree.Remaining;
         }
         Debug.Log(FormattableString.Invariant($"STAND data {wet} {grove.Tick} {contact:F6} {burning} {spent:F6} {far:F6} {watch.Elapsed.TotalMilliseconds:F3}"));
-        if(wet && grove.Tick==144)
-            for(int y=1;y<=4;y++) service.AddCleanWater(new Vector3Int(23,y,4),.25f);
+        if (!wet) return;
+        int start=releaseTrialStart==0 ? 144 : releaseTrialStart;
+        if (grove.Tick==start)
+        {
+            float depth=releaseTrialStart==0 ? .25f : 1f;
+            for(int y=1;y<=4;y++) service.AddCleanWater(new Vector3Int(23,y,4),depth);
+        }
+        // Open the end of the channel at the map edge after 12 seconds.
+        if (releaseTrialStart!=0 && grove.Tick==start+480)
+            service.RemoveFullObstacle(new Vector3Int(23,0,4));
     }
 
     private void Enclose()
