@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A close call at the corner · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:740px}
+header{flex-wrap:wrap}
+nav{display:grid;grid-template-columns:1fr 1fr;margin:18px 0 10px}
+nav button:first-child{background:#1d3947;color:white}
+#hot[aria-pressed=true]{background:#fac582;color:#15232a}
+#cool[aria-pressed=true]{background:#9ce0d8;color:#15232a}
+svg{display:block;width:100%;background:#102028;border-radius:7px}
+text{fill:#e3edef;font-size:13px;font-weight:550}
+figure{padding:12px}
+figcaption{display:block;margin-top:10px}
+#result{font-weight:650;color:#fac582}
+.clear #result{color:#9ce0d8}
+.clear #tile{fill:#194846}
+.clear #clip{stroke:#9ce0d8}
+</style>
+<header><small>ROUTE SAFETY　/　DEC 12</small><a href="./">Status board</a></header>
+<h1>A close call at the corner</h1>
+<p>A beaver on a diagonal walk would spend just 0.016 tiles inside a burning square. Our old safety check looked at points about a quarter tile apart. Both points nearest this corner were safe.</p>
+<nav aria-label="State of the same tile">
+<button id="hot" aria-pressed="true">Burning</button>
+<button id="cool" aria-pressed="false">Fire out</button>
+</nav>
+<figure>
+<svg viewBox="0 0 320 210" role="img" aria-label="Magnified plan of a diagonal walk. The line crosses the lower left corner of the shaded tile between two sample points.">
+<path id="tile" d="M160 0H320V105H160Z" fill="#803c23"/>
+<path d="M0 105H320M160 0V210" stroke="#668391" stroke-width="1"/>
+<path id="line" stroke="#e3edef" stroke-width="2"/>
+<path id="clip" stroke="#ffaf52" stroke-width="6"/>
+<g id="points" fill="#102028" stroke="#e3edef" stroke-width="2.4"></g>
+<text x="15" y="76">Old check</text>
+<path d="M89 73L143 88" fill="none" stroke="#90a8b2"/>
+<text x="237" y="30" text-anchor="middle" id="state">Burning tile</text>
+<path d="M95 149L155 109" fill="none" stroke="#90a8b2"/>
+<text x="14" y="165">0.016 tiles</text>
+</svg>
+<figcaption aria-live="polite"><span id="result">Stopped before moving.</span> Same walk, same corner. The new check visits every tile the line crosses.</figcaption>
+</figure>
+<h2>What we tested</h2>
+<p>In Unity, we gave Timberborn’s walking component this path. Wildfire stopped it before the first step. When we cleared just the fire, the walker moved along the same line. The diagram above zooms in on that crossing.</p>
+<p>We also checked two decisions the crew makes. The Fire Bell compares the whole trip through a water pickup to the fire. A paused workplace stays out of the response even if Timberborn still marks it as enabled.</p>
+<p>These tests supplied the path, walking distances and workplace states. We still need to see the bell organize the trip in a running settlement.</p>
+<script>
+const $ = id => document.getElementById(id)
+const dx = 1.8, dy = 1.76, steps = Math.ceil(Math.hypot(dx,dy)*4)
+const x = t => 160 + 620*(t*dx-.5)
+const y = t => 105 + 620*(t*dy-.5)
+const segment = (a,b) => 'M'+x(a)+' '+y(a)+'L'+x(b)+' '+y(b)
+$('line').setAttribute('d',segment(0,1))
+$('clip').setAttribute('d',segment(.5/dx,.5/dy))
+for(let i=0;i<=steps;i++){
+  const point = document.createElementNS('http://www.w3.org/2000/svg','circle')
+  point.setAttribute('cx',x(i/steps))
+  point.setAttribute('cy',y(i/steps))
+  point.setAttribute('r',4)
+  $('points').append(point)
+}
+function show(burning){
+  document.querySelector('figure').classList.toggle('clear',!burning)
+  $('hot').setAttribute('aria-pressed',String(burning))
+  $('cool').setAttribute('aria-pressed',String(!burning))
+  $('state').textContent = burning ? 'Burning tile' : 'Clear tile'
+  $('result').textContent = burning ? 'Stopped before moving.' : 'Walk resumed.'
+}
+$('hot').onclick = () => show(true)
+$('cool').onclick = () => show(false)
+</script>
+</html>
