@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where did the bucket go? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:940px}
+header{flex-wrap:wrap}
+nav{display:grid;grid-template-columns:1fr 1fr;margin:16px 0 8px}
+nav button,nav button:first-child{background:#1d3947;color:#fff}
+nav button[aria-pressed=true]{background:#a4e2d6;color:#0b1922;font-weight:650}
+#pause[aria-pressed=true]{background:#fac582}
+figure{padding:12px}
+img{display:block;width:100%;border-radius:6px;height:auto}
+figcaption{display:block;margin-top:9px}
+dl{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin:2px 0 13px}
+dl div+div{border-left:1px solid #395363}
+dt{font-size:14px;color:#bdd0d5}
+dd{font-weight:650;font-size:clamp(19px,4vw,26px);margin:0;color:#a4e2d6}
+.paused dd{color:#fac582}
+#panel{margin:12px auto 4px;width:min(100%,382px);aspect-ratio:382/133;background-size:502.62% auto;background-position:right 48%;border-radius:7px}
+#caption{min-height:3em}
+.trip{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.trip p{margin-bottom:0}
+@media(max-width:470px){figure{padding:9px;margin:0 -4px}nav button{font-size:14px}dt{font-size:13px}#caption{min-height:6em}.trip{grid-template-columns:1fr}}
+</style>
+<header><small>FOLKTAILS　/　DEC 12</small><a href="./">Status board</a></header>
+<h1>Where did the bucket go?</h1>
+<p>One pine is burning. A staffed Fire Bell calls for help from a lumberjack flag. The volunteer walks down to the river and fills one bucket. What happens if the flag closes now?</p>
+<nav aria-label="Lumberjack flag after pickup">
+<button id="open" aria-pressed="true">Keep working</button>
+<button id="pause" aria-pressed="false">Pause the flag</button>
+</nav>
+<figure aria-live="polite">
+<dl>
+<div><dt>Pine</dt><dd id="pine">Fire out</dd></div>
+<div><dt>Base fuel</dt><dd id="fuel">8 / 8</dd></div>
+<div><dt>Tank water</dt><dd id="water">297</dd></div>
+</dl>
+<a id="full" href="bell-watch.webp"><img width="1920" height="1080" id="scene" src="bell-watch.webp" alt="The fire is out and the flag is open."></a>
+<div id="panel" aria-hidden="true"></div>
+<figcaption id="caption"></figcaption>
+</figure>
+<p>The two tanks started with 18 and 279 water. The screenshots show the end of each trip. Tap one for full size. The numbers above come from both saves at the same later checkpoint, 25 fire ticks after the start. Both pines were still alive then.</p>
+<h2>Follow the volunteer</h2>
+<div class="trip">
+<figure><a href="bell-carry.webp"><img src="bell-carry.webp" alt="Volunteer with water just to the right of the smoking pine." width="1920" height="1080"></a>
+<p><strong>Arriving.</strong> The volunteer has reached a safe spot beside the pine. The bell reports water on the way.</p></figure>
+<figure><a href="bell-return.webp"><img src="bell-return.webp" alt="The bell panel shows a worker returning from duty." width="1920" height="1080"></a>
+<p><strong>Returning.</strong> The fire is out. The panel now tracks the trip back to the flag before switching to watch duty.</p></figure>
+</div>
+<h2>How we checked</h2>
+<p>We ran the same copied settlement twice in Timberborn 1.1.2.9 on Mac. A test save supplied the initial fire, a keeper and a workplace that had agreed to volunteer. Wildfire chose the worker, shoreline and pouring spot. A separate observer selected the bell for these screenshots and paused the flag in the second run.</p>
+<p>This uses the main mod’s fire simulation and native river intake. The experimental <a href="full-shift.html">Forest Watch</a> trials use stored water and a different fire model. Combining them is still ahead.</p>
+<script>
+const $ = id => document.getElementById(id)
+function show(paused){
+  const file = paused ? 'bell-paused.webp' : 'bell-watch.webp'
+  $('open').setAttribute('aria-pressed',String(!paused))
+  $('pause').setAttribute('aria-pressed',String(paused))
+  $('pine').textContent = paused ? 'Burning' : 'Fire out'
+  $('fuel').textContent = paused ? '6 / 8' : '8 / 8'
+  $('water').textContent = paused ? '298' : '297'
+  $('scene').src = $('full').href = file
+  $('scene').alt = paused ? 'The pine is still burning. The pause symbol appears over the flag.' : 'The fire is out and the flag is open.'
+  $('panel').style.backgroundImage = 'url('+file+')'
+  document.querySelector('figure').classList.toggle('paused',paused)
+  $('caption').textContent = paused
+    ? 'The flag released the worker. The unused river water went into the medium tank, bringing it to 280. The bell is waiting for another volunteer.'
+    : 'The volunteer poured the river water on the pine and resumed work at the flag. The bell is back on watch. Neither tank lost water.'
+}
+$('open').onclick = () => show(false)
+$('pause').onclick = () => show(true)
+show(false)
+</script>
+</html>
