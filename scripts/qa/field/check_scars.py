@@ -14,7 +14,12 @@ from check_aftermath import compare, pines
 def fuel_records(before, archive, after, *, replaced=frozenset()):
     with zipfile.ZipFile(archive) as save:
         state = json.loads(save.read("world.json"))["Singletons"]["WildfireGroveResearch"]
-    assert set(state)=={"LivingScarsV1"}
+    if "GroundAshV1" in state:
+        from check_ground import check
+        assert archive.name == "aftermath.timber"
+        check(archive.parent)
+    else:
+        assert set(state)=={"LivingScarsV1"}
     data = base64.b64decode(state["LivingScarsV1"],validate=True)
     tiles = {identity:i for i,(identity,_) in before.items()}
     records = {}

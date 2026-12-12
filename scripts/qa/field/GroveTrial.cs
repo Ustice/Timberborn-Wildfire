@@ -105,7 +105,8 @@ internal sealed class GroveTrial
         Ash=Has("ash-source");
         if (Ash)
         {
-            if (!Trace) throw new InvalidDataException("Ash needs a complete tree trace");
+            if (!Trace || (ExportAftermath && !ExportScars))
+                throw new InvalidDataException("Ash needs a complete tree trace and scars for aftermath export");
             TagSpark=File.ReadAllText(Path.Combine(path,"ash-source")).Trim() switch
             {
                 "spark" => true,

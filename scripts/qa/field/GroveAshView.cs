@@ -17,6 +17,22 @@ internal sealed class GroveAshView : IDisposable
     private readonly Vector4[] columns;
     private readonly Color[] colors=new Color[GroveFuel.Count];
     private double settled,tagged;
+    private int sampleStep;
+    private readonly bool testTag;
+
+    internal GroveGround Capture(int step)
+    {
+        if (step==0 || sampleStep!=step)
+            throw new InvalidOperationException("Expected a final ash sample");
+        var ground=new GroveGround(testTag);
+        for (int i=0;i<GroveFuel.Count;i++)
+        {
+            var (mass,part)=GroveFallout.Deposit(columns,i);
+            if (part>mass+1e-5) throw new InvalidDataException("Excess tagged ash");
+            ground.Add(i,new AshDeposit(mass,Math.Min(mass,part)));
+        }
+        return ground;
+    }
 
     public GroveAshView(string path,GroveSite site,GroveTrial plan,ISoilContaminationService soil,
         GroveVolume grove,ComputeShader shader)
@@ -31,7 +47,8 @@ internal sealed class GroveAshView : IDisposable
         }
         Debug.Log($"GROVE contaminated soil under {count} pines");
         legend="Soil at start";
-        if (plan.TagSpark)
+        testTag=plan.TagSpark;
+        if (testTag)
         {
             Array.Clear(fractions,0,fractions.Length);
             fractions[plan.Ignition]=1;
@@ -48,6 +65,7 @@ internal sealed class GroveAshView : IDisposable
         int tick=step/GroveVolume.Interval;
         if (tick%50!=0) return;
         fallout.Columns.GetData(columns);
+        sampleStep=step;
         settled=tagged=0;
         for (int i=0;i<colors.Length;i++)
         {
@@ -65,7 +83,7 @@ internal sealed class GroveAshView : IDisposable
     internal void Draw()
     {
         GUI.color=new Color(1,.78f,.48f);
-        GUI.Label(new Rect(14,194,248,22),$"ASH     {settled:0.00}      Tagged     {tagged:0.00}");
+        GUI.Label(new Rect(14,194,248,22),$"Ash {settled:0.00}    Tagged {tagged:0.00}    {sampleStep*.15f:0}s");
         for (int i=0;i<colors.Length;i++)
         {
             GUI.color=colors[i];

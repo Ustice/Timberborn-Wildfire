@@ -253,6 +253,10 @@ public sealed class GroveTrialTests : IDisposable
         var plan=Read();
         Assert.True(plan.Ash);
         Assert.Equal(spark,plan.TagSpark);
+        Mark("export-aftermath");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Mark("export-scars");
+        Assert.True(Read().Ash);
         File.WriteAllText(marker,"");
         Assert.Throws<InvalidDataException>(()=>Read());
     }

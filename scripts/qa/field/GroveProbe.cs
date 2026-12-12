@@ -59,6 +59,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
 
     private static readonly SingletonKey Section = new("WildfireGroveResearch");
     private static readonly PropertyKey<string> Payload = new("PacedDryV1");
+    private static readonly PropertyKey<string> Ground = new("GroundAshV1");
+    private string ground;
     private static readonly PropertyKey<string> Scars = new("LivingScarsV1");
     private static readonly PropertyKey<string> Incident = new("LivingWindV1");
     private static readonly PropertyKey<string> Outlet = new("PaidOutletV1");
@@ -73,6 +75,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             saves.TryGetSingleton(Section, out var state))
         {
             if (state.Has(Payload)) pending=state.Get(Payload);
+            if (state.Has(Ground)) ground=state.Get(Ground);
             if (state.Has(Scars)) scars=state.Get(Scars);
             if (state.Has(Incident)) loadedIncident=state.Get(Incident);
             if (state.Has(Outlet)) loadedOutlet=state.Get(Outlet);
@@ -100,6 +103,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         }
         if (loadedOutlet!=null) saver.GetSingleton(Section).Set(Outlet,loadedOutlet);
         if (loadedIncident!=null) saver.GetSingleton(Section).Set(Incident,loadedIncident);
+        if (ground!=null) saver.GetSingleton(Section).Set(Ground,ground);
         if (scars!=null) saver.GetSingleton(Section).Set(Scars,scars);
         if (pending!=null) saver.GetSingleton(Section).Set(Payload,pending);
     }
@@ -117,6 +121,13 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 if (loadedOutlet!=null && loadedIncident==null) throw new InvalidDataException("Outlet without fire");
                 if (loadedIncident!=null && (scars!=null || pending!=null || verify || repeat))
                     throw new InvalidDataException("Mixed incident and other saved state");
+                if (ground!=null)
+                {
+                    if (scars==null) throw new InvalidDataException("Expected settled ground with scars");
+                    var deposits=GroveGround.Read(ground);
+                    var total=deposits.Total();
+                    Debug.Log(FormattableString.Invariant($"GROVE ground restored {total.Mass:R} {total.Tagged:R} test={deposits.TestTag}"));
+                }
                 if (repeat && (scars==null || verify || pending!=null))
                     throw new InvalidDataException("Expected an aftermath for the second fire");
                 if (!repeat && (scars!=null || verify))
@@ -216,6 +227,11 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 ticker.FinishFullTick();
                 if (trial.Mortality && trial.ExportScars)
                     scars=site.CaptureScars(grove.Fuel);
+                if (ash!=null && scars!=null)
+                {
+                    if (ground!=null) throw new InvalidOperationException("Cannot overwrite prior deposits");
+                    ground=ash.Capture(grove.Tick).Encode();
+                }
                 WriteArchive("aftermath.timber");
             }
             if (site.LivingPatch || wet || trial.Pace!=1) { Finish(); return; }
