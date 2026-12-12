@@ -1,0 +1,197 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Globalization;
+using UnityEngine;
+using UnityEditor;
+using Wildfire.Core;
+
+namespace Wildfire.Playground
+{
+    // The ridge's south edge is two tiles from the end of the map.
+    // Keep local coordinates stable in the output even when the domain changes.
+    public static class GroveForestStudy
+    {
+        private const int Width=32;
+        private readonly struct Tile
+        {
+            public readonly int Height;
+            public readonly float Growth;
+            public readonly bool Dead;
+            public Tile(string line,int index)
+            {
+                var f=line.Split(',');
+                if (int.Parse(f[0])+8!=index%Width || int.Parse(f[1])+2!=index/Width)
+                    throw new InvalidDataException("Unordered forest");
+                Height=int.Parse(f[2]);
+                Growth=float.Parse(f[3],CultureInfo.InvariantCulture);
+                Dead=f[4]=="1";
+            }
+        }
+
+        private enum Scene { Ridge, Extend, Terrain, Border, Forest, Far, Full }
+        private static ComputeShader Load(string name) =>
+            AssetDatabase.LoadAssetAtPath<ComputeShader>($"Assets/{name}.compute");
+
+        public static void Run() => Study(false);
+        public static void Replay() => Study(true);
+
+        private static void Study(bool replay)
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            var data=File.ReadLines(Path.Combine(dir,"forest.csv")).Skip(1).Select((r,i)=>new Tile(r,i)).ToArray();
+            var winds=GroveReliefStudy.ReadWinds(dir);
+            if (data.Length!=512 || winds.Length!=800) throw new InvalidDataException("Expected ridge weather and forest");
+            using var rows=File.CreateText(Path.Combine(dir,"result.csv"));
+            rows.WriteLine("scene,plan,x,y,height,dead,initial,first,last,spent,exhausted,ash,tagged");
+            foreach (Scene scene in Enum.GetValues(typeof(Scene)))
+            {
+                if (replay && scene!=Scene.Full) continue;
+                foreach (string plan in new[]{"none","east","north","upper"})
+                {
+                    using var trace=replay ? new Trace(Path.Combine(dir,plan)) : null;
+                    Trial(scene,plan,data,winds,rows,trace);
+                }
+            }
+        }
+
+        private static bool Original(int x,int y) => x>0 && x<15 && y>0 && y<7;
+
+        private static void Trial(Scene scene,string plan,Tile[] data,Vector2[] winds,StreamWriter rows,Trace trace)
+        {
+            var size=scene==Scene.Ridge ? GroveExtent.Standard :
+                scene>=Scene.Far ? new GroveExtent(32,16) : new GroveExtent(24,12);
+            int dx=(size.Columns-16)/2,dy=scene==Scene.Ridge ? 0 : 2;
+            int X(int i)=>i%size.Columns-dx;
+            int Y(int i)=>i/size.Columns-dy;
+            int Index(int x,int y)=>x+dx+(y+dy)*size.Columns;
+            Tile At(int x,int y)=>data[x+8+Width*(y+2)];
+            int Floor(int x,int y)=>scene==Scene.Extend
+                ? At(Math.Clamp(x,0,15),Math.Clamp(y,0,7)).Height : At(x,y).Height;
+            bool Include(int x,int y)
+            {
+                if (scene==Scene.Border) return x>=0 && x<16 && y>=0 && y<8;
+                if (scene==Scene.Forest || scene==Scene.Far) return x>-4 && x<19 && y>-2 && y<9;
+                if (scene==Scene.Full) return x>-8 && x<23 && y>-2 && y<13;
+                return Original(x,y);
+            }
+
+            var tiles=Enumerable.Range(0,size.Count).ToArray();
+            var heights=tiles.Select(i=>Floor(X(i),Y(i))).ToArray();
+            using var grove=GroveVolume.WithTerrain(Load("Atmosphere"),Load("Grove"),size,heights,3);
+            foreach (int i in tiles)
+            {
+                int x=X(i),y=Y(i);
+                var tile=At(x,y);
+                if (!Include(x,y) || tile.Growth==0) continue;
+                grove.Fuel.Restore(x+dx,y+dy,TreeFuel.InitialPine(tile.Growth,tile.Dead));
+            }
+            if (plan=="east") grove.Fuel.ClearBeforeStart(Index(7,1));
+            if (plan=="north") grove.Fuel.ClearBeforeStart(Index(6,2));
+            int spark=Index(plan=="upper" ? 5 : 6,1);
+            var pines=tiles.Where(i=>grove.Fuel[i]!=null).ToArray();
+            var sources=new float[size.Count];
+            sources[spark]=1;
+            var ash=grove.TrackFallout(Load("GroveFallout"),sources);
+            var water=new double[size.Count];
+            var first=new int[size.Count];
+            var last=new int[size.Count];
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            foreach (var wind in winds)
+            {
+                for (int step=0;step<GroveVolume.Interval;step++)
+                {
+                    grove.Step(water,wind,grove.Tick==40 ? spark : -1);
+                    foreach (int i in pines)
+                    {
+                        if (grove.Fuel[i].Rate<=0) continue;
+                        if (first[i]==0) first[i]=grove.Tick;
+                        last[i]=grove.Tick;
+                    }
+                }
+                trace?.Write(grove,pines,heights);
+            }
+            watch.Stop();
+            var columns=Balance(grove,pines.Sum(i=>grove.Fuel[i].Spent),grove.Fuel[spark].Spent);
+            foreach (int i in tiles)
+            {
+                var tree=grove.Fuel[i];
+                var (mass,tagged)=GroveFallout.Deposit(columns,i,size);
+                int x=X(i),y=Y(i);
+                bool dead=tree!=null && At(x,y).Dead;
+                rows.WriteLine(FormattableString.Invariant($"{scene},{plan},{x},{y},{heights[i]},{dead},{tree?.Initial ?? 0:R},{first[i]},{last[i]},{tree?.Spent ?? 0:R},{tree?.Damage==PineDamage.Exhausted},{mass:R},{tagged:R}"));
+            }
+            rows.Flush();
+            var lost=pines.Where(i=>grove.Fuel[i].Damage==PineDamage.Exhausted).ToArray();
+            int core=lost.Count(i=>Original(X(i),Y(i)));
+            int live=lost.Count(i=>!At(X(i),Y(i)).Dead);
+            int active=pines.Count(i=>grove.Fuel[i].Rate>0);
+            Debug.Log($"FOREST {scene} {plan} trees {pines.Length} exhausted {lost.Length} core {core} killed {live} active {active} ms {watch.Elapsed.TotalMilliseconds:F1} air {grove.AirBufferBytes}");
+        }
+
+        private sealed class Trace : IDisposable
+        {
+            private readonly StreamWriter trees,ground;
+            private readonly Vector4[] columns=new Vector4[32*16*16];
+
+            internal Trace(string path)
+            {
+                Directory.CreateDirectory(path);
+                trees=File.CreateText(Path.Combine(path,"trees.csv"));
+                ground=File.CreateText(Path.Combine(path,"deposits.csv"));
+                trees.WriteLine("step,tile,water,heat,moisture,rate,spent,next_dose");
+                ground.WriteLine("tick,x,y,ash,tagged");
+            }
+
+            internal void Write(GroveVolume grove,int[] pines,int[] heights)
+            {
+                foreach (int i in pines)
+                {
+                    var tree=grove.Fuel[i];
+                    trees.WriteLine(FormattableString.Invariant($"{grove.Tick},{i},0,{tree.Heat:R},{tree.Moisture:R},{tree.Rate:R},{tree.Spent:R},{grove.Transfer(i):R}"));
+                }
+                int tick=grove.Tick/GroveVolume.Interval;
+                if (tick%50!=0) return;
+                grove.Fallout.Columns.GetData(columns);
+                for (int i=0;i<heights.Length;i++)
+                {
+                    var (mass,part)=GroveFallout.Deposit(columns,i,grove.Extent);
+                    if (heights[i]==0) mass=part=0;
+                    ground.WriteLine(FormattableString.Invariant($"{tick},{i%Width},{i/Width},{mass:R},{part:R}"));
+                }
+            }
+
+            public void Dispose()
+            {
+                trees.Dispose();
+                ground.Dispose();
+            }
+        }
+
+        private static Vector4[] Balance(GroveVolume grove,double emitted,double tagged)
+        {
+            var air=new Vector2[grove.Gas.count];
+            var tags=new float[air.Length];
+            var columns=new Vector4[grove.Fallout.Columns.count];
+            grove.Gas.GetData(air);
+            grove.Fallout.ReadTags(tags);
+            grove.Fallout.Columns.GetData(columns);
+            static void Check(double total,double part)
+            {
+                if (!(total>=0 && part>=0 && part<=total+.00001))
+                    throw new InvalidDataException("Invalid tagged fraction");
+            }
+            for (int i=0;i<air.Length;i++) Check(air[i].x,tags[i]);
+            foreach (var c in columns)
+            {
+                Check(c.x,c.y);
+                Check(c.z,c.w);
+            }
+            double mass=air.Sum(v=>(double)v.x)/64+columns.Sum(c=>(double)c.x+c.z);
+            double trace=tags.Sum(t=>(double)t)/64+columns.Sum(c=>(double)c.y+c.w);
+            if (Math.Abs(mass-emitted)>.001 || Math.Abs(trace-tagged)>.001)
+                throw new InvalidDataException($"Lost smoke {mass-emitted} or tracer {trace-tagged}");
+            return columns;
+        }
+    }
+}

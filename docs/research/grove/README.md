@@ -244,3 +244,23 @@ Run GroveRidgeWindows.Run with ridge.csv, relief.csv and wind.csv. Each of the 1
 The upper spark never spread on the ridge. On the lower level it spread in six windows with an intact grove and six with the northern neighbor removed. Removing the eastern neighbor stopped spread in every window, as did both two-tree cuts. In the nine windows where the intact grove already held, preemptive clearing left fewer living trees. All six spreading fires in the intact grove remained active at the cutoff. A level-ground approximation even reversed the result for the lower start at 390 s. The flat run stopped at one pine while the terrain run ignited 39.
 
 GroveRidgeStudy.Clearings uses the 240 s window and the original 480-second duration. It starts with the full grove then removes the selected fuel before the first step. The eastern cut, corner cut and line cut each resulted in one burned-out pine. The northern cut resulted in 11. The ash and tree traces from these four longer runs serve as comparisons for the native logging trials.
+
+## Beyond the ridge
+
+A single volume can now cover adjoining patches. There is no internal air wall, pressure reset or fuel margin at the old seam. The exchange still uses four air cells per tile, four solver steps and 24 pressure iterations. The extent includes the empty outer margin. Each side needs complete four-tile exchange groups. The terrain solver allows a maximum floor of nine tiles. Independent GroveVolume.Batch entries remain separate experiments.
+
+Use `python3 forest.py starting.timber` to regenerate forest.csv. It cross-checks the original 66 pines and 128 elevations and exports no entity IDs. Stage forest.csv and wind.csv in AIR_OUTPUT. Run Wildfire.Playground.GroveForestStudy.Run and `python3 beyond.py "$AIR_OUTPUT"`. Run GroveForestStudy.Replay in a separate directory for the full-size exchange traces. All runs use the same eight game minutes of recorded wind, initial growth, fire clock and dry ground contact. Newly seeded pines, shrubs, buildings, overhangs and the water system are outside this comparison.
+
+| Configuration | Size | Pines before cuts | Lower spark | Cut east | Cut north | Upper spark |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Ridge | 16 × 8 | 66 | 36 | 1 | 11 | 1 |
+| Repeat edge heights | 24 × 12 | 66 | 36 | 1 | 11 | 1 |
+| Actual terrain | 24 × 12 | 66 | 36 | 1 | 11 | 1 |
+| Include old air margin | 24 × 12 | 90 | 42 | 1 | 17 | 1 |
+| Larger forest | 24 × 12 | 124 | 48 | 1 | 23 | 1 |
+| Move boundaries again | 32 × 16 | 124 | 48 | 1 | 23 | 1 |
+| Full pine stand | 32 × 16 | 140 | 48 | 1 | 23 | 1 |
+
+Counts are newly killed pines. None of the 20 previously dead pines in the largest stand burned out. Within each scenario, the original losses matched by tile across all seven configurations. Timing still matters. At ridge coordinates (10,2), the lower spark first consumed fuel at step 1694 on the ridge and step 1134 in the full forest. The difference is 84 game seconds. A small window can misrepresent the time available for intervention even when its final losses agree.
+
+The full atmospheric buffers use 25,593,856 bytes. That excludes ash, transfer, rendering and native data. GroveResumeChecks.Run covers both a deeper 16 × 12 volume and a wider 24 × 12 volume with tracer, matching at 88 boundaries each. The original 16 × 8 records retain their format. GroveChecks.Run verifies every displayed cell on a synthetic 32 × 16 × 12 field at two, three and four display cells per tile. All six original flat and raised ridge histories and ash traces matched their earlier files byte for byte.
