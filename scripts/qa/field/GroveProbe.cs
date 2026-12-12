@@ -31,7 +31,8 @@ public sealed class GroveConfiguration : Configurator
 // water pulse. Never register in a persistent settlement.
 public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraService camera,
     ITickService clock, EntityRegistry entities, IThreadSafeWaterMap water, IWaterService service,
-    ITickableSingletonService phase, ISingletonLoader saves) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
+    ITickableSingletonService phase, ISingletonLoader saves,
+    Ticker ticker, GameSaver gameSaver) : ILoadableSingleton, ISaveableSingleton, ITickableSingleton, IUpdatableSingleton, IDisposable
 {
     private readonly string path = Environment.GetEnvironmentVariable("FIELD_DIR");
     private readonly double[] depths = new double[GroveFuel.Count];
@@ -50,6 +51,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private static readonly PropertyKey<string> Payload = new("PacedDryV1");
     private string pending;
     private int checkpoint;
+    private bool exportQueued;
 
     public void Load()
     {
@@ -93,6 +95,12 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                     throw new InvalidDataException("A saved paced grove needs the dry paced fixture");
                 camera.RestoreState(new CameraState(new Vector3(24,5,3),-1.75f,0,58));
                 Start();
+            }
+            if (exportQueued && speed.CurrentSpeed==0)
+            {
+                exportQueued=false;
+                ExportCheckpoint();
+                return;
             }
             view.Present(speed.CurrentSpeed,clock.TickIntervalInSeconds);
             if (pace==6 && grove.Tick>=600 && sequence==0)
@@ -194,6 +202,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         {
             speed.ChangeSpeed(0);
             pending=Convert.ToBase64String(grove.Capture());
+            exportQueued=File.Exists(Path.Combine(path,"export-checkpoint"));
+            if (exportQueued) active=false;
             Debug.Log($"GROVE checkpoint ready at {grove.Tick}");
         }
         else if (pending!=null) pending=null;
@@ -218,6 +228,19 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         // Open the end of the channel at the map edge after 12 seconds.
         if (releaseTrialStart!=0 && grove.Tick==start+480)
             service.RemoveFullObstacle(new Vector3Int(23,0,4));
+    }
+
+    private void ExportCheckpoint()
+    {
+        ticker.FinishFullTick();
+        if (pending==null || grove.Tick!=checkpoint)
+            throw new InvalidOperationException("Grove moved before export");
+        string target=Path.Combine(path,"checkpoint.timber");
+        using (var stream=new FileStream(target+".partial",FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None))
+            gameSaver.SaveWithoutFinishingTick(stream);
+        File.Move(target+".partial",target);
+        Debug.Log($"GROVE exported at {grove.Tick}");
+        Finish();
     }
 
     private void Enclose()
