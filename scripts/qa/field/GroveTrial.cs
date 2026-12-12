@@ -28,8 +28,7 @@ internal sealed class GroveTrial
     internal bool SaveIncident { get; }
     internal int IncidentStep => Sensor ? 1012 : 2000;
     internal bool Sensor { get; }
-    internal int WallHeight { get; }=1;
-    internal int[]? PourSteps { get; }
+    internal BucketPlan? Buckets { get; }
     internal int Pace { get; }
     internal int Checkpoint { get; }
     internal int Ignition { get; }
@@ -123,29 +122,23 @@ internal sealed class GroveTrial
         }
         if (Has("bucket-route"))
         {
-            if (!Sensor || DrainDelay!=OutletSteps(true) || !Trace || OffsetTicks!=400 ||
+            if ((!Sensor && !Interactive) || DrainDelay!=OutletSteps(true) || !Trace || OffsetTicks!=400 ||
                 Ignition!=101 || !ExportAftermath || !ExportScars || Fell)
                 throw new InvalidDataException("Bucket trial needs the traced 72-second tile 101 replay at offset 240");
-            // One 23-tile route. Three responders. A filling point and a
-            // pour take one host tick each. Each trip carries five goods.
-            var route=new BucketRoute(23,1.62,.8505);
-            double[] arrivals=File.ReadAllText(Path.Combine(path,"bucket-route")).Trim() switch
+            int height=1;
+            if (Has("channel-height") && !int.TryParse(File.ReadAllText(Path.Combine(path,"channel-height")),out height))
+                throw new InvalidDataException("Expected whole wall height");
+            bool relay=File.ReadAllText(Path.Combine(path,"bucket-route")).Trim() switch
             {
-                "runners" => route.Runners(3,6),
-                "relay" => route.Relay(3,6,1,1),
+                "runners" => false,
+                "relay" => true,
                 _ => throw new InvalidDataException("Expected runners or relay")
             };
-            PourSteps=Array.ConvertAll(arrivals,t=>4*(int)Math.Ceiling(t));
-            if (PourSteps[PourSteps.Length-1]>=DrainDelay)
+            Buckets=new BucketPlan(relay,height);
+            if (Buckets.PourSteps[Buckets.PourSteps.Length-1]>=DrainDelay)
                 throw new InvalidDataException("Delivery would miss the outlet");
         }
-        if (Has("channel-height"))
-        {
-            if (PourSteps==null || !int.TryParse(File.ReadAllText(Path.Combine(path,"channel-height")),out int height)
-                || height<1 || height>4)
-                throw new InvalidDataException("Expected a bucket route and channel height from one to four");
-            WallHeight=height;
-        }
+        else if (Has("channel-height")) throw new InvalidDataException("Height needs a bucket route");
         if (channel && Spill) throw new InvalidDataException("Choose one water treatment");
         if (channel || Spill)
         {

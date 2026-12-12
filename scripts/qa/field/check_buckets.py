@@ -9,6 +9,19 @@ from check_window import pines, read_trial
 
 def verify(before,folder):
     mode=(folder/"bucket-route").read_text().strip()
+    height_file=folder/"channel-height"
+    if (folder/"interactive").exists():
+        log=(folder/"game.log").read_text()
+        [(route,selected)]=re.findall(r"^GROVE crew (Relay|Runners) height=(\d+)$",log,re.M)
+        assert "GROVE plan open=False automatic=True" in log
+        assert "GROVE release 724 sensor" in log
+        mode=route.lower()
+        height=int(selected)
+        print("Selected",mode,"height",height)
+    elif height_file.exists():
+        height=int(height_file.read_text())
+    else:
+        height=None
     # Hand-calculated whole-tick ceilings for three workers at 23 tiles.
     arrivals={"runners":[30,31,32,73,74,75],"relay":[29,44,58,73,87,102]}[mode]
     wind,rows,start,deaths,_,_=read_trial(before,folder,72,offset=240,tile=101,arrivals=arrivals)
@@ -23,8 +36,7 @@ def verify(before,folder):
               "pines, first at",spill[0][0]*.15,"seconds, peak",max(v for _,_,v in spill))
     else:
         print("No water at original pines outside channel")
-    if (folder/"channel-height").exists():
-        height=int((folder/"channel-height").read_text())
+    if height is not None:
         inlet=re.findall(r"^GROVE inlet (\d+) (\d+) (\S+)$",(folder/"game.log").read_text(),re.M)
         assert len(inlet)==len(rows)
         depths=[]

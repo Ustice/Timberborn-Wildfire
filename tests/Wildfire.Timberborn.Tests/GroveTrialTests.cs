@@ -203,18 +203,40 @@ public sealed class GroveTrialTests : IDisposable
         Set("sensor-outlet","12");
         Assert.Throws<InvalidDataException>(()=>Read());
         Set("sensor-outlet","72");
-        var pours=Read().PourSteps!;
+        var pours=Read().Buckets!.PourSteps.ToArray();
         Assert.Equal(6,pours.Length);
         Assert.Equal(4*first,pours.First());
         Assert.Equal(4*last,pours.Last());
         Assert.Equal(pours,pours.Distinct().OrderBy(i=>i));
-        Assert.Equal(1,Read().WallHeight);
+        Assert.Equal(1,Read().Buckets!.Height);
         Set("channel-height","2");
-        Assert.Equal(2,Read().WallHeight);
+        Assert.Equal(2,Read().Buckets!.Height);
         Set("channel-height","5");
         Assert.Throws<InvalidDataException>(()=>Read());
         Set("channel-height","1");
         Set("bucket-route","other");
+        Assert.Throws<InvalidDataException>(()=>Read());
+    }
+
+    [Fact]
+    public void BucketMenuStartsWithDefaultPlanAndNoScriptedSensor()
+    {
+        Mark("living-patch","apply-mortality","paced","native-wind","wind.csv","tank-reserve",
+            "trace-pines","export-aftermath","export-scars","interactive");
+        void Set(string marker,string text) => File.WriteAllText(Path.Combine(folder.FullName,marker),text);
+        Set("weather-start","240");
+        Set("spark-tile","101");
+        Set("channel-height","2");
+        Assert.Throws<InvalidDataException>(()=>Read());
+        Set("bucket-route","relay");
+        var setup=Read();
+        Assert.False(setup.Sensor);
+        Assert.True(setup.Buckets!.Relay);
+        Assert.Equal(2,setup.Buckets.Height);
+        Assert.Equal(0,setup.Buckets.Delivered(115));
+        Assert.Equal(1,setup.Buckets.Delivered(116));
+        Assert.Equal(6,setup.Buckets.Delivered(408));
+        Set("sensor-outlet","72");
         Assert.Throws<InvalidDataException>(()=>Read());
     }
 

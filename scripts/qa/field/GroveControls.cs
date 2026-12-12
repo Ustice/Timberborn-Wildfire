@@ -11,6 +11,7 @@ public sealed class GroveControls : MonoBehaviour
     public bool Automatic { get; private set; } = true;
     private bool hold;
     private GroveTrial trial;
+    internal BucketPlan Buckets { get; private set; }
     internal int Delay => trial.OutletSteps(hold);
     internal bool Manual => requested;
     private GroveTank tank;
@@ -23,6 +24,8 @@ public sealed class GroveControls : MonoBehaviour
     internal void Configure(GroveSite site, GroveTank supply, GroveTrial setup)
     {
         trial=setup;
+        Buckets=trial.Buckets;
+        hold=Buckets!=null;
         tank=supply;
         available=tank?.Available ?? 0;
         for (int i=0; i<strip.Length; i++)
@@ -71,7 +74,7 @@ public sealed class GroveControls : MonoBehaviour
     internal void ConfirmRelease() =>
         Debug.Log($"GROVE release {step} {(requested ? "manual" : "sensor")}");
 
-    private void Plan()
+    private void FloodPlan()
     {
         GUI.Label(new Rect(14,32,248,22),"Protect 59 pines with one water release.");
         if (trial.Recording!=null)
@@ -82,6 +85,24 @@ public sealed class GroveControls : MonoBehaviour
             Automatic=!Automatic;
         if (!OpenGround && GUI.Button(new Rect(14,132,242,30),Delay==0 ? "Outlet    /    Keep closed" : $"Outlet    /    Open after {trial.GameSeconds(Delay):0} s"))
             hold=!hold;
+    }
+
+    private void CrewPlan()
+    {
+        GUI.Label(new Rect(14,32,248,22),"3 simulated workers     23 tiles     6 loads");
+        if (GUI.Button(new Rect(14,60,242,30),"Delivery    /    "+Buckets.Name))
+            Buckets=new BucketPlan(!Buckets.Relay,Buckets.Height);
+        if (GUI.Button(new Rect(14,96,242,30),$"Wall height    /    {Buckets.Height}"))
+            Buckets=new BucketPlan(Buckets.Relay,Buckets.Height==1 ? 2 : 1);
+        var pours=Buckets.PourSteps;
+        GUI.Label(new Rect(14,130,248,20),$"First load {trial.GameSeconds(pours[0]):0.0} s     Last {trial.GameSeconds(pours[5]):0.0} s");
+        GUI.Label(new Rect(14,148,248,20),"Strip fire calls crew. Drain after 72 s.");
+    }
+
+    private void Plan()
+    {
+        if (Buckets==null) FloodPlan();
+        else CrewPlan();
         if (tank!=null)
         {
             GUI.Label(new Rect(14,172,246,22),$"{available} free now     Flood costs {GroveTank.Cost}");
@@ -102,6 +123,11 @@ public sealed class GroveControls : MonoBehaviour
     {
         GUI.Label(new Rect(14,32,248,22),$"{59-dead} alive     {burning} burning     {dead} lost");
         GUI.Label(new Rect(14,56,248,22),$"{(OpenGround ? "Open ground" : "Channel")}     Depth {depth:0.00}     {trial.GameSeconds(step):0.0} s");
+        if (Buckets!=null)
+        {
+            CrewStatus();
+            return;
+        }
         string state=denied ? "Release blocked by reserve" :
             released!=0 ? $"Water released at {trial.GameSeconds(released):0.0} s" :
             Automatic ? "Armed for first flame in strip" : "Waiting for manual release";
@@ -128,6 +154,27 @@ public sealed class GroveControls : MonoBehaviour
         }
         if (GUI.Button(new Rect(14,160,242,36),tank==null ? "Release all 6 units now" : $"Request {GroveTank.Cost} water now"))
             requested=true;
+    }
+
+    private void CrewStatus()
+    {
+        GUI.Label(new Rect(14,84,248,22),$"{Buckets.Name}     Wall height {Buckets.Height}");
+        if (released==0 || denied)
+        {
+            string status=denied ? "Dispatch blocked by reserve" : "Armed for first flame in strip";
+            GUI.Label(new Rect(14,108,248,22),status);
+            GUI.Label(new Rect(14,134,248,22),$"{available} free     Protect {tank.Reserve.Protected}");
+            return;
+        }
+        int elapsed=step-released;
+        int delivered=Buckets.Delivered(elapsed);
+        string next=delivered==6 ? "All water delivered" :
+            $"Next in {trial.GameSeconds(Buckets.PourSteps[delivered]-elapsed):0.0} s";
+        GUI.Label(new Rect(14,108,248,22),$"{delivered} / 6 loads     {next}");
+        GUI.Label(new Rect(14,132,248,22),elapsed>=Delay ? "Outlet open" :
+            $"Outlet opens in {trial.GameSeconds(Delay-elapsed):0.0} s");
+        GUI.color=new Color(.65f,1f,.86f);
+        GUI.Label(new Rect(14,160,248,22),tank.Receipt);
     }
 
     private void OnGUI()

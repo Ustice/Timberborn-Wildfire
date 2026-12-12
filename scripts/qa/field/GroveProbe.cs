@@ -39,6 +39,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private GroveView view;
     private GroveSite site;
     private GroveControls controls;
+    private BucketPlan buckets;
+    private int WallHeight => buckets?.Height ?? 1;
     private GroveTank tank;
     private bool unconfined;
     private GroveTrial trial;
@@ -131,6 +133,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                     throw new InvalidDataException("Loaded fire needs save-incident");
                 releaseTrialStart=trial.Release;
                 drainDelay=trial.DrainDelay;
+                buckets=trial.Buckets;
                 if (trial.Patch && releaseTrialStart!=0) Debug.Log($"GROVE gate {releaseTrialStart} delay={drainDelay}");
                 wet=releaseTrialStart!=0 || trial.Sensor;
                 if (trial.Recording==null) waiting=trial.OffsetTicks;
@@ -163,6 +166,8 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 wet=true;
                 unconfined=controls.OpenGround;
                 drainDelay=controls.Delay;
+                buckets=controls.Buckets;
+                if (buckets!=null) Debug.Log($"GROVE crew {buckets.Name} height={buckets.Height}");
                 Debug.Log($"GROVE plan open={unconfined} automatic={controls.Automatic}");
                 Start();
             }
@@ -178,7 +183,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"paced.png"));
                 sequence++;
             }
-            if ((controls || trial.Sensor) && !trial.Record && !releaseShot && releaseTrialStart>0 && grove.Tick>releaseTrialStart)
+            if ((controls || trial.Sensor) && !trial.Record && !releaseShot && releaseTrialStart>0 && grove.Tick>releaseTrialStart+(buckets==null ? 0 : buckets.PourSteps[2]))
             {
                 ScreenCapture.CaptureScreenshot(Path.Combine(path,"release.png"));
                 releaseShot=true;
@@ -291,10 +296,10 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             return;
         }
         if (wet && grove.Tick==0) PrepareChannel();
-        if (trial.PourSteps!=null)
+        if (buckets!=null)
         {
             var source=ChannelTile(ChannelLength);
-            Debug.Log(FormattableString.Invariant($"GROVE inlet {grove.Tick} {trial.WallHeight} {water.WaterDepth(source):R}"));
+            Debug.Log(FormattableString.Invariant($"GROVE inlet {grove.Tick} {WallHeight} {water.WaterDepth(source):R}"));
         }
         float contact=0;
         for(int i=0;i<GroveFuel.Count;i++)
@@ -376,19 +381,19 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             }
             supplied=true;
             if (controls) controls.ConfirmRelease();
-            if (trial.PourSteps==null)
+            if (buckets==null)
             {
                 float depth=releaseTrialStart==0 ? .25f : 1f;
                 for(int y=1;y<=ChannelLength;y++) service.AddCleanWater(ChannelTile(y),depth);
             }
         }
-        if (supplied && trial.PourSteps!=null)
+        if (supplied && buckets!=null)
         {
             // Scripted arrivals only. One native water tile per five goods
             // from the single withdrawal. Pour at the near end every time.
-            for (int i=0;i<trial.PourSteps.Length;i++)
+            for (int i=0;i<buckets.PourSteps.Length;i++)
             {
-                if (grove.Tick!=start+trial.PourSteps[i]) continue;
+                if (grove.Tick!=start+buckets.PourSteps[i]) continue;
                 service.AddCleanWater(ChannelTile(ChannelLength),1f);
                 Debug.Log($"GROVE bucket {grove.Tick} {i+1}");
             }
@@ -397,7 +402,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
         if (supplied && !unconfined && releaseTrialStart!=0 && drainDelay!=0 && grove.Tick==start+drainDelay)
         {
             var gate=ChannelTile(site.LivingPatch ? ChannelLength+1 : 0);
-            for (int z=trial.WallHeight-1;z>=0;z--)
+            for (int z=WallHeight-1;z>=0;z--)
                 service.RemoveFullObstacle(gate+Vector3Int.forward*z);
             Debug.Log($"GROVE opened {grove.Tick}");
         }
@@ -457,7 +462,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
             RequireDry(ChannelTile(y)+Vector3Int.right);
         }
         if (unconfined) return;
-        for (int z=0;z<trial.WallHeight;z++)
+        for (int z=0;z<WallHeight;z++)
         {
             var level=Vector3Int.forward*z; // native map elevation, not Unity world Y
             for(int y=1;y<=ChannelLength;y++)
@@ -473,7 +478,7 @@ public sealed class GroveProbe(GameLoader loader, SpeedManager speed, CameraServ
     private void RequireDry(Vector3Int p)
     {
         if(!water.TryGetColumnFloor(p,out int floor) || floor!=p.z ||
-            water.ColumnCeiling(p)<p.z+Math.Max(2,trial.WallHeight+1) || water.WaterDepth(p)>0)
+            water.ColumnCeiling(p)<p.z+Math.Max(2,WallHeight+1) || water.WaterDepth(p)>0)
             throw new InvalidOperationException($"Not a dry flat site at {p}");
     }
 

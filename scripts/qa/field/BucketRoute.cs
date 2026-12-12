@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 namespace Wildfire.Research;
 
@@ -58,5 +59,32 @@ internal sealed class BucketRoute
             arrival[i]=time;
         }
         return arrival;
+    }
+}
+
+// A paid six-load response in the disposable tile 101 trial.
+internal sealed class BucketPlan
+{
+    private readonly int[] steps;
+    public bool Relay { get; }
+    public int Height { get; }
+    public string Name => Relay ? "Relay" : "Runners";
+    public ReadOnlySpan<int> PourSteps => steps;
+
+    public BucketPlan(bool relay,int height)
+    {
+        if (height<1 || height>4) throw new InvalidDataException("Expected walls one to four tiles high");
+        Height=height;
+        Relay=relay;
+        var route=new BucketRoute(23,1.62,.8505);
+        var arrivals=relay ? route.Relay(3,6,1,1) : route.Runners(3,6);
+        steps=Array.ConvertAll(arrivals,t=>4*(int)Math.Ceiling(t));
+    }
+
+    public int Delivered(int elapsedSteps)
+    {
+        int count=0;
+        while (count<steps.Length && steps[count]<=elapsedSteps) count++;
+        return count;
     }
 }
