@@ -42,6 +42,7 @@ void Render(int3 id:SV_DispatchThreadID)
     float3 C=0;
     float T=1;
     float ds=.105;
+    float stop=10;
     float jitter=hash(id.xy);
     for (int j=0;j<96;j++)
     {
@@ -49,7 +50,7 @@ void Render(int3 id:SV_DispatchThreadID)
         if (any(p<0) || any(p>=Extent)) continue;
         float3 r=p-float3(6,1.5,4);
         float radius=length(r);
-        if(Tree){ treeSample(p,r,ds,C,T); if(T<.003)break; }
+        if(Tree){ treeSample(p,r,ds,C,T); if(T<.003){stop=ds*(j+jitter);break;} }
         if (obstacle(p))
         {
             float edge=grid(p.x,.013);
@@ -69,7 +70,7 @@ void Render(int3 id:SV_DispatchThreadID)
             if (obstacle(p+sun*.75)) shade+=.48;
         }
         float3 col=lerp(float3(.32,.38,.46),float3(.97,.949,.84),.87*exp(-1.55*shade));
-        col+=glow*float3(1,.28,.015);
+        col+=(Tree ? .48 : 1)*glow*float3(1,.28,.015);
         float opacity=1-exp(-3.8*a.x*ds);
         C+=T*opacity*col;
         T*=1-opacity;
@@ -80,6 +81,7 @@ void Render(int3 id:SV_DispatchThreadID)
         if(T<.003)break;
     }
     C+=T*bg;
+    if(Tree) C+=sparks(start,dir,stop);
     if(!Tree && q.y>6.1 && q.y<6.14 && abs(q.x)<8)
         C=float3(.39,.57,.61);
     Screen[id.xy]=float4(saturate(C),1);
