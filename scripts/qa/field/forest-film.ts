@@ -7,7 +7,7 @@ import { filmInputs, label, run } from "./paired-film";
 const [dir,output] = Bun.argv.slice(2).map(value => resolve(value));
 const log = readFileSync(join(dir, "game.log"), "utf8");
 assert(log.includes("STAND done") && !log.includes("Exception:"));
-assert(log.includes("GROVE ignition tile 110\n") && log.includes("vertices for 140 trees"));
+assert(log.includes("GROVE ignition tile 110\n") && /^GROVE (mesh \d+ vertices|cards \d+ bytes) for 140 trees$/m.test(log));
 const deaths = [...log.matchAll(/^GROVE death (\d+) /gm)].map(m => Number(m[1]));
 const burning = new Map([...log.matchAll(/^STAND data False (\d+) \S+ (\d+) /gm)]
   .map(m => [Number(m[1]), Number(m[2])]));

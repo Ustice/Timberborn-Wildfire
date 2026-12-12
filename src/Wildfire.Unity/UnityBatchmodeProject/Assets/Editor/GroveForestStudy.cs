@@ -168,6 +168,14 @@ namespace Wildfire.Playground
             return changes;
         }
 
+        internal static void ReplayCards(Action<GroveVolume,int[],int[]> capture)
+        {
+            string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
+            using var rows=Results(dir);
+            using var trace=new Trace(Path.Combine(dir,"none")) { OnFrame=capture };
+            Trial(Scene.Full,"none",ReadTiles(dir),GroveReliefStudy.ReadWinds(dir),rows,trace);
+        }
+
         public static void FollowBurn()
         {
             string dir=Environment.GetEnvironmentVariable("AIR_OUTPUT");
@@ -353,6 +361,7 @@ namespace Wildfire.Playground
 
         private sealed class Trace : IDisposable
         {
+            internal Action<GroveVolume,int[],int[]> OnFrame;
             private readonly StreamWriter trees,ground;
             private readonly Vector4[] columns=new Vector4[32*16*16];
 
@@ -372,6 +381,7 @@ namespace Wildfire.Playground
                     var tree=grove.Fuel[i];
                     trees.WriteLine(FormattableString.Invariant($"{grove.Tick},{i},{water[i]:R},{tree.Heat:R},{tree.Moisture:R},{tree.Rate:R},{tree.Spent:R},{grove.Transfer(i):R}"));
                 }
+                OnFrame?.Invoke(grove,pines,heights);
                 int tick=grove.Tick/GroveVolume.Interval;
                 if (tick%50!=0) return;
                 grove.Fallout.Columns.GetData(columns);

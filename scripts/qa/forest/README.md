@@ -39,3 +39,11 @@ Each run lives in its own QA-Wildfire folder under `artifacts/grove/drills`. The
 If the launcher was forcibly stopped, quit Timberborn, confirm the launcher is gone and run `bun scripts/qa/forest/play.ts restore QA-Wildfire-…` from the same worktree, using the full trial folder name. Recovery refuses a foreign lock or changed installation.
 
 Generate the matching editor replay with GroveForestStudy.Windows and the forest.csv and wind.csv inputs. To verify a completed run use `python3 -B scripts/qa/field/check_forest.py artifacts/grove/drills/input/forest.timber TRIAL_DIRECTORY EDITOR_OUTPUT/start-240`, substituting the chosen offset. Run the launcher tests with `bun test tests/forest-session.test.ts`.
+
+## Rendering
+
+Rebuild the field bundle for GPU selection of smoke and flame billboards. Older bundles keep the mesh renderer. The compact path preserves the original transparency order, includes both ends of the interpolation interval, and keeps the original particle seeds and elevations. It does not skip fire, air or transport steps.
+
+Run Wildfire.Playground.GroveCardChecks.Run for the synthetic scenes. Run Wildfire.Playground.GroveCardChecks.Profile with forest.csv and wind.csv in AIR_OUTPUT for the 140-pine replay. The profile compares each of 800 display lists with a CPU reference and checks seven frames at three interpolation positions. The original geometry payload is vertex stride times vertex count plus four bytes per index. The compact payload includes three selection buffers and one indirect draw argument buffer. Both paths also need smoke history, tree rates and the solver.
+
+Each offscreen timing is eight renders at 640 × 400 followed by a one-pixel blocking readback, divided by eight. The compact path includes selection each time. The harness alternates order, discards two warm-up pairs per scene and records 20 pairs. Compare the times as editor samples only. Frame rate in Timberborn includes other work.

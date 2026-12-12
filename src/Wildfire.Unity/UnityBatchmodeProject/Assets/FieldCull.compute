@@ -1,0 +1,63 @@
+#pragma kernel CountCards
+#pragma kernel PackCards
+
+// Keep the same cell order as the transparent mesh. An atomic append
+// would change alpha compositing when workgroups finish out of order.
+StructuredBuffer<float2> History;
+RWStructuredBuffer<uint> Counts;
+RWStructuredBuffer<uint> Visible;
+RWStructuredBuffer<uint> DrawArgs;
+uint Flames;
+groupshared uint prefix[128];
+
+bool Candidate(uint id)
+{
+    float2 d=History[id];
+    return max(d.x,d.y)>.001;
+}
+
+[numthreads(128,1,1)]
+void CountCards(uint3 id:SV_DispatchThreadID, uint lane:SV_GroupIndex, uint3 group:SV_GroupID)
+{
+    prefix[lane]=Candidate(id.x) ? 1 : 0;
+    GroupMemoryBarrierWithGroupSync();
+    for(uint stride=64;stride>0;stride>>=1)
+    {
+        if(lane<stride) prefix[lane]+=prefix[lane+stride];
+        GroupMemoryBarrierWithGroupSync();
+    }
+    if(lane==0) Counts[group.x]=prefix[0];
+}
+
+uint Groups;
+
+[numthreads(128,1,1)]
+void PackCards(uint3 id:SV_DispatchThreadID, uint lane:SV_GroupIndex, uint3 group:SV_GroupID)
+{
+    // Scan the block and the preceding block counts together. The local
+    // prefix is at most 128. The other 24 bits hold the number of cards
+    // from earlier blocks. GroveCards checks the field size before dispatch.
+    bool keep=Candidate(id.x);
+    uint count=0;
+    for(uint i=lane;i<group.x;i+=128) count+=Counts[i];
+    prefix[lane]=(count<<8)+(keep ? 1 : 0);
+    GroupMemoryBarrierWithGroupSync();
+    for(uint stride=1;stride<128;stride<<=1)
+    {
+        uint extra=lane>=stride ? prefix[lane-stride] : 0;
+        GroupMemoryBarrierWithGroupSync();
+        prefix[lane]+=extra;
+        GroupMemoryBarrierWithGroupSync();
+    }
+    uint blockStart=prefix[127]>>8;
+    if(keep) Visible[blockStart+(prefix[lane]&255)]=id.x;
+    if(lane==127 && group.x+1==Groups)
+    {
+        uint smoke=blockStart+(prefix[127]&255);
+        Visible[0]=smoke;
+        DrawArgs[0]=6*(smoke+Flames*200);
+        DrawArgs[1]=1;
+        DrawArgs[2]=0;
+        DrawArgs[3]=0;
+    }
+}

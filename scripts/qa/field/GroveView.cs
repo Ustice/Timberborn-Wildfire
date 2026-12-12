@@ -16,6 +16,9 @@ internal sealed class GroveView : IDisposable
     private readonly Material material;
     private readonly GameObject host;
     private readonly Mesh mesh;
+    private readonly GroveCards cards;
+    private readonly int[] rises;
+    private readonly Bounds bounds;
     private readonly int kernel;
     private float progress, previous, current;
 
@@ -34,7 +37,8 @@ internal sealed class GroveView : IDisposable
             rates=new ComputeBuffer(size.Count,8);
             snapshot.SetBuffer(kernel,"Gas",display.Field);
             snapshot.SetBuffer(kernel,"History",history);
-            material=new Material(bundle.LoadAsset<Shader>("Field"));
+            bool compact=SystemInfo.supportsIndirectArgumentsBuffer && bundle.Contains("assets/fieldcards.shader");
+            material=new Material(bundle.LoadAsset<Shader>(compact ? "FieldCards" : "Field"));
             material.SetBuffer("History",history);
             material.SetBuffer("TreeRates",rates);
             material.SetInt("Grove",1);
@@ -43,11 +47,23 @@ internal sealed class GroveView : IDisposable
             material.SetVector("Origin",center-new Vector3(size.Columns/2,2,size.Rows/2));
             material.SetFloat("Wind",.85f);
             var tiles=Enumerable.Range(0,size.Count).Where(i=>grove.Fuel[i]!=null).ToArray();
-            mesh=FieldProbe.Billboards(display.Field.count,center,tiles,site);
-            Debug.Log($"GROVE mesh {mesh.vertexCount} vertices for {tiles.Length} trees");
-            host=new GameObject("Wildfire grove preview");
-            host.AddComponent<MeshFilter>().sharedMesh=mesh;
-            host.AddComponent<MeshRenderer>().sharedMaterial=material;
+            if (compact)
+            {
+                bounds=new Bounds(center,Vector3.one*Math.Max(32,size.Columns+16));
+                rises=new int[size.Count];
+                foreach (int tile in tiles) rises[tile]=site.Position(tile).z-site.Datum;
+                cards=new GroveCards(bundle.LoadAsset<ComputeShader>("FieldCull"),history,size.Count,material);
+                Debug.Log($"GROVE cards {cards.BufferBytes} bytes for {tiles.Length} trees");
+            }
+            else
+            {
+                // Older local bundles only contain the original vertex shader.
+                mesh=FieldProbe.Billboards(display.Field.count,center,tiles,site);
+                Debug.Log($"GROVE mesh {mesh.vertexCount} vertices for {tiles.Length} trees");
+                host=new GameObject("Wildfire grove preview");
+                host.AddComponent<MeshFilter>().sharedMesh=mesh;
+                host.AddComponent<MeshRenderer>().sharedMaterial=material;
+            }
             Capture(1);
         }
         catch { Dispose(); throw; }
@@ -67,6 +83,7 @@ internal sealed class GroveView : IDisposable
         for(int i=0;i<pairs.Length;i++)
             pairs[i]=new Vector2(pairs[i].y,(float)(grove.Fuel[i]?.Rate??0));
         rates.SetData(pairs);
+        cards?.Update(pairs,rises);
         previous=current;
         // Keep particle motion on game time while the plume follows the solver.
         current=grove.Tick*AirVolume.StepSeconds*pace;
@@ -78,6 +95,8 @@ internal sealed class GroveView : IDisposable
         progress=speed==0 ? 1 : Mathf.Min(1,progress+Time.unscaledDeltaTime*speed/interval);
         material.SetFloat("Progress",progress);
         material.SetFloat("Clock",Mathf.Lerp(previous,current,progress));
+        if (cards!=null)
+            Graphics.DrawProceduralIndirect(material,bounds,MeshTopology.Triangles,cards.Args);
     }
 
     public void Dispose()
@@ -89,6 +108,7 @@ internal sealed class GroveView : IDisposable
         }
         if(mesh) UnityEngine.Object.Destroy(mesh);
         if(material) UnityEngine.Object.Destroy(material);
+        cards?.Dispose();
         rates?.Dispose();
         history?.Dispose();
         display?.Dispose();
