@@ -2,6 +2,7 @@ using Timberborn.BlockSystem;
 using Timberborn.CoreUI;
 using Timberborn.EntitySystem;
 using Timberborn.Fields;
+using Timberborn.Forestry;
 using Timberborn.Localization;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.Persistence;
@@ -81,12 +82,15 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         if (plan.OverheadTiles > 0) lines.Add(_loc.T("Wildfire.Burn.Above", plan.OverheadTiles));
         lines.Add(_loc.T("Wildfire.Burn.Wind", (int)Math.Round(plan.Wind.Strength * 100)));
         if (plan.TaintedFuel) lines.Add(_loc.T("Wildfire.Burn.Tainted"));
-        if (plan.Crops.Nearby > 0)
+        if (plan.Plants != default)
         {
+            var (crops, trees) = plan.Plants;
+            lines.Add(_loc.T("Wildfire.Burn.Nearby", BurnPlantExposure.Radius));
             lines.Add(plan.Wind.Strength == 0
-                ? _loc.T("Wildfire.Burn.CalmCrops", BurnCropExposure.Radius, plan.Crops.Nearby)
-                : _loc.T("Wildfire.Burn.Crops", BurnCropExposure.Radius, plan.Crops.Nearby, plan.Crops.Downwind));
-            if (plan.Crops.Downwind > 0) lines.Add(_loc.T("Wildfire.Burn.Wait"));
+                ? _loc.T("Wildfire.Burn.Calm", crops.Nearby, trees.Nearby)
+                : _loc.T("Wildfire.Burn.Crops", crops.Downwind, crops.Nearby) + "   " +
+                  _loc.T("Wildfire.Burn.Trees", trees.Downwind, trees.Nearby));
+            if (crops.Downwind + trees.Downwind > 0) lines.Add(_loc.T("Wildfire.Burn.Wait"));
         }
         lines.Add(_loc.T("Wildfire.Burn.Escape"));
         _dialogs.Create().SetMessage(string.Join("\n", lines))
@@ -113,7 +117,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         var materialAt = review ? _runtime.CreateBurnMaterialReader() : null;
         if (review && materialAt == null) return null;
         return PlannedBurn.Inspect(grid, field.Cells, _wind.CurrentWind,
-            owners.Select(owner => (owner, Cells(owner))), materialAt, LiveCrops(grid));
+            owners.Select(owner => (owner, Cells(owner))), materialAt, LivePlants(grid));
 
         IEnumerable<int> Cells(Guid owner)
         {
@@ -126,16 +130,18 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
     }
 
     // Evaluated only during review and confirmation of a contaminated burn.
-    private IEnumerable<int> LiveCrops(FireGrid grid)
+    private IEnumerable<BurnPlant> LivePlants(FireGrid grid)
     {
         foreach (var entity in _entities.Entities)
         {
-            if (entity.Deleted || !entity.TryGetComponent<Crop>(out _) ||
-                !entity.TryGetComponent(out LivingNaturalResource plant) || plant.IsDead ||
+            if (entity.Deleted || !entity.TryGetComponent(out LivingNaturalResource plant) || plant.IsDead ||
                 !entity.TryGetComponent(out BlockObject block) || block.IsPreview || !block.Positioned ||
                 !block.AddedToService) continue;
             var p = block.Coordinates;
-            if (TimberbornEntityComponentCells.IsInsideGrid(p, grid)) yield return grid.ToIndex(p.x, p.y, p.z);
+            if (!TimberbornEntityComponentCells.IsInsideGrid(p, grid)) continue;
+            int root = grid.ToIndex(p.x, p.y, p.z);
+            if (entity.TryGetComponent<TreeComponent>(out _)) yield return new(root, BurnPlantKind.Tree);
+            else if (entity.TryGetComponent<Crop>(out _)) yield return new(root, BurnPlantKind.Crop);
         }
     }
 

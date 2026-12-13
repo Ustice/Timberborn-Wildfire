@@ -6,11 +6,11 @@ public readonly record struct BurnSite(Guid Owner, int Cell);
 public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, int BorderTiles,
     int DownwindTiles, int OverheadTiles, FireSimWind Wind, bool TaintedFuel)
 {
-    public BurnCropExposure Crops { get; init; }
+    public BurnPlantExposure Plants { get; init; }
 
     public static PlannedBurn Inspect(FireGrid grid, IReadOnlyList<ushort> field, FireSimWind wind,
         IEnumerable<(Guid Owner, IEnumerable<int> Cells)> objects, Func<int, uint>? materialAt = null,
-        IEnumerable<int>? liveCrops = null)
+        IEnumerable<BurnPlant>? livePlants = null)
     {
         if (grid.CellCount != field.Count) throw new ArgumentException("Incomplete fire field.", nameof(field));
         wind = wind.Normalized();
@@ -54,8 +54,8 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
         }
         return new(sites.OrderBy(s => s.Cell).ToArray(), wet, hot, empty, border.Count, downwind.Count, above.Count, wind, sources.Count != 0)
         {
-            Crops = sources.Count > 0 && liveCrops != null
-                ? BurnCropExposure.Measure(grid, wind, sources, liveCrops)
+            Plants = sources.Count > 0 && livePlants != null
+                ? BurnPlantExposure.Measure(grid, wind, sources, livePlants)
                 : default
         };
 

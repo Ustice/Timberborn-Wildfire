@@ -68,6 +68,8 @@ public sealed class PlannedBurnTests
         Assert.Equal(0, plan.BorderTiles);
     }
 
+    private static BurnPlant Crop(int cell) => new(cell, BurnPlantKind.Crop);
+
     [Fact]
     public void WindChangesTheWarningWithoutChangingTheIgnition()
     {
@@ -79,15 +81,18 @@ public sealed class PlannedBurnTests
         int east = grid.ToIndex(21, 3, 0);
         int south = grid.ToIndex(11, 1, 0);
         PlannedBurn Check(FireSimWind wind) => PlannedBurn.Inspect(grid, field, wind, [(Pine, [root, crown])],
-            i => i == crown ? 0x0e500c04u : 0u, [east, east, east + 1, south, root - 10, root + 1]);
+            i => i == crown ? 0x0e500c04u : 0u, [Crop(east), Crop(east), Crop(east + 1), Crop(south), Crop(root - 10), Crop(root + 1),
+                new(root - 2, BurnPlantKind.Tree)]);
 
         var original = Check(new(1, 0, 1));
         var reversed = Check(new(-1, 0, 1));
         Assert.Equal(original.Sites, reversed.Sites);
-        Assert.Equal(new BurnCropExposure(4, 2), original.Crops);
-        Assert.Equal(new BurnCropExposure(4, 1), reversed.Crops);
-        Assert.Equal(new BurnCropExposure(4, 0), Check(new(1, 0, 0)).Crops);
-        Assert.NotEqual(original, original with { Crops = default });
+        Assert.Equal(new BurnExposure(4, 2), original.Plants.Crops);
+        Assert.Equal(new BurnExposure(4, 1), reversed.Plants.Crops);
+        Assert.Equal(new BurnExposure(4, 0), Check(new(1, 0, 0)).Plants.Crops);
+        Assert.Equal(new BurnExposure(1, 0), original.Plants.Trees);
+        Assert.Equal(new BurnExposure(1, 1), reversed.Plants.Trees);
+        Assert.NotEqual(original, original with { Plants = default });
     }
 
     [Fact]
@@ -97,9 +102,9 @@ public sealed class PlannedBurnTests
         ushort[] field = new ushort[grid.CellCount];
         field[0] = field[1] = field[40] = Dry;
         var plan = PlannedBurn.Inspect(grid, field, new(1, 1, 1), [(Pine, [0])],
-            i => i == 0 ? 0u : 0x0e500c04u, [11, 41, 39, 51]);
+            i => i == 0 ? 0u : 0x0e500c04u, [Crop(11), Crop(41), Crop(39), Crop(51)]);
         Assert.True(plan.TaintedFuel);
-        Assert.Equal(new BurnCropExposure(2, 2), plan.Crops);
+        Assert.Equal(new BurnExposure(2, 2), plan.Plants.Crops);
     }
 
     [Fact]
@@ -109,8 +114,8 @@ public sealed class PlannedBurnTests
         foreach (int selected in new[] { 0, 1 })
         {
             var plan = PlannedBurn.Inspect(new(2, 1, 1), field, default, [(Pine, [selected])],
-                _ => 0u, Enumerable.Range(0, 1).Select<int, int>(_ => throw new InvalidOperationException()));
-            Assert.Equal(default, plan.Crops);
+                _ => 0u, Enumerable.Range(0, 1).Select<int, BurnPlant>(_ => throw new InvalidOperationException()));
+            Assert.Equal(default, plan.Plants.Crops);
         }
     }
 }
