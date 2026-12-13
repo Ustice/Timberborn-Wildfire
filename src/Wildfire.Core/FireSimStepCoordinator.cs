@@ -77,6 +77,11 @@ public sealed partial class FireSimStepCoordinator
             FireSimGpuProtocol.DecodeCollectionReceipt(backend.ReadAppliedChange(LastUploadedChangeCount - 1), input)));
     }
 
+    /// <summary>Read-only UI check. Never attribute an old occupant's fuel to a new body.</summary>
+    public bool OwnsSettledCell(int index, FireSimMaterialIdentity identity) =>
+        !_isTicking && !_isCapturingSnapshot && !_stateUncertain && _completeMaterialHistory &&
+        _material.OwnsCell(index, identity);
+
     public bool IsSlotKnown(FireSimMaterialIdentity identity)
     {
         ThrowIfSnapshotInProgress();

@@ -70,6 +70,9 @@ internal sealed class FireSimMaterialHandoffSession
         return matched == _active.Count;
     }
 
+    public bool OwnsCell(int index, FireSimMaterialIdentity identity) =>
+        _active.TryGetValue(index, out var owner) && owner == identity;
+
     public bool IsSlotKnown(FireSimMaterialIdentity identity) => _known.Contains(identity);
 
     public bool TryGetArchive(FireSimMaterialIdentity identity, out FireSimMaterialArchive archive) => _archives.TryGetValue(identity, out archive!);

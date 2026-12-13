@@ -17,6 +17,8 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
             validated.Parameters, materials, windProvider ?? NullTimberbornWindProvider.Instance, validated);
     }
 
+    internal bool OwnsSettledCell(int index, FireSimMaterialIdentity identity) => _step.OwnsSettledCell(index, identity);
+
     public FireSimSnapshotCapability SnapshotCapability => _step.SnapshotCapability;
 
     // One synchronous selection review. Read only pages touching fuel and discard them

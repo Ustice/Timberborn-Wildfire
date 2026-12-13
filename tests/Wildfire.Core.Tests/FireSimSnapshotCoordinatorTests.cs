@@ -3,6 +3,22 @@ namespace Wildfire.Core.Tests;
 public sealed class FireSimSnapshotCoordinatorTests
 {
     [Fact]
+    public void CellInspectionRequiresTheActiveSlotOnASettledField()
+    {
+        var snapshot = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(snapshot, 2);
+        Assert.True(step.OwnsSettledCell(0, new(2, 21)));
+        Assert.False(step.OwnsSettledCell(0, new(2, 22)));
+        Assert.False(step.OwnsSettledCell(0, new(1, 11))); // archived
+        Assert.False(step.OwnsSettledCell(1, new(2, 21)));
+        Assert.False(step.OwnsSettledCell(1, default));
+        var backend = new Backend(snapshot);
+        backend.OnCapture = () => Assert.False(step.OwnsSettledCell(0, new(2, 21)));
+        step.CaptureSnapshot(backend);
+        Assert.True(step.OwnsSettledCell(0, new(2, 21)));
+    }
+
+    [Fact]
     public void InspectionsCheckEveryFieldAndBlockCaptureReentry()
     {
         var snapshot = FireSimSnapshotValidationTests.Valid();
