@@ -152,3 +152,7 @@ Add `WILDFIRE_HILL_BRIDGE=1` to a paced, held-wind, path-pond volunteer trial wi
 ### Follow a seedling to maturity
 
 Use the archived day 219 Iron Teeth dawn with the same private compute bundle. Run `bun scripts/qa/season/crop.ts PARENT_ID harvest` and repeat with `harvest-control`. Each audit tracks the same plant for three full days, including the first observed mature frame and a removal checkpoint if it disappears. A ripe plant still standing at dawn is a valid outcome. Run `python3 -B scripts/qa/season/crop.py compare MARKED_FOLDER CONTROL_FOLDER` after both individual audits. The timestamp records the observed frame at 3×. It measures time to maturity, not delivered food.
+
+### Smoke on the way to a crop
+
+Run `bun scripts/qa/season/crop.ts PARENT_ID route` with the same day 219 parent and compute bundle. This pauses the colony. The source is the gatherer flag access where we observed pickup. Timberborn supplies the navigation mesh and path corners. A separate empty field gets one patch of smoke at head height halfway to the kohlrabi. The probe checks light, toxic and dense smoke, then moves the smoke away. It tries pairs of waypoints on either side and checks each complete journey without resetting exposure. The Python audit verifies segment crossings from the corner files and compares the saved entities and fire state. No walker is assigned this route. The probe only tests whether a path exists.

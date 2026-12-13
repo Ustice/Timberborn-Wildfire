@@ -8,6 +8,7 @@ from pathlib import Path
 from ash import field, stock
 from check import Reading, check_archive, digest, require
 from deck import at, world
+from smoke_route import audit_routes
 
 CELL = 268867
 UNIT = {"Good": "FertileAsh", "Amount": 1}
@@ -63,6 +64,9 @@ def check_day(folder, source):
     follow = mode in ("harvest", "harvest-control")
     observed, marker, _ = log.partition(f"SEASON finished day={222 if follow else 220}")
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
+    if mode == "route":
+        require(not marker and "SEASON after-route day=219 fraction=0" in log, "Clock advanced")
+        return audit_routes(folder, log)
     if mode in ("restart", "cancel"):
         return check_restart(folder, source, log, mode == "cancel")
     require(marker and (follow or mode in ("mark", "control")), "Incomplete trial")

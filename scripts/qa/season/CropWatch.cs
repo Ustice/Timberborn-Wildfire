@@ -6,6 +6,7 @@ using Timberborn.BlockSystem;
 using Timberborn.CameraSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Growing;
+using Timberborn.Navigation;
 using Timberborn.SelectionSystem;
 using Timberborn.TemplateSystem;
 using Timberborn.TimeSystem;
@@ -18,7 +19,7 @@ namespace Wildfire.Research;
 
 // Follow the replacement kohlrabi on the cell where the gatherer collected ash.
 public sealed class CropWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
-    TimberbornFertilizeDesignationService orders, FertilizerDesignationFragment panel)
+    TimberbornFertilizeDesignationService orders, FertilizerDesignationFragment panel, INavigationService navigation)
 {
     private const int Cell = 268867;
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
@@ -56,6 +57,13 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
 
     public bool Sample(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
     {
+        if (mode == "route")
+        {
+            new SmokeRoute(navigation).Run();
+            checkpoint("after-route");
+            quit();
+            return true;
+        }
         if (++frame == 15) ScreenCapture.CaptureScreenshot(FileAt("plant.png"));
         if (finishFrame != 0)
         {
