@@ -1,0 +1,111 @@
+"""Track individual trips and the native work they return to during two hillside fires."""
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+from check import Reading, require
+from delivery import apply_frame
+from district import district, world
+from incident import PINE, trip_timing, wind
+
+SECOND = 34 + 50*22 + 2500*4
+
+
+def jobs(save, actors):
+    entities = {e["Id"]: e for e in world(save)["Entities"]}
+    result = {}
+    for key, e in entities.items():
+        who = key.replace("-", "")
+        if who not in actors:
+            continue
+        c = e["Components"]
+        workplace = c.get("Worker", {}).get("Workplace")
+        behavior = c.get("BehaviorManager", {}).get("RunningBehavior", "")
+        normal = bool(workplace and behavior.startswith(workplace + ":") and "BorrowedDuty" not in behavior)
+        duty = c.get("Wildfire.BorrowedDutyExecutor", {})
+        bound = c.get("Wildfire.BorrowedReturn", {}).get("Assigned", False)
+        result[who] = (workplace, entities[workplace]["Template"] if workplace else "unemployed",
+                       behavior.split(":")[-1], normal, bool(duty or bound))
+    return result
+
+
+def history(log):
+    active = set()
+    steps = []
+    for tick, actor, phase, owned in re.findall(r"^DUTY tick=(\d+) actor=(\w+) phase=(\w+) loaded=\w+ owned=(\w+)", log, re.M):
+        age = int(tick) - PINE.hit
+        if phase == "FetchingWater":
+            require(actor not in active and owned == "True", "Duplicate or unowned trip")
+            active.add(actor)
+            steps.append((age, actor))
+        if phase == "Idle":
+            require(owned == "False", "Idle actor still owns the executor")
+            active.discard(actor)
+        require(len(active) <= 3, "Bell exceeded its crew limit")
+    require(steps and not active, "Unfinished crew at dawn")
+    return steps
+
+
+def check_jobs(folder, steps, when):
+    actors = {actor for _, actor in steps}
+    hired = jobs(folder / "fire-16320.timber", actors)
+    require(hired.keys() == actors and all(value[0] for value in hired.values()), "Unexpected hire")
+    print("Workplaces", Counter(v[1] for v in hired.values()))
+    for tag in ["recall", "fire-16360", "fire-16420", "end"]:
+        if tag == "recall" and not when:
+            continue
+        current = jobs(folder / (tag + ".timber"), actors)
+        same = [v for actor, v in current.items() if hired[actor][0] == v[0]]
+        resumed = [v[1] for v in same if v[3] and not v[4]]
+        print(tag, "same employer", len(same), "with native workplace behavior", resumed,
+              "in duty or bound", sum(v[4] for v in current.values()))
+        if tag == "end":
+            require(not any(v[4] for v in current.values()), "Lingering executor or return assignment")
+
+
+def audit(folder):
+    require((folder / "pond").read_text() == "path" and (folder / "hold-wind").exists() and
+            trip_timing(folder) == 3, "Use the paced pond district")
+    result = district(folder, "volunteers")
+    log = (folder / "game.log").read_text().split("SEASON finished day=81")[0]
+    steps = history(log)
+    fire = result.flames
+    require(list(fire) == list(range(144)), "Incomplete hillside trace")
+    clear = next(t for t in fire if not fire[t])
+    repeat = folder / "repeat-bell"
+    delay = int(repeat.read_text()) if repeat.exists() else 0
+    when = clear + delay if delay else None
+    check_jobs(folder, steps, when)
+    print("First clear", clear, "trip starts", [t for t, _ in steps])
+    plans = re.findall(r"^GROVE tick=(\d+) sites=(\S+) ", log, re.M)
+    if not delay:
+        require(not plans and not any(fire[t] for t in fire if t >= clear), "Unexpected second fire")
+        return
+    require(delay in (2, 40) and plans == [(str(PINE.hit + when - 1), str(SECOND))], "Unexpected planned burn")
+    require(not any(fire[t] for t in range(clear, when)), "Earlier fire still active")
+    source = Reading(folder / "opening.timber")
+    path = folder / "recall.timber"
+    save = Reading(path)
+    require(save.tick == PINE.hit + when and (save.time - source.time) * 2000000 ==
+            when * 10000000 + save.phase - source.phase and wind(path) == wind(folder / "opening.timber"),
+            "Clock or wind changed")
+    require([i for i, cell in enumerate(save.cells) if cell >> 13] == [SECOND], "Unexpected second ignition")
+    cells = [0] * len(save.cells)
+    with (folder / "fire-cells.bin").open("rb") as trace:
+        for age in fire:
+            apply_frame(trace, cells, age + PINE.hit)
+            if age == when:
+                require(tuple(cells) == save.cells, "Second ignition trace mismatch")
+            require(sum(v >> 13 > 0 for v in cells) == fire[age], "Missing fire cells")
+        require(not trace.read(1), "Unexpected trace tail")
+    first = {actor for t, actor in steps if t < when}
+    again = {actor for t, actor in steps if t >= when}
+    print("Second call", when, "crew", len(again), "repeat workers", len(first & again),
+          "peak", max(fire[t] for t in fire if t >= when),
+          "clear after", next((t-when for t in fire if t > when and not fire[t]), None),
+          "pours", [(t-when, point) for t, point in result.pours if t >= when])
+
+
+if __name__ == "__main__":
+    audit(Path(sys.argv[1]))

@@ -16,6 +16,10 @@ if (pond !== undefined && (!paired || !["empty", "filled", "stairs", "stairs-emp
   throw new Error("Use empty, filled, stairs, stairs-empty, path or path-empty with paired districts");
 const holdWind = Bun.env.WILDFIRE_HOLD_WIND === "1";
 if (holdWind && !paired) throw new Error("Hold wind only on district comparisons");
+const repeat = Bun.env.WILDFIRE_BELL_REPEAT;
+if (repeat !== undefined && (command !== "volunteers" || !holdWind || !timing || pond !== "path" ||
+    !["2", "40"].includes(repeat)))
+  throw new Error("A second pine requires 2 or 40 steps, volunteers, steady wind, the filled path pond and slow fire");
 const parent = join(layout.runs, id);
 const lead = 30;
 const birch = 28 * 480 - lead;
@@ -55,6 +59,7 @@ console.log("Trial", path);
 mkdirSync(path);
 mkdirSync(join(path, "copy"));
 writeFileSync(join(path, "incident"), String(tick));
+if (repeat) writeFileSync(join(path, "repeat-bell"), repeat);
 if (pond) writeFileSync(join(path, "pond"), pond);
 if (timing) writeFileSync(join(path, "trip-timing"), "3");
 if (paired || command === "standby") writeFileSync(join(path, "district"), command);
@@ -69,5 +74,6 @@ stageResponse(path, "season");
 await launch(name, "Following a drought incident in a private copy.");
 if (checksum(source) !== seal) throw new Error("Original checkpoint changed");
 verifyCopy();
-if (paired) check("district.py", path);
+if (repeat) check("recall.py", path);
+else if (paired) check("district.py", path);
 else check("incident.py", "audit", path);

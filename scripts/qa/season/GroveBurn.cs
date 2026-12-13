@@ -14,7 +14,7 @@ using Wildfire.Timberborn.Tools;
 
 namespace Wildfire.Research;
 
-// Equivalent to accepting the preview for the five dry oaks beside the path.
+// Private copies use either the Iron Teeth grove or a second Folktails hillside call.
 // Production owns the preview, revalidation, spark queue and field changes.
 public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders, SpeedManager speed, PanelStack panels)
 {
@@ -31,8 +31,16 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
     private DialogBox dialog;
     private int frame;
 
-    public void Observe(long tick)
+    public void Observe(long tick, long? nextPine)
     {
+        if (nextPine.HasValue && first)
+        {
+            if (tick < nextPine - 1) return;
+            if (tick != nextPine - 1) throw new InvalidDataException("Missed second pine review");
+            first = false;
+            Submit(tick, new[] { new Vector3Int(34, 22, 4) }, "Pine");
+            return;
+        }
         if (due == null) return;
         if (dialog != null)
         {
@@ -49,10 +57,15 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
         if (tick < due) return;
         if (tick != due) throw new InvalidDataException("Missed the grove review");
         var sites = split ? Trees.Where(p => p.y == (first ? 55 : 54)).ToArray() : Trees;
+        Submit(tick, sites, "Oak");
+    }
+
+    private void Submit(long tick, Vector3Int[] sites, string template)
+    {
         var trees = entities.Entities.Where(e => e.TryGetComponent(out BlockObject b) &&
             b.Positioned && !b.IsPreview && sites.Contains(b.Coordinates) &&
-            e.GetComponent<TemplateSpec>().TemplateName == "Oak").Select(e => e.EntityId).ToArray();
-        if (trees.Length != sites.Length) throw new InvalidDataException("The five oaks changed");
+            e.GetComponent<TemplateSpec>().TemplateName == template).Select(e => e.EntityId).ToArray();
+        if (trees.Length != sites.Length) throw new InvalidDataException("The target trees changed");
         var plan = (PlannedBurn)Method("Inspect").Invoke(orders, new object[] { trees, true });
         if (plan == null || plan.Sites.Length != sites.Length) throw new InvalidDataException("Incomplete burn plan");
         if (showReview)
