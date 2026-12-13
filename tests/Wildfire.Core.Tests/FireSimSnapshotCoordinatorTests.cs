@@ -140,6 +140,21 @@ public sealed class FireSimSnapshotCoordinatorTests
         Assert.Throws<InvalidOperationException>(() => step.IsSlotKnown(new(2, 22)));
     }
 
+    [Theory]
+    [InlineData(0, 0, 0, 0)]     // missing
+    [InlineData(0, 0, 2, 21)]    // moved
+    [InlineData(2, 21, 1, 11)]   // extra
+    [InlineData(2, 21, 0, 11)]   // orphan slot
+    [InlineData(2, 21, 1, 0)]    // orphan target
+    public void ReadbackRejectsMissingOrUnexpectedSparseOwners(uint target, uint slot, uint extraTarget, uint extraSlot)
+    {
+        var snapshot = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(snapshot, 2);
+        var backend = new Backend(snapshot with { TargetIds = [target, extraTarget], SlotIds = [slot, extraSlot] });
+        Assert.Throws<InvalidOperationException>(() => step.CaptureSnapshot(backend));
+        Assert.Throws<InvalidOperationException>(() => step.Tick(backend));
+    }
+
     [Fact]
     public void ReadOnlyCaptureFailureCanRetryButConfirmedOwnershipDivergenceCannot()
     {

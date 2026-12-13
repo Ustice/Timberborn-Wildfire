@@ -54,8 +54,9 @@ public static class FireSimSnapshotValidation
         {
             ValidateCompanion(copy.CompanionFields[cell]);
             if ((copy.TransportFields[cell] & 0xffff0000u) != 0) throw Invalid("Transport field exceeds packed bits.");
+            if ((copy.TargetIds[cell] | copy.SlotIds[cell]) == 0) continue;
             var identity = Identity(copy.TargetIds[cell], copy.SlotIds[cell]);
-            if (identity.IsOwned && !active.Add(identity)) throw Invalid("A material slot is active at multiple cells.");
+            if (!active.Add(identity)) throw Invalid("A material slot is active at multiple cells.");
         }
         ValidateAuthority(copy.MaterialAuthority, active, count);
         foreach (var change in copy.PendingChanges)

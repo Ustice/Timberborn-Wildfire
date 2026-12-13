@@ -57,12 +57,17 @@ internal sealed class FireSimMaterialHandoffSession
     internal bool MatchesActive(uint[] targets, uint[] slots)
     {
         if (targets.Length != _cellCount || slots.Length != _cellCount) return false;
-        for (int cell = 0; cell < _cellCount; cell++)
+        // Each visited cell is unique. Matching every nonempty pair and the
+        // cardinality also rejects an owner silently cleared by the backend.
+        int matched = 0;
+        for (int cell = 0; cell < targets.Length; cell++)
         {
-            _active.TryGetValue(cell, out var owner);
-            if (owner.TargetId != targets[cell] || owner.SlotId != slots[cell]) return false;
+            if ((targets[cell] | slots[cell]) == 0) continue;
+            if (!_active.TryGetValue(cell, out var owner) ||
+                owner.TargetId != targets[cell] || owner.SlotId != slots[cell]) return false;
+            matched++;
         }
-        return true;
+        return matched == _active.Count;
     }
 
     public bool IsSlotKnown(FireSimMaterialIdentity identity) => _known.Contains(identity);

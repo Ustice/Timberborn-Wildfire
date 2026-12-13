@@ -69,27 +69,20 @@ internal static class TimberbornDesiredMaterialReconciliation
             owners.Any(pair => pair.Key == Guid.Empty || !Enum.IsDefined(typeof(OwnedBodyRetention), pair.Value)))
             throw new ArgumentException("Every retained native binding requires one explicit canonical owner retention.");
 
-        var active = snapshot.TargetIds.Select((target, cell) =>
-                (Identity: new FireSimMaterialIdentity(target, snapshot.SlotIds[cell]), Cell: cell))
-            .Where(pair => pair.Identity.IsOwned).ToDictionary(pair => pair.Identity, pair => pair.Cell);
         var known = snapshot.MaterialAuthority.KnownSlots.ToHashSet();
         var archives = ReadAgreedArchives(bindings, snapshot, handoff, known);
         var desired = registry.DesiredCells;
         ValidateDesired(desired.Values, owners, registry, detachedHarvests);
 
-        var pending = new Queue<int>();
-        for (int cell = 0; cell < snapshot.Grid.CellCount; cell++)
-        {
-            var expected = new FireSimMaterialIdentity(snapshot.TargetIds[cell], snapshot.SlotIds[cell]);
-            if (desired.TryGetValue(cell, out var resolved) && resolved.Owner is { } owner)
-            {
-                if (expected != new FireSimMaterialIdentity(owner.TargetId, owner.SlotId)) pending.Enqueue(cell);
-                continue; // Same active slot retains exact GPU state, even when its declared fresh fuel differs.
-            }
-            if (expected.IsOwned || !SameStaticBaseline(snapshot, cell, registry.GetBaselineDefinition(cell))) pending.Enqueue(cell);
-        }
-        if (pending.Count == 0) return null;
+        var changes = ChangedCells(snapshot, registry);
+        if (changes.Count == 0) return null;
 
+        // Only a handoff needs to resolve an incoming identity back to its old cell.
+        var active = new Dictionary<FireSimMaterialIdentity, int>();
+        for (int i = 0; i < snapshot.TargetIds.Length; i++)
+            if (snapshot.TargetIds[i] != 0) active.Add(new(snapshot.TargetIds[i], snapshot.SlotIds[i]), i);
+        changes.Sort();
+        var pending = new Queue<int>(changes);
         var requests = new Dictionary<int, FireSimMaterialHandoffRequest>();
         while (pending.TryDequeue(out int cell))
         {
@@ -119,6 +112,30 @@ internal static class TimberbornDesiredMaterialReconciliation
             else throw new InvalidOperationException("Known incoming material has no authoritative source or archive.");
         }
         return new(checked(snapshot.MaterialAuthority.LastAttemptToken + 1), requests.Values);
+    }
+
+    private static List<int> ChangedCells(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry)
+    {
+        // The checkpoint has already validated every target/slot pair. Visit sparse
+        // desired owners directly, including births on previously empty cells.
+        var desired = registry.DesiredCells;
+        var changes = new List<int>();
+        foreach (var pair in desired)
+        {
+            int i = pair.Key;
+            if (pair.Value.Owner is { } owner &&
+                (snapshot.TargetIds[i] != owner.TargetId || snapshot.SlotIds[i] != owner.SlotId))
+                changes.Add(i);
+        }
+
+        // The remaining changes can only be removals or static baseline changes.
+        // No dictionary probe is needed for unchanged air, water or ground.
+        for (int i = 0; i < snapshot.TargetIds.Length; i++)
+        {
+            if (snapshot.TargetIds[i] == 0 && SameStaticBaseline(snapshot, i, registry.GetBaselineDefinition(i))) continue;
+            if (!desired.TryGetValue(i, out var cell) || cell.Owner is null) changes.Add(i);
+        }
+        return changes;
     }
 
     private static bool SameStaticBaseline(FireSimSnapshot snapshot, int cell, FireSimBaselineDefinition baseline) =>
