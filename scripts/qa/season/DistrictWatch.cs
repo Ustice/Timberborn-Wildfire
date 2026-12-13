@@ -174,8 +174,9 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             var tower = construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
             tower.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
         }
-        spendWater = File.Exists(Path.Combine(GroveDrill.Directory, "bell-space"));
         bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
+        if (File.Exists(Path.Combine(GroveDrill.Directory, "repeat-bell"))) selection.Select(bell);
+        spendWater = File.Exists(Path.Combine(GroveDrill.Directory, "bell-space"));
         donors = entities.Entities.Select(e => e.GetComponent<FireBrigadeWorkplace>())
             .Where(d => d && d.Supported).ToArray();
         if (donors.Length == 0 || donors.Any(d => d.Volunteers)) throw new InvalidDataException("Expected protected district");
@@ -342,6 +343,11 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             : "removed";
         if (summary == previous) return;
         previous = summary;
+        if (!captured && bell && summary.EndsWith(loc.T("Wildfire.FireBell.AllReturning", FireBellStation.BrigadeLimit), StringComparison.Ordinal))
+        {
+            captured = true;
+            ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, "recall.png"));
+        }
         Debug.Log($"DISTRICT tick={tick} {summary}");
     }
 }

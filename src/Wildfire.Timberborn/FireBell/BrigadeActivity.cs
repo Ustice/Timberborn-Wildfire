@@ -21,6 +21,8 @@ internal readonly record struct BrigadeActivity(int Fetching, int Delivering, in
         if (total == 0)
             return pending > 0 && standby is not (BellStandby.NoKeeper or BellStandby.Unavailable)
                 ? "Wildfire.FireBell.Calling" : "Wildfire.FireBell." + standby;
+        if (standby == BellStandby.NoVolunteer && Returning == FireBellStation.BrigadeLimit)
+            return "Wildfire.FireBell.AllReturning";
         if (total > 1) return "Wildfire.FireBell.Crew";
         if (Returning > 0) return "Wildfire.FireBell.Returning";
         return Fetching > 0 ? "Wildfire.FireBell.Fetching" : "Wildfire.FireBell.Delivering";

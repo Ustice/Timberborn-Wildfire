@@ -18,6 +18,17 @@ public sealed class BrigadeActivityTests
     }
 
     [Fact]
+    public void NewFireIsVisibleWhileEverySlotIsStillHeldByAReturningVolunteer()
+    {
+        var full = new BrigadeActivity(0, 0, FireBellStation.BrigadeLimit);
+        Assert.Equal("Wildfire.FireBell.AllReturning", full.Message(BellStandby.NoVolunteer, 0));
+        Assert.Equal("Wildfire.FireBell.Crew", full.Message(BellStandby.Watching, 0));
+        Assert.Equal("Wildfire.FireBell.Crew", full.Message(BellStandby.NoKeeper, 0));
+        Assert.Equal("Wildfire.FireBell.Crew", new BrigadeActivity(0, 0, 2).Message(BellStandby.NoVolunteer, 0));
+        Assert.Equal("Wildfire.FireBell.Crew", new BrigadeActivity(0, 1, 2).Message(BellStandby.NoVolunteer, 0));
+    }
+
+    [Fact]
     public void CountAcceptedJobsSeparatelyFromOffers()
     {
         var activity = new BrigadeActivity();

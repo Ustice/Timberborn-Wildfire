@@ -63,9 +63,12 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         foreach (var pair in _active)
             if (pair.Key && ReferenceEquals(pair.Value, bell)) activity = activity.Include(pair.Key.Phase);
         var key = activity.Message(bell.Standby, PendingCount(bell));
-        return key == "Wildfire.FireBell.Crew"
-            ? loc.T(key, activity.Fetching, activity.Delivering, activity.Returning)
-            : loc.T(key);
+        return key switch
+        {
+            "Wildfire.FireBell.Crew" => loc.T(key, activity.Fetching, activity.Delivering, activity.Returning),
+            "Wildfire.FireBell.AllReturning" => loc.T(key, activity.Returning),
+            _ => loc.T(key)
+        };
     }
 
     private BellStandby Prepare(FireBellStation bell)
