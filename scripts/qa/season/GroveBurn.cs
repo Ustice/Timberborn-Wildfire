@@ -31,14 +31,9 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
     private DialogBox dialog;
     private int frame;
 
-    internal void Observe(long tick, IncidentWatch incident)
+    public void Observe(long tick)
     {
         if (due == null) return;
-        if (!first && incident.AfterClear)
-        {
-            if (incident.FirstClear == null) return;
-            due = incident.FirstClear + 12;
-        }
         if (dialog != null)
         {
             if (tick != due) throw new InvalidDataException("Fire clock advanced during review");

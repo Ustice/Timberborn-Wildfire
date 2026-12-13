@@ -91,7 +91,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
             if (platform.Active && platform.Sample(Checkpoint, speed, Quit)) return;
             if (incident != null && orchardTrial) orchard.Observe(start + field.Revision);
             incident?.Sample(Checkpoint, speed);
-            if (incident != null) burn.Observe(start + field.Revision, incident);
+            if (incident != null) burn.Observe(start + field.Revision);
             district.Observe(start + field.Revision);
             // A single frame at 3× can cross midnight and finish an extra game tick.
             // Return to ordinary speed for the final few ticks, keeping the exact audit.

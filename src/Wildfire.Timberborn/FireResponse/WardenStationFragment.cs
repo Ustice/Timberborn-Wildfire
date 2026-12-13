@@ -76,10 +76,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         var state = new WardenStationViewState(_delivery.IsIndeterminate, _station.Finished,
             _station.Operational, _field.ResponseEnabled, workplace.NumberOfAssignedWorkers,
             _station.Restocking, executor?.Phase ?? WardenPhase.Idle,
-            executor?.ResponseReason ?? WardenResponseReason.None)
-        {
-            Watching = _station.Operational && _station.Watching
-        };
+            executor?.ResponseReason ?? WardenResponseReason.None);
         bool fireInRange = state.Restocking && _station.Access.Accesses.Count > 0 &&
             _targets.FireInRange(_station.Access.Accesses[0]);
         _status.text = _loc.T(WardenStationPresentation.StatusKey(state, fireInRange));

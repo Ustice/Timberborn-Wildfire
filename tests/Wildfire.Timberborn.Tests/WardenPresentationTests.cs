@@ -9,15 +9,6 @@ public sealed class WardenPresentationTests
         WardenPhase.Idle, WardenResponseReason.None);
 
     [Fact]
-    public void WatchExplainsADelayedRefillWithoutHidingAnIncident()
-    {
-        var watch = Ready with { Watching = true, Reason = WardenResponseReason.NoFire };
-        Assert.Equal("Wildfire.Warden.Watching", WardenStationPresentation.StatusKey(watch));
-        Assert.Equal("Wildfire.Warden.NoWater", WardenStationPresentation.StatusKey(watch with { Reason = WardenResponseReason.NoWater }));
-        Assert.Equal("Wildfire.Warden.Fetching", WardenStationPresentation.StatusKey(watch with { Phase = WardenPhase.Fetching }));
-    }
-
-    [Fact]
     public void ASecondFireCanAppearWhileTheWardenIsMakingADelivery()
     {
         var job = Ready with { Restocking = true, Reason = WardenResponseReason.NoFire };

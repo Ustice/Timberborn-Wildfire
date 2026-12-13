@@ -236,7 +236,6 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         {
             _equipment.ConsumeBucket();
             _sortie.Applied();
-            _station.OnWaterApplied();
             AppliedAt = target;
             ResponseReason = WardenResponseReason.Applied;
             _restoreWalk = true;

@@ -1,8 +1,8 @@
 """Two planned burns during the same drought workday, with one autonomous Warden."""
 import json
 import re
-import sys
 import zipfile
+import sys
 from pathlib import Path
 
 from check import Reading, check_archive, digest, require
@@ -11,13 +11,10 @@ from delivery import apply_frame
 from grove import SITES, audit_burns, cargo, reserve, timing
 
 FIRST, SECOND = 597, 637
+ORDERS = [(FIRST, SITES[3:]), (SECOND, SITES[:3])]
 
 
-def orders(second):
-    return [(FIRST, SITES[3:]), (second, SITES[:3])]
-
-
-def follow(folder, frames, sprays, second):
+def follow(folder, frames, sprays):
     # Join the entire live cell trace to the periodic saves. Each new order
     # should follow an extinguished first fire, not add to an existing one.
     saves = {int(f.stem[5:]): f for f in folder.glob("fire-*.timber")}
@@ -31,7 +28,7 @@ def follow(folder, frames, sprays, second):
             states[tick] = {site: cells[site] for site in SITES}
         require(not stream.read(1), "Unexpected cells after dawn")
     require(all(t in frames for t in range(FIRST-1, FIRST+101)), "Incomplete response window")
-    for t, sites in orders(second):
+    for t, sites in ORDERS:
         require(frames[t-1][0] == 0, "Earlier fire was still burning")
         require(frames[t][0] == len(sites) and all(states[t][i] >> 13 for i in sites), "Wrong new flames")
     for age, cell in sprays:
@@ -58,47 +55,25 @@ def delivery(save):
     return incoming
 
 
-def check_watch(save, expected, cells):
-    reading = Reading(save, 128)
-    require(all(reading.cells[i] == word for i, word in cells.items()), "Live oaks differ from save")
-    require(reading.tick == expected and
-            not any(word >> 13 for word in reading.cells), "Unexpected field while on watch")
-    require(not delivery(save) and reserve(save, 5) == 3 and len(cargo(save)) == 1, "Warden not available")
-    (station, _), = cargo(save).values()
-    until = station["WatchUntilDay"]
-    require(reading.time / 768 < until <= (reading.time + 33) / 768, "Unexpected watch deadline")
-
-
 def audit(folder, source):
-    mode = (folder / "repeat-grove").read_text()
-    require(mode in ("40", "clear+13") and timing(folder) == 3, "Use the normal split trial")
-    second_tick = SECOND
-    if mode == "clear+13":
-        clear = re.findall(r"^INCIDENT tick=(\d+) flames=0 ", (folder / "game.log").read_text(), re.M)
-        second_tick = next(int(t) for t in clear if int(t) > FIRST) + 13
+    require((folder / "repeat-grove").read_text() == "40" and timing(folder) == 3, "Use the normal split trial")
     require(not any((folder / flag).exists() for flag in ("tainted-oaks", "reverse-wind", "pine-road")), "Unexpected fixture")
-    log, frames, sprays = audit_burns(folder, source, orders(second_tick))
+    log, frames, sprays = audit_burns(folder, source, ORDERS)
     target = int((folder / "reserve").read_text())
     require(target in (2, 5) and "access=(66, 64, 16)" in log and f"DISTRICT reserve={target} stock=0" in log,
             "Expected the field station with an empty initial reserve")
     first = folder / f"fire-{FIRST}.timber"
-    second = folder / f"fire-{second_tick}.timber"
+    second = folder / f"fire-{SECOND}.timber"
     end = folder / "end.timber"
     require(reserve(first, target) == target and Reading(first, 128).drought, "Station not ready in drought")
-    states = follow(folder, frames, sprays, second_tick)
-    if mode == "clear+13":
-        check_watch(folder / "watch-ready.timber", second_tick-4, states[second_tick-4])
-        require("panel=Watching for flare-ups before restocking." in log and not delivery(second) and
-                reserve(second, target) == 3, "Watch did not preserve coverage")
-        print("Watch confirmed. Second ignition", second_tick, "spray ages",
-              [FIRST+age-second_tick for age, _ in sprays if FIRST+age >= second_tick])
+    states = follow(folder, frames, sprays)
     print("Stock at both ignitions and dawn", [reserve(f, target) for f in (first, second, end)])
     print("Reserved space at second ignition (assigned Warden, water)",
           [(own, job["CapacityReservation"]["GoodAmount"]["Amount"]) for _, own, job in delivery(second)])
     require(not delivery(end) and len(cargo(end)) == 1 and reserve(end, target) == target, "Unfinished return or refill")
     finish = Reading(end, 128)
     require(not any(word >> 13 for word in finish.cells), "Still burning at dawn")
-    for t, sites in orders(second_tick):
+    for t, sites in ORDERS:
         print("Ignition", t, "fuel at ignition", [states[t][s] & 15 for s in sites],
               "at dawn", [finish.cells[s] & 15 for s in sites])
     return target, frames, sprays
@@ -109,7 +84,6 @@ def compare(low, high, source):
         def asset(folder):
             return folder / path / (folder.name + ".timber") if path == "copy" else folder / path
         require(digest(asset(low)) == digest(asset(high)), "Changed input or shader")
-    require(all((f / "repeat-grove").read_text() == "40" for f in (low, high)), "Use the fixed schedule")
     a, b = [audit(folder, source) for folder in (low, high)]
     require((a[0], b[0]) == (2, 5), "Compare two then five")
     for t in (FIRST, SECOND):

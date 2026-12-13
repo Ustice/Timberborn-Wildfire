@@ -22,10 +22,6 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
     private int? first;
     private readonly bool paired = File.Exists(Path.Combine(GroveDrill.Directory, "repeat-grove"));
 
-    public readonly bool AfterClear = File.Exists(Path.Combine(GroveDrill.Directory, "repeat-grove")) &&
-        File.ReadAllText(Path.Combine(GroveDrill.Directory, "repeat-grove")) == "clear+13";
-    public int? FirstClear { get; private set; }
-
     public void Sample(Action<string> save, SpeedManager speed)
     {
         if (field.Revision == seen) return;
@@ -59,15 +55,9 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         }
         if (first is not { } ignition) return;
         long age = tick - ignition;
-        if (AfterClear && flames == 0) FirstClear ??= checked((int)tick);
-        if (tick == FirstClear + 9)
-        {
-            save("watch-ready");
-            speed.ChangeSpeed(1);
-        }
         // At 3× the first frame after a reload can skip over the first fire
         // step. Stay at ordinary speed until the measured window is over.
-        if (age is 0 or 10 or 40 or 100 or 200 or 350 || tick == FirstClear + 13)
+        if (age is 0 or 10 or 40 or 100 or 200 or 350)
         {
             save($"fire-{tick}");
             speed.ChangeSpeed(age < (paired ? 100 : 20) ? 1 : 3);

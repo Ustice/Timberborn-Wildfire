@@ -12,7 +12,7 @@ const modes = [
   ["fire", "early"], ["dry", "late"], ["station", "station"], ["standard", "station"],
   ["aligned", "station"], ["near", "station"], ["near-standard", "station"],
   ["grove", "grove"], ["grove-standard", "grove"], ["grove-control", "grove"],
-  ["two-standard", "pair"], ["five-standard", "pair"], ["watch-standard", "pair"],
+  ["two-standard", "pair"], ["five-standard", "pair"],
   ["stocked", "grove"], ["stocked-standard", "grove"], ["tainted-standard", "grove"], ["reversed-standard", "grove"],
 ] as const;
 const kind = modes.find(([key]) => key === mode)?.[1];
@@ -65,7 +65,7 @@ if (tainted) {
   writeFileSync(join(path, "review-grove"), "1");
 }
 if (mode === "reversed-standard") writeFileSync(join(path, "reverse-wind"), "1");
-if (pair) writeFileSync(join(path, "repeat-grove"), mode === "watch-standard" ? "clear+13" : "40");
+if (pair) writeFileSync(join(path, "repeat-grove"), "40");
 if (reserve) writeFileSync(join(path, "reserve"), mode === "two-standard" ? "2" : "5");
 if (station) writeFileSync(join(path, "district"), "station");
 if (grove) check("grove.py", "prepare", source, copy);

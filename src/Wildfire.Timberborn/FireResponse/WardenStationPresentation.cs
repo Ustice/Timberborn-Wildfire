@@ -1,10 +1,7 @@
 namespace Wildfire.Timberborn.FireResponse;
 
 public readonly record struct WardenStationViewState(bool UnsafeResourceState, bool Finished, bool Operational,
-    bool ResponseEnabled, int AssignedWorkers, bool Restocking, WardenPhase Phase, WardenResponseReason Reason)
-{
-    public bool Watching { get; init; } = false;
-}
+    bool ResponseEnabled, int AssignedWorkers, bool Restocking, WardenPhase Phase, WardenResponseReason Reason);
 
 public static class WardenStationPresentation
 {
@@ -28,8 +25,6 @@ public static class WardenStationPresentation
             WardenPhase.Approaching => "Wildfire.Warden.Approaching",
             WardenPhase.Applying => "Wildfire.Warden.Preparing",
             WardenPhase.AwaitingApplication => "Wildfire.Warden.Applying",
-            WardenPhase.Idle when state.Watching && state.Reason == WardenResponseReason.NoFire =>
-                "Wildfire.Warden.Watching",
             _ => ReasonKey(state.Reason, "Ready")
         };
     }
