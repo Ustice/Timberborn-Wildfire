@@ -67,4 +67,50 @@ public sealed class PlannedBurnTests
         Assert.Single(plan.Sites);
         Assert.Equal(0, plan.BorderTiles);
     }
+
+    [Fact]
+    public void WindChangesTheWarningWithoutChangingTheIgnition()
+    {
+        var grid = new FireGrid(23, 7, 2);
+        int root = grid.ToIndex(11, 3, 0);
+        int crown = grid.ToIndex(11, 3, 1);
+        ushort[] field = new ushort[grid.CellCount];
+        field[root] = field[crown] = Dry;
+        int east = grid.ToIndex(21, 3, 0);
+        int south = grid.ToIndex(11, 1, 0);
+        PlannedBurn Check(FireSimWind wind) => PlannedBurn.Inspect(grid, field, wind, [(Pine, [root, crown])],
+            i => i == crown ? 0x0e500c04u : 0u, [east, east, east + 1, south, root - 10, root + 1]);
+
+        var original = Check(new(1, 0, 1));
+        var reversed = Check(new(-1, 0, 1));
+        Assert.Equal(original.Sites, reversed.Sites);
+        Assert.Equal(new BurnCropExposure(4, 2), original.Crops);
+        Assert.Equal(new BurnCropExposure(4, 1), reversed.Crops);
+        Assert.Equal(new BurnCropExposure(4, 0), Check(new(1, 0, 0)).Crops);
+        Assert.NotEqual(original, original with { Crops = default });
+    }
+
+    [Fact]
+    public void ExposedContaminatedNeighborsCountEachCropOnceWithoutWrapping()
+    {
+        var grid = new FireGrid(40, 3, 1);
+        ushort[] field = new ushort[grid.CellCount];
+        field[0] = field[1] = field[40] = Dry;
+        var plan = PlannedBurn.Inspect(grid, field, new(1, 1, 1), [(Pine, [0])],
+            i => i == 0 ? 0u : 0x0e500c04u, [11, 41, 39, 51]);
+        Assert.True(plan.TaintedFuel);
+        Assert.Equal(new BurnCropExposure(2, 2), plan.Crops);
+    }
+
+    [Fact]
+    public void CleanOrRejectedSelectionsSkipTheNativeCropScan()
+    {
+        ushort[] field = [Dry, PackedCell.SetWater(Dry, 1)];
+        foreach (int selected in new[] { 0, 1 })
+        {
+            var plan = PlannedBurn.Inspect(new(2, 1, 1), field, default, [(Pine, [selected])],
+                _ => 0u, Enumerable.Range(0, 1).Select<int, int>(_ => throw new InvalidOperationException()));
+            Assert.Equal(default, plan.Crops);
+        }
+    }
 }

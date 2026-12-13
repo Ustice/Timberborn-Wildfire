@@ -6,8 +6,11 @@ public readonly record struct BurnSite(Guid Owner, int Cell);
 public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, int BorderTiles,
     int DownwindTiles, int OverheadTiles, FireSimWind Wind, bool TaintedFuel)
 {
+    public BurnCropExposure Crops { get; init; }
+
     public static PlannedBurn Inspect(FireGrid grid, IReadOnlyList<ushort> field, FireSimWind wind,
-        IEnumerable<(Guid Owner, IEnumerable<int> Cells)> objects, Func<int, uint>? materialAt = null)
+        IEnumerable<(Guid Owner, IEnumerable<int> Cells)> objects, Func<int, uint>? materialAt = null,
+        IEnumerable<int>? liveCrops = null)
     {
         if (grid.CellCount != field.Count) throw new ArgumentException("Incomplete fire field.", nameof(field));
         wind = wind.Normalized();
@@ -33,7 +36,7 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
         var border = new HashSet<int>();
         var downwind = new HashSet<int>();
         var above = new HashSet<int>();
-        bool tainted = false;
+        var sources = new HashSet<(int X, int Y)>();
         foreach (int i in footprint)
         {
             CheckSource(i);
@@ -49,7 +52,12 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
                 if (wind.DirectionX * dx + wind.DirectionY * dy > 0f) downwind.Add(j % layer);
             }
         }
-        return new(sites.OrderBy(s => s.Cell).ToArray(), wet, hot, empty, border.Count, downwind.Count, above.Count, wind, tainted);
+        return new(sites.OrderBy(s => s.Cell).ToArray(), wet, hot, empty, border.Count, downwind.Count, above.Count, wind, sources.Count != 0)
+        {
+            Crops = sources.Count > 0 && liveCrops != null
+                ? BurnCropExposure.Measure(grid, wind, sources, liveCrops)
+                : default
+        };
 
         bool OutsideFuel(int i)
         {
@@ -60,8 +68,9 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
 
         void CheckSource(int i)
         {
-            if (!tainted && materialAt != null)
-                tainted = WildfireMaterialFieldState.Unpack(materialAt(i)).EmitsTaintedSmoke;
+            if (materialAt == null || !WildfireMaterialFieldState.Unpack(materialAt(i)).EmitsTaintedSmoke) return;
+            var (x, y, _) = grid.FromIndex(i);
+            sources.Add((x, y));
         }
 
         static bool HasFuel(ushort cell) => PackedCell.Terrain(cell) == 1 && PackedCell.Fuel(cell) > 0;
