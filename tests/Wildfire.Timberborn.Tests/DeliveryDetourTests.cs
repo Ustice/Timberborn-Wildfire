@@ -1,0 +1,95 @@
+using System.Collections;
+using System.Reflection;
+using Wildfire.Core;
+
+namespace Wildfire.Timberborn.Tests;
+
+public sealed class DeliveryDetourTests
+{
+    private readonly FireGrid _grid = new(13, 13, 4);
+    private readonly NativeManagedTestContext _native = NativeManagedTestContext.ProxyContracts;
+    private int _searches;
+    private readonly uint[] _gas;
+    private bool _allowWaypoints = true;
+
+    public DeliveryDetourTests() => _gas = new uint[_grid.CellCount];
+
+    private void Smoke(int x, int y, byte density = 3, byte toxic = 0) =>
+        _gas[_grid.ToIndex(x, y, 2)] = new WildfireTransportFieldState(0, density, toxic, 0, 0, false).Pack();
+
+    [Theory]
+    [InlineData(0, 0, false)]
+    [InlineData(2, 0, false)]
+    [InlineData(3, 0, true)]
+    [InlineData(1, 1, true)]
+    public void OnlyUnsafePathsTriggerTheExtraSearch(byte density, byte toxic, bool bypass)
+    {
+        Smoke(6, 6, density, toxic);
+        Assert.True(Plan(out var via));
+        Assert.Equal(bypass, via != null);
+        Assert.InRange(_searches, bypass ? 2 : 1, bypass ? 19 : 1);
+    }
+
+    [Fact]
+    public void CannotJumpAcrossAContinuousPlume()
+    {
+        for (int y = 0; y < _grid.Height; y++) Smoke(6, y);
+        Assert.False(Plan(out var via));
+        Assert.Null(via);
+        Assert.InRange(_searches, 2, 19);
+    }
+
+    [Fact]
+    public void CannotCreateAWaypointOffTheMesh()
+    {
+        Smoke(6, 6);
+        _allowWaypoints = false;
+        Assert.False(Plan(out _));
+        Assert.Equal(1, _searches);
+    }
+
+    [Fact]
+    public void HazardAtPlantBlocksEvenTheFirstQuery()
+    {
+        Smoke(11, 6);
+        Assert.False(Plan(out _));
+        Assert.Equal(0, _searches);
+    }
+
+    [Fact]
+    public void LoadedWorkerBesidePlumeCanFinishWithOneBend()
+    {
+        Smoke(6, 6);
+        Assert.True(Plan(out var via, 6.5f, 5.5f, 8.5f, 8.5f));
+        Assert.NotNull(via);
+        Assert.Null(via.GetType().GetProperty("Second")!.GetValue(via));
+        Assert.Equal(3, _searches);
+    }
+
+    private bool Plan(out object? via, float x = 1.5f, float y = 6.5f, float goalX = 11.5f, float goalY = 6.5f)
+    {
+        var mod = _native.LoadMod();
+        Type Safety(string name) => mod.GetType("Wildfire.Timberborn.FireSafety." + name)!;
+        var navigation = _native.LoadNative("Timberborn.Navigation");
+        var vector = _native.LoadNative("UnityEngine.CoreModule").GetType("UnityEngine.Vector3")!;
+        var nav = NativePersistenceProxy.Create(navigation.GetType("Timberborn.Navigation.INavigationService")!,
+            (method, args) =>
+            {
+                if (method.Name == "InStoppingProximity") return args[0]!.Equals(args[1]);
+                if (method.Name == "IsOnNavMesh") return _allowWaypoints;
+                if (method.Name != "FindPath") throw new NotSupportedException(method.Name);
+                ++_searches;
+                ((IList)args[2]!).Add(Activator.CreateInstance(navigation.GetType("Timberborn.Navigation.PathCorner")!, args[1], 1f, 0));
+                return true;
+            });
+        var safety = Activator.CreateInstance(Safety("FireSafetyField"), null, nav)!;
+        var field = Activator.CreateInstance(Safety("FireFieldObservation"), _grid.Width, _grid.Height,
+            _grid.Depth, new ushort[_grid.CellCount], _gas);
+        object?[] args = [field, Activator.CreateInstance(vector, x, 1f, y),
+            Activator.CreateInstance(vector, goalX, 1f, goalY), null];
+        bool ok = (bool)safety.GetType().GetMethod("PlanDelivery", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(safety, args)!;
+        via = args[3];
+        return ok;
+    }
+}

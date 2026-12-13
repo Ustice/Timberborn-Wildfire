@@ -3,7 +3,7 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.FireSafety;
 
-internal readonly record struct DeliveryDetour(Vector3 Entry, Vector3 Exit);
+internal readonly record struct DeliveryDetour(Vector3 First, Vector3? Second);
 
 public sealed partial class FireSafetyField
 {
@@ -14,14 +14,37 @@ public sealed partial class FireSafetyField
     internal bool TryDelivery(Vector3 start, Vector3 end, out DeliveryDetour? detour)
     {
         detour = null;
-        if (!TryObserve(out var field)) return false;
+        return TryObserve(out var field) && PlanDelivery(field, start, end, out detour);
+    }
+
+    private bool PlanDelivery(FireFieldObservation field, Vector3 start, Vector3 end, out DeliveryDetour? detour)
+    {
+        detour = null;
         var hazards = Hazards(field);
+        bool Usable(Vector3 p) => hazards.Risk(Point(p)) is >= 0 and < 2 && _navigation.IsOnNavMesh(p);
         if (Distance(hazards, start, end, false, out var blocked).HasValue) return true;
         if (blocked is not { } hit) return false;
 
+        // A loaded worker can already be beside the dangerous cell after a
+        // reload. Try continuing down the same side before searching both sides.
+        var center = new Vector3((float)hit.Center.X, (float)hit.Center.Z, (float)hit.Center.Y);
+        var dx = Mathf.Floor(start.x) + .5f - center.x;
+        var dz = Mathf.Floor(start.z) + .5f - center.z;
+        if (start.y == center.y && Math.Abs(dx) + Math.Abs(dz) == 1)
+        {
+            var bend = center + new Vector3(dx == 0 ? 2 * Math.Sign(end.x - center.x) : dx,
+                0, dz == 0 ? 2 * Math.Sign(end.z - center.z) : dz);
+            if (Usable(bend) && !_navigation.InStoppingProximity(start, bend) &&
+                Distance(hazards, start, bend, false, out _).HasValue &&
+                Distance(hazards, bend, end, false, out _).HasValue)
+            {
+                detour = new DeliveryDetour(bend, null);
+                return true;
+            }
+        }
+
         var direction = hit.Direction;
         if (direction.y != 0 || direction.x == 0 && direction.z == 0) return false;
-        var center = new Vector3((float)hit.Center.X, (float)hit.Center.Z, (float)hit.Center.Y);
         var forward = direction.normalized;
         var lateral = Vector3.Cross(Vector3.up, forward);
         double best = double.PositiveInfinity;
@@ -30,7 +53,7 @@ public sealed partial class FireSafetyField
             var side = center + lateral * offset;
             var entry = CellCenter(side - forward * 2);
             var exit = CellCenter(side + forward * 2);
-            if (!_navigation.IsOnNavMesh(entry) || !_navigation.IsOnNavMesh(exit)) continue;
+            if (!Usable(entry) || !Usable(exit)) continue;
             if (Distance(hazards, start, entry, false, out _) is not double a ||
                 Distance(hazards, entry, exit, false, out _) is not double b ||
                 Distance(hazards, exit, end, false, out _) is not double c || a + b + c >= best) continue;

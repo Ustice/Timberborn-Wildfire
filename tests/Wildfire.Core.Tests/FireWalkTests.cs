@@ -25,6 +25,17 @@ public class FireWalkTests
         Assert.Equal(new WalkPoint(5.5, 4.5, 1), reverse.Obstruction);
     }
 
+    [Theory]
+    [InlineData(3, 2)]
+    [InlineData(2, 3)]
+    public void CornerConflictReportsTheDangerousNeighbor(int x, int y)
+    {
+        Ignite(x, y);
+        var walk = new FireWalk(Field, new(2.5, 2.5, 1), false);
+        Assert.False(walk.Advance(new(3.5, 3.5, 1)));
+        Assert.Equal(new WalkPoint(x + .5, y + .5, 1), walk.Obstruction);
+    }
+
     [Fact]
     public void RejectedEndpointsAndInvalidStartsDoNotInventAnObstruction()
     {
