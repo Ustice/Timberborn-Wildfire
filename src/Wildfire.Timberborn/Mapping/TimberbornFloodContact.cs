@@ -1,4 +1,5 @@
 using Wildfire.Core;
+using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Timberborn.Mapping;
 
@@ -6,10 +7,10 @@ namespace Wildfire.Timberborn.Mapping;
 internal static class TimberbornFloodContact
 {
     public static void Append(List<FireSimChange> changes, TimberbornInitialEnvironmentCapture environment,
-        FireSimSnapshot simulation, FireSimMaterialHandoffBatch? handoff)
+        FireSimSnapshot simulation, FireSimMaterialHandoffBatch? handoff, int dryingSeconds = NativeFireClock.DryingSeconds)
     {
         var arrivals = handoff?.Requests.ToDictionary(r => r.CellIndex);
-        var drying = DryingCandidates(environment, simulation, arrivals);
+        var drying = DryingCandidates(environment, simulation, arrivals, dryingSeconds);
         foreach (var contact in environment.ReadContacts())
         {
             int index = contact.CellIndex;
@@ -40,10 +41,12 @@ internal static class TimberbornFloodContact
     }
 
     private static Dictionary<int, FireSimChange>? DryingCandidates(TimberbornInitialEnvironmentCapture environment,
-        FireSimSnapshot simulation, Dictionary<int, FireSimMaterialHandoffRequest>? arrivals)
+        FireSimSnapshot simulation, Dictionary<int, FireSimMaterialHandoffRequest>? arrivals, int dryingSeconds)
     {
         Dictionary<int, FireSimChange>? candidates = null;
-        for (int i = PassiveDrying.FirstCell(simulation.Tick); i < simulation.Cells.Length; i += PassiveDrying.Interval)
+        int first = PassiveDrying.FirstCell(simulation.Tick, dryingSeconds);
+        for (int offset = 0; offset < dryingSeconds; offset++)
+        for (int i = first + offset; i < simulation.Cells.Length; i += PassiveDrying.Interval)
         {
             if (simulation.TargetIds[i] == 0 || PackedCell.Water(simulation.Cells[i]) == 0 ||
                 arrivals?.ContainsKey(i) == true) continue;

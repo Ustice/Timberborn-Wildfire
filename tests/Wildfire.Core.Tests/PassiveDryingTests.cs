@@ -2,6 +2,27 @@ namespace Wildfire.Core.Tests;
 
 public sealed class PassiveDryingTests
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(5)]
+    [InlineData(49)]
+    public void RejectsInvalidOrUnalignedDurations(int seconds) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => PassiveDrying.FirstCell(0, seconds));
+
+    [Fact]
+    public void EveryColdCellGetsExactlyOneCheckPerIntervalEvenAtHighTicks()
+    {
+        foreach (int seconds in new[] { 1, 3 })
+        {
+            int steps = PassiveDrying.Interval / seconds;
+            uint start = uint.MaxValue - (uint)steps + 1;
+            var indices = Enumerable.Range(0, steps)
+                .SelectMany(i => Enumerable.Range(PassiveDrying.FirstCell(start + (uint)i, seconds), seconds));
+            Assert.Equal(Enumerable.Range(0, PassiveDrying.Interval), indices.Order());
+        }
+    }
+
     [Fact]
     public void ColdFuelApproachesAmbientWithoutAddingWaterOrRestoringFuel()
     {

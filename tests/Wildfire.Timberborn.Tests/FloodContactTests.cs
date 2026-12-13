@@ -61,6 +61,39 @@ public sealed class FloodContactTests
         Assert.Equal(new[] { 1, 2, 3 }, changes.Select(c => c.CellIndex));
     }
 
+    [Fact]
+    public void GroupedDryingVisitsTheSameCellsAsThreeSingleStepsIncludingAtRestart()
+    {
+        var capture = new TimberbornInitialEnvironmentCapture(new(99, 1, 1), [], [], []);
+        var wet = PackedCell.SetWater(Fuel, 3);
+        var sim = Snapshot(capture.Grid, Enumerable.Repeat(wet, 99).ToArray(), Enumerable.Repeat(1u, 99).ToArray());
+        for (uint tick = 3950; tick < 4000; tick++)
+        {
+            List<FireSimChange> ordinary = [], paced = [];
+            for (uint offset = 0; offset < 3; offset++)
+                TimberbornFloodContact.Append(ordinary, capture, sim with { Tick = tick * 3 + offset }, null);
+            TimberbornFloodContact.Append(paced, capture, sim with { Tick = tick }, null, dryingSeconds: 3);
+            Assert.Equal(ordinary, paced);
+        }
+    }
+
+    [Fact]
+    public void GroupedChecksRespectAllExclusionsInTheSameStep()
+    {
+        var capture = new TimberbornInitialEnvironmentCapture(new(1, 1, 99), [0],
+            [new(1, 12, 0, true, false)], [new(0, 0, 2, 3, .1f, 0, 0)]);
+        var wet = PackedCell.SetWater(Fuel, 3);
+        var sim = Snapshot(capture.Grid, Enumerable.Repeat(wet, 99).ToArray(), Enumerable.Repeat(1u, 99).ToArray())
+            with { PendingChanges = [new(49, AddWater: 1)] };
+        sim.TargetIds[0] = 0;
+        sim.Cells[96] = PackedCell.SetHeat(wet, 3);
+        sim.Cells[97] = PackedCell.SetBurningLevel(wet, 2);
+        var handoff = new FireSimMaterialHandoffBatch(1, [FireSimMaterialHandoffRequest.Remove(50, new(1, 1), false)]);
+        List<FireSimChange> changes = [];
+        TimberbornFloodContact.Append(changes, capture, sim, handoff, dryingSeconds: 3);
+        Assert.Equal(new[] { 48, 98 }, changes.Select(change => change.CellIndex));
+    }
+
     private static FireSimSnapshot Snapshot(FireGrid grid, ushort[] cells, uint[] targets) =>
         new(1, grid, 0, FireSimParameters.Default, 0, cells, new uint[cells.Length], new uint[cells.Length],
             targets, targets.Select(id => id == 0 ? 0u : 1u).ToArray(), new(0, [], []), []);

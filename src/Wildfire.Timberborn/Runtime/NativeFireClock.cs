@@ -20,6 +20,12 @@ public sealed class NativeFireClock : ITickableSingleton, ILateTickable
     internal const uint TrialDivisor = 3;
 #endif
 
+#if WILDFIRE_SETTLEMENT_DRYING
+    internal const int DryingSeconds = (int)TrialDivisor;
+#else
+    internal const int DryingSeconds = 1;
+#endif
+
     internal static uint HazardTick(uint fireTick, uint interval)
     {
 #if WILDFIRE_SEASON_TIMING
