@@ -5,10 +5,22 @@ import { layout, launch, newTrial } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [mode, id, ...extra] = Bun.argv.slice(2);
-if (!/^(start|resume)$/.test(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(id) || extra.length)
-  throw new Error("Expected start or resume and a completed trial name");
+if (!/^(start|pine|resume)$/.test(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(id) || extra.length)
+  throw new Error("Expected start, pine or resume and a completed trial name");
 const parent = join(layout.runs, id);
-const source = join(parent, mode === "start" ? "day-80.timber" : "fire-13440.timber");
+const lead = 30;
+const birch = 28 * 480 - lead;
+const pine = 34 * 480 - lead;
+function openingTick() {
+  if (mode === "start") return birch;
+  if (mode === "pine") return pine;
+  const start = Number(readFileSync(join(parent, "incident"), "utf8"));
+  if (start !== birch && start !== pine)
+    throw new Error("Resume requires a completed start or pine trial");
+  return start + lead;
+}
+const tick = openingTick();
+const source = join(parent, mode === "resume" ? `fire-${tick}.timber` : "day-80.timber");
 if (!existsSync(join(parent, "completed-lock/lock.json")) ||
     JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8")).Id !== "JasonKleinberg.Wildfire")
   throw new Error("Expected a completed trial and development installation");
@@ -25,11 +37,11 @@ function run(...args: string[]) {
 console.log("Trial", path);
 mkdirSync(path);
 mkdirSync(join(path, "copy"));
-if (mode === "start") run("prepare", source, copy);
+writeFileSync(join(path, "incident"), String(tick));
+if (mode !== "resume") run("prepare", source, copy);
 else copyFileSync(source, copy);
 run("verify", source, copy);
 writeFileSync(join(path, "season"), "81");
-writeFileSync(join(path, "incident"), mode === "start" ? "13410" : "13440");
 stageResponse(path, "season");
 await launch(name, "Following a drought incident in a private copy.");
 if (checksum(source) !== seal) throw new Error("Original checkpoint changed");
