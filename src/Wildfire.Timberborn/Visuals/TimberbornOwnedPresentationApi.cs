@@ -1,4 +1,7 @@
+using Timberborn.BlockSystem;
 using Timberborn.Cutting;
+using Timberborn.Growing;
+using Timberborn.NaturalResourcesLifecycle;
 
 namespace Wildfire.Timberborn.Visuals;
 
@@ -23,16 +26,35 @@ public sealed class TimberbornOwnedPresentationApi : ITimberbornOwnedPresentatio
 
 public sealed partial class TimberbornTextureTreeBurnConsequenceApi
 {
+    // Timberborn reloads a dead sapling with its cutting yield still disabled.
+    // Keep that model and apply char without calling Cut or moving any goods.
+    private static bool IsDeadSapling(BlockObject tree, Cuttable cuttable) =>
+        tree.TryGetComponent(out LivingNaturalResource living) && living.IsDead &&
+        tree.TryGetComponent(out Growable growth) && !growth.IsGrown &&
+        cuttable.Yielder is { Enabled: false, IsYieldRemoved: false };
+
     internal OwnedPresentationResult RehydrateOwnedPresentation(Guid id, OwnedCharredPresentation desired)
     {
         if (!TryResolveTree(id, out var tree)) return OwnedPresentationResult.NotLive;
-        // Restore the native model first; never call Cut to manufacture the desired presentation.
-        if (desired == OwnedCharredPresentation.BurnedLeftover &&
-            (!tree.TryGetComponent(out Cuttable cuttable) || !IsInLeftoverState(cuttable))) return OwnedPresentationResult.Unavailable;
+        if (desired == OwnedCharredPresentation.BurnedLeftover && !CanRestoreRemnant(tree))
+            return OwnedPresentationResult.Unavailable;
         if (HasBurnedMaterial(tree)) return OwnedPresentationResult.AlreadySatisfied;
         int changed = ApplyBurnedTextures(tree, tree.Name);
         if (changed == 0) changed = ApplyCharredTintToActive(tree);
         return changed > 0 ? OwnedPresentationResult.Applied : OwnedPresentationResult.Unavailable;
+    }
+
+    private bool CanRestoreRemnant(BlockObject tree)
+    {
+        if (!tree.TryGetComponent(out Cuttable cuttable)) return false;
+        if (IsInLeftoverState(cuttable)) return true;
+        if (IsDeadSapling(tree, cuttable))
+        {
+            _logSink.Info($"wildfire_tree_restoring_burned_sapling tree={tree.Name}");
+            return true;
+        }
+        _logSink.Warning($"wildfire_tree_missing_leftover tree={tree.Name} enabled={cuttable.Yielder?.Enabled} removed={cuttable.Yielder?.IsYieldRemoved}");
+        return false;
     }
 }
 

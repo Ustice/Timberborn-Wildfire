@@ -182,6 +182,9 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
             return new TimberbornTreeBurnConsequenceResult(TimberbornTreeBurnConsequenceStatus.Unavailable);
         }
 
+        if (IsDeadSapling(blockObject, cuttable))
+            return ApplyBurnedVisual(consequence, blockObject);
+
         InvokeNoArgumentMethod(cuttable, "Cut");
         RequireCompoundOrigin(consequence, blockObject);
         if (TryGetTreeComponent(
