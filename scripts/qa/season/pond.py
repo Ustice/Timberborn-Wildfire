@@ -64,7 +64,10 @@ def intake_trips(log, rows, end, site):
     active = {}
     waiting = {}
     events_at_pond = []
+    departures, pickups = {}, {}
+    deliveries = []
     for tick, actor, phase, loaded, _, _, point, _, _ in rows:
+        step = int(tick) - PINE.hit
         prior, ready_at = waiting.pop(actor, (None, None))
         if phase == "Idle":
             active.pop(actor, None)
@@ -77,6 +80,8 @@ def intake_trips(log, rows, end, site):
         require((t, who, state) == (tick, actor, phase) and source in sources, "Missing intake transition")
         if phase == "FetchingWater":
             active[actor] = source
+            departures[actor] = step
+            pickups.pop(actor, None)
         require(active.get(actor) == source, "Changed intake mid-trip")
         px, py, pz = map(float, position.split(","))
         x, y, z = sources[source]
@@ -91,15 +96,20 @@ def intake_trips(log, rows, end, site):
             bank = min(math.dist((px, py, pz), (x+.5+dx, y+.5+dy, z+dz))
                        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) for dz in (0, 1))
             require(bank <= .26, "Pickup away from bank")
+            pickups.setdefault(actor, step)
         if point != "-":
             if prior == "AwaitingApplication":
                 px, py, pz = ready_at
+            require(actor in pickups and departures[actor] <= pickups[actor] <= step,
+                    "Pour without a timed pickup on this trip")
+            deliveries.append((departures[actor], pickups[actor], step, sources[source]))
             tx, ty, tz = map(int, point.split(","))
             require(math.hypot(px-tx-.5, py-ty-.5) <= 2.26 and -.26 <= tz-pz <= 2.26, "Pour out of reach")
         if (x, y, z) == site:
-            events_at_pond.append((int(tick)-PINE.hit, phase, point))
+            events_at_pond.append((step, phase, point))
     require(not records, "Extra intake transition")
     print("pond trips", events_at_pond)
+    print("deliveries (departure, fill, pour, intake)", deliveries)
 
 
 def check_intake_cells(entities, control, response):

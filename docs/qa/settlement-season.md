@@ -498,3 +498,9 @@ The late call now checks readiness while the keeper is on watch. At step 27 the 
 The new [watch audit](../../scripts/qa/season/recall.py) rejects the old late run for missing advance warning and confirms the 33-step lead in the new one. At dawn, 64 trees had died in the new late run. There were still 195 burning cells one step earlier. The earlier late trial on the previous shader had 75 confirmed deaths at dawn. The observation stops too early to count any of that difference as trees saved.
 
 Validation on the Mac covered 63 licensed Unity shader tests (including evaporation, isolated suppression and overwhelming heat), 413 portable Core tests, 2,460 Timberborn adapter tests, 117 script tests and TypeScript checking. Two fresh settlement runs on the new compute bundle covered both recall intervals. The late trial included the new preparation warning. The first comparison run predates that panel change.
+
+### Where the nine steps went
+
+The intake audit now matches each worker’s departure, first observed loaded bucket and successful pour on the same trip. We reran it on eight completed district trials. In all five early second calls the first successful volunteer used the small pond at (37,20,3). In the live evaporation run, the pine lit at 22, that volunteer left at 23, filled at 30 and poured at 31. Seven of the nine observed intervals elapsed between departure and pickup. That includes any wait at the bank. It does not measure walking speed in isolation.
+
+Another volunteer who left at 25 already had a river bucket at 27 but poured at 33. Optimizing the pickup in isolation would have picked the slower delivery. On this hill a useful next experiment is to change where a participating workplace can reach the uphill path, preserving the same water budget. Compare complete delivery times and what survives.
