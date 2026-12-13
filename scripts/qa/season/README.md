@@ -148,3 +148,7 @@ Run `python3 -B scripts/qa/season/recall.py watch LATE_FOLDER` on a completed 40
 ### Follow the first carrier over the pile
 
 Add `WILDFIRE_HILL_BRIDGE=1` to a paced, held-wind, path-pond volunteer trial with `WILDFIRE_BELL_REPEAT=2`. The observer clears four carrots and places finished native paths, platforms, stairs and a suspension bridge. It records crossings over the pile at deck height. Run `python3 -B scripts/qa/season/bridge.py BRIDGE_FOLDER` to match the first carrier on each call to that trip’s crossing. For a comparison pass ROAD_FOLDER before BRIDGE_FOLDER. Both runs must use the same production assemblies, compute bundle, starting copy and tank treatment. Compare the first call directly. The second starts relative to clearance and may differ in time, heat and worker positions.
+
+### Follow a seedling to maturity
+
+Use the archived day 219 Iron Teeth dawn with the same private compute bundle. Run `bun scripts/qa/season/crop.ts PARENT_ID harvest` and repeat with `harvest-control`. Each audit tracks the same plant for three full days, including the first observed mature frame and a removal checkpoint if it disappears. A ripe plant still standing at dawn is a valid outcome. Run `python3 -B scripts/qa/season/crop.py compare MARKED_FOLDER CONTROL_FOLDER` after both individual audits. The timestamp records the observed frame at 3×. It measures time to maturity, not delivered food.

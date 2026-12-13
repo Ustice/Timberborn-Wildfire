@@ -24,6 +24,10 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private readonly string mode = File.Exists(FileAt("crop")) ? File.ReadAllText(FileAt("crop")) : null;
     private bool Restarting => mode is "restart" or "cancel";
+    private bool Marked => mode is "mark" or "harvest";
+    private bool FollowHarvest => mode is "harvest" or "harvest-control";
+    private Growable original;
+    private bool ripe, removed;
     public bool Active => mode != null;
     private FertilizerSatchel[] satchels;
     private FertileAshOutput output;
@@ -38,13 +42,14 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
     public void Prepare()
     {
         var plant = Find("Kohlrabi", 67, 52);
-        if (!plant.GetComponent<Growable>().GrowthInProgress) throw new InvalidDataException("Missing new crop");
+        original = plant.GetComponent<Growable>();
+        if (!original.GrowthInProgress) throw new InvalidDataException("Missing new crop");
         output = Find("GathererFlag.IronTeeth", 59, 65).GetComponent<FertileAshOutput>();
         satchels = entities.Entities.Select(e => e.GetComponent<FertilizerSatchel>()).Where(s => s).ToArray();
         if (Restarting && !orders.HasFertilizeDesignation(Cell))
             throw new InvalidDataException("Pending order missing on restart");
         if (orders.FertilizeDesignationCount != (Restarting ? 1 : 0)) throw new InvalidDataException("Unexpected pending orders");
-        if (mode == "mark") orders.AddFertilizeDesignation(Cell);
+        if (Marked) orders.AddFertilizeDesignation(Cell);
         camera.RestoreState(new CameraState(new Vector3(67.5f, 16, 52.5f), .4f, 7, 59));
         selection.Select(plant);
     }
@@ -70,6 +75,22 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
             checkpoint("selected");
             speed.ChangeSpeed(3);
         }
+        if (FollowHarvest && !removed)
+        {
+            if (!original || !original.GetComponent<BlockObject>().Positioned)
+            {
+                if (!ripe) throw new InvalidDataException("Plant disappeared before ripening");
+                removed = true;
+                checkpoint("removed");
+                speed.ChangeSpeed(3);
+            }
+            else if (!ripe && original.IsGrown)
+            {
+                ripe = true;
+                checkpoint("ripe");
+                speed.ChangeSpeed(3);
+            }
+        }
         int cargo = satchels.Count(s => s && s.Loaded);
         bool pending = orders.HasFertilizeDesignation(Cell);
         string state = $"pending={pending} stock={output.Inventory.AmountInStock("FertileAsh")} cargo={cargo}";
@@ -86,7 +107,7 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
             checkpoint("satchel");
             speed.ChangeSpeed(3);
         }
-        if (!pending && mode == "mark" && !applied)
+        if (!pending && Marked && !applied)
         {
             applied = true;
             checkpoint("applied");

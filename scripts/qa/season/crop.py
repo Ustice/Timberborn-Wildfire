@@ -1,4 +1,4 @@
-"""Compare a normal farm day with one marked application on the same kohlrabi."""
+"""Follow a marked kohlrabi and an untreated control through the same farm days."""
 import json
 import re
 import sys
@@ -60,16 +60,17 @@ def check_day(folder, source):
     mode = (folder / "crop").read_text()
     require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Source changed")
     log = (folder / "game.log").read_text()
-    observed, marker, _ = log.partition("SEASON finished day=220")
+    follow = mode in ("harvest", "harvest-control")
+    observed, marker, _ = log.partition(f"SEASON finished day={222 if follow else 220}")
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
     if mode in ("restart", "cancel"):
         return check_restart(folder, source, log, mode == "cancel")
-    require(marker and mode in ("mark", "control"), "Incomplete trial")
+    require(marker and (follow or mode in ("mark", "control")), "Incomplete trial")
     first, origin, start, counts, request, _ = sample(folder / "opening.timber")
     require(first == world(source)[0] and start.time == 219*768 and start.tick == 1904 and
             counts == (1, 0, 0) and not request, "Wrong origin")
     state, selected, _, held, request, _ = sample(folder / "selected.timber")
-    marked = mode == "mark"
+    marked = mode in ("mark", "harvest")
     require(origin == selected and state == first and held == counts and
             request == (str(CELL) if marked else ""), "Designation changed plant, stock or field")
     if marked:
@@ -83,22 +84,52 @@ def check_day(folder, source):
         _, plant, applied, held, request, _ = sample(folder / "applied.timber")
         require(plant["Id"] == origin["Id"] and not request and held == (0, 0, 1), "Wrong application")
         require(applied.tick > pickup.tick and field(applied) == field(pickup) + 1, "Wrong field change")
-    _, plant, end, held, request, _ = sample(folder / "end.timber")
+    _, plant, end, held, request, _ = sample(folder / ("day-220.timber" if follow else "end.timber"))
     require(plant["Id"] == origin["Id"] and not request and held[1:] == (0, int(marked)), "Wrong finish")
     require(end.time == start.time + 768 and end.tick == 2365 and end.phase == 2_000_000, "Wrong day length")
+    if follow:
+        end = harvest(folder, origin, marked)
     steps = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched game_update_id=\d+ tick=(\d+) ", observed, re.M)]
     require(steps == list(range(start.tick + 1, end.tick + 1)), "Fire step gap")
 
 
+def harvest(folder, origin, marked):
+    key = origin["Id"]
+    _, before, dawn, held, request, _ = sample(folder / "day-221.timber")
+    require(before["Id"] == key and not request and held[1:] == (0, int(marked)), "Unexpected second dawn")
+    ripe, end = [Reading(folder / (tag + ".timber"), 128) for tag in ("ripe", "end")]
+    require(dawn.time <= ripe.time < end.time == 222 * 768, "Unexpected crop sequence")
+    _, plants = world(folder / "ripe.timber")
+    plant = at(plants, "Kohlrabi", 67, 52, 16)
+    require(plant["Id"] == key and "Growable" not in plant["Components"] and
+            "LivingNaturalResource" not in plant["Components"], "Original plant did not mature")
+    _, plants = world(folder / "end.timber")
+    removed = folder / "removed.timber"
+    print("Day 221 native ticks to maturity", ripe.time - dawn.time, "soil ash at dawn", (end.air[CELL] >> 9) & 7)
+    if key in plants:
+        require(not removed.exists() and plants[key] == plant, "Ripe plant changed without removal")
+        print("Still standing at dawn", end.time - ripe.time, "ticks after maturity")
+    else:
+        require(removed.exists() and key not in world(removed)[1], "Missing removal observation")
+        removal = Reading(removed, 128)
+        require(ripe.time < removal.time <= end.time, "Unexpected removal time")
+        print("Removed after", removal.time - ripe.time, "ticks")
+    return end
+
+
 def compare(marked, control):
-    require((marked / "crop").read_text() == "mark" and (control / "crop").read_text() == "control",
+    modes = (marked / "crop").read_text(), (control / "crop").read_text()
+    follow = modes == ("harvest", "harvest-control")
+    require(follow or modes == ("mark", "control"),
             "Expected paired marked and control trials")
     for folder in (marked, control):
         check_archive(folder)
     require(world(marked / "opening.timber")[0] == world(control / "opening.timber")[0], "Different opening fields")
 
+    checkpoint = "day-220.timber" if follow else "end.timber"
+
     def growing(folder):
-        _, entities = world(folder / "end.timber")
+        _, entities = world(folder / checkpoint)
         return {key: e["Components"]["Growable"]["GrowthProgress"] for key, e in entities.items()
                 if e["Template"] == "Kohlrabi" and "Growable" in e["Components"]}
 
@@ -108,10 +139,32 @@ def compare(marked, control):
     require(len(shared) > 1 and {i for i in shared if treated[i] != untreated[i]} == {key},
             "Expected only the designated plant to differ among matching identities")
     require(treated[key] > untreated[key], "No growth benefit")
-    a, b = (Reading(folder / "end.timber", 128) for folder in (marked, control))
+    a, b = (Reading(folder / checkpoint, 128) for folder in (marked, control))
     require([i for i, (x, y) in enumerate(zip(a.air, b.air, strict=True)) if x != y] == [CELL],
             "Different transport outside the marked cell")
     print(len(shared), "matching growing plants, one difference", 100 * (treated[key] - untreated[key]), "points")
+
+    if follow:
+        compare_harvest(marked, control, key)
+
+
+def compare_harvest(marked, control, key):
+    def identity(folder):
+        return digest(folder/"copy"/(folder.name+".timber")), digest(folder/"probe/ComputeShaders/wildfire_compute_mac")
+
+    require(identity(marked) == identity(control), "Different starting copy or compute bundle")
+    for tag in ("day-221", "end"):
+        first, second = [Reading(folder / (tag+".timber"), 128) for folder in (marked, control)]
+        require((first.tick, first.phase, first.time) == (second.tick, second.phase, second.time),
+                "Mismatched dawns")
+        plants = [world(folder / (tag+".timber"))[1] for folder in (marked, control)]
+        if tag == "day-221":
+            growth = [p[key]["Components"]["Growable"]["GrowthProgress"] for p in plants]
+            print("Second dawn progress", growth)
+        else:
+            print("Original still standing at third dawn", [key in p for p in plants])
+    ripe = [Reading(folder / "ripe.timber", 128).time - 221*768 for folder in (marked, control)]
+    print("Day 221 maturity", ripe, "observed lead in native ticks", ripe[1] - ripe[0])
 
 
 if __name__ == "__main__":
