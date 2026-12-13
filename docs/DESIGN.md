@@ -39,7 +39,16 @@ Emergency demolition can create a firebreak. Recovered goods stay combustible un
 
 A burned forest can leave salvageable wood and ash. Smoke carries contamination into deposited ash. A gatherer can recover clean ash. A player marks plants and a farmer carries one unit per application. The current growth bonus scales with clean ash on the tile up to 10% at three units. Timberborn controls growing conditions, harvesting and replanting. Compare time to harvest and output across a whole field before balancing the labor cost.
 
-Contaminated ash grants no growth bonus. It can poison soil or wash into water. A possible recovery loop is to contain the runoff, pump badwater and use either faction’s existing centrifuge. At the prototype dose of 0.02 volume per unit and the game’s conversion of 0.2 per badwater good, one four-good recipe would require 40 ash units even with full capture. Verify a real pump and separate the contribution of existing badwater before promising a product. Direct collection and processing remain open design questions.
+Contaminated ash grants no growth bonus. It can poison soil or wash into water. Keep the runoff as a consequence. Pumping it would take at least 40 ash units per extract at the current dose and conversion, even with perfect capture.
+
+### Industrial ash candidates
+
+These are experiments to compare. The game currently collects only clean ash. A player could mark polluted ground for cleanup, choose a site for processing and route the effluent away from farms. Track the pollutant through pickup, processing, use, demolition and save/load. A wash should transfer it to another reservoir. Never treat the residue as fertilizer. Keep ordinary firefighting viable in settlements with no access to contaminated ash.
+
+- **Iron Teeth** could spend processed concentrate on a Warden load with two foam applications. One responder could reach a second safe target before returning. Compare the same crew and water stock with plain water. Track unused concentrate separately and test a save after the first spray. A second dose should cost supplies and time, and must never credit extra drinkable water.
+- **Folktails** could turn treated minerals into a coating for timber. Builders apply it to designated structures before drought. Heat depletes protection and leaves a visible scorch. Test whether a coated support delays ignition long enough to save the building above it. Compare against the same labor spent on a second path or water access.
+
+The historical connections are [potash from wood ash](https://deldot.gov/environmental/archaeology/us301/pdf/deldot10_ph2/Chapter_2.pdf#page=16), [potassium carbonate in a fire retardant mixture](https://onlinelibrary.wiley.com/doi/full/10.1002/fam.1088), [wood ash in lime mortar](https://ora.ox.ac.uk/objects/uuid%3Aa5e79fbb-b36d-47ee-8641-54521e413e4f/files/m00c2ff8cd91ca8f72cfa54756e788e1b#page=1) and [treating ash for bricks](https://orbit.dtu.dk/en/publications/incorporation-of-treated-straw-and-wood-fly-ash-into-clay-buildin/). Washing can concentrate metals in the residue. The faction recipes and protective effects are fictional.
 
 ## Use fire deliberately
 
@@ -55,4 +64,4 @@ Compare simple buoyant transport with a pressure-projected fluid solver. Judge v
 
 The playground and game should share simulation rules. Keep reusable inspection and capture tools in Timberborn Lab when useful, with no Lab requirement for players. Test first on macOS and keep the design portable across Timberborn platforms.
 
-Fans, heat harvesting, contaminated ash processing, charcoal and Emberpelt tail suppression remain possibilities after the base factions. The [baseline](BASELINE.md) records what earlier builds attempted. [GitHub milestones](https://github.com/Ustice/Timberborn-Wildfire/milestones) track the work.
+Fans, heat harvesting, charcoal and Emberpelt tail suppression remain possibilities after the base factions. The [baseline](BASELINE.md) records what earlier builds attempted. [GitHub milestones](https://github.com/Ustice/Timberborn-Wildfire/milestones) track the work.
