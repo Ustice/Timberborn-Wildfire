@@ -5,6 +5,7 @@ using System.Reflection;
 using Wildfire.Timberborn.Beavers.Emergency;
 using System.Linq;
 using Timberborn.BlockSystem;
+using Timberborn.CharacterNavigation;
 using Timberborn.Buildings;
 using Timberborn.ConstructionSites;
 using Timberborn.Coordinates;
@@ -257,6 +258,12 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         status ??= panel.InitializeFragment().Q<Label>("WildfireWardenStatus");
         panel.ShowFragment(station);
         Debug.Log($"WARDEN tick={tick} {summary} panel={status.text}");
+        if (executor?.Phase is WardenPhase.Applying or WardenPhase.AwaitingApplication)
+        {
+            var access = worker.GetComponent<Navigator>().CurrentAccessOrPosition();
+            var target = (WardenTarget)typeof(WardenExecutor).GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(executor);
+            Debug.Log($"SPRAY_POSITION tick={tick} cell={target.CellIndex} approach={target.Approach} physical={worker.Transform.position} access={access}");
+        }
     }
 
     public void Observe(long tick)
