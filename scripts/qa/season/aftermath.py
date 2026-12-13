@@ -6,6 +6,7 @@ from pathlib import Path
 from check import Reading, check_archive, digest, require
 from district import district, tree_outcomes, world
 from incident import trip_timing
+from timber import read as read_timber, salvage
 
 
 def validate_parent(folder):
@@ -42,6 +43,12 @@ def audit(folder, parent):
     killed = set(re.findall(r"^wildfire_timberborn_tree_killed_by_fire stable_id=tree_cuttable:entity:([a-f0-9-]+) ",
                             parent_log, re.M))
     start, restored, tomorrow = map(trees, (before, after, final))
+    if (folder/"aftermath").exists():
+        current = read_timber(folder/"timber-opening.csv", restored)
+        following = read_timber(folder/"timber-end.csv", tomorrow)
+        if (parent/"timber-end.csv").exists():
+            require(read_timber(parent/"timber-end.csv", start) == current, "Live log yield changed at restart")
+        salvage(after["Entities"], final["Entities"], current, following, killed)
     require(killed <= dead(before) and start.keys() == restored.keys(), "Missing tree at restart")
     require(all(tree.get("Yielder:Cuttable") == restored[k].get("Yielder:Cuttable") for k, tree in start.items()),
             "Tree cutting yield changed at restart")
@@ -55,7 +62,7 @@ def audit(folder, parent):
     ticks = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched .*?tick=(\d+) ", observed, re.M)]
     require(ticks == list(range(loaded.tick+1, last.tick+1)), "Missing or repeated dispatch")
     print("reload", len(loaded.cells), "cells", len(damage(after)), "damage records", len(dead(after)), "dead resources")
-    tree_outcomes(after["Entities"], final, observed, loaded.tick)
+    tree_outcomes(folder, after["Entities"], final, observed, loaded.tick)
     print(len(ticks), "fire steps", "beavers", loaded.beavers, last.beavers, "water", loaded.water, last.water,
           "burning", sum(bool(v >> 13) for v in loaded.cells), sum(bool(v >> 13) for v in last.cells))
 

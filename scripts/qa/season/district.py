@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 from zipfile import ZipFile
 
+from timber import compare_timber
 from incident import PINE, Reading, audit, checkpoints, digest, require, scenario, trip_timing, wind
 
 
@@ -61,7 +62,7 @@ def water_trips(rows, entities):
     print("water", "fills", fills, "applications", pours, "returns", returns, "retained", len(saved))
 
 
-def tree_outcomes(start, end, log, start_tick):
+def tree_outcomes(folder, start, end, log, start_tick):
     # A persisted damage record alone cannot prove death, cutting or loss of logs.
     def trees(entities):
         return {e["Id"]: e for e in entities if e["Template"] in ("Birch", "Oak", "Pine")}
@@ -85,6 +86,7 @@ def tree_outcomes(start, end, log, start_tick):
             "Unreadable or duplicate death receipt")
     newly_dead = {k for k in before.keys() & after.keys() if not dead(before[k]) and dead(after[k])}
     require(set(deaths) <= newly_dead | (before.keys() - after.keys()), "Fire death missing at dawn")
+    compare_timber(folder, before, after, damage, deaths)
     print("trees", "damaged", len(damage), "already dead", sum(dead(before[k]) for k in damage),
           "newly dead", len(newly_dead), "removed", len(before.keys() - after.keys()),
           "confirmed fire deaths", Counter(before[k]["Template"] for k in deaths))
@@ -99,7 +101,7 @@ def district(folder, mode):
     start = world(folder/PINE.checkpoints[0])["Entities"]
     end = world(folder/"end.timber")
     bell, staff, flags = workplaces(start)
-    tree_outcomes(start, end, log, PINE.hit)
+    tree_outcomes(folder, start, end, log, PINE.hit)
     require(sum(flags.values()) == expected, "Opt-in mismatch")
     rows = re.findall(r"^DUTY tick=(\d+) actor=([0-9a-f]{32}) phase=(\w+) loaded=(\w+) owned=(\w+) "
                       r"bound=(\w+) applied=(\S+) abort=(\S+) escape=(\w+)", log, re.M)
@@ -132,4 +134,11 @@ def compare(control, prepared):
 
 
 if __name__ == "__main__":
-    compare(*map(Path, sys.argv[1:]))
+    if len(sys.argv) == 2:
+        trial = Path(sys.argv[1])
+        mode = (trial/"district").read_text()
+        require(mode in ("protected", "volunteers") and (trial/"timber-opening.csv").is_file()
+                and (trial/"timber-end.csv").is_file(), "Expected paired run with timber census")
+        district(trial, mode)
+    else:
+        compare(*map(Path, sys.argv[1:]))

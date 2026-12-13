@@ -7,6 +7,7 @@ using System.Linq;
 using Timberborn.BlockSystem;
 using Timberborn.ConstructionSites;
 using Timberborn.Coordinates;
+using Timberborn.Cutting;
 using Timberborn.EntitySystem;
 using Timberborn.Localization;
 using Timberborn.PrioritySystem;
@@ -27,6 +28,19 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private FireBrigadeWorkplace[] donors;
     private string previous;
     private bool initialized;
+
+    // Capture the log yield a lumberjack sees. Declared wood, fire fuel and
+    // current native yield can differ, particularly for disabled saplings.
+    public void ObserveTimber(string path)
+    {
+        using var writer = new StreamWriter(new FileStream(path, FileMode.CreateNew));
+        foreach (var entity in entities.Entities)
+        {
+            if (!entity.TryGetComponent(out Cuttable tree) || tree.Yielder.YielderSpec.Yield.Id != "Log") continue;
+            var yield = tree.Yielder;
+            writer.WriteLine($"{entity.EntityId:D},{yield.Enabled},{yield.IsYieldRemoved},{yield.Yield.Amount},{yield.YielderSpec.Yield.Amount}");
+        }
+    }
 
     public void Prepare(string choice)
     {

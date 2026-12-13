@@ -37,6 +37,7 @@ const copy = join(path, "copy", name + ".timber");
 copyFileSync(source, copy);
 if (checksum(copy) !== seal) throw new Error("Copy changed");
 writeFileSync(join(path, "season"), baseline && !aftermath ? "81" : midgame ? "454" : "82");
+if (aftermath) writeFileSync(join(path, "aftermath"), "1");
 stageResponse(path, "season");
 await launch(name, "Following an ordinary settlement through the end of a season.");
 if (!existsSync(copy) || checksum(copy) !== seal || checksum(source) !== seal) throw new Error("Source or copy changed");

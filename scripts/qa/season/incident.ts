@@ -35,8 +35,8 @@ const seal = checksum(source);
 const name = newTrial();
 const path = join(layout.runs, name);
 const copy = join(path, "copy", name + ".timber");
-function run(...args: string[]) {
-  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "incident.py"), ...args],
+function check(script: string, ...args: string[]) {
+  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, script), ...args],
     { stdout: "inherit", stderr: "inherit" });
   if (!result.success) throw new Error("Incident check failed");
 }
@@ -46,12 +46,13 @@ mkdirSync(join(path, "copy"));
 writeFileSync(join(path, "incident"), String(tick));
 if (timing) writeFileSync(join(path, "trip-timing"), "3");
 if (paired || command === "standby") writeFileSync(join(path, "district"), command);
-if (mode !== "resume") run("prepare", source, copy);
+if (mode !== "resume") check("incident.py", "prepare", source, copy);
 else copyFileSync(source, copy);
-run("verify", source, copy);
+check("incident.py", "verify", source, copy);
 writeFileSync(join(path, "season"), "81");
 stageResponse(path, "season");
 await launch(name, "Following a drought incident in a private copy.");
 if (checksum(source) !== seal) throw new Error("Original checkpoint changed");
-run("verify", source, copy);
-run("audit", path);
+check("incident.py", "verify", source, copy);
+if (paired) check("district.py", path);
+else check("incident.py", "audit", path);
