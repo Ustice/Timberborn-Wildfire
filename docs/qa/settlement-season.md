@@ -428,3 +428,14 @@ All 540,672 packed cells and their atmospheric readings agreed at the opening an
 The closure pass now checks current owners without reconstructing the entire history. Unchanged definitions can reuse material descriptions. Standing crops and trees can refresh their local stock. A harvested tree with a partial pickup can retain its material as long as the same goods remain. Emptying the stack must still detach it.
 
 Separate verification runs compared the closure list to the full history and reused definitions to fresh captures. With the standing plant changes, 151 reused layouts agreed with independent full rebuilds, including 44 with local changes. Three plant updates occurred in the badtide. All 27 reused native projections agreed with full reads. The subsequent partial pickup change was tested separately with projection verification enabled, including a final pickup after some fuel had burned. The timed runs kept independent verification off. The full adapter suite passed 2,457 tests and the scripts passed 117.
+
+Every check over 500 ms in the revised run combined a full rebuild with an increase in `GC.CollectionCount(0)` during lifecycle preparation. The table measures the entire dispatch, including work outside that interval.
+
+| Layout | Collection during preparation | Checks before / after | Median ms before / after | Over 500 ms before / after |
+| --- | --- | ---: | ---: | ---: |
+| Rebuilt | No | 61 / 51 | 406.51 / 374.20 | 1 / 0 |
+| Rebuilt | Yes | 29 / 24 | 567.88 / 513.89 | 29 / 24 |
+| Reused | No | 138 / 148 | 238.28 / 226.01 | 0 / 0 |
+| Reused | Yes | 9 / 14 | 390.41 / 371.35 | 0 / 0 |
+
+The revised run still had 38 checks with a collection, the same count as the baseline. This identifies a useful place to measure allocation volume next. It cannot tell us which code triggered a collection or how long collection itself took.

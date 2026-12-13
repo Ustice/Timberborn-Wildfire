@@ -37,6 +37,8 @@ A reused layout may still require a local change. Count the steps with changes s
 
 Run `python3 -B scripts/qa/season/cost.py BEFORE_FOLDER AFTER_FOLDER` on two completed `midgame-paced` trials. The comparison requires the same private source, Mac shader, initial field, clock and ignition sequence, then checks the dispatch and planning records by tick. It excludes runs with independent rebuild checks enabled. The last line gives aggregate timings for the whole window, the 83 checks before dawn and the 154 checks in the badtide. The histogram groups elapsed milliseconds into half-open 100 ms intervals and ends with 800 ms or more. Long checks are strictly greater than 500 ms. These are synchronous mod dispatch measurements. Rendering, ordinary native updates and later effects take additional time.
 
+The lines above the JSON split each run by layout reuse and whether the generation-zero collection counter advanced during lifecycle preparation. Timings in those groups cover the entire dispatch. A collection can coincide with a rebuild even if earlier work created the allocation pressure. The counter does not measure pause duration or attribute allocations to Wildfire.
+
 With `WildfireVerifyProjection=true`, closure checks also compare the ordered structure list against a full history read. Reused material descriptions and direct definition checks are verified against fresh compilations and witness captures. Use these runs for correctness only.
 
 ### Follow one drought ignition
