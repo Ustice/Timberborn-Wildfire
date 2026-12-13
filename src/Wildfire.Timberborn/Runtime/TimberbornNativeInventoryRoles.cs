@@ -35,6 +35,7 @@ internal static partial class TimberbornNativeInventoryRoles
         Add<RecoveredGoodStack>(TimberbornNativeInventoryRole.RecoveredGoodStack, role => role.Inventory);
         Add<WardenStation>(TimberbornNativeInventoryRole.WardenStation, role => role.Inventory);
         Add<FertileAshOutput>(TimberbornNativeInventoryRole.FertileAshOutput, role => role.Inventory);
+        Add<SoapDish>(TimberbornNativeInventoryRole.SoapDish, role => role.Inventory);
         Add<ConstructionSite>(TimberbornNativeInventoryRole.ConstructionSite, role => role.Inventory);
         var result = ValidateClaims(inventories, claims);
         foreach (var inventory in inventories)

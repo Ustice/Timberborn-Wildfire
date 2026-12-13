@@ -4,12 +4,24 @@ namespace Wildfire.Core.Tests;
 
 public sealed class TimberbornResourceFuelCatalogTests
 {
+    [Theory]
+    [InlineData("WildfireAsh", 0, true)]
+    [InlineData("WildfireSoap", 0, false)]
+    [InlineData("WildfireSunflowerOil", 1, false)]
+    public void SoapIngredientsKeepDistinctFuelAndTaint(string id, int fuel, bool contaminated)
+    {
+        var profile = TimberbornResourceFuelCatalog.Default.Lookup(id);
+        Assert.True(profile.Known);
+        Assert.Equal(fuel, profile.FuelValue);
+        Assert.Equal(contaminated, profile.Contaminated);
+    }
+
     [Fact]
     public void DefaultCatalogCoversInspectedShippedGoods()
     {
         TimberbornResourceFuelCatalog catalog = TimberbornResourceFuelCatalog.Default;
 
-        Assert.Equal(61, catalog.KnownResourceIds.Count);
+        Assert.Equal(64, catalog.KnownResourceIds.Count);
         Assert.Contains("Log", catalog.KnownResourceIds);
         Assert.Contains("Water", catalog.KnownResourceIds);
         Assert.Contains("Antidote", catalog.KnownResourceIds);
@@ -139,7 +151,7 @@ public sealed class TimberbornResourceFuelCatalogTests
         TimberbornResourceFuelCatalog fuelCatalog = TimberbornResourceFuelCatalog.FromBlueprintRoot(unavailableRoot);
         TimberbornBurnableCatalog burnableCatalog = TimberbornBurnableCatalog.FromBlueprintRoot(unavailableRoot);
 
-        Assert.Equal(61, fuelCatalog.KnownResourceIds.Count);
+        Assert.Equal(64, fuelCatalog.KnownResourceIds.Count);
         Assert.Equal(2, fuelCatalog.Lookup("Log").FuelValue);
         Assert.Equal(0, fuelCatalog.Lookup("FertileAsh").FuelValue);
         Assert.Equal(8, burnableCatalog.Lookup("Pine").FuelValue);

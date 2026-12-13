@@ -6,6 +6,19 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class MaterialProjectionCompilerTests
 {
     [Fact]
+    public void FullShowerProjectsOneSoapMaterialAndAnEmptyDishProjectsNone()
+    {
+        TimberbornMaterialProjection Project(int bars) => TimberbornMaterialProjectionCompiler.Compile(
+            new TimberbornInitialMaterialBody(Guid.NewGuid(), "Shower.Folktails",
+                TimberbornInitialBodyShape.Structure, [new(new(0, 0, 0), 0)], [],
+                [new(new(TimberbornNativeInventoryRole.SoapDish, "Wildfire.SoapDish"), true,
+                    bars == 0 ? [] : [new("WildfireSoap", bars)])], []));
+        var shower = TimberbornMaterialPart.Building("Shower.Folktails");
+        Assert.Equal(new[] { shower, TimberbornMaterialPart.StoredGood("WildfireSoap") }, Project(4).Parts);
+        Assert.Equal(new[] { shower }, Project(0).Parts);
+    }
+
+    [Fact]
     public void PaidConstructionStockDoesNotCreateASecondMaterialPart()
     {
         var body = new TimberbornInitialMaterialBody(Guid.NewGuid(), "SmallWarehouse.Folktails",

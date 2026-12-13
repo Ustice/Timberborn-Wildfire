@@ -109,6 +109,14 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         for (var y = 58; y >= 56; y--) AddBlock("Path", new Vector3Int(67, y, 16));
     }
 
+    public void AddShower()
+    {
+        ClearPlot("Carrot", 20, 22, 1, 1, 3);
+        ClearPlot("Carrot", 21, 18, 1, 5, 3);
+        for (int y = 18; y <= 22; y++) AddBlock("Path", new Vector3Int(21, y, 3));
+        AddBlock("Shower.Folktails", new Vector3Int(20, 22, 2), Orientation.Cw270);
+    }
+
     // From the existing road west of the forester, cross the path and
     // stockpile without deleting either. Join the hillside path at (34,27).
     private void LinkHill()

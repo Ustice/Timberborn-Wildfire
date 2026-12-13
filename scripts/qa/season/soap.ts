@@ -4,14 +4,13 @@ import { layout } from "../forest/launch";
 import { requireArchivedProbe } from "../forest/session";
 import { watchRecovery } from "./recovery";
 
-// Stage only in this disposable copy. Balance, art, physical supply, waste
-// and the optional shower visit have not been implemented or playtested.
 function stageSoap(probe: string) {
   function blueprint(name: string, value: object) {
     const file = join(probe, name + ".blueprint.json");
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(value, null, 2));
   }
+  if (mode === "visit") blueprint("Buildings/Wellbeing/Shower/Shower.Folktails", { WildfireSoapDishSpec: {} });
   const names = { WildfireAsh: "Contaminated ash", WildfireSunflowerOil: "Sunflower oil", WildfireSoap: "Soap" };
   const collection = "GoodCollections/GoodCollection.Folktails";
   const file = join(probe, collection + ".blueprint.json");
@@ -49,8 +48,10 @@ function stageSoap(probe: string) {
 }
 
 const parent = Bun.argv[2];
+const mode = Bun.argv[3] ?? "check";
+if (!["visit", "check"].includes(mode)) throw new Error("Expected check or visit");
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "")) throw new Error("Expected the archived standby trial");
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 await watchRecovery(previous, join(previous, "opening.timber"),
-  "8ca7fb47544175f1838c11c927b41e27dc777aa78eb5224828ae623589fa78ea", "soap", "check", 81, "soap.py", stageSoap);
+  "8ca7fb47544175f1838c11c927b41e27dc777aa78eb5224828ae623589fa78ea", "soap", mode, 81, "soap.py", stageSoap);

@@ -45,6 +45,7 @@ internal static partial class TimberbornNativeInventoryRoles
             Match<RecoveredGoodStack>(TimberbornNativeInventoryRole.RecoveredGoodStack, role => role.Inventory) &&
             Match<WardenStation>(TimberbornNativeInventoryRole.WardenStation, role => role.Inventory) &&
             Match<FertileAshOutput>(TimberbornNativeInventoryRole.FertileAshOutput, role => role.Inventory) &&
+            Match<SoapDish>(TimberbornNativeInventoryRole.SoapDish, role => role.Inventory) &&
             Match<ConstructionSite>(TimberbornNativeInventoryRole.ConstructionSite, role => role.Inventory) && matched == expected.Count;
 
         bool Match<T>(TimberbornNativeInventoryRole role, Func<T, Inventory> readInventory) where T : BaseComponent

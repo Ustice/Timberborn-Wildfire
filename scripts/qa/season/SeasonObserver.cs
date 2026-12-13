@@ -5,11 +5,13 @@ using Timberborn.CameraSystem;
 using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
+using Timberborn.TemplateInstantiation;
 using Timberborn.TimeSystem;
 using Timberborn.WeatherSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Runtime;
+using Wildfire.Timberborn.Ash;
 
 namespace Wildfire.Research;
 
@@ -21,6 +23,11 @@ public sealed class SeasonConfiguration : Configurator
         Bind<GroveBurn>().AsSingleton();
         Bind<OrchardWatch>().AsSingleton();
         Bind<DistrictWatch>().AsSingleton();
+        Bind<ShowerTrial>().AsSingleton();
+        Bind<ShowerVisit>().AsTransient();
+        Bind<SoapDish>().AsTransient();
+        Bind<SoapDishInitializer>().AsSingleton();
+        MultiBind<TemplateModule>().ToProvider<SoapDishModule>().AsSingleton();
         Bind<SoapWatch>().AsSingleton();
         Bind<CropWatch>().AsSingleton();
         Bind<AshWatch>().AsSingleton();
@@ -32,7 +39,7 @@ public sealed class SeasonConfiguration : Configurator
 // The optional planned burn is confined to explicitly marked private copies.
 public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
-    PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ITimberbornWindProvider wind) : IUpdatableSingleton
+    PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, ITimberbornWindProvider wind) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
@@ -71,7 +78,12 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                     return;
                 }
                 Checkpoint("opening");
-                if (File.Exists(FileAt("soap"))) { soap.Run(Checkpoint); Quit(); return; }
+                if (File.Exists(FileAt("soap")))
+                {
+                    if (File.ReadAllText(FileAt("soap")) == "check") { soap.Run(Checkpoint); Quit(); }
+                    else shower.Start(district, Checkpoint, speed);
+                    return;
+                }
                 if (crop.Active) { crop.Prepare(); return; }
                 if (platform.Active) return;
                 if (ash.Active) ash.Prepare();
@@ -97,6 +109,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 }
                 speed.ChangeSpeed(3);
             }
+            if (shower.Observe(Checkpoint, speed, Quit)) return;
             if (crop.Active && crop.Sample(Checkpoint, speed, Quit, field.Revision)) return;
             if (ash.Active) ash.Sample(Checkpoint, speed, Quit);
             if (platform.Active && platform.Sample(Checkpoint, speed, Quit)) return;
