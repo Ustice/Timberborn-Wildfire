@@ -41,7 +41,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         _environment.RequireSettled(world.Grid);
         // Lifecycle captures already contain every current body. Restore alone needs
         // the separate path which resolves retained identities missing from admission.
-        var current = new TimberbornOwnedRestoreObservation(world, world.Bodies, world.Bodies.Select(ReadRetainedState));
+        var current = new TimberbornOwnedRestoreObservation(world, ReadRetainedState);
         var liveness = new TimberbornOwnedBodyLiveness(_entities);
         return new(current, historicalIds.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, liveness.ObservePresence(id))));
     }
@@ -55,18 +55,22 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var missing = requiredRetainedIds.Where(id => !captured.ContainsKey(id)).ToArray();
         foreach (var body in CaptureRetainedBodies(grid, missing)) captured.Add(body.EntityId, body);
         var retained = requiredRetainedIds.OrderBy(id => id).Select(id => captured[id]).ToArray();
-        var states = retained.Select(ReadRetainedState).ToArray();
+        var states = retained.Select(body => ReadRetainedState(body, null)).ToArray();
         return new(world, retained, states);
     }
 
-    private TimberbornRetainedBodyObservation ReadRetainedState(TimberbornInitialMaterialBody body)
+    private TimberbornRetainedBodyObservation ReadRetainedState(TimberbornInitialMaterialBody body,
+        TimberbornBodyInventoryDeclarations? declarations)
     {
         var entity = RequireRetainedEntity(body.EntityId);
         var block = RequireRetainedBlock(entity);
         var dead = ReadDeathState(entity, body.Shape);
-        var inventories = TimberbornNativeInventoryRoles.Capture(entity);
-        return new(body.EntityId, Exclusion(entity, block), dead,
-            TimberbornRetainedTreeMaterialEvidence.Observe(entity, body), inventories.Select(inventory => inventory.Declaration), ReadInitialGrowth(entity, body.Shape),
+        // Lifecycle input is paired with the body's exact native inventory check.
+        // Only independent restore may need owners outside this capture.
+        declarations ??= new(body.EntityId,
+            TimberbornNativeInventoryRoles.Capture(entity).Select(inventory => inventory.Declaration));
+        return new(declarations, Exclusion(entity, block), dead,
+            TimberbornRetainedTreeMaterialEvidence.Observe(entity, body), ReadInitialGrowth(entity, body.Shape),
             TimberbornRetainedCropMaterialEvidence.Observe(entity, body), TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body),
             TimberbornHarvestedTreeEvidence.ObserveHarvest(entity, body));
     }

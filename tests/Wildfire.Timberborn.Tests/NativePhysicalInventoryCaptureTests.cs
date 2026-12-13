@@ -47,6 +47,7 @@ public sealed class NativePhysicalInventoryCaptureTests
         using var f = new Fixture();
         f.Native.Give(); f.Native.Call(f.Output, "GiveExistingIgnoringCapacity", f.Native.Stock.Amount);
         var bindings = f.Discover(); var before = f.Capture(bindings);
+        Assert.True(f.MatchesComponents(bindings));
         f.Native.On("InventoryChanged", () =>
         {
             NativeInventoryRoleFixture.Set(f.Output, "<ComponentName>k__BackingField", "Changed.Output");
@@ -54,7 +55,8 @@ public sealed class NativePhysicalInventoryCaptureTests
         });
         f.Native.Give(); // Actual native event; no stock is consumed by capture.
         var afterBindings = f.Discover(); var after = f.Capture(afterBindings);
-        Assert.False(f.SameBindings(bindings, afterBindings));
+        Assert.False(f.MatchesComponents(bindings));
+        Assert.True(f.MatchesComponents(afterBindings));
         Assert.Equal("Native.Output", before[0].Declaration.ComponentName); Assert.Equal(1, before[0].Stock.Single().Amount);
         Assert.Equal("Changed.Output", after[0].Declaration.ComponentName); Assert.Equal(2, after[0].Stock.Single().Amount);
         Assert.Equal(0, f.Native.Consumption);
@@ -129,8 +131,14 @@ public sealed class NativePhysicalInventoryCaptureTests
                 ((IEnumerable)Native.Property(value, "Stock")!).Cast<object>().Select(good => new TimberbornStoredGoodStack(
                     (string)Native.Property(good, "ResourceId")!, (int)Native.Property(good, "Amount")!)));
         }).ToArray();
-        internal bool SameBindings(object before, object after) => (bool)_provider.GetMethod("SameInventories", BindingFlags.Static | BindingFlags.NonPublic)!
-            .Invoke(null, [before, after])!;
+        internal bool MatchesComponents(object expected)
+        {
+            var components = Array.CreateInstance(Native.Inventory.GetType(), 2);
+            components.SetValue(Native.Inventory, 0);
+            components.SetValue(Output, 1);
+            return (bool)_roles.GetMethod("MatchesInventoryComponents", BindingFlags.Static | BindingFlags.NonPublic)!
+                .Invoke(null, [components, expected])!;
+        }
         public void Dispose() => Native.Dispose();
     }
 }

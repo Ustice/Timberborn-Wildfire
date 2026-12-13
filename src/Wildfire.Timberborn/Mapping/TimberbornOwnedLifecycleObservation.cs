@@ -18,11 +18,12 @@ internal sealed class TimberbornOwnedLifecycleObservation
 
     /// <summary>After exact native body, membership and environment revalidation in the same scope,
     /// reread the remaining lifecycle facts without rebuilding the complete world observation.</summary>
-    internal void RequireLifecycleUnchanged(Func<TimberbornInitialMaterialBody, TimberbornRetainedBodyObservation> readState,
+    internal void RequireLifecycleUnchanged(
+        Func<TimberbornInitialMaterialBody, TimberbornBodyInventoryDeclarations, TimberbornRetainedBodyObservation> readState,
         Func<Guid, TimberbornOwnedBodyPresence> readPresence)
     {
         for (int index = 0; index < Current.RetainedBodies.Count; index++)
-            if (!Current.States[index].SameReadings(readState(Current.RetainedBodies[index])))
+            if (!Current.States[index].SameReadings(readState(Current.RetainedBodies[index], Current.InventoryDeclarations.Bodies[index])))
                 throw new InvalidOperationException("Native lifecycle state changed during material planning.");
         foreach (var pair in HistoricalPresence)
             if (readPresence(pair.Key) != pair.Value)

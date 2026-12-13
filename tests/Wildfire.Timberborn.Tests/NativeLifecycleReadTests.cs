@@ -8,6 +8,33 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeLifecycleReadTests
 {
+    [Fact]
+    public void LiveReadUsesOnlyTheCurrentOwnersAndTheirVerifiedInventoryBindings()
+    {
+        var grid = new FireGrid(2, 1, 1);
+        var east = new TimberbornInitialMaterialBody(Guid.NewGuid(), "Pine", TimberbornInitialBodyShape.Tree,
+            [new(new(0, 0, 0), 1)], [], [], null);
+        var west = new TimberbornInitialMaterialBody(Guid.NewGuid(), "Pine", TimberbornInitialBodyShape.Tree,
+            [new(new(0, 0, 0), 0)], [], [], null);
+        var roles = new TimberbornInventoryDeclarationCapture([
+            new(west.EntityId, []), new(east.EntityId, [new(TimberbornNativeInventoryRole.GoodStack, "Fruit")])]);
+        var world = new TimberbornInitialWorldCapture(grid, [east, west], [], [], new(grid, [], [], []), roles);
+        static TimberbornRetainedBodyObservation Observe(TimberbornInitialMaterialBody body,
+            TimberbornBodyInventoryDeclarations declared)
+        {
+            Assert.Equal(body.EntityId, declared.EntityId);
+            return new(declared, null, false, true, .5f, false, false, false);
+        }
+        var observation = new TimberbornOwnedRestoreObservation(world, Observe);
+        Assert.Same(roles, observation.InventoryDeclarations);
+        Assert.Same(world.Bodies, observation.RetainedBodies);
+        Assert.Equal("Fruit", Assert.Single(observation.States.Single(s => s.EntityId == east.EntityId).Inventories).ComponentName);
+        var snapshot = new TimberbornOwnedRestoreObservation(world, world.Bodies, observation.States);
+        Assert.True(snapshot.SameReadings(observation));
+        Assert.Throws<InvalidOperationException>(() => new TimberbornOwnedRestoreObservation(world,
+            (body, _) => Observe(body, new(body.EntityId, []))));
+    }
+
     [Theory]
     [InlineData("unchanged")]
     [InlineData("growth")]
@@ -39,8 +66,9 @@ public sealed class NativeLifecycleReadTests
         var observed = new TimberbornOwnedLifecycleObservation(new(world, [body], [State(false)]),
             [new(id, TimberbornOwnedBodyPresence.Live), new(retired, TimberbornOwnedBodyPresence.Absent)]);
         int bodiesRead = 0, identitiesRead = 0;
-        void Verify() => observed.RequireLifecycleUnchanged(current =>
+        void Verify() => observed.RequireLifecycleUnchanged((current, declarations) =>
         {
+            Assert.Equal(id, declarations.EntityId);
             Assert.Same(body, current); bodiesRead++; return State(true);
         }, identity =>
         {

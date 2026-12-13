@@ -11,26 +11,28 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private int _reusedBodyCaptures;
     private int _freshBodyCaptures;
 
-    private TimberbornInitialMaterialBody CaptureBodyFacts(EntityComponent entity, BlockObject block, FireGrid grid,
-        IReadOnlyList<TimberbornDeclaredInventory> declared)
+    private CapturedNativeBody CaptureBodyFacts(EntityComponent entity, BlockObject block, FireGrid grid)
     {
-        // This caches only an immutable value, never permission to skip a native read.
-        // Every definition, quantity, footprint and exact inventory binding is checked
-        // anew. The enclosing world scope still performs its final full revalidation.
+        // Reuse the checked role declarations only after matching the live components,
+        // their exact owners, inventory references and names. Current quantities, yields,
+        // construction and placement still come from this read. The enclosing capture
+        // repeats validation after planning, including any reused declarations.
         if (_capturedBodies.TryGetValue(entity, out var previous) && previous.Grid == grid &&
-            SameInventories(previous.Inventories, declared) &&
-            SameBodyInventoryReadings(entity, block, grid, previous.Body, declared))
+            SameBodyInventoryReadings(entity, block, grid, previous.Body, previous.Inventories))
         {
             _reusedBodyCaptures++;
-            return previous.Body;
+            return previous;
         }
-        var body = BuildBodyFacts(entity, block, grid, declared);
+        var inventories = TimberbornNativeInventoryRoles.Capture(entity);
+        var body = BuildBodyFacts(entity, block, grid, inventories);
+        var captured = new CapturedNativeBody(grid, body, inventories,
+            new(body.EntityId, inventories.Select(inventory => inventory.Declaration)));
         _freshBodyCaptures++;
         _capturedBodies.Remove(entity);
-        _capturedBodies.Add(entity, new(grid, body, declared));
-        return body;
+        _capturedBodies.Add(entity, captured);
+        return captured;
     }
 
     private sealed record CapturedNativeBody(FireGrid Grid, TimberbornInitialMaterialBody Body,
-        IReadOnlyList<TimberbornDeclaredInventory> Inventories);
+        IReadOnlyList<TimberbornDeclaredInventory> Inventories, TimberbornBodyInventoryDeclarations Declarations);
 }

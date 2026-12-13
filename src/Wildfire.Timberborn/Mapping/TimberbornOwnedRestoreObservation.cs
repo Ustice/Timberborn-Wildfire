@@ -6,8 +6,15 @@ internal sealed class TimberbornRetainedBodyObservation
     internal TimberbornRetainedBodyObservation(Guid entityId, TimberbornInitialCaptureExclusion? exclusion,
         bool? isDead, bool supportsRetainedTreeMaterial, IEnumerable<TimberbornInventoryDeclaration> inventories, float? initialGrowthProgress = null, bool supportsRetainedCropMaterial = false,
         bool supportsEmptyTreeRemnant = false, bool supportsHarvestedTreeStock = false)
+        : this(new TimberbornBodyInventoryDeclarations(entityId, inventories), exclusion, isDead,
+            supportsRetainedTreeMaterial, initialGrowthProgress, supportsRetainedCropMaterial,
+            supportsEmptyTreeRemnant, supportsHarvestedTreeStock) { }
+
+    internal TimberbornRetainedBodyObservation(TimberbornBodyInventoryDeclarations declarations,
+        TimberbornInitialCaptureExclusion? exclusion, bool? isDead, bool supportsRetainedTreeMaterial,
+        float? initialGrowthProgress, bool supportsRetainedCropMaterial, bool supportsEmptyTreeRemnant, bool supportsHarvestedTreeStock)
     {
-        if (entityId == Guid.Empty || exclusion is { } reason && !Enum.IsDefined(typeof(TimberbornInitialCaptureExclusion), reason))
+        if (exclusion is { } reason && !Enum.IsDefined(typeof(TimberbornInitialCaptureExclusion), reason))
             throw new ArgumentException("Retained observation requires an exact native identity and known state.");
         if (initialGrowthProgress is { } progress && (float.IsNaN(progress) || float.IsInfinity(progress) || progress < 0 || progress > 1))
             throw new ArgumentException("Native initial growth must be a finite fraction.");
@@ -15,15 +22,11 @@ internal sealed class TimberbornRetainedBodyObservation
         SupportsRetainedCropMaterial = supportsRetainedCropMaterial;
         SupportsEmptyTreeRemnant = supportsEmptyTreeRemnant;
         SupportsHarvestedTreeStock = supportsHarvestedTreeStock;
-        var roles = inventories.OrderBy(role => role.Role).ToArray();
-        if (roles.Select(role => role.Role).Distinct().Count() != roles.Length ||
-            roles.Select(role => role.ComponentName).Distinct(StringComparer.Ordinal).Count() != roles.Length)
-            throw new ArgumentException("Inventory declaration identities must be unique.");
-        EntityId = entityId;
+        EntityId = declarations.EntityId;
         Exclusion = exclusion;
         IsDead = isDead;
         SupportsRetainedTreeMaterial = supportsRetainedTreeMaterial;
-        Inventories = Array.AsReadOnly(roles);
+        Inventories = declarations.Declarations;
     }
     internal Guid EntityId { get; }
     internal TimberbornInitialCaptureExclusion? Exclusion { get; }
@@ -58,6 +61,27 @@ internal sealed class TimberbornOwnedRestoreObservation
         States = Array.AsReadOnly(readings);
         InventoryDeclarations = new(readings.Select(state => new TimberbornBodyInventoryDeclarations(state.EntityId, state.Inventories)));
     }
+    // The current-world capture has already sorted and validated the complete body
+    // set and its declarations. A restore can have a different retained set and
+    // continues to use the independent constructor above.
+    internal TimberbornOwnedRestoreObservation(TimberbornInitialWorldCapture world,
+        Func<TimberbornInitialMaterialBody, TimberbornBodyInventoryDeclarations, TimberbornRetainedBodyObservation> observe)
+    {
+        CurrentWorld = world;
+        RetainedBodies = world.Bodies;
+        InventoryDeclarations = world.InventoryDeclarations ?? throw new ArgumentException("Missing native inventories.");
+        var states = new TimberbornRetainedBodyObservation[RetainedBodies.Count];
+        for (int i = 0; i < states.Length; i++)
+        {
+            var declarations = InventoryDeclarations.Bodies[i];
+            var state = observe(RetainedBodies[i], declarations);
+            if (state.EntityId != RetainedBodies[i].EntityId || !ReferenceEquals(state.Inventories, declarations.Declarations))
+                throw new InvalidOperationException("Lifecycle readings must use this body's verified declarations.");
+            states[i] = state;
+        }
+        States = Array.AsReadOnly(states);
+    }
+
     internal TimberbornInventoryDeclarationCapture InventoryDeclarations { get; }
     internal TimberbornInitialWorldCapture CurrentWorld { get; }
     internal IReadOnlyList<TimberbornInitialMaterialBody> RetainedBodies { get; }

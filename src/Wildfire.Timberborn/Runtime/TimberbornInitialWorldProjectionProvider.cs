@@ -115,19 +115,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             }
             var placement = block.Placement;
             var blocks = block.Blocks;
-            var declared = TimberbornNativeInventoryRoles.Capture(entity);
-            var body = CaptureBodyFacts(entity, block, grid, declared);
+            var captured = CaptureBodyFacts(entity, block, grid);
+            var body = captured.Body;
             if (reason == TimberbornInitialCaptureExclusion.TreeLeftover && !historicalIds.Contains(id) &&
                 (!body.IsHarvestedTree || !body.Inventories.Any(inventory => inventory.Stock.Count != 0)))
                 throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
             bodies.Add(body);
-            declarations.Add(new(id, declared.Select(inventory => inventory.Declaration)));
+            declarations.Add(captured.Declarations);
             validate.Add(() =>
             {
                 if (!ReferenceEquals(_entities.GetEntity(id), entity) || entity.EntityId != id ||
                     !entity.TryGetComponent<BlockObject>(out var currentBlock) || !ReferenceEquals(currentBlock, block) ||
                     Exclusion(entity, block) != reason || !block.Placement.Equals(placement) || !ReferenceEquals(block.Blocks, blocks) ||
-                    !SameBodyInventoryReadings(entity, block, grid, body, declared))
+                    !SameBodyInventoryReadings(entity, block, grid, body, captured.Inventories))
                     throw new InvalidOperationException("Native body changed during initial capture; no projection was published.");
             });
         }
@@ -152,8 +152,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, List<Action> validate)
     {
-        var inventories = TimberbornNativeInventoryRoles.Capture(entity);
-        var body = CaptureBodyFacts(entity, block, grid, inventories);
+        var captured = CaptureBodyFacts(entity, block, grid);
+        var body = captured.Body;
         if (ReadDeathState(entity, body.Shape) != true || !TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body))
             return false;
         var placement = block.Placement;
@@ -161,16 +161,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         validate.Add(() =>
         {
             if (!block.Placement.Equals(placement) || !ReferenceEquals(block.Blocks, blocks) ||
-                !SameBodyInventoryReadings(entity, block, grid, body, inventories) ||
+                !SameBodyInventoryReadings(entity, block, grid, body, captured.Inventories) ||
                 ReadDeathState(entity, body.Shape) != true || !TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body))
                 throw new InvalidOperationException("Empty native tree remnant changed during initial capture.");
         });
         return true;
     }
-
-    private static bool SameInventories(IReadOnlyList<TimberbornDeclaredInventory> before, IReadOnlyList<TimberbornDeclaredInventory> after) =>
-        before.Count == after.Count && before.Zip(after, (a, b) => a.Declaration == b.Declaration &&
-            ReferenceEquals(a.Inventory, b.Inventory)).All(equal => equal);
 
     /// <summary>
     /// Called inside the owned restore session's existing CaptureAtRest guard; intentionally does not
@@ -194,14 +190,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var placement = block.Placement;
             var blocks = block.Blocks;
             bool finished = block.IsFinished;
-            var declared = TimberbornNativeInventoryRoles.Capture(entity);
-            var body = CaptureBodyFacts(entity, block, grid, declared);
+            var captured = CaptureBodyFacts(entity, block, grid);
+            var body = captured.Body;
             bodies.Add(body);
             validate.Add(() =>
             {
                 if (!ReferenceEquals(RequireRetainedEntity(id), entity) || !ReferenceEquals(RequireRetainedBlock(entity), block) ||
                     !block.Placement.Equals(placement) || !ReferenceEquals(block.Blocks, blocks) || block.IsFinished != finished ||
-                    !SameBodyInventoryReadings(entity, block, grid, body, declared))
+                    !SameBodyInventoryReadings(entity, block, grid, body, captured.Inventories))
                     throw new InvalidOperationException("Retained native body changed during restore capture.");
             });
         }
@@ -237,7 +233,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private bool HasUnownedHarvestStock(EntityComponent entity, BlockObject block, FireGrid grid)
     {
-        var body = CaptureBodyFacts(entity, block, grid, TimberbornNativeInventoryRoles.Capture(entity));
+        var body = CaptureBodyFacts(entity, block, grid).Body;
         return body.IsHarvestedTree && body.Inventories.Any(inventory => inventory.Stock.Count != 0);
     }
 
