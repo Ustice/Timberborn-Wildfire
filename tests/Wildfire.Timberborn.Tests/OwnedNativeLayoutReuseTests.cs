@@ -123,7 +123,15 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.False(previous.SameReadings(f.Current));
         f.LifecycleStep();
         Assert.Equal(reuse, ReferenceEquals(registry, f.Session.Registry));
-        Assert.Contains(reuse ? "layout_change=None " : "layout_change=Inventory ", f.Session.LastLifecycleProfile);
+        bool refreshed = !reuse && enabled;
+        Assert.Contains(enabled ? "layout_change=None " : "layout_change=Inventory ", f.Session.LastLifecycleProfile);
+        Assert.Contains($"refreshed_buildings={(refreshed ? 1 : 0)} ", f.Session.LastLifecycleProfile);
+        if (refreshed)
+        {
+            Assert.Same(registry.CaptureBindings(), f.Session.Registry.CaptureBindings());
+            Assert.Same(registry.ResolveCell(3), f.Session.Registry.ResolveCell(3));
+            Assert.NotSame(registry.ResolveCell(5), f.Session.Registry.ResolveCell(5));
+        }
         f.AssertCompleteRestore(f.Save());
     }
 

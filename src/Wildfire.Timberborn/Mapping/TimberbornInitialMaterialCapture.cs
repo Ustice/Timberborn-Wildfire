@@ -62,6 +62,14 @@ public sealed class TimberbornInventoryMaterial
     public bool Enabled { get; }
     public IReadOnlyList<TimberbornStoredGoodStack> Stock { get; }
     public IReadOnlyList<TimberbornResourceFuelProfile> Goods { get; }
+
+    internal bool SameGoods(TimberbornInventoryMaterial other)
+    {
+        if (Stock.Count != other.Stock.Count) return false;
+        for (int i = 0; i < Stock.Count; i++)
+            if (Stock[i].ResourceId != other.Stock[i].ResourceId) return false;
+        return true;
+    }
 }
 
 /// <summary>One physical body with all captured native parts. No token allocation, fuel composition or registration.</summary>
@@ -155,20 +163,23 @@ public sealed class TimberbornInitialMaterialBody
             return MaterialLayoutChange.Yield;
         }
         if (Inventories.Count != other.Inventories.Count) return MaterialLayoutChange.Inventory;
+        bool building = !exactStock && Shape is TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile;
+        var difference = MaterialLayoutChange.None;
         for (int i = 0; i < Inventories.Count; i++)
         {
             var a = Inventories[i];
             var b = other.Inventories[i];
-            if (a.Declaration != b.Declaration || a.Enabled != b.Enabled || a.Stock.Count != b.Stock.Count)
-                return MaterialLayoutChange.Inventory;
-            // Building material contains one part per present good. These lists are sorted,
-            // unique and strictly positive. Native rereads still compare every quantity.
-            bool quantities = exactStock || Shape is not (TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile);
-            for (int j = 0; j < a.Stock.Count; j++)
-                if (a.Stock[j].ResourceId != b.Stock[j].ResourceId || quantities && a.Stock[j].Amount != b.Stock[j].Amount)
-                    return MaterialLayoutChange.Inventory;
+            if (a.Declaration != b.Declaration || a.Enabled != b.Enabled) return MaterialLayoutChange.Inventory;
+            if (!building)
+            {
+                if (!a.Stock.SequenceEqual(b.Stock)) return MaterialLayoutChange.Inventory;
+                continue;
+            }
+            // Building material contains one part per present good. Collect a changed
+            // building only after checking every role, including any later declaration.
+            if (!a.SameGoods(b)) difference = MaterialLayoutChange.BuildingContents;
         }
-        return MaterialLayoutChange.None;
+        return difference;
     }
 
     private static IReadOnlyList<TimberbornBurnDamageResourceStack> CopyConstruction(IEnumerable<TimberbornBurnDamageResourceStack> values)
@@ -265,22 +276,24 @@ public sealed class TimberbornInitialWorldCapture
     public IReadOnlyList<TimberbornInitialWaterSource> WaterSources { get; }
     public TimberbornInitialEnvironmentCapture Environment { get; }
     internal bool SameReadings(TimberbornInitialWorldCapture other) =>
-        CompareBodies(other, exactStock: true) == MaterialLayoutChange.None && Environment.SameReadings(other.Environment);
+        CompareBodies(other, exactStock: true, null) == MaterialLayoutChange.None && Environment.SameReadings(other.Environment);
 
-    internal MaterialLayoutChange CompareLayout(TimberbornInitialWorldCapture other)
+    internal MaterialLayoutChange CompareLayout(TimberbornInitialWorldCapture other, MaterialLayoutUpdates? updates = null)
     {
-        var change = CompareBodies(other, exactStock: false);
+        var change = CompareBodies(other, exactStock: false, updates);
         if (change != MaterialLayoutChange.None) return change;
         return Environment.SameMaterialBaseline(other.Environment) ? MaterialLayoutChange.None : MaterialLayoutChange.Environment;
     }
 
-    private MaterialLayoutChange CompareBodies(TimberbornInitialWorldCapture other, bool exactStock)
+    private MaterialLayoutChange CompareBodies(TimberbornInitialWorldCapture other, bool exactStock, MaterialLayoutUpdates? updates)
     {
         if (Grid != other.Grid || Bodies.Count != other.Bodies.Count) return MaterialLayoutChange.Membership;
         for (int i = 0; i < Bodies.Count; i++)
         {
             var change = Bodies[i].CompareLayout(other.Bodies[i], exactStock);
-            if (change != MaterialLayoutChange.None) return change;
+            if (change == MaterialLayoutChange.BuildingContents && updates is not null)
+                updates.Buildings.Add(other.Bodies[i]);
+            else if (change != MaterialLayoutChange.None) return change;
         }
         if (!Excluded.SequenceEqual(other.Excluded)) return MaterialLayoutChange.Exclusion;
         if (WaterSources.Count != other.WaterSources.Count) return MaterialLayoutChange.Sources;

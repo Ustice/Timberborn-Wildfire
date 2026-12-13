@@ -93,10 +93,11 @@ internal sealed class TimberbornOwnedRestoreObservation
 
     // Growth is first-activation evidence, recalculated for each material plan. It does
     // not alter a retained body's projection until its captured yield/state changes.
-    internal MaterialLayoutChange CompareLayout(TimberbornOwnedRestoreObservation other)
+    internal MaterialLayoutChange CompareLayout(TimberbornOwnedRestoreObservation other, MaterialLayoutUpdates updates)
     {
-        var change = CurrentWorld.CompareLayout(other.CurrentWorld);
-        if (change != MaterialLayoutChange.None) return change;
+        var change = CurrentWorld.CompareLayout(other.CurrentWorld, updates);
+        if (change == MaterialLayoutChange.Environment) updates.RefreshBaseline = true;
+        else if (change != MaterialLayoutChange.None) return change;
         // Live lifecycle captures share the world's validated body list. Restore can instead
         // carry independent retained bodies, in which case their observations also have to match.
         if (!ReferenceEquals(RetainedBodies, CurrentWorld.Bodies) ||
@@ -104,7 +105,8 @@ internal sealed class TimberbornOwnedRestoreObservation
         {
             if (RetainedBodies.Count != other.RetainedBodies.Count) return MaterialLayoutChange.Retained;
             for (int i = 0; i < RetainedBodies.Count; i++)
-                if (RetainedBodies[i].CompareLayout(other.RetainedBodies[i], exactStock: false) != MaterialLayoutChange.None)
+                if (RetainedBodies[i].CompareLayout(other.RetainedBodies[i], exactStock: false)
+                    is not (MaterialLayoutChange.None or MaterialLayoutChange.BuildingContents))
                     return MaterialLayoutChange.Retained;
         }
         for (int i = 0; i < States.Count; i++)

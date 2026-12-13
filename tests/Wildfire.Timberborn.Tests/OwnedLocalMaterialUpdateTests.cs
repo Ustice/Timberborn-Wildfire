@@ -1,0 +1,68 @@
+using Wildfire.Core;
+using Wildfire.Timberborn.Mapping;
+
+namespace Wildfire.Timberborn.Tests;
+
+public sealed partial class OwnedWorldAdvancementTests
+{
+    [Fact]
+    public void ChangedStockAndRiverStageTogetherWithoutReactivatingSpentMaterial()
+    {
+        using var f = new Fixture([Tree(A, 3), Warehouse(2)]);
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 5));
+        f.LifecycleStep();
+        var old = f.Session.Registry;
+        var updated = ObserveBodies([Tree(A, 3), Warehouse(1, "Plank")]);
+        var river = TimberbornInitialEnvironmentCapture.ForOwnedDomain(new(Grid, new(3, 1, 1)), [0, 1, 2],
+            [new(3, 0, 0, false, false), new(5, 0, 0, false, false)], [new(1, 0, 1, 2, .5f, .2f, 0)]);
+        f.Current = new(updated.CurrentWorld.WithEnvironment(river), updated.RetainedBodies, updated.States);
+        var waiting = f.SaveNative();
+        var staged = f.Session.Registry;
+        Assert.Contains("refreshed_buildings=1 refreshed_baseline=True", f.Session.LastLifecycleProfile);
+        Assert.Same(old.CaptureBindings(), staged.CaptureBindings());
+        Assert.Same(old.ResolveCell(3), staged.ResolveCell(3));
+        Assert.Equal(FireSimBaselineDefinition.OpenSoil, old.GetBaselineDefinition(4));
+        Assert.Equal(FireSimBaselineDefinition.Badwater, staged.GetBaselineDefinition(4));
+        Assert.Equal(old.ResolveCell(5).Owner, staged.ResolveCell(5).Owner);
+        Assert.Contains(Assert.Single(old.ResolveCell(5).Contributors).Parts, part => part.Key == "stored:Log");
+        Assert.Contains(Assert.Single(staged.ResolveCell(5).Contributors).Parts, part => part.Key == "stored:Plank");
+        f.AssertCompleteRestore(waiting);
+        f.LifecycleStep();
+        var saved = f.Save();
+        Assert.Same(staged, f.Session.Registry);
+        Assert.Equal(5, PackedCell.Fuel(saved.OwnedMaterial!.CaptureSimulation().Cells[3]));
+        f.AssertCompleteRestore(saved);
+    }
+
+    [Fact]
+    public void LateWarehouseChangeRejectsStagedPartsWithoutPublishingAnyOfThem()
+    {
+        using var f = new Fixture([Tree(A, 3), Warehouse(2)]);
+        f.LifecycleStep();
+        var old = f.Session.Registry;
+        var before = TimberbornWildfirePersistenceCodec.Encode(f.Save());
+        f.Current = ObserveBodies([Tree(A, 3), Warehouse(0)]);
+        f.AfterCapture = () => f.Current = ObserveBodies([Tree(A, 3), Warehouse(1, "Plank")]);
+        Assert.Throws<ArgumentException>(() => f.LifecycleStep());
+        Assert.Same(old, f.Session.Registry);
+        Assert.Contains(Assert.Single(old.ResolveCell(5).Contributors).Parts, part => part.Key == "stored:Log");
+        Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.Save()));
+        f.AfterCapture = null;
+        f.LifecycleStep();
+        Assert.Contains(Assert.Single(f.Session.Registry.ResolveCell(5).Contributors).Parts, part => part.Key == "stored:Plank");
+    }
+
+    [Fact]
+    public void BirthAndStockChangeInSameObservationStillRequireFullMembership()
+    {
+        using var f = new Fixture([Tree(A, 3), Warehouse(2)]);
+        f.LifecycleStep();
+        f.Native.Live.Add(B);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Warehouse(0)]);
+        f.LifecycleStep();
+        Assert.Contains("layout_change=Membership refreshed_buildings=0", f.Session.LastLifecycleProfile);
+        Assert.Equal(B, f.Session.Registry.ResolveCell(4).Owner!.Value.EntityId);
+        Assert.False(f.Session.Registry.ResolveCell(5).HasSameEntityStorageComposite);
+        f.AssertCompleteRestore(f.Save());
+    }
+}

@@ -32,13 +32,14 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var read = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No complete native lifecycle read returned.");
         var observation = read.Observation;
         long capturedAt = Stopwatch.GetTimestamp();
+        var updates = new MaterialLayoutUpdates();
         var change = _nativeLayout switch
         {
             null => MaterialLayoutChange.FirstRead,
             var layout when !ReferenceEquals(layout.World.Registry, Registry) ||
                 !ReferenceEquals(layout.World.Damage, Damage) || !ReferenceEquals(layout.World.Consumer, Consumer)
                 => MaterialLayoutChange.Session,
-            var layout => layout.Observation.CompareLayout(observation)
+            var layout => layout.Observation.CompareLayout(observation, updates)
         };
         if (change == MaterialLayoutChange.None &&
             !TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observation.Current, previous, previousDamage)
@@ -47,7 +48,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         bool reuse = change == MaterialLayoutChange.None;
         var membership = reuse ? null : TimberbornOwnedMembershipPlan.Build(previous, previousDamage, observation);
         long membershipAt = Stopwatch.GetTimestamp();
-        var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation) :
+        var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates) :
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
                 observation.Current, requireExistingBindings: false);
         long plannedAt = Stopwatch.GetTimestamp();
@@ -60,24 +61,29 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             TimberbornFloodContact.Append(flood, observation.Current.CurrentWorld.Environment, simulation, prepared.Handoff);
         _nativeLayout = new(observation, prepared);
         double ms = 1000d / Stopwatch.Frequency;
-        LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} layout_change={change} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
+        LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings.Count : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
         return prepared;
     }
 
-    private PreparedWorld ReuseNativeLayout(TimberbornOwnedConsequenceSnapshot history, TimberbornOwnedLifecycleObservation observation, FireSimSnapshot simulation)
+    private PreparedWorld ReuseNativeLayout(TimberbornOwnedConsequenceSnapshot history, TimberbornOwnedLifecycleObservation observation,
+        FireSimSnapshot simulation, MaterialLayoutUpdates updates)
     {
         observation.RequireSupported(history);
         // Reuse native definitions and projections, never a previous GPU plan or receipt.
         // Current eligibility and complete GPU authority still govern pending handoffs,
         // including retries and a save captured before first activation.
         var previous = _nativeLayout!.World;
-        var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(Registry,
+        var registry = updates.Any ? Registry.WithUpdates(updates, observation.Current.CurrentWorld.Environment) : Registry;
+        var consumer = updates.Any
+            ? TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, Damage, _effects, _guard, history)
+            : Consumer;
+        var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(registry,
             history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
             simulation,
             observation.Current.CaptureFreshEligibleOwners(observation.Current.RetainedBodies.Select(body => body.EntityId).ToArray())
                 .Concat(previous.FreshHarvests).Distinct().ToArray(),
             previous.DetachedHarvests);
-        return previous with { Handoff = batch };
+        return previous with { Registry = registry, Consumer = consumer, Handoff = batch };
     }
 
     private sealed record NativeLayout(TimberbornOwnedLifecycleObservation Observation, PreparedWorld World);

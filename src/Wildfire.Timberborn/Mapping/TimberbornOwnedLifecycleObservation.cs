@@ -4,8 +4,17 @@ namespace Wildfire.Timberborn.Mapping;
 internal enum MaterialLayoutChange
 {
     None, FirstRead, Session, Membership, Placement, Yield, YieldAvailability, YieldAmount,
-    Inventory, Exclusion, Sources,
+    Inventory, BuildingContents, Exclusion, Sources,
     Environment, Retained, Lifecycle, Presence, Harvest
+}
+
+// Valid only when the complete comparison succeeds. Otherwise the caller
+// discards this list and builds the entire world from the current observation.
+internal sealed class MaterialLayoutUpdates
+{
+    internal List<TimberbornInitialMaterialBody> Buildings { get; } = new();
+    internal bool RefreshBaseline { get; set; }
+    internal bool Any => RefreshBaseline || Buildings.Count != 0;
 }
 
 /// <summary>Complete current world plus exact registry presence for every historical owner.</summary>
@@ -56,9 +65,9 @@ internal sealed class TimberbornOwnedLifecycleObservation
     }
 
     internal bool SameReadings(TimberbornOwnedLifecycleObservation other) => Current.SameReadings(other.Current) && SamePresence(other);
-    internal MaterialLayoutChange CompareLayout(TimberbornOwnedLifecycleObservation other)
+    internal MaterialLayoutChange CompareLayout(TimberbornOwnedLifecycleObservation other, MaterialLayoutUpdates updates)
     {
-        var change = Current.CompareLayout(other.Current);
+        var change = Current.CompareLayout(other.Current, updates);
         if (change != MaterialLayoutChange.None) return change;
         return SamePresence(other) ? MaterialLayoutChange.None : MaterialLayoutChange.Presence;
     }

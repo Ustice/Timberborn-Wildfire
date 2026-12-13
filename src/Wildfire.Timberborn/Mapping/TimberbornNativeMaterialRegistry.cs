@@ -10,7 +10,7 @@ public sealed record TimberbornMaterialBindingSnapshot(int Version, uint NextTar
 
 /// <summary>
 /// Desired native projections and durable token bindings only. GPU active slots, remaining fuel and
-/// archives belong exclusively to the simulator coordinator. This prototype is not runtime-bound.
+/// archives belong exclusively to the simulator coordinator.
 /// </summary>
 public sealed class TimberbornNativeMaterialRegistry
 {
@@ -39,6 +39,48 @@ public sealed class TimberbornNativeMaterialRegistry
     {
         _baseline = baseline ?? throw new ArgumentNullException(nameof(baseline));
         _grid = baseline.Grid;
+    }
+
+    // Stage without publishing. Reconcile replaces all dictionaries and clones entries
+    // before mutation, so an unchanged binding or projection may be shared safely.
+    internal TimberbornNativeMaterialRegistry WithUpdates(MaterialLayoutUpdates updates,
+        TimberbornInitialEnvironmentCapture environment)
+    {
+        if (environment.Grid != Grid) throw new ArgumentException("Native grid changed during refresh.");
+        var baseline = updates.RefreshBaseline ? TimberbornMaterialBaseline.FromEnvironment(environment) : _baseline;
+        var next = new TimberbornNativeMaterialRegistry(baseline)
+        {
+            _entries = _entries, _cells = _cells, _origins = _origins, _boundSlots = _boundSlots,
+            _nextTargetId = _nextTargetId, _capturedBindings = CaptureBindings()
+        };
+        // Resolved contributor cells never use the underlying terrain until uncovered.
+        if (updates.Buildings.Count == 0) return next;
+
+        next._entries = new(_entries);
+        next._cells = new(_cells);
+        var affected = new HashSet<int>();
+        foreach (var body in updates.Buildings)
+        {
+            var replacement = TimberbornMaterialProjectionCompiler.Compile(body);
+            var entry = _entries[body.EntityId];
+            if (body.Shape is not (TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile) ||
+                entry.Projection is not { } old || old.MaterialGeneration != replacement.MaterialGeneration ||
+                !old.Footprint.SequenceEqual(replacement.Footprint))
+                throw new InvalidOperationException("Stock changes require the same building and slot bindings.");
+            var clone = entry.Clone();
+            clone.Projection = replacement;
+            next._entries[body.EntityId] = clone;
+            foreach (var slot in replacement.Footprint) affected.Add(slot.CellIndex);
+        }
+        // Resolve after collecting all changes. Two overlapping buildings may both
+        // change stock, and an intermediate composition must never become observable.
+        foreach (int cell in affected)
+        {
+            var contributors = _cells[cell].Contributors.Select(c =>
+                c with { Parts = next._entries[c.Owner.EntityId].Projection!.Parts });
+            next._cells[cell] = TimberbornMaterialResolver.Resolve(cell, baseline.GetCell(cell), contributors);
+        }
+        return next;
     }
 
     /// <summary>Resolve retained origin identity, including hidden/removed projections. Never resolve through the current cell.</summary>
