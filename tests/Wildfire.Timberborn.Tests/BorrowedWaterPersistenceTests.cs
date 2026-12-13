@@ -96,25 +96,27 @@ public sealed partial class BorrowedDutyRecoveryTests
         f.Call(Get(f.Behavior, "_resources")!, "ThrowIfSaveUnsafe");
     }
 
+    [Theory]
+    [InlineData(4, false)]
+    [InlineData(5, false)]
+    [InlineData(5, true)]
+    [InlineData(7, true)]
+    public void CancelledTripKeepsRecoveryOnlyForActualCargo(int phase, bool full)
+    {
+        using var f = new Fixture();
+        using var nativeWater = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
+        var (executor, inventory, _) = CancelledWaterTrip(f, nativeWater, phase, full);
+        f.Call(executor, "FinishWater");
+        Assert.Equal(full ? 1 : 0, nativeWater.Stock(inventory));
+        Assert.Equal(full, f.Call(f.Behavior, "get_ReturnAssigned"));
+    }
+
     [Fact]
     public void CancelingLoadedApplicationRetainsNativeBucketAndIndependentReturnBinding()
     {
         using var f = new Fixture();
         using var nativeWater = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
-        var inventory = nativeWater.Bucket();
-        f.AttachInventory(inventory);
-        f.Call(inventory, "Enable");
-        f.Call(inventory, "GiveExisting", Activator.CreateInstance(f.Type("Timberborn.Goods", "GoodAmount"), "Water", 1)!);
-        var resources = Get(f.Behavior, "_resources")!;
-        var equipmentType = NativeManagedTestContext.ProxyContracts.LoadMod().GetType("Wildfire.Timberborn.FireResponse.WardenEquipment")!;
-        var equipment = Activator.CreateInstance(equipmentType, resources)!;
-        f.Call(equipment, "InitializeInventory", inventory);
-        var executor = WaterExecutor(f, 7);
-        Set(executor, "_equipment", equipment);
-        var walk = new TimberbornFireWalkTests.Fixture();
-        Set(executor, "_movement", walk.Helper);
-        f.AssignMissingDestination();
-        f.Call(executor, "RequestCancel");
+        var (executor, inventory, walk) = CancelledWaterTrip(f, nativeWater, 7, true);
         // Supplied application phase reaches the real cancellation resource disposition.
         // It does not fabricate a positive live actor or run a simulator step.
         Assert.Equal("Success", f.Call(executor, "AbortWater", "actor_ineligible")!.ToString());
@@ -122,7 +124,26 @@ public sealed partial class BorrowedDutyRecoveryTests
         Assert.True((bool)f.Call(f.Behavior, "get_ReturnAssigned")!);
         Assert.False((bool)Get(executor, "_waterIntent")!);
         Assert.Equal(new[] { "stop", "release" }, walk.Trace);
-        f.Call(resources, "ThrowIfSaveUnsafe");
+        f.Call(Get(f.Behavior, "_resources")!, "ThrowIfSaveUnsafe");
+    }
+
+    private static (object Executor, object Inventory, TimberbornFireWalkTests.Fixture Walk) CancelledWaterTrip(
+        Fixture f, NativeShorelineWaterFixture nativeWater, int phase, bool full)
+    {
+        var inventory = nativeWater.Bucket();
+        f.AttachInventory(inventory);
+        f.Call(inventory, "Enable");
+        if (full) f.Call(inventory, "GiveExisting", Activator.CreateInstance(f.Type("Timberborn.Goods", "GoodAmount"), "Water", 1)!);
+        var equipmentType = NativeManagedTestContext.ProxyContracts.LoadMod().GetType("Wildfire.Timberborn.FireResponse.WardenEquipment")!;
+        var equipment = Activator.CreateInstance(equipmentType, Get(f.Behavior, "_resources"))!;
+        f.Call(equipment, "InitializeInventory", inventory);
+        var executor = WaterExecutor(f, phase);
+        Set(executor, "_equipment", equipment);
+        var walk = new TimberbornFireWalkTests.Fixture();
+        Set(executor, "_movement", walk.Helper);
+        f.AssignMissingDestination();
+        f.Call(executor, "RequestCancel");
+        return (executor, inventory, walk);
     }
 
     [Fact]

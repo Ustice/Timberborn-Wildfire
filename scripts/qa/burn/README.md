@@ -326,7 +326,13 @@ cells on the step 7 replay. A remote pine accounted for three on the
 step 10 replay. The audit reports only newly grown distant trees over
 previously empty space separately. All heat, flame, local fuel, water
 bands and transport must match. The 0.21 m step 7 replay matched the
-uninterrupted field and transport exactly through the final comparison.
+uninterrupted field and transport exactly at the final comparison.
+
+For the cancellation control, load step 7 of the last-bucket trial with
+`WILDFIRE_RECALL=1`. The first run left a stale return assignment on an
+empty bucket. With the fix the worker went idle, the original intake held
+0.200000033 m through the end, the pond dried up and nobody threw water.
+A loaded bucket still needs its return assignment.
 
 ### Earlier full-quantum requests
 

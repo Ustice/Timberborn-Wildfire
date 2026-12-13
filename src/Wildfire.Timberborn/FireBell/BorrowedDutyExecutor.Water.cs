@@ -52,7 +52,11 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         // The native workplace has not yet transferred executor ownership. Install recovery before any pickup.
         _returnBehavior.BindReturn(trip.ReturnInventory);
         if (!trip.Authorized || !CanBorrow(donor) || !trip.CanFetch || !trip.TargetUsable(_field) || !_returnBehavior.RecoveryReady ||
-            !ReferenceEquals(_returnBehavior.ReturnDestination, trip.ReturnInventory)) return false;
+            !ReferenceEquals(_returnBehavior.ReturnDestination, trip.ReturnInventory))
+        {
+            ReleaseEmptyReturn();
+            return false;
+        }
         _origin = origin; _donor = donor; _waterTrip = trip;
         _waterIntent = true; _waterRoutePending = false; _restored = false;
         AppliedAt = null;
@@ -238,9 +242,18 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         var status = _movement.Tick(hours);
         return status == ExecutorStatus.Running ? status : FinishWater();
     }
+    // A cancelled pickup can leave the water in the intake. Only an actual
+    // empty inventory lets us drop the return binding without a deposit.
+    private void ReleaseEmptyReturn()
+    {
+        if (_returnBehavior is { ReturnAssigned: true } && _equipment?.Inventory is { IsEmpty: true })
+            _returnBehavior.Returned();
+    }
+
     private ExecutorStatus FinishWater()
     {
         _movement.Stop(); _progress.Finish();
+        ReleaseEmptyReturn();
         AppliedAt = null;
         _waterIntent = false; _waterTrip = null; _waterRoutePending = false;
         _movement.ReleasePause();
