@@ -343,7 +343,9 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Current = new(current.CurrentWorld, current.RetainedBodies, current.States.Select(state =>
             state.EntityId == C ? new TimberbornRetainedBodyObservation(C, null, true, false, [], supportsRetainedCropMaterial: true) : state));
         Assert.DoesNotContain(C, f.Current.CaptureFreshEligibleOwners([A, B, C]));
+        var registry = f.Session.Registry;
         Assert.NotNull(f.LifecycleStep());
+        Assert.Same(registry, f.Session.Registry);
         var after = f.SaveCurrent();
         Assert.Equal(fuel, PackedCell.Fuel(after.OwnedMaterial!.CaptureSimulation().Cells[5]));
         Assert.Equal(before.Consequences.BurnDamageStates, after.Consequences.BurnDamageStates);

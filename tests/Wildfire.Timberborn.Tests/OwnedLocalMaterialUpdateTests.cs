@@ -6,6 +6,29 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void StandingTreeDeathRequiresCurrentEvidenceEvenWithUnchangedMaterial()
+    {
+        using var f = new Fixture();
+        f.LifecycleStep();
+        var before = f.Save();
+        var registry = f.Session.Registry;
+        TimberbornOwnedRestoreObservation DeadTree(bool supported)
+        {
+            var current = ObserveBodies([Tree(A, 3, enabled: false), Tree(B, 4)]);
+            return new(current.CurrentWorld, current.RetainedBodies, current.States.Select(state =>
+                state.EntityId == A ? new TimberbornRetainedBodyObservation(A, null, true, supported, []) : state));
+        }
+        f.Current = DeadTree(false);
+        Assert.Throws<NotSupportedException>(() => f.LifecycleStep());
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(before), TimberbornWildfirePersistenceCodec.Encode(f.Save()));
+        f.Current = DeadTree(true);
+        f.LifecycleStep();
+        Assert.Same(registry, f.Session.Registry);
+        Assert.DoesNotContain(A, f.Current.CaptureFreshEligibleOwners([A, B]));
+        f.AssertCompleteRestore(f.Save());
+    }
+
+    [Fact]
     public void ChangedStockAndRiverStageTogetherWithoutReactivatingSpentMaterial()
     {
         using var f = new Fixture([Tree(A, 3), Warehouse(2)]);

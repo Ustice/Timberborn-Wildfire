@@ -38,7 +38,18 @@ internal sealed class TimberbornRetainedBodyObservation
     internal bool SupportsHarvestedTreeStock { get; }
     internal IReadOnlyList<TimberbornInventoryDeclaration> Inventories { get; }
     internal bool SameReadings(TimberbornRetainedBodyObservation other) => SameMaterialReadings(other) && InitialGrowthProgress == other.InitialGrowthProgress;
-    internal bool SameMaterialReadings(TimberbornRetainedBodyObservation other) => EntityId == other.EntityId &&
+    // A newly dead but still standing plant keeps its identity. RequireSupported
+    // independently checks the new evidence, and fresh eligibility is recomputed.
+    internal bool SameLayout(TimberbornRetainedBodyObservation other, TimberbornInitialBodyShape shape) =>
+        SameMaterialReadings(other) ||
+        (shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Tree &&
+         EntityId == other.EntityId && IsDead == false && other.IsDead == true &&
+         Exclusion is null && other.Exclusion is null &&
+         !SupportsEmptyTreeRemnant && !other.SupportsEmptyTreeRemnant &&
+         !SupportsHarvestedTreeStock && !other.SupportsHarvestedTreeStock &&
+         Inventories.SequenceEqual(other.Inventories));
+
+    private bool SameMaterialReadings(TimberbornRetainedBodyObservation other) => EntityId == other.EntityId &&
         Exclusion == other.Exclusion && IsDead == other.IsDead &&
         SupportsRetainedTreeMaterial == other.SupportsRetainedTreeMaterial && SupportsRetainedCropMaterial == other.SupportsRetainedCropMaterial &&
         SupportsEmptyTreeRemnant == other.SupportsEmptyTreeRemnant && SupportsHarvestedTreeStock == other.SupportsHarvestedTreeStock &&
@@ -110,7 +121,7 @@ internal sealed class TimberbornOwnedRestoreObservation
                     return MaterialLayoutChange.Retained;
         }
         for (int i = 0; i < States.Count; i++)
-            if (!States[i].SameMaterialReadings(other.States[i])) return MaterialLayoutChange.Lifecycle;
+            if (!States[i].SameLayout(other.States[i], RetainedBodies[i].Shape)) return MaterialLayoutChange.Lifecycle;
         return MaterialLayoutChange.None;
     }
 
