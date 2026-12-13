@@ -18,10 +18,10 @@ button:first-child,button{color:#fff;background:#1d3947;flex:1;min-height:48px;p
 button[aria-pressed=true]{background:#efb778;color:#102029;font-weight:600}
 #evidence{max-width:384px;margin:auto}
 #reading{font-size:2.5rem;color:#f1bc72;font-weight:700;letter-spacing:-1px}
-footer{margin-top:24px}
+footer{margin-top:24px}table{font-size:clamp(13px,3vw,16px)}th,td{padding:5px 3px}
 @media(max-width:650px){main,.pair{grid-template-columns:1fr}button{font-size:14px}figure{max-width:390px;margin:auto}}
 </style>
-<header><small>WILDFIRE　/　IRON TEETH</small><a href="roadmap.html?study=118">Roadmap →</a></header>
+<header><small>WILDFIRE　/　IRON TEETH</small><a href="roadmap.html?study=119">Roadmap →</a></header>
 <h1>Who gets the next six planks?</h1>
 <p class="lead">A Warden put out the <a href="reserve117.html?study=117">five-oak burn</a>. Three platforms beside the grove had already burned through their fuel. We ordered one replacement and followed the builders for a day.</p>
 <main>
@@ -52,7 +52,19 @@ footer{margin-top:24px}
 <h2>Save as the builders finish</h2>
 <p>The order survived a reload with no materials. We saved again the moment construction finished. After loading that save, the first fire update restored one unit of fuel to the new platform. Its two burned neighbors stayed at zero.</p>
 <p>Timberborn’s clock read one tick earlier on that last reload. The saved Wildfire state matched exactly. We’re tracking that small timing difference separately.</p>
-<footer><a href="roadmap.html?study=118">Project roadmap</a>　·　<a href="./">All field studies</a></footer>
+<h2 id="ash">The next day, a gatherer finds ash</h2>
+<section class="pair">
+<div><p>At dawn the grove held <strong>41 units of clean ash</strong>. An inaccessible deposit kept a gatherer from trying any others. The first day went by without a single trip.</p>
+<p>We changed the way gatherers choose their next stop. Each worker can now set a blocked route aside temporarily. On a replay the gatherer collected one unit on a tile between two kohlrabi crops. The first plant was gone when we checked the returning worker. A new seedling stood there by delivery.</p>
+<table aria-label="Ash units recorded during collection">
+<thead><tr><th>Checkpoint</th><th>Field</th><th>Carried</th><th>Flag</th></tr></thead>
+<tbody><tr><th>Dawn</th><td>41</td><td>0</td><td>0</td></tr><tr><th>Returning</th><td>40</td><td>1</td><td>0</td></tr><tr><th>Delivered</th><td>40</td><td>0</td><td>1</td></tr></tbody>
+</table>
+<p>We loaded the save from the walk home. The same worker still had the cargo and a reserved space at the flag. One unit arrived, with no second withdrawal from the field.</p></div>
+<figure><img src="deck118/ash.webp" alt="Gatherer Flag with fertile ash prioritized and one of twenty ash storage spaces in use"><figcaption>The separate ash counter reads 1/20. The game’s regular goods row excludes this inventory.</figcaption></figure>
+</section>
+<p>Next we want to see a worker use that ash on another planting. The crop on the collection tile grew through ordinary settlement work.</p>
+<footer><a href="roadmap.html?study=119">Project roadmap</a>　·　<a href="./">All field studies</a></footer>
 <script>
 const controls = document.querySelectorAll('button')
 const view = document.querySelector('#view')
