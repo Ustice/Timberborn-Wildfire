@@ -39,8 +39,6 @@ public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNa
             if (Time.unscaledTime > deadline) throw new TimeoutException("Waiting for live heat");
             if (field.Revision < 18) return;
             speed.ChangeSpeed(0);
-            first.Sample();
-            second.Sample();
             checkpoint("advanced");
             Debug.Log("HILLSIDE complete");
             quit();
@@ -73,8 +71,8 @@ public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNa
                     speed.ChangeSpeed(1);
                     break;
                 }
-                Expect(first, fresh);
-                Expect(second, fresh);
+                Check(first, fresh);
+                Check(second, fresh);
                 selection.Select(first);
                 checkpoint("sensors");
                 break;
@@ -83,8 +81,8 @@ public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNa
                 break;
             case 46:
                 ChangeScope();
-                Expect(first, !fresh);
-                Expect(second, fresh);
+                Check(first, !fresh);
+                Check(second, fresh);
                 checkpoint("mixed");
                 break;
             case 74:
@@ -92,13 +90,13 @@ public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNa
                 break;
             case 78:
                 levels.SetMaxVisibleLevel(3);
-                Expect(first, !fresh);
-                Expect(second, fresh);
+                Check(first, !fresh);
+                Check(second, fresh);
                 break;
             case 88:
                 levels.ResetMaxVisibleLevel();
                 second.DuplicateFrom(first);
-                Expect(second, !fresh);
+                Check(second, !fresh);
                 checkpoint("copied");
                 Debug.Log("HILLSIDE complete");
                 quit();
@@ -121,12 +119,6 @@ public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNa
         if (comparison == picker || !comparison.IsSet || !picker.IsSet || picker.name != "HeatScope" || picker.panel == null)
             throw new InvalidDataException("Missing heat selector");
         typeof(Dropdown).GetMethod(fresh ? "SelectNext" : "SelectPrevious", hidden).Invoke(picker, new object[] { null });
-    }
-
-    private static void Expect(HeatSensor sensor, bool exposed)
-    {
-        sensor.Sample();
-        Check(sensor, exposed);
     }
 
     private static void Check(HeatSensor sensor, bool exposed)

@@ -27,7 +27,7 @@ public sealed class AirQualitySensor : FieldSensor, IDuplicable<AirQualitySensor
     public void SelectMetric(AirMetric metric)
     {
         Metric = metric;
-        Publish();
+        Sample();
     }
 
     public void DuplicateFrom(AirQualitySensor source)

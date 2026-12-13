@@ -104,6 +104,10 @@ If startup or transport fails, inspect process and log state before retrying. Di
 
 Run `bun scripts/qa/season/heat-view.ts <archived-trial>` against the pinned private drought fire at tick 16420. Compare ordinary, all-level, cutaway, rotated and disabled screenshots. The observer uses the native toggle value and probes the same ground point from both angles. The audit decodes the fire and terrain independently, checks that the paused field and clock stayed unchanged, then checks an updated field after the fire advances. A manual pass should also check pointer input, HUD scaling and resource cost in a large settlement. The view excludes underground cells and respects the current level. Automation samples its own full neighborhood regardless of the cutaway.
 
+### Heat sensor terrain and migration
+
+Run `bun scripts/qa/season/heat-sensor.ts <archived-trial> <mode>` with the matching private save and compute bundle. Use `fresh` for the drought fire at tick 16420, `legacy` for the same cliff with two older sensors, and `resume` for the upgraded pair with different settings. Check exposed heat (7) and heat including solid ground (14) against the saved terrain and fire field. At a threshold of 10, verify opposite signals, switching via the native panel, copying settings, cutaway independence, and restoration before the fire advances.
+
 ### Folktails shower experiment
 
 Only the disposable season probe stages the new goods, recipes and Shower decoration. Keep the normal launch, lock and restoration checks. Run `bun scripts/qa/season/soap.ts <archived-trial> <mode>` with a matching private save and compute bundle. The pinned day 80 opening supports the first three modes.

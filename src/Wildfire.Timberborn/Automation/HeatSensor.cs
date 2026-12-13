@@ -29,7 +29,7 @@ public sealed class HeatSensor : FieldSensor, IDuplicable<HeatSensor>
     public void SelectScope(HeatScope scope)
     {
         Scope = scope;
-        Publish();
+        Sample();
     }
 
     public void DuplicateFrom(HeatSensor source)

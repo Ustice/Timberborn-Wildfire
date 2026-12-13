@@ -71,11 +71,13 @@ public abstract class FieldSensor : BaseComponent, IAwakableComponent, ISampling
     {
         Mode = mode;
         Threshold = Math.Clamp(threshold, 0, Maximum);
-        Publish();
+        // A paused save can lack a newly selected reading. Sample once after
+        // applying all settings, including when copying from another sensor.
+        Sample();
     }
 
     // Missing data must never count as a low reading when a player chooses "<".
-    protected void Publish() => _output.SetState(Measurement is int value && Mode.Evaluate(value, Threshold));
+    private void Publish() => _output.SetState(Measurement is int value && Mode.Evaluate(value, Threshold));
 
     public void Save(IEntitySaver saver)
     {

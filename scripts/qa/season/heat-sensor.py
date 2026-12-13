@@ -48,7 +48,11 @@ def audit(folder, source):
             data = sensor["Wildfire.HeatSensor"]
             require(data["Threshold"] == 10 and data["Mode"] == "GreaterOrEqual", "Comparison changed")
             require(data["Scope"] == ("Exposed" if exposed else "IncludingGround"), "Unexpected scope")
-            require((data["Exposed"], data["Reading"]) == peaks(path, x), "Incorrect native peaks")
+            surface, all_cells = peaks(path, x)
+            require(data["Reading"] == all_cells, "Incorrect ground-inclusive peak")
+            # An untouched pre-upgrade instrument only has the old cache until its first tick.
+            if mode != "legacy" or exposed or "Exposed" in data:
+                require(data["Exposed"] == surface, "Incorrect exposed peak")
             reading = data["Exposed"] if exposed else data["Reading"]
             signal = sensor["Automator"]["State"]
             require(signal == ("On" if reading >= 10 else "Off"), "Incorrect saved output")

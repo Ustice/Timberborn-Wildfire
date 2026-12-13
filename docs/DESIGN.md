@@ -16,7 +16,7 @@ Start with consistent fire behavior across difficulties. Measure how much season
 
 ## Automate the waterworks
 
-Build instruments in the Automation group. A Heat Sensor measures the hottest cell within two tiles along each axis, including above and below. It reports a local reading from 0 to 15. The native comparison and threshold produce a single signal. A player can connect a floodgate directly, add a relay to check water depth, or choose a different response entirely. A sensor never assigns jobs. Beavers still decide how to respond through their workplaces.
+Build instruments in the Automation group. A Heat Sensor measures the hottest cell within two tiles along each axis, including above and below. New sensors use **Exposed heat** on the same 0–15 scale as the heat view. **Include ground heat** also counts cells inside solid terrain. Existing sensors from saves without this option keep that setting to preserve their signals. The camera cutaway never changes either reading. The native comparison and threshold produce a single signal. A player can connect a floodgate directly, add a relay to check water depth, or choose a different response entirely. A sensor never assigns jobs. Beavers still decide how to respond through their workplaces.
 
 An Air Quality Sensor displays both peak smoke density and peak airborne contamination within the same five-tile cube. Each reading runs from 0 to 7. The two peaks can come from different cells. Choose one of the two readings for its output. Two instruments can drive independent circuits. Steam and contamination already deposited as ash do not trip either reading.
 
