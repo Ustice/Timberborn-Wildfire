@@ -23,6 +23,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<GroveBurn>().AsSingleton();
         Bind<OrchardWatch>().AsSingleton();
         Bind<DistrictWatch>().AsSingleton();
+        Bind<HeatSensorWatch>().AsSingleton();
         Bind<HeatViewWatch>().AsSingleton();
         Bind<ShowerTrial>().AsSingleton();
         Bind<ShowerVisit>().AsTransient();
@@ -40,7 +41,7 @@ public sealed class SeasonConfiguration : Configurator
 // The optional planned burn is confined to explicitly marked private copies.
 public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
-    PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat,
+    PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
     ITimberbornWindProvider wind) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
@@ -80,7 +81,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                     return;
                 }
                 Checkpoint("opening");
-                if (heat.Active) return;
+                if (heat.Active || hillside.Active) return;
                 if (File.Exists(FileAt("soap")))
                 {
                     if (File.ReadAllText(FileAt("soap")) == "check") { soap.Run(Checkpoint); Quit(); }
@@ -112,6 +113,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 }
                 speed.ChangeSpeed(3);
             }
+            if (hillside.Active) { hillside.Observe(Checkpoint, Quit); return; }
             if (heat.Active) { heat.Observe(Checkpoint, Quit); return; }
             if (shower.Observe(Checkpoint, speed, Quit)) return;
             if (crop.Active && crop.Sample(Checkpoint, speed, Quit, field.Revision)) return;
