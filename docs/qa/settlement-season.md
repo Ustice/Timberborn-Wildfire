@@ -407,3 +407,24 @@ During a replay of the farm-facing trial, the observer checked physical position
 The Warden now checks physical position for arrival, preparation and delivery. Native access coordinates remain appropriate for station interactions. No extra reach, retry, inventory grant or new save state. Five sprays at +18, +29, +40, +52 and +64 replaced three at +22, +44 and +65. The first flame-free readings were +64 and +251 respectively. No later sampled flames appeared. Remaining fuel at the five ignition cells was 13, 12, 11, 14 and 12 on replay, compared with 0, 12, 10, 13 and 0 originally. At +200 both had 16 dead kohlrabi and 28 dead trees nearby. This replay tests arrival, not a deterministic time saving across colonies. The wind comparison above retains its original matched pair.
 
 All 62 licensed Unity shader tests passed on Metal. The 2,449 native adapter tests passed again after the Warden correction. The live mod used the same arrival code with an unused reach helper subsequently removed. The observer checks and limitations are in [the trial instructions](../../scripts/qa/season/README.md#reversing-the-wind-in-the-burn-dialog).
+
+### A working colony during the first badtide day
+
+[Compare the checks](../research/grove/cost123.html) across two private copies of the same unedited 100-beaver colony. Timberborn 1.1.2.9 on Mac, shader `6e0ec032`, builds `71adfbf2` and `ad676ee7`. Both used the experimental clock with five native updates per fire step. Day 452 began at 351/768 in this sample. The first 83 checks led up to the badtide. The next 154 covered day 453 through dawn on day 454. No interventions. The only ignition opportunity came on native update 800 and rolled 40 against a one-in-64 chance. Neither copy caught fire.
+
+| Period | Build | Checks | Total s | Median ms | p95 ms | Over 500 ms | Full rebuilds | Median full plan ms | Median closure ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| All | Before | 237 | 78.49 | 250.94 | 569.92 | 30 | 90 | 185.65 | 24.53 |
+| All | After | 237 | 70.32 | 237.39 | 514.08 | 24 | 75 | 157.89 | 12.36 |
+| Before badtide | Before | 83 | 25.47 | 239.12 | 559.59 | 9 | 21 | 184.92 | 24.68 |
+| Before badtide | After | 83 | 23.69 | 226.38 | 527.61 | 8 | 17 | 162.48 | 12.32 |
+| Badtide | Before | 154 | 53.02 | 255.57 | 571.13 | 21 | 69 | 185.88 | 24.48 |
+| Badtide | After | 154 | 46.63 | 241.17 | 513.49 | 16 | 58 | 157.44 | 12.41 |
+
+Each row measures the synchronous dispatch in the native profiler. The totals exclude the rest of Timberborn, rendering and follow-up effects. Use [the paired timing check](../../scripts/qa/season/README.md#compare-the-cost-of-two-paced-runs) for the source and shader checks, clock boundaries and histogram bins. This is a single pair on a slower clock. We still need measurements with active fire and normal timing.
+
+All 540,672 packed cells and their atmospheric readings agreed at the opening and both dawns. No cells started burning. At the final dawn there were 94 adults in each copy but seven young in the first and nine in the second. Stored water was 1,179 and 1,177 respectively. The paired runs do not isolate the contribution of each change. Inventory rebuilds fell from 29 to 11. Membership changes accounted for 48 of the remaining 75 full rebuilds. Native capture and reread still took a median 115.33 ms during the badtide.
+
+The closure pass now checks current owners without reconstructing the entire history. Unchanged definitions can reuse material descriptions. Standing crops and trees can refresh their local stock. A harvested tree with a partial pickup can retain its material as long as the same goods remain. Emptying the stack must still detach it.
+
+Separate verification runs compared the closure list to the full history and reused definitions to fresh captures. With the standing plant changes, 151 reused layouts agreed with independent full rebuilds, including 44 with local changes. Three plant updates occurred in the badtide. All 27 reused native projections agreed with full reads. The subsequent partial pickup change was tested separately with projection verification enabled, including a final pickup after some fuel had burned. The timed runs kept independent verification off. The full adapter suite passed 2,457 tests and the scripts passed 117.

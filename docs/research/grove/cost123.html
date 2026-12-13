@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · A busy day without a fire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:820px}
+header{flex-wrap:wrap}
+h1{max-width:19ch}
+figure{margin:14px 0;padding:14px}
+.hero{padding:0;overflow:hidden}
+.hero img{display:block;width:100%;height:auto}
+.hero figcaption{padding:9px 12px;font-size:14px}
+button{padding:8px 11px;min-height:44px;font-size:15px}
+button:first-child{min-width:0;background:#1d3947;color:#fff}
+button[aria-pressed=true]{background:#efb778;color:#132128}
+table{width:100%;margin:12px 0 16px}
+td,th{padding:7px 5px;font-size:15px}
+td{background:#163541}
+td:first-child{background:#10212b;text-align:left}
+th:nth-child(2),.before{color:#efb778}
+th:nth-child(3),.after{color:#92e5d5}
+.chart{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center}
+.chart>span{font-size:13px;text-align:right;color:#cbdae3}
+.row{display:grid;grid-template-columns:1fr 30px;gap:3px 4px;align-items:center}
+.row i{display:block;height:9px;background:#efb778;border-radius:0 3px 3px 0}
+.row i:nth-of-type(2){background:#73ceb9}
+.row b{font-size:13px;line-height:1.05;text-align:right}
+footer{margin:28px 0}
+@media(max-width:460px){td,th{font-size:14px;padding:6px 4px}button{font-size:14px;padding:7px}figure{padding:10px}}
+</style>
+<header><small>WILDFIRE　/　DEC 13</small><a href="roadmap.html?study=123">Roadmap →</a></header>
+<h1>A busy day without a fire</h1>
+<p>A farmer gathers a crop. A hauler picks up a log. The next time Wildfire checks for fuel, how much of the valley does it have to check again?</p>
+<figure class="hero">
+<a href="badtide123.png"><img src="badtide123.png" width="1920" height="1080" alt="A badtide begins over irrigated fields and raised paths in the test colony"></a>
+<figcaption>Cycle 23, day 19. The badtide arrives. Tap to see the full settlement view.</figcaption>
+</figure>
+<p>Two copies of the same 100-beaver settlement ran for part of one day and the first full day of a badtide. Workers kept their jobs. Both rolled 40 on the same one-in-64 ignition check. Neither caught fire.</p>
+<p><strong>Wildfire spent 8.17 fewer seconds on the checks, a 10.4% drop.</strong> All 540,672 fire cells and their atmospheric readings matched at the start and both dawns. The colonies finished with 101 and 103 beavers and two units’ difference in stored water. Ordinary work can vary between trials.</p>
+<h2>What did the checks cost?</h2>
+<nav aria-label="Part of the playtest"><button aria-pressed="true">Whole run</button><button aria-pressed="false">Before badtide</button><button aria-pressed="false">Badtide</button></nav>
+<output aria-live="polite"></output>
+<table>
+<thead><tr><th>Fire checks</th><th>Before</th><th>After</th></tr></thead>
+<tbody></tbody>
+</table>
+<p>Each check updates the simulation. The total counts only the time Wildfire spends running these checks. Rendering and other game work take additional time. About 95% of checks finished within the time shown in the third row.</p>
+<figure>
+<figcaption><strong>Checks by duration</strong><span><b class="before">Before</b> / <b class="after">After</b></span></figcaption>
+<p>Shorter checks appear at the top. Each pair of bars counts checks in the same time range.</p>
+<div class="chart"></div>
+</figure>
+<h2>Where the time went</h2>
+<p>On a quiet day the mod still checks whether workplaces need to close because of heat or damage. It can now do that without collecting the entire settlement’s fire history. It also keeps the fuel description for each unchanged plant and building.</p>
+<p>A hauler can now take a log from a cut tree without triggering a full rebuild of the fuel map. When the last log leaves a cut tree, the mod retires the ground stock and preserves its burn history.</p>
+<p>In a separate replay we checked all 151 reused fuel maps against a full rebuild. Every one matched, including 44 with local changes. We tested partial log pickups separately after that replay.</p>
+<h2>What remains</h2>
+<p>The new build still took more than half a second on 24 checks. During the badtide, reading and rechecking the game world alone took about 115 milliseconds on a typical step. That work is a good place to look next.</p>
+<p>Both trials used the same Mac, shader and experimental clock. That clock gives beavers three times as long to respond between fire steps. The comparison covers the cost of individual checks under that setting. A burning settlement and a normal-speed season still need separate measurements.</p>
+<footer><a href="nextcheck.html?study=112#clock">How the clock works →</a>　<a href="./">All studies</a></footer>
+<script>
+const windows=[[{"steps": 237, "seconds": 78.49, "median": 250.94, "p95": 569.92, "slow": 30, "closure": 24.53, "full": 90, "plan": 185.65, "distribution": [0, 0, 137, 11, 59, 29, 1, 0, 0]}, {"steps": 237, "seconds": 70.32, "median": 237.39, "p95": 514.08, "slow": 24, "closure": 12.36, "full": 75, "plan": 157.89, "distribution": [0, 0, 148, 64, 1, 23, 1, 0, 0]}], [{"steps": 83, "seconds": 25.47, "median": 239.12, "p95": 559.59, "slow": 9, "closure": 24.68, "full": 21, "plan": 184.92, "distribution": [0, 0, 57, 6, 11, 8, 1, 0, 0]}, {"steps": 83, "seconds": 23.69, "median": 226.38, "p95": 527.61, "slow": 8, "closure": 12.32, "full": 17, "plan": 162.48, "distribution": [0, 0, 58, 16, 1, 7, 1, 0, 0]}], [{"steps": 154, "seconds": 53.02, "median": 255.57, "p95": 571.13, "slow": 21, "closure": 24.48, "full": 69, "plan": 185.88, "distribution": [0, 0, 80, 5, 48, 21, 0, 0, 0]}, {"steps": 154, "seconds": 46.63, "median": 241.17, "p95": 513.49, "slow": 16, "closure": 12.41, "full": 58, "plan": 157.44, "distribution": [0, 0, 90, 48, 0, 16, 0, 0, 0]}]]
+const buttons=[...document.querySelectorAll('button')]
+function draw(index){
+  for(const [i,button] of buttons.entries())button.setAttribute('aria-pressed',String(i===index))
+  const pair=windows[index]
+  document.querySelector('output').textContent=pair[0].steps+' checks in each run'
+  const rows=[['seconds','Total time',' s'],['median','Median',' ms'],['p95','95th percentile',' ms'],['slow','Over 500 ms',''],['full','Full rebuilds',''],['plan','Median rebuild plan',' ms'],['closure','Median closure check',' ms']]
+  document.querySelector('tbody').innerHTML=rows.map(([key,title,unit])=>
+    '<tr><td>'+title+'</td>'+pair.map(run=>'<td>'+run[key]+unit+'</td>').join('')+'</tr>').join('')
+  const chart=document.querySelector('.chart')
+  const max=Math.max(...pair.flatMap(run=>run.distribution))
+  chart.innerHTML=pair[0].distribution.map((_,bin)=>{
+    const range=bin===8?'800+':bin*100+'–&lt;'+(bin*100+100)
+    return '<span>'+range+' ms</span><div class="row">'+pair.map((run,i)=>{
+      const n=run.distribution[bin]
+      return '<i style="width:'+n/max*100+'%"></i><b class="'+(i?'after':'before')+'">'+n+'</b>'
+    }).join('')+'</div>'
+  }).join('')
+}
+buttons.forEach((b,i)=>b.onclick=()=>draw(i))
+draw(0)
+</script>
+</html>
