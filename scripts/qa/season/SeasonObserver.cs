@@ -23,6 +23,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<GroveBurn>().AsSingleton();
         Bind<OrchardWatch>().AsSingleton();
         Bind<DistrictWatch>().AsSingleton();
+        Bind<HeatViewWatch>().AsSingleton();
         Bind<ShowerTrial>().AsSingleton();
         Bind<ShowerVisit>().AsTransient();
         Bind<SoapDish>().AsTransient();
@@ -39,7 +40,8 @@ public sealed class SeasonConfiguration : Configurator
 // The optional planned burn is confined to explicitly marked private copies.
 public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
-    PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, ITimberbornWindProvider wind) : IUpdatableSingleton
+    PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat,
+    ITimberbornWindProvider wind) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
@@ -78,6 +80,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                     return;
                 }
                 Checkpoint("opening");
+                if (heat.Active) return;
                 if (File.Exists(FileAt("soap")))
                 {
                     if (File.ReadAllText(FileAt("soap")) == "check") { soap.Run(Checkpoint); Quit(); }
@@ -109,6 +112,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 }
                 speed.ChangeSpeed(3);
             }
+            if (heat.Active) { heat.Observe(Checkpoint, Quit); return; }
             if (shower.Observe(Checkpoint, speed, Quit)) return;
             if (crop.Active && crop.Sample(Checkpoint, speed, Quit, field.Revision)) return;
             if (ash.Active) ash.Sample(Checkpoint, speed, Quit);
