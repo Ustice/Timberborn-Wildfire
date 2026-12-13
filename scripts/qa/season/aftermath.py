@@ -29,6 +29,13 @@ def audit(folder, parent):
     require(vars(original) == vars(loaded) and loaded.time == 81*768, "Changed fire field or colony on load")
     before, after, final = map(world, (source, opening, end))
 
+    def intakes(save):
+        return {entity["Id"]: (entity["Components"]["BlockObject"], entity["Components"]["Wildfire.NaturalWaterOwnership"])
+                for entity in save["Entities"] if entity["Template"] == "Wildfire.NaturalWaterIntake"}
+
+    require(intakes(before) == intakes(after), "Intake location, ownership or saved receipt changed at restart")
+    print("restored intakes", len(intakes(after)))
+
     def dead(save):
         return {e["Id"] for e in save["Entities"] if e["Components"].get("LivingNaturalResource", {}).get("IsDead")}
 
