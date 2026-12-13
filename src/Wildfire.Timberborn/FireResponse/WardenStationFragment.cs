@@ -28,6 +28,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         _root.style.paddingBottom = 6;
         AddLabel(_loc.T("Wildfire.Warden.PanelTitle"));
         _status = AddLabel("");
+        _status.name = "WildfireWardenStatus";
         _reason = AddLabel("");
         _reserve = AddLabel("");
         _worker = AddLabel("");

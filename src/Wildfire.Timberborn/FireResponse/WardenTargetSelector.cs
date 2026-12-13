@@ -20,18 +20,29 @@ public sealed class WardenTargetSelector
     public bool TryFindTarget(Vector3 start, Vector3 station, out WardenTarget target) =>
         TryFindTargetInRange(start, station, ResponseRange, out target);
 
-    internal bool TryFindTargetInRange(Vector3 start, Vector3 station, int range, out WardenTarget target)
+    internal bool TryFindTargetInRange(Vector3 start, Vector3 station, int range, out WardenTarget target) =>
+        FindTarget(start, station, range, out target) == WardenResponseReason.None;
+
+    // Explain the same bounded search that chooses a target. No second scan or
+    // route request is needed to draw the station panel.
+    internal WardenResponseReason FindTarget(Vector3 start, Vector3 station, int range, out WardenTarget target)
     {
         target = default;
-        if (!_field.TryObserve(out var field)) return false;
+        if (!_field.TryObserve(out var field)) return WardenResponseReason.Unavailable;
         RefreshFireTargets(field);
+        if (_burning.Count == 0) return WardenResponseReason.NoFire;
+        var reason = WardenResponseReason.OutOfRange;
         foreach (var fire in Nearby(start, station, range))
-        foreach (var approach in WorkingPositions(fire.Position))
         {
-            if (_field.SafeRoute(start, approach))
-            { target = new WardenTarget(fire.Index, approach); return true; }
+            reason = WardenResponseReason.NoSafeFire;
+            foreach (var approach in WorkingPositions(fire.Position))
+            {
+                if (!_field.SafeRoute(start, approach)) continue;
+                target = new WardenTarget(fire.Index, approach);
+                return WardenResponseReason.None;
+            }
         }
-        return false;
+        return reason;
     }
 
     // A volunteer can still defend the edge of a moving incident. Check the bell’s

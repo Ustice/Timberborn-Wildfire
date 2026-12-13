@@ -107,7 +107,9 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             return Refuse(WardenResponseReason.OtherWork, "Finishing previous work");
         if (station.Access.Accesses.Count == 0) return Refuse(WardenResponseReason.NoAccess, "Station has no access");
         var start = _navigator.CurrentAccessOrPosition();
-        if (!_targets.TryFindTarget(start, station.Access.Accesses[0], out _target)) return Refuse(WardenResponseReason.NoSafeFire, "No safely reachable fire");
+        var reason = _targets.FindTarget(start, station.Access.Accesses[0], WardenTargetSelector.ResponseRange, out _target);
+        if (reason != WardenResponseReason.None)
+            return Refuse(reason, reason.ToString());
         if (!_equipment.Loaded && !station.Inventory.HasUnreservedStock(WardenEquipment.Bucket))
             return Refuse(WardenResponseReason.NoWater, "Waiting for water");
         AppliedAt = null;

@@ -8,6 +8,19 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class WardenElevatedTargetTests
 {
     [Theory]
+    [InlineData(null, 1.5f, false, "NoFire", false)]
+    [InlineData(1, 24.51f, false, "OutOfRange", false)]
+    [InlineData(1, 24.5f, true, "NoSafeFire", true)]
+    [InlineData(1, 24.5f, false, "None", true)]
+    public void StationSeparatesAQuietWatchFromDistanceAndBlockedApproaches(
+        int? height, float stationX, bool blocked, string reason, bool expectsRoute)
+    {
+        var fixture = new Fixture(height, blockPaths: blocked);
+        Assert.Equal(reason, fixture.Reason(stationX));
+        Assert.Equal(expectsRoute, fixture.PathQueries > 0);
+    }
+
+    [Theory]
     [InlineData(1, true)]
     [InlineData(2, true)]
     [InlineData(3, true)]
@@ -113,13 +126,13 @@ public sealed class WardenElevatedTargetTests
         private readonly object _safety;
         internal readonly int FireIndex;
         internal int PathQueries;
-        internal Fixture(int height, bool blockPaths = false, bool unsafeGround = false, bool partialPath = false, bool cornerFire = false)
+        internal Fixture(int? height, bool blockPaths = false, bool unsafeGround = false, bool partialPath = false, bool cornerFire = false)
         {
             _mod = _native.LoadMod();
             var grid = new FireGrid(9, 9, 5);
             var cells = new ushort[grid.CellCount];
-            FireIndex = grid.ToIndex(4, 4, height);
-            cells[FireIndex] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+            FireIndex = grid.ToIndex(4, 4, height ?? 1);
+            if (height.HasValue) cells[FireIndex] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
             if (cornerFire) cells[grid.ToIndex(2, 1, 1)] = cells[FireIndex];
             if (unsafeGround)
                 foreach (var (x, y) in new[] { (2, 4), (6, 4), (4, 2), (4, 6) })
@@ -183,6 +196,11 @@ public sealed class WardenElevatedTargetTests
 
         internal bool RouteTo(float x, float z) => (bool)_safety.GetType().GetMethod("SafeRoute")!
             .Invoke(_safety, [Vector(1.5f, 1, 1.5f), Vector(x, 1, z), false])!;
+        internal string Reason(float stationX)
+        {
+            var find = _selector.GetType().GetMethod("FindTarget", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            return find.Invoke(_selector, [Vector(1.5f, 1, 1.5f), Vector(stationX, 1, 4.5f), 20, null])!.ToString()!;
+        }
         internal bool Find(out object? target)
         {
             var start = Vector(1.5f, 1, 1.5f);

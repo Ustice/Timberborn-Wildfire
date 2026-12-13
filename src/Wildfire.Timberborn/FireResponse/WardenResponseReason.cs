@@ -4,5 +4,6 @@ namespace Wildfire.Timberborn.FireResponse;
 public enum WardenResponseReason
 {
     None, Unavailable, OtherWork, NoAccess, NoSafeFire, NoWater, UnsafeRoute,
-    Disabled, Interrupted, TargetGone, TargetUnavailable, Applied, Complete, TimedOut, WaterRetained, NoSafeReturn
+    Disabled, Interrupted, TargetGone, TargetUnavailable, Applied, Complete, TimedOut, WaterRetained, NoSafeReturn,
+    NoFire, OutOfRange
 }
