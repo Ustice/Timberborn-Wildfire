@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from check import Reading, require
-from delivery import apply_frame
+from delivery import apply_frame, coordinates
 from district import district, world
 from incident import PINE, digest, trip_timing, wind
 
@@ -107,14 +107,28 @@ def audit(folder):
             when * 10000000 + save.phase - source.phase and wind(path) == wind(folder / "opening.timber"),
             "Clock or wind changed")
     require([i for i, cell in enumerate(save.cells) if cell >> 13] == [SECOND], "Unexpected second ignition")
+    hits = [(age, coordinates(point)) for age, point in result.pours if age >= when]
+    targets = {i: [] for _, i in hits}
     cells = [0] * len(save.cells)
     with (folder / "fire-cells.bin").open("rb") as trace:
         for age in fire:
             apply_frame(trace, cells, age + PINE.hit)
+            for i, readings in targets.items():
+                readings.append(cells[i] >> 13)
             if age == when:
                 require(tuple(cells) == save.cells, "Second ignition trace mismatch")
             require(sum(v >> 13 > 0 for v in cells) == fire[age], "Missing fire cells")
         require(not trace.read(1), "Unexpected trace tail")
+    # A wet cell can stay lit or reignite from its neighbors. These are
+    # separate observations, even when two buckets hit the same spot.
+    gaps = Counter()
+    for age, i in hits:
+        levels = targets[i]
+        require(levels[age-1], "Second response missed a live target")
+        gap = next((t - age for t in range(age, len(levels)) if levels[t]), None)
+        gaps[gap] += 1
+    print("Pours by horizontal tile", Counter((i % 50, i // 50 % 50) for _, i in hits),
+          "steps to next observed flame on exact cell", gaps)
     first = {actor for t, actor in steps if t < when}
     again = {actor for t, actor in steps if t >= when}
     print("Second call", when, "crew", len(again), "repeat workers", len(first & again),
