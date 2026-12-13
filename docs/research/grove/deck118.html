@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Who gets the next six planks? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+header{flex-wrap:wrap}
+body{max-width:888px;padding-bottom:28px}
+.lead{color:#e2ecef;font-size:1.12rem}
+figure{overflow:hidden;padding:0;margin:0}
+img{display:block;width:100%;height:auto}
+figcaption{padding:10px 14px;display:block;color:#c5dbe1}
+main,.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center}
+main{margin:18px 0}
+nav{margin:18px 0 12px}
+button:first-child,button{color:#fff;background:#1d3947;flex:1;min-height:48px;padding:9px}
+button[aria-pressed=true]{background:#efb778;color:#102029;font-weight:600}
+#evidence{max-width:384px;margin:auto}
+#reading{font-size:2.5rem;color:#f1bc72;font-weight:700;letter-spacing:-1px}
+footer{margin-top:24px}
+@media(max-width:650px){main,.pair{grid-template-columns:1fr}button{font-size:14px}figure{max-width:390px;margin:auto}}
+</style>
+<header><small>WILDFIRE　/　IRON TEETH</small><a href="roadmap.html?study=118">Roadmap →</a></header>
+<h1>Who gets the next six planks?</h1>
+<p class="lead">A Warden put out the <a href="reserve117.html?study=117">five-oak burn</a>. Three platforms beside the grove had already burned through their fuel. We ordered one replacement and followed the builders for a day.</p>
+<main>
+<figure><img src="deck118/grove.webp" alt="A cyan construction site beside two damaged platforms between the trees and crops"><figcaption>The cyan square is the new site. The two yellow warnings mark its neighbors.</figcaption></figure>
+<div><small>AT DAWN　/　DAY 217</small><h2>An empty site</h2>
+<p>The old platform stayed up until we chose <strong>Rebuild from scratch</strong>. The six original planks went with it. There was no refund, no progress and no stock in the new site.</p>
+<p>With the mill paused, the site spent a whole day waiting. We reloaded the unpaid order twice and reopened the mill both times.</p></div>
+</main>
+<h2>Change the construction priority</h2>
+<nav aria-label="Compare recorded workdays"><button aria-pressed="true">Normal</button><button aria-pressed="false">Highest</button></nav>
+<section class="pair">
+<div aria-live="polite"><div id="reading">0 / 6</div><strong id="outcome">Still waiting at the next dawn</strong>
+<p id="story">The tank took seven more planks and an overhang took ten. The platform received none.</p></div>
+<figure id="evidence"><img id="view" src="deck118/waiting.webp" alt="The platform needs six planks and has none"><figcaption id="caption">Midday. No materials available.</figcaption></figure>
+</section>
+<p>These are two recorded workdays in the same colony. Each ran for 461 fire steps. No one assigned individual workers or added stock.</p>
+<h2>What the player sees</h2>
+<section class="pair">
+<figure><img src="deck118/price.webp" alt="Exhausted platform with a six-plank rebuild button"><figcaption>The old structure still bears weight.</figcaption></figure>
+<figure><img src="deck118/first.webp" alt="Highest priority, one plank delivered and 11 percent construction progress"><figcaption>The first delivery at highest priority.</figcaption></figure>
+</section>
+<h2>What if the platform holds up a path?</h2>
+<section class="pair">
+<figure><img src="deck118/supported.webp" alt="Rebuilding was refused. Remove supported paths, buildings or terrain first."><figcaption>The path and platform both stayed in place.</figcaption></figure>
+<div><p>On another copy we placed a path on top and tried the same order. The game refused it. We compared saves before and after. <strong>All 2,866 entities and the full fire snapshot matched.</strong></p>
+<p>Only single wooden platforms are covered by this change. Both factions have the action. The live trial used Iron Teeth on Mac.</p></div>
+</section>
+<h2>Save as the builders finish</h2>
+<p>The order survived a reload with no materials. We saved again the moment construction finished. After loading that save, the first fire update restored one unit of fuel to the new platform. Its two burned neighbors stayed at zero.</p>
+<p>Timberborn’s clock read one tick earlier on that last reload. The saved Wildfire state matched exactly. We’re tracking that small timing difference separately.</p>
+<footer><a href="roadmap.html?study=118">Project roadmap</a>　·　<a href="./">All field studies</a></footer>
+<script>
+const controls = document.querySelectorAll('button')
+const view = document.querySelector('#view')
+const fields = ['reading','outcome','story','caption'].map(id => document.getElementById(id))
+const normal = fields.map(field => field.textContent)
+const priority = ['6 / 6','Complete 42% into the day','The tank took seven more planks, the platform took six and the overhang took three. At the next dawn the two neighboring platforms still showed fire damage.','After completion. Fuel restored to 1 of 1.']
+const initialAlt = view.alt
+controls.forEach((button, i) => button.addEventListener('click', () => {
+  for (const other of controls) other.setAttribute('aria-pressed', String(button === other))
+  fields.forEach((field, j) => field.textContent = (i ? priority : normal)[j])
+  view.src = i ? 'deck118/paid.webp' : 'deck118/waiting.webp'
+  view.alt = i ? 'The completed platform panel shows one unit of fuel and a wet base' : initialAlt
+}))
+</script>
+</html>
