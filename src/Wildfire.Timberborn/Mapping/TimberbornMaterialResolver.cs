@@ -8,17 +8,19 @@ internal static class TimberbornMaterialResolver
         IEnumerable<TimberbornMaterialContributor> contributors)
     {
         var retained = contributors.OrderBy(contributor => contributor.Owner.EntityId).ToArray();
-        var candidates = retained.Select(Compose).OrderByDescending(candidate => candidate.Priority)
+        // A pile of scrap still owns its stock, but must leave the surface exposed.
+        // Hiding the pile archives any partially spent fuel instead of refilling it.
+        var candidates = retained.Select(Compose)
+            .Where(candidate => candidate is not { Stock: StockKind.Recovered, Fuel: 0 })
+            .OrderByDescending(candidate => candidate.Priority)
             .ThenByDescending(candidate => candidate.Fuel).ThenByDescending(candidate => candidate.Flammability)
             .ThenBy(candidate => candidate.Owner.EntityId).ToArray();
         if (candidates.Length == 0)
             return new TimberbornResolvedMaterialCell(cellIndex, null, checked((ushort)baseline.PackedMaterial),
                 WildfireMaterialFieldSchema.Default.Lookup(baseline.MaterialClass), false, Array.AsReadOnly(retained));
-        // Timberborn can drop demolition goods onto an existing path. Keep the
-        // inert surface hidden only while the pile holds fuel. Revealing the path
-        // archives the old slot even if workers leave scrap metal behind.
+        // Timberborn can drop demolition goods onto an existing path.
         var selected = candidates.Length == 2 && candidates[0].InertPath &&
-            candidates[1] is { Stock: StockKind.Recovered, Fuel: > 0 }
+            candidates[1].Stock == StockKind.Recovered
             ? candidates[1] : candidates[0];
         // Two native building footprints can overlap, e.g. a tank and an overhang.
         // Each building's stock has already been composed into its own candidate.
@@ -41,9 +43,9 @@ internal static class TimberbornMaterialResolver
             .ThenByDescending(part => part.Flammability).ThenBy(part => part.Key, StringComparer.Ordinal).ToArray();
         var main = ordered[0];
         var storage = ordered.Where(part => part.IsStorage).ToArray();
-        var stock = storage.Length == 0 ? StockKind.None
+        var stock = ordered.Any(part => part.IsRecoveredPile) ? StockKind.Recovered
+            : storage.Length == 0 ? StockKind.None
             : main.Priority >= 3 ? StockKind.Building
-            : ordered.Any(part => part.IsRecoveredPile) ? StockKind.Recovered
             : StockKind.Loose;
         bool composite = stock == StockKind.Building;
         // Preserve current INITIAL scalar structure+storage semantics only for the same native entity.

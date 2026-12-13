@@ -10,6 +10,35 @@ public sealed partial class OwnedWorldAdvancementTests
         TimberbornInitialBodyShape.RecoveredGoodStack, [new(new(0, 0, 0), 5)], [],
         [new(new(TimberbornNativeInventoryRole.RecoveredGoodStack, "GoodStack"), true, [new("Log", 3), new("ScrapMetal", 20)])], null);
 
+    private static TimberbornInitialMaterialBody ScrapOnly(Guid id) => new(id, "RecoveredGoodStack",
+        TimberbornInitialBodyShape.RecoveredGoodStack, [new(new(0, 0, 0), 5)], [],
+        [new(new(TimberbornNativeInventoryRole.RecoveredGoodStack, "GoodStack"), true, [new("ScrapMetal", 13)])], null);
+
+    [Fact]
+    public void HaulingTheLastLogOnBareGroundArchivesRemainingFuelWithoutRefillingOnReturn()
+    {
+        var pile = DroppedLogs(A);
+        using var f = new Fixture([pile]);
+        f.Session.Simulator.RegisterChange(new(5, SetFuel: 1));
+        Assert.NotNull(f.LifecycleStep());
+        Assert.Equal(1, PackedCell.Fuel(f.Save().OwnedMaterial!.CaptureSimulation().Cells[5]));
+
+        f.Current = ObserveBodies([ScrapOnly(A)]);
+        Assert.NotNull(f.LifecycleStep());
+        var cleared = f.Save();
+        Assert.Equal(0, PackedCell.Fuel(cleared.OwnedMaterial!.CaptureSimulation().Cells[5]));
+        Assert.Null(f.Session.Registry.ResolveCell(5).Owner);
+        Assert.Single(f.Session.Registry.ResolveCell(5).Contributors);
+        f.AssertCompleteRestore(cleared);
+
+        f.Current = ObserveBodies([pile]);
+        Assert.NotNull(f.LifecycleStep());
+        var returned = f.Save();
+        Assert.Equal(A, f.Session.Registry.ResolveCell(5).Owner!.Value.EntityId);
+        Assert.Equal(1, PackedCell.Fuel(returned.OwnedMaterial!.CaptureSimulation().Cells[5]));
+        f.AssertCompleteRestore(returned);
+    }
+
     [Theory]
     [InlineData(false, "Path")]
     [InlineData(true, "Path")]
@@ -32,9 +61,7 @@ public sealed partial class OwnedWorldAdvancementTests
             PackedCell.Fuel(before.OwnedMaterial!.CaptureSimulation().Cells[5]));
         f.AssertCompleteRestore(before);
 
-        var scrap = new TimberbornInitialMaterialBody(pileId, "RecoveredGoodStack",
-            TimberbornInitialBodyShape.RecoveredGoodStack, [new(new(0, 0, 0), 5)], [],
-            [new(new(TimberbornNativeInventoryRole.RecoveredGoodStack, "GoodStack"), true, [new("ScrapMetal", 13)])], null);
+        var scrap = ScrapOnly(pileId);
         f.Current = ObserveBodies([path, scrap]);
         Assert.NotNull(f.LifecycleStep());
         var cleared = f.Save();
