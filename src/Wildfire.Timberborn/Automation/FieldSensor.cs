@@ -51,7 +51,9 @@ public abstract class FieldSensor : BaseComponent, IAwakableComponent, ISampling
             Publish();
             return;
         }
-        if (!_block.IsFinished || !_block.Positioned || _status.Damaged || _status.Dangerous ||
+        // Heat closes workplaces to beavers. An intact unmanned instrument
+        // must still report the hazard when the plume reaches its own tile.
+        if (!_block.IsFinished || !_block.Positioned || _status.Damaged ||
             !_field.ResponseEnabled || !_field.TryObserve(out var observation))
         {
             ClearReading();

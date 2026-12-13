@@ -1,4 +1,5 @@
 using Timberborn.WaterBuildings;
+using Wildfire.Timberborn.Automation;
 using Timberborn.BaseComponentSystem;
 using Timberborn.Buildings;
 using Timberborn.EntityPanelSystem;
@@ -21,7 +22,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     private Button _button = null!;
     private EntityComponent? _entity;
     private OwnedStructureFireStatus? _status;
-    private bool _supported;
+    private bool _supported, _instrument;
 
     public StructureRecoveryFragment(ILoc loc, TimberbornFireRuntime runtime, TimberbornOwnedStructureRebuildApi rebuild)
     { _loc = loc; _runtime = runtime; _rebuild = rebuild; }
@@ -48,6 +49,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     public void ShowFragment(BaseComponent entity)
     {
         _entity = entity.GetComponent<EntityComponent>();
+        _instrument = entity.GetComponent<FieldSensor>();
         _status = entity.GetComponent<OwnedStructureFireStatus>();
         _supported = _status is not null && TimberbornOwnedStructureRebuildApi.Supports(entity.GetComponent<TemplateSpec>().TemplateName);
         _result.text = "";
@@ -69,7 +71,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     {
         if (_entity is null || !_entity || _entity.Deleted || _status is null || !_status)
         { ClearFragment(); return; }
-        if (!_status.Damaged && !_status.Dangerous) { _root.style.display = DisplayStyle.None; return; }
+        if (!_status.Damaged && (_instrument || !_status.Dangerous)) { _root.style.display = DisplayStyle.None; return; }
         _root.style.display = DisplayStyle.Flex;
         _button.style.display = _supported ? DisplayStyle.Flex : DisplayStyle.None;
         bool enabled = _supported && _status.Damaged && !_status.Dangerous && _runtime.CanRebuildOwnedStructure;
