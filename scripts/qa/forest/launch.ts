@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { verifyProjections } from "./verify-projections";
 import { install, requireStaged, restore } from "./session";
 
 export const root = resolve(import.meta.dir, "../../..");
@@ -60,5 +61,9 @@ export async function launch(name: string, instructions: string) {
     while (running("Timberborn")) await Bun.sleep(1000);
     restore(layout, name);
     console.log("Original mod verified. The disposable save is back in the trial folder.");
+  }
+  if (Bun.env.WildfireVerifyProjection?.toLowerCase() === "true") {
+    const counts = verifyProjections(await Bun.file(join(path, "game.log")).text());
+    console.log("Independent checks including shutdown", counts);
   }
 }
