@@ -47,33 +47,45 @@ def scenario(folder):
     raise ValueError("Unrecognized incident clock")
 
 
-def advanced(data, case):
+def advance_tick(data, size, old_tick, seed, new_tick):
     snapshot = json.loads(data)["Singletons"]["WildfireRuntime"]["Snapshot"]
     key, encoded = snapshot.splitlines()[1].split("\t")
     raw = bytearray(base64.b64decode(encoded, validate=True))
-    require(key == "OWNED" and struct.unpack_from("<7I", raw) == (4, 1, 50, 50, 33, 37, SEED), "Unexpected snapshot")
+    require(key == "OWNED" and struct.unpack_from("<7I", raw) == (4, 1, size, size, 33, old_tick, seed), "Unexpected snapshot")
     require(data.count(encoded.encode()) == 1, "Ambiguous owned payload")
-    struct.pack_into("<I", raw, 20, case.start)
+    struct.pack_into("<I", raw, 20, new_tick)
     return data.replace(encoded.encode(), base64.b64encode(raw))
+
+
+def write_advanced(source, dest, advance):
+    with ZipFile(source) as original, ZipFile(dest, "x") as output:
+        for item in original.infolist():
+            data = original.read(item)
+            output.writestr(copy(item), advance(data) if item.filename == "world.json" else data)
+
+
+def verify_advanced(source, dest, advance):
+    with ZipFile(source) as original, ZipFile(dest) as result:
+        require(original.namelist() == result.namelist(), "Archive changed")
+        for name in original.namelist():
+            data = original.read(name)
+            require(result.read(name) == (advance(data) if name == "world.json" else data), "Changed more than fire tick")
+
+
+def advanced(data, case):
+    return advance_tick(data, 50, 37, SEED, case.start)
 
 
 def prepare(source, dest):
     case = scenario(dest.parent.parent)
     require(digest(source) == DAWN, "Use the pinned private day-80 checkpoint")
-    with ZipFile(source) as original, ZipFile(dest, "x") as output:
-        for item in original.infolist():
-            data = original.read(item)
-            output.writestr(copy(item), advanced(data, case) if item.filename == "world.json" else data)
+    write_advanced(source, dest, lambda data: advanced(data, case))
 
 
 def verify(source, dest):
     case = scenario(dest.parent.parent)
     if digest(source) == DAWN:
-        with ZipFile(source) as original, ZipFile(dest) as result:
-            require(original.namelist() == result.namelist(), "Archive changed")
-            for name in original.namelist():
-                data = original.read(name)
-                require(result.read(name) == (advanced(data, case) if name == "world.json" else data), "Changed more than fire tick")
+        verify_advanced(source, dest, lambda data: advanced(data, case))
     else:
         require(source.name == f"fire-{case.hit}.timber" and digest(source) == digest(dest), "Unexpected restart")
         state = Reading(source)

@@ -17,6 +17,7 @@ public sealed class SeasonConfiguration : Configurator
 {
     protected override void Configure()
     {
+        Bind<OrchardWatch>().AsSingleton();
         Bind<DistrictWatch>().AsSingleton();
         Bind<SeasonObserver>().AsSingleton();
     }
@@ -24,10 +25,12 @@ public sealed class SeasonConfiguration : Configurator
 
 // Passive settlement watch. Only the clock speed, snapshots and camera captures belong to this observer.
 public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
-    Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district) : IUpdatableSingleton
+    Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
+    private readonly bool orchardTrial = File.Exists(FileAt("season-clock")) ||
+        (File.Exists(FileAt("district")) && File.ReadAllText(FileAt("district")) == "station");
     private int start;
     private int frame, day, lastQuarter = -1;
     private long lastRevision;
@@ -59,7 +62,9 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                     incident = new IncidentWatch(field, camera, start);
                     if (File.Exists(FileAt("district"))) district.Prepare(File.ReadAllText(FileAt("district")));
                 }
-                speed.ChangeSpeed(incident == null ? 3 : 1);
+                // Run the orchard lead-in
+                // at 3× until IncidentWatch slows down for the ignition window.
+                speed.ChangeSpeed(incident == null || orchardTrial ? 3 : 1);
             }
             else if (clock.DayNumber != day)
             {
@@ -73,6 +78,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 }
                 speed.ChangeSpeed(3);
             }
+            if (incident != null && orchardTrial) orchard.Observe(start + field.Revision);
             incident?.Sample(Checkpoint, speed);
             district.Observe(start + field.Revision);
             // A single frame at 3× can cross midnight and finish an extra game tick.

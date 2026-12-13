@@ -25,10 +25,11 @@ namespace Wildfire.Research;
 // A prepared district pays for a keeper through the ordinary job scheduler.
 // No worker picks, forced trips, inventory changes or fire commands.
 public sealed class DistrictWatch(ConstructionFactory construction, TemplateNameMapper templates,
-    BlockValidator validator, EntityRegistry entities, FireBellMobilization response, ILoc loc,
+    BlockValidator validator, EntityRegistry entities, EntityService service, FireBellMobilization response, ILoc loc,
     ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid)
 {
     private FireBellStation bell;
+    private WardenStation station;
     private FireBrigadeWorkplace[] donors;
     private string previous;
     private bool initialized;
@@ -84,14 +85,49 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         Debug.Log($"DISTRICT stairs={rotation}");
     }
 
+    // The pinned Iron Teeth copy has no free 3×3 site near the grove.
+    // Trade exactly nine kohlrabi for a completed station on the same road.
+    private void ClearStationSite()
+    {
+        var crops = entities.Entities.Select(e => e.GetComponent<BlockObject>())
+            .Where(b => b && b.Positioned && !b.IsPreview && b.GetComponent<TemplateSpec>().TemplateName == "Kohlrabi")
+            .Where(b => b.Coordinates.x is >= 65 and <= 67 && b.Coordinates.y is >= 65 and <= 67 && b.Coordinates.z == 16)
+            .ToArray();
+        if (crops.Select(b => b.Coordinates).Distinct().Count() != 9 || crops.Length != 9)
+            throw new InvalidDataException("Expected the complete kohlrabi patch");
+        foreach (var crop in crops) service.Delete(crop);
+        Debug.Log("DISTRICT cleared=9 template=Kohlrabi");
+    }
+
     public void Prepare(string choice)
     {
         var pond = Path.Combine(GroveDrill.Directory, "pond");
         if (File.Exists(pond)) PreparePond(File.ReadAllText(pond));
+        if (choice == "return")
+        {
+            station = entities.Entities.Select(e => e.GetComponent<WardenStation>()).Single(s => s);
+            initialized = true;
+            return;
+        }
+        if (choice == "station")
+        {
+            var blueprint = templates.GetTemplate("Wildfire.WardenStation.IronTeeth").Blueprint;
+            ClearStationSite();
+            var orchard = new Vector3Int(66, 64, 16);
+            var placement = FindSite(blueprint.Specs.OfType<BlockObjectSpec>().Single(), orchard, orchard);
+            var building = construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
+            building.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
+            station = building.GetComponent<WardenStation>();
+            if (!station || station.Inventory.AmountInStock(WardenEquipment.WaterId) != 0)
+                throw new InvalidDataException("Expected an empty Warden station");
+            initialized = true;
+            return;
+        }
         if (choice == "standby")
         {
             var blueprint = templates.GetTemplate("Wildfire.FireBell.Folktails").Blueprint;
-            var placement = FindSite(blueprint.Specs.OfType<BlockObjectSpec>().Single());
+            var placement = FindSite(blueprint.Specs.OfType<BlockObjectSpec>().Single(),
+                new Vector3Int(34, 23, 4), new Vector3Int(32, 12, 4));
             var tower = construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
             tower.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
         }
@@ -105,13 +141,13 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         initialized = true;
     }
 
-    private Placement FindSite(BlockObjectSpec spec)
+    private Placement FindSite(BlockObjectSpec spec, Vector3Int center, Vector3Int preferred)
     {
         var roads = entities.Entities.Select(e => e.GetComponent<BlockObject>())
             .Where(b => b && b.GetComponent<TemplateSpec>().TemplateName == "Path")
             .Select(b => b.Coordinates)
-            .Where(c => (c - new Vector3Int(34, 23, 4)).sqrMagnitude <= 16 * 16)
-            .OrderBy(c => (c - new Vector3Int(32, 12, 4)).sqrMagnitude).ToArray();
+            .Where(c => (c - center).sqrMagnitude <= 16 * 16)
+            .OrderBy(c => (c - preferred).sqrMagnitude).ToArray();
         var blocks = spec.GetBlocks();
         foreach (var access in roads)
         foreach (var orientation in new[] { Orientation.Cw90, Orientation.Cw270, Orientation.Cw180, Orientation.Cw0 })
@@ -135,9 +171,24 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private static readonly PropertyInfo Assigned = Receipt("ReturnAssigned");
     private readonly Dictionary<Guid, string> history = new();
 
+    private void ObserveStation(long tick)
+    {
+        var workers = station.Workplace.AssignedWorkers;
+        var worker = workers.FirstOrDefault();
+        var executor = worker?.GetComponent<WardenExecutor>();
+        var equipment = worker?.GetComponent<WardenEquipment>();
+        var summary = $"staff={station.Workplace.NumberOfAssignedWorkers} stock={station.Inventory.AmountInStock(WardenEquipment.WaterId)} " +
+            $"fetching={station.Restocking} phase={executor?.Phase.ToString() ?? "-"} loaded={equipment?.Loaded ?? false} " +
+            $"reason={executor?.ResponseReason.ToString() ?? "-"} status={station.Status}";
+        if (summary == previous) return;
+        previous = summary;
+        Debug.Log($"WARDEN tick={tick} {summary}");
+    }
+
     public void Observe(long tick)
     {
         if (!initialized) return;
+        if (station) { ObserveStation(tick); return; }
         foreach (var entity in entities.Entities)
         {
             var worker = entity.GetComponent<BorrowedDutyExecutor>();

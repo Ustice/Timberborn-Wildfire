@@ -74,3 +74,13 @@ New district runs also record a private census of the native cutting yield at lo
 Run `bun scripts/qa/season/iron.ts start` with the private compute bundle and the pinned local Iron Teeth autosave available. Then use `WildfireVerifyProjection=true bun scripts/qa/season/iron.ts resume QA-Wildfire-<completed-start-id>` to check the first dawn through a fresh launch and compare reused projections against full capture. Both runs use the private threefold travel window. The observer neither starts a fire nor issues worker orders.
 
 For offline verification run `python3 -B scripts/qa/season/iron.py START_FOLDER`, then `python3 -B scripts/qa/season/iron.py RESTART_FOLDER START_FOLDER`. The checks follow three breeding pods, a shared path, a covered tank and a platform, and compare the complete Wildfire snapshot at reload. The fixture requires workers to leave scrap after taking the last logs. A different hauling order can make that check inconclusive. Inspect the final goods before diagnosing a regression. Keep all saves, logs and probe archives private.
+
+### Stacked terrain and the Warden
+
+Use `bun scripts/qa/season/iron.ts MODE QA-Wildfire-<completed-start-id>` with the pinned Iron Teeth start and matching compute bundle. Each incident mode copies a dawn, changes only the WF2 fire tick and verifies all archive members. It reaches the seed’s first passing drought roll on update 250. Earlier opportunities were skipped. No particular source or weather is forced.
+
+- `fire` uses the first dawn. `dry` uses the next dawn. Both keep existing workplaces.
+- `station` uses the later dawn. On the disposable copy it trades exactly nine kohlrabi for a finished empty Warden station with very high workplace priority. No worker assignment, free water or route override. `standard` repeats that setup with the normal fire clock.
+- `return` takes the completed **station** ID instead. It reloads the step 4010 save with one Warden returning from the oak. It leaves the workplace and charge untouched.
+
+Compare the two slow runs with `python3 -B scripts/qa/season/ironfire.py compare DRY_FOLDER STATION_FOLDER START_FOLDER/end.timber`. For normal speed use `python3 -B scripts/qa/season/ironfire.py audit STANDARD_FOLDER START_FOLDER/end.timber`. The observer must see the ignition window and every checkpoint. Normal speed may process multiple steps per render, so the audit reports missing samples separately from dispatches. To verify the return use `python3 -B scripts/qa/season/restock.py audit RETURN_FOLDER STATION_FOLDER`. These are private fixtures. Only share reviewed game crops and aggregate readings.
