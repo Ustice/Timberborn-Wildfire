@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four steps to spare · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:890px}
+header{flex-wrap:wrap}
+header a{text-decoration:none}
+p{max-width:68ch}
+h1{font-size:clamp(34px,6vw,54px)}
+section,footer{border-top:1px solid #36505b;margin-top:24px}
+footer{padding:18px 0 36px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+nav button,nav button:first-child{min-width:0;min-height:44px;background:#1e3844;color:#fff;padding:5px 2px}
+nav button[aria-pressed=true]{background:#ffc375;color:#112331;font-weight:700}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+figure{min-width:0;padding:8px}
+figcaption{font-weight:600;flex-wrap:wrap;padding:2px 3px 8px}
+img,video{width:100%;height:auto;aspect-ratio:31/19;display:block;border-radius:6px}
+video{max-width:none;margin:0}
+output{display:block;margin:10px 0;min-height:3em}
+dl{margin:7px 0 0;display:grid;grid-template-columns:auto auto;gap:4px}
+dt{color:#c0d2d8}
+dd{margin:0;text-align:right;font-weight:650}
+.track{height:7px;background:#0a161c;margin:8px 0 2px;border-radius:9px;overflow:hidden}
+.fuel{height:100%;background:#9ee1ae}
+.choices{grid-template-columns:1fr 1fr;max-width:520px}
+#movie{margin-top:12px}
+table{max-width:650px}
+th,td{text-align:left}
+td:first-child{color:white;width:30%}
+@media(max-width:560px){
+  .pair{gap:6px}
+  figure{padding:6px}
+  figcaption{font-size:14px}
+  dl{font-size:13px}
+  td{padding:7px 6px;font-size:14px}
+  output{min-height:4.4em}
+}
+</style>
+<header><a href="./?study=102">← Wildfire</a><small>THE GROVE　/　102</small></header>
+<h1>Four steps to spare</h1>
+<p>One lumberjack answers a Fire Bell. Four pines are at risk. The only change to the settlement is water in a one-tile pit beside the flag. With the pond full, <strong>all four trees survive.</strong></p>
+<nav id="time" aria-label="Grove comparison">
+<button value="25">Step 25</button><button value="45">Step 45</button><button value="110">Morning</button>
+</nav>
+<div class="pair">
+<figure id="dry">
+<figcaption>Empty pit <span>River</span></figcaption>
+<img width="870" height="533" alt="">
+<dl><dt>Burning cells</dt><dd></dd><dt>Pine fuel</dt><dd></dd></dl>
+<div class="track"><div class="fuel"></div></div>
+</figure>
+<figure id="full">
+<figcaption>Full pit <span>Pond</span></figcaption>
+<img width="870" height="533" alt="">
+<dl><dt>Burning cells</dt><dd></dd><dt>Pine fuel</dt><dd></dd></dl>
+<div class="track"><div class="fuel"></div></div>
+</figure>
+</div>
+<output id="story" aria-live="polite"></output>
+<section>
+<h2>Follow the volunteer</h2>
+<p>The Fire Bell stands on the right. The lumberjack starts at the flag above the square pit. In the river run, watch the volunteer leave the right edge of the picture to collect water.</p>
+<nav id="trip" class="choices" aria-label="Recorded trip"><button value="full">From the pond</button><button value="dry">From the river</button></nav>
+<figure id="movie">
+<figcaption id="trip-title"></figcaption>
+<video controls playsinline muted preload="metadata"></video>
+</figure>
+<output id="route" aria-live="polite"></output>
+<p>Both buckets put out the original flame. On step 15, the river volunteer’s target was out and the pine behind it was already burning. The pond volunteer had delivered on step 11, before the fire spread.</p>
+<p>We also fixed a problem with the return trip from the river. If the original approach becomes unsafe or inaccessible, a loaded volunteer can try one other safe position within reach of the same fire. The worker keeps the same bucket and deadline. If the new route fails, unused water goes back to storage.</p>
+</section>
+<section>
+<h2>Where did the water go?</h2>
+<p>The volunteer carried <strong>one Water</strong>, equivalent to 0.2 m of depth in this one-tile pond. The water level fell by more than that.</p>
+<table aria-label="Water in the one-tile pond">
+<thead><tr><th>Depth</th><th>What happened</th></tr></thead>
+<tbody>
+<tr><td>0.900 m</td><td>The fire order was confirmed.</td></tr>
+<tr><td>0.695 m</td><td>The first draw came up a fraction short of a full bucket.</td></tr>
+<tr><td>0.493 m</td><td>A second draw filled the bucket. Nearly 0.2 m remained in the intake.</td></tr>
+<tr><td>0.423 m</td><td>The pond continued to evaporate through step 120.</td></tr>
+</tbody>
+</table>
+<p>Timberborn keeps that fraction in the intake for future use. The pond never flooded the trees. The volunteer carried the water across dry ground.</p>
+</section>
+<section>
+<h2>Save just before the throw</h2>
+<p>We found a bug by saving just as the volunteer arrived. On reload the worker took the full bucket back to storage. By the time another bucket arrived, the fire had spread. Three pines died in that run.</p>
+<p>Now the worker checks the original job again after loading. We tried saving on the walk and again at the tree. Both restarts delivered once on step 11. All 165,000 fire cells and their smoke and ash data matched the uninterrupted run at the end. Timberborn’s day clock was one tick behind in the second replay.</p>
+<p>We also withdrew the flag’s permission to volunteer while paused after loading. The worker returned one Water to the tank, with no second pickup and no throw. The pond ended at the same depth. Without the throw all four pines died.</p>
+</section>
+<section>
+<h2>About the comparison</h2>
+<p>Development build · Timberborn 1.1.2.9 · macOS. The trials used copies of one staffed Folktails settlement. We dug the same pit in each copy, held wind steady and ignited the same pine. The game chose the worker and route. The silent clips show the opening response at the recorded game speed. Smoke can obscure the volunteer. The steps measure fire updates, and travel times vary with the settlement.</p>
+</section>
+<footer><a href="air-quality.html?study=101">Try automatic floodgates and contamination alarms →</a></footer>
+<script>
+const dryScenes = {25:'Smoke above the trees.', 45:'Flames in the crowns.', 110:'Scorched earth.'}
+const observations = {
+  25: [[2,92],[0,95],"The first pine has caught fire again in the river run. The volunteer at the pond has already returned to the flag."],
+  45: [[10,28],[0,95],"Flames have climbed into all four crowns in the river run. The other grove has lost only one unit of fuel."],
+  110:[[0,0],[0,95],"Morning views at step 110. Final counts at step 120 show four dead pines on the left and four living pines on the right."]
+}
+const routes = {
+  full: ["Pond · delivery on step 11","The volunteer turns beside the pond, fills a bucket and approaches the first pine from the right."],
+  dry: ["River · delivery on step 15","The volunteer changes course with a full bucket and reaches the same pine from the far side of the grove."]
+}
+const byId = id => document.getElementById(id)
+function compare(step) {
+  const observation = observations[step]
+  for (const [index, key] of ['dry','full'].entries()) {
+    const figure = byId(key)
+    const [burning,fuel] = observation[index]
+    const image = figure.querySelector('img')
+    image.src = 'crew-' + key + '-' + step + '.webp'
+    image.alt = (key === 'dry' ? 'River' : 'Pond') + ' grove at step ' + step + '. ' + (key === 'dry' ? dryScenes[step] : 'All four pines are standing.')
+    const fields = figure.querySelectorAll('dd')
+    fields[0].textContent = burning
+    fields[1].textContent = fuel + ' / 96'
+    figure.querySelector('.fuel').style.width = 100 * fuel / 96 + '%'
+  }
+  byId('story').textContent = observation[2]
+}
+function playTrip(key) {
+  const movie = document.querySelector('video')
+  movie.pause()
+  movie.poster = 'crew-' + key + '-poster.webp'
+  movie.src = 'crew-' + key + '.mp4'
+  movie.load()
+  byId('trip-title').textContent = routes[key][0]
+  byId('route').textContent = routes[key][1]
+  movie.setAttribute('aria-label', routes[key][0])
+}
+function controls(id, first, show) {
+  const buttons = byId(id).querySelectorAll('button')
+  function select(value) {
+    buttons.forEach(button => button.setAttribute('aria-pressed', String(button.value === value)))
+    show(value)
+  }
+  buttons.forEach(button => button.onclick = () => select(button.value))
+  select(first)
+}
+controls('time', '110', compare)
+controls('trip', 'full', playTrip)
+</script>
+</html>
