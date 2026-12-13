@@ -52,7 +52,13 @@ internal static class TimberbornMaterialResolver
         // This does not divide already-burnt fuel by inventory good or permit a live stock/profile refill.
         int fuel = composite ? Math.Min(15, main.InitialFuel + storage.Sum(part => (int)part.InitialFuel)) : main.InitialFuel;
         int flammability = composite ? Math.Max(main.Flammability, storage.Max(part => part.Flammability)) : main.Flammability;
-        return new Candidate(contributor.Owner, main.Priority, fuel, flammability, main.MaterialClass, stock,
+        // A free flag has no body fuel. If only identified, clean goods can
+        // burn, use their smoke profile while preserving ownership and cost.
+        var material = composite && main.MaterialClass == WildfireMaterialClass.Unknown &&
+            main.InitialFuel == 0 && fuel > 0 && storage.All(part => !part.ContaminatedStock)
+            ? WildfireMaterialClass.Storage
+            : main.MaterialClass;
+        return new Candidate(contributor.Owner, main.Priority, fuel, flammability, material, stock,
             main.IsInertPath && ordered.Length == 1);
     }
 

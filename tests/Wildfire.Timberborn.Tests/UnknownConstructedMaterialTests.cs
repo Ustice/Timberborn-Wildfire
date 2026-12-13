@@ -39,6 +39,40 @@ public sealed class UnknownConstructedMaterialTests
         Assert.Empty(compiled.Registrations[0].DescriptorOverride!.ResourceYields);
     }
 
+    [Theory]
+    [InlineData("LumberjackFlag.IronTeeth")]
+    [InlineData("LumberjackFlag.Folktails")]
+    [InlineData("GathererFlag.IronTeeth")]
+    public void OnlyTheKnownStockSuppliesFuelAndSmokeAtAnInertFlag(string spec)
+    {
+        var body = Body(spec,
+            [new(new(TimberbornNativeInventoryRole.SimpleOutput, "SimpleOutputInventory"), true, [new("Log", 20)])]);
+        var compiled = Compile(body);
+        var registry = new TimberbornNativeMaterialRegistry(Grid, []);
+        registry.Reconcile(compiled.Projections, []);
+        var cell = registry.ResolveCell(0);
+        Assert.Equal(2, PackedCell.Fuel(cell.PackedDefinition));
+        Assert.True(cell.HasSameEntityStorageComposite);
+        Assert.Equal(0, Assert.Single(compiled.CreateDamage(Grid).States).Value.DamageCapacity);
+        var material = WildfireMaterialFieldState.FromMaterialProfile(cell.Profile);
+        Assert.Equal(WildfireMaterialClass.Storage, material.MaterialClass);
+        Assert.False(material.EmitsTaintedSmoke);
+        Assert.True((material with { SoilContamination = 1 }).EmitsTaintedSmoke);
+    }
+
+    [Fact]
+    public void CleanStockCannotMaskContaminatedGoodsAtAnUnknownBuilding()
+    {
+        var body = Body("Unknown",
+            [new(new(TimberbornNativeInventoryRole.SimpleOutput, "SimpleOutputInventory"), true,
+                [new("Log", 20), new("Badwater", 1)])]);
+        var registry = new TimberbornNativeMaterialRegistry(Grid, []);
+        registry.Reconcile(Compile(body).Projections, []);
+        var cell = registry.ResolveCell(0);
+        Assert.Equal(2, PackedCell.Fuel(cell.PackedDefinition));
+        Assert.True(WildfireMaterialFieldState.FromMaterialProfile(cell.Profile).EmitsTaintedSmoke);
+    }
+
     [Fact]
     public void WardenWaterAndPaidConstructionStockDoNotBecomeExtraFuel()
     {

@@ -14,6 +14,7 @@ public sealed record TimberbornMaterialPart
     public WildfireMaterialClass MaterialClass { get; }
     internal bool IsInertPath { get; private init; }
     internal bool IsRecoveredPile => Key == "recovered-stock";
+    internal bool ContaminatedStock { get; private init; }
     public bool IsStorage => MaterialClass == WildfireMaterialClass.Storage;
 
     public static TimberbornMaterialPart Building(string specId)
@@ -25,7 +26,16 @@ public sealed record TimberbornMaterialPart
     public static TimberbornMaterialPart Infrastructure() => From("infrastructure", new TimberbornBuildingAdapter().CreateNonBurnableSource(0, 0, 0));
     public static TimberbornMaterialPart Tree(string specId) => From("tree", new TimberbornResourceAdapter().CreateTreeSource(0, 0, 0, specId));
     public static TimberbornMaterialPart Crop(string specId) => From("crop", new TimberbornResourceAdapter().CreateCropSource(0, 0, 0, specId));
-    public static TimberbornMaterialPart StoredGood(string goodId) => From("stored:" + goodId, new TimberbornResourceAdapter().CreateStockpileResourceSource(0, 0, 0, goodId));
+
+    public static TimberbornMaterialPart StoredGood(string goodId)
+    {
+        var profile = TimberbornResourceFuelCatalog.Default.Lookup(goodId);
+        return new("stored:" + goodId, 2, profile.FuelValue, profile.Flammability,
+            profile.Known ? WildfireMaterialClass.Storage : WildfireMaterialClass.Unknown)
+        {
+            ContaminatedStock = profile.Contaminated
+        };
+    }
 
     internal static TimberbornMaterialPart Passive(TimberbornInitialMaterialBody body)
     {
