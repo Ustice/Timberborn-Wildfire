@@ -1,0 +1,123 @@
+{
+  "TemplateSpec": {
+    "TemplateName": "Wildfire.HeatSensor.IronTeeth"
+  },
+  "BuildingSpec": {
+    "SelectionSoundName": "Automation",
+    "BuildingCost": [
+      {
+        "Id": "Gear",
+        "Amount": 4
+      },
+      {
+        "Id": "ScrapMetal",
+        "Amount": 8
+      }
+    ],
+    "ScienceCost": 200,
+    "PlaceFinished": false
+  },
+  "BuildingModelSpec": {
+    "FinishedModelName": "#Finished",
+    "UnfinishedModelName": "#Unfinished",
+    "ConstructionModeModel": "Finished"
+  },
+  "BlockObjectSpec": {
+    "Size": {
+      "X": 1,
+      "Y": 1,
+      "Z": 2
+    },
+    "Blocks": [
+      {
+        "MatterBelow": "GroundOrStackable",
+        "Occupations": "All",
+        "Stackable": "None"
+      },
+      {
+        "MatterBelow": "Any",
+        "Occupations": "All",
+        "Stackable": "None"
+      }
+    ],
+    "Entrance": {
+      "HasEntrance": false,
+      "Coordinates": {
+        "X": 0,
+        "Y": 0,
+        "Z": 0
+      }
+    },
+    "BaseZ": 0,
+    "Flippable": false
+  },
+  "PlaceableBlockObjectSpec": {
+    "ToolGroupId": "Automation",
+    "ToolOrder": 55,
+    "ToolShape": "Square",
+    "Layout": "Single",
+    "DevModeTool": false,
+    "CustomPivot": {
+      "HasCustomPivot": false,
+      "Coordinates": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0
+      }
+    }
+  },
+  "LabeledEntitySpec": {
+    "DisplayNameLocKey": "Wildfire.HeatSensor.Name",
+    "DescriptionLocKey": "Wildfire.HeatSensor.Description",
+    "Icon": "Sprites/FireResponse/HeatSensor"
+  },
+  "Children": {
+    "#Finished": {
+      "TimbermeshSpec": {
+        "Model": "Buildings/FireResponse/HeatSensor.IronTeeth"
+      },
+      "CollidersSpec": {
+        "BoxColliders": [
+          {
+            "Center": {
+              "X": 0.5,
+              "Y": 0.06,
+              "Z": 0.5
+            },
+            "Size": {
+              "X": 0.78,
+              "Y": 0.12,
+              "Z": 0.78
+            }
+          },
+          {
+            "Center": {
+              "X": 0.5,
+              "Y": 0.87,
+              "Z": 0.5
+            },
+            "Size": {
+              "X": 0.54,
+              "Y": 1.5,
+              "Z": 0.54
+            }
+          }
+        ]
+      }
+    },
+    "#Unfinished": {
+      "Children": {
+        "ConstructionBase1x1#nested": {
+          "BlueprintPath": "ConstructionBases/ConstructionBase1x1/ConstructionBase1x1.blueprint"
+        }
+      }
+    }
+  },
+  "NamedEntitySpec": {
+    "IsEditable": true
+  },
+  "WildfireHeatSensorSpec": {},
+  "DefaultIlluminatorColorSpec": {
+    "ColorId": "Automator"
+  }
+}

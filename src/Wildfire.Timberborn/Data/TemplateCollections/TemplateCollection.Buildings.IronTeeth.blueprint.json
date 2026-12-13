@@ -2,7 +2,8 @@
   "TemplateCollectionSpec": {
     "CollectionId": "Buildings.IronTeeth",
     "Blueprints#append": [
-      "Buildings/FireResponse/WardenStation.IronTeeth.blueprint"
+      "Buildings/FireResponse/WardenStation.IronTeeth.blueprint",
+      "Buildings/FireResponse/HeatSensor.IronTeeth.blueprint"
     ]
   }
 }

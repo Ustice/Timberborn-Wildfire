@@ -186,6 +186,9 @@
       <HintPath>$(TimberbornManagedPath)/Timberborn.Explosions.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Timberborn.Automation"><HintPath>$(TimberbornManagedPath)/Timberborn.Automation.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Timberborn.AutomationBuildingsUI"><HintPath>$(TimberbornManagedPath)/Timberborn.AutomationBuildingsUI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Timberborn.DropdownSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.DropdownSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.AutomationBuildings">
       <HintPath>$(TimberbornManagedPath)/Timberborn.AutomationBuildings.dll</HintPath>
       <Private>false</Private>

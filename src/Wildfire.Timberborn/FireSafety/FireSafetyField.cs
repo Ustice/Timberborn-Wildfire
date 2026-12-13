@@ -11,6 +11,9 @@ public sealed record FireFieldObservation(int Width, int Height, int Depth,
 /// <summary>Shared field observation and movement safety. The simulator remains authoritative.</summary>
 public sealed class FireSafetyField
 {
+    internal bool Initializing => _runtime.IsWildfireEnabled() &&
+        _runtime.InitializationState is TimberbornRuntimeInitializationState.Unloaded or
+            TimberbornRuntimeInitializationState.WaitingForWorld or TimberbornRuntimeInitializationState.Initializing;
     public bool ResponseEnabled => _runtime.FireResponseEnabled;
     private readonly TimberbornFireRuntime _runtime;
     private readonly INavigationService _navigation;

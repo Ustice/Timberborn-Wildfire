@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 56 56">
+  <defs>
+    <g id="instrument" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+      <path d="M19 18 V7 Q19 3 23 3 H33 Q37 3 37 7 V18 Z M17 21 H39 M18 25 H38 M21 28 L16 48 H40 L35 28"/>
+      <path d="M28 30 V37 M31 30 H33 M31 34 H33"/>
+      <circle cx="28" cy="40" r="4" fill="currentColor" stroke="none"/>
+      <path d="M9 37 Q5 33 9 29 T9 21 M47 37 Q43 33 47 29 T47 21 M10 52 H46"/>
+    </g>
+  </defs>
+  <use xlink:href="#instrument" color="#201608" opacity=".88" y="1.8"/>
+  <use xlink:href="#instrument" color="#e5c581"/>
+</svg>
