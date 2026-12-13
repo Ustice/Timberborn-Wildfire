@@ -56,3 +56,12 @@ Wildfire simulation remains disabled because of the separate 1.1 compatibility e
 ## Final art acceptance
 
 The complete set was regenerated, converted, reloaded and reviewed in the game from several angles. The final coat selection and close-up render were verified. `screenshots/final-art-comparison.jpg` records all eight assets and both native references; `screenshots/final-equipment-closeup.jpg` records the gear. The final Player log has no exception or missing-material error; the combined-faction atlas warning remains. The final visual pass is accepted for static presentation, with character fitting, animation and gameplay still outside this art preview.
+
+### Heat Sensor
+
+Run Blender in background mode with `--factory-startup --python-exit-code 1 --python scripts/art/export_heat_sensor.py`.
+This builds both faction meshes directly. The standing thermometer uses an original splayed base,
+heat fins, enamel scales and a lantern mapped to the native WindowsAtlas lighting channel.
+Timberborn's AutomatorIlluminator drives the light. The source icon is
+`art/fire-response/icons/HeatSensor.svg`. Export it with rsvg-convert at its intrinsic 256 px.
+The two instrument lineups in the Automation review use native structures for scale comparison.

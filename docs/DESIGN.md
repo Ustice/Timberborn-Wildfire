@@ -12,6 +12,12 @@ Irrigation, forestry, spacing, paths, water access and vertical construction all
 
 Start with consistent fire behavior across difficulties. Measure how much seasonal water scarcity already changes risk before adjusting accident frequency. Give an ordinary prepared settlement enough time to respond. Tune against real travel and work times, keeping development acceleration separate.
 
+## Automate the waterworks
+
+Build instruments in the Automation group. A Heat Sensor measures the hottest cell within two tiles along each axis, including above and below. It reports a local reading from 0 to 15. The native comparison and threshold produce a single signal. A player can connect a floodgate directly, add a relay to check water depth, or choose a different response entirely. A sensor never assigns jobs. Beavers still decide how to respond through their workplaces.
+
+An Air Quality Sensor should display both smoke density and airborne contamination. Choose one of the two readings for its output. Two instruments can drive independent circuits. Steam and contamination already deposited as ash should not trip either reading.
+
 ## Notice and respond
 
 Smoke should reveal a distant fire and show where the wind is taking it. Close to the ground, flames should fit Timberborn’s existing effects. Players need to see threatened structures, available water and why a response has stalled.
