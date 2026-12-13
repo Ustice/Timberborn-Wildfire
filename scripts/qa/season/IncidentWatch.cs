@@ -20,6 +20,7 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
     private ushort[] previous;
     private long seen = -1;
     private int? first;
+    private readonly bool paired = File.Exists(Path.Combine(GroveDrill.Directory, "repeat-grove"));
 
     public void Sample(Action<string> save, SpeedManager speed)
     {
@@ -59,9 +60,9 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         if (age is 0 or 10 or 40 or 100 or 200 or 350)
         {
             save($"fire-{tick}");
-            speed.ChangeSpeed(age < 20 ? 1 : 3);
+            speed.ChangeSpeed(age < (paired ? 100 : 20) ? 1 : 3);
         }
-        if (age == 20) speed.ChangeSpeed(3);
+        if (!paired && age == 20) speed.ChangeSpeed(3);
         if (age < 80 || (age < 200 && age % 3 == 0) || age % 12 == 0)
             ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, $"fire-{tick}.png"));
     }

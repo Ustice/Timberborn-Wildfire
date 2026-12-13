@@ -228,8 +228,9 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
                 return;
             }
             if (slider.Value != 1) throw new InvalidDataException("Unexpected default reserve");
-            slider.Q<Slider>().value = 5;
-            if (station.ReserveTarget != 5) throw new InvalidDataException("Reserve slider failed");
+            int requested = int.Parse(File.ReadAllText(Path.Combine(GroveDrill.Directory, "reserve")));
+            slider.Q<Slider>().value = requested;
+            if (station.ReserveTarget != requested) throw new InvalidDataException("Reserve slider failed");
             Debug.Log($"DISTRICT reserve={station.ReserveTarget} stock={station.Inventory.AmountInStock(WardenEquipment.WaterId)}");
             configured = true;
         }

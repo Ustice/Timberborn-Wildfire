@@ -21,24 +21,26 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
     private static readonly Vector3Int[] Trees = {
         new(63, 54, 16), new(64, 54, 16), new(65, 54, 16), new(64, 55, 16), new(65, 55, 16)
     };
-    private readonly int? due = File.Exists(Path.Combine(GroveDrill.Directory, "grove-burn"))
+    private int? due = File.Exists(Path.Combine(GroveDrill.Directory, "grove-burn"))
         ? (File.Exists(Path.Combine(GroveDrill.Directory, "season-clock")) ? 198 : 596)
         : null;
-    private bool submitted;
+    // Split the same five trees into two independent orders on a normal-clock copy.
+    private readonly bool split = File.Exists(Path.Combine(GroveDrill.Directory, "repeat-grove"));
+    private bool first = true;
     private readonly bool showReview = File.Exists(Path.Combine(GroveDrill.Directory, "review-grove"));
     private DialogBox dialog;
     private int frame;
 
     public void Observe(long tick)
     {
-        if (submitted || due == null) return;
+        if (due == null) return;
         if (dialog != null)
         {
             if (tick != due) throw new InvalidDataException("Fire clock advanced during review");
             if (++frame == 12) ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, "review.png"));
             if (frame < 15) return;
             dialog.OnUIConfirmed();
-            submitted = true;
+            due = null;
             speed.ChangeSpeed(1);
             return;
         }
@@ -46,12 +48,13 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
         if (tick >= due - 3) speed.ChangeSpeed(1);
         if (tick < due) return;
         if (tick != due) throw new InvalidDataException("Missed the grove review");
+        var sites = split ? Trees.Where(p => p.y == (first ? 55 : 54)).ToArray() : Trees;
         var trees = entities.Entities.Where(e => e.TryGetComponent(out BlockObject b) &&
-            b.Positioned && !b.IsPreview && Trees.Contains(b.Coordinates) &&
+            b.Positioned && !b.IsPreview && sites.Contains(b.Coordinates) &&
             e.GetComponent<TemplateSpec>().TemplateName == "Oak").Select(e => e.EntityId).ToArray();
-        if (trees.Length != Trees.Length) throw new InvalidDataException("The five oaks changed");
+        if (trees.Length != sites.Length) throw new InvalidDataException("The five oaks changed");
         var plan = (PlannedBurn)Method("Inspect").Invoke(orders, new object[] { trees, true });
-        if (plan == null || plan.Sites.Length != Trees.Length) throw new InvalidDataException("Incomplete burn plan");
+        if (plan == null || plan.Sites.Length != sites.Length) throw new InvalidDataException("Incomplete burn plan");
         if (showReview)
         {
             speed.ChangeSpeed(0);
@@ -67,7 +70,8 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
         else
         {
             Method("Confirm").Invoke(orders, new object[] { trees, plan });
-            submitted = true;
+            due = split && first ? due + 40 : null;
+            first = false;
         }
         Debug.Log($"GROVE tick={tick} sites={string.Join(",", plan.Sites.Select(s => s.Cell))} exposed={plan.BorderTiles} downwind={plan.DownwindTiles} overhead={plan.OverheadTiles}");
     }

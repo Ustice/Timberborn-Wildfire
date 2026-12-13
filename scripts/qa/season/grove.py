@@ -78,12 +78,13 @@ def reserve(save, target):
     building, = [e for e in world["Entities"] if e["Template"] == "Wildfire.WardenStation.IronTeeth"]
     c = building["Components"]
     require(c.get("Wildfire.WardenStation", {}).get("ReserveTarget", 1) == target, "Wrong reserve target")
-    goods = c["Inventory:Wildfire.WardenStation"].get("Storage", {}).get("Goods", [])
+    # Empty dedicated inventories can be absent even with an inbound reservation.
+    goods = c.get("Inventory:Wildfire.WardenStation", {}).get("Storage", {}).get("Goods", [])
     require(not goods or len(goods) == 1 and goods[0]["Good"] == "Water", "Unexpected stock")
     return goods[0]["Amount"] if goods else 0
 
 
-def audit(folder, source):
+def audit_burns(folder, source, orders):
     check_archive(folder)
     require(digest(source) in (LATE, STOCK_DAWN), "Wrong dawn")
     rate = timing(folder)
@@ -92,8 +93,8 @@ def audit(folder, source):
     copy = folder / "copy" / (folder.name + ".timber")
     verify_advanced(source, copy, lambda data: transform(data, rate, folder))
     log, frames = audit_day(folder, source, 216, rate, start, hit)
-    plan, = re.findall(r"^GROVE tick=(\d+) sites=(\S+) exposed=(\d+) downwind=(\d+) overhead=(\d+)$", log, re.M)
-    require(int(plan[0]) == hit - 1 and tuple(map(int, plan[1].split(","))) == SITES, "Wrong burn plan")
+    plans = re.findall(r"^GROVE tick=(\d+) sites=(\S+) exposed=(\d+) downwind=(\d+) overhead=(\d+)$", log, re.M)
+    require([(int(t)+1, tuple(map(int, cells.split(",")))) for t, cells, *_ in plans] == orders, "Wrong burn plan")
     require(not any(v[0] for t, v in frames.items() if t < hit) and "wildfire_natural_ignition_result" not in log,
             "Fire outside the planned burn")
     ages = (0, 10, 40, 100) if rate == 1 else (0, 10, 40, 100, 200, 350)
@@ -105,10 +106,18 @@ def audit(folder, source):
     require(all(wind(f) == original for f in (folder/"opening.timber", *files, folder/"end.timber")), "Wind changed")
     first = folder / f"fire-{hit}.timber"
     opening = Reading(first, 128)
-    require(tuple(i for i, cell in enumerate(opening.cells) if cell >> 13) == SITES, "Unexpected first flames")
+    require(tuple(i for i, cell in enumerate(opening.cells) if cell >> 13) == orders[0][1], "Unexpected first flames")
     sprays = [int(t) - hit for t in re.findall(r"^WARDEN tick=(\d+) .*? reason=Applied ", log, re.M)]
     receipts = re.findall(r'^wildfire_warden beaver=\S+ phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
     require(len(sprays) == len(receipts), "Missed a spray")
+    print("Plans", plans, "sprays (age, cell)", list(zip(sprays, receipts)))
+    return log, frames, list(zip(sprays, map(int, receipts)))
+
+
+def audit(folder, source):
+    hit = 199 * timing(folder)
+    log, frames, sprays = audit_burns(folder, source, [(hit, SITES)])
+    first = folder / f"fire-{hit}.timber"
     if (folder / "district").exists():
         target = 5 if (folder / "reserve").exists() else 1
         require("access=(66, 64, 16)" in log and reserve(first, target) == target, "Station not ready")
@@ -116,7 +125,6 @@ def audit(folder, source):
     else:
         require(not sprays and "WARDEN tick=" not in log, "Unexpected worker")
     end = Reading(folder / "end.timber", 128)
-    print("Plan", plan, "sprays (age, cell)", list(zip(sprays, receipts)))
     print("Sampled peak", max(f[0] for f in frames.values()), "last flame",
           max(t for t, f in frames.items() if f[0]) - hit, "remaining fuel", [end.cells[i] & 15 for i in SITES])
     return frames
@@ -130,7 +138,7 @@ def cargo(file):
     for e in entities:
         c = e["Components"]
         if e["Template"] == "Wildfire.WardenStation.IronTeeth":
-            state[e["Id"]] = (c["Wildfire.WardenStation"], c["Inventory:Wildfire.WardenStation"])
+            state[e["Id"]] = (c["Wildfire.WardenStation"], c.get("Inventory:Wildfire.WardenStation", {}))
         equipment = c.get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods", [])
         if equipment or "Wildfire.WardenExecutor" in c:
             state[e["Id"]] = (c.get("Wildfire.WardenExecutor"), equipment)
