@@ -31,6 +31,32 @@ public sealed class DeliveryDetourTests
     }
 
     [Fact]
+    public void MidTripPlanningChecksTheRemainingPathAgainstCurrentSmoke()
+    {
+        Smoke(6, 6, density: 2);
+        Assert.True(Plan(out var direct));
+        Assert.Null(direct);
+        Assert.Equal(1, _searches);
+
+        Smoke(6, 6);
+        _searches = 0;
+        Assert.True(Plan(out var bypass, x: 3.75f));
+        Assert.NotNull(bypass);
+        Assert.InRange(_searches, 2, 19);
+
+        // A second shift cuts off every local crossing.
+        for (int y = 0; y < _grid.Height; y++) Smoke(6, y);
+        Assert.False(Plan(out var blocked, x: 4.5f, y: 5.5f));
+        Assert.Null(blocked);
+
+        Array.Clear(_gas);
+        _searches = 0;
+        Assert.True(Plan(out var clear, x: 4.5f, y: 5.5f));
+        Assert.Null(clear);
+        Assert.Equal(1, _searches);
+    }
+
+    [Fact]
     public void CannotJumpAcrossAContinuousPlume()
     {
         for (int y = 0; y < _grid.Height; y++) Smoke(6, y);

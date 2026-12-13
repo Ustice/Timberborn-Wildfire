@@ -53,7 +53,7 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
         if (Restarting && !orders.HasFertilizeDesignation(Cell))
             throw new InvalidDataException("Pending order missing on restart");
         if (orders.FertilizeDesignationCount != (Restarting ? 1 : 0)) throw new InvalidDataException("Unexpected pending orders");
-        if (mode is "delivery" or "light" or "drift" or "sweep" or "detour" or "resume" or "drift-resume") delivery = new SmokeDelivery(runtime, mode);
+        if (SmokeDelivery.Supports(mode)) delivery = new SmokeDelivery(runtime, mode);
         if (Marked && !Restarting) orders.AddFertilizeDesignation(Cell);
         camera.RestoreState(new CameraState(new Vector3(67.5f, 16, 52.5f), .4f, 7, 59));
         selection.Select(plant);

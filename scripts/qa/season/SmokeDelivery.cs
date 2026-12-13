@@ -21,7 +21,11 @@ internal sealed class SmokeDelivery
     private readonly string mode;
     private readonly List<string> trace = new();
     private FertilizerSatchel carrier;
-    private bool halfway;
+    private bool halfway, blocked;
+
+    public static bool Supports(string value) => value is "delivery" or "light" or "drift" or "sweep"
+        or "barrier" or "detour" or "resume" or "drift-resume";
+
     private Walker walker;
     private readonly Plume plume;
 
@@ -55,8 +59,17 @@ internal sealed class SmokeDelivery
                 _ => Tile
             };
             if (copy[cell] != 0) throw new InvalidDataException("Unexpected drift site");
-            if (mode != "delivery")
-                copy[cell] = new WildfireTransportFieldState(0, (byte)(mode == "light" ? 2 : 3), 0, 0, 0, false).Pack();
+            var smoke = new WildfireTransportFieldState(0, (byte)(mode == "light" ? 2 : 3), 0, 0, 0, false).Pack();
+            if (mode == "barrier")
+            {
+                if (Samples is >= 8 and <= 14)
+                    for (int i = Tile - 6; i <= Tile + 6; ++i)
+                    {
+                        if (copy[i] != 0) throw new InvalidDataException("Unexpected crossing");
+                        copy[i] = smoke;
+                    }
+            }
+            else if (mode != "delivery") copy[cell] = smoke;
             Debug.Log($"FARM_AIR {Samples} {cell} {copy[cell]}");
             return copy;
         }
@@ -93,6 +106,12 @@ internal sealed class SmokeDelivery
         {
             trace.Add(line);
             Debug.Log("FARMER " + line);
+        }
+        if (mode == "barrier" && !blocked && revision == 10)
+        {
+            blocked = true;
+            checkpoint("blocked");
+            speed.ChangeSpeed(1);
         }
         if (!halfway && p.z < 61.5f)
         {

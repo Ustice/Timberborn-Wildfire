@@ -44,6 +44,8 @@ def audit_air(log, mode, count):
     require([s for s, _, _ in rows] == list(range(1, count + 1)), "Missing air samples")
     density = {"delivery": 0, "light": 2}.get(mode, 3)
     for s, cell, packed in rows:
+        if mode == "barrier":
+            density = 3 if 8 <= s <= 14 else 0
         x = 64
         if ((mode in ("drift", "sweep") and s < 8) or (mode == "drift" and s > 11)
                 or (mode == "drift-resume" and s > 1)):
@@ -59,25 +61,30 @@ def audit_air(log, mode, count):
             continue
         require(1 <= s <= count, "Walk outside observed air")
         _, cell, packed = rows[s-1]
-        tile = cell % 128, cell // 128 % 128, cell // (128*128) - 1
-        require(packed < (3 << 3) or not intersects(a, b, tile), f"Entered dense smoke on step {s}")
+        if packed >= (3 << 3):
+            xs = range(58, 71) if mode == "barrier" else [cell % 128]
+            require(not any(intersects(a, b, (x, 60, 16)) for x in xs), f"Entered dense smoke on step {s}")
 
 
 def audit_walk(folder, log, mode):
     count, = re.findall(r"^FARMER delivered mode=" + mode + r" observations=(\d+)", log, re.M)
     require(int(count) > 0, "Delivery did not observe the field")
-    if mode in ("drift", "drift-resume", "sweep", "light") or "FARM_AIR " in log:
+    if mode in ("drift", "drift-resume", "sweep", "light", "barrier") or "FARM_AIR " in log:
         audit_air(log.partition("FARMER delivered ")[0], mode, int(count))
     lines = (folder/"walk.csv").read_text().splitlines()
     require(lines == re.findall(r"^FARMER ([0-9.,]+)$", log, re.M), "Incomplete walk trace")
     path = [tuple(map(float, line.split(",")[1:])) for line in lines]
-    require(len(path) > 1 and all(len(p) == 3 and p[2] == 16 for p in path), "Unexpected walk")
+    require(len(path) > 1 and all(len(p) == 3 and all(map(isfinite, p)) for p in path), "Unexpected walk")
     # A game tick can cover more than one tile. Check the installed routes
     # between position samples as well as the individual observations.
     walked = trace_walk(log)
     require(dist(walked[0], path[0]) < .001 and dist(walked[-1], path[-1]) < .001, "Incomplete route")
+    # The farmhouse interior has a slightly raised standing point.
+    for x, y, z in walked:
+        inside = mode == "barrier" and 62 <= x < 64 and 71 <= y < 73 and 16 <= z < 17
+        require(z == 16 or inside, "Left the expected walking level")
     hit = any(intersects(a, b, (64, 60, 16)) for a, b in zip(walked, walked[1:]))
-    require(hit == (mode in ("delivery", "light", "sweep")), "Unexpected exposure")
+    require(hit == (mode in ("delivery", "light", "sweep", "barrier")), "Unexpected exposure")
     print(mode, "positions", len(path), "distance", round(sum(dist(a, b) for a, b in zip(walked, walked[1:])), 3),
           "crosses test cell", hit)
 

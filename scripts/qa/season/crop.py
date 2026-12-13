@@ -80,7 +80,7 @@ def check_day(folder, source):
         return audit_walk(folder, log, mode)
     if mode in ("restart", "cancel"):
         return check_restart(folder, source, log, mode == "cancel")
-    delivery = mode in ("delivery", "light", "drift", "sweep", "detour")
+    delivery = mode in ("delivery", "light", "drift", "sweep", "barrier", "detour")
     require(delivery or marker and (follow or mode in ("mark", "control")), "Incomplete trial")
     first, origin, start, counts, request, _ = sample(folder / "opening.timber")
     require(first == world(source)[0] and start.time == 219*768 and start.tick == 1904 and
@@ -105,6 +105,13 @@ def check_day(folder, source):
             require(original["Id"] == plant["Id"] and request == str(CELL) and at_crossing == (0, 1, 0)
                     and loaded[0]["Id"] == cargo[0]["Id"], "Wrong delivery at crossing")
             require(pickup.tick < crossing.tick < applied.tick, "Unexpected timing")
+            if mode == "barrier":
+                _, _, closed, held, order, workers = sample(folder / "blocked.timber")
+                require(closed.tick == start.tick + 10 and held == (0, 1, 0) and order == str(CELL)
+                        and workers[0]["Id"] == cargo[0]["Id"], "Lost job or cargo during closure")
+                farm = at(people, "FarmHouse.IronTeeth", 62, 71, 16)
+                require(c["Worker"]["Workplace"] == farm["Id"], "Wrong farmhouse")
+                require(crossing.tick > start.tick + 14 and "FARM_PLAN 8 blocked " in log, "No blocked plan")
             return audit_walk(folder, log, mode)
     _, plant, end, held, request, _ = sample(folder / ("day-220.timber" if follow else "end.timber"))
     require(plant["Id"] == origin["Id"] and not request and held[1:] == (0, int(marked)), "Wrong finish")
