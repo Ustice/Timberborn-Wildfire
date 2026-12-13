@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · When smoke blocks the path</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:840px;padding-bottom:36px}header{flex-wrap:wrap}
+section{display:grid;grid-template-columns:minmax(235px,4fr) 5fr;gap:22px;align-items:center;margin:20px 0}
+svg{display:block;width:100%;max-height:460px;background:#132934;border-radius:16px}
+aside{background:#142630;padding:14px 18px;border-radius:12px}
+aside h2{margin:0}nav{display:grid;grid-template-columns:1fr 1fr}
+input{width:100%;accent-color:#9ce0d8;margin:12px 0}
+label{justify-content:start}
+#step{margin-left:auto}#description{min-height:4.5em}
+.legend{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px;margin-bottom:14px}
+.clear{color:#efb778}.detour{color:#9ce0d8}h1{max-width:20ch}
+svg text{fill:#e9f6fa;font:550 .53px system-ui}
+@media(max-width:600px){section{display:block}svg{max-height:345px;margin-bottom:10px}#description{min-height:3em}}
+</style>
+<header><small>IRON TEETH　/　DEC 13</small><a href="roadmap.html?study=129#bell">Roadmap</a></header>
+<h1>When smoke blocks the path</h1>
+<p>A farmer is carrying the only unit of fertile ash to a marked kohlrabi. What happens if the shortest path fills with smoke?</p>
+<section>
+<svg viewBox="-.3 0 12 17.5" role="img" aria-label="Two measured walks from a gatherer flag to a kohlrabi. The smoky trip bends one tile left around a blocked square.">
+<defs><pattern id="tiles" patternUnits="userSpaceOnUse" width="1" height="1"><path d="M0 1V0H1" stroke="#254454" stroke-width=".04" fill="none"/></pattern></defs>
+<rect width="12" height="18" fill="url(#tiles)"/>
+<rect x="6" y="7" width="1" height="1" rx=".12" fill="#aa8caf" stroke="#e8ceff" stroke-width=".05"/>
+<g fill="none" stroke-linejoin="round" stroke-linecap="round">
+<polyline id="long" stroke="#86e0d6" stroke-width=".18"/>
+<polyline id="short" stroke="#efb778" stroke-width=".11" stroke-dasharray=".28 .23"/>
+</g>
+<g fill="#f1bc72"><circle cx="1.5" cy="1.5" r=".18"/><circle cx="9.5" cy="15.5" r=".18"/></g>
+<text x=".75" y=".84">Gatherer flag</text><text x="7.45" y="7.69">Test cell</text><text x="7.32" y="16.74">Kohlrabi</text>
+<circle id="wet" r=".38" fill="#0e202b" stroke="#9ce0d8" stroke-width=".12"/>
+<circle id="dry" r=".21" fill="#efb778" stroke="#10242c" stroke-width=".05"/>
+</svg>
+<div>
+<div class="legend"><span class="clear">●　Clear path</span><b>22.1 tiles</b><span class="detour">◯　Smoke detour</span><b>23.3 tiles</b></div>
+<label for="sample">Recorded position <output id="step"></output></label>
+<input type="range" min="1" max="25" id="sample" value="12">
+<nav><button id="play">Play</button><button id="cross">At the smoke</button></nav>
+<p id="description" aria-live="polite"></p>
+<p>Both deliveries finished on the same fire step. The detour added about 1.2 tiles.</p>
+</div>
+</section>
+<aside><h2>What happened after saving here?</h2>
+<p>The first time we reloaded, the farmer carried the ash back to the farmhouse before trying again. The delivery took 27 more fire steps.</p>
+<p>Now the farmer checks the order and the route again. Both the older save and the new one finished in <strong>six more steps</strong>. That matched the uninterrupted fire clock. The colony clock differed by one tick. Cancelling a separate delivery left the ash in the satchel.</p></aside>
+<h2>How we tested it</h2>
+<p>Two copies of the same colony ran in Timberborn on Mac. The player marked a plant. The game chose the worker. In one copy we added a single stationary cell of dense smoke at head height to the readings workers use. The shaded square shows its location. The colony, inventory and walking all ran in the game.</p>
+<p>The lines follow the routes Timberborn gave the farmer as the path changed. The dots step through saved positions at an even pace. This diagram shows one job. A moving plume and ordinary commuters still need testing.</p>
+<p><a href="harvest128.html?study=129">Did the ash bring the harvest forward? →</a></p>
+<p><a href="./?study=129">All field studies</a></p>
+<script>
+const trips=[{"path":[[1.5,1.5],[2.5,1.5],[3.201,1.5],[3.5,1.5],[4.5,1.5],[4.5,1.902],[4.5,2.5],[5.201,2.5],[5.5,2.5],[6.5,2.5],[6.5,2.902],[6.5,3.5],[6.5,4.201],[6.5,5.5],[6.5,6.201],[6.5,6.5],[6.5,7.5],[6.5,7.902],[6.5,8.5],[6.5,9.201],[6.5,9.5],[6.5,10.5],[6.5,10.902],[6.5,10.5],[6.5,11.201],[7.5,12.5],[7.5,12.787],[7.5,13.5],[8.488,13.5],[8.5,14.5],[8.5,15.0],[8.5,15.5],[9.5,15.5]],"positions":[[1.5,1.5],[1.5,1.5],[3.201,1.5],[4.5,1.902],[4.5,1.902],[5.201,2.5],[6.5,2.902],[6.5,2.902],[6.5,4.201],[6.5,4.201],[6.5,6.201],[6.5,7.902],[6.5,7.902],[6.5,9.201],[6.5,10.902],[6.5,10.902],[6.5,11.201],[6.5,11.201],[7.5,12.787],[8.488,13.5],[8.488,13.5],[8.5,15.0],[9.5,15.5],[9.5,15.5],[9.5,15.5]]},{"path":[[1.5,1.5],[2.5,1.5],[3.201,1.5],[3.5,1.5],[4.5,1.5],[4.5,1.902],[4.5,2.5],[5.201,2.5],[5.5,2.5],[6.5,2.5],[6.5,2.902],[6.5,3.5],[6.5,4.201],[6.5,5.5],[5.5,5.5],[5.5,6.5],[5.5,7.201],[5.5,8.5],[5.5,9.5],[6.5,10.5],[6.5,10.787],[6.5,10.5],[6.5,11.201],[7.5,12.5],[7.5,12.787],[7.5,13.5],[8.488,13.5],[8.5,14.5],[8.5,15.0],[8.5,15.5],[9.5,15.5]],"positions":[[1.5,1.5],[1.5,1.5],[3.201,1.5],[4.5,1.902],[4.5,1.902],[5.201,2.5],[6.5,2.902],[6.5,2.902],[6.5,4.201],[6.5,4.201],[5.5,5.5],[5.5,7.201],[5.5,7.201],[5.5,9.5],[6.5,10.787],[6.5,10.787],[6.5,11.201],[6.5,11.201],[7.5,12.787],[8.488,13.5],[8.488,13.5],[8.5,15.0],[9.5,15.5],[9.5,15.5],[9.5,15.5]]}]
+const get=id=>document.getElementById(id)
+const slider=get('sample')
+for(const [i,id] of ['short','long'].entries())get(id).setAttribute('points',trips[i].path.join(' '))
+function show(n){
+ slider.value=n
+ get('step').value=n+' / 25'
+ for(const [i,id] of ['dry','wet'].entries()){
+  const [x,y]=trips[i].positions[n-1]
+  get(id).setAttribute('cx',x)
+  get(id).setAttribute('cy',y)
+ }
+ get('description').textContent=n<10?'The farmer leaves the flag with one unit of clean ash.':n<14?'In clear air the farmer walks through the square. With smoke present the farmer passes one tile to the left.':n<23?'The paths meet again on the way to the plant.':'The same kohlrabi receives one unit of ash in each copy.'
+}
+let timer
+function stop(){clearInterval(timer);timer=null;get('play').textContent='Play'}
+get('play').onclick=()=>{
+ if(timer)return stop()
+ if(+slider.value===25)show(1)
+ get('play').textContent='Pause'
+ timer=setInterval(()=>{show(+slider.value+1);if(+slider.value===25)stop()},260)
+}
+get('cross').onclick=()=>{stop();show(12)}
+slider.oninput=()=>{stop();show(+slider.value)}
+show(12)
+</script>
+</html>
