@@ -343,9 +343,11 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             : "removed";
         if (summary == previous) return;
         previous = summary;
-        if (!captured && bell && summary.EndsWith(loc.T("Wildfire.FireBell.AllReturning", FireBellStation.BrigadeLimit), StringComparison.Ordinal))
+        if (!captured && bell && summary.EndsWith(
+            loc.T("Wildfire.FireBell.AllReturning", FireBellStation.BrigadeLimit), StringComparison.Ordinal))
         {
             captured = true;
+            Debug.Log($"BELL_RECALL tick={tick}");
             ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, "recall.png"));
         }
         Debug.Log($"DISTRICT tick={tick} {summary}");

@@ -1,4 +1,5 @@
 """Track individual trips and the native work they return to during two hillside fires."""
+import json
 import re
 import sys
 from collections import Counter
@@ -7,7 +8,7 @@ from pathlib import Path
 from check import Reading, require
 from delivery import apply_frame
 from district import district, world
-from incident import PINE, trip_timing, wind
+from incident import PINE, digest, trip_timing, wind
 
 SECOND = 34 + 50*22 + 2500*4
 
@@ -80,6 +81,8 @@ def audit(folder):
     steps = history(log)
     fire = result.flames
     require(list(fire) == list(range(144)), "Incomplete hillside trace")
+    for tick in re.findall(r"^BELL_RECALL tick=(\d+)", log, re.M):
+        require(fire[int(tick) - PINE.hit] > 0, "Bell reported a fire after the last flame went out")
     clear = next(t for t in fire if not fire[t])
     repeat = folder / "repeat-bell"
     delay = int(repeat.read_text()) if repeat.exists() else 0
@@ -114,6 +117,40 @@ def audit(folder):
           "clear after", next((t-when for t in fire if t > when and not fire[t]), None),
           "pours", [(t-when, point) for t, point in result.pours if t >= when])
 
+    return result, when, [age for age, _ in steps]
+
+
+def tank_stock(path):
+    tanks = [e["Components"]["Inventory:Stockpile"] for e in world(path)["Entities"]
+             if e["Template"] == "SmallTank.Folktails"]
+    require(len(tanks) == 4, "Expected four small tanks")
+    return sum(g["Amount"] for t in tanks for g in t["Storage"]["Goods"] if g["Good"] == "Water")
+
+
+def compare(early, late, spare):
+    folders = early, late, spare
+    require(len({digest(f/"copy"/(f.name+".timber")) for f in folders}) == 1, "Different starting copies")
+    rows = []
+    for folder, wait, spend in zip(folders, (2, 40, 2), (False, False, True)):
+        require((folder/"repeat-bell").read_text() == str(wait) and (folder/"bell-space").exists() == spend,
+                "Use early, late and early with spare capacity, in that order")
+        result, when, trips = audit(folder)
+        if not rows:
+            setup = result.setup
+        require(setup == result.setup, "Different bells, keepers or workplaces")
+        rows.append(dict(call=when, flames=list(result.flames.values()), starts=trips,
+                         pours=[age for age, _ in result.pours], deaths=len(result.deaths),
+                         water=tank_stock(folder/"recall.timber")))
+    for tag in ["opening", "recall", "fire-16360"]:
+        a, b = [Reading(folder/(tag+".timber")) for folder in (early, spare)]
+        require(a.tick == b.tick and a.time == b.time and a.phase == b.phase, "Mismatched replay clocks")
+        print(tag, "different fire cells", sum(x != y for x, y in zip(a.cells, b.cells)),
+              "different air cells", sum(x != y for x, y in zip(a.air, b.air)))
+    print(json.dumps(rows, separators=(",", ":")))
+
 
 if __name__ == "__main__":
-    audit(Path(sys.argv[1]))
+    if len(sys.argv) == 5 and sys.argv[1] == "compare":
+        compare(*map(Path, sys.argv[2:]))
+    else:
+        audit(Path(sys.argv[1]))

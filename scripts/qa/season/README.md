@@ -122,3 +122,13 @@ For the Warden regression, compare the original farm-facing trial with a fresh `
 Use the clean `STOCK_DAWN` parent with `bun scripts/qa/season/iron.ts two-standard PARENT_ID` and then `five-standard` against that same parent. Supply the same Mac bundle and its SHA-256 as in the wind comparison. The private observer splits the five oaks into two orders 40 normal fire steps apart. It sets the reserve from the station panel. The rest of the day runs through the native scheduler. Run `python3 -B scripts/qa/season/repeat.py compare TWO_FOLDER FIVE_FOLDER PARENT_FOLDER/end.timber` to check the source, bundle, dispatches, both plans, first ignition fields, trace at saves, water applications and refills. This fixture requires a clear step before each order and one committed spray per oak.
 
 If the two-unit Warden is fetching two units at the second ignition and the station is empty, run `bun scripts/qa/season/iron.ts refill-standard TWO_ID` with that same bundle and no hash override. Verify with `python3 -B scripts/qa/season/repeat.py reload RELOAD_FOLDER TWO_FOLDER`. The worker must retain both reservations. Review `delivery.png` for the selected station, warning, incoming count and stock. An empty inventory may be omitted by native serialization. Keep the trial directory private.
+
+### When the bell rings twice
+
+Use the pinned burning district from the bank comparison. Set `WildfireTripTiming=true`, `WILDFIRE_HOLD_WIND=1`, `WILDFIRE_DISTRICT_POND=path` and the same private compute bundle. Run `bun scripts/qa/season/incident.ts volunteers STANDBY_ID` on a fresh copy each time.
+
+- Leave both bell variables unset for the single-fire control. Run `python3 -B scripts/qa/season/recall.py CONTROL_FOLDER` afterward.
+- Set `WILDFIRE_BELL_REPEAT=2` or `40` for early or late recall. This schedules one planned burn on the second dead pine after the first clear field. Inspect the bell panel and the captured frame if all three volunteers are returning.
+- For the tank comparison only, use `WILDFIRE_BELL_REPEAT=2 WILDFIRE_BELL_SPACE=1`. Just after the step 40 save the observer spends ten unreserved units in each of four small tanks. This is a private demand experiment. It changes stock as well as capacity.
+
+Run `python3 -B scripts/qa/season/recall.py compare EARLY_FOLDER LATE_FOLDER SPARE_FOLDER`. The last line contains aggregate counts for the field study. Before comparing outcomes, read the differences at load, second ignition and the pre-debit checkpoint. Check trip starts against the pickup, application and return records. Check the worker's saved workplace behavior separately from employment. Neither measures productivity.

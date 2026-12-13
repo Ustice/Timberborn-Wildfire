@@ -14,29 +14,30 @@ public sealed class BrigadeActivityTests
     public void PanelFollowsWorkerEvenWhenTheTargetDisappears(BorrowedDutyPhase phase, string expected)
     {
         var activity = new BrigadeActivity().Include(phase);
-        Assert.Equal("Wildfire.FireBell." + expected, activity.Message(BellStandby.Watching, 0));
+        Assert.Equal("Wildfire.FireBell." + expected, activity.Message(BellStandby.Watching, 0, current: true));
     }
 
     [Fact]
     public void NewFireIsVisibleWhileEverySlotIsStillHeldByAReturningVolunteer()
     {
         var full = new BrigadeActivity(0, 0, FireBellStation.BrigadeLimit);
-        Assert.Equal("Wildfire.FireBell.AllReturning", full.Message(BellStandby.NoVolunteer, 0));
-        Assert.Equal("Wildfire.FireBell.Crew", full.Message(BellStandby.Watching, 0));
-        Assert.Equal("Wildfire.FireBell.Crew", full.Message(BellStandby.NoKeeper, 0));
-        Assert.Equal("Wildfire.FireBell.Crew", new BrigadeActivity(0, 0, 2).Message(BellStandby.NoVolunteer, 0));
-        Assert.Equal("Wildfire.FireBell.Crew", new BrigadeActivity(0, 1, 2).Message(BellStandby.NoVolunteer, 0));
+        Assert.Equal("Wildfire.FireBell.AllReturning", full.Message(BellStandby.NoVolunteer, 0, current: true));
+        Assert.Equal("Wildfire.FireBell.Crew", full.Message(BellStandby.NoVolunteer, 0, current: false));
+        Assert.Equal("Wildfire.FireBell.Crew", full.Message(BellStandby.Watching, 0, current: true));
+        Assert.Equal("Wildfire.FireBell.Crew", full.Message(BellStandby.NoKeeper, 0, current: true));
+        Assert.Equal("Wildfire.FireBell.Crew", new BrigadeActivity(0, 0, 2).Message(BellStandby.NoVolunteer, 0, current: true));
+        Assert.Equal("Wildfire.FireBell.Crew", new BrigadeActivity(0, 1, 2).Message(BellStandby.NoVolunteer, 0, current: true));
     }
 
     [Fact]
     public void CountAcceptedJobsSeparatelyFromOffers()
     {
         var activity = new BrigadeActivity();
-        Assert.Equal("Wildfire.FireBell.Calling", activity.Message(BellStandby.NoVolunteer, 1));
-        Assert.Equal("Wildfire.FireBell.NoKeeper", activity.Message(BellStandby.NoKeeper, 1));
+        Assert.Equal("Wildfire.FireBell.Calling", activity.Message(BellStandby.NoVolunteer, 1, current: true));
+        Assert.Equal("Wildfire.FireBell.NoKeeper", activity.Message(BellStandby.NoKeeper, 1, current: true));
         activity = activity.Include(BorrowedDutyPhase.ApproachingFire).Include(BorrowedDutyPhase.Returning);
         Assert.Equal(new BrigadeActivity(0, 1, 1), activity);
-        Assert.Equal("Wildfire.FireBell.Crew", activity.Message(BellStandby.NoStorage, 1));
-        Assert.Equal("Wildfire.FireBell.Error", activity.Message(BellStandby.Error, 1));
+        Assert.Equal("Wildfire.FireBell.Crew", activity.Message(BellStandby.NoStorage, 1, current: true));
+        Assert.Equal("Wildfire.FireBell.Error", activity.Message(BellStandby.Error, 1, current: true));
     }
 }

@@ -45,7 +45,11 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         {
             foreach (var pair in _offers.ToArray())
                 if (!OfferUsable(pair.Value)) _offers.Remove(pair.Key);
-            foreach (var bell in bells) bell!.Standby = Prepare(bell);
+            foreach (var bell in bells)
+            {
+                bell!.Standby = Prepare(bell);
+                bell.StandbyRevision = _field.Revision;
+            }
         }
         catch (Exception failure)
         {
@@ -62,7 +66,9 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         var activity = new BrigadeActivity();
         foreach (var pair in _active)
             if (pair.Key && ReferenceEquals(pair.Value, bell)) activity = activity.Include(pair.Key.Phase);
-        var key = activity.Message(bell.Standby, PendingCount(bell));
+        // A pour can put out the last flame before the next search for volunteers.
+        bool current = _field.Ready && bell.StandbyRevision == _field.Revision;
+        var key = activity.Message(bell.Standby, PendingCount(bell), current);
         return key switch
         {
             "Wildfire.FireBell.Crew" => loc.T(key, activity.Fetching, activity.Delivering, activity.Returning),
