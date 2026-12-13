@@ -18,10 +18,10 @@ button[aria-pressed=true]{background:#f1bc72;color:#15232a}
 figcaption{padding-top:8px;color:#c4d7de}
 footer{padding:24px 0}
 </style>
-<header><small>WILDFIRE　/　DEC 12</small><a href="./">All field studies</a></header>
+<header><small>WILDFIRE　/　DEC 13</small><a href="./">All field studies</a></header>
 <h1>From first flame to a working settlement</h1>
-<p class="intro">Wildfire is in development playtesting. We’re following a working settlement through changes in weather. Can a player spot danger, prepare a district and get through a fire while the settlement keeps working?</p>
-<p><strong>Next up</strong>　Keep reducing the cost of checking a large colony and follow an incident from the first warning through the return to work, including the water spent and the repairs left behind.</p>
+<p class="intro">Wildfire is in settlement playtesting. The first two milestones are complete. The next six have working features in the game, and we’re testing how they fit together. Performance and longer playtests still stand between us and a public build.</p>
+<p><strong>Next up</strong>　Keep reducing the cost of checking a large colony and follow a fire that spreads far enough to bring out a crew. How much water does it cost, and what repairs are left behind?</p>
 <section>
 <small>COMPLETE　/　0–1</small>
 <h2>Research and first flame</h2>
@@ -37,7 +37,7 @@ footer{padding:24px 0}
 </section>
 <section id="season">
 <small>UNDER TEST　/　7 · LIVING WORLD</small>
-<h2>A drought without a fire</h2>
+<h2>A quiet day and a burning birch</h2>
 <p>We opened a copy of an existing Folktails settlement with 21 beavers. We left the weather, waterworks and jobs alone. No one lit a test fire.</p>
 <figure>
 <nav aria-label="Compare two mornings"><button value="321" aria-pressed="true">Drought</button><button value="325" aria-pressed="false">Next morning</button></nav>
@@ -47,13 +47,14 @@ footer{padding:24px 0}
 <p>At the drought check, eight dead plants in the sample were eligible. The settlement got one chance in sixteen. The roll missed, and the valley stayed quiet.</p>
 <p><strong>That quiet day exposed a bug.</strong> Every new settlement was using the same sequence of rolls for the same weather. In continuous temperate weather, even an eligible dry workshop would miss the first 92 checks. Newly adopted settlements now get their own sequence. Existing Wildfire saves keep theirs.</p>
 <p id="replay"><strong>Save at dawn, reload and let the day run again.</strong> The old save repeated its roll of 11 and the new one repeated 57. In both cases all 82,500 fire cells and their smoke and ash readings matched their own uninterrupted run at load and again at the next dawn. We still need more seasons to judge how often fires start.</p>
-<p><strong>Why no fire?</strong> We checked both settlement seeds in the simulator with one dry, eligible plant. Even with a choice of weather at every check, the small colony couldn’t pass a roll before check 28. The larger colony couldn’t pass one before check 45. These short trials tell us how a settlement runs between fires. We still need to see how it responds when a roll succeeds.</p>
+<p><strong>Why no fire?</strong> We checked both settlement seeds in the simulator with one dry, eligible plant. Even with a choice of weather at every check, the small colony couldn’t pass a roll before check 28. The larger colony couldn’t pass one before check 45. These short trials tell us how a settlement runs between fires.</p>
+<p><strong>What if the roll succeeds?</strong> We advanced just the fire clock on a private copy to reach the first passing drought roll. The game chose a dead birch by the lodges. It burned for 13 steps without spreading. <a href="incident.html?study=107">See what was left when the smoke cleared →</a></p>
 </section>
 <section>
 <small>AHEAD　/　8</small>
 <h2>Release readiness</h2>
 <p><strong>Performance is still a release blocker.</strong> On the small map we cut the median time per fire step from 93 to 71 milliseconds. In the 100-beaver colony the median fell from 413 to 245 milliseconds. Even a day without a fire can still stutter. <a href="workday.html?study=106">Compare the two builds across the badtide →</a></p>
-<p>Before a public build we need longer playtests on larger maps, clear in-game feedback, platform builds and clean installs. The current playtests run on a Mac.</p>
+<p>Before a public build we need longer playtests on larger maps, clear in-game feedback, platform builds and clean installs. The current playtests run on a Mac. Windows bundle validation, a private Workshop install and a license review are still open.</p>
 </section>
 <footer><a href="https://github.com/Ustice/Timberborn-Wildfire/milestones">GitHub milestones</a>　·　<a href="./">Back to the field studies</a></footer>
 <script>
