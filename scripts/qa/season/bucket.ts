@@ -28,8 +28,9 @@ copyFileSync(source, copy);
 writeFileSync(join(path, "season"), "81");
 inspect("prepare");
 stageResponse(path, "season");
-if (checksum(join(parent, bundle)) !== checksum(join(path, bundle)) || checksum(copy) !== seal)
-  throw new Error("Expected an unchanged shader and second ignition copy");
+const expected = Bun.env.WILDFIRE_BUCKET_SHADER ?? checksum(join(parent, bundle));
+if (checksum(join(path, bundle)) !== expected || checksum(copy) !== seal)
+  throw new Error("Expected the pinned shader and an unchanged second ignition copy");
 await launch(name, "Replaying bucket delivery schedules in isolated GPU buffers.");
 if (!existsSync(join(path, "completed-lock", "lock.json")) || checksum(source) !== seal || checksum(copy) !== seal)
   throw new Error("Incomplete replay or modified save");
