@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · Smoke over five oaks</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:860px}
+header{flex-wrap:wrap}
+main{grid-template-columns:repeat(2,minmax(0,1fr))}
+figure{padding:10px}
+svg{width:100%;display:block;background:#09151b;margin:7px 0}
+figcaption{display:block;color:#d1e1e7}
+b{font-size:clamp(22px,5vw,36px);display:block;color:#a8eadf;letter-spacing:-.03em}
+figure:first-child b{color:#ffca8b}
+button:first-child{background:#1d3947;color:white;min-width:0}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+button{min-height:44px;min-width:44px}
+nav{align-items:center}
+.legend{font-size:14px;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+i{display:inline-block;width:12px;height:12px;margin-left:5px}
+footer{margin:24px 0}
+</style>
+<header><small>WILDFIRE　/　DEC 13</small><a href="roadmap.html?study=121">Roadmap →</a></header>
+<h1>Smoke over five oaks</h1>
+<p>One polluted grove, burned twice. In the first run, contamination made the smoke spread all the way to the map edge. We fixed the way pollutants mix and replayed the same morning.</p>
+<nav aria-label="Field"><button aria-pressed="true" data-field="smoke">Smoke</button><button aria-pressed="false" data-field="ash">Ash</button></nav>
+<nav aria-label="Steps after ignition"><button aria-pressed="false" data-time="10">+10</button><button aria-pressed="true" data-time="40">+40</button><button aria-pressed="false" data-time="100">+100</button><button aria-pressed="false" data-time="200">+200</button></nav>
+<output aria-live="polite"></output>
+<main></main>
+<p class="legend">Bands per tile <i style="background:#4f929e"></i>1 <i style="background:#89e3ce"></i>2–4 <i style="background:#f4ba63"></i>5–12 <i style="background:#fff2ca"></i>13+</p>
+<p>The circle marks the grove. Each square adds up the readings above one tile across 33 layers. Both maps show the same 80 by 72 tiles. The bottom and right sides are the map boundary.</p>
+<h2>What went wrong?</h2>
+<p>A difference in pollution pushed smoke into empty air, even when there was barely any smoke to carry it. Every new patch could do the same. That also left a trail of ash across the colony.</p>
+<p>Now pollution travels with the smoke. When two clouds touch, they can exchange pollutants without producing extra smoke. The readings are sums of game intensity bands, so they describe spread and density. They do not measure physical mass.</p>
+<h2>Would a Warden still go in?</h2>
+<p id="worker">The Warden started with five charges of water. In the revised run the worker sprayed four times, withdrew from unsafe routes and returned to a full reserve by dawn. One of the five oak bases ran out of fuel.</p>
+<p>In a separate clean grove on the revised build, the worker sprayed five times. Until the first spray, the clean and polluted runs matched on every shared smoke reading. The trips can vary. In an earlier clean run the worker turned back twice and the first spray came 20 steps later.</p>
+<h2>How we tested</h2>
+<p>We used two identical copies of an Iron Teeth settlement. We set the imported contamination on the five oaks to maximum, held the wind steady and advanced the fire clock. The planned burn took place at the usual fire speed. The worker chose each trip. Differences after that include the worker’s decisions.</p>
+<footer><a href="crop120.html?study=120">See how a farmer used clean ash →</a>　<a href="./">All studies</a></footer>
+<script src="plume121.js"></script>
+<script>
+const colors=['#4f929e','#89e3ce','#f4ba63','#fff2ca']
+function draw(){
+  const field=document.querySelector('[data-field][aria-pressed=true]').dataset.field
+  const time=document.querySelector('[data-time][aria-pressed=true]').dataset.time
+  const readings=plumeMaps[time+field]
+  const label=field==='smoke'?'Smoke':'Ash'
+  document.querySelector('output').textContent=label+' at '+time+' steps after ignition'
+  document.querySelector('main').innerHTML=readings.map(({n,count,paths},index)=>
+    '<figure><strong>'+(index?'Revised':'Original')+'</strong>'+
+    '<svg viewBox="48 56 80 72" role="img" aria-label="'+label+' on '+count+' tiles">'+
+    '<g shape-rendering="crispEdges">'+paths.map((path,i)=>'<path fill="'+colors[i]+'" d="'+path+'"/>').join('')+'</g>'+
+    '<circle cx="64.5" cy="73" r="3.4" fill="none" stroke="#fff" stroke-width=".5"/></svg>'+
+    '<figcaption><b>'+n.toLocaleString('en-US')+'</b>bands across '+count.toLocaleString('en-US')+' tiles</figcaption></figure>'
+  ).join('')
+}
+for(const button of document.querySelectorAll('button')){
+  button.onclick=()=>{
+    for(const peer of button.parentElement.children)peer.setAttribute('aria-pressed',String(button===peer))
+    draw()
+  }
+}
+draw()
+</script>
+</html>
