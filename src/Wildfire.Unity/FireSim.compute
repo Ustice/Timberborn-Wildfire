@@ -504,48 +504,6 @@ float SmokeMoveWeight(uint3 sourceCoordinate, uint3 targetCoordinate)
     return SmokeDirectionWeight((float)dx / length, (float)dy / length, diagonal, dz > 0, dz < 0);
 }
 
-float SmokeDiffusionWeight(uint3 sourceCoordinate, uint3 targetCoordinate)
-{
-    int dx = (int)targetCoordinate.x - (int)sourceCoordinate.x;
-    int dy = (int)targetCoordinate.y - (int)sourceCoordinate.y;
-    int dz = (int)targetCoordinate.z - (int)sourceCoordinate.z;
-    uint adx = (uint)abs(dx);
-    uint ady = (uint)abs(dy);
-    uint adz = (uint)abs(dz);
-    if (adx > 1u || ady > 1u || adz > 1u || (adx == 0u && ady == 0u && adz == 0u))
-    {
-        return 0.0f;
-    }
-
-    bool diagonal = adx == 1u && ady == 1u;
-    bool hasHorizontalDrift = adx > 0u || ady > 0u;
-    float baseWeight = diagonal ? 0.08f : 0.14f;
-    if (adz > 0u)
-    {
-        float strength = EffectiveWindStrength();
-        if (dz > 0)
-        {
-            baseWeight = hasHorizontalDrift ? lerp(0.01f, 0.10f, strength) : lerp(0.01f, 0.15f, strength);
-        }
-        else
-        {
-            baseWeight = hasHorizontalDrift ? lerp(0.20f, 0.01f, strength) : lerp(0.35f, 0.01f, strength);
-        }
-    }
-
-    if (!hasHorizontalDrift)
-    {
-        return baseWeight;
-    }
-
-    float length = diagonal ? 1.4142135f : 1.0f;
-    float directionX = (float)dx / length;
-    float directionY = (float)dy / length;
-    float alignment = (directionX * WindDirectionX) + (directionY * WindDirectionY);
-    float windBias = lerp(0.72f, 1.36f, saturate((alignment + 1.0f) * 0.5f));
-    return baseWeight * lerp(1.0f, windBias, EffectiveWindStrength());
-}
-
 bool SameCoordinate(uint3 left, uint3 right)
 {
     return left.x == right.x && left.y == right.y && left.z == right.z;
@@ -639,12 +597,6 @@ bool SmokeMoveRollPasses(uint sourceIndex, uint sourceSmoke, float totalWeight)
     return ((float)roll / 65535.0f) < SmokeMoveProbability(sourceSmoke);
 }
 
-uint SmokeMoveTravelAmount(uint sourceSmoke, uint3 sourceCoordinate, uint3 targetCoordinate)
-{
-    uint movedSmoke = max(1u, (sourceSmoke + 1u) / 2u);
-    return movedSmoke;
-}
-
 float AtmosphericWindAdvectionProbability(uint sourceAmount, float directionX, float directionY, int verticalOffset)
 {
     float strength = EffectiveWindStrength();
@@ -666,20 +618,10 @@ float AtmosphericWindAdvectionProbability(uint sourceAmount, float directionX, f
     return saturate(horizontalDrift * density);
 }
 
-float SmokeWindAdvectionProbability(uint sourceSmoke, float directionX, float directionY)
-{
-    return AtmosphericWindAdvectionProbability(sourceSmoke, directionX, directionY, 0);
-}
-
 uint AtmosphericWindAdvectionTravelAmount(uint sourceAmount, uint distance)
 {
     uint movedAmount = max(1u, (sourceAmount + 1u) / 2u);
     return movedAmount;
-}
-
-uint SmokeWindAdvectionTravelAmount(uint sourceSmoke, uint distance)
-{
-    return AtmosphericWindAdvectionTravelAmount(sourceSmoke, distance);
 }
 
 bool AtmosphericWindAdvectionRollPasses(uint sourceIndex, uint sourceAmount, float directionX, float directionY, int verticalOffset, uint salt)
@@ -692,11 +634,6 @@ bool AtmosphericWindAdvectionRollPasses(uint sourceIndex, uint sourceAmount, flo
 
     uint roll = Hash(sourceIndex ^ salt, Tick, Seed) & 0xFFFFu;
     return ((float)roll / 65535.0f) < probability;
-}
-
-bool SmokeWindAdvectionRollPasses(uint sourceIndex, uint sourceSmoke, float directionX, float directionY, uint salt)
-{
-    return AtmosphericWindAdvectionRollPasses(sourceIndex, sourceSmoke, directionX, directionY, 0, salt);
 }
 
 bool SmokeCandidateReceivesMove(inout float cursor, float choice, uint3 sourceCoordinate, uint3 candidateCoordinate, uint3 targetCoordinate)
@@ -759,36 +696,6 @@ bool SmokeSourceChoosesTarget(uint3 sourceCoordinate, uint3 targetCoordinate, ui
     return false;
 }
 
-uint SmokeMoveAmount(uint3 sourceCoordinate, uint3 targetCoordinate)
-{
-    uint sourceAtmospheric = NeighborAtmospheric(sourceCoordinate);
-    uint sourceSmoke = DecayBy(AtmosphericSmoke(sourceAtmospheric), 2u);
-    if (sourceSmoke == 0u || !IsSmokeMoveTargetOpen(targetCoordinate))
-    {
-        return 0u;
-    }
-
-    uint targetAtmospheric = NeighborAtmospheric(targetCoordinate);
-    uint targetSmoke = AtmosphericSmoke(targetAtmospheric);
-    float pressure = sourceSmoke > targetSmoke ? (float)(sourceSmoke - targetSmoke) : 0.0f;
-
-    // Dense smoke has gravitational weight that drives downward flow at low wind
-    int dzTarget = (int)targetCoordinate.z - (int)sourceCoordinate.z;
-    if (dzTarget < 0)
-    {
-        float gravity = (float)sourceSmoke * lerp(0.5f, 0.0f, EffectiveWindStrength());
-        pressure = max(pressure, gravity);
-    }
-
-    if (pressure <= 0.0f)
-    {
-        return 0u;
-    }
-
-    float contribution = pressure * SmokeDiffusionWeight(sourceCoordinate, targetCoordinate);
-    return min(7u, (uint)round(contribution));
-}
-
 // Contamination is a tracer. Two adjacent clouds exchange pollutant even at
 // equal density, but the gradient must never move or create smoke itself.
 int PollutantExchange(uint3 coordinate, int3 offset, uint amount, int concentration)
@@ -826,27 +733,6 @@ uint MixedSmokeContamination(uint3 coordinate, uint atmospheric, uint retained)
     return (uint)((total + weight / 2) / weight);
 }
 
-uint SmokeWindMovedOutContribution(
-    uint3 sourceCoordinate,
-    uint sourceSmoke,
-    uint sourceIndex,
-    int3 offset,
-    float directionX,
-    float directionY,
-    uint distance,
-    uint salt)
-{
-    uint3 targetCoordinate;
-    if (!TrySmokeMoveOffset(sourceCoordinate, offset, targetCoordinate) || !IsSmokeMoveTargetOpen(targetCoordinate))
-    {
-        return 0u;
-    }
-
-    return AtmosphericWindAdvectionRollPasses(sourceIndex, sourceSmoke, directionX, directionY, offset.z, salt)
-        ? SmokeWindAdvectionTravelAmount(sourceSmoke, distance)
-        : 0u;
-}
-
 uint SteamWindMovedOutContribution(
     uint3 sourceCoordinate,
     uint sourceSteam,
@@ -866,65 +752,6 @@ uint SteamWindMovedOutContribution(
     return AtmosphericWindAdvectionRollPasses(sourceIndex, sourceSteam, directionX, directionY, offset.z, salt)
         ? AtmosphericWindAdvectionTravelAmount(sourceSteam, distance)
         : 0u;
-}
-
-uint SmokeMovedOutAmount(uint3 sourceCoordinate)
-{
-    uint sourceSmoke = DecayBy(AtmosphericSmoke(NeighborAtmospheric(sourceCoordinate)), 1u);
-    // The final moved amount is capped by this source. Avoid searching all
-    // candidate routes (and their weights) when nothing can move.
-    if (sourceSmoke == 0u) return 0u;
-    uint movedOut = 0u;
-    for (int z = -1; z <= 1; z++)
-    {
-        for (int y = -1; y <= 1; y++)
-        {
-            for (int x = -1; x <= 1; x++)
-            {
-                uint3 candidateCoordinate;
-                if (TrySmokeMoveOffset(sourceCoordinate, int3(x, y, z), candidateCoordinate))
-                {
-                    if (movedOut == 0u && SmokeSourceChoosesTarget(sourceCoordinate, candidateCoordinate, sourceSmoke))
-                    {
-                        movedOut += SmokeMoveTravelAmount(sourceSmoke, sourceCoordinate, candidateCoordinate);
-                    }
-                }
-            }
-        }
-    }
-
-    uint sourceIndex = ToIndex(sourceCoordinate);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(2, 0, 0), 1.0f, 0.0f, 2u, 0x1a2b3c41u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(3, 0, 0), 1.0f, 0.0f, 3u, 0x1a2b3c42u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(-2, 0, 0), -1.0f, 0.0f, 2u, 0x1a2b3c43u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(-3, 0, 0), -1.0f, 0.0f, 3u, 0x1a2b3c44u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(0, 2, 0), 0.0f, 1.0f, 2u, 0x1a2b3c45u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(0, 3, 0), 0.0f, 1.0f, 3u, 0x1a2b3c46u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(0, -2, 0), 0.0f, -1.0f, 2u, 0x1a2b3c47u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(0, -3, 0), 0.0f, -1.0f, 3u, 0x1a2b3c48u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(2, 1, 0), 0.8944272f, 0.4472136f, 2u, 0x1a2b3c49u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(2, -1, 0), 0.8944272f, -0.4472136f, 2u, 0x1a2b3c4au);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(-2, 1, 0), -0.8944272f, 0.4472136f, 2u, 0x1a2b3c4bu);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(-2, -1, 0), -0.8944272f, -0.4472136f, 2u, 0x1a2b3c4cu);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(1, 2, 0), 0.4472136f, 0.8944272f, 2u, 0x1a2b3c4du);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(-1, 2, 0), -0.4472136f, 0.8944272f, 2u, 0x1a2b3c4eu);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(1, -2, 0), 0.4472136f, -0.8944272f, 2u, 0x1a2b3c4fu);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(-1, -2, 0), -0.4472136f, -0.8944272f, 2u, 0x1a2b3c50u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(0, 0, -1), 0.0f, 0.0f, 1u, 0x1a2b3c51u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(1, 0, -1), 0.0f, 0.0f, 2u, 0x1a2b3c52u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(-1, 0, -1), 0.0f, 0.0f, 2u, 0x1a2b3c53u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(0, 1, -1), 0.0f, 0.0f, 2u, 0x1a2b3c54u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(0, -1, -1), 0.0f, 0.0f, 2u, 0x1a2b3c55u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(2, 0, 1), 1.0f, 0.0f, 2u, 0x1a2b3c56u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(-2, 0, 1), -1.0f, 0.0f, 2u, 0x1a2b3c57u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(0, 2, 1), 0.0f, 1.0f, 2u, 0x1a2b3c58u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(0, -2, 1), 0.0f, -1.0f, 2u, 0x1a2b3c59u);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(3, 0, 1), 1.0f, 0.0f, 3u, 0x1a2b3c5au);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(-3, 0, 1), -1.0f, 0.0f, 3u, 0x1a2b3c5bu);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(0, 3, 1), 0.0f, 1.0f, 3u, 0x1a2b3c5cu);
-    movedOut += SmokeWindMovedOutContribution(sourceCoordinate, sourceSmoke, sourceIndex, int3(0, -3, 1), 0.0f, -1.0f, 3u, 0x1a2b3c5du);
-
-    return min(sourceSmoke, movedOut);
 }
 
 uint SteamMoveAmount(uint3 sourceCoordinate, uint3 targetCoordinate)
@@ -962,74 +789,71 @@ void AddSmokeContribution(inout uint smokeTotal, inout uint contaminationWeighte
     contaminationWeightedTotal += smokeContribution * contamination;
 }
 
-void AddWindAdvectedSmokeContribution(
-    inout uint smokeTotal,
-    inout uint contaminationWeightedTotal,
-    uint3 targetCoordinate,
-    int3 sourceOffset,
-    float directionX,
-    float directionY,
-    uint distance,
-    uint salt)
+// Every source has one destination. Both the debit and the gather evaluate
+// this same decision against the previous field. No atomics or extra grid.
+int2 SmokeDrift()
 {
-    if (!IsSmokeMoveTargetOpen(targetCoordinate))
-    {
-        return;
-    }
-
-    uint3 sourceCoordinate;
-    if (!TrySmokeMoveOffset(targetCoordinate, sourceOffset, sourceCoordinate))
-    {
-        return;
-    }
-
-    uint atmospheric = NeighborAtmospheric(sourceCoordinate);
-    uint sourceSmoke = DecayBy(AtmosphericSmoke(atmospheric), 2u);
-    uint sourceIndex = ToIndex(sourceCoordinate);
-    uint smokeContribution = AtmosphericWindAdvectionRollPasses(sourceIndex, sourceSmoke, directionX, directionY, -sourceOffset.z, salt)
-        ? SmokeWindAdvectionTravelAmount(sourceSmoke, distance)
-        : 0u;
-    AddSmokeContribution(
-        smokeTotal,
-        contaminationWeightedTotal,
-        smokeContribution,
-        AtmosphericSmokeContamination(atmospheric));
+    // Round fractional tile travel with a shared seeded gust. The inverse
+    // offset then identifies one upwind column for every receiving cell.
+    float2 velocity = float2(WindDirectionX, WindDirectionY) * (2.0f * EffectiveWindStrength());
+    uint gust = Hash(0x1a2b3c41u, Tick, Seed);
+    float2 jitter = float2(gust & 65535u, gust >> 16) / 65536.0f;
+    return (int2)(sign(velocity) * floor(abs(velocity) + jitter));
 }
 
-void AddWindAdvectedSmokeContributions(
-    inout uint smokeTotal,
-    inout uint contaminationWeightedTotal,
-    uint3 targetCoordinate)
+uint SmokeDestination(uint3 source, int2 drift, uint amount)
 {
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(-2, 0, 0), 1.0f, 0.0f, 2u, 0x1a2b3c41u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(-3, 0, 0), 1.0f, 0.0f, 3u, 0x1a2b3c42u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(2, 0, 0), -1.0f, 0.0f, 2u, 0x1a2b3c43u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(3, 0, 0), -1.0f, 0.0f, 3u, 0x1a2b3c44u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(0, -2, 0), 0.0f, 1.0f, 2u, 0x1a2b3c45u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(0, -3, 0), 0.0f, 1.0f, 3u, 0x1a2b3c46u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(0, 2, 0), 0.0f, -1.0f, 2u, 0x1a2b3c47u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(0, 3, 0), 0.0f, -1.0f, 3u, 0x1a2b3c48u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(-2, -1, 0), 0.8944272f, 0.4472136f, 2u, 0x1a2b3c49u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(-2, 1, 0), 0.8944272f, -0.4472136f, 2u, 0x1a2b3c4au);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(2, -1, 0), -0.8944272f, 0.4472136f, 2u, 0x1a2b3c4bu);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(2, 1, 0), -0.8944272f, -0.4472136f, 2u, 0x1a2b3c4cu);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(-1, -2, 0), 0.4472136f, 0.8944272f, 2u, 0x1a2b3c4du);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(1, -2, 0), -0.4472136f, 0.8944272f, 2u, 0x1a2b3c4eu);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(-1, 2, 0), 0.4472136f, -0.8944272f, 2u, 0x1a2b3c4fu);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(1, 2, 0), -0.4472136f, -0.8944272f, 2u, 0x1a2b3c50u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(0, 0, 1), 0.0f, 0.0f, 1u, 0x1a2b3c51u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(-1, 0, 1), 0.0f, 0.0f, 2u, 0x1a2b3c52u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(1, 0, 1), 0.0f, 0.0f, 2u, 0x1a2b3c53u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(0, -1, 1), 0.0f, 0.0f, 2u, 0x1a2b3c54u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(0, 1, 1), 0.0f, 0.0f, 2u, 0x1a2b3c55u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(-2, 0, -1), 1.0f, 0.0f, 2u, 0x1a2b3c56u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(2, 0, -1), -1.0f, 0.0f, 2u, 0x1a2b3c57u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(0, -2, -1), 0.0f, 1.0f, 2u, 0x1a2b3c58u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(0, 2, -1), 0.0f, -1.0f, 2u, 0x1a2b3c59u);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(-3, 0, -1), 1.0f, 0.0f, 3u, 0x1a2b3c5au);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(3, 0, -1), -1.0f, 0.0f, 3u, 0x1a2b3c5bu);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(0, -3, -1), 0.0f, 1.0f, 3u, 0x1a2b3c5cu);
-    AddWindAdvectedSmokeContribution(smokeTotal, contaminationWeightedTotal, targetCoordinate, int3(0, 3, -1), 0.0f, -1.0f, 3u, 0x1a2b3c5du);
+    uint index = ToIndex(source);
+    if (amount == 0u) return index;
+
+    uint cell = CurrentCells[index] & 0xFFFFu;
+    bool hot = Heat(cell) > 0u;
+    float wind = EffectiveWindStrength();
+    float lift = saturate((wind - 0.55f) / 0.45f);
+    bool rising = hot || (Hash(index ^ 0x1a2b3c58u, Tick, Seed) & 65535u) < lift * 65536.0f;
+    bool settling = !hot && wind < 0.35f && amount >= 3u;
+    int dz = rising ? 1 : (settling ? -1 : 0);
+
+    uint3 target;
+    if (TrySmokeMoveOffset(source, int3(drift, dz), target) && IsSmokeMoveTargetOpen(target))
+    {
+        // Do not skip a wall on a two-tile gust.
+        if (all(abs(drift) <= 1)) return ToIndex(target);
+        uint3 middle;
+        if (TrySmokeMoveOffset(source, int3(drift / 2, dz), middle) && IsSmokeMoveTargetOpen(middle))
+            return ToIndex(target);
+    }
+    if (dz != 0 && TrySmokeMoveOffset(source, int3(0, 0, dz), target) && IsSmokeMoveTargetOpen(target))
+        return ToIndex(target);
+    return index;
+}
+
+void GatherSmoke(inout uint total, inout uint pollution, uint3 coordinate, int3 offset, int2 drift)
+{
+    uint3 source;
+    if (!TrySmokeMoveOffset(coordinate, offset, source)) return;
+    uint air = NeighborAtmospheric(source);
+    uint amount = DecayBy(AtmosphericSmoke(air), 1u);
+    if (amount != 0u && SmokeDestination(source, drift, amount) == ToIndex(coordinate))
+        AddSmokeContribution(total, pollution, amount, AtmosphericSmokeContamination(air));
+}
+
+void TransportSmoke(inout uint total, inout uint pollution, uint3 coordinate, uint air)
+{
+    int2 drift = SmokeDrift();
+    uint amount = DecayBy(AtmosphericSmoke(air), 1u);
+    if (amount != 0u && SmokeDestination(coordinate, drift, amount) == ToIndex(coordinate))
+        AddSmokeContribution(total, pollution, amount, MixedSmokeContamination(coordinate, air, amount));
+
+    if (!IsSmokeMoveTargetOpen(coordinate)) return;
+    GatherSmoke(total, pollution, coordinate, int3(0, 0, -1), drift);
+    GatherSmoke(total, pollution, coordinate, int3(0, 0, 1), drift);
+    if (any(drift != 0))
+    {
+        // Upwind and vertical sources must be disjoint, especially in calm air.
+        for (int z = -1; z <= 1; z++)
+            GatherSmoke(total, pollution, coordinate, int3(-drift, z), drift);
+    }
 }
 
 void AddWindAdvectedSteamContribution(
@@ -1073,39 +897,9 @@ void AddWindAdvectedSteamContributions(inout uint steam, uint3 targetCoordinate)
     AddWindAdvectedSteamContribution(steam, targetCoordinate, int3(0, 2, -1), 0.0f, -1.0f, 2u, 0x5e2a6d59u);
 }
 
-void AddMovedSmokeContribution(
-    inout uint smokeTotal,
-    inout uint contaminationWeightedTotal,
-    uint3 sourceCoordinate,
-    uint3 targetCoordinate)
-{
-    uint atmospheric = NeighborAtmospheric(sourceCoordinate);
-    uint smokeContribution = SmokeMoveAmount(sourceCoordinate, targetCoordinate);
-    AddSmokeContribution(
-        smokeTotal,
-        contaminationWeightedTotal,
-        smokeContribution,
-        AtmosphericSmokeContamination(atmospheric));
-}
-
 void AddMovedSteamContribution(inout uint steam, uint3 sourceCoordinate, uint3 targetCoordinate)
 {
     steam += SteamMoveAmount(sourceCoordinate, targetCoordinate);
-}
-
-void AddMovedAtmosphericContribution(
-    inout uint steam,
-    inout uint smokeTotal,
-    inout uint contaminationWeightedTotal,
-    uint3 sourceCoordinate,
-    uint3 targetCoordinate)
-{
-    AddMovedSteamContribution(steam, sourceCoordinate, targetCoordinate);
-    AddMovedSmokeContribution(
-        smokeTotal,
-        contaminationWeightedTotal,
-        sourceCoordinate,
-        targetCoordinate);
 }
 
 uint DilutedSmokeContamination(uint smokeTotal, uint contaminationWeightedTotal)
@@ -1163,14 +957,7 @@ uint BuildAtmosphericField(uint index, uint3 coordinate, uint oldCell, uint newC
     uint smokeTotal = 0u;
     uint smokeContaminationWeightedTotal = 0u;
     uint smokeSource = hotFuel ? min(5u, 1u + (Heat(newCell) / 3u)) : 0u;
-    uint retainedSmoke = DecayBy(AtmosphericSmoke(oldAtmospheric), 1u);
-    uint movedOutSmoke = SmokeMovedOutAmount(coordinate) / 2u;
-    retainedSmoke = retainedSmoke > movedOutSmoke ? retainedSmoke - movedOutSmoke : 0u;
-    AddSmokeContribution(
-        smokeTotal,
-        smokeContaminationWeightedTotal,
-        retainedSmoke,
-        MixedSmokeContamination(coordinate, oldAtmospheric, retainedSmoke));
+    TransportSmoke(smokeTotal, smokeContaminationWeightedTotal, coordinate, oldAtmospheric);
     bool isAshLandingSurface = IsAshLandingSurfaceForCell(newCell, companion, coordinate);
     uint ash = isAshLandingSurface ? AtmosphericAsh(oldAtmospheric) : 0u;
     uint ashContamination = ash == 0u ? 0u : AtmosphericAshContamination(oldAtmospheric);
@@ -1196,228 +983,23 @@ uint BuildAtmosphericField(uint index, uint3 coordinate, uint oldCell, uint newC
             fallingAshSource = max(fallingAshSource, aboveAshSource);
         }
 
-        AddMovedSmokeContribution(
-            smokeTotal,
-            smokeContaminationWeightedTotal,
-            aboveCoordinate,
-            coordinate);
-
-        if (coordinate.x > 0u)
-        {
-            AddMovedSmokeContribution(
-                smokeTotal,
-                smokeContaminationWeightedTotal,
-                uint3(coordinate.x - 1u, coordinate.y, coordinate.z + 1u),
-                coordinate);
-        }
-
-        if (coordinate.x + 1u < Width)
-        {
-            AddMovedSmokeContribution(
-                smokeTotal,
-                smokeContaminationWeightedTotal,
-                uint3(coordinate.x + 1u, coordinate.y, coordinate.z + 1u),
-                coordinate);
-        }
-
-        if (coordinate.y > 0u)
-        {
-            AddMovedSmokeContribution(
-                smokeTotal,
-                smokeContaminationWeightedTotal,
-                uint3(coordinate.x, coordinate.y - 1u, coordinate.z + 1u),
-                coordinate);
-        }
-
-        if (coordinate.y + 1u < Height)
-        {
-            AddMovedSmokeContribution(
-                smokeTotal,
-                smokeContaminationWeightedTotal,
-                uint3(coordinate.x, coordinate.y + 1u, coordinate.z + 1u),
-                coordinate);
-        }
-
-        if (coordinate.x > 0u && coordinate.y > 0u)
-        {
-            AddMovedSmokeContribution(
-                smokeTotal,
-                smokeContaminationWeightedTotal,
-                uint3(coordinate.x - 1u, coordinate.y - 1u, coordinate.z + 1u),
-                coordinate);
-        }
-
-        if (coordinate.x + 1u < Width && coordinate.y > 0u)
-        {
-            AddMovedSmokeContribution(
-                smokeTotal,
-                smokeContaminationWeightedTotal,
-                uint3(coordinate.x + 1u, coordinate.y - 1u, coordinate.z + 1u),
-                coordinate);
-        }
-
-        if (coordinate.x > 0u && coordinate.y + 1u < Height)
-        {
-            AddMovedSmokeContribution(
-                smokeTotal,
-                smokeContaminationWeightedTotal,
-                uint3(coordinate.x - 1u, coordinate.y + 1u, coordinate.z + 1u),
-                coordinate);
-        }
-
-        if (coordinate.x + 1u < Width && coordinate.y + 1u < Height)
-        {
-            AddMovedSmokeContribution(
-                smokeTotal,
-                smokeContaminationWeightedTotal,
-                uint3(coordinate.x + 1u, coordinate.y + 1u, coordinate.z + 1u),
-                coordinate);
-        }
     }
 
     if (coordinate.z > 0u)
     {
         uint below = NeighborAtmospheric(uint3(coordinate.x, coordinate.y, coordinate.z - 1u));
         steam = max(steam, DecayBy(AtmosphericSteam(below), 1u));
-        AddMovedSteamContribution(
-            steam,
-            uint3(coordinate.x, coordinate.y, coordinate.z - 1u),
-            coordinate);
-        AddMovedSmokeContribution(
-            smokeTotal,
-            smokeContaminationWeightedTotal,
-            uint3(coordinate.x, coordinate.y, coordinate.z - 1u),
-            coordinate);
-
-        for (int y = -1; y <= 1; y++)
-        {
-            for (int x = -1; x <= 1; x++)
-            {
-                if (x != 0 || y != 0)
-                {
-                    uint3 sourceCoordinate;
-                    if (TrySmokeMoveOffset(coordinate, int3(x, y, -1), sourceCoordinate))
-                    {
-                        AddMovedAtmosphericContribution(
-                            steam,
-                            smokeTotal,
-                            smokeContaminationWeightedTotal,
-                            sourceCoordinate,
-                            coordinate);
-                    }
-                }
-            }
-        }
     }
 
-    if (coordinate.x > 0u)
+    // Steam still arrives from its own layer and the layer below.
+    for (int z = -1; z <= 0; z++)
+    for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++)
     {
-        AddMovedSteamContribution(
-            steam,
-            uint3(coordinate.x - 1u, coordinate.y, coordinate.z),
-            coordinate);
-        AddMovedSmokeContribution(
-            smokeTotal,
-            smokeContaminationWeightedTotal,
-            uint3(coordinate.x - 1u, coordinate.y, coordinate.z),
-            coordinate);
+        uint3 sourceCoordinate;
+        if (TrySmokeMoveOffset(coordinate, int3(x, y, z), sourceCoordinate))
+            AddMovedSteamContribution(steam, sourceCoordinate, coordinate);
     }
-
-    if (coordinate.x + 1u < Width)
-    {
-        AddMovedSteamContribution(
-            steam,
-            uint3(coordinate.x + 1u, coordinate.y, coordinate.z),
-            coordinate);
-        AddMovedSmokeContribution(
-            smokeTotal,
-            smokeContaminationWeightedTotal,
-            uint3(coordinate.x + 1u, coordinate.y, coordinate.z),
-            coordinate);
-    }
-
-    if (coordinate.y > 0u)
-    {
-        AddMovedSteamContribution(
-            steam,
-            uint3(coordinate.x, coordinate.y - 1u, coordinate.z),
-            coordinate);
-        AddMovedSmokeContribution(
-            smokeTotal,
-            smokeContaminationWeightedTotal,
-            uint3(coordinate.x, coordinate.y - 1u, coordinate.z),
-            coordinate);
-    }
-
-    if (coordinate.y + 1u < Height)
-    {
-        AddMovedSteamContribution(
-            steam,
-            uint3(coordinate.x, coordinate.y + 1u, coordinate.z),
-            coordinate);
-        AddMovedSmokeContribution(
-            smokeTotal,
-            smokeContaminationWeightedTotal,
-            uint3(coordinate.x, coordinate.y + 1u, coordinate.z),
-            coordinate);
-    }
-
-    if (coordinate.x > 0u && coordinate.y > 0u)
-    {
-        AddMovedSteamContribution(
-            steam,
-            uint3(coordinate.x - 1u, coordinate.y - 1u, coordinate.z),
-            coordinate);
-        AddMovedSmokeContribution(
-            smokeTotal,
-            smokeContaminationWeightedTotal,
-            uint3(coordinate.x - 1u, coordinate.y - 1u, coordinate.z),
-            coordinate);
-    }
-
-    if (coordinate.x + 1u < Width && coordinate.y > 0u)
-    {
-        AddMovedSteamContribution(
-            steam,
-            uint3(coordinate.x + 1u, coordinate.y - 1u, coordinate.z),
-            coordinate);
-        AddMovedSmokeContribution(
-            smokeTotal,
-            smokeContaminationWeightedTotal,
-            uint3(coordinate.x + 1u, coordinate.y - 1u, coordinate.z),
-            coordinate);
-    }
-
-    if (coordinate.x > 0u && coordinate.y + 1u < Height)
-    {
-        AddMovedSteamContribution(
-            steam,
-            uint3(coordinate.x - 1u, coordinate.y + 1u, coordinate.z),
-            coordinate);
-        AddMovedSmokeContribution(
-            smokeTotal,
-            smokeContaminationWeightedTotal,
-            uint3(coordinate.x - 1u, coordinate.y + 1u, coordinate.z),
-            coordinate);
-    }
-
-    if (coordinate.x + 1u < Width && coordinate.y + 1u < Height)
-    {
-        AddMovedSteamContribution(
-            steam,
-            uint3(coordinate.x + 1u, coordinate.y + 1u, coordinate.z),
-            coordinate);
-        AddMovedSmokeContribution(
-            smokeTotal,
-            smokeContaminationWeightedTotal,
-            uint3(coordinate.x + 1u, coordinate.y + 1u, coordinate.z),
-            coordinate);
-    }
-
-    AddWindAdvectedSmokeContributions(
-        smokeTotal,
-        smokeContaminationWeightedTotal,
-        coordinate);
     AddWindAdvectedSteamContributions(steam, coordinate);
 
     uint steamSource = SteamSourceFromMoistureAndHeat(newCell);

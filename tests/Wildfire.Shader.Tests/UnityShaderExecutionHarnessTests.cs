@@ -319,6 +319,48 @@ public sealed class UnityShaderExecutionHarnessTests
     }
 
     [UnityShaderFact]
+    public void SmokeCannotMultiplyInAnUnlitWindyValley()
+    {
+        const int width = 21, height = 17, depth = 7;
+        var cells = CreateAirCells(width, height, depth);
+        var air = new uint[cells.Length];
+        // Isolated dense columns leave room for every transport direction.
+        // This heading reproduced amplification in the day 216 colony.
+        for (int y = 3; y < height - 2; y += 5)
+        for (int x = 3; x < width - 2; x += 5)
+            air[ToIndex(x, y, 2, width, height)] = new WildfireTransportFieldState(
+                Steam: 0, Smoke: 7, SmokeContamination: 0, Ash: 0, AshContamination: 0, Source: false).Pack();
+        var fixture = CreateFixture("wind-budget", width, height, cells, depth,
+            initialAtmosphericFields: air, wind: new FireSimWind(.439519972f, -.144144759f, .8280157f).Normalized());
+
+        var capture = Capture(fixture);
+        Assert.NotNull(capture.FinalAtmosphericFields);
+        int remaining = capture.FinalAtmosphericFields.Sum(p => (int)WildfireTransportFieldState.Unpack(p).Smoke);
+        int budget = air.Count(p => p != 0) * 6;
+        Assert.Equal(budget, remaining);
+    }
+
+    [UnityShaderFact]
+    public void WindCannotCarrySmokeThroughAnInterveningWall()
+    {
+        const int width = 7, height = 3, depth = 2;
+        var cells = CreateAirCells(width, height, depth);
+        for (int z = 0; z < depth; z++)
+            cells[ToIndex(3, 1, z, width, height)] = PackedCell.Pack(0, 0, 0, 0, 1, 0);
+        var air = new uint[cells.Length];
+        air[ToIndex(2, 1, 0, width, height)] = new WildfireTransportFieldState(
+            Steam: 0, Smoke: 7, SmokeContamination: 5, Ash: 0, AshContamination: 0, Source: false).Pack();
+        var fixture = CreateFixture("smoke-wall", width, height, cells, depth,
+            initialAtmosphericFields: air, wind: new FireSimWind(1, 0, 1));
+
+        var capture = Capture(fixture);
+        Assert.Equal(0, AtmosphereAt(capture, 4, 1, 1).Smoke);
+        var lifted = AtmosphereAt(capture, 2, 1, 1);
+        Assert.Equal(6, lifted.Smoke);
+        Assert.Equal(5, lifted.SmokeContamination);
+    }
+
+    [UnityShaderFact]
     public void ContaminationCannotMakeThinSmokeExpandIntoCleanAir()
     {
         // Settling can move smoke even in calm air. Replay the very same
