@@ -51,6 +51,14 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates) :
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
                 observation.Current, requireExistingBindings: false);
+        bool compared = false;
+#if WILDFIRE_VERIFY_PROJECTION
+        if (reuse)
+        {
+            CheckAgainstFullRebuild(prepared, new(simulation, bindings, previous, previousDamage), observation);
+            compared = true;
+        }
+#endif
         long plannedAt = Stopwatch.GetTimestamp();
         read.ValidateUnchanged();
         long rereadAt = Stopwatch.GetTimestamp();
@@ -61,7 +69,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             TimberbornFloodContact.Append(flood, observation.Current.CurrentWorld.Environment, simulation, prepared.Handoff);
         _nativeLayout = new(observation, prepared);
         double ms = 1000d / Stopwatch.Frequency;
-        LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings.Count : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
+        LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings.Count : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
         return prepared;
     }
 

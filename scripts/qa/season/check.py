@@ -86,6 +86,23 @@ def opportunity(log, seed):
     return fields
 
 
+def summarize_updates(owners):
+    # A failed comparison stops native dispatch. Count only completed plans,
+    # including local changes on a step that also refreshed its environment.
+    reused = [row for row in owners if row["layout_reused"] == "True"]
+    patched = [row for row in owners if int(row["refreshed_buildings"]) or row["refreshed_baseline"] == "True"]
+    require(all(row["layout_reused"] == "True" for row in patched), "Patch reported during complete rebuild")
+    buildings = sum(int(row["refreshed_buildings"]) for row in patched)
+    water = sum(row["refreshed_baseline"] == "True" for row in patched)
+    compared = [row for row in owners if row.get("layout_compared") == "True"]
+    require(not compared or compared == reused, "Incomplete independent layout verification")
+    print(f"Local changes on {len(patched)} steps, {buildings} building updates, {water} terrain refreshes, "
+          f"{len(compared)} layout comparisons")
+    for group, label in [(patched, "Local changes"), (reused, "All reused layouts")]:
+        if group:
+            print(f"{label}, median planning {statistics.median(float(row['plan_ms']) for row in group):.2f} ms")
+
+
 def profile(observed, start, end):
     # Pair actual timings by tick. A duplicated record must never conceal a missing one.
     ticks = range(start + 1, end + 1)
@@ -101,6 +118,7 @@ def profile(observed, start, end):
     owners = samples("wildfire_owned_runtime_profile")
     print(f"Dispatch ms, median {statistics.median(times):.2f}, p95 {statistics.quantiles(times, n=20)[18]:.2f}")
     reads = [float(row["capture_ms"]) + float(row["reread_ms"]) for row in owners]
+    print(f"Total dispatch time {sum(times)/1000:.2f} s, under 300 ms {sum(ms < 300 for ms in times)} of {len(times)}")
     print(f"Native capture and reread median {statistics.median(reads):.2f} ms")
     changes = samples("wildfire_timberborn_delta_consumer_completed")
     water = [int(row["water_changed"]) for row in changes]
@@ -117,6 +135,8 @@ def profile(observed, start, end):
             plans = [float(row["plan_ms"]) for row in owners if row["layout_change"] == cause]
             print(f"{cause}: {count} rebuilds, {statistics.median(plans):.2f} ms median planning, "
                   f"{sum(plans) / 1000:.2f} s planning across the window")
+    if "refreshed_buildings" in owners[0]:
+        summarize_updates(owners)
     if "native_projection_reused" in owners[0]:
         reused = [r for r in owners if r["native_projection_reused"] == "True"]
         comparisons = sum(r["native_projection_compared"] == "True" for r in owners)

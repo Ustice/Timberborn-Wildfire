@@ -11,6 +11,31 @@ public sealed class NativeMaterialRegistryTests
     private static readonly Guid BuildingId = Guid.Parse("00000000-0000-0000-0000-000000000022");
 
     [Fact]
+    public void PartialUpdateKeepsHiddenContributorsAndRevealsNewWaterOnlyAfterRemoval()
+    {
+        var original = new TimberbornNativeMaterialRegistry(Grid, []);
+        var pine = Project(TreeId, 10, TimberbornMaterialPart.Tree("Pine"));
+        var building = Project(BuildingId, 10, TimberbornMaterialPart.Building("SmallWarehouse.IronTeeth"));
+        original.Reconcile([pine, building], []);
+        var environment = new TimberbornInitialEnvironmentCapture(Grid, [], [], [new(10, 0, 0, 4, .2f, 0, 0)]);
+        var updates = new MaterialLayoutUpdates { RefreshBaseline = true };
+        updates.Buildings.Add(new(BuildingId, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile,
+            [Slot(0, 10)], [], [new(new(TimberbornNativeInventoryRole.Stockpile, "Stockpile"), true,
+                [new("Log", 2)])], [new("Log", 3)]));
+        var staged = original.WithUpdates(updates, environment);
+        Assert.True(staged.ResolveCell(10).HasSameEntityStorageComposite);
+        Assert.Equal(2, staged.ResolveCell(10).Contributors.Count);
+        Assert.Equal(BuildingId, staged.ResolveCell(10).Owner!.Value.EntityId);
+        staged.Reconcile([], [BuildingId]);
+        Assert.Equal(TreeId, staged.ResolveCell(10).Owner!.Value.EntityId);
+        staged.Reconcile([], [TreeId]);
+        Assert.Equal(FireSimBaselineDefinition.Water.PackedMaterial, (uint)staged.ResolveCell(10).PackedDefinition);
+        Assert.Equal(BuildingId, original.ResolveCell(10).Owner!.Value.EntityId);
+        Assert.False(original.ResolveCell(10).HasSameEntityStorageComposite);
+        Assert.Equal(FireSimBaselineDefinition.Empty, original.GetBaselineDefinition(10));
+    }
+
+    [Fact]
     public void PublishedBindingsStayImmutableAcrossReconciliationAndRestore()
     {
         var registry = new TimberbornNativeMaterialRegistry(Grid, []);
