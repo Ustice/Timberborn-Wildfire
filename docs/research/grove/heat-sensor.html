@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One pulse of water · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:900px}
+header{flex-wrap:wrap}
+header a{text-decoration:none}
+h1{font-size:clamp(34px,6vw,56px)}
+p{max-width:71ch}
+nav{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:4px 0 12px}
+nav button,nav button:first-child{background:#1e3844;color:white;padding:6px 0;min-height:44px;min-width:0}
+nav button[aria-pressed=true]{background:#ffc375;color:#112331;font-weight:700}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{min-width:0;padding:10px}
+figcaption{margin-bottom:7px;font-weight:600;flex-wrap:wrap}
+img{display:block;width:100%;height:auto;border-radius:5px}
+b{color:#9de3e6}
+dl{display:grid;grid-template-columns:auto auto;gap:3px;margin:8px 0 0;font-size:15px}
+dd{text-align:right;margin:0;font-weight:650}
+dt{color:#b7cbd3}
+output{display:block;margin:12px 0;min-height:3.2em}
+section,footer{border-top:1px solid #36505b;margin-top:22px}
+footer{padding:16px 0 36px}
+@media(max-width:560px){.pair{gap:6px}figure{padding:6px}dl,figcaption{font-size:13px}output{min-height:5em}.controls{grid-template-columns:1fr}.controls img{max-width:385px;margin:auto}}
+</style>
+<header><a href="./?study=100">← Wildfire</a><small>THE GROVE　/　100</small></header>
+<h1>One pulse of water</h1>
+<p>Four pines. A small pond. A Heat Sensor set to <strong>greater than 4</strong>. Both groves caught fire. Only one floodgate was connected to its sensor.</p>
+<small>CHOOSE A FIRE STEP</small>
+<nav aria-label="Fire step">
+<button>2</button><button>3</button><button>7</button><button>25</button><button>45</button><button>80</button>
+</nav>
+<main class="pair">
+<figure id="linked">
+<figcaption>Connected <b></b></figcaption>
+<img width="670" height="588" alt="">
+<dl><dt>Heat</dt><dd></dd><dt>Pond</dt><dd></dd><dt>Pine fuel</dt><dd></dd></dl>
+</figure>
+<figure id="free">
+<figcaption>Unwired <b></b></figcaption>
+<img width="670" height="588" alt="">
+<dl><dt>Heat</dt><dd></dd><dt>Pond</dt><dd></dd><dt>Pine fuel</dt><dd></dd></dl>
+</figure>
+</main>
+<output aria-live="polite"></output>
+<p>By step 120, the four pines behind the connected gate still had <strong>96 of 96 fuel</strong>. The unwired grove lost all four pines and the gate’s burnable material. Both ponds kept some water.</p>
+<section>
+<h2>What did that splash cost?</h2>
+<p>At the first wet reading, water was only <strong>0.012 m deep</strong> at the trunk. In the one-tile pond, depth had fallen from 0.899 to 0.459 m. A brief opening spent almost half the pond. The channel and the timing matter.</p>
+<div class="pair controls">
+<figure><figcaption>1　Detect heat</figcaption><img src="heat-panel.webp" alt="Heat Sensor 1 reads 13, above a threshold of 4. Output On, one usage."></figure>
+<figure><figcaption>2　Lower the gate</figcaption><img src="heat-gate.webp" alt="Native floodgate connected to Heat Sensor 1. Off height 1 metre. On height 0 metres."></figure>
+</div>
+<p>The sensor reads the hottest cell within two tiles along each axis, including above and below. Timberborn handles the wiring. The gate panel shown here was captured after it closed again. There’s no automatic targeting or extra water supply.</p>
+</section>
+<section>
+<h2>Find it in Automation</h2>
+<p>Two new thermometers beside a Depth Sensor, Power Meter and Timer. The right thermometer is lit in each lineup. In the cold Folktails scene it tests for zero. In the Iron Teeth settlement it tests for heat above zero.</p>
+<div class="pair">
+<figure><figcaption>Folktails</figcaption><img src="heat-folk.webp" alt="Wooden instruments in the dark with one glowing lamp."></figure>
+<figure><figcaption>Iron Teeth</figcaption><img src="heat-iron.webp" alt="Orange and steel instruments with one lamp lit near a Warden and a burning pine."></figure>
+</div>
+</section>
+<section>
+<h2>Saving during the pulse</h2>
+<p>We reloaded while the sensor was on, before water reached the pine. The signal and gate connection survived. Heat, flame, smoke transport and local fuel matched at five checkpoints through step 25. Water depths agreed within a millionth of a metre. A distant pine appeared at a different time.</p>
+<p>Development build · Timberborn 1.1.2.9 · macOS. These are cropped game captures from copied settlements. The test placed completed structures, connected the circuit before ignition, held the wind steady and paused the Fire Bell. The blue and teal highlights show selection and wiring. The lamp and the sensor panel show the signal.</p>
+</section>
+<footer><a href="floodgate.html?study=99">Try five manual gate settings →</a></footer>
+<script>
+const readings = {
+  2: [[13,.899,96],[13,.899,96],"Both sensors switch on. The connected gate receives the signal. The tree is still dry."],
+  3: [[4,.459,96],[4,.898,96],"The first splash reaches the trunk. Both readings fall to 4, switching the signals off. The dry tree keeps burning."],
+  7: [[1,.457,96],[6,.896,95],"The water has drained from the trunk. The unwired sensor lights up again."],
+  25:[[1,.445,96],[13,.884,89],"The connected gate is holding back the remaining water. Smoke spreads through the unwired grove."],
+  45:[[1,.432,96],[15,.871,18],"Fire has reached the unwired gate. It still holds water, just metres from the flames."],
+  80:[[1,.410,96],[2,.849,0],"The fires are out. One grove is intact, the other has burned down."]
+}
+function show(step) {
+  const row = readings[step]
+  for (const button of document.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.textContent === step))
+  for (const [i,figure] of [...document.querySelectorAll('main figure')].entries()) {
+    const [heat,pond,fuel] = row[i]
+    const image = figure.querySelector('img')
+    image.src = 'heat-' + figure.id + '-' + step + '.webp'
+    image.alt = (i ? 'Unwired' : 'Connected') + ' grove at step ' + step + '. ' + row[2]
+    figure.querySelector('b').textContent = heat > 4 ? 'On' : 'Off'
+    const values = [heat + ' / 15',pond.toFixed(3) + ' m',fuel + ' / 96']
+    figure.querySelectorAll('dd').forEach((dd,j) => dd.textContent = values[j])
+  }
+  document.querySelector('output').textContent = row[2]
+}
+for (const button of document.querySelectorAll('button')) button.onclick = () => show(button.textContent)
+show('25')
+</script>
+</html>
