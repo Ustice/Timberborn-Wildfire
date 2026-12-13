@@ -1,0 +1,91 @@
+using System;
+using System.IO;
+using Bindito.Core;
+using Timberborn.GameSaveRuntimeSystem;
+using Timberborn.SingletonSystem;
+using Timberborn.TickSystem;
+using Timberborn.TimeSystem;
+using Timberborn.WeatherSystem;
+using UnityEngine;
+using Wildfire.Timberborn.FireSafety;
+
+namespace Wildfire.Research;
+
+[Context("Game")]
+public sealed class SeasonConfiguration : Configurator
+{
+    protected override void Configure() => Bind<SeasonObserver>().AsSingleton();
+}
+
+// Passive settlement watch. Only the clock speed, snapshots and camera captures belong to this observer.
+public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
+    Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather) : IUpdatableSingleton
+{
+    private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
+    private int frame, day, lastQuarter = -1;
+    private long lastStep;
+    private bool done;
+    private float deadline;
+    private readonly int finishDay = int.Parse(File.ReadAllText(FileAt("season")));
+
+    public void UpdateSingleton()
+    {
+        if (done || loader.LoadedSave?.SaveName != GroveDrill.Name) return;
+        try
+        {
+            if (++frame < 60) { speed.ChangeSpeed(0); return; }
+            if (!field.Ready)
+            {
+                if (frame < 600 && day == 0) return;
+                throw new InvalidDataException("Fire field unavailable");
+            }
+            if (day == 0)
+            {
+                if (clock.DayNumber >= finishDay || finishDay - clock.DayNumber > 30)
+                    throw new InvalidDataException("Unexpected calendar");
+                deadline = Time.realtimeSinceStartup + 1200;
+                lastStep = field.Revision;
+                Checkpoint("opening");
+                speed.ChangeSpeed(3);
+            }
+            else if (clock.DayNumber != day)
+            {
+                bool finish = clock.DayNumber >= finishDay;
+                Checkpoint(finish ? "end" : $"day-{clock.DayNumber}");
+                if (finish)
+                {
+                    Debug.Log($"SEASON finished day={clock.DayNumber}");
+                    Quit();
+                    return;
+                }
+                speed.ChangeSpeed(3);
+            }
+            if (Time.realtimeSinceStartup > deadline) throw new TimeoutException("Incomplete settlement watch");
+            if (field.Revision - lastStep >= 120)
+            {
+                Report("progress");
+                lastStep = field.Revision;
+            }
+            int quarter = day * 4 + (int)(clock.DayProgress * 4);
+            if (quarter == lastQuarter) return;
+            lastQuarter = quarter;
+            ScreenCapture.CaptureScreenshot(FileAt($"view-{quarter}.png"));
+        }
+        catch (Exception e) { Debug.LogError("SEASON failed " + e); Quit(); }
+    }
+
+    private void Checkpoint(string file)
+    {
+        speed.ChangeSpeed(0);
+        ticker.FinishFullTick();
+        day = clock.DayNumber;
+        using var stream = new FileStream(FileAt(file + ".timber"), FileMode.CreateNew);
+        saver.SaveWithoutFinishingTick(stream);
+        Report(file);
+    }
+
+    private void Report(string tag) => Debug.Log(FormattableString.Invariant(
+        $"SEASON {tag} day={clock.DayNumber} fraction={clock.DayProgress:R} hazard={weather.IsHazardousWeather} fire={field.Revision} elapsed={Time.realtimeSinceStartup:R} speed={speed.CurrentSpeed:R}"));
+
+    private void Quit() { done = true; Application.Quit(); }
+}

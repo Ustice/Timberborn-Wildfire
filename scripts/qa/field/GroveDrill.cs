@@ -27,7 +27,9 @@ public sealed class GroveDrill(GameSceneLoader scene,GameSaveRepository files) :
     private static bool attempted;
     private int frames;
 
-#if SENSOR_DRILL
+#if SEASON_WATCH
+    private static bool ValidTrial() => File.Exists(Path.Combine(Directory, "season"));
+#elif SENSOR_DRILL
     private static bool ValidTrial() => File.ReadAllText(Path.Combine(Directory, "faction")) is "Folktails" or "IronTeeth";
 #elif BURN_DRILL
     private static bool ValidTrial() => File.ReadAllText(Path.Combine(Directory, "burn")) is "allow" or "corner" or "clear" or "resume" or "stand";
@@ -49,7 +51,9 @@ public sealed class GroveDrill(GameSceneLoader scene,GameSaveRepository files) :
             throw new InvalidDataException("Missing disposable drill folder");
         var save=files.GetAllSaves().SingleOrDefault(s=>s.SaveName==Name);
         if (save==null) throw new InvalidDataException("Missing disposable drill save");
-#if SENSOR_DRILL
+#if SEASON_WATCH
+        Debug.Log("SEASON opening disposable settlement");
+#elif SENSOR_DRILL
         Debug.Log("SENSOR opening disposable settlement");
 #elif BURN_DRILL
         Debug.Log("BURN opening disposable settlement");

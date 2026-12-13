@@ -1,0 +1,128 @@
+"""Measure a private, unedited Diorama settlement across the dry day and the following morning."""
+import base64
+import hashlib
+import json
+import re
+import struct
+import sys
+import zipfile
+from collections import Counter
+from pathlib import Path
+
+SOURCE = "0f8744f0b6de9559a7e5df422975e11f1c6044f4a1d1fdb198e020809dcdc86d"
+CELLS = 50 * 50 * 33
+# Known pre-mod district identity. Zero is the comparison made before settlement seeding.
+ROLLS = {0: 11, 2530023401: 57}
+
+
+def require(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+
+def digest(file):
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
+class Reading:
+    def __init__(self, file):
+        with zipfile.ZipFile(file) as archive:
+            world = json.loads(archive.read("world.json"))
+        state = world["Singletons"]
+        runtime = state["WildfireRuntime"]
+        lines = runtime["Snapshot"].splitlines()
+        require(lines[0] == "WF\t2" and lines[1].startswith("OWNED\t"), "Expected owned material")
+        raw = base64.b64decode(lines[1].split("\t")[1], validate=True)
+        envelope, version, w, h, d, self.tick, self.seed = struct.unpack_from("<7I", raw)
+        require((envelope, version, w, h, d) == (4, 1, 50, 50, 33), "Unexpected field")
+        require(all(struct.unpack_from("<I", raw, offset)[0] == CELLS for offset in (100, 104 + CELLS*2)),
+                "Incorrect number of cells")
+        self.cells = struct.unpack_from(f"<{CELLS}H", raw, 104)
+        self.air = struct.unpack_from(f"<{CELLS}I", raw, 108 + CELLS*2)
+        self.phase = runtime["FirePhaseTicks"]
+        clock = state["DayNightCycle"]
+        self.day = clock["DayNumber"]
+        self.time = self.day * 768 + round(768 * clock["DayProgress"])
+        cycle = state["GameCycleService"]
+        self.date = (cycle["Cycle"], cycle["CycleDay"])
+        entities = world["Entities"]
+        counts = Counter(entity["Template"] for entity in entities)
+        self.beavers = (counts["BeaverAdult"], counts["BeaverChild"])
+        stores = Counter()
+        for entity in entities:
+            for key, inventory in entity["Components"].items():
+                if key.startswith("Inventory:"):
+                    for item in inventory.get("Storage", {}).get("Goods", []):
+                        if item["Good"] == "Water":
+                            stores[entity["Template"].split(".")[0]] += item["Amount"]
+        self.stock = (stores["SmallTank"], stores["WaterPump"])
+        columns = state["WaterMapNew"]["WaterColumns"]["Array"].split()
+        self.wet = sum(float(item.split(":")[0]) > 0 for item in columns)
+
+    def check(self, day):
+        require(self.day == day and self.date == {79: (4, 18), 80: (4, 19), 81: (5, 1), 82: (5, 2)}[day],
+                "Unexpected cycle or calendar")
+        require(self.time == 768*day + (705 if day == 79 else 0), "Missed native day boundary")
+        require(0 <= self.phase < 10_000_000 and
+                self.tick*10_000_000 + self.phase == (self.time - 61377)*6_000_000, "Clock drift")
+        require(not any(v & 0xe0f0 for v in self.cells) and not any(v & 56 for v in self.air),
+                "Unexpected heat, flame or smoke on quiet fixture")
+        print("day", day, "fire", self.tick, "phase", self.phase, "seed", self.seed,
+              "adults/young", self.beavers, "tanks/pump", self.stock, "positive water records", self.wet)
+
+
+def opportunity(log, seed):
+    lines = [line for line in log.splitlines() if line.startswith("wildfire_natural_ignition_")]
+    require(len(lines) == 1 and lines[0].startswith("wildfire_natural_ignition_opportunity "), "Expected one roll")
+    fields = dict(item.split("=") for item in lines[0].split()[1:])
+    require(fields["tick"] == fields["interval"] == "480" and fields["seed"] == str(seed)
+            and fields["drought"] == "true" and fields["chance"] == "4/64" and fields["selected"] == "none"
+            and int(fields["dead_vegetation"]) > 0 and int(fields["roll"]) == ROLLS.get(seed), "Unexpected drought roll")
+    print(lines[0])
+    return fields
+
+
+def audit(folder, baseline=None):
+    finish = 81 if baseline else 82
+    require((folder / "completed-lock/lock.json").is_file() and (folder / "season").read_text() == str(finish),
+            "Expected completed watch")
+    source = folder / "copy" / (folder.name + ".timber")
+    require(digest(source) == (digest(baseline / "day-80.timber") if baseline else SOURCE), "Unexpected save")
+    log = (folder / "game.log").read_text()
+    require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
+    # Unity can finish another tick while quitting. Keep the comparison inside the explicit save window.
+    observed, marker, _ = log.partition(f"SEASON finished day={finish}")
+    require(marker, "Watch ended early")
+    origin = "saved_world" if baseline else "new_world"
+    require(f"wildfire_owned_runtime_initialized origin={origin} " in observed, "Unexpected initialization")
+    readings = {}
+    for day in range(80 if baseline else 79, finish+1):
+        tag = "opening" if not readings else "end" if day == finish else f"day-{day}"
+        record = readings[day] = Reading(folder / (tag + ".timber"))
+        record.check(day)
+        require(re.search(fr"^SEASON {tag} day={day} .* hazard={day == 80} ", observed, re.M), "Weather mismatch")
+    first = readings[min(readings)]
+    require(all(r.seed == first.seed for r in readings.values()), "Fire seed changed")
+    require(readings[80].wet > readings[81].wet and readings[80].stock != readings[81].stock, "No drought change")
+    steps = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched .*?tick=(\d+) ", observed, re.M)]
+    require(steps == list(range(first.tick + 1, readings[finish].tick + 1)), "Missing or repeated dispatch")
+    roll = opportunity(observed, first.seed)
+    if baseline:
+        require(roll == audit(baseline), "Drought observation changed after reload")
+        for day, tag in [(80, "day-80"), (81, "day-81")]:
+            old = Reading(baseline / (tag + ".timber"))
+            new = readings[day]
+            require(old.seed == new.seed and old.air == new.air, "Air or seed changed")
+            changed = sum(a != b for a, b in zip(old.cells, new.cells))
+            print("day", day, "different packed cells", changed, "of", CELLS)
+            if day == 80:
+                require(not changed, "Field changed at load")
+    return roll
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    allow_legacy = args[-1:] == ["--allow-legacy"]
+    result = audit(*map(Path, args[:-1] if allow_legacy else args))
+    if len(args) == 1:
+        require(result["seed"] != "0", "Fresh worlds must use a settlement seed")
