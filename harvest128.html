@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · A ripe crop can wait</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px;padding-bottom:40px}header{flex-wrap:wrap}
+figure{margin:20px 0}img{width:100%;display:block;border-radius:10px}
+figcaption{margin-top:7px;color:#bad0d7;font-size:.92rem}
+section{background:#142630;border-radius:14px;padding:16px;margin:16px 0}
+section h2{margin-top:0}nav{display:grid;grid-template-columns:1fr 1fr 1fr}
+nav button[aria-pressed=false]{background:#1d3947;color:#cfecf0}
+button{font:inherit;color:#cfecf0;height:46px;padding:0 5px}
+button[aria-pressed=true]{background:#9ce0d8;color:#122431}
+.bar{background:#091519;height:13px;border-radius:10px;overflow:hidden}
+.bar div{background:#9ce0d8;height:100%}#fed{background:#efb778}
+label{margin-top:14px}output{font-weight:700}#note{min-height:3em}
+</style>
+<header><small>IRON TEETH　/　DEC 13</small><a href="roadmap.html?study=128#recovery">Roadmap</a></header>
+<h1>When does faster growth pay off?</h1>
+<p>The same kohlrabi, the same field, three days. In one copy a farmer made a single trip from the gatherer’s flag with clean ash. In the other, the farm ran as usual.</p>
+<section>
+<h2>Compare the morning saves</h2>
+<nav aria-label="Choose a dawn">
+<button aria-pressed="false">Start</button><button aria-pressed="false">Day 2</button><button aria-pressed="true">Day 3</button>
+</nav>
+<label for="ash">One unit of fertile ash<output id="ash"></output></label>
+<div class="bar"><div id="fed"></div></div>
+<label for="plain">No order<output id="plain"></output></label>
+<div class="bar"><div id="untreated"></div></div>
+<p id="note" aria-live="polite"></p>
+</section>
+<h2>Who got there first?</h2>
+<p>The treated plant ripened about <strong>1 hour 36 minutes earlier</strong> on the settlement clock. We first saw it ripe 29 ticks into the third day. The untreated plant ripened at tick 80. A full day lasts 768 ticks.</p>
+<figure><a href="ripe128.webp"><img src="ripe128.webp" alt="The selected kohlrabi is highlighted in cyan. Its panel shows full growth and one unit of fertile ash."></a><figcaption>Six hours into day three, the fertilized kohlrabi was waiting for a farmer.</figcaption></figure>
+<h2>Did the farmer pick it sooner?</h2>
+<p><strong>Both plants were still standing the next morning.</strong> The field had 109 kohlrabi at the start. The same 78 original plants were gone by the last dawn in both copies. Each had 77 new plants. Growth changed, but the set of plants removed by that deadline stayed the same.</p>
+<h2>What would make ash worth hauling?</h2>
+<p>A farmer has to leave other work to collect ash. The next comparison should vary the distance to the flag and count food reaching storage over several harvests. A plant can ripen between two visits and miss the same pickup either way.</p>
+<p><a href="crop120.html?study=128">See the farmer collect and apply the ash →</a></p>
+<p><a href="./?study=128">All field studies</a></p>
+<script>
+const readings=[[.298609436,.298609436],[.6426896,.631942749],[.987131953,.965276062]]
+const buttons=[...document.querySelectorAll('button')]
+function show(i){
+ const [fed,plain]=readings[i]
+ const update=(id,rate)=>document.getElementById(id).textContent=(rate*100).toFixed(2)+'%'
+ update('ash',fed)
+ update('plain',plain)
+ document.getElementById('fed').style.width=fed*100+'%'
+ document.getElementById('untreated').style.width=plain*100+'%'
+ document.getElementById('note').textContent=i?'The treated plant leads by '+((fed-plain)*100).toFixed(2)+' percentage points.':'Both copies start at the same dawn, before the farmer picks up the ash.'
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+}
+buttons.forEach((b,i)=>b.addEventListener('click',()=>show(i)))
+show(2)
+</script>
+</html>
