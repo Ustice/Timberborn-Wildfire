@@ -346,7 +346,7 @@ public sealed class TimberbornGpuFieldRendererTests
         Assert.Contains("uint retainedSmoke = DecayBy(AtmosphericSmoke(oldAtmospheric), 1u);", source, StringComparison.Ordinal);
         Assert.Contains("retainedSmoke = retainedSmoke > movedOutSmoke ? retainedSmoke - movedOutSmoke : 0u;", source, StringComparison.Ordinal);
         Assert.Contains("uint smokeContribution = SmokeMoveAmount(sourceCoordinate, targetCoordinate);", source, StringComparison.Ordinal);
-        Assert.Contains("float pressure = max(smokePressure, contaminationMixing);", source, StringComparison.Ordinal);
+        Assert.Contains("MixedSmokeContamination(coordinate, oldAtmospheric, retainedSmoke)", source, StringComparison.Ordinal);
         Assert.Contains("float contribution = pressure * SmokeDiffusionWeight(sourceCoordinate, targetCoordinate);", source, StringComparison.Ordinal);
         Assert.Contains("return min(7u, (uint)round(contribution));", source, StringComparison.Ordinal);
         Assert.Contains("movedOut += SmokeMoveTravelAmount(sourceSmoke, sourceCoordinate, candidateCoordinate);", source, StringComparison.Ordinal);

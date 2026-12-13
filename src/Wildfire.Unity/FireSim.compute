@@ -770,13 +770,7 @@ uint SmokeMoveAmount(uint3 sourceCoordinate, uint3 targetCoordinate)
 
     uint targetAtmospheric = NeighborAtmospheric(targetCoordinate);
     uint targetSmoke = AtmosphericSmoke(targetAtmospheric);
-    float smokePressure = sourceSmoke > targetSmoke ? (float)(sourceSmoke - targetSmoke) : 0.0f;
-    uint sourceContamination = AtmosphericSmokeContamination(sourceAtmospheric);
-    uint targetContamination = AtmosphericSmokeContamination(targetAtmospheric);
-    float contaminationMixing = sourceContamination > targetContamination
-        ? (float)(sourceContamination - targetContamination) * 0.8f
-        : 0.0f;
-    float pressure = max(smokePressure, contaminationMixing);
+    float pressure = sourceSmoke > targetSmoke ? (float)(sourceSmoke - targetSmoke) : 0.0f;
 
     // Dense smoke has gravitational weight that drives downward flow at low wind
     int dzTarget = (int)targetCoordinate.z - (int)sourceCoordinate.z;
@@ -793,6 +787,43 @@ uint SmokeMoveAmount(uint3 sourceCoordinate, uint3 targetCoordinate)
 
     float contribution = pressure * SmokeDiffusionWeight(sourceCoordinate, targetCoordinate);
     return min(7u, (uint)round(contribution));
+}
+
+// Contamination is a tracer. Two adjacent clouds exchange pollutant even at
+// equal density, but the gradient must never move or create smoke itself.
+int PollutantExchange(uint3 coordinate, int3 offset, uint amount, int concentration)
+{
+    uint3 neighbor;
+    if (!TrySmokeMoveOffset(coordinate, offset, neighbor) || !IsSmokeMoveTargetOpen(neighbor))
+    {
+        return 0;
+    }
+
+    uint air = NeighborAtmospheric(neighbor);
+    int sharedAmount = (int)min(amount, AtmosphericSmoke(air));
+    return sharedAmount * ((int)AtmosphericSmokeContamination(air) - concentration);
+}
+
+uint MixedSmokeContamination(uint3 coordinate, uint atmospheric, uint retained)
+{
+    if (retained == 0u || !IsSmokeMoveTargetOpen(coordinate))
+    {
+        return AtmosphericSmokeContamination(atmospheric);
+    }
+
+    // Exchange one eighth of the smaller cloud per shared face. Even with
+    // six neighbors this is a convex average. Round once after all exchanges.
+    uint amount = AtmosphericSmoke(atmospheric);
+    int concentration = (int)AtmosphericSmokeContamination(atmospheric);
+    int weight = 8 * (int)amount;
+    int total = weight * concentration;
+    total += PollutantExchange(coordinate, int3(-1, 0, 0), amount, concentration);
+    total += PollutantExchange(coordinate, int3(1, 0, 0), amount, concentration);
+    total += PollutantExchange(coordinate, int3(0, -1, 0), amount, concentration);
+    total += PollutantExchange(coordinate, int3(0, 1, 0), amount, concentration);
+    total += PollutantExchange(coordinate, int3(0, 0, -1), amount, concentration);
+    total += PollutantExchange(coordinate, int3(0, 0, 1), amount, concentration);
+    return (uint)((total + weight / 2) / weight);
 }
 
 uint SmokeWindMovedOutContribution(
@@ -1139,7 +1170,7 @@ uint BuildAtmosphericField(uint index, uint3 coordinate, uint oldCell, uint newC
         smokeTotal,
         smokeContaminationWeightedTotal,
         retainedSmoke,
-        AtmosphericSmokeContamination(oldAtmospheric));
+        MixedSmokeContamination(coordinate, oldAtmospheric, retainedSmoke));
     bool isAshLandingSurface = IsAshLandingSurfaceForCell(newCell, companion, coordinate);
     uint ash = isAshLandingSurface ? AtmosphericAsh(oldAtmospheric) : 0u;
     uint ashContamination = ash == 0u ? 0u : AtmosphericAshContamination(oldAtmospheric);

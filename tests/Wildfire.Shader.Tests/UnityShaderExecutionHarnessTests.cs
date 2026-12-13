@@ -319,6 +319,42 @@ public sealed class UnityShaderExecutionHarnessTests
     }
 
     [UnityShaderFact]
+    public void ContaminationCannotMakeThinSmokeExpandIntoCleanAir()
+    {
+        // Settling can move smoke even in calm air. Replay the very same
+        // roll with and without pollutant and compare every destination.
+        const int width = 5;
+        const int height = 5;
+        const int depth = 3;
+        int center = ToIndex(2, 2, 1, width, height);
+
+        uint[] Run(byte contamination)
+        {
+            var cells = CreateAirCells(width, height, depth);
+            var air = new uint[cells.Length];
+            air[center] = new WildfireTransportFieldState(
+                Steam: 0, Smoke: 3, SmokeContamination: contamination, Ash: 0, AshContamination: 0, Source: false).Pack();
+            var fixture = CreateFixture($"thin-smoke-{contamination}", width, height, cells, depth,
+                initialAtmosphericFields: air, wind: FireSimWind.None);
+            var capture = Capture(fixture);
+            Assert.NotNull(capture.FinalAtmosphericFields);
+            return capture.FinalAtmosphericFields.ToArray();
+        }
+
+        var clean = Run(0);
+        var tainted = Run(7);
+        Assert.True(WildfireTransportFieldState.Unpack(clean[center]).Smoke > 0);
+        Assert.Equal(clean.Length, tainted.Length);
+        for (int i = 0; i < clean.Length; i++)
+        {
+            var expected = WildfireTransportFieldState.Unpack(clean[i]);
+            var actual = WildfireTransportFieldState.Unpack(tainted[i]);
+            Assert.Equal(expected.Smoke, actual.Smoke);
+            Assert.Equal(actual.Smoke == 0 ? 0 : 7, actual.SmokeContamination);
+        }
+    }
+
+    [UnityShaderFact]
     public void UnityHarnessSmokeContaminationDilutesWhenCleanSmokeMixesWhenEnabled()
     {
         int width = 5;
