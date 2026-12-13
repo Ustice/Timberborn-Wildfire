@@ -2559,13 +2559,15 @@ public sealed class TimberbornQaSoilMoistureMapProbe : ITimberbornQaSoilMoisture
     private readonly ITerrainService _terrainService;
     private readonly ISoilMoistureService _soilMoistureService;
     private readonly MapIndexService _mapIndexService;
+    private readonly IThreadSafeColumnTerrainMap _columns;
 
     public TimberbornQaSoilMoistureMapProbe(
         MapSize mapSize,
         ITerrainService terrainService,
         ISoilMoistureService soilMoistureService,
-        MapIndexService mapIndexService)
+        MapIndexService mapIndexService, IThreadSafeColumnTerrainMap columns)
     {
+        _columns = columns ?? throw new ArgumentNullException(nameof(columns));
         _mapSize = mapSize ?? throw new ArgumentNullException(nameof(mapSize));
         _terrainService = terrainService ?? throw new ArgumentNullException(nameof(terrainService));
         _soilMoistureService = soilMoistureService ?? throw new ArgumentNullException(nameof(soilMoistureService));
@@ -2629,29 +2631,18 @@ public sealed class TimberbornQaSoilMoistureMapProbe : ITimberbornQaSoilMoisture
     {
         try
         {
-            Vector3Int timberbornCoordinates = new(coordinates.x, coordinates.z, coordinates.y);
-            int index = _mapIndexService.CellToIndex(new Vector2Int(coordinates.x, coordinates.y));
+            int horizontal = _mapIndexService.CellToIndex(new Vector2Int(coordinates.x, coordinates.y));
+            if (!_columns.TryGetIndexAtCeiling(horizontal, coordinates.z, out int index))
+                return new(coordinates, 0f, IsMoist: false, IsValid: false);
             return new TimberbornQaSoilMoistureSample(
                 coordinates,
                 _soilMoistureService.SoilMoisture(index),
-                TryReadIsMoist(timberbornCoordinates),
+                _soilMoistureService.SoilIsMoist(coordinates),
                 IsValid: true);
         }
         catch
         {
             return new TimberbornQaSoilMoistureSample(coordinates, 0f, IsMoist: false, IsValid: false);
-        }
-    }
-
-    private bool TryReadIsMoist(Vector3Int timberbornCoordinates)
-    {
-        try
-        {
-            return _soilMoistureService.SoilIsMoist(timberbornCoordinates);
-        }
-        catch
-        {
-            return false;
         }
     }
 

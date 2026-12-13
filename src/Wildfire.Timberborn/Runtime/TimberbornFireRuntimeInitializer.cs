@@ -30,6 +30,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
     private readonly MapSize _mapSize;
     private readonly ITerrainService _terrainService;
     private readonly ISoilMoistureService _soilMoistureService;
+    private readonly IThreadSafeColumnTerrainMap _columns;
     private readonly ISoilContaminationService _soilContaminationService;
     private readonly MapIndexService _mapIndexService;
     private readonly IBlockService _blockService;
@@ -49,7 +50,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
         ITimberbornFireSimulatorFactory simulatorFactory,
         MapSize mapSize,
         ITerrainService terrainService,
-        ISoilMoistureService soilMoistureService,
+        ISoilMoistureService soilMoistureService, IThreadSafeColumnTerrainMap columns,
         ISoilContaminationService soilContaminationService,
         MapIndexService mapIndexService,
         IBlockService blockService,
@@ -63,6 +64,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
         NativeResourceCoordinator resources, TimberbornOwnedRuntimeDependencies owned)
     {
         _owned = owned;
+        _columns = columns;
         _resources = resources ?? throw new ArgumentNullException(nameof(resources));
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
         _simulatorFactory = simulatorFactory ?? throw new ArgumentNullException(nameof(simulatorFactory));
@@ -241,7 +243,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
                 _terrainService,
                 _soilMoistureService,
                 _soilContaminationService,
-                _mapIndexService),
+                _mapIndexService, _columns),
             new TimberbornNaturalResourceCellSourceProvider(_entityRegistry),
             new TimberbornInfrastructureCellSourceProvider(_entityRegistry),
             new TimberbornBuildingCellSourceProvider(_entityRegistry),
@@ -649,9 +651,10 @@ public sealed class TimberbornTerrainWorldCellSourceProvider : ITimberbornWorldC
     private readonly ISoilMoistureService? _soilMoistureService;
     private readonly ISoilContaminationService? _soilContaminationService;
     private readonly MapIndexService? _mapIndexService;
+    private readonly IThreadSafeColumnTerrainMap? _columns;
 
     public TimberbornTerrainWorldCellSourceProvider(MapSize mapSize, ITerrainService terrainService)
-        : this(mapSize, terrainService, soilMoistureService: null, soilContaminationService: null, mapIndexService: null)
+        : this(mapSize, terrainService, soilMoistureService: null, soilContaminationService: null, mapIndexService: null, columns: null)
     {
     }
 
@@ -660,13 +663,14 @@ public sealed class TimberbornTerrainWorldCellSourceProvider : ITimberbornWorldC
         ITerrainService terrainService,
         ISoilMoistureService? soilMoistureService,
         ISoilContaminationService? soilContaminationService,
-        MapIndexService? mapIndexService)
+        MapIndexService? mapIndexService, IThreadSafeColumnTerrainMap? columns)
     {
         _mapSize = mapSize ?? throw new ArgumentNullException(nameof(mapSize));
         _terrainService = terrainService ?? throw new ArgumentNullException(nameof(terrainService));
         _soilMoistureService = soilMoistureService;
         _soilContaminationService = soilContaminationService;
         _mapIndexService = mapIndexService;
+        _columns = columns;
     }
 
     public TimberbornWorldCellImportProviderResult Import(FireGrid grid)
@@ -695,51 +699,26 @@ public sealed class TimberbornTerrainWorldCellSourceProvider : ITimberbornWorldC
             .SelectMany(x => Enumerable.Range(0, terrainSize2D.y)
                 .SelectMany(y => terrainService.GetAllHeightsInCell(new Vector2Int(x, y))))
             .Where(coordinates => IsInsideTerrain(coordinates, terrainSize))
-            .Select(coordinates => _terrainAdapter.CreateSource(
-                coordinates.x,
-                coordinates.y,
-                coordinates.z,
-                isSolid: true,
-                wetness: ReadTerrainWetness(coordinates),
-                soilContamination: ReadSoilContamination(coordinates)));
+            .Select(CreateSurface);
     }
 
-    private byte ReadTerrainWetness(Vector3Int coordinates)
+    private TimberbornCellSource CreateSurface(Vector3Int surface)
     {
-        if (_soilMoistureService is null || _mapIndexService is null)
+        byte wetness = 0, contamination = 0;
+        if (_mapIndexService is not null && _columns is not null)
         {
-            return 0;
+            int horizontal = _mapIndexService.CellToIndex(new Vector2Int(surface.x, surface.y));
+            if (_columns.TryGetIndexAtCeiling(horizontal, surface.z, out int column))
+            {
+                if (_soilMoistureService is not null)
+                    wetness = TimberbornTerrainAdapter.QuantizeSoilMoisture(_soilMoistureService.SoilMoisture(column));
+                if (_soilContaminationService is not null)
+                    contamination = TimberbornTerrainAdapter.QuantizeSoilContamination(
+                        _soilContaminationService.Contamination(column), _soilContaminationService.SoilIsContaminated(surface));
+            }
         }
-
-        try
-        {
-            int index = _mapIndexService.CellToIndex(new Vector2Int(coordinates.x, coordinates.y));
-            return TimberbornTerrainAdapter.QuantizeSoilMoisture(_soilMoistureService.SoilMoisture(index));
-        }
-        catch
-        {
-            return 0;
-        }
-    }
-
-    private byte ReadSoilContamination(Vector3Int coordinates)
-    {
-        if (_soilContaminationService is null || _mapIndexService is null)
-        {
-            return 0;
-        }
-
-        try
-        {
-            int index = _mapIndexService.CellToIndex(new Vector2Int(coordinates.x, coordinates.y));
-            return TimberbornTerrainAdapter.QuantizeSoilContamination(
-                _soilContaminationService.Contamination(index),
-                _soilContaminationService.SoilIsContaminated(coordinates));
-        }
-        catch
-        {
-            return 0;
-        }
+        return _terrainAdapter.CreateSource(surface.x, surface.y, surface.z, isSolid: true,
+            wetness: wetness, soilContamination: contamination);
     }
 
     private static bool IsInsideTerrain(Vector3Int coordinates, Vector3Int terrainSize)
