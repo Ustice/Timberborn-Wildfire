@@ -26,3 +26,11 @@ The profiler pairs each completed dispatch with its native observation by tick. 
 For a before/after comparison, run `python3 -B scripts/qa/season/midgame.py NEW_FOLDER --compare OLD_FOLDER` on the two completed trial directories. This fixture expects one ordinary roll with no ignition. Both opening fields, clocks, seeds and rolls must agree. The comparison reports later differences in packed material, wetness, heat or burning, and transport separately. A single cell can change more than one field. The trial is observational, so investigate differences alongside changes in the native colony.
 
 A reused layout may still require a local change. Count the steps with changes separately from the number of refreshed buildings and terrain baselines. One step can change multiple buildings and the waterline together. A new owner or an unsupported change discards the local plan and forces a full rebuild.
+
+### Follow one drought ignition
+
+Use `bun scripts/qa/season/incident.ts start QA-Wildfire-<completed-season-id>` on the pinned private day-80 checkpoint. The script moves only the saved fire tick to 13,410 in a new copy. This places the calendar just before the first passing drought roll for this seed. Everything else, including the substep phase, stays as saved. Do not use this trial to estimate fire frequency. A fresh start can draw different native wind before ignition.
+
+Use `bun scripts/qa/season/incident.ts resume QA-Wildfire-<completed-start-id>` to load the exact burning checkpoint. Prefix either command with `WILDFIRE_QA_COMPUTE=/absolute/path/to/bundle-directory` to stage a locally built Mac compute bundle and its manifest in the probe. Without it the installed shader is used. Check the printed bundle hash before comparing builds.
+
+Run `python3 -B scripts/qa/season/incident.py compare START_FOLDER RESUME_FOLDER` for two runs of the same build. It requires the same 21 readings from ignition through step 20, checks the dispatch sequence to dawn, and compares the entire packed and transport fields at ignition, ten steps later and after forty steps. Later changes are reported separately because native wind and settlement activity can diverge. A missed rendered frame inside the measured window disqualifies a comparison even when all simulation steps ran. Keep saves, screenshots and logs private.

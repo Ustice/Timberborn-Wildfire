@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using Timberborn.CameraSystem;
+using Timberborn.TimeSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireSafety;
 
@@ -15,7 +16,7 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
     private long seen = -1;
     private int? first;
 
-    public void Sample(Action<string> save)
+    public void Sample(Action<string> save, SpeedManager speed)
     {
         if (field.Revision == seen) return;
         seen = field.Revision;
@@ -47,7 +48,14 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         }
         if (first is not { } ignition) return;
         long age = tick - ignition;
-        if (age is 0 or 10 or 40 or 100 or 200 or 350) save($"fire-{tick}");
+        // At 3× the first frame after a reload can skip over the first fire
+        // step. Stay at ordinary speed until the measured window is over.
+        if (age is 0 or 10 or 40 or 100 or 200 or 350)
+        {
+            save($"fire-{tick}");
+            speed.ChangeSpeed(age < 20 ? 1 : 3);
+        }
+        if (age == 20) speed.ChangeSpeed(3);
         if (age < 80 || (age < 200 && age % 3 == 0) || age % 12 == 0)
             ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, $"fire-{tick}.png"));
     }

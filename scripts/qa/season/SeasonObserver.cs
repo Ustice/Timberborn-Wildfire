@@ -50,7 +50,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 Checkpoint("opening");
                 if (File.Exists(FileAt("incident")))
                     incident = new IncidentWatch(field, camera, int.Parse(File.ReadAllText(FileAt("incident"))));
-                speed.ChangeSpeed(3);
+                speed.ChangeSpeed(incident == null ? 3 : 1);
             }
             else if (clock.DayNumber != day)
             {
@@ -64,11 +64,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 }
                 speed.ChangeSpeed(3);
             }
-            incident?.Sample(tag =>
-            {
-                Checkpoint(tag);
-                speed.ChangeSpeed(3);
-            });
+            incident?.Sample(Checkpoint, speed);
             // A single frame at 3× can cross midnight and finish an extra game tick.
             // Return to ordinary speed for the final few ticks, keeping the exact audit.
             if (!approachingDawn && clock.DayProgress >= .99f)
