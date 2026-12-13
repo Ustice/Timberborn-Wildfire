@@ -99,3 +99,25 @@ Comparing separate launches is a different test. Against the direct terrain cont
 Median dispatch fell by 40.6% and aggregate dispatch time by 20.5%. The total covers the timed dispatch inside the game and excludes the wait for the next step. One pair of runs does not isolate the effect of background activity or divergent native actions. The same-state diagnostic above is the stronger test of material correctness.
 
 In the two timed runs all 540,672 packed cells and transport words agreed at opening and both dawns. The native fire check still rolled 40. The control sampled 39 eligible plants against 37 on this replay. The control ended with 103 beavers and 1,175 units of inventory water, the replay with 102 and 1,176. The new build completed 313 of 461 badtide steps under 300 ms, up from 138. Its 116 local steps covered 56 building changes and 84 terrain refreshes. Remaining rebuilds were attributed first to membership (48), inventory (33), presence (26) and harvest (17).
+
+## A successful drought roll in a working settlement
+
+[Study 107](../research/grove/incident.html) follows the 50 × 50 Folktails settlement. We changed the saved fire tick from 37 to 13,410 on a disposable copy of the day-80 checkpoint. The QA script verifies every uncompressed archive member against the source, allowing only that clock change. The fire phase remained 8,000,000. This deliberately samples a passing roll. The preceding 27 opportunities and their settlement history did not occur in this trial.
+
+At fire tick 13,440 the game sampled 64 of 800 registrations. Nine lacked material, 47 were inactive, four were wet and four dead plants qualified. A roll of 2 passed the unmodified drought threshold of 4 out of 64. Wildfire chose a dead birch on cell 10,337. We gave no ignition, water or worker commands. The only burning cell was the birch from 13,440 through 13,452. Smoke cleared at 13,456. This isolated tree tells us little about the response time available in a dense forest.
+
+### Two cells still warm at dawn
+
+With the installed shader, two buried cells (5,336 and 5,337) still had one heat band at tick 13,871. Solid terrain cannot pass heat to its neighbors. Without a contributing neighbor, averaging and rounding can return the same band indefinitely. The focused Unity test reproduced this with buried rock and failed against the original shader. The fix takes one band away only when heat would otherwise stick, there is no incoming heat and the receiver is fuel-free solid terrain.
+
+Repeating the start with a rebuilt Mac shader gave the same roll, tree and 13 burning steps. The maximum heat reached zero at 13,460 and stayed zero in the remaining observations including the dawn save. Three units of ash remained at dawn, compared with four in the first run. Timberborn had drawn different winds before the fire (strength 0.027 versus 0.368 at ignition). These starts alone cannot isolate the cause of the ash difference.
+
+### Checking a burning save
+
+A fresh process loaded the rebuilt shader’s ignition save and dispatched the next 431 steps without a second roll. At all 21 readings from ignition through step 20, burning count, first burning cell, peak heat, smoke total and ash total matched. All 82,500 packed values and 82,500 transport words were identical between runs at each of seven paired saves (steps 0, 10, 40, 100, 200, 350 and dawn). This comparison covers the fire field. Native wind differed by step 200 and the two dawns had different child counts (six and five). Both ended with 110 water in inventories. Workers kept moving goods throughout, so the change in inventory is not a firefighting cost.
+
+We rejected a preliminary replay. The observer missed the first step at 3×, and extra directories appeared in the staged installation. The accepted replay used ordinary speed through step 20. The offline audit now checks the archived probe against the exact staged inventory as well as checking the field, dispatch and calendar. The two earlier settlement studies passed that additional check.
+
+Finally, the new build loaded the original shader’s ignition save under the stronger wind. We saw the same 13 burning steps and all four ash units. The 21 live samples differed only in peak heat at steps 19 and 20. The two earlier saves were identical across both fields. At every checkpoint from step 40 through dawn, exactly the two buried cells changed from 4,112 to 4,096. All transport words matched. The ash difference between the two starts disappeared when we used the same burning save. This check does not isolate wind from every other native input.
+
+The incident is evidence for [cooling](https://github.com/Ustice/Timberborn-Wildfire/issues/43) and [drought ignition](https://github.com/Ustice/Timberborn-Wildfire/issues/35). The next gameplay question is whether a crew can interrupt a spreading incident in an operating district before it reaches a workplace. A single dead sapling cannot answer that.

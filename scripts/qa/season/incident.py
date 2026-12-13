@@ -112,9 +112,14 @@ def audit(folder):
     return [samples[t] for t in range(HIT, TRACE_END + 1)]
 
 
-def compare(first, resumed):
+def compare(first, resumed, *, cooling=False):
     require(digest(first/CHECKPOINTS[0]) == digest(resumed/"copy"/(resumed.name+".timber")), "Wrong restart source")
     original, replay = audit(first), audit(resumed)
+    if cooling:
+        # The stronger wind in the original save produces four ash units.
+        # Only peak heat changes in the last two measured frames.
+        require(original[-2:] == [[0, 1, 0, 4, -1]] * 2, "Expected the buried heat regression")
+        original[-2:] = [[0, 0, 0, 4, -1]] * 2
     require(original == replay, "Different incident timeline")
     for name in CHECKPOINTS:
         a, b = first/name, resumed/name
@@ -124,9 +129,19 @@ def compare(first, resumed):
         same_wind = wind(a) == wind(b)
         print(name, "different packed cells", materials, "transport", air, "same wind", same_wind)
         # Later native weather draws and settlement activity may diverge.
+        expected_changes = 0
+        if cooling and left.tick >= HIT + 40:
+            for i in (5336, 5337):
+                require((left.cells[i], right.cells[i]) == (4112, 4096), "Unexpected buried rock state")
+            expected_changes = 2
         if left.tick <= HIT + 40:
-            require(same_wind and materials == air == 0, "Incident checkpoint diverged")
+            require(same_wind and materials == expected_changes and air == 0, "Incident checkpoint diverged")
+
+
+def cooling(first, resumed):
+    compare(first, resumed, cooling=True)
 
 
 if __name__ == "__main__":
-    {"prepare": prepare, "verify": verify, "audit": audit, "compare": compare}[sys.argv[1]](*map(Path, sys.argv[2:]))
+    commands = {"prepare": prepare, "verify": verify, "audit": audit, "compare": compare, "cooling": cooling}
+    commands[sys.argv[1]](*map(Path, sys.argv[2:]))
