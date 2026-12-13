@@ -1,4 +1,6 @@
 using Timberborn.Localization;
+using Timberborn.Persistence;
+using Timberborn.WorldPersistence;
 using Timberborn.MapIndexSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
@@ -11,7 +13,7 @@ using Wildfire.Timberborn.Resources;
 namespace Wildfire.Timberborn.Ash;
 
 /// <summary>One receipted liquid washout competes fairly for an ordinary fire dispatch.</summary>
-public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoadableSingleton, IUnloadableSingleton
+public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoadableSingleton, IUnloadableSingleton, ISaveableSingleton
 {
     internal const float ContaminationVolumePerAshUnit = .02f;
     private readonly TimberbornFireRuntime _runtime;
@@ -22,6 +24,10 @@ public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoa
     private TimberbornNativeWaterTaint? _taint;
     private readonly ILoc _loc;
     private AshRunoffWarning _warning = new();
+    private static readonly SingletonKey Key = new("WildfireAshWashout");
+    private static readonly PropertyKey<int> Cursor = new("LastCell");
+    private static readonly PropertyKey<int> LastDose = new("LastDoseTick");
+    private readonly ISingletonLoader _loader;
     private int _lastCell = -1;
     private int _removed;
     private float _taintVolume;
@@ -45,15 +51,31 @@ public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoa
     }
 
     public TimberbornNativeAshWashout(TimberbornFireRuntime runtime, IThreadSafeWaterMap water,
-        MapIndexService indices, ITickableSingletonService ticks, NativeResourceCoordinator resources, ILoc loc)
+        MapIndexService indices, ITickableSingletonService ticks, NativeResourceCoordinator resources, ILoc loc, ISingletonLoader loader)
     {
         _runtime = runtime; _water = water; _ticks = ticks; _resources = resources;
         _loc = loc;
+        _loader = loader;
         _create = () => new(water, indices, ticks, resources);
+    }
+
+    public void Save(ISingletonSaver saver)
+    {
+        // The next eligible cell depends on the previous accepted receipt.
+        // Persist ordering and warning suppression, never a pending payment.
+        if (_lastCell < 0) return;
+        var saved = saver.GetSingleton(Key);
+        saved.Set(Cursor, _lastCell);
+        if (_warning.LastDoseTick is { } tick) saved.Set(LastDose, unchecked((int)tick));
     }
 
     public void Load()
     {
+        if (_loader.TryGetSingleton(Key, out var saved) && saved.Has(Cursor))
+        {
+            _lastCell = Math.Max(-1, saved.Get(Cursor));
+            if (saved.Has(LastDose)) _warning = new(unchecked((uint)saved.Get(LastDose)));
+        }
         // Decline unsupported builds before offering an ash removal. Discovering a mismatch
         // inside dispatch can invalidate the entire world's resource transaction.
         if (TimberbornNativeWaterTaint.Supported)

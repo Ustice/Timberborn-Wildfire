@@ -6,6 +6,19 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeAutomaticAshWashoutTests
 {
     [Fact]
+    public void AReloadDoesNotRepeatAnActivePlumeWarning()
+    {
+        var warning = new Wildfire.Timberborn.Ash.AshRunoffWarning();
+        warning.Record(new(42, 1, 1, 1), 1, .02f);
+        Assert.Equal(42, warning.Complete(uint.MaxValue - 3));
+        var restored = new Wildfire.Timberborn.Ash.AshRunoffWarning(warning.LastDoseTick);
+        restored.Record(new(43, 1, 1, 1), 1, .02f);
+        Assert.Null(restored.Complete(2));
+        restored.Record(new(44, 1, 1, 1), 1, .02f);
+        Assert.Equal(44, restored.Complete(122));
+    }
+
+    [Fact]
     public void NoWarningForCleanAshFailedRemovalOrAlreadySaturatedWater()
     {
         var warning = new Wildfire.Timberborn.Ash.AshRunoffWarning();
@@ -56,7 +69,7 @@ public sealed class NativeAutomaticAshWashoutTests
                 _ => throw new Exception("Unexpected tick control: " + method.Name),
             });
         var producer = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.TimberbornNativeAshWashout")!,
-            [runtime, water, null, ticks, resources, null])!;
+            [runtime, water, null, ticks, resources, null, null])!;
         var contract = mod.GetType("Wildfire.Timberborn.Resources.INativeAshWashoutProducer")!;
         Assert.False((bool)contract.GetMethod("TryPrepareWashout")!.Invoke(producer, [null, null])!);
         resources.GetType().GetMethod("ThrowIfSaveUnsafe")!.Invoke(resources, null);

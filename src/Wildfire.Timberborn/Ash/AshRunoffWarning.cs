@@ -7,7 +7,8 @@ internal sealed class AshRunoffWarning
 {
     private const uint QuietTicks = 120;
     private int? _pending;
-    private uint? _lastDose;
+    internal uint? LastDoseTick { get; private set; }
+    public AshRunoffWarning(uint? lastDose = null) => LastDoseTick = lastDose;
 
     public TimberbornAshWaterWashoutSummary Record(FireSimAshWashoutReceipt receipt, int candidates, float volume)
     {
@@ -23,8 +24,8 @@ internal sealed class AshRunoffWarning
     {
         if (_pending is not { } cell) return null;
         _pending = null;
-        bool recent = _lastDose is { } last && unchecked(tick - last) < QuietTicks;
-        _lastDose = tick;
+        bool recent = LastDoseTick is { } last && unchecked(tick - last) < QuietTicks;
+        LastDoseTick = tick;
         return recent ? null : cell;
     }
 }
