@@ -34,6 +34,32 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void PartialHaulPreservesSpentHarvestFuelButEmptyingDetachesIt()
+    {
+        using var f = new Fixture([HarvestTree(true, 4)]);
+        f.Current = HarvestObservation(4);
+        f.Native.InventoryAvailable.Add(A);
+        f.Native.Amounts[A] = 4;
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 0));
+        f.LifecycleStep();
+        var registry = f.Session.Registry;
+        f.Current = HarvestObservation(3);
+        f.LifecycleStep();
+        Assert.Same(registry, f.Session.Registry);
+        var spent = f.Save().OwnedMaterial!.CaptureSimulation();
+        Assert.Equal(0, PackedCell.Fuel(spent.Cells[3]));
+        Assert.NotEqual(0u, spent.TargetIds[3]);
+        f.Current = HarvestObservation(0);
+        f.Native.Amounts[A] = 0;
+        f.LifecycleStep();
+        Assert.NotSame(registry, f.Session.Registry);
+        var empty = f.Save();
+        Assert.Equal(0u, empty.OwnedMaterial!.CaptureSimulation().TargetIds[3]);
+        Assert.Single(empty.OwnedMaterial.CaptureSimulation().MaterialAuthority.Archives);
+        f.AssertCompleteRestore(empty);
+    }
+
+    [Fact]
     public void NewlyObservedHarvestStockGetsOnlyStockMaterialAndZeroTreeCapacity()
     {
         using var f = new Fixture([Tree(A, 3)]);

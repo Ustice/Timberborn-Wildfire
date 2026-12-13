@@ -205,6 +205,10 @@ public sealed class TimberbornInitialMaterialBody
             if (a.Declaration != b.Declaration || a.Enabled != b.Enabled) return MaterialLayoutChange.Inventory;
             if (!building)
             {
+                // A partial pickup leaves the same harvested ground generation.
+                // Removing its last good must still stage the detachment.
+                if (!exactStock && IsHarvestedTree && a.Declaration.Role == TimberbornNativeInventoryRole.GoodStack &&
+                    a.SameGoods(b)) continue;
                 if (!a.Stock.SequenceEqual(b.Stock)) return MaterialLayoutChange.Inventory;
                 continue;
             }
