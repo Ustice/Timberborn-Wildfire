@@ -12,7 +12,7 @@ from wind import prepared
 
 
 def polluted(source, name, level):
-    data = prepared(source, name, owned=True)
+    data = prepared(source, name, "owned")
     if name != "world.json":
         return data
     lines = json.loads(data)["Singletons"]["WildfireRuntime"]["Snapshot"].splitlines()

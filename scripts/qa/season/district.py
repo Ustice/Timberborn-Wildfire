@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 from pond import excavation, intake_trips, trial_site
 from timber import compare_timber
-from incident import PINE, Reading, audit, checkpoints, digest, require, scenario, trip_timing, wind
+from incident import PINE, Reading, audit, checkpoints, digest, require, scenario, timeline, trip_timing, wind
 
 
 def world(file):
@@ -94,6 +94,7 @@ def tree_outcomes(folder, start, end, log, start_tick):
     print("trees", "damaged", len(damage), "already dead", sum(dead(before[k]) for k in damage),
           "newly dead", len(newly_dead), "removed", len(before.keys() - after.keys()),
           "confirmed fire deaths", Counter(before[k]["Template"] for k in deaths))
+    return set(deaths), {k for k in before.keys() & after.keys() if not dead(after[k])}
 
 
 def district(folder, mode):
@@ -102,10 +103,15 @@ def district(folder, mode):
     log = (folder/"game.log").read_text().split("SEASON finished day=81")[0]
     expected = 13 if mode == "volunteers" else 0
     require(f"DISTRICT mode={mode} workplaces=13 opted={expected}" in log, "Unexpected participation")
+    if (folder/"hold-wind").exists():
+        initial = wind(folder/"copy"/(folder.name+".timber"))
+        require(initial["NextWindChangeTime"] == 81.25 and
+                all(wind(folder/file) == initial for file in ["opening.timber", *checkpoints(folder)]),
+                "Wind changed before dawn")
     start = world(folder/PINE.checkpoints[0])["Entities"]
     end = world(folder/"end.timber")
     bell, staff, flags = workplaces(start)
-    tree_outcomes(folder, start, end, log, PINE.hit)
+    deaths, alive = tree_outcomes(folder, start, end, log, PINE.hit)
     require(sum(flags.values()) == expected, "Opt-in mismatch")
     rows = re.findall(r"^DUTY tick=(\d+) actor=([0-9a-f]{32}) phase=(\w+) loaded=(\w+) owned=(\w+) "
                       r"bound=(\w+) applied=(\S+) abort=(\S+) escape=(\w+)", log, re.M)
@@ -118,10 +124,19 @@ def district(folder, mode):
     if not expected:
         require(all(phase == "Idle" and loaded == bound == "False" and point == "-"
                     for _, _, phase, loaded, _, bound, point, _, _ in rows), "Borrowed without permission")
-    observed = [(int(t) - PINE.hit, int(n)) for t, n in re.findall(r"^INCIDENT tick=(\d+) flames=(\d+)", log, re.M)]
-    print(mode, "peak observed", max(observed, key=lambda sample: sample[1]), "last observed flame",
-          max(t for t, n in observed if n), "phases", Counter(row[2] for row in rows))
-    return bell, staff, flags.keys()
+    observed = {t - PINE.hit: row[0] for t, row in timeline(log, PINE).items()}
+    print(mode, "peak observed", max(observed.items(), key=lambda sample: sample[1]), "last observed flame",
+          max(t for t, n in observed.items() if n), "phases", Counter(row[2] for row in rows))
+    return (bell, staff, flags.keys()), deaths, alive, observed
+
+
+def compare_spread(left, right, end):
+    # One sample per simulated step or there is no comparable integral.
+    if left.keys() != right.keys() or left.keys() != set(range(end+1)):
+        print("incomplete frames, skipping cumulative fire exposure")
+        return
+    first = next((step for step in range(end+1) if left[step] != right[step]), None)
+    print("first differing flame count", first, "burning cell-steps", sum(left.values()), sum(right.values()))
 
 
 def compare(control, prepared):
@@ -133,12 +148,18 @@ def compare(control, prepared):
             require((dry, wet) in {("empty", "filled"), ("stairs-empty", "stairs"), ("path-empty", "path")},
                     "Compare a dry site with the same filled site")
             control_mode = "volunteers"
-    baseline = district(control, control_mode)
-    volunteers = district(prepared, "volunteers")
+    baseline, lost_a, alive_a, spread_a = district(control, control_mode)
+    volunteers, lost_b, alive_b, spread_b = district(prepared, "volunteers")
     require(baseline == volunteers, "Different keeper, stations or workplaces")
     require(digest(control/"copy"/(control.name+".timber")) == digest(prepared/"copy"/(prepared.name+".timber")),
             "Different input saves")
     require(trip_timing(control) == trip_timing(prepared), "Different clocks")
+    require((control/"hold-wind").exists() == (prepared/"hold-wind").exists(), "Mixed wind schedules")
+    compare_spread(spread_a, spread_b, Reading(control/"end.timber").tick - PINE.hit)
+    print("fire deaths in both", len(lost_a & lost_b),
+          "killed in first and alive in second", len(lost_a & alive_b),
+          "alive in first and killed in second", len(alive_a & lost_b),
+          "unmatched", len(lost_a - lost_b - alive_b), len(lost_b - lost_a - alive_a))
     for name in checkpoints(control):
         a, b = control/name, prepared/name
         left, right = Reading(a), Reading(b)

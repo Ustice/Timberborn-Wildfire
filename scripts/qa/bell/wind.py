@@ -4,29 +4,37 @@ import sys
 from zipfile import ZipFile
 
 
-def prepared(source, name, owned=False):
+SCHEDULES = {
+    "bell": (b"3.09769225", b"4.0"),
+    "owned": (b"5.895225", b"7.0"),
+    "district": (b"80.24241", b"81.25"),
+}
+
+
+def prepared(source, name, fixture="bell"):
     data = source.read(name)
-    if name == "world.json":
-        key = b'"NextWindChangeTime":5.895225}' if owned else b'"NextWindChangeTime":3.09769225}'
-        if data.count(key) != 1:
-            raise ValueError("Unexpected wind schedule")
-        return data.replace(key, b'"NextWindChangeTime":7.0}' if owned else b'"NextWindChangeTime":4.0}')
-    return data
+    if name != "world.json":
+        return data
+    before, after = SCHEDULES[fixture]
+    field = b'"NextWindChangeTime":%s}'
+    if data.count(field % before) != 1:
+        raise ValueError("Unexpected wind schedule")
+    return data.replace(field % before, field % after)
 
 
 if __name__ == "__main__":
     _, mode, original, copy, *options = sys.argv
-    if options not in ([], ["owned"]):
+    fixture = options[0] if options else "bell"
+    if len(options) > 1 or fixture not in SCHEDULES:
         raise ValueError("Unexpected wind fixture")
-    owned = bool(options)
     with ZipFile(original) as source:
         if mode == "create":
             with ZipFile(copy, "x") as output:
                 for entry in source.infolist():
-                    output.writestr(clone(entry), prepared(source, entry.filename, owned))
+                    output.writestr(clone(entry), prepared(source, entry.filename, fixture))
         elif mode != "verify":
             raise ValueError("Expected create or verify")
         with ZipFile(copy) as result:
             if result.namelist() != source.namelist() or any(
-                    result.read(name) != prepared(source, name, owned) for name in source.namelist()):
+                    result.read(name) != prepared(source, name, fixture) for name in source.namelist()):
                 raise ValueError("Expected only the delayed wind change")

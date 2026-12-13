@@ -14,6 +14,8 @@ if (timing && !paired) throw new Error("Timing trials require the paired distric
 const pond = Bun.env.WILDFIRE_DISTRICT_POND;
 if (pond !== undefined && (!paired || timing || !["empty", "filled", "stairs", "stairs-empty", "path", "path-empty"].includes(pond)))
   throw new Error("Use empty, filled, stairs, stairs-empty, path or path-empty with default-speed paired districts");
+const holdWind = Bun.env.WILDFIRE_HOLD_WIND === "1";
+if (holdWind && (!paired || timing)) throw new Error("Hold wind only on default-speed district comparisons");
 const parent = join(layout.runs, id);
 const lead = 30;
 const birch = 28 * 480 - lead;
@@ -35,6 +37,8 @@ requireArchivedProbe(parent);
 if (paired && (tick !== pine + lead || readFileSync(join(parent, "district"), "utf8") !== "standby"))
   throw new Error("The district comparison requires the prepared pine trial");
 const seal = checksum(source);
+if (holdWind && seal !== "4d40f622c342b43b65f0ce1ea886de94bd74f0f104ac230e012cfa513260fc17")
+  throw new Error("Use the pinned burning district for held wind");
 const name = newTrial();
 const path = join(layout.runs, name);
 const copy = join(path, "copy", name + ".timber");
@@ -42,6 +46,10 @@ function check(script: string, ...args: string[]) {
   const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, script), ...args],
     { stdout: "inherit", stderr: "inherit" });
   if (!result.success) throw new Error("Incident check failed");
+}
+function verifyCopy() {
+  if (holdWind) check("../bell/wind.py", "verify", source, copy, "district");
+  else check("incident.py", "verify", source, copy);
 }
 console.log("Trial", path);
 mkdirSync(path);
@@ -51,12 +59,15 @@ if (pond) writeFileSync(join(path, "pond"), pond);
 if (timing) writeFileSync(join(path, "trip-timing"), "3");
 if (paired || command === "standby") writeFileSync(join(path, "district"), command);
 if (mode !== "resume") check("incident.py", "prepare", source, copy);
-else copyFileSync(source, copy);
-check("incident.py", "verify", source, copy);
+else if (holdWind) {
+  writeFileSync(join(path, "hold-wind"), "81.25");
+  check("../bell/wind.py", "create", source, copy, "district");
+} else copyFileSync(source, copy);
+verifyCopy();
 writeFileSync(join(path, "season"), "81");
 stageResponse(path, "season");
 await launch(name, "Following a drought incident in a private copy.");
 if (checksum(source) !== seal) throw new Error("Original checkpoint changed");
-check("incident.py", "verify", source, copy);
+verifyCopy();
 if (paired) check("district.py", path);
 else check("incident.py", "audit", path);
