@@ -41,18 +41,15 @@ A burned forest can leave salvageable wood and ash. Smoke carries contamination 
 
 Contaminated ash grants no growth bonus. It can poison soil or wash into water. Keep the runoff as a consequence. Pumping it would take at least 40 ash units per extract at the current dose and conversion, even with perfect capture.
 
-### Industrial ash candidates
+### Products from contaminated ash
 
-These are experiments to compare. The game currently collects only clean ash. A player could mark polluted ground for cleanup, choose a site for processing and route the effluent away from farms. Track the pollutant through pickup, processing, use, demolition and save/load. A wash should transfer it to another reservoir. Never treat the residue as fertilizer. Keep ordinary firefighting viable in settlements with no access to contaminated ash.
+The faction uses below are design decisions. Collection currently handles clean ash. Keep both grades separate from deposit through delivery. A designated cleanup crew should remove contaminated ash, haul it to processing and account for the pollutant through the waste stream. Washing it into a river remains a consequence of flooding. Processed goods are fictional. Untreated ash must never go directly onto fur or crops.
 
-- **Iron Teeth** could spend processed concentrate on a Warden load with two foam applications. One responder could reach a second safe target before returning. Compare the same crew and water stock with plain water. Track unused concentrate separately and test a save after the first spray. A second dose should cost supplies and time, and must never credit extra drinkable water.
-- **Folktails** could turn treated minerals into a coating for timber. Builders apply it to designated structures before drought. Heat depletes protection and leaves a visible scorch. Test whether a coated support delays ignition long enough to save the building above it. Compare against the same labor spent on a second path or water access.
+- **Folktails** combine processed contaminated ash with sunflower oil to make soap. Their existing sunflower seeds provide the oil input. A Shower uses optional soap for a **Clean Fur** wellbeing bonus and shows bubbles during a soapy wash. Without soap it still provides **Wet Fur**. Clean Fur does not cure badwater poisoning or replace the Herbalist.
+- **Iron Teeth** turn contaminated ash into fire-retardant foam. Double the effectiveness of firefighting and show bubbles where foam lands. First test two applications per equipped Warden load. Compare distance, water consumed and useful suppression with plain water. Preserve an unused application across saves and avoid crediting extra drinkable water.
+- **Emberpelts** turn contaminated ash into dry shampoo. A chinchilla-like dust bath offers the same Clean Fur benefit. Develop this after the two base factions.
 
-The historical connections are [potash from wood ash](https://deldot.gov/environmental/archaeology/us301/pdf/deldot10_ph2/Chapter_2.pdf#page=16), [potassium carbonate in a fire retardant mixture](https://onlinelibrary.wiley.com/doi/full/10.1002/fam.1088), [wood ash in lime mortar](https://ora.ox.ac.uk/objects/uuid%3Aa5e79fbb-b36d-47ee-8641-54521e413e4f/files/m00c2ff8cd91ca8f72cfa54756e788e1b#page=1) and [treating ash for bricks](https://orbit.dtu.dk/en/publications/incorporation-of-treated-straw-and-wood-fly-ash-into-clay-buildin/). Washing can concentrate metals in the residue. The faction recipes and protective effects are fictional.
-
-### A possible Folktails use for clean ash
-
-Try sunflower soap as an optional supply at an existing Shower. Folktails have sunflower seeds. Their Shower already serves Wet Fur. An experimental soap maker could process the seeds and clean ash in one building. A visitor carrying surface soot could use soap during an ordinary visit, with no extra chore for a clean beaver. Keep the shower useful when it runs out of soap. Preserve the Herbalist’s antidote for poisoning. Soot on fur and the soap benefit are ideas, not implemented conditions. Test whether placing a shower near the bell changes time away from work enough to warrant the food cost. Drop the mechanic if it only adds errands.
+Keep basic showers and firefighting useful without industrial ash. Tie effects to successful consumption. Recheck canceled deliveries, optional supply, depletion, reload and demolition with the new stock.
 
 ## Use fire deliberately
 
