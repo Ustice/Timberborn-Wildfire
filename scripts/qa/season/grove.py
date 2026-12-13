@@ -99,6 +99,7 @@ def audit_burns(folder, source, orders):
             "Fire outside the planned burn")
     ages = (0, 10, 40, 100) if rate == 1 else (0, 10, 40, 100, 200, 350)
     files = {folder / f"fire-{hit+age}.timber" for age in ages}
+    files.update(folder / f"fire-{t}.timber" for t, _ in orders)
     require(set(folder.glob("fire-*.timber")) == files, "Missing checkpoints")
     original = wind(source) | {"NextWindChangeTime": 217.25}
     if (folder / "reverse-wind").exists():
