@@ -50,6 +50,7 @@ Wildfire.Warden.TargetHelp,Lowering the target keeps stored water and deliveries
 Wildfire.Warden.Worker,Assigned wardens: {0}/{1},
 Wildfire.Warden.Payload,Warden water: {0}/1,
 Wildfire.Warden.Coverage,Potential station coverage: {0}-tile radius. Highlighted surfaces still require a safe route and approach.,
+Wildfire.Ash.Stored,Separate fertile ash storage: {0}/{1},
 Wildfire.Ash.Ready,Ready to collect ash.,
 Wildfire.Ash.Approaching,Walking to clean ash.,
 Wildfire.Ash.Harvesting,Collecting clean ash.,
