@@ -7,6 +7,31 @@ namespace Wildfire.Shader.Tests;
 public sealed class NaturalIgnitionShaderTests
 {
     [UnityShaderFact]
+    public void HighBitSettlementSeedReachesBothGpuRolls()
+    {
+        const uint seed = 0x80000001u;
+        var parameters = FireSimParameters.Default;
+        var cells = Enumerable.Repeat(PackedCell.Pack(8, 0, 0, 0, 1, 0), 64).ToArray();
+        var sparks = Enumerable.Range(0, cells.Length).Select(i => new FireSimChange(i, Ignite: true)).ToArray();
+        var fixture = new ShaderSnapshotFixture(1, "settlement-seed", seed,
+            new ComputeGridDimensions(8, 8, 1), new ShaderSnapshotLayer(0, 0, cells.Length), cells,
+            Parameters: parameters, ExternalChanges: [ShaderSnapshotExternalChanges.Encode(1, sparks)]);
+
+        // All cells start cold. With no flammability bonus the conditional spark sets
+        // pressure to the ignition point. Default fuel loss uses half pressure rounded up.
+        var capture = Capture(fixture);
+        var pressure = parameters.IgnitionPoint;
+        for (uint i = 0; i < cells.Length; i++)
+        {
+            uint burn = FireRandom.Hash(i, 1, seed) & 15;
+            uint fuel = FireRandom.Hash(i, 1, seed ^ parameters.FireFuelBurnDownRollSeed) & 15;
+            bool spent = burn < pressure && fuel < (pressure + 1) / 2;
+            Assert.Equal(spent ? 7 : 8, PackedCell.Fuel(capture.FinalPackedCells[i]));
+        }
+        Assert.Contains(capture.FinalPackedCells, cell => PackedCell.Fuel(cell) == 7);
+    }
+
+    [UnityShaderFact]
     public void IsolatedDryMaterialIgnitesButWetSpentAndLaterReplacedInputsDoNot()
     {
         var grid = new FireGrid(25, 5, 3);
