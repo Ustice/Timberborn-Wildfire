@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · Heat under the smoke</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:880px;padding-bottom:36px}header{flex-wrap:wrap}
+figure{margin:20px 0}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+nav button{min-height:46px;padding:6px 2px}
+nav button[aria-pressed=false]{background:#1d3947;color:#cfecf0}
+nav button[aria-pressed=true]{background:#efb778;color:#122431}
+.view{display:block;overflow:hidden;aspect-ratio:16/9;border-radius:10px}
+.view img{display:block;width:100%;height:100%;object-fit:cover}
+[hidden]{display:none!important}
+@media(max-width:540px){.view{aspect-ratio:1.05}.view img{object-position:62% center}}
+figcaption{display:block;background:#142630;margin-top:10px;border-radius:10px;padding:12px 14px}
+figcaption p{margin:6px 0 0}figcaption strong{color:#f6d69c}
+.scale{display:flex;align-items:center;color:#c1d2d7;gap:8px;font-size:14px}
+.scale span{background:linear-gradient(90deg,#f6ba3f,#e83922 57%,#fffbd2);flex:auto;height:8px;border-radius:4px}
+h2{margin:22px 0 6px}
+</style>
+<header><small>FIELD NOTES　/　DEC 13</small><a href="roadmap.html?study=133#heat">Roadmap</a></header>
+<h1>Heat under the smoke</h1>
+<p>Follow the road along the right edge of the farms. How much of the heat is close to the ground? Compare three views of the same paused fire.</p>
+<figure>
+<nav aria-label="View of the fire">
+<button aria-pressed="false">Normal</button>
+<button aria-pressed="true">Heat</button>
+<button aria-pressed="false">Level 5</button>
+</nav>
+<a class="view" href="heat133-plain.webp" hidden><img src="heat133-plain.webp" alt="A smoky hillside next to a Folktails farm, with flames visible between the trees."></a>
+<a class="view" href="heat133-heat.webp"><img src="heat133-heat.webp" alt="White and red bands cover the hottest part of the hillside. Amber reaches the farm road."></a>
+<a class="view" href="heat133-floor.webp" hidden><img src="heat133-floor.webp" alt="With the higher levels hidden, a narrow orange strip remains beside the farms."></a>
+<figcaption aria-live="polite">
+<strong id="reading">419 warm map tiles　·　Peak 15 / 15</strong>
+<p id="note">The hottest exposed cell in each column sets the color on the ground below. Heat can reach a tile through the air above it.</p>
+</figcaption>
+</figure>
+<div class="scale">1<span></span>15</div>
+<p>Amber is warm. Red is hotter. Cream marks the highest readings. Zero leaves the ground clear. Tap any picture for the full game screen.</p>
+<h2>Check a spot before building</h2>
+<p>Use the heat toggle beside the water and stockpile controls. Hover over a shaded tile for the reading and its height. Lower the visible level to check what’s happening underneath. Solid ground is excluded.</p>
+<p>A <a href="heat-sensor.html">Heat Sensor</a> watches a wider area and can operate a floodgate. It samples up to two cells in each direction, even above the level you’re viewing. Changing the view leaves automation running.</p>
+<h2>What the test showed</h2>
+<p>One spot read 11 out of 15 at level 7 from both camera angles. At a cutaway of level 3 there was no exposed heat. After the game resumed, the warm area grew to 440 tiles. We checked the readings against the save.</p>
+<p>This Mac development build shows current heat. A dry forest can still be cold before a fire starts. The colors don’t predict ignition or tell you whether a route is safe.</p>
+<p><a href="index.html?study=133">All field notes →</a></p>
+<script>
+const buttons = document.querySelectorAll('button')
+const views = document.querySelectorAll('.view')
+const reading = document.querySelector('#reading')
+const note = document.querySelector('#note')
+const captions = [
+ ['Heat view off', 'Smoke hides much of the hillside. The road and the crops beside it are still visible.'],
+ [reading.textContent, note.textContent],
+ ['102 warm map tiles　·　Peak 7 / 15', 'At level 5 and below the hottest band disappears. The view still shows warmth by the road. The fire hasn’t cooled. We’ve hidden the upper layers.']
+]
+buttons.forEach((button, i) => button.addEventListener('click', () => {
+  buttons.forEach((item, j) => {
+    item.setAttribute('aria-pressed', String(i === j))
+    views[j].hidden = i !== j
+  })
+  reading.textContent = captions[i][0]
+  note.textContent = captions[i][1]
+}))
+</script>
+</html>
