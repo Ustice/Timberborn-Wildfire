@@ -2,19 +2,17 @@ using System;
 using System.IO;
 using System.Linq;
 using Bindito.Core;
-using Timberborn.BaseComponentSystem;
-using Timberborn.BlockSystem;
 using Timberborn.BlueprintSystem;
 using Timberborn.CameraSystem;
-using Timberborn.Effects;
 using Timberborn.Emptying;
-using Timberborn.EnterableSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
-using Timberborn.NeedSystem;
 using Timberborn.TemplateInstantiation;
 using Timberborn.TimeSystem;
+using Timberborn.WorkSystem;
+using Timberborn.Workshops;
+using Timberborn.PrioritySystem;
 using Timberborn.TickSystem;
 using Timberborn.SingletonSystem;
 using UnityEngine;
@@ -37,86 +35,89 @@ public sealed class SoapDishModule(SoapDishInitializer initializer) : IProvider<
     }
 }
 
-public sealed class ShowerVisit : BaseComponent, IAwakableComponent
-{
-    private Inventory Inventory => GetComponent<SoapDish>().Inventory;
-    private const string Id = SoapDish.Id;
-    public int Showers { get; private set; }
-    public int Washes { get; private set; }
-    private NeedManager visitor;
-    public bool Soapy { get; private set; }
-    public Vector3 Position => visitor.Transform.position;
-    public float Progress => visitor ? visitor.GetNeedPoints("WetFur") - wet : 0;
-    private float wet;
-    private bool observed;
-
-    public void Awake()
-    {
-        var door = GetComponent<Enterable>();
-        door.EntererAdded += (_, e) =>
-        {
-            visitor = e.Enterer.GetComponent<NeedManager>();
-            if (!visitor || !visitor.HasNeed("WetFur")) { visitor = null; return; }
-            wet = visitor.GetNeedPoints("WetFur");
-            observed = false;
-            Debug.Log($"SHOWER enter wet={wet:R}");
-        };
-        door.EntererRemoved += (_, e) =>
-        {
-            Soapy = false;
-            Debug.Log("SHOWER exit");
-            visitor = null;
-        };
-    }
-
-    public void Check()
-    {
-        if (!visitor || observed || visitor.GetNeedPoints("WetFur") <= wet) return;
-        observed = true;
-        Showers++;
-        var bar = new GoodAmount(Id, 1);
-        if (Inventory.Enabled && Inventory.HasUnreservedStock(bar) && visitor.HasNeed("WildfireCleanFur") &&
-            !visitor.NeedIsFavorable("WildfireCleanFur"))
-        {
-            Inventory.TakeExisting(bar);
-            visitor.ApplyEffect(new InstantEffect("WildfireCleanFur", 1f, 1));
-            Soapy = true;
-            Washes++;
-        }
-        Debug.Log($"SHOWER wet={visitor.GetNeedPoints("WetFur"):R} clean={visitor.GetNeedPoints("WildfireCleanFur"):R} stock={Inventory.AmountInStock(Id)} visits={Showers} washes={Washes}");
-    }
-}
-
-public sealed class ShowerTrial(EntityRegistry entities, CameraService camera)
+public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, RecipeSpecService recipes)
     : ITickableSingleton, ILateTickable, IUnloadableSingleton
 {
     private ShowerBubbles bubbles;
-    private int pictures;
+    private Manufactory workshop;
+    private SoapDish dish;
+    private ShowerVisit visit;
+    private int visits, pictures;
+    private enum Stage { Ingredients, Produced, Carried, Delivered }
+    private Stage stage;
+
     public void Unload() => bubbles?.Destroy();
+
     public void Tick()
     {
         if (visit) visit.Check();
     }
 
-    private SoapDish dish;
-    private ShowerVisit visit;
-    private int visits;
     public void Start(DistrictWatch district, Action<string> checkpoint, SpeedManager speed)
     {
-        district.AddShower();
+        var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "soap"));
+        if (mode is "visit" or "workshop") district.AddShower();
         dish = entities.Entities.Select(e => e.GetComponent<SoapDish>()).Single(d => d);
         visit = dish.GetComponent<ShowerVisit>();
-        if (!dish.Inventory.Enabled || !dish.Inventory.IsEmpty) throw new InvalidDataException("Unexpected dish state");
-        dish.Inventory.GiveExisting(new GoodAmount(SoapDish.Id, 1));
+        int expected = mode == "resume" ? 1 : 0;
+        if (!dish.Inventory.Enabled || dish.Inventory.AmountInStock(SoapDish.Id) != expected)
+            throw new InvalidDataException("Unexpected dish state");
+        if (mode == "visit") dish.Inventory.GiveExisting(new GoodAmount(SoapDish.Id, 1));
+        else PrepareWorkshop(district, mode);
         camera.RestoreState(new CameraState(new Vector3(20.5f, 3.68f, 22.5f), -6.4f, -58, 18));
         checkpoint("supplied");
         speed.ChangeSpeed(3);
     }
+
+    private void PrepareWorkshop(DistrictWatch district, string mode)
+    {
+        if (mode == "workshop") district.AddHerbalist();
+        workshop = entities.Entities.Select(e => e.GetComponent<Manufactory>())
+            .Single(m => m && m.GetComponent<ManufactorySpec>().ProductionRecipeIds.Contains(SoapDish.Id));
+        if (mode == "resume") { stage = Stage.Delivered; return; }
+        if (mode == "transit") { stage = Stage.Carried; return; }
+        if (mode != "workshop") throw new InvalidDataException(mode);
+        workshop.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
+        workshop.SetRecipe(recipes.GetRecipe(SoapDish.Id));
+        workshop.Inventory.GiveExisting(new GoodAmount("WildfireSunflowerOil", 1));
+        workshop.Inventory.GiveExisting(new GoodAmount("WildfireAsh", 1));
+    }
+
+    private bool WatchSupply(Action<string> checkpoint, SpeedManager speed, Action quit)
+    {
+        if (visit.Washes > 0)
+        {
+            checkpoint("used");
+            Debug.Log("SHOWER workshop complete");
+            quit();
+            return true;
+        }
+        switch (stage)
+        {
+            case Stage.Ingredients when workshop.Inventory.AmountInStock(SoapDish.Id) == 1:
+                checkpoint("made");
+                stage = Stage.Produced;
+                break;
+            case Stage.Produced when workshop.Inventory.IsEmpty && dish.Inventory.IsEmpty:
+                checkpoint("carried");
+                stage = Stage.Carried;
+                break;
+            case Stage.Carried when dish.Inventory.AmountInStock(SoapDish.Id) == 1:
+                checkpoint("delivered");
+                stage = Stage.Delivered;
+                break;
+            default: return false;
+        }
+        speed.ChangeSpeed(3);
+        return false;
+    }
+
     public bool Observe(Action<string> checkpoint, SpeedManager speed, Action quit)
     {
         if (!dish) return false;
         if (visit.Soapy) (bubbles ??= new()).Show(visit.Position, visit.Progress);
         else bubbles?.Hide();
+        if (workshop) return WatchSupply(checkpoint, speed, quit);
         if (visits != visit.Showers)
         {
             visits = visit.Showers;

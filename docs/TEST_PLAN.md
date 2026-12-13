@@ -100,6 +100,17 @@ Last-dispatch counters can return to zero after an effect has occurred. The `las
 
 If startup or transport fails, inspect process and log state before retrying. Distinguish game failure, tool failure, and a missing prerequisite. [QA tooling](qa-tooling.md) documents automation commands and optional reliability analysis; [UI references](reference/timberborn-ui.md) and [debug panels](timberborn-debug-panels.md) support targeted inspection. Old screenshots provide landmarks, not current coordinates.
 
+### Folktails shower experiment
+
+Only the disposable season probe stages the new goods, recipes and Shower decoration. Keep the normal launch, lock and restoration checks. Run `bun scripts/qa/season/soap.ts <archived-trial> <mode>` with a matching private save and compute bundle. The pinned day 80 opening supports the first three modes.
+
+- `check` verifies existing recipes and applies a mock Clean Fur effect while paused.
+- `visit` puts one bar in a riverside Shower. Confirm two different residents get Wet Fur. Only the first gains Clean Fur. Review the two pictures for bubbles and their removal.
+- `workshop` starts an empty Shower beside a high-priority Herbalist with one oil and one contaminated ash. Audit physical goods in the workshop, on the carrier, in the dish and after use. The first visit has already started at delivery. Keep the bar for the next visitor.
+- `transit` and `resume` start from the pinned workshop run’s carrying and delivery saves respectively. Check the carrier’s destination when present, restored wash decision, visitor identity and final stock. Compare outcomes rather than expecting the next visitor or arrival tick to be identical.
+
+Use `python3 -B scripts/qa/season/soap.py <trial-directory> <source-save>` to audit the archive again. Keep all saves and runtime logs private. Sunflower oil production, contaminated ash recovery and a reload during a paid wash still need native coverage.
+
 ## Focused regression boundaries
 
 - GPU protocol changes: encoding of every supported override, ordered/capacity-bounded batches, failure-stage queue consumption, delta capacity, and actual shader captures.

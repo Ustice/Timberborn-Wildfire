@@ -109,6 +109,12 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         for (var y = 58; y >= 56; y--) AddBlock("Path", new Vector3Int(67, y, 16));
     }
 
+    public void AddHerbalist()
+    {
+        ClearPlot("Carrot", 22, 18, 2, 2, 3);
+        AddBlock("Herbalist.Folktails", new Vector3Int(22, 19, 3), Orientation.Cw90);
+    }
+
     public void AddShower()
     {
         ClearPlot("Carrot", 20, 22, 1, 1, 3);

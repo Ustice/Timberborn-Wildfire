@@ -10,7 +10,7 @@ function stageSoap(probe: string) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(value, null, 2));
   }
-  if (mode === "visit") blueprint("Buildings/Wellbeing/Shower/Shower.Folktails", { WildfireSoapDishSpec: {} });
+  if (mode !== "check") blueprint("Buildings/Wellbeing/Shower/Shower.Folktails", { WildfireSoapDishSpec: {} });
   const names = { WildfireAsh: "Contaminated ash", WildfireSunflowerOil: "Sunflower oil", WildfireSoap: "Soap" };
   const collection = "GoodCollections/GoodCollection.Folktails";
   const file = join(probe, collection + ".blueprint.json");
@@ -49,9 +49,13 @@ function stageSoap(probe: string) {
 
 const parent = Bun.argv[2];
 const mode = Bun.argv[3] ?? "check";
-if (!["visit", "check"].includes(mode)) throw new Error("Expected check or visit");
+if (!["visit", "check", "workshop", "resume", "transit"].includes(mode)) throw new Error("Expected check, visit, workshop, transit or resume");
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "")) throw new Error("Expected the archived standby trial");
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
-await watchRecovery(previous, join(previous, "opening.timber"),
-  "8ca7fb47544175f1838c11c927b41e27dc777aa78eb5224828ae623589fa78ea", "soap", mode, 81, "soap.py", stageSoap);
+const [file, seal] = mode === "resume"
+  ? ["delivered.timber", "09e42ec75e3e6bbf8d6a191f954f27301a617c0f6a91ebce953d71957b1b7e38"]
+  : mode === "transit"
+    ? ["carried.timber", "f0bd101d2d182e5d50247b6464023f8b4073df58a6304377bdb5a9ec4b58276b"]
+    : ["opening.timber", "8ca7fb47544175f1838c11c927b41e27dc777aa78eb5224828ae623589fa78ea"];
+await watchRecovery(previous, join(previous, file), seal, "soap", mode, 81, "soap.py", stageSoap);
