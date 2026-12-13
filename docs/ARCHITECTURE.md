@@ -41,6 +41,10 @@ The [protocol](../src/Wildfire.Core/FireSimGpuProtocol.cs) encodes all supported
 
 [TimberbornComputeFireSimulator](../src/Wildfire.Timberborn/Simulation/TimberbornComputeFireSimulator.cs) implements the native backend. [ComputeBufferGrid](../src/Wildfire.Unity/ComputeBufferGrid.cs) supports the portable Unity backend. Changes to bindings also need the [batchmode runner](../src/Wildfire.Unity/UnityBatchmodeProject/Assets/Editor/FireSimBatchmodeRunner.cs) checked against the shared format.
 
+### Smoke movement
+
+[FireSim.compute](../src/Wildfire.Unity/FireSim.compute) decays each concentration by one band. A single seeded gust rounds the wind displacement per axis for the tick. Each remaining parcel selects one destination from drift, lift, settling or staying in place. The source and every potential receiver use the same function over the previous field. Each receiver checks its own column and, when distinct, the upwind column. Two-tile travel checks an intervening cell. This avoids a second grid or atomic additions. Saturation at seven and decay still dissipate smoke. Fresh emissions enter after movement. Pollutant exchange changes retained concentration without creating smoke. Steam continues to use its separate transport rules.
+
 ## Natural ignition inputs
 
 On first adoption, [the native adapter](../src/Wildfire.Timberborn/Mapping/Initial/TimberbornNativeInitialAccounting.cs) derives the 32-bit simulation seed from the first district center in native ID order using FNV-1a over its .NET Guid bytes. Without a center it uses the first material body or a fresh Guid in an empty world. Zero is reserved for historical and explicit test inputs. The existing snapshot carries that seed through every restore, including zero. Replacing a center after adoption has no effect. Both natural ignition and seeded GPU effects use the simulation seed.

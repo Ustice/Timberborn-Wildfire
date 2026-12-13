@@ -12,6 +12,12 @@ from incident import advance_tick, verify_advanced, wind, write_advanced
 from ironfire import LATE, SEED, audit_day
 
 
+# Two independently verified day 216 starts. The latter imports the flags'
+# log stock as storage. Each has its own untouched native wind draw.
+STOCK_DAWN = "2fe31b5818e5a6494e90dab6577e3b26a3dcc27d91bbb2d56dc40ccd407f2c9e"
+SITES = (269119, 269120, 269121, 269248, 269249)
+
+
 def timing(folder):
     slow = (folder / "season-clock").exists()
     require(slow == (folder / "settlement-drying").exists(), "Expected matched drying")
@@ -39,15 +45,24 @@ def taint_oaks(data):
 
 
 def transform(data, rate, folder):
-    old = b'"NextWindChangeTime":216.067627'
+    weather = json.loads(data)["Singletons"]["WindService"]
+    draw = str(weather["NextWindChangeTime"]).encode()
+    old = b'"NextWindChangeTime":' + draw
     require(data.count(old) == 1, "Unexpected next wind draw")
     delayed = data.replace(old, b'"NextWindChangeTime":217.25')
+    if (folder / "reverse-wind").exists():
+        direction = weather["WindDirection"]
+        def heading(sign):
+            values = {axis: sign * value for axis, value in direction.items()}
+            return b'"WindDirection":' + json.dumps(values, separators=(",", ":")).encode()
+        require(delayed.count(heading(1)) == 1 and (folder / "tainted-oaks").exists(), "Unexpected wind trial")
+        delayed = delayed.replace(heading(1), heading(-1))
     advanced = advance_tick(delayed, 128, 174, SEED, 174 * rate)
     return taint_oaks(advanced) if (folder / "tainted-oaks").exists() else advanced
 
 
 def prepare(source, dest):
-    require(digest(source) == LATE, "Expected the pinned day 216 dawn")
+    require(digest(source) in (LATE, STOCK_DAWN), "Expected the pinned day 216 dawn")
     folder = dest.parent.parent
     rate = timing(folder)
     write_advanced(source, dest, lambda data: transform(data, rate, folder))
@@ -55,9 +70,6 @@ def prepare(source, dest):
     (folder / "hold-wind").write_text("217.25")
     (folder / "incident").write_text(str(174 * rate))
     (folder / "grove-burn").write_text("five oaks")
-
-
-SITES = (269119, 269120, 269121, 269248, 269249)
 
 
 def reserve(save, target):
@@ -73,7 +85,7 @@ def reserve(save, target):
 
 def audit(folder, source):
     check_archive(folder)
-    require(digest(source) == LATE, "Wrong dawn")
+    require(digest(source) in (LATE, STOCK_DAWN), "Wrong dawn")
     rate = timing(folder)
     start = 174 * rate
     hit = 199 * rate
@@ -88,6 +100,8 @@ def audit(folder, source):
     files = {folder / f"fire-{hit+age}.timber" for age in ages}
     require(set(folder.glob("fire-*.timber")) == files, "Missing checkpoints")
     original = wind(source) | {"NextWindChangeTime": 217.25}
+    if (folder / "reverse-wind").exists():
+        original["WindDirection"] = {axis: -v for axis, v in original["WindDirection"].items()}
     require(all(wind(f) == original for f in (folder/"opening.timber", *files, folder/"end.timber")), "Wind changed")
     first = folder / f"fire-{hit}.timber"
     opening = Reading(first, 128)

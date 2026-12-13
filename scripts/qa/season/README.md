@@ -97,6 +97,12 @@ Stocked runs select the station and set the live panel slider to five before the
 
 ### Five oaks with contaminated fuel
 
-Pair `stocked-standard` and `tainted-standard` against the same day 216 parent. The second copy sets the imported contamination band on the three occupied layers of each oak to seven. Native soil, water, smoke and ash are untouched at the start. To compare a rebuilt shader on this pinned start, supply both `WILDFIRE_QA_COMPUTE` and `WILDFIRE_GROVE_SHADER_SHA256` with the expected Mac bundle digest. The override only applies to these two fresh burns. A mid-fire reload still requires the original bundle.
+Pair `stocked-standard` and `tainted-standard` against the same day 216 parent. The second copy sets the imported contamination band on the three occupied layers of each oak to seven. Native soil, water, smoke and ash are untouched at the start. To compare a rebuilt shader on this pinned start, supply both `WILDFIRE_QA_COMPUTE` and `WILDFIRE_GROVE_SHADER_SHA256` with the expected Mac bundle digest. Only fresh five-charge burn comparisons allow an override. A mid-fire reload still requires the original bundle.
 
 Run `python3 -B scripts/qa/season/plume.py CLEAN_FOLDER POLLUTED_FOLDER START_FOLDER/end.timber`. This verifies the exact material changes, both dispatch histories and the matching shader. Compare saved field amounts separately from contamination. Pay attention to the first change in the Warden’s route or timing. Subsequent differences can include choices made by workers in response to hazards. Native field differences count array entries, which can include multiple layers.
+
+### Reversing the wind in the burn dialog
+
+Use the separate day 216 dawn pinned as `STOCK_DAWN` in `grove.py`. It comes from a fresh import with clean log stock at the two lumberjack flags. Run `iron.ts tainted-standard PARENT_ID` and `iron.ts reversed-standard PARENT_ID` with the same binaries. Both trials pause at step 596, capture the live confirmation and invoke its confirm action. Only the second changes the signs of the two native wind components. For the December 13 comparison the private bundle directory was supplied through `WILDFIRE_QA_COMPUTE` with `WILDFIRE_GROVE_SHADER_SHA256=6e0ec032405018602b0f83981624fc5b8ae66a487777b7d6ce6c897d5746b9ea`.
+
+Run `python3 -B scripts/qa/season/windshift.py FARM_FOLDER FOREST_FOLDER DAWN_FOLDER/end.timber`. The audit checks the dialog text, reconstructs the ten-tile census independently from the ignition save and follows those same plants at +40, +100 and +200. These species, positions and checkpoint times belong to this fixture. Keep the saves and logs private.
