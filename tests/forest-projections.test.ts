@@ -24,3 +24,12 @@ test("every completed dispatch must have exactly one matching profile", () => {
   expect(() => verifyProjections(trial.replace(dispatch, dispatch.replace("tick=41", "tick=42")))).toThrow();
   expect(() => verifyProjections("")).toThrow();
 });
+
+test("a plant-only refresh needs the same independent comparison as a building", () => {
+  const plants = trial.replaceAll("refreshed_buildings=2 refreshed_baseline=True",
+    "refreshed_buildings=0 refreshed_baseline=False refreshed_plants=3");
+  expect(verifyProjections(plants).patches).toBe(1);
+  expect(() => verifyProjections(plants.replace("plants=3", "plants=-1"))).toThrow("plant refresh");
+  expect(() => verifyProjections(plants.replace("layout_reused=True layout_compared=True",
+    "layout_reused=False layout_compared=False"))).toThrow("Partial update");
+});

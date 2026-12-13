@@ -55,25 +55,26 @@ public sealed class TimberbornNativeMaterialRegistry
             _nextTargetId = _nextTargetId, _capturedBindings = CaptureBindings()
         };
         // Resolved contributor cells never use the underlying terrain until uncovered.
-        if (updates.Buildings.Count == 0) return next;
+        if (updates.StockChanges.Count == 0) return next;
 
         next._entries = new(_entries);
         next._cells = new(_cells);
         var affected = new HashSet<int>();
-        foreach (var body in updates.Buildings)
+        foreach (var body in updates.StockChanges)
         {
-            var replacement = TimberbornMaterialProjectionCompiler.Compile(body);
+            var replacement = body.Material;
             var entry = _entries[body.EntityId];
-            if (body.Shape is not (TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile) ||
+            if (body.IsHarvestedTree || body.Shape is not (TimberbornInitialBodyShape.Structure or
+                TimberbornInitialBodyShape.Stockpile or TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop) ||
                 entry.Projection is not { } old || old.MaterialGeneration != replacement.MaterialGeneration ||
                 !old.Footprint.SequenceEqual(replacement.Footprint))
-                throw new InvalidOperationException("Stock changes require the same building and slot bindings.");
+                throw new InvalidOperationException("Stock changes require the same body and slot bindings.");
             var clone = entry.Clone();
             clone.Projection = replacement;
             next._entries[body.EntityId] = clone;
             foreach (var slot in replacement.Footprint) affected.Add(slot.CellIndex);
         }
-        // Resolve after collecting all changes. Two overlapping buildings may both
+        // Resolve after collecting all changes. Two overlapping bodies may both
         // change stock, and an intermediate composition must never become observable.
         foreach (int cell in affected)
         {

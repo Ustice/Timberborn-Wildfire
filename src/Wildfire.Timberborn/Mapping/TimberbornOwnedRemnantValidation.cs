@@ -23,9 +23,10 @@ internal static class TimberbornOwnedRemnantValidation
         TimberbornOwnedConsequenceSnapshot history, TimberbornConsequencePersistenceSnapshot consequences)
     {
         var detached = CaptureDetachedHarvests(observation, history, consequences);
-        var harvested = observation.States.Where(state => state.SupportsHarvestedTreeStock &&
+        // Restore observations require paired states and bodies in canonical ID order.
+        var harvested = observation.States.Where((state, index) => state.SupportsHarvestedTreeStock &&
             state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover && !detached.Contains(state.EntityId) &&
-            observation.RetainedBodies.Single(body => body.EntityId == state.EntityId).Inventories.Any(inventory => inventory.Stock.Count != 0))
+            observation.RetainedBodies[index].Inventories.Any(inventory => inventory.Stock.Count != 0))
             .Select(state => state.EntityId).ToHashSet();
         return new(observation.RetainedBodies.Where(body => !detached.Contains(body.EntityId))
             .Select(body => harvested.Contains(body.EntityId) ? TimberbornHarvestedTreeMaterial.Compile(body) : body.Material).ToArray(),
@@ -36,13 +37,15 @@ internal static class TimberbornOwnedRemnantValidation
         TimberbornOwnedConsequenceSnapshot history, TimberbornConsequencePersistenceSnapshot consequences)
     {
         var detached = new HashSet<Guid>();
-        var remnants = observation.States.Where(state => state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover).ToArray();
+        var remnants = Enumerable.Range(0, observation.States.Count)
+            .Where(i => observation.States[i].Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover).ToArray();
         if (remnants.Length == 0) return detached;
         var owners = history.Owners.ToDictionary(owner => owner.EntityId);
         var natural = history.Natural.ToDictionary(progress => progress.EntityId);
         var damage = consequences.BurnDamageStates.ToDictionary(entry => entry.TargetKey, StringComparer.Ordinal);
-        foreach (var remnant in remnants)
+        foreach (int index in remnants)
         {
+            var remnant = observation.States[index];
             if (!owners.TryGetValue(remnant.EntityId, out var owner) || owner.Family != NativeBurnTargetFamily.Tree ||
                 owner.Retention != OwnedBodyRetention.RetainedBody || owner.Profile is not { } profile ||
                 !natural.TryGetValue(remnant.EntityId, out var progress))
@@ -50,7 +53,7 @@ internal static class TimberbornOwnedRemnantValidation
             bool completedBurn = profile.Capacity > 0 && damage.TryGetValue(owner.TargetKey.StableId, out var entry) && entry.DamageTaken == profile.Capacity &&
                 progress.DeathRequestSatisfied && progress.LeftoverRequestSatisfied &&
                 progress.DesiredPresentation == OwnedCharredPresentation.BurnedLeftover;
-            var body = observation.RetainedBodies.Single(value => value.EntityId == remnant.EntityId);
+            var body = observation.RetainedBodies[index];
             if (completedBurn)
             {
                 if (body.Inventories.Any(value => value.Stock.Count != 0))

@@ -117,11 +117,15 @@ internal sealed class TimberbornOwnedRestoreObservation
             if (RetainedBodies.Count != other.RetainedBodies.Count) return MaterialLayoutChange.Retained;
             for (int i = 0; i < RetainedBodies.Count; i++)
                 if (RetainedBodies[i].CompareLayout(other.RetainedBodies[i], exactStock: false)
-                    is not (MaterialLayoutChange.None or MaterialLayoutChange.BuildingContents))
+                    is not (MaterialLayoutChange.None or MaterialLayoutChange.StockContents))
                     return MaterialLayoutChange.Retained;
         }
         for (int i = 0; i < States.Count; i++)
+        {
             if (!States[i].SameLayout(other.States[i], RetainedBodies[i].Shape)) return MaterialLayoutChange.Lifecycle;
+            if (updates.Plants != 0 && States[i].Exclusion is not null && updates.StockChanges.Any(body => body.EntityId == States[i].EntityId))
+                return MaterialLayoutChange.Harvest;
+        }
         return MaterialLayoutChange.None;
     }
 

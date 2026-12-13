@@ -180,6 +180,21 @@ public sealed class TimberbornInitialMaterialBody
             if (a.ActualAmount != b.ActualAmount) return MaterialLayoutChange.YieldAmount;
             return MaterialLayoutChange.Yield;
         }
+        // Harvesters can expose or empty a dormant GoodStack on a standing
+        // plant. The complete world still checks the exact declaration, even
+        // when the physical stack is absent. Harvested logs use their own
+        // generation and must continue through the remnant checks.
+        if (!exactStock && !IsHarvestedTree && BodyProfile.Known &&
+            Shape is TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop &&
+            HasOnlyHarvestStack() && other.HasOnlyHarvestStack())
+        {
+            var a = Inventories.Count == 0 ? null : Inventories[0];
+            var b = other.Inventories.Count == 0 ? null : other.Inventories[0];
+            bool same = a is null || b is null
+                ? (a ?? b)?.Stock.Count is null or 0
+                : a.SameGoods(b);
+            return same ? MaterialLayoutChange.None : MaterialLayoutChange.StockContents;
+        }
         if (Inventories.Count != other.Inventories.Count) return MaterialLayoutChange.Inventory;
         bool building = !exactStock && Shape is TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile;
         var difference = MaterialLayoutChange.None;
@@ -195,10 +210,13 @@ public sealed class TimberbornInitialMaterialBody
             }
             // Building material contains one part per present good. Collect a changed
             // building only after checking every role, including any later declaration.
-            if (!a.SameGoods(b)) difference = MaterialLayoutChange.BuildingContents;
+            if (!a.SameGoods(b)) difference = MaterialLayoutChange.StockContents;
         }
         return difference;
     }
+
+    private bool HasOnlyHarvestStack() => Inventories.Count == 0 ||
+        Inventories.Count == 1 && Inventories[0].Declaration.Role == TimberbornNativeInventoryRole.GoodStack;
 
     private static IReadOnlyList<TimberbornBurnDamageResourceStack> CopyConstruction(IEnumerable<TimberbornBurnDamageResourceStack> values)
     {
@@ -309,8 +327,8 @@ public sealed class TimberbornInitialWorldCapture
         for (int i = 0; i < Bodies.Count; i++)
         {
             var change = Bodies[i].CompareLayout(other.Bodies[i], exactStock);
-            if (change == MaterialLayoutChange.BuildingContents && updates is not null)
-                updates.Buildings.Add(other.Bodies[i]);
+            if (change == MaterialLayoutChange.StockContents && updates is not null)
+                updates.RefreshStock(other.Bodies[i]);
             else if (change != MaterialLayoutChange.None) return change;
         }
         if (!Excluded.SequenceEqual(other.Excluded)) return MaterialLayoutChange.Exclusion;

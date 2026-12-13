@@ -4,7 +4,7 @@ namespace Wildfire.Timberborn.Mapping;
 internal enum MaterialLayoutChange
 {
     None, FirstRead, Session, Membership, Placement, Yield, YieldAvailability, YieldAmount,
-    Inventory, BuildingContents, Exclusion, Sources,
+    Inventory, StockContents, Exclusion, Sources,
     Environment, Retained, Lifecycle, Harvest
 }
 
@@ -12,9 +12,18 @@ internal enum MaterialLayoutChange
 // discards this list and builds the entire world from the current observation.
 internal sealed class MaterialLayoutUpdates
 {
-    internal List<TimberbornInitialMaterialBody> Buildings { get; } = new();
+    internal List<TimberbornInitialMaterialBody> StockChanges { get; } = new();
+    internal int Plants { get; private set; }
+    internal int Buildings => StockChanges.Count - Plants;
+
+    internal void RefreshStock(TimberbornInitialMaterialBody body)
+    {
+        StockChanges.Add(body);
+        if (body.Shape is TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop) Plants++;
+    }
+
     internal bool RefreshBaseline { get; set; }
-    internal bool Any => RefreshBaseline || Buildings.Count != 0;
+    internal bool Any => RefreshBaseline || StockChanges.Count != 0;
 }
 
 /// <summary>Complete current world plus exact registry presence for every historical owner.</summary>

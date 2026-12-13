@@ -30,7 +30,9 @@ export function verifyProjections(log: string) {
       throw new Error("Unchecked projection or layout at tick " + tick);
     const buildings = fields.get("refreshed_buildings");
     if (!buildings || !/^\d+$/.test(buildings)) throw new Error("Missing building refresh count");
-    const patched = flag("refreshed_baseline") || Number(buildings) > 0;
+    const plants = fields.get("refreshed_plants") ?? "0"; // Older recordings predate plant updates.
+    if (!/^\d+$/.test(plants)) throw new Error("Invalid plant refresh count");
+    const patched = flag("refreshed_baseline") || Number(buildings) > 0 || Number(plants) > 0;
     if (patched && !reused) throw new Error("Partial update during rebuild at tick " + tick);
     if (!tick) continue; // A deferred handoff has no completed step.
     profiles.push(tick);
