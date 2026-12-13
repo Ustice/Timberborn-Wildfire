@@ -63,7 +63,7 @@ public sealed class HeatSensor : BaseComponent, IAwakableComponent,
         {
             var p = _block.Coordinates;
             var grid = new FireGrid(observation.Width, observation.Height, observation.Depth);
-            Measurement = LocalHeat.Peak(grid, observation.Cells, p.x, p.y, p.z);
+            Measurement = LocalReadings.PeakHeat(grid, observation.Cells, p.x, p.y, p.z);
             _revision = _field.Revision;
         }
         Publish();
@@ -72,7 +72,7 @@ public sealed class HeatSensor : BaseComponent, IAwakableComponent,
     public void Configure(NumericComparisonMode mode, int threshold)
     {
         Mode = mode;
-        Threshold = Math.Clamp(threshold, 0, LocalHeat.Maximum);
+        Threshold = Math.Clamp(threshold, 0, LocalReadings.MaximumHeat);
         Publish();
     }
 
@@ -92,9 +92,9 @@ public sealed class HeatSensor : BaseComponent, IAwakableComponent,
     public void Load(IEntityLoader loader)
     {
         if (!loader.TryGetComponent(Key, out var state)) return;
-        Threshold = Math.Clamp(state.Get(ThresholdKey), 0, LocalHeat.Maximum);
+        Threshold = Math.Clamp(state.Get(ThresholdKey), 0, LocalReadings.MaximumHeat);
         Mode = state.Get(ModeKey);
-        if (state.Has(ReadingKey) && state.Get(ReadingKey) is >= 0 and <= LocalHeat.Maximum)
+        if (state.Has(ReadingKey) && state.Get(ReadingKey) is >= 0 and <= LocalReadings.MaximumHeat)
             Measurement = state.Get(ReadingKey);
     }
 }

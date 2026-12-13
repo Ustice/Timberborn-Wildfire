@@ -1,0 +1,48 @@
+namespace Wildfire.Core;
+
+/// <summary>Measurements within two cells of an instrument along each axis.</summary>
+public static class LocalReadings
+{
+    public const int Radius = 2;
+    public const int MaximumHeat = 15;
+    public const int MaximumSmoke = 7;
+
+    public static int PeakHeat(FireGrid grid, IReadOnlyList<ushort> cells, int x, int y, int z)
+    {
+        if (cells.Count != grid.CellCount) throw new ArgumentException("Incomplete heat field.", nameof(cells));
+        int peak = 0;
+        var box = Bounds(grid, x, y, z);
+        for (int k = box.LowZ; k <= box.HighZ; k++)
+        for (int j = box.LowY; j <= box.HighY; j++)
+        for (int i = box.LowX; i <= box.HighX; i++)
+        {
+            peak = Math.Max(peak, PackedCell.Heat(cells[grid.ToIndex(i, j, k)]));
+            if (peak == MaximumHeat) return peak;
+        }
+        return peak;
+    }
+
+    // The thickest smoke and the most contaminated smoke can be in different cells.
+    public static (int Smoke, int Contamination) AirQuality(FireGrid grid, IReadOnlyList<uint> transport,
+        int x, int y, int z)
+    {
+        if (transport.Count != grid.CellCount) throw new ArgumentException("Incomplete air field.", nameof(transport));
+        int smoke = 0, contamination = 0;
+        var box = Bounds(grid, x, y, z);
+        for (int k = box.LowZ; k <= box.HighZ; k++)
+        for (int j = box.LowY; j <= box.HighY; j++)
+        for (int i = box.LowX; i <= box.HighX; i++)
+        {
+            var air = WildfireTransportFieldState.Unpack(transport[grid.ToIndex(i, j, k)]);
+            smoke = Math.Max(smoke, air.Smoke);
+            contamination = Math.Max(contamination, air.SmokeContamination);
+        }
+        return (smoke, contamination);
+    }
+
+    private static (int LowX, int HighX, int LowY, int HighY, int LowZ, int HighZ)
+        Bounds(FireGrid grid, int x, int y, int z) =>
+        (Math.Max(x - Radius, 0), Math.Min(x + Radius, grid.Width - 1),
+         Math.Max(y - Radius, 0), Math.Min(y + Radius, grid.Height - 1),
+         Math.Max(z - Radius, 0), Math.Min(z + Radius, grid.Depth - 1));
+}

@@ -69,7 +69,7 @@ public sealed class HeatSensorFragment : IEntityPanelFragment
         _measurement.text = _sensor.Measurement is int value
             ? _loc.T("Automation.Measurement", value) : _loc.T("Wildfire.HeatSensor.Offline");
         _threshold.text = _loc.T("Automation.Threshold", _sensor.Threshold);
-        _slider.UpdateValuesWithoutNotify(_sensor.Threshold, 0, LocalHeat.Maximum);
+        _slider.UpdateValuesWithoutNotify(_sensor.Threshold, 0, LocalReadings.MaximumHeat);
         _slider.SetMarker(_sensor.Measurement ?? 0);
     }
 }
