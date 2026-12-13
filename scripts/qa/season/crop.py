@@ -8,7 +8,7 @@ from pathlib import Path
 from ash import field, stock
 from check import Reading, check_archive, digest, require
 from deck import at, world
-from smoke_route import audit_routes
+from smoke_route import audit_routes, audit_walk
 
 CELL = 268867
 UNIT = {"Good": "FertileAsh", "Amount": 1}
@@ -67,14 +67,26 @@ def check_day(folder, source):
     if mode == "route":
         require(not marker and "SEASON after-route day=219 fraction=0" in log, "Clock advanced")
         return audit_routes(folder, log)
+    if mode == "resume":
+        _, plant, start, held, order, carrier = sample(source)
+        require(held == (0, 1, 0) and order == str(CELL), "Missing marked cargo")
+        for name in ("opening", "satchel"):
+            _, same, saved, stock, pending, workers = sample(folder/(name+".timber"))
+            require(saved.tick == start.tick and pending == order and held == stock and plant == same and
+                    carrier[0]["Id"] == workers[0]["Id"], "Changed worker, plant or cargo")
+        _, same, end, held, order, _ = sample(folder/"applied.timber")
+        require(end.tick > start.tick and plant["Id"] == same["Id"] and held == (0, 0, 1) and not order and
+                field(end) == field(start) + 1, "Missing or duplicate delivery")
+        return audit_walk(folder, log, mode)
     if mode in ("restart", "cancel"):
         return check_restart(folder, source, log, mode == "cancel")
-    require(marker and (follow or mode in ("mark", "control")), "Incomplete trial")
+    delivery = mode in ("delivery", "detour")
+    require(delivery or marker and (follow or mode in ("mark", "control")), "Incomplete trial")
     first, origin, start, counts, request, _ = sample(folder / "opening.timber")
     require(first == world(source)[0] and start.time == 219*768 and start.tick == 1904 and
             counts == (1, 0, 0) and not request, "Wrong origin")
     state, selected, _, held, request, _ = sample(folder / "selected.timber")
-    marked = mode in ("mark", "harvest")
+    marked = delivery or mode in ("mark", "harvest")
     require(origin == selected and state == first and held == counts and
             request == (str(CELL) if marked else ""), "Designation changed plant, stock or field")
     if marked:
@@ -88,6 +100,12 @@ def check_day(folder, source):
         _, plant, applied, held, request, _ = sample(folder / "applied.timber")
         require(plant["Id"] == origin["Id"] and not request and held == (0, 0, 1), "Wrong application")
         require(applied.tick > pickup.tick and field(applied) == field(pickup) + 1, "Wrong field change")
+        if delivery:
+            _, original, crossing, at_crossing, request, loaded = sample(folder / "crossing.timber")
+            require(original["Id"] == plant["Id"] and request == str(CELL) and at_crossing == (0, 1, 0)
+                    and loaded[0]["Id"] == cargo[0]["Id"], "Wrong delivery at crossing")
+            require(pickup.tick < crossing.tick < applied.tick, "Unexpected timing")
+            return audit_walk(folder, log, mode)
     _, plant, end, held, request, _ = sample(folder / ("day-220.timber" if follow else "end.timber"))
     require(plant["Id"] == origin["Id"] and not request and held[1:] == (0, int(marked)), "Wrong finish")
     require(end.time == start.time + 768 and end.tick == 2365 and end.phase == 2_000_000, "Wrong day length")

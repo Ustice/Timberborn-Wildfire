@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Timberborn.TimeSystem;
+using Timberborn.WalkingSystem;
+using UnityEngine;
+using Wildfire.Core;
+using Wildfire.Timberborn.Fertilizer;
+using Wildfire.Timberborn.Runtime;
+using Wildfire.Timberborn.Simulation;
+
+namespace Wildfire.Research;
+
+// Supply a stationary plume to the runtime observation only, never the GPU
+// or save. Workers, navigation, ash stock, orders and delivery all run normally.
+internal sealed class SmokeDelivery
+{
+    private const int Tile = 286272; // (64,60,17) at head height on the direct path
+    private readonly string mode;
+    private readonly List<string> trace = new();
+    private FertilizerSatchel carrier;
+    private bool halfway;
+    private Walker walker;
+    private readonly Plume plume;
+
+    public SmokeDelivery(TimberbornFireRuntime runtime, string mode)
+    {
+        this.mode = mode;
+        halfway = mode == "resume";
+        var member = typeof(TimberbornFireRuntime).GetField("_observedTransportReader",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        if (member?.GetValue(runtime) is not ITimberbornTransportFieldReader reader)
+            throw new InvalidDataException("No transport reader");
+        plume = new Plume(reader, mode != "delivery");
+        member.SetValue(runtime, plume);
+    }
+
+    private sealed class Plume(ITimberbornTransportFieldReader reader, bool active) : ITimberbornTransportFieldReader
+    {
+        public int Samples { get; private set; }
+        public IReadOnlyList<uint> ReadTransportFields()
+        {
+            var copy = reader.ReadTransportFields().ToArray();
+            if (copy.Length != 128*128*33 || copy[Tile] != 0) throw new InvalidDataException("Unexpected plume site");
+            if (active) copy[Tile] = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
+            Samples++;
+            return copy;
+        }
+    }
+
+    private void OnPath(object sender, StartedNewPathEventArgs args) => CapturePath();
+
+    private void CapturePath()
+    {
+        if (walker.PathCorners.Count == 0) return;
+        var path = walker.PathCorners.Select(c => c.Position).Prepend(carrier.Transform.position);
+        Debug.Log("FARM_PATH " + string.Join(" ", path.Select(p => FormattableString.Invariant($"{p.x:R},{p.z:R},{p.y:R}"))));
+    }
+
+    public bool Observe(FertilizerSatchel[] satchels, bool pending, long revision,
+        Action<string> checkpoint, SpeedManager speed, Action quit)
+    {
+        if (revision >= 48) throw new InvalidDataException("No delivery after 48 steps");
+        var loaded = satchels.SingleOrDefault(s => s && s.Loaded);
+        if (!carrier && loaded)
+        {
+            carrier = loaded;
+            walker = carrier.GetComponent<Walker>();
+            walker.StartedNewPath += OnPath;
+            CapturePath();
+            checkpoint("satchel");
+            speed.ChangeSpeed(1);
+        }
+        if (!carrier) return false;
+        if (pending && carrier != loaded) throw new InvalidDataException("Cargo changed before delivery");
+        var p = carrier.Transform.position;
+        string line = FormattableString.Invariant($"{revision},{p.x:R},{p.z:R},{p.y:R}");
+        if (trace.Count == 0 || trace[trace.Count-1] != line)
+        {
+            trace.Add(line);
+            Debug.Log("FARMER " + line);
+        }
+        if (!halfway && p.z < 61.5f)
+        {
+            halfway = true;
+            checkpoint("crossing");
+            speed.ChangeSpeed(1);
+        }
+        if (pending) return false;
+        walker.StartedNewPath -= OnPath;
+        checkpoint("applied");
+        File.WriteAllLines(Path.Combine(GroveDrill.Directory, "walk.csv"), trace);
+        Debug.Log($"FARMER delivered mode={mode} observations={plume.Samples}");
+        quit();
+        return true;
+    }
+}

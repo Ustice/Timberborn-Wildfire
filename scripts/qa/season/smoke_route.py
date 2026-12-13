@@ -37,3 +37,46 @@ def audit_routes(folder: Path, log: str):
                   for a, b in zip(path, path[1:]) for height in [0, 1])
         require(hit == (name == "direct"), "Smoke crossing mismatch")
         print(name, "length", round(length, 3), "crosses smoke", hit)
+
+
+def audit_walk(folder, log, mode):
+    count, = re.findall(r"^FARMER delivered mode=" + mode + r" observations=(\d+)", log, re.M)
+    require(int(count) > 0, "Delivery did not observe the field")
+    lines = (folder/"walk.csv").read_text().splitlines()
+    require(lines == re.findall(r"^FARMER ([0-9.,]+)$", log, re.M), "Incomplete walk trace")
+    path = [tuple(map(float, line.split(",")[1:])) for line in lines]
+    require(len(path) > 1 and all(len(p) == 3 and p[2] == 16 for p in path), "Unexpected walk")
+    # A game tick can cover more than one tile. Check the installed routes
+    # between position samples as well as the individual observations.
+    walked = trace_walk(log)
+    require(dist(walked[0], path[0]) < .001 and dist(walked[-1], path[-1]) < .001, "Incomplete route")
+    hit = any(intersects(a, b, (64, 60, 16)) for a, b in zip(walked, walked[1:]))
+    require(hit == (mode == "delivery"), "Unexpected exposure")
+    print(mode, "positions", len(path), "distance", round(sum(dist(a, b) for a, b in zip(walked, walked[1:])), 3),
+          "crosses test cell", hit)
+
+
+def trace_walk(log):
+    # Ignore the old pickup path retained by Walker before the first loaded sample.
+    walked = []
+    segments = []
+    for kind, data in re.findall(r"^(FARMER|FARM_PATH) ([0-9., ]+)$", log, re.M):
+        if kind == "FARM_PATH":
+            if not walked:
+                continue
+            points = [tuple(map(float, point.split(","))) for point in data.split()]
+            pos = points[0]
+        else:
+            pos = tuple(map(float, data.split(",")[1:]))
+        if walked and dist(walked[-1], pos) >= .001:
+            for i, (a, b) in enumerate(zip(segments, segments[1:])):
+                if dist(a, pos) + dist(pos, b) - dist(a, b) < .0001:
+                    walked.extend(segments[1:i+1])
+                    segments = [pos, *segments[i+1:]]
+                    break
+            else:
+                raise ValueError(f"Position {pos} off installed route {segments}")
+        walked.append(pos)
+        if kind == "FARM_PATH":
+            segments = points
+    return walked

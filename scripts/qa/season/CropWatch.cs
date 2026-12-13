@@ -14,18 +14,21 @@ using UnityEngine;
 using Wildfire.Timberborn.Ash;
 using Wildfire.Timberborn.Fertilizer;
 using Wildfire.Timberborn.Tools;
+using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Research;
 
 // Follow the replacement kohlrabi on the cell where the gatherer collected ash.
 public sealed class CropWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
-    TimberbornFertilizeDesignationService orders, FertilizerDesignationFragment panel, INavigationService navigation)
+    TimberbornFertilizeDesignationService orders, FertilizerDesignationFragment panel, INavigationService navigation,
+    TimberbornFireRuntime runtime)
 {
     private const int Cell = 268867;
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private readonly string mode = File.Exists(FileAt("crop")) ? File.ReadAllText(FileAt("crop")) : null;
-    private bool Restarting => mode is "restart" or "cancel";
-    private bool Marked => mode is "mark" or "harvest";
+    private bool Restarting => mode is "restart" or "cancel" or "resume";
+    private SmokeDelivery delivery;
+    private bool Marked => mode is "mark" or "harvest" || delivery != null;
     private bool FollowHarvest => mode is "harvest" or "harvest-control";
     private Growable original;
     private bool ripe, removed;
@@ -50,7 +53,8 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
         if (Restarting && !orders.HasFertilizeDesignation(Cell))
             throw new InvalidDataException("Pending order missing on restart");
         if (orders.FertilizeDesignationCount != (Restarting ? 1 : 0)) throw new InvalidDataException("Unexpected pending orders");
-        if (Marked) orders.AddFertilizeDesignation(Cell);
+        if (mode is "delivery" or "detour" or "resume") delivery = new SmokeDelivery(runtime, mode);
+        if (Marked && !Restarting) orders.AddFertilizeDesignation(Cell);
         camera.RestoreState(new CameraState(new Vector3(67.5f, 16, 52.5f), .4f, 7, 59));
         selection.Select(plant);
     }
@@ -81,7 +85,7 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
         if (frame == 23)
         {
             checkpoint("selected");
-            speed.ChangeSpeed(3);
+            speed.ChangeSpeed(delivery == null ? 3 : 1);
         }
         if (FollowHarvest && !removed)
         {
@@ -103,6 +107,7 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
         bool pending = orders.HasFertilizeDesignation(Cell);
         string state = $"pending={pending} stock={output.Inventory.AmountInStock("FertileAsh")} cargo={cargo}";
         if (state != last) { Debug.Log($"CROP {state}"); last = state; }
+        if (delivery != null) return delivery.Observe(satchels, pending, revision, checkpoint, speed, quit);
         if (Restarting && (mode == "restart" && !pending || revision >= 96))
         {
             checkpoint("result");
