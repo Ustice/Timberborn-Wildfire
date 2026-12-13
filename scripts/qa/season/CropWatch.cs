@@ -26,7 +26,7 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
     private const int Cell = 268867;
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private readonly string mode = File.Exists(FileAt("crop")) ? File.ReadAllText(FileAt("crop")) : null;
-    private bool Restarting => mode is "restart" or "cancel" or "resume";
+    private bool Restarting => mode is "restart" or "cancel" or "resume" or "drift-resume";
     private SmokeDelivery delivery;
     private bool Marked => mode is "mark" or "harvest" || delivery != null;
     private bool FollowHarvest => mode is "harvest" or "harvest-control";
@@ -53,7 +53,7 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
         if (Restarting && !orders.HasFertilizeDesignation(Cell))
             throw new InvalidDataException("Pending order missing on restart");
         if (orders.FertilizeDesignationCount != (Restarting ? 1 : 0)) throw new InvalidDataException("Unexpected pending orders");
-        if (mode is "delivery" or "light" or "drift" or "detour" or "resume") delivery = new SmokeDelivery(runtime, mode);
+        if (mode is "delivery" or "light" or "drift" or "sweep" or "detour" or "resume" or "drift-resume") delivery = new SmokeDelivery(runtime, mode);
         if (Marked && !Restarting) orders.AddFertilizeDesignation(Cell);
         camera.RestoreState(new CameraState(new Vector3(67.5f, 16, 52.5f), .4f, 7, 59));
         selection.Select(plant);

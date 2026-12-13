@@ -28,7 +28,7 @@ internal sealed class SmokeDelivery
     public SmokeDelivery(TimberbornFireRuntime runtime, string mode)
     {
         this.mode = mode;
-        halfway = mode == "resume";
+        halfway = mode is "resume" or "drift-resume";
         var member = typeof(TimberbornFireRuntime).GetField("_observedTransportReader",
             BindingFlags.Instance | BindingFlags.NonPublic);
         if (member?.GetValue(runtime) is not ITimberbornTransportFieldReader reader)
@@ -46,7 +46,14 @@ internal sealed class SmokeDelivery
             if (copy.Length != 128*128*33 || copy[Tile] != 0) throw new InvalidDataException("Unexpected plume site");
             Samples++;
             // One step east until the loaded worker has committed to the main road.
-            int cell = mode == "drift" && (Samples < 8 || Samples > 11) ? Tile + 1 : Tile;
+            int cell = mode switch
+            {
+                "drift" when Samples is < 8 or > 11 => Tile + 1,
+                "drift-resume" when Samples > 1 => Tile + 1, // Reload just after step 10.
+                "sweep" when Samples < 8 => Tile + 1,
+                "sweep" when Samples >= 10 => Tile - 1,
+                _ => Tile
+            };
             if (copy[cell] != 0) throw new InvalidDataException("Unexpected drift site");
             if (mode != "delivery")
                 copy[cell] = new WildfireTransportFieldState(0, (byte)(mode == "light" ? 2 : 3), 0, 0, 0, false).Pack();

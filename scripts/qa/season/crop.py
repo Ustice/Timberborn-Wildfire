@@ -67,7 +67,7 @@ def check_day(folder, source):
     if mode == "route":
         require(not marker and "SEASON after-route day=219 fraction=0" in log, "Clock advanced")
         return audit_routes(folder, log)
-    if mode == "resume":
+    if mode in ("resume", "drift-resume"):
         _, plant, start, held, order, carrier = sample(source)
         require(held == (0, 1, 0) and order == str(CELL), "Missing marked cargo")
         for name in ("opening", "satchel"):
@@ -80,7 +80,7 @@ def check_day(folder, source):
         return audit_walk(folder, log, mode)
     if mode in ("restart", "cancel"):
         return check_restart(folder, source, log, mode == "cancel")
-    delivery = mode in ("delivery", "light", "drift", "detour")
+    delivery = mode in ("delivery", "light", "drift", "sweep", "detour")
     require(delivery or marker and (follow or mode in ("mark", "control")), "Incomplete trial")
     first, origin, start, counts, request, _ = sample(folder / "opening.timber")
     require(first == world(source)[0] and start.time == 219*768 and start.tick == 1904 and
