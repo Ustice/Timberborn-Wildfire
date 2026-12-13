@@ -75,6 +75,8 @@ Core's checked-in tests exercise the shared GPU encoder, queue, and tick coordin
 
 ## Live Timberborn validation
 
+For ordinary gameplay, the [settlement watch](../scripts/qa/season/README.md) follows a copied colony through a native drought. It checks the default ignition schedule and replays the dry day from its opening save. See [measured outcomes and limits](qa/settlement-season.md).
+
 Use live validation for native consequences, saved-state behavior, rendered output, and integration timing. Coordinate one controller for the shared game, deploy folder, and save state. Use a disposable QA save for stimuli that damage entities, change inventories, or alter terrain. A menu load is not a loaded-world runtime pass.
 
 The [deploy runbook](reference/timberborn-deploy-pipeline.md) describes build, staging, locking, and asset bundles. The command bridge supports a focused readiness check after a save loads:
