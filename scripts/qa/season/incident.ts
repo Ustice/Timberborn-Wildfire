@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { join } from "node:path";
 import { stageResponse } from "../field/response";
 import { layout, launch, newTrial } from "../forest/launch";
-import { checksum } from "../forest/session";
+import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [mode, id, ...extra] = Bun.argv.slice(2);
 if (!/^(start|resume)$/.test(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(id) || extra.length)
@@ -12,6 +12,7 @@ const source = join(parent, mode === "start" ? "day-80.timber" : "fire-13440.tim
 if (!existsSync(join(parent, "completed-lock/lock.json")) ||
     JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8")).Id !== "JasonKleinberg.Wildfire")
   throw new Error("Expected a completed trial and development installation");
+requireArchivedProbe(parent);
 const seal = checksum(source);
 const name = newTrial();
 const path = join(layout.runs, name);

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 export function checksum(file: string) {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
@@ -116,6 +116,14 @@ export function requireStaged(layout: Layout, name: string) {
   const journal = readJournal(locations(layout, name).record, name);
   if (journal.pid !== process.pid || inventory(layout.mod) !== journal.staged)
     throw new Error("Trial installation changed. Discarding this run.");
+}
+
+// Recovery can preserve extra files. A closed lock alone is insufficient
+// evidence that the game ran with the exact probe we built.
+export function requireArchivedProbe(folder: string) {
+  const journal = readJournal(join(folder, "completed-lock", "lock.json"), basename(folder));
+  if (inventory(join(folder, "probe")) !== journal.staged)
+    throw new Error("Archived probe differs from staged installation");
 }
 
 export function restore(layout: Layout, name: string) {

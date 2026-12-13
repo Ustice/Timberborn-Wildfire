@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { install, inventory, requireStaged, restore } from "../scripts/qa/forest/session";
+import { install, inventory, requireArchivedProbe, requireStaged, restore } from "../scripts/qa/forest/session";
 
 const name = "QA-Wildfire-" + "a".repeat(32);
 const temp: string[] = [];
@@ -31,6 +31,7 @@ test("restore verifies the original and archives only this trial and its autosav
   restore(layout, name);
   expect(inventory(layout.mod)).toBe(before);
   expect(existsSync(layout.lock)).toBe(false);
+  requireArchivedProbe(run);
   expect(readFileSync(join(run, "copy", "auto"), "utf8")).toBe("new");
   expect(readFileSync(join(layout.saves, "player"), "utf8")).toBe("keep");
 });
@@ -80,6 +81,7 @@ test("archive empty numbered copies intact only when the remaining probe matches
   const observed = inventory(layout.mod);
   restore(layout, name);
   expect(inventory(join(run, "probe"))).toBe(observed);
+  expect(() => requireArchivedProbe(run)).toThrow("Archived probe differs");
   expect(inventory(layout.mod)).toBe(before);
   expect(existsSync(layout.lock)).toBe(false);
 });

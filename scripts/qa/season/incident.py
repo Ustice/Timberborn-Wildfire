@@ -8,7 +8,7 @@ from copy import copy
 from pathlib import Path
 from zipfile import ZipFile
 
-from check import Reading, digest, require
+from check import Reading, check_archive, digest, require
 
 DAWN = "dab394e3011eea51ad56a0c8b912615feb7d601d9de9c3883f4ea7308d7512ea"
 SEED = 2530023401
@@ -74,6 +74,7 @@ def totals(state):
 
 
 def audit(folder):
+    check_archive(folder)
     require((folder/"completed-lock/lock.json").is_file(), "Trial not closed")
     log = (folder/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")

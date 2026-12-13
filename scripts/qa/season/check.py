@@ -5,6 +5,7 @@ import json
 import re
 import statistics
 import struct
+import subprocess
 import sys
 import zipfile
 from collections import Counter
@@ -148,7 +149,14 @@ def profile(observed, start, end):
             print(f"{label} layout on {len(group)} dispatches, median {statistics.median(group):.2f} ms")
 
 
+def check_archive(folder):
+    subprocess.run(["bun", str(Path(__file__).with_name("verify-archive.ts")), str(folder)], check=True)
+
+
 def audit(folder, baseline=None):
+    check_archive(folder)
+    if baseline:
+        check_archive(baseline)
     finish = 81 if baseline else 82
     require((folder / "completed-lock/lock.json").is_file() and (folder / "season").read_text() == str(finish),
             "Expected completed watch")

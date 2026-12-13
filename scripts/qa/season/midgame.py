@@ -3,12 +3,13 @@ import argparse
 import re
 from pathlib import Path
 
-from check import Reading, digest, profile, require
+from check import Reading, check_archive, digest, profile, require
 
 SOURCE = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b"
 
 
 def audit(folder):
+    check_archive(folder)
     require((folder / "completed-lock/lock.json").is_file() and (folder / "season").read_text() == "454",
             "Expected completed midgame watch")
     require(digest(folder / "copy" / (folder.name + ".timber")) == SOURCE, "Input changed")
