@@ -144,3 +144,7 @@ Run `python3 -B scripts/qa/season/bucket.py compare EARLY_FOLDER ORIGINAL_FOLDER
 ### Full tanks on watch
 
 Run `python3 -B scripts/qa/season/recall.py watch LATE_FOLDER` on a completed 40-step recall trial with full tanks in the step-40 and second-ignition saves. This specific English-language regression checks that the on-watch warning preceded the emergency state, that the intervening field was clear and that no new trip began during the second fire. If stock or normal workplace activity changes, review the new trial before treating it as the full-tank case.
+
+### Follow the first carrier over the pile
+
+Add `WILDFIRE_HILL_BRIDGE=1` to a paced, held-wind, path-pond volunteer trial with `WILDFIRE_BELL_REPEAT=2`. The observer clears four carrots and places finished native paths, platforms, stairs and a suspension bridge. It records crossings over the pile at deck height. Run `python3 -B scripts/qa/season/bridge.py BRIDGE_FOLDER` to match the first carrier on each call to that trip’s crossing. For a comparison pass ROAD_FOLDER before BRIDGE_FOLDER. Both runs must use the same production assemblies, compute bundle, starting copy and tank treatment. Compare the first call directly. The second starts relative to clearance and may differ in time, heat and worker positions.

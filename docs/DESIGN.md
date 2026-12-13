@@ -27,13 +27,19 @@ Smoke should reveal a distant fire and show where the wind is taking it. Close t
 
 Both factions need safe access, finite water, sensible retreat and a way to return unused supplies and resume work. A successful trip matters if it changes what survives.
 
+**Smoke and access.** Wildfire jobs check Timberborn’s proposed path at foot and head height. Dense smoke (3 or higher) and any tainted smoke can close the route. A worker already inside danger has a short allowance to get out. The current check can reject a trip even when another path exists. Ordinary commuters still use the base game’s routing.
+
+Test a second path to the same job before changing the wider navigation system. Keep a safe detour while the wind fluctuates. Compare the route, delivered goods and search cost on a clear day, in light smoke, under a dense plume and after it moves. Verify the actual walk, including ramps and bridges, and save mid-trip. A player should be able to build a second approach without directing a worker.
+
 ## Recover
 
 Treat fire damage as lost construction investment. Builders restore the district through familiar work and priorities. Preserve settings where possible. Test native support removal on a stacked building before choosing collapse behavior.
 
 Emergency demolition can create a firebreak. Recovered goods stay combustible until hauled away, and heat remains after the original structure disappears. Save and reload during response and recovery without duplicating goods, water, damage or ash.
 
-A burned forest can leave salvageable wood and ash. Smoke carries contamination into deposited ash. Explore exposure and land contamination alongside useful fertilizer, keeping existing plant growth intact.
+A burned forest can leave salvageable wood and ash. Smoke carries contamination into deposited ash. A gatherer can recover clean ash. A player marks plants and a farmer carries one unit per application. The current growth bonus scales with clean ash on the tile up to 10% at three units. Timberborn controls growing conditions, harvesting and replanting. Compare time to harvest and output across a whole field before balancing the labor cost.
+
+Contaminated ash grants no growth bonus. It can poison soil or wash into water. A possible recovery loop is to contain the runoff, pump badwater and use either faction’s existing centrifuge. At the prototype dose of 0.02 volume per unit and the game’s conversion of 0.2 per badwater good, one four-good recipe would require 40 ash units even with full capture. Verify a real pump and separate the contribution of existing badwater before promising a product. Direct collection and processing remain open design questions.
 
 ## Use fire deliberately
 
