@@ -9,6 +9,7 @@ using Timberborn.TimeSystem;
 using Timberborn.WeatherSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Research;
 
@@ -30,7 +31,7 @@ public sealed class SeasonConfiguration : Configurator
 // The optional planned burn is confined to explicitly marked private copies.
 public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
-    PlatformWatch platform, AshWatch ash, CropWatch crop) : IUpdatableSingleton
+    PlatformWatch platform, AshWatch ash, CropWatch crop, ITimberbornWindProvider wind) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
@@ -60,6 +61,14 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                     throw new InvalidDataException("Unexpected calendar");
                 deadline = Time.realtimeSinceStartup + 1200;
                 lastRevision = field.Revision;
+                if (File.Exists(FileAt("bucket-plan")))
+                {
+                    speed.ChangeSpeed(0);
+                    ticker.FinishFullTick();
+                    BucketReplay.Run(wind);
+                    Quit();
+                    return;
+                }
                 Checkpoint("opening");
                 if (crop.Active) { crop.Prepare(); return; }
                 if (platform.Active) return;

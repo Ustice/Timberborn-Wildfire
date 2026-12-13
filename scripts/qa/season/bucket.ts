@@ -1,0 +1,36 @@
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { stageResponse } from "../field/response";
+import { layout, launch, newTrial } from "../forest/launch";
+import { checksum, requireArchivedProbe } from "../forest/session";
+
+const [id, ...extra] = Bun.argv.slice(2);
+if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(id) || extra.length || Bun.env.WildfireTripTiming !== "true")
+  throw new Error("Expected a completed early recall trial with WildfireTripTiming=true");
+const parent = join(layout.runs, id);
+requireArchivedProbe(parent);
+const source = join(parent, "recall.timber");
+const seal = checksum(source);
+const name = newTrial();
+const path = join(layout.runs, name);
+const copy = join(path, "copy", name + ".timber");
+const bundle = join("probe", "ComputeShaders", "wildfire_compute_mac");
+function inspect(action: string) {
+  const check = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "bucket.py"), action, parent, path],
+    { stdout: "inherit", stderr: "inherit" });
+  if (!check.success) throw new Error("Bucket replay check failed");
+}
+
+console.log("Trial", path);
+mkdirSync(path);
+mkdirSync(join(path, "copy"));
+copyFileSync(source, copy);
+writeFileSync(join(path, "season"), "81");
+inspect("prepare");
+stageResponse(path, "season");
+if (checksum(join(parent, bundle)) !== checksum(join(path, bundle)) || checksum(copy) !== seal)
+  throw new Error("Expected an unchanged shader and second ignition copy");
+await launch(name, "Replaying bucket delivery schedules in isolated GPU buffers.");
+if (!existsSync(join(path, "completed-lock", "lock.json")) || checksum(source) !== seal || checksum(copy) !== seal)
+  throw new Error("Incomplete replay or modified save");
+inspect("audit");
