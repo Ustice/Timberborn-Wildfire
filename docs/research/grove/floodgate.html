@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When would you open the gate? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:810px}
+header{flex-wrap:wrap}
+header a{text-decoration:none}
+h1{max-width:18em}
+p{max-width:70ch}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 14px}
+#time{grid-template-columns:repeat(6,1fr)}
+nav button,nav button:first-child{background:#1c3643;color:#e4f3f4;min-width:0;min-height:44px;padding:5px;font-size:15px}
+button[aria-pressed=true],button:first-child[aria-pressed=true]{background:#ffc67f;color:#0d202b;font-weight:bold}
+figure{padding:9px 10px}
+img{width:100%;height:auto;display:block;border-radius:5px}
+figcaption{margin:0 0 9px}
+dl{margin:10px 0 0;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px}
+dt{font-size:14px;color:#adbecb}
+dd{margin:0;font-weight:bold;font-size:19px}
+#pond,#tree{color:#94d8fc}
+output{display:block;margin-top:10px;min-height:3.2em}
+section,footer{border-top:1px solid #354452;margin-top:18px}
+footer{padding:18px 0 35px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin:16px 0}
+summary{cursor:pointer;color:#ffcf91;padding:9px 0}
+@media(max-width:560px){
+nav button,nav button:first-child{font-size:14px}
+dt{font-size:12px}dd{font-size:16px}
+output{min-height:5em}
+.pair{grid-template-columns:1fr}
+.pair img{max-width:383px;margin:auto}
+figcaption{font-size:14px}
+}
+</style>
+<header><small>DEC 12　 /　 THE RESERVOIR</small><a href="index.html">← All trials</a></header>
+<h1>When would you open the gate?</h1>
+<p>A spark catches in one of four pines next to a pond. The Fire Bell is paused. Try leaving the floodgate shut, then open it early or wait until the fire climbs. You can also try a lower setting or a brief pulse.</p>
+<small>GATE STRATEGY</small>
+<nav id="modes" aria-label="Gate strategy">
+<button data-key="closed">Stay shut</button><button data-key="open">Open early</button><button data-key="late">Open late</button>
+<button data-key="half">Half height</button><button data-key="pulse">Brief pulse</button><button id="play">▶ Replay</button>
+</nav>
+<figure>
+<figcaption><strong id="setting"></strong><span id="flame"></span></figcaption>
+<img id="view" width="800" height="476" alt="Floodgate beside the pine grove">
+<dl>
+<div><dt>Pond depth</dt><dd id="pond"></dd></div>
+<div><dt>At trunk</dt><dd id="tree"></dd></div>
+<div><dt>Pine fuel</dt><dd id="wood"></dd></div>
+<div><dt>Gate fuel</dt><dd id="gate"></dd></div>
+</dl>
+</figure>
+<nav id="time" aria-label="Fire step">
+<button>4</button><button>7</button><button>25</button><button>45</button><button>58</button><button>80</button>
+</nav>
+<output aria-live="polite"></output>
+<p id="outcome"></p>
+<p>Depth is measured in tile heights. The reading at the trunk is water at the original spark. The bars in the game show how much can still burn. They don’t predict the logging yield.</p>
+<section>
+<h2>Wet below, burning above</h2>
+<p>Select a tree to see how much fuel remains and where the fire is. At step 37, after a late release, the base was wet but the crown was still burning. The gate itself also burned through its upper fuel.</p>
+<div class="pair">
+<img src="gate-pine.webp" width="383" height="521" alt="Selected pine with 11 of 24 fuel, wet base and fire above.">
+<img src="gate-condition.webp" width="383" height="504" alt="Floodgate with 3 of 9 fuel. It has fire damage and the upper cells have no fuel left.">
+</div>
+<p>A damaged gate can still hold back water. In the closed trial the gate spent all nine fuel units, yet the reservoir still held 0.822 depth at step 120. The panel now warns about diverting the water before manual replacement.</p>
+</section>
+<section>
+<h2>Can the grove dry out again?</h2>
+<p>Yes. After the brief pulse we saved the wet grove and reopened it. Water receded from the first tree. Its wetness fell from 3 to 2 to 1 to 0 as the soil dried. It still had 23 of its original 24 fuel units. The other three pines kept all theirs.</p>
+<p>Water can also kill a tree over time. The base game showed flood stress in the full release trial. A drain belongs in the design.</p>
+</section>
+<details>
+<summary>How we tested the gate and reloads</summary>
+<p>All five runs started in copies of one Folktails settlement on macOS. The test placed a finished Timberborn floodgate and three levees, then added 0.9 depth to the enclosed tile before ignition. This skipped building costs and labor. The only water control during the fire was the gate’s normal height setting, operated through the game API. Wind held steady. Each view pairs a game capture with a saved checkpoint.</p>
+<p>In this tiny basin, the half-height setting did not retain half the water. The reservoir was already nearly empty by step 7. The height changes the obstacle. The amount of water that escapes depends on the flow.</p>
+<p>We also saved at step 45 with eleven cells still burning. Initially the reload washed away ash in a different order. After saving the last washed tile, the restart matched the uninterrupted fire in heat, flames, smoke and ash across 165,000 cells at steps 58, 59, 80 and 120. A few unburned plant cells elsewhere differed.</p>
+<p>Reloading the wet grove preserved the simulator tick and fractional time. The host’s day clock moved back by one native tick. We measured drying from the restored clock.</p>
+</details>
+<footer><a href="moving-water.html?study=99">Compare the earlier test inlet →</a></footer>
+<script src="gate-data.js"></script>
+<script src="floodgate.js"></script>
+</html>
