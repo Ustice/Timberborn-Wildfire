@@ -31,7 +31,13 @@ The profiler pairs each completed dispatch with its native observation by tick. 
 
 This fixture expects one ordinary roll with no ignition. The opening fields, elapsed settlement time, seeds and rolls must agree. The comparison reports later differences in packed material, wetness, heat or burning, and transport separately. A single cell can change more than one field. The trial is observational, so investigate differences alongside changes in the native colony.
 
-A reused layout may still require a local change. Count the steps with changes separately from the number of refreshed buildings and terrain baselines. One step can change multiple buildings and the waterline together. A new owner or an unsupported change discards the local plan and forces a full rebuild.
+A reused layout may still require a local change. Count the steps with changes separately from the number of refreshed buildings, standing plant inventories and terrain baselines. One step can change multiple buildings and the waterline together. A new owner or an unsupported change discards the local plan and forces a full rebuild.
+
+### Compare the cost of two paced runs
+
+Run `python3 -B scripts/qa/season/cost.py BEFORE_FOLDER AFTER_FOLDER` on two completed `midgame-paced` trials. The comparison requires the same private source, Mac shader, initial field, clock and ignition sequence, then checks the dispatch and planning records by tick. It excludes runs with independent rebuild checks enabled. The last line gives aggregate timings for the whole window, the 83 checks before dawn and the 154 checks in the badtide. The histogram groups elapsed milliseconds into half-open 100 ms intervals and ends with 800 ms or more. Long checks are strictly greater than 500 ms. These are synchronous mod dispatch measurements. Rendering, ordinary native updates and later effects take additional time.
+
+With `WildfireVerifyProjection=true`, closure checks also compare the ordered structure list against a full history read. Reused material descriptions and direct definition checks are verified against fresh compilations and witness captures. Use these runs for correctness only.
 
 ### Follow one drought ignition
 
