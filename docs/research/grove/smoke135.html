@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · Smoke on the farm road</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px;padding-bottom:40px}
+header{flex-wrap:wrap}h1{font-size:clamp(28px,5vw,46px)}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:18px 0 10px}
+nav button{font-size:15px;padding:6px 2px;min-height:44px}
+button[aria-pressed=false]{background:#1d3947;color:#dceef1}
+button[aria-pressed=true]{background:#9ce0d8;color:#0e242c;font-weight:650}
+section{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:18px;background:#142630;border-radius:14px;padding:14px}
+svg{display:block;width:100%;max-height:440px;background:#10202a;border-radius:10px}
+svg text{fill:#e6f4f3;font:600 .8px system-ui;paint-order:stroke;stroke:#10202a;stroke-width:.22px}
+#distance{color:#f4cd94;font-size:19px;display:block}
+#story{min-height:4.5em;margin-bottom:5px}
+#controls{display:flex;align-items:center;gap:10px;margin:6px 0}
+#controls button{min-width:64px;padding:9px 8px}input{accent-color:#9ce0d8;min-width:60px;flex:1}
+#result{color:#a9e9e0;font-size:15px}#cost{color:#a7bcc5;font-size:14px}
+@media(max-width:575px){section{grid-template-columns:1fr;gap:10px;padding:10px}svg{max-height:277px}nav button{font-size:14px}#story{min-height:0}#distance{font-size:17px}}
+</style>
+<header><small>IRON TEETH　/　DEC 13</small><a href="roadmap.html?study=135#smoke">Roadmap</a></header>
+<h1>Smoke on the farm road</h1>
+<p>One farmer is carrying the last unit of fertile ash to a kohlrabi. What happens when smoke blows across the road <em>after</em> pickup?</p>
+<nav aria-label="Compare trips"></nav>
+<section>
+<svg viewBox="0 0 17.5 24" role="img" aria-label="Measured route from a gatherer flag to a kohlrabi. The moving dot shows the farmer. Purple squares show smoke.">
+<defs><pattern id="tiles" patternUnits="userSpaceOnUse" width="1" height="1"><path d="M0 1V0H1" stroke="#274451" stroke-width=".045" fill="none"/></pattern></defs>
+<rect width="17.5" height="24" fill="url(#tiles)"/>
+<rect id="smoke" x="10" y="13" width="1" height="1" rx=".13" fill="#aa8caf" stroke="#e8ceff" stroke-width=".08"/>
+<g fill="none" stroke-linejoin="round" stroke-linecap="round">
+<polyline id="forecast" stroke="#527681" stroke-width=".13" stroke-dasharray=".18 .26"/>
+<polyline id="walk" stroke="#86e0d6" stroke-width=".18"/>
+</g>
+<g fill="#edba71"><circle cx="5.5" cy="7.5" r=".24"/><circle cx="13.5" cy="21.5" r=".24"/></g>
+<path fill="#7794a1" d="M8 1.7l.9-.7.9.7v.65H8Z"/>
+<text x="10.2" y="1.95">Farmhouse</text>
+<text x=".55" y="6.55">Gatherer flag</text>
+<text x="11" y="23.15">Kohlrabi</text>
+<circle id="worker" r=".38" fill="#fff5c9" stroke="#0d222e" stroke-width=".13"/>
+</svg>
+<aside>
+<strong id="distance"></strong>
+<p id="story"></p>
+<div id="result" aria-live="polite"></div>
+<div id="controls"><button id="play">Play</button><input type="range" min="0" max="10" value="4" aria-label="Fire steps since pickup"></div>
+<div id="cost"></div>
+</aside>
+</section>
+<p>Drag through the trip. The solid line follows the farmer, the dotted line shows the rest of that walk and purple marks smoke. Each square is one tile.</p>
+<h2>When is a second path worth building?</h2>
+<p>In this settlement, just one tile of clearance made the difference. Compare <strong>One shift</strong> with <strong>Previous</strong>. Under the same smoke the farmer used to turn back. Now the worker keeps the ash and the job when a safe path exists.</p>
+<p>With 13 tiles blocked, the farmer returned to the farmhouse with the ash. The crop stayed marked. Once the road cleared, that same worker delivered one unit.</p>
+<h2>What we checked</h2>
+<p>Each walk comes from a copy of the same Iron Teeth settlement. We supplied a repeatable patch of smoke at head height to the mod’s observations. The game handled movement, stock and farming. The diagram follows recorded paths and positions. It doesn’t model wind.</p>
+<p>Clear, light and both shifting trips took 10 fire steps from pickup. Reloading mid-detour preserved the worker, crop growth and delivery step. The colony clock read one tick earlier at the final checkpoint. Query counts cover route planning, excluding ordinary walking.</p>
+<p>This change covers farmers delivering ash to crops. Fire crews and commuters still have their own routing rules. <a href="detour129.html?study=129">Compare the earlier stationary smoke test →</a></p>
+<script>
+const trips = [{"name":"Clear","length":22.1,"end":10,"path":[[0,5.5,7.5],[1,5.5,7.5],[1,6.5,7.5],[1,7.2,7.5],[1,7.5,7.5],[1,8.5,7.5],[1,8.5,7.9],[2,8.5,7.9],[2,8.5,8.5],[2,9.2,8.5],[2,9.5,8.5],[2,10.5,8.5],[2,10.5,8.9],[3,10.5,8.9],[3,10.5,9.5],[3,10.5,10.2],[4,10.5,10.2],[4,10.5,11.5],[4,10.5,12.2],[4,10.5,12.5],[4,10.5,13.5],[4,10.5,13.9],[5,10.5,13.9],[5,10.5,14.5],[5,10.5,15.2],[5,10.5,15.5],[5,10.5,16.5],[5,10.5,16.9],[6,10.5,16.9],[6,10.5,16.5],[6,10.5,17.2],[7,10.5,17.2],[7,11.5,18.5],[7,11.5,18.79],[7,11.5,19.5],[7,12.49,19.5],[8,12.49,19.5],[8,12.5,20.5],[8,12.5,21.0],[8,12.5,21.5],[8,13.5,21.5],[9,13.5,21.5],[10,13.5,21.5]],"plans":[[1,1]]},{"name":"Light smoke","length":22.1,"end":10,"path":[[0,5.5,7.5],[1,5.5,7.5],[1,6.5,7.5],[1,7.2,7.5],[1,7.5,7.5],[1,8.5,7.5],[1,8.5,7.9],[2,8.5,7.9],[2,8.5,8.5],[2,9.2,8.5],[2,9.5,8.5],[2,10.5,8.5],[2,10.5,8.9],[3,10.5,8.9],[3,10.5,9.5],[3,10.5,10.2],[4,10.5,10.2],[4,10.5,11.5],[4,10.5,12.2],[4,10.5,12.5],[4,10.5,13.5],[4,10.5,13.9],[5,10.5,13.9],[5,10.5,14.5],[5,10.5,15.2],[5,10.5,15.5],[5,10.5,16.5],[5,10.5,16.9],[6,10.5,16.9],[6,10.5,16.5],[6,10.5,17.2],[7,10.5,17.2],[7,11.5,18.5],[7,11.5,18.79],[7,11.5,19.5],[7,12.49,19.5],[8,12.49,19.5],[8,12.5,20.5],[8,12.5,21.0],[8,12.5,21.5],[8,13.5,21.5],[9,13.5,21.5],[10,13.5,21.5]],"plans":[[1,1]]},{"name":"One shift","length":23.3,"end":10,"path":[[0,5.5,7.5],[1,5.5,7.5],[1,6.5,7.5],[1,7.2,7.5],[1,7.5,7.5],[1,8.5,7.5],[1,8.5,7.9],[2,8.5,7.9],[2,8.5,8.5],[2,9.2,8.5],[2,9.5,8.5],[2,10.5,8.5],[2,10.5,8.9],[3,10.5,8.9],[3,10.5,9.5],[3,10.5,10.2],[4,10.5,10.2],[4,10.5,11.5],[4,9.5,11.5],[4,9.5,12.5],[4,9.5,13.2],[5,9.5,13.2],[5,9.5,14.5],[5,9.5,15.5],[5,10.5,16.5],[5,10.5,16.79],[6,10.5,16.79],[6,10.5,16.5],[6,10.5,17.2],[7,10.5,17.2],[7,11.5,18.5],[7,11.5,18.79],[7,11.5,19.5],[7,12.49,19.5],[8,12.49,19.5],[8,12.5,20.5],[8,12.5,21.0],[8,12.5,21.5],[8,13.5,21.5],[9,13.5,21.5],[10,13.5,21.5]],"plans":[[1,1],[2,11]]},{"name":"Two shifts","length":23.2,"end":10,"path":[[0,5.5,7.5],[1,5.5,7.5],[1,6.5,7.5],[1,7.2,7.5],[1,7.5,7.5],[1,8.5,7.5],[1,8.5,7.9],[2,8.5,7.9],[2,8.5,8.5],[2,9.2,8.5],[2,9.5,8.5],[2,10.5,8.5],[2,10.5,8.9],[3,10.5,8.9],[3,10.5,9.5],[3,10.5,10.2],[4,10.5,10.2],[4,10.5,11.5],[4,9.5,11.5],[4,10.4,11.5],[5,10.4,11.5],[5,10.5,12.5],[5,10.5,13.2],[6,10.5,13.5],[6,10.5,14.5],[6,10.5,15.5],[6,10.5,16.5],[6,10.5,17.2],[7,10.5,17.2],[7,11.5,18.5],[7,11.5,18.79],[7,11.5,19.5],[7,12.49,19.5],[8,12.49,19.5],[8,12.5,20.5],[8,12.5,21.0],[8,12.5,21.5],[8,13.5,21.5],[9,13.5,21.5],[10,13.5,21.5]],"plans":[[1,1],[2,11],[4,13]]},{"name":"Blocked","length":47.9,"end":23,"path":[[0,5.5,7.5],[1,5.5,7.5],[1,6.5,7.5],[1,7.2,7.5],[1,7.5,7.5],[1,8.5,7.5],[1,8.5,7.9],[2,8.5,7.9],[2,7.5,7.5],[2,6.88,7.5],[2,6.5,7.5],[2,5.5,7.5],[2,5.18,7.5],[3,5.18,7.5],[3,4.5,7.5],[3,3.5,7.5],[3,3.47,7.5],[4,3.47,7.5],[4,2.5,7.5],[4,1.77,7.5],[5,1.5,7.5],[5,1.5,6.5],[5,1.5,6.07],[5,1.5,5.5],[5,1.5,4.5],[5,1.5,4.37],[5,1.5,3.5],[5,2.33,3.5],[6,2.33,3.5],[6,2.5,3.5],[6,3.5,3.5],[6,4.03,3.5],[7,4.03,3.5],[7,4.5,3.5],[7,5.5,3.5],[7,5.73,3.5],[7,6.5,3.5],[7,7.43,3.5],[8,7.43,3.5],[8,7.5,3.5],[8,8.5,3.5],[8,8.5,2.87],[8,8.89,1.85],[9,8.89,1.85],[10,8.89,1.85],[11,8.89,1.85],[12,8.89,1.85],[13,8.89,1.85],[13,8.5,2.5],[13,8.5,3.43],[14,8.5,3.43],[14,8.5,4.5],[14,8.5,5.2],[14,8.5,5.5],[14,8.5,6.5],[14,8.5,6.9],[15,8.5,6.9],[15,8.5,7.5],[15,8.5,8.2],[16,8.5,8.2],[16,9.5,8.5],[16,10.2,8.5],[16,10.5,8.5],[16,10.5,9.5],[16,10.5,9.9],[17,10.5,9.9],[17,10.5,10.5],[17,10.5,11.2],[17,10.5,11.5],[17,10.5,12.5],[17,10.5,12.9],[18,10.5,12.9],[18,10.5,13.5],[18,10.5,14.2],[19,10.5,14.2],[19,10.5,15.5],[19,10.5,16.2],[19,10.5,16.5],[19,10.5,17.5],[19,10.5,17.9],[20,10.5,17.9],[20,11.5,18.5],[20,11.5,18.79],[20,11.5,19.5],[20,12.49,19.5],[21,12.49,19.5],[21,12.5,20.5],[21,12.5,21.0],[22,12.5,21.0],[22,13.5,20.5],[22,13.5,21.5],[23,13.5,21.5]],"plans":[[1,1],[2,9],[5,9],[13,1]]},{"name":"Previous","length":44.5,"end":18,"path":[[0,5.5,7.5],[1,5.5,7.5],[1,6.5,7.5],[1,7.2,7.5],[1,7.5,7.5],[1,8.5,7.5],[1,8.5,7.9],[2,8.5,7.9],[2,7.5,7.5],[2,6.88,7.5],[2,6.5,7.5],[2,5.5,7.5],[2,5.18,7.5],[3,5.18,7.5],[3,4.5,7.5],[3,3.5,7.5],[3,3.47,7.5],[4,3.47,7.5],[4,2.5,7.5],[4,1.77,7.5],[4,1.5,7.5],[4,1.5,6.5],[4,1.5,6.07],[5,1.5,6.07],[5,1.5,5.5],[5,1.5,4.5],[5,1.5,4.37],[5,1.5,5.5],[5,1.5,6.2],[6,1.5,6.2],[6,1.5,7.5],[6,2.2,7.5],[7,2.2,7.5],[7,3.5,7.5],[7,4.2,7.5],[7,4.5,7.5],[7,5.5,7.5],[7,5.9,7.5],[8,5.9,7.5],[8,6.5,7.5],[8,7.2,7.5],[8,7.5,7.5],[8,8.5,7.5],[8,8.5,7.9],[9,8.5,7.9],[9,8.5,8.5],[9,9.2,8.5],[10,9.2,8.5],[10,10.5,8.5],[10,10.5,9.2],[10,10.5,9.5],[10,10.5,10.5],[10,10.5,10.9],[11,10.5,10.9],[11,10.5,11.5],[11,10.3,11.5],[11,9.6,11.5],[12,9.6,11.5],[12,9.5,12.5],[12,9.5,13.2],[13,9.5,13.2],[13,9.5,14.5],[13,9.5,15.5],[13,10.5,16.5],[13,10.5,16.79],[14,10.5,16.79],[14,10.5,16.5],[14,10.5,17.2],[14,10.5,17.5],[14,10.5,18.5],[14,10.5,18.9],[15,10.5,18.9],[15,11.5,19.5],[15,11.79,19.5],[16,11.79,19.5],[16,11.5,20.5],[16,11.5,21.2],[16,11.5,21.5],[16,12.5,21.5],[16,13.5,21.5],[17,13.5,21.5],[18,13.5,21.5]],"plans":[]}]
+const captions = [
+  'With a clear road the farmer goes straight through the middle.',
+  'Light smoke reaches the road. The farmer keeps walking without searching for a detour.',
+  'Dense smoke blocks the road two steps after pickup. The farmer takes the next lane and stays on it as the air clears.',
+  'The smoke follows the farmer into the side lane. Watch the turn back to the clear road at step four.',
+  'No local crossing is safe. The farmer takes the ash back to the farmhouse and tries again later.',
+  'Before the change, the same smoke as One shift sent the farmer back toward work before trying again.'
+]
+const get = id => document.getElementById(id)
+const slider = document.querySelector('input')
+const play = get('play')
+const points = path => path.map(([,x,y]) => x+','+y).join(' ')
+let index = 2, timer
+function paint() {
+  const t = trips[index]
+  const s = Number(slider.value)
+  const past = t.path.filter(([step]) => step <= s)
+  const [,x,y] = past[past.length-1]
+  get('worker').setAttribute('cx',x)
+  get('worker').setAttribute('cy',y)
+  get('walk').setAttribute('points',points(past))
+  const smoke = get('smoke')
+  const blocked = index === 4
+  const light = index === 1
+  const visible = index !== 0 && (!blocked || (s >= 2 && s <= 8))
+  let column = 10
+  if ((!light && s < 2) || ((index === 2 || index === 5) && s > 5)) column = 11
+  if (index === 3 && s >= 4) column = 9
+  smoke.setAttribute('x',blocked ? 4 : column)
+  smoke.setAttribute('width',blocked ? 13 : 1)
+  smoke.style.opacity = visible ? (light ? .48 : 1) : 0
+  const air = !visible ? 'Clear' : light ? 'Light smoke' : 'Dense smoke'
+  get('result').textContent = 'Step '+s+' / '+t.end+'  ·  '+(s === t.end ? 'Ash delivered' : air)
+  slider.setAttribute('aria-valuetext',get('result').textContent)
+  const count = t.plans.filter(([when]) => when <= s).reduce((n,[,calls]) => n+calls,0)
+  get('cost').textContent = t.plans.length ? count+' planning '+(count===1?'query':'queries')+' so far' : 'Planning queries weren’t measured on this build.'
+}
+function stop() {
+  clearInterval(timer)
+  timer = null
+  play.textContent = 'Play'
+}
+function choose(i) {
+  stop()
+  index = i
+  const t = trips[i]
+  slider.max = t.end
+  slider.value = 4
+  document.querySelectorAll('nav button').forEach((b,j) => b.setAttribute('aria-pressed', String(j===i)))
+  get('forecast').setAttribute('points',points(t.path))
+  get('distance').textContent = t.length.toFixed(1)+' tiles　·　'+t.end+' fire steps'
+  get('story').textContent = captions[i]
+  paint()
+}
+trips.forEach((t,i) => {
+  const b = document.createElement('button')
+  b.textContent = t.name
+  b.onclick = () => choose(i)
+  document.querySelector('nav').appendChild(b)
+})
+slider.oninput = () => {stop();paint()}
+play.onclick = () => {
+  if (timer) return stop()
+  if (slider.value === slider.max) slider.value = 0
+  paint()
+  play.textContent = 'Pause'
+  timer = setInterval(() => {
+    slider.stepUp()
+    paint()
+    if (slider.value === slider.max) stop()
+  },650)
+}
+choose(index)
+</script>
+</html>
