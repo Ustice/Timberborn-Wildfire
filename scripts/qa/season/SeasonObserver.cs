@@ -23,7 +23,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private int frame, day, lastQuarter = -1;
-    private long lastStep;
+    private long lastRevision;
     private bool done;
     private float deadline;
     private readonly int finishDay = int.Parse(File.ReadAllText(FileAt("season")));
@@ -44,7 +44,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 if (clock.DayNumber >= finishDay || finishDay - clock.DayNumber > 30)
                     throw new InvalidDataException("Unexpected calendar");
                 deadline = Time.realtimeSinceStartup + 1200;
-                lastStep = field.Revision;
+                lastRevision = field.Revision;
                 Checkpoint("opening");
                 speed.ChangeSpeed(3);
             }
@@ -61,10 +61,10 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 speed.ChangeSpeed(3);
             }
             if (Time.realtimeSinceStartup > deadline) throw new TimeoutException("Incomplete settlement watch");
-            if (field.Revision - lastStep >= 120)
+            if (field.Revision - lastRevision >= 120)
             {
                 Report("progress");
-                lastStep = field.Revision;
+                lastRevision = field.Revision;
             }
             int quarter = day * 4 + (int)(clock.DayProgress * 4);
             if (quarter == lastQuarter) return;
@@ -85,7 +85,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
     }
 
     private void Report(string tag) => Debug.Log(FormattableString.Invariant(
-        $"SEASON {tag} day={clock.DayNumber} fraction={clock.DayProgress:R} hazard={weather.IsHazardousWeather} fire={field.Revision} elapsed={Time.realtimeSinceStartup:R} speed={speed.CurrentSpeed:R}"));
+        $"SEASON {tag} day={clock.DayNumber} fraction={clock.DayProgress:R} hazard={weather.IsHazardousWeather} revision={field.Revision} elapsed={Time.realtimeSinceStartup:R} speed={speed.CurrentSpeed:R}"));
 
     private void Quit() { done = true; Application.Quit(); }
 }

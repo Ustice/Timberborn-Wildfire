@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import re
+import statistics
 import struct
 import sys
 import zipfile
@@ -82,6 +83,14 @@ def opportunity(log, seed):
     return fields
 
 
+def profile(observed):
+    times = [float(ms) for tick, ms in re.findall(
+        r"^wildfire_timberborn_dispatch_completed tick=(\d+) .*?elapsed_ms=([\d.]+)", observed, re.M)
+        if 37 < int(tick) <= 498]
+    if len(times) == 461:
+        print(f"Drought dispatch ms, median {statistics.median(times):.2f}, p95 {statistics.quantiles(times, n=20)[18]:.2f}")
+
+
 def audit(folder, baseline=None):
     finish = 81 if baseline else 82
     require((folder / "completed-lock/lock.json").is_file() and (folder / "season").read_text() == str(finish),
@@ -106,6 +115,7 @@ def audit(folder, baseline=None):
     require(readings[80].wet > readings[81].wet and readings[80].stock != readings[81].stock, "No drought change")
     steps = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched .*?tick=(\d+) ", observed, re.M)]
     require(steps == list(range(first.tick + 1, readings[finish].tick + 1)), "Missing or repeated dispatch")
+    profile(observed)
     roll = opportunity(observed, first.seed)
     if baseline:
         require(roll == audit(baseline), "Drought observation changed after reload")
