@@ -18,6 +18,7 @@ test("reject a release build, partial comparisons, unverified observations and m
 });
 
 test("every completed dispatch must have exactly one matching profile", () => {
+  expect(() => verifyProjections(dispatch)).toThrow("No owned layout profiles");
   expect(() => verifyProjections(trial.replace(dispatch, ""))).toThrow();
   expect(() => verifyProjections(trial + "\n" + trial)).toThrow();
   expect(() => verifyProjections(trial.replace(dispatch, dispatch.replace("tick=41", "tick=42")))).toThrow();

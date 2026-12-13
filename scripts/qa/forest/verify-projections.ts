@@ -38,6 +38,8 @@ export function verifyProjections(log: string) {
     if (projected) observations++;
     if (patched) patches++;
   }
+  if (dispatched.length && !profiles.length)
+    throw new Error("No owned layout profiles. Legacy WF1 saves cannot verify WF2 projections.");
   if (profiles.length !== dispatched.length || profiles.some((tick, i) => tick !== dispatched[i]) ||
       new Set(profiles).size !== profiles.length)
     throw new Error("Completed dispatches and layout profiles differ");
