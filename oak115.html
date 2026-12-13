@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One Warden, one oak · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:925px;padding-bottom:30px}
+header{flex-wrap:wrap}
+.intro{font-size:1.12rem;color:#d7e6e9}
+section{margin:20px 0}
+main{grid-template-columns:1fr 1fr;gap:8px}
+figure{padding:0;overflow:hidden}
+figcaption{display:block;padding:8px 10px}
+img{width:100%;height:auto;display:block}
+figcaption span{display:block;color:#acc5d1}
+.on{color:#ffbd70}
+.off{color:#8ce5bf}
+#result{min-height:3em;color:#e7f2fa;margin:0 0 8px}
+nav{margin:14px 0 10px;flex-wrap:nowrap;justify-content:space-between}
+button{padding:9px;min-width:42px}
+#frame{margin-bottom:5px;accent-color:#f1bc72}
+#step{font-weight:600;text-align:center}
+@media(max-width:410px){figcaption{font-size:14px;padding:7px}#result{min-height:4.5em}button{font-size:14px;padding:9px}button:first-child{min-width:0}}
+</style>
+<header><small>IRON TEETH　/　DROUGHT</small><a href="roadmap.html">Roadmap →</a></header>
+<h1>One Warden, one oak</h1>
+<p class="intro">A dead oak caught fire beside the water wheels. One Warden put it out with a single spray. Without a station, it was still burning at dawn.</p>
+<section aria-label="Compare the two settlements">
+<main>
+<figure><img width="640" height="512" id="grove" src="oak115/grove-4019.webp" alt="Flames on a tree beside the workshops"><figcaption><strong>No station</strong><span id="left" class="on">Burning</span></figcaption></figure>
+<figure><img width="640" height="512" id="station" src="oak115/station-4019.webp" alt="The same oak after the Warden’s visit"><figcaption><strong>With Warden</strong><span id="right" class="off">Out</span></figcaption></figure>
+</main>
+<nav aria-label="Fire timeline"><button id="prev">← Earlier</button><output id="step" for="frame">Step 19</output><button id="next">Later →</button></nav>
+<input id="frame" type="range" min="0" max="6" value="4" aria-label="Time after ignition">
+<p id="result" aria-live="polite">The station has one unit of water ready again.</p>
+</section>
+<h2>How the station earned its space</h2>
+<p>The <a href="iron114.html">Iron Teeth colony</a> had no open 3×3 site along the nearby roads. In one copy we cleared nine kohlrabi plants and placed a completed station beside the field. We skipped construction and set the job to very high priority. The station started empty.</p>
+<p>The beavers took it from there. The game assigned a worker who fetched one unit of water before the alarm. After the spray the Warden walked back and fetched another. We restarted the game mid-return. The worker finished the trip without spraying again. The uninterrupted station run and its restart ended with one unit at the station and 376 across the settlement.</p>
+<h2>The wet ground under a dry oak</h2>
+<p>Timberborn can have several layers of ground at one spot. Wildfire had been checking the lowest one for ignition. It read 16 there. At the oak’s roots the reading was zero. Fixing the lookup let the game choose the dry oak. The old build missed it on the identical roll.</p>
+<p>Neither fire spread. By dawn, the unattended oak had gone from 15 fuel to 5. The Warden’s oak still had 15. The oak was already dead in both copies.</p>
+<h2>What we changed for the test</h2>
+<p>We advanced only the fire clock on copies of the same save to reach a passing drought roll. We left the choice of tree, weather and worker routes to the simulation. The comparison uses the experimental slower fire speed, which gives workers three times as long to move between fire steps. The pictures show seven selected moments. Fire readings come from the simulation.</p>
+<h2>What about normal speed?</h2>
+<p>We repeated the station trial at the normal fire speed. Both clocks reached the ignition check on the same settlement update. This time a pine had dried enough to qualify too. The game chose that pine, outside the station’s range. We need to understand how the fire clock affects drying before comparing response times.</p>
+<footer><a href="warden.html">See a two-spray rescue →</a>　<a href="./">All field studies</a></footer>
+<script>
+const times = [
+  [2, 'The station has one unit of water. The Warden is on the way to collect it.'],
+  [7, 'The Warden reaches the oak with one unit of water.'],
+  [8, 'The Warden sprays the oak. The flames go out, but the air is still smoky.'],
+  [13, 'The smoke clears. The Warden is fetching another unit of water.'],
+  [19, 'The station has one unit of water ready again. The other oak is still burning.'],
+  [40, 'The unattended oak has 13 fuel left. The protected oak has all 15.'],
+  [99, 'Night falls. Only the unattended oak is burning. Neither fire has spread.']
+]
+const byId = id => document.getElementById(id)
+const slider = byId('frame')
+function draw(index) {
+  const [age, event] = times[index]
+  slider.value = index
+  slider.setAttribute('aria-valuetext', age + ' fire steps after ignition')
+  byId('step').textContent = 'Step ' + age
+  byId('result').textContent = event
+  byId('prev').disabled = index === 0
+  byId('next').disabled = index === times.length - 1
+  for (const name of ['grove','station']) {
+    const photo = byId(name)
+    photo.src = 'oak115/' + name + '-' + (4000 + age) + '.webp'
+    const burning = name === 'grove' || age < 8
+    photo.alt = burning ? 'Smoke and flame among the branches of the dead oak' : 'Extinguished oak in the Iron Teeth settlement'
+    const label = byId(name === 'grove' ? 'left' : 'right')
+    label.className = burning ? 'on' : 'off'
+    label.textContent = burning ? 'Burning' : age < 13 ? 'Out · smoke' : 'Out · clear'
+  }
+}
+byId('prev').onclick = () => draw(+slider.value - 1)
+byId('next').onclick = () => draw(+slider.value + 1)
+slider.oninput = () => draw(+slider.value)
+draw(4)
+</script>
+</html>
