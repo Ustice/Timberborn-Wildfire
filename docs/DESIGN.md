@@ -50,6 +50,10 @@ These are experiments to compare. The game currently collects only clean ash. A 
 
 The historical connections are [potash from wood ash](https://deldot.gov/environmental/archaeology/us301/pdf/deldot10_ph2/Chapter_2.pdf#page=16), [potassium carbonate in a fire retardant mixture](https://onlinelibrary.wiley.com/doi/full/10.1002/fam.1088), [wood ash in lime mortar](https://ora.ox.ac.uk/objects/uuid%3Aa5e79fbb-b36d-47ee-8641-54521e413e4f/files/m00c2ff8cd91ca8f72cfa54756e788e1b#page=1) and [treating ash for bricks](https://orbit.dtu.dk/en/publications/incorporation-of-treated-straw-and-wood-fly-ash-into-clay-buildin/). Washing can concentrate metals in the residue. The faction recipes and protective effects are fictional.
 
+### A possible Folktails use for clean ash
+
+Try sunflower soap as an optional supply at an existing Shower. Folktails have sunflower seeds. Their Shower already serves Wet Fur. An experimental soap maker could process the seeds and clean ash in one building. A visitor carrying surface soot could use soap during an ordinary visit, with no extra chore for a clean beaver. Keep the shower useful when it runs out of soap. Preserve the Herbalist’s antidote for poisoning. Soot on fur and the soap benefit are ideas, not implemented conditions. Test whether placing a shower near the bell changes time away from work enough to warrant the food cost. Drop the mechanic if it only adds errands.
+
 ## Use fire deliberately
 
 A controlled burn uses the same rules as an accident. A player prepares the perimeter, chooses wind and moisture conditions and decides when to ignite. A well-managed burn can clear dead fuel and produce fertilizer. A poorly prepared one can escape. Compare the benefit with harvesting the wood directly.
