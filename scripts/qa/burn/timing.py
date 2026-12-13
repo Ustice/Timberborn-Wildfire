@@ -5,7 +5,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from check import Snapshot, require, steady_clock
+from snapshot import Snapshot, require, steady_clock
 
 PHASES = {
     "timberborn_step": ("prepare", "dispatch", "delivery"),

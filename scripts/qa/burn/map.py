@@ -5,7 +5,8 @@ import re
 import sys
 from pathlib import Path
 
-from check import Snapshot, audit
+from check import audit
+from snapshot import Snapshot
 
 STEPS = {1: "first", 25: "step-25", 45: "step-45", 58: "step-58", 80: "step-80", 120: "after"}
 TILES = [x + 100*y for y in range(4, 20) for x in range(16, 40)]

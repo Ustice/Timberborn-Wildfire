@@ -43,7 +43,10 @@ if (release && (!["allow", "resume"].includes(mode) || polluted || !["5", "25"].
 const pulse = marker("pulse", Bun.env.WILDFIRE_SMALL_PULSE);
 if (pulse && (pulse !== "1" || release !== "5"))
   throw new Error("Use a small pulse only with an early release");
-const fixed = release || polluted || (control ? existsSync(join(control, "fixed")) : Bun.env.WILDFIRE_FIXED_BURN === "1");
+const gate = marker("gate", Bun.env.WILDFIRE_GATE);
+if (gate && (!["closed", "open", "half", "late", "pulse"].includes(gate) || !["allow", "resume"].includes(mode) || release || polluted))
+  throw new Error("Use a clean four-pine trial with gate closed, open, half, late or pulse");
+const fixed = gate || release || polluted || (control ? existsSync(join(control, "fixed")) : Bun.env.WILDFIRE_FIXED_BURN === "1");
 if (control) {
   const start = join(control, "copy", id + ".timber");
   if (fixed) steady("verify", start);
@@ -55,6 +58,7 @@ mkdirSync(path);
 console.log("Trial", path);
 mkdirSync(join(path, "copy"));
 const copy = join(path, "copy", name + ".timber");
+if (gate) writeFileSync(join(path, "gate"), gate);
 if (pulse) writeFileSync(join(path, "pulse"), pulse);
 if (release) writeFileSync(join(path, "release"), release);
 if (polluted) writeFileSync(join(path, "polluted"), polluted);

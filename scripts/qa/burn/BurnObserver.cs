@@ -28,12 +28,16 @@ namespace Wildfire.Research;
 [Context("Game")]
 public sealed class ObserveBurnConfiguration : Configurator
 {
-    protected override void Configure() => Bind<BurnObserver>().AsSingleton();
+    protected override void Configure()
+    {
+        Bind<GroveFloodgate>().AsSingleton();
+        Bind<BurnObserver>().AsSingleton();
+    }
 }
 
 public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     EntityRegistry entities, Ticker ticker, GameSaver saver, TimberbornBurnSelectedEntityTool tool,
-    IThreadSafeWaterMap water, IWaterService liquid,
+    IThreadSafeWaterMap water, IWaterService liquid, GroveFloodgate gate,
     EntityService service, NativeResourceCoordinator resources, PanelStack panels, CameraService camera, ToolGroupService groups) : IUpdatableSingleton
 {
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -78,6 +82,16 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 string trips = string.Join(",", volunteers.Where(v => v.Phase != BorrowedDutyPhase.Idle)
                     .Select(v => $"{v.Phase}/{v.GetComponent<WardenEquipment>().Loaded}"));
                 Debug.Log($"BURN step={step} base={field.IsBurning(root)} middle={field.IsBurning(root+5000)} top={field.IsBurning(root+10000)} keeper={bell.HasKeeper} dead={pine.GetComponent<LivingNaturalResource>().IsDead} active={trips}");
+                if (gate.Active)
+                {
+                    ticker.FinishFullTick();
+                    gate.Observe(step);
+                    if (step is 4 or 7 or 10 or 15)
+                    {
+                        Export($"gate-{step}.timber");
+                        ScreenCapture.CaptureScreenshot(FileAt($"gate-{step}.png"));
+                    }
+                }
                 if (release > 0) Flood(step);
                 if (step is 1 or 6 or 12 or 25 or 45 or 53 or 58 or 65 or 80 or 110) ScreenCapture.CaptureScreenshot(FileAt($"burn-{step}.png"));
                 if (step is 1 or 25 or 45 or 58 or 59 or 80)
@@ -125,7 +139,13 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                     throw new InvalidDataException("Unexpected grove");
                 foreach (var b in neighbours) service.Delete(b);
             }
-            camera.RestoreState(new CameraState(new Vector3(at.x + .5f,4,at.y + .5f), -4f, 0, 42));
+            if (gate.Active)
+            {
+                ticker.FinishFullTick();
+                gate.Prepare(mode == "resume");
+                camera.RestoreState(new CameraState(new Vector3(24.5f,4,10.5f), -3.5f, 18, 48));
+            }
+            else camera.RestoreState(new CameraState(new Vector3(at.x + .5f,4,at.y + .5f), -4f, 0, 42));
             groups.EnterToolGroup(groups.GetGroup("Demolishing"));
         }
         if (frame == 40) ScreenCapture.CaptureScreenshot(FileAt("tools.png"));

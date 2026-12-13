@@ -4,7 +4,8 @@ import json
 import sys
 from pathlib import Path
 
-from check import Snapshot, audit, require, steady_clock
+from check import audit
+from snapshot import Snapshot, require, steady_clock
 
 GROVE = (21022, 21023, 21122, 21123)
 

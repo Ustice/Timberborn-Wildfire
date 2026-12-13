@@ -177,3 +177,24 @@ All four runs agreed on the fire clock, heat, burning levels and transport
 across 165,000 cells at the paused order and steps 1, 25, 45, 58, 59, 80
 and 120. Cold packed fields differed in up to five cells. Each run had
 25 washouts, 0.50 pollution volume and 82 units of settled ash.
+
+## A finite pond behind a native floodgate
+
+Run `WILDFIRE_GATE=open bun scripts/qa/burn/play.ts allow` and repeat with
+`closed`, `late`, `half` or `pulse`. In a fresh copy the observer validates
+the native placements, creates three finished levees and a finished
+Folktails floodgate, sets its height to 1 and adds 0.9 depth to the single
+empty tile behind it. This bypasses construction labor and supply. The
+pond and its walls are in the confirmation save. A resume reuses them.
+After confirmation the observer only calls the native height control.
+No water is added, removed or aimed at a tree. Actual position, flow
+and persistence are checked in the settlement saves.
+
+The closed pond kept 0.822 depth at step 120. All four pines died. The
+gate ran out of modeled fuel but stayed in place and held back water.
+Lowering to 0 at step 5 left 95 of 96 pine and 9 of 9 gate fuel units.
+Waiting until step 25 left 16 and 3. Setting height 0.5 or immediately
+raising again on step 6 also saved 95 pine units. Neither retained a
+half-filled pond in this very small reservoir. The height control does
+not meter an exact dose. These comparisons used the native API in
+Timberborn 1.1.2.9, steady wind and a paused Fire Bell.
