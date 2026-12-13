@@ -22,8 +22,12 @@ table{table-layout:fixed}
 th:first-child{width:34%}
 th{overflow-wrap:anywhere}
 @media(max-width:420px){table{font-size:13px;border-spacing:2px}th:first-child{width:29%}}
+#ridge img{display:block;width:100%;height:auto;border-radius:7px}
+#ridge button[aria-pressed=false]{background:#1d3947;color:white}
+#ridge button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+#ridge figcaption{line-height:1.4}
 </style>
-<header><small>WILDFIRE　/　108</small><a href="roadmap.html?study=108b">Roadmap</a></header>
+<header><small>WILDFIRE　/　108</small><a href="roadmap.html?study=108c">Roadmap</a></header>
 <h1>Can the crew get there in time?</h1>
 <p>One burning pine, one staffed Fire Bell and 13 workplaces that can lend a hand. We gave volunteers three times as much travel time between fire steps. Watch what happens at steps 9 and 11.</p>
 <main>
@@ -60,7 +64,41 @@ th{overflow-wrap:anywhere}
 <h2 id="morning">The morning after the fix</h2>
 <p>We separated tree death from the value of the wood. An oak now dies at 12 damage. In another run from the same burning save, the game recorded <strong>71 oaks and 11 birches killed by fire</strong>. Six buckets went out and all six came back full. The wind changed again, so we can’t use this run to estimate lives or timber saved by volunteers.</p>
 <p>The first reload failed. Thirteen small pines had died before the fire and had never grown enough to cut. Wildfire expected stumps. Timberborn loaded dead saplings. The fix chars those saplings in place, leaving the logs alone.</p>
-<p><strong>The same save now opens.</strong> All 82,500 fire cells and their smoke and ash data matched, along with 1,073 damage records. Another day passed. All 82 trees killed by the fire were still dead. A lumberjack may still find usable wood in a dead tree. Measuring that is next.</p>
+<p><strong>The same save now opens.</strong> All 82,500 fire cells and their smoke and ash data matched, along with 1,073 damage records. Another day passed. All 82 trees killed by the fire were still dead.</p>
+<h2 id="wood">How much wood survived?</h2>
+<p>We replayed the same ignition with a new way to count the logs in each tree. This time the flames reached farther. At dawn, 197 cells were still burning. We saved and reloaded with the fire in progress.</p>
+<figure id="ridge">
+<nav aria-label="View of the hillside">
+<button data-scene="320" aria-pressed="false">First flame</button>
+<button data-scene="321" aria-pressed="false">Spread</button>
+<button data-scene="325" aria-pressed="true">Next day</button>
+</nav>
+<img src="wood325-108.webp" width="900" height="480" alt="Blackened trunks above the path">
+<figcaption aria-live="polite">The next day, charred trees still stand above the path.</figcaption>
+</figure>
+<p>By that first dawn the game had recorded 173 tree deaths from fire. Only 34 of those trees had any wood ready for cutting when the fire started. Here’s what Timberborn reported on the same 173 trees.</p>
+<table>
+<thead><tr><th>Logs</th><th>At ignition</th><th>At dawn</th></tr></thead>
+<tbody>
+<tr><th>Oak</th><td>104</td><td>96</td></tr>
+<tr><th>Birch</th><td>20</td><td>20</td></tr>
+<tr><th>Pine</th><td>2</td><td>0</td></tr>
+<tr><th>Total</th><td>126</td><td>116</td></tr>
+</tbody>
+</table>
+<p>One oak and one pine lost their entire yield. The rest kept what they had. The original pine by the path was a dead sapling. It had no usable logs at either count.</p>
+<p>All 566 trees had the same cutting yields on reload. All 197 burning cells carried over too. By the following dawn no cells were burning.</p>
+<h2 id="salvage">Where did the next 17 logs go?</h2>
+<p>During that next day, two of the dead oaks and one dead birch lost their remaining wood. Timberborn recorded the cutting yield as removed on all three. The 173 trees now held 99 logs. No other tree lost wood.</p>
+<table>
+<thead><tr><th>Location</th><th>Change in logs</th></tr></thead>
+<tbody>
+<tr><th>Standing wood</th><td>−17</td></tr>
+<tr><th>Lumberjack flags</th><td>+16</td></tr>
+<tr><th>Stairs under construction</th><td>+1</td></tr>
+</tbody>
+</table>
+<p>No one directed a beaver. The counts balance across the settlement. We can’t tell which tree supplied the staircase from two snapshots.</p>
 <footer><a href="pine107.html?study=107p">The pine by the path</a>　·　<a href="./">All field studies</a></footer>
 <script>
 const readings = {"edge": [[1, 0], [1, 0], [1, 0], [1, 0], [2, 0], [2, 0], [2, 0], [3, 0], [3, 0], [4, 0], [4, 0], [10, 0], [14, 0], [18, 0], [20, 0], [21, 0], [21, 0], [21, 0], [21, 0], [21, 0]], "slow": [[1, 0], [1, 0], [1, 0], [1, 0], [2, 0], [2, 0], [2, 0], [3, 0], [2, 1], [3, 1], [2, 2], [5, 2], [7, 2], [13, 2], [17, 2], [20, 2], [21, 2], [21, 2], [21, 3], [21, 3]]}
@@ -94,5 +132,20 @@ play.onclick = () => {
   timer = setInterval(()=>show(Number(slider.value)+1),520)
 }
 show(11)
+
+const scenes = {
+  320: ['A flame beside the path below the grove', 'One dead pine catches fire below the hillside.'],
+  321: ['Flames in the grove above the path', 'Fire reaches the trees above the ledge.'],
+  325: ['Blackened trunks above the path', 'The next day, charred trees still stand above the path.']
+}
+const buttons = document.querySelectorAll('#ridge button')
+for (const button of buttons) button.onclick = () => {
+  const scene = button.dataset.scene
+  const photo = document.querySelector('#ridge img')
+  photo.src = 'wood'+scene+'-108.webp'
+  photo.alt = scenes[scene][0]
+  document.querySelector('#ridge figcaption').textContent = scenes[scene][1]
+  for (const b of buttons) b.setAttribute('aria-pressed', String(b===button))
+}
 </script>
 </html>
