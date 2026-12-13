@@ -3,6 +3,7 @@ using Timberborn.MapIndexSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.SoilMoistureSystem;
 using Timberborn.WeatherSystem;
+using Timberborn.TerrainSystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Runtime;
@@ -17,6 +18,7 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
     private readonly NaturalIgnitionRegistry _registry;
     private readonly ISoilMoistureService _moisture;
     private readonly MapIndexService _indices;
+    private readonly IThreadSafeColumnTerrainMap _columns;
     private readonly WeatherService _weather;
     private readonly HazardousWeatherService _hazard;
     private readonly TimberbornFireSimParameterPresetState _presets;
@@ -24,9 +26,9 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
     private Pending? _pending;
 
     public TimberbornNaturalIgnition(TimberbornFireRuntime runtime, NaturalIgnitionRegistry registry,
-        ISoilMoistureService moisture, MapIndexService indices, WeatherService weather,
+        ISoilMoistureService moisture, MapIndexService indices, IThreadSafeColumnTerrainMap columns, WeatherService weather,
         HazardousWeatherService hazard, TimberbornFireSimParameterPresetState presets)
-    { _runtime = runtime; _registry = registry; _moisture = moisture; _indices = indices;
+    { _runtime = runtime; _registry = registry; _moisture = moisture; _indices = indices; _columns = columns;
         _weather = weather; _hazard = hazard; _presets = presets; }
 
     public void Load()
@@ -66,7 +68,8 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
             sampled++;
             var root = source.Block.Coordinates;
             if (!TimberbornEntityComponentCells.IsInsideGrid(root, grid)) continue;
-            float moisture = _moisture.SoilMoisture(_indices.CellToIndex(new Vector2Int(root.x, root.y)));
+            int horizontal = _indices.CellToIndex(new Vector2Int(root.x, root.y));
+            float moisture = ReadMoisture(_columns, _moisture, horizontal, root.z, source.Kind);
             // One root/lowest material cell per owner; tall entities receive no extra lottery tickets.
             var occupied = TimberbornEntityComponentCells.OccupiedCoordinates(source.Block)
                 .Where(cell => TimberbornEntityComponentCells.IsInsideGrid(cell, grid))
@@ -93,6 +96,17 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
         if (decision.CellIndex is not { } selected) return;
         system.RegisterChange(new FireSimChange(selected, Ignite: true), "natural_ignition");
         _pending = new(tick, selected, decision.Kind, owners[selected]);
+    }
+
+    // A horizontal index identifies only the lowest soil layer. A factory on
+    // a platform has no soil contact. Water at the ignition cell still vetoes it.
+    // A tree without a resolved root surface cannot prove it is dry.
+    internal static float ReadMoisture(IThreadSafeColumnTerrainMap columns, ISoilMoistureService moisture,
+        int horizontal, int height, NaturalIgnitionKind kind)
+    {
+        if (columns.TryGetIndexAtCeiling(horizontal, height, out int column))
+            return moisture.SoilMoisture(column);
+        return kind == NaturalIgnitionKind.FireUsingBuilding ? 0f : float.NaN;
     }
 
     private void Complete(GpuFireStepResult step)

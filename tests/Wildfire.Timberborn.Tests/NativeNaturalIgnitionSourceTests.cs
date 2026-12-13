@@ -6,6 +6,36 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeNaturalIgnitionSourceTests
 {
+    [Theory]
+    [InlineData(4, "DeadVegetation", 16f)]
+    [InlineData(16, "DeadVegetation", 0f)]
+    [InlineData(16, "FireUsingBuilding", 0f)]
+    [InlineData(17, "DeadVegetation", float.NaN)]
+    [InlineData(17, "FireUsingBuilding", 0f)]
+    public void IgnitionReadsOnlyTheSoilTouchingTheSource(int height, string kind, float expected)
+    {
+        var native = NativeManagedTestContext.ProxyContracts;
+        var ignition = native.LoadMod().GetType("Wildfire.Timberborn.Ignition.TimberbornNaturalIgnition")!;
+        var read = ignition.GetMethod("ReadMoisture", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var types = read.GetParameters();
+        var columns = NativePersistenceProxy.Create(types[0].ParameterType, (method, args) =>
+        {
+            Assert.Equal("TryGetIndexAtCeiling", method.Name);
+            Assert.Equal(6, args[0]);
+            Assert.Equal(height, args[1]);
+            args[2] = height == 4 ? 6 : 21;
+            return height is 4 or 16;
+        });
+        var moisture = NativePersistenceProxy.Create(types[1].ParameterType, (method, args) =>
+        {
+            Assert.Equal("SoilMoisture", method.Name);
+            Assert.NotEqual(17, height);
+            return args[0] switch { 6 => 16f, 21 => 0f, _ => throw new InvalidOperationException() };
+        });
+        var source = Enum.Parse(types[4].ParameterType, kind);
+        Assert.Equal(expected, read.Invoke(null, [columns, moisture, 6, height, source]));
+    }
+
     [Fact]
     public void OrdinaryBuildKeepsTheOriginalIgnitionClockForAllPresets()
     {
