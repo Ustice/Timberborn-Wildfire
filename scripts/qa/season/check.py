@@ -26,7 +26,7 @@ def digest(file):
 
 
 class Reading:
-    def __init__(self, file):
+    def __init__(self, file, size=50):
         with zipfile.ZipFile(file) as archive:
             world = json.loads(archive.read("world.json"))
         state = world["Singletons"]
@@ -35,11 +35,12 @@ class Reading:
         require(lines[0] == "WF\t2" and lines[1].startswith("OWNED\t"), "Expected owned material")
         raw = base64.b64decode(lines[1].split("\t")[1], validate=True)
         envelope, version, w, h, d, self.tick, self.seed = struct.unpack_from("<7I", raw)
-        require((envelope, version, w, h, d) == (4, 1, 50, 50, 33), "Unexpected field")
-        require(all(struct.unpack_from("<I", raw, offset)[0] == CELLS for offset in (100, 104 + CELLS*2)),
+        require((envelope, version, w, h, d) == (4, 1, size, size, 33), "Unexpected field")
+        count = w * h * d
+        require(all(struct.unpack_from("<I", raw, offset)[0] == count for offset in (100, 104 + count*2)),
                 "Incorrect number of cells")
-        self.cells = struct.unpack_from(f"<{CELLS}H", raw, 104)
-        self.air = struct.unpack_from(f"<{CELLS}I", raw, 108 + CELLS*2)
+        self.cells = struct.unpack_from(f"<{count}H", raw, 104)
+        self.air = struct.unpack_from(f"<{count}I", raw, 108 + count*2)
         self.phase = runtime["FirePhaseTicks"]
         clock = state["DayNightCycle"]
         self.day = clock["DayNumber"]
@@ -56,6 +57,8 @@ class Reading:
                     for item in inventory.get("Storage", {}).get("Goods", []):
                         if item["Good"] == "Water":
                             stores[entity["Template"].split(".")[0]] += item["Amount"]
+        self.drought = state["HazardousWeatherService"]["IsDrought"]
+        self.water = sum(stores.values())
         self.stock = (stores["SmallTank"], stores["WaterPump"])
         columns = state["WaterMapNew"]["WaterColumns"]["Array"].split()
         self.wet = sum(float(item.split(":")[0]) > 0 for item in columns)
@@ -96,9 +99,19 @@ def profile(observed, start, end):
 
     times = [float(row["elapsed_ms"]) for row in samples("wildfire_timberborn_dispatch_completed")]
     owners = samples("wildfire_owned_runtime_profile")
-    print(f"Drought dispatch ms, median {statistics.median(times):.2f}, p95 {statistics.quantiles(times, n=20)[18]:.2f}")
+    print(f"Dispatch ms, median {statistics.median(times):.2f}, p95 {statistics.quantiles(times, n=20)[18]:.2f}")
     reads = [float(row["capture_ms"]) + float(row["reread_ms"]) for row in owners]
     print(f"Native capture and reread median {statistics.median(reads):.2f} ms")
+    if "layout_change" in owners[0]:
+        causes = Counter(row["layout_change"] for row in owners)
+        require(all((row["layout_change"] == "None") == (row["layout_reused"] == "True") for row in owners),
+                "Inconsistent reuse diagnostics")
+        print("First layout difference", dict(causes))
+    if "native_projection_reused" in owners[0]:
+        reused = [r for r in owners if r["native_projection_reused"] == "True"]
+        comparisons = sum(r["native_projection_compared"] == "True" for r in owners)
+        require(comparisons in (0, len(reused)), "Incomplete full projection check")
+        print("Reused projections", len(reused), "compared to full capture", comparisons)
     for value, label in [("True", "Reused"), ("False", "Rebuilt")]:
         group = [ms for ms, row in zip(times, owners) if row["layout_reused"] == value]
         if group:

@@ -14,3 +14,11 @@ The first run requires the pinned private input in ExperimentalSaves and the Mac
 The audit checks the game calendar, fractional fire time, every completed dispatch, a real drought roll, inventory movement, water coverage and the saved fields. Restore checks distinguish the immediate loaded field from subsequent differences in cold material. The fixture expects no fire. A changed roll or an actual incident needs investigation before changing the baseline. The historical zero-seed control is accepted only as a replay source or with the explicit offline `--allow-legacy` flag.
 
 The game may tick during shutdown. The audit stops at the observer's final save, before the quit autosave. These measurements cover one small map. They do not establish seasonal incident rates or large-map performance.
+
+## Broader checks
+
+Run `bun scripts/qa/season/play.ts midgame` to watch the end of the temperate season and the first badtide day in a 128 × 128 colony. This requires a second pinned private input. The check records the weather flag, fire clock, water, population and actual ignition opportunity. A badtide must keep the ordinary roll probability.
+
+For a slower cross-check, prefix a run with `WildfireVerifyProjection=true`. This compiles a second complete native projection on each reuse and compares it with the optimized observation. Check the compared count in the audit before using this as evidence. The ordinary release build excludes this comparison. Use separate runs for timing.
+
+The profiler pairs each completed dispatch with its native observation by tick. The first changed layout input explains why reuse stopped. Other inputs could have changed on the same step. A reused projection still reads live facts twice, and a new projection can produce an unchanged material layout.

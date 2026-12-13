@@ -81,6 +81,10 @@ The legacy storage importer includes the warehouse's catalogued body plus each k
 
 ## Runtime lifecycle
 
+The [native projection reader](../src/Wildfire.Timberborn/Runtime/TimberbornNativeProjection.cs) can keep one verified set of sorted bodies and declarations per provider. It compares registry membership, historical identities, components and mutable body facts before reuse. A miss triggers a full capture. Water, terrain, growth, death and owner presence come from fresh observations. After planning it checks the same facts again under the shared guard. A late change aborts the dispatch.
+
+The material layout has a separate comparison. Buildings project one material part per present good, so a positive stack going from two logs to one keeps the layout. Losing the last log, replacing it with a plank or changing the inventory's availability forces reconstruction. Exact quantities remain part of native observation, revalidation and accounting. The current simulation snapshot still produces a fresh handoff plan. See [settlement watch](../scripts/qa/season/README.md) for the independent full capture check.
+
 [TimberbornRuntimeInitialization](../src/Wildfire.Timberborn/Runtime/TimberbornRuntimeInitialization.cs) owns `Unloaded`, `WaitingForWorld`, `Initializing`, `Ready`, `Unsupported`, and `Failed` states. Only readiness waits retry automatically. Unsupported dimensions and initialization failures remain terminal until explicit load/reset; size is checked before expensive world import.
 
 [TimberbornFireRuntimeInitializer](../src/Wildfire.Timberborn/Runtime/TimberbornFireRuntimeInitializer.cs) supplies native readiness and import inputs. [TimberbornFireRuntime](../src/Wildfire.Timberborn/Runtime/TimberbornFireRuntime.cs) owns native lifecycle and service composition. [TimberbornFireSystem](../src/Wildfire.Timberborn/Runtime/TimberbornFireSystem.cs) owns its simulator, queued host changes, dispatch, delta consumption, and the shared sustained-input scheduler.

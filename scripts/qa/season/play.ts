@@ -6,11 +6,12 @@ import { checksum } from "../forest/session";
 
 const [mode, id, ...extra] = Bun.argv.slice(2);
 if (extra.length || (mode === "resume" ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(id ?? "")
-    : mode !== "diorama" || id !== undefined))
-  throw new Error("Expected diorama or resume QA-Wildfire-…");
+    : (mode !== "diorama" && mode !== "midgame") || id !== undefined))
+  throw new Error("Expected diorama, midgame or resume QA-Wildfire-…");
 
+const midgame = mode === "midgame";
 function audit(folder: string, comparison?: string) {
-  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "check.py"), folder, ...(comparison ? [comparison] : [])],
+  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, midgame ? "midgame.py" : "check.py"), folder, ...(comparison ? [comparison] : [])],
     { stdout: "inherit", stderr: "inherit" });
   if (!result.success) throw new Error("Season observations did not match the native saves");
 }
@@ -20,8 +21,11 @@ const path = join(layout.runs, name);
 const baseline = id ? join(layout.runs, id) : undefined;
 if (baseline) audit(baseline, "--allow-legacy");
 const source = baseline ? join(baseline, "day-80.timber")
+  : midgame ? join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber")
   : join(layout.saves, "Wildfire Diorama 50 QA", "2026-05-04 23h29m, Day 4-18.autosave.timber");
-const seal = baseline ? checksum(source) : "0f8744f0b6de9559a7e5df422975e11f1c6044f4a1d1fdb198e020809dcdc86d";
+const seal = baseline ? checksum(source)
+  : midgame ? "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b"
+  : "0f8744f0b6de9559a7e5df422975e11f1c6044f4a1d1fdb198e020809dcdc86d";
 if (checksum(source) !== seal || JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8")).Id !== "JasonKleinberg.Wildfire")
   throw new Error("Expected a known private settlement and development installation");
 console.log("Trial", path);
@@ -30,7 +34,7 @@ mkdirSync(join(path, "copy"));
 const copy = join(path, "copy", name + ".timber");
 copyFileSync(source, copy);
 if (checksum(copy) !== seal) throw new Error("Copy changed");
-writeFileSync(join(path, "season"), baseline ? "81" : "82");
+writeFileSync(join(path, "season"), baseline ? "81" : midgame ? "454" : "82");
 stageResponse(path, "season");
 await launch(name, "Following an ordinary settlement through the end of a season.");
 if (!existsSync(copy) || checksum(copy) !== seal || checksum(source) !== seal) throw new Error("Source or copy changed");

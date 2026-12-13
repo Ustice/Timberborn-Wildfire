@@ -1,0 +1,44 @@
+"""Check an unedited midgame colony across the onset of a hazardous season."""
+import re
+import sys
+from pathlib import Path
+
+from check import Reading, digest, profile, require
+
+SOURCE = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b"
+
+
+def audit(folder):
+    require((folder / "completed-lock/lock.json").is_file() and (folder / "season").read_text() == "454",
+            "Expected completed midgame watch")
+    require(digest(folder / "copy" / (folder.name + ".timber")) == SOURCE, "Input changed")
+    log = (folder / "game.log").read_text()
+    require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
+    observed, marker, _ = log.partition("SEASON finished day=454")
+    require(marker and "wildfire_owned_runtime_initialized origin=new_world tick=0 " in observed, "Watch incomplete")
+    states = []
+    for day, tag in [(452, "opening"), (453, "day-453"), (454, "end")]:
+        record = Reading(folder / (tag + ".timber"), 128)
+        states.append(record)
+        require(record.date == (23, day - 434) and not record.drought, "Expected the first badtide day")
+        require(record.time == day * 768 + (351 if day == 452 else 0), "Missed native boundary")
+        require(record.seed == states[0].seed != 0 and 0 <= record.phase < 10_000_000 and
+                record.tick * 10_000_000 + record.phase == (record.time - states[0].time) * 6_000_000,
+                "Unexpected seed or clock drift")
+        require(re.search(fr"^SEASON {tag} day={day} .* hazard={day > 452} ", observed, re.M), "Weather mismatch")
+        print(day, "fire", record.tick, "phase", record.phase, "adults/young", record.beavers,
+              "inventory water", record.water, "positive water records", record.wet,
+              "burning", sum(v >> 13 > 0 for v in record.cells), "smoky", sum(v & 56 > 0 for v in record.air))
+    require(states[0].beavers == (92, 8), "Unexpected starting population")
+    steps = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched .*?tick=(\d+) ", observed, re.M)]
+    require(steps == list(range(1, states[-1].tick + 1)), "Missing or repeated dispatch")
+    profile(observed, 0, states[1].tick)
+    profile(observed, states[1].tick, states[2].tick)
+    rolls = [line for line in observed.splitlines() if line.startswith("wildfire_natural_ignition_opportunity ")]
+    require(len(rolls) == 1 and f"tick=480 seed={states[0].seed} " in rolls[0] and
+            "drought=false " in rolls[0] and "chance=1/64 " in rolls[0], "Unexpected badtide ignition check")
+    print(rolls[0])
+
+
+if __name__ == "__main__":
+    audit(Path(sys.argv[1]))
