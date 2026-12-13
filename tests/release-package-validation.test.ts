@@ -59,3 +59,44 @@ test("the ZIP must retain every validated data file", () => {
   expect(result.exitCode).toBe(0);
   expect(() => validateTimberbornModArtifact(artifact, "Wildfire", zipPath)).toThrow(`missing Wildfire/${stationModel}`);
 });
+
+// Byte-for-byte copying alone cannot catch a missing registration or a
+// blueprint that still points to another faction's model after an art export.
+for (const faction of ["Folktails", "IronTeeth"]) {
+  test(`the staged ${faction} Automation group has both playable instruments`, async () => {
+    const { artifact } = stagePackage();
+    const { files } = validateTimberbornModArtifact(artifact, "Wildfire");
+    const data = (path: string) => Bun.file(join(artifact, path));
+    const collection = `Buildings.${faction}`;
+    const templates = await data(`TemplateCollections/TemplateCollection.${collection}.blueprint.json`).json();
+    const { CollectionId, "Blueprints#append": paths } = templates.TemplateCollectionSpec;
+    expect(CollectionId).toBe(collection);
+    expect(Array.isArray(paths)).toBe(true);
+    const labels = (await data("Localizations/enUS.csv").text()).split(/\r?\n/u);
+    const hasLabel = (key: string) => expect(labels.filter(line => line.startsWith(key + ","))).toHaveLength(1);
+    for (const name of ["HeatSensor", "AirQualitySensor"]) {
+      const model = `Buildings/FireResponse/${name}.${faction}`;
+      const icon = `Sprites/FireResponse/${name}`;
+      expect(paths.filter((path: string) => path === model + ".blueprint")).toHaveLength(1);
+      expect(await data(model + ".blueprint.json").json()).toMatchObject({
+        TemplateSpec: { TemplateName: `Wildfire.${name}.${faction}` },
+        PlaceableBlockObjectSpec: { ToolGroupId: "Automation", DevModeTool: false },
+        LabeledEntitySpec: {
+          Icon: icon,
+          DisplayNameLocKey: `Wildfire.${name}.Name`,
+          DescriptionLocKey: `Wildfire.${name}.Description`,
+        },
+        Children: { "#Finished": { TimbermeshSpec: { Model: model } } },
+        [`Wildfire${name}Spec`]: {},
+        DefaultIlluminatorColorSpec: { ColorId: "Automator" },
+      });
+      expect(files).toContain(model + ".timbermesh");
+      expect(files).toContain(icon + ".png");
+      expect(await data(icon + ".png.meta.json").json()).toMatchObject({ isSprite: true });
+      hasLabel(`Wildfire.${name}.Name`);
+      hasLabel(`Wildfire.${name}.Description`);
+    }
+    for (const key of ["Smoke", "Contamination", "Readings"]) hasLabel("Wildfire.AirQualitySensor." + key);
+    hasLabel("Wildfire.HeatSensor.Offline");
+  });
+}
