@@ -35,6 +35,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<TimberbornFireRuntimeInitializer>().AsSingleton();
         Bind<TimberbornOwnedRuntimeDependencies>().AsSingleton();
         Bind<TimberbornOwnedStructureRebuildApi>().AsSingleton();
+        Bind<FireConditionFragment>().AsSingleton();
         Bind<StructureRecoveryFragment>().AsSingleton();
         MultiBind<EntityPanelModule>().ToProvider<StructureRecoveryPanelModuleProvider>().AsSingleton();
         Bind<PlannedBurnService>().AsSingleton();
@@ -82,10 +83,13 @@ public sealed class WildfireConfigurator : Configurator
     private sealed class StructureRecoveryPanelModuleProvider : IProvider<EntityPanelModule>
     {
         private readonly StructureRecoveryFragment _fragment;
-        public StructureRecoveryPanelModuleProvider(StructureRecoveryFragment fragment) => _fragment = fragment;
+        private readonly FireConditionFragment _condition;
+        public StructureRecoveryPanelModuleProvider(StructureRecoveryFragment fragment, FireConditionFragment condition)
+        { _fragment = fragment; _condition = condition; }
         public EntityPanelModule Get()
         {
             EntityPanelModule.Builder builder = new();
+            builder.AddMiddleFragment(_condition, 0);
             builder.AddMiddleFragment(_fragment, 0);
             return builder.Build();
         }

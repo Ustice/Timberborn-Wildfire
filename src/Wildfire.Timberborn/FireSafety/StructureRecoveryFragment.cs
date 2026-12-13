@@ -1,3 +1,4 @@
+using Timberborn.WaterBuildings;
 using Timberborn.BaseComponentSystem;
 using Timberborn.Buildings;
 using Timberborn.EntityPanelSystem;
@@ -27,11 +28,9 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
 
     public VisualElement InitializeFragment()
     {
-        _root = new VisualElement { name = "WildfireStructureRecovery" };
-        _root.style.paddingLeft = 8; _root.style.paddingRight = 8;
-        _root.style.paddingTop = 6; _root.style.paddingBottom = 6;
-        _description = new Label(); _description.style.whiteSpace = WhiteSpace.Normal;
-        _result = new Label(); _result.style.whiteSpace = WhiteSpace.Normal;
+        _root = FirePanel.Section("WildfireStructureRecovery");
+        _description = FirePanel.Text();
+        _result = FirePanel.Text();
         _button = new Button(Rebuild) { text = _loc.T("Wildfire.Recovery.Rebuild") };
         _button.style.height = 28;
         _button.style.marginTop = 6; _button.style.marginBottom = 4;
@@ -58,7 +57,8 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
             var text = string.Join(", ", cost.Select(item => $"{item.Amount} {_loc.T($"Good.{item.ResourceId}.PluralDisplayName")}"));
             _description.text = _loc.T("Wildfire.Recovery.FullCost", text);
         }
-        else _description.text = _loc.T("Wildfire.Recovery.Unsupported");
+        else _description.text = _loc.T(entity.GetComponent<Floodgate>()
+            ? "Wildfire.Recovery.Gate" : "Wildfire.Recovery.Unsupported");
         UpdateFragment();
     }
 

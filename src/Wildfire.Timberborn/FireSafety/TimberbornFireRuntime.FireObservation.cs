@@ -1,3 +1,5 @@
+using Timberborn.BlockSystem;
+using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Resources;
 
@@ -16,6 +18,27 @@ public sealed partial class TimberbornFireRuntime
 
     internal Func<int, uint>? CreateBurnMaterialReader() =>
         (_fireSystem?.Simulator as TimberbornComputeFireSimulator)?.CreateBurnMaterialReader();
+
+    internal SelectedFireCondition ReadSelectedFireCondition(Guid entity, BlockObject block)
+    {
+        var session = _ownedSession;
+        if (session is null || !TryObserveFireField(out var field)) return default;
+        var grid = new FireGrid(field.Width, field.Height, field.Depth);
+        var condition = new SelectedFireCondition();
+        foreach (var p in TimberbornEntityComponentCells.OccupiedCoordinates(block))
+        {
+            if (!TimberbornEntityComponentCells.IsInsideGrid(p, grid)) return default;
+            int i = grid.ToIndex(p.x, p.y, p.z);
+            // A stack and its building can share one cell. A combined reading
+            // would attribute stored goods to the building, so omit it.
+            if (!session.Registry.DesiredCells.TryGetValue(i, out var material) ||
+                material.HasSameEntityStorageComposite || material.Owner is not { } owner ||
+                owner.EntityId != entity || !session.Simulator.OwnsSettledCell(i, new(owner.TargetId, owner.SlotId)))
+                return default;
+            condition.Include(field.Cells[i], material.PackedDefinition, p.z > block.Coordinates.z);
+        }
+        return condition;
+    }
 
     internal bool TryObserveFireField(out FireFieldObservation field)
     {

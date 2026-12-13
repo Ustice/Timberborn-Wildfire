@@ -1,11 +1,16 @@
 using Timberborn.BaseComponentSystem;
 using Timberborn.StatusSystem;
+using Timberborn.Localization;
+using Timberborn.WaterBuildings;
 
 namespace Wildfire.Timberborn.FireSafety;
 
 /// <summary>Native-body lifetime presentation; durable damage and heat remain owned-session authority.</summary>
 public sealed class OwnedStructureFireStatus : BaseComponent
 {
+    private readonly ILoc _loc;
+    public OwnedStructureFireStatus(ILoc loc) => _loc = loc;
+
     private StatusToggle? _danger;
     private StatusToggle? _damage;
 
@@ -19,10 +24,13 @@ public sealed class OwnedStructureFireStatus : BaseComponent
         if (_danger is null)
         {
             if (!damaged && !dangerous) return;
+            // A fire closure does not change the gate height. Calling it closed
+            // would tell players that the gate is holding water even when open.
+            bool gate = GetComponent<Floodgate>();
             _danger = StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireBurningStatus",
-                "Closed: unsafe fire heat", delayInHours: 0f);
+                _loc.T(gate ? "Wildfire.Status.GateHot" : "Wildfire.Status.Hot"), delayInHours: 0f);
             _damage = StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireBurnedStatus",
-                "Closed: fire damage", delayInHours: 0f);
+                _loc.T(gate ? "Wildfire.Status.GateDamage" : "Wildfire.Status.Damage"), delayInHours: 0f);
             var subject = GetComponent<StatusSubject>();
             subject.RegisterStatus(_danger);
             subject.RegisterStatus(_damage);
