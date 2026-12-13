@@ -12,12 +12,14 @@ using Timberborn.BehaviorSystem;
 using Timberborn.Carrying;
 using Timberborn.ResourceCountingSystem;
 using Timberborn.Common;
+using Timberborn.Persistence;
+using Timberborn.WorldPersistence;
 
 namespace Wildfire.Timberborn.FireResponse;
 
 public sealed record WildfireWardenStationSpec : ComponentSpec;
 
-public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFinishedStateListener, IGoodProcessor
+public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFinishedStateListener, IGoodProcessor, IPersistentEntity
 {
     private static readonly List<GoodAmount> NoProcessedGoods = new();
     public ReadOnlyList<GoodAmount> ProcessedGoods => NoProcessedGoods.AsReadOnlyList();
@@ -27,7 +29,18 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     private bool _finished;
     public bool Finished => _finished;
     public bool Restocking { get; private set; }
+    private static readonly ComponentKey Key = new("Wildfire.WardenStation");
+    private static readonly PropertyKey<int> TargetKey = new("ReserveTarget");
     public const int WaterCapacity = 20;
+    public int ReserveTarget { get; private set; } = 1;
+
+    public void SetReserveTarget(int units) => ReserveTarget = WardenReserve.Target(units);
+
+    public void Save(IEntitySaver saver) => saver.GetComponent(Key).Set(TargetKey, ReserveTarget);
+
+    public void Load(IEntityLoader loader) =>
+        SetReserveTarget(loader.TryGetComponent(Key, out var state) && state.Has(TargetKey) ? state.Get(TargetKey) : 1);
+
     public bool Operational => _finished && ResponseWorkplace.Available(Workplace) && Inventory.Enabled;
     public string Status { get; private set; } = "Waiting for construction";
 
@@ -49,17 +62,29 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
         if (!executor.TryLaunch(this))
         {
             Status = executor.Status;
-            if (!Inventory.HasUnreservedStock(WardenEquipment.Bucket) &&
+            // Only request what is missing. Native carriers own their reservations
+            // and can finish a delivery after the player lowers the target.
+            int missing = WardenReserve.Missing(ReserveTarget, Inventory.AmountInStock(WardenEquipment.WaterId),
+                Inventory.ReservedCapacity(WardenEquipment.WaterId));
+            if (missing > 0 &&
                 !agent.GetComponent<GoodCarrier>().IsCarrying &&
                 agent.GetComponent<GoodReserver>().StockReservation.Inventory is null &&
                 agent.GetComponent<GoodReserver>().CapacityReservation.Inventory is null &&
-                agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(WardenEquipment.WaterId, Inventory, 1))
+                agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(WardenEquipment.WaterId, Inventory, missing))
             { Restocking = true; Status = "Fetching reserve water"; }
             return Decision.ReleaseNow();
         }
         Status = "Responding";
         return agent.GetComponent<WardenBehavior>().Own(executor);
     }
+}
+
+internal static class WardenReserve
+{
+    internal static int Target(int units) => Math.Clamp(units, 1, WardenStation.WaterCapacity);
+
+    internal static int Missing(int target, int stored, int incoming) =>
+        Math.Max(0, Target(target) - stored - incoming);
 }
 
 public sealed class WardenStationInventoryInitializer : IDedicatedDecoratorInitializer<WardenStation, Inventory>

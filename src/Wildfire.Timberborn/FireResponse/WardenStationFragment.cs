@@ -15,6 +15,8 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     private VisualElement _root = null!;
     private Label _status = null!, _reason = null!, _reserve = null!, _worker = null!, _payload = null!;
     private WardenStation? _station;
+    private SliderInt _target = null!;
+    private Label _targetLabel = null!;
 
     public WardenStationFragment(ILoc loc, NativeResourceCoordinator delivery, FireSafetyField field)
     { _loc = loc; _delivery = delivery; _field = field; }
@@ -31,6 +33,16 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         _status.name = "WildfireWardenStatus";
         _reason = AddLabel("");
         _reserve = AddLabel("");
+        _targetLabel = AddLabel("");
+        _target = new SliderInt(1, WardenStation.WaterCapacity) { name = "WildfireWardenReserve" };
+        _target.RegisterValueChangedCallback(change =>
+        {
+            if (_station is null || !_station) return;
+            _station.SetReserveTarget(change.newValue);
+            RefreshTarget();
+        });
+        _root.Add(_target);
+        AddLabel(_loc.T("Wildfire.Warden.TargetHelp"));
         _worker = AddLabel("");
         _payload = AddLabel("");
         AddLabel(_loc.T("Wildfire.Warden.Coverage", WardenTargetSelector.ResponseRange));
@@ -64,8 +76,16 @@ public sealed class WardenStationFragment : IEntityPanelFragment
             ? DisplayStyle.Flex : DisplayStyle.None;
         _reason.text = _loc.T(WardenStationPresentation.ReasonKey(state.Reason, "Ready"));
         _reserve.text = _loc.T("Wildfire.Warden.Reserve", _station.Inventory.AmountInStock(WardenEquipment.WaterId), WardenStation.WaterCapacity);
+        RefreshTarget();
         _worker.text = _loc.T("Wildfire.Warden.Worker", workplace.NumberOfAssignedWorkers, workplace.MaxWorkers);
         _payload.text = _loc.T("Wildfire.Warden.Payload", equipment?.Inventory.AmountInStock(WardenEquipment.WaterId) ?? 0);
+    }
+
+    private void RefreshTarget()
+    {
+        if (_station is null) return;
+        _target.SetValueWithoutNotify(_station.ReserveTarget);
+        _targetLabel.text = _loc.T("Wildfire.Warden.Target", _station.ReserveTarget);
     }
 
     private Label AddLabel(string text)

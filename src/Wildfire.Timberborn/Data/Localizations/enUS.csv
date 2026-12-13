@@ -44,6 +44,8 @@ Wildfire.Warden.TimedOut,The response took too long. Any unused water is retaine
 Wildfire.Warden.WaterRetained,Unused water retained for the next response.,
 Wildfire.Warden.NoSafeReturn,No safe return route found. Any unused water is retained.,
 Wildfire.Warden.Reserve,Station water: {0}/{1},
+Wildfire.Warden.Target,Stock up to {0} water.,
+Wildfire.Warden.TargetHelp,Lowering the target keeps stored water and deliveries already on the way.,
 Wildfire.Warden.Worker,Assigned wardens: {0}/{1},
 Wildfire.Warden.Payload,Warden water: {0}/1,
 Wildfire.Warden.Coverage,Potential station coverage: {0}-tile radius. Highlighted surfaces still require a safe route and approach.,
