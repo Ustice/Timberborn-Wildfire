@@ -5,6 +5,7 @@ using System.Reflection;
 using Wildfire.Timberborn.Beavers.Emergency;
 using System.Linq;
 using Timberborn.BlockSystem;
+using Timberborn.Buildings;
 using Timberborn.ConstructionSites;
 using Timberborn.Coordinates;
 using Timberborn.Cutting;
@@ -13,6 +14,8 @@ using Timberborn.Localization;
 using Timberborn.PrioritySystem;
 using Timberborn.TemplateSystem;
 using Timberborn.WorkSystem;
+using Timberborn.TerrainSystem;
+using Timberborn.WaterSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.FireResponse;
@@ -20,9 +23,10 @@ using Wildfire.Timberborn.FireResponse;
 namespace Wildfire.Research;
 
 // A prepared district pays for a keeper through the ordinary job scheduler.
-// No worker picks, forced actions, source edits, water grants or fire commands.
+// No worker picks, forced trips, inventory changes or fire commands.
 public sealed class DistrictWatch(ConstructionFactory construction, TemplateNameMapper templates,
-    BlockValidator validator, EntityRegistry entities, FireBellMobilization response, ILoc loc)
+    BlockValidator validator, EntityRegistry entities, FireBellMobilization response, ILoc loc,
+    ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid)
 {
     private FireBellStation bell;
     private FireBrigadeWorkplace[] donors;
@@ -42,8 +46,48 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         }
     }
 
+    // Paired test on the disposable day-80 colony. Reproduce an already dug
+    // one-tile basin at the foot of the hill before workers can accept offers.
+    private void PreparePond(string mode)
+    {
+        if (mode is not ("empty" or "filled" or "stairs" or "stairs-empty" or "path" or "path-empty")) throw new InvalidDataException("Unknown basin preparation");
+        var floor = mode is "path" or "path-empty" ? new Vector3Int(37, 20, 3) : new Vector3Int(32, 27, 2);
+        var surface = floor + Vector3Int.forward;
+        if (!terrain.OnGround(surface) || blocks.AnyObjectAt(surface) || water.CellIsUnderwater(surface))
+            throw new InvalidDataException($"Pond site {surface} ground={terrain.OnGround(surface)} occupied={blocks.AnyObjectAt(surface)} wet={water.CellIsUnderwater(surface)}");
+        foreach (var offset in new[] { Vector3Int.left, Vector3Int.right, Vector3Int.up, Vector3Int.down })
+        {
+            var bank = surface + offset;
+            var building = blocks.GetFirstObjectWithComponentAt<BuildingAccessible>(bank);
+            Debug.Log($"BANK x={bank.x} y={bank.y} z={bank.z} ground={terrain.OnGround(bank)} building={(building ? building.GetComponent<TemplateSpec>().TemplateName : "-")}");
+        }
+        terrain.UnsetTerrain(new HashSet<Vector3Int> { floor });
+        if (!terrain.OnGround(floor)) throw new InvalidDataException("Basin floor missing");
+        if (mode is "filled" or "stairs" or "path") liquid.AddCleanWater(floor, .9f);
+        if (mode is "stairs" or "stairs-empty") AddStairs();
+        Debug.Log($"DISTRICT pond={mode} x={floor.x} y={floor.y} z={floor.z}");
+    }
+
+    private void AddStairs()
+    {
+        var blueprint = templates.GetTemplate("Stairs.Folktails").Blueprint;
+        var spec = blueprint.Specs.OfType<BlockObjectSpec>().Single();
+        var position = new Vector3Int(32, 29, 3);
+        // Native stairs point downhill along local +Y. Face that exit west.
+        var rotation = new[] { Orientation.Cw90, Orientation.Cw270 }
+            .Single(value => value.Transform(Vector3Int.up) == Vector3Int.left);
+        var placement = new Placement(position, rotation, default);
+        if (!validator.BlocksValid(spec, placement) || !terrain.OnGround(position + Vector3Int.left) ||
+            !terrain.OnGround(position + Vector3Int.right + Vector3Int.forward))
+            throw new InvalidDataException("Stairs require a clear site and both landings");
+        construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
+        Debug.Log($"DISTRICT stairs={rotation}");
+    }
+
     public void Prepare(string choice)
     {
+        var pond = Path.Combine(GroveDrill.Directory, "pond");
+        if (File.Exists(pond)) PreparePond(File.ReadAllText(pond));
         if (choice == "standby")
         {
             var blueprint = templates.GetTemplate("Wildfire.FireBell.Folktails").Blueprint;
@@ -85,6 +129,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private static PropertyInfo Receipt(string name) => typeof(BorrowedDutyExecutor).GetProperty(name,
         BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new MissingMemberException(name);
 
+    private static readonly PropertyInfo Intake = Receipt("WaterSourceId");
     private static readonly PropertyInfo AppliedAt = Receipt("AppliedAt");
     private static readonly PropertyInfo WaterAbort = Receipt("WaterAbortReason");
     private static readonly PropertyInfo Assigned = Receipt("ReturnAssigned");
@@ -109,6 +154,11 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
                 $"applied={location} abort={WaterAbort.GetValue(worker) ?? "-"} escape={phase}";
             if (history.TryGetValue(worker.EntityId, out var last) && last == state) continue;
             history[worker.EntityId] = state;
+            if (Intake.GetValue(worker) is Guid source)
+            {
+                var pos = worker.Transform.position;
+                Debug.Log(FormattableString.Invariant($"INTAKE tick={tick} actor={worker.EntityId:N} phase={worker.Phase} source={source:D} at={pos.x:F2},{pos.z:F2},{pos.y:F2}"));
+            }
             Debug.Log($"DUTY tick={tick} actor={worker.EntityId:N} {state}");
         }
 

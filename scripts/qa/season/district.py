@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 from zipfile import ZipFile
 
+from pond import excavation, intake_trips, trial_site
 from timber import compare_timber
 from incident import PINE, Reading, audit, checkpoints, digest, require, scenario, trip_timing, wind
 
@@ -45,7 +46,10 @@ def water_trips(rows, entities):
                 require(previous[actor] == "Returning", "Lost a bucket without a return")
                 returns.append(step)
             else:
-                require(previous[actor] == "AwaitingApplication" and phase == "Returning" and
+                # Arrival and commit can occur between observations. AppliedAt is
+                # written only after native consumption and a successful commit.
+                require(previous[actor] in ("AwaitingApplication", "ApproachingFire") and phase == "Returning" and
+                        re.fullmatch(r"\d+,\d+,\d+", point) and
                         owned == "True" and abort == "-", "Invalid application receipt")
                 pours.append((step, point))
             carried.remove(actor)
@@ -107,6 +111,10 @@ def district(folder, mode):
                       r"bound=(\w+) applied=(\S+) abort=(\S+) escape=(\w+)", log, re.M)
     require(len(rows) == len(re.findall(r"^DUTY ", log, re.M)), "Unreadable duty transition")
     water_trips(rows, end["Entities"])
+    if (folder/"pond").exists():
+        pond = (folder/"pond").read_text()
+        excavation(folder, pond, log, world)
+        intake_trips(log, rows, end["Entities"], trial_site(pond))
     if not expected:
         require(all(phase == "Idle" and loaded == bound == "False" and point == "-"
                     for _, _, phase, loaded, _, bound, point, _, _ in rows), "Borrowed without permission")
@@ -117,9 +125,17 @@ def district(folder, mode):
 
 
 def compare(control, prepared):
-    protected = district(control, "protected")
+    control_mode = "protected"
+    if (control/"pond").exists() or (prepared/"pond").exists():
+        dry = (control/"pond").read_text()
+        wet = (prepared/"pond").read_text()
+        if dry != wet:
+            require((dry, wet) in {("empty", "filled"), ("stairs-empty", "stairs"), ("path-empty", "path")},
+                    "Compare a dry site with the same filled site")
+            control_mode = "volunteers"
+    baseline = district(control, control_mode)
     volunteers = district(prepared, "volunteers")
-    require(protected == volunteers, "Different keeper, stations or workplaces")
+    require(baseline == volunteers, "Different keeper, stations or workplaces")
     require(digest(control/"copy"/(control.name+".timber")) == digest(prepared/"copy"/(prepared.name+".timber")),
             "Different input saves")
     require(trip_timing(control) == trip_timing(prepared), "Different clocks")

@@ -47,6 +47,12 @@ Run `volunteers` and `protected` separately, both with the completed standby tri
 
 For the private response timing comparison prefix **both** paired launches with `WildfireTripTiming=true`. This flag needs a drill build. It divides the increment reaching the fire clock by three, retaining the checkpoint phase. It affects the entire fire simulation including smoke and water applications. Travel, weather and working hours still follow the native clock. The audit checks every checkpoint against that increment and rejects mixed clocks. Compare at equal fire steps before the first wind change, and report the later dawn separately. This trial cannot establish a new default pace or the frequency of future ignitions.
 
+### Compare two banks
+
+On the same standby checkpoint, prefix separate default-speed `volunteers` runs with `WILDFIRE_DISTRICT_POND=path-empty` and `WILDFIRE_DISTRICT_POND=path`. Compare with `python3 -B scripts/qa/season/district.py DRY_FOLDER FILLED_FOLDER`. The private observer excavates one voxel beside the hillside path at (37,20,3) and requests 0.9 clean volume in the filled run. Native water arrives after setup. Neither cost nor transport from storage is modeled. Both arms use normal worker scheduling.
+
+At the lower bank (32,27,2) use `empty` and `filled`, or `stairs-empty` and `stairs` for a finished staircase on both copies. The staircase skips construction. Compare matching terrain only. The audit checks excavation, depth, stair placement, the two early saved shore assignments and which intake each worker used. A trial without a usable route can pass the audit. Check the number of fills and committed applications. Moisture can change local fire behavior before a bucket arrives, and later wind can diverge.
+
 ### The next working day
 
 Use `bun scripts/qa/season/play.ts aftermath QA-Wildfire-<completed-volunteers-id>` on a default-speed district trial. Keep the same compute bundle. The launcher checks the parent trial and copies its first dawn. The observer reloads that copy and waits for the next dawn without changing participation or fire time. The audit compares the loaded field, transport, damage records, dead resource identities and colony counts with the parent save. It checks every dispatch and reports subsequent changes separately. Tree deaths need both a native fire receipt and a corresponding change in the save. A dead tree may still have wood.

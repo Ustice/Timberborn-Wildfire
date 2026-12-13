@@ -11,6 +11,9 @@ if (!/^(start|pine|resume)$/.test(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(id
   throw new Error("Expected start, pine, standby, protected, volunteers or resume and a completed trial name");
 const timing = Bun.env.WildfireTripTiming?.toLowerCase() === "true";
 if (timing && !paired) throw new Error("Timing trials require the paired district checkpoint");
+const pond = Bun.env.WILDFIRE_DISTRICT_POND;
+if (pond !== undefined && (!paired || timing || !["empty", "filled", "stairs", "stairs-empty", "path", "path-empty"].includes(pond)))
+  throw new Error("Use empty, filled, stairs, stairs-empty, path or path-empty with default-speed paired districts");
 const parent = join(layout.runs, id);
 const lead = 30;
 const birch = 28 * 480 - lead;
@@ -44,6 +47,7 @@ console.log("Trial", path);
 mkdirSync(path);
 mkdirSync(join(path, "copy"));
 writeFileSync(join(path, "incident"), String(tick));
+if (pond) writeFileSync(join(path, "pond"), pond);
 if (timing) writeFileSync(join(path, "trip-timing"), "3");
 if (paired || command === "standby") writeFileSync(join(path, "district"), command);
 if (mode !== "resume") check("incident.py", "prepare", source, copy);
