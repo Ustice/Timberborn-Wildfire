@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Bindito.Core;
+using Timberborn.CameraSystem;
 using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
@@ -19,9 +20,10 @@ public sealed class SeasonConfiguration : Configurator
 
 // Passive settlement watch. Only the clock speed, snapshots and camera captures belong to this observer.
 public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
-    Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather) : IUpdatableSingleton
+    Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
+    private IncidentWatch incident;
     private int frame, day, lastQuarter = -1;
     private long lastRevision;
     private bool done, approachingDawn;
@@ -46,6 +48,8 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 deadline = Time.realtimeSinceStartup + 1200;
                 lastRevision = field.Revision;
                 Checkpoint("opening");
+                if (File.Exists(FileAt("incident")))
+                    incident = new IncidentWatch(field, camera, int.Parse(File.ReadAllText(FileAt("incident"))));
                 speed.ChangeSpeed(3);
             }
             else if (clock.DayNumber != day)
@@ -60,6 +64,11 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 }
                 speed.ChangeSpeed(3);
             }
+            incident?.Sample(tag =>
+            {
+                Checkpoint(tag);
+                speed.ChangeSpeed(3);
+            });
             // A single frame at 3× can cross midnight and finish an extra game tick.
             // Return to ordinary speed for the final few ticks, keeping the exact audit.
             if (!approachingDawn && clock.DayProgress >= .99f)

@@ -1,8 +1,9 @@
 import { copyFileSync, cpSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { layout, root } from "../forest/launch";
+import { checksum } from "../forest/session";
 
-// Settlement observers load release code, current source data and the installed Mac shaders.
+// Use the installed bundle unless testing a newly compiled shader in the private probe.
 export function stageResponse(path: string, faction: "warden" | "bell" | "burn" | "automation" | "season") {
   const observer = { bell: "BellObserver", warden: "WardenObserver", burn: "BurnObserver", automation: "SensorObserver", season: "SeasonObserver" }[faction];
   const build = Bun.spawnSync(["dotnet", "build", join(root, "scripts/qa", faction, observer + ".csproj"),
@@ -12,6 +13,13 @@ export function stageResponse(path: string, faction: "warden" | "bell" | "burn" 
   const stage = join(path, "probe");
   cpSync(join(root, "src/Wildfire.Timberborn/Data"), stage, { recursive: true });
   cpSync(join(layout.mod, "ComputeShaders"), join(stage, "ComputeShaders"), { recursive: true });
+  const compute = process.env.WILDFIRE_QA_COMPUTE;
+  if (compute) {
+    const bundle = "wildfire_compute_mac";
+    for (const file of [bundle, bundle + ".manifest"])
+      copyFileSync(join(compute, file), join(stage, "ComputeShaders", file));
+    console.log("Private compute bundle", checksum(join(stage, "ComputeShaders", bundle)));
+  }
   copyFileSync(join(layout.mod, "manifest.json"), join(stage, "manifest.json"));
   mkdirSync(join(stage, "Scripts"));
   for (const dll of ["Wildfire.Core.dll", "Wildfire.Timberborn.dll", observer + ".dll"])

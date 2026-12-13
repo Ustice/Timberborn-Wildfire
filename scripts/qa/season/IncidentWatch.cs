@@ -1,0 +1,54 @@
+using System;
+using System.IO;
+using System.Reflection;
+using Timberborn.CameraSystem;
+using UnityEngine;
+using Wildfire.Timberborn.FireSafety;
+
+namespace Wildfire.Research;
+
+// Private playtest only. Never direct the wind, choose a source or apply fire.
+internal sealed class IncidentWatch(FireSafetyField field, CameraService camera, int start)
+{
+    private static readonly MethodInfo Read = typeof(FireSafetyField).GetMethod("TryObserve",
+        BindingFlags.Instance | BindingFlags.NonPublic);
+    private long seen = -1;
+    private int? first;
+
+    public void Sample(Action<string> save)
+    {
+        if (field.Revision == seen) return;
+        seen = field.Revision;
+        long tick = start + seen;
+        object[] args = { null };
+        if (!(bool)Read.Invoke(field, args)) throw new InvalidDataException("No incident field");
+        var data = (FireFieldObservation)args[0];
+        int flames = 0, smoke = 0, ash = 0, heat = 0, origin = -1;
+        for (int i = 0; i < data.Cells.Count; i++)
+        {
+            ushort cell = data.Cells[i];
+            uint transport = data.TransportFields[i];
+            if (cell >> 13 != 0)
+            {
+                if (origin < 0) origin = i;
+                flames++;
+            }
+            heat = Math.Max(heat, (cell >> 4) & 15);
+            smoke += (int)(transport >> 3) & 7;
+            ash += (int)(transport >> 9) & 7;
+        }
+        Debug.Log($"INCIDENT tick={tick} flames={flames} heat={heat} smoke={smoke} ash={ash} first_cell={origin}");
+        if (origin >= 0 && !first.HasValue)
+        {
+            first = checked((int)tick);
+            int plane = data.Width * data.Height;
+            var center = new Vector3(origin % data.Width + .5f, origin / plane + .5f, origin % plane / data.Width + .5f);
+            camera.RestoreState(new CameraState(center, -2.1f, 12, 46));
+        }
+        if (first is not { } ignition) return;
+        long age = tick - ignition;
+        if (age is 0 or 10 or 40 or 100 or 200 or 350) save($"fire-{tick}");
+        if (age < 80 || (age < 200 && age % 3 == 0) || age % 12 == 0)
+            ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, $"fire-{tick}.png"));
+    }
+}
