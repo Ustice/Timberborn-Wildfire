@@ -21,7 +21,7 @@ footer{padding:24px 0}
 <header><small>WILDFIRE　/　DEC 12</small><a href="./">All field studies</a></header>
 <h1>From first flame to a working settlement</h1>
 <p class="intro">Wildfire is in development playtesting. We’re following a working settlement through changes in weather. Can a player spot danger, prepare a district and get through a fire while the settlement keeps working?</p>
-<p><strong>Next up</strong>　Reduce the cost of a quiet day in a large colony. Then follow a real incident from the first warning through the return to work, including the water spent and the repairs left behind.</p>
+<p><strong>Next up</strong>　Keep reducing the cost of checking a large colony and follow an incident from the first warning through the return to work, including the water spent and the repairs left behind.</p>
 <section>
 <small>COMPLETE　/　0–1</small>
 <h2>Research and first flame</h2>
@@ -47,11 +47,12 @@ footer{padding:24px 0}
 <p>At the drought check, eight dead plants in the sample were eligible. The settlement got one chance in sixteen. The roll missed, and the valley stayed quiet.</p>
 <p><strong>That quiet day exposed a bug.</strong> Every new settlement was using the same sequence of rolls for the same weather. In continuous temperate weather, even an eligible dry workshop would miss the first 92 checks. Newly adopted settlements now get their own sequence. Existing Wildfire saves keep theirs.</p>
 <p id="replay"><strong>Save at dawn, reload and let the day run again.</strong> The old save repeated its roll of 11 and the new one repeated 57. In both cases all 82,500 fire cells and their smoke and ash readings matched their own uninterrupted run at load and again at the next dawn. We still need more seasons to judge how often fires start.</p>
+<p><strong>Why no fire?</strong> We checked both settlement seeds in the simulator with one dry, eligible plant. Even with a choice of weather at every check, the small colony couldn’t pass a roll before check 28. The larger colony couldn’t pass one before check 45. These short trials tell us how a settlement runs between fires. We still need to see how it responds when a roll succeeds.</p>
 </section>
 <section>
 <small>AHEAD　/　8</small>
 <h2>Release readiness</h2>
-<p><strong>Performance is still a release blocker.</strong> On the small map we cut the median time per fire step from 93 to 71 milliseconds. On a 128 × 128 map, ordinary changes to plants, goods and water still force frequent rebuilds. <a href="scale.html?study=105">See the comparison and the 100-beaver colony →</a></p>
+<p><strong>Performance is still a release blocker.</strong> On the small map we cut the median time per fire step from 93 to 71 milliseconds. In the 100-beaver colony the median fell from 413 to 245 milliseconds. Even a day without a fire can still stutter. <a href="workday.html?study=106">Compare the two builds across the badtide →</a></p>
 <p>Before a public build we need longer playtests on larger maps, clear in-game feedback, platform builds and clean installs. The current playtests run on a Mac.</p>
 </section>
 <footer><a href="https://github.com/Ustice/Timberborn-Wildfire/milestones">GitHub milestones</a>　·　<a href="./">Back to the field studies</a></footer>

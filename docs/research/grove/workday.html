@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When a warehouse empties · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:780px}
+header{flex-wrap:wrap}
+h1{max-width:21ch}
+.intro{font-size:1.13rem;color:#d5e3ed}
+figure{padding:16px;margin:18px 0}
+figcaption{display:block;margin:0 0 16px}
+.key{display:flex;gap:16px;background:transparent}
+.key span:before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;background:#ebaf65;margin-right:6px}
+.key span+span:before,.pair i+i{background:#65d5bc}
+#chart{display:grid;grid-template-columns:repeat(12,1fr);gap:1%;height:132px;background:linear-gradient(transparent 49.5%,#315264 49.5%,#315264 50%,transparent 50%);border-bottom:1px solid #466170}
+.pair{display:flex;align-items:end;justify-content:center;cursor:pointer;gap:2px;border-radius:3px}
+.pair i{display:block;background:#ebaf65;width:36%;border-radius:2px 2px 0 0}
+.pair.chosen{background:#38525e;outline:1px solid #fff}
+.axis{display:flex;justify-content:space-between;color:#b2c7cf;font-size:14px;margin:4px 0 14px}
+label{font-size:15px}
+input{display:block;margin:8px 0 4px}
+button:first-child{background:#1d3947;color:white}
+button{font-size:15px;padding:11px}
+nav{margin:0;justify-content:space-between}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+th,td{font-size:15px;line-height:1.35}
+td{background:#183644;padding:8px 5px 8px 2px}
+th{font-weight:500}
+th:first-child{width:46%}
+th:nth-child(2),td:nth-child(2){color:#f5bd79}
+#readout{padding-top:12px}
+footer{padding:26px 0}
+@media(max-width:360px){figure{padding:10px}button{font-size:14px;padding:9px}th,td{font-size:14px}}
+</style>
+<header><small>WILDFIRE　/　FIELD STUDY 106</small><a href="roadmap.html?study=106">Roadmap</a></header>
+<h1>When a warehouse empties</h1>
+<p class="intro">One beaver picks up the last log. Should Wildfire have to check every tree and rebuild the material map for the entire settlement?</p>
+<p>We returned to the <a href="scale.html?study=105#larger">100-beaver colony</a> and watched the first day of a badtide. The old build rebuilt the layout on 314 of 461 fire steps. The new build did it <strong>124 times</strong>.</p>
+<figure>
+<figcaption><strong>How often did Wildfire rebuild the whole map?</strong><br>Each pair covers about a twelfth of the day. Full height means every step required a rebuild.</figcaption>
+<p class="key"><span>Before</span><span>After</span></p>
+<div id="chart" aria-hidden="true"></div>
+<div class="axis"><span>Dawn</span><span>Midday</span><span>Next dawn</span></div>
+<label for="period">Explore the day <output id="part" for="period">Whole day</output></label>
+<input id="period" type="range" min="0" max="12" value="0" step="1">
+<nav aria-label="Choose time span"><button aria-pressed="true">Whole day</button><button aria-pressed="false">First part</button><button aria-pressed="false">Last part</button></nav>
+<div id="readout" aria-live="polite">
+<table>
+<thead><tr><th>Fire steps</th><th>Before</th><th>After</th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+</figure>
+<h2>What can change without a rebuild?</h2>
+<p>When the last log leaves a warehouse, Wildfire checks the warehouse and any other structures that share its cells. Moving water can change the underlying terrain. A pine can temporarily stop offering logs while still having wood left to burn.</p>
+<p>Local updates keep the fuel and damage already recorded for each building and plant. The table counts steps that needed a building or terrain update without a full rebuild. It still checks the settlement again before applying a step. New owners and changes to a footprint still need a full rebuild.</p>
+<h2>How much time did that save?</h2>
+<p>Across the 461 steps, the time inside the fire simulation and its integration fell from 178.4 to <strong>141.9 seconds</strong>. A typical step still took about 245 milliseconds. One step in twenty took over half a second. That can interrupt play even when nothing is burning.</p>
+<p>Both tests started from the same unedited save on the same Mac. Jobs and births can differ between runs. The newer observer slowed to normal speed for the last 1% of each day to catch dawn. The timers measure the fire work itself, excluding time waiting for a new game tick.</p>
+<h2>Did the shortcut change the result?</h2>
+<p>In a separate diagnostic run we compared <strong>560</strong> reused layouts against independent full rebuilds of the very same game state. That included <strong>141</strong> steps with building or terrain changes. Every comparison agreed on terrain, visible and hidden materials, and what the game should pass to the fire simulator.</p>
+<p>In the two timed runs all 540,672 fire cells and their smoke and ash readings matched at both dawns. Other runs of Timberborn can diverge. In the diagnostic run a pine was dead and had no logs left. In another a sapling had already taken its place. That one tree accounted for all three material differences at the final dawn in that comparison.</p>
+
+<footer><a href="roadmap.html?study=106">Roadmap →</a>　·　<a href="./">All field studies</a></footer>
+<script>
+// Per span: steps, rebuilds, local updates, median dispatch (ms), total dispatch (s).
+const runs = [[[461,314,0,412.9,178.39],[38,37,0,423.8,17.11],[38,38,0,421.3,17.38],[39,36,0,414.1,17.25],[38,38,0,428.1,17.57],[39,28,0,416.6,15.52],[38,30,0,414.1,15.47],[38,22,0,406.9,13.9],[39,21,0,401.0,13.83],[38,10,0,244.3,11.43],[39,19,0,384.0,13.31],[38,23,0,411.8,13.94],[39,12,0,231.6,11.67]],[[461,124,116,245.4,141.89],[38,16,22,247.4,12.81],[38,25,13,408.8,15.19],[39,17,17,383.4,13.65],[38,11,27,252.0,12.12],[39,9,12,243.2,11.5],[38,13,7,246.4,12.34],[38,16,6,247.8,12.9],[39,12,8,248.1,12.42],[38,5,3,237.1,10.44],[39,0,1,241.6,9.63],[38,0,0,241.7,9.14],[39,0,0,231.9,9.76]]]
+const chart = document.querySelector('#chart')
+const period = document.querySelector('#period')
+const part = document.querySelector('#part')
+const buttons = [...document.querySelectorAll('button')]
+for (let i = 1; i <= 12; i++) {
+  const pair = document.createElement('div')
+  pair.className = 'pair'
+  for (const run of runs) {
+    const bar = document.createElement('i')
+    bar.style.height = 100 * run[i][1] / run[i][0] + '%'
+    pair.append(bar)
+  }
+  pair.onclick = () => show(i)
+  chart.append(pair)
+}
+function show(i) {
+  for (const [n,pair] of [...chart.children].entries()) pair.classList.toggle('chosen',i===n+1)
+  part.textContent = i ? 'Part ' + i + ' of 12' : 'Whole day'
+  period.value = i
+  period.setAttribute('aria-valuetext',part.textContent)
+  for (const [n,button] of buttons.entries()) button.setAttribute('aria-pressed', String([0,1,12][n]===i))
+  const body = document.querySelector('tbody')
+  body.replaceChildren()
+  for (const [n,label] of ['Steps','Full rebuilds','Local updates','Median step','Total time'].entries()) {
+    const row = body.insertRow()
+    const heading = document.createElement('th')
+    heading.scope = 'row'
+    heading.textContent = label
+    row.append(heading)
+    for (const run of runs) row.insertCell().textContent = run[i][n] + (n===3 ? ' ms' : n===4 ? ' s' : '')
+  }
+}
+period.oninput = () => show(Number(period.value))
+buttons.forEach((button,n) => button.onclick = () => show([0,1,12][n]))
+show(0)
+</script>
+</html>

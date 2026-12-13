@@ -63,3 +63,39 @@ With the direct grid, median dispatches were 242.25 ms before the badtide and 41
 Opening and first dawn agreed across all 540,672 packed cells and transport words. At the next dawn three packed cells differed in material, with no wetness, heat, burning or transport differences. The colonies had also diverged to 101 versus 103 beavers, 1,177 versus 1,175 stored water, and 1,726 versus 1,727 entities with growth or living-resource components.
 
 All three material differences were in one vertical column, at layers 5 through 7. The native save at that location had a dead pine with zero log yield in the first run and a pine with 0.0255 growth progress in the second. The corresponding fire field went from zero fuel in the first run to eight units in each occupied layer in the second. This localizes the discrepancy to a genuine difference in native tree state. It does not explain why the settlement diverged.
+
+## Local material changes
+
+Field study 106 uses the earlier direct terrain build as its timing reference. On the first diagnostic launch, the end checkpoint fell one native tick beyond midnight (fire tick 711 plus 0.6). The observer correctly rejected it. Within the dispatch window, 100 first differences were changes to yield availability, compared with three changes to the amount. We used that run for diagnosis only. The observer now switches from 3× to 1× for the final 1% of each day. The original exact phase and deadline checks still apply.
+
+A plant’s declared primary yield contributes to initial capacity. Actual quantities and availability govern current eligibility. Losing access to a yield does not by itself imply that the body has been removed. Every step still requires fresh eligibility and supported retained state, checks native readings again after planning, and plans from the simulator’s actual active and archived material.
+
+The first working version kept the same layout through yield changes, updated contributors on affected building footprints, and allowed the terrain beneath them to change. It completed 711 steps with exact boundaries. During the badtide it staged local changes on 108 steps and rebuilt on 207, down from 314. Median dispatch fell from 412.93 to 352.36 ms and total dispatch time from 178.39 to 165.53 seconds. Three cells at the next dawn again belonged to the single pine column where the saves differed on harvest and replanting. The comparison showed no heat, wetness, burning or transport differences.
+
+That version still rebuilt 91 times with lifecycle as the first difference. The next change lets a tree or crop die in place if its current state is supported. An unsupported death, a change to a leftover or a declaration mismatch cannot use this path. Neither a dead plant nor a disabled yield receives permission to refill spent fuel.
+
+### What a quiet day can establish
+
+A separate, offline check called Core’s `NaturalIgnition.Evaluate` with default parameters, one always-eligible dry dead plant and each native settlement seed. For each opportunity from one onward it evaluated both weather flags with the tick set to the opportunity number times the interval. In the small colony the first passing ordinary roll was opportunity 80 and the first passing drought roll was 28. In the midgame colony those values were 45 and 46. Neither short watch could have triggered natural ignition under either flag. A matching weather flag and roll test the integration. They provide no evidence for or against a comfortable incident rate.
+
+For context, a synthetic sample of 16,384 seeds (indices 1 through 16,384 multiplied by 2,654,435,761 modulo 2³²) had first-hit medians of 45 checks with only ordinary weather and 11 with only drought. The sample assumes an eligible candidate at every check with no queued player action or fire already in progress. Actual weather, workers, wetness, native membership, source sampling and suppression can all change what happens. This is a scheduling estimate for tests. No hazard settings changed.
+
+### One observation, two independent plans
+
+The verification build ran the same 100-beaver source for 711 steps. All 560 reused layouts were compared against fresh membership and world staging before dispatch. The verifier checked bindings, detached and harvested sets, every terrain definition, visible and hidden contributors and all handoff requests. Of those 560, 141 had local changes (85 building updates and 89 terrain refreshes, including overlaps). All 184 reused native observations also matched independent native captures. No comparison failed. The diagnostic run is excluded from performance numbers.
+
+Comparing separate launches is a different test. Against the direct terrain control, this verification run agreed at opening and the first dawn. At the second dawn three material cells again differed in that pine column. Wetness, heat, burning and all 540,672 transport words matched. The control had 103 beavers and the diagnostic run had 102.
+
+### Timed replay with the independent rebuild disabled
+
+| First badtide day, 461 steps | Direct terrain | Local updates |
+| --- | ---: | ---: |
+| Full rebuilds | 314 | 124 |
+| Steps with local changes | 0 | 116 |
+| Median dispatch | 412.93 ms | 245.40 ms |
+| 95th percentile | 576.75 ms | 554.59 ms |
+| Total dispatch time | 178.39 s | 141.89 s |
+
+Median dispatch fell by 40.6% and aggregate dispatch time by 20.5%. The total covers the timed dispatch inside the game and excludes the wait for the next step. One pair of runs does not isolate the effect of background activity or divergent native actions. The same-state diagnostic above is the stronger test of material correctness.
+
+In the two timed runs all 540,672 packed cells and transport words agreed at opening and both dawns. The native fire check still rolled 40. The control sampled 39 eligible plants against 37 on this replay. The control ended with 103 beavers and 1,175 units of inventory water, the replay with 102 and 1,176. The new build completed 313 of 461 badtide steps under 300 ms, up from 138. Its 116 local steps covered 56 building changes and 84 terrain refreshes. Remaining rebuilds were attributed first to membership (48), inventory (33), presence (26) and harvest (17).
