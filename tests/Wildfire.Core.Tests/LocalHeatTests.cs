@@ -3,6 +3,37 @@ namespace Wildfire.Core.Tests;
 public sealed class LocalHeatTests
 {
     [Fact]
+    public void BuriedMaximumDoesNotMaskAnExposedReadingOrEndTheSearchEarly()
+    {
+        FireGrid grid = new(6, 4, 5);
+        var cells = new ushort[grid.CellCount];
+        cells[0] = PackedCell.SetHeat(0, 15);
+        cells[grid.ToIndex(4, 3, 4)] = PackedCell.Pack(8, 7, 2, 0, 1, 0);
+        cells[grid.ToIndex(5, 3, 4)] = PackedCell.SetHeat(0, 14);
+        Assert.Equal((7, 15), LocalReadings.HeatPeaks(grid, cells, 2, 2, 2, (_, _, z) => z == 0));
+        Assert.Equal((0, 15), LocalReadings.HeatPeaks(grid, cells, 0, 0, 0, (_, _, z) => z == 0));
+        Assert.Equal((15, 15), LocalReadings.HeatPeaks(grid, cells, 0, 0, 0, (_, _, _) => false));
+    }
+
+    [Fact]
+    public void SensorAndHeatViewAgreeInsideTheSameFootprintAcrossTerrainChanges()
+    {
+        FireGrid grid = new(5, 5, 5);
+        var cells = new ushort[grid.CellCount];
+        cells[grid.ToIndex(3, 4, 1)] = PackedCell.SetHeat(0, 14);
+        cells[grid.ToIndex(4, 4, 4)] = PackedCell.SetHeat(0, 7);
+        var view = new HeatColumns();
+        foreach (int floor in new[] { 2, 0, 5 })
+        {
+            bool Buried(int x, int y, int z) => z < floor;
+            view.Sample(grid, cells, 4, Buried);
+            var reading = LocalReadings.HeatPeaks(grid, cells, 2, 2, 2, Buried);
+            Assert.Equal(view.Peak, reading.Exposed);
+            Assert.Equal(14, reading.IncludingGround);
+        }
+    }
+
+    [Fact]
     public void MeasuresHotAirAboveAndBelowWithoutLeakingIntoTheNextColumnOrStorey()
     {
         FireGrid grid = new(9, 8, 7);

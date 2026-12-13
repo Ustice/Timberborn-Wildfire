@@ -7,19 +7,28 @@ public static class LocalReadings
     public const int MaximumHeat = 15;
     public const int MaximumSmoke = 7;
 
-    public static int PeakHeat(FireGrid grid, IReadOnlyList<ushort> cells, int x, int y, int z)
+    public static int PeakHeat(FireGrid grid, IReadOnlyList<ushort> cells, int x, int y, int z) =>
+        HeatPeaks(grid, cells, x, y, z, static (_, _, _) => false).IncludingGround;
+
+    // In a cutaway the player can hide layers. The sensor always samples the
+    // whole box. A hot buried cell must not end the exposed search early.
+    public static (int Exposed, int IncludingGround) HeatPeaks(FireGrid grid, IReadOnlyList<ushort> cells,
+        int x, int y, int z, Func<int, int, int, bool> buried)
     {
         if (cells.Count != grid.CellCount) throw new ArgumentException("Incomplete heat field.", nameof(cells));
-        int peak = 0;
+        int peak = 0, exposed = 0;
         var box = Bounds(grid, x, y, z);
         for (int k = box.LowZ; k <= box.HighZ; k++)
         for (int j = box.LowY; j <= box.HighY; j++)
         for (int i = box.LowX; i <= box.HighX; i++)
         {
-            peak = Math.Max(peak, PackedCell.Heat(cells[grid.ToIndex(i, j, k)]));
-            if (peak == MaximumHeat) return peak;
+            int heat = PackedCell.Heat(cells[grid.ToIndex(i, j, k)]);
+            peak = Math.Max(peak, heat);
+            if (heat <= exposed || buried(i, j, k)) continue;
+            exposed = heat;
+            if (exposed == MaximumHeat) return (exposed, peak);
         }
-        return peak;
+        return (exposed, peak);
     }
 
     // The thickest smoke and the most contaminated smoke can be in different cells.
