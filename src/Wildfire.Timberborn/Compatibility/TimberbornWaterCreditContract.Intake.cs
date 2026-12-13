@@ -11,7 +11,22 @@ internal sealed partial class TimberbornWaterCreditContract
     internal float WaterUnit { get; }
     // Transient identities for one synchronous operation, never saved or used to claim a quantity.
     internal readonly record struct CleanIntake(WaterInput Input, IWaterService Service,
-        IThreadSafeWaterMap Map, TimberbornWaterCreditContract Contract);
+        IThreadSafeWaterMap Map, TimberbornWaterCreditContract Contract)
+    {
+        // WaterInput.DemandCleanWaterAmount prefetches whole requests and suppresses small
+        // top-ups. Use its verified service directly. The native task credits the difference
+        // between two float depths, so round the request up by one relative float step.
+        // Only settled credit can ever be spent. Any excess stays in the native intake.
+        internal bool RequestShortfall(float clean)
+        {
+            float depth = Map.WaterDepth(Input.Coordinates);
+            if (!float.IsFinite(depth) || depth <= 0 || clean >= Contract.WaterUnit) return false;
+            const float relativeStep = 1f / (1 << 23);
+            float missing = Contract.WaterUnit - clean;
+            Service.RemoveCleanWater(Input.Coordinates, missing + Math.Max(depth, Contract.WaterUnit) * relativeStep);
+            return true;
+        }
+    }
 
     private static float ReadNativeWaterUnit()
     {

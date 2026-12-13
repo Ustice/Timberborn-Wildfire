@@ -1,7 +1,6 @@
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
 using Timberborn.MortalSystem;
-using Timberborn.WaterBuildings;
 using Wildfire.Timberborn.Compatibility;
 using Wildfire.Timberborn.FireBell;
 
@@ -37,7 +36,7 @@ public sealed partial class WardenEquipment
         _delivery.TransferInventory(() =>
         {
             RequireNative();
-            result = ConvertCreditedUnit(inventory, intake.Input, intake.Contract, () =>
+            result = ConvertCreditedUnit(inventory, intake, () =>
             {
                 RequireNative(); validatePickup(); RequireNative();
             }, commitLoaded);
@@ -49,17 +48,18 @@ public sealed partial class WardenEquipment
         inventory.IsEmpty && inventory.ReservedCapacity(WaterId) == 0 && inventory.UnreservedAmountInStock(WaterId) == 0 && inventory.HasUnreservedCapacity(Bucket);
 
     // Native accounting seam. The operation above supplies its existing guard and current source/actor admission.
-    internal static NaturalWaterFillResult ConvertCreditedUnit(Inventory inventory, WaterInput input,
-        TimberbornWaterCreditContract contract, Action validatePickup, Action commitLoaded)
+    internal static NaturalWaterFillResult ConvertCreditedUnit(Inventory inventory,
+        TimberbornWaterCreditContract.CleanIntake intake, Action validatePickup, Action commitLoaded)
     {
         validatePickup();
         if (!EmptyBucket(inventory)) return NaturalWaterFillResult.Unavailable;
+        var (input, _, _, contract) = intake;
         var before = contract.Buffer(input);
         if (!contract.ValidBuffer(input)) throw new InvalidOperationException("Invalid credited native water.");
         float quantum = contract.WaterUnit;
         if (before.Clean < quantum)
         {
-            input.DemandCleanWaterAmount(quantum); // At most one demand; no fluid tick, epsilon or invented credit.
+            if (!intake.RequestShortfall(before.Clean)) return NaturalWaterFillResult.Unavailable;
             validatePickup();
             if (!EmptyBucket(inventory) || contract.Buffer(input) != before)
                 throw new InvalidOperationException("Native demand changed credited resources.");

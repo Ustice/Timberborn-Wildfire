@@ -54,16 +54,33 @@ public sealed class NativeWardenNaturalFillTests
         Assert.False(f.Native.Poisoned);
     }
     [Theory]
-    [InlineData(0f)]
-    [InlineData(.19999999f)]
-    public void InsufficientNativeCreditQueuesOneFullDemandWithoutDebitOrProduct(float clean)
+    [InlineData(1f, 0f)]
+    [InlineData(.695f, .19999999f)]
+    [InlineData(.9f, .1f)]
+    [InlineData(.2f, 0f)]
+    [InlineData(4f, .19999999f)]
+    [InlineData(16f, .125f)]
+    [InlineData(25f, .19999999f)]
+    public void OneWithdrawalCoversOnlyTheMissingWaterAtNativeColumnPrecision(float depth, float clean)
     {
-        using var f = new F(); f.Credited(clean, .125f);
+        using var f = new F(); f.AttachNativeMap(depth); f.Credited(clean, .125f);
         Assert.Equal("AwaitingCredit", f.Fill(commit: () => throw new Exception("not committed")));
         Assert.Equal((clean, .125f), f.Buffer);
         Assert.Equal(0, f.Native.Quantity(f.Native.Source)); Assert.Equal(1, f.Pending);
         var change = ((IList)NativeShorelineWaterFixture.Get(f.Changes, "_waterChanges")!)[0]!;
-        Assert.Equal(-f.Quantum, f.Native.Get(change, "DepthChange"));
+        float request = -(float)f.Native.Get(change, "DepthChange")!;
+        Assert.InRange(request, f.Quantum - clean, f.Quantum - clean + .000005f);
+
+        // Route the captured request through the installed removal task on its own finite column.
+        using var water = new NativeWaterRemovalTaskFixture(depth);
+        water.Remove(request);
+        var receipt = water.Complete();
+        f.Credited(receipt.Clean, receipt.Dirty);
+        Assert.Equal("Filled", f.Fill());
+        Assert.Equal(1, f.Native.Quantity(f.Native.Source));
+        Assert.InRange(f.Buffer.Item1, 0, .000005f);
+        Assert.Equal(.125f, f.Buffer.Item2);
+        Assert.InRange(MathF.Abs(depth + clean - (water.Depth + f.Quantum + f.Buffer.Item1)), 0, .000005f);
         Assert.False(f.Native.Poisoned);
     }
     [Theory]
@@ -208,9 +225,12 @@ public sealed class NativeWardenNaturalFillTests
         internal int Pending => ((IList)NativeShorelineWaterFixture.Get(Changes, "_waterChanges")!).Count;
         internal string Fill(Action? validate = null, Action? commit = null, object? inventory = null)
         {
+            if (NativeShorelineWaterFixture.Get(Input, "_threadSafeWaterMap") == null) AttachNativeMap(1);
+            object?[] capture = [Input, CreditService, null];
+            Assert.True((bool)Native.Call(Contract, "TryCaptureCleanIntake", capture)!);
             object? result = null;
             Native.Transfer(() => result = Native.Mod("FireResponse.WardenEquipment").GetMethod("ConvertCreditedUnit", BindingFlags.NonPublic | BindingFlags.Static)!
-                .Invoke(null, [inventory ?? Native.Source, Input, Contract, validate ?? (() => { }), commit ?? (() => { })]));
+                .Invoke(null, [inventory ?? Native.Source, capture[2], validate ?? (() => { }), commit ?? (() => { })]));
             return result!.ToString()!;
         }
         internal void RequireSaveExcluded() => Assert.Throws<TargetInvocationException>(() => Native.Call(Native.Resources, "ThrowIfSaveUnsafe"));

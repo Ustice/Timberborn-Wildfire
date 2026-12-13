@@ -19,6 +19,8 @@ Deficit-only retry fails in two distinct ways: DemandCleanWaterAmount on the tin
 
 This proves a conservative full-quantum retry on sufficient finite water without invented credit. It neither guarantees progress on an exhausted/dirty source nor implements a shipping source-demand policy. TryFill can queue native prefetch; an unexecuted request is never treated as credited water or cargo.
 
+The December 12 Fire Bell uses a smaller withdrawal. It asks the intake’s own WaterService for the shortfall plus one relative float step at the scale of the column or bucket, whichever is larger. The rounding is on the request only. Conversion still requires at least 0.2 in real clean credit. `NativeWardenNaturalFillTests` passes the resulting requests through the native task with depths from 0.2 to 25 and pre-existing credit including 0.19999999. In a staffed one-tile pond the game left 0.6225492 m after 120 fire updates, compared with 0.4225605 m when the worker had to draw twice. Both delivered a single Water and saved four trees. The native intake retained about 0.0000001 m in the new run.
+
 Native pumps are fractional Manufactory consumers: the limiter requests proposed progress times cycle volume, caps progress from available buffer, and the progress callback subtracts that actual progress volume. The traced conversion/demand/consumer methods do not provide a rounding allowance for a custom exact whole-unit threshold.
 
 ## Boundaries and ownership

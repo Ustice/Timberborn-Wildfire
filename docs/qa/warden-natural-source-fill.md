@@ -1,12 +1,12 @@
 # Credited native water to one private bucket
 
-`WardenEquipment.TryFillFromNaturalSource(source, validatePickup, commitLoaded)` converts one actual native Water quantum into the existing private Water inventory. This is the clean-source-only connected prototype: actual native `WaterInput.IsUnderwater` and finite `ContaminationPercentage == 0` are required. It does not decide the pending shipping policy for mixed water or enable a public natural-water responder by itself.
+`WardenEquipment.TryFillFromNaturalSource(source, validatePickup, commitLoaded)` converts one actual native Water quantum into the existing private Water inventory. This is the clean-source-only connected prototype: actual native `WaterInput.IsUnderwater` or a fully credited bucket, and finite `ContaminationPercentage == 0` are required. It does not decide the pending shipping policy for mixed water or enable a public natural-water responder by itself.
 
 The operation requires the original live equipment inventory and owner, exact private Water-only capacity-one topology, no stock/capacity reservation, the source's current armed exclusive identity, the same resource coordinator and a settled owning native thread. The transient intake captures the exact native WaterInput, WaterService and ThreadSafeWaterMap; it rejects substituted services/maps and requires demand and credit to share the same native WaterChangeService. It does not accept an injected eligibility predicate. Caller validation owns the exact current executor, physical shoreline arrival, route/district and finite waiting policy.
 
 The native `WaterGoodToWaterAmountConverter.GetWaterAmount` supplies the quantum (currently 0.2); the corresponding assembly joins the existing exact compatibility fingerprints. Inside one existing resource guard:
 
-1. Validate current caller/native ownership. If clean credit is insufficient, queue at most one full native quantum demand, verify no buffer or cargo changed, and return `AwaitingCredit`. No tick is driven and no pending demand becomes cargo.
+1. Validate current caller/native ownership. If clean credit is insufficient, request the missing clean water directly from the same verified native service. Allow one relative float step at the larger of column depth and bucket volume for native depth subtraction. Verify no buffer or cargo changed and return `AwaitingCredit`. No tick is driven and no pending demand becomes cargo.
 2. With sufficient credit, call actual `WaterInput.RemoveCleanWater(quantum)` and `Inventory.GiveProduced(Water1)`. Require the exact clean subtraction, unchanged dirty buffer and exactly one unreserved Water in the private inventory.
 3. Revalidate caller ownership before `commitLoaded`. The caller may then change `AwaitingCredit` to its loaded phase. Final checks revalidate native identities, buffers and inventory; the phase-sensitive caller validator is deliberately not called after the phase change.
 
