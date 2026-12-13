@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+import math
 import re
 import statistics
 import struct
@@ -104,6 +105,17 @@ def summarize_updates(owners):
             print(f"{label}, median planning {statistics.median(float(row['plan_ms']) for row in group):.2f} ms")
 
 
+def summarize_membership(owners, times):
+    # Count adjacent pairs only inside the window. Another membership change is a
+    # legitimate rebuild, and the last step has no observed successor here.
+    following = [(current["layout_change"], ms) for previous, current, ms
+                 in zip(owners, owners[1:], times[1:]) if previous["layout_change"] == "Membership"]
+    if following:
+        causes = Counter(change for change, _ in following)
+        print(f"After {len(following)} membership changes, next check {dict(causes)}, "
+              f"median {statistics.median(ms for _, ms in following):.2f} ms")
+
+
 def profile(observed, start, end):
     # Pair actual timings by tick. A duplicated record must never conceal a missing one.
     ticks = range(start + 1, end + 1)
@@ -116,6 +128,7 @@ def profile(observed, start, end):
         return window
 
     times = [float(row["elapsed_ms"]) for row in samples("wildfire_timberborn_dispatch_completed")]
+    require(all(math.isfinite(value) and value >= 0 for value in times), "Invalid dispatch duration")
     owners = samples("wildfire_owned_runtime_profile")
     print(f"Dispatch ms, median {statistics.median(times):.2f}, p95 {statistics.quantiles(times, n=20)[18]:.2f}")
     reads = [float(row["capture_ms"]) + float(row["reread_ms"]) for row in owners]
@@ -130,6 +143,7 @@ def profile(observed, start, end):
         require(all((row["layout_change"] == "None") == (row["layout_reused"] == "True") for row in owners),
                 "Inconsistent reuse diagnostics")
         print("First layout difference", dict(causes))
+        summarize_membership(owners, times)
         for cause, count in causes.most_common():
             if cause == "None":
                 continue
@@ -140,9 +154,9 @@ def profile(observed, start, end):
         summarize_updates(owners)
     if "native_projection_reused" in owners[0]:
         reused = [r for r in owners if r["native_projection_reused"] == "True"]
-        comparisons = sum(r["native_projection_compared"] == "True" for r in owners)
-        require(comparisons in (0, len(reused)), "Incomplete full projection check")
-        print("Reused projections", len(reused), "compared to full capture", comparisons)
+        compared = [r for r in owners if r["native_projection_compared"] == "True"]
+        require(not compared or compared == reused, "Incomplete full projection check")
+        print("Reused projections", len(reused), "compared to full capture", len(compared))
     for value, label in [("True", "Reused"), ("False", "Rebuilt")]:
         group = [ms for ms, row in zip(times, owners) if row["layout_reused"] == value]
         if group:
