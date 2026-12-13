@@ -81,7 +81,8 @@ function authoredPoints(): Point[] {
 }
 
 test("native attachment keeps the authored origin at the measured adult head scale", () => {
-  const authored = authoredPoints();
+  const authored = authoredPoints().sort((a, b) => a[0] - b[0]);
+  const tolerance = 1e-6;
   const model = inflateSync(read("src/Wildfire.Timberborn/Data/Equipment/FireResponse/WardenHelmet.IronTeeth.timbermesh"));
   const nodes = fields(model, 3);
   expect(nodes).toHaveLength(1);
@@ -110,10 +111,22 @@ test("native attachment keeps the authored origin at the measured adult head sca
     const point: Point = [vertices.readFloatLE(offset) + pose[0] / fitScale,
       vertices.readFloatLE(offset + 4) + pose[1] / fitScale,
       vertices.readFloatLE(offset + 8) + pose[2] / fitScale];
+    // Any match must be within tolerance on X. Find that narrow slice first,
+    // then keep the exact three-axis distance check on the original coordinates.
+    let low = 0, high = authored.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (point[0] - authored[mid]![0] >= tolerance) low = mid + 1;
+      else high = mid;
+    }
     let nearest = Infinity;
-    for (const other of authored) nearest = Math.min(nearest,
-      Math.max(Math.abs(point[0] - other[0]), Math.abs(point[1] - other[1]), Math.abs(point[2] - other[2])));
+    for (let i = low; i < authored.length; i++) {
+      const other = authored[i]!;
+      if (other[0] - point[0] >= tolerance) break;
+      nearest = Math.min(nearest,
+        Math.max(Math.abs(point[0] - other[0]), Math.abs(point[1] - other[1]), Math.abs(point[2] - other[2])));
+    }
     maximumError = Math.max(maximumError, nearest);
   }
-  expect(maximumError).toBeLessThan(1e-6);
+  expect(maximumError).toBeLessThan(tolerance);
 });
