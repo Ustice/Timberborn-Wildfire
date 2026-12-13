@@ -4,18 +4,22 @@ using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
 using Timberborn.Planting;
 using UnityEngine.UIElements;
+using Wildfire.Timberborn.Ash;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Tools;
 
 namespace Wildfire.Timberborn.Fertilizer;
 
-/// <summary>A pending order is visible and cancellable on its selected native plant.</summary>
+/// <summary>Show both the ash already in the soil and any unfulfilled order.</summary>
 public sealed class FertilizerDesignationFragment : IEntityPanelFragment
 {
     private readonly ILoc _loc;
     private readonly TimberbornFertilizeDesignationService _orders;
     private readonly TimberbornFireRuntime _runtime;
-    private VisualElement _root = null!;
+    private VisualElement _root = null!, _pending = null!;
+    private Label _soil = null!;
     private BlockObject? _plant;
+    private PlantAshReading _shown;
 
     public FertilizerDesignationFragment(ILoc loc, TimberbornFertilizeDesignationService orders,
         TimberbornFireRuntime runtime)
@@ -23,13 +27,15 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
 
     public VisualElement InitializeFragment()
     {
-        _root = new VisualElement { name = "WildfireFertilizerOrder" };
-        _root.style.paddingLeft = 8; _root.style.paddingRight = 8;
-        _root.style.paddingTop = 6; _root.style.paddingBottom = 6;
-        var label = new Label(_loc.T("Wildfire.Fertilizer.Pending"));
-        label.style.whiteSpace = WhiteSpace.Normal;
-        _root.Add(label);
-        _root.Add(new Button(Cancel) { text = _loc.T("Wildfire.Fertilizer.Cancel") });
+        _root = FirePanel.Section("WildfireFertilizerOrder");
+        _soil = FirePanel.Text();
+        _root.Add(_soil);
+        _pending = new VisualElement();
+        var label = FirePanel.Text();
+        label.text = _loc.T("Wildfire.Fertilizer.Pending");
+        _pending.Add(label);
+        _pending.Add(new Button(Cancel) { text = _loc.T("Wildfire.Fertilizer.Cancel") });
+        _root.Add(_pending);
         ClearFragment();
         return _root;
     }
@@ -40,9 +46,26 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
         UpdateFragment();
     }
     public void ClearFragment() { _plant = null; _root.style.display = DisplayStyle.None; }
-    public void UpdateFragment() => _root.style.display = TryPendingCell(out _) ? DisplayStyle.Flex : DisplayStyle.None;
 
-    private bool TryPendingCell(out int cell)
+    public void UpdateFragment()
+    {
+        if (!TryCell(out int cell)) { _root.style.display = DisplayStyle.None; return; }
+        var reading = _runtime.IsWildfireEnabled() && _runtime.TryObserveFireField(out var field) &&
+            cell < field.TransportFields.Count ? PlantAshReading.Read(field.TransportFields[cell]) : default;
+        bool pending = _orders.HasFertilizeDesignation(cell);
+        _root.style.display = pending || reading.Strength > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        _pending.style.display = pending ? DisplayStyle.Flex : DisplayStyle.None;
+        _soil.style.display = reading.Strength > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        if (_shown == reading) return;
+        _shown = reading;
+        if (reading.Strength == 0) return;
+        _soil.text = reading.Tainted
+            ? _loc.T("Wildfire.Fertilizer.Tainted", reading.Strength, TimberbornAshFieldService.MaxStrength)
+            : _loc.T("Wildfire.Fertilizer.Soil", reading.Strength, TimberbornAshFieldService.MaxStrength,
+                reading.BonusPercent.ToString("0.#"));
+    }
+
+    private bool TryCell(out int cell)
     {
         cell = -1;
         if (_plant is null || !_plant || !_plant.Positioned || _plant.IsPreview ||
@@ -50,11 +73,12 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
         var p = _plant.CoordinatesAtBaseZ;
         if ((uint)p.x >= grid.Width || (uint)p.y >= grid.Height || (uint)p.z >= grid.Depth) return false;
         cell = grid.ToIndex(p.x, p.y, p.z);
-        return _orders.HasFertilizeDesignation(cell);
+        return true;
     }
+
     private void Cancel()
     {
-        if (TryPendingCell(out int cell)) _orders.RemoveFertilizeDesignation(cell);
+        if (TryCell(out int cell) && _orders.HasFertilizeDesignation(cell)) _orders.RemoveFertilizeDesignation(cell);
         UpdateFragment();
     }
 }

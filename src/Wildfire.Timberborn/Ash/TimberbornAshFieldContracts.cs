@@ -39,13 +39,10 @@ public readonly record struct TimberbornAshFieldEntry(
 
     public bool GrantsGrowth => Quality == WildfireAshQuality.Fertile && Strength > 0;
 
-    public float GrowthMultiplier()
-    {
-        return GrantsGrowth
-            ? 1f + (0.10f * Math.Clamp(Strength, 0, TimberbornAshFieldService.MaxStrength) /
-                TimberbornAshFieldService.MaxStrength)
-            : 1f;
-    }
+    public float GrowthMultiplier() => GrantsGrowth ? CleanGrowthMultiplier(Strength) : 1f;
+
+    internal static float CleanGrowthMultiplier(int strength) =>
+        1f + 0.10f * Math.Clamp(strength, 0, TimberbornAshFieldService.MaxStrength) / TimberbornAshFieldService.MaxStrength;
 }
 
 public readonly record struct TimberbornAshGrowthBonusRequest(

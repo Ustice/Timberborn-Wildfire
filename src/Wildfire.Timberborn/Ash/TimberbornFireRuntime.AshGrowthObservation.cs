@@ -27,9 +27,8 @@ public sealed partial class TimberbornFireRuntime
                 if (state.Ash > TimberbornAshFieldService.MaxStrength)
                     throw new InvalidOperationException("Current ash strength exceeds the simulator application range.");
                 if (state.Ash == 0 || state.AshContamination != 0) continue;
-                var entry = new TimberbornAshFieldEntry(cell, WildfireAshQuality.Fertile, state.Ash,
-                    TimberbornAshSourceKind.Unknown, 0, 0, TimberbornAshFieldEntry.CurrentPersistenceVersion);
-                requests.Add(new(cell, entry.GrowthMultiplier(), entry.Quality, entry.Strength));
+                requests.Add(new(cell, TimberbornAshFieldEntry.CleanGrowthMultiplier(state.Ash),
+                    WildfireAshQuality.Fertile, state.Ash));
             }
             // Lists/readers/settings are adapter boundaries. Recheck authority before publishing derived data.
             if (!IsWildfireEnabled() || !FieldWorldReady() || !ReferenceEquals(field, _fireObservation) ||
