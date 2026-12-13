@@ -253,3 +253,31 @@ For the art and controls, run `bun scripts/qa/automation/play.ts Folktails`
 and repeat with `IronTeeth`. Review the toolbar, native comparison panel and
 lamps alongside the Depth Sensor, Power Meter and Timer. The Iron Teeth fixture
 starts beside an active fire. The Folktails fixture starts cold.
+
+### Independent air signals
+
+Run `WILDFIRE_GATE=air-early bun scripts/qa/burn/play.ts allow`. Two adjacent
+Air Quality Sensors monitor the same fire. Smoke ≥ 3 and a Depth Sensor feed
+a native AND Relay controlling the floodgate. Smoke contamination > 0 feeds
+a separate Indicator. The gate stands at 1 m when the relay is Off.
+
+| WILDFIRE_GATE | Depth above floor | Gate height when On |
+| --- | ---: | ---: |
+| air-low | > 0.50 m | 0 m |
+| air-sill | > 0.50 m | 0.50 m |
+| air-notch | > 0.50 m | 0.85 m |
+| air-early | > 0.80 m | 0.85 m |
+| air-high | > 1.00 m | 0 m |
+
+The depth test controls the signal. Water keeps moving after it switches
+off. Compare first wet step and final pond depth separately. The high
+setting blocks the release. Repeat with `WILDFIRE_BURN_SOURCE=roots` or
+`whole` to seed contamination in the bottom or all three pine layers on the
+disposable copy. Check both readings, output, gate input and alarm at every
+fire step and corroborate wiring and signals in the checkpoint saves.
+Screen captures can land a frame later than a signal transition.
+
+Use `WILDFIRE_GATE_CONTINUE=1 bun scripts/qa/burn/play.ts resume QA-Wildfire-…`
+on an air-high trial to reload at step 4. Compare all 77 signal samples
+through step 80, allowing under 1 mm of depth drift. At seven checkpoints,
+also compare heat, flame, transport, local fuel, clocks and wiring.

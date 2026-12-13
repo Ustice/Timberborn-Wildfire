@@ -126,8 +126,8 @@ def audit(folder, control=None):
                 border = "4 (2 downwind)"
             require(log.count(f"Adjacent tiles with fuel: {border}") == 2, "Incorrect perimeter")
     if (folder / "gate").exists():
-        require((folder / "fixed").exists() and mode in ("allow", "resume") and not profile and
-                not (folder / "release").exists(), "Invalid gate trial")
+        require((folder / "fixed").exists() and mode in ("allow", "resume") and
+                (not profile or (folder / "gate").read_text().startswith("air-")) and not (folder / "release").exists(), "Invalid gate trial")
         check_gate(folder, log, expected, queued, end)
     elif (folder / "release").exists():
         require((folder / "fixed").exists() and mode in ("allow", "resume") and not profile,

@@ -86,8 +86,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 {
                     ticker.FinishFullTick();
                     gate.Observe(step);
-                    if (gate.Continuing && step > 0 && step < gate.Duration &&
-                        (gate.HasSensor ? step is 2 or 5 or 13 : step % 24 == 0 || step is 13 or 14 or 35))
+                    if (gate.CaptureContinuation(step))
                     {
                         Export($"continued-{step}.timber");
                         ScreenCapture.CaptureScreenshot(FileAt($"continued-{step}.png"));
@@ -106,7 +105,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                     ticker.FinishFullTick();
                     Export(step == 1 ? "first.timber" : $"step-{step}.timber");
                     ReportWashout(step);
-                    speed.ChangeSpeed(gate.HasSensor && step == 1 ? 1 : 2);
+                    speed.ChangeSpeed((gate.HasSensor || gate.HasAir) && step == 1 ? 1 : 2);
                 }
             }
             if (step < gate.Duration && Time.realtimeSinceStartup - start < gate.Duration + 30) return;
@@ -132,7 +131,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
             pine = entities.Entities.Select(e => e.GetComponent<BlockObject>())
                 .Single(b => b && b.Coordinates == at && b.GetComponent<LivingNaturalResource>());
             bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
-            bool activePulse = gate.Continuing && gate.HasSensor;
+            bool activePulse = gate.Continuing && (gate.HasSensor || gate.HasAir);
             if (!field.Ready || field.IsBurning(root) != activePulse)
                 throw new InvalidDataException("Unexpected ignition state at the pine");
             volunteers = entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>()).Where(v => v).ToArray();
@@ -151,7 +150,8 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
             {
                 ticker.FinishFullTick();
                 gate.Prepare(mode == "resume");
-                camera.RestoreState(new CameraState(new Vector3(24.5f,4,10.5f), -3.5f, 18, 48));
+                camera.RestoreState(gate.HasAir ? new CameraState(new Vector3(24f,4.4f,10f), -3.1f, 8, 40)
+                    : new CameraState(new Vector3(24.5f,4,10.5f), -3.5f, 18, 48));
             }
             else camera.RestoreState(new CameraState(new Vector3(at.x + .5f,4,at.y + .5f), -4f, 0, 42));
             groups.EnterToolGroup(groups.GetGroup("Demolishing"));
@@ -193,7 +193,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
             initial = field.Revision;
             start = Time.realtimeSinceStartup;
             // Leave time for the consecutive sensor saves at the first four steps.
-            speed.ChangeSpeed(gate.HasSensor ? 1 : 2);
+            speed.ChangeSpeed(gate.HasSensor || gate.HasAir ? 1 : 2);
         }
     }
 

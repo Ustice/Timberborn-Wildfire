@@ -1,6 +1,7 @@
 """Check native building identity, gate settings, water and the corresponding fire field."""
 import re
 
+from air import SETTINGS as AIR_SETTINGS, check_air, resume_air
 from sensor import check_sensor, resume_sensor
 from snapshot import ROOT, OUTLET, WALLS, Snapshot, steady_clock
 
@@ -10,6 +11,8 @@ def check_gate(folder, log, grove, queued, end):
     initial, pond, tree = queued.gate
     if set(initial) != WALLS | {OUTLET} or initial[OUTLET][1] != 1 or tree or not .89 < pond <= .9:
         raise ValueError("Expected a filled pond, raised gate and dry tree")
+    if mode in AIR_SETTINGS:
+        return check_air(folder, log, grove, queued, end)
     if mode in ("sensor", "unwired"):
         return check_sensor(folder, log, grove, queued, end)
     if mode not in ("closed", "open", "half", "late", "pulse"):
@@ -69,6 +72,8 @@ def check_gate(folder, log, grove, queued, end):
 
 def check_continuation(folder, control, log):
     scenario = (folder / "gate").read_text()
+    if scenario == "air-high":
+        return resume_air(folder, control, log)
     if scenario == "sensor":
         return resume_sensor(folder, control, log)
     source, duration = {"late": ("step-45", 75), "pulse": ("after", 288)}[scenario]

@@ -31,10 +31,23 @@ public sealed class GroveFloodgate(ConstructionFactory construction, TemplateNam
     private static readonly Vector3Int Pond = Outlet + Vector3Int.right;
     private Floodgate gate;
     private HeatSensor sensor;
+    private GroveAirCircuit air;
+    public bool HasAir => choice.StartsWith("air-", StringComparison.Ordinal);
     public bool HasSensor => choice is "sensor" or "unwired";
     private readonly bool inspect = File.Exists(PathAt("inspect"));
     public bool Continuing { get; } = File.Exists(PathAt("continue"));
-    public int Duration => !Continuing ? 120 : choice switch { "sensor" => 27, "late" => 75, _ => 288 };
+    public int Duration => !Continuing ? 120 : choice switch
+    {
+        "sensor" => 27, "late" => 75, "air-high" => 80, _ => 288
+    };
+
+    public bool CaptureContinuation(long step) => Continuing && step > 0 && step < Duration &&
+        choice switch
+        {
+            "sensor" => step is 2 or 5 or 13,
+            "air-high" => step is 3 or 6 or 11 or 21 or 41 or 54 or 76,
+            _ => step % 24 == 0 || step is 13 or 14 or 35
+        };
     public bool Active => choice.Length != 0;
 
     public void Prepare(bool resumed)
@@ -63,13 +76,14 @@ public sealed class GroveFloodgate(ConstructionFactory construction, TemplateNam
                 if (choice == "sensor") gate.GetComponent<Automatable>().SetInput(sensor.GetComponent<Automator>());
             }
         }
+        if (HasAir) air = new GroveAirCircuit(this, gate, entities, resumed, choice);
         Debug.Log($"BURN gate setup={choice} resumed={resumed} height={gate.Height}");
     }
 
-    private BlockObject Build(string name, Vector3Int position)
+    internal BlockObject Build(string name, Vector3Int position, Orientation orientation = Orientation.Cw0)
     {
         var blueprint = templates.GetTemplate(name + ".Folktails").Blueprint;
-        var placement = new Placement(position);
+        var placement = new Placement(position, orientation, default);
         if (!validator.BlocksValid(blueprint.Specs.OfType<BlockObjectSpec>().Single(), placement))
             throw new InvalidDataException($"Cannot place {name} at {position}");
         return construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
@@ -94,13 +108,14 @@ public sealed class GroveFloodgate(ConstructionFactory construction, TemplateNam
 
     public void Observe(long step)
     {
-        if (Continuing && !HasSensor)
+        if (Continuing && !HasSensor && !HasAir)
         {
             if (step == 0) selection.Select(entities.Entities.Select(e => e.GetComponent<BlockObject>()).Single(b => b && b.Coordinates == Tree));
             return;
         }
         if (inspect) Inspect(step);
-        if (HasSensor)
+        if (HasAir) air.Observe(step, selection);
+        else if (HasSensor)
         {
             if (step == 0 || step == 40) selection.Select(sensor);
             if (step == 13) selection.Select(gate);

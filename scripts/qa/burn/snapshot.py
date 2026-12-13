@@ -87,6 +87,8 @@ class Snapshot:
         self.water = dict(western_water(state))
         self.gate = read_gate(data)
         self.sensor = read_sensor(data, self.gate[0])
+        self.circuit = [e for e in data["Entities"] if e["Template"].removesuffix(".Folktails") in
+                        ("Wildfire.AirQualitySensor", "DepthSensor", "Relay", "Indicator", "Floodgate")]
         self.root_column = state["WaterMapNew"]["WaterColumns"]["Array"].split()[1023]
         self.water_peak = max(self.water.values(), default=0)
         self.smoke = sum((v >> 3) & 7 for v in self.transport)
