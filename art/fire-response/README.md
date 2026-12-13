@@ -35,11 +35,19 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/art
 
 Rebuilding overwrites generated assets. Save manual revisions separately or incorporate them in the generator first. Material colors and original grain textures are embedded; no external texture dependencies. Blender source is Z-up; the GLB exporter handles glTF coordinate conversion. Front faces toward Blender -Y. Building pivots sit at ground center; footprint dimensions are proposals pending blueprint decisions.
 
-## Integration boundary
+## Static preview
 
 All eight assets are converted, registered, installed and visually reviewed as native Art Preview entities, with provisional footprints and box colliders. Native materials use explicit atlas regions. Buildings and equipment remain static; no workers, construction phases or firefighting rules are bound to these preview entities.
 
-Clothing still needs actual beaver arm/ear/tail clearance, attachment, skinning and animation validation. The helmet has an open underside and the coat is a hollow garment, but these are not evidence of character fit. The sprayer hose/wand is static. Fan and bell components remain separate in the editable source and merged for the static preview.
+The fan and bell parts merge in the static preview. The gameplay models use separate exports. The coat is still a prototype. Fitting the shoulders, arms and tail during movement remains open.
+
+## Equipment in gameplay
+
+- A [Folktails volunteer](../../docs/research/grove/bucket-gear.html) carries a stave bucket. The removable water surface follows the actual charge. A committed throw tips the bucket and sends a water arc to the target. Hand contact can drift on turns.
+- An [Iron Teeth Warden](../../docs/research/grove/warden.html) wears the helmet on the head attachment. The backpack carries the tank, hose and wand. The wand aims at the burning height, and the hose flexes during the spray. All four pieces hide off duty.
+- The [presentation code](../../src/Wildfire.Timberborn/FireResponse/Presentation) connects these parts to the animated character. The [equipment folder](../../src/Wildfire.Timberborn/Data/Equipment/FireResponse) also contains exported prototypes. The coat has no active attachment.
+
+To recreate the gameplay parts, [export the bucket](../../scripts/art/export_bucket.py) from the preview and [split the sprayer](../../scripts/art/split_warden_sprayer.py) before [exporting Warden attachments](../../scripts/art/export_warden_attachments.py). Both exporters use the official Blender plugin.
 
 ## Faction refinement
 
