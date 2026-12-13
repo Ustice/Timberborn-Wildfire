@@ -456,3 +456,21 @@ The first ignition matched across all 540,672 packed cells and their transport r
 **Why keep the immediate refill?** An experimental Warden waited one settlement hour after a spray before leaving for more water if any unreserved water remained. In the first replay the last spray on the first fire landed only two steps before the second ignition. The Warden was still returning, so that trial could not test the wait. In a second replay we matched the 13-step gap observed with the five-unit target. The first fire ended at 628, the station showed watch duty at 633 and the second burn began at 641. The Warden had three units and no incoming delivery. Sprays landed at +15, +27 and +40. The earlier first spray did not change the last one. The tank was then empty, compared with two units remaining under immediate refill. Both reached five by dawn. Other worker choices and the first fire differed. Keep the simpler immediate refill for now. The experimental behavior and its observer are preserved at `e4a838c2` and removed from the gameplay build at `dff942d`.
 
 The final build passed 2,458 native adapter tests, 117 script tests and typechecking. The [trial instructions](../../scripts/qa/season/README.md#two-fires-in-one-workday) describe the scope of the independent checks. This covers one day of repeated Iron Teeth demand. Folktails recovery between calls, sustained water scarcity and season-long demand remain open.
+
+### When the bell rings twice
+
+[Compare three replays on the hillside](../research/grove/bell125.html). Each started at the same drought ignition on Timberborn 1.1.2.9 for Mac with 21 beavers, 13 participating workplaces, a private path pond, a steady wind, the experimental one-third fire clock and compute bundle `6e0ec032`. A planned burn on a different dead pine tested a second call. The timings are elapsed fire steps since the first pine ignited. The workers used native schedules throughout.
+
+All three first fires went out at step 20 after pours at 9, 10, 11 and 20. Four volunteers shared the three places on the crew. Two worked at the district center, one at the farmhouse and one at the pump. In a separate single-fire run two unused buckets went back to storage by step 25. At 40 all four had resumed native workplace behavior with their original employers. This included waiting inside. It establishes handoff, not production.
+
+| Second call | Water held at ignition | Trips started | Pours | Trees killed by dawn |
+| --- | ---: | ---: | ---: | ---: |
+| Step 22 | 116/120 | 6 | 5 | 82 |
+| Step 60 | 120/120 | 0 | 0 | 75 |
+| Step 22 with extra demand at 40 | 116/120 | 18 | 12 | 82 |
+
+The counts of trips and pours exclude the first fire. All three second fires were still burning at dawn. The late fire had 38 fewer steps to spread. All four volunteers were back in their workplaces at that ignition. The keeper reported no return storage. A shore pickup needs a safe destination for an unused bucket, even if the colony has abundant water.
+
+In the extra demand copy the observer spent ten unreserved units per tank once at step 40. Stock fell from 120 to 80. In the other early run the tanks held 119 at that checkpoint. The fields matched at load. One packed fire cell already differed at the second ignition. Just before the intervention, 10 fire cells and four transport cells differed. More trips reached the fire, yet the same 71 oaks and 11 birches died in both early runs. Five fire cells differed at dawn and the transport fields matched. This comparison does not isolate the effect of capacity on tree survival. A useful next test would change the timing or placement of the first pours while holding the water budget fixed.
+
+The [replay checks](../../scripts/qa/season/README.md#when-the-bell-rings-twice) validate worker ownership, saved assignments, pickup and return accounting, native deaths and all 144 observed fire steps. The first responsive panel exposed a stale alarm at the last pour. Gating it on the field revision cleared the alarm but briefly lost the warning at every new revision. The bell now checks its last in-range target directly while all three volunteers return.

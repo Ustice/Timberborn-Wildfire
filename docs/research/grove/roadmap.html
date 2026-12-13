@@ -10,9 +10,9 @@ header{flex-wrap:wrap}
 h1{max-width:22ch}
 .intro{font-size:1.12rem}
 .stages{display:grid;gap:6px;margin:18px 0}
-.stages a{display:grid;grid-template-columns:3ch 1fr;align-items:baseline;gap:8px 14px;padding:11px 12px;border-radius:8px;background:#152833;text-decoration:none}
+.stages a{display:grid;grid-template-columns:4ch 1fr;align-items:baseline;gap:4px 10px;padding:11px 12px;border-radius:8px;background:#152833;text-decoration:none}
 .stages a:focus-visible,.stages a:hover{background:#1d4546}
-.stages b{color:#efb778;text-align:center}
+.stages b{white-space:nowrap;color:#efb778;text-align:center}
 .stages span{grid-column:2;font-size:15px;color:#c4d7de}
 section{border-top:1px solid #33454e;margin-top:22px;padding-top:18px}
 section h2{margin-top:5px}
@@ -25,14 +25,17 @@ footer{padding:24px 0}
 </style>
 <header><small>WILDFIRE　/　DEC 13</small><a href="./">All field studies</a></header>
 <h1>From first flame to a working settlement</h1>
-<p class="intro">Wildfire is in settlement playtesting. The first two milestones are complete. The next six have working features in the game, and we’re testing how they fit together. Performance and longer playtests still stand between us and a public build.</p>
+<p class="intro">Wildfire is in <strong>settlement playtesting on Mac</strong>. Both factions can fight fires on their own. The open question is whether a well-planned settlement can survive an ordinary season without constant attention.</p>
 <nav class="stages" aria-label="Milestones">
 <a href="#first"><b>0–1</b>Research and first flame<span>Complete</span></a>
-<a href="#response"><b>2–6</b>Fire, water, recovery and both factions<span>In playtests · A Warden handled two fires. Next comes sustained demand for both factions.</span></a>
-<a href="#season"><b>7</b>Life across seasons<span>In playtests · How often do fires start, and how much warning do players get?</span></a>
-<a href="#release"><b>8</b>Release<span>Still ahead · Performance, platform checks and clean installs</span></a>
+<a href="#response"><b>2–3</b>Fire and Timberborn integration<span>Testing · Water, wind and terrain change the outcome. Fire can still outrun the first bucket.</span></a>
+<a href="#recovery"><b>4</b>Damage and recovery<span>Testing · Builders, salvage and ash work in short trials. Follow repairs and pollution through more saves.</span></a>
+<a href="#bell"><b>5</b>Folktails<span>Testing · Volunteers resume their jobs. Full tanks can stop the next response.</span></a>
+<a href="#wardens"><b>6</b>Iron Teeth<span>Testing · Wardens handle repeat calls. Water reserves change how quickly they finish.</span></a>
+<a href="#season"><b>7</b>Life across seasons<span>Testing · Drought can start fires. Frequency, difficulty and warning time still need tuning.</span></a>
+<a href="#release"><b>8</b>Release<span>Ahead · Large colonies still stutter. Platform checks, a clean install and a private Workshop test remain.</span></a>
 </nav>
-<p><strong>Next up</strong>　Test how volunteers recover between fires and how much time a player has to protect a farm. Large colonies still need faster fire checks.</p>
+<p><strong>Next up</strong>　Test where the brigade pours and how soon water arrives. The same 82 trees died whether volunteers poured five buckets or twelve. We also need a safe way to return unused water when every tank is full.</p>
 <section id="first">
 <small>COMPLETE　/　0–1</small>
 <h2>Research and first flame</h2>
@@ -42,11 +45,13 @@ footer{padding:24px 0}
 <small>IN PLAYTEST　/　2–6</small>
 <h2>Water, fire and two ways to respond</h2>
 <p>A <a href="heat-sensor.html">Heat Sensor</a> can open a floodgate. An <a href="air-quality.html">Air Quality Sensor</a> can signal smoke or contamination. Water depth and travel time can decide which trees survive.</p>
+<p id="bell"><strong>What happens when the bell rings twice?</strong>　All four volunteers returned to the same workplaces. In one replay the tanks filled before the next call and nobody could leave. <a href="bell125.html?study=125">Follow the second fire →</a></p>
 <p><strong>Folktails</strong> can borrow a volunteer from a workplace. <a href="last-bucket.html">Watch a worker choose between a pond and the river.</a> Bucket relays still need a fair in-game comparison.</p>
-<p><strong>Iron Teeth</strong> can staff a station and keep water ready. <a href="warden.html">One Warden needed two sprays to save a pine.</a> A <a href="iron114.html?study=114">working colony with three breeding pods</a> exposed a bug with demolition goods on paths. In the same colony <a href="oak115.html?study=116">a Warden fetched water, stopped a fire and restocked across a restart</a>. Sustained demand across a season remains open.</p>
+<p id="wardens"><strong>Iron Teeth</strong> can staff a station and keep water ready. <a href="warden.html">One Warden needed two sprays to save a pine.</a> A <a href="iron114.html?study=114">working colony with three breeding pods</a> exposed a bug with demolition goods on paths. In the same colony <a href="oak115.html?study=116">a Warden fetched water, stopped a fire and restocked across a restart</a>. Sustained demand across a season remains open.</p>
 <p><strong>A second fire before the refill.</strong>　With a target of five units the Warden cleared the second fire in 40 steps. With two, it took 85. Reloading preserved the delivery and the panel now shows incoming water. <a href="second124.html?study=124">Compare the water runs →</a></p>
 <p><strong>Station reserves</strong> can now be set from one to 20 units of water. In a five-oak trial the Warden with five units ready finished 90 game seconds earlier. <a href="reserve117.html?study=117">Compare both districts and see the new control →</a></p>
 <p><strong>At the edge of coverage</strong> the same Warden station stopped a fire 19.9 tiles away with one spray, at both normal and slower fire speeds. At 22.8 tiles the pine burned out. <a href="pine116.html?study=116">Compare both sites at both speeds →</a></p>
+<h2 id="recovery">What survives the fire?</h2>
 <p><strong>Rebuilding after the burn.</strong>　A damaged platform still supported the path above it. On a clear site, changing construction priority determined whether builders finished by the next dawn. <a href="deck118.html?study=119">Follow the six planks →</a></p>
 <p><strong>After the builders left</strong> a gatherer brought home ash from the burned grove. Reloading on the walk home preserved the cargo and the reserved space at the flag. <a href="deck118.html?study=119#ash">Follow the ash through a crop change →</a></p>
 <p><strong>The next planting.</strong>　A farmer used one unit from the flag. The seedling was 1.07 percentage points ahead at the next dawn. Reloading on the way now preserves the delivery. <a href="crop120.html?study=120">Follow the ash to the plant →</a></p>

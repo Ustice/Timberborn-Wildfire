@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · When the bell rings twice</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}
+header{flex-wrap:wrap}
+h1{max-width:19ch}
+figure{margin:20px 0;padding:0;overflow:hidden}
+img{display:block;width:100%;height:auto}
+figcaption{display:block;padding:12px;color:#c4d7de;font-size:15px}
+button:first-child{background:#1d3947;color:white}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+button{font-size:15px;padding:8px 10px}
+article{margin-top:8px;padding:10px 12px;background:#152833;border-radius:10px}
+h3{margin:0 0 6px;font-size:16px;font-weight:600}
+article p{font-size:15px;margin:4px 0}
+.track{height:8px;background:#0b151b;border-radius:5px;margin:8px 0}
+.bar{height:100%;border-radius:5px;background:#ff9954}
+footer{border-top:1px solid #33454e;margin-top:22px;padding:20px 0}
+</style>
+<header><small>WILDFIRE　/　FOLKTAILS</small><a href="roadmap.html?study=125">Roadmap →</a></header>
+<h1>When the bell rings twice</h1>
+<p>Four volunteers saved the hillside with four buckets. When a second pine caught fire, the same crew faced a surprising obstacle. The drinking water tanks were filling up.</p>
+<figure>
+<a href="crew125.png"><img src="crew125.png" alt="The selected Fire Bell reports a fire in range while three volunteers return to work."></a>
+<figcaption>The bell now tells you when a fire is in range and all three volunteers are still returning. Tap to enlarge.</figcaption>
+</figure>
+<h2>Three replays on the same hill</h2>
+<p>Each copy started with a burning pine, 21 beavers and a pond beside a path. The first fire went out at step 20. We lit another pine either two or forty steps later. The orange bars show how many cells were burning at the same moment in each trial.</p>
+<nav aria-label="Jump to event"><button value="20">Fire out</button><button value="22">Early call</button><button value="40">Tank test</button><button value="60">Late call</button><button value="143">Last step</button></nav>
+<label for="step">Time since the first fire <output id="age" for="step"></output></label>
+<input type="range" min="0" max="143" value="60" id="step">
+<div id="trials" aria-live="polite"></div>
+<p>Trips and pours count only the second response. Cells extend up through the trees, so several burning cells can belong to one tree.</p>
+<h2>Why would full tanks stop a brigade?</h2>
+<p>Volunteers fill buckets at the shore. Before leaving, each needs somewhere to put the water if the fire goes out on the walk over. On the late call all four workers had resumed their usual workplace routines. The tanks held 120 of 120 units. Nobody set out again.</p>
+<p>In the third copy we used 40 units of stored water at step 40 to make room. Volunteers made 18 trips in response to the second fire and poured 12 buckets. With ordinary demand they made six trips and poured five. <strong>The same 82 trees died in both copies.</strong></p>
+<p>The two early calls started from identical saves. Before we spent the water, worker timing already differed and 10 of 82,500 fire cells differed. The extra pours didn’t rescue a tree in this pair. We still need to test a better approach to the spreading edge.</p>
+<h2>Back at work</h2>
+<p>The first crew came from the district center, a farmhouse and a pump. In a separate run without a second fire, all four had resumed routines at the same workplaces by step 40. Two unused buckets had made it back into storage. We still need to measure how much work the colony missed.</p>
+<p>These private trials used steady wind and an experimental fire clock that gives beavers three times as much time to move. The second fire was deliberate. This test can’t tell us how often fires happen. The later fire had less time to spread before dawn.</p>
+<footer><a href="second124.html?study=124">How the Iron Teeth handled two fires →</a></footer>
+<script>
+const data=[{"call":22,"flames":[1,1,1,1,1,2,2,2,3,2,2,1,1,1,1,1,1,1,1,1,0,0,1,1,1,2,2,2,3,5,7,8,14,18,21,21,21,21,21,21,20,19,18,18,19,19,19,18,17,18,18,17,21,21,21,25,29,28,30,34,37,44,49,53,60,68,76,82,91,95,101,110,116,120,129,133,145,151,162,173,182,191,203,212,218,221,219,220,219,220,217,214,215,210,209,204,203,204,206,211,215,216,210,208,206,198,189,181,175,168,162,156,149,144,139,135,130,122,117,114,110,105,100,95,87,86,81,79,73,67,66,63,59,58,57,56,52,49,46,46,46,46,46,44],"starts":[1,1,1,14,15,15,23,26,35,36,37,41],"pours":[9,10,11,20,31,40,41,44,46],"deaths":82,"water":116},{"call":60,"flames":[1,1,1,1,1,2,2,2,3,2,2,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,2,4,6,9,12,18,20,21,21,21,21,21,21,21,21,22,24,25,24,23,23,25,26,25,29,32,35,39,43,46,47,50,56,63,70,76,83,87,94,102,108,115,121,132,141,148,157,165,170,174,190,194,201,205,212,217,214,215,211,209,204,200,202,199,196,197,200,204,201,206,210,211,214,216,211,204,194,180,174,165,158,151],"starts":[1,1,1,15,15,15],"pours":[9,10,11,20],"deaths":75,"water":120},{"call":22,"flames":[1,1,1,1,1,2,2,2,3,2,2,1,1,1,1,1,1,1,1,1,0,0,1,1,1,2,2,2,3,5,7,9,14,17,21,21,21,21,21,20,20,20,18,18,18,19,20,19,17,18,17,16,21,20,20,25,29,27,30,34,37,45,50,54,59,67,76,82,91,95,100,109,116,119,129,134,146,152,162,173,182,191,203,212,218,221,219,220,219,220,217,214,215,211,209,204,204,205,206,211,215,216,210,208,206,198,189,181,175,168,162,156,149,144,139,136,131,123,118,114,110,105,100,95,87,86,81,79,73,67,66,63,59,58,57,56,52,49,46,46,46,46,46,44],"starts":[1,1,1,15,15,15,24,25,25,40,40,41,46,48,53,53,57,60,61,66,73,74,75,79],"pours":[9,10,11,20,32,33,44,46,50,51,53,57,58,64,70,73],"deaths":82,"water":116}]
+const names=['Early call','Late call','Early call · spare tank space']
+const peak=Math.max(...data.flatMap(run=>run.flames))
+const step=document.querySelector('#step')
+const buttons=document.querySelectorAll('button')
+function render(){
+ const t=Number(step.value)
+ document.querySelector('#age').value=t+' / 143'
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.value===t)))
+ document.querySelector('#trials').innerHTML=data.map(({call,flames,starts,pours},i)=>{
+   const count=events=>events.filter(n=>n>=call&&n<=t).length
+   const label=t<call?'Second fire at step '+call:'Trips '+count(starts)+' · Pours '+count(pours)
+   return '<article><h3>'+names[i]+'</h3><div class="track"><div class="bar" style="width:'+100*flames[t]/peak+'%"></div></div><p><strong>Burning cells '+flames[t]+'</strong> · '+label+'</p></article>'
+ }).join('')
+}
+buttons.forEach(b=>b.onclick=()=>{step.value=b.value;render()})
+step.oninput=render
+render()
+</script>
+</html>
