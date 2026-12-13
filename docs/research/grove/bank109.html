@@ -9,6 +9,7 @@ body{max-width:790px}
 header,footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 h1{max-width:16ch}
 .intro{font-size:1.15rem}
+section{border-top:1px solid #375363;margin:24px 0;padding-top:8px}
 figure{padding:12px;margin:18px auto}
 img{display:block;width:100%;height:auto;border-radius:6px}
 figcaption{display:block;margin-top:12px;min-height:4.6em;color:#d3e2eb}
@@ -22,7 +23,7 @@ td:last-child{color:#9ce0d8}
 footer{margin:26px 0}
 @media(min-width:640px){figure{max-width:540px}}
 </style>
-<header><small>FOLKTAILS　/　DEC 13</small><a href="roadmap.html?study=109">Roadmap</a></header>
+<header><small>FOLKTAILS　/　DEC 13</small><a href="roadmap.html?study=110">Roadmap</a></header>
 <h1>Two buckets from one pond</h1>
 <p class="intro">A volunteer filled a bucket at a pond beside the path, threw the water onto the fire and went back for more.</p>
 <figure>
@@ -49,11 +50,27 @@ footer{margin:26px 0}
 </tbody></table>
 <p>A step is one update of the fire. The first two pours in the filled run came from the same volunteer at the same pond. The water level fell by 0.42 between steps 10 and 40. Two buckets account for 0.40.</p>
 <h2>Does a pond save trees?</h2>
-<p><strong>Still an open question.</strong> At step 40 the dry run had 40 burning cells and the filled run had 38. The ground around the pond was already greener before the first pour. By step 100 the wind differed too. These two mornings tell us a volunteer can use a pond twice. They can’t tell us how many trees that saves.</p>
+<p><strong>The first comparison was inconclusive.</strong> At step 40 the dry run had 40 burning cells and the filled run had 38. The ground around the pond was already greener before the first pour. By step 100 the wind differed too. These two mornings tell us a volunteer can use a pond twice. They can’t tell us how many trees that saves.</p>
+<section id="wind">
+<small>FOLLOW-UP　/　STEADY WIND</small>
+<h2>What did the first bucket change?</h2>
+<p>In a second comparison both districts had the filled pond. We held the wind steady through dawn. One district kept everyone at their regular jobs. The other allowed volunteers.</p>
+<figure>
+<nav aria-label="Compare the two districts at step 29">
+<button data-crew="no-crew" aria-pressed="true">Regular jobs</button>
+<button data-crew="crew" aria-pressed="false">Volunteers</button>
+</nav>
+<img id="side" src="no-crew110.webp" width="792" height="754" alt="A burning pine left of the path. No volunteer is nearby.">
+<figcaption id="reading" aria-live="polite">Step 29 · 19 cells burning. Watch the pine on the left as you switch between districts.</figcaption>
+</figure>
+<p><strong>The same 82 trees died.</strong> One volunteer delivered two buckets. At step 29 one fewer cell was burning. At every other reading the counts matched. Both fires peaked at 218 burning cells on step 66. Across this hillside, those two buckets made little difference.</p>
+<p>The next test is about timing. Can a crew get enough water to the first few trees while the fire is still small?</p>
+<p>This comparison helped uncover a bug. The hidden objects that track water withdrawals acted like tiny walls in the fire simulation. We fixed that for new collection points before the replay shown here.</p>
+</section>
 <h2>Three volunteers, two buckets</h2>
 <p>In the dry run three volunteers chose the same patch of river. It had enough water for two buckets. One volunteer came back empty. The bell now counts other volunteers already heading to the same water. On replay the crew split between two intakes. All three had water by step 13. Getting it to the fire was harder. All seven buckets filled during that replay came back unused.</p>
 <p>We also caught a volunteer trying to fill a bucket from inside a stockpile at another pond. The bell now rules out those collection points even when the game can find a route into the building.</p>
-<p>These are private playtests on a Mac. The test skipped construction and filling costs. We advanced the fire clock before the original drought roll and ran the responses at the ordinary fire rate. The table shows the comparison before the change to how crews share water.</p>
+<p>These are private playtests on a Mac. The test skipped construction and filling costs. We advanced the fire clock before the original drought roll and ran the responses at the ordinary fire rate. The table and first five images show the earlier comparison. The steady-wind pair below the table uses the revised routing and adds the same water to both ponds.</p>
 <footer><a href="district108.html?study=108c#wood">Follow the surviving wood</a><a href="./">All field studies</a></footer>
 <script>
 const moments = {
@@ -63,7 +80,7 @@ const moments = {
   path36: ['A yellow hat just below the pond, beside a fire on the opposite bank.', 'Step 36 · The same volunteer has filled a second bucket from the lower bank. A tree across the water is burning.'],
   path37: ['A pale splash among the flames on the far bank.', 'Step 37 · The volunteer throws water across the pond. Flames are still visible.']
 }
-const buttons = document.querySelectorAll('button')
+const buttons = document.querySelectorAll('[data-photo]')
 for (const button of buttons) button.addEventListener('click', () => {
   const key = button.dataset.photo
   const frame = document.querySelector('#frame')
@@ -71,6 +88,17 @@ for (const button of buttons) button.addEventListener('click', () => {
   frame.alt = moments[key][0]
   document.querySelector('figcaption').textContent = moments[key][1]
   for (const item of buttons) item.setAttribute('aria-pressed', String(item === button))
+})
+const crewButtons = document.querySelectorAll('[data-crew]')
+for (const button of crewButtons) button.addEventListener('click', () => {
+  const crew = button.dataset.crew === 'crew'
+  const side = document.querySelector('#side')
+  side.src = button.dataset.crew + '110.webp'
+  side.alt = crew ? 'A yellow hat and a splash of blue at the foot of the pine.' : 'A burning pine left of the path. No volunteer is nearby.'
+  document.querySelector('#reading').textContent = crew
+    ? 'Step 29 · 18 cells burning. The volunteer’s first bucket lands on the left.'
+    : 'Step 29 · 19 cells burning. Watch the pine on the left as you switch between districts.'
+  for (const item of crewButtons) item.setAttribute('aria-pressed', String(item === button))
 })
 </script>
 </html>
