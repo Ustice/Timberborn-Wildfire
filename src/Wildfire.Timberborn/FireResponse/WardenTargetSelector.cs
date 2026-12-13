@@ -67,8 +67,21 @@ public sealed class WardenTargetSelector
         return double.IsFinite(shortest);
     }
 
+    // Reporting a fire in range does not imply there is a safe path to it.
+    internal bool FireInRange(Vector3 station)
+    {
+        if (!_field.TryObserve(out var field)) return false;
+        RefreshFireTargets(field);
+        foreach (var fire in _burning)
+            if (InRange(fire.Position, station, ResponseRange)) return true;
+        return false;
+    }
+
+    private static bool InRange(Vector3 fire, Vector3 station, int range) =>
+        (fire - station).sqrMagnitude <= range * range;
+
     private IEnumerable<(int Index, Vector3 Position)> Nearby(Vector3 start, Vector3 station, int range) =>
-        _burning.Where(item => (item.Position - station).sqrMagnitude <= range * range)
+        _burning.Where(item => InRange(item.Position, station, range))
             .OrderBy(item => (item.Position - start).sqrMagnitude).Take(32);
 
     internal bool TryCenter(int cellIndex, out Vector3 center)

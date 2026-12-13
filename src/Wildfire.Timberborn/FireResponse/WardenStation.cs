@@ -28,7 +28,10 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     public Accessible Access { get; private set; } = null!;
     private bool _finished;
     public bool Finished => _finished;
-    public bool Restocking { get; private set; }
+    // Native hauling owns this trip, including across a save. Other carriers
+    // may also reserve space here without taking the Warden off watch.
+    public bool Restocking => Inventory is not null && Workplace.AssignedWorkers.FirstOrDefault()
+        ?.GetComponent<GoodReserver>()?.CapacityReservation.Inventory == Inventory;
     private static readonly ComponentKey Key = new("Wildfire.WardenStation");
     private static readonly PropertyKey<int> TargetKey = new("ReserveTarget");
     public const int WaterCapacity = 20;
@@ -56,7 +59,6 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
 
     public override Decision Decide(BehaviorAgent agent)
     {
-        Restocking = false;
         if (!Operational || !Inventory.Enabled) return Decision.ReleaseNow();
         var executor = agent.GetComponent<WardenExecutor>();
         if (!executor.TryLaunch(this))
@@ -71,7 +73,7 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
                 agent.GetComponent<GoodReserver>().StockReservation.Inventory is null &&
                 agent.GetComponent<GoodReserver>().CapacityReservation.Inventory is null &&
                 agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(WardenEquipment.WaterId, Inventory, missing))
-            { Restocking = true; Status = "Fetching reserve water"; }
+                Status = "Fetching reserve water";
             return Decision.ReleaseNow();
         }
         Status = "Responding";

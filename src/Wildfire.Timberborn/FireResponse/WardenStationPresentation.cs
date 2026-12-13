@@ -8,7 +8,7 @@ public static class WardenStationPresentation
     internal static float GaugeHeight(int units) =>
         .72f * Math.Clamp(units, 0, WardenStation.WaterCapacity) / WardenStation.WaterCapacity;
 
-    public static string StatusKey(WardenStationViewState state)
+    public static string StatusKey(WardenStationViewState state, bool fireInRange = false)
     {
         if (state.UnsafeResourceState) return "Wildfire.Resources.Recovery";
         if (!state.Finished) return "Wildfire.Warden.Construction";
@@ -17,7 +17,8 @@ public static class WardenStationPresentation
         if (!state.Operational) return "Wildfire.Warden.Paused";
         if (!state.ResponseEnabled) return "Wildfire.Warden.Disabled";
         if (state.AssignedWorkers == 0) return "Wildfire.Warden.NoWorker";
-        if (state.Restocking) return "Wildfire.Warden.Restocking";
+        if (state.Restocking && state.Phase == WardenPhase.Idle)
+            return fireInRange ? "Wildfire.Warden.RestockingDuringFire" : "Wildfire.Warden.Restocking";
         return state.Phase switch
         {
             WardenPhase.Fetching => "Wildfire.Warden.Fetching",

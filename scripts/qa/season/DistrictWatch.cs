@@ -35,7 +35,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     BlockValidator validator, EntityRegistry entities, EntityService service, FireBellMobilization response, ILoc loc,
     ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid,
     NativeResourceCoordinator delivery, FireSafetyField field, EntitySelectionService selection, CameraService camera, VisualElementLoader views,
-    WardenStationFragment livePanel)
+    WardenStationFragment livePanel, WardenTargetSelector targets)
 {
     private FireBellStation bell;
     private WardenStation station;
@@ -210,8 +210,8 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private readonly Dictionary<Guid, string> history = new();
 
     // Exercise the real translated fragment without changing the selected entity.
-    private readonly WardenStationFragment panel = new(loc, delivery, field, views);
-    private Label status;
+    private readonly WardenStationFragment panel = new(loc, delivery, field, views, targets);
+    private Label status, waterLabel;
 
     private bool configured, captured;
 
@@ -254,10 +254,17 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         var summary = $"staff={station.Workplace.NumberOfAssignedWorkers} stock={station.Inventory.AmountInStock(WardenEquipment.WaterId)} " +
             $"fetching={station.Restocking} phase={executor?.Phase.ToString() ?? "-"} loaded={equipment?.Loaded ?? false} " +
             $"reason={executor?.ResponseReason.ToString() ?? "-"} status={station.Status}";
-        if (summary == previous) return;
-        previous = summary;
-        status ??= panel.InitializeFragment().Q<Label>("WildfireWardenStatus");
+        if (status == null)
+        {
+            var root = panel.InitializeFragment();
+            status = root.Q<Label>("WildfireWardenStatus");
+            waterLabel = root.Q<Label>("WildfireWardenWater");
+        }
         panel.ShowFragment(station);
+        var reading = summary + "|" + status.text + "|" + waterLabel.text;
+        if (reading == previous) return;
+        previous = reading;
+        Debug.Log($"STATION_WATER tick={tick} label={waterLabel.text}");
         Debug.Log($"WARDEN tick={tick} {summary} panel={status.text}");
         if (executor?.Phase is WardenPhase.Applying or WardenPhase.AwaitingApplication)
         {

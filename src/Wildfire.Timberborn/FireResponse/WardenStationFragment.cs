@@ -13,6 +13,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     private readonly ILoc _loc;
     private readonly NativeResourceCoordinator _delivery;
     private readonly FireSafetyField _field;
+    private readonly WardenTargetSelector _targets;
     private VisualElement _root = null!;
     private Label _status = null!, _reason = null!, _reserve = null!, _worker = null!, _payload = null!;
     private WardenStation? _station;
@@ -20,8 +21,8 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     private PreciseSlider _target = null!;
     private Label _targetLabel = null!;
 
-    public WardenStationFragment(ILoc loc, NativeResourceCoordinator delivery, FireSafetyField field, VisualElementLoader views)
-    { _loc = loc; _delivery = delivery; _field = field; _views = views; }
+    public WardenStationFragment(ILoc loc, NativeResourceCoordinator delivery, FireSafetyField field, VisualElementLoader views, WardenTargetSelector targets)
+    { _loc = loc; _delivery = delivery; _field = field; _views = views; _targets = targets; }
 
     public VisualElement InitializeFragment()
     {
@@ -35,6 +36,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         _status.name = "WildfireWardenStatus";
         _reason = AddLabel("");
         _reserve = AddLabel("");
+        _reserve.name = "WildfireWardenWater";
         _targetLabel = AddLabel("");
         _target = _views.LoadVisualElement("Game/EntityPanel/WaterSensorFragment").Q<PreciseSlider>("ThresholdSlider");
         _target.name = "WildfireWardenReserve";
@@ -75,11 +77,17 @@ public sealed class WardenStationFragment : IEntityPanelFragment
             _station.Operational, _field.ResponseEnabled, workplace.NumberOfAssignedWorkers,
             _station.Restocking, executor?.Phase ?? WardenPhase.Idle,
             executor?.ResponseReason ?? WardenResponseReason.None);
-        _status.text = _loc.T(WardenStationPresentation.StatusKey(state));
+        bool fireInRange = state.Restocking && _station.Access.Accesses.Count > 0 &&
+            _targets.FireInRange(_station.Access.Accesses[0]);
+        _status.text = _loc.T(WardenStationPresentation.StatusKey(state, fireInRange));
         _reason.style.display = state.Phase == WardenPhase.Returning && state.Reason != WardenResponseReason.None && !state.UnsafeResourceState
             ? DisplayStyle.Flex : DisplayStyle.None;
         _reason.text = _loc.T(WardenStationPresentation.ReasonKey(state.Reason, "Ready"));
-        _reserve.text = _loc.T("Wildfire.Warden.Reserve", _station.Inventory.AmountInStock(WardenEquipment.WaterId), WardenStation.WaterCapacity);
+        int stock = _station.Inventory.AmountInStock(WardenEquipment.WaterId);
+        int incoming = _station.Inventory.ReservedCapacity(WardenEquipment.WaterId);
+        _reserve.text = incoming > 0
+            ? _loc.T("Wildfire.Warden.ReserveIncoming", stock, WardenStation.WaterCapacity, incoming)
+            : _loc.T("Wildfire.Warden.Reserve", stock, WardenStation.WaterCapacity);
         RefreshTarget();
         _worker.text = _loc.T("Wildfire.Warden.Worker", workplace.NumberOfAssignedWorkers, workplace.MaxWorkers);
         _payload.text = _loc.T("Wildfire.Warden.Payload", equipment?.Inventory.AmountInStock(WardenEquipment.WaterId) ?? 0);

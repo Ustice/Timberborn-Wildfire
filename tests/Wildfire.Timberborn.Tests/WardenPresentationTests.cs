@@ -9,6 +9,19 @@ public sealed class WardenPresentationTests
         WardenPhase.Idle, WardenResponseReason.None);
 
     [Fact]
+    public void ASecondFireCanAppearWhileTheWardenIsMakingADelivery()
+    {
+        var job = Ready with { Restocking = true, Reason = WardenResponseReason.NoFire };
+        Assert.Equal("Wildfire.Warden.Restocking", WardenStationPresentation.StatusKey(job, false));
+        Assert.Equal("Wildfire.Warden.RestockingDuringFire", WardenStationPresentation.StatusKey(job, true));
+        Assert.Equal("Wildfire.Warden.NoWorker", WardenStationPresentation.StatusKey(job with { AssignedWorkers = 0 }, true));
+        Assert.Equal("Wildfire.Warden.Returning", WardenStationPresentation.StatusKey(job with { Phase = WardenPhase.Returning }, true));
+        Assert.Equal("Wildfire.Warden.Approaching", WardenStationPresentation.StatusKey(job with { Phase = WardenPhase.Approaching }, true));
+        Assert.Equal("Wildfire.Warden.Paused", WardenStationPresentation.StatusKey(job with { Operational = false }, true));
+        Assert.Equal("Wildfire.Resources.Recovery", WardenStationPresentation.StatusKey(job with { UnsafeResourceState = true }, true));
+    }
+
+    [Fact]
     public void RecoveryInstructionOverridesPausedUnstaffedOrReturningStatus()
     {
         var state = Ready with { UnsafeResourceState = true, Operational = false, AssignedWorkers = 0,
