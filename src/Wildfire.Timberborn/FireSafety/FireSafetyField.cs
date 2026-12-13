@@ -9,7 +9,7 @@ public sealed record FireFieldObservation(int Width, int Height, int Depth,
     IReadOnlyList<ushort> Cells, IReadOnlyList<uint> TransportFields);
 
 /// <summary>Shared field observation and movement safety. The simulator remains authoritative.</summary>
-public sealed class FireSafetyField
+public sealed partial class FireSafetyField
 {
     internal bool Initializing => _runtime.IsWildfireEnabled() &&
         _runtime.InitializationState is TimberbornRuntimeInitializationState.Unloaded or
@@ -35,16 +35,31 @@ public sealed class FireSafetyField
     internal double? SafeDistance(Vector3 start, Vector3 end, bool escaping = false)
     {
         if (!TryObserve(out var field)) return null;
-        var hazards = Hazards(field);
+        return Distance(Hazards(field), start, end, escaping, out _);
+    }
+
+    private double? Distance(WalkHazards hazards, Vector3 start, Vector3 end, bool escaping, out Blockage? blockage)
+    {
+        blockage = null;
         if (hazards.Risk(Point(end)) is < 0 or >= 2 || hazards.Risk(Point(start)) < 0) return null;
         _path.Clear();
         if (!_navigation.FindPath(start, end, _path)) return null;
         var last = _path.Count == 0 ? start : _path[_path.Count - 1].Position;
         if (!_navigation.InStoppingProximity(last, end)) return null;
         var walk = new FireWalk(hazards, Point(start), escaping);
-        foreach (var corner in _path)
-            if (!walk.Advance(Point(corner.Position))) return null;
-        return walk.Advance(Point(end)) && walk.CanStop ? walk.Distance : null;
+        var previous = start;
+        for (int i = 0; i <= _path.Count; ++i)
+        {
+            var next = i == _path.Count ? end : _path[i].Position;
+            if (!walk.Advance(Point(next)))
+            {
+                if (walk.Obstruction is { } center)
+                    blockage = new Blockage(center, next - previous);
+                return null;
+            }
+            previous = next;
+        }
+        return walk.CanStop ? walk.Distance : null;
     }
 
     public bool SafeInstalledPath(Vector3 start, IEnumerable<PathCorner> path, bool escaping) =>

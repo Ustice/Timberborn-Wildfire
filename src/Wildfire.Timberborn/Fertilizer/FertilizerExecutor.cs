@@ -61,6 +61,9 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private FertilizerOrders.Lease? _order;
     private Inventory? _source;
     private Vector3 _destination;
+    // Intermediate native destinations are disposable. On load the satchel
+    // and order are rechecked and the new trip sees the current smoke field.
+    private Queue<Vector3>? _remaining;
     private bool _launchApproach, _restored, _exited, _disposed;
     private float _elapsedHours;
     internal FertilizerJobPhase Phase { get; private set; }
@@ -188,6 +191,37 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool At(Vector3 point) => _navigation.InStoppingProximity(_navigator.CurrentAccessOrPosition(), point);
     private bool AtTarget(FertilizerJobTarget target) => target.TreeApproach is { } native
         ? _walk.HasArrivedAt(native) : At(target.Standing);
+    private bool BeginApproach()
+    {
+        _launchApproach = false;
+        _destination = _target!.Standing;
+        if (_target.TreeApproach is { } native) return _walk.Launch(native);
+
+        var start = _navigator.CurrentAccessOrPosition();
+        if (!_field.TryDelivery(start, _destination, out var detour)) return false;
+        if (detour is { } via)
+        {
+            _remaining = new Queue<Vector3>(2);
+            _remaining.Enqueue(via.Exit);
+            _remaining.Enqueue(_destination);
+            _destination = via.Entry;
+        }
+        return _walk.Launch(_destination);
+    }
+
+    private ExecutorStatus ContinueApproach()
+    {
+        if (!At(_destination)) return Finish();
+        _walk.Stop();
+        _destination = _remaining!.Dequeue();
+        if (_remaining.Count == 0) _remaining = null;
+        // A native arrival may stop short. Recheck from where the worker
+        // actually stands, including changes to the field during this leg.
+        if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), _destination) ||
+            !_walk.Launch(_destination)) return Finish();
+        return ExecutorStatus.Running;
+    }
+
     public ExecutorStatus Tick(float hours)
     {
         if (_exited || _mortal.Dead || _mortal.ShouldDie) { Exit(); return ExecutorStatus.Failure; }
@@ -199,21 +233,13 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         _elapsedHours += hours;
         if (_elapsedHours > 4 || !CurrentJob || !_field.Ready) return Finish();
         if (Phase == FertilizerJobPhase.Ready) return AtTarget(_target!) ? ExecutorStatus.Running : Finish();
-        if (_launchApproach)
-        {
-            _launchApproach = false;
-            _destination = _target!.Standing;
-            if (_target.TreeApproach is { } native)
-            {
-                if (!_walk.Launch(native)) return Finish();
-            }
-            else if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), _destination) || !_walk.Launch(_destination)) return Finish();
-        }
+        if (_launchApproach && !BeginApproach()) return Finish();
         if (!_walk.RefreshIfNeeded()) return Finish();
         var status = _walk.Tick(hours);
         if (status == ExecutorStatus.Running) return status;
-        if (status == ExecutorStatus.Failure ||
-            !(Phase == FertilizerJobPhase.Approaching ? AtTarget(_target!) : At(_destination)) || !_field.SafePosition(_navigator.CurrentAccessOrPosition())) return Finish();
+        if (status == ExecutorStatus.Failure || !_field.SafePosition(_navigator.CurrentAccessOrPosition())) return Finish();
+        if (_remaining is not null) return ContinueApproach();
+        if (!(Phase == FertilizerJobPhase.Approaching ? AtTarget(_target!) : At(_destination))) return Finish();
         _walk.Stop();
         if (Phase == FertilizerJobPhase.Fetching)
         {
@@ -282,6 +308,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
             _order?.Dispose();
             _order = null;
             _target = null;
+            _remaining = null;
             _source = null;
             _restored = false;
             if (!_exited) _walk.ReleasePause();
