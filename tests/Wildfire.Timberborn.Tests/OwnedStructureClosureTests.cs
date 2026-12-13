@@ -75,6 +75,34 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Equal(1, api.Calls);
     }
 
+    [Fact]
+    public void ClosureFiltersHotTreesAndReportsBuildingsInStableOrder()
+    {
+        using var f = new Fixture([ClosureBuilding(C, 3), Tree(B, 4), Building(A, 5)]);
+        f.Session.Simulator.RegisterChange(new(3, SetHeat: 5));
+        f.Session.Simulator.RegisterChange(new(4, SetHeat: 6));
+        f.LifecycleStep();
+        var api = new ClosureApi();
+        f.Session.SynchronizeStructureClosure(api);
+        Assert.Equal(new TimberbornOwnedStructureClosure[] { new(A, false, false), new(C, false, true) }, api.Requests);
+        f.Native.Live.Remove(B);
+        Assert.Throws<InvalidOperationException>(() => f.Session.SynchronizeStructureClosure(api));
+        Assert.Equal(1, api.Calls);
+    }
+
+    [Fact]
+    public void ClosureRejectsRetiredOwnerReappearingBeforePublication()
+    {
+        using var f = new Fixture([Tree(A, 3), Building(B, 4)]);
+        f.Native.Live.Remove(A);
+        f.Current = ObserveBodies([Building(B, 4)]);
+        f.LifecycleStep();
+        f.Native.Live.Add(A);
+        var api = new ClosureApi();
+        Assert.Throws<InvalidOperationException>(() => f.Session.SynchronizeStructureClosure(api));
+        Assert.Equal(0, api.Calls);
+    }
+
     private sealed class ClosureApi : ITimberbornOwnedStructureClosureApi
     {
         internal IReadOnlyList<TimberbornOwnedStructureClosure> Requests = [];

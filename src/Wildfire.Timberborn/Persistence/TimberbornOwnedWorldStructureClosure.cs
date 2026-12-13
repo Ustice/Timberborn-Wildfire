@@ -41,13 +41,15 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 
     private IReadOnlyList<TimberbornOwnedStructureClosure> CaptureStructureClosure()
     {
-        var history = Consumer.CopyHistoryDuringCapture();
         const int minimumHeat = 5;
         var dangerous = Simulator is IFireSimSnapshotInspector inspector
             ? inspector.CaptureHotTargets(minimumHeat)
             : FireSimSnapshotInspection.HotTargets(Simulator.CaptureSnapshot(), minimumHeat);
+        var closures = Consumer.CaptureClosures(dangerous);
+#if WILDFIRE_VERIFY_PROJECTION
+        var history = Consumer.CopyHistoryDuringCapture();
         var bindings = Registry.CaptureBindings().Entities.ToDictionary(binding => binding.EntityId);
-        return history.Owners.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody &&
+        var full = history.Owners.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody &&
                 owner.Family is NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile)
             .Select(owner =>
             {
@@ -56,5 +58,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 return new TimberbornOwnedStructureClosure(owner.EntityId, state.DamageTaken > 0,
                     dangerous.Contains(bindings[owner.EntityId].TargetId));
             }).ToArray();
+        if (!closures.SequenceEqual(full))
+            throw new InvalidOperationException("Structure closure differs from complete history.");
+#endif
+        return closures;
     }
 }

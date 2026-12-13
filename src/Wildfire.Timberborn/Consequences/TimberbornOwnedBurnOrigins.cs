@@ -40,6 +40,37 @@ internal sealed class TimberbornOwnedBurnOrigins
             pair.Value.Retention == OwnedBodyRetention.RetainedBody ? damage.CaptureOwnedProfile(pair.Value.Key) : null);
     }).ToArray();
 
+    // Every owner still has to pass the native presence and retention checks.
+    // Closure only consumes structure damage and heat. Natural progress, credits
+    // and serialized definitions belong to lifecycle and save capture.
+    internal IReadOnlyList<TimberbornOwnedStructureClosure> CaptureClosures(
+        TimberbornBurnDamageService damage, ITimberbornOwnedBodyLiveness bodies,
+        bool witnessed, HashSet<uint> dangerous)
+    {
+        var result = new List<TimberbornOwnedStructureClosure>();
+        foreach (var pair in _bindings)
+        {
+            var id = pair.Key;
+            var binding = pair.Value;
+            ValidateBodyState(binding, damage);
+            if (binding.Retention == OwnedBodyRetention.RetiredNativeOwner)
+            {
+                if (bodies.ObservePresence(id) != TimberbornOwnedBodyPresence.Absent)
+                    throw new InvalidOperationException("Retired owner is still present during closure.");
+                continue;
+            }
+            if (witnessed && bodies.ObservePresence(id) != TimberbornOwnedBodyPresence.Live)
+                throw new InvalidOperationException("Retained owner disappeared before closure.");
+            if (binding.Family is not (NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile))
+                continue;
+            if (!damage.TryGetState(binding.Key, out var state))
+                throw new InvalidOperationException("Retained structure lost its canonical damage state.");
+            result.Add(new(id, state.DamageTaken > 0, dangerous.Contains(_origins.TargetIdFor(id))));
+        }
+        result.Sort((a, b) => a.EntityId.CompareTo(b.EntityId));
+        return result;
+    }
+
     internal bool IsRetired(Guid entityId) => _bindings[entityId].Retention == OwnedBodyRetention.RetiredNativeOwner;
 
     internal bool PreflightRetirement(Guid entityId, TimberbornBurnDamageService damage)
