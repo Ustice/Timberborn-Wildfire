@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The last tile of coverage · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:925px;padding-bottom:30px}
+header{flex-wrap:wrap}
+.intro{font-size:1.12rem;color:#d7e6e9}
+section{margin:20px 0}
+main{grid-template-columns:1fr 1fr;gap:8px}
+figure{padding:0;overflow:hidden}
+figcaption{display:block;padding:8px 10px}
+img{width:100%;height:auto;display:block}
+figcaption span{display:block;color:#acc5d1}
+.on{color:#ffbd70}
+.off{color:#8ce5bf}
+#result{min-height:3em;color:#e7f2fa;margin:0 0 8px}
+nav{margin:14px 0 10px;flex-wrap:nowrap;justify-content:space-between}
+button{padding:9px;min-width:42px}
+#frame{margin-bottom:5px;accent-color:#f1bc72}
+#step{font-weight:600;text-align:center}
+@media(max-width:410px){figcaption{font-size:14px;padding:7px}#result{min-height:4.5em}button{font-size:14px;padding:9px}button:first-child{min-width:0}}
+
+#pace{display:flex;gap:6px;margin:12px 0}
+#pace button{background:#1d3947;color:#fff;flex:1}
+#pace [aria-pressed=true]{background:#9ce0d8;color:#102028;font-weight:600}
+#step{font-size:15px}
+#plan{display:block;width:100%;max-width:570px;margin:auto}
+#plan text{fill:white;font:600 15px system-ui;paint-order:stroke;stroke:#142932;stroke-width:4px}
+#plan .label{fill:#f9bf71}
+#plan .inside{fill:#8ce5bf}
+#plan .line{fill:none;stroke-width:2}
+#plan .radius{stroke-dasharray:4 5;stroke-width:1.5}
+figcaption strong{display:block}
+</style>
+<header><small>IRON TEETH　/　DROUGHT</small><a href="roadmap.html?study=116">Roadmap →</a></header>
+<h1>The last tile of coverage</h1>
+<p class="intro">Two sites for a Warden station. Both had a worker and a full reserve. Only one could reach the burning pine.</p>
+<section aria-label="Compare the two station sites">
+<div id="pace" role="group" aria-label="Fire speed">
+<button aria-pressed="true" value="slow">Slower fire</button><button aria-pressed="false" value="normal">Normal fire</button>
+</div>
+<main>
+<figure><img width="500" height="400" id="far" src="pine116/slow-far-36.webp" alt="The pine burning at the edge of the grove"><figcaption><strong>22.8 tiles away</strong><span id="left" class="on">Burning</span></figcaption></figure>
+<figure><img width="500" height="400" id="near" src="pine116/slow-near-36.webp" alt="The Warden spraying the pine"><figcaption><strong>19.9 tiles away</strong><span id="right" class="off">Spray lands</span></figcaption></figure>
+</main>
+<nav aria-label="Fire timeline"><button id="prev">← Earlier</button><output id="step" for="frame">36 seconds</output><button id="next">Later →</button></nav>
+<input id="frame" type="range" min="0" max="7" value="4" aria-label="Time after ignition">
+<p id="result" aria-live="polite">The Warden puts the fire out with one spray. Smoke lingers over the pine.</p>
+<p>Switch speeds to compare the same moment in game time. The slower fire takes one step every three seconds. Normal fire takes one per second.</p>
+</section>
+<h2>Where the station goes</h2>
+<p>Wardens measure 20 tiles in a straight line from the entrance. A safe walk to a spraying position is a separate requirement. The dotted arcs show where each station’s reach ends.</p>
+<figure>
+<svg id="plan" viewBox="0 0 368 272" role="img" aria-label="Plan to scale. The pine is just inside the green station’s radius and beyond the orange station’s radius.">
+<defs><pattern id="tile" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" stroke="#2a424d" fill="none"/></pattern></defs>
+<rect width="368" height="272" fill="url(#tile)"/>
+<g stroke="#688898" stroke-width="6" stroke-linejoin="round" fill="none">
+<path d="M78 138H234V222H318V174H306V162"/>
+<path stroke="#8ce5bf" d="M306 162V150H270V126"/>
+</g>
+<g stroke="#ffbd70" class="line">
+<circle cx="258" cy="222" r="240" class="radius"/>
+<path d="M42 54L258 222"/>
+<rect x="240" y="228" width="36" height="36" fill="#64462b"/>
+<circle cx="258" cy="222" r="5" fill="#ffbd70"/>
+</g>
+<g stroke="#8ce5bf" class="line">
+<circle cx="270" cy="126" r="240" class="radius"/>
+<path d="M42 54L270 126"/>
+<rect x="276" y="108" width="36" height="36" fill="#27554e"/>
+<circle cx="270" cy="126" r="5" fill="#8ce5bf"/>
+</g>
+<circle cx="42" cy="54" r="6" fill="#ffbd70" stroke="white" stroke-width="2"/>
+<text x="43" y="37">Pine</text>
+<text x="197" y="83" class="inside">19.9 tiles</text>
+<text x="113" y="187" class="label">22.8 tiles</text>
+</svg>
+<figcaption>Two alternative sites. Each square is one tile. The dots mark the pine and the two entrances.</figcaption>
+</figure>
+<p>At the first site, nine kohlrabi plants made room for the station beside an existing path. At the closer site we cleared three more crops and a ruin, built three platforms across the trench and added six tiles of path. The green path shows that extension.</p>
+<h2>Why is the Warden waiting?</h2>
+<p>At the first site the station panel now says <strong>“All active fires are outside this station’s range.”</strong> If a fire is close enough but the Warden can’t reach it safely, the panel gives a different message. That tells you when to look at the route.</p>
+<h2>How we matched the fires</h2>
+<p>Slowing the fire also slowed the drying of cold wood. A pine that qualified at normal speed stayed damp, and <a href="oak115.html?study=116">an oak caught fire instead</a>. The slower experiment now checks three seconds’ worth of drying in each fire step.</p>
+<p>We used copies of the same Iron Teeth settlement and advanced Wildfire’s clock to reach a passing drought roll. The game chose the tree and assigned the worker. We supplied finished buildings and gave the job very high priority. The Warden had to fetch water before the fire.</p>
+<p>At each site, both clocks picked the pine on settlement update 250. All 540,672 cells and their smoke and ash data matched across speeds at that instant. The simulations diverged afterward. The dead pine had eight units of fuel. The closer station left five at normal speed and seven at the slower speed. The farther station lost all eight at both speeds.</p>
+<p>These pictures show eight moments in each run. The simulation tells us when the fire went out. The pine was already dead, and none of the fires spread. We still need to see how the station handles several burning trees at once.</p>
+<footer><a href="oak115.html?study=116">The earlier oak trial</a>　·　<a href="./">All field studies</a></footer>
+<script>
+const extinguished = { slow: {far:138, near:36}, normal: {far:70, near:43} }
+const times = [
+  [6, 'The Warden has set off to collect the station’s water.', 'Both stations still have their water. Neither Warden has set off yet.'],
+  [18, 'The Warden has picked up one unit of water.', 'The Warden is on the way to collect water.'],
+  [30, 'The Warden is carrying the water through the grove.', 'The Warden has collected the water and is heading for the pine.'],
+  [33, 'The Warden is in position and ready to spray.', 'The Warden is still on the way to the pine.'],
+  [36, 'One spray puts the fire out. Smoke lingers over the pine.', 'Both pines are still burning. The Warden is approaching.'],
+  [45, 'The smoke has cleared around the protected pine.', 'The spray landed at about 43 seconds. The fire is out and smoke remains.'],
+  [54, 'The Warden is fetching another unit of water for the station.', 'The smoke has cleared. The Warden is walking back.'],
+  [72, 'The distant fire will burn for another 66 game seconds.', 'The distant fire burned out at about 70 seconds. The Warden is restocking.']
+]
+const byId = id => document.getElementById(id)
+const slider = byId('frame')
+const modes = document.querySelectorAll('#pace button')
+let mode = 'slow'
+function draw(index) {
+  const [seconds, slow, normal] = times[index]
+  slider.value = index
+  slider.setAttribute('aria-valuetext', seconds + ' game seconds after ignition')
+  byId('step').textContent = seconds + ' seconds'
+  byId('result').textContent = mode === 'slow' ? slow : normal
+  byId('prev').disabled = index === 0
+  byId('next').disabled = index === times.length - 1
+  for (const button of modes) button.setAttribute('aria-pressed', String(button.value === mode))
+  for (const site of ['near', 'far']) {
+    const photo = byId(site)
+    photo.src = 'pine116/' + mode + '-' + site + '-' + seconds + '.webp'
+    const age = extinguished[mode][site]
+    const burning = seconds < age
+    const spraying = site === 'near' && seconds === age
+    const label = byId(site === 'far' ? 'left' : 'right')
+    label.className = burning ? 'on' : 'off'
+    label.textContent = burning ? 'Burning' : spraying ? 'Spray lands' : site === 'far' ? 'Burned out' : 'Fire out'
+    photo.alt = spraying ? 'Water hitting the pine' : burning ? 'Burning pine beside the paths' : 'Grove after the fire'
+  }
+}
+for (const button of modes) button.onclick = () => {
+  mode = button.value
+  draw(+slider.value)
+}
+byId('prev').onclick = () => draw(+slider.value - 1)
+byId('next').onclick = () => draw(+slider.value + 1)
+slider.oninput = () => draw(+slider.value)
+draw(4)
+</script>
+</html>
