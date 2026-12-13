@@ -43,6 +43,7 @@ public sealed partial class FireSafetyField
         blockage = null;
         if (hazards.Risk(Point(end)) is < 0 or >= 2 || hazards.Risk(Point(start)) < 0) return null;
         _path.Clear();
+        CountPathQuery();
         if (!_navigation.FindPath(start, end, _path)) return null;
         var last = _path.Count == 0 ? start : _path[_path.Count - 1].Position;
         if (!_navigation.InStoppingProximity(last, end)) return null;

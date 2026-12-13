@@ -11,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../scripts/qa/DeliveryPlanProbe.cs" Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/crop')" />
     <ProjectReference Include="..\Wildfire.Core\Wildfire.Core.csproj" />
   </ItemGroup>
 

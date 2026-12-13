@@ -9,12 +9,21 @@ public sealed partial class FireSafetyField
 {
     private readonly record struct Blockage(WalkPoint Center, Vector3 Direction);
 
+    // Unimplemented partial methods are erased outside the private crop probe.
+    partial void StartPlan();
+    partial void CountPathQuery();
+    partial void EndPlan(bool found, DeliveryDetour? detour);
+
     // Only an accepted delivery gets this extra search. Never run it for every
     // possible job, retreat, water source or responder target in the district.
     internal bool TryDelivery(Vector3 start, Vector3 end, out DeliveryDetour? detour)
     {
         detour = null;
-        return TryObserve(out var field) && PlanDelivery(field, start, end, out detour);
+        if (!TryObserve(out var field)) return false;
+        StartPlan();
+        bool found = PlanDelivery(field, start, end, out detour);
+        EndPlan(found, detour);
+        return found;
     }
 
     private bool PlanDelivery(FireFieldObservation field, Vector3 start, Vector3 end, out DeliveryDetour? detour)
