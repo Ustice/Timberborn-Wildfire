@@ -31,6 +31,16 @@ Both factions need safe access, finite water, sensible retreat and a way to retu
 
 A stationary plume test showed a farmer taking a second path and resuming after a save. Next test a moving plume. Keep a safe detour while the wind fluctuates. Compare the route, delivered goods and search cost on a clear day, in light smoke, under a dense plume and after it moves. Verify the actual walk, including ramps and bridges, and save mid-trip. A player should be able to build a second approach without directing a worker.
 
+### Managing smoke
+
+Faction direction for future playtests. Folktails emphasize prevention. Iron Teeth emphasize suppression. Both still need ways to manage an existing fire and to reduce risks before ignition.
+
+- **Folktails** run misting towers with beaver labor and water. Mist lowers heat and brings smoke down as ash. Preserve its contamination when it settles. Test the tradeoff between a clearer street and fallout on nearby farms. Measure water and work hours used during a drought, including before any flame appears.
+- **Iron Teeth** use powered fans to direct smoke through the shared air simulation. Track the plume at the outlet. Test whether a route opens at the cost of pushing smoke into another neighborhood. Filters that capture ash are an open idea. If tested, account for collected material and full storage.
+- **Emberpelts** should tolerate more smoke. No dedicated building is planned yet. Decide separately how much protection extends to toxic exposure.
+
+Compare the same ignition and weather with the same preparation budget. Record heat before ignition, viable access routes, work interrupted, water, power, fallout and structural losses. Keep automation player-built through the existing sensors and logic.
+
 ## Recover
 
 Treat fire damage as lost construction investment. Builders restore the district through familiar work and priorities. Preserve settings where possible. Test native support removal on a stacked building before choosing collapse behavior.
@@ -65,4 +75,4 @@ Compare simple buoyant transport with a pressure-projected fluid solver. Judge v
 
 The playground and game should share simulation rules. Keep reusable inspection and capture tools in Timberborn Lab when useful, with no Lab requirement for players. Test first on macOS and keep the design portable across Timberborn platforms.
 
-Fans, heat harvesting, charcoal and Emberpelt tail suppression remain possibilities after the base factions. The [baseline](BASELINE.md) records what earlier builds attempted. [GitHub milestones](https://github.com/Ustice/Timberborn-Wildfire/milestones) track the work.
+Heat harvesting, charcoal and Emberpelt tail suppression remain possibilities after the base factions. The [baseline](BASELINE.md) records what earlier builds attempted. [GitHub milestones](https://github.com/Ustice/Timberborn-Wildfire/milestones) track the work.

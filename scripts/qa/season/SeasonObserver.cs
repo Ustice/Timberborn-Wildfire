@@ -21,6 +21,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<GroveBurn>().AsSingleton();
         Bind<OrchardWatch>().AsSingleton();
         Bind<DistrictWatch>().AsSingleton();
+        Bind<SoapWatch>().AsSingleton();
         Bind<CropWatch>().AsSingleton();
         Bind<AshWatch>().AsSingleton();
         Bind<PlatformWatch>().AsSingleton();
@@ -31,7 +32,7 @@ public sealed class SeasonConfiguration : Configurator
 // The optional planned burn is confined to explicitly marked private copies.
 public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
-    PlatformWatch platform, AshWatch ash, CropWatch crop, ITimberbornWindProvider wind) : IUpdatableSingleton
+    PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ITimberbornWindProvider wind) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
@@ -70,6 +71,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                     return;
                 }
                 Checkpoint("opening");
+                if (File.Exists(FileAt("soap"))) { soap.Run(Checkpoint); Quit(); return; }
                 if (crop.Active) { crop.Prepare(); return; }
                 if (platform.Active) return;
                 if (ash.Active) ash.Prepare();

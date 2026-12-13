@@ -5,7 +5,7 @@ import { layout, launch, newTrial } from "../forest/launch";
 import { checksum } from "../forest/session";
 
 export async function watchRecovery(previous: string, source: string, seal: string, marker: string,
-    mode: string, finishDay: number, audit: string) {
+    mode: string, finishDay: number, audit: string, prepare?: (probe: string) => void) {
   if (checksum(source) !== seal || JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8")).Id !== "JasonKleinberg.Wildfire")
     throw new Error("Expected the pinned colony and development installation");
   const name = newTrial();
@@ -19,6 +19,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
   stageResponse(path, "season");
+  prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";
   if (checksum(join(previous, "probe", bundle)) !== checksum(join(path, "probe", bundle)))
     throw new Error("Use the same compute bundle on restart");
