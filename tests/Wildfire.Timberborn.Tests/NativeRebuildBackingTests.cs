@@ -7,6 +7,22 @@ public sealed class NativeRebuildBackingTests
 {
     private static readonly TimberbornBurnDamageResourceStack[] Cost = [new("Log", 40)];
 
+    [Theory]
+    [InlineData("Platform.Folktails", true, true)]
+    [InlineData("Platform.IronTeeth", true, true)]
+    [InlineData("Platform.Emberpelts", false, false)]
+    [InlineData("DoublePlatform.IronTeeth", false, false)]
+    [InlineData("TriplePlatform.Folktails", false, false)]
+    [InlineData("MetalPlatform.Folktails", false, false)]
+    [InlineData("SmallWarehouse.Folktails", true, false)]
+    [InlineData("HaulingPost.IronTeeth", true, false)]
+    [InlineData("Barrack.IronTeeth", true, false)]
+    public void OnlyKnownTemplatesOfferTheirRebuildPolicy(string template, bool supported, bool deck)
+    {
+        Assert.Equal(supported, TimberbornOwnedStructureRebuildApi.Supports(template));
+        Assert.Equal(deck, TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template));
+    }
+
     [Fact]
     public void ImportedEmptyOrFullyPaidBackingMayBeDiscardedWithoutARefund()
     {

@@ -1,6 +1,7 @@
 ID,Text,Comment
 Wildfire.Recovery.Rebuild,Rebuild from scratch,
 Wildfire.Recovery.FullCost,"Rebuild cost: {0}. Discards the damaged structure. Builders must supply the full cost again. Empty stored goods first. Clear anything supported above the building.",
+Wildfire.Recovery.Platform,"This damaged platform still provides support. Clear anything it supports before rebuilding. Builders will need {0}. The old materials are lost.",
 Wildfire.Recovery.Unsupported,Recovery controls for this building are not yet available.,
 Wildfire.Recovery.Unavailable,Rebuilding is unavailable while fire simulation is disabled or the world is busy. Try again once it settles.,
 Wildfire.Recovery.Started,Rebuilding started. Ordinary builders will deliver the construction materials.,

@@ -22,9 +22,19 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         ConstructionFactory construction, ITerrainPhysicsService physics)
     { _entities = entities; _service = service; _construction = construction; _physics = physics; }
 
-    internal static bool Supports(string template) => template is
-        "HaulingPost.Folktails" or "HaulingPost.IronTeeth" or
-        "SmallWarehouse.Folktails" or "SmallWarehouse.IronTeeth" or "Barrack.IronTeeth";
+    private enum Family { Unsupported, HaulingPost, Warehouse, Barrack, Platform }
+
+    private static Family Classify(string template) => template switch
+    {
+        "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => Family.HaulingPost,
+        "SmallWarehouse.Folktails" or "SmallWarehouse.IronTeeth" => Family.Warehouse,
+        "Barrack.IronTeeth" => Family.Barrack,
+        "Platform.Folktails" or "Platform.IronTeeth" => Family.Platform,
+        _ => Family.Unsupported,
+    };
+
+    internal static bool Supports(string template) => Classify(template) != Family.Unsupported;
+    internal static bool IsSinglePlatform(string template) => Classify(template) == Family.Platform;
 
     public Func<Guid> Prepare(TimberbornOwnedStructureRebuildRequest request)
     {
@@ -59,11 +69,13 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         };
     }
 
-    private static Action<BlockObject> CaptureSettings(BlockObject source) => source.GetComponent<TemplateSpec>().TemplateName switch
+    private static Action<BlockObject> CaptureSettings(BlockObject source) => Classify(source.GetComponent<TemplateSpec>().TemplateName) switch
     {
-        "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => TimberbornRebuildWorkplaceSettings.Capture(source).ApplyTo,
-        "SmallWarehouse.Folktails" or "SmallWarehouse.IronTeeth" => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
-        "Barrack.IronTeeth" => CaptureHousingPause(source),
+        Family.HaulingPost => TimberbornRebuildWorkplaceSettings.Capture(source).ApplyTo,
+        Family.Warehouse => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
+        Family.Barrack => CaptureHousingPause(source),
+        // A single deck has no workplace, inventory policy or pause setting to restore.
+        Family.Platform => static _ => { },
         _ => throw new TimberbornStructureRebuildRefusal("Unsupported", "Owned full-cost reconstruction does not yet support this building's state."),
     };
 

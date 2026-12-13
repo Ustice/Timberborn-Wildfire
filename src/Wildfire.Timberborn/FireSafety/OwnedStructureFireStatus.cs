@@ -1,3 +1,4 @@
+using Timberborn.TemplateSystem;
 using Timberborn.BaseComponentSystem;
 using Timberborn.StatusSystem;
 using Timberborn.Localization;
@@ -30,12 +31,13 @@ public sealed class OwnedStructureFireStatus : BaseComponent
             if (!damaged && !dangerous) return;
             // A fire closure does not change the gate height. Calling it closed
             // would tell players that the gate is holding water even when open.
-            bool gate = GetComponent<Floodgate>();
-            bool heatWarning = gate || GetComponent<FieldSensor>();
+            bool passive = GetComponent<Floodgate>() ||
+                TimberbornOwnedStructureRebuildApi.IsSinglePlatform(GetComponent<TemplateSpec>().TemplateName);
+            bool heatWarning = passive || GetComponent<FieldSensor>();
             _danger = StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireBurningStatus",
                 _loc.T(heatWarning ? "Wildfire.Status.GateHot" : "Wildfire.Status.Hot"), delayInHours: 0f);
             _damage = StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireBurnedStatus",
-                _loc.T(gate ? "Wildfire.Status.GateDamage" : "Wildfire.Status.Damage"), delayInHours: 0f);
+                _loc.T(passive ? "Wildfire.Status.GateDamage" : "Wildfire.Status.Damage"), delayInHours: 0f);
             var subject = GetComponent<StatusSubject>();
             subject.RegisterStatus(_danger);
             subject.RegisterStatus(_damage);
