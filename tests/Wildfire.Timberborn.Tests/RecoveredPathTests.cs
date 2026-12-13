@@ -1,0 +1,82 @@
+using Wildfire.Core;
+using Wildfire.Timberborn.Mapping;
+using Wildfire.Timberborn.Persistence;
+
+namespace Wildfire.Timberborn.Tests;
+
+public sealed partial class OwnedWorldAdvancementTests
+{
+    private static TimberbornInitialMaterialBody DroppedLogs(Guid id) => new(id, "RecoveredGoodStack",
+        TimberbornInitialBodyShape.RecoveredGoodStack, [new(new(0, 0, 0), 5)], [],
+        [new(new(TimberbornNativeInventoryRole.RecoveredGoodStack, "GoodStack"), true, [new("Log", 3), new("ScrapMetal", 20)])], null);
+
+    [Theory]
+    [InlineData(false, "Path")]
+    [InlineData(true, "Path")]
+    [InlineData(false, "Path(Clone)")]
+    [InlineData(true, "Path(Clone)")]
+    public void RecoveredLogsOnAPathKeepTheirOwnTargetThroughReloadAndHauling(bool pathFirst, string pathName)
+    {
+        Guid pathId = pathFirst ? A : B;
+        Guid pileId = pathFirst ? B : A;
+        var path = new TimberbornInitialMaterialBody(pathId, pathName, TimberbornInitialBodyShape.Structure,
+            [new(new(0, 0, 0), 5)], [], [new(new(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite"), false, [])], []);
+        using var f = new Fixture([path, DroppedLogs(pileId)]);
+        Assert.NotNull(f.LifecycleStep());
+        var cell = f.Session.Registry.ResolveCell(5);
+        Assert.Equal(pileId, cell.Owner!.Value.EntityId);
+        Assert.False(cell.HasSameEntityStorageComposite);
+        Assert.Equal(2, cell.Contributors.Count);
+        var before = f.Save();
+        Assert.Equal(TimberbornResourceFuelCatalog.Default.Lookup("Log").FuelValue,
+            PackedCell.Fuel(before.OwnedMaterial!.CaptureSimulation().Cells[5]));
+        f.AssertCompleteRestore(before);
+
+        var scrap = new TimberbornInitialMaterialBody(pileId, "RecoveredGoodStack",
+            TimberbornInitialBodyShape.RecoveredGoodStack, [new(new(0, 0, 0), 5)], [],
+            [new(new(TimberbornNativeInventoryRole.RecoveredGoodStack, "GoodStack"), true, [new("ScrapMetal", 13)])], null);
+        f.Current = ObserveBodies([path, scrap]);
+        Assert.NotNull(f.LifecycleStep());
+        var cleared = f.Save();
+        Assert.Equal(pathId, f.Session.Registry.ResolveCell(5).Owner!.Value.EntityId);
+        Assert.Equal(2, f.Session.Registry.ResolveCell(5).Contributors.Count);
+        Assert.Equal(0, PackedCell.Fuel(cleared.OwnedMaterial!.CaptureSimulation().Cells[5]));
+        f.AssertCompleteRestore(cleared);
+
+        f.Native.Live.Remove(pileId);
+        f.Current = ObserveBodies([path]);
+        Assert.NotNull(f.LifecycleStep());
+        Assert.Equal(pathId, f.Session.Registry.ResolveCell(5).Owner!.Value.EntityId);
+        var after = f.Save();
+        Assert.Equal(0, PackedCell.Fuel(after.OwnedMaterial!.CaptureSimulation().Cells[5]));
+        Assert.Equal(OwnedBodyRetention.RetiredNativeOwner,
+            after.OwnedMaterial.History!.Owners.Single(owner => owner.EntityId == pileId).Retention);
+        f.AssertCompleteRestore(after);
+    }
+
+    [Fact]
+    public void PlatformHidesIndependentStockWithoutTakingItsFuelOrItsIdentity()
+    {
+        var platform = new TimberbornInitialMaterialBody(A, "Platform.IronTeeth(Clone)",
+            TimberbornInitialBodyShape.Structure, [new(new(0, 0, 0), 5)], [], [], [new("Log", 2)]);
+        var pile = DroppedLogs(B);
+        using var f = new Fixture([platform, pile]);
+        Assert.NotNull(f.LifecycleStep());
+        var cell = f.Session.Registry.ResolveCell(5);
+        Assert.Equal(A, cell.Owner!.Value.EntityId);
+        Assert.Equal(2, cell.Contributors.Count);
+        Assert.False(cell.HasSameEntityStorageComposite);
+        Assert.Equal(platform.BodyProfile.FuelValue, PackedCell.Fuel(cell.PackedDefinition));
+        f.AssertCompleteRestore(f.Save());
+
+        f.Native.Live.Remove(A);
+        f.Current = ObserveBodies([pile]);
+        Assert.NotNull(f.LifecycleStep());
+        var revealed = f.Session.Registry.ResolveCell(5);
+        Assert.Equal(B, revealed.Owner!.Value.EntityId);
+        var saved = f.Save();
+        Assert.Equal(TimberbornResourceFuelCatalog.Default.Lookup("Log").FuelValue,
+            PackedCell.Fuel(saved.OwnedMaterial!.CaptureSimulation().Cells[5]));
+        f.AssertCompleteRestore(saved);
+    }
+}

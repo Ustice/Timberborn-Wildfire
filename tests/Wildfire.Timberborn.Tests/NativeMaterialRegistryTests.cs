@@ -156,6 +156,28 @@ public sealed class NativeMaterialRegistryTests
     }
 
     [Fact]
+    public void OverhangKeepsTheTankAndItsWaterTogetherAsAHiddenContributor()
+    {
+        var registry = new TimberbornNativeMaterialRegistry(Grid, []);
+        var overhang = TimberbornMaterialPart.Building("Overhang2x1.IronTeeth");
+        var tank = TimberbornMaterialPart.Building("SmallTank.IronTeeth");
+        var water = TimberbornMaterialPart.StoredGood("Water");
+        registry.Reconcile([Project(TreeId, 10, tank, water), Project(BuildingId, 10, overhang)], []);
+
+        var covered = registry.ResolveCell(10);
+        Assert.Equal(2, covered.Contributors.Count);
+        Assert.Equal(BuildingId, covered.Owner!.Value.EntityId);
+        Assert.False(covered.HasSameEntityStorageComposite);
+        Assert.Equal(overhang.InitialFuel, PackedCell.Fuel(covered.PackedDefinition));
+
+        registry.Reconcile([], [BuildingId]);
+        var revealed = registry.ResolveCell(10);
+        Assert.Equal(TreeId, revealed.Owner!.Value.EntityId);
+        Assert.True(revealed.HasSameEntityStorageComposite);
+        Assert.Equal(tank.InitialFuel, PackedCell.Fuel(revealed.PackedDefinition));
+    }
+
+    [Fact]
     public void RejectedCrossOwnerStockMixCannotPartiallyMoveRemoveOrAllocate()
     {
         var registry = new TimberbornNativeMaterialRegistry(Grid, Array.Empty<int>());

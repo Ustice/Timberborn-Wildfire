@@ -12,9 +12,16 @@ public sealed record TimberbornMaterialPart
     public byte InitialFuel { get; }
     public byte Flammability { get; }
     public WildfireMaterialClass MaterialClass { get; }
+    internal bool IsInertPath { get; private init; }
+    internal bool IsRecoveredPile => Key == "recovered-stock";
     public bool IsStorage => MaterialClass == WildfireMaterialClass.Storage;
 
-    public static TimberbornMaterialPart Building(string specId) => From("structure", new TimberbornBuildingAdapter().CreateBuildingSource(0, 0, 0, specId));
+    public static TimberbornMaterialPart Building(string specId)
+    {
+        var part = From("structure", new TimberbornBuildingAdapter().CreateBuildingSource(0, 0, 0, specId));
+        return (specId is "Path" or "Path(Clone)") && part.InitialFuel == 0 && part.Flammability == 0
+            ? part with { IsInertPath = true } : part;
+    }
     public static TimberbornMaterialPart Infrastructure() => From("infrastructure", new TimberbornBuildingAdapter().CreateNonBurnableSource(0, 0, 0));
     public static TimberbornMaterialPart Tree(string specId) => From("tree", new TimberbornResourceAdapter().CreateTreeSource(0, 0, 0, specId));
     public static TimberbornMaterialPart Crop(string specId) => From("crop", new TimberbornResourceAdapter().CreateCropSource(0, 0, 0, specId));

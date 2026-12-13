@@ -14,13 +14,25 @@ internal static class TimberbornMaterialResolver
         if (candidates.Length == 0)
             return new TimberbornResolvedMaterialCell(cellIndex, null, checked((ushort)baseline.PackedMaterial),
                 WildfireMaterialFieldSchema.Default.Lookup(baseline.MaterialClass), false, Array.AsReadOnly(retained));
-        var selected = candidates[0];
-        if (selected.Priority >= 3 && retained.Any(contributor => contributor.Owner.EntityId != selected.Owner.EntityId &&
-                contributor.Parts.Any(part => part.IsStorage)))
-            throw new InvalidOperationException($"Cell {cellIndex} would mix structure and stored fuel from different native owners.");
+        // Timberborn can drop demolition goods onto an existing path. Keep the
+        // inert surface hidden only while the pile holds fuel. Revealing the path
+        // archives the old slot even if workers leave scrap metal behind.
+        var selected = candidates.Length == 2 && candidates[0].InertPath &&
+            candidates[1] is { Stock: StockKind.Recovered, Fuel: > 0 }
+            ? candidates[1] : candidates[0];
+        // Two native building footprints can overlap, e.g. a tank and an overhang.
+        // Each building's stock has already been composed into its own candidate.
+        // A recovered pile also has its own native target, even under a platform.
+        // Reject loose goods without either kind of owner.
+        if (selected.Priority >= 3 && candidates.Length > 1 &&
+            candidates.Any(candidate => candidate.Stock == StockKind.Loose))
+        {
+            var parts = string.Join(", ", retained.Select(c => string.Join("+", c.Parts.Select(p => p.Key))));
+            throw new InvalidOperationException($"Cell {cellIndex} would mix structure and stored fuel from different native owners ({parts}).");
+        }
         return new TimberbornResolvedMaterialCell(cellIndex, selected.Owner,
             PackedCell.Pack(selected.Fuel, 0, selected.Flammability, 0, 1, 0),
-            WildfireMaterialFieldSchema.Default.Lookup(selected.MaterialClass), selected.Composite, Array.AsReadOnly(retained));
+            WildfireMaterialFieldSchema.Default.Lookup(selected.MaterialClass), selected.Stock == StockKind.Building, Array.AsReadOnly(retained));
     }
 
     private static Candidate Compose(TimberbornMaterialContributor contributor)
@@ -29,14 +41,21 @@ internal static class TimberbornMaterialResolver
             .ThenByDescending(part => part.Flammability).ThenBy(part => part.Key, StringComparer.Ordinal).ToArray();
         var main = ordered[0];
         var storage = ordered.Where(part => part.IsStorage).ToArray();
-        bool composite = main.Priority >= 3 && storage.Length > 0;
+        var stock = storage.Length == 0 ? StockKind.None
+            : main.Priority >= 3 ? StockKind.Building
+            : ordered.Any(part => part.IsRecoveredPile) ? StockKind.Recovered
+            : StockKind.Loose;
+        bool composite = stock == StockKind.Building;
         // Preserve current INITIAL scalar structure+storage semantics only for the same native entity.
         // This does not divide already-burnt fuel by inventory good or permit a live stock/profile refill.
         int fuel = composite ? Math.Min(15, main.InitialFuel + storage.Sum(part => (int)part.InitialFuel)) : main.InitialFuel;
         int flammability = composite ? Math.Max(main.Flammability, storage.Max(part => part.Flammability)) : main.Flammability;
-        return new Candidate(contributor.Owner, main.Priority, fuel, flammability, main.MaterialClass, composite);
+        return new Candidate(contributor.Owner, main.Priority, fuel, flammability, main.MaterialClass, stock,
+            main.IsInertPath && ordered.Length == 1);
     }
 
+    private enum StockKind { None, Building, Recovered, Loose }
+
     private sealed record Candidate(TimberbornMaterialOwner Owner, int Priority, int Fuel, int Flammability,
-        WildfireMaterialClass MaterialClass, bool Composite);
+        WildfireMaterialClass MaterialClass, StockKind Stock, bool InertPath);
 }
