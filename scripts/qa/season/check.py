@@ -102,11 +102,21 @@ def profile(observed, start, end):
     print(f"Dispatch ms, median {statistics.median(times):.2f}, p95 {statistics.quantiles(times, n=20)[18]:.2f}")
     reads = [float(row["capture_ms"]) + float(row["reread_ms"]) for row in owners]
     print(f"Native capture and reread median {statistics.median(reads):.2f} ms")
+    changes = samples("wildfire_timberborn_delta_consumer_completed")
+    water = [int(row["water_changed"]) for row in changes]
+    ignitions = sum(int(row["started_burning"]) for row in changes)
+    print(f"Cells started burning {ignitions}, water changes {sum(water)} on {sum(bool(n) for n in water)} steps")
     if "layout_change" in owners[0]:
         causes = Counter(row["layout_change"] for row in owners)
         require(all((row["layout_change"] == "None") == (row["layout_reused"] == "True") for row in owners),
                 "Inconsistent reuse diagnostics")
         print("First layout difference", dict(causes))
+        for cause, count in causes.most_common():
+            if cause == "None":
+                continue
+            plans = [float(row["plan_ms"]) for row in owners if row["layout_change"] == cause]
+            print(f"{cause}: {count} rebuilds, {statistics.median(plans):.2f} ms median planning, "
+                  f"{sum(plans) / 1000:.2f} s planning across the window")
     if "native_projection_reused" in owners[0]:
         reused = [r for r in owners if r["native_projection_reused"] == "True"]
         comparisons = sum(r["native_projection_compared"] == "True" for r in owners)
