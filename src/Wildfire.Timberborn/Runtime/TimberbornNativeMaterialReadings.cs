@@ -8,27 +8,45 @@ namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
+    // The projection provider is scoped to a guarded, synchronous native read. GetComponents
+    // appends into the caller's list, so release references even on a rejected observation.
+    private readonly List<Yielder> _yielders = new();
+    private readonly List<Inventory> _inventories = new();
+
     // Compare native facts with an immutable capture. Do not rebuild profiles or
     // normalized material records merely to verify the end of a planning scope.
-    private static bool SameYieldReadings(EntityComponent entity, IReadOnlyList<TimberbornNamedYieldMaterial> saved)
+    private bool SameYieldReadings(EntityComponent entity, IReadOnlyList<TimberbornNamedYieldMaterial> saved)
     {
+        try
+        {
+            entity.GetComponents(_yielders);
+            return MatchYielders(entity, saved, _yielders);
+        }
+        finally { _yielders.Clear(); }
+    }
+
+    private static bool MatchYielders(EntityComponent entity, IReadOnlyList<TimberbornNamedYieldMaterial> saved,
+        List<Yielder> named)
+    {
+        if (named.Count != saved.Count) return false;
         entity.TryGetComponent<Cuttable>(out var cuttable);
         entity.TryGetComponent<Gatherable>(out var gatherable);
-        var named = entity.GetComponentsAllocating<Yielder>();
-        if (named.Count != saved.Count ||
-            cuttable is not null && !named.Any(yielder => ReferenceEquals(yielder, cuttable.Yielder)) ||
-            gatherable is not null && !named.Any(yielder => ReferenceEquals(yielder, gatherable.Yielder))) return false;
-        named.Sort((a, b) => StringComparer.Ordinal.Compare(a.ComponentName, b.ComponentName));
+        bool foundCuttable = cuttable is null, foundGatherable = gatherable is null;
+        if (named.Count > 1) named.Sort((a, b) => StringComparer.Ordinal.Compare(a.ComponentName, b.ComponentName));
         for (int index = 0; index < named.Count; index++)
         {
             var yielder = named[index];
             if (!ReferenceEquals(yielder.GetComponent<EntityComponent>(), entity)) return false;
-            var role = ReferenceEquals(cuttable?.Yielder, yielder) ? TimberbornCapturedYieldRole.Cuttable :
-                ReferenceEquals(gatherable?.Yielder, yielder) ? TimberbornCapturedYieldRole.Gatherable : TimberbornCapturedYieldRole.Unclassified;
+            bool cut = ReferenceEquals(cuttable?.Yielder, yielder);
+            bool gather = ReferenceEquals(gatherable?.Yielder, yielder);
+            foundCuttable |= cut;
+            foundGatherable |= gather;
+            var role = cut ? TimberbornCapturedYieldRole.Cuttable :
+                gather ? TimberbornCapturedYieldRole.Gatherable : TimberbornCapturedYieldRole.Unclassified;
             if (!SameNamedYieldReading(saved[index], yielder, role,
                     role == TimberbornCapturedYieldRole.Cuttable && cuttable!.RemoveOnCut)) return false;
         }
-        return true;
+        return foundCuttable && foundGatherable;
     }
 
     private static bool SameNamedYieldReading(TimberbornNamedYieldMaterial saved, Yielder yielder,
@@ -47,8 +65,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         IReadOnlyList<TimberbornDeclaredInventory> current)
     {
         int materialIndex = 0;
-        foreach (var binding in current)
+        for (int i = 0; i < current.Count; i++)
         {
+            var binding = current[i];
             var inventory = binding.Inventory;
             // Dormant empty harvest stacks remain declarations, without material.
             if (binding.Declaration.Role == TimberbornNativeInventoryRole.GoodStack && !inventory.Enabled &&

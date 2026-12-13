@@ -16,10 +16,21 @@ internal static partial class TimberbornNativeInventoryRoles
 {
     // Recheck actual bindings without recreating declarations and claims. The expected
     // topology was validated at capture; stock and availability are checked separately.
-    internal static bool Matches(EntityComponent entity, IReadOnlyList<TimberbornDeclaredInventory> expected)
+    internal static bool Matches(EntityComponent entity, IReadOnlyList<TimberbornDeclaredInventory> expected,
+        List<Inventory> inventories)
     {
         if (entity is null || !entity) throw new InvalidOperationException("Native inventory discovery requires a live entity reference.");
-        var inventories = entity.GetComponentsAllocating<Inventory>();
+        try
+        {
+            entity.GetComponents(inventories);
+            return MatchesBindings(entity, expected, inventories);
+        }
+        finally { inventories.Clear(); }
+    }
+
+    private static bool MatchesBindings(EntityComponent entity, IReadOnlyList<TimberbornDeclaredInventory> expected,
+        List<Inventory> inventories)
+    {
         if (!MatchesInventoryComponents(inventories, expected)) return false;
         foreach (var inventory in inventories)
             if (!inventory || !ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity))
@@ -55,9 +66,12 @@ internal static partial class TimberbornNativeInventoryRoles
             for (int previous = 0; previous < index; previous++)
                 if (ReferenceEquals(current[previous], inventory)) return false;
             bool found = false;
-            foreach (var binding in expected)
+            for (int i = 0; i < expected.Count; i++)
+            {
+                var binding = expected[i];
                 if (ReferenceEquals(binding.Inventory, inventory) && binding.Declaration.ComponentName == inventory.ComponentName)
                 { found = true; break; }
+            }
             if (!found) return false;
         }
         return true;
@@ -65,8 +79,8 @@ internal static partial class TimberbornNativeInventoryRoles
 
     internal static bool MatchesRole(TimberbornNativeInventoryRole role, Inventory inventory, IReadOnlyList<TimberbornDeclaredInventory> expected)
     {
-        foreach (var binding in expected)
-            if (binding.Declaration.Role == role) return ReferenceEquals(binding.Inventory, inventory);
+        for (int i = 0; i < expected.Count; i++)
+            if (expected[i].Declaration.Role == role) return ReferenceEquals(expected[i].Inventory, inventory);
         return false;
     }
 }
