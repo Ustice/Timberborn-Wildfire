@@ -15,15 +15,20 @@ namespace Wildfire.Research;
 [Context("Game")]
 public sealed class SeasonConfiguration : Configurator
 {
-    protected override void Configure() => Bind<SeasonObserver>().AsSingleton();
+    protected override void Configure()
+    {
+        Bind<DistrictWatch>().AsSingleton();
+        Bind<SeasonObserver>().AsSingleton();
+    }
 }
 
 // Passive settlement watch. Only the clock speed, snapshots and camera captures belong to this observer.
 public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
-    Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera) : IUpdatableSingleton
+    Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
+    private int start;
     private int frame, day, lastQuarter = -1;
     private long lastRevision;
     private bool done, approachingDawn;
@@ -49,7 +54,11 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 lastRevision = field.Revision;
                 Checkpoint("opening");
                 if (File.Exists(FileAt("incident")))
-                    incident = new IncidentWatch(field, camera, int.Parse(File.ReadAllText(FileAt("incident"))));
+                {
+                    start = int.Parse(File.ReadAllText(FileAt("incident")));
+                    incident = new IncidentWatch(field, camera, start);
+                    if (File.Exists(FileAt("district"))) district.Prepare(File.ReadAllText(FileAt("district")));
+                }
                 speed.ChangeSpeed(incident == null ? 3 : 1);
             }
             else if (clock.DayNumber != day)
@@ -65,6 +74,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 speed.ChangeSpeed(3);
             }
             incident?.Sample(Checkpoint, speed);
+            district.Observe(start + field.Revision);
             // A single frame at 3× can cross midnight and finish an extra game tick.
             // Return to ordinary speed for the final few ticks, keeping the exact audit.
             if (!approachingDawn && clock.DayProgress >= .99f)

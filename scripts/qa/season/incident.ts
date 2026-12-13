@@ -4,9 +4,11 @@ import { stageResponse } from "../field/response";
 import { layout, launch, newTrial } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
 
-const [mode, id, ...extra] = Bun.argv.slice(2);
+const [command, id, ...extra] = Bun.argv.slice(2);
+const paired = command === "volunteers" || command === "protected";
+const mode = command === "standby" ? "pine" : paired ? "resume" : command;
 if (!/^(start|pine|resume)$/.test(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(id) || extra.length)
-  throw new Error("Expected start, pine or resume and a completed trial name");
+  throw new Error("Expected start, pine, standby, protected, volunteers or resume and a completed trial name");
 const parent = join(layout.runs, id);
 const lead = 30;
 const birch = 28 * 480 - lead;
@@ -25,6 +27,8 @@ if (!existsSync(join(parent, "completed-lock/lock.json")) ||
     JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8")).Id !== "JasonKleinberg.Wildfire")
   throw new Error("Expected a completed trial and development installation");
 requireArchivedProbe(parent);
+if (paired && (tick !== pine + lead || readFileSync(join(parent, "district"), "utf8") !== "standby"))
+  throw new Error("The district comparison requires the prepared pine trial");
 const seal = checksum(source);
 const name = newTrial();
 const path = join(layout.runs, name);
@@ -38,6 +42,7 @@ console.log("Trial", path);
 mkdirSync(path);
 mkdirSync(join(path, "copy"));
 writeFileSync(join(path, "incident"), String(tick));
+if (paired || command === "standby") writeFileSync(join(path, "district"), command);
 if (mode !== "resume") run("prepare", source, copy);
 else copyFileSync(source, copy);
 run("verify", source, copy);
