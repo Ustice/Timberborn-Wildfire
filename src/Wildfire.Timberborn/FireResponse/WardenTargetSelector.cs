@@ -25,7 +25,8 @@ public sealed class WardenTargetSelector
 
     // Explain the same bounded search that chooses a target. No second scan or
     // route request is needed to draw the station panel.
-    internal WardenResponseReason FindTarget(Vector3 start, Vector3 station, int range, out WardenTarget target)
+    internal WardenResponseReason FindTarget(Vector3 start, Vector3 station, int range, out WardenTarget target,
+        WardenApproaches? recentFailures = null)
     {
         target = default;
         if (!_field.TryObserve(out var field)) return WardenResponseReason.Unavailable;
@@ -37,6 +38,7 @@ public sealed class WardenTargetSelector
             reason = WardenResponseReason.NoSafeFire;
             foreach (var approach in WorkingPositions(fire.Position))
             {
+                if (recentFailures?.Avoid(approach, _field.Revision) == true) continue;
                 if (!_field.SafeRoute(start, approach)) continue;
                 target = new WardenTarget(fire.Index, approach);
                 return WardenResponseReason.None;
@@ -111,4 +113,32 @@ public sealed class WardenTargetSelector
     }
 
     private static readonly Vector3[] ApproachOffsets = { new(2, 0, 0), new(-2, 0, 0), new(0, 0, 2), new(0, 0, -2) };
+}
+
+// A native route can pass the preview but end short of its destination. Let this
+// worker try other positions for a few updates, without reserving a fire or
+// changing the shared hazard field. These are transient hints, never trip state.
+internal sealed class WardenApproaches
+{
+    private const int RetryAfter = 16;
+    private readonly Queue<(Vector3 Position, long Until)> _failed = new();
+
+    public void Reject(Vector3 position, long revision)
+    {
+        Expire(revision);
+        _failed.Enqueue((position, revision + RetryAfter));
+    }
+
+    public bool Avoid(Vector3 position, long revision)
+    {
+        Expire(revision);
+        foreach (var failure in _failed)
+            if (failure.Position.Equals(position)) return true;
+        return false;
+    }
+
+    private void Expire(long revision)
+    {
+        while (_failed.Count > 0 && _failed.Peek().Until <= revision) _failed.Dequeue();
+    }
 }

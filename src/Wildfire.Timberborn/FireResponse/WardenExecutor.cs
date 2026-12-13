@@ -35,6 +35,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     private readonly ReferenceSerializer _references;
     private readonly INavigationService _navigation;
     private readonly WardenSortie _sortie = new();
+    private WardenApproaches? _failedApproaches;
     private BehaviorManager _behaviorManager = null!;
     private TimberbornFireWalk _movement = null!;
     private Navigator _navigator = null!;
@@ -107,7 +108,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             return Refuse(WardenResponseReason.OtherWork, "Finishing previous work");
         if (station.Access.Accesses.Count == 0) return Refuse(WardenResponseReason.NoAccess, "Station has no access");
         var start = _navigator.CurrentAccessOrPosition();
-        var reason = _targets.FindTarget(start, station.Access.Accesses[0], WardenTargetSelector.ResponseRange, out _target);
+        var reason = _targets.FindTarget(start, station.Access.Accesses[0], WardenTargetSelector.ResponseRange, out _target, _failedApproaches);
         if (reason != WardenResponseReason.None)
             return Refuse(reason, reason.ToString());
         if (!_equipment.Loaded && !station.Inventory.HasUnreservedStock(WardenEquipment.Bucket))
@@ -184,7 +185,16 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         if (!_movement.RefreshIfNeeded()) return Retreat(WardenResponseReason.UnsafeRoute, "Installed route became unsafe");
         var walkStatus = _movement.Tick(deltaTimeInHours);
         if (walkStatus == ExecutorStatus.Running) return ExecutorStatus.Running;
-        if (walkStatus == ExecutorStatus.Failure || !At(_destination)) return Retreat(WardenResponseReason.Interrupted, "Route interrupted before arrival");
+        if (walkStatus == ExecutorStatus.Failure || !At(_destination))
+        {
+            if (_sortie.Phase == WardenPhase.Approaching)
+            {
+                (_failedApproaches ??= new()).Reject(_destination, _field.Revision);
+                Debug.Log($"wildfire_warden_approach_failed cell={_target.CellIndex} status={walkStatus} " +
+                    $"destination={_destination} position={_navigator.CurrentAccessOrPosition()}");
+            }
+            return Retreat(WardenResponseReason.Interrupted, "Route interrupted before arrival");
+        }
         if (_sortie.Phase == WardenPhase.Fetching)
         {
             if (_station is null || !_equipment.TryFill(_station.Inventory, _reserver)) return Retreat(WardenResponseReason.NoWater, "Reserved water unavailable");

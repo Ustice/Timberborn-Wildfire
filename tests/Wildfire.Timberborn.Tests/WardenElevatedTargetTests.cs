@@ -7,6 +7,20 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class WardenElevatedTargetTests
 {
+    [Fact]
+    public void AnInterruptedApproachDoesNotExcludeTheFireOrOtherWorkers()
+    {
+        var fixture = new Fixture(1);
+        Assert.True(fixture.Find(out var initial));
+        var failures = fixture.FailedApproach(initial!);
+        Assert.Equal("None", fixture.Reason(1.5f, failures, out var other));
+        Assert.NotEqual(initial, other);
+        Assert.Equal(fixture.FireIndex, other!.GetType().GetProperty("CellIndex")!.GetValue(other));
+        Assert.True(fixture.Find(out var independent));
+        Assert.Equal(initial, independent);
+        Assert.False(fixture.StillBlocked(failures, initial!, 16));
+    }
+
     [Theory]
     [InlineData(null, 1.5f, false, "NoFire", false)]
     [InlineData(1, 24.51f, false, "OutOfRange", false)]
@@ -196,10 +210,27 @@ public sealed class WardenElevatedTargetTests
 
         internal bool RouteTo(float x, float z) => (bool)_safety.GetType().GetMethod("SafeRoute")!
             .Invoke(_safety, [Vector(1.5f, 1, 1.5f), Vector(x, 1, z), false])!;
-        internal string Reason(float stationX)
+        internal object FailedApproach(object target)
+        {
+            var history = New("FireResponse.WardenApproaches");
+            var position = target.GetType().GetProperty("Approach")!.GetValue(target)!;
+            history.GetType().GetMethod("Reject")!.Invoke(history, [position, 0L]);
+            return history;
+        }
+
+        internal bool StillBlocked(object history, object target, long revision) =>
+            (bool)history.GetType().GetMethod("Avoid")!.Invoke(history,
+                [target.GetType().GetProperty("Approach")!.GetValue(target), revision])!;
+
+        internal string Reason(float stationX) => Reason(stationX, null, out _);
+
+        internal string Reason(float stationX, object? history, out object? target)
         {
             var find = _selector.GetType().GetMethod("FindTarget", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            return find.Invoke(_selector, [Vector(1.5f, 1, 1.5f), Vector(stationX, 1, 4.5f), 20, null])!.ToString()!;
+            object?[] args = [Vector(1.5f, 1, 1.5f), Vector(stationX, 1, 4.5f), 20, null, history];
+            var result = find.Invoke(_selector, args)!.ToString()!;
+            target = args[3];
+            return result;
         }
         internal bool Find(out object? target)
         {
