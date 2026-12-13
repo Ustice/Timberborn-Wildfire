@@ -1,6 +1,9 @@
 using System;
 using System.IO;
 using System.Linq;
+using Timberborn.Automation;
+using Timberborn.AutomationBuildings;
+using Wildfire.Timberborn.Automation;
 using Timberborn.BlockSystem;
 using Timberborn.ConstructionSites;
 using Timberborn.Coordinates;
@@ -27,9 +30,11 @@ public sealed class GroveFloodgate(ConstructionFactory construction, TemplateNam
     private static readonly Vector3Int Outlet = Tree + Vector3Int.right;
     private static readonly Vector3Int Pond = Outlet + Vector3Int.right;
     private Floodgate gate;
+    private HeatSensor sensor;
+    public bool HasSensor => choice is "sensor" or "unwired";
     private readonly bool inspect = File.Exists(PathAt("inspect"));
     public bool Continuing { get; } = File.Exists(PathAt("continue"));
-    public int Duration => !Continuing ? 120 : choice == "late" ? 75 : 288;
+    public int Duration => !Continuing ? 120 : choice switch { "sensor" => 27, "late" => 75, _ => 288 };
     public bool Active => choice.Length != 0;
 
     public void Prepare(bool resumed)
@@ -46,6 +51,17 @@ public sealed class GroveFloodgate(ConstructionFactory construction, TemplateNam
             gate = Build("Floodgate", Outlet).GetComponent<Floodgate>();
             gate.SetHeightAndSynchronize(1f);
             liquid.AddCleanWater(Pond, .9f);
+        }
+        if (HasSensor)
+        {
+            sensor = resumed ? entities.Entities.Select(e => e.GetComponent<HeatSensor>()).Single(s => s)
+                : Build("Wildfire.HeatSensor", Tree + Vector3Int.down * 2).GetComponent<HeatSensor>();
+            if (!resumed)
+            {
+                sensor.Configure(NumericComparisonMode.Greater, 4);
+                gate.SetAutomationHeightAndSynchronize(0f);
+                if (choice == "sensor") gate.GetComponent<Automatable>().SetInput(sensor.GetComponent<Automator>());
+            }
         }
         Debug.Log($"BURN gate setup={choice} resumed={resumed} height={gate.Height}");
     }
@@ -78,13 +94,20 @@ public sealed class GroveFloodgate(ConstructionFactory construction, TemplateNam
 
     public void Observe(long step)
     {
-        if (Continuing)
+        if (Continuing && !HasSensor)
         {
             if (step == 0) selection.Select(entities.Entities.Select(e => e.GetComponent<BlockObject>()).Single(b => b && b.Coordinates == Tree));
             return;
         }
         if (inspect) Inspect(step);
-        if (step == (choice == "late" ? 25 : 5) && choice != "closed")
+        if (HasSensor)
+        {
+            if (step == 0 || step == 40) selection.Select(sensor);
+            if (step == 13) selection.Select(gate);
+            if (step == 60) selection.Unselect();
+            Debug.Log($"BURN sensor={step} heat={sensor.Measurement} mode={sensor.Mode} threshold={sensor.Threshold} signal={sensor.GetComponent<Automator>().State} wired={gate.IsAutomated} input={gate.IsInputOn}");
+        }
+        else if (step == (choice == "late" ? 25 : 5) && choice != "closed")
             gate.SetHeightAndSynchronize(choice == "half" ? .5f : 0f);
         if (step == 6 && choice == "pulse") gate.SetHeightAndSynchronize(1f);
         Debug.Log(FormattableString.Invariant($"BURN gate={step} height={gate.Height:R} pond={water.WaterDepth(Pond):R} outlet={water.WaterDepth(Outlet):R} tree={water.WaterDepth(Tree):R} wet={water.CellIsUnderwater(Tree)}"));

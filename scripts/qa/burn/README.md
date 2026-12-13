@@ -230,3 +230,26 @@ tick. The probe allows that exact truncation and reports it. Fire tick
 2007 and phase 0.8, the complete packed field and the water column
 matched before unpausing. After 24, 72 and 120 further fire steps the
 base measured two, one and zero wetness bands. The trees kept 95 fuel.
+
+## Native automation
+
+Run `WILDFIRE_GATE=sensor bun scripts/qa/burn/play.ts allow` and repeat with
+`unwired`. Both place a Heat Sensor two tiles south of the ignition, set it
+to greater than 4 and set the gate's ordinary height to 1 and On height to 0.
+Only the connected case assigns the native input. The observer never changes
+gate settings after setup. Check the output and gate input at every observed
+fire step, then verify the connection, comparison, reading, gate settings and
+water in the private saves. The sensor reads the last settled field, so a
+signal can trail ignition. The signal is a comparison, with no hidden timer.
+
+For a restart during the pulse, use `WILDFIRE_GATE_CONTINUE=1 bun scripts/qa/burn/play.ts resume QA-Wildfire-…`
+on a completed sensor trial. It loads the On signal before the pond drains.
+Compare the paused circuit exactly and steps 3, 4, 7, 15 and 25 against the
+uninterrupted run. Allow less than 0.000001 difference in native water depth
+and report remote pine births separately. Require identical heat, flame,
+transport, gate connection and local fuel. A normal resume starts before ignition.
+
+For the art and controls, run `bun scripts/qa/automation/play.ts Folktails`
+and repeat with `IronTeeth`. Review the toolbar, native comparison panel and
+lamps alongside the Depth Sensor, Power Meter and Timer. The Iron Teeth fixture
+starts beside an active fire. The Folktails fixture starts cold.

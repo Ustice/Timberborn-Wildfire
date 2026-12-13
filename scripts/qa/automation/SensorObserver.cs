@@ -1,0 +1,120 @@
+using System;
+using System.IO;
+using System.Linq;
+using Bindito.Core;
+using Timberborn.Automation;
+using Timberborn.AutomationBuildings;
+using Timberborn.BlockSystem;
+using Timberborn.CameraSystem;
+using Timberborn.ConstructionSites;
+using Timberborn.Coordinates;
+using Timberborn.EntitySystem;
+using Timberborn.GameSaveRuntimeSystem;
+using Timberborn.SelectionSystem;
+using Timberborn.SingletonSystem;
+using Timberborn.TemplateSystem;
+using Timberborn.TickSystem;
+using Timberborn.TimeSystem;
+using Timberborn.ToolSystem;
+using UnityEngine;
+using Wildfire.Timberborn.Automation;
+using Wildfire.Timberborn.FireSafety;
+
+namespace Wildfire.Research;
+
+[Context("Game")]
+public sealed class SensorConfiguration : Configurator
+{
+    protected override void Configure() => Bind<SensorObserver>().AsSingleton();
+}
+
+public sealed class SensorObserver(GameLoader loader, SpeedManager speed, FireSafetyField field, Ticker ticker,
+    ConstructionFactory construction, TemplateNameMapper templates, BlockValidator validator,
+    EntitySelectionService selection, CameraService camera, ToolGroupService groups) : IUpdatableSingleton
+{
+    private static string FileAt(string file) => Path.Combine(GroveDrill.Directory, file);
+    private readonly string faction = File.ReadAllText(FileAt("faction"));
+    private int frame;
+    private HeatSensor first, second;
+    private long start;
+    private bool done;
+
+    public void UpdateSingleton()
+    {
+        if (done || loader.LoadedSave?.SaveName != GroveDrill.Name) return;
+        try
+        {
+            if (++frame <= 20) speed.ChangeSpeed(0);
+            if (frame == 20)
+            {
+                ticker.FinishFullTick();
+                if (!field.Ready) throw new InvalidDataException("No fire observation");
+                Build("DepthSensor", 23);
+                first = Build("Wildfire.HeatSensor", 24).GetComponent<HeatSensor>();
+                second = Build("Wildfire.HeatSensor", 25).GetComponent<HeatSensor>();
+                Build("PowerMeter", 26);
+                Build("Timer", 27);
+                camera.RestoreState(new CameraState(new Vector3(25.5f, 4.6f, 7.6f), -4.4f, 0, 31));
+                start = field.Revision;
+                speed.ChangeSpeed(1);
+            }
+            if (frame == 21 && field.Revision == start)
+            {
+                if (Time.frameCount - begun > 1800) throw new TimeoutException();
+                frame--;
+                return;
+            }
+            if (frame == 21)
+            {
+                speed.ChangeSpeed(0);
+                ticker.FinishFullTick();
+                Expect(first, false);
+                Expect(second, false);
+            }
+            if (frame == 27) groups.EnterToolGroup(groups.GetGroup("BlockObjectToolGroupSpec.Automation"));
+            if (frame == 45) Capture("tools");
+            if (frame == 50) groups.ExitToolGroup();
+            if (frame == 60) Capture("stand");
+            if (frame == 65)
+            {
+                if (faction == "IronTeeth") first.Configure(NumericComparisonMode.Greater, 0);
+                else first.Configure(NumericComparisonMode.Equal, 0);
+                second.DuplicateFrom(first);
+                Expect(second, true);
+                first.Configure(NumericComparisonMode.Greater, 4);
+                Expect(first, false);
+                Expect(second, true);
+            }
+            if (frame == 105) Capture("signal");
+            if (frame == 115) selection.Select(second);
+            if (frame == 145) Capture("panel");
+            if (frame < 155) return;
+            Debug.Log("SENSOR finished " + faction);
+        }
+        catch (Exception error) { Debug.LogError("SENSOR failed " + error); }
+        done = true;
+        Application.Quit();
+    }
+
+    private readonly int begun = Time.frameCount;
+    private static void Capture(string name) => ScreenCapture.CaptureScreenshot(FileAt(name + ".png"));
+
+    private void Expect(HeatSensor sensor, bool active)
+    {
+        var output = sensor.GetComponent<Automator>().State;
+        Debug.Log($"SENSOR {sensor.Measurement} {sensor.Mode} {sensor.Threshold} = {output}");
+        // The first paused automation update can sample the newly settled field.
+        int expected = faction == "IronTeeth" && sensor == second ? (frame == 21 ? 2 : 1) : 0;
+        if (sensor.Measurement != expected || output != (active ? AutomatorState.On : AutomatorState.Off))
+            throw new InvalidDataException("Unexpected sensor reading");
+    }
+
+    private BlockObject Build(string name, int x)
+    {
+        var blueprint = templates.GetTemplate(name + "." + faction).Blueprint;
+        var site = new Placement(new Vector3Int(x, 7, 4));
+        if (!validator.BlocksValid(blueprint.Specs.OfType<BlockObjectSpec>().Single(), site))
+            throw new InvalidDataException($"Cannot place {name}");
+        return construction.CreateAsFinished(new EntitySetup.Builder(blueprint), site);
+    }
+}

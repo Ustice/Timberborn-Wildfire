@@ -44,8 +44,8 @@ const pulse = marker("pulse", Bun.env.WILDFIRE_SMALL_PULSE);
 if (pulse && (pulse !== "1" || release !== "5"))
   throw new Error("Use a small pulse only with an early release");
 const gate = marker("gate", Bun.env.WILDFIRE_GATE);
-if (gate && (!["closed", "open", "half", "late", "pulse"].includes(gate) || !["allow", "resume"].includes(mode) || release || polluted))
-  throw new Error("Use a clean four-pine trial with gate closed, open, half, late or pulse");
+if (gate && (!["closed", "open", "half", "late", "pulse", "sensor", "unwired"].includes(gate) || !["allow", "resume"].includes(mode) || release || polluted))
+  throw new Error("Use a clean four-pine trial with gate closed, open, half, late, pulse, sensor or unwired");
 const fixed = gate || release || polluted || (control ? existsSync(join(control, "fixed")) : Bun.env.WILDFIRE_FIXED_BURN === "1");
 if (control) {
   const start = join(control, "copy", id + ".timber");
@@ -54,9 +54,10 @@ if (control) {
   audit(control);
 }
 const continuing = Bun.env.WILDFIRE_GATE_CONTINUE === "1";
-if (continuing && (!control || !["late", "pulse"].includes(gate)))
-  throw new Error("Resume a late or pulse gate trial to continue after release");
-const checkpoint = continuing ? (gate === "late" ? "step-45" : "after") : "queued";
+if (continuing && (!control || !["late", "pulse", "sensor"].includes(gate)))
+  throw new Error("Resume a late, pulse or sensor gate trial at the release");
+const gateCheckpoint = gate === "sensor" ? "gate-2" : gate === "late" ? "step-45" : "after";
+const checkpoint = continuing ? gateCheckpoint : "queued";
 const source = control ? join(control, checkpoint + ".timber") : original;
 mkdirSync(path);
 console.log("Trial", path);

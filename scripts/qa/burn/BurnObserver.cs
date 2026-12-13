@@ -86,12 +86,13 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 {
                     ticker.FinishFullTick();
                     gate.Observe(step);
-                    if (gate.Continuing && step > 0 && step < gate.Duration && (step % 24 == 0 || step is 13 or 14 or 35))
+                    if (gate.Continuing && step > 0 && step < gate.Duration &&
+                        (gate.HasSensor ? step is 2 or 5 or 13 : step % 24 == 0 || step is 13 or 14 or 35))
                     {
                         Export($"continued-{step}.timber");
                         ScreenCapture.CaptureScreenshot(FileAt($"continued-{step}.png"));
                     }
-                    if (!gate.Continuing && step is 4 or 7 or 10 or 15)
+                    if (!gate.Continuing && (step is 4 or 7 or 10 or 15 || gate.HasSensor && step is 2 or 3))
                     {
                         Export($"gate-{step}.timber");
                         ScreenCapture.CaptureScreenshot(FileAt($"gate-{step}.png"));
@@ -99,13 +100,13 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 }
                 if (release > 0) Flood(step);
                 if (step is 1 or 6 or 12 or 25 or 45 or 53 or 58 or 65 or 80 or 110) ScreenCapture.CaptureScreenshot(FileAt($"burn-{step}.png"));
-                if (step is 1 or 25 or 45 or 58 or 59 or 80)
+                if (step is 1 or 25 or 45 or 58 or 59 or 80 || gate.Continuing && gate.HasSensor && step == 23)
                 {
                     speed.ChangeSpeed(0);
                     ticker.FinishFullTick();
                     Export(step == 1 ? "first.timber" : $"step-{step}.timber");
                     ReportWashout(step);
-                    speed.ChangeSpeed(2);
+                    speed.ChangeSpeed(gate.HasSensor && step == 1 ? 1 : 2);
                 }
             }
             if (step < gate.Duration && Time.realtimeSinceStartup - start < gate.Duration + 30) return;
@@ -131,7 +132,9 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
             pine = entities.Entities.Select(e => e.GetComponent<BlockObject>())
                 .Single(b => b && b.Coordinates == at && b.GetComponent<LivingNaturalResource>());
             bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
-            if (!field.Ready || field.IsBurning(root)) throw new InvalidDataException("Expected cold pine");
+            bool activePulse = gate.Continuing && gate.HasSensor;
+            if (!field.Ready || field.IsBurning(root) != activePulse)
+                throw new InvalidDataException("Unexpected ignition state at the pine");
             volunteers = entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>()).Where(v => v).ToArray();
             if (mode != "resume" && File.Exists(FileAt("fixed"))) bell.GetComponent<PausableBuilding>().Pause();
             if (mode is "corner" or "clear")
@@ -189,7 +192,8 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
             Export("queued.timber");
             initial = field.Revision;
             start = Time.realtimeSinceStartup;
-            speed.ChangeSpeed(2);
+            // Leave time for the consecutive sensor saves at the first four steps.
+            speed.ChangeSpeed(gate.HasSensor ? 1 : 2);
         }
     }
 

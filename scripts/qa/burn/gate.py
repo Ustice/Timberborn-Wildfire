@@ -1,16 +1,19 @@
 """Check native building identity, gate settings, water and the corresponding fire field."""
 import re
 
+from sensor import check_sensor, resume_sensor
 from snapshot import ROOT, OUTLET, WALLS, Snapshot, steady_clock
 
 
 def check_gate(folder, log, grove, queued, end):
     mode = (folder / "gate").read_text()
-    if mode not in ("closed", "open", "half", "late", "pulse"):
-        raise ValueError("Unexpected gate setting")
     initial, pond, tree = queued.gate
     if set(initial) != WALLS | {OUTLET} or initial[OUTLET][1] != 1 or tree or not .89 < pond <= .9:
         raise ValueError("Expected a filled pond, raised gate and dry tree")
+    if mode in ("sensor", "unwired"):
+        return check_sensor(folder, log, grove, queued, end)
+    if mode not in ("closed", "open", "half", "late", "pulse"):
+        raise ValueError("Unexpected gate setting")
     rows = re.findall(r"^BURN gate=(\d+) height=(\S+) pond=(\S+) outlet=(\S+) tree=(\S+) wet=(\w+)$", log, re.M)
     if [int(row[0]) for row in rows] != list(range(121)):
         raise ValueError("Incomplete gate trial")
@@ -66,6 +69,8 @@ def check_gate(folder, log, grove, queued, end):
 
 def check_continuation(folder, control, log):
     scenario = (folder / "gate").read_text()
+    if scenario == "sensor":
+        return resume_sensor(folder, control, log)
     source, duration = {"late": ("step-45", 75), "pulse": ("after", 288)}[scenario]
     original = control / (source + ".timber")
     if ((folder / "continue").read_text() != source or
