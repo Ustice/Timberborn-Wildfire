@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · One bar, two beavers</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:810px;padding-bottom:36px}
+header{flex-wrap:wrap}
+figure{margin:18px 0}
+nav{display:grid;grid-template-columns:1fr 1fr}
+nav button{min-height:48px;padding:8px 3px}
+nav button[aria-pressed=false]{background:#1d3947;color:#cfecf0}
+nav button[aria-pressed=true]{background:#9ce0d8;color:#122431}
+.view{display:block;overflow:hidden;aspect-ratio:1.45;border-radius:12px}
+.view img{display:block;width:100%;height:100%;object-fit:cover;transform:scale(1.68)}
+[hidden]{display:none!important}
+figcaption{display:block;margin:12px 0;color:#bad0d7}
+dl{display:grid;grid-template-columns:1fr 1fr 1fr;background:#142630;border-radius:12px;padding:14px 6px;text-align:center;gap:6px}
+dt{font-size:.87em;color:#bad0d7}
+dd{font-weight:650;margin:4px 0 0;color:#9ce0d8}
+h2{margin:22px 0 6px}
+</style>
+<header><small>FOLKTAILS　/　DEC 13</small><a href="roadmap.html?study=131#recovery">Roadmap</a></header>
+<h1>One bar, two beavers</h1>
+<p>Two residents chose the same riverside Shower. We put one bar in the dish and let the colony decide who would use it.</p>
+<figure>
+<nav aria-label="Compare visitors">
+<button aria-pressed="true">First visitor</button>
+<button aria-pressed="false">Second visitor</button>
+</nav>
+<a class="view" href="wash131-1.webp"><img src="wash131-1.webp" alt="Bubbles rise beside the first beaver in the water spray."></a>
+<a class="view" href="wash131-2.webp" hidden><img src="wash131-2.webp" alt="The second beaver showers in plain water."></a>
+<figcaption aria-live="polite">
+<dl>
+<div><dt>Soap used</dt><dd id="soap">1 bar</dd></div>
+<div><dt>Wet Fur</dt><dd>Yes</dd></div>
+<div><dt>Clean Fur</dt><dd id="clean">Yes</dd></div>
+</dl>
+<p id="note">The first visitor spent the bar when Wet Fur began to rise. Clean Fur filled up and bubbles appeared.</p>
+</figcaption>
+</figure>
+<p>Tap a picture for the full game view. The fire alert in the first shot came from a separate drought ignition in the same settlement.</p>
+<h2>Why make soap optional?</h2>
+<p>An empty dish should never close the Shower. Clean Fur adds one point of wellbeing while active. Both visitors still get the ordinary benefit of water.</p>
+<h2>Where does the soap come from?</h2>
+<p id="production">In a second trial we left the dish empty. We gave the Herbalist one unit each of sunflower oil and contaminated ash. A worker made a bar and a beaver carried it to the Shower.</p>
+<p><strong>It arrived halfway through a wash.</strong> The first beaver finished with plain water. The bar stayed in the dish for the next visitor. Reloading during the walk and again in a separate copy just after delivery gave the same result. Each run ended with one clean beaver and no spare bar.</p>
+<p>One visitor left after a single tick of Wet Fur and still earned the full bonus. We’ll test whether a longer wash should be required. The colony also needs to collect its own contaminated ash and press oil at the Gristmill.</p>
+<p>These are experiments in a disposable settlement. The recipes, quantities and effects are still in development.</p>
+<p><a href="index.html?study=131">All field notes →</a></p>
+<script>
+const buttons = document.querySelectorAll('button')
+const views = document.querySelectorAll('.view')
+const note = document.querySelector('#note')
+const first = note.textContent
+buttons.forEach((button, index) => button.addEventListener('click', () => {
+  buttons.forEach((item, i) => {
+    item.setAttribute('aria-pressed', String(i === index))
+    views[i].hidden = i !== index
+  })
+  document.querySelector('#soap').textContent = index ? 'None' : '1 bar'
+  document.querySelector('#clean').textContent = index ? 'No' : 'Yes'
+  note.textContent = index ? 'The next visitor found an empty dish. Wet Fur rose as usual. Only the first beaver still had Clean Fur.' : first
+}))
+</script>
+</html>
