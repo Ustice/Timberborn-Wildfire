@@ -19,6 +19,7 @@ public sealed class TerrainCoolingShaderTests
             CompanionFields: [rock.CompanionMaterial, rock.CompanionMaterial, rock.CompanionMaterial, 0]);
         var capture = Capture(fixture, tickCount: 6);
         Assert.Equal(new ushort[] { 4096, 4096, 4096, 0 }, capture.FinalPackedCells);
+        Assert.NotNull(capture.FinalAtmosphericFields);
         Assert.All(capture.FinalAtmosphericFields, word => Assert.Equal(0u, word));
     }
 }
