@@ -30,6 +30,12 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
         return true;
     }
 
+    internal BorrowedWaterTrip? Redirect(Vector3 origin, Vector3 from) =>
+        Bell is not null && Bell && Authorization is not null && Authorized &&
+        Bell.Mobilization.TryRedirect(Bell, origin, from, out var target)
+            ? this with { FireCell = target.CellIndex, Approach = target.Approach }
+            : null;
+
     // A route admitted before collection may be buried in smoke by pickup.
     // Keep the same fire, district, source, return binding and duty deadline.
     internal BorrowedWaterTrip? AlternateApproach(FireSafetyField field, Vector3 origin, Vector3 current)

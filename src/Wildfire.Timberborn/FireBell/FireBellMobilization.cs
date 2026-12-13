@@ -140,6 +140,13 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         (offer.Actor.ResponseOrigin - offer.Bell.Access.Accesses[0]).sqrMagnitude <= FireBellStation.ResponseRange * FireBellStation.ResponseRange &&
         offer.Actor.WaterOfferUsable(offer.Donor.Workplace, offer.Trip);
 
+    internal bool TryRedirect(FireBellStation bell, Vector3 origin, Vector3 from, out WardenTarget target)
+    {
+        target = default;
+        return !_failed && bell.Access.Accesses.Count > 0 &&
+            _targets.TryRedirect(from, bell.Access.Accesses[0], origin, FireBellStation.ResponseRange, out target);
+    }
+
     internal bool IsArmedAt(Workplace workplace) => _offers.TryGetValue(workplace, out var offer) &&
         Authorized(offer.Bell, offer.Donor) && ActiveCount(offer.Bell) < FireBellStation.BrigadeLimit;
 

@@ -89,6 +89,20 @@ public sealed class WardenElevatedTargetTests
         Assert.Null(new Fixture(4).Reroute());
     }
 
+    [Fact]
+    public void VolunteerCanReachAnotherBurningCellWithoutExtendingCoverage()
+    {
+        var fixture = new Fixture(2);
+        Assert.True(fixture.Redirect(out var target));
+        Assert.Equal(fixture.FireIndex, target!.GetType().GetProperty("CellIndex")!.GetValue(target));
+        Assert.False(fixture.Redirect(out _, distantBell: true));
+        Assert.False(fixture.Redirect(out _, distantWorkplace: true));
+        Assert.False(new Fixture(1, unsafeGround: true).Redirect(out _));
+        Assert.False(new Fixture(1, partialPath: true).Redirect(out _));
+        Assert.False(new Fixture(1, blockPaths: true).Redirect(out _));
+        Assert.False(new Fixture(4).Redirect(out _));
+    }
+
     // Real selector and FireSafetyField with supplied native navigation and field readback.
     // This establishes admission geometry, not native NavMesh availability or physical application.
     private sealed class Fixture
@@ -142,6 +156,18 @@ public sealed class WardenElevatedTargetTests
             _safety = New("FireSafety.FireSafetyField", runtime, navigation);
             _selector = New("FireResponse.WardenTargetSelector", _safety);
         }
+        internal bool Redirect(out object? target, bool distantBell = false, bool distantWorkplace = false)
+        {
+            var shore = Vector(4.5f, 1, .5f);
+            var far = Vector(30, 1, 1);
+            var method = _selector.GetType().GetMethod("TryRedirect", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(method);
+            object?[] args = [shore, distantBell ? far : shore, distantWorkplace ? far : shore, 16, null];
+            bool found = (bool)method.Invoke(_selector, args)!;
+            target = args[4];
+            return found;
+        }
+
         internal object? Reroute(bool authorized = true, bool extinguished = false, bool outOfRange = false)
         {
             var start = Vector(4.5f, 1, .5f);

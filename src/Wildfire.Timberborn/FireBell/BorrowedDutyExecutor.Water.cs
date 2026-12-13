@@ -143,7 +143,15 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         _progress.Advance(hours);
         if (Phase == BorrowedDutyPhase.Returning) return TickWaterReturn(hours);
         if (_waterTrip is not { } trip || !CurrentWaterActor(trip)) return AbortWater("actor_ineligible");
-        if (!trip.TargetUsable(_field)) return RerouteOrReturn(trip, "target_unusable");
+        if (!trip.TargetUsable(_field))
+        {
+            // A new destination beyond the shore need not interrupt the walk to it.
+            // The original deadline, intake, return binding and loaded reroute still apply.
+            if (!BeforePickup || trip.Redirect(_origin, trip.Shore) is not { } next)
+                return RerouteOrReturn(trip, "target_unusable");
+            _waterTrip = next;
+            trip = next;
+        }
         if (BeforePickup)
         {
             if (!trip.SourceUsable) return AbortWater("source_unusable");
@@ -211,7 +219,10 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         // cancellation or reload, and never relax the installed path checks.
         if (Phase != BorrowedDutyPhase.ApproachingFire || !CurrentWaterActor(trip) ||
             !BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return AbortWater(reason);
-        var alternate = trip.AlternateApproach(_field, _origin, _navigator.CurrentAccessOrPosition());
+        var current = _navigator.CurrentAccessOrPosition();
+        var alternate = trip.AlternateApproach(_field, _origin, current);
+        if (alternate is null && !trip.Rerouted && trip.Redirect(_origin, current) is { } edge)
+            alternate = edge with { Rerouted = true };
         if (alternate is null) return AbortWater(reason);
         _movement.Stop();
         _waterRoutePending = false;

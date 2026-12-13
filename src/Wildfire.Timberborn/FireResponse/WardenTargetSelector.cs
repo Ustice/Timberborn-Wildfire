@@ -25,10 +25,7 @@ public sealed class WardenTargetSelector
         target = default;
         if (!_field.TryObserve(out var field)) return false;
         RefreshFireTargets(field);
-        var burning = _burning
-            .Where(item => (item.Position - station).sqrMagnitude <= range * range)
-            .OrderBy(item => (item.Position - start).sqrMagnitude).Take(32);
-        foreach (var fire in burning)
+        foreach (var fire in Nearby(start, station, range))
         foreach (var approach in WorkingPositions(fire.Position))
         {
             if (_field.SafeRoute(start, approach))
@@ -36,6 +33,30 @@ public sealed class WardenTargetSelector
         }
         return false;
     }
+
+    // A volunteer can still defend the edge of a moving incident. Check the bell’s
+    // coverage and the original departure radius separately, even after a pickup.
+    internal bool TryRedirect(Vector3 from, Vector3 station, Vector3 origin, int range, out WardenTarget target)
+    {
+        target = default;
+        if (!_field.TryObserve(out var field)) return false;
+        RefreshFireTargets(field);
+        double shortest = double.PositiveInfinity;
+        foreach (var fire in Nearby(from, station, range))
+        foreach (var approach in WorkingPositions(fire.Position))
+        {
+            if ((approach - origin).sqrMagnitude > range * range ||
+                (approach - from).sqrMagnitude >= shortest * shortest) continue;
+            if (_field.SafeDistance(from, approach) is not double distance || distance >= shortest) continue;
+            shortest = distance;
+            target = new WardenTarget(fire.Index, approach);
+        }
+        return double.IsFinite(shortest);
+    }
+
+    private IEnumerable<(int Index, Vector3 Position)> Nearby(Vector3 start, Vector3 station, int range) =>
+        _burning.Where(item => (item.Position - station).sqrMagnitude <= range * range)
+            .OrderBy(item => (item.Position - start).sqrMagnitude).Take(32);
 
     internal bool InWorkingReach(int cellIndex, Vector3 position) =>
         TryCenter(cellIndex, out var center) && InReach(center, position);
