@@ -23,11 +23,11 @@ th:first-child{width:34%}
 th{overflow-wrap:anywhere}
 @media(max-width:420px){table{font-size:13px;border-spacing:2px}th:first-child{width:29%}}
 </style>
-<header><small>WILDFIRE　/　108</small><a href="roadmap.html?study=108">Roadmap</a></header>
+<header><small>WILDFIRE　/　108</small><a href="roadmap.html?study=108b">Roadmap</a></header>
 <h1>Can the crew get there in time?</h1>
 <p>One burning pine, one staffed Fire Bell and 13 workplaces that can lend a hand. We gave volunteers three times as much travel time between fire steps. Watch what happens at steps 9 and 11.</p>
 <main>
-<figure><b>Current pace</b>
+<figure><b>Usual pace</b>
 <div id="edge" class="shot" role="img" aria-label="Pines catch fire beside the eastern path"></div>
 <figcaption><span></span><output></output></figcaption></figure>
 <figure><b>Slower fire · experiment</b>
@@ -40,7 +40,7 @@ th{overflow-wrap:anywhere}
 <p>Each image shows the same fire step, at different times of day. The counts cover the whole map. A tree can occupy several cells. Pours count water applied to a fire. A bucket carried back to storage doesn’t count.</p>
 <h2>The first three volunteers turned back</h2>
 <p>Originally, the crew headed to the shore with a particular burning cell in mind. When fire cut off the approach, all three turned back empty. Six later buckets made the round trip without a single pour.</p>
-<p>We changed how volunteers respond to a moving fire. They can pick another safe edge within the bell’s coverage while keeping their original deadline and return plan. At the current pace the first pour came on step 117. The fire had already reached 219 burning cells at step 66.</p>
+<p>We changed how volunteers respond to a moving fire. They can pick another safe edge within the bell’s coverage while keeping their original deadline and return plan. At the usual pace the first pour came on step 117. The fire had already reached 219 burning cells at step 66.</p>
 <h2>Two early pours bought time</h2>
 <p>With a slower fire clock the first volunteer reached the burning pine on step 9. At step 10 its base was wet and the flame there was out. A second pour landed nearby on step 11.</p>
 <p>We also repeated the slower trial with all 13 workplaces keeping their workers. At step 11, four cells burned without volunteers and two with them. By step 17 both runs had 21 burning cells.</p>
@@ -54,9 +54,13 @@ th{overflow-wrap:anywhere}
 </table>
 <p>These three crew trials started from the same saved ignition. The bell was placed already built for the test. The game assigned a keeper and chose the volunteers. No one was carrying a leftover bucket at dawn.</p>
 <h2>Is slower better?</h2>
-<p>It got water there sooner in the life of the fire. It also stretched the entire simulation, including smoke and water effects. After the same stretch of native time, 52 cells were still burning in the slower trial. Without volunteers, 92 were still burning at dawn. The wind had diverged by step 40, so we can’t credit the crew with the difference. The current build keeps its existing pace.</p>
+<p>It got water there sooner in the life of the fire. It also stretched the entire simulation, including smoke and water effects. After the same stretch of native time, 52 cells were still burning in the slower trial. Without volunteers, 92 were still burning at dawn. The wind had diverged by step 40, so we can’t credit the crew with the difference. The regular build keeps its existing pace.</p>
 <h2>What did the settlement lose?</h2>
-<p>In the current-paced trial with new routes, Wildfire recorded damage to 110 trees. Thirteen pines were already dead. We found no new death flag on the other 97 trees at dawn, even though their fuel was gone from the fire grid. We’re checking what a lumberjack could still harvest. Counting flames alone won’t tell us what the crew saved.</p>
+<p>In the first trial with new routes at the usual pace, Wildfire recorded damage to 110 trees. Thirteen pines were already dead. We found no new death flag on the other 97 trees at dawn, even though their fuel was gone from the fire grid. The mod was using the value of the logs to decide when a tree died. An oak could burn through 45 units of fuel without reaching the 96 damage it took to kill it.</p>
+<h2 id="morning">The morning after the fix</h2>
+<p>We separated tree death from the value of the wood. An oak now dies at 12 damage. In another run from the same burning save, the game recorded <strong>71 oaks and 11 birches killed by fire</strong>. Six buckets went out and all six came back full. The wind changed again, so we can’t use this run to estimate lives or timber saved by volunteers.</p>
+<p>The first reload failed. Thirteen small pines had died before the fire and had never grown enough to cut. Wildfire expected stumps. Timberborn loaded dead saplings. The fix chars those saplings in place, leaving the logs alone.</p>
+<p><strong>The same save now opens.</strong> All 82,500 fire cells and their smoke and ash data matched, along with 1,073 damage records. Another day passed. All 82 trees killed by the fire were still dead. A lumberjack may still find usable wood in a dead tree. Measuring that is next.</p>
 <footer><a href="pine107.html?study=107p">The pine by the path</a>　·　<a href="./">All field studies</a></footer>
 <script>
 const readings = {"edge": [[1, 0], [1, 0], [1, 0], [1, 0], [2, 0], [2, 0], [2, 0], [3, 0], [3, 0], [4, 0], [4, 0], [10, 0], [14, 0], [18, 0], [20, 0], [21, 0], [21, 0], [21, 0], [21, 0], [21, 0]], "slow": [[1, 0], [1, 0], [1, 0], [1, 0], [2, 0], [2, 0], [2, 0], [3, 0], [2, 1], [3, 1], [2, 2], [5, 2], [7, 2], [13, 2], [17, 2], [20, 2], [21, 2], [21, 2], [21, 3], [21, 3]]}
