@@ -40,6 +40,36 @@ def native_fields(file):
     return {"soil": list(map(float, soil)), "water": [0 if v == "0" else float(v.split(":")[1]) for v in water]}
 
 
+def crops(file):
+    with zipfile.ZipFile(file) as archive:
+        entities = json.loads(archive.read("world.json"))["Entities"]
+    return {e["Id"]: e["Components"] for e in entities if e["Template"] == "Kohlrabi"}
+
+
+def dead(plant):
+    return plant.get("LivingNaturalResource", {}).get("IsDead", False)
+
+
+def contaminated(plant):
+    return plant.get("ContaminatedNaturalResource", {}).get("DyingProgress", 0)
+
+
+def crop_outcomes(clean, polluted, name):
+    # The native moisture timer can differ by a float rounding step as soon
+    # as the game loads. Compare the input archives before either has run.
+    original = crops(clean / "copy" / (clean.name + ".timber"))
+    require(original == crops(polluted / "copy" / (polluted.name + ".timber")), "Different starting plants")
+    a, b = crops(clean / name), crops(polluted / name)
+    shared = {i for i in original.keys() & a.keys() & b.keys() if not dead(original[i])}
+    require(all(original[i]["BlockObject"] == a[i]["BlockObject"] == b[i]["BlockObject"]
+                for i in shared), "A crop moved")
+    print(name, "originally live shared plants", len(shared),
+          "dead clean", sum(dead(a[i]) for i in shared), "dead polluted", sum(dead(b[i]) for i in shared),
+          "full contamination and dead in polluted only",
+          sum(dead(b[i]) and contaminated(b[i]) == 1 and not dead(a[i]) for i in shared))
+    return [(a[i], b[i]) for i in sorted(shared)]
+
+
 def compare(clean, polluted, dawn):
     verify_pair(clean, polluted)
     for folder in clean, polluted:
@@ -52,6 +82,7 @@ def compare(clean, polluted, dawn):
         print(name, "different fire cells", sum(x != y for x, y in zip(a.cells, b.cells)),
               "different smoke or ash amounts", sum(bool((x ^ y) & 0xe38) for x, y in zip(a.air, b.air)),
               "polluted ash bands", sum(v >> 9 & 7 for v in b.air if v & 0x7000))
+        crop_outcomes(clean, polluted, name)
         first, second = native_fields(left), native_fields(right)
         for field, values in first.items():
             require(len(values) == len(second[field]), "Different native field lengths")

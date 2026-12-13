@@ -20,8 +20,11 @@ nav{align-items:center}
 .legend{font-size:14px;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 i{display:inline-block;width:12px;height:12px;margin-left:5px}
 footer{margin:24px 0}
+.crop{display:grid;grid-template-columns:minmax(100px,28%) 1fr;align-items:center;gap:12px}
+.crop svg{height:clamp(174px,42vw,335px);margin:0}
+.crop p{margin:6px 0}
 </style>
-<header><small>WILDFIRE　/　DEC 13</small><a href="roadmap.html?study=121">Roadmap →</a></header>
+<header><small>WILDFIRE　/　DEC 13</small><a href="roadmap.html?study=121b">Roadmap →</a></header>
 <h1>Smoke over five oaks</h1>
 <p>One polluted grove, burned twice. In the first run, contamination made the smoke spread all the way to the map edge. We fixed the way pollutants mix and replayed the same morning.</p>
 <nav aria-label="Field"><button aria-pressed="true" data-field="smoke">Smoke</button><button aria-pressed="false" data-field="ash">Ash</button></nav>
@@ -36,6 +39,20 @@ footer{margin:24px 0}
 <h2>Would a Warden still go in?</h2>
 <p id="worker">The Warden started with five charges of water. In the revised run the worker sprayed four times, withdrew from unsafe routes and returned to a full reserve by dawn. One of the five oak bases ran out of fuel.</p>
 <p>In a separate clean grove on the revised build, the worker sprayed five times. Until the first spray, the clean and polluted runs matched on every shared smoke reading. The trips can vary. In an earlier clean run the worker turned back twice and the first spray came 20 steps later.</p>
+<h2 id="field">What happened to the crop?</h2>
+<p>Both groves here ran the revised shader. Only the oaks’ starting contamination differed in the two saves. At +200 steps, we could still identify 94 kohlrabi that started alive in both.</p>
+<figure class="crop">
+<svg viewBox="61 53 15 26" role="img" aria-label="At step 200 the 31 dead plants cluster beside the five oaks.">
+<path fill="#89e3ce" d="M62 58h.86v.86h-.86ZM63 58h.86v.86h-.86ZM63 61h.86v.86h-.86ZM64 55h.86v.86h-.86ZM64 56h.86v.86h-.86ZM64 58h.86v.86h-.86ZM64 60h.86v.86h-.86ZM64 61h.86v.86h-.86ZM65 55h.86v.86h-.86ZM65 56h.86v.86h-.86ZM66 54h.86v.86h-.86ZM66 58h.86v.86h-.86ZM66 59h.86v.86h-.86ZM67 54h.86v.86h-.86ZM67 55h.86v.86h-.86ZM67 56h.86v.86h-.86ZM67 59h.86v.86h-.86ZM68 54h.86v.86h-.86ZM68 59h.86v.86h-.86ZM68 60h.86v.86h-.86ZM68 61h.86v.86h-.86ZM68 62h.86v.86h-.86ZM68 69h.86v.86h-.86ZM69 55h.86v.86h-.86ZM69 58h.86v.86h-.86ZM69 59h.86v.86h-.86ZM69 60h.86v.86h-.86ZM69 61h.86v.86h-.86ZM69 62h.86v.86h-.86ZM69 69h.86v.86h-.86ZM69 70h.86v.86h-.86ZM70 59h.86v.86h-.86ZM70 69h.86v.86h-.86ZM70 70h.86v.86h-.86ZM71 60h.86v.86h-.86ZM71 61h.86v.86h-.86ZM71 62h.86v.86h-.86ZM71 68h.86v.86h-.86ZM71 69h.86v.86h-.86ZM72 56h.86v.86h-.86ZM72 58h.86v.86h-.86ZM72 59h.86v.86h-.86ZM72 60h.86v.86h-.86ZM72 61h.86v.86h-.86ZM72 62h.86v.86h-.86ZM72 63h.86v.86h-.86ZM72 64h.86v.86h-.86ZM72 67h.86v.86h-.86ZM72 68h.86v.86h-.86ZM72 69h.86v.86h-.86ZM72 70h.86v.86h-.86ZM73 56h.86v.86h-.86ZM73 59h.86v.86h-.86ZM73 62h.86v.86h-.86ZM73 63h.86v.86h-.86ZM73 64h.86v.86h-.86ZM73 68h.86v.86h-.86ZM73 69h.86v.86h-.86ZM74 59h.86v.86h-.86ZM74 62h.86v.86h-.86ZM74 63h.86v.86h-.86ZM74 69h.86v.86h-.86ZM74 70h.86v.86h-.86Z"/>
+<path fill="#ff9c67" d="M66 76h.86v.86h-.86ZM66 77h.86v.86h-.86ZM67 72h.86v.86h-.86ZM67 73h.86v.86h-.86ZM67 75h.86v.86h-.86ZM67 77h.86v.86h-.86ZM68 70h.86v.86h-.86ZM68 71h.86v.86h-.86ZM68 72h.86v.86h-.86ZM68 73h.86v.86h-.86ZM68 74h.86v.86h-.86ZM68 75h.86v.86h-.86ZM69 71h.86v.86h-.86ZM69 72h.86v.86h-.86ZM69 73h.86v.86h-.86ZM69 74h.86v.86h-.86ZM70 71h.86v.86h-.86ZM70 72h.86v.86h-.86ZM70 73h.86v.86h-.86ZM71 70h.86v.86h-.86ZM71 71h.86v.86h-.86ZM71 72h.86v.86h-.86ZM71 73h.86v.86h-.86ZM72 71h.86v.86h-.86ZM72 72h.86v.86h-.86ZM72 73h.86v.86h-.86ZM73 70h.86v.86h-.86ZM73 71h.86v.86h-.86ZM73 72h.86v.86h-.86ZM73 73h.86v.86h-.86ZM74 71h.86v.86h-.86Z"/>
+<path fill="#fff2ca" d="M63 73h.86v.86h-.86ZM64 73h.86v.86h-.86ZM65 73h.86v.86h-.86ZM64 72h.86v.86h-.86ZM65 72h.86v.86h-.86Z"/>
+</svg>
+<div><strong>All 94 lived in the clean run.</strong>
+<p><i style="background:#ff9c67"></i> 31 died in the polluted run. All 31 had full contamination damage.</p>
+<p><i style="background:#89e3ce"></i> 63 lived in both.</p>
+<p><i style="background:#fff2ca"></i> Five oaks at ignition</p></div>
+</figure>
+<p>Soil contamination rose while water contamination readings matched at each checkpoint. Drought stress and worker timing varied between runs. This was a maximum-contamination test. Losing a third of the matched plants calls for a closer look at how much warning players get.</p>
 <h2>How we tested</h2>
 <p>We used two identical copies of an Iron Teeth settlement. We set the imported contamination on the five oaks to maximum, held the wind steady and advanced the fire clock. The planned burn took place at the usual fire speed. The worker chose each trip. Differences after that include the worker’s decisions.</p>
 <footer><a href="crop120.html?study=120">See how a farmer used clean ash →</a>　<a href="./">All studies</a></footer>

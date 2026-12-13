@@ -359,3 +359,28 @@ The same new kohlrabi started at 29.8609436% growth. A Farmhouse employee picked
 Use `bun scripts/qa/season/crop.ts <mark-trial> restart` or `cancel` to copy the loaded satchel checkpoint. In the original build a loaded worker ended the interrupted movement, then searched only district inventory. With zero flag stock the order was still pending after 96 fire updates. The revised worker can use their own enabled, unreserved unit against a freshly claimed order. The original intent still expires. Physical arrival, live work, current plant and simulator acceptance remain mandatory. The application finished at 1920 again. The native day clock reloaded one tick earlier and growth was 0.309905231 compared with 0.3099103. Cancelling through the selected panel's handler left the unit in the worker's satchel with no pending order or soil change after 96 steps. No automatic refund is assumed.
 
 [Public day comparison and plant panels](../research/grove/crop120.html). This measures a growth rate benefit, not yield. The contaminated-soil label has automated coverage. This trial only contained clean ash.
+
+### Smoke over five oaks
+
+The day 216 five-charge trial now has a contaminated copy. Only the three contamination bits on each of 15 owned oak blocks differ from the clean start. No initial native soil or water was changed. We held the same wind and advanced the fire clock as in the reserve trial. The polluted input archives for the old and revised shader runs matched byte for byte. The observer submitted the ordinary plan. The Warden acted autonomously.
+
+The old GPU diffusion rule took the larger of smoke pressure and contamination difference. A thin polluted cloud could send smoke to several empty neighbors even at zero wind. Before any water arrived, the first step after ignition read 50 instead of 40 bands. The new rule exchanges pollutant between adjacent clouds without adding smoke. Each face exchanges one eighth of the smaller cloud's amount, with a single rounding step for the retained concentration. Smoke transport still uses the existing discrete model. This does not establish mass conservation.
+
+| Polluted grove | Original shader | Revised shader |
+| --- | ---: | ---: |
+| Smoke bands at +10 | 243 | 113 |
+| Smoke bands at +40 | 16,750 | 75 |
+| Map columns containing smoke at +40 | 532 | 28 |
+| Highest observed smoke sum | 87,377 | 181 |
+| Ash bands at +100 | 20,854 | 45 |
+| Ash bands at dawn | 1,418 | 45 |
+
+Each total sums the 0–7 bands across 540,672 cells. Observations can skip frames. The map checkpoints are exact saves. The old and new Mac bundles start with SHA-256 prefixes `37324f50` and `e601e77e`. [Interactive smoke and ash maps](../research/grove/plume121.html) sum the 33 layers over each tile. The comparison shows the combined effects of changing the shader and the colony responding to its output.
+
+On the revised build the clean and contaminated runs agreed on every shared incident reading from ignition at 597 through 615. The first clean spray at 616 changed that. The clean worker sprayed at ages 19, 31, 42, 53 and 65. The polluted worker sprayed at 21, 43, 62 and 141, repeatedly withdrew and left one root with zero fuel. In the earlier clean run the worker tried two interrupted routes before the first spray at age 39. Do not attribute the difference in trip timing solely to contamination.
+
+At +10 both revised saves still matched on all fire cells and smoke and ash amounts. All 20 polluted ash bands carried contamination. Native soil contamination was higher in 46 array entries by more than 0.0001. Eight kohlrabi already showed native contamination damage. At +100 the soil difference reached 115 entries and remained there through dawn. Native water contamination arrays matched exactly at all eight saves. This site does not exercise channel washout.
+
+We compared kohlrabi by persistent ID and position, excluding plants dead in the original input. At +200 there were 94 such plants still present in both copies. All 94 were alive in the clean grove. In the polluted grove 31 had died and every one had native contamination damage at 1.0. By dawn the death counts were 2 and 34 respectively, with the same 31 full contamination readings. The native drought timer on one plant differed by about 0.00000005 on initial reload. By ignition 91 plants had different drought progress. Compare inputs before reload and avoid assigning all later mortality to smoke.
+
+The 30 licensed Unity tests matching smoke, contamination, ash or atmospheric fields passed on Metal, as did the ordinary .NET suite (2,855 passes, 60 shader skips with execution disabled) and 116 script tests. No Windows validation yet. For the next field test, check the warning window before the first irreversible loss, including intermediate contamination levels and what a player can do about it.
