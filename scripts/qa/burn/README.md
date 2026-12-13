@@ -102,3 +102,17 @@ a new Birch at (2, 29, 12) and Pine at (49, 1, 3). Those native trees
 accounted for all eight different fuel cells. The restarted settlement had
 also advanced one extra native tick by step 25. The original dispatcher
 accumulated frame time and discarded its remainder on load.
+
+After tying fire dispatch to the native tick and persisting its fractional
+interval, both whole-tree runs advanced exactly 200 native ticks over 120
+fire steps. The paused order stored 0.2 seconds and restored it. Time,
+heat, burning levels and transport matched across the full grid at the
+queued order and steps 1, 25, 45, 58, 59, 80 and 120. Both produced a
+single runoff warning at the same river location, 25 removals and 0.50
+converted volume. Water concentrations differed slightly at step 58.
+
+The strict check still reports three different cold cells. Timberborn grew
+a blueberry bush at (53, 0, 2) only on replay and a birch at (7, 46, 16)
+only in the uninterrupted run. The checker reports native plant differences
+and keeps the full-field failure visible. The fire clock fix does not
+synchronize the host's plant spawning.

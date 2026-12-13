@@ -4,6 +4,40 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeBoundaryFireUpdateTests
 {
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void RestoringAPartialIntervalKeepsTheSameFireStepsAtEveryLaterNativeTick(int saveAfter)
+    {
+        var uninterrupted = new TimberbornFixedCadenceFireDispatcher(new(new TimberbornIncompleteDispatchTests.Simulator()));
+        var restored = new TimberbornFixedCadenceFireDispatcher(new(new TimberbornIncompleteDispatchTests.Simulator()));
+        var interval = TimeSpan.FromMilliseconds(600);
+        for (int i = 1; i <= saveAfter; i++) uninterrupted.Update(new(i, interval));
+        restored.RestorePhase(uninterrupted.Remainder);
+        for (int i = 1; i <= 200; i++)
+        {
+            var control = uninterrupted.Update(new(saveAfter + i, interval));
+            var replay = restored.Update(new(i, interval));
+            Assert.Equal(control.DidDispatch, replay.DidDispatch);
+            Assert.Equal(control.DidDispatch, (saveAfter + i) * 3 / 5 != (saveAfter + i - 1) * 3 / 5);
+            Assert.Equal(uninterrupted.Remainder, restored.Remainder);
+        }
+    }
+
+    [Fact]
+    public void InvalidOrLatePhaseCannotInjectAnExtraFireStep()
+    {
+        var clock = new TimberbornFixedCadenceFireDispatcher(new(new TimberbornIncompleteDispatchTests.Simulator()));
+        Assert.Throws<InvalidOperationException>(() => clock.RestorePhase(TimeSpan.FromTicks(-1)));
+        Assert.Throws<InvalidOperationException>(() => clock.RestorePhase(TimeSpan.FromSeconds(1)));
+        clock.Update(new(1, TimeSpan.FromMilliseconds(600)));
+        Assert.Throws<InvalidOperationException>(() => clock.RestorePhase(TimeSpan.Zero));
+        Assert.Equal(TimeSpan.FromMilliseconds(600), clock.Remainder);
+    }
+
     [Fact]
     public void MasterDisableDiscardsDeferredCadenceWithoutAConversionOrCatchUpTick()
     {

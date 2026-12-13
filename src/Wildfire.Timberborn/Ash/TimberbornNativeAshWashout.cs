@@ -11,8 +11,7 @@ using Wildfire.Timberborn.Resources;
 namespace Wildfire.Timberborn.Ash;
 
 /// <summary>One receipted liquid washout competes fairly for an ordinary fire dispatch.</summary>
-public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoadableSingleton, IUnloadableSingleton,
-    ITickableSingleton, ILateTickable
+public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoadableSingleton, IUnloadableSingleton
 {
     internal const float ContaminationVolumePerAshUnit = .02f;
     private readonly TimberbornFireRuntime _runtime;
@@ -64,7 +63,6 @@ public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoa
         }
         else Debug.LogWarning("Wildfire: ash washout disabled for unrecognized water assemblies. Ash will remain in the field.");
     }
-    public void Tick() => _runtime.FlushNativeBoundaryFireUpdates();
 
     private void Complete(GpuFireStepResult step)
     {

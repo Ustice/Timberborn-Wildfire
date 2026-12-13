@@ -52,6 +52,8 @@ public sealed partial class TimberbornFireRuntime
             system = TimberbornFireSystem.CreateOwned(session.Simulator,
                 () => AdvanceOwnedRuntime(session, dependencies, native.Structures), _logSink,
                 CreateDeltaConsumerSinks(bindings, grid, heat, contamination, currentDamage));
+            var dispatcher = new TimberbornFixedCadenceFireDispatcher(system, TimberbornFireCadence.Default, _logSink, IsAutoDispatchEnabled);
+            if (_savedFirePhase is { } ticks) dispatcher.RestorePhase(TimeSpan.FromTicks(ticks));
             // Native material reconciliation supplies births/retirements; legacy cell clearing
             // must not replace its active/archive authority. Natural ignition remains a field input.
             var preparedSystem = system;
@@ -74,7 +76,6 @@ public sealed partial class TimberbornFireRuntime
             _observedTransportReader = session.Simulator;
             _playerFireAlertCameraFocus.ConfigureGrid(grid);
             _gpuFieldRenderer.CompleteVisualEffectDispatch(system.LastTick ?? 0);
-            var dispatcher = new TimberbornFixedCadenceFireDispatcher(system, TimberbornFireCadence.Default, _logSink, IsAutoDispatchEnabled);
             _bindings = bindings; _ownedSession = session; _ownedDependencies = dependencies; _ownedStructures = native.Structures;
             _fireSystem = system; _gpuIndirectRenderer = renderer; _dispatcher = dispatcher;
             _explosiveInfrastructureHeatPulseSink = heat; _storedGoodContaminationPulseSink = contamination;

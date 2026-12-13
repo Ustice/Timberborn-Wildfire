@@ -664,6 +664,15 @@ public sealed class TimberbornFixedCadenceFireDispatcher
         _logSink.Info($"wildfire_timberborn_cadence_configured interval_ms={_cadence.Interval.TotalMilliseconds:F0}");
     }
 
+    internal TimeSpan Remainder => _accumulatedElapsed;
+
+    internal void RestorePhase(TimeSpan phase)
+    {
+        if (_lastProcessedGameUpdateId.HasValue || phase < TimeSpan.Zero || phase >= _cadence.Interval)
+            throw new InvalidOperationException("Expected a partial fire interval before dispatch starts.");
+        _accumulatedElapsed = phase;
+    }
+
     public TimberbornFireDispatchResult Update(TimberbornFireUpdate update)
     {
         if (_lastProcessedGameUpdateId == update.GameUpdateId)

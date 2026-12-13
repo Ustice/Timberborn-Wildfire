@@ -22,6 +22,9 @@ class Snapshot:
             data = json.loads(archive.read("world.json"))
         state = data["Singletons"]
         self.wind = state["WindService"]
+        clock = state["DayNightCycle"]
+        self.native_tick = round(768 * (clock["DayNumber"] + clock["DayProgress"]))
+        self.phase = state["WildfireRuntime"].get("FirePhaseTicks")
         self.order = state.get("WildfirePlannedBurn", {}).get("Sites")
         lines = state["WildfireRuntime"]["Snapshot"].splitlines()
         require(lines[0] == "WF\t2" and lines[1].startswith("OWNED\t"), "Expected native material ownership")
@@ -39,12 +42,17 @@ class Snapshot:
         self.tainted_smoke = sum((v >> 3) & 7 for v in self.transport if v & 0x1c0)
         self.tainted_ash = sum((v >> 9) & 7 for v in self.transport if v & 0x7000)
         self.burning = {i for i, cell in enumerate(self.cells) if cell >> 13}
+        self.plants = {}
         self.trees = {}
         self.dead = set()
         self.bells = []
         for e in data["Entities"]:
             if e["Template"] == "Wildfire.FireBell.Folktails":
                 self.bells.append(e["Components"].get("PausableBuilding", {}).get("Paused", False))
+            if e["Template"] in ("Birch", "Oak", "Pine", "BlueberryBush"):
+                point = e["Components"]["BlockObject"]["Coordinates"]
+                base = point["X"] + 100 * point["Y"] + 5000 * point["Z"]
+                self.plants[base] = e["Template"]
             if e["Template"] != "Pine":
                 continue
             parts = e["Components"]
@@ -59,6 +67,40 @@ class Snapshot:
 
     def ash(self):
         return sum((v >> 9) & 7 for v in self.transport)
+
+
+def steady_clock(queued, current):
+    # Stock native tick = 0.6 s. This fixture starts without a saved phase
+    # and advances two native ticks to prepare its first fire step.
+    elapsed = current.native_tick - queued.native_tick
+    steps, phase = divmod(2_000_000 + 6_000_000 * elapsed, 10_000_000)
+    require(queued.phase == 2_000_000 and current.phase == phase and current.tick == queued.tick + steps,
+            "Fire interval drifted against the native day clock")
+
+
+def compare_replay(control, folder, queued):
+    changes = set()
+    for step in (0, 1, 25, 45, 58, 59, 80, 120):
+        name = {0: "queued", 1: "first", 120: "after"}.get(step, f"step-{step}") + ".timber"
+        a = Snapshot(control / name)
+        b = Snapshot(folder / name)
+        steady_clock(queued, a)
+        steady_clock(queued, b)
+        require(a.tick == b.tick == queued.tick + step, f"Checkpoint diverged at {step}")
+        require((a.native_tick, a.phase) == (b.native_tick, b.phase), f"Clock diverged at {step}")
+        require(a.transport == b.transport, f"Transport diverged at {step}")
+        # Keep the strict comparison. Diagnose cold native births separately from
+        # heat, flame or smoke divergence, even when an earlier checkpoint failed.
+        for i, (left, right) in enumerate(zip(a.cells, b.cells)):
+            if left == right:
+                continue
+            require((left | right) & 0xe0f0 == 0, f"Heat or flame diverged at {step} in cell {i}")
+            changes.add(i)
+        if a.cells != b.cells:
+            plants = sorted(a.plants.items() ^ b.plants.items())
+            print("Checkpoint", step, "native plant differences", plants[:12])
+    print("All eight checkpoints match in time, heat, flame and transport")
+    require(not changes, f"Cold packed cells differed across replay: {sorted(changes)[:12]}")
 
 
 def audit(folder, control=None):
@@ -89,6 +131,8 @@ def audit(folder, control=None):
     require(end.tick == queued.tick + 120 and not end.order, "Order survived dispatch")
     require(first.trees[root] == queued.trees[root] == end.trees[root], "Tree identity changed")
     if (folder / "fixed").exists():
+        steady_clock(queued, first)
+        steady_clock(queued, end)
         require(queued.wind == first.wind == end.wind and end.wind["NextWindChangeTime"] == 7,
                 "Expected one steady wind")
         require(queued.bells == first.bells == end.bells == [True] and
@@ -125,7 +169,7 @@ def audit(folder, control=None):
         transport_diff = sum(a != b for a, b in zip(finish.transport, end.transport))
         print("Restart differences in fire and transport", fire_diff, transport_diff)
         if (folder / "fixed").exists():
-            require((fire_diff, transport_diff) == (0, 0), "Steady restart diverged")
+            compare_replay(control, folder, queued)
     print(mode, "burning at end", len(end.burning), "new dead pines", sorted(end.dead - queued.dead),
           "ash in field", queued.ash(), "to", end.ash())
     print("Grove", {i: end.fuel(i) for i in (21022, 21023, 21122, 21123) if i in queued.trees})

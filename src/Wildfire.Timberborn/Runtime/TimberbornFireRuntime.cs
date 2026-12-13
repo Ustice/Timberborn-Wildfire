@@ -202,6 +202,7 @@ public sealed partial class TimberbornFireRuntime :
         _explosiveInfrastructureHeatPulseSink = null;
         _storedGoodContaminationPulseSink = null;
         _persistence.Reset();
+        _savedFirePhase = null;
         _fertileAshHarvestWalkFailures.Clear();
         _debugVisualSink.Clear();
         _compatibilityReport = TimberbornCompatibilityReport.Placeholder;
@@ -226,9 +227,10 @@ public sealed partial class TimberbornFireRuntime :
             return;
         }
 
-        singletonSaver
-            .GetSingleton(TimberbornWildfirePersistenceKeys.Singleton)
-            .Set(TimberbornWildfirePersistenceKeys.Snapshot, encoded);
+        var state = singletonSaver.GetSingleton(TimberbornWildfirePersistenceKeys.Singleton);
+        state.Set(TimberbornWildfirePersistenceKeys.Snapshot, encoded);
+        int? phase = _ownedSession is null ? _savedFirePhase : checked((int)_dispatcher!.Remainder.Ticks);
+        if (phase.HasValue) state.Set(TimberbornWildfirePersistenceKeys.FirePhaseTicks, phase.Value);
         _logSink.Info(
             "wildfire_timberborn_persistence_saved " +
             $"initialization_state={InitializationState} " +
@@ -247,7 +249,7 @@ public sealed partial class TimberbornFireRuntime :
         _gpuIndirectRenderer?.SetVisualIntensityScale(visualIntensity);
         _gpuFieldRenderer.SetVisualIntensityScale(visualIntensity);
 
-        if (_dispatcher is null)
+        if (_dispatcher is null || _ownedSession is not null)
         {
             _gpuIndirectRenderer?.OnUpdate();
             return;
@@ -256,7 +258,7 @@ public sealed partial class TimberbornFireRuntime :
         _gameUpdateId++;
         TimeSpan elapsed = TimeSpan.FromSeconds(Math.Max(0d, Time.deltaTime));
         _nativeBoundaryUpdates.Update(new TimberbornFireUpdate(_gameUpdateId, elapsed),
-            _resources.RequiresSettledWater || _ownedSession is not null, DispatchFireUpdate);
+            _resources.RequiresSettledWater, DispatchFireUpdate);
         _gpuIndirectRenderer?.OnUpdate();
     }
 
@@ -1567,11 +1569,15 @@ public sealed partial class TimberbornFireRuntime :
 
     private void LoadPersistentState()
     {
+        _savedFirePhase = null;
         _persistence.Load(() =>
-            _singletonLoader.TryGetSingleton(TimberbornWildfirePersistenceKeys.Singleton, out var loader) &&
-                loader.Has(TimberbornWildfirePersistenceKeys.Snapshot)
-                ? loader.Get(TimberbornWildfirePersistenceKeys.Snapshot)
-                : null);
+        {
+            if (!_singletonLoader.TryGetSingleton(TimberbornWildfirePersistenceKeys.Singleton, out var loader) ||
+                !loader.Has(TimberbornWildfirePersistenceKeys.Snapshot)) return null;
+            if (loader.Has(TimberbornWildfirePersistenceKeys.FirePhaseTicks))
+                _savedFirePhase = loader.Get(TimberbornWildfirePersistenceKeys.FirePhaseTicks);
+            return loader.Get(TimberbornWildfirePersistenceKeys.Snapshot);
+        });
 
         if (_persistence.LoadFailure is { } exception)
         {
