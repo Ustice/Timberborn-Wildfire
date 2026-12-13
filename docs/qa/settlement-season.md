@@ -312,3 +312,12 @@ A private Iron Teeth day 216 trial selected five dry oaks beside a path. We dela
 A first attempt at stocking five on the slower clock exposed a loop. After an interrupted trip to one oak the Warden made 24 interrupted trips to another without spraying. A subsequent instrumented run caught the walker reporting success a tile short near the forester and the lumberjack flag. The worker now ignores a failed position for 16 fire observations. This temporary history is private to that worker and does not survive reload. Range, route, physical arrival, equipment and dispatch checks still apply.
 
 On the revised slower build the Warden sprayed at ages 7, 14, 18, 22 and 35. A save at age 10 preserved three units in the station, one in equipment and the route to the second oak. At reload, the field, transport, station inventory, active trip and fire phase matched. Day progress reopened at 174/768 instead of 175/768. The native game reconstructs an integer tick from its fractional day on load. We observed the one-update difference and did not change the game clock. The replay sprayed each remaining tree once and refilled to five. The final fire went out one fire step later on replay. Both runs ended at fire tick 327 with 372 inventory water. Exact timing and ash differed.
+
+At normal cadence both layouts had 418 water in inventory and matched all 540,672 packed cells, transport and wind at ignition on update 125. The stocked run used the visible native slider. Both recorded 460 dispatches. The renderer skipped five frames in the one-unit run and three in the five-unit run, outside the published samples. All timings below are measured from ignition.
+
+| Target | Spray ages in fire steps | Last flame out | Fuel left on the five oaks | Total ash at dawn |
+|---|---|---|---|---:|
+| 1 | 17, 52, 92, 136, 176 | 176 | 7, 8, 6, 14, 11 | 46 |
+| 5 | 39, 51, 63, 74, 86 | 86 | 12, 12, 6, 8, 11 | 51 |
+
+Each used five units and replenished to its own target. Both finished with 373 inventory water. The one-unit run had one fewer adult at dawn. The last checkpoint records an old-age death. A faster final spray did not guarantee less ash or a better outcome for each tree. [Compare ten matched moments](../research/grove/reserve117.html).

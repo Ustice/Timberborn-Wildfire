@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Five oaks, one Warden · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:920px;padding-bottom:30px}
+header{flex-wrap:wrap}
+.lead{font-size:1.1rem;color:#dce8eb}
+main{grid-template-columns:1fr 1fr;gap:8px}
+figure{padding:0;overflow:hidden}
+figcaption{display:block;padding:9px 10px}
+img{width:100%;height:auto;display:block}
+figcaption span{display:block;color:#ace4d3}
+nav{margin:14px 0 10px;flex-wrap:nowrap;justify-content:space-between}
+#result{min-height:3em;color:#e7f2fa}
+#panel{width:min(100%,330px);margin:16px auto;border-radius:9px}
+#step{font-weight:600;text-align:center}
+button{padding:9px}
+@media(max-width:410px){figcaption{font-size:14px;padding:7px}button{font-size:14px;padding:8px}button:first-child{min-width:0}#result{min-height:4.5em}}
+@media(min-width:680px){section{display:grid;grid-template-columns:1fr 38%;gap:25px;align-items:center}}
+</style>
+<header><small>IRON TEETH　/　FIELD TEST</small><a href="roadmap.html?study=117">Roadmap →</a></header>
+<h1>Five oaks, one Warden</h1>
+<p class="lead">The Warden with one unit of water got the first spray in sooner. The Warden with five put out the last flame 90 game seconds earlier.</p>
+<main>
+<figure><img id="one" width="740" height="480" alt="The grove with one water in reserve"><figcaption><strong>Start with 1</strong><span id="left"></span></figcaption></figure>
+<figure><img id="five" width="740" height="480" alt="The grove with five water in reserve"><figcaption><strong>Start with 5</strong><span id="right"></span></figcaption></figure>
+</main>
+<nav aria-label="Fire timeline"><button id="prev">← Earlier</button><output id="step" for="frame"></output><button id="next">Later →</button></nav>
+<input id="frame" type="range" min="0" max="9" value="6" aria-label="Seconds after ignition">
+<p id="result" aria-live="polite"></p>
+<section>
+<div>
+<h2>A water budget for each station</h2>
+<p>Use the slider to choose how much water the Warden should fetch. New and existing stations start with a target of one. Raising it takes water from the district before you know you’ll need it.</p>
+<p>Lowering the target leaves stored water in place. Workers finish deliveries already in progress. The Warden still carries a single charge to each fire.</p>
+<h2>What if the route fails?</h2>
+<p>One worker tried the same tree 24 times in a row. The game reported a successful walk even though the beaver stopped one tile short. The Warden now remembers the failed position briefly and tries other safe approaches.</p>
+</div>
+<img id="panel" width="382" height="566" src="reserve117/panel.webp" alt="The new water slider set to five in the Warden station while the worker fetches water">
+</section>
+<h2>Same water, different preparation</h2>
+<p>Both colonies had 418 water in inventory when the fire started. One station held a single unit. The other held five. Each Warden used five units in total. The first had to fetch more between sprays. The second worked through the reserve and then restocked.</p>
+<p>We used two copies of an Iron Teeth district, placed a finished empty station and gave the job very high priority. The game assigned the worker. We used the mod’s planned burn on five oaks and held the wind steady. Three cells on the level below also caught fire. The alert icons can stay up after a flame goes out.</p>
+<p>These are ten moments at normal fire speed. At ignition all 540,672 fire cells and their smoke and ash data matched. The first spray landed at 17 seconds with one unit ready and 39 with five. The last flames went out at 176 and 86 seconds respectively. The worker in the second run had to turn back twice. Individual routes can change between runs.</p>
+<h2>Saving on the way to the fire</h2>
+<p>In a separate slower test we reloaded during the second trip. The Warden kept the water and the station still held three units. Four more sprays put out the four remaining fires. The game’s day clock reopened one update earlier. The fire field and the worker’s route matched the save.</p>
+<footer><a href="pine116.html">Compare station locations</a>　·　<a href="./">All studies</a></footer>
+<script>
+const moments = [
+  [3,8,8,'All five oaks are burning. Three more cells have caught fire below them.'],
+  [26,4,5,'The one-unit station gets the first spray in. The other Warden has turned back twice with water.'],
+  [39,4,4,'Both Wardens have now put out one oak.'],
+  [51,4,3,'The Warden with a larger reserve has made a second spray.'],
+  [63,3,2,'Three sprays from the larger reserve, two from the smaller.'],
+  [74,3,1,'One oak is still burning beside the better-stocked station.'],
+  [87,3,0,'The larger reserve is empty. All five oaks are out. Three are still burning in the other copy.'],
+  [129,2,0,'The Warden has replenished the five-unit reserve. Two oaks are still burning in the other district.'],
+  [150,1,0,'The last oak is still burning in the district that started with one charge.'],
+  [180,0,0,'Both fires are out. Each Warden made five sprays.']
+]
+const el = id => document.getElementById(id)
+const frame = el('frame')
+function draw(index) {
+  const [age,one,five,description] = moments[index]
+  el('prev').disabled = index === 0
+  el('next').disabled = index === moments.length - 1
+  frame.value = index
+  frame.setAttribute('aria-valuetext', age+' seconds after ignition')
+  el('step').textContent = age+' seconds'
+  for(const name of ['one','five']) el(name).src = 'reserve117/'+name+'-'+age+'.webp'
+  const caption = count => count ? count+' burning '+(count===1?'cell':'cells') : 'Fire out'
+  el('left').textContent = caption(one)
+  el('right').textContent = caption(five)
+  el('result').textContent = description
+}
+el('next').onclick = () => draw(+frame.value + 1)
+el('prev').onclick = () => draw(+frame.value - 1)
+frame.oninput = () => draw(+frame.value)
+draw(6)
+</script>
+</html>
