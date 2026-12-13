@@ -2,6 +2,25 @@ namespace Wildfire.Core.Tests;
 
 public sealed class HeatColumnsTests
 {
+    private static bool Open(int x, int y, int z) => false;
+
+    [Fact]
+    public void BuriedHeatDoesNotHideAnExposedReadingInTheSameColumn()
+    {
+        FireGrid grid = new(2, 1, 3);
+        var cells = new ushort[grid.CellCount];
+        cells[0] = cells[1] = cells[4] = PackedCell.SetHeat(0, 15);
+        cells[2] = PackedCell.SetHeat(0, 4);
+        var view = new HeatColumns();
+        view.Sample(grid, cells, 2, (_, _, z) => z != 1);
+        Assert.Equal(new HeatColumns.Reading(0, 0, 1, 4), Assert.Single(view.Readings));
+        Assert.Equal(4, view.HeatAt(0, 0));
+        Assert.Equal(0, view.HeatAt(1, 0));
+        Assert.Equal(0, view.HeatAt(2, -1));
+        view.Sample(grid, cells, -1, Open);
+        Assert.Equal(0, view.HeatAt(0, 0));
+    }
+
     [Fact]
     public void CutawayIncludesTheChosenFloorAndExposesHeatUnderARoof()
     {
@@ -12,13 +31,13 @@ public sealed class HeatColumnsTests
         cells[grid.ToIndex(2, 1, 4)] = PackedCell.SetHeat(0, 13);
         cells[grid.ToIndex(2, 1, 5)] = PackedCell.SetHeat(0, 2);
         var view = new HeatColumns();
-        view.Sample(grid, cells, int.MaxValue);
+        view.Sample(grid, cells, int.MaxValue, Open);
         Assert.Equal(new HeatColumns.Reading(2, 1, 4, 13), Assert.Single(view.Readings));
         Assert.Equal(LocalReadings.PeakHeat(grid, cells, 2, 1, 3), view.Peak);
-        view.Sample(grid, cells, 1);
+        view.Sample(grid, cells, 1, Open);
         Assert.Equal(new HeatColumns.Reading(2, 1, 1, 6), Assert.Single(view.Readings));
         Assert.Equal(6, view.Peak);
-        view.Sample(grid, cells, 0);
+        view.Sample(grid, cells, 0, Open);
         Assert.Empty(view.Readings);
         Assert.Equal(0, view.Peak);
     }
@@ -32,13 +51,13 @@ public sealed class HeatColumnsTests
         cells[2] = PackedCell.SetHeat(0, 1);
         cells[11] = PackedCell.SetHeat(0, 15);
         var view = new HeatColumns();
-        view.Sample(grid, cells, 1);
+        view.Sample(grid, cells, 1, Open);
         Assert.Equal(new[] { new HeatColumns.Reading(0, 1, 0, 1), new HeatColumns.Reading(1, 2, 1, 15) }, view.Readings);
         Assert.Equal(15, view.Peak);
         cells[2] = cells[11] = 0;
-        view.Sample(grid, cells, 1);
+        view.Sample(grid, cells, 1, Open);
         Assert.Empty(view.Readings);
         Assert.Equal(0, view.Peak);
-        Assert.Throws<ArgumentException>(() => view.Sample(grid, cells[..^1], 1));
+        Assert.Throws<ArgumentException>(() => view.Sample(grid, cells[..^1], 1, Open));
     }
 }

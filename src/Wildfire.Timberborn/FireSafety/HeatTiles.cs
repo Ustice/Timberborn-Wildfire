@@ -1,4 +1,5 @@
 using UnityEngine;
+using Timberborn.TerrainSystem;
 using UnityEngine.UIElements;
 using Wildfire.Core;
 
@@ -10,11 +11,17 @@ internal sealed class HeatTiles : VisualElement
 {
     private readonly HeatColumns _columns = new();
     private Matrix4x4 _projection;
+    private Vector2? _lastPoint;
+    private HeatColumns.Reading? _lastReading;
+    private readonly ITerrainService _terrain;
+    private readonly List<Tile> _tiles = new();
+    private readonly record struct Tile(HeatColumns.Reading Reading, Vector4 Center, Color32 A, Color32 B, Color32 C, Color32 D, Color32 Heat);
     private readonly List<Quad> _visible = new();
-    private readonly record struct Quad(Vector2 A, Vector2 B, Vector2 C, Vector2 D, Color32 Tint);
+    private readonly record struct Quad(Vector2 A, Vector2 B, Vector2 C, Vector2 D, Tile Tile);
 
-    internal HeatTiles()
+    internal HeatTiles(ITerrainService terrain)
     {
+        _terrain = terrain;
         name = "WildfireHeatTiles";
         pickingMode = PickingMode.Ignore;
         style.position = Position.Absolute;
@@ -32,9 +39,55 @@ internal sealed class HeatTiles : VisualElement
 
     internal int Sample(FireFieldObservation field, int top)
     {
-        _columns.Sample(new FireGrid(field.Width, field.Height, field.Depth), field.Cells, top);
+        _columns.Sample(new FireGrid(field.Width, field.Height, field.Depth), field.Cells, top, Buried);
+        _tiles.Clear();
+        foreach (var cell in _columns.Readings)
+        {
+            int x = cell.X, y = cell.Y;
+            float floor = _terrain.GetTerrainHeightBelow(new Vector3Int(x, y, cell.Z));
+            _tiles.Add(new Tile(cell, new Vector4(x + .5f, floor + .05f, y + .5f, 1),
+                Edge(x, y + 1), Edge(x + 1, y + 1), Edge(x + 1, y), Edge(x, y), Tint(cell.Heat)));
+        }
         MarkDirtyRepaint();
         return _columns.Peak;
+    }
+
+    private bool Buried(int x, int y, int z) =>
+        z < _terrain.Size.z && _terrain.Underground(new Vector3Int(x, y, z));
+
+    // Adjacent tiles share corner shades. The center carries the exact reading.
+    private Color32 Edge(int x, int y)
+    {
+        int sum = _columns.HeatAt(x, y) + _columns.HeatAt(x - 1, y) +
+            _columns.HeatAt(x, y - 1) + _columns.HeatAt(x - 1, y - 1);
+        return Tint((sum + 2) / 4);
+    }
+
+    private static Color32 Tint(int heat)
+    {
+        Color32 color = ColorFor(heat);
+        color.a = (byte)(heat == 0 ? 0 : 60 + 8 * heat);
+        return color;
+    }
+
+    // Hit-test the actual colored faces in reverse paint order. No picking
+    // element intercepts clicks meant for buildings or the level controls.
+    internal HeatColumns.Reading? Pick(Vector2 normalized)
+    {
+        if (style.display.value == DisplayStyle.None || normalized.x < 0 || normalized.y < 0) return null;
+        if (_lastPoint == normalized) return _lastReading;
+        _lastPoint = normalized;
+        _lastReading = null;
+        Vector2 p = new(normalized.x * contentRect.width, (1 - normalized.y) * contentRect.height);
+        for (int i = _visible.Count - 1; i >= 0; i--)
+        {
+            var q = _visible[i];
+            if (Inside(q.A, q.B) && Inside(q.B, q.C) && Inside(q.C, q.D) && Inside(q.D, q.A))
+                return _lastReading = q.Tile.Reading;
+        }
+        return null;
+
+        bool Inside(Vector2 a, Vector2 b) => (b.x - a.x) * (p.y - a.y) >= (b.y - a.y) * (p.x - a.x);
     }
 
     internal void TrackCamera()
@@ -51,41 +104,39 @@ internal sealed class HeatTiles : VisualElement
     {
         float w = contentRect.width * .5f, h = contentRect.height * .5f;
         if (!(w > 0 && h > 0)) return;
+        _lastPoint = null;
         _visible.Clear();
-        for (int i = 0; i < _columns.Readings.Count; i++)
+        Vector4 x = _projection.GetColumn(0) * .5f, y = _projection.GetColumn(2) * .5f;
+        foreach (var tile in _tiles)
         {
-            var cell = _columns.Readings[i];
-            var center = _projection * new Vector4(cell.X + .5f, cell.Z + .35f, cell.Y + .5f, 1);
-            if (center.w <= 0 || Math.Abs(center.x) > center.w * 1.4f || Math.Abs(center.y) > center.w * 1.4f) continue;
-            float r = .35f + .008f * cell.Heat;
-            Vector4 x = _projection.GetColumn(0) * r, y = _projection.GetColumn(2) * r;
-            if (center.w <= Math.Abs(x.w) + Math.Abs(y.w)) continue;
-            Color32 tint = ColorFor(cell.Heat);
-            tint.a = (byte)(115 + cell.Heat * 8);
+            var center = _projection * tile.Center;
+            if (center.w <= Math.Abs(x.w) + Math.Abs(y.w) ||
+                Math.Abs(center.x) > center.w * 1.4f || Math.Abs(center.y) > center.w * 1.4f) continue;
             _visible.Add(new Quad(Point(center - x + y), Point(center + x + y),
-                Point(center + x - y), Point(center - x - y), tint));
+                Point(center + x - y), Point(center - x - y), tile));
         }
 
         // Keep each allocation below UI Toolkit's 16-bit vertex limit.
-        const int batch = 8192;
+        const int batch = 4096;
         for (int start = 0; start < _visible.Count; start += batch)
         {
             int count = Math.Min(batch, _visible.Count - start);
-            var mesh = context.Allocate(4 * count, 6 * count);
+            var mesh = context.Allocate(5 * count, 12 * count);
             for (int i = 0; i < count; i++)
             {
-                var tile = _visible[start + i];
-                mesh.SetNextVertex(Corner(tile.A, tile.Tint));
-                mesh.SetNextVertex(Corner(tile.B, tile.Tint));
-                mesh.SetNextVertex(Corner(tile.C, tile.Tint));
-                mesh.SetNextVertex(Corner(tile.D, tile.Tint));
-                int j = i * 4;
-                mesh.SetNextIndex((ushort)j);
-                mesh.SetNextIndex((ushort)(j + 1));
-                mesh.SetNextIndex((ushort)(j + 2));
-                mesh.SetNextIndex((ushort)(j + 2));
-                mesh.SetNextIndex((ushort)(j + 3));
-                mesh.SetNextIndex((ushort)j);
+                var q = _visible[start + i];
+                mesh.SetNextVertex(Corner(q.A, q.Tile.A));
+                mesh.SetNextVertex(Corner(q.B, q.Tile.B));
+                mesh.SetNextVertex(Corner(q.C, q.Tile.C));
+                mesh.SetNextVertex(Corner(q.D, q.Tile.D));
+                mesh.SetNextVertex(Corner((q.A + q.C) * .5f, q.Tile.Heat));
+                int j = i * 5;
+                for (int side = 0; side < 4; side++)
+                {
+                    mesh.SetNextIndex((ushort)(j + side));
+                    mesh.SetNextIndex((ushort)(j + (side + 1) % 4));
+                    mesh.SetNextIndex((ushort)(j + 4));
+                }
             }
         }
 

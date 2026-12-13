@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using Timberborn.CameraSystem;
+using Timberborn.TimeSystem;
 using Timberborn.LevelVisibilitySystem;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -11,15 +12,33 @@ using Wildfire.Timberborn.FireSafety;
 namespace Wildfire.Research;
 
 // Drive only the public UI control and native cutaway on a paused, existing fire.
-public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVisibilityService levels)
+public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVisibilityService levels,
+    SpeedManager speed, FireSafetyField field)
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "heat-view"));
     private int frame;
     private Toggle toggle;
+    private float deadline, settle;
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
     public void Observe(Action<string> checkpoint, Action quit)
     {
+        if (frame >= 121)
+        {
+            if (Time.unscaledTime > deadline) throw new TimeoutException("Heat did not advance");
+            if (field.Revision < 12) return;
+            if (settle == 0)
+            {
+                checkpoint("advanced");
+                settle = Time.unscaledTime + .5f;
+            }
+            else if (Time.unscaledTime >= settle)
+            {
+                if (frame == 121) Capture("advanced");
+                if (++frame > 126) quit();
+            }
+            return;
+        }
         switch (++frame)
         {
             case 1:
@@ -31,16 +50,23 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
             case 16: Capture("plain"); break;
             case 20: toggle.value = true; break;
             case 36: Capture("heat"); break;
-            case 40: levels.SetMaxVisibleLevel(3); break;
+            case 40: levels.SetMaxVisibleLevel(5); break;
             case 56: Capture("floor"); break;
-            case 60:
+            case 60: levels.SetMaxVisibleLevel(3); break;
+            case 76: Capture("buried"); break;
+            case 80:
                 levels.ResetMaxVisibleLevel();
                 camera.RestoreState(new CameraState(new Vector3(39, 6, 22), .25f, 83, 51));
                 break;
-            case 76: Capture("turned"); break;
-            case 80: toggle.value = false; break;
-            case 96: Capture("off"); break;
-            case 101: checkpoint("after-view"); quit(); break;
+            case 96: Capture("turned"); break;
+            case 100: toggle.value = false; break;
+            case 116: Capture("off"); break;
+            case 121:
+                checkpoint("after-view");
+                toggle.value = true;
+                deadline = Time.unscaledTime + 90;
+                speed.ChangeSpeed(1);
+                break;
         }
     }
 
@@ -48,6 +74,14 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
     {
         var tiles = (VisualElement)typeof(HeatView).GetField("_tiles", Private).GetValue(view);
         var columns = (HeatColumns)tiles.GetType().GetField("_columns", Private).GetValue(tiles);
+        if (name is "heat" or "turned")
+        {
+            // Probe the same ground point before and after rotating the camera.
+            Vector2 point = Camera.main.WorldToViewportPoint(new Vector3(41.5f, 6.05f, 20.5f));
+            typeof(HeatView).GetMethod("ReadPointer", Private).Invoke(view, new object[] { point });
+            var reading = (HeatColumns.Reading)typeof(HeatView).GetField("_hover", Private).GetValue(view);
+            Debug.Log($"HEATPICK {name} x={reading.X} y={reading.Y} z={reading.Z} heat={reading.Heat}");
+        }
         Debug.Log($"HEATVIEW {name} active={toggle.value} top={levels.MaxVisibleLevel} columns={columns.Readings.Count} peak={columns.Peak} display={tiles.resolvedStyle.display} size={tiles.worldBound.size} button={toggle.worldBound}");
         ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, name + ".png"));
     }

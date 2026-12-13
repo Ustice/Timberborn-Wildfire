@@ -100,6 +100,10 @@ Last-dispatch counters can return to zero after an effect has occurred. The `las
 
 If startup or transport fails, inspect process and log state before retrying. Distinguish game failure, tool failure, and a missing prerequisite. [QA tooling](qa-tooling.md) documents automation commands and optional reliability analysis; [UI references](reference/timberborn-ui.md) and [debug panels](timberborn-debug-panels.md) support targeted inspection. Old screenshots provide landmarks, not current coordinates.
 
+### Heat view
+
+Run `bun scripts/qa/season/heat-view.ts <archived-trial>` against the pinned private drought fire at tick 16420. Compare ordinary, all-level, cutaway, rotated and disabled screenshots. The observer uses the native toggle value and probes the same ground point from both angles. The audit decodes the fire and terrain independently, checks that the paused field and clock stayed unchanged, then checks an updated field after the fire advances. A manual pass should also check pointer input, HUD scaling and resource cost in a large settlement. The view excludes underground cells and respects the current level. Automation samples its own full neighborhood regardless of the cutaway.
+
 ### Folktails shower experiment
 
 Only the disposable season probe stages the new goods, recipes and Shower decoration. Keep the normal launch, lock and restoration checks. Run `bun scripts/qa/season/soap.ts <archived-trial> <mode>` with a matching private save and compute bundle. The pinned day 80 opening supports the first three modes.

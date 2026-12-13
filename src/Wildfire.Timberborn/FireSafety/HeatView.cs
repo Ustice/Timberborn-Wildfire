@@ -1,9 +1,11 @@
 using Timberborn.AssetSystem;
 using Timberborn.CoreUI;
 using Timberborn.LevelVisibilitySystem;
+using Timberborn.InputSystem;
 using Timberborn.Localization;
 using Timberborn.SingletonSystem;
 using Timberborn.TooltipSystem;
+using Timberborn.TerrainSystem;
 using Timberborn.UILayoutSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -19,6 +21,10 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private readonly IAssetLoader _assets;
     private readonly ILoc _loc;
     private readonly ILevelVisibilityService _levels;
+    private readonly ITerrainService _terrain;
+    private readonly InputService _input;
+    private HeatColumns.Reading? _hover;
+    private Label _detail = null!;
     private readonly EventBus _events;
     private readonly TimberbornFireRuntime _runtime;
     private VisualElement _root = null!, _legend = null!;
@@ -31,7 +37,8 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private bool _shown;
 
     public HeatView(UILayout layout, VisualElementLoader views, ITooltipRegistrar tips, IAssetLoader assets,
-        ILoc loc, ILevelVisibilityService levels, EventBus events, TimberbornFireRuntime runtime)
+        ILoc loc, ILevelVisibilityService levels, EventBus events, TimberbornFireRuntime runtime, ITerrainService terrain,
+        InputService input)
     {
         _layout = layout;
         _views = views;
@@ -40,6 +47,8 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         _loc = loc;
         _levels = levels;
         _events = events;
+        _terrain = terrain;
+        _input = input;
         _runtime = runtime;
     }
 
@@ -60,7 +69,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         icon.style.left = icon.style.top = icon.style.right = icon.style.bottom = 3;
         _toggle.Add(icon);
         _tips.Register(_root, () => _loc.T("Wildfire.HeatView.Toggle"));
-        _tiles = new HeatTiles();
+        _tiles = new HeatTiles(_terrain);
         _legend = FirePanel.Section("WildfireHeatLegend");
         _legend.style.position = Position.Absolute;
         _legend.style.top = 112;
@@ -82,6 +91,12 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
             scale.Add(step);
         }
         _legend.Add(scale);
+        _detail = FirePanel.Text();
+        _detail.style.marginTop = 4;
+        _detail.style.color = (Color)new Color32(249, 201, 123, 255);
+        _detail.pickingMode = PickingMode.Ignore;
+        _detail.style.display = DisplayStyle.None;
+        _legend.Add(_detail);
         _toggle.SetValueWithoutNotify(false);
         _toggle.RegisterValueChangedCallback(e => Show(e.newValue));
         Show(false);
@@ -106,10 +121,23 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         _next = 0;
     }
 
+    private void ReadPointer(Vector2 position)
+    {
+        var reading = _tiles.Pick(position);
+        if (_hover == reading) return;
+        _hover = reading;
+        _detail.text = reading is { } r ? _loc.T("Wildfire.HeatView.Here", r.Heat, r.Z) : string.Empty;
+        _detail.style.display = reading.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+
     public void UpdateSingleton()
     {
         if (!_shown) return;
-        if (_toggle.value) _tiles.TrackCamera();
+        if (_toggle.value)
+        {
+            _tiles.TrackCamera();
+            ReadPointer(_input.MouseOverUI ? new Vector2(-1, -1) : _input.MousePositionNdc);
+        }
         int top = _levels.MaxVisibleLevel;
         if (Time.unscaledTime < _next && (!_toggle.value || _top == top)) return;
         _next = Time.unscaledTime + (_toggle.value ? .2f : .5f);
@@ -120,6 +148,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         if (!_runtime.TryObserveFireField(out var field))
         {
             _tiles.style.display = DisplayStyle.None;
+            ReadPointer(new Vector2(-1, -1));
             _label.text = _loc.T("Wildfire.HeatView.Wait");
             _revision = -1;
             return;

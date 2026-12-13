@@ -12,6 +12,8 @@ Irrigation, forestry, spacing, paths, water access and vertical construction all
 
 Start with consistent fire behavior across difficulties. Measure how much seasonal water scarcity already changes risk before adjusting accident frequency. Give an ordinary prepared settlement enough time to respond. Tune against real travel and work times, keeping development acceleration separate.
 
+**Heat view.** Players can toggle current heat beside the water and stockpile controls without building an instrument. Each map tile shows the highest exposed reading up to the visible level. Hover to see the value and height. Lower the level to inspect a road beneath a hot plume. Zero is clear, amber is warm and the hottest areas fade from red to cream. A cold stand of dry trees can still ignite. Treat ignition risk and current heat as separate questions.
+
 ## Automate the waterworks
 
 Build instruments in the Automation group. A Heat Sensor measures the hottest cell within two tiles along each axis, including above and below. It reports a local reading from 0 to 15. The native comparison and threshold produce a single signal. A player can connect a floodgate directly, add a relay to check water depth, or choose a different response entirely. A sensor never assigns jobs. Beavers still decide how to respond through their workplaces.

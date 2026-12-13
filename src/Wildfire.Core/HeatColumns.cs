@@ -6,13 +6,22 @@ public sealed class HeatColumns
     public readonly record struct Reading(int X, int Y, int Z, int Heat);
 
     private readonly List<Reading> _readings = new();
+    private FireGrid _grid;
     private int[] _slots = Array.Empty<int>();
     public IReadOnlyList<Reading> Readings => _readings;
     public int Peak { get; private set; }
 
-    public void Sample(FireGrid grid, IReadOnlyList<ushort> cells, int top)
+    public int HeatAt(int x, int y)
+    {
+        if (_readings.Count == 0 || (uint)x >= (uint)_grid.Width || (uint)y >= (uint)_grid.Height) return 0;
+        int slot = _slots[y * _grid.Width + x];
+        return slot == 0 ? 0 : _readings[slot - 1].Heat;
+    }
+
+    public void Sample(FireGrid grid, IReadOnlyList<ushort> cells, int top, Func<int, int, int, bool> buried)
     {
         if (cells.Count != grid.CellCount) throw new ArgumentException("Incomplete heat field.", nameof(cells));
+        _grid = grid;
         _readings.Clear();
         Peak = 0;
         if (top < 0) return;
@@ -31,6 +40,7 @@ public sealed class HeatColumns
             int slot = _slots[column] - 1;
             if (slot >= 0 && _readings[slot].Heat > heat) continue;
             var reading = new Reading(column % grid.Width, column / grid.Width, i / area, heat);
+            if (buried(reading.X, reading.Y, reading.Z)) continue;
             if (slot < 0)
             {
                 _readings.Add(reading);

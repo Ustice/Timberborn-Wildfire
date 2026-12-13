@@ -1,5 +1,7 @@
 """Check the heat overlay against an independent read of the paused fire."""
+import json
 from pathlib import Path
+import zipfile
 import re
 import sys
 
@@ -12,21 +14,34 @@ def audit(folder, source):
     log = (folder/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
     start = Reading(source)
+    with zipfile.ZipFile(source) as archive:
+        terrain = json.loads(archive.read("world.json"))["Singletons"]["TerrainMap"]["Voxels"]["Array"].split()
     for name in ("opening", "after-view"):
         saved = Reading(folder/f"{name}.timber")
         require((saved.cells, saved.air, saved.tick, saved.time) ==
                 (start.cells, start.air, start.tick, start.time), "Paused simulation changed")
+    picks = re.findall(r"^HEATPICK (\w+) x=(\d+) y=(\d+) z=(\d+) heat=(\d+)", log, re.M)
+    peak, level = max((start.cells[41 + 20*50 + z*2500] >> 4 & 15, z) for z in range(6, 33))
+    require(picks == [(name, "41", "20", str(level), str(peak)) for name in ("heat", "turned")],
+            "Hover moved to a different cell")
+    advanced = Reading(folder/"advanced.timber")
+    require(advanced.tick > start.tick and advanced.cells != start.cells, "Expected a changing fire")
     rows = re.findall(r"^HEATVIEW (\w+) active=(\w+) top=(\d+) columns=(\d+) peak=(\d+) display=(\w+)", log, re.M)
-    require([r[0] for r in rows] == ["plain", "heat", "floor", "turned", "off"], "Missing comparison")
+    require([r[0] for r in rows] == ["plain", "heat", "floor", "buried", "turned", "off", "advanced"], "Missing comparison")
     for name, active, top, count, peak, display in rows:
         require((folder/f"{name}.png").is_file(), "Missing view")
         if name in ("plain", "off"):
             require(active == "False" and display == "None", "Heat still visible")
             continue
-        require(active == "True" and display == "Flex", "Heat not shown")
-        require(int(top) == 3 if name == "floor" else int(top) >= 15, "Unexpected level")
-        heat = {i: c >> 4 & 15 for i, c in enumerate(start.cells[:(int(top)+1)*2500]) if c >> 4 & 15}
-        require(int(count) == len({i % 2500 for i in heat}) and int(peak) == max(heat.values()), "Wrong projection")
+        require(active == "True", "Heat toggle cleared")
+        cut = {"floor": 5, "buried": 3}.get(name)
+        require(int(top) == cut if cut is not None else int(top) >= 15, "Unexpected level")
+        snapshot = advanced if name == "advanced" else start
+        heat = {i: c >> 4 & 15 for i, c in enumerate(snapshot.cells[:(int(top)+1)*2500])
+                if c >> 4 & 15 and (i >= len(terrain) or terrain[i] == "0")}
+        require(display == ("Flex" if heat else "None"), "Wrong visibility")
+        require(int(count) == len({i % 2500 for i in heat}) and int(peak) == max(heat.values(), default=0),
+                "Wrong projection")
         print(f"{name} verified at level {top} with {count} warm columns and peak {peak}")
 
 
