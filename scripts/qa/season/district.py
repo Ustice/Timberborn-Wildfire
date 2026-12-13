@@ -1,4 +1,5 @@
 """Compare a staffed Fire Bell with and without workplace participation."""
+import base64
 import json
 import re
 import sys
@@ -9,9 +10,12 @@ from zipfile import ZipFile
 from incident import PINE, Reading, audit, checkpoints, digest, require, scenario, trip_timing, wind
 
 
-def workplaces(file):
+def world(file):
     with ZipFile(file) as archive:
-        entities = json.loads(archive.read("world.json"))["Entities"]
+        return json.loads(archive.read("world.json"))
+
+
+def workplaces(entities):
     bell, = [e for e in entities if e["Template"] == "Wildfire.FireBell.Folktails"]
     staff = [e["Id"] for e in entities if e["Components"].get("Worker", {}).get("Workplace") == bell["Id"]]
     flags = {e["Id"]: e["Components"]["Wildfire.FireBrigadeWorkplace"]["Volunteers"]
@@ -20,7 +24,7 @@ def workplaces(file):
     return bell, staff, flags
 
 
-def water_trips(rows, final):
+def water_trips(rows, entities):
     # Match phase transitions rather than counting rendered frames. A loaded
     # return can go idle while waiting for room and then resume the same trip.
     carried = set()
@@ -45,8 +49,6 @@ def water_trips(rows, final):
                 pours.append((step, point))
             carried.remove(actor)
         previous[actor] = phase
-    with ZipFile(final) as archive:
-        entities = json.loads(archive.read("world.json"))["Entities"]
     saved = set()
     for entity in entities:
         c = entity["Components"]
@@ -59,18 +61,50 @@ def water_trips(rows, final):
     print("water", "fills", fills, "applications", pours, "returns", returns, "retained", len(saved))
 
 
+def tree_outcomes(start, end, log, start_tick):
+    # A persisted damage record alone cannot prove death, cutting or loss of logs.
+    def trees(entities):
+        return {e["Id"]: e for e in entities if e["Template"] in ("Birch", "Oak", "Pine")}
+
+    def dead(tree):
+        return tree["Components"].get("LivingNaturalResource", {}).get("IsDead", False)
+
+    before, after = trees(start), trees(end["Entities"])
+    damage = set()
+    snapshot = end["Singletons"]["WildfireRuntime"]["Snapshot"]
+    for line in snapshot.splitlines():
+        if not line.startswith("BURN\t"):
+            continue
+        _, key, amount, tick = line.split("\t")
+        target = base64.b64decode(key, validate=True).decode()
+        if target.startswith("tree_cuttable:entity:") and int(tick) > start_tick and int(amount) > 0:
+            damage.add(target.split(":")[-1])
+    require(damage <= before.keys(), "Unexpected tree outside starting cohort")
+    deaths = re.findall(r"^wildfire_timberborn_tree_killed_by_fire stable_id=tree_cuttable:entity:([a-f0-9-]+) ", log, re.M)
+    require(len(deaths) == len(set(deaths)) == log.count("wildfire_timberborn_tree_killed_by_fire "),
+            "Unreadable or duplicate death receipt")
+    newly_dead = {k for k in before.keys() & after.keys() if not dead(before[k]) and dead(after[k])}
+    require(set(deaths) <= newly_dead | (before.keys() - after.keys()), "Fire death missing at dawn")
+    print("trees", "damaged", len(damage), "already dead", sum(dead(before[k]) for k in damage),
+          "newly dead", len(newly_dead), "removed", len(before.keys() - after.keys()),
+          "confirmed fire deaths", Counter(before[k]["Template"] for k in deaths))
+
+
 def district(folder, mode):
     require((folder/"district").read_text() == mode and scenario(folder) == PINE, "Wrong district trial")
     audit(folder)
     log = (folder/"game.log").read_text().split("SEASON finished day=81")[0]
     expected = 13 if mode == "volunteers" else 0
     require(f"DISTRICT mode={mode} workplaces=13 opted={expected}" in log, "Unexpected participation")
-    bell, staff, flags = workplaces(folder/PINE.checkpoints[0])
+    start = world(folder/PINE.checkpoints[0])["Entities"]
+    end = world(folder/"end.timber")
+    bell, staff, flags = workplaces(start)
+    tree_outcomes(start, end, log, PINE.hit)
     require(sum(flags.values()) == expected, "Opt-in mismatch")
     rows = re.findall(r"^DUTY tick=(\d+) actor=([0-9a-f]{32}) phase=(\w+) loaded=(\w+) owned=(\w+) "
                       r"bound=(\w+) applied=(\S+) abort=(\S+) escape=(\w+)", log, re.M)
     require(len(rows) == len(re.findall(r"^DUTY ", log, re.M)), "Unreadable duty transition")
-    water_trips(rows, folder/"end.timber")
+    water_trips(rows, end["Entities"])
     if not expected:
         require(all(phase == "Idle" and loaded == bound == "False" and point == "-"
                     for _, _, phase, loaded, _, bound, point, _, _ in rows), "Borrowed without permission")
