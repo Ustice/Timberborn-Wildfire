@@ -63,6 +63,9 @@ def audit_visits(folder, log):
         require(list(clean) == [first] and (index == 2 or clean[first] == 1), "Unexpected Clean Fur")
     require(re.findall(r"^SHOWER wet=.+? visits=(\d+) washes=(\d+)$", log, re.M) ==
             [("1", "1"), ("2", "1")] and "SHOWER complete" in log, "Unexpected wash count")
+    require(re.findall(r"^SHOWER picture=(\d+) bubbles=(\w+)$", log, re.M) ==
+            [("1", "True"), ("2", "False")] and all((folder/f"wash-{i}.png").is_file() for i in (1, 2)),
+            "Expected a picture of each wash with bubbles on the first only")
     print("Two autonomous visits. One bar spent, both wet, only the first clean.")
 
 
