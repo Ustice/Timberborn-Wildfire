@@ -24,6 +24,8 @@ Cancellation after pickup abandons application and leaves the native bucket plus
 
 ## Persistence
 
+**Later gameplay change.** The following account describes the original trial and still applies to legacy trips with no delivery plan. Current staffed Fire Bells can [resume an authorized loaded delivery](../../scripts/qa/burn/README.md#volunteer-water-access). The intake has already paid for the bucket.
+
 Version 3 adds WaterSortie to the executor save. Unversioned legacy empty trips and explicit Version2 remain supported; an invented explicit Version1 or mismatched extended phase is rejected. Source/fire application intent is deliberately not recreated on reload. Load only reads; first manager-owned Tick stops the stale path, clears the finite intent and releases to existing return recovery. Native inventory and independently saved return assignment remain authoritative. No water is inferred, consumed or refunded during Load, and no canceled fire application resumes. An empty pre-pickup assignment is inert.
 
 ## Tests and exact limits

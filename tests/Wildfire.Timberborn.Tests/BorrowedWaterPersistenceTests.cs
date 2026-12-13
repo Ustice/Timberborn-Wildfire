@@ -10,7 +10,7 @@ public sealed partial class BorrowedDutyRecoveryTests
     [InlineData(6)] // carrying to fire
     [InlineData(7)] // awaiting application
     [InlineData(3)] // consumed and returning
-    public void NativeManagerRestoreCancelsWaterIntentOnFirstOwnedTickWithoutResourceOrNavigationWork(int phase)
+    public void LegacySaveWithoutADeliveryPlanCancelsWaterIntentOnFirstOwnedTick(int phase)
     {
         using var saved = new Fixture();
         var original = WaterExecutor(saved, phase);
@@ -43,6 +43,21 @@ public sealed partial class BorrowedDutyRecoveryTests
         Assert.True((bool)restored.Call(restored.Behavior, "get_ReturnAssigned")!);
         Assert.Equal(new[] { "stop", "release" }, walk.Trace);
         restored.Call(Get(restored.Behavior, "_resources")!, "ThrowIfSaveUnsafe");
+    }
+
+    [Theory]
+    [InlineData(3, false)]
+    [InlineData(4, false)]
+    [InlineData(5, false)]
+    [InlineData(6, true)]
+    [InlineData(7, true)]
+    public void OnlyAnUncancelledDeliveryMayCarryAPlanThroughSave(int phase, bool eligible)
+    {
+        using var f = new Fixture();
+        var executor = WaterExecutor(f, phase);
+        Assert.Equal(eligible, f.Call(executor, "get_CarryingToFire"));
+        f.Call(executor, "RequestCancel");
+        Assert.False((bool)f.Call(executor, "get_CarryingToFire")!);
     }
 
     [Fact]
@@ -125,7 +140,7 @@ public sealed partial class BorrowedDutyRecoveryTests
     }
 
     [Fact]
-    public void RestoredIntentCannotPublishPickupOrApplicationBeforeManagerOwnedCancellation()
+    public void RestoredPhaseAloneCannotPublishPickupOrApplication()
     {
         using var f = new Fixture();
         var executor = WaterExecutor(f, 7);

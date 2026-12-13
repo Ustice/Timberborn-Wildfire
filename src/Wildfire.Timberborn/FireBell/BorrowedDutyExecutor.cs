@@ -161,6 +161,7 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
         if (_returnOnly || _waterIntent) _resources.ThrowIfSaveUnsafe();
         var state = saver.GetComponent(Key);
         state.Set(VersionKey, 3);
+        SaveDelivery(state);
         state.Set(WaterIntentKey, _waterIntent);
         state.Set(ReturnOnlyKey, _returnOnly);
         if (_returnOnly && _returnInventory is not null && _returnInventory)
@@ -189,6 +190,7 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
             throw new InvalidOperationException("Borrowed recovery has a non-return phase.");
         if (state.Has(DonorKey)) state.GetObsoletable(DonorKey, _references.Of<Workplace>(), out _donor);
         _origin = state.Get(OriginKey); _point = state.Get(PointKey); _destination = state.Get(DestinationKey);
+        LoadDelivery(state);
         _restored = Phase != BorrowedDutyPhase.Idle;
         // No movement or employment changes during Load; the first owned Tick replans.
     }

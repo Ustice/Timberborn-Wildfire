@@ -7,13 +7,14 @@ using Wildfire.Timberborn.FireResponse;
 namespace Wildfire.Timberborn.FireBell;
 
 /// <summary>One finite intent; native source and equipment own all quantities.</summary>
-internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, TimberbornNaturalWaterSource Source,
+internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, TimberbornNaturalWaterSource? Source,
     Vector3 Shore, int FireCell, Vector3 Approach, Inventory ReturnInventory, Func<bool>? Authorization = null)
 {
-    private bool Rerouted { get; init; }
+    internal FireBellStation? Bell { get; init; }
+    internal bool Rerouted { get; init; }
     internal bool Authorized => Authorization?.Invoke() ?? true; // Explicit QA trips have their separate admission gate.
     // Waiting actors may use credited water after the river column drains; pickup enforces actual availability.
-    internal bool SourceUsable => Sources.IsAccessible(Source, Shore);
+    internal bool SourceUsable => Source is not null && Sources.IsAccessible(Source, Shore);
     internal bool TargetUsable(FireSafetyField field) => TargetUsable(field, out _);
 
     internal bool TargetUsable(FireSafetyField field, out Vector3 center) =>

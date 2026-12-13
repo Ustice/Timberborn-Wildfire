@@ -99,7 +99,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                 {
                     if (!_sources.TryGetOrCreate(candidate.Input, candidate.Shore, out var source)) continue;
                     var trip = new BorrowedWaterTrip(_sources, source, candidate.Shore, target.CellIndex, target.Approach,
-                        storage, () => Authorized(bell, donor));
+                        storage, () => Authorized(bell, donor)) { Bell = bell };
                     _offers.Add(donor.Workplace, new Offer(bell, donor, actor, trip));
                     break;
                 }
@@ -108,6 +108,23 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
             }
         }
         return standby;
+    }
+
+    // A restored bucket is already paid for. Rejoin the original bell without
+    // creating a new shore request, workplace offer or equipment reservation.
+    internal BorrowedWaterTrip? ResumeDelivery(BorrowedDutyExecutor actor, FireBrigadeWorkplace donor,
+        LoadedDelivery saved, global::Timberborn.InventorySystem.Inventory storage)
+    {
+        var bell = saved.Bell;
+        if (_failed || !Authorized(bell, donor) || _active.ContainsKey(actor) ||
+            ActiveCount(bell) >= FireBellStation.BrigadeLimit || bell.Access.Accesses.Count == 0 ||
+            !_targets.TryCenter(saved.Cell, out var center) || !_field.IsBurning(saved.Cell) ||
+            !WardenTargetSelector.InReach(center, saved.Approach) ||
+            (center - bell.Access.Accesses[0]).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange)
+            return null;
+        _active.Add(actor, bell);
+        return new BorrowedWaterTrip(_sources, null, default, saved.Cell, saved.Approach, storage,
+            () => Authorized(bell, donor)) { Bell = bell, Rerouted = saved.Rerouted };
     }
 
     private bool Authorized(FireBellStation bell, FireBrigadeWorkplace donor) =>

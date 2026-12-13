@@ -14,6 +14,8 @@ public sealed record WildfireFireBellSpec : ComponentSpec;
 /// <summary>The bell's dedicated keeper is separate from borrowed community workers.</summary>
 public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinishedStateListener
 {
+    public FireBellStation(FireBellMobilization mobilization) => Mobilization = mobilization;
+    internal FireBellMobilization Mobilization { get; }
     public const int ResponseRange = 16;
     public const int BrigadeLimit = 3;
     public Workplace Workplace { get; private set; } = null!;

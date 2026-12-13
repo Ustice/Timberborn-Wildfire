@@ -20,7 +20,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     internal string? WaterAbortReason { get; private set; }
     internal float? WaterAbortHours { get; private set; }
     internal int? WaterStock => _equipment?.Inventory?.AmountInStock(WardenEquipment.WaterId);
-    internal Guid? WaterSourceId => _waterTrip?.Source.Entity.EntityId;
+    internal Guid? WaterSourceId => _waterTrip?.Source?.Entity.EntityId;
     internal bool ReturnAssigned => _returnBehavior is not null && _returnBehavior.ReturnAssigned;
     internal bool RetainedWater => ReturnAssigned && WaterStock > 0;
 
@@ -101,7 +101,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     void INativeNaturalWaterCollector.TryCollectPendingWater() => TryCollectPendingWater();
     internal void TryCollectPendingWater()
     {
-        if (_waterTrip is not { } trip || !CanCollect(trip)) return;
+        if (_waterTrip is not { Source: not null } trip || !CanCollect(trip)) return;
         _equipment.TryFillFromNaturalSource(trip.Source, () => RequirePickupOwner(trip), () =>
         {
             RequirePickupOwner(trip);
@@ -120,8 +120,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         if (_restored)
         {
             _restored = false;
-            // Application intent is deliberately canceled on load. The independently saved return binding owns recovery.
-            return FinishWater();
+            if (!ResumeDelivery()) return FinishWater();
         }
         if (_mortal.Dead || _mortal.ShouldDie) return FinishWater();
         _progress.Advance(hours);
@@ -158,6 +157,10 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     internal bool TryPrepareWaterApplication(out FireSimChange input, out Action commit)
     {
         input = default; commit = null!;
+        // Fire can step before the beaver's first walking tick after loading.
+        // A worker already at the fire need not wait an extra fire interval.
+        if (_restored && _deliveryOnLoad is not null && Phase == BorrowedDutyPhase.AwaitingApplication &&
+            NativeExecutionOwned && _field.Ready && ResumeDelivery()) _restored = false;
         if (_waterTrip is not { } trip || !CanApply(trip, out _)) return false;
         input = new FireSimChange(trip.FireCell, AddWater: 3);
         commit = () =>
