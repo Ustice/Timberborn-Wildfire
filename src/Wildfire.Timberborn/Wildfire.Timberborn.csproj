@@ -161,6 +161,10 @@
       <HintPath>$(TimberbornManagedPath)/Timberborn.Common.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Timberborn.Reproduction">
+      <HintPath>$(TimberbornManagedPath)/Timberborn.Reproduction.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Timberborn.Stockpiles">
       <HintPath>$(TimberbornManagedPath)/Timberborn.Stockpiles.dll</HintPath>
       <Private>false</Private>

@@ -54,6 +54,20 @@ public sealed class NativeInventoryDiscoveryTests
     }
 
     [Fact]
+    public void PodNutrientsBelongToTheActualPodAndStaySeparateFromConstruction()
+    {
+        using var f = new Fixture();
+        f.Native.InitializeNamedInventory("BreedingPod");
+        var pod = RuntimeHelpers.GetUninitializedObject(f.Native.T("Timberborn.Reproduction", "BreedingPod"));
+        f.Native.Call(pod, "InitializeInventory", f.Inventory);
+        var site = f.InventoryNamed("ConstructionSite");
+        var result = f.Validate([f.Inventory, site],
+            [("ConstructionSite", site), ("BreedingPod", f.Native.Property(pod, "Inventory"))]);
+        Assert.Equal(new[] { "ConstructionSite", "BreedingPod" }, f.Names(result));
+        Assert.Equal(8, (int)TimberbornNativeInventoryRole.BreedingPod);
+    }
+
+    [Fact]
     public void GathererFruitAndSimulatedAshHaveSeparateDeclaredOutputs()
     {
         using var f = new Fixture();

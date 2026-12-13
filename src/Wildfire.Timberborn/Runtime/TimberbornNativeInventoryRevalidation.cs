@@ -4,6 +4,7 @@ using Timberborn.EntitySystem;
 using Timberborn.GoodStackSystem;
 using Timberborn.InventorySystem;
 using Timberborn.RecoveredGoodSystem;
+using Timberborn.Reproduction;
 using Timberborn.SimpleOutputBuildings;
 using Timberborn.Stockpiles;
 using Timberborn.Workshops;
@@ -39,6 +40,7 @@ internal static partial class TimberbornNativeInventoryRoles
         return Match<Stockpile>(TimberbornNativeInventoryRole.Stockpile, role => role.Inventory) &&
             Match<SimpleOutputInventory>(TimberbornNativeInventoryRole.SimpleOutput, role => role.Inventory) &&
             Match<GoodStack>(TimberbornNativeInventoryRole.GoodStack, role => role.Inventory) &&
+            Match<BreedingPod>(TimberbornNativeInventoryRole.BreedingPod, role => role.Inventory) &&
             Match<Manufactory>(TimberbornNativeInventoryRole.Manufactory, role => role.Inventory) &&
             Match<RecoveredGoodStack>(TimberbornNativeInventoryRole.RecoveredGoodStack, role => role.Inventory) &&
             Match<WardenStation>(TimberbornNativeInventoryRole.WardenStation, role => role.Inventory) &&

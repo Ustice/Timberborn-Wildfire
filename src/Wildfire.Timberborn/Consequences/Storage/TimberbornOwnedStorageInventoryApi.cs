@@ -77,9 +77,8 @@ public sealed class TimberbornOwnedStorageInventoryApi : ITimberbornOwnedStorage
              !ReferenceEquals(cuttable.Yielder.GetComponent<EntityComponent>(), entity) ||
              !entity.TryGetComponent<LivingNaturalResource>(out var living) || !living.IsDead ||
              !ReferenceEquals(living.GetComponent<EntityComponent>(), entity))) return null;
-        if (owner.Declarations.Any(declaration => declaration.Role is not (TimberbornNativeInventoryRole.Stockpile or
-            TimberbornNativeInventoryRole.SimpleOutput or TimberbornNativeInventoryRole.FertileAshOutput or TimberbornNativeInventoryRole.Manufactory or
-            TimberbornNativeInventoryRole.WardenStation or TimberbornNativeInventoryRole.ConstructionSite or TimberbornNativeInventoryRole.RecoveredGoodStack) &&
+        if (owner.Declarations.Any(declaration => !declaration.IsBuildingInventory &&
+            declaration.Role != TimberbornNativeInventoryRole.RecoveredGoodStack &&
             !(owner.Family == NativeBurnTargetFamily.Tree && declaration.Role == TimberbornNativeInventoryRole.GoodStack))) return null;
         status = TimberbornOwnedInventoryStatus.Available;
         return bindings;

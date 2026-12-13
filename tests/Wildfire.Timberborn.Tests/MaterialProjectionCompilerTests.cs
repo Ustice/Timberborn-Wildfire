@@ -18,6 +18,19 @@ public sealed class MaterialProjectionCompilerTests
     }
 
     [Fact]
+    public void PodProjectsPhysicalNutrientsOnlyOnceWithoutReusingConstructionStock()
+    {
+        var body = new TimberbornInitialMaterialBody(Guid.NewGuid(), "BreedingPod.IronTeeth",
+            TimberbornInitialBodyShape.Structure, [new(new(0, 0, 0), 0)], [],
+            [new(new(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite"), false, [new("Log", 3)]),
+             new(new(TimberbornNativeInventoryRole.BreedingPod, "BreedingPod"), true, [new("Water", 2), new("Berries", 2)])],
+            [new("Log", 3)]);
+        var projection = TimberbornMaterialProjectionCompiler.Compile(body);
+        Assert.Equal(new[] { TimberbornMaterialPart.Building(body.SpecId), TimberbornMaterialPart.StoredGood("Berries"),
+            TimberbornMaterialPart.StoredGood("Water") }, projection.Parts);
+    }
+
+    [Fact]
     public void RemainingYieldAndAccountingAvailabilityDoNotReconstructMaterialDefinition()
     {
         var id = Guid.NewGuid();
