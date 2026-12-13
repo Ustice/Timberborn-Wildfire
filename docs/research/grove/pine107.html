@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · The pine by the path</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:850px}
+header,figcaption{flex-wrap:wrap}
+figure{margin:16px 0}
+#view{aspect-ratio:2;background:#14232b url(pine107.webp) 0 100%/400% 400% no-repeat;border-radius:7px}
+figcaption{padding:9px 0 0}
+nav{margin:5px 0}
+button{flex:auto;padding:10px 6px}
+figure p{font-size:14px;margin:5px 0}
+footer{margin:24px 0}
+</style>
+<header><small>WILDFIRE　/　107</small><a href="roadmap.html?study=107">Roadmap</a></header>
+<h1>The pine by the path</h1>
+<p>The birch went out on its own. In another copy of the same 21-beaver colony, the next successful drought roll picked a dead pine beside a path. Watch the hillside on the right.</p>
+<figure>
+<div id="view" role="img" aria-label="Fire spreads from a pine near the path into the trees on the hillside"></div>
+<figcaption><strong>194 burning cells</strong><output for="frame">Step 72</output></figcaption>
+<input type="range" min="0" max="15" value="12" id="frame" aria-label="Sampled moments after ignition">
+<nav aria-label="Playback"><button id="play">Play</button><button value="0">Start</button><button value="8">Step 40</button><button value="12">Step 72</button></nav>
+<p>16 moments from the first 108 fire steps. The count includes every burning cell on the map. One tree can occupy several cells. Playback slows down the early spread.</p>
+</figure>
+<h2>How quickly did it spread?</h2>
+<p>At step 5 a second cell caught fire. By step 20 there were 11. At step 40 there were 88, with fire on both sides of the path. A path alone offered little protection here.</p>
+<h2>What changed between trials?</h2>
+<p>We started from the same drought morning and moved only the fire clock. The game picked a pine with eight units of fuel in its lowest cell. The <a href="incident.html?study=107">birch near the lodges</a> held two. Wind, the surrounding fuel and the terrain also differed. We can’t attribute the difference to tree species alone.</p>
+<h2>By the next morning</h2>
+<p>Heat, flame and smoke had cleared. There were 1,037 units of ash across the map. The game recorded five bouts of coughing and five recoveries. We still need to check exposure to heat. The mod reported nearby flames without applying any heat responses.</p>
+<footer><a href="incident.html?study=107">Compare the birch under two winds</a>　·　<a href="./">All field studies</a></footer>
+<script>
+const moments = [[1,1],[5,2],[10,2],[15,4],[20,11],[25,18],[30,29],[35,46],[40,88],[46,126],[50,142],[60,183],[72,194],[78,186],[90,155],[108,119]]
+const slider = document.querySelector('#frame')
+const play = document.querySelector('#play')
+let timer
+function stop(){
+  clearInterval(timer)
+  timer = undefined
+  play.textContent = 'Play'
+}
+function show(i){
+  const [step,count] = moments[i]
+  slider.value = i
+  slider.setAttribute('aria-valuetext','Step '+step+', '+count+' burning '+(count===1?'cell':'cells'))
+  document.querySelector('#view').style.backgroundPosition = (i%4)*100/3+'% '+Math.floor(i/4)*100/3+'%'
+  document.querySelector('strong').textContent = count+' burning '+(count===1?'cell':'cells')
+  document.querySelector('output').textContent = 'Step '+step
+  if (i===moments.length-1) stop()
+}
+slider.oninput = () => { stop(); show(Number(slider.value)) }
+for (const button of document.querySelectorAll('button[value]'))
+  button.onclick = () => { stop(); show(Number(button.value)) }
+let first = true
+play.onclick = () => {
+  if (timer) return stop()
+  if (first || slider.value===slider.max) show(0)
+  first = false
+  play.textContent = 'Pause'
+  timer = setInterval(()=>show(Number(slider.value)+1),450)
+}
+show(12)
+</script>
+</html>
