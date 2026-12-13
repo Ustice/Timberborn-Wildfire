@@ -167,3 +167,28 @@ The wind and spread varied again. All six filled buckets returned unused. The la
 The active fire reloaded with all material and transport entries, 1,073 damage records and the full live cutting state of all 566 trees intact. After 461 further fire steps no flames remained. Fourteen more oaks died from fire, all without available logs. The 173 prior fire deaths remained dead. Among those trees two oaks went from eight logs each to zero and one birch from one to zero. All three acquired the native removed-yield state. No other existing tree changed yield, one new tree had zero logs, and the mod issued no new burned-leftover action. Standing logs on the original 173 fell from 116 to 99. Across the colony the change was 779 to 762.
 
 Lumberjack Flag output inventories gained 16 logs and a staircase construction inventory gained one. No other template and inventory category had a net log change. This is evidence of autonomous salvage at settlement scale. The two inventories do not establish individual delivery paths. A useful follow-up is whether the player can protect wood by placing a water source nearer a working district. Measure live yields and actual stock separately from mortality and fire counts.
+
+### A collection point on the path
+
+[Compare the two basins at step 26 and follow both deliveries](../research/grove/bank109.html). The day-80 volunteers reloaded the same staffed burning checkpoint at the ordinary fire rate. Setup excavated one terrain voxel on a private copy and optionally requested 0.9 clean water from the game. The basin starts dry until native water updates. This tests access during an incident and skips construction and water delivery costs.
+
+The lower pond at (32,27,2) exposed a bad route. A worker fetching from step 5 still had the bank (31,27,3) saved at step 40 and returned empty at step 43. The last reason was actor ineligibility. A bank check at that coordinate identified LargePile.Folktails. A route into a building can pass the navigation check. Excluding buildings with BuildingAccessible prevented that assignment. The new audit rejects the original trial. With or without a finished staircase at (32,29,3) the repaired bell sent nobody to this pond. Six fills returned full in each run.
+
+The next pair moved the basin to (37,20,3) beside the hillside path. We verified identical input saves, keeper, bell, workplaces, initial field and wind. The simulation recorded all 431 steps in each run. These two trials precede the change to shared intake routing.
+
+| Observation | Empty | Filled |
+| --- | ---: | ---: |
+| First application step | 136 | 29 |
+| Fills / applied / returned full | 6 / 1 / 5 | 10 / 5 / 5 |
+| Burning cells at step 40 | 40 | 38 |
+| Peak cells (step) | 218 (66) | 220 (93) |
+| Confirmed tree deaths | 79 | 97 |
+| Standing logs on those trees, before → after | 56 → 56 | 122 → 122 |
+
+The same worker filled at the path at step 26 and applied at (34,22,4) on step 29, then filled at the south bank on step 36 and applied at (37,21,4) on step 37. The water column went from 0.8941357 at step 10 to 0.4747884 at step 40. Two native units of 0.2 account for 0.4 of that change. Each receipt links the saved intake to a physically present worker and a committed application. Arrival and commit can occur within a single observation interval. The other three pours were elsewhere.
+
+Packed field differences appeared by step 10 before either crew applied water. Wind matched through the step-40 checkpoint and differed by step 100. Different trees died. No conclusion about total timber saved follows from the different standing yields. To isolate firefighting compare volunteers with protected workplaces on identical wet terrain with the same wind through dawn.
+
+The dry copy also exposed three workers choosing the same river cell (19,18,2) with 0.5683743 available initially, below the 0.6 needed for three buckets. The third went home empty at step 13. Counting other offers and inbound empty trips split the same three workers between that intake and (17,15,2) on replay. They filled at steps 9, 11 and 13. Job start times also differed. The new rule only estimates what is available when choosing a route.
+
+The replay completed 431 steps. Seven buckets filled and all seven returned full. The change solved a wasted trip in the first wave. Reaching a moving fire in time remains open.
