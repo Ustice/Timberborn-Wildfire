@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · Same cliff, two readings</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:880px;padding-bottom:36px}header{flex-wrap:wrap}
+figure{margin:20px 0}nav{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+nav button{min-height:46px;padding:6px 2px}
+nav button[aria-pressed=false]{background:#1d3947;color:#cfecf0}
+nav button[aria-pressed=true]{background:#efb778;color:#122431}
+.view{display:block;overflow:hidden;aspect-ratio:16/9;border-radius:10px}
+.view img{display:block;width:100%;height:100%;object-fit:cover}
+[hidden]{display:none!important}
+@media(max-width:540px){.view{aspect-ratio:1.24}.view img{object-position:right center;transform:scale(1.22);transform-origin:right 34%}}
+figcaption{display:block;background:#142630;margin-top:10px;border-radius:10px;padding:12px 14px}
+figcaption p{margin:6px 0 0}figcaption strong{color:#f6d69c}
+</style>
+<header><small>FIELD NOTES　/　DEC 13</small><a href="roadmap.html?study=134#source">Roadmap</a></header>
+<h1>Same cliff, two readings</h1>
+<p>The left sensor lights up at 10. Switch what it measures while the fire below stays paused. Watch the pale band on the tower.</p>
+<figure>
+<nav aria-label="Heat Sensor setting">
+<button aria-pressed="true">Exposed heat</button>
+<button aria-pressed="false">Include ground heat</button>
+</nav>
+<a class="view" href="sensor134-exposed.webp"><img src="sensor134-exposed.webp" alt="The selected sensor on the left is dark. Its neighbor is lit. The panel reads 7 and Off."></a>
+<a class="view" href="sensor134-ground.webp" hidden><img src="sensor134-ground.webp" alt="Both sensors are lit. The same panel reads 14 and On."></a>
+<figcaption aria-live="polite">
+<strong id="reading">7 / 15　·　Off</strong>
+<p id="note">The hottest exposed cell within reach is below the threshold. New sensors start here.</p>
+</figcaption>
+</figure>
+<p>Tap a picture for the full game screen. The right sensor counts heat inside the cliff in both pictures.</p>
+<h2>Where did the 14 come from?</h2>
+<p>Heat had reached cells inside the cliff. The <a href="heat133.html?study=133">heat view</a> skips those cells. If you want a gate to react to the fire out in the open, use exposed heat.</p>
+<p>The map shows one column up to your visible level. A sensor checks up to two cells in every direction, even above and below it. Lowering the camera cutaway leaves its signal alone.</p>
+<h2>What happens to an older settlement?</h2>
+<p>Existing sensors keep counting ground heat. You can switch one while paused or copy its settings to others. The test used two unconnected sensors so we could compare their signals without water cooling the fire.</p>
+<script>
+const buttons = document.querySelectorAll('nav button')
+const views = document.querySelectorAll('.view')
+const reading = document.querySelector('#reading')
+const note = document.querySelector('#note')
+const captions = [
+ [reading.textContent, note.textContent],
+ ['14 / 15　·　On', 'A hotter cell inside the cliff trips the same threshold of 10. This is how older sensors worked.']
+]
+buttons.forEach((button, i) => button.addEventListener('click', () => {
+  buttons.forEach((item, j) => {
+    item.setAttribute('aria-pressed', String(i === j))
+    views[j].hidden = i !== j
+  })
+  reading.textContent = captions[i][0]
+  note.textContent = captions[i][1]
+}))
+</script>
+</html>
