@@ -85,6 +85,29 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         }
         return Wait(reason);
     }
+    internal bool TryResume(FertilizerExecutor executor, int? savedCell)
+    {
+        var orders = _designations.Orders;
+        if (!_runtime.IsWildfireEnabled() || !_workplace.Enabled || _runtime.InitializedGrid is not { } grid ||
+            orders.ResumeCell(savedCell) is not int cell || (uint)cell >= grid.CellCount ||
+            !_runtime.CanAcceptFertileAsh(cell)) return false;
+
+        var (x, y, z) = grid.FromIndex(cell);
+        var position = new Vector3Int(x, y, z);
+        foreach (var growing in _blocks.GetObjectsWithComponentAt<Growable>(position))
+        {
+            var plant = growing.GetComponent<BlockObject>();
+            if (!growing.GrowthInProgress || plant.CoordinatesAtBaseZ != position) continue;
+            var lease = orders.TryClaim(cell);
+            if (lease is null) return false;
+            bool accepted = false;
+            try { accepted = executor.ResumeCarried(_workplace, plant, lease); }
+            finally { if (!accepted) lease.Dispose(); }
+            if (accepted) return true;
+        }
+        return false;
+    }
+
     private Decision Wait(string reason)
     {
         if (_lastWait != reason)

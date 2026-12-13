@@ -8,6 +8,12 @@ internal sealed class FertilizerOrders
     internal IEnumerable<int> Cells => _pending.Keys.OrderBy(cell => cell).ToArray();
     internal int Count => _pending.Count;
     internal bool Contains(int cell) => _pending.ContainsKey(cell);
+    // Older saves omitted the destination. Only an unambiguous order is
+    // eligible for immediate recovery. Otherwise leave normal arbitration in charge.
+    internal int? ResumeCell(int? saved) => saved is int cell
+        ? Contains(cell) ? cell : null
+        : Count == 1 ? _pending.Keys.Single() : null;
+
     internal void Add(int cell)
     {
         if (cell < 0) throw new ArgumentOutOfRangeException(nameof(cell));

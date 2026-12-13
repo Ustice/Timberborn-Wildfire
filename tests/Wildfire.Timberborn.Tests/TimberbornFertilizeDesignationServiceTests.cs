@@ -5,6 +5,21 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class TimberbornFertilizeDesignationServiceTests
 {
     [Fact]
+    public void OnlyOneUnambiguousOrderCanResumeAnOlderSave()
+    {
+        var orders = new FertilizerOrders();
+        Assert.Null(orders.ResumeCell(null));
+        orders.Add(12);
+        Assert.Equal(12, orders.ResumeCell(null));
+        orders.Add(10);
+        Assert.Null(orders.ResumeCell(null));
+        Assert.Equal(12, orders.ResumeCell(12));
+        orders.Remove(12);
+        Assert.Null(orders.ResumeCell(12));
+        Assert.Null(orders.ResumeCell(-1));
+    }
+
+    [Fact]
     public void RepeatedPaintingCreatesOneOrderAndOnlyOneWorkerCanClaimIt()
     {
         var orders = new FertilizerOrders();
