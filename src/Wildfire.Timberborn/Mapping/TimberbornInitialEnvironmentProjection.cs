@@ -46,28 +46,37 @@ public sealed class TimberbornInitialEnvironmentProjection
                 TimberbornTerrainAdapter.QuantizeSoilContamination(sample.Contamination, sample.IsContaminated));
         }
 
-        foreach (var column in capture.WaterColumns)
+        foreach (var contact in ReadContacts(capture))
         {
-            int end = Math.Min(column.Ceiling, grid.Depth);
-            // Work relative to the floor: adding float.Epsilon to an elevated floor loses real liquid.
-            double depth = Math.Min((double)column.Depth, end - column.Floor);
-            for (int z = column.Floor; z < end; z++)
-            {
-                double overlap = Math.Min(1d, depth - (z - column.Floor));
-                if (overlap <= 0) break;
-                int cell = grid.ToIndex(column.X, column.Y, z);
-                if (solid.Contains(cell))
-                    throw new ArgumentException("Positive native liquid overlaps solid geometry.", nameof(capture));
-                contacts.Add(new(cell, column.Floor, column.Ceiling, overlap, column.Contamination));
-                fields[cell] = fields[cell] with { Wetness = 3 };
-                if (!soil.Contains(cell))
-                    baseline[cell] = column.Contamination > 0
-                        ? FireSimBaselineDefinition.Badwater : FireSimBaselineDefinition.Water;
-            }
+            int cell = contact.CellIndex;
+            if (solid.Contains(cell))
+                throw new ArgumentException("Positive native liquid overlaps solid geometry.", nameof(capture));
+            contacts.Add(contact);
+            fields[cell] = fields[cell] with { Wetness = FloodContact.Saturated };
+            if (!soil.Contains(cell))
+                baseline[cell] = contact.Contamination > 0
+                    ? FireSimBaselineDefinition.Badwater : FireSimBaselineDefinition.Water;
         }
 
         return new(capture, new TimberbornMaterialBaseline(grid, baseline), fields,
             contacts.OrderBy(contact => contact.CellIndex).ToArray());
+    }
+
+    internal static IEnumerable<TimberbornInitialLiquidContact> ReadContacts(TimberbornInitialEnvironmentCapture capture)
+    {
+        var grid = capture.Grid;
+        foreach (var column in capture.WaterColumns)
+        {
+            int end = Math.Min(column.Ceiling, grid.Depth);
+            // Relative heights preserve even shallow films on elevated channels.
+            for (int z = column.Floor; z < end; z++)
+            {
+                double overlap = Math.Min(1d, (double)column.Depth - (z - column.Floor));
+                if (overlap <= 0) break;
+                yield return new(grid.ToIndex(column.X, column.Y, z), column.Floor, column.Ceiling,
+                    overlap, column.Contamination);
+            }
+        }
     }
 
     /// <summary>Copy initial ambient fields onto resolved material without changing material or ownership.</summary>

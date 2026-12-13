@@ -29,10 +29,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         _operationActive = true;
         try
         {
-            var prepared = resources.CaptureDuringDispatch(() => PrepareNativeLifecycle(captureDuringScope));
+            var flood = new List<FireSimChange>();
+            var prepared = resources.CaptureDuringDispatch(() => PrepareNativeLifecycle(captureDuringScope, flood));
             Registry = prepared.Registry; Damage = prepared.Damage; Consumer = prepared.Consumer;
             return Consumer.ConsumeRuntimeStep(() =>
             {
+                foreach (var contact in flood) Simulator.RegisterChange(contact);
                 if (prepared.Handoff is null) return resources.Tick();
                 FireSimMaterialHandoffReceipt? receipt = null;
                 var step = resources.TickWithMaterialHandoff(handoff, prepared.Handoff, value => receipt = value);

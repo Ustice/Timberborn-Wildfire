@@ -14,7 +14,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         PrepareNativeLifecycle((grid, ids) => TimberbornOwnedLifecycleRead.CaptureRepeated(capture, grid, ids));
 
     private PreparedWorld PrepareNativeLifecycle(
-        Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleRead> capture)
+        Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleRead> capture,
+        List<FireSimChange>? flood = null)
     {
         long started = Stopwatch.GetTimestamp();
         int collections = GC.CollectionCount(0);
@@ -46,6 +47,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         long rereadAt = Stopwatch.GetTimestamp();
         if (Simulator is IFireSimSnapshotInspector inspector) inspector.RequireUnchanged(simulation);
         else FireSimSnapshotInspection.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
+        // Read liquid again on reused layouts. Saving never submits water.
+        if (flood is not null)
+            TimberbornFloodContact.Append(flood, observation.Current.CurrentWorld.Environment, simulation, prepared.Handoff);
         _nativeLayout = new(observation, prepared);
         double ms = 1000d / Stopwatch.Frequency;
         LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
