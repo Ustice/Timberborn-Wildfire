@@ -36,6 +36,10 @@ public sealed record TimberbornNamedYieldMaterial
     /// <summary>When false, native Yield reports zero without proving that retained physical yield is empty.</summary>
     public bool YieldEnabled { get; }
     public TimberbornResourceFuelProfile GoodProfile { get; }
+
+    internal bool SameDeclaration(TimberbornNamedYieldMaterial other) =>
+        Role == other.Role && ComponentName == other.ComponentName && DeclaredGoodId == other.DeclaredGoodId &&
+        DeclaredAmount == other.DeclaredAmount && RemoveOnCut == other.RemoveOnCut;
 }
 
 /// <summary>All physical stock in one exact native role, including reserved stock. Never a mutation allowance.</summary>
@@ -137,6 +141,14 @@ public sealed class TimberbornInitialMaterialBody
             var a = Yields[i];
             var b = other.Yields[i];
             if (a == b) continue;
+            // Native growth affects fresh activation eligibility, recomputed on every step.
+            // A retained plant's profile and initial capacity depend on its declaration.
+            if (!exactStock && !IsHarvestedTree &&
+                Shape is TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation)
+            {
+                if (!a.SameDeclaration(b)) return MaterialLayoutChange.Yield;
+                continue;
+            }
             // A disabled yielder exposes zero even if resources remain.
             if (a.YieldEnabled != b.YieldEnabled) return MaterialLayoutChange.YieldAvailability;
             if (a.ActualAmount != b.ActualAmount) return MaterialLayoutChange.YieldAmount;

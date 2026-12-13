@@ -14,11 +14,37 @@ public sealed partial class OwnedWorldAdvancementTests
         TimberbornInitialMaterialBody WithYield(int actual, int declared) => new(A, "Pine", TimberbornInitialBodyShape.Tree,
             [new(new(0, 0, 0), 3)], [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "Log", actual, "Log", declared, false, true)], [], null);
 
-        Assert.Equal(MaterialLayoutChange.YieldAvailability, tree.CompareLayout(disabled, exactStock: false));
-        Assert.Equal(MaterialLayoutChange.YieldAmount, tree.CompareLayout(WithYield(1, 2), exactStock: false));
+        Assert.Equal(MaterialLayoutChange.YieldAvailability, tree.CompareLayout(disabled, exactStock: true));
+        Assert.Equal(MaterialLayoutChange.YieldAmount, tree.CompareLayout(WithYield(1, 2), exactStock: true));
         Assert.Equal(MaterialLayoutChange.Yield, tree.CompareLayout(WithYield(2, 3), exactStock: false));
+        Assert.Equal(MaterialLayoutChange.None, tree.CompareLayout(disabled, exactStock: false));
+        Assert.Equal(MaterialLayoutChange.None, tree.CompareLayout(WithYield(1, 2), exactStock: false));
+        Assert.Equal(MaterialLayoutChange.Yield, tree.CompareLayout(WithYield(1, 3), exactStock: false));
         Assert.False(tree.SameReadings(disabled));
         Assert.False(tree.SameReadings(WithYield(1, 2)));
+    }
+
+    [Fact]
+    public void YieldCycleKeepsTheSameTreeAndItsSpentFuelButRejectsAMidStepChange()
+    {
+        using var f = new Fixture();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 5));
+        f.LifecycleStep();
+        var registry = f.Session.Registry;
+        var mature = f.Current;
+        f.Current = ObserveBodies([Tree(A, 3, enabled: false), Tree(B, 4)]);
+        f.LifecycleStep();
+        Assert.Same(registry, f.Session.Registry);
+        var saved = f.Save();
+        f.AssertCompleteRestore(saved);
+        f.AfterCapture = () => f.Current = mature;
+        Assert.Throws<ArgumentException>(() => f.LifecycleStep());
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(saved), TimberbornWildfirePersistenceCodec.Encode(f.Save()));
+        f.AfterCapture = null;
+        f.LifecycleStep();
+        Assert.Same(registry, f.Session.Registry);
+        Assert.Equal(5, PackedCell.Fuel(f.Save().OwnedMaterial!.CaptureSimulation().Cells[3]));
+        f.AssertCompleteRestore(f.Save());
     }
 
     [Fact]
