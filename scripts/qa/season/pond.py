@@ -9,6 +9,28 @@ def trial_site(mode):
     return (37, 20, 3) if mode.startswith("path") else (32, 27, 2)
 
 
+def check_bridge(before, after):
+    def changes(save, other):
+        ids = {e["Id"] for e in other["Entities"]}
+        for entity in save["Entities"]:
+            if entity["Id"] in ids:
+                continue
+            block = entity["Components"]["BlockObject"]
+            yield (entity["Template"], *(block["Coordinates"][k] for k in "XYZ"), block.get("Orientation", "Cw0"))
+
+    removed = list(changes(before, after))
+    require(len(removed) == 4 and {e[:4] for e in removed} == {("Carrot", 27, y, 3) for y in range(24, 28)},
+            "Unexpected crop or building removal")
+    built = [
+        ("Path", 27, 24, 3, "Cw0"), ("Path", 27, 27, 5, "Cw0"), ("Path", 32, 27, 5, "Cw0"),
+        ("Platform.Folktails", 27, 26, 3, "Cw0"),
+        *(("Platform.Folktails", x, 27, z, "Cw0") for x in (27, 28, 32) for z in (3, 4)),
+        ("Stairs.Folktails", 27, 25, 3, "Cw180"), ("Stairs.Folktails", 27, 26, 4, "Cw180"),
+        ("Stairs.Folktails", 33, 27, 4, "Cw90"), ("SuspensionBridge3x1.Folktails", 28, 27, 5, "Cw90"),
+    ]
+    require(sorted(changes(after, before)) == sorted(built), "Unexpected bridge layout")
+
+
 def excavation(folder, mode, log, world):
     x, y, z = trial_site(mode)
     require(f"DISTRICT pond={mode} x={x} y={y} z={z}\n" in log, "Wrong basin")
@@ -27,8 +49,12 @@ def excavation(folder, mode, log, world):
     existing, current = stairs(before), stairs(after)
     added = [value for key, value in current.items() if key not in existing]
     stair = {"Coordinates": {"X": 32, "Y": 29, "Z": 3}, "Orientation": "Cw270"}
-    require(existing.items() <= current.items() and added == ([stair] if mode.startswith("stairs") else []),
-            "Unexpected stair change")
+    require(existing.items() <= current.items(), "Existing stairs changed")
+    if (folder/"hill-bridge").exists():
+        require(mode == "path", "Bridge requires path pond")
+        check_bridge(before, after)
+    else:
+        require(added == ([stair] if mode.startswith("stairs") else []), "Unexpected stair change")
 
     def depth(save):
         entry = save["Singletons"]["WaterMapNew"]["WaterColumns"]["Array"].split()[column]

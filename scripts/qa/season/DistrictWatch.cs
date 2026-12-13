@@ -44,6 +44,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private FireBrigadeWorkplace[] donors;
     private string previous;
     private bool initialized;
+    private bool hillBridge;
     private bool showReserve;
     private bool showRefill;
 
@@ -108,10 +109,27 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         for (var y = 58; y >= 56; y--) AddBlock("Path", new Vector3Int(67, y, 16));
     }
 
-    private void AddBlock(string name, Vector3Int position)
+    // From the existing road west of the forester, cross the path and
+    // stockpile without deleting either. Join the hillside path at (34,27).
+    private void LinkHill()
+    {
+        ClearPlot("Carrot", 27, 24, 1, 4, 3);
+        AddBlock("Path", new Vector3Int(27, 24, 3));
+        AddBlock("Stairs.Folktails", new Vector3Int(27, 25, 3), Orientation.Cw180);
+        AddBlock("Platform.Folktails", new Vector3Int(27, 26, 3));
+        AddBlock("Stairs.Folktails", new Vector3Int(27, 26, 4), Orientation.Cw180);
+        foreach (int x in new[] { 27, 28, 32 })
+            for (int z = 3; z < 5; z++) AddBlock("Platform.Folktails", new Vector3Int(x, 27, z));
+        AddBlock("Path", new Vector3Int(27, 27, 5));
+        AddBlock("SuspensionBridge3x1.Folktails", new Vector3Int(28, 27, 5), Orientation.Cw90);
+        AddBlock("Path", new Vector3Int(32, 27, 5));
+        AddBlock("Stairs.Folktails", new Vector3Int(33, 27, 4), Orientation.Cw90);
+    }
+
+    private void AddBlock(string name, Vector3Int position, Orientation orientation = Orientation.Cw0)
     {
         var blueprint = templates.GetTemplate(name).Blueprint;
-        var placement = new Placement(position, Orientation.Cw0, default);
+        var placement = new Placement(position, orientation, default);
         if (!validator.BlocksValid(blueprint.Specs.OfType<BlockObjectSpec>().Single(), placement))
             throw new InvalidDataException($"Invalid {name} at {position}");
         construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
@@ -135,6 +153,8 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     {
         var pond = Path.Combine(GroveDrill.Directory, "pond");
         if (File.Exists(pond)) PreparePond(File.ReadAllText(pond));
+        hillBridge = File.Exists(Path.Combine(GroveDrill.Directory, "hill-bridge"));
+        if (hillBridge) LinkHill();
         if (choice == "return")
         {
             station = entities.Entities.Select(e => e.GetComponent<WardenStation>()).Single(s => s);
@@ -288,6 +308,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
 
     // One extra water demand in a private copy. Preserve every native reservation.
     private bool spendWater;
+    private readonly HashSet<Guid> crossing = new();
     private void MakeTankSpace(long tick)
     {
         var tanks = entities.Entities
@@ -318,6 +339,14 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         {
             var worker = entity.GetComponent<BorrowedDutyExecutor>();
             if (!worker) continue;
+            if (hillBridge)
+            {
+                var pos = worker.Transform.position;
+                bool onDeck = pos.x >= 29 && pos.x < 32 && pos.z >= 27 && pos.z < 28 && Mathf.Abs(pos.y - 5) < .2f;
+                if (onDeck && crossing.Add(worker.EntityId))
+                    Debug.Log(FormattableString.Invariant($"DECK tick={tick} actor={worker.EntityId:N} phase={worker.Phase} at={pos.x:F2},{pos.z:F2},{pos.y:F2}"));
+                if (!onDeck) crossing.Remove(worker.EntityId);
+            }
             var escape = worker.GetComponent<WildfireCarryEmergencyExecutor>();
             var phase = escape ? escape.Phase : CarryEmergencyPhase.Inactive;
             var loaded = worker.GetComponent<WardenEquipment>().Loaded;

@@ -23,6 +23,9 @@ if (repeat !== undefined && (command !== "volunteers" || !holdWind || !timing ||
 const space = Bun.env.WILDFIRE_BELL_SPACE;
 if (space !== undefined && (space !== "1" || repeat !== "2"))
   throw new Error("The spare tank capacity comparison requires the early second call");
+const bridge = Bun.env.WILDFIRE_HILL_BRIDGE;
+if (bridge !== undefined && (bridge !== "1" || repeat !== "2"))
+  throw new Error("The hillside footbridge requires the early second call");
 const parent = join(layout.runs, id);
 const lead = 30;
 const birch = 28 * 480 - lead;
@@ -63,6 +66,7 @@ mkdirSync(path);
 mkdirSync(join(path, "copy"));
 writeFileSync(join(path, "incident"), String(tick));
 if (repeat) writeFileSync(join(path, "repeat-bell"), repeat);
+if (bridge) writeFileSync(join(path, "hill-bridge"), bridge);
 if (space) writeFileSync(join(path, "bell-space"), space);
 if (pond) writeFileSync(join(path, "pond"), pond);
 if (timing) writeFileSync(join(path, "trip-timing"), "3");
