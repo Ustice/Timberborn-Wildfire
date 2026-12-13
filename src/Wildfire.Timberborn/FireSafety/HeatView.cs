@@ -72,8 +72,9 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         _tiles = new HeatTiles(_terrain);
         _legend = FirePanel.Section("WildfireHeatLegend");
         _legend.style.position = Position.Absolute;
-        _legend.style.top = 112;
-        _legend.style.right = 12;
+        _legend.style.top = 56;
+        _legend.style.left = Length.Percent(50);
+        _legend.style.translate = new Translate(Length.Percent(-50), 0, 0);
         _legend.style.minWidth = 168;
         _legend.pickingMode = PickingMode.Ignore;
         _label = FirePanel.Text();
@@ -107,9 +108,10 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     public void OnShowPrimaryUI(ShowPrimaryUIEvent _)
     {
         _layout.AddTopRightButton(_root, 5);
-        _layout.AddAbsoluteItem(_tiles);
-        _tiles.SendToBack();
         _layout.AddAbsoluteItem(_legend);
+        // Absolute-items sits in front of the toolbar and entity panels.
+        // Put the map beneath the other children of the same game UI.
+        _legend.parent.parent.Insert(0, _tiles);
         _shown = true;
     }
 

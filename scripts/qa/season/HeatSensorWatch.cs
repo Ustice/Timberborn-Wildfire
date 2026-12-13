@@ -23,7 +23,7 @@ namespace Wildfire.Research;
 public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNameMapper templates,
     BlockValidator validator, EntitySelectionService selection, CameraService camera,
     EntityRegistry entities, SensorFragment fragment, ILevelVisibilityService levels,
-    FireSafetyField field, SpeedManager speed)
+    FireSafetyField field, SpeedManager speed, HeatView heat)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("heat-sensor"));
@@ -98,6 +98,15 @@ public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNa
                 second.DuplicateFrom(first);
                 Check(second, !fresh);
                 checkpoint("copied");
+                Member<UnityEngine.UIElements.Toggle>(heat, "_toggle").value = true;
+                break;
+            case 112:
+                var legend = Member<UnityEngine.UIElements.VisualElement>(heat, "_legend");
+                var selector = Member<Dropdown>(fragment, "_metric");
+                Debug.Log($"HILLSIDE legend={legend.worldBound} selector={selector.worldBound}");
+                ScreenCapture.CaptureScreenshot(FileAt("combined.png"));
+                break;
+            case 120:
                 Debug.Log("HILLSIDE complete");
                 quit();
                 break;
@@ -111,11 +120,14 @@ public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNa
         entities.Entities.Select(e => e.GetComponent<HeatSensor>())
             .Single(s => s && s.GetComponent<BlockObject>().Coordinates == new Vector3Int(x, 38, 11));
 
+    private static T Member<T>(object owner, string name) =>
+        (T)owner.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(owner);
+
     private void ChangeScope()
     {
         const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
-        var picker = (Dropdown)typeof(SensorFragment).GetField("_metric", hidden).GetValue(fragment);
-        var comparison = (Dropdown)typeof(SensorFragment).GetField("_mode", hidden).GetValue(fragment);
+        var picker = Member<Dropdown>(fragment, "_metric");
+        var comparison = Member<Dropdown>(fragment, "_mode");
         if (comparison == picker || !comparison.IsSet || !picker.IsSet || picker.name != "HeatScope" || picker.panel == null)
             throw new InvalidDataException("Missing heat selector");
         typeof(Dropdown).GetMethod(fresh ? "SelectNext" : "SelectPrevious", hidden).Invoke(picker, new object[] { null });

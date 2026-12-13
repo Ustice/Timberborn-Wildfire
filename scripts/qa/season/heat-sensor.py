@@ -27,6 +27,12 @@ def audit(folder, source):
     mode = (folder/"heat-sensor").read_text()
     fresh = mode == "fresh"
     require("HILLSIDE complete" in log, "Missing result")
+    if mode != "resume":
+        require((folder/"combined.png").is_file(), "Missing sensor with heat view")
+        rects = re.search(r"^HILLSIDE legend=\(x:([\d.]+), y:[\d.]+, width:([\d.]+), [^)]*\) selector=\(x:([\d.]+),", log, re.M)
+        require(rects is not None, "Missing panel measurements")
+        left, width, selector = map(float, rects.groups())
+        require(0 < width and left + width < selector, "Heat legend intrudes into the sensor panel")
     for x in [47, 48]:
         require(peaks(source, x) == (7, 14), "Unexpected site")
     before = Reading(source)
