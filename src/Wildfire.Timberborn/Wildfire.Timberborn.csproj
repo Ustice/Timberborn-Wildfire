@@ -4,6 +4,7 @@
   <PropertyGroup>
     <WildfireDevelopmentQa Condition="'$(WildfireDevelopmentQa)' == ''">true</WildfireDevelopmentQa>
     <DefineConstants Condition="'$(WildfireDevelopmentQa)' == 'true'">$(DefineConstants);WILDFIRE_DEVELOPMENT_QA</DefineConstants>
+    <DefineConstants Condition="'$(WildfireTripTiming)' == 'true' And '$(ForestDrill)' != ''">$(DefineConstants);WILDFIRE_TRIP_TIMING</DefineConstants>
     <DefineConstants Condition="'$(WildfireVerifyProjection)' == 'true'">$(DefineConstants);WILDFIRE_VERIFY_PROJECTION</DefineConstants>
   </PropertyGroup>
 

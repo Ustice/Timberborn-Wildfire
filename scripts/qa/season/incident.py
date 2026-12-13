@@ -104,6 +104,22 @@ def totals(state):
             burning[0] if burning else -1]
 
 
+def trip_timing(folder):
+    file = folder/"trip-timing"
+    if not file.exists():
+        return 1
+    require(file.read_text() == "3" and (folder/"district").read_text() in ("protected", "volunteers")
+            and scenario(folder) == PINE, "Unexpected pacing trial")
+    return 3
+
+
+def checkpoints(folder):
+    case = scenario(folder)
+    if trip_timing(folder) == 1:
+        return case.checkpoints
+    return [*case.checkpoints[:4], "end.timber"]
+
+
 def audit(folder):
     check_archive(folder)
     case = scenario(folder)
@@ -116,11 +132,15 @@ def audit(folder):
     require(source.tick == int((folder/"incident").read_text()) and source.tick in (case.start, case.hit), "Wrong input")
     samples = timeline(observed, case)
     last = source
-    for name in ["opening.timber", *case.checkpoints]:
+    timing = trip_timing(folder)
+    require(source.seed == SEED and (source.tick-case.start)*10000000 + source.phase-8000000 ==
+            (source.time - 80*768)*6000000, "Wrong starting phase")
+    for name in ["opening.timber", *checkpoints(folder)]:
         file = folder/name
         state = Reading(file)
         require(state.seed == SEED and state.tick >= last.tick, "Unexpected tick or seed")
-        require((state.tick-case.start)*10000000 + state.phase-8000000 == (state.time - 80*768)*6000000,
+        require((state.tick-source.tick)*10000000 + state.phase-source.phase ==
+                (state.time-source.time)*(6000000 // timing),
                 "Native and fire clocks disagree")
         if file.stem == "opening":
             require((state.tick, state.time, state.cells, state.air) ==

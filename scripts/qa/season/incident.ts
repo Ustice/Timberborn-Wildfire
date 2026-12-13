@@ -9,6 +9,8 @@ const paired = command === "volunteers" || command === "protected";
 const mode = command === "standby" ? "pine" : paired ? "resume" : command;
 if (!/^(start|pine|resume)$/.test(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(id) || extra.length)
   throw new Error("Expected start, pine, standby, protected, volunteers or resume and a completed trial name");
+const timing = Bun.env.WildfireTripTiming?.toLowerCase() === "true";
+if (timing && !paired) throw new Error("Timing trials require the paired district checkpoint");
 const parent = join(layout.runs, id);
 const lead = 30;
 const birch = 28 * 480 - lead;
@@ -42,6 +44,7 @@ console.log("Trial", path);
 mkdirSync(path);
 mkdirSync(join(path, "copy"));
 writeFileSync(join(path, "incident"), String(tick));
+if (timing) writeFileSync(join(path, "trip-timing"), "3");
 if (paired || command === "standby") writeFileSync(join(path, "district"), command);
 if (mode !== "resume") run("prepare", source, copy);
 else copyFileSync(source, copy);

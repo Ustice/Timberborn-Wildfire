@@ -34,6 +34,11 @@ public sealed partial class TimberbornFireRuntime
         // The game supplies 0.6s on the stock profile. Round float noise once at
         // the host boundary so five such native ticks are exactly three seconds.
         var elapsed = TimeSpan.FromTicks(checked((long)Math.Round((double)seconds * TimeSpan.TicksPerSecond)));
+#if WILDFIRE_TRIP_TIMING
+        // Private district study. Keep the saved phase format and all native
+        // actor clocks intact while measuring three times the travel window.
+        elapsed = TimeSpan.FromTicks(elapsed.Ticks / 3);
+#endif
         DispatchFireUpdate(new(++_gameUpdateId, elapsed));
     }
 }
