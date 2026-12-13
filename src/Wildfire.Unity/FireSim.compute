@@ -1154,7 +1154,10 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
 
     if (water > 0u && heat >= FireWaterEvaporationHeat)
     {
+        // Evaporation consumes one heat band. Even the last wet band
+        // absorbs heat before this step tests the now-dry fuel.
         water -= 1u;
+        heat -= 1u;
     }
 
     // Spontaneous ignition is a local spark after diffusion, not a pre-diffusion
@@ -1206,7 +1209,7 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
 
     uint cooling = FireCoolingBase;
     heat = heat > cooling ? heat - cooling : 0u;
-    if (wasIgnitedBeforeNeighborExchange && fuel > 0u && heat < sustainingHeat)
+    if (wasIgnitedBeforeNeighborExchange && burningLevel > 0u && fuel > 0u && heat < sustainingHeat)
     {
         heat = sustainingHeat;
     }

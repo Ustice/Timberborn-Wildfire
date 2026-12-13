@@ -52,6 +52,25 @@ public sealed class WaterSuppressionShaderTests
         Assert.True(PackedCell.Water(capture.FinalPackedCells[target]) < 3);
     }
 
+    [UnityShaderFact]
+    public void EvaporationUsesHeatBeforeTheLastDampBandCanIgnite()
+    {
+        // Equal heat on both sides of a wet/dry boundary. The last water band
+        // evaporates at exactly the dry ignition threshold for this fuel.
+        const int width = 11, dry = 24, damp = 30;
+        var cells = Enumerable.Repeat(PackedCell.Pack(0, 2, 0, 0, 0, 0), width * 5).ToArray();
+        cells[dry] = PackedCell.Pack(8, 2, 3, 0, 1, 0);
+        cells[damp] = PackedCell.Pack(8, 2, 3, 1, 1, 0);
+        var fixture = new ShaderSnapshotFixture(1, "last-band-evaporation", 89,
+            new ComputeGridDimensions(width, 5, 1), new ShaderSnapshotLayer(0, 0, 1), cells);
+        var result = Capture(fixture).FinalPackedCells;
+        Assert.True(PackedCell.BurningLevel(result[dry]) > 0);
+        Assert.Equal(0, PackedCell.Water(result[damp]));
+        Assert.Equal(0, PackedCell.BurningLevel(result[damp]));
+        Assert.Equal(1, PackedCell.Heat(result[damp]));
+        Assert.Equal(8, PackedCell.Fuel(result[damp]));
+    }
+
     private static ushort BurningPine(int fuel) => PackedCell.Pack(
         fuel: fuel, heat: 8, flammability: 2, water: 0, terrain: 1, burningLevel: 4);
 }
