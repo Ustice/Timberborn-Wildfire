@@ -1,5 +1,6 @@
 using Timberborn.EntitySystem;
 using Timberborn.GameDistricts;
+using Timberborn.InventorySystem;
 using Timberborn.Localization;
 using Timberborn.SingletonSystem;
 using Timberborn.WorkSystem;
@@ -83,7 +84,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         // still occupy slots after the last reachable fire has gone out.
         var anchor = bell.Access.Accesses[0];
         if (!_targets.TryFindTargetInRange(anchor, anchor, FireBellStation.ResponseRange, out var incident))
-            return BellStandby.Watching;
+            return Watch(bell);
         bell.AlarmCell = incident.CellIndex;
         int active = ActiveCount(bell);
         if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
@@ -116,6 +117,19 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
             }
         }
         return standby;
+    }
+
+    // Capacity is a necessary condition for dispatch. Only test routes from
+    // actual workers when a fire starts. A quiet warning must not ring the bell.
+    private static BellStandby Watch(FireBellStation bell)
+    {
+        var district = bell.GetComponent<DistrictBuilding>()?.District;
+        if (district is null) return BellStandby.Watching;
+        var registry = district.GetComponent<DistrictInventoryRegistry>();
+        foreach (var tank in registry.ActiveInventoriesWithCapacity(WardenEquipment.WaterId))
+            if (tank && tank.Enabled && tank.HasUnreservedCapacity(WardenEquipment.Bucket))
+                return BellStandby.Watching;
+        return BellStandby.StorageFull;
     }
 
     // Count a shared intake once per empty bucket, across all bells and banks.

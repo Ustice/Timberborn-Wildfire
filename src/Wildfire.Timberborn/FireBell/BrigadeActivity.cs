@@ -1,6 +1,6 @@
 namespace Wildfire.Timberborn.FireBell;
 
-internal enum BellStandby { NoKeeper, Unavailable, Error, Watching, NoVolunteer, NoStorage, NoShore }
+internal enum BellStandby { NoKeeper, Unavailable, Error, Watching, StorageFull, NoVolunteer, NoStorage, NoShore }
 
 // Read the trips when the panel asks. The half-second search for new offers
 // can end before a volunteer has finished walking back to work.

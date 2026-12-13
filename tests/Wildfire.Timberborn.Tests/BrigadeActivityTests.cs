@@ -30,6 +30,17 @@ public sealed class BrigadeActivityTests
     }
 
     [Fact]
+    public void StorageWarningOnWatchDoesNotSoundAnAlarmOrHideActiveVolunteers()
+    {
+        var activity = new BrigadeActivity();
+        Assert.False(BellAlarm.Calling(BellStandby.StorageFull));
+        Assert.True(BellAlarm.Calling(BellStandby.NoStorage));
+        Assert.Equal("Wildfire.FireBell.StorageFull", activity.Message(BellStandby.StorageFull, 0, burning: false));
+        var returning = activity.Include(BorrowedDutyPhase.Returning);
+        Assert.Equal("Wildfire.FireBell.Returning", returning.Message(BellStandby.StorageFull, 0, burning: false));
+    }
+
+    [Fact]
     public void CountAcceptedJobsSeparatelyFromOffers()
     {
         var activity = new BrigadeActivity();
