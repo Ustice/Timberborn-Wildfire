@@ -146,6 +146,24 @@ def tank_stock(path):
     return sum(g["Amount"] for t in tanks for g in t["Storage"]["Goods"] if g["Good"] == "Water")
 
 
+def check_watch(folder):
+    """Check the selected bell across a full-tank interval and a later alarm."""
+    result, when, starts = audit(folder)
+    require(when == 60, "Use the late call")
+    log = (folder / "game.log").read_text()
+    changes = [(int(t) - PINE.hit, message) for t, message in re.findall(
+        r"^DISTRICT tick=(\d+) staff=1 keeper=True status=(.+)$", log, re.M)]
+    for name in ("fire-16360", "recall"):
+        require(tank_stock(folder / (name + ".timber")) == 120, "Not a full-tank replay")
+    warning = "On watch. Volunteers need room in a water tank to return unused buckets."
+    alarm = "Make room in a reachable tank for unused water."
+    quiet = [t for t, message in changes if 20 <= t < when and message == warning]
+    require(quiet and not any(result.flames[t] for t in range(quiet[0], when)), "Missing advance warning")
+    require(any(t == when and message == alarm for t, message in changes), "Missing emergency message")
+    require(not any(t >= when for t in starts), "Unexpected departures during this full-tank call")
+    print("Quiet warning at", quiet[0], "fire at", when, "lead", when - quiet[0])
+
+
 def compare(early, late, spare):
     folders = early, late, spare
     require(len({digest(f/"copy"/(f.name+".timber")) for f in folders}) == 1, "Different starting copies")
@@ -172,7 +190,9 @@ def compare(early, late, spare):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 5 and sys.argv[1] == "compare":
+    if len(sys.argv) == 3 and sys.argv[1] == "watch":
+        check_watch(Path(sys.argv[2]))
+    elif len(sys.argv) == 5 and sys.argv[1] == "compare":
         compare(*map(Path, sys.argv[2:]))
     else:
         audit(Path(sys.argv[1]))
