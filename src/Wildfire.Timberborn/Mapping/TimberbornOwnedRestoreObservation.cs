@@ -93,10 +93,23 @@ internal sealed class TimberbornOwnedRestoreObservation
 
     // Growth is first-activation evidence, recalculated for each material plan. It does
     // not alter a retained body's projection until its captured yield/state changes.
-    internal bool SameMaterialReadings(TimberbornOwnedRestoreObservation other) => CurrentWorld.SameMaterialReadings(other.CurrentWorld) &&
-        RetainedBodies.Count == other.RetainedBodies.Count &&
-        RetainedBodies.Zip(other.RetainedBodies, (a, b) => a.SameReadings(b)).All(equal => equal) &&
-        States.Zip(other.States, (a, b) => a.SameMaterialReadings(b)).All(equal => equal);
+    internal MaterialLayoutChange CompareLayout(TimberbornOwnedRestoreObservation other)
+    {
+        var change = CurrentWorld.CompareLayout(other.CurrentWorld);
+        if (change != MaterialLayoutChange.None) return change;
+        // Live lifecycle captures share the world's validated body list. Restore can instead
+        // carry independent retained bodies, in which case their observations also have to match.
+        if (!ReferenceEquals(RetainedBodies, CurrentWorld.Bodies) ||
+            !ReferenceEquals(other.RetainedBodies, other.CurrentWorld.Bodies))
+        {
+            if (RetainedBodies.Count != other.RetainedBodies.Count) return MaterialLayoutChange.Retained;
+            for (int i = 0; i < RetainedBodies.Count; i++)
+                if (!RetainedBodies[i].SameReadings(other.RetainedBodies[i])) return MaterialLayoutChange.Retained;
+        }
+        for (int i = 0; i < States.Count; i++)
+            if (!States[i].SameMaterialReadings(other.States[i])) return MaterialLayoutChange.Lifecycle;
+        return MaterialLayoutChange.None;
+    }
 
     internal void RequireSupported(IReadOnlyList<Guid> requiredIds)
     {

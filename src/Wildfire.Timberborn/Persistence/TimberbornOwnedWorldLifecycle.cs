@@ -32,11 +32,19 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var read = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No complete native lifecycle read returned.");
         var observation = read.Observation;
         long capturedAt = Stopwatch.GetTimestamp();
-        bool reuse = _nativeLayout is { } layout && ReferenceEquals(layout.World.Registry, Registry) &&
-            ReferenceEquals(layout.World.Damage, Damage) && ReferenceEquals(layout.World.Consumer, Consumer) &&
-            layout.Observation.SameMaterialReadings(observation) &&
-            TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observation.Current, previous, previousDamage)
-                .SetEquals(layout.World.DetachedHarvests);
+        var change = _nativeLayout switch
+        {
+            null => MaterialLayoutChange.FirstRead,
+            var layout when !ReferenceEquals(layout.World.Registry, Registry) ||
+                !ReferenceEquals(layout.World.Damage, Damage) || !ReferenceEquals(layout.World.Consumer, Consumer)
+                => MaterialLayoutChange.Session,
+            var layout => layout.Observation.CompareLayout(observation)
+        };
+        if (change == MaterialLayoutChange.None &&
+            !TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observation.Current, previous, previousDamage)
+                .SetEquals(_nativeLayout!.World.DetachedHarvests))
+            change = MaterialLayoutChange.Harvest;
+        bool reuse = change == MaterialLayoutChange.None;
         var membership = reuse ? null : TimberbornOwnedMembershipPlan.Build(previous, previousDamage, observation);
         long membershipAt = Stopwatch.GetTimestamp();
         var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation) :
@@ -52,7 +60,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             TimberbornFloodContact.Append(flood, observation.Current.CurrentWorld.Environment, simulation, prepared.Handoff);
         _nativeLayout = new(observation, prepared);
         double ms = 1000d / Stopwatch.Frequency;
-        LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
+        LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} layout_change={change} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
         return prepared;
     }
 

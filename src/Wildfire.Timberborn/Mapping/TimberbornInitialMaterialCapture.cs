@@ -118,15 +118,29 @@ public sealed class TimberbornInitialMaterialBody
     public IReadOnlyList<TimberbornBurnDamageResourceStack>? ConstructionResources { get; }
 
     // Compare one staging operation's native reads, never current quantities against saved accounting.
-    internal bool SameReadings(TimberbornInitialMaterialBody other) =>
-        ReferenceEquals(this, other) ||
-        EntityId == other.EntityId && SpecId == other.SpecId && Shape == other.Shape && IsHarvestedTree == other.IsHarvestedTree &&
-        Footprint.SequenceEqual(other.Footprint) && Yields.SequenceEqual(other.Yields) &&
-        (ConstructionResources is null ? other.ConstructionResources is null :
-            other.ConstructionResources is not null && ConstructionResources.SequenceEqual(other.ConstructionResources)) &&
-        Inventories.Count == other.Inventories.Count && Inventories.Select((inventory, index) =>
-            inventory.Declaration == other.Inventories[index].Declaration && inventory.Enabled == other.Inventories[index].Enabled &&
-            inventory.Stock.SequenceEqual(other.Inventories[index].Stock)).All(equal => equal);
+    internal bool SameReadings(TimberbornInitialMaterialBody other) => CompareLayout(other) == MaterialLayoutChange.None;
+
+    internal MaterialLayoutChange CompareLayout(TimberbornInitialMaterialBody other)
+    {
+        if (ReferenceEquals(this, other)) return MaterialLayoutChange.None;
+        if (EntityId != other.EntityId || SpecId != other.SpecId || Shape != other.Shape)
+            return MaterialLayoutChange.Membership;
+        if (IsHarvestedTree != other.IsHarvestedTree) return MaterialLayoutChange.Harvest;
+        if (!Footprint.SequenceEqual(other.Footprint) ||
+            (ConstructionResources is null ? other.ConstructionResources is not null :
+                other.ConstructionResources is null || !ConstructionResources.SequenceEqual(other.ConstructionResources)))
+            return MaterialLayoutChange.Placement;
+        if (!Yields.SequenceEqual(other.Yields)) return MaterialLayoutChange.Yield;
+        if (Inventories.Count != other.Inventories.Count) return MaterialLayoutChange.Inventory;
+        for (int i = 0; i < Inventories.Count; i++)
+        {
+            var a = Inventories[i];
+            var b = other.Inventories[i];
+            if (a.Declaration != b.Declaration || a.Enabled != b.Enabled || !a.Stock.SequenceEqual(b.Stock))
+                return MaterialLayoutChange.Inventory;
+        }
+        return MaterialLayoutChange.None;
+    }
 
     private static IReadOnlyList<TimberbornBurnDamageResourceStack> CopyConstruction(IEnumerable<TimberbornBurnDamageResourceStack> values)
     {
@@ -206,15 +220,36 @@ public sealed class TimberbornInitialWorldCapture
     public IReadOnlyList<TimberbornInitialExcludedEntity> Excluded { get; }
     public IReadOnlyList<TimberbornInitialWaterSource> WaterSources { get; }
     public TimberbornInitialEnvironmentCapture Environment { get; }
-    internal bool SameReadings(TimberbornInitialWorldCapture other) => SameBodies(other) && Environment.SameReadings(other.Environment);
-    internal bool SameMaterialReadings(TimberbornInitialWorldCapture other) => SameBodies(other) && Environment.SameMaterialBaseline(other.Environment);
-    private bool SameBodies(TimberbornInitialWorldCapture other) => Grid == other.Grid &&
-        Bodies.Count == other.Bodies.Count && Bodies.Select((body, index) => body.SameReadings(other.Bodies[index])).All(equal => equal) &&
-        Excluded.SequenceEqual(other.Excluded) && WaterSources.Count == other.WaterSources.Count &&
-        WaterSources.Select((source, index) => source.EntityId == other.WaterSources[index].EntityId &&
-            source.SpecId == other.WaterSources[index].SpecId && source.Badwater == other.WaterSources[index].Badwater &&
-            source.Footprint.SequenceEqual(other.WaterSources[index].Footprint)).All(equal => equal) &&
-        (InventoryDeclarations is null ? other.InventoryDeclarations is null :
-            other.InventoryDeclarations is not null && InventoryDeclarations.SameReadings(other.InventoryDeclarations));
+    internal bool SameReadings(TimberbornInitialWorldCapture other) =>
+        CompareBodies(other) == MaterialLayoutChange.None && Environment.SameReadings(other.Environment);
 
+    internal MaterialLayoutChange CompareLayout(TimberbornInitialWorldCapture other)
+    {
+        var change = CompareBodies(other);
+        if (change != MaterialLayoutChange.None) return change;
+        return Environment.SameMaterialBaseline(other.Environment) ? MaterialLayoutChange.None : MaterialLayoutChange.Environment;
+    }
+
+    private MaterialLayoutChange CompareBodies(TimberbornInitialWorldCapture other)
+    {
+        if (Grid != other.Grid || Bodies.Count != other.Bodies.Count) return MaterialLayoutChange.Membership;
+        for (int i = 0; i < Bodies.Count; i++)
+        {
+            var change = Bodies[i].CompareLayout(other.Bodies[i]);
+            if (change != MaterialLayoutChange.None) return change;
+        }
+        if (!Excluded.SequenceEqual(other.Excluded)) return MaterialLayoutChange.Exclusion;
+        if (WaterSources.Count != other.WaterSources.Count) return MaterialLayoutChange.Sources;
+        for (int i = 0; i < WaterSources.Count; i++)
+        {
+            var a = WaterSources[i];
+            var b = other.WaterSources[i];
+            if (a.EntityId != b.EntityId || a.SpecId != b.SpecId || a.Badwater != b.Badwater ||
+                !a.Footprint.SequenceEqual(b.Footprint)) return MaterialLayoutChange.Sources;
+        }
+        if (InventoryDeclarations is null ? other.InventoryDeclarations is not null :
+            other.InventoryDeclarations is null || !InventoryDeclarations.SameReadings(other.InventoryDeclarations))
+            return MaterialLayoutChange.Inventory;
+        return MaterialLayoutChange.None;
+    }
 }

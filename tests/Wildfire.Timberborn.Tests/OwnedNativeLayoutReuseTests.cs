@@ -11,10 +11,12 @@ public sealed partial class OwnedWorldAdvancementTests
     {
         using var f = new Fixture();
         f.LifecycleStep();
+        Assert.Contains("layout_change=FirstRead ", f.Session.LastLifecycleProfile);
         var registry = f.Session.Registry; var consumer = f.Session.Consumer;
         f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4)], new Dictionary<Guid, float> { [A] = .5f });
         f.Session.Simulator.RegisterChange(new(3, SetFuel: 5));
         Assert.Equal(2u, f.LifecycleStep()!.Value.Step.Tick);
+        Assert.Contains("layout_change=None ", f.Session.LastLifecycleProfile);
         Assert.Same(registry, f.Session.Registry); Assert.Same(consumer, f.Session.Consumer);
         var saved = f.Save();
         Assert.Equal(5, PackedCell.Fuel(saved.OwnedMaterial!.CaptureSimulation().Cells[3]));
@@ -22,6 +24,7 @@ public sealed partial class OwnedWorldAdvancementTests
         f.AssertCompleteRestore(saved);
         f.Native.Live.Add(C); f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
         f.LifecycleStep(); Assert.NotSame(registry, f.Session.Registry);
+        Assert.Contains("layout_change=Membership ", f.Session.LastLifecycleProfile);
         Assert.Equal(2, PackedCell.Fuel(f.Save().OwnedMaterial!.CaptureSimulation().Cells[5]));
     }
 
@@ -68,6 +71,7 @@ public sealed partial class OwnedWorldAdvancementTests
         f.LifecycleStep(); var registry = f.Session.Registry;
         f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Stock(1)]);
         f.LifecycleStep(); Assert.NotSame(registry, f.Session.Registry);
+        Assert.Contains("layout_change=Inventory ", f.Session.LastLifecycleProfile);
         f.AssertCompleteRestore(f.Save());
     }
 

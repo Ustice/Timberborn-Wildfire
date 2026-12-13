@@ -1,5 +1,12 @@
 namespace Wildfire.Timberborn.Mapping;
 
+// First failed reuse check, not a count of all simultaneous changes.
+internal enum MaterialLayoutChange
+{
+    None, FirstRead, Session, Membership, Placement, Yield, Inventory, Exclusion, Sources,
+    Environment, Retained, Lifecycle, Presence, Harvest
+}
+
 /// <summary>Complete current world plus exact registry presence for every historical owner.</summary>
 internal sealed class TimberbornOwnedLifecycleObservation
 {
@@ -48,7 +55,12 @@ internal sealed class TimberbornOwnedLifecycleObservation
     }
 
     internal bool SameReadings(TimberbornOwnedLifecycleObservation other) => Current.SameReadings(other.Current) && SamePresence(other);
-    internal bool SameMaterialReadings(TimberbornOwnedLifecycleObservation other) => Current.SameMaterialReadings(other.Current) && SamePresence(other);
+    internal MaterialLayoutChange CompareLayout(TimberbornOwnedLifecycleObservation other)
+    {
+        var change = Current.CompareLayout(other.Current);
+        if (change != MaterialLayoutChange.None) return change;
+        return SamePresence(other) ? MaterialLayoutChange.None : MaterialLayoutChange.Presence;
+    }
     private bool SamePresence(TimberbornOwnedLifecycleObservation other) =>
         HistoricalPresence.Count == other.HistoricalPresence.Count && HistoricalPresence.All(pair =>
             other.HistoricalPresence.TryGetValue(pair.Key, out var presence) && pair.Value == presence);
