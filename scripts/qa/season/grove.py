@@ -1,6 +1,8 @@
 """A native plan for five oaks in a working Iron Teeth settlement, with steady wind."""
+import base64
 import json
 import re
+import struct
 import sys
 import zipfile
 from pathlib import Path
@@ -16,19 +18,40 @@ def timing(folder):
     return 1 if slow else 3
 
 
-def transform(data, rate):
+def taint_oaks(data):
+    """Change just the imported soil contamination of five oaks in this private copy."""
+    line = json.loads(data)["Singletons"]["WildfireRuntime"]["Snapshot"].splitlines()[1]
+    key, encoded = line.split("\t")
+    count = 128 * 128 * 33
+    raw = bytearray(base64.b64decode(encoded, validate=True))
+    require(key == "OWNED" and struct.unpack_from("<7I", raw) == (4, 1, 128, 128, 33, 522, SEED),
+            "Unexpected grove snapshot")
+    require(data.count(encoded.encode()) == 1 and struct.unpack_from("<I", raw, 108 + 6*count)[0] == count,
+            "Ambiguous field")
+    for root in SITES:
+        for layer in range(3):
+            index = root + layer * 128 * 128
+            offset = 112 + 6*count + 4*index
+            word, = struct.unpack_from("<I", raw, offset)
+            require(word == 0x500c04, "Expected a clean oak")
+            struct.pack_into("<I", raw, offset, word | (7 << 25))
+    return data.replace(encoded.encode(), base64.b64encode(raw))
+
+
+def transform(data, rate, folder):
     old = b'"NextWindChangeTime":216.067627'
     require(data.count(old) == 1, "Unexpected next wind draw")
     delayed = data.replace(old, b'"NextWindChangeTime":217.25')
-    return advance_tick(delayed, 128, 174, SEED, 174 * rate)
+    advanced = advance_tick(delayed, 128, 174, SEED, 174 * rate)
+    return taint_oaks(advanced) if (folder / "tainted-oaks").exists() else advanced
 
 
 def prepare(source, dest):
     require(digest(source) == LATE, "Expected the pinned day 216 dawn")
     folder = dest.parent.parent
     rate = timing(folder)
-    write_advanced(source, dest, lambda data: transform(data, rate))
-    verify_advanced(source, dest, lambda data: transform(data, rate))
+    write_advanced(source, dest, lambda data: transform(data, rate, folder))
+    verify_advanced(source, dest, lambda data: transform(data, rate, folder))
     (folder / "hold-wind").write_text("217.25")
     (folder / "incident").write_text(str(174 * rate))
     (folder / "grove-burn").write_text("five oaks")
@@ -55,7 +78,7 @@ def audit(folder, source):
     start = 174 * rate
     hit = 199 * rate
     copy = folder / "copy" / (folder.name + ".timber")
-    verify_advanced(source, copy, lambda data: transform(data, rate))
+    verify_advanced(source, copy, lambda data: transform(data, rate, folder))
     log, frames = audit_day(folder, source, 216, rate, start, hit)
     plan, = re.findall(r"^GROVE tick=(\d+) sites=(\S+) exposed=(\d+) downwind=(\d+) overhead=(\d+)$", log, re.M)
     require(int(plan[0]) == hit - 1 and tuple(map(int, plan[1].split(","))) == SITES, "Wrong burn plan")

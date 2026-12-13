@@ -11,7 +11,7 @@ const modes = [
   ["fire", "early"], ["dry", "late"], ["station", "station"], ["standard", "station"],
   ["aligned", "station"], ["near", "station"], ["near-standard", "station"],
   ["grove", "grove"], ["grove-standard", "grove"], ["grove-control", "grove"],
-  ["stocked", "grove"], ["stocked-standard", "grove"],
+  ["stocked", "grove"], ["stocked-standard", "grove"], ["tainted-standard", "grove"],
 ] as const;
 const kind = modes.find(([key]) => key === mode)?.[1];
 if (!kind || extra.length || (kind === "original" ? parent !== undefined : !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? ""))
@@ -19,7 +19,7 @@ if (!kind || extra.length || (kind === "original" ? parent !== undefined : !/^QA
   throw new Error("Use an Iron Teeth mode with its matching parent and without district timing");
 const returning = kind === "return" || kind === "reload";
 const grove = kind === "grove";
-const reserve = mode === "stocked" || mode === "stocked-standard";
+const reserve = mode === "stocked" || mode === "stocked-standard" || mode === "tainted-standard";
 const near = mode === "near" || mode === "near-standard";
 const standard = mode === "standard" || mode.endsWith("-standard");
 const aligned = !standard && (grove || near || mode === "aligned" || kind === "reload");
@@ -53,6 +53,7 @@ const copy = join(path, "copy", name + ".timber");
 if (!standard) writeFileSync(join(path, "season-clock"), "3");
 if (aligned) writeFileSync(join(path, "settlement-drying"), "3");
 if (near) writeFileSync(join(path, "pine-road"), "67,56,16");
+if (mode === "tainted-standard") writeFileSync(join(path, "tainted-oaks"), "5");
 if (reserve) writeFileSync(join(path, "reserve"), "5");
 if (station) writeFileSync(join(path, "district"), "station");
 if (grove) check("grove.py", "prepare", source, copy);
@@ -65,7 +66,13 @@ if (returning) writeFileSync(join(path, "district"), "return");
 if (returning) writeFileSync(join(path, "incident"), restart);
 stageResponse(path, "season");
 const bundle = "ComputeShaders/wildfire_compute_mac";
-if (previous && checksum(join(previous, "probe", bundle)) !== checksum(join(path, "probe", bundle)))
+// Only these two fresh burns can compare a pinned dawn against another shader.
+// Restart and continuation trials always keep the exact parent bundle.
+const comparison = Bun.env.WILDFIRE_GROVE_SHADER_SHA256;
+if (comparison !== undefined && (mode !== "tainted-standard" && mode !== "stocked-standard"
+  || !/^[a-f0-9]{64}$/.test(comparison) || checksum(join(path, "probe", bundle)) !== comparison))
+  throw new Error("Expected a five-charge comparison with the specified shader");
+if (previous && comparison === undefined && checksum(join(previous, "probe", bundle)) !== checksum(join(path, "probe", bundle)))
   throw new Error("Use the same compute bundle on restart");
 await launch(name, "Following a drought in an Iron Teeth colony.");
 if (!existsSync(copy) || checksum(copy) !== copySeal || checksum(source) !== seal) throw new Error("Source or copy changed");
