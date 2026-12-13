@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can a flood save the grove? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:1040px}
+header{flex-wrap:wrap}header a{text-decoration:none}
+p{max-width:70ch}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 12px}
+nav button,nav button:first-child{min-width:0;min-height:44px;padding:6px;background:#1d3947;color:#fff}
+nav button[aria-pressed=true]{background:#f1bc72;color:#15232a;font-weight:700}
+main{grid-template-columns:repeat(4,minmax(0,1fr))}
+figcaption{margin-bottom:9px;flex-wrap:wrap;gap:2px}
+figure{padding:10px}
+img{display:block;width:100%;height:auto;border-radius:6px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:14px;margin:10px 0 0;align-items:center}
+dt{color:#b2c7cf}dd{margin:0;background:#0e1d24;position:relative;border-radius:4px;overflow:hidden}
+dd span{display:block;position:relative;padding:3px 6px;font-weight:600}
+dd i{position:absolute;inset:0 auto 0 0;background:#305544}
+dd.wet i{background:#19617d}
+dd.lit i{background:#974622}
+output{display:block;min-height:3.5em;margin:12px 0}
+section,footer{border-top:1px solid #304552;margin-top:20px}
+footer{padding:18px 0}
+th,td{padding:6px 4px}
+@media(max-width:980px){main{grid-template-columns:1fr 1fr}}
+@media(max-width:610px){
+main{grid-template-columns:1fr}
+figure{display:grid;grid-template-columns:44% 1fr;column-gap:10px;align-items:center}
+figcaption{grid-column:1/-1;font-size:15px}
+dl{margin:0;gap:5px;font-size:13px}
+output{min-height:5.6em}
+}
+@media(max-width:360px){figure{padding:7px;column-gap:6px}dl{font-size:12px}dd span{padding:2px 4px}}
+</style>
+<header><small>DEC 12　 /　 WATER &amp; FIRE</small><a href="index.html">← All trials</a></header>
+<h1>Can a flood save the grove?</h1>
+<p>Four pines. One spark. Sending water early saved 95 of 96 fuel units. Wait 20 more fire steps and just 16 survived. Watch where the flames go once the trunks are standing in water.</p>
+<small>FIRE STEP</small>
+<nav aria-label="Fire step">
+<button>25</button><button aria-pressed="true">45</button><button>58</button><button>80</button>
+</nav>
+<main aria-label="Four views of the grove"></main>
+<output aria-live="polite"></output>
+<p>The small pulse used a sixth of the early release. Each bar shows fuel left at that height across all four pines, out of 32. Orange marks a layer with fire. Blue marks wet fuel without flames. The front trees hide the back two in these game views.</p>
+<section>
+<h2>What survived by step 120?</h2>
+<table>
+<thead><tr><th>Water</th><th>Live pines</th><th>Fuel left</th><th>Flood stress</th></tr></thead>
+<tbody></tbody>
+</table>
+<p>All eight upper cells burned through in the late trial. Each pine still had four fuel units at its base, and Timberborn counted all four as living. Their crowns still look intact in the game.</p>
+<p>There’s a catch. After both large releases, every tree was starting to suffer from standing water.</p>
+<h2>What if we use a sixth as much?</h2>
+<p>At step 5 we released just half a unit. The fire went out by step 7. Three trees showed flood stress at step 80. By step 120 the water had receded from the ignition tile and Timberborn showed zero flood stress on all four pines. The grove still held 95 fuel units. Three bases remained wet in the fire simulation.</p>
+<p>That makes a good case for a brief pulse with a way to drain. The right amount will depend on the terrain. Long-term survival is still open.</p>
+</section>
+<section>
+<h2>Where the water came from</h2>
+<p>In two copies we added the same volume of clean water one tile beside the spark, just after step 5 or 25. The test supplied three units of water depth there. Timberborn moved the water across the terrain. A third copy stayed dry. The smaller pulse used the same inlet. Wind was steady and the Fire Bell was paused.</p>
+<p>This is a test inlet. No floodgate was built and no tank was charged. The mod reads which parts of the trees the water touches. The fire simulation handles evaporation, heat and spread. Cold fuel can stay wet after drainage until heat dries it.</p>
+</section>
+<section id="cost">
+<h2>How much time did we save?</h2>
+<p>In a separate burn with contaminated pines we timed 120 Wildfire updates on the same small map at each stage. The mod now shares verified inventory readings and only builds the index for moving fuel when ownership actually changes.</p>
+<table>
+<thead><tr><th>Version</th><th>Median</th><th>95th percentile</th></tr></thead>
+<tbody>
+<tr><th>Before</th><td>138.5 ms</td><td>230.5 ms</td></tr>
+<tr><th>Shared readings</th><td>130.3 ms</td><td>224.2 ms</td></tr>
+<tr><th>Both changes</th><td>117.8 ms</td><td>214.0 ms</td></tr>
+<tr><th>With live flooding</th><td>118.3 ms</td><td>214.8 ms</td></tr>
+</tbody>
+</table>
+<p>That’s about 15% less time at the median in these runs. The slow steps can still cause a visible hitch. These timings cover Wildfire’s update work on this Mac. Heat, flame, smoke and ash matched at all eight checkpoints across the four runs. They exclude the rest of the game frame.</p>
+</section>
+<footer><a href="runoff.html?study=97">See what ash does to the river →</a></footer>
+<script src="flow-data.js"></script>
+<script src="moving-water.js"></script>
+</html>
