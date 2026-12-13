@@ -208,3 +208,21 @@ The responding district filled seven buckets. Five returned full. The same worke
 The new district save reloaded with all five native intake locations and ownership records unchanged. Its fire and transport fields, 1,068 damage records and dead resource identities matched the source. The next 461 steps produced no new tree deaths attributed to fire. The same 82 trees stayed dead with 59 standing logs. All standing logs and stock totals were unchanged. A surviving yield is not a guarantee of salvage.
 
 A save from the earlier steady-wind build reloaded under the repaired build with seven existing intake records and all 1,076 damage records unchanged. It also completed 461 more steps with all 82 fire deaths still recorded and 59 standing logs on those trees. The older intake material owners remain as saved. This is compatibility evidence for that checkpoint, not a retroactive fix to the saved terrain.
+
+### Four buckets on the hillside
+
+[Watch the paired districts](../research/grove/hillside111.html). In the same pinned Folktails settlement, the private timing build gave the workers three times as much movement between fire steps. The wind schedule, ignition, fire rules, bell keeper, available workplaces, terrain and fire clock matched. One group kept workplaces protected. Another opted all 13 workplaces into volunteering. Both had the filled path pond. A third group enabled volunteers but left the excavation dry. Neither the clock nor the setup is a player default.
+
+| By the next dawn | Fills / pours / returns | First pour | Peak burning cells | Burning at dawn | New fire deaths among trees |
+| --- | --- | --- | --- | --- | --- |
+| Protected, filled | 0 / 0 / 0 | — | 218 | 26 | 82 |
+| Volunteers, filled | 6 / 4 / 2 | 9 | 3 | 0 | 0 |
+| Volunteers, empty | 13 / 11 / 2 | 9 | 220 | 27 | 82 |
+
+The private observer now records changes to packed cells. The audit reconstructs each rendered fire step and checks it against the live burning count and the corresponding saved checkpoints. With the slower clock the game saves step 144 at midnight before rendering it. The terminal reading comes from that file. None of the 144 rendered readings were missing. A worker may already be walking away in the frame that reports a fill or pour. We check the preceding ready position on that same trip when available. Negative controls displaced the ready position and failed both reach checks.
+
+At step 9 a river bucket hit (34,23,4). At 10 pond water reached (34,24,4). At 11 a second river bucket landed at (35,24,4). At 20 a worker returned with pond water and extinguished (35,25,4). All four had been burning on the preceding step, all four stopped on delivery and none burned again. In that order their fuel at dawn was 7, 8, 7 and 7. In the protected district all four reached zero. These are fuel levels in individual cells. The initial pine was already dead. The difference in living trees was the same 71 oaks and 11 birches surviving elsewhere on the hill.
+
+With the pit empty, the first and third targets also received water at steps 9 and 11. At 10 the second pine was still burning. The crew's third pour came at 19. The final outcome is consistent with a short opportunity for containment. The pond also influences nearby soil and the game schedules work independently. The comparison cannot establish the effect of one particular pour in isolation. At the default clock the corresponding filled-pond pair had 82 fire deaths in both districts. Further testing should keep the time to ignition separate from time available to respond, and check other workplaces and both factions before choosing a default.
+
+A second filled-pond volunteer run repeated all four delivery steps and positions. Its 144 summaries matched the first on burning count, maximum heat, smoke, ash and first burning index. All 82 trees again survived. The replay had five fills and one returned bucket, compared with six and two. The sequence of successful applications repeated despite changes in native activity. A matching summary is not an assertion that every field or worker matched. The videos show the first run, pairing each step from 1 to 79 with its counterpart in the other districts.

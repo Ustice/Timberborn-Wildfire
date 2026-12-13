@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · Four buckets on the hillside</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:920px}
+header,footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+h1{max-width:18ch}
+.intro{font-size:1.13rem;max-width:59ch;color:#d8e7e6}
+figure{padding:12px 10px;margin:18px 0}
+video{width:100%;max-width:none;aspect-ratio:1440/686;margin:2px 0 10px;height:auto;display:block;border-radius:6px}
+.sides{display:grid;grid-template-columns:1fr 1fr;text-align:center;color:#9ce0d8;font-weight:650;line-height:1.25}
+.sides span:first-child{color:#ffce8b}
+.sides span{padding:0 2px 8px}
+.sides b{font-size:1.7rem;display:block}
+.sides em{font-size:13px;font-style:normal;font-weight:400}
+nav{gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+button,button:first-child{font-size:15px;min-width:44px;background:#22404d;color:white;padding:9px}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+figcaption{display:block;color:#d3e2eb;min-height:4.4em}
+output{font-weight:700}
+section{max-width:670px;margin:20px auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 3px;border-bottom:1px solid #384e57;text-align:right}
+th:first-child{text-align:left}
+td{background:none;color:#d7e2e5;border-radius:0}td:last-child{color:#9ce0d8}
+footer{margin:24px 0}
+@media(max-width:420px){figure{margin-inline:-2vw}.sides{font-size:15px}th,td{font-size:14px}}
+</style>
+<header><small>FOLKTAILS　/　DEC 13</small><a href="roadmap.html?study=111">Roadmap</a></header>
+<h1>Four buckets on the hillside</h1>
+<p class="intro">A dead pine caught fire beside the path. With volunteers on duty, the last flame went out on step 20. By dawn, all 82 trees that died in the other valley were still alive here.</p>
+<p>Both copies had the same pond and steady wind. For this experiment we gave workers three times as much travel time between fire updates.</p>
+<figure>
+<div class="sides"><span>Regular jobs<b id="left">21</b><em>burning cells</em></span><span>Volunteers<b id="right">0</b><em>burning cells</em></span></div>
+<video controls playsinline muted preload="metadata" poster="hillside111.webp" src="hillside111.mp4" width="1440" height="686" aria-label="Same ignition in two copies of the district. The fire on the left spreads uphill. The volunteers on the right put theirs out."></video>
+<nav aria-label="Jump to a fire step">
+<button data-step="1">Start</button><button data-step="9">9</button><button data-step="10">10</button><button data-step="11">11</button><button data-step="20">20</button><button data-step="66">66</button>
+</nav>
+<figcaption><output>Step 21</output> · <span id="note">The last flames fade on the right. Smoke lingers for a few more steps.</span></figcaption>
+</figure>
+<section>
+<h2>How the crew caught up</h2>
+<p>Three volunteers reached three burning cells in quick succession. One came back with water from the pond and put out the last fire. Two more workers returned their unused water to storage.</p>
+<table aria-label="The two settlements at dawn">
+<thead><tr><th>By dawn</th><th>Regular jobs</th><th>Volunteers</th></tr></thead>
+<tbody>
+<tr><th>Peak burning cells</th><td>218</td><td>3</td></tr>
+<tr><th>Still burning</th><td>26</td><td>0</td></tr>
+<tr><th>Oaks killed</th><td>71</td><td>0</td></tr>
+<tr><th>Birches killed</th><td>11</td><td>0</td></tr>
+</tbody></table>
+<p>We followed all four targets through dawn. Each stopped burning on the step the water arrived. None caught fire again. We ran the volunteer trial again. All four buckets landed on the same steps and targets, and all 82 trees survived again. The three pines with recorded damage in the responding district were already dead before the fire.</p>
+</section>
+<section id="water">
+<h2>What if the pond is empty?</h2>
+<p>Both crews below could volunteer. Both reached the fire on step 9. Only the crew with the filled pond put water on a second burning pine at step 10.</p>
+<figure>
+<div class="sides"><span>Empty basin</span><span>Filled pond</span></div>
+<video controls playsinline muted preload="none" poster="basin111.webp" src="basin111.mp4" width="1440" height="686" aria-label="Two volunteer crews. The hillside burns above the empty basin on the left. The crew on the right uses the pond to extinguish the fire."></video>
+<figcaption>Look just to the right of the path. A small blue square marks the water supply in the second district.</figcaption>
+</figure>
+<p>The crew with the empty basin delivered <strong>11 buckets</strong> from farther away. The fire spread to 220 cells at its peak and killed 82 trees. With the pond, two buckets came from the river and two from the pond. The fourth stopped the last flame.</p>
+<p>Filling the basin also wets nearby soil. These trials can’t separate that effect from the difference in where and when the water landed.</p>
+</section>
+<section>
+<h2>Why timing matters</h2>
+<p>At the <a href="bank109.html?study=110#wind">usual fire speed</a>, the first pour landed on step 29 and both districts lost the same 82 trees. Here the first pour landed on step 9. The strength of a bucket stayed the same.</p>
+<p>One step is one update of the fire simulation. We slowed the whole fire clock, including smoke and evaporation. The settlement kept its ordinary schedule. The new rate is experimental. These trials show what happened on one hillside.</p>
+<details><summary>How the test worked</summary>
+<p>We loaded the same 21-beaver settlement at ignition, after advancing the fire clock on a private copy to reach a successful drought roll. Both copies had a staffed Fire Bell and a one-tile basin beside the path. Setup skipped building costs and added 0.9 units of clean water. In one copy all 13 participating workplaces allowed volunteers. The game chose the workers and their routes.</p>
+<p>Each film pairs 79 in-game views at four fire steps per second. Counts cover the entire map. The camera shows only the hillside. Flame effects can linger briefly after a fire goes out. The dawn results come from saved states at step 144.</p>
+</details>
+</section>
+<footer><a href="hillside111.mp4">Open video</a><a href="./">All field studies</a></footer>
+<script>
+const counts=[[1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 10, 14, 18, 20, 21, 21, 21, 21, 21, 21, 21, 21, 21, 22, 22, 23, 21, 19, 20, 20, 19, 21, 22, 23, 26, 28, 31, 34, 40, 45, 47, 58, 66, 75, 83, 87, 93, 101, 105, 108, 120, 129, 140, 143, 151, 157, 165, 172, 183, 192, 206, 212, 216, 215, 218, 218, 214, 212, 216, 213, 209, 205, 200, 197, 195, 193, 189, 185], [1, 1, 1, 1, 1, 2, 2, 2, 3, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]
+const film=document.querySelector('video')
+const buttons=document.querySelectorAll('[data-step]')
+const other=document.querySelector('#water video')
+film.addEventListener('play',()=>other.pause())
+other.addEventListener('play',()=>film.pause())
+function show(step){
+  document.querySelector('#left').textContent=counts[0][step]
+  document.querySelector('#right').textContent=counts[1][step]
+  document.querySelector('output').value='Step '+step
+  document.querySelector('#note').textContent=
+    step<5?'One pine burns in both districts. Look just left of the path.':
+    step<9?'The fire jumps to a second pine. The first volunteers approach.':
+    step===9?'The first bucket comes from the river. The original fire goes out.':
+    step===10?'The next volunteer throws water from the pond. Two cells are still burning.':
+    step===11?'A third bucket lands. One burning cell remains.':
+    step<20?'One cell keeps burning as a worker returns to the pond.':
+    step===20?'The fourth bucket puts out the last flame.':
+    step<30?'The last flames fade on the right. Smoke lingers for a few more steps.':
+    step<66?'On the left, fire spreads beyond the camera. On the right, the smoke has cleared.':
+    'The unattended fire peaks at 218 burning cells on step 66.'
+  for(const b of buttons)b.setAttribute('aria-pressed',String(Number(b.dataset.step)===step))
+}
+function sync(){show(Math.min(79,Math.floor(film.currentTime*4)+1))}
+function follow(){if(!film.paused){sync();requestAnimationFrame(follow)}}
+film.addEventListener('play',follow)
+film.addEventListener('seeked',sync)
+film.addEventListener('ended',sync)
+for(const b of buttons)b.onclick=()=>{film.pause();film.removeAttribute('poster');const step=Number(b.dataset.step);film.currentTime=(step-.5)/4;show(step)}
+show(21)
+</script>
+</html>
