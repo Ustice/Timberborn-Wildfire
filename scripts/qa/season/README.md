@@ -156,3 +156,9 @@ Use the archived day 219 Iron Teeth dawn with the same private compute bundle. R
 ### Smoke on the way to a crop
 
 Run `bun scripts/qa/season/crop.ts PARENT_ID route` with the same day 219 parent and compute bundle. This pauses the colony. The source is the gatherer flag access where we observed pickup. Timberborn supplies the navigation mesh and path corners. A separate empty field gets one patch of smoke at head height halfway to the kohlrabi. The probe checks light, toxic and dense smoke, then moves the smoke away. It tries pairs of waypoints on either side and checks each complete journey without resetting exposure. The Python audit verifies segment crossings from the corner files and compares the saved entities and fire state. No walker is assigned this route. The probe only tests whether a path exists.
+
+### Follow the worker around smoke
+
+Use the same day 219 parent with `crop.ts PARENT_ID delivery` and `crop.ts PARENT_ID detour`. Each uses an ordinary fertilizer designation. The observer copies the transport readback. Only the detour copy adds one stationary smoke cell to that observation. The GPU field, route choice, hunger, staffing, goods movement and application run normally. Run `crop.ts DETOUR_ID resume` on the archived crossing (the two pinned saves cover the old and new order formats). Compare the matching build with `python3 -B scripts/qa/season/smoke_route.py CLEAR_FOLDER DETOUR_FOLDER RESUME_FOLDER`.
+
+The audit uses Walker’s installed corners to connect observed positions, including path refreshes. A single game tick can span multiple tiles. A straight line between consecutive frame samples is insufficient evidence. The stationary plume tests walking and recovery. It does not measure how often an evolving fire forces workers to turn back.

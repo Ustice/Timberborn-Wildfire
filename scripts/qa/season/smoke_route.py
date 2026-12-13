@@ -80,3 +80,29 @@ def trace_walk(log):
         if kind == "FARM_PATH":
             segments = points
     return walked
+
+
+def compare_deliveries(clear, smoke, resume):
+    from check import digest
+    from crop import check_day, sample
+    for part in ("probe/ComputeShaders/wildfire_compute_mac", "probe/Scripts/Wildfire.Core.dll",
+                 "probe/Scripts/Wildfire.Timberborn.dll"):
+        require(len({digest(folder/part) for folder in (clear, smoke, resume)}) == 1, "Build changed")
+    def source(folder):
+        return folder/"copy"/(folder.name+".timber")
+    require(digest(source(clear)) == digest(source(smoke)), "Different starting copies")
+    require(digest(source(resume)) == digest(smoke/"crossing.timber"), "Wrong restart")
+    for folder, mode in zip((clear, smoke, resume), ("delivery", "detour", "resume")):
+        require((folder/"crop").read_text() == mode, "Wrong trial")
+        check_day(folder, source(folder))
+    workers = [sample(folder/"satchel.timber")[-1][0]["Id"] for folder in (clear, smoke, resume)]
+    require(len(set(workers)) == 1, "Carrier changed")
+    applied = [sample(folder/"applied.timber") for folder in (clear, smoke, resume)]
+    require(len({r.tick for _, _, r, *_ in applied}) == 1, "Different application steps")
+    require(all(plant == applied[0][1] for _, plant, *_ in applied), "Different plants or growth")
+    print("Same carrier, delivery step and plant growth", [r.time for _, _, r, *_ in applied])
+
+
+if __name__ == "__main__":
+    import sys
+    compare_deliveries(*map(Path, sys.argv[1:]))

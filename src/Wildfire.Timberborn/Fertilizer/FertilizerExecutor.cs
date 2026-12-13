@@ -203,11 +203,12 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
 
     private bool ResumeDelivery()
     {
-        _walk.Stop();
         if (Phase is not (FertilizerJobPhase.Approaching or FertilizerJobPhase.Ready) ||
-            !_field.Ready || !Eligible || !NoReservations || !_satchel.AvailableForOrder ||
-            _worker.Workplace.GetComponent<FertilizerDesignationWorkplaceBehavior>() is not { } work ||
-            !work.TryResume(this, _savedOrderCell)) return false;
+            _savedOrderCell is < 0 || !_field.Ready || !Eligible || !NoReservations || !_satchel.AvailableForOrder ||
+            _worker.Workplace.GetComponent<FertilizerDesignationWorkplaceBehavior>() is not { } work)
+            return false;
+        _walk.Stop();
+        if (!work.TryResume(this, _savedOrderCell)) return false;
         _restored = false;
         _savedOrderCell = null;
         return true;
