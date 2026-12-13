@@ -33,50 +33,25 @@ public sealed class TimberbornInitialEnvironmentProjection
     {
         if (capture is null) throw new ArgumentNullException(nameof(capture));
         var grid = capture.Grid;
-        var solid = capture.SolidVoxelIndices.ToHashSet();
-        var soil = capture.SoilSurfaces.Select(sample => sample.CellIndex).ToHashSet();
-        var baseline = solid.ToDictionary(cell => cell, _ => FireSimBaselineDefinition.SolidTerrain);
+        var baseline = TimberbornMaterialBaseline.FromEnvironment(capture);
         var fields = new TimberbornInitialEnvironmentFields[grid.CellCount];
         var contacts = new List<TimberbornInitialLiquidContact>();
 
         foreach (var sample in capture.SoilSurfaces)
         {
-            baseline.Add(sample.CellIndex, FireSimBaselineDefinition.OpenSoil);
             fields[sample.CellIndex] = new(TimberbornTerrainAdapter.QuantizeSoilMoisture(sample.Moisture),
                 TimberbornTerrainAdapter.QuantizeSoilContamination(sample.Contamination, sample.IsContaminated));
         }
 
-        foreach (var contact in ReadContacts(capture))
+        foreach (var contact in capture.ReadContacts())
         {
             int cell = contact.CellIndex;
-            if (solid.Contains(cell))
-                throw new ArgumentException("Positive native liquid overlaps solid geometry.", nameof(capture));
             contacts.Add(contact);
             fields[cell] = fields[cell] with { Wetness = FloodContact.Saturated };
-            if (!soil.Contains(cell))
-                baseline[cell] = contact.Contamination > 0
-                    ? FireSimBaselineDefinition.Badwater : FireSimBaselineDefinition.Water;
         }
 
-        return new(capture, new TimberbornMaterialBaseline(grid, baseline), fields,
+        return new(capture, baseline, fields,
             contacts.OrderBy(contact => contact.CellIndex).ToArray());
-    }
-
-    internal static IEnumerable<TimberbornInitialLiquidContact> ReadContacts(TimberbornInitialEnvironmentCapture capture)
-    {
-        var grid = capture.Grid;
-        foreach (var column in capture.WaterColumns)
-        {
-            int end = Math.Min(column.Ceiling, grid.Depth);
-            // Relative heights preserve even shallow films on elevated channels.
-            for (int z = column.Floor; z < end; z++)
-            {
-                double overlap = Math.Min(1d, (double)column.Depth - (z - column.Floor));
-                if (overlap <= 0) break;
-                yield return new(grid.ToIndex(column.X, column.Y, z), column.Floor, column.Ceiling,
-                    overlap, column.Contamination);
-            }
-        }
     }
 
     /// <summary>Copy initial ambient fields onto resolved material without changing material or ownership.</summary>

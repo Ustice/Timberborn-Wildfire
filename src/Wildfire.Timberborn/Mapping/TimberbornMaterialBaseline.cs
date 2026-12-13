@@ -13,6 +13,18 @@ public sealed class TimberbornMaterialBaseline
         FireSimBaselineDefinition.Empty, FireSimBaselineDefinition.SolidTerrain, FireSimBaselineDefinition.OpenSoil,
         FireSimBaselineDefinition.Water, FireSimBaselineDefinition.Badwater
     };
+    private static readonly byte Solid = Encode(FireSimBaselineDefinition.SolidTerrain);
+    private static readonly byte Soil = Encode(FireSimBaselineDefinition.OpenSoil);
+    private static readonly byte Water = Encode(FireSimBaselineDefinition.Water);
+    private static readonly byte Badwater = Encode(FireSimBaselineDefinition.Badwater);
+
+    private static byte Encode(FireSimBaselineDefinition material)
+    {
+        int code = Array.IndexOf(Definitions, material);
+        if (code < 0) throw new ArgumentException("Baseline requires a canonical material definition.", nameof(material));
+        return checked((byte)code);
+    }
+
     // Planning visits every grid cell. One byte per cell avoids hash lookups and
     // keeps even predominantly empty world domains smaller than dense definitions.
     private readonly byte[] _cells;
@@ -30,12 +42,30 @@ public sealed class TimberbornMaterialBaseline
             grid.FromIndex(entry.Key);
             if (!seen.Add(entry.Key))
                 throw new ArgumentException("Each baseline cell must have one definition.", nameof(cells));
-            int definition = Array.IndexOf(Definitions, entry.Value);
-            if (definition < 0) throw new ArgumentException("Baseline requires a canonical material definition.", nameof(cells));
-            copied[entry.Key] = checked((byte)definition);
+            copied[entry.Key] = Encode(entry.Value);
         }
         Grid = grid;
         _cells = copied;
+    }
+
+    // The native capture has already checked bounds, disjoint solid/soil geometry
+    // and non-overlapping water columns. Only water against terrain remains to check.
+    internal static TimberbornMaterialBaseline FromEnvironment(TimberbornInitialEnvironmentCapture capture) =>
+        new(capture);
+
+    private TimberbornMaterialBaseline(TimberbornInitialEnvironmentCapture capture)
+    {
+        Grid = capture.Grid;
+        _cells = new byte[Grid.CellCount];
+        foreach (int cell in capture.SolidVoxelIndices) _cells[cell] = Solid;
+        foreach (var sample in capture.SoilSurfaces) _cells[sample.CellIndex] = Soil;
+        foreach (var contact in capture.ReadContacts())
+        {
+            ref byte cell = ref _cells[contact.CellIndex];
+            if (cell == Solid)
+                throw new ArgumentException("Positive native liquid overlaps solid geometry.", nameof(capture));
+            if (cell != Soil) cell = contact.Contamination > 0 ? Badwater : Water;
+        }
     }
 
     public FireGrid Grid { get; }

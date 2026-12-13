@@ -75,8 +75,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var projection = TimberbornOwnedRemnantValidation.CreatePlan(current, history, checkpoint.Consequences);
         var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(checkpoint.Simulation.Grid,
             history, checkpoint.Consequences, current.RetainedBodies, current.InventoryDeclarations);
-        var environment = TimberbornInitialEnvironmentProjection.Project(current.CurrentWorld.Environment);
-        var registry = new TimberbornNativeMaterialRegistry(environment.MaterialBaseline);
+        var baseline = TimberbornMaterialBaseline.FromEnvironment(current.CurrentWorld.Environment);
+        var registry = new TimberbornNativeMaterialRegistry(baseline);
         registry.RestoreBindings(checkpoint.Bindings);
         TimberbornHarvestedTreeMaterial.BindInitialFootprints(registry, current.RetainedBodies);
         registry.Reconcile(projection.Projections, Array.Empty<Guid>());

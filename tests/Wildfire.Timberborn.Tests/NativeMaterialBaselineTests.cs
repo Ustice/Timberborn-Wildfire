@@ -12,6 +12,28 @@ public sealed class NativeMaterialBaselineTests
         [FireSimBaselineDefinition.Empty, FireSimBaselineDefinition.SolidTerrain, FireSimBaselineDefinition.OpenSoil,
          FireSimBaselineDefinition.Water, FireSimBaselineDefinition.Badwater];
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(.125f)]
+    [InlineData(1)]
+    [InlineData(1.25f)]
+    [InlineData(3)]
+    public void RebuildMapsWaterAboveSoilWithoutReplacingSoil(float depth)
+    {
+        var grid = new FireGrid(2, 1, 4);
+        var capture = new TimberbornInitialEnvironmentCapture(grid, [0, 1],
+            [new(2, 0, 0, false, false), new(3, 1, .5f, true, true)],
+            [new(0, 0, 1, 4, depth, 0, 0), new(1, 0, 1, 4, depth, .5f, 0)]);
+        var baseline = TimberbornMaterialBaseline.FromEnvironment(capture);
+        var empty = FireSimBaselineDefinition.Empty;
+        Assert.Equal(new[] {
+            FireSimBaselineDefinition.SolidTerrain, FireSimBaselineDefinition.SolidTerrain,
+            FireSimBaselineDefinition.OpenSoil, FireSimBaselineDefinition.OpenSoil,
+            depth > 1 ? FireSimBaselineDefinition.Water : empty, depth > 1 ? FireSimBaselineDefinition.Badwater : empty,
+            depth > 2 ? FireSimBaselineDefinition.Water : empty, depth > 2 ? FireSimBaselineDefinition.Badwater : empty
+        }, Enumerable.Range(0, grid.CellCount).Select(baseline.GetCell));
+    }
+
     [Fact]
     public void EveryUnownedDefinitionHasCoherentProfileWithoutInitialWetnessReplay()
     {

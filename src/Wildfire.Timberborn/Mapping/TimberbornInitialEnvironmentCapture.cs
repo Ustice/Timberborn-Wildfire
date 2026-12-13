@@ -100,6 +100,22 @@ public sealed class TimberbornInitialEnvironmentCapture
     internal bool SameReadings(TimberbornInitialEnvironmentCapture other) => Grid == other.Grid && OwnedDomain == other.OwnedDomain &&
         SolidVoxelIndices.SequenceEqual(other.SolidVoxelIndices) && SoilSurfaces.SequenceEqual(other.SoilSurfaces) && WaterColumns.SequenceEqual(other.WaterColumns);
 
+    internal IEnumerable<TimberbornInitialLiquidContact> ReadContacts()
+    {
+        foreach (var column in WaterColumns)
+        {
+            int end = Math.Min(column.Ceiling, Grid.Depth);
+            // Relative heights preserve even shallow films on elevated channels.
+            for (int z = column.Floor; z < end; z++)
+            {
+                double overlap = Math.Min(1d, (double)column.Depth - (z - column.Floor));
+                if (overlap <= 0) break;
+                yield return new(Grid.ToIndex(column.X, column.Y, z), column.Floor, column.Ceiling,
+                    overlap, column.Contamination);
+            }
+        }
+    }
+
     // Reconciliation owns static material only. Fractional liquid movement within the same
     // occupied voxels and ambient soil fields do not change that material baseline.
     internal bool SameMaterialBaseline(TimberbornInitialEnvironmentCapture other) => Grid == other.Grid && OwnedDomain == other.OwnedDomain &&

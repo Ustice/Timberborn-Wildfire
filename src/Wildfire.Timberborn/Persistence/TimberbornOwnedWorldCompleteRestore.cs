@@ -38,8 +38,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 snapshot.Consequences, observation.RetainedBodies, observation.InventoryDeclarations);
             // Only current baseline material and definition parts are reconstructed. Saved ambient
             // fields, body accounting and GPU active/archive history are not initial inputs again.
-            var environment = TimberbornInitialEnvironmentProjection.Project(observation.CurrentWorld.Environment);
-            var registry = new TimberbornNativeMaterialRegistry(environment.MaterialBaseline);
+            var baseline = TimberbornMaterialBaseline.FromEnvironment(observation.CurrentWorld.Environment);
+            var registry = new TimberbornNativeMaterialRegistry(baseline);
             registry.RestoreBindings(material.Bindings);
             registry.Reconcile(projection.Projections, Array.Empty<Guid>());
             RequireUnchangedBindings(material.Bindings, registry.CaptureBindings());

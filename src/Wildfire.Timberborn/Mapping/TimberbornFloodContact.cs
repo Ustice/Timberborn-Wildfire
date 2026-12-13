@@ -10,7 +10,7 @@ internal static class TimberbornFloodContact
     {
         var arrivals = handoff?.Requests.ToDictionary(r => r.CellIndex);
         var drying = DryingCandidates(environment, simulation, arrivals);
-        foreach (var contact in TimberbornInitialEnvironmentProjection.ReadContacts(environment))
+        foreach (var contact in environment.ReadContacts())
         {
             int index = contact.CellIndex;
             drying?.Remove(index); // Even a saturated cell needs its contact respected.
