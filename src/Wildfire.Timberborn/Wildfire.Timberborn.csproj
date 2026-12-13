@@ -5,6 +5,7 @@
     <WildfireDevelopmentQa Condition="'$(WildfireDevelopmentQa)' == ''">true</WildfireDevelopmentQa>
     <DefineConstants Condition="'$(WildfireDevelopmentQa)' == 'true'">$(DefineConstants);WILDFIRE_DEVELOPMENT_QA</DefineConstants>
     <DefineConstants Condition="'$(WildfireTripTiming)' == 'true' And '$(ForestDrill)' != ''">$(DefineConstants);WILDFIRE_TRIP_TIMING</DefineConstants>
+    <DefineConstants Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/season-clock')">$(DefineConstants);WILDFIRE_SEASON_TIMING</DefineConstants>
     <DefineConstants Condition="'$(WildfireVerifyProjection)' == 'true'">$(DefineConstants);WILDFIRE_VERIFY_PROJECTION</DefineConstants>
   </PropertyGroup>
 

@@ -46,7 +46,8 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
     {
         uint tick = checked((system.LastTick ?? 0) + 1);
         var parameters = _presets.CurrentPreset.NaturalIgnition;
-        if (!parameters.IsDue(tick)) return;
+        uint hazardTick = NativeFireClock.HazardTick(tick, parameters.IntervalTicks);
+        if (!parameters.IsDue(hazardTick)) return;
         // Never compete with queued suppression, occupancy changes or QA stimuli.
         // The opportunity expires rather than overwriting or delaying those inputs.
         if (system.RegisteredChangeCountSinceLastDispatch > 0 ||
@@ -59,7 +60,7 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
         var candidates = new List<NaturalIgnitionCandidate>();
         var owners = new Dictionary<int, string>();
         int sampled = 0, noMaterial = 0;
-        foreach (var source in _registry.Observe(tick / parameters.IntervalTicks))
+        foreach (var source in _registry.Observe(hazardTick / parameters.IntervalTicks))
         {
             if (!source || !source.Block || !source.Block.Positioned) continue;
             sampled++;
@@ -83,7 +84,7 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
             if (!foundMaterial) noMaterial++;
         }
         bool drought = _weather.IsHazardousWeather && _hazard.CurrentCycleHazardousWeather is DroughtWeather;
-        var decision = NaturalIgnition.Evaluate(candidates.ToArray(), tick, backend.SnapshotSeed, drought, parameters);
+        var decision = NaturalIgnition.Evaluate(candidates.ToArray(), hazardTick, backend.SnapshotSeed, drought, parameters);
         _log.Info($"wildfire_natural_ignition_opportunity tick={tick} seed={backend.SnapshotSeed} " +
             $"registered={_registry.Count} sampled={sampled} no_material={noMaterial} observed={candidates.Count} buildings={decision.Buildings} dead_vegetation={decision.Vegetation} " +
             $"inactive={decision.Inactive} wet={decision.Wet} spent_or_hot={decision.SpentOrHot} " +

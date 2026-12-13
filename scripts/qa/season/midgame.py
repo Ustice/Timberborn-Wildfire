@@ -13,6 +13,9 @@ def audit(folder):
     require((folder / "completed-lock/lock.json").is_file() and (folder / "season").read_text() == "454",
             "Expected completed midgame watch")
     require(digest(folder / "copy" / (folder.name + ".timber")) == SOURCE, "Input changed")
+    clock = folder / "season-clock"
+    require(not clock.exists() or clock.read_text() == "3", "Unknown season timing")
+    pace = 3 if clock.exists() else 1
     log = (folder / "game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
     observed, marker, _ = log.partition("SEASON finished day=454")
@@ -24,36 +27,43 @@ def audit(folder):
         require(record.date == (23, day - 434) and not record.drought, "Expected the first badtide day")
         require(record.time == day * 768 + (351 if day == 452 else 0), "Missed native boundary")
         require(record.seed == states[0].seed != 0 and 0 <= record.phase < 10_000_000 and
-                record.tick * 10_000_000 + record.phase == (record.time - states[0].time) * 6_000_000,
+                (record.tick * 10_000_000 + record.phase) * pace == (record.time - states[0].time) * 6_000_000,
                 "Unexpected seed or clock drift")
         require(re.search(fr"^SEASON {tag} day={day} .* hazard={day > 452} ", observed, re.M), "Weather mismatch")
         print(day, "fire", record.tick, "phase", record.phase, "adults/young", record.beavers,
               "inventory water", record.water, "positive water records", record.wet,
               "burning", sum(v >> 13 > 0 for v in record.cells), "smoky", sum(v & 56 > 0 for v in record.air))
     require(states[0].beavers == (92, 8), "Unexpected starting population")
-    steps = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched .*?tick=(\d+) ", observed, re.M)]
-    require(steps == list(range(1, states[-1].tick + 1)), "Missing or repeated dispatch")
+    steps = [(int(n), int(t)) for n, t in re.findall(
+        r"^wildfire_timberborn_runtime_dispatched game_update_id=(\d+) tick=(\d+) ", observed, re.M)]
+    # Five native updates per three ordinary fire seconds, rounded up at each boundary.
+    require(steps == [((tick * 5 * pace + 2) // 3, tick) for tick in range(1, states[-1].tick + 1)],
+            "Missing, repeated or mistimed dispatch")
     profile(observed, 0, states[1].tick)
     profile(observed, states[1].tick, states[2].tick)
     rolls = [line for line in observed.splitlines() if line.startswith("wildfire_natural_ignition_")]
     require(len(rolls) == 1 and rolls[0].startswith("wildfire_natural_ignition_opportunity "), "Expected one roll")
     roll = dict(item.split("=", 1) for item in rolls[0].split()[1:])
-    require(roll["tick"] == roll["interval"] == "480" and roll["seed"] == str(states[0].seed) and
+    expected = 480 // pace
+    require(roll["interval"] == "480" and int(roll["tick"]) == expected and
+            steps[expected - 1] == (800, expected) and roll["seed"] == str(states[0].seed) and
             roll["drought"] == "false" and roll["drought_multiplier"] == "1" and roll["chance"] == "1/64" and
-            roll["selected"] == "none", "Unexpected badtide ignition check")
+            roll["roll"] == "40" and roll["selected"] == "none", "Unexpected badtide ignition check")
     print(rolls[0])
-    return states, roll
+    print("Clock divisor", pace, "hazard check at native update 800")
+    return states, roll, pace
 
 
 def compare(before, after):
-    old, first = before
-    new, second = after
+    old, first, old_pace = before
+    new, second, new_pace = after
     require(first["seed"] == second["seed"] and first["roll"] == second["roll"], "Ignition sequence changed")
     for key in sorted(first):
         if first[key] != second[key]:
             print("Opportunity changed", key, first[key], second[key])
     for a, b in zip(old, new):
-        require((a.time, a.tick, a.phase) == (b.time, b.tick, b.phase), "Misaligned checkpoints")
+        require(a.time == b.time and (a.tick * 10_000_000 + a.phase) * old_pace ==
+                (b.tick * 10_000_000 + b.phase) * new_pace, "Misaligned checkpoints")
         changes = [x ^ y for x, y in zip(a.cells, b.cells) if x != y]
         print("day", a.day, "changed cells", len(changes), "of", len(a.cells),
               "material", sum(bool(bits & 0x130f) for bits in changes),

@@ -6,6 +6,17 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeNaturalIgnitionSourceTests
 {
+    [Fact]
+    public void OrdinaryBuildKeepsTheOriginalIgnitionClockForAllPresets()
+    {
+        using var native = new NativeManagedTestContext();
+        var clock = native.LoadMod().GetType("Wildfire.Timberborn.Runtime.NativeFireClock")!;
+        var hazardTick = clock.GetMethod("HazardTick", BindingFlags.Static | BindingFlags.NonPublic)!;
+        foreach (uint interval in new uint[] { 8, 480 })
+            foreach (uint step in new uint[] { 1, 8, 160, 479, 480, uint.MaxValue })
+                Assert.Equal(step, hazardTick.Invoke(null, [step, interval]));
+    }
+
     [Theory]
     [InlineData("Grill.Folktails", true)]
     [InlineData("Bakery.Folktails", true)]

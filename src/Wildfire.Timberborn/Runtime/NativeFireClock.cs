@@ -15,6 +15,23 @@ public sealed class NativeFireClock : ITickableSingleton, ILateTickable
     }
 
     public void Tick() => _runtime.OnNativeTick(_time.TickIntervalInSeconds);
+
+#if WILDFIRE_TRIP_TIMING || WILDFIRE_SEASON_TIMING
+    internal const uint TrialDivisor = 3;
+#endif
+
+    internal static uint HazardTick(uint fireTick, uint interval)
+    {
+#if WILDFIRE_SEASON_TIMING
+        // Only the new-world trial starts both clocks at zero. Its default interval
+        // aligns exactly with a slow step. Preserve sample rotation and roll inputs.
+        if (interval % TrialDivisor != 0)
+            throw new InvalidOperationException("The trial requires aligned ignition opportunities.");
+        return checked(fireTick * TrialDivisor);
+#else
+        return fireTick;
+#endif
+    }
 }
 
 public sealed partial class TimberbornFireRuntime
@@ -34,10 +51,10 @@ public sealed partial class TimberbornFireRuntime
         // The game supplies 0.6s on the stock profile. Round float noise once at
         // the host boundary so five such native ticks are exactly three seconds.
         var elapsed = TimeSpan.FromTicks(checked((long)Math.Round((double)seconds * TimeSpan.TicksPerSecond)));
-#if WILDFIRE_TRIP_TIMING
-        // Private district study. Keep the saved phase format and all native
+#if WILDFIRE_TRIP_TIMING || WILDFIRE_SEASON_TIMING
+        // Private timing studies. Keep the saved phase format and all native
         // actor clocks intact while measuring three times the travel window.
-        elapsed = TimeSpan.FromTicks(elapsed.Ticks / 3);
+        elapsed = TimeSpan.FromTicks(elapsed.Ticks / NativeFireClock.TrialDivisor);
 #endif
         DispatchFireUpdate(new(++_gameUpdateId, elapsed));
     }

@@ -6,11 +6,14 @@ import { checksum } from "../forest/session";
 
 const [mode, id, ...extra] = Bun.argv.slice(2);
 const aftermath = mode === "aftermath";
+const paced = mode === "midgame-paced";
+const midgame = mode === "midgame" || paced;
+if (Bun.env.WildfireTripTiming?.toLowerCase() === "true")
+  throw new Error("Trip timing needs a district replay. Use midgame-paced for an unmodded colony.");
 if (extra.length || (mode === "resume" || aftermath ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(id ?? "")
-    : (mode !== "diorama" && mode !== "midgame") || id !== undefined))
-  throw new Error("Expected diorama, midgame or resume/aftermath QA-Wildfire-…");
+    : (mode !== "diorama" && !midgame) || id !== undefined))
+  throw new Error("Expected diorama, midgame, midgame-paced or resume/aftermath QA-Wildfire-…");
 
-const midgame = mode === "midgame";
 function audit(folder: string, comparison?: string) {
   const script = aftermath ? "aftermath.py" : midgame ? "midgame.py" : "check.py";
   const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, script), folder, ...(comparison ? [comparison] : [])],
@@ -37,6 +40,7 @@ const copy = join(path, "copy", name + ".timber");
 copyFileSync(source, copy);
 if (checksum(copy) !== seal) throw new Error("Copy changed");
 writeFileSync(join(path, "season"), baseline && !aftermath ? "81" : midgame ? "454" : "82");
+if (paced) writeFileSync(join(path, "season-clock"), "3");
 if (aftermath) writeFileSync(join(path, "aftermath"), "1");
 stageResponse(path, "season");
 await launch(name, "Following an ordinary settlement through the end of a season.");
