@@ -1523,6 +1523,15 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
     }
 
     heat = min(15u, (uint)round(((float)heat + windWeightedNeighborHeatSum) / (1.0f + neighborWeightSum)));
+    // Solid terrain cannot donate heat. Deep cells can have no contributing
+    // neighbors, or only a cold one two cells away. In either case rounding
+    // can preserve the old band forever after the source disappears.
+    if (heat > 0u && heat == Heat(cell) && windWeightedNeighborHeatSum == 0.0f &&
+        terrain == 1u && fuel == 0u && CompanionMaterialClass(CompanionFields[index]) == 1u)
+    {
+        heat -= 1u;
+    }
+
     // Existing combustion sustains dry ignition heat. Wetting must raise resistance,
     // not supply the additional heat needed to evaporate itself and keep burning.
     if (wasIgnitedBeforeNeighborExchange && heat < sustainingHeat)
