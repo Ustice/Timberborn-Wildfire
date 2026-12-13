@@ -24,8 +24,9 @@ const space = Bun.env.WILDFIRE_BELL_SPACE;
 if (space !== undefined && (space !== "1" || repeat !== "2"))
   throw new Error("The spare tank capacity comparison requires the early second call");
 const bridge = Bun.env.WILDFIRE_HILL_BRIDGE;
-if (bridge !== undefined && (bridge !== "1" || repeat !== "2"))
-  throw new Error("The hillside footbridge requires the early second call");
+if (bridge !== undefined && (bridge !== "1" || command !== "volunteers" || !holdWind || !timing ||
+    pond !== "path" || (repeat !== undefined && repeat !== "2")))
+  throw new Error("The hillside footbridge requires the paced volunteer trial with steady wind and the path pond");
 const parent = join(layout.runs, id);
 const lead = 30;
 const birch = 28 * 480 - lead;

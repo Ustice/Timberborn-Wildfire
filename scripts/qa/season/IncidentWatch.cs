@@ -33,7 +33,11 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         object[] args = { null };
         if (!(bool)Read.Invoke(field, args)) throw new InvalidDataException("No incident field");
         var data = (FireFieldObservation)args[0];
-        if (trace != null) RecordCells(tick, data);
+        if (trace != null)
+        {
+            RecordCells(tick, data);
+            if (start == 16320) ObserveHill(tick, data);
+        }
         int flames = 0, smoke = 0, ash = 0, heat = 0, origin = -1;
         for (int i = 0; i < data.Cells.Count; i++)
         {
@@ -74,6 +78,22 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         if (!paired && age == 20) speed.ChangeSpeed(3);
         if (age < 80 || (age < 200 && age % 3 == 0) || age % 12 == 0)
             ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, $"fire-{tick}.png"));
+    }
+
+    // Both copies sample the same line at the height of the proposed deck.
+    // Report heat, smoke and contamination separately so the cause is testable.
+    private static void ObserveHill(long tick, FireFieldObservation data)
+    {
+        if (data.Width != 50 || data.Height != 50 || data.Depth != 33)
+            throw new InvalidDataException("Unexpected hillside");
+        var cells = new System.Text.StringBuilder();
+        for (int x = 28; x <= 33; x++)
+        for (int z = 5; z <= 6; z++)
+        {
+            int i = x + data.Width * (27 + data.Height * z);
+            cells.Append(' ').Append(data.Cells[i]).Append('/').Append(data.TransportFields[i]);
+        }
+        Debug.Log($"HILL_AIR {tick}{cells}");
     }
 
     private void RecordCells(long tick, FireFieldObservation field)
