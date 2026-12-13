@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Back to the same patch of soil · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:870px;padding-bottom:34px}
+header{flex-wrap:wrap}
+.lead{font-size:1.14rem;color:#e3edef}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center;margin:16px 0}
+figure{margin:0;padding:0;overflow:hidden}
+img{width:100%;display:block;height:auto}
+figcaption{padding:10px 13px;color:#c6d9df;display:block}
+nav{display:grid;grid-template-columns:repeat(4,1fr);margin:14px 0}
+button:first-child,button{color:#fff;background:#1d3947;font-size:15px;padding:12px 6px}
+button[aria-pressed=true]{background:#efb778;color:#102029;font-weight:600}
+#counts{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;text-align:center;color:#c3d6dc}
+#counts div{background:#17313a;border-radius:10px;padding:13px 4px}
+output{font-size:2rem;font-weight:650;display:block}
+#note{min-height:3em}
+.result{background:#152833;padding:16px;border-radius:14px;margin:12px 0}
+.row{display:flex;justify-content:space-between;margin-bottom:6px}
+.track{height:12px;background:#0b151b;border-radius:6px;overflow:hidden;margin-bottom:14px}
+.track div{height:100%;background:#8eafba}
+.track .ash{background:#eeb875}
+.gold{color:#efb778}
+footer{margin-top:22px}
+@media(max-width:650px){.pair{grid-template-columns:1fr}figure{max-width:384px;margin:auto}nav{grid-template-columns:repeat(2,1fr)}#note{min-height:4.5em}}
+</style>
+<header><small>WILDFIRE　/　DAY 219</small><a href="roadmap.html?study=120">Roadmap →</a></header>
+<h1>Back to the same patch of soil</h1>
+<p class="lead">A gatherer collected ash from a bare tile between two plantings. A farmer carried it back to the new kohlrabi growing there. Did that one trip help?</p>
+<section class="pair">
+<figure><img src="crop120/field.webp" width="810" height="534" alt="Selected kohlrabi beside the grove and two damaged platforms"><figcaption>The cyan seedling sits beside the burned platforms. The two warnings belong to the platforms.</figcaption></figure>
+<div><small>IRON TEETH　/　MAC</small><h2>One order in a working colony</h2>
+<p>We loaded two copies of the same dawn after the <a href="deck118.html?study=119#ash">gatherer’s first delivery</a>. In one, we marked a single plant for fertilizer. In the other, we let the farm work as usual.</p>
+<p>The colony chose the worker and the route. Both copies ran for a full day, with 461 fire updates each.</p></div>
+</section>
+<h2>Follow the first unit of ash</h2>
+<p>Choose a saved moment. The first three are from the uninterrupted farm day. The last shows what happened when we cancelled after pickup in a separate copy.</p>
+<nav aria-label="Ash checkpoints">
+<button aria-pressed="true">Dawn</button><button aria-pressed="false">Pickup</button><button aria-pressed="false">Applied</button><button aria-pressed="false">Cancelled</button>
+</nav>
+<div aria-live="polite">
+<div id="counts"><div>Gatherer Flag<output>1</output></div><div>Satchel<output>0</output></div><div>Soil<output>0</output></div></div>
+<p id="note">The flag holds one unit. The new seedling has no ash in its soil.</p>
+</div>
+<section class="pair">
+<figure><img src="crop120/order.webp" alt="Kohlrabi with a pending fertilizer order and a cancel button"><figcaption>The player can cancel while the farmer is walking.</figcaption></figure>
+<figure><img src="crop120/soil.webp" alt="Kohlrabi with fertile ash one of three and a 3.3 percent growth bonus"><figcaption>One unit adds about 3.3% to the growth rate of a healthy growing plant.</figcaption></figure>
+</section>
+<h2>How much faster did it grow?</h2>
+<div class="result">
+<small>GROWTH AT THE NEXT DAWN</small>
+<p class="row">Without fertilizer <strong>63.19%</strong></p>
+<div class="track"><div style="width:63.1942749%"></div></div>
+<p class="row">With one unit <strong class="gold">64.27%</strong></p>
+<div class="track"><div class="ash" style="width:64.26896%"></div></div>
+<p>Both started at 29.86%. By morning the fertilized plant was <strong>1.07 percentage points ahead</strong>, calculated from the unrounded saves.</p>
+</div>
+<p>We could match 92 growing kohlrabi plants by identity in both morning saves. Only the marked plant differed. This measures one day of growth. We haven’t measured a change in harvest yield.</p>
+<h2>What if you save on the walk?</h2>
+<p>The first reload left the farmer carrying the only available ash. The job search checked district stock and missed the satchel. The order was still waiting after 96 fire updates.</p>
+<p>The farmer can now use carried ash for a valid order. Reloading the same save finished the job in 10 updates, at the same fire step as the uninterrupted trip. The native clock read one tick earlier on reload, and the growth readings differed by about 0.0005 percentage points at application.</p>
+<p>The gatherer collected two more units in both colonies. At dawn the flag held three units without the order and two with it. The remaining ash was in the field. Both copies accounted for all 41 units.</p>
+<footer><a href="roadmap.html?study=120">Project roadmap</a>　·　<a href="./">All field studies</a></footer>
+<script>
+const moments = [
+  [1,0,0,'The flag holds one unit. The new seedling has no ash in its soil.'],
+  [0,1,0,'At fire step 1910 the farmer has the ash. The order stays open until the farmer reaches the plant.'],
+  [0,0,1,'At step 1920 the ash is in the soil. The satchel is empty and the order has cleared.'],
+  [0,1,0,'After cancellation the soil stayed unchanged. The worker still held the unit 96 fire updates later.']
+]
+const buttons = document.querySelectorAll('button')
+const counters = document.querySelectorAll('output')
+buttons.forEach((button,index) => button.addEventListener('click', () => {
+  for (const other of buttons) other.setAttribute('aria-pressed',String(other===button))
+  counters.forEach((counter,i)=>counter.textContent=moments[index][i])
+  document.getElementById('note').textContent=moments[index][3]
+}))
+</script>
+</html>
