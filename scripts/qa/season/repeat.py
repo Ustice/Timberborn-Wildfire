@@ -5,7 +5,8 @@ import zipfile
 import sys
 from pathlib import Path
 
-from check import Reading, digest, require
+from check import Reading, check_archive, digest, require
+from ironfire import audit_day
 from delivery import apply_frame
 from grove import SITES, audit_burns, cargo, reserve, timing
 
@@ -95,5 +96,45 @@ def compare(low, high, source):
               [FIRST+age-SECOND for age, _ in sprays if FIRST+age >= SECOND])
 
 
+def parent(previous):
+    check_archive(previous)
+    require((previous / "repeat-grove").read_text() == "40" and timing(previous) == 3 and
+            "SEASON finished day=217" in (previous / "game.log").read_text(), "Incomplete paired trial")
+    source = previous / f"fire-{SECOND}.timber"
+    current = Reading(source, 128)
+    require(current.tick == SECOND and current.time == 216 * 768 + 192 and
+            tuple(i for i, word in enumerate(current.cells) if word >> 13) == SITES[:3], "Unexpected second ignition")
+    require(reserve(source, 2) == 0 and len(cargo(source)) == 1, "Expected an empty two-charge station")
+    (_, assigned, job), = delivery(source)
+    require(assigned and all(job[k]["GoodAmount"] == {"Good": "Water", "Amount": 2}
+                             for k in ("StockReservation", "CapacityReservation")), "Expected Warden on refill trip")
+    return source
+
+
+def reload_trial(folder, previous):
+    check_archive(folder)
+    source = parent(previous)
+    require(digest(folder / "copy" / (folder.name + ".timber")) == digest(source), "Changed copy")
+    bundle = "probe/ComputeShaders/wildfire_compute_mac"
+    require(digest(folder / bundle) == digest(previous / bundle), "Changed shader")
+    opening = folder / "opening.timber"
+    require(delivery(opening) == delivery(source) and cargo(opening) == cargo(source), "Changed water reservations")
+    log, frames = audit_day(folder, source, 216, 3, SECOND, SECOND)
+    require("GROVE tick=" not in log and "wildfire_natural_ignition_result" not in log, "Unexpected new ignition")
+    require("STATION_WATER tick=637 label=Station water: 0/20  ·  Incoming: 2" in log and re.search(
+        r"^WARDEN tick=637 staff=1 stock=0 fetching=True .*panel=Fire in range. The Warden is fetching water[.]$",
+        log, re.M), "Station did not explain the saved delivery")
+    require((folder / "delivery.png").is_file(), "No visible panel capture")
+    targets = re.findall(r'^wildfire_warden beaver=\S+ phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
+    require(tuple(sorted(map(int, targets))) == SITES[:3], "Expected one spray on each of the last three trees")
+    dawn = folder / "end.timber"
+    require(reserve(dawn, 2) == 2 and not delivery(dawn) and len(cargo(dawn)) == 1, "Incomplete refill")
+    finish, baseline = (Reading(f / "end.timber", 128) for f in (folder, previous))
+    require(not any(word >> 13 for word in finish.cells), "Fire remained at dawn")
+    print("Delivery preserved. Three sprays. Last sampled flame", max(t for t, v in frames.items() if v[0]))
+    print("At dawn, differing cells", sum(x != y for x, y in zip(finish.cells, baseline.cells)),
+          "transport", sum(x != y for x, y in zip(finish.air, baseline.air)), "water", finish.water, baseline.water)
+
+
 if __name__ == "__main__":
-    {"audit": audit, "compare": compare}[sys.argv[1]](*map(Path, sys.argv[2:]))
+    {"audit": audit, "compare": compare, "parent": parent, "reload": reload_trial}[sys.argv[1]](*map(Path, sys.argv[2:]))

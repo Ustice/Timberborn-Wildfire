@@ -8,6 +8,7 @@ const [mode, parent, ...extra] = Bun.argv.slice(2);
 // Keep historical reproduction modes separate from matched drying and normal cadence.
 const modes = [
   ["start", "original"], ["resume", "quiet"], ["return", "return"], ["reload", "reload"],
+  ["refill-standard", "refill"],
   ["fire", "early"], ["dry", "late"], ["station", "station"], ["standard", "station"],
   ["aligned", "station"], ["near", "station"], ["near-standard", "station"],
   ["grove", "grove"], ["grove-standard", "grove"], ["grove-control", "grove"],
@@ -18,7 +19,12 @@ const kind = modes.find(([key]) => key === mode)?.[1];
 if (!kind || extra.length || (kind === "original" ? parent !== undefined : !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? ""))
     || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
   throw new Error("Use an Iron Teeth mode with its matching parent and without district timing");
-const returning = kind === "return" || kind === "reload";
+const restarts = {
+  return: { tick: "4010", script: "restock.py", check: "audit" },
+  reload: { tick: "209", script: "grove.py", check: "reload" },
+  refill: { tick: "637", script: "repeat.py", check: "reload" },
+} as const;
+const restart = kind === "return" || kind === "reload" || kind === "refill" ? restarts[kind] : undefined;
 const pair = kind === "pair";
 const grove = kind === "grove" || pair;
 const tainted = mode === "tainted-standard" || mode === "reversed-standard";
@@ -27,10 +33,8 @@ const near = mode === "near" || mode === "near-standard";
 const standard = mode === "standard" || mode.endsWith("-standard");
 const aligned = !standard && (grove || near || mode === "aligned" || kind === "reload");
 const station = kind === "station" || (grove && mode !== "grove-control");
-const later = kind === "late" || grove || station || returning;
+const later = kind === "late" || grove || station || !!restart;
 const fire = kind === "early" || kind === "late" || grove || station;
-const restart = kind === "reload" ? "209" : "4010";
-const verifier = kind === "reload" ? "grove.py" : "restock.py";
 
 function check(script: string, ...args: string[]) {
   const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, script), ...args],
@@ -42,9 +46,9 @@ const name = newTrial();
 const path = join(layout.runs, name);
 console.log("Trial", path);
 const previous = parent ? join(layout.runs, parent) : undefined;
-if (previous && returning) check(verifier, "parent", previous);
+if (previous && restart) check(restart.script, "parent", previous);
 else if (previous) check("iron.py", previous);
-const source = previous ? join(previous, returning ? `fire-${restart}.timber` : later ? "end.timber" : "day-215.timber")
+const source = previous ? join(previous, restart ? `fire-${restart.tick}.timber` : later ? "end.timber" : "day-215.timber")
   : join(layout.saves, "The Rig", "2026-04-21 20h21m, Day 11-18.autosave.timber");
 const seal = previous ? checksum(source) : "6c3532711e89e672a71d2b9bf0bbe1c6916d65d94bb83701bf13c97720bf9bff";
 if (checksum(source) !== seal || JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8")).Id !== "JasonKleinberg.Wildfire")
@@ -70,8 +74,11 @@ else copyFileSync(source, copy);
 const copySeal = fire ? checksum(copy) : seal;
 if (checksum(copy) !== copySeal) throw new Error("Copy changed");
 writeFileSync(join(path, "season"), later ? "217" : "216");
-if (returning) writeFileSync(join(path, "district"), "return");
-if (returning) writeFileSync(join(path, "incident"), restart);
+if (restart) {
+  writeFileSync(join(path, "district"), "return");
+  writeFileSync(join(path, "incident"), restart.tick);
+  if (kind === "refill") writeFileSync(join(path, "show-refill"), "1");
+}
 stageResponse(path, "season");
 const bundle = "ComputeShaders/wildfire_compute_mac";
 // Only fresh comparison burns can compare a pinned dawn against another shader.
@@ -84,7 +91,7 @@ if (previous && comparison === undefined && checksum(join(previous, "probe", bun
   throw new Error("Use the same compute bundle on restart");
 await launch(name, "Following a drought in an Iron Teeth colony.");
 if (!existsSync(copy) || checksum(copy) !== copySeal || checksum(source) !== seal) throw new Error("Source or copy changed");
-if (returning && previous) check(verifier, kind === "reload" ? "reload" : "audit", path, previous);
+if (restart && previous) check(restart.script, restart.check, path, previous);
 else if (pair) check("repeat.py", "audit", path, source);
 else if (grove) check("grove.py", "audit", path, source);
 else if (fire) check("ironfire.py", "audit", path, source);

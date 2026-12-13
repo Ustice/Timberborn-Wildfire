@@ -43,6 +43,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private string previous;
     private bool initialized;
     private bool showReserve;
+    private bool showRefill;
 
     // Capture the log yield a lumberjack sees. Declared wood, fire fuel and
     // current native yield can differ, particularly for disabled saplings.
@@ -135,6 +136,8 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         if (choice == "return")
         {
             station = entities.Entities.Select(e => e.GetComponent<WardenStation>()).Single(s => s);
+            showRefill = File.Exists(Path.Combine(GroveDrill.Directory, "show-refill"));
+            if (showRefill) selection.Select(station);
             initialized = true;
             return;
         }
@@ -247,6 +250,11 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private void ObserveStation(long tick)
     {
         if (showReserve) ObserveReserve();
+        if (showRefill && field.Revision >= 3)
+        {
+            ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, "delivery.png"));
+            showRefill = false;
+        }
         var workers = station.Workplace.AssignedWorkers;
         var worker = workers.FirstOrDefault();
         var executor = worker?.GetComponent<WardenExecutor>();
