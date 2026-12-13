@@ -4,9 +4,11 @@ import json
 import re
 import sys
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 from zipfile import ZipFile
 
+from delivery import compare_deliveries
 from pond import check_intake_cells, excavation, intake_trips, trial_site
 from timber import compare_timber
 from incident import PINE, Reading, audit, checkpoints, digest, require, scenario, timeline, trip_timing, wind
@@ -64,6 +66,7 @@ def water_trips(rows, entities):
             saved.add(entity["Id"].replace("-", ""))
     require(carried == saved, "Return cargo disagrees with dawn save")
     print("water", "fills", fills, "applications", pours, "returns", returns, "retained", len(saved))
+    return pours
 
 
 def tree_outcomes(folder, start, end, log, start_tick):
@@ -97,6 +100,15 @@ def tree_outcomes(folder, start, end, log, start_tick):
     return set(deaths), {k for k in before.keys() & after.keys() if not dead(after[k])}
 
 
+@dataclass
+class District:
+    setup: tuple
+    deaths: set[str]
+    alive: set[str]
+    flames: dict[int, int]
+    pours: list[tuple[int, str]]
+
+
 def district(folder, mode):
     require((folder/"district").read_text() == mode and scenario(folder) == PINE, "Wrong district trial")
     audit(folder)
@@ -116,7 +128,7 @@ def district(folder, mode):
     rows = re.findall(r"^DUTY tick=(\d+) actor=([0-9a-f]{32}) phase=(\w+) loaded=(\w+) owned=(\w+) "
                       r"bound=(\w+) applied=(\S+) abort=(\S+) escape=(\w+)", log, re.M)
     require(len(rows) == len(re.findall(r"^DUTY ", log, re.M)), "Unreadable duty transition")
-    water_trips(rows, end["Entities"])
+    pours = water_trips(rows, end["Entities"])
     if (folder/"pond").exists():
         pond = (folder/"pond").read_text()
         excavation(folder, pond, log, world)
@@ -127,7 +139,7 @@ def district(folder, mode):
     observed = {t - PINE.hit: row[0] for t, row in timeline(log, PINE).items()}
     print(mode, "peak observed", max(observed.items(), key=lambda sample: sample[1]), "last observed flame",
           max(t for t, n in observed.items() if n), "phases", Counter(row[2] for row in rows))
-    return (bell, staff, flags.keys()), deaths, alive, observed
+    return District((bell, staff, flags.keys()), deaths, alive, observed, pours)
 
 
 def compare_spread(left, right, end):
@@ -148,14 +160,17 @@ def compare(control, prepared):
             require((dry, wet) in {("empty", "filled"), ("stairs-empty", "stairs"), ("path-empty", "path")},
                     "Compare a dry site with the same filled site")
             control_mode = "volunteers"
-    baseline, lost_a, alive_a, spread_a = district(control, control_mode)
-    volunteers, lost_b, alive_b, spread_b = district(prepared, "volunteers")
-    require(baseline == volunteers, "Different keeper, stations or workplaces")
+    baseline = district(control, control_mode)
+    volunteers = district(prepared, "volunteers")
+    require(baseline.setup == volunteers.setup, "Different keeper, stations or workplaces")
     require(digest(control/"copy"/(control.name+".timber")) == digest(prepared/"copy"/(prepared.name+".timber")),
             "Different input saves")
     require(trip_timing(control) == trip_timing(prepared), "Different clocks")
     require((control/"hold-wind").exists() == (prepared/"hold-wind").exists(), "Mixed wind schedules")
-    compare_spread(spread_a, spread_b, Reading(control/"end.timber").tick - PINE.hit)
+    compare_deliveries(control, prepared, baseline.flames, volunteers.flames, volunteers.pours)
+    compare_spread(baseline.flames, volunteers.flames, Reading(control/"end.timber").tick - PINE.hit)
+    lost_a, alive_a = baseline.deaths, baseline.alive
+    lost_b, alive_b = volunteers.deaths, volunteers.alive
     print("fire deaths in both", len(lost_a & lost_b),
           "killed in first and alive in second", len(lost_a & alive_b),
           "alive in first and killed in second", len(alive_a & lost_b),

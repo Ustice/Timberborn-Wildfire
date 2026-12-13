@@ -13,6 +13,11 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
 {
     private static readonly MethodInfo Read = typeof(FireSafetyField).GetMethod("TryObserve",
         BindingFlags.Instance | BindingFlags.NonPublic);
+    // Keep the full trace private. A comparison can then follow any cell a
+    // volunteer actually reached, including the same cell in the control.
+    private readonly string trace = File.Exists(Path.Combine(GroveDrill.Directory, "hold-wind"))
+        ? Path.Combine(GroveDrill.Directory, "fire-cells.bin") : null;
+    private ushort[] previous;
     private long seen = -1;
     private int? first;
 
@@ -24,6 +29,7 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         object[] args = { null };
         if (!(bool)Read.Invoke(field, args)) throw new InvalidDataException("No incident field");
         var data = (FireFieldObservation)args[0];
+        if (trace != null) RecordCells(tick, data);
         int flames = 0, smoke = 0, ash = 0, heat = 0, origin = -1;
         for (int i = 0; i < data.Cells.Count; i++)
         {
@@ -58,5 +64,22 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         if (age == 20) speed.ChangeSpeed(3);
         if (age < 80 || (age < 200 && age % 3 == 0) || age % 12 == 0)
             ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, $"fire-{tick}.png"));
+    }
+
+    private void RecordCells(long tick, FireFieldObservation field)
+    {
+        var mode = previous == null ? FileMode.CreateNew : FileMode.Append;
+        previous ??= new ushort[field.Cells.Count];
+        using var writer = new BinaryWriter(new FileStream(trace, mode, FileAccess.Write));
+        writer.Write(tick);
+        for (int index = 0; index < previous.Length; index++)
+        {
+            ushort word = field.Cells[index];
+            if (previous[index] == word) continue;
+            writer.Write(index);
+            writer.Write(word);
+            previous[index] = word;
+        }
+        writer.Write(-1);
     }
 }

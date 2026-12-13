@@ -12,10 +12,10 @@ if (!/^(start|pine|resume)$/.test(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(id
 const timing = Bun.env.WildfireTripTiming?.toLowerCase() === "true";
 if (timing && !paired) throw new Error("Timing trials require the paired district checkpoint");
 const pond = Bun.env.WILDFIRE_DISTRICT_POND;
-if (pond !== undefined && (!paired || timing || !["empty", "filled", "stairs", "stairs-empty", "path", "path-empty"].includes(pond)))
-  throw new Error("Use empty, filled, stairs, stairs-empty, path or path-empty with default-speed paired districts");
+if (pond !== undefined && (!paired || !["empty", "filled", "stairs", "stairs-empty", "path", "path-empty"].includes(pond)))
+  throw new Error("Use empty, filled, stairs, stairs-empty, path or path-empty with paired districts");
 const holdWind = Bun.env.WILDFIRE_HOLD_WIND === "1";
-if (holdWind && (!paired || timing)) throw new Error("Hold wind only on default-speed district comparisons");
+if (holdWind && !paired) throw new Error("Hold wind only on district comparisons");
 const parent = join(layout.runs, id);
 const lead = 30;
 const birch = 28 * 480 - lead;
