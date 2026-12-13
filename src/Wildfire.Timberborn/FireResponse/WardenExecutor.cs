@@ -190,7 +190,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             if (_sortie.Phase == WardenPhase.Approaching)
             {
                 (_failedApproaches ??= new()).Reject(_destination, _field.Revision);
-                Debug.Log($"wildfire_warden_approach_failed cell={_target.CellIndex} status={walkStatus} " +
+                Debug.Log($"wildfire_warden_approach_interrupted cell={_target.CellIndex} status={walkStatus} " +
                     $"destination={_destination} position={_navigator.CurrentAccessOrPosition()}");
             }
             return Retreat(WardenResponseReason.Interrupted, "Route interrupted before arrival");

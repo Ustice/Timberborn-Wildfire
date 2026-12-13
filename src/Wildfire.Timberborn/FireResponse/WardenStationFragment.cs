@@ -3,6 +3,7 @@ using Wildfire.Timberborn.Resources;
 using Timberborn.BaseComponentSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
+using Timberborn.CoreUI;
 using UnityEngine.UIElements;
 
 namespace Wildfire.Timberborn.FireResponse;
@@ -15,11 +16,12 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     private VisualElement _root = null!;
     private Label _status = null!, _reason = null!, _reserve = null!, _worker = null!, _payload = null!;
     private WardenStation? _station;
-    private SliderInt _target = null!;
+    private readonly VisualElementLoader _views;
+    private PreciseSlider _target = null!;
     private Label _targetLabel = null!;
 
-    public WardenStationFragment(ILoc loc, NativeResourceCoordinator delivery, FireSafetyField field)
-    { _loc = loc; _delivery = delivery; _field = field; }
+    public WardenStationFragment(ILoc loc, NativeResourceCoordinator delivery, FireSafetyField field, VisualElementLoader views)
+    { _loc = loc; _delivery = delivery; _field = field; _views = views; }
 
     public VisualElement InitializeFragment()
     {
@@ -34,11 +36,13 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         _reason = AddLabel("");
         _reserve = AddLabel("");
         _targetLabel = AddLabel("");
-        _target = new SliderInt(1, WardenStation.WaterCapacity) { name = "WildfireWardenReserve" };
-        _target.RegisterValueChangedCallback(change =>
+        _target = _views.LoadVisualElement("Game/EntityPanel/WaterSensorFragment").Q<PreciseSlider>("ThresholdSlider");
+        _target.name = "WildfireWardenReserve";
+        _target.SetStepWithoutNotify(1f);
+        _target.SetValueChangedCallback(value =>
         {
             if (_station is null || !_station) return;
-            _station.SetReserveTarget(change.newValue);
+            _station.SetReserveTarget((int)Math.Round(value));
             RefreshTarget();
         });
         _root.Add(_target);
@@ -84,7 +88,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     private void RefreshTarget()
     {
         if (_station is null) return;
-        _target.SetValueWithoutNotify(_station.ReserveTarget);
+        _target.UpdateValuesWithoutNotify(_station.ReserveTarget, 1, WardenStation.WaterCapacity);
         _targetLabel.text = _loc.T("Wildfire.Warden.Target", _station.ReserveTarget);
     }
 
