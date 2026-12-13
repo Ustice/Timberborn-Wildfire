@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · From first flame to a working settlement</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}
+header{flex-wrap:wrap}
+h1{max-width:22ch}
+.intro{font-size:1.12rem}
+section{border-top:1px solid #33454e;margin-top:22px;padding-top:18px}
+section h2{margin-top:5px}
+img{width:100%;height:auto;display:block;border-radius:8px}
+figure{max-width:540px;margin:18px auto;padding:10px}
+button:first-child:not([aria-pressed=true]){background:#1d3947;color:white}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+figcaption{padding-top:8px;color:#c4d7de}
+footer{padding:24px 0}
+</style>
+<header><small>WILDFIRE　/　DEC 12</small><a href="./">All field studies</a></header>
+<h1>From first flame to a working settlement</h1>
+<p class="intro">Wildfire is in development playtesting. We’re following a working settlement through changes in weather. Can a player spot danger, prepare a district and get through a fire while the settlement keeps working?</p>
+<section>
+<small>COMPLETE　/　0–1</small>
+<h2>Research and first flame</h2>
+<p>Fire and smoke run in Timberborn. We can follow the same grove through a fire, measure what survives and <a href="checkpoint.html">check the field after a restart</a>.</p>
+</section>
+<section>
+<small>IN PLAYTEST　/　2–6</small>
+<h2>Water, fire and two ways to respond</h2>
+<p>A <a href="heat-sensor.html">Heat Sensor</a> can open a floodgate. An <a href="air-quality.html">Air Quality Sensor</a> can signal smoke or contamination. Water depth and travel time can decide which trees survive.</p>
+<p><strong>Folktails</strong> can borrow a volunteer from a workplace. <a href="last-bucket.html">Watch a worker choose between a pond and the river.</a> Bucket relays still need a fair in-game comparison.</p>
+<p><strong>Iron Teeth</strong> can staff a station and keep water ready. <a href="warden.html">One Warden needed two sprays to save a pine.</a> We still need to test how the station copes with competing demands over a season.</p>
+<p>We’ve seen <a href="timber.html#worker">salvage after a fire</a>. We still need to follow damage, repair, ash and contamination through ordinary production and multiple saves. Fire speed and the cost of running the simulation both need work.</p>
+</section>
+<section id="season">
+<small>UNDER TEST　/　7 · LIVING WORLD</small>
+<h2>A drought without a fire</h2>
+<p>We opened a copy of an existing Folktails settlement with 21 beavers. We left the weather, waterworks and jobs alone. No one lit a test fire.</p>
+<figure>
+<nav aria-label="Compare two mornings"><button value="321" aria-pressed="true">Drought</button><button value="325" aria-pressed="false">Next morning</button></nav>
+<img width="928" height="820" id="colony" src="season-321.webp" alt="Brown grass and yellow trees above the irrigated fields">
+<figcaption aria-live="polite">Cycle 4, day 19. The fields stayed green beside the channel.</figcaption>
+</figure>
+<p>At the drought check, eight dead plants in the sample were eligible. The settlement got one chance in sixteen. The roll missed, and the valley stayed quiet.</p>
+<p><strong>That quiet day exposed a bug.</strong> Every new settlement was using the same sequence of rolls for the same weather. In continuous temperate weather, even an eligible dry workshop would miss the first 92 checks. Newly adopted settlements now get their own sequence. Existing Wildfire saves keep theirs.</p>
+<p id="replay"><strong>Save at dawn, reload and let the day run again.</strong> The old save repeated its roll of 11 and the new one repeated 57. In both cases all 82,500 fire cells and their smoke and ash readings matched their own uninterrupted run at load and again at the next dawn. We still need more seasons to judge how often fires start.</p>
+</section>
+<section>
+<small>AHEAD　/　8</small>
+<h2>Release readiness</h2>
+<p><strong>Performance is the biggest concern from this test.</strong> Even with no flames, a fire step took about 95 milliseconds at the median on a 50 × 50 map. At top game speed the simulation ran about three of those steps per second.</p>
+<p>Before a public build we need longer playtests on larger maps, clear in-game feedback, platform builds and clean installs. The current playtests run on a Mac.</p>
+</section>
+<footer><a href="https://github.com/Ustice/Timberborn-Wildfire/milestones">GitHub milestones</a>　·　<a href="./">Back to the field studies</a></footer>
+<script>
+const buttons = document.querySelectorAll('button')
+const photo = document.querySelector('#colony')
+for (const button of buttons) button.addEventListener('click', () => {
+  const dry = button.value === '321'
+  for (const other of buttons) other.setAttribute('aria-pressed', String(button === other))
+  photo.src = 'season-' + button.value + '.webp'
+  photo.alt = dry ? 'Brown grass and yellow trees above the irrigated fields' : 'Green grass and trees return above the fields'
+  document.querySelector('figcaption').textContent = dry
+    ? 'Cycle 4, day 19. The fields stayed green beside the channel.'
+    : 'Cycle 5, day 1. Water returned and the hillside turned green.'
+})
+</script>
+</html>
