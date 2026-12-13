@@ -94,6 +94,8 @@ internal sealed class NaturalWaterSourceFactory
     internal bool IsUsable(TimberbornNaturalWaterSource source, Vector3 shorelinePoint) =>
         IsAccessible(source, shorelinePoint) && (source.HasCleanBucketCredit || _shore.IsUsable(source.Coordinate, shorelinePoint));
 
+    internal bool CanFill(TimberbornNaturalWaterSource source) => _shore.CanFill(source);
+
     internal bool IsAccessible(TimberbornNaturalWaterSource source, Vector3 shorelinePoint) =>
         source && source.Entity && source.Entity.Initialized && !source.Entity.Deleted &&
         ReferenceEquals(_entities.GetEntity(source.Entity.EntityId), source.Entity) &&

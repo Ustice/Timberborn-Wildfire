@@ -2,6 +2,21 @@ namespace Wildfire.Core.Tests;
 
 public class WaterPickupSearchTests
 {
+    [Theory]
+    [InlineData(.21f, 0f, true)]
+    [InlineData(.1f, 0f, false)]
+    [InlineData(.1f, .1f, true)]
+    [InlineData(0f, .2f, true)]
+    [InlineData(0f, .19999999f, false)]
+    [InlineData(.19999999f, .00000001f, false)]
+    [InlineData(float.NaN, 0f, false)]
+    [InlineData(.2f, float.PositiveInfinity, false)]
+    public void CountOnlyWaterAndExistingCleanCreditAtOneIntake(float depth, float credit, bool available)
+    {
+        Assert.Equal(available, WaterPickupSearch.CanFill(depth, credit, .2f));
+        Assert.False(WaterPickupSearch.CanFill(depth, credit, .5f));
+    }
+
     [Fact]
     public void ALongDetourLosesToAFartherShoreEvenWhenItIsCheckedFirst()
     {

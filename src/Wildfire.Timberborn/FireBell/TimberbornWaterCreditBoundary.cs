@@ -52,6 +52,18 @@ internal sealed class TimberbornWaterCreditBoundary : IPostLoadableSingleton
     internal void RestoreWithdrawal(WaterInput input, WaterAmountChange receipt) =>
         resources.TransferInventory(() => input.AddWater(receipt.CleanWaterChange, receipt.ContaminatedWaterChange));
 
+    // One read per route search, including unspent credit in intakes whose ponds dried up.
+    internal bool TryReadSupply(out float unit, out Dictionary<Vector3Int, float> credits)
+    {
+        credits = new();
+        unit = 0;
+        if (!CanRead || !EnsureContract()) return false;
+        unit = Contract!.WaterUnit;
+        foreach (var source in _sources)
+            if (source.Ready) credits[source.Coordinate] = Contract.Buffer(source.Input).Clean;
+        return true;
+    }
+
     internal bool CanRead => Environment.CurrentManagedThreadId == _thread && !resources.IsIndeterminate;
     private bool ThreadReady => Environment.CurrentManagedThreadId == _thread && !scheduler.IsStartingParallelTick && scheduler.ParalleTicklIsFinished;
     internal bool CanFill(NativeResourceCoordinator candidate) => ReferenceEquals(resources, candidate) &&

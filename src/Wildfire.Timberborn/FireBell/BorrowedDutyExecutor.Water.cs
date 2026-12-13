@@ -37,7 +37,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     {
         if (!_entity || !_entity.Initialized || _entity.Deleted || !_worker.Employed || !ReferenceEquals(_worker.Workplace, donor) ||
             Phase != BorrowedDutyPhase.Idle || !trip.Authorized || !_equipment.Inventory.Enabled ||
-            _equipment.Inventory.Stock.Any(good => good.Amount > 0) || !trip.SourceUsable || !trip.TargetUsable(_field) ||
+            _equipment.Inventory.Stock.Any(good => good.Amount > 0) || !trip.CanFetch || !trip.TargetUsable(_field) ||
             !UsableReturnInventory(trip.ReturnInventory, requireCapacity: true)) return false;
         var origin = _navigator.CurrentAccessOrPosition();
         return (trip.Shore - origin).sqrMagnitude <= 16 * 16 && (trip.Approach - origin).sqrMagnitude <= 16 * 16 &&
@@ -51,7 +51,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         var origin = _navigator.CurrentAccessOrPosition();
         // The native workplace has not yet transferred executor ownership. Install recovery before any pickup.
         _returnBehavior.BindReturn(trip.ReturnInventory);
-        if (!trip.Authorized || !CanBorrow(donor) || !trip.SourceUsable || !trip.TargetUsable(_field) || !_returnBehavior.RecoveryReady ||
+        if (!trip.Authorized || !CanBorrow(donor) || !trip.CanFetch || !trip.TargetUsable(_field) || !_returnBehavior.RecoveryReady ||
             !ReferenceEquals(_returnBehavior.ReturnDestination, trip.ReturnInventory)) return false;
         _origin = origin; _donor = donor; _waterTrip = trip;
         _waterIntent = true; _waterRoutePending = false; _restored = false;
@@ -105,6 +105,13 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         if (_restored && _deliveryOnLoad is not null && Phase == BorrowedDutyPhase.AwaitingCredit &&
             NativeExecutionOwned && _field.Ready && ResumeDelivery()) _restored = false;
         if (_waterTrip is not { Source: not null } trip || !CanCollect(trip)) return;
+        // Check quantity only after pending native credit has posted. An earlier
+        // water tick can leave a dry pond with one bucket still on its way.
+        if (trip.Bell is not null && !trip.Sources.CanFill(trip.Source))
+        {
+            AbortWater("source_depleted");
+            return;
+        }
         _equipment.TryFillFromNaturalSource(trip.Source, () => RequirePickupOwner(trip), () =>
         {
             RequirePickupOwner(trip);

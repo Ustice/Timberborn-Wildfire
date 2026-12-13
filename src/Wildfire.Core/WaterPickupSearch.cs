@@ -4,6 +4,11 @@ namespace Wildfire.Core;
 // Yield in travel order so a rejected intake can fall back to the next one.
 public static class WaterPickupSearch
 {
+    // Route planning only. A later pickup still needs a complete, settled clean receipt.
+    public static bool CanFill(float depth, float cleanCredit, float unit) =>
+        float.IsFinite(unit) && unit > 0 && float.IsFinite(depth) && depth >= 0 &&
+        float.IsFinite(cleanCredit) && cleanCredit >= 0 && (double)depth + cleanCredit >= unit;
+
     public static IEnumerable<T> ByDistance<T>(IEnumerable<T> sources,
         Func<T, double> directDistance, Func<T, double?> safeWalkingDistance)
     {

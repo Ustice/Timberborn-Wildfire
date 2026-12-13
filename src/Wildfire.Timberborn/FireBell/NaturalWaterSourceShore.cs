@@ -15,8 +15,19 @@ internal sealed class NaturalWaterSourceShore
     private readonly MapSize _map;
     private readonly IThreadSafeWaterMap _water;
     private readonly INavigationService _navigation;
-    internal NaturalWaterSourceShore(ITerrainService terrain, IThreadSafeWaterMap water, INavigationService navigation, MapSize map)
-    { _terrain = terrain; _water = water; _navigation = navigation; _map = map; }
+    private readonly TimberbornWaterCreditBoundary _boundary;
+    internal NaturalWaterSourceShore(ITerrainService terrain, IThreadSafeWaterMap water, INavigationService navigation,
+        MapSize map, TimberbornWaterCreditBoundary boundary)
+    { _terrain = terrain; _water = water; _navigation = navigation; _map = map; _boundary = boundary; }
+
+    internal bool CanFill(TimberbornNaturalWaterSource source)
+    {
+        if (!source.Ready) return false;
+        var contract = _boundary.Contract!;
+        return WaterPickupSearch.CanFill(Depth(source.Coordinate), contract.Buffer(source.Input).Clean, contract.WaterUnit);
+    }
+
+    private float Depth(Vector3Int input) => _water.CellIsUnderwater(input) ? _water.WaterDepth(input) : 0;
 
     internal bool IsUsable(Vector3Int input, Vector3 point) => IsSafeAccess(input, point) && _water.CellIsUnderwater(input);
 
@@ -64,18 +75,27 @@ internal sealed class NaturalWaterSourceShore
     private IEnumerable<(Vector3Int Input, Vector3 Shore)> Candidates(Vector3 origin, int range)
     {
         var size = _map.TotalSize;
-        var candidates = new List<(Vector3Int Input, Vector3 Shore)>();
+        if (!_boundary.TryReadSupply(out var unit, out var credits)) yield break;
         for (int x = Math.Max(0, (int)origin.x - range); x <= Math.Min(size.x - 1, (int)origin.x + range); x++)
         for (int y = Math.Max(0, (int)origin.z - range); y <= Math.Min(size.y - 1, (int)origin.z + range); y++)
         foreach (var input in _terrain.GetAllHeightsInCell(new Vector2Int(x, y)))
+        {
+            credits.TryGetValue(input, out float credit);
+            if (!WaterPickupSearch.CanFill(Depth(input), credit, unit)) continue;
+            foreach (var point in Shores(input, size))
+                if ((point - origin).sqrMagnitude <= range * range && IsSafeAccess(input, point))
+                    yield return (input, point);
+        }
+    }
+
+    private IEnumerable<Vector3> Shores(Vector3Int input, Vector3Int size)
+    {
         foreach (var offset in Cardinal)
         {
-            int sx = x + offset.x, sy = y + offset.y;
+            int sx = input.x + offset.x, sy = input.y + offset.y;
             if (sx < 0 || sy < 0 || sx >= size.x || sy >= size.y) continue;
-            var point = new Vector3(sx + .5f, _terrain.GetTerrainHeight(new Vector3Int(sx, sy, 0)), sy + .5f);
-            if ((point - origin).sqrMagnitude <= range * range && IsUsable(input, point)) candidates.Add((input, point));
+            yield return new Vector3(sx + .5f, _terrain.GetTerrainHeight(new Vector3Int(sx, sy, 0)), sy + .5f);
         }
-        return candidates;
     }
 
     private static readonly Vector2Int[] Cardinal = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
