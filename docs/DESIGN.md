@@ -27,6 +27,10 @@ Smoke should reveal a distant fire and show where the wind is taking it. Close t
 
 Both factions need safe access, finite water, sensible retreat and a way to return unused supplies and resume work. A successful trip matters if it changes what survives.
 
+**Wet Fur.** Give beavers with the native Wet Fur benefit a little protection against heat. Compare dry and wet residents at the same exposure once heat affects residents. Keep retreat decisions, smoke and contamination unchanged. A regular shower should help just as much as a soapy one.
+
+**Iron Teeth hoses (exploratory).** Try a hydrant on a player-built pressurized water supply fed by a pump or elevated reservoir. Let Wardens connect and operate it on their own. Limit each nozzle’s flow and withdraw only while spraying. Compare a trapped pocket with a replenished main, then open two hoses at once. Measure actual withdrawals and sustained flow before deciding how to translate native pressure into reach or throughput.
+
 **Smoke and access.** Wildfire jobs check Timberborn’s proposed path at foot and head height. Dense smoke (3 or higher) and any tainted smoke can close the route. A worker already inside danger has a short allowance to get out. A farmer carrying ash to a crop can try a short bypass around a blocked path. Other jobs can still reject a trip even when another path exists. Ordinary commuters use the base game’s routing.
 
 A stationary plume test showed a farmer taking a second path and resuming after a save. Next test a moving plume. Keep a safe detour while the wind fluctuates. Compare the route, delivered goods and search cost on a clear day, in light smoke, under a dense plume and after it moves. Verify the actual walk, including ramps and bridges, and save mid-trip. A player should be able to build a second approach without directing a worker.
