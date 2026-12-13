@@ -14,6 +14,7 @@ internal sealed class HeatTiles : VisualElement
     private Vector2? _lastPoint;
     private HeatColumns.Reading? _lastReading;
     private readonly ITerrainService _terrain;
+    private readonly Func<int, int, int, bool> _buried;
     private readonly List<Tile> _tiles = new();
     private readonly record struct Tile(HeatColumns.Reading Reading, Vector4 Center, Color32 A, Color32 B, Color32 C, Color32 D, Color32 Heat);
     private readonly List<Quad> _visible = new();
@@ -22,6 +23,7 @@ internal sealed class HeatTiles : VisualElement
     internal HeatTiles(ITerrainService terrain)
     {
         _terrain = terrain;
+        _buried = terrain.Buried;
         name = "WildfireHeatTiles";
         pickingMode = PickingMode.Ignore;
         style.position = Position.Absolute;
@@ -39,7 +41,7 @@ internal sealed class HeatTiles : VisualElement
 
     internal int Sample(FireFieldObservation field, int top)
     {
-        _columns.Sample(new FireGrid(field.Width, field.Height, field.Depth), field.Cells, top, Buried);
+        _columns.Sample(new FireGrid(field.Width, field.Height, field.Depth), field.Cells, top, _buried);
         _tiles.Clear();
         foreach (var cell in _columns.Readings)
         {
@@ -51,9 +53,6 @@ internal sealed class HeatTiles : VisualElement
         MarkDirtyRepaint();
         return _columns.Peak;
     }
-
-    private bool Buried(int x, int y, int z) =>
-        z < _terrain.Size.z && _terrain.Underground(new Vector3Int(x, y, z));
 
     // Adjacent tiles share corner shades. The center carries the exact reading.
     private Color32 Edge(int x, int y)

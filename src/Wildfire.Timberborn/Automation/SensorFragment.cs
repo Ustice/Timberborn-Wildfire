@@ -36,22 +36,28 @@ public sealed class SensorFragment : IEntityPanelFragment
     private Dropdown _mode = null!;
     private NumericComparisonMode _lastComparison;
     private AirMetric _lastMetric;
+    private HeatScope _lastScope;
+    private EnumDropdownProvider<HeatScope> _scopes = null!;
     private EnumDropdownProvider<NumericComparisonMode> _options = null!;
 
     public VisualElement InitializeFragment()
     {
         _panel = _views.LoadVisualElement("Game/EntityPanel/WaterSensorFragment");
+        // Both native templates call their dropdown "Mode". Resolve the
+        // comparison before inserting the source selector.
+        _mode = _panel.Q<Dropdown>("Mode");
         // Use the same signal selector as the native Power Meter alongside
         // the water instrument's threshold and comparison controls.
         _metric = _views.LoadVisualElement("Game/EntityPanel/PowerMeterFragment").Q<Dropdown>("Mode");
-        _metric.name = "AirMetric";
         _panel.Insert(0, _metric);
         _metrics = _dropdowns.CreateLocalized<AirMetric>(
             () => (_sensor as AirQualitySensor)?.Metric ?? AirMetric.Smoke,
             metric => (_sensor as AirQualitySensor)?.SelectMetric(metric), "Wildfire.AirQualitySensor.");
+        _scopes = _dropdowns.CreateLocalized<HeatScope>(
+            () => (_sensor as HeatSensor)?.Scope ?? HeatScope.Exposed,
+            scope => (_sensor as HeatSensor)?.SelectScope(scope), "Wildfire.HeatSensor.");
         _measurement = _panel.Q<Label>("Measurement");
         _threshold = _panel.Q<Label>("ThresholdLabel");
-        _mode = _panel.Q<Dropdown>("Mode");
         _options = _comparisons.Create(() => _sensor?.Mode ?? NumericComparisonMode.GreaterOrEqual, mode => _sensor?.Configure(mode, _sensor.Threshold));
         _slider = _panel.Q<PreciseSlider>("ThresholdSlider");
         _slider.SetStepWithoutNotify(1f);
@@ -65,11 +71,17 @@ public sealed class SensorFragment : IEntityPanelFragment
         ClearFragment();
         _sensor = entity.GetComponent<FieldSensor>();
         if (_sensor is null) return;
-        _metric.style.display = _sensor is AirQualitySensor ? DisplayStyle.Flex : DisplayStyle.None;
         if (_sensor is AirQualitySensor air)
         {
+            _metric.name = "AirMetric";
             _items.SetItems(_metric, _metrics);
             _lastMetric = air.Metric;
+        }
+        else if (_sensor is HeatSensor heat)
+        {
+            _metric.name = "HeatScope";
+            _items.SetItems(_metric, _scopes);
+            _lastScope = heat.Scope;
         }
         _lastComparison = _sensor.Mode;
         _items.SetItems(_mode, _options);
@@ -96,6 +108,11 @@ public sealed class SensorFragment : IEntityPanelFragment
         {
             _metric.UpdateSelectedValue();
             _lastMetric = air.Metric;
+        }
+        if (_sensor is HeatSensor heat && heat.Scope != _lastScope)
+        {
+            _metric.UpdateSelectedValue();
+            _lastScope = heat.Scope;
         }
         _measurement.text = _sensor switch
         {
