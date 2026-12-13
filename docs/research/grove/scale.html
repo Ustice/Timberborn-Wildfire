@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What does a quiet day cost? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:760px}
+header{flex-wrap:wrap}
+h1{max-width:19ch}
+.intro{font-size:1.14rem}
+figure{padding:16px;margin:20px 0}
+figcaption{display:block;margin-top:14px;color:#c6d8df}
+nav{gap:6px}
+button{font-size:15px}
+button:first-child:not([aria-pressed=true]){background:#1d3947;color:white}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+.pair{margin:16px 0}
+.pair div{display:flex;justify-content:space-between}
+.bar{display:block;height:13px;border-radius:4px;background:#8fa8b7;margin-top:5px}
+#new .bar{background:#65d5bc}
+#new strong{color:#96f7dc}
+section{margin-top:24px;border-top:1px solid #365260}
+section img{width:100%;height:auto;border-radius:10px}
+footer{padding:26px 0}
+</style>
+<header><small>WILDFIRE　/　FIELD STUDY 105</small><a href="roadmap.html?study=105">Roadmap</a></header>
+<h1>What does a quiet day cost?</h1>
+<p class="intro">Even without a fire, the simulation checks what can burn. We replayed the same drought before and after changing how Wildfire reads the settlement.</p>
+<figure>
+<nav aria-label="Choose a measurement">
+<button value="step" aria-pressed="true">Fire step</button>
+<button value="read" aria-pressed="false">World checks</button>
+<button value="slow" aria-pressed="false">Slow steps</button>
+</nav>
+<div aria-live="polite">
+<div class="pair" id="old"><div>Before <strong>92.92 ms</strong></div><span class="bar"></span></div>
+<div class="pair" id="new"><div>After <strong>70.51 ms</strong></div><span class="bar" style="width:75.88%"></span></div>
+<figcaption>Median time fell by 24% over 461 fire steps in each run. Each bar starts at zero.</figcaption>
+</div>
+</figure>
+<p>On this 50 × 50 map, 345 steps finished in under 80 milliseconds. Previously only 22 did. That still leaves room for visible stutters. These measurements cover the fire simulation and its integration with the game on one Mac. They don’t measure frame rate.</p>
+<h2>Why does carrying a log matter?</h2>
+<p>When a beaver takes one log from a warehouse with two, the warehouse still contains wood. Wildfire can keep the same material layout. When the last log leaves, it has to check what remains. Rebuilds fell from 80 to 47 during the drought.</p>
+<p>Wildfire still checks the exact stock before and after planning. In a separate run, we rebuilt the full list of bodies alongside the shortcut <strong>395 times</strong>. Every comparison agreed. In the two timed runs the game made the same ignition roll. All 82,500 fire cells and their smoke and ash readings matched at the following dawn.</p>
+<section id="larger">
+<h2>What happens in a larger colony?</h2>
+<p>We opened a copy of a 128 × 128 Folktails settlement with 100 beavers and let a badtide arrive. Every job, gate and water source stayed under the settlement’s own control.</p>
+<figure>
+<img width="1260" height="856" src="colony-105.webp" alt="A long bridge crosses a pond of yellow flowers beside cultivated fields.">
+<figcaption>Cycle 23, day 19. A badtide is hazardous, but it isn’t a drought. The game kept the ordinary ignition chance of 1 in 64. No fire started.</figcaption>
+</figure>
+<p>The settlement completed 711 fire steps with no gaps. During the first full badtide day the median step took <strong>420 ms</strong>. Wildfire rebuilt its material map on 319 of 461 steps. Changes to plant yields were the first difference on 116 of those steps, ahead of inventory changes (75) and changes in the environment (58). More than one thing can change at once.</p>
+<p>We changed how Wildfire builds terrain and replayed the day. The median was still <strong>413 ms</strong>. That’s too slow for comfortable play. The next goal is to handle changes to a plant or warehouse without rebuilding the whole map.</p>
+<p><strong>What repeated?</strong> Both runs rolled 40. The first found 38 eligible dead plants in its sample and the second found 39. At the first dawn, eight plants at matching locations already had different game IDs. Wildfire samples by ID, so even the same planting pattern can produce a different sample.</p>
+<p>At the first dawn all 540,672 fire cells matched. A day later the colonies had 101 and 103 beavers. Three cells differed in material. Wetness, heat, burning, smoke and ash still agreed.</p>
+</section>
+<footer><a href="roadmap.html?study=105#season">See the drought →</a>　·　<a href="./">All field studies</a></footer>
+<script>
+const data = {
+  step: [92.92,70.51,'Median time fell by 24% over 461 fire steps in each run. Each bar starts at zero.'],
+  read: [51.81,31.14,'Reading and rechecking the native world took 40% less time at the median. This work is part of each fire step.'],
+  slow: [184.51,158.72,'The 95th percentile fell by 14%. About one step in twenty took longer than the value shown.']
+}
+const buttons = document.querySelectorAll('button')
+for (const button of buttons) button.addEventListener('click', () => {
+  for (const other of buttons) other.setAttribute('aria-pressed',String(button === other))
+  const [oldTime,newTime,caption] = data[button.value]
+  document.querySelector('#old strong').textContent = oldTime.toFixed(2) + ' ms'
+  document.querySelector('#new strong').textContent = newTime.toFixed(2) + ' ms'
+  document.querySelector('#new .bar').style.width = 100 * newTime / oldTime + '%'
+  document.querySelector('figcaption').textContent = caption
+})
+</script>
+</html>
