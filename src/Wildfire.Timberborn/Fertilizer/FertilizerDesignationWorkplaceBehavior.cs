@@ -41,9 +41,20 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         var executor = agent.GetComponent<FertilizerExecutor>();
         if (executor is null) return Wait("no_executor");
         var sources = new List<Inventory>();
-        foreach (var source in district.GetComponent<DistrictInventoryRegistry>().Inventories)
-            if (source.Enabled && source.PublicOutput && source.Gives(FertilizerSatchelStock.GoodId) &&
-                source.HasUnreservedStock(FertilizerSatchelStock.Unit)) sources.Add(source);
+        var satchel = agent.GetComponent<FertilizerSatchel>();
+        if (satchel.Loaded)
+        {
+            // A cancelled or reloaded trip can leave a worker holding the district's last unit.
+            // Only that worker can offer it, and only against a newly claimed order.
+            if (!satchel.AvailableForOrder) return Wait("satchel_unavailable");
+            sources.Add(satchel.Inventory);
+        }
+        else
+        {
+            foreach (var source in district.GetComponent<DistrictInventoryRegistry>().Inventories)
+                if (source.Enabled && source.PublicOutput && source.Gives(FertilizerSatchelStock.GoodId) &&
+                    source.HasUnreservedStock(FertilizerSatchelStock.Unit)) sources.Add(source);
+        }
         if (sources.Count == 0) return Wait("no_source_stock");
         var range = _workplace.GetComponent<BuildingTerrainRange>().GetRange();
         string reason = "no_eligible_plant_in_range";

@@ -18,6 +18,20 @@ internal static class FirePanel
         return panel;
     }
 
+    public static Button ActionButton(string text, Action onClick)
+    {
+        var button = new Button(onClick) { text = text };
+        button.style.height = 28;
+        button.style.marginTop = 6; button.style.marginBottom = 4;
+        button.style.backgroundColor = new Color(.07f, .27f, .25f);
+        button.style.color = new Color(.93f, .89f, .73f);
+        button.style.borderTopWidth = button.style.borderBottomWidth = 2;
+        button.style.borderLeftWidth = button.style.borderRightWidth = 2;
+        button.style.borderTopColor = button.style.borderBottomColor = new Color(.55f, .43f, .24f);
+        button.style.borderLeftColor = button.style.borderRightColor = new Color(.55f, .43f, .24f);
+        return button;
+    }
+
     public static Label Text()
     {
         var label = new Label();

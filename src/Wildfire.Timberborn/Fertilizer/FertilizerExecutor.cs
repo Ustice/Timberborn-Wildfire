@@ -115,7 +115,9 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         if (!Eligible) return Refuse($"ineligible_recovery={_recovery.RecoveryReady}_work={_hours.AreWorkingHours}_refusal={_refuser.RefusesWork}");
         if (!_field.Ready) return Refuse("field_not_ready");
         if (_resources.IsIndeterminate) return Refuse("resources_indeterminate");
-        if (!_satchel.Inventory.IsEmpty) return Refuse("satchel_occupied");
+        bool carried = ReferenceEquals(source, _satchel.Inventory);
+        if (carried && (order is null || !_satchel.AvailableForOrder)) return Refuse("satchel_unavailable");
+        if (!carried && !_satchel.Inventory.IsEmpty) return Refuse("satchel_occupied");
         if (!NoReservations) return Refuse("reservation_occupied");
         if (!string.IsNullOrEmpty(_manager.RunningExecutor.Name)) return Refuse("executor_occupied_" + _manager.RunningExecutor.Name);
         if (!ReferenceEquals(_worker.Workplace, employer)) return Refuse("employment_changed");
@@ -123,6 +125,19 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         if (!FertilizerJobTarget.TryCreate(employer, plant, source, limit, observation, _indices, _columns, out var target)) return Refuse("invalid_target");
         _target = target;
         _order = order;
+        if (carried)
+        {
+            // The old movement intent is gone. Recheck the fresh lease and follow the same
+            // approach, arrival, and receipt checks as a worker who just picked up ash.
+            if (!CurrentJob || !_satchel.AvailableForOrder) return AbandonOffer();
+            _source = null;
+            _elapsedHours = 0;
+            LastOutcome = null;
+            Phase = FertilizerJobPhase.Approaching;
+            _launchApproach = true;
+            AdmissionStatus = "launched";
+            return true;
+        }
         _source = source;
         if (!CurrentJob || !SourceValid() || !source.HasUnreservedStock(FertilizerSatchelStock.Unit))
         { AdmissionStatus = $"offer_job={CurrentJob}_source={SourceValid()}_stock={source.HasUnreservedStock(FertilizerSatchelStock.Unit)}"; return AbandonOffer(); }

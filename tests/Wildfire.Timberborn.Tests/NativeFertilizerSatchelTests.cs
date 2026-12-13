@@ -33,6 +33,24 @@ public sealed class NativeFertilizerSatchelTests
     }
 
     [Fact]
+    public void ANewOrderCanOnlyUseEnabledUnreservedPersonalStock()
+    {
+        using var f = new NativeFertilizerSatchelFixture();
+        bool Available() => (bool)f.Get(f.Satchel, "AvailableForOrder")!;
+        Assert.False(Available());
+        f.Give(f.Inventory);
+        Assert.True(Available());
+        f.Call(f.Inventory, "ReserveStock", f.Amount());
+        Assert.False(Available());
+        f.Call(f.Inventory, "UnreserveStock", f.Amount());
+        Assert.True(Available());
+        f.Call(f.Inventory, "Disable");
+        Assert.False(Available());
+        Assert.Equal(1, f.Quantity(f.Inventory));
+        Assert.Equal(0, f.Consumption);
+    }
+
+    [Fact]
     public void SuccessfulNativeConsumptionCountsOnceAndEmptySaveDoesNotRestoreCargo()
     {
         using var f = new NativeFertilizerSatchelFixture();

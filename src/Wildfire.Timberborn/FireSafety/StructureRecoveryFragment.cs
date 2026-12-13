@@ -6,7 +6,6 @@ using Timberborn.EntityPanelSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Localization;
 using Timberborn.TemplateSystem;
-using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Wildfire.Timberborn.FireSafety;
@@ -32,15 +31,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         _root = FirePanel.Section("WildfireStructureRecovery");
         _description = FirePanel.Text();
         _result = FirePanel.Text();
-        _button = new Button(Rebuild) { text = _loc.T("Wildfire.Recovery.Rebuild") };
-        _button.style.height = 28;
-        _button.style.marginTop = 6; _button.style.marginBottom = 4;
-        _button.style.backgroundColor = new Color(.07f, .27f, .25f);
-        _button.style.color = new Color(.93f, .89f, .73f);
-        _button.style.borderTopWidth = _button.style.borderBottomWidth = 2;
-        _button.style.borderLeftWidth = _button.style.borderRightWidth = 2;
-        _button.style.borderTopColor = _button.style.borderBottomColor = new Color(.55f, .43f, .24f);
-        _button.style.borderLeftColor = _button.style.borderRightColor = new Color(.55f, .43f, .24f);
+        _button = FirePanel.ActionButton(_loc.T("Wildfire.Recovery.Rebuild"), Rebuild);
         _root.Add(_description); _root.Add(_button); _root.Add(_result);
         ClearFragment();
         return _root;

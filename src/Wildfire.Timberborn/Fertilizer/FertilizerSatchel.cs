@@ -20,6 +20,8 @@ public sealed class FertilizerSatchel : BaseComponent, IAwakableComponent, IInit
     private Mortal _mortal = null!;
     public Inventory Inventory { get; private set; } = null!;
     public bool Loaded => FertilizerSatchelStock.HasUnit(Inventory);
+    internal bool AvailableForOrder => Inventory.Enabled && Loaded &&
+        Inventory.HasUnreservedStock(FertilizerSatchelStock.Unit);
 
     public FertilizerSatchel(NativeResourceCoordinator resources) => _resources = resources;
 

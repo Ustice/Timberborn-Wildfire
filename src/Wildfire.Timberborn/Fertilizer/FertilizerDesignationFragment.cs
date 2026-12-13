@@ -34,7 +34,7 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
         var label = FirePanel.Text();
         label.text = _loc.T("Wildfire.Fertilizer.Pending");
         _pending.Add(label);
-        _pending.Add(new Button(Cancel) { text = _loc.T("Wildfire.Fertilizer.Cancel") });
+        _pending.Add(FirePanel.ActionButton(_loc.T("Wildfire.Fertilizer.Cancel"), Cancel));
         _root.Add(_pending);
         ClearFragment();
         return _root;
