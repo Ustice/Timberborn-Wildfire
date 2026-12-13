@@ -249,3 +249,11 @@ Two further launches used the same Mac, pre-mod source, installed shader and ord
 Nineteen previous presence rebuilds immediately followed a membership difference. The other followed an inventory difference at step 469. These labels capture only the first reason for rebuilding. The changes in other categories and native work preclude attributing the entire time difference to the 20 avoided presence rebuilds. Median planning on reused layouts fell from 24.98 to 16.74 ms. The median combined native observation and reread still took about 115 ms. Long pauses remain.
 
 At opening and both dawns, all 540,672 packed cells and transport words agreed between the timed builds. The two colonies ended with 103 and 102 beavers respectively, both with 1,176 water in inventories. At native update 800 both builds rolled 40, while the eligible dead vegetation count was 39 and 38.
+
+### One ignition clock at two simulation speeds
+
+The private `midgame-paced` run began at zero on another copy of the same colony. All 237 dispatches occurred on the predicted native updates, compared with 711 at ordinary speed. At native update 800, fire steps 160 and 480 both used ordinary ignition time 480. Both sampled 64 of 2,019 sources, rolled 40 at 1/64 and started no fire. The paced run counted 39 eligible dead plants and one wet candidate, against 38 and two. Displacing update 800 by one and changing the logged roll independently both failed the audit.
+
+At the first dawn 20 cells differed in wetness alone. At the second dawn 10 differed in wetness and three in material. Neither checkpoint differed in heat, burning or transport. Ending population was 100 instead of 102. Both had 1,176 inventory water. The runs do not isolate the source of each field difference.
+
+The badtide day took 154 dispatches instead of 461. Total dispatch time fell from 134.61 to 54.55 seconds. Rebuilds took a larger share of the checks (69 of 154 versus 92 of 461). Median dispatch rose from 243.83 to 390.73 ms and the 95th percentile from 553.18 to 571.36 ms. This is one opportunity and one quiet day. The experiment keeps the initial hazard schedule aligned, but neither tests a spreading fire nor establishes a production cadence or a save migration.

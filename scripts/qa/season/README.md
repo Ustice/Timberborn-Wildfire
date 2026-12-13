@@ -29,7 +29,7 @@ For a slower cross-check, prefix a run with `WildfireVerifyProjection=true`. Thi
 
 The profiler pairs each completed dispatch with its native observation by tick. The first changed layout input explains why reuse stopped. Other inputs could have changed on the same step. A reused projection still reads live facts twice, and a new projection can produce an unchanged material layout.
 
-For a before/after comparison, run `python3 -B scripts/qa/season/midgame.py NEW_FOLDER --compare OLD_FOLDER` on the two completed trial directories. This fixture expects one ordinary roll with no ignition. Both opening fields, clocks, seeds and rolls must agree. The comparison reports later differences in packed material, wetness, heat or burning, and transport separately. A single cell can change more than one field. The trial is observational, so investigate differences alongside changes in the native colony.
+This fixture expects one ordinary roll with no ignition. The opening fields, elapsed settlement time, seeds and rolls must agree. The comparison reports later differences in packed material, wetness, heat or burning, and transport separately. A single cell can change more than one field. The trial is observational, so investigate differences alongside changes in the native colony.
 
 A reused layout may still require a local change. Count the steps with changes separately from the number of refreshed buildings and terrain baselines. One step can change multiple buildings and the waterline together. A new owner or an unsupported change discards the local plan and forces a full rebuild.
 
