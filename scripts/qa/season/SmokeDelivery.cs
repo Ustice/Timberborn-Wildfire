@@ -13,7 +13,7 @@ using Wildfire.Timberborn.Simulation;
 
 namespace Wildfire.Research;
 
-// Supply a stationary plume to the runtime observation only, never the GPU
+// Supply a controlled plume to the runtime observation only, never the GPU
 // or save. Workers, navigation, ash stock, orders and delivery all run normally.
 internal sealed class SmokeDelivery
 {
@@ -33,19 +33,24 @@ internal sealed class SmokeDelivery
             BindingFlags.Instance | BindingFlags.NonPublic);
         if (member?.GetValue(runtime) is not ITimberbornTransportFieldReader reader)
             throw new InvalidDataException("No transport reader");
-        plume = new Plume(reader, mode != "delivery");
+        plume = new Plume(reader, mode);
         member.SetValue(runtime, plume);
     }
 
-    private sealed class Plume(ITimberbornTransportFieldReader reader, bool active) : ITimberbornTransportFieldReader
+    private sealed class Plume(ITimberbornTransportFieldReader reader, string mode) : ITimberbornTransportFieldReader
     {
         public int Samples { get; private set; }
         public IReadOnlyList<uint> ReadTransportFields()
         {
             var copy = reader.ReadTransportFields().ToArray();
             if (copy.Length != 128*128*33 || copy[Tile] != 0) throw new InvalidDataException("Unexpected plume site");
-            if (active) copy[Tile] = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
             Samples++;
+            // One step east until the loaded worker has committed to the main road.
+            int cell = mode == "drift" && (Samples < 8 || Samples > 11) ? Tile + 1 : Tile;
+            if (copy[cell] != 0) throw new InvalidDataException("Unexpected drift site");
+            if (mode != "delivery")
+                copy[cell] = new WildfireTransportFieldState(0, (byte)(mode == "light" ? 2 : 3), 0, 0, 0, false).Pack();
+            Debug.Log($"FARM_AIR {Samples} {cell} {copy[cell]}");
             return copy;
         }
     }

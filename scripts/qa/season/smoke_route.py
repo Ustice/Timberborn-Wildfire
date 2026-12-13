@@ -51,7 +51,7 @@ def audit_walk(folder, log, mode):
     walked = trace_walk(log)
     require(dist(walked[0], path[0]) < .001 and dist(walked[-1], path[-1]) < .001, "Incomplete route")
     hit = any(intersects(a, b, (64, 60, 16)) for a, b in zip(walked, walked[1:]))
-    require(hit == (mode == "delivery"), "Unexpected exposure")
+    require(hit == (mode in ("delivery", "light")), "Unexpected exposure")
     print(mode, "positions", len(path), "distance", round(sum(dist(a, b) for a, b in zip(walked, walked[1:])), 3),
           "crosses test cell", hit)
 
