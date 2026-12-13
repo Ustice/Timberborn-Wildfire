@@ -89,3 +89,15 @@ def intake_trips(log, rows, end, site):
             events_at_pond.append((int(tick)-PINE.hit, phase, point))
     require(not records, "Extra intake transition")
     print("pond trips", events_at_pond)
+
+
+def check_intake_cells(entities, control, response):
+    # In this paired setup no player builds on a collection point. Actual
+    # water levels may differ. An invisible intake must not add solidity.
+    for entity in entities:
+        if entity["Template"] != "Wildfire.NaturalWaterIntake":
+            continue
+        cell = entity["Components"]["BlockObject"]["Coordinates"]
+        index = cell["X"] + 50*cell["Y"] + 2500*cell["Z"]
+        require(not ((control.cells[index] ^ response.cells[index]) & 0x1000),
+                f"Intake changed terrain occupancy at {cell}")

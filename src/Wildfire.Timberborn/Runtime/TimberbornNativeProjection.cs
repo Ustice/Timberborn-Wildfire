@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Wildfire.Core;
+using Wildfire.Timberborn.FireBell;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -94,6 +95,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             bool SameBlock() => ReferenceEquals(_entities.GetEntity(id), entity) && entity.EntityId == id &&
                 entity.TryGetComponent<BlockObject>(out var currentBlock) && ReferenceEquals(currentBlock, block) &&
                 ReferenceEquals(block.GetComponent<EntityComponent>(), entity) && Exclusion(entity, block) == reason;
+
+            // A Fire Bell intake is a native credit ledger at the water cell. Giving
+            // it a passive footprint turns the water into a wall before anyone pours.
+            // Older saves still need their exact previously admitted material owners.
+            if (entity.GetComponent<NaturalWaterIntakeSpec>() is { } intake && !historicalIds.Contains(id))
+            {
+                validate.Add(() => SameBlock() && ReferenceEquals(entity.GetComponent<NaturalWaterIntakeSpec>(), intake));
+                continue;
+            }
 
             if (reason == TimberbornInitialCaptureExclusion.EnvironmentalWaterSource)
             {

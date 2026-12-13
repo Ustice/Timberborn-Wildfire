@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path
 from zipfile import ZipFile
 
-from pond import excavation, intake_trips, trial_site
+from pond import check_intake_cells, excavation, intake_trips, trial_site
 from timber import compare_timber
 from incident import PINE, Reading, audit, checkpoints, digest, require, scenario, timeline, trip_timing, wind
 
@@ -163,6 +163,8 @@ def compare(control, prepared):
     for name in checkpoints(control):
         a, b = control/name, prepared/name
         left, right = Reading(a), Reading(b)
+        if control_mode == "protected" and (control/"hold-wind").exists():
+            check_intake_cells(world(b)["Entities"], left, right)
         match = left.cells == right.cells and left.air == right.air
         if name == PINE.checkpoints[0]:
             require(match and wind(a) == wind(b), "Different starting field or wind")
