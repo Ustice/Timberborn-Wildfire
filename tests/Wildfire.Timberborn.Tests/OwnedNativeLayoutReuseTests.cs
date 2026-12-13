@@ -7,6 +7,21 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void DisabledYieldIsReportedSeparatelyFromAChangeInAvailableStock()
+    {
+        var tree = Tree(A, 3);
+        var disabled = Tree(A, 3, enabled: false);
+        TimberbornInitialMaterialBody WithYield(int actual, int declared) => new(A, "Pine", TimberbornInitialBodyShape.Tree,
+            [new(new(0, 0, 0), 3)], [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "Log", actual, "Log", declared, false, true)], [], null);
+
+        Assert.Equal(MaterialLayoutChange.YieldAvailability, tree.CompareLayout(disabled, exactStock: false));
+        Assert.Equal(MaterialLayoutChange.YieldAmount, tree.CompareLayout(WithYield(1, 2), exactStock: false));
+        Assert.Equal(MaterialLayoutChange.Yield, tree.CompareLayout(WithYield(2, 3), exactStock: false));
+        Assert.False(tree.SameReadings(disabled));
+        Assert.False(tree.SameReadings(WithYield(1, 2)));
+    }
+
+    [Fact]
     public void UnchangedLayoutReusesCanonicalServicesButPreservesEachStepsMaterialAndDamage()
     {
         using var f = new Fixture();

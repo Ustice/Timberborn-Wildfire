@@ -131,7 +131,17 @@ public sealed class TimberbornInitialMaterialBody
             (ConstructionResources is null ? other.ConstructionResources is not null :
                 other.ConstructionResources is null || !ConstructionResources.SequenceEqual(other.ConstructionResources)))
             return MaterialLayoutChange.Placement;
-        if (!Yields.SequenceEqual(other.Yields)) return MaterialLayoutChange.Yield;
+        if (Yields.Count != other.Yields.Count) return MaterialLayoutChange.Yield;
+        for (int i = 0; i < Yields.Count; i++)
+        {
+            var a = Yields[i];
+            var b = other.Yields[i];
+            if (a == b) continue;
+            // A disabled yielder exposes zero even if resources remain.
+            if (a.YieldEnabled != b.YieldEnabled) return MaterialLayoutChange.YieldAvailability;
+            if (a.ActualAmount != b.ActualAmount) return MaterialLayoutChange.YieldAmount;
+            return MaterialLayoutChange.Yield;
+        }
         if (Inventories.Count != other.Inventories.Count) return MaterialLayoutChange.Inventory;
         for (int i = 0; i < Inventories.Count; i++)
         {

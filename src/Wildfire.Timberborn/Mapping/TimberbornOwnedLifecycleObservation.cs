@@ -3,7 +3,8 @@ namespace Wildfire.Timberborn.Mapping;
 // First failed reuse check, not a count of all simultaneous changes.
 internal enum MaterialLayoutChange
 {
-    None, FirstRead, Session, Membership, Placement, Yield, Inventory, Exclusion, Sources,
+    None, FirstRead, Session, Membership, Placement, Yield, YieldAvailability, YieldAmount,
+    Inventory, Exclusion, Sources,
     Environment, Retained, Lifecycle, Presence, Harvest
 }
 
