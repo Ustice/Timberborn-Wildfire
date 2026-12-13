@@ -101,7 +101,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                         ScreenCapture.CaptureScreenshot(FileAt($"gate-{step}.png"));
                     }
                 }
-                if (crew != null && !gate.Active && step is 4 or 7 or 9 or 10 or 15)
+                if (crew != null && !gate.Active && step is >= 4 and <= 10 or 15)
                 {
                     ticker.FinishFullTick();
                     Export($"crew-{step}.timber");
@@ -142,10 +142,11 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
             pine = entities.Entities.Select(e => e.GetComponent<BlockObject>())
                 .Single(b => b && b.Coordinates == at && b.GetComponent<LivingNaturalResource>());
             bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
-            bool activePulse = elapsed > 0 || (gate.Continuing && (gate.HasSensor || gate.HasAir));
+            volunteers = entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>()).Where(v => v).ToArray();
+            bool returning = elapsed > 0 && volunteers.Any(v => v.Phase == BorrowedDutyPhase.Returning);
+            bool activePulse = elapsed > 0 ? !returning : gate.Continuing && (gate.HasSensor || gate.HasAir);
             if (!field.Ready || field.IsBurning(root) != activePulse)
                 throw new InvalidDataException("Unexpected ignition state at the pine");
-            volunteers = entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>()).Where(v => v).ToArray();
             if (File.Exists(FileAt("staffed")))
             {
                 ticker.FinishFullTick();

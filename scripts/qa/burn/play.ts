@@ -49,8 +49,8 @@ const simple = ["closed", "open", "half", "late", "pulse", "sensor", "unwired"].
 if (gate && ((!air && !simple) || !["allow", "resume"].includes(mode) || release || (polluted && !air)))
   throw new Error("Use a four-pine gate trial. Only air circuits support polluted fuel");
 const staffed = marker("staffed", Bun.env.WILDFIRE_STAFFED);
-if (staffed && (!["river", "pond", "empty"].includes(staffed) || !["allow", "resume"].includes(mode) || release || polluted || gate))
-  throw new Error("Use river, pond or empty in a staffed four-pine trial without a gate");
+if (staffed && (!["river", "pond", "empty", "last", "shallow"].includes(staffed) || !["allow", "resume"].includes(mode) || release || polluted || gate))
+  throw new Error("Use river, pond, empty, last or shallow in a staffed four-pine trial without a gate");
 const fixed = staffed || gate || release || polluted || (control ? existsSync(join(control, "fixed")) : Bun.env.WILDFIRE_FIXED_BURN === "1");
 if (control) {
   const start = join(control, "copy", id + ".timber");
@@ -63,8 +63,8 @@ if (continuing && (!control || !["late", "pulse", "sensor", "air-high"].includes
   throw new Error("Resume a late, pulse, sensor or air-high trial at its checkpoint");
 const gateCheckpoint = new Map([["sensor", "gate-2"], ["late", "step-45"], ["air-high", "gate-4"]]).get(gate) ?? "after";
 const crewCheckpoint = staffed && control ? Bun.env.WILDFIRE_CREW_STEP : undefined;
-if (staffed && control && (staffed !== "pond" || !["9", "10"].includes(crewCheckpoint ?? "")))
-  throw new Error("Use WILDFIRE_CREW_STEP=9 or 10 to restart a pond delivery");
+if (staffed && control && (!["pond", "last"].includes(staffed) || !["5", "6", "7", "8", "9", "10"].includes(crewCheckpoint ?? "")))
+  throw new Error("Use WILDFIRE_CREW_STEP from 5 through 10 to restart a pond delivery");
 const checkpoint = crewCheckpoint ? "crew-" + crewCheckpoint : continuing ? gateCheckpoint : "queued";
 const source = control ? join(control, checkpoint + ".timber") : original;
 mkdirSync(path);

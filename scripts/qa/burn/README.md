@@ -291,16 +291,44 @@ accepts volunteers. The observer never selects the worker or chooses a route.
 ```sh
 WILDFIRE_STAFFED=empty bun scripts/qa/burn/play.ts allow
 WILDFIRE_STAFFED=pond bun scripts/qa/burn/play.ts allow
+WILDFIRE_STAFFED=shallow bun scripts/qa/burn/play.ts allow
+WILDFIRE_STAFFED=last WILDFIRE_CREW_FILM=1 bun scripts/qa/burn/play.ts allow
+WILDFIRE_CREW_STEP=5 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
+WILDFIRE_CREW_STEP=7 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
 WILDFIRE_CREW_STEP=9 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
 WILDFIRE_CREW_STEP=10 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
-WILDFIRE_CREW_STEP=10 WILDFIRE_RECALL=1 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
+WILDFIRE_CREW_STEP=9 WILDFIRE_RECALL=1 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
 ```
 
-Both setups excavate one tile at (25,14) before ignition. Only pond adds
-0.9 m of clean water. The river stays accessible. The optional river variant
-leaves the terrain intact. Use the completed pond trial for each resume.
-The two checkpoints test a full bucket on approach and a pending throw.
-The last case withdraws the flag's consent while paused after the load.
+Each version digs one tile at (25,14). Empty starts dry, shallow adds
+0.10 m, last adds 0.21 m and pond adds 0.90 m. River leaves terrain intact.
+Replay a completed pond or last trial. Steps 5 through 10 sample the
+walk to the pond, the withdrawal, the loaded approach and the walk home.
+Use the phase in the actual checkpoint when repeating a cancellation.
+The recall option withdraws workplace consent while paused after loading.
+
+### One remaining bucket, December 12
+
+A 0.10 m pond used to strand the volunteer at a dry intake until the
+target became unsafe. After the supply check, the volunteer chose the
+river immediately. The first throw reached the tree at step 15 and a
+second pine was burning. All four died. With 0.21 m the intake drew
+0.200000033 m on step 7 and the pond was dry by step 8. The bucket
+arrived at step 10. All four trees survived with 95 of 96 fuel remaining.
+
+Before receipt persistence, reloading the deeper pond after withdrawal
+lost the pending credit and restarted recruitment. Three pines died.
+After the fix the 0.90 m run ended at 0.6225492 m with one application.
+The step 5 and 7 restarts delivered on step 10. The step 10 restart
+walked home without another delivery. The day clock lost a tick in the
+step 5 and 10 replays. A remote pine and birch accounted for five cold
+cells on the step 7 replay. A remote pine accounted for three on the
+step 10 replay. The audit reports only newly grown distant trees over
+previously empty space separately. All heat, flame, local fuel, water
+bands and transport must match. The 0.21 m step 7 replay matched the
+uninterrupted field and transport exactly through the final comparison.
+
+### Earlier full-quantum requests
 
 On Dec 12 the two filmed runs first delivered at fire steps 15 and 11.
 The river trip switched to a reachable side of the same tree. By then fire

@@ -36,7 +36,8 @@ internal sealed class CrewWatch
             throw new InvalidDataException("Expected a dry pond site.");
         terrain.UnsetTerrain(new System.Collections.Generic.HashSet<Vector3Int> { site });
         if (!terrain.OnGround(site)) throw new InvalidDataException("No pond floor.");
-        if (mode == "pond") liquid.AddCleanWater(site, .9f);
+        float depth = mode switch { "pond" => .9f, "last" => .21f, "shallow" => .10f, _ => 0f };
+        if (depth > 0) liquid.AddCleanWater(site, depth);
     }
 
     public void Recall() => donor.SetVolunteers(false);
