@@ -6,6 +6,18 @@ public sealed class NaturalIgnitionTests
         PackedCell.Pack(8, 0, 3, 0, 1, 0), 0, true);
 
     [Fact]
+    public void ExistingZeroSeedSavesKeepTheirTemperateSchedule()
+    {
+        var parameters = NaturalIgnitionParameters.Default;
+        var source = Dry(1) with { Kind = NaturalIgnitionKind.FireUsingBuilding };
+        for (uint opportunity = 1; opportunity <= 93; opportunity++)
+        {
+            var decision = NaturalIgnition.Evaluate([source], opportunity * parameters.IntervalTicks, 0, false, parameters);
+            Assert.Equal(opportunity == 93, decision.CellIndex.HasValue);
+        }
+    }
+
+    [Fact]
     public void ConditionalIgnitionHasAnExclusiveCommandWithoutMaterialOverrides()
     {
         var words = FireSimGpuProtocol.EncodeWords([new FireSimChange(31, Ignite: true)], 1);

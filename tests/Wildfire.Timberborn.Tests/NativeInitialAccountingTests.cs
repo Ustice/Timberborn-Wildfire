@@ -6,6 +6,33 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeInitialAccountingTests
 {
+    [Theory]
+    [InlineData("DistrictCenter.Folktails")]
+    [InlineData("DistrictCenter.IronTeeth")]
+    public void SettlementIdentitySeedsTheFirstFieldRegardlessOfCaptureOrder(string district)
+    {
+        var first = Building("10000000-0000-0000-0000-000000000001", district);
+        var second = Building("10000000-0000-0000-0000-000000000002", district);
+        var other = Building("00000000-0000-0000-0000-000000000001", "Path.Folktails");
+        uint seed = Seed(first);
+        Assert.NotEqual(0u, seed);
+        Assert.Equal(seed, Seed(other, second, first));
+        Assert.Equal(seed, Seed(first, second, other));
+        Assert.NotEqual(seed, Seed(second, other));
+        Assert.NotEqual(seed, Seed(other));
+        Assert.NotEqual(0u, Seed());
+    }
+
+    private static TimberbornInitialMaterialBody Building(string id, string spec) =>
+        new(Guid.Parse(id), spec, TimberbornInitialBodyShape.Structure, [new(new(0, 0, 0), 0)], [], [], []);
+
+    private static uint Seed(params TimberbornInitialMaterialBody[] bodies)
+    {
+        var grid = new FireGrid(1, 1, 1);
+        var capture = new TimberbornInitialWorldCapture(grid, bodies, [], [], new(grid, [], [], []));
+        return TimberbornNativeInitialAccounting.ComposeNew(capture, FireSimParameters.Default).Seed;
+    }
+
     [Fact]
     public void TreeCapacityUsesDeclaredWoodOnceAndExcludesSeasonalYield()
     {

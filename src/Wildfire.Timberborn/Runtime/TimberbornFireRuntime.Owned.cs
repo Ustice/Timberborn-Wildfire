@@ -42,7 +42,7 @@ public sealed partial class TimberbornFireRuntime
         {
             owned = saved is null
                 ? TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareInitial(grid, dependencies.Capture.CaptureDuringScope,
-                    world => TimberbornNativeInitialAccounting.Compose(world, factory.CurrentPreset.Parameters, 0),
+                    world => TimberbornNativeInitialAccounting.ComposeNew(world, factory.CurrentPreset.Parameters),
                     factory.PrepareOwned, native.Effects, _resources)
                 : TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareCompleteRestore(saved,
                     factory.PrepareOwned, dependencies.Capture.CaptureForRestoreDuringScope, native.Effects, _resources);

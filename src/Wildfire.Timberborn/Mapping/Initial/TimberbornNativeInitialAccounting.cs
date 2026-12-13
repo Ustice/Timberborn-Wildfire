@@ -5,6 +5,19 @@ namespace Wildfire.Timberborn.Mapping;
 /// <summary>One-time body capacity policy for a new owned world, never a restore or stock refresh policy.</summary>
 internal static class TimberbornNativeInitialAccounting
 {
+    internal static TimberbornInitialOwnedPlan ComposeNew(TimberbornInitialWorldCapture capture,
+        FireSimParameters parameters)
+    {
+        // Capture orders bodies by native ID. Prefer a settlement identity over shared map vegetation.
+        // Reopening the same pre-mod save repeats the seed. After adoption only the snapshot owns it.
+        var district = capture.Bodies.FirstOrDefault(body => body.SpecId.StartsWith("DistrictCenter.", StringComparison.Ordinal));
+        Guid identity = district?.EntityId ?? capture.Bodies.FirstOrDefault()?.EntityId ?? Guid.NewGuid();
+        uint seed = 2166136261u;
+        foreach (byte value in identity.ToByteArray())
+            seed = unchecked((seed ^ value) * 16777619u);
+        return Compose(capture, parameters, seed == 0 ? 1u : seed);
+    }
+
     internal static TimberbornInitialOwnedPlan Compose(TimberbornInitialWorldCapture capture,
         FireSimParameters parameters, uint seed) => new(capture.Bodies.Select(Select), parameters, seed);
 
