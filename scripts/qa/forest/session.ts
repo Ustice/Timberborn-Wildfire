@@ -10,6 +10,14 @@ export function inventory(folder: string) {
   return digestTree(folder, false);
 }
 
+// During Mac trials a sibling such as "Buildings 2" can gain the same
+// empty subfolders as "Buildings". Permit only directory names already
+// present on the original side. Never follow a link or ignore a file.
+function mirrorsDirectoriesOnly(copy: string, original: string): boolean {
+  if (!lstatSync(copy).isDirectory() || !lstatSync(original, { throwIfNoEntry: false })?.isDirectory()) return false;
+  return readdirSync(copy).every(name => mirrorsDirectoriesOnly(join(copy, name), join(original, name)));
+}
+
 function digestTree(folder: string, ignoreEmptyCopies: boolean) {
   if (!lstatSync(folder).isDirectory()) throw new Error("Expected a local directory at " + folder);
   const digest = createHash("sha256");
@@ -19,11 +27,8 @@ function digestTree(folder: string, ignoreEmptyCopies: boolean) {
       const key = join(relative, name);
       const path = join(folder, key);
       const entry = lstatSync(path);
-      // During a Mac trial we observed empty sibling directories such as
-      // Characters/Beaver 2. Only the probe recovery fallback can disregard them.
       if (ignoreEmptyCopies && entry.isDirectory() && name.endsWith(" 2") &&
-          names.includes(name.slice(0, -2)) && lstatSync(path.slice(0, -2)).isDirectory() &&
-          readdirSync(path).length === 0) continue;
+          names.includes(name.slice(0, -2)) && mirrorsDirectoriesOnly(path, path.slice(0, -2))) continue;
       digest.update(key + "\0");
       if (entry.isFile()) digest.update(checksum(path));
       else if (entry.isDirectory()) visit(key);

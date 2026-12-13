@@ -100,3 +100,31 @@ for (const change of ["no sibling", "nonempty", "different file", "backup"]) {
     expect(existsSync(layout.lock)).toBe(true);
   });
 }
+
+test("recovery retains a duplicate directory tree containing only empty matching folders", () => {
+  const { layout, run, before } = setup();
+  mkdirSync(join(run, "probe", "Buildings", "FireResponse"), { recursive: true });
+  install(layout, name);
+  mkdirSync(join(layout.mod, "Buildings 2", "FireResponse"), { recursive: true });
+  const staged = inventory(layout.mod);
+  restore(layout, name);
+  expect(inventory(join(run, "probe"))).toBe(staged);
+  expect(inventory(layout.mod)).toBe(before);
+  expect(existsSync(layout.lock)).toBe(false);
+});
+
+for (const changed of ["new directory", "nested file"]) {
+  test("nested folder recovery rejects a " + changed, () => {
+    const { layout, run } = setup();
+    mkdirSync(join(run, "probe", "Buildings", "FireResponse"), { recursive: true });
+    install(layout, name);
+    const copy = join(layout.mod, "Buildings 2", "FireResponse");
+    mkdirSync(copy, { recursive: true });
+    if (changed === "nested file") writeFileSync(join(copy, "keep"), "untouched");
+    else mkdirSync(join(copy, "Unmatched"));
+    const staged = inventory(layout.mod);
+    expect(() => restore(layout, name)).toThrow();
+    expect(inventory(layout.mod)).toBe(staged);
+    expect(existsSync(layout.lock)).toBe(true);
+  });
+}
