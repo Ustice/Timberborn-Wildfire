@@ -70,7 +70,6 @@ public sealed partial class TimberbornFireRuntime :
     private long _gameUpdateId;
     private bool _isLoaded;
     private readonly TimberbornRuntimePersistence _persistence = new();
-    private readonly Dictionary<int, uint> _fertileAshHarvestWalkFailures = new();
     private readonly IBlockService _blocks;
 
     public TimberbornFireRuntime(
@@ -203,7 +202,6 @@ public sealed partial class TimberbornFireRuntime :
         _storedGoodContaminationPulseSink = null;
         _persistence.Reset();
         _savedFirePhase = null;
-        _fertileAshHarvestWalkFailures.Clear();
         _debugVisualSink.Clear();
         _compatibilityReport = TimberbornCompatibilityReport.Placeholder;
         _compatibilityProbesRan = false;
@@ -524,8 +522,8 @@ public sealed partial class TimberbornFireRuntime :
         RequireFireSystem().RegisterHeat(cellIndex, heat);
     }
 
-    public bool TryFindFertileAshFieldHarvestTarget(
-        Vector3Int gathererCenter,
+    internal bool TryFindFertileAshFieldHarvestTarget(
+        Vector3Int gathererCenter, AshRouteFailures? failedRoutes,
         out TimberbornFertileAshFieldHarvestTarget target)
     {
         target = default;
@@ -535,11 +533,11 @@ public sealed partial class TimberbornFireRuntime :
             return false;
         }
 
-        uint tick = _fireSystem?.LastTick ?? 0;
+        long revision = FireObservationRevision;
         (int X, int Y, int Z) gridCenter = ToFireGridCoordinates(gathererCenter);
         TimberbornAshFieldEntry? entry = _ashFieldService.Entries.Values
             .Where(static candidate => candidate.Quality == WildfireAshQuality.Fertile && candidate.Strength > 0)
-            .Where(candidate => IsFertileAshHarvestTargetEligible(candidate.CellIndex, tick))
+            .Where(candidate => failedRoutes?.Deferred(candidate.CellIndex, revision) != true)
             .Select(candidate => new
             {
                 Entry = candidate,
@@ -575,27 +573,6 @@ public sealed partial class TimberbornFireRuntime :
         (int X, int Y, int Z) coordinates = grid.Value.FromIndex(entry.Value.CellIndex);
         target = new TimberbornFertileAshFieldHarvestTarget(entry.Value.CellIndex,
             new Vector3(coordinates.X + 0.5f, coordinates.Z, coordinates.Y + 0.5f));
-        return true;
-    }
-
-    public void RecordFertileAshFieldHarvestWalkFailure(int cellIndex)
-    {
-        _fertileAshHarvestWalkFailures[cellIndex] = _fireSystem?.LastTick ?? 0;
-    }
-
-    private bool IsFertileAshHarvestTargetEligible(int cellIndex, uint tick)
-    {
-        if (!_fertileAshHarvestWalkFailures.TryGetValue(cellIndex, out uint failedTick))
-        {
-            return true;
-        }
-
-        if (tick <= failedTick + 60)
-        {
-            return false;
-        }
-
-        _fertileAshHarvestWalkFailures.Remove(cellIndex);
         return true;
     }
 

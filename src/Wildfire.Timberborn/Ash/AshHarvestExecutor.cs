@@ -50,6 +50,9 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool _replan;
     private bool _restored;
     public AshHarvestPhase Phase => _cycle.Phase;
+    internal AshRouteFailures? FailedRoutes { get; private set; }
+    private void DeferRoute(int cell) => (FailedRoutes ??= new()).Record(cell, _field.Revision);
+
     internal string AdmissionStatus { get; private set; } = "idle";
     public string StatusKey { get; private set; } = "Wildfire.Ash.Ready";
 
@@ -80,12 +83,16 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (!_cargo.Empty) return Refuse("hands_occupied");
         if (_cargo.HasAnyReservation) return Refuse("reservation_occupied");
         TimberbornOwnedWalker.Verify();
-        if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), target.WalkPosition)) return Refuse("unsafe_route");
+        if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), target.WalkPosition))
+        {
+            DeferRoute(target.CellIndex);
+            return Refuse("unsafe_route");
+        }
         _workplace = workplace;
         _cell = target.CellIndex;
         _target = target.WalkPosition;
         if (!_cargo.TryReserve(inventory, _cycle.Begin)) return Refuse("capacity_reservation_failed");
-        if (!LaunchWalk(_target)) { CancelBeforeReceipt(); return Refuse("unreachable_target"); }
+        if (!LaunchWalk(_target)) { DeferRoute(_cell); CancelBeforeReceipt(); return Refuse("unreachable_target"); }
         AdmissionStatus = "launched";
         StatusKey = "Wildfire.Ash.Approaching";
         return true;
@@ -136,7 +143,8 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (_replan)
         {
             _replan = false;
-            if (Phase == AshHarvestPhase.Approaching && !LaunchWalk(_target)) return CancelBeforeReceipt();
+            if (Phase == AshHarvestPhase.Approaching && !LaunchWalk(_target))
+            { DeferRoute(_cell); return CancelBeforeReceipt(); }
         }
         if (Phase is AshHarvestPhase.Harvesting or AshHarvestPhase.ReadyToCollect)
         {
@@ -146,7 +154,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
             return ExecutorStatus.Running;
         }
         if (_cycle.Hours > 4 || !AdvanceWalk(hours, out var status))
-        { _runtime.RecordFertileAshFieldHarvestWalkFailure(_cell); return CancelBeforeReceipt(); }
+        { DeferRoute(_cell); return CancelBeforeReceipt(); }
         if (status == ExecutorStatus.Running) return status;
         _ownedWalk.Stop();
         _cycle.Arrived(At(_target));

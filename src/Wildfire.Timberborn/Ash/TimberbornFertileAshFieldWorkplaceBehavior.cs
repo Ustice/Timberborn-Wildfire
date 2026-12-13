@@ -37,8 +37,9 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         var occupied = _block.PositionedBlocks?.GetOccupiedCoordinates().ToArray();
         if (occupied is null || occupied.Length == 0) return Wait("no_occupied_blocks");
         Vector3Int center = occupied.OrderBy(position => position.x).ThenBy(position => position.y).ThenBy(position => position.z).ElementAt(occupied.Length / 2);
-        if (!_runtime.TryFindFertileAshFieldHarvestTarget(center, out var target)) return Wait("no_clean_ash_target");
         var executor = agent.GetComponent<AshHarvestExecutor>();
+        if (!_runtime.TryFindFertileAshFieldHarvestTarget(center, executor.FailedRoutes, out var target))
+            return Wait("no_clean_ash_target");
         return executor.TryLaunch(_workplace, _inventory, target)
             ? agent.GetComponent<AshHarvestBehavior>().Own(executor)
             : Wait(executor.AdmissionStatus);
