@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · A change in the wind</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:860px}
+header{flex-wrap:wrap}
+h1{max-width:21ch}
+nav{gap:6px}
+button{min-height:44px;min-width:44px}
+button:first-child{background:#1d3947;color:white;min-width:unset}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+figure{padding:12px}
+.stage{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;align-items:center}
+svg{width:100%;display:block;background:#09171e;border-radius:6px}
+.stats{display:flex;flex-wrap:wrap;gap:12px}
+.stats div{flex:1}
+b{display:block;font-size:clamp(24px,4.5vw,38px);color:#99e1d2;letter-spacing:-.04em}
+.legend{font-size:14px}
+output{display:block;margin:0 0 6px}
+details{margin:16px 0;background:#152833;padding:11px;border-radius:10px}
+summary{cursor:pointer;color:#9ce0d8}
+.review{width:100%;aspect-ratio:750/354;position:relative;overflow:hidden;margin-top:10px}
+.review img{width:256%;height:auto;position:absolute;top:-102.54%;left:-78%}
+footer{margin:24px 0}
+@media(max-width:630px){.stage{display:block}svg{max-height:338px}nav button{padding:8px}.stats{margin-top:8px}}
+</style>
+<header><small>WILDFIRE　/　DEC 13</small><a href="roadmap.html?study=122">Roadmap →</a></header>
+<h1>Which way should the wind blow?</h1>
+<p>Five contaminated oaks stand between a farm and a forest. Before you light them, the burn tool now counts living crops and trees downwind. Try both wind directions and follow the same patch of land.</p>
+<nav aria-label="Wind direction"><button data-wind="0" aria-pressed="true">Toward crops ↘</button><button data-wind="1" aria-pressed="false">Toward trees ↖</button></nav>
+<nav aria-label="Steps after ignition"><button data-age="0" aria-pressed="true">Preview</button><button data-age="1" aria-pressed="false">+40</button><button data-age="2" aria-pressed="false">+100</button><button data-age="3" aria-pressed="false">+200</button></nav>
+<figure class="stage">
+<svg role="img" aria-label="Five oaks, living crops and trees around the burn" viewBox="0 0 24 24"></svg>
+<div>
+<output aria-live="polite"></output>
+<div class="stats"></div>
+<p class="legend">● Trees　■ Crops　<span style="color:#fff3cd">◆ Five oaks</span></p>
+<p class="colors"></p>
+<p id="note"></p>
+</div>
+</figure>
+<p>Each symbol is one plant. The preview checks a ten-tile radius around contaminated fuel. Gold in the preview shows which plants are downwind at ignition. Ash can travel farther.</p>
+<details><summary>See the in-game burn dialog</summary>
+<div class="review"><img alt="Timberborn burn confirmation, including the crop and tree counts" loading="lazy"></div>
+<a class="full" href="wind122/farm.png">Open the full screenshot →</a></details>
+<h2>What survived?</h2>
+<p>By step 40, sixteen kohlrabi showed contamination damage with the wind toward the farm. All sixteen were dead by step 200. In the reverse wind we found 46 of the 48 original crops still alive. Two mature plants had disappeared. We can’t tell what happened to them.</p>
+<p>Of the 46 crops we could track on both sides, 14 died in the first run and none in the second. The forest also lost fewer trees in the second run, 15 instead of 28, even though more trees were downwind. By step 200 the Warden had sprayed six times in that run and three times in the first. The preview tells you which plants lie in the wind’s path. It can’t predict where ash will settle or how the crew will respond.</p>
+<p>We matched plants by identity and position in the two saves. The map follows the 48 kohlrabi and 107 living trees near the five oaks at ignition. The diamonds mark the burn sites throughout. Its death counts include any cause. The gold damage marks after ignition use Timberborn’s own contamination reading.</p>
+<h2>What changed in the simulation?</h2>
+<p>A stronger wind exposed a second bug. A single puff could reach several destinations while leaving smoke behind. With no fire, twelve puffs should have fallen from 84 to 72 bands of smoke after one step. They grew to 276.</p>
+<p>Each puff now has a single destination per step. Unity measured 72 bands in the same test. In the settlement the old build reached 25,974 at step 60. The revised build read 34 at that step. Worker decisions also varied during the burn.</p>
+<h2>Trial conditions</h2>
+<p>We copied an Iron Teeth settlement twice at dawn, set contamination on five oaks to maximum, advanced the fire clock and held the wind steady at 83% strength. We reversed the wind in one copy. All other starting inputs matched. In both runs a Warden started with five charges and chose each trip. Waiting for a favorable wind in a normal game also costs time.</p>
+<footer><a href="plume121.html?study=122">Earlier smoke study →</a>　<a href="./">All studies</a></footer>
+<script>
+const maps=[[[1,13,1,0,0,0,0],[1,14,1,0,0,0,0],[1,15,1,0,0,0,0],[1,16,1,0,0,0,0],[2,10,1,0,0,0,0],[2,11,1,0,0,0,0],[2,13,1,0,0,0,0],[2,14,1,0,0,0,0],[2,15,1,0,0,0,0],[2,16,1,0,0,0,0],[2,17,1,0,0,0,0],[2,18,1,0,0,0,0],[3,10,1,0,0,0,0],[3,11,1,0,0,0,0],[3,14,1,0,0,0,0],[3,15,1,0,0,0,0],[3,16,1,0,0,0,0],[3,17,1,0,0,0,0],[3,18,1,0,0,0,0],[4,10,1,0,0,0,0],[4,11,1,0,0,0,0],[4,14,1,0,0,0,0],[4,15,1,0,0,0,0],[4,16,1,0,0,0,0],[4,17,1,0,0,0,0],[4,18,1,0,0,0,0],[5,10,1,0,0,0,0],[5,11,1,0,0,0,0],[5,13,1,0,0,0,0],[5,15,1,0,0,0,0],[5,16,1,0,0,0,0],[5,17,1,0,0,0,0],[6,10,1,0,0,0,0],[6,11,1,0,1,1,2],[6,13,1,0,0,0,0],[6,14,1,0,0,0,0],[6,15,1,0,0,0,0],[6,16,1,0,0,0,0],[7,10,1,0,1,1,2],[7,11,1,0,1,1,2],[7,13,1,0,0,0,0],[7,14,1,0,0,0,0],[7,15,1,0,0,0,0],[7,16,1,0,0,0,0],[8,10,1,0,1,1,2],[8,11,1,0,1,1,2],[8,13,1,0,0,0,0],[8,14,1,0,0,0,0],[8,15,1,0,0,0,0],[8,16,1,0,0,0,0],[9,10,1,0,1,1,2],[9,11,1,0,1,1,2],[9,14,1,0,0,0,0],[9,15,1,0,0,0,0],[9,16,1,1,0,0,0],[10,11,1,0,1,1,2],[10,12,1,0,1,1,2],[10,14,1,1,1,1,2],[10,15,1,1,0,0,0],[10,16,1,1,0,0,0],[10,17,1,1,0,0,0],[11,10,1,1,1,2,2],[11,11,1,1,1,1,2],[11,12,1,1,1,1,2],[11,14,1,1,1,1,2],[11,15,1,1,1,1,2],[11,16,1,1,0,0,0],[11,17,1,1,0,0,0],[12,10,1,1,1,1,2],[12,11,1,1,1,2,2],[12,12,1,1,1,1,2],[12,15,1,1,1,1,2],[12,16,1,1,1,1,2],[13,14,0,1,1,1,2],[13,15,0,1,1,1,2],[13,16,0,1,1,1,2],[13,17,1,1,0,0,1],[13,18,1,1,0,0,0],[14,11,0,1,1,1,2],[14,12,0,1,1,1,2],[14,13,0,1,1,1,2],[14,14,0,1,1,1,2],[14,15,1,1,1,1,2],[14,16,0,1,1,1,2],[14,17,1,1,0,0,0],[14,18,1,1,0,0,0],[15,8,0,1,0,0,0],[15,9,0,1,0,0,0],[15,10,0,1,1,1,2],[15,11,0,1,1,1,2],[15,12,0,1,1,1,2],[15,13,0,1,1,1,2],[15,14,0,1,1,1,2],[15,15,1,1,1,1,2],[15,16,1,1,1,1,2],[15,17,1,1,0,0,0],[15,18,1,1,0,0,0],[16,8,0,1,0,0,0],[16,9,0,1,0,0,0],[16,10,0,1,0,0,0],[16,11,0,1,1,1,2],[16,12,0,1,1,1,2],[16,13,0,1,1,1,2],[16,15,1,1,1,1,2],[16,16,1,1,1,1,2],[16,17,1,1,0,0,0],[16,18,1,1,0,0,0],[17,8,0,1,0,0,0],[17,9,0,1,0,0,0],[17,10,0,1,0,0,0],[17,11,0,1,0,0,0],[17,12,0,1,0,0,0],[17,14,1,1,1,1,2],[17,15,1,1,1,1,2],[17,16,1,1,0,0,0],[17,17,1,1,0,0,0],[17,18,1,1,0,0,0],[18,7,0,1,0,0,0],[18,8,0,1,0,0,0],[18,9,0,1,0,0,0],[18,10,0,1,0,0,0],[18,11,0,1,0,0,0],[18,12,0,1,0,0,0],[18,14,1,1,1,1,2],[18,15,1,1,0,0,0],[18,16,1,1,0,0,0],[18,17,1,1,0,0,0],[18,18,1,1,0,0,0],[19,6,0,1,0,0,0],[19,7,0,1,0,0,0],[19,8,0,1,0,0,0],[19,9,0,1,0,0,0],[19,10,0,1,0,0,0],[19,11,0,1,0,0,0],[19,12,0,1,0,0,0],[19,15,1,1,0,0,0],[19,16,1,1,0,0,0],[19,17,1,1,0,0,0],[19,18,1,1,0,0,0],[20,7,0,1,0,0,0],[20,8,0,1,0,0,0],[20,9,0,1,0,0,0],[20,10,0,1,0,0,0],[20,11,0,1,0,0,0],[20,12,0,1,0,0,0],[20,15,1,1,0,0,0],[20,16,1,1,0,0,0],[20,18,1,1,0,0,0],[21,8,0,1,0,0,0],[21,9,0,1,0,0,0],[21,10,0,1,0,0,0],[21,12,1,1,0,0,0],[21,13,1,1,0,0,0],[21,14,1,1,0,0,0],[21,15,1,1,0,0,0]],[[1,13,1,1,0,0,0],[1,14,1,1,0,0,0],[1,15,1,1,0,0,0],[1,16,1,1,0,0,0],[2,10,1,1,0,0,0],[2,11,1,1,0,0,0],[2,13,1,1,0,0,0],[2,14,1,1,0,0,0],[2,15,1,1,0,0,0],[2,16,1,1,0,0,0],[2,17,1,1,0,0,0],[2,18,1,1,0,0,0],[3,10,1,1,0,0,0],[3,11,1,1,0,0,0],[3,14,1,1,0,0,0],[3,15,1,1,0,0,0],[3,16,1,1,0,0,0],[3,17,1,1,0,0,0],[3,18,1,1,0,0,0],[4,10,1,1,0,0,0],[4,11,1,1,0,0,0],[4,14,1,1,0,0,0],[4,15,1,1,0,0,0],[4,16,1,1,0,0,0],[4,17,1,1,0,0,0],[4,18,1,1,0,0,0],[5,10,1,1,0,0,0],[5,11,1,1,0,0,0],[5,13,1,1,0,0,0],[5,15,1,1,0,0,0],[5,16,1,1,0,0,0],[5,17,1,1,0,0,0],[6,10,1,1,0,0,0],[6,11,1,1,1,1,2],[6,13,1,1,0,0,0],[6,14,1,1,0,0,0],[6,15,1,1,0,0,0],[6,16,1,1,0,0,0],[7,10,1,1,1,1,2],[7,11,1,1,1,1,2],[7,13,1,1,0,0,0],[7,14,1,1,0,0,0],[7,15,1,1,0,0,0],[7,16,1,1,0,0,0],[8,10,1,1,1,1,2],[8,11,1,1,1,1,2],[8,13,1,1,0,0,0],[8,14,1,1,0,0,0],[8,15,1,1,0,0,0],[8,16,1,1,0,0,0],[9,10,1,1,1,1,2],[9,11,1,1,1,1,2],[9,14,1,1,0,0,0],[9,15,1,1,0,0,0],[9,16,1,1,0,0,0],[10,11,1,1,1,2,2],[10,12,1,1,1,1,2],[10,14,1,1,0,0,0],[10,15,1,1,0,0,0],[10,16,1,1,0,0,0],[10,17,1,1,0,0,0],[11,10,1,1,1,1,2],[11,11,1,1,1,1,2],[11,12,1,1,1,1,2],[11,14,1,1,0,0,0],[11,15,1,1,0,0,0],[11,16,1,0,0,0,0],[11,17,1,0,0,0,0],[12,10,1,1,1,1,2],[12,11,1,1,1,1,2],[12,12,1,0,1,1,2],[12,15,1,0,0,0,0],[12,16,1,0,0,0,0],[13,14,0,0,0,0,3],[13,15,0,0,0,0,0],[13,16,0,0,0,0,0],[13,17,1,0,0,0,0],[13,18,1,0,0,0,0],[14,11,0,0,0,0,0],[14,12,0,0,0,0,0],[14,13,0,0,0,0,3],[14,14,0,0,0,0,0],[14,15,1,0,0,0,0],[14,16,0,0,0,0,0],[14,17,1,0,0,0,0],[14,18,1,0,0,0,0],[15,8,0,0,0,0,0],[15,9,0,0,0,0,0],[15,10,0,0,0,0,0],[15,11,0,0,0,0,0],[15,12,0,0,0,0,0],[15,13,0,0,0,0,0],[15,14,0,0,0,0,0],[15,15,1,0,0,0,0],[15,16,1,0,0,0,0],[15,17,1,0,0,0,0],[15,18,1,0,0,0,0],[16,8,0,0,0,0,0],[16,9,0,0,0,0,0],[16,10,0,0,0,0,0],[16,11,0,0,0,0,0],[16,12,0,0,0,0,0],[16,13,0,0,0,0,0],[16,15,1,0,0,0,0],[16,16,1,0,0,0,0],[16,17,1,0,0,0,0],[16,18,1,0,0,0,0],[17,8,0,0,0,0,0],[17,9,0,0,0,0,0],[17,10,0,0,0,0,0],[17,11,0,0,0,0,0],[17,12,0,0,0,0,0],[17,14,1,0,0,0,0],[17,15,1,0,0,0,0],[17,16,1,0,0,0,0],[17,17,1,0,0,0,0],[17,18,1,0,0,0,0],[18,7,0,0,0,0,0],[18,8,0,0,0,0,0],[18,9,0,0,0,0,0],[18,10,0,0,0,0,0],[18,11,0,0,0,0,0],[18,12,0,0,0,0,0],[18,14,1,0,0,0,0],[18,15,1,0,0,0,0],[18,16,1,0,0,0,0],[18,17,1,0,0,0,0],[18,18,1,0,0,0,0],[19,6,0,0,0,0,0],[19,7,0,0,0,0,0],[19,8,0,0,0,0,0],[19,9,0,0,0,0,0],[19,10,0,0,0,0,0],[19,11,0,0,0,0,0],[19,12,0,0,0,0,0],[19,15,1,0,0,0,0],[19,16,1,0,0,0,0],[19,17,1,0,0,0,0],[19,18,1,0,0,0,0],[20,7,0,0,0,0,0],[20,8,0,0,0,0,0],[20,9,0,0,0,0,0],[20,10,0,0,0,0,0],[20,11,0,0,0,0,0],[20,12,0,0,0,0,0],[20,15,1,0,0,0,0],[20,16,1,0,0,0,0],[20,18,1,0,0,0,0],[21,8,0,0,0,0,0],[21,9,0,0,0,0,0],[21,10,0,0,0,0,0],[21,12,1,0,0,0,0],[21,13,1,0,0,0,0],[21,14,1,0,0,0,0],[21,15,1,0,0,0,0]]]
+const el=selector=>document.querySelector(selector)
+function draw(){
+  const w=Number(el('[data-wind][aria-pressed=true]').dataset.wind)
+  const age=Number(el('[data-age][aria-pressed=true]').dataset.age)
+  const colors=age?['#66cdbb','#f6c765','#ff8773','#687e90']:['#547787','#f6c765']
+  const counts=[0,0], seen=[0,0]
+  const marks=maps[w].map(([x,y,tree,...state])=>{
+    const v=state[age], fill=colors[v]
+    if(v!==3)seen[tree]++
+    if(v===(age?2:1))counts[tree]++
+    return tree?'<circle cx="'+(x+.5)+'" cy="'+(y+.5)+'" r=".4" fill="'+fill+'"/>':
+      '<rect x="'+(x+.1)+'" y="'+(y+.1)+'" width=".8" height=".8" fill="'+fill+'"/>'
+  }).join('')
+  el('svg').innerHTML=marks+[[10,12],[11,12],[12,12],[11,11],[12,11]].map(([x,y])=>'<path fill="#fff3cd" d="M'+(x+.5)+' '+y+'l.5 .5-.5 .5-.5-.5Z"/>').join('')
+  el('output').textContent=age?'Recorded deaths by step '+[0,40,100,200][age]:'Downwind at ignition'
+  el('.stats').innerHTML='<div><b>'+counts[0]+' / '+seen[0]+'</b>crops</div><div><b>'+counts[1]+' / '+seen[1]+'</b>trees</div>'
+  el('.colors').innerHTML=age?'<span style="color:#66cdbb">Living</span> · <span style="color:#f6c765">Contamination damage</span> · <span style="color:#ff8773">Dead</span>':'<span style="color:#f6c765">Gold</span> marks the downwind side.'
+  el('#note').textContent=age?(seen[0]===46?'Two gray squares mark missing plants. Only the 46 found here count toward the total.':'Compare both winds at this step.'):'This is a warning about exposure. The fire can still spread in any direction.'
+  el('.full').href=el('img').src='wind122/'+(w?'trees':'farm')+'.png'
+}
+for(const button of document.querySelectorAll('button'))button.onclick=()=>{
+  for(const peer of button.parentElement.children)peer.setAttribute('aria-pressed',String(button===peer))
+  draw()
+}
+draw()
+</script>
+</html>
