@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The last bucket · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:900px}
+header{flex-wrap:wrap}
+header a{text-decoration:none}
+p{max-width:68ch}
+nav{display:grid;grid-template-columns:repeat(3,1fr);margin:20px 0 10px}
+nav button,nav button:first-child{background:#213945;color:white;min-height:44px;padding:6px 2px}
+nav button[aria-pressed=true]{background:#ffc375;color:#10202c;font-weight:700}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+figure{padding:9px;min-width:0}
+figcaption{font-weight:650;padding:2px 2px 9px;flex-wrap:wrap}
+img{display:block;width:100%;height:auto;border-radius:7px}
+dl{margin:10px 2px 0;display:grid;grid-template-columns:auto auto;gap:4px}
+dt{color:#bdd1dc}
+dd{margin:0;text-align:right;font-weight:650}
+output{display:block;min-height:3em;margin-top:12px}
+section,footer{border-top:1px solid #36505b;margin-top:20px}
+video{max-width:none;aspect-ratio:31/19}
+table{max-width:590px;margin-top:15px}
+td,th{text-align:left}
+footer{padding:16px 0 24px}
+@media(max-width:540px){
+ .pair{gap:6px}
+ figure{padding:6px}
+ figcaption{font-size:14px;gap:2px}
+ dl{font-size:13px}
+ th,td{font-size:14px;padding:7px 4px}
+ output{min-height:6em}
+}
+</style>
+<header><a href="./?study=103">← Wildfire</a><small>THE GROVE　/　103</small></header>
+<h1>The last bucket</h1>
+<p>Both settlements have a pond beside the lumberjack flag. Only one has enough water to fill a bucket. <strong>The grove that survived is the one with the empty pond in the morning.</strong></p>
+<nav aria-label="Compare the four pines">
+<button value="7">Step 7</button><button value="15">Step 15</button><button value="110">Morning</button>
+</nav>
+<div class="pair">
+<figure id="shallow">
+<figcaption>0.10 m <span>River trip</span></figcaption>
+<img width="728" height="560" src="shallow-110.webp" alt="Blackened ground where four pines stood">
+<dl><dt>Pond</dt><dd>0.023 m</dd><dt>Pine fuel</dt><dd>0 / 96</dd><dt>Living</dt><dd>0 / 4</dd></dl>
+</figure>
+<figure id="last">
+<figcaption>0.21 m <span>Pond trip</span></figcaption>
+<img width="728" height="560" src="last-110.webp" alt="Four living pines beside the empty pond">
+<dl><dt>Pond</dt><dd>0 m</dd><dt>Pine fuel</dt><dd>95 / 96</dd><dt>Living</dt><dd>4 / 4</dd></dl>
+</figure>
+</div>
+<output aria-live="polite"></output>
+<section>
+<h2>Watch the pond trip</h2>
+<p>Look for the square pit just below the flag. The lumberjack collects one bucket on its right bank and heads down toward the smoke. The fire goes out on step 10.</p>
+<video controls playsinline muted preload="metadata" poster="last-bucket.jpg" src="last-bucket.mp4" aria-label="A Folktails volunteer draws the last bucket and saves four pines"></video>
+<p>A bucket holds one Water, equivalent to 0.2 m in one tile. Leave a little extra for evaporation. In an earlier build, a volunteer drained the shallow pond and waited there with an empty bucket. Now volunteers check whether a source can fill a bucket before setting out. The river was the next safe choice here.</p>
+</section>
+<section>
+<h2>Saving as the pond drains</h2>
+<p>On step 7 the water had left the pond, but the worker’s bucket was still empty. Timberborn was due to credit the intake on the next tick. Reloading at that moment used to lose the water and interrupt the trip.</p>
+<p>We now save the amount the game actually removed. Loading the 0.21 m trial on step 7 produced exactly one delivery on step 10. At the end, all 165,000 fire cells and the smoke and ash data matched the uninterrupted run.</p>
+<h2>What changed in the deeper pond?</h2>
+<p>The <a href="fire-pond.html?study=102">previous recording</a> showed a second draw when the first came up a tiny fraction short. We repeated the 0.90 m trial after fixing how much the volunteer requests.</p>
+<table aria-label="Same deep pond before and after the change">
+<thead><tr><th>One bucket</th><th>Earlier</th><th>Now</th></tr></thead>
+<tbody>
+<tr><th>Delivered</th><td>Step 11</td><td>Step 10</td></tr>
+<tr><th>Final depth</th><td>0.423 m</td><td>0.623 m</td></tr>
+<tr><th>Left in intake</th><td>≈ 0.2 m</td><td>&lt; 0.001 m</td></tr>
+</tbody>
+</table>
+<p>Both trips saved all four trees. The change leaves more water in the pond for the rest of the settlement. The old intake had held the extra water for future trips.</p>
+</section>
+<footer><small>MAC TEST　/　TIMBERBORN 1.1.2.9</small>
+<p>Development builds on copies of one staffed Folktails settlement. Same wind, pit and ignition. The game chose the volunteer and route. Each step is a fire update. The morning pictures are from step 110 and the counts are from step 120. Screenshots can trail a reading by a frame. This is one layout, and route times depend on the settlement.</p>
+</footer>
+<script>
+const results = {
+  7: [[.095,95,4,'Smoke rises as the volunteer heads for the river'],[.005,95,4,'The volunteer reaches the bank of the pond'],
+      'The shallow pond is still losing water to evaporation. In the other settlement the intake has just drawn nearly all the water in the pit.'],
+  15: [[.090,95,4,'Smoke and flames among the pines after the river trip'],[0,95,4,'The grove after the early delivery'],
+       'The river bucket put out the original flame on step 15. A second tree was already burning. All four trees were still alive at that moment.'],
+  110: [[.023,0,0,'Blackened ground where four pines stood'],[0,95,4,'Four living pines beside the empty pond'],
+        'The shallow pond still holds a little water. Beside the dry pit all four pines survived, losing just one of their 96 fuel units.']
+}
+function show(step){
+ const [river,pond,note]=results[step]
+ for(const [id,[depth,fuel,alive,alt]] of [['shallow',river],['last',pond]]){
+   const card=document.getElementById(id)
+   const img=card.querySelector('img')
+   img.src=id+'-'+step+'.webp'
+   img.alt=alt
+   const values=[(depth ? depth.toFixed(3) : '0')+' m',fuel+' / 96',alive+' / 4']
+   card.querySelectorAll('dd').forEach((el,i)=>el.textContent=values[i])
+ }
+ document.querySelector('output').textContent=note
+ for(const button of document.querySelectorAll('button'))button.setAttribute('aria-pressed',button.value===step)
+}
+for(const button of document.querySelectorAll('button'))button.onclick=()=>show(button.value)
+show('110')
+</script>
+</html>
