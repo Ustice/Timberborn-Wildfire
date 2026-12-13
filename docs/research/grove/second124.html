@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · A second fire during the water run</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:820px}
+header,figcaption{flex-wrap:wrap}
+h1{max-width:20ch;text-wrap:balance}
+figure{margin:18px 0;overflow:hidden;padding:0}
+figure img{display:block;width:100%;height:auto}
+figcaption{padding:10px 14px;font-size:14px;color:#c4d7de}
+input{height:44px;margin:0;accent-color:#efb778}
+h3{font-size:17px;margin:0}
+nav{gap:6px}
+nav button{font-size:15px;min-height:44px;padding:7px 12px}
+nav button:first-child{min-width:0;background:#1d3947;color:white}
+nav button[aria-pressed=true]{color:#15232a;background:#efb778}
+.info{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+article{padding:12px;background:#152833;border-radius:12px;margin:8px 0}
+.data{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:15px;margin:8px 0}
+.data span{color:#9ce0d8}
+.trees{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.trees div{text-align:center;border-radius:5px;font-size:15px;padding:5px;background:#1d4546;color:#bde2db}
+.trees .burning{background:#6f331c;color:#ffd4a0}
+small{letter-spacing:1px}
+#caption{min-height:4.7em}
+footer{margin:26px 0}
+@media(max-width:420px){article{padding:10px}nav button{padding:6px 10px}.trees div{font-size:14px}}
+</style>
+<header><small>WILDFIRE　/　DEC 13</small><a href="roadmap.html?study=124">Roadmap →</a></header>
+<h1>A second fire during the water&nbsp;run</h1>
+<p>Two oaks caught fire in an Iron Teeth settlement. The Warden put them out and went to fetch more water. Then three more oaks lit up.</p>
+<figure>
+<a href="delivery124.png"><img src="delivery124.png" width="1920" height="1080" alt="Three burning oaks beside a field. The selected Warden station has no water and two units incoming."></a>
+<figcaption>After reloading at the second fire, the panel shows the Warden is fetching water. Tap for the full view.</figcaption>
+</figure>
+<h2>How much should a station store?</h2>
+<p>We ran the same dry day twice with a single Warden. One station aimed for two units of water, the other for five. Both had a delivery of two units in progress when the second fire started.</p>
+<p><strong>The larger reserve cleared the second fire in 40 steps. The smaller one took 85.</strong> The difference came on the last oak.</p>
+<label for="step"><strong>Second fire</strong><output id="age"></output></label>
+<input id="step" type="range" min="0" max="85" step="1" value="40" aria-label="Steps since the second ignition">
+<nav aria-label="Key moments"><button value="0">Ignition</button><button value="23">+23</button><button value="40">+40</button><button value="85">+85</button></nav>
+<div id="runs"></div>
+<p id="caption" aria-live="polite"></p>
+<p>Drag the slider to follow the same three trees, west to east. Water counts include only what’s inside the station. Each spray uses one unit. “Out” means the root cell is no longer burning. Trees can still suffer damage.</p>
+<h2>Why leave water behind?</h2>
+<p>The five-unit station had three units left when the Warden went to fetch two more. Those three were enough for the whole second fire. While the Warden was away, nobody could use them.</p>
+<p>We tried postponing that trip for up to one game hour when the Warden still had water. We started the next fire 13 steps after the first went out, matching the earlier five-unit trial. The Warden sprayed two steps sooner. In both trials the last flame went out at step 40.</p>
+<p><strong>We’re keeping the immediate refill.</strong> It left two sprays ready at the end of the second fire. Waiting left the tank empty. This was one comparison. A more distant water source could change the outcome.</p>
+<h2>What survived the reload?</h2>
+<p>We saved the two-unit station just as the second fire started. Timberborn kept both reservations, one at the water source and one at the station. The Warden made three sprays after loading, and the station was full again by dawn.</p>
+<p>The last flame went out at step 94 after reloading and step 85 without interruption. The air and total water matched at dawn. One oak had one more unit of fuel after the reload.</p>
+<h2>How we tested</h2>
+<p>These were planned burns in copies of a working settlement. We held the wind steady and used the normal fire clock. The station started empty, and the game assigned the worker. In both runs above the second burn started 40 fire steps after the first. The first fire ended after 32 and 27 steps respectively. Work and travel times can vary.</p>
+<p>The first ignition matched across all 540,672 cells. At the second, one packed cell and one atmospheric reading differed. The game ran every fire step. The five-unit trial missed a screen sample at step 61, so the slider leaves that reading blank.</p>
+<footer><a href="reserve117.html?study=117">What if all five burn at once? →</a>　<a href="./">Field studies</a></footer>
+<script>
+const runs=[{"events":[[0,0,"Refilling the station",7],[15,2,"Collecting water",7],[16,1,"Carrying water",7],[21,1,"Preparing to spray",7],[22,1,"Spraying",7],[23,1,"Returning",3],[27,0,"Carrying water",3],[32,0,"Preparing to spray",3],[33,0,"Spraying",3],[34,0,"Returning",1],[39,0,"Refilling the station",1],[74,1,"Carrying water",1],[77,1,"Returning with water",1],[78,2,"Collecting water",1],[79,1,"Carrying water",1],[83,1,"Preparing to spray",1],[84,1,"Spraying",1],[85,1,"Returning",0]],"gaps":[]},{"events":[[0,3,"Refilling the station",7],[11,4,"Carrying water",7],[15,4,"Preparing to spray",7],[16,4,"Spraying",7],[17,4,"Returning",3],[21,3,"Carrying water",3],[26,3,"Preparing to spray",3],[27,3,"Spraying",3],[28,3,"Returning",1],[33,3,"Collecting water",1],[34,2,"Carrying water",1],[38,2,"Preparing to spray",1],[39,2,"Spraying",1],[40,2,"Returning",0],[45,2,"Refilling the station",0],[81,5,"On watch",0]],"gaps":[61]}]
+const slider=document.querySelector('#step')
+const buttons=[...document.querySelectorAll('button')]
+function show(){
+  const age=Number(slider.value)
+  document.querySelector('#age').textContent='Step '+age+' of 85'
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(Number(b.value)===age)))
+  document.querySelector('#runs').innerHTML=runs.map((run,i)=>{
+    const title='<h3>Reserve target · '+(i?5:2)+' units</h3>'
+    if(run.gaps.includes(age))return '<article>'+title+'<p>No observation at this step.</p></article>'
+    const [,stock,job,bits]=run.events.filter(row=>row[0]<=age).at(-1)
+    const trees=[0,1,2].map(n=>bits&(1<<n)?'<div class="burning">Burning</div>':'<div>Out</div>').join('')
+    return '<article>'+title+'<div class="data"><span>'+stock+' stored</span><strong>'+job+'</strong></div><div class="trees">'+trees+'</div></article>'
+  }).join('')
+  document.querySelector('#caption').textContent=age<11?'Both Wardens are still away. Three units sit unused at the larger station.':
+    age<17?'The Warden from the five-unit station is back and preparing the first spray.':
+    age<23?'The first spray from the five-unit station puts out the eastern oak.':
+    age<34?'Both Wardens have reached the grove. The smaller station has enough water for just one more spray after the first.':
+    age<40?'The two-unit station has run dry again. One oak is still burning in each copy.':
+    age<74?'The five-unit Warden has finished. The other Warden has to fetch more water before putting out the western oak.':
+    age<85?'The western oak is still burning. The second delivery has arrived. The Warden turns back once before reaching the oak.':
+    'The last oak is out in both copies. Both stations refill to their targets by dawn.'
+}
+slider.oninput=show
+buttons.forEach(b=>b.onclick=()=>{slider.value=b.value;show()})
+show()
+</script>
+</html>
