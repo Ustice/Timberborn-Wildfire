@@ -21,4 +21,6 @@ Two separate relaunches on the updated adapter loaded the drought-start checkpoi
 
 The median dispatch over those 461 ticks was 95.92 ms for the original and 95.46 ms for the seeded control. The corresponding 95th percentiles were 191.80 and 188.67 ms. The engine maintained the intended fire clock at the normal 3× setting on this small map. The cost of each dispatch is still substantial, especially for a quiet field. The figures measure the adapter's dispatch timer on this Mac with the observer and diagnostic logging, not graphics frame time or isolated GPU time.
 
+In the seeded control, reading the native world and rechecking it after planning took a combined median of 54.58 ms. The 379 dispatches that reused the material layout had a median of 94.52 ms. The 82 that rebuilt it had a median of 183.80 ms. These timings overlap. The next performance work should measure why a layout rebuild was required, then compare incremental observations with the complete capture before dropping any validation.
+
 Three targeted shader checks executed in Unity, covering conditional ignition, both fuel rolls with the seed's high bit set, and gradual fuel depletion. The high-bit fixture compares the first GPU step against Core's hash at all 64 positions. It catches signed truncation that a successful save round trip alone would miss.

@@ -83,12 +83,26 @@ def opportunity(log, seed):
     return fields
 
 
-def profile(observed):
-    times = [float(ms) for tick, ms in re.findall(
-        r"^wildfire_timberborn_dispatch_completed tick=(\d+) .*?elapsed_ms=([\d.]+)", observed, re.M)
-        if 37 < int(tick) <= 498]
-    if len(times) == 461:
-        print(f"Drought dispatch ms, median {statistics.median(times):.2f}, p95 {statistics.quantiles(times, n=20)[18]:.2f}")
+def profile(observed, start, end):
+    # Pair actual timings by tick. A duplicated record must never conceal a missing one.
+    ticks = range(start + 1, end + 1)
+
+    def samples(event):
+        rows = [dict(item.split("=", 1) for item in line.split()[1:])
+                for line in observed.splitlines() if line.startswith(event + " ")]
+        window = [row for row in rows if int(row["tick"]) in ticks]
+        require([int(row["tick"]) for row in window] == list(ticks), f"Incomplete {event} profile")
+        return window
+
+    times = [float(row["elapsed_ms"]) for row in samples("wildfire_timberborn_dispatch_completed")]
+    owners = samples("wildfire_owned_runtime_profile")
+    print(f"Drought dispatch ms, median {statistics.median(times):.2f}, p95 {statistics.quantiles(times, n=20)[18]:.2f}")
+    reads = [float(row["capture_ms"]) + float(row["reread_ms"]) for row in owners]
+    print(f"Native capture and reread median {statistics.median(reads):.2f} ms")
+    for value, label in [("True", "Reused"), ("False", "Rebuilt")]:
+        group = [ms for ms, row in zip(times, owners) if row["layout_reused"] == value]
+        if group:
+            print(f"{label} layout on {len(group)} dispatches, median {statistics.median(group):.2f} ms")
 
 
 def audit(folder, baseline=None):
@@ -115,7 +129,7 @@ def audit(folder, baseline=None):
     require(readings[80].wet > readings[81].wet and readings[80].stock != readings[81].stock, "No drought change")
     steps = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched .*?tick=(\d+) ", observed, re.M)]
     require(steps == list(range(first.tick + 1, readings[finish].tick + 1)), "Missing or repeated dispatch")
-    profile(observed)
+    profile(observed, readings[80].tick, readings[81].tick)
     roll = opportunity(observed, first.seed)
     if baseline:
         require(roll == audit(baseline), "Drought observation changed after reload")
