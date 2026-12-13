@@ -14,6 +14,9 @@ using Timberborn.Localization;
 using Timberborn.PrioritySystem;
 using Timberborn.TemplateSystem;
 using Timberborn.WorkSystem;
+using Timberborn.SelectionSystem;
+using Timberborn.CameraSystem;
+using Timberborn.CoreUI;
 using Timberborn.TerrainSystem;
 using Timberborn.WaterSystem;
 using UnityEngine;
@@ -30,13 +33,15 @@ namespace Wildfire.Research;
 public sealed class DistrictWatch(ConstructionFactory construction, TemplateNameMapper templates,
     BlockValidator validator, EntityRegistry entities, EntityService service, FireBellMobilization response, ILoc loc,
     ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid,
-    NativeResourceCoordinator delivery, FireSafetyField field)
+    NativeResourceCoordinator delivery, FireSafetyField field, EntitySelectionService selection, CameraService camera, VisualElementLoader views,
+    WardenStationFragment livePanel)
 {
     private FireBellStation bell;
     private WardenStation station;
     private FireBrigadeWorkplace[] donors;
     private string previous;
     private bool initialized;
+    private bool showReserve;
 
     // Capture the log yield a lumberjack sees. Declared wood, fire fuel and
     // current native yield can differ, particularly for disabled saplings.
@@ -145,6 +150,13 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             station = building.GetComponent<WardenStation>();
             if (!station || station.Inventory.AmountInStock(WardenEquipment.WaterId) != 0)
                 throw new InvalidDataException("Expected an empty Warden station");
+            if (File.Exists(Path.Combine(GroveDrill.Directory, "reserve")))
+            {
+                showReserve = true;
+                camera.RestoreState(new CameraState(new Vector3(66.5f, 16.5f, 66.5f), -3f, 8, 40));
+                selection.Select(station);
+                Debug.Log($"DISTRICT reserve={station.ReserveTarget} stock={station.Inventory.AmountInStock(WardenEquipment.WaterId)}");
+            }
             initialized = true;
             return;
         }
@@ -197,11 +209,42 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private readonly Dictionary<Guid, string> history = new();
 
     // Exercise the real translated fragment without changing the selected entity.
-    private readonly WardenStationFragment panel = new(loc, delivery, field);
+    private readonly WardenStationFragment panel = new(loc, delivery, field, views);
     private Label status;
+
+    private bool configured, captured;
+
+    private void ObserveReserve()
+    {
+        // Drive the visible slider, leaving stock, carrying and work decisions to Timberborn.
+        if (!configured)
+        {
+            var slider = (PreciseSlider)typeof(WardenStationFragment)
+                .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(livePanel);
+            if (slider?.panel == null || slider.resolvedStyle.display == DisplayStyle.None)
+            {
+                if (field.Revision > 1) throw new InvalidDataException("Reserve slider not attached");
+                return;
+            }
+            if (slider.Value != 1) throw new InvalidDataException("Unexpected default reserve");
+            slider.Q<Slider>().value = 5;
+            if (station.ReserveTarget != 5) throw new InvalidDataException("Reserve slider failed");
+            Debug.Log($"DISTRICT reserve={station.ReserveTarget} stock={station.Inventory.AmountInStock(WardenEquipment.WaterId)}");
+            configured = true;
+        }
+        if (!captured && field.Revision >= 18)
+        {
+            captured = true;
+            ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, "reserve.png"));
+        }
+        if (field.Revision < 21) return;
+        showReserve = false;
+        selection.Unselect();
+    }
 
     private void ObserveStation(long tick)
     {
+        if (showReserve) ObserveReserve();
         var workers = station.Workplace.AssignedWorkers;
         var worker = workers.FirstOrDefault();
         var executor = worker?.GetComponent<WardenExecutor>();

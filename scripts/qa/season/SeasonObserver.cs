@@ -17,15 +17,16 @@ public sealed class SeasonConfiguration : Configurator
 {
     protected override void Configure()
     {
+        Bind<GroveBurn>().AsSingleton();
         Bind<OrchardWatch>().AsSingleton();
         Bind<DistrictWatch>().AsSingleton();
         Bind<SeasonObserver>().AsSingleton();
     }
 }
 
-// Passive settlement watch. Only the clock speed, snapshots and camera captures belong to this observer.
+// The optional planned burn is confined to explicitly marked private copies.
 public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
-    Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard) : IUpdatableSingleton
+    Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
@@ -80,6 +81,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
             }
             if (incident != null && orchardTrial) orchard.Observe(start + field.Revision);
             incident?.Sample(Checkpoint, speed);
+            if (incident != null) burn.Observe(start + field.Revision);
             district.Observe(start + field.Revision);
             // A single frame at 3× can cross midnight and finish an extra game tick.
             // Return to ordinary speed for the final few ticks, keeping the exact audit.

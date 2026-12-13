@@ -5,16 +5,29 @@ import { layout, launch, newTrial } from "../forest/launch";
 import { checksum } from "../forest/session";
 
 const [mode, parent, ...extra] = Bun.argv.slice(2);
-const returning = mode === "return";
+// Keep historical reproduction modes separate from matched drying and normal cadence.
+const modes = [
+  ["start", "original"], ["resume", "quiet"], ["return", "return"], ["reload", "reload"],
+  ["fire", "early"], ["dry", "late"], ["station", "station"], ["standard", "station"],
+  ["aligned", "station"], ["near", "station"], ["near-standard", "station"],
+  ["grove", "grove"], ["grove-standard", "grove"], ["grove-control", "grove"],
+  ["stocked", "grove"], ["stocked-standard", "grove"],
+] as const;
+const kind = modes.find(([key]) => key === mode)?.[1];
+if (!kind || extra.length || (kind === "original" ? parent !== undefined : !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? ""))
+    || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
+  throw new Error("Use an Iron Teeth mode with its matching parent and without district timing");
+const returning = kind === "return" || kind === "reload";
+const grove = kind === "grove";
+const reserve = mode === "stocked" || mode === "stocked-standard";
 const near = mode === "near" || mode === "near-standard";
-const standard = mode === "standard" || mode === "near-standard";
-const aligned = mode === "aligned" || mode === "near";
-const station = mode === "station" || standard || aligned;
-const later = mode === "dry" || station || returning;
-const fire = mode === "fire" || mode === "dry" || station;
-if (extra.length || (mode === "resume" || fire || returning ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "")
-    : mode !== "start" || parent !== undefined) || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
-  throw new Error("Use start, resume, fire, dry, station, standard, aligned, near, near-standard or return with QA-Wildfire-… without district timing");
+const standard = mode === "standard" || mode.endsWith("-standard");
+const aligned = !standard && (grove || near || mode === "aligned" || kind === "reload");
+const station = kind === "station" || (grove && mode !== "grove-control");
+const later = kind === "late" || grove || station || returning;
+const fire = kind === "early" || kind === "late" || grove || station;
+const restart = kind === "reload" ? "209" : "4010";
+const verifier = kind === "reload" ? "grove.py" : "restock.py";
 
 function check(script: string, ...args: string[]) {
   const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, script), ...args],
@@ -26,9 +39,9 @@ const name = newTrial();
 const path = join(layout.runs, name);
 console.log("Trial", path);
 const previous = parent ? join(layout.runs, parent) : undefined;
-if (previous && returning) check("restock.py", "parent", previous);
+if (previous && returning) check(verifier, "parent", previous);
 else if (previous) check("iron.py", previous);
-const source = previous ? join(previous, returning ? "fire-4010.timber" : later ? "end.timber" : "day-215.timber")
+const source = previous ? join(previous, returning ? `fire-${restart}.timber` : later ? "end.timber" : "day-215.timber")
   : join(layout.saves, "The Rig", "2026-04-21 20h21m, Day 11-18.autosave.timber");
 const seal = previous ? checksum(source) : "6c3532711e89e672a71d2b9bf0bbe1c6916d65d94bb83701bf13c97720bf9bff";
 if (checksum(source) !== seal || JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8")).Id !== "JasonKleinberg.Wildfire")
@@ -40,20 +53,23 @@ const copy = join(path, "copy", name + ".timber");
 if (!standard) writeFileSync(join(path, "season-clock"), "3");
 if (aligned) writeFileSync(join(path, "settlement-drying"), "3");
 if (near) writeFileSync(join(path, "pine-road"), "67,56,16");
+if (reserve) writeFileSync(join(path, "reserve"), "5");
 if (station) writeFileSync(join(path, "district"), "station");
-if (fire) check("ironfire.py", "prepare", source, copy);
+if (grove) check("grove.py", "prepare", source, copy);
+else if (fire) check("ironfire.py", "prepare", source, copy);
 else copyFileSync(source, copy);
 const copySeal = fire ? checksum(copy) : seal;
 if (checksum(copy) !== copySeal) throw new Error("Copy changed");
 writeFileSync(join(path, "season"), later ? "217" : "216");
 if (returning) writeFileSync(join(path, "district"), "return");
-if (returning) writeFileSync(join(path, "incident"), "4010");
+if (returning) writeFileSync(join(path, "incident"), restart);
 stageResponse(path, "season");
 const bundle = "ComputeShaders/wildfire_compute_mac";
 if (previous && checksum(join(previous, "probe", bundle)) !== checksum(join(path, "probe", bundle)))
   throw new Error("Use the same compute bundle on restart");
 await launch(name, "Following a drought in an Iron Teeth colony.");
 if (!existsSync(copy) || checksum(copy) !== copySeal || checksum(source) !== seal) throw new Error("Source or copy changed");
-if (returning && previous) check("restock.py", "audit", path, previous);
+if (returning && previous) check(verifier, kind === "reload" ? "reload" : "audit", path, previous);
+else if (grove) check("grove.py", "audit", path, source);
 else if (fire) check("ironfire.py", "audit", path, source);
 else check("iron.py", path, ...(previous ? [previous] : []));

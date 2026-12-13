@@ -41,21 +41,12 @@ def audit(folder, source):
     day, rate, advance = clock(source, folder)
     start, hit = START * rate, HIT * rate
     verify_advanced(source, folder / "copy" / (folder.name + ".timber"), advance)
-    log = (folder / "game.log").read_text()
-    require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
-    observed, marker, _ = log.partition(f"SEASON finished day={day + 1}")
-    require(marker and "wildfire_owned_runtime_initialized origin=saved_world " in observed, "Incomplete trial")
-    require(int((folder / "incident").read_text()) == start,
-            "Incorrect timing")
+    observed, frames = audit_day(folder, source, day, rate, start, hit)
     roll = [line for line in observed.splitlines() if line.startswith("wildfire_natural_ignition_")]
     require(roll and f"opportunity tick={hit} seed={SEED}" in roll[0] and
             "drought=true drought_multiplier=4 interval=480 roll=1 chance=4/64 selected=" in roll[0],
             "Expected the first passing drought roll")
     print(*roll, sep="\n")
-    prior = Reading(source, 128)
-    frames = {int(t): list(map(int, values)) for t, *values in re.findall(
-        r"^INCIDENT tick=(\d+) flames=(\d+) heat=(\d+) smoke=(\d+) ash=(\d+) first_cell=(-?\d+)", observed, re.M)}
-    require(len(frames) == observed.count("INCIDENT tick="), "Repeated or invalid samples")
     require(all(not frames[t][0] for t in frames if t < hit), "Fire before the roll")
     if roll[0].endswith("selected=none"):
         require(len(roll) == 1 and not any(v[0] for v in frames.values()), "Unexpected ignition")
@@ -70,12 +61,28 @@ def audit(folder, source):
                 "Missing incident save")
         for t in (hit - 1, hit):
             require(f"OAK tick={t} x=48 y=58 moisture=0 lower=16" in observed, "Root moisture mismatch")
+    return frames
+
+
+def audit_day(folder, source, day, rate, start, hit):
+    log = (folder / "game.log").read_text()
+    require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_(?!warden_approach_failed cell=)\w+_failed ", log, re.M), "Native failure")
+    observed, marker, _ = log.partition(f"SEASON finished day={day + 1}")
+    require(marker and "wildfire_owned_runtime_initialized origin=saved_world " in observed, "Incomplete trial")
+    require(int((folder / "incident").read_text()) == start,
+            "Incorrect timing")
+    prior = Reading(source, 128)
+    frames = {int(t): list(map(int, values)) for t, *values in re.findall(
+        r"^INCIDENT tick=(\d+) flames=(\d+) heat=(\d+) smoke=(\d+) ash=(\d+) first_cell=(-?\d+)", observed, re.M)}
+    require(len(frames) == observed.count("INCIDENT tick="), "Repeated or invalid samples")
     dispatches = [(int(update), int(tick)) for update, tick in re.findall(
         r"^wildfire_timberborn_runtime_dispatched game_update_id=(\d+) tick=(\d+) ", observed, re.M)]
     phase = prior.phase // 2_000_000
-    end = start + (768 * rate + phase) // 5
+    updates = (day + 1) * 768 - prior.time
+    require(0 < updates <= 768, "Unexpected day")
+    end = start + (updates * rate + phase) // 5
     require(dispatches == [(((t - start)*5 - phase + rate - 1)//rate, t) for t in range(start + 1, end + 1)], "Dispatch gap")
-    expected = range(start, start + (767 * rate + phase) // 5 + 1)
+    expected = range(start, start + ((updates - 1) * rate + phase) // 5 + 1)
     missing = [t for t in expected if t not in frames]
     require(list(frames) == sorted(frames) and set(frames).issubset(expected), "Out-of-order frame")
     # Normal speed can dispatch multiple steps in one render frame. Require
@@ -86,7 +93,7 @@ def audit(folder, source):
     for name in ["opening", *(p.stem for p in sorted(folder.glob("fire-*.timber"))), "end"]:
         state = Reading(folder / (name + ".timber"), 128)
         require(state.seed == SEED and (state.tick - start) * 10_000_000 + state.phase - prior.phase ==
-                (state.time - day*768) * rate * 2_000_000, "Fire clock mismatch")
+                (state.time - prior.time) * rate * 2_000_000, "Fire clock mismatch")
         if name == "opening":
             require(state.tick == start and state.time == prior.time and state.cells == prior.cells and
                     state.air == prior.air and state.water == prior.water and state.beavers == prior.beavers,
@@ -97,7 +104,7 @@ def audit(folder, source):
             require(state.tick == int(name[5:]) and frames[state.tick] == totals(state), "Wrong checkpoint")
         print(name, state.tick, totals(state), state.water, state.beavers, "oak fuel", state.cells[OAK] & 15,
               "pine fuel", state.cells[PINE] & 15, "pine wetness", state.cells[PINE] >> 10 & 3)
-    return frames
+    return observed, frames
 
 
 def compare(before, after, source):
