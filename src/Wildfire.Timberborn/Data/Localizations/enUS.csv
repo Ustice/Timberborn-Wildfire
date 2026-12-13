@@ -8,7 +8,7 @@ Wildfire.Recovery.Started,Rebuilding started. Ordinary builders will deliver the
 Wildfire.Recovery.Refused,Rebuilding could not start. The building must be cold and damaged with no stored goods or objects supported above it.,
 Wildfire.Recovery.Failed,Rebuilding was interrupted. Reload your last save before continuing.,
 Wildfire.Recovery.StoredGoods,Empty the building's stored goods before rebuilding.,
-Wildfire.Recovery.Dependents,Clear the buildings or terrain supported above this building before rebuilding.,
+Wildfire.Recovery.Dependents,"Remove any paths, buildings or terrain this structure supports before rebuilding.",
 Wildfire.Recovery.Backing,This building has unsupported construction materials. Rebuilding made no changes.,
 Good.FertileAsh.DisplayName,Fertile ash,
 Good.FertileAsh.PluralDisplayName,Fertile ash,

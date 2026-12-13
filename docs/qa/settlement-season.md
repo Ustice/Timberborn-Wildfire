@@ -321,3 +321,21 @@ At normal cadence both layouts had 418 water in inventory and matched all 540,67
 | 5 | 39, 51, 63, 74, 86 | 86 | 12, 12, 6, 8, 11 | 51 |
 
 Each used five units and replenished to its own target. Both finished with 373 inventory water. The one-unit run had one fewer adult at dawn. The last checkpoint records an old-age death. A faster final spray did not guarantee less ash or a better outcome for each tree. [Compare ten matched moments](../research/grove/reserve117.html).
+
+### Replacing a burned platform
+
+The five-charge Iron Teeth grove trial left three exhausted platforms standing. The next dawn, day 217, is the pinned starting point. The test selects the platform at (66, 53, 15), verifies the live panel and invokes its normal action handler by reflection. This checks the player action after selection. It does not simulate pointer events.
+
+Use `bun scripts/qa/season/platform.ts <mode> <parent-trial-name>` with the matching private archive and compute bundle. Each run copies the source and checks its hash. All three complete days ran at ordinary fire cadence with 461 consecutive steps from 983 through 1443. No supplies were authored or beavers assigned by the observer.
+
+| Mode | Parent | Observed result on Mac |
+| --- | --- | --- |
+| start | Day 217 grove | Old paid body removed. One new unfinished ID at the same orientation. No inventory refund or other entity change. With the mill paused, 0/6 planks at next dawn. |
+| reload | start | Same unpaid order and fire state. Resumed the mill. The tank received seven more planks, the overhang ten, the platform none. |
+| priority | start | Resumed the mill and set the site's native builder priority to Very High. First plank at step 1114, all six paid and construction complete at 1176. The tank gained seven and the overhang three. Only the replacement regained fuel. |
+| finished | priority | Loaded the save from the completion frame. All three cells still had zero fuel. At step 1177 only the paid replacement had one. |
+| supported | Day 217 grove | Placed a validated finished path on top before requesting replacement. Native refusal preserved all 2,866 entities and the complete Wildfire snapshot. |
+
+The completed site, identity, Wildfire snapshot and fire phase matched on mid-day reload. Native day progress moved from 323/768 to 322/768. The next native update reached 323/768 and produced the next fire step. The installed game's DayNightCycle stores fractional progress and converts it to an integer on load. The precise source of the one-tick discrepancy is unresolved. Keep strict clock comparisons at dawn and report mid-day drift separately. No timing offset is applied to the mod.
+
+The [public comparison](../research/grove/deck118.html) uses cropped native panels. The normal build has no observer. Folktails single platforms share the template policy and still need a live trial. Partial repair, larger platforms and replacing loaded supports remain outside this test.

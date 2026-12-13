@@ -51,13 +51,14 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         _entity = entity.GetComponent<EntityComponent>();
         _instrument = entity.GetComponent<FieldSensor>();
         _status = entity.GetComponent<OwnedStructureFireStatus>();
-        _supported = _status is not null && TimberbornOwnedStructureRebuildApi.Supports(entity.GetComponent<TemplateSpec>().TemplateName);
+        var template = _status is null ? string.Empty : entity.GetComponent<TemplateSpec>().TemplateName;
+        _supported = TimberbornOwnedStructureRebuildApi.Supports(template);
         _result.text = "";
         if (_supported)
         {
             var cost = TimberbornConstructionMaterials.Read(entity.GetComponent<Building>().Spec);
             var text = string.Join(", ", cost.Select(item => $"{item.Amount} {_loc.T($"Good.{item.ResourceId}.PluralDisplayName")}"));
-            bool deck = TimberbornOwnedStructureRebuildApi.IsSinglePlatform(entity.GetComponent<TemplateSpec>().TemplateName);
+            bool deck = TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template);
             _description.text = _loc.T(deck ? "Wildfire.Recovery.Platform" : "Wildfire.Recovery.FullCost", text);
         }
         else _description.text = _loc.T(entity.GetComponent<Floodgate>()
