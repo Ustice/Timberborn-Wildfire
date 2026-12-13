@@ -17,6 +17,18 @@ public class WaterPickupSearchTests
         Assert.False(WaterPickupSearch.CanFill(depth, credit, .5f));
     }
 
+    [Theory]
+    [InlineData(.5650658f, 0f, 1, true)]
+    [InlineData(.5650658f, 0f, 2, false)]
+    [InlineData(.5650658f, .04f, 2, true)]
+    [InlineData(.2f, .2f, 1, true)]
+    [InlineData(.9f, 0f, 3, true)]
+    [InlineData(.9f, 0f, 4, false)]
+    [InlineData(.9f, 0f, -1, false)]
+    [InlineData(.9f, 0f, int.MaxValue, false)]
+    public void ANewTripMustFitAlongsideTheBucketsAlreadyExpected(float depth, float credit, int ahead, bool fits) =>
+        Assert.Equal(fits, WaterPickupSearch.CanFill(depth, credit, .2f, ahead));
+
     [Fact]
     public void ALongDetourLosesToAFartherShoreEvenWhenItIsCheckedFirst()
     {

@@ -95,7 +95,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                 if (!_targets.TryFindTargetInRange(origin, anchor, FireBellStation.ResponseRange, out var target)) continue;
                 var storage = actor.FindReturnInventory(origin);
                 if (storage is null) { standby = BellStandby.NoStorage; continue; }
-                foreach (var candidate in _shore.Routes(origin, target.Approach, FireBellStation.ResponseRange, _field))
+                foreach (var candidate in _shore.Routes(origin, target.Approach, FireBellStation.ResponseRange, _field, PendingPickups()))
                 {
                     if (!_sources.TryGetOrCreate(candidate.Input, candidate.Shore, out var source)) continue;
                     var trip = new BorrowedWaterTrip(_sources, source, candidate.Shore, target.CellIndex, target.Approach,
@@ -108,6 +108,24 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
             }
         }
         return standby;
+    }
+
+    // Count a shared intake once per empty bucket, across all bells and banks.
+    // Rebuild for each offer so a cancellation or fill frees capacity immediately.
+    // This is a routing estimate only. The native credit check still owns pickup.
+    private Dictionary<Vector3Int, int> PendingPickups()
+    {
+        var counts = new Dictionary<Vector3Int, int>();
+        void Expect(Vector3Int cell)
+        {
+            counts.TryGetValue(cell, out int count);
+            counts[cell] = count + 1;
+        }
+        foreach (var offer in _offers.Values)
+            if (offer.Trip.Source is { } source) Expect(source.Coordinate);
+        foreach (var actor in _active.Keys)
+            if (actor && actor.PendingIntake is { } cell) Expect(cell);
+        return counts;
     }
 
     // Rejoin the original bell and, for an empty bucket, the same physical intake.

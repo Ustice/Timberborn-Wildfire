@@ -49,7 +49,8 @@ internal sealed class NaturalWaterSourceShore
     }
 
     internal IEnumerable<(Vector3Int Input, Vector3 Shore)> Routes(Vector3 origin, Vector3 approach,
-        int range, FireSafetyField field) => Rank(Candidates(origin, range), origin, approach,
+        int range, FireSafetyField field, IReadOnlyDictionary<Vector3Int, int> pending) =>
+        Rank(Candidates(origin, range, pending), origin, approach,
             (a, b) => field.SafeDistance(a, b));
 
     internal static IEnumerable<(Vector3Int Input, Vector3 Shore)> Rank(
@@ -78,7 +79,8 @@ internal sealed class NaturalWaterSourceShore
             candidate => Measure(candidate.Shore));
     }
 
-    private IEnumerable<(Vector3Int Input, Vector3 Shore)> Candidates(Vector3 origin, int range)
+    private IEnumerable<(Vector3Int Input, Vector3 Shore)> Candidates(Vector3 origin, int range,
+        IReadOnlyDictionary<Vector3Int, int> pending)
     {
         var size = _map.TotalSize;
         if (!_boundary.TryReadSupply(out var unit, out var credits)) yield break;
@@ -87,7 +89,10 @@ internal sealed class NaturalWaterSourceShore
         foreach (var input in _terrain.GetAllHeightsInCell(new Vector2Int(x, y)))
         {
             credits.TryGetValue(input, out float credit);
-            if (!WaterPickupSearch.CanFill(Depth(input), credit, unit)) continue;
+            float depth = Depth(input);
+            if (depth == 0 && credit == 0) continue;
+            pending.TryGetValue(input, out int ahead);
+            if (!WaterPickupSearch.CanFill(depth, credit, unit, ahead)) continue;
             foreach (var point in Shores(input, size))
                 if ((point - origin).sqrMagnitude <= range * range && IsSafeAccess(input, point))
                     yield return (input, point);
