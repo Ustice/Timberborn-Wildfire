@@ -51,8 +51,13 @@ class Snapshot:
             data = json.loads(archive.read("world.json"))
         state = data["Singletons"]
         self.wind = state["WindService"]
+        self.washout = state.get("WildfireAshWashout")
         clock = state["DayNightCycle"]
         self.native_tick = round(768 * (clock["DayNumber"] + clock["DayProgress"]))
+        # Native DayNightCycle.Load multiplies the saved float by day length
+        # and casts to int. The float can lie just below a whole day tick.
+        fraction, = struct.unpack("<f", struct.pack("<f", clock["DayProgress"]))
+        self.truncated_tick = 768 * clock["DayNumber"] + int(768 * fraction)
         self.phase = state["WildfireRuntime"].get("FirePhaseTicks")
         self.order = state.get("WildfirePlannedBurn", {}).get("Sites")
         lines = state["WildfireRuntime"]["Snapshot"].splitlines()

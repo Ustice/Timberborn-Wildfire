@@ -146,8 +146,8 @@ out by step 7. The late release left fire above four wet bases at step
 16 and 95 of 96 fuel units at step 120. All 12 watered pines were still
 alive then. The smaller pulse left three wet bases in the fire model even
 after the ignition column emptied and native flood stress cleared.
-Drainage, passive drying and how a damaged canopy should look remain
-separate questions. Timing here is a controlled comparison on this map,
+The gate continuation below now checks passive drying. A damaged
+canopy can still look intact. Timing here is a controlled comparison on this map,
 not a general water budget.
 
 ## Comparing update work
@@ -198,3 +198,35 @@ raising again on step 6 also saved 95 pine units. Neither retained a
 half-filled pond in this very small reservoir. The height control does
 not meter an exact dose. These comparisons used the native API in
 Timberborn 1.1.2.9, steady wind and a paused Fire Bell.
+
+### Selection and continuations
+
+Use `WILDFIRE_GATE_PANEL=1 WILDFIRE_GATE=late bun scripts/qa/burn/play.ts allow`
+to select the pine and gate in turn. Reload with
+`WILDFIRE_GATE_CONTINUE=1 bun scripts/qa/burn/play.ts resume QA-Wildfire-…`.
+This loads the late trial at step 45 or the pulse trial at step 120, without
+a second order, construction, filling or gate command. Use
+`python3 -B scripts/qa/burn/gate_board.py "$open" "$closed" "$late" "$half" "$pulse"`
+for board totals only.
+
+In the late trial the selected pine read 11/24 at step 37 with a wet base
+and flames overhead. The gate read 3/9 at step 101. The original status
+reported a closed gate when its height was zero. The revised status names
+the damage and leaves gate position to the native control.
+
+With 11 cells burning at step 45, reloading used to restart ash removal
+at the first eligible cell. Three transport cells differed by step 58
+and four by step 59. After persisting the last washed index (21124 here),
+heat, flame, transport, washout position and local fuel matched the
+uninterrupted run at steps 58, 59, 80 and 120. Of the 52 ash units removed,
+16 were removed before the save and 36 after. Five cold cells differed
+elsewhere at the final checkpoint. The comparison makes no claim of whole
+settlement determinism.
+
+The short pulse continuation loaded a wet pre-cursor save and ran a
+further 288 fire steps. Native day progress moved from tick 4697 to 4696
+on load. Timberborn converts the saved day fraction back to an integer
+tick. The probe allows that exact truncation and reports it. Fire tick
+2007 and phase 0.8, the complete packed field and the water column
+matched before unpausing. After 24, 72 and 120 further fire steps the
+base measured two, one and zero wetness bands. The trees kept 95 fuel.

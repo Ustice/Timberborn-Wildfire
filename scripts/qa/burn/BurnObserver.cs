@@ -86,7 +86,12 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 {
                     ticker.FinishFullTick();
                     gate.Observe(step);
-                    if (step is 4 or 7 or 10 or 15)
+                    if (gate.Continuing && step > 0 && step < gate.Duration && (step % 24 == 0 || step is 13 or 14 or 35))
+                    {
+                        Export($"continued-{step}.timber");
+                        ScreenCapture.CaptureScreenshot(FileAt($"continued-{step}.png"));
+                    }
+                    if (!gate.Continuing && step is 4 or 7 or 10 or 15)
                     {
                         Export($"gate-{step}.timber");
                         ScreenCapture.CaptureScreenshot(FileAt($"gate-{step}.png"));
@@ -103,7 +108,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                     speed.ChangeSpeed(2);
                 }
             }
-            if (step < 120 && Time.realtimeSinceStartup - start < 120) return;
+            if (step < gate.Duration && Time.realtimeSinceStartup - start < gate.Duration + 30) return;
             speed.ChangeSpeed(0);
             if (speed.CurrentSpeed != 0) return;
             ticker.FinishFullTick();

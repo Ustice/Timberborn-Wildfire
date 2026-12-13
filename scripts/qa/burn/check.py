@@ -3,7 +3,7 @@ import re
 import sys
 from pathlib import Path
 
-from gate import check_gate
+from gate import check_gate, check_continuation
 from runoff import check_runoff
 from snapshot import Snapshot, require, steady_clock
 
@@ -78,8 +78,11 @@ def audit(folder, control=None):
     profile = (folder / "polluted").read_text() if (folder / "polluted").exists() else ""
     root = 20323 if mode == "stand" else 21023
     log = (folder / "game.log").read_text()
-    require("BURN finished step=120" in log and not any(
-        e in log for e in ("Exception:", "Shader error", "BURN failed")), "Incomplete run")
+    require(not any(e in log for e in ("Exception:", "Shader error", "BURN failed")), "Run failed")
+    if (folder / "continue").exists():
+        require(mode == "resume" and control, "Missing continuation control")
+        return check_continuation(folder, control, log)
+    require("BURN finished step=120" in log, "Incomplete run")
     queued = Snapshot(folder / "queued.timber")
     order = f"{queued.trees[root]}/{root}"
     require(queued.tick == 1887 and not queued.burning and queued.order == order, "Wrong pending order")

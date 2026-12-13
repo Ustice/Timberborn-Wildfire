@@ -53,11 +53,17 @@ if (control) {
   else if (checksum(start) !== expected) throw new Error("Unexpected starting settlement");
   audit(control);
 }
-const source = control ? join(control, "queued.timber") : original;
+const continuing = Bun.env.WILDFIRE_GATE_CONTINUE === "1";
+if (continuing && (!control || !["late", "pulse"].includes(gate)))
+  throw new Error("Resume a late or pulse gate trial to continue after release");
+const checkpoint = continuing ? (gate === "late" ? "step-45" : "after") : "queued";
+const source = control ? join(control, checkpoint + ".timber") : original;
 mkdirSync(path);
 console.log("Trial", path);
 mkdirSync(join(path, "copy"));
 const copy = join(path, "copy", name + ".timber");
+if (continuing) writeFileSync(join(path, "continue"), checkpoint);
+if (gate && Bun.env.WILDFIRE_GATE_PANEL === "1") writeFileSync(join(path, "inspect"), "1");
 if (gate) writeFileSync(join(path, "gate"), gate);
 if (pulse) writeFileSync(join(path, "pulse"), pulse);
 if (release) writeFileSync(join(path, "release"), release);

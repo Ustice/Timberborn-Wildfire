@@ -39,16 +39,75 @@ def check_gate(folder, log, grove, queued, end):
             raise ValueError("No saved suppression at the ignition tile")
     if end.burning or any(queued.trees[i] != end.trees[i] for i in grove):
         raise ValueError("Unexpected final fire or tree identity")
+    # A dead stump outside the grove can be replaced by a new sapling.
+    # Only compare matching bodies, and still reject every new death outside.
+    if any(end.trees.get(i) == queued.trees[i] for i in queued.dead - end.dead):
+        raise ValueError("An existing dead pine unexpectedly revived")
+    deaths = {i for i in end.dead if i not in queued.dead or end.trees[i] != queued.trees[i]}
     lost = sum(24-sum(end.fuel(i)) for i in grove)
     if mode == "closed":
-        if end.dead - queued.dead != grove or lost != 96 or sum(end.fuel(OUTLET)) != 0:
+        if deaths != grove or lost != 96 or sum(end.fuel(OUTLET)) != 0:
             raise ValueError("Unexpected closed-gate losses")
     elif mode == "late":
         mid = Snapshot(folder / "step-45.timber")
         if (mid.gate[2] <= 0 or not mid.burning or mid.burning.intersection(grove) or
-                end.dead != queued.dead or any(end.fuel(i) != (4, 0, 0) for i in grove) or
+                deaths or any(end.fuel(i) != (4, 0, 0) for i in grove) or
                 end.fuel(OUTLET) != (3, 0, 0)):
             raise ValueError("Expected wet bases and fire above the waterline")
-    elif end.dead != queued.dead or lost != 1 or end.fuel(OUTLET) != (3, 3, 3):
+    elif deaths or lost != 1 or end.fuel(OUTLET) != (3, 3, 3):
         raise ValueError("Early gate failed to contain fire")
+    if (folder / "inspect").exists() and mode == "late":
+        for step, text in [(4, "24 / 24 | Fire at the base"), (37, "11 / 24 | Wet base · fire above"),
+                           (58, "3 / 9 | Still hot"), (101, "3 / 9 | Wet base · upper fuel gone")]:
+            if f"BURN reading={step} on=True text=Fire fuel   {text}" not in log:
+                raise ValueError(f"Unexpected native selection at step {step}")
     print(mode, "pond depth", end.gate[1], "tree depth", end.gate[2], "fuel lost", lost)
+
+
+def check_continuation(folder, control, log):
+    scenario = (folder / "gate").read_text()
+    source, duration = {"late": ("step-45", 75), "pulse": ("after", 288)}[scenario]
+    original = control / (source + ".timber")
+    if ((folder / "continue").read_text() != source or
+            original.read_bytes() != (folder / "copy" / (folder.name + ".timber")).read_bytes() or
+            "BURN review" in log or "BURN gate=" in log or f"BURN finished step={duration}" not in log):
+        raise ValueError("Expected untouched post-release checkpoint")
+    start = Snapshot(original)
+    fresh = Snapshot(folder / "queued.timber")
+    if (start.tick != fresh.tick or start.phase != fresh.phase or fresh.native_tick not in (start.native_tick, start.truncated_tick) or
+            start.cells != fresh.cells or start.transport != fresh.transport or start.gate != fresh.gate):
+        raise ValueError("Fire or hydraulic state changed before unpausing")
+    if start.washout != fresh.washout:
+        raise ValueError("Washout cursor changed on load")
+    if start.native_tick != fresh.native_tick:
+        print("Host day clock changed on load", start.native_tick, fresh.native_tick,
+              "with identical fire tick and phase", start.tick, start.phase)
+    grove = {ROOT - 1, ROOT, ROOT + 99, ROOT + 100}
+    levels = []
+    for step in sorted(set(range(24, duration, 24)) | {13, 14, 35, duration}):
+        name = "after" if step == duration else f"continued-{step}"
+        state = Snapshot(folder / (name + ".timber"))
+        ticks = state.native_tick - fresh.native_tick
+        advance, phase = divmod(start.phase + 6_000_000*ticks, 10_000_000)
+        if (advance != step or state.tick != start.tick + advance or state.phase != phase or
+                state.gate[0] != start.gate[0] or state.order or state.bells != [True] or
+                any(start.trees[i] != state.trees[i] or i in state.dead for i in grove)):
+            raise ValueError(f"Clock, gate or tree identity changed at {step}")
+        if scenario == "pulse":
+            if state.burning or any(start.fuel(i) != state.fuel(i) for i in grove):
+                raise ValueError("Drainage changed fuel or ignited the grove")
+            levels.append((state.cells[ROOT] >> 10) & 3)
+        elif step in (13, 14, 35, 75):
+            checkpoint = "after" if step == 75 else f"step-{45+step}"
+            other = Snapshot(control / (checkpoint + ".timber"))
+            if (state.washout != other.washout or state.transport != other.transport or
+                    any((a ^ b) & 0xe0f0 for a, b in zip(state.cells, other.cells))
+                    or any(state.fuel(i) != other.fuel(i) for i in grove | {OUTLET})):
+                raise ValueError(f"Fire divergence after resuming at {step}")
+    if scenario == "pulse":
+        if (start.gate[2] <= 0 or state.gate[2] or (start.cells[ROOT] >> 10) & 3 != 3 or
+                sorted(set(levels)) != [0, 1, 2] or levels != sorted(levels, reverse=True)):
+            raise ValueError(f"Expected drained ground and gradual drying, got {levels}")
+        print("Drying after restart", levels)
+    else:
+        print("Hot restart matched heat, flame, transport and local fuel at 58, 59, 80 and 120")
