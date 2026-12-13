@@ -72,6 +72,9 @@ public struct FireWalk
     private WalkPoint _from;
     private bool _valid;
     public double Distance { get; private set; }
+    // Foot cell at the first rejected interval. A bad start, invalid geometry or
+    // a diagonal corner conflict does not identify a single tile to bypass.
+    public WalkPoint? Obstruction { get; private set; }
     public bool CanStop => _valid && _exposure.Safe;
 
     public FireWalk(WalkHazards field, WalkPoint start, bool escaping)
@@ -81,6 +84,7 @@ public struct FireWalk
         int risk = field.Risk(start);
         _exposure = new RouteExposure(risk, escaping);
         _valid = _exposure.Accept(0, risk);
+        Obstruction = null;
         Distance = 0;
     }
 
@@ -97,7 +101,12 @@ public struct FireWalk
         {
             double next = Math.Min(x.Next, Math.Min(y.Next, z.Next));
             double exit = Distance + Math.Min(1, next) * length;
-            if (!_exposure.Accept(exit, _field.Risk(x.Cell, y.Cell, z.Cell))) return _valid = false;
+            int intervalRisk = _field.Risk(x.Cell, y.Cell, z.Cell);
+            if (!_exposure.Accept(exit, intervalRisk))
+            {
+                if (intervalRisk >= 2) Obstruction = new WalkPoint(x.Cell + .5, y.Cell + .5, z.Cell);
+                return _valid = false;
+            }
             if (double.IsPositiveInfinity(next)) break;
 
             // Do not squeeze between burning tiles meeting at a corner.

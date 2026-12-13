@@ -10,6 +10,33 @@ public class FireWalkTests
     private void Ignite(int x, int y, int height = 1) =>
         _cells[Grid.ToIndex(x,y,height)] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
 
+    [Theory]
+    [InlineData(3, 0)]
+    [InlineData(1, 1)]
+    public void FirstBlockedIntervalReportsFeetEvenForSmokeOverhead(byte smoke, byte contamination)
+    {
+        foreach (int x in new[] { 3, 5 })
+            _gas[Grid.ToIndex(x, 4, 2)] = new WildfireTransportFieldState(0, smoke, contamination, 0, 0, false).Pack();
+        var walk = new FireWalk(Field, new(1.5, 4.5, 1), false);
+        Assert.False(walk.Advance(new(6.5, 4.5, 1)));
+        Assert.Equal(new WalkPoint(3.5, 4.5, 1), walk.Obstruction);
+        var reverse = new FireWalk(Field, new(6.5, 4.5, 1), false);
+        Assert.False(reverse.Advance(new(1.5, 4.5, 1)));
+        Assert.Equal(new WalkPoint(5.5, 4.5, 1), reverse.Obstruction);
+    }
+
+    [Fact]
+    public void RejectedEndpointsAndInvalidStartsDoNotInventAnObstruction()
+    {
+        var walk = new FireWalk(Field, new(1, 1, 1), false);
+        Assert.False(walk.Advance(new(-1, 1, 1)));
+        Assert.Null(walk.Obstruction);
+        Ignite(1, 1);
+        walk = new FireWalk(Field, new(1, 1, 1), false);
+        Assert.False(walk.Advance(new(6, 1, 1)));
+        Assert.Null(walk.Obstruction);
+    }
+
     [Fact]
     public void BothDirectionsAgreeWithClippingAgainstABurningTile()
     {
