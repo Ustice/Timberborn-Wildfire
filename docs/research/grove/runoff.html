@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Did the ash reach the river? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:820px}
+header{flex-wrap:wrap}
+header a{text-decoration:none}
+p{max-width:70ch}
+nav{display:grid;gap:5px;margin:8px 0 12px;grid-template-columns:repeat(3,1fr)}
+#steps{grid-template-columns:repeat(6,1fr)}
+nav button,nav button:first-child{min-height:44px;min-width:0;background:#193440;color:#e3edef;padding:6px;font-size:15px}
+nav button[aria-pressed=true]{background:#ffc27f;color:#14202c;font-weight:bold}
+figure{padding:12px}
+canvas{display:block;width:100%;height:auto}
+.legend{display:flex;gap:6px 14px;flex-wrap:wrap;justify-content:center;color:#c7d8e2;font-size:14px;margin:6px 0}
+.legend span{display:flex;align-items:center;gap:5px}
+i{width:12px;height:12px;display:inline-block}
+dl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;margin:12px 0 0}
+dt{color:#b2c7cf;font-size:14px}
+dd{margin:0;font-weight:700;font-size:21px;color:#f8ede2}
+output{display:block;min-height:3em}
+img{display:block;width:100%;height:auto;max-width:732px;margin:18px auto}
+section{border-top:1px solid #344451;margin-top:16px}
+footer{padding:14px 0 40px;border-top:1px solid #344451;margin-top:24px}
+@media(max-width:520px){nav button,nav button:first-child{font-size:14px}figure{padding:8px}dt{font-size:13px}dd{font-size:18px}output{min-height:5.8em}.legend{font-size:13px}}
+</style>
+<header><small>DEC 12　 /　 DOWNSTREAM</small><a href="index.html">← All trials</a></header>
+<h1>Did the ash reach the river?</h1>
+<p>One spark killed the same four pines in three trials. We changed which parts of the trees carried contamination. Try the bases alone, then the whole trees. Watch the river on the right.</p>
+<small>CONTAMINATED FUEL</small>
+<nav id="fuel" aria-label="Contaminated fuel">
+<button data-mode="clean">None</button><button data-mode="roots">Bases only</button><button data-mode="whole">Whole trees</button>
+</nav>
+<figure>
+<canvas width="960" height="640" role="img" aria-label="Western river bend"></canvas>
+<div class="legend">
+<span><i style="border:2px solid #ffbe70"></i>Grove</span>
+<span><i style="background:#ac624a"></i>Polluted soil</span>
+<span><i style="background:#2898c2"></i>Water</span>
+<span><i style="background:#e563bc"></i>Polluted water</span>
+<span><i style="background:white;border-radius:50%"></i>Clean ash</span>
+<span><i style="background:#ffdc71;transform:rotate(45deg);width:10px;height:10px"></i>Tainted ash</span>
+</div>
+<dl>
+<div><dt>Polluted soil tiles</dt><dd id="soil"></dd></div>
+<div><dt>Ash washed out</dt><dd id="washed"></dd></div>
+<div><dt>Water peak</dt><dd id="peak"></dd></div>
+</dl>
+</figure>
+<small>FIRE STEP</small>
+<nav id="steps" aria-label="Fire step">
+<button>1</button><button>25</button><button>45</button><button>58</button><button>80</button><button>120</button>
+</nav>
+<output aria-live="polite"></output>
+<section>
+<h2>Two different warnings</h2>
+<p>Before ignition, <strong>Plan a burn</strong> checks fuel in and around your selection. A contaminated tree can foul the soil even if the river stays clean.</p>
+<img width="730" height="290" src="runoff-review.webp" alt="The in-game confirmation warns that contaminated fuel can produce toxic smoke and ash can pollute soil and water.">
+<p>With only the bases contaminated, 45 of the 67 ash units left on the map were tainted. All three units that washed away were clean. The river warning stayed quiet.</p>
+<img width="732" height="134" src="runoff-burn-45.webp" alt="Ash contaminated the water here. Check downstream pumps and irrigation.">
+<p>With the crowns contaminated too, the first warning came at step 44. Across the trial, 25 washed-out units converted 0.50 units of clean water. The river carried that pulse away while the soil stayed polluted.</p>
+</section>
+<section>
+<h2>Does a save change the fire?</h2>
+<p>We saved the order before the spark and reopened it in a new game process. The first comparison exposed a timing problem. After loading, the settlement ran a tick ahead of the fire. Wildfire now advances with the game clock and remembers the fraction of a second left over at save time.</p>
+<p>On the next comparison, both runs took exactly 200 game ticks for 120 fire steps. Heat, flames, smoke and ash matched across 165,000 cells at all eight checkpoints. Both warned at the same river tile. Three cold fuel cells differed because Timberborn grew a birch in one run and a blueberry bush in the other. Water readings differed slightly too.</p>
+</section>
+<section>
+<h2>How to read the map</h2>
+<p>Each square represents one tile from a saved Timberborn settlement. Dots and diamonds mark ash anywhere in the column. A brown strip under water means there’s polluted soil there too. Pink marks water at or above 0.1% contamination. The water peak is the highest concentration in the western area at that step. The map stops before the existing badwater in the east.</p>
+<p>We held the wind steady and paused the Fire Bell. We set the contamination value on four or twelve fuel cells for these experiments. The western soil and water started clean. Timberborn simulated their response. Normal soil sampling happens at ground level, so the whole-tree trial tests an extreme.</p>
+<p>The smoke model currently lets differences in contamination push smoke between cells. That means changing the fuel’s contamination can also change how much ash forms and where it lands. These numbers describe this build and this valley.</p>
+</section>
+<footer><a href="planned-burn.html?study=96">Compare two ways of clearing the grove →</a></footer>
+<script src="runoff-data.js"></script>
+<script src="runoff.js"></script>
+</html>
