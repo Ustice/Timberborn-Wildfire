@@ -281,3 +281,40 @@ Use `WILDFIRE_GATE_CONTINUE=1 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
 on an air-high trial to reload at step 4. Compare all 77 signal samples
 through step 80, allowing under 1 mm of depth drift. At seven checkpoints,
 also compare heat, flame, transport, local fuel, clocks and wiring.
+
+## Volunteer water access
+
+Use the private four-pine settlement and the usual guarded launch above. Run
+one trial at a time. The keeper stays at work and the lumberjack flag already
+accepts volunteers. The observer never selects the worker or chooses a route.
+
+```sh
+WILDFIRE_STAFFED=empty bun scripts/qa/burn/play.ts allow
+WILDFIRE_STAFFED=pond bun scripts/qa/burn/play.ts allow
+WILDFIRE_CREW_STEP=9 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
+WILDFIRE_CREW_STEP=10 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
+WILDFIRE_CREW_STEP=10 WILDFIRE_RECALL=1 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
+```
+
+Both setups excavate one tile at (25,14) before ignition. Only pond adds
+0.9 m of clean water. The river stays accessible. The optional river variant
+leaves the terrain intact. Use the completed pond trial for each resume.
+The two checkpoints test a full bucket on approach and a pending throw.
+The last case withdraws the flag's consent while paused after the load.
+
+On Dec 12 the two filmed runs first delivered at fire steps 15 and 11.
+The river trip switched to a reachable side of the same tree. By then fire
+had spread. The empty case lost all four trees. The pond saved all four
+and 95 of 96 fuel units. Both pond resumes applied once on step 11, with
+identical final packed cells, transport, intake credit and pond depth.
+Timberborn's day clock truncated by one tick on the step 10 load. Fire phase
+was unchanged. The recall case returned one Water to its bound tank.
+The audit checks the actual private saves. These timings depend on native
+workplace arbitration and the settlement layout.
+
+Prefix an initial launch with `WILDFIRE_CREW_FILM=1` to buffer up to 112
+cropped game frames from step 4, then use
+`python3 -B scripts/qa/burn/film.py TRIAL_FOLDER`. The silent MP4 uses
+measured frame times. Capture overhead makes these runs unsuitable for
+performance comparisons. Keep the trial private and review any media before
+publication.

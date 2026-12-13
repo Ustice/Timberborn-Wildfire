@@ -13,6 +13,7 @@ using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
+using Timberborn.TerrainSystem;
 using Timberborn.TimeSystem;
 using Timberborn.WaterSystem;
 using Timberborn.ToolSystem;
@@ -37,7 +38,7 @@ public sealed class ObserveBurnConfiguration : Configurator
 
 public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     EntityRegistry entities, Ticker ticker, GameSaver saver, TimberbornBurnSelectedEntityTool tool,
-    IThreadSafeWaterMap water, IWaterService liquid, GroveFloodgate gate,
+    ITerrainService terrain, IThreadSafeWaterMap water, IWaterService liquid, GroveFloodgate gate,
     EntityService service, NativeResourceCoordinator resources, PanelStack panels, CameraService camera, ToolGroupService groups) : IUpdatableSingleton
 {
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -51,6 +52,8 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
     private BlockObject pine;
     private FireBellStation bell;
     private int root;
+    private CrewWatch crew;
+    private readonly int elapsed = File.Exists(FileAt("crew-step")) ? int.Parse(File.ReadAllText(FileAt("crew-step"))) : 0;
     private DialogBox dialog;
     private readonly int release = File.Exists(FileAt("release")) ? int.Parse(File.ReadAllText(FileAt("release"))) : 0;
     private readonly string mode = File.ReadAllText(FileAt("burn"));
@@ -76,6 +79,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 return;
             }
             long step = field.Revision - initial;
+            crew?.Observe(step);
             if (last != step)
             {
                 last = step;
@@ -97,6 +101,12 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                         ScreenCapture.CaptureScreenshot(FileAt($"gate-{step}.png"));
                     }
                 }
+                if (crew != null && !gate.Active && step is 4 or 7 or 9 or 10 or 15)
+                {
+                    ticker.FinishFullTick();
+                    Export($"crew-{step}.timber");
+                    ScreenCapture.CaptureScreenshot(FileAt($"watch-{step}.png"));
+                }
                 if (release > 0) Flood(step);
                 if (step is 1 or 6 or 12 or 25 or 45 or 53 or 58 or 65 or 80 or 110) ScreenCapture.CaptureScreenshot(FileAt($"burn-{step}.png"));
                 if (step is 1 or 25 or 45 or 58 or 59 or 80 || gate.Continuing && gate.HasSensor && step == 23)
@@ -108,11 +118,12 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                     speed.ChangeSpeed((gate.HasSensor || gate.HasAir) && step == 1 ? 1 : 2);
                 }
             }
-            if (step < gate.Duration && Time.realtimeSinceStartup - start < gate.Duration + 30) return;
+            if (step + elapsed < gate.Duration && Time.realtimeSinceStartup - start < gate.Duration + 30) return;
             speed.ChangeSpeed(0);
             if (speed.CurrentSpeed != 0) return;
             ticker.FinishFullTick();
             Export("after.timber");
+            crew?.Finish();
             Debug.Log("BURN " + typeof(NativeResourceCoordinator).GetMethod("DescribeAshWashout", Private)
                 .Invoke(resources, null));
             Debug.Log($"BURN finished step={field.Revision-initial}");
@@ -131,11 +142,17 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
             pine = entities.Entities.Select(e => e.GetComponent<BlockObject>())
                 .Single(b => b && b.Coordinates == at && b.GetComponent<LivingNaturalResource>());
             bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
-            bool activePulse = gate.Continuing && (gate.HasSensor || gate.HasAir);
+            bool activePulse = elapsed > 0 || (gate.Continuing && (gate.HasSensor || gate.HasAir));
             if (!field.Ready || field.IsBurning(root) != activePulse)
                 throw new InvalidDataException("Unexpected ignition state at the pine");
             volunteers = entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>()).Where(v => v).ToArray();
-            if (mode != "resume" && File.Exists(FileAt("fixed"))) bell.GetComponent<PausableBuilding>().Pause();
+            if (File.Exists(FileAt("staffed")))
+            {
+                ticker.FinishFullTick();
+                crew = new CrewWatch(entities);
+                if (elapsed == 0) crew.Prepare(File.ReadAllText(FileAt("staffed")), terrain, water, liquid);
+            }
+            else if (mode != "resume" && File.Exists(FileAt("fixed"))) bell.GetComponent<PausableBuilding>().Pause();
             if (mode is "corner" or "clear")
             {
                 var neighbours = entities.Entities.Select(e => e.GetComponent<BlockObject>())
@@ -154,6 +171,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                     : new CameraState(new Vector3(24.5f,4,10.5f), -3.5f, 18, 48));
             }
             else camera.RestoreState(new CameraState(new Vector3(at.x + .5f,4,at.y + .5f), -4f, 0, 42));
+            if (crew != null) camera.RestoreState(new CameraState(new Vector3(25.3f,4.25f,12.7f), -3.0f, 0, 54));
             groups.EnterToolGroup(groups.GetGroup("Demolishing"));
         }
         if (frame == 40) ScreenCapture.CaptureScreenshot(FileAt("tools.png"));
@@ -190,6 +208,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
         {
             ticker.FinishFullTick();
             Export("queued.timber");
+            if (elapsed > 0 && File.Exists(FileAt("recall"))) crew.Recall();
             initial = field.Revision;
             start = Time.realtimeSinceStartup;
             // Leave time for the consecutive sensor saves at the first four steps.

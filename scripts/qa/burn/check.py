@@ -3,6 +3,7 @@ import re
 import sys
 from pathlib import Path
 
+from crew import check_crew, resume_crew
 from gate import check_gate, check_continuation
 from runoff import check_runoff
 from snapshot import Snapshot, require, steady_clock
@@ -79,6 +80,9 @@ def audit(folder, control=None):
     root = 20323 if mode == "stand" else 21023
     log = (folder / "game.log").read_text()
     require(not any(e in log for e in ("Exception:", "Shader error", "BURN failed")), "Run failed")
+    if (folder / "crew-step").exists():
+        require(mode == "resume" and control, "Missing volunteer trial")
+        return resume_crew(folder, control, log)
     if (folder / "continue").exists():
         require(mode == "resume" and control, "Missing continuation control")
         return check_continuation(folder, control, log)
@@ -108,9 +112,11 @@ def audit(folder, control=None):
         steady_clock(queued, end)
         require(queued.wind == first.wind == end.wind and end.wind["NextWindChangeTime"] == 7,
                 "Expected one steady wind")
-        require(queued.bells == first.bells == end.bells == [True] and
-                not any(line.split("active=")[1] for line in log.splitlines() if line.startswith("BURN step=")),
-                "Expected a paused bell and no active trips")
+        staffed = (folder / "staffed").exists()
+        require(queued.bells == first.bells == end.bells == [not staffed], "Incorrect bell staffing")
+        if not staffed:
+            require(not any(line.split("active=")[1] for line in log.splitlines() if line.startswith("BURN step=")),
+                    "Unexpected active trips")
     if mode in ("allow", "corner", "clear", "resume"):
         expected = {21023}
         if mode != "clear":
@@ -125,7 +131,10 @@ def audit(folder, control=None):
             if (folder / "gate").exists():
                 border = "4 (2 downwind)"
             require(log.count(f"Adjacent tiles with fuel: {border}") == 2, "Incorrect perimeter")
-    if (folder / "gate").exists():
+    if (folder / "staffed").exists():
+        require(mode == "allow" and (folder / "fixed").exists() and not profile, "Invalid staffed setup")
+        check_crew(folder, log, expected, queued, end)
+    elif (folder / "gate").exists():
         require((folder / "fixed").exists() and mode in ("allow", "resume") and
                 (not profile or (folder / "gate").read_text().startswith("air-")) and not (folder / "release").exists(), "Invalid gate trial")
         check_gate(folder, log, expected, queued, end)
