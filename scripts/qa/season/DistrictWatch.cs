@@ -12,6 +12,8 @@ using Timberborn.Coordinates;
 using Timberborn.Cutting;
 using Timberborn.EntitySystem;
 using Timberborn.Localization;
+using Timberborn.InventorySystem;
+using Timberborn.Goods;
 using Timberborn.PrioritySystem;
 using Timberborn.TemplateSystem;
 using Timberborn.WorkSystem;
@@ -30,7 +32,7 @@ using Wildfire.Timberborn.FireResponse;
 namespace Wildfire.Research;
 
 // A prepared district pays for a keeper through the ordinary job scheduler.
-// No worker picks, forced trips, inventory changes or fire commands.
+// No worker picks or forced trips. Only the explicit tank comparison spends stock.
 public sealed class DistrictWatch(ConstructionFactory construction, TemplateNameMapper templates,
     BlockValidator validator, EntityRegistry entities, EntityService service, FireBellMobilization response, ILoc loc,
     ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid,
@@ -172,6 +174,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             var tower = construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
             tower.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
         }
+        spendWater = File.Exists(Path.Combine(GroveDrill.Directory, "bell-space"));
         bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
         donors = entities.Entities.Select(e => e.GetComponent<FireBrigadeWorkplace>())
             .Where(d => d && d.Supported).ToArray();
@@ -282,10 +285,34 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         }
     }
 
+    // One extra water demand in a private copy. Preserve every native reservation.
+    private bool spendWater;
+    private void MakeTankSpace(long tick)
+    {
+        var tanks = entities.Entities
+            .Where(e => e.GetComponent<TemplateSpec>()?.TemplateName == "SmallTank.Folktails")
+            .Select(e => e.GetComponentsAllocating<Inventory>().Single(i => i.ComponentName == "Stockpile"))
+            .ToArray();
+        const string waterId = WardenEquipment.WaterId;
+        var demand = new GoodAmount(waterId, 10);
+        if (tanks.Length != 4 || tanks.Any(i => i.UnreservedAmountInStock(waterId) < demand.Amount))
+            throw new InvalidDataException("Expected four tanks with spare water");
+        int before = tanks.Sum(i => i.AmountInStock(waterId));
+        foreach (var tank in tanks) tank.TakeConsumed(demand);
+        int after = tanks.Sum(i => i.AmountInStock(waterId));
+        if (before - after != tanks.Length * demand.Amount) throw new InvalidDataException("Tank debit mismatch");
+        Debug.Log($"BELL_SPACE tick={tick} before={before} after={after}");
+    }
+
     public void Observe(long tick)
     {
         if (!initialized) return;
         if (station) { ObserveStation(tick); return; }
+        if (spendWater && tick == 16360)
+        {
+            spendWater = false;
+            MakeTankSpace(tick);
+        }
         foreach (var entity in entities.Entities)
         {
             var worker = entity.GetComponent<BorrowedDutyExecutor>();

@@ -20,6 +20,9 @@ const repeat = Bun.env.WILDFIRE_BELL_REPEAT;
 if (repeat !== undefined && (command !== "volunteers" || !holdWind || !timing || pond !== "path" ||
     !["2", "40"].includes(repeat)))
   throw new Error("A second pine requires 2 or 40 steps, volunteers, steady wind, the filled path pond and slow fire");
+const space = Bun.env.WILDFIRE_BELL_SPACE;
+if (space !== undefined && (space !== "1" || repeat !== "2"))
+  throw new Error("The spare tank capacity comparison requires the early second call");
 const parent = join(layout.runs, id);
 const lead = 30;
 const birch = 28 * 480 - lead;
@@ -60,6 +63,7 @@ mkdirSync(path);
 mkdirSync(join(path, "copy"));
 writeFileSync(join(path, "incident"), String(tick));
 if (repeat) writeFileSync(join(path, "repeat-bell"), repeat);
+if (space) writeFileSync(join(path, "bell-space"), space);
 if (pond) writeFileSync(join(path, "pond"), pond);
 if (timing) writeFileSync(join(path, "trip-timing"), "3");
 if (paired || command === "standby") writeFileSync(join(path, "district"), command);

@@ -69,6 +69,14 @@ def audit(folder):
             trip_timing(folder) == 3, "Use the paced pond district")
     result = district(folder, "volunteers")
     log = (folder / "game.log").read_text().split("SEASON finished day=81")[0]
+    debits = re.findall(r"^BELL_SPACE tick=(\d+) before=(\d+) after=(\d+)", log, re.M)
+    if (folder / "bell-space").exists():
+        require((folder / "repeat-bell").read_text() == "2" and len(debits) == 1, "Expected one tank debit")
+        tick, before, after = map(int, debits[0])
+        require(tick == PINE.hit + 40 and 40 <= before <= 120 and before - after == 40, "Unexpected tank debit")
+        print("Tank demand at step 40", before, "to", after)
+    else:
+        require(not debits, "Unexpected tank intervention")
     steps = history(log)
     fire = result.flames
     require(list(fire) == list(range(144)), "Incomplete hillside trace")
