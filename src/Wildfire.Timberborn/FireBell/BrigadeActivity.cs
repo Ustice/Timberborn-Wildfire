@@ -14,14 +14,14 @@ internal readonly record struct BrigadeActivity(int Fetching, int Delivering, in
         _ => this
     };
 
-    internal string Message(BellStandby standby, int pending, bool current)
+    internal string Message(BellStandby standby, int pending, bool burning)
     {
         if (standby == BellStandby.Error) return "Wildfire.FireBell.Error";
         int total = Fetching + Delivering + Returning;
         if (total == 0)
             return pending > 0 && standby is not (BellStandby.NoKeeper or BellStandby.Unavailable)
                 ? "Wildfire.FireBell.Calling" : "Wildfire.FireBell." + standby;
-        if (current && standby == BellStandby.NoVolunteer && Returning == FireBellStation.BrigadeLimit)
+        if (burning && standby == BellStandby.NoVolunteer && Returning == FireBellStation.BrigadeLimit)
             return "Wildfire.FireBell.AllReturning";
         if (total > 1) return "Wildfire.FireBell.Crew";
         if (Returning > 0) return "Wildfire.FireBell.Returning";

@@ -27,7 +27,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
         worker.GetComponent<WorkerWorkingHours>().AreWorkingHours &&
         ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, GetComponent<Enterable>()));
     internal BellStandby Standby { get; set; }
-    internal long StandbyRevision { get; set; } = -1;
+    internal int AlarmCell { get; set; } = -1;
 
     public void Awake()
     {

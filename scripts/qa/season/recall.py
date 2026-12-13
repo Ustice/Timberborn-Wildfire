@@ -81,7 +81,12 @@ def audit(folder):
     steps = history(log)
     fire = result.flames
     require(list(fire) == list(range(144)), "Incomplete hillside trace")
-    for tick in re.findall(r"^BELL_RECALL tick=(\d+)", log, re.M):
+    # Replays with the revised panel emit a capture marker. Check every
+    # transition in those English-language runs, including the first clear field.
+    alerts = re.findall(r"^BELL_RECALL tick=(\d+)", log, re.M)
+    if alerts:
+        alerts.extend(re.findall(r"^DISTRICT tick=(\d+) .*status=Fire in range\. All ", log, re.M))
+    for tick in alerts:
         require(fire[int(tick) - PINE.hit] > 0, "Bell reported a fire after the last flame went out")
     clear = next(t for t in fire if not fire[t])
     repeat = folder / "repeat-bell"
@@ -131,17 +136,20 @@ def compare(early, late, spare):
     folders = early, late, spare
     require(len({digest(f/"copy"/(f.name+".timber")) for f in folders}) == 1, "Different starting copies")
     rows = []
+    casualties = []
     for folder, wait, spend in zip(folders, (2, 40, 2), (False, False, True)):
         require((folder/"repeat-bell").read_text() == str(wait) and (folder/"bell-space").exists() == spend,
                 "Use early, late and early with spare capacity, in that order")
         result, when, trips = audit(folder)
+        casualties.append(result.deaths)
         if not rows:
             setup = result.setup
         require(setup == result.setup, "Different bells, keepers or workplaces")
         rows.append(dict(call=when, flames=list(result.flames.values()), starts=trips,
                          pours=[age for age, _ in result.pours], deaths=len(result.deaths),
                          water=tank_stock(folder/"recall.timber")))
-    for tag in ["opening", "recall", "fire-16360"]:
+    print("Lost in both early calls", len(casualties[0] & casualties[2]))
+    for tag in ["opening", "recall", "fire-16360", "end"]:
         a, b = [Reading(folder/(tag+".timber")) for folder in (early, spare)]
         require(a.tick == b.tick and a.time == b.time and a.phase == b.phase, "Mismatched replay clocks")
         print(tag, "different fire cells", sum(x != y for x, y in zip(a.cells, b.cells)),

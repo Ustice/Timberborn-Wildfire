@@ -45,11 +45,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         {
             foreach (var pair in _offers.ToArray())
                 if (!OfferUsable(pair.Value)) _offers.Remove(pair.Key);
-            foreach (var bell in bells)
-            {
-                bell!.Standby = Prepare(bell);
-                bell.StandbyRevision = _field.Revision;
-            }
+            foreach (var bell in bells) bell!.Standby = Prepare(bell);
         }
         catch (Exception failure)
         {
@@ -67,8 +63,9 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         foreach (var pair in _active)
             if (pair.Key && ReferenceEquals(pair.Value, bell)) activity = activity.Include(pair.Key.Phase);
         // A pour can put out the last flame before the next search for volunteers.
-        bool current = _field.Ready && bell.StandbyRevision == _field.Revision;
-        var key = activity.Message(bell.Standby, PendingCount(bell), current);
+        bool burning = activity.Returning == FireBellStation.BrigadeLimit &&
+            bell.AlarmCell >= 0 && _field.Ready && _field.IsBurning(bell.AlarmCell);
+        var key = activity.Message(bell.Standby, PendingCount(bell), burning);
         return key switch
         {
             "Wildfire.FireBell.Crew" => loc.T(key, activity.Fetching, activity.Delivering, activity.Returning),
@@ -79,13 +76,15 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
 
     private BellStandby Prepare(FireBellStation bell)
     {
+        bell.AlarmCell = -1;
         if (!_field.Ready || _resources.IsIndeterminate) return BellStandby.Unavailable;
         if (!bell.HasKeeper || bell.Access.Accesses.Count == 0) return BellStandby.NoKeeper;
         // Check the incident even with a full crew. Returning volunteers
         // still occupy slots after the last reachable fire has gone out.
         var anchor = bell.Access.Accesses[0];
-        if (!_targets.TryFindTargetInRange(anchor, anchor, FireBellStation.ResponseRange, out _))
+        if (!_targets.TryFindTargetInRange(anchor, anchor, FireBellStation.ResponseRange, out var incident))
             return BellStandby.Watching;
+        bell.AlarmCell = incident.CellIndex;
         int active = ActiveCount(bell);
         if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
         var standby = BellStandby.NoVolunteer;
