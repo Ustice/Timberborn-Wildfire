@@ -1,0 +1,121 @@
+"""Compare a normal farm day with one marked application on the same kohlrabi."""
+import json
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+from ash import field, stock
+from check import Reading, check_archive, digest, require
+from deck import at, world
+
+CELL = 268867
+UNIT = {"Good": "FertileAsh", "Amount": 1}
+SATCHEL = "Inventory:Wildfire.FertilizerSatchel"
+
+
+def sample(file):
+    state, entities = world(file)
+    plant = at(entities, "Kohlrabi", 67, 52, 16)
+    reading = Reading(file, 128)
+    with zipfile.ZipFile(file) as archive:
+        orders = json.loads(archive.read("world.json"))["Singletons"]["WildfireFertilizeDesignations"]
+    cargo = []
+    for entity in entities.values():
+        goods = entity["Components"].get(SATCHEL, {}).get("Storage", {}).get("Goods", [])
+        if goods:
+            require(goods == [UNIT], "Unexpected satchel")
+            cargo.append(entity)
+    ash = (reading.air[CELL] >> 9) & 7
+    require((reading.air[CELL] >> 12) & 7 == 0, "Tainted site")
+    growth = plant["Components"]["Growable"]["GrowthProgress"]
+    quantities = stock(entities), len(cargo), ash
+    print(file.stem, reading.tick, "flag, satchel, soil", quantities, "field", field(reading), "growth", growth)
+    # The flag keeps gathering on other cells. Include the whole field and ash in transit.
+    inbound = sum(e["Components"].get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount") == UNIT
+                  for e in entities.values())
+    require(field(reading) + stock(entities) + len(cargo) + inbound == 41, "Lost or duplicated ash")
+    return state, plant, reading, quantities, orders["CropDesignations"], cargo
+
+
+def check_restart(folder, source, log, cancelled):
+    require("CROP restart observed" in log, "Missing restart")
+    original, plant, _, _, _, cargo = sample(source)
+    reloaded, target, start, held, request, saved = sample(folder / "opening.timber")
+    require(original == reloaded and target == plant and held == (0, 1, 0) and request == str(CELL), "Changed order")
+    require(cargo[0]["Id"] == saved[0]["Id"], "Cargo owner changed")
+    for key in (SATCHEL, "Wildfire.FertilizerJob", "Worker"):
+        require(cargo[0]["Components"][key] == saved[0]["Components"][key], "Changed " + key)
+    _, result, end, after, request, _ = sample(folder / "result.timber")
+    require(result["Id"] == plant["Id"] and start.tick < end.tick <= start.tick + 97, "Unexpected restart window")
+    if cancelled:
+        require(not request and after == (0, 1, 0) and end.tick >= start.tick + 96, "Cancelled cargo changed")
+        require(field(start) == field(end), "Cancelled application altered the field")
+    else:
+        require(not request and after == (0, 0, 1), "Order did not complete after restart")
+
+
+def check_day(folder, source):
+    check_archive(folder)
+    mode = (folder / "crop").read_text()
+    require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Source changed")
+    log = (folder / "game.log").read_text()
+    observed, marker, _ = log.partition("SEASON finished day=220")
+    require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
+    if mode in ("restart", "cancel"):
+        return check_restart(folder, source, log, mode == "cancel")
+    require(marker and mode in ("mark", "control"), "Incomplete trial")
+    first, origin, start, counts, request, _ = sample(folder / "opening.timber")
+    require(first == world(source)[0] and start.time == 219*768 and start.tick == 1904 and
+            counts == (1, 0, 0) and not request, "Wrong origin")
+    state, selected, _, held, request, _ = sample(folder / "selected.timber")
+    marked = mode == "mark"
+    require(origin == selected and state == first and held == counts and
+            request == (str(CELL) if marked else ""), "Designation changed plant, stock or field")
+    if marked:
+        _, plant, pickup, held, request, cargo = sample(folder / "satchel.timber")
+        require(plant["Id"] == origin["Id"] and request == str(CELL) and held == (0, 1, 0), "Wrong pickup")
+        _, people = world(folder / "satchel.timber")
+        c = cargo[0]["Components"]
+        flag = at(people, "GathererFlag.IronTeeth", 59, 65, 16)
+        require(people[c["Worker"]["Workplace"]]["Template"] == "FarmHouse.IronTeeth" and
+                c["Wildfire.FertilizerJob"]["Source"] == flag["Id"] + ":Wildfire.FertileAshOutput", "Wrong source or workplace")
+        _, plant, applied, held, request, _ = sample(folder / "applied.timber")
+        require(plant["Id"] == origin["Id"] and not request and held == (0, 0, 1), "Wrong application")
+        require(applied.tick > pickup.tick and field(applied) == field(pickup) + 1, "Wrong field change")
+    _, plant, end, held, request, _ = sample(folder / "end.timber")
+    require(plant["Id"] == origin["Id"] and not request and held[1:] == (0, int(marked)), "Wrong finish")
+    require(end.time == start.time + 768 and end.tick == 2365 and end.phase == 2_000_000, "Wrong day length")
+    steps = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched game_update_id=\d+ tick=(\d+) ", observed, re.M)]
+    require(steps == list(range(start.tick + 1, end.tick + 1)), "Fire step gap")
+
+
+def compare(marked, control):
+    require((marked / "crop").read_text() == "mark" and (control / "crop").read_text() == "control",
+            "Expected paired marked and control trials")
+    for folder in (marked, control):
+        check_archive(folder)
+    require(world(marked / "opening.timber")[0] == world(control / "opening.timber")[0], "Different opening fields")
+
+    def growing(folder):
+        _, entities = world(folder / "end.timber")
+        return {key: e["Components"]["Growable"]["GrowthProgress"] for key, e in entities.items()
+                if e["Template"] == "Kohlrabi" and "Growable" in e["Components"]}
+
+    treated, untreated = growing(marked), growing(control)
+    shared = treated.keys() & untreated.keys()
+    key = at(world(marked / "opening.timber")[1], "Kohlrabi", 67, 52, 16)["Id"]
+    require(len(shared) > 1 and {i for i in shared if treated[i] != untreated[i]} == {key},
+            "Expected only the designated plant to differ among matching identities")
+    require(treated[key] > untreated[key], "No growth benefit")
+    a, b = (Reading(folder / "end.timber", 128) for folder in (marked, control))
+    require([i for i, (x, y) in enumerate(zip(a.air, b.air, strict=True)) if x != y] == [CELL],
+            "Different transport outside the marked cell")
+    print(len(shared), "matching growing plants, one difference", 100 * (treated[key] - untreated[key]), "points")
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "compare":
+        compare(*map(Path, sys.argv[2:]))
+    else:
+        check_day(*map(Path, sys.argv[1:]))
