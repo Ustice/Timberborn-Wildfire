@@ -127,14 +127,24 @@ internal sealed class TimberbornOwnedRestoreObservation
 
     internal void RequireSupported(IReadOnlyList<Guid> requiredIds)
     {
+        RequireRetainedIds(requiredIds);
+        RequireSupportedCurrentWorld();
+    }
+
+    private void RequireRetainedIds(IReadOnlyList<Guid> requiredIds)
+    {
+        if (!requiredIds.OrderBy(id => id).SequenceEqual(RetainedBodies.Select(body => body.EntityId)))
+            throw new ArgumentException("Restore requires exact saved retained native membership.");
+    }
+
+    private void RequireSupportedCurrentWorld()
+    {
         if (CurrentWorld.Environment.OwnedDomain is null)
             throw new NotSupportedException("Complete restore requires explicit native total-world domain evidence.");
         if (CurrentWorld.InventoryDeclarations is null)
             throw new NotSupportedException("Complete current world declaration evidence is unavailable.");
-        var ids = requiredIds.OrderBy(id => id).ToArray();
-        if (!ids.SequenceEqual(RetainedBodies.Select(body => body.EntityId)))
-            throw new ArgumentException("Restore requires exact saved retained native membership.");
-        if (!ids.SequenceEqual(CurrentWorld.Bodies.Select(body => body.EntityId)))
+        if (!ReferenceEquals(RetainedBodies, CurrentWorld.Bodies) &&
+            !RetainedBodies.Select(body => body.EntityId).SequenceEqual(CurrentWorld.Bodies.Select(body => body.EntityId)))
             throw new NotSupportedException("Current material membership needs explicit new-owner or retained-state admission.");
         // New verified construction sites have no finished body material yet. A retained owner
         // becoming unfinished still fails exact membership/state validation; it cannot disappear
@@ -145,9 +155,11 @@ internal sealed class TimberbornOwnedRestoreObservation
                 !(state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover && state.IsDead == true &&
                   state.SupportsRetainedTreeMaterial && RetainedBodies[index].Shape == TimberbornInitialBodyShape.Tree)).Any())
             throw new NotSupportedException("Excluded or terminal native body state needs an explicit material lifecycle decision.");
-        if (!RetainedBodies.Zip(CurrentWorld.Bodies, (a, b) => a.SameReadings(b)).All(equal => equal))
+        if (!ReferenceEquals(RetainedBodies, CurrentWorld.Bodies) &&
+            !RetainedBodies.Zip(CurrentWorld.Bodies, (a, b) => a.SameReadings(b)).All(equal => equal))
             throw new ArgumentException("Required native facts differ from the full-world observation.");
-        if (!InventoryDeclarations.SameReadings(CurrentWorld.InventoryDeclarations))
+        if (!ReferenceEquals(InventoryDeclarations, CurrentWorld.InventoryDeclarations) &&
+            !InventoryDeclarations.SameReadings(CurrentWorld.InventoryDeclarations))
             throw new ArgumentException("Full-world and retained inventory declarations differ.");
         InventoryDeclarations.RequireSupportedMaterialBodies(RetainedBodies);
         for (int index = 0; index < RetainedBodies.Count; index++)
@@ -181,10 +193,16 @@ internal sealed class TimberbornOwnedRestoreObservation
         }
     }
 
-    /// <summary>Derive anew inside the current observation scope; never persist this first-activation permission.</summary>
     internal IReadOnlyCollection<Guid> CaptureFreshEligibleOwners(IReadOnlyList<Guid> requiredIds)
     {
-        RequireSupported(requiredIds);
+        RequireRetainedIds(requiredIds);
+        return CaptureFreshEligibleOwners();
+    }
+
+    /// <summary>Derive anew inside the current observation scope; never persist this first-activation permission.</summary>
+    internal IReadOnlyCollection<Guid> CaptureFreshEligibleOwners()
+    {
+        RequireSupportedCurrentWorld();
         return Array.AsReadOnly(RetainedBodies.Where((body, index) =>
             IsFreshEligible(body, States[index]))
             .Select(body => body.EntityId).ToArray());
@@ -217,8 +235,15 @@ internal sealed class TimberbornOwnedRestoreObservation
         if (state.IsDead != false || !state.SupportsRetainedTreeMaterial) return false;
         // Native first fruit/resin growth can remain disabled after the Cuttable wood is mature.
         // That auxiliary harvest cycle neither removes the trunk nor authorizes its later refill.
-        var cuttable = body.Yields.Where(yield => yield.Role == TimberbornCapturedYieldRole.Cuttable).ToArray();
-        return cuttable.Length == 1 && cuttable[0].YieldEnabled && cuttable[0].ActualAmount > 0;
+        TimberbornNamedYieldMaterial? wood = null;
+        for (int i = 0; i < body.Yields.Count; i++)
+        {
+            var yield = body.Yields[i];
+            if (yield.Role != TimberbornCapturedYieldRole.Cuttable) continue;
+            if (wood is not null) return false;
+            wood = yield;
+        }
+        return wood is { YieldEnabled: true, ActualAmount: > 0 };
     }
 
 }

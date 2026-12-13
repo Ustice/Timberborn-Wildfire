@@ -39,10 +39,16 @@ public sealed class TimberbornInventoryDeclarationCapture
     }
     internal void RequireSupportedMaterialBodies(IReadOnlyList<TimberbornInitialMaterialBody> bodies)
     {
-        RequireOwners(bodies.Select(body => body.EntityId));
-        foreach (var body in bodies)
+        // Native captures already have canonical order. Keep accepting independent
+        // unordered inputs, but only sort and look them up if the order differs.
+        bool aligned = bodies.Count == Bodies.Count;
+        for (int i = 0; aligned && i < bodies.Count; i++)
+            aligned = bodies[i].EntityId == Bodies[i].EntityId;
+        if (!aligned) RequireOwners(bodies.Select(body => body.EntityId));
+        for (int i = 0; i < bodies.Count; i++)
         {
-            var declarations = Get(body.EntityId);
+            var body = bodies[i];
+            var declarations = aligned ? Bodies[i].Declarations : Get(body.EntityId);
             RequireMaterialSupport(body.Shape, declarations);
             if (body.Inventories.Any(inventory => !declarations.Any(role => role == inventory.Declaration)))
                 throw new ArgumentException("Physical inventory has no exact declared native role.");

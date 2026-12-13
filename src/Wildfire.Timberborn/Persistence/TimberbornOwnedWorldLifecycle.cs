@@ -27,7 +27,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var bindings = Registry.CaptureBindings();
         long bindingsAt = Stopwatch.GetTimestamp();
         previous.ValidateAssociation(simulation, bindings, previousDamage);
-        var ids = Array.AsReadOnly(previous.Owners.Select(owner => owner.EntityId).OrderBy(id => id).ToArray());
+        var ids = Array.AsReadOnly(previous.Owners.Select(owner => owner.EntityId).ToArray());
         long savedAt = Stopwatch.GetTimestamp();
         var read = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No complete native lifecycle read returned.");
         var observation = read.Observation;
@@ -39,7 +39,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             var layout when !ReferenceEquals(layout.World.Registry, Registry) ||
                 !ReferenceEquals(layout.World.Damage, Damage) || !ReferenceEquals(layout.World.Consumer, Consumer)
                 => MaterialLayoutChange.Session,
-            var layout => layout.Observation.CompareLayout(observation, updates)
+            var layout => layout.Observation.CompareLayout(observation.Current, updates)
         };
         if (change == MaterialLayoutChange.None &&
             !TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observation.Current, previous, previousDamage)
@@ -67,7 +67,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         // Read liquid again on reused layouts. Saving never submits water.
         if (flood is not null)
             TimberbornFloodContact.Append(flood, observation.Current.CurrentWorld.Environment, simulation, prepared.Handoff);
-        _nativeLayout = new(observation, prepared);
+        _nativeLayout = new(observation.Current, prepared);
         double ms = 1000d / Stopwatch.Frequency;
         LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings.Count : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
         return prepared;
@@ -76,7 +76,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     private PreparedWorld ReuseNativeLayout(TimberbornOwnedConsequenceSnapshot history, TimberbornOwnedLifecycleObservation observation,
         FireSimSnapshot simulation, MaterialLayoutUpdates updates)
     {
-        observation.RequireSupported(history);
+        observation.RequirePresence(history, allowMembershipChanges: false);
+        var eligible = observation.Current.CaptureFreshEligibleOwners();
         // Reuse native definitions and projections, never a previous GPU plan or receipt.
         // Current eligibility and complete GPU authority still govern pending handoffs,
         // including retries and a save captured before first activation.
@@ -88,11 +89,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(registry,
             history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
             simulation,
-            observation.Current.CaptureFreshEligibleOwners(observation.Current.RetainedBodies.Select(body => body.EntityId).ToArray())
+            eligible
                 .Concat(previous.FreshHarvests).Distinct().ToArray(),
             previous.DetachedHarvests);
         return previous with { Registry = registry, Consumer = consumer, Handoff = batch };
     }
 
-    private sealed record NativeLayout(TimberbornOwnedLifecycleObservation Observation, PreparedWorld World);
+    private sealed record NativeLayout(TimberbornOwnedRestoreObservation Observation, PreparedWorld World);
 }

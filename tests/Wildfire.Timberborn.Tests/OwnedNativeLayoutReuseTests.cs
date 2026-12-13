@@ -70,6 +70,59 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void FirstObservationAfterBirthRequiresLiveProofWithoutRebuildingAgain()
+    {
+        using var f = new Fixture();
+        f.LifecycleStep();
+        f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
+        f.LifecycleStep();
+        var registry = f.Session.Registry;
+        var consumer = f.Session.Consumer;
+
+        // The new owner is now historical. Missing evidence must still block reuse.
+        f.Native.Live.Remove(C);
+        Assert.Throws<NotSupportedException>(() => f.LifecycleStep());
+        f.Native.Live.Add(C);
+        Assert.Equal(3u, f.LifecycleStep()!.Value.Step.Tick);
+        Assert.Same(registry, f.Session.Registry);
+        Assert.Same(consumer, f.Session.Consumer);
+        f.AssertCompleteRestore(f.Save());
+    }
+
+    [Fact]
+    public void RetiredOwnerBetweenTwoNewBodiesStillRequiresAbsenceOnReuse()
+    {
+        using var f = new Fixture([Tree(B, 4), Tree(C, 5)]);
+        f.LifecycleStep();
+        var last = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        f.Native.Live.Remove(B);
+        f.Native.Live.UnionWith([A, last]);
+        f.Current = ObserveBodies([Tree(last, 4), Tree(A, 3), Tree(C, 5)]);
+        f.LifecycleStep();
+        var registry = f.Session.Registry;
+
+        f.Native.Live.Add(B);
+        Assert.Throws<NotSupportedException>(() => f.LifecycleStep());
+        f.Native.Live.Remove(B);
+        Assert.Equal(3u, f.LifecycleStep()!.Value.Step.Tick);
+        Assert.Same(registry, f.Session.Registry);
+        f.AssertCompleteRestore(f.Save());
+    }
+
+    [Fact]
+    public void SubstitutingAHistoricalIdentityCannotPassTheCountCheck()
+    {
+        using var f = new Fixture();
+        f.LifecycleStep();
+        var before = TimberbornWildfirePersistenceCodec.Encode(f.Save());
+        Assert.Throws<ArgumentException>(() => f.Session.AdvanceNativeWorld((_, ids) =>
+            new TimberbornOwnedLifecycleObservation(f.Current, ids.Select(id =>
+                new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id == B ? C : id, TimberbornOwnedBodyPresence.Live)))));
+        Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.Save()));
+    }
+
+    [Fact]
     public void ReusedLayoutReplansDeferredHandoffAfterSavingWithoutRefillingSpentArchive()
     {
         using var f = new Fixture();
@@ -77,7 +130,9 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Native.Live.Add(C); f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 3)]);
         f.Session.Simulator.MaterialHandoffCapacity = 0;
         Assert.Null(f.LifecycleStep());
+        var admitted = f.Session.Registry;
         var waiting = f.SaveNative();
+        Assert.Same(admitted, f.Session.Registry);
         Assert.Equal(1u, waiting.OwnedMaterial!.CaptureSimulation().Tick);
         // The first observation after birth includes the newly historical identity too.
         // Once that membership is settled, repeated saves and dispatch reuse the layout.

@@ -87,7 +87,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(registry,
             history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
             checkpoint.Simulation,
-            current.CaptureFreshEligibleOwners(current.RetainedBodies.Select(body => body.EntityId).ToArray())
+            current.CaptureFreshEligibleOwners()
                 .Concat(projection.FreshHarvests).Distinct().ToArray(), projection.DetachedHarvests);
         consumer.CopyHistoryDuringCapture().ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
         return new(registry, damage, consumer, batch, projection.DetachedHarvests, projection.FreshHarvests);

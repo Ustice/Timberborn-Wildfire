@@ -7,14 +7,14 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
     internal static TimberbornOwnedMembershipPlan Build(TimberbornOwnedConsequenceSnapshot previous,
         TimberbornConsequencePersistenceSnapshot previousDamage, TimberbornOwnedLifecycleObservation observation)
     {
-        observation.RequireSupported(previous);
+        observation.RequirePresence(previous, allowMembershipChanges: true);
         var definitions = previous.NativeDefinitions;
         if (definitions?.HasInventoryDeclarations != true)
             throw new NotSupportedException("Native membership updates require complete original definition evidence.");
         var world = observation.Current.CurrentWorld;
         var existing = previous.Owners.Select(owner => owner.EntityId).ToHashSet();
         var added = world.Bodies.Where(body => !existing.Contains(body.EntityId)).ToArray();
-        var eligible = observation.Current.CaptureFreshEligibleOwners(world.Bodies.Select(body => body.EntityId).ToArray()).ToHashSet();
+        var eligible = observation.Current.CaptureFreshEligibleOwners().ToHashSet();
         if (added.Any(body => !eligible.Contains(body.EntityId)))
             throw new NotSupportedException("New native material lacks current first-activation evidence.");
         var newIds = added.Select(body => body.EntityId).ToHashSet();
