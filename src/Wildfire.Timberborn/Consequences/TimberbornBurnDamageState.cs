@@ -326,6 +326,26 @@ public sealed record TimberbornBurnDamageTargetRegistration
 
     public TimberbornBurnDamageDescriptor? DescriptorOverride { get; }
 
+    // The native definition owns tree mortality even when a named yield owns
+    // damage accounting. Reuse the validated body on restore, including old saves.
+    internal int? TreeMortalityThreshold { get; private init; }
+
+    internal static TimberbornBurnDamageTargetRegistration FromBody(
+        FireGrid grid, TimberbornInitialMaterialBody body, TimberbornBurnDamageTargetKey key,
+        TimberbornBurnDamageDescriptor descriptor)
+    {
+        var cells = body.Footprint.Select(slot =>
+        {
+            var c = grid.FromIndex(slot.CellIndex);
+            return new TimberbornCellCoordinates(c.X, c.Y, c.Z);
+        }).ToArray();
+        return new(key, body.SpecId, cells, 0, descriptor)
+        {
+            TreeMortalityThreshold = body.Shape == TimberbornInitialBodyShape.Tree && body.BodyProfile.IsBurnable
+                ? body.BodyProfile.DamageCapacity : null
+        };
+    }
+
     public static TimberbornBurnDamageTargetRegistration FromFootprint(
         TimberbornBurnDamageTargetKey targetKey,
         string specId,

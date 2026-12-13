@@ -33,6 +33,8 @@ public sealed class InitialBodyCompilationTests
         var damage = compiled.CreateDamage(Grid);
         Assert.Equal(3 * 12, damage.States[Key(A)].DamageCapacity);
         Assert.Equal(5 * 12, damage.States[Key(B)].DamageCapacity);
+        Assert.Equal(6, damage.GetDestructionThreshold(Key(A)));
+        Assert.Equal(6, damage.GetDestructionThreshold(Key(B)));
         Assert.All(new[] { actual, declared }, body => Assert.Equal(3, body.Yields[0].ActualAmount));
         Assert.Equal(2, compiled.Projections.Count);
         Assert.All(damage.States.Values, state => { Assert.Equal(0, state.DamageTaken); Assert.Equal(0u, state.LastDamagedTick); });

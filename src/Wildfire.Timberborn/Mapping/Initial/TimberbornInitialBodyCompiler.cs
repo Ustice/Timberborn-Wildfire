@@ -49,12 +49,7 @@ internal static class TimberbornInitialBodyCompiler
                 throw new InvalidOperationException("Initial body accounting has unknown resource definitions.");
             projections.Add(projection);
             var key = new TimberbornBurnDamageTargetKey(TimberbornBurnDamageIdentity.ForEntity(body.EntityId, body.Family!.Value));
-            var cells = body.Footprint.Select(slot =>
-            {
-                var coordinates = capture.Grid.FromIndex(slot.CellIndex);
-                return new TimberbornCellCoordinates(coordinates.X, coordinates.Y, coordinates.Z);
-            }).ToArray();
-            registrations.Add(new(key, body.SpecId, cells, 0, descriptor));
+            registrations.Add(TimberbornBurnDamageTargetRegistration.FromBody(capture.Grid, body, key, descriptor));
         }
         return new(Array.AsReadOnly(projections.ToArray()), Array.AsReadOnly(registrations.ToArray()));
     }

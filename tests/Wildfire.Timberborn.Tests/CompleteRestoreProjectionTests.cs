@@ -77,7 +77,11 @@ public sealed class CompleteRestoreProjectionTests
         Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(restored.Capture(empty.AshField, empty.BeaverBehavior)));
         Assert.Empty(f.Native.TreeCalls);
         Assert.Empty(f.Native.InventoryCalls);
-        Assert.All(restored.Damage.States.Values, value => Assert.Equal(60, value.DamageCapacity));
+        Assert.All(restored.Damage.States.Values, value =>
+        {
+            Assert.Equal(60, value.DamageCapacity);
+            Assert.Equal(6, restored.Damage.GetDestructionThreshold(value.TargetKey));
+        });
     }
 
     [Fact]

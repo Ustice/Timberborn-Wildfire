@@ -61,12 +61,7 @@ public sealed partial class TimberbornBurnDamageService
                 throw new ArgumentException("A required native body's static definition differs from its saved witness.");
             var descriptor = new TimberbornBurnDamageDescriptor(profile.SpecId, profile.TargetKind, profile.MaterialKind,
                 profile.ResourceYields, profile.ConstructionResources, profile.BurnableProfile);
-            var cells = body.Footprint.Select(slot =>
-            {
-                var c = grid.FromIndex(slot.CellIndex);
-                return new TimberbornCellCoordinates(c.X, c.Y, c.Z);
-            }).ToArray();
-            registrations.Add(new(owner.TargetKey, profile.SpecId, cells, 0, descriptor));
+            registrations.Add(TimberbornBurnDamageTargetRegistration.FromBody(grid, body, owner.TargetKey, descriptor));
         }
         var restored = new TimberbornBurnDamageService(new TimberbornBurnDamageDescriptorCatalog(Array.Empty<TimberbornBurnDamageDescriptor>()));
         restored.RegisterTargets(grid, registrations);

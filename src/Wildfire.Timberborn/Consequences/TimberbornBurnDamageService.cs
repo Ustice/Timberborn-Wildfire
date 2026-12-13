@@ -57,11 +57,14 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         return _states.TryGetValue(targetKey, out state!);
     }
 
-    // Native yield capacity accounts for goods; the registered material profile sets bodily destruction.
-    internal int GetDestructionThreshold(TimberbornBurnDamageTargetKey targetKey) =>
-        _registrations[targetKey].Descriptor.BurnableProfile is { Known: true } profile
+    internal int GetDestructionThreshold(TimberbornBurnDamageTargetKey targetKey)
+    {
+        var registration = _registrations[targetKey];
+        if (registration.TreeMortalityThreshold is int threshold) return threshold;
+        return registration.Descriptor.BurnableProfile is { Known: true } profile
             ? profile.DamageCapacity
             : _states[targetKey].DamageCapacity;
+    }
 
     public bool TryGetAppliedEvent(
         TimberbornBurnDamageTargetKey targetKey,
@@ -185,7 +188,7 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
             IsActive: true,
             result.IsUnknownSpec,
             DuplicateCellCount: target.OwnedCells.Count - result.State.OwnedCellIndices.Count,
-            result.Descriptor);
+            result.Descriptor, target.TreeMortalityThreshold);
     }
 
     private void PublishRegistration(
@@ -466,7 +469,8 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         bool IsActive,
         bool IsUnknownSpec,
         int DuplicateCellCount,
-        TimberbornBurnDamageDescriptor Descriptor);
+        TimberbornBurnDamageDescriptor Descriptor,
+        int? TreeMortalityThreshold);
 
     private readonly record struct RegisteredCell(
         int CellIndex,
