@@ -1,6 +1,7 @@
 """Audit the private native saves and one-shot order. Never export a fixture or a log."""
 import base64
 import json
+import re
 import struct
 import sys
 import zipfile
@@ -37,6 +38,7 @@ class Snapshot:
         self.transport = struct.unpack_from(f"<{COUNT}I", raw, 108 + 2 * COUNT)
         self.soil = dict(western_soil(state))
         self.water = dict(western_water(state))
+        self.root_column = state["WaterMapNew"]["WaterColumns"]["Array"].split()[1023]
         self.water_peak = max(self.water.values(), default=0)
         self.smoke = sum((v >> 3) & 7 for v in self.transport)
         self.tainted_smoke = sum((v >> 3) & 7 for v in self.transport if v & 0x1c0)
@@ -45,6 +47,7 @@ class Snapshot:
         self.plants = {}
         self.trees = {}
         self.dead = set()
+        self.flood_stress = {}
         self.bells = []
         for e in data["Entities"]:
             if e["Template"] == "Wildfire.FireBell.Folktails":
@@ -58,6 +61,9 @@ class Snapshot:
             parts = e["Components"]
             pos = parts["BlockObject"]["Coordinates"]
             i = pos["X"] + 100 * pos["Y"] + 5000 * pos["Z"]
+            flood = parts.get("LivingWaterNaturalResource", {})
+            if flood.get("DeathByFlooding"):
+                self.flood_stress[i] = flood.get("DyingProgress", 0)
             self.trees[i] = e["Id"].replace("-", "")
             if parts.get("LivingNaturalResource", {}).get("IsDead"):
                 self.dead.add(i)
@@ -101,6 +107,46 @@ def compare_replay(control, folder, queued):
             print("Checkpoint", step, "native plant differences", plants[:12])
     print("All eight checkpoints match in time, heat, flame and transport")
     require(not changes, f"Cold packed cells differed across replay: {sorted(changes)[:12]}")
+
+
+def check_flood(folder, log, queued, end, grove):
+    release = int((folder / "release").read_text())
+    pulse = (folder / "pulse").exists()
+    volume = "0.5" if pulse else "3"
+    require(release in (5, 25) and queued.root_column == "0", "Expected a dry start")
+    require([line for line in log.splitlines() if line.startswith("BURN release=")] ==
+            [f"BURN release={release} volume={volume} dx=1"], "Expected one clean release beside the grove")
+    levels = {int(step): (float(depth), wet) for step, depth, wet in
+              re.findall(r"^BURN pool=(\d+) inlet=\S+ root=(\S+) wet=(True|False)$", log, re.MULTILINE)}
+    require(all(levels.get(i) == (0, "False") for i in range(release + 1)), "Water arrived before release")
+    require(levels[release + 2][0] > 0 and levels[release + 2][1] == "True", "Flow missed the tree")
+    for delay in (2, 5, 12):
+        step = release + delay
+        current = Snapshot(folder / f"pool-{step}.timber")
+        steady_clock(queued, current)
+        column = current.root_column.split(":")
+        require(current.tick == queued.tick + step and len(column) >= 4 and
+                0 < float(column[0]) < 1 and float(column[3]) == 4, "Expected shallow water at the base")
+        require((current.cells[21023] >> 10) & 3, "Flood did not wet the burning tree")
+        require(all(not (current.cells[i + dz] & 0xc00) for i in grove for dz in (5000, 10000)),
+                "Shallow water reached an upper cell")
+        if release == 5:
+            require(not current.burning, "Early flow failed to contain the initial flame")
+        elif delay == 12:
+            require(current.burning and current.burning.isdisjoint(grove), "Expected fire above wet bases")
+    require(not end.burning and end.dead == queued.dead, "Unexpected final fire or tree deaths")
+    for i in grove:
+        require(i not in queued.flood_stress, "Expected unstressed pines")
+        if not pulse:
+            require(0 < end.flood_stress[i] < 1, "Expected native flooding stress")
+        expected = (4, 0, 0) if release == 25 else (7 if i == 21023 else 8, 8, 8)
+        require(queued.trees[i] == end.trees[i] and end.fuel(i) == expected, "Unexpected surviving fuel")
+    if pulse:
+        middle = Snapshot(folder / "step-80.timber")
+        require(middle.flood_stress.get(21023, 0) > 0 and levels[120] == (0, "False") and
+                end.root_column == "0" and not any(end.flood_stress.get(i, 0) for i in grove),
+                "Expected the smaller pulse to recede and native stress to clear")
+    require(not end.water_peak and not end.tainted_ash, "Unexpected contamination")
 
 
 def audit(folder, control=None):
@@ -150,7 +196,11 @@ def audit(folder, control=None):
         if mode != "resume":
             border = {"allow": "3 (1 downwind)", "corner": "1 (0 downwind)", "clear": "0 (0 downwind)"}[mode]
             require(log.count(f"Adjacent tiles with fuel: {border}") == 2, "Incorrect perimeter")
-    if (folder / "fixed").exists() and mode in ("allow", "corner", "resume"):
+    if (folder / "release").exists():
+        require((folder / "fixed").exists() and mode in ("allow", "resume") and not profile,
+                "Invalid release trial")
+        check_flood(folder, log, queued, end, expected)
+    elif (folder / "fixed").exists() and mode in ("allow", "corner", "resume"):
         close = mode != "corner"
         require(not end.burning and end.dead - queued.dead == (expected if close else set()),
                 "Unexpected fire or dead pines at the end")

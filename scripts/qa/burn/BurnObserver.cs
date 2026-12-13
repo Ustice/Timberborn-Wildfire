@@ -14,6 +14,7 @@ using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
 using Timberborn.TimeSystem;
+using Timberborn.WaterSystem;
 using Timberborn.ToolSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -32,6 +33,7 @@ public sealed class ObserveBurnConfiguration : Configurator
 
 public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     EntityRegistry entities, Ticker ticker, GameSaver saver, TimberbornBurnSelectedEntityTool tool,
+    IThreadSafeWaterMap water, IWaterService liquid,
     EntityService service, NativeResourceCoordinator resources, PanelStack panels, CameraService camera, ToolGroupService groups) : IUpdatableSingleton
 {
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -46,6 +48,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
     private FireBellStation bell;
     private int root;
     private DialogBox dialog;
+    private readonly int release = File.Exists(FileAt("release")) ? int.Parse(File.ReadAllText(FileAt("release"))) : 0;
     private readonly string mode = File.ReadAllText(FileAt("burn"));
 
     public void UpdateSingleton()
@@ -75,6 +78,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 string trips = string.Join(",", volunteers.Where(v => v.Phase != BorrowedDutyPhase.Idle)
                     .Select(v => $"{v.Phase}/{v.GetComponent<WardenEquipment>().Loaded}"));
                 Debug.Log($"BURN step={step} base={field.IsBurning(root)} middle={field.IsBurning(root+5000)} top={field.IsBurning(root+10000)} keeper={bell.HasKeeper} dead={pine.GetComponent<LivingNaturalResource>().IsDead} active={trips}");
+                if (release > 0) Flood(step);
                 if (step is 1 or 6 or 12 or 25 or 45 or 53 or 58 or 65 or 80 or 110) ScreenCapture.CaptureScreenshot(FileAt($"burn-{step}.png"));
                 if (step is 1 or 25 or 45 or 58 or 59 or 80)
                 {
@@ -160,6 +164,31 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
             Export("queued.timber");
             initial = field.Revision;
             start = Time.realtimeSinceStartup;
+            speed.ChangeSpeed(2);
+        }
+    }
+
+    private void Flood(long step)
+    {
+        var tree = pine.Coordinates;
+        var inlet = tree + Vector3Int.right;
+        if (step == release)
+        {
+            ticker.FinishFullTick();
+            if (!water.TryGetColumnFloor(inlet, out int floor) || floor != tree.z ||
+                water.CellIsUnderwater(tree) || water.CellIsUnderwater(inlet))
+                throw new InvalidDataException("Expected a dry inlet beside the tree.");
+            float volume = File.Exists(FileAt("pulse")) ? .5f : 3f;
+            liquid.AddCleanWater(inlet, volume);
+            Debug.Log(FormattableString.Invariant($"BURN release={step} volume={volume:R} dx=1"));
+        }
+        Debug.Log(FormattableString.Invariant($"BURN pool={step} inlet={water.WaterDepth(inlet):R} root={water.WaterDepth(tree):R} wet={water.CellIsUnderwater(tree)}"));
+        if (step == release + 2 || step == release + 5 || step == release + 12)
+        {
+            speed.ChangeSpeed(0);
+            ticker.FinishFullTick();
+            Export($"pool-{step}.timber");
+            ScreenCapture.CaptureScreenshot(FileAt($"pool-{step}.png"));
             speed.ChangeSpeed(2);
         }
     }

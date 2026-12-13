@@ -116,3 +116,64 @@ a blueberry bush at (53, 0, 2) only on replay and a birch at (7, 46, 16)
 only in the uninterrupted run. The checker reports native plant differences
 and keeps the full-field failure visible. The fire clock fix does not
 synchronize the host's plant spawning.
+
+## Water moving into a burning stand
+
+Run the steady dry control above, then these three independent copies.
+
+```sh
+WILDFIRE_RIVER_STEP=5 bun scripts/qa/burn/play.ts allow
+WILDFIRE_RIVER_STEP=25 bun scripts/qa/burn/play.ts allow
+WILDFIRE_RIVER_STEP=5 WILDFIRE_SMALL_PULSE=1 bun scripts/qa/burn/play.ts allow
+python3 -B scripts/qa/burn/flow.py "$dry" "$early" "$late" "$small"
+```
+
+Pass trial directories in that order to export aggregate layer counts.
+The observer adds 3 units of depth (0.5 for the pulse) to one dry native
+column east of the ignition after the indicated fire step. It leaves the
+trees, terrain, wetness and fire alone. This measures the response to
+liquid contact independently of construction, pumping or storage costs.
+The checker reads actual saved column depth at the ignition elevation,
+wetness per height, fuel, flame, native tree identity, mortality and
+flooding stress. In-frame water samples may precede completion of the
+native tick, so exact depths can differ from the following saved column.
+
+On the Mac with Timberborn 1.1.2.9, before live contact, the early flood
+reached the trunk by step 7 while the fire cell still had zero wetness.
+The four trees died. With live contact on 33698c75 the early fire was
+out by step 7. The late release left fire above four wet bases at step
+37. The dry, early, late and smaller early runs respectively left 0, 95,
+16 and 95 of 96 fuel units at step 120. All 12 watered pines were still
+alive then. The smaller pulse left three wet bases in the fire model even
+after the ignition column emptied and native flood stress cleared.
+Drainage, passive drying and how a damaged canopy should look remain
+separate questions. Timing here is a controlled comparison on this map,
+not a general water budget.
+
+## Comparing update work
+
+After auditing each completed whole-tree contamination trial, run
+`python3 -B scripts/qa/burn/timing.py "$before" "$inventory" "$sparse"`.
+This requires all 120 dispatch and follow-up pairs between the paused
+order and final save. Median and nearest-rank p95 include preparation,
+dispatch, delivery, ash synchronization, ash effects, beaver processing
+and completed events. Capture, reread and planning are nested diagnostics.
+These figures exclude other game work and cannot be converted into FPS.
+
+| Build | Median ms | p95 ms | Capture + reread median ms | Planning median ms |
+|---|---:|---:|---:|---:|
+| 13231f1e | 138.5 | 230.5 | 61.3 | 13.4 |
+| 66c9cb96 | 130.3 | 224.2 | 49.5 | 13.9 |
+| b8c6c580 | 117.8 | 214.0 | 51.9 | 6.9 |
+| 33698c75 with flood contact | 118.3 | 214.8 | 51.9 | 6.7 |
+
+One run per build, 100 × 50 × 33 field. Reusing checked inventory
+declarations reduced repeat reads. Exact sparse owner checks and deferring
+movement indexing reduced planning. A separate retained planning buffer
+prototype measured 120.7 ms median and 213.4 ms p95 while holding about
+3 MB more memory, so it was discarded. The remaining hitch is substantial.
+
+All four runs agreed on the fire clock, heat, burning levels and transport
+across 165,000 cells at the paused order and steps 1, 25, 45, 58, 59, 80
+and 120. Cold packed fields differed in up to five cells. Each run had
+25 washouts, 0.50 pollution volume and 82 units of settled ash.

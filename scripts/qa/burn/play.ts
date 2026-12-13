@@ -29,11 +29,21 @@ const control = id ? join(layout.runs, id) : undefined;
 if (control && (!existsSync(join(control, "completed-lock/lock.json")) ||
     readFileSync(join(control, "burn"), "utf8") !== "allow"))
   throw new Error("Expected completed allow trial");
-const polluted = control ? (existsSync(join(control, "polluted")) ? readFileSync(join(control, "polluted"), "utf8") : "")
-  : Bun.env.WILDFIRE_BURN_SOURCE ?? "";
+function marker(name: string, input: string | undefined) {
+  if (!control) return input ?? "";
+  const file = join(control, name);
+  return existsSync(file) ? readFileSync(file, "utf8") : "";
+}
+const polluted = marker("polluted", Bun.env.WILDFIRE_BURN_SOURCE);
 if (polluted && (!["roots", "whole"].includes(polluted) || !["allow", "resume"].includes(mode)))
   throw new Error("Use roots or whole with the four-pine trial");
-const fixed = polluted || (control ? existsSync(join(control, "fixed")) : Bun.env.WILDFIRE_FIXED_BURN === "1");
+const release = marker("release", Bun.env.WILDFIRE_RIVER_STEP);
+if (release && (!["allow", "resume"].includes(mode) || polluted || !["5", "25"].includes(release)))
+  throw new Error("Use a clean four-pine trial and release step 5 or 25");
+const pulse = marker("pulse", Bun.env.WILDFIRE_SMALL_PULSE);
+if (pulse && (pulse !== "1" || release !== "5"))
+  throw new Error("Use a small pulse only with an early release");
+const fixed = release || polluted || (control ? existsSync(join(control, "fixed")) : Bun.env.WILDFIRE_FIXED_BURN === "1");
 if (control) {
   const start = join(control, "copy", id + ".timber");
   if (fixed) steady("verify", start);
@@ -45,6 +55,8 @@ mkdirSync(path);
 console.log("Trial", path);
 mkdirSync(join(path, "copy"));
 const copy = join(path, "copy", name + ".timber");
+if (pulse) writeFileSync(join(path, "pulse"), pulse);
+if (release) writeFileSync(join(path, "release"), release);
 if (polluted) writeFileSync(join(path, "polluted"), polluted);
 if (fixed) writeFileSync(join(path, "fixed"), "7");
 if (fixed && !control) steady("create", copy);
