@@ -10,17 +10,40 @@ namespace Wildfire.Timberborn.FireBell;
 internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, TimberbornNaturalWaterSource Source,
     Vector3 Shore, int FireCell, Vector3 Approach, Inventory ReturnInventory, Func<bool>? Authorization = null)
 {
+    private bool Rerouted { get; init; }
     internal bool Authorized => Authorization?.Invoke() ?? true; // Explicit QA trips have their separate admission gate.
     // Waiting actors may use credited water after the river column drains; pickup enforces actual availability.
     internal bool SourceUsable => Sources.IsAccessible(Source, Shore);
     internal bool TargetUsable(FireSafetyField field) => TargetUsable(field, out _);
 
-    internal bool TargetUsable(FireSafetyField field, out Vector3 center)
+    internal bool TargetUsable(FireSafetyField field, out Vector3 center) =>
+        TryBurningCenter(field, out center) && WardenTargetSelector.InReach(center, Approach) && field.SafePosition(Approach);
+
+    private bool TryBurningCenter(FireSafetyField field, out Vector3 center)
     {
         center = default;
         if (!field.Ready || !field.TryObserve(out var observation) || !field.IsBurning(FireCell)) return false;
         var coordinate = new FireGrid(observation.Width, observation.Height, observation.Depth).FromIndex(FireCell);
         center = new Vector3(coordinate.X + .5f, coordinate.Z, coordinate.Y + .5f);
-        return WardenTargetSelector.InReach(center, Approach) && field.SafePosition(Approach);
+        return true;
+    }
+
+    // A route admitted before collection may be buried in smoke by pickup.
+    // Keep the same fire, district, source, return binding and duty deadline.
+    internal BorrowedWaterTrip? AlternateApproach(FireSafetyField field, Vector3 origin, Vector3 current)
+    {
+        if (Rerouted || Authorization is null || !Authorized || !TryBurningCenter(field, out var center)) return null;
+        const float range = FireBellStation.ResponseRange;
+        double shortest = double.PositiveInfinity;
+        Vector3? best = null;
+        foreach (var candidate in WardenTargetSelector.WorkingPositions(center))
+        {
+            if (candidate.Equals(Approach) || (candidate - origin).sqrMagnitude > range * range ||
+                (candidate - current).sqrMagnitude >= shortest * shortest) continue;
+            if (field.SafeDistance(current, candidate) is not double distance || distance >= shortest) continue;
+            best = candidate;
+            shortest = distance;
+        }
+        return best.HasValue ? this with { Approach = best.Value, Rerouted = true } : null;
     }
 }

@@ -61,6 +61,34 @@ public sealed class WardenElevatedTargetTests
         Assert.True(fixture.RouteTo(3.3f, 3.34f));
     }
 
+    [Fact]
+    public void LoadedVolunteerFindsTheNearestSafeAlternateForTheSameUpperFire()
+    {
+        var fixture = new Fixture(3);
+        var alternate = fixture.Reroute();
+        Assert.NotNull(alternate);
+        Assert.Null(fixture.RerouteAgain(alternate));
+        var type = alternate.GetType();
+        Assert.Equal(fixture.FireIndex, type.GetProperty("FireCell")!.GetValue(alternate));
+        var approach = type.GetProperty("Approach")!.GetValue(alternate)!;
+        Assert.Equal(4.5f, fixture.Coordinate(approach, "x"));
+        Assert.Equal(1f, fixture.Coordinate(approach, "y"));
+        Assert.Equal(2.5f, fixture.Coordinate(approach, "z"));
+    }
+
+    [Fact]
+    public void AnAlternateCannotBypassTheBellOrNativeNavigation()
+    {
+        var fixture = new Fixture(1);
+        Assert.Null(fixture.Reroute(authorized: false));
+        Assert.Null(fixture.Reroute(extinguished: true));
+        Assert.Null(fixture.Reroute(outOfRange: true));
+        Assert.Null(new Fixture(1, unsafeGround: true).Reroute());
+        Assert.Null(new Fixture(1, partialPath: true).Reroute());
+        Assert.Null(new Fixture(1, blockPaths: true).Reroute());
+        Assert.Null(new Fixture(4).Reroute());
+    }
+
     // Real selector and FireSafetyField with supplied native navigation and field readback.
     // This establishes admission geometry, not native NavMesh availability or physical application.
     private sealed class Fixture
@@ -114,6 +142,19 @@ public sealed class WardenElevatedTargetTests
             _safety = New("FireSafety.FireSafetyField", runtime, navigation);
             _selector = New("FireResponse.WardenTargetSelector", _safety);
         }
+        internal object? Reroute(bool authorized = true, bool extinguished = false, bool outOfRange = false)
+        {
+            var start = Vector(4.5f, 1, .5f);
+            var trip = New("FireBell.BorrowedWaterTrip", null!, null!, start, extinguished ? 0 : FireIndex,
+                Vector(6.5f, 1, 4.5f), null!, (Func<bool>)(() => authorized));
+            return trip.GetType().GetMethod("AlternateApproach", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(trip, [_safety, outOfRange ? Vector(23, 1, 1) : start, start]);
+        }
+
+        internal object? RerouteAgain(object trip) => trip.GetType()
+            .GetMethod("AlternateApproach", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(trip, [_safety, Vector(4.5f, 1, .5f), Vector(4.5f, 1, .5f)]);
+
         internal bool RouteTo(float x, float z) => (bool)_safety.GetType().GetMethod("SafeRoute")!
             .Invoke(_safety, [Vector(1.5f, 1, 1.5f), Vector(x, 1, z), false])!;
         internal bool Find(out object? target)

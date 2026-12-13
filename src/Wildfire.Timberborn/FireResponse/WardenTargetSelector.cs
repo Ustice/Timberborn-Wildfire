@@ -56,7 +56,7 @@ public sealed class WardenTargetSelector
             difference.x * difference.x + difference.z * difference.z <= (2 + StoppingTolerance) * (2 + StoppingTolerance);
     }
 
-    private static IEnumerable<Vector3> WorkingPositions(Vector3 fire)
+    internal static IEnumerable<Vector3> WorkingPositions(Vector3 fire)
     {
         // Native navigation still has to accept the exact endpoint. Never walk toward a cell in midair.
         for (int below = 0; below <= VerticalReach; below++)

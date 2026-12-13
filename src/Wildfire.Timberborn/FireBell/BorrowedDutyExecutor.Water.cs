@@ -127,20 +127,21 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         _progress.Advance(hours);
         if (Phase == BorrowedDutyPhase.Returning) return TickWaterReturn(hours);
         if (_waterTrip is not { } trip || !CurrentWaterActor(trip)) return AbortWater("actor_ineligible");
-        if (!trip.TargetUsable(_field)) return AbortWater("target_unusable");
+        if (!trip.TargetUsable(_field)) return RerouteOrReturn(trip, "target_unusable");
         if (Phase is BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit)
         {
             if (!trip.SourceUsable) return AbortWater("source_unusable");
             if (Phase == BorrowedDutyPhase.AwaitingCredit) return AtWaterPoint(trip.Shore) ? ExecutorStatus.Running : AbortWater("source_arrival_lost");
         }
         else if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return AbortWater("bucket_unavailable");
-        if (Phase == BorrowedDutyPhase.AwaitingApplication) return AtWaterPoint(trip.Approach) ? ExecutorStatus.Running : AbortWater("fire_arrival_lost");
+        if (Phase == BorrowedDutyPhase.AwaitingApplication)
+            return AtFire(trip, out _) ? ExecutorStatus.Running : AbortWater("fire_arrival_lost");
         if (_waterRoutePending)
         {
             _waterRoutePending = false;
-            if (!Launch(trip.Approach)) return AbortWater("approach_launch_failed");
+            if (!Launch(trip.Approach)) return RerouteOrReturn(trip, "approach_launch_failed");
         }
-        if (!_movement.RefreshIfNeeded()) return AbortWater("route_refresh_failed");
+        if (!_movement.RefreshIfNeeded()) return RerouteOrReturn(trip, "route_refresh_failed");
         var status = _movement.Tick(hours);
         if (status == ExecutorStatus.Running) return status;
         var expected = Phase == BorrowedDutyPhase.FetchingWater ? trip.Shore : trip.Approach;
@@ -163,7 +164,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         {
             if (!CanApply(trip, out var center)) throw new InvalidOperationException("Borrowed water application lost its current ready owner.");
             _equipment.ConsumeBucket();
-            if (!CurrentWaterActor(trip) || Phase != BorrowedDutyPhase.AwaitingApplication || !AtWaterPoint(trip.Approach) ||
+            if (!CurrentWaterActor(trip) || Phase != BorrowedDutyPhase.AwaitingApplication || !AtFire(trip, out _) ||
                 _equipment.Inventory.Stock.Sum(good => good.Amount) != 0)
                 throw new InvalidOperationException("Borrowed water application changed during native consumption.");
             _progress.Applied();
@@ -177,9 +178,27 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     {
         center = default;
         return Phase == BorrowedDutyPhase.AwaitingApplication && CurrentWaterActor(trip) &&
-            trip.TargetUsable(_field, out center) && AtWaterPoint(trip.Approach) &&
-            BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory);
+            AtFire(trip, out center) && BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory);
     }
+
+    private bool AtFire(BorrowedWaterTrip trip, out Vector3 center) =>
+        trip.TargetUsable(_field, out center) && AtWaterPoint(trip.Approach) &&
+        WardenTargetSelector.InReach(center, Transform.position);
+
+    private ExecutorStatus RerouteOrReturn(BorrowedWaterTrip trip, string reason)
+    {
+        // Only one alternate per loaded trip. No new application after arrival,
+        // cancellation or reload, and never relax the installed path checks.
+        if (Phase != BorrowedDutyPhase.ApproachingFire || !CurrentWaterActor(trip) ||
+            !BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return AbortWater(reason);
+        var alternate = trip.AlternateApproach(_field, _origin, _navigator.CurrentAccessOrPosition());
+        if (alternate is null) return AbortWater(reason);
+        _movement.Stop();
+        _waterRoutePending = false;
+        _waterTrip = alternate;
+        return Launch(alternate.Approach) ? ExecutorStatus.Running : AbortWater(reason);
+    }
+
     private ExecutorStatus AbortWater(string reason)
     {
         WaterAbortReason = reason;
