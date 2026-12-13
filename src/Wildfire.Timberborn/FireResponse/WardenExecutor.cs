@@ -175,9 +175,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         if (_sortie.HoursInPhase > 2) return Finish(WardenResponseReason.TimedOut, "Response timed out; water retained");
         if (_sortie.Phase is WardenPhase.Applying or WardenPhase.AwaitingApplication)
         {
-            if (!At(_target.Approach) || !_targets.InWorkingReach(_target.CellIndex, _navigator.CurrentAccessOrPosition()) ||
-                !_field.SafePosition(_navigator.CurrentAccessOrPosition()) ||
-                !_field.IsBurning(_target.CellIndex) || !_equipment.Loaded) return Retreat(WardenResponseReason.TargetUnavailable, "Target no longer eligible");
+            if (!CanSpray(out _)) return Retreat(WardenResponseReason.TargetUnavailable, "Target no longer eligible");
             Status = _sortie.AwaitingApplication ? "Applying water" : "Preparing spray";
             return ExecutorStatus.Running;
         }
@@ -185,13 +183,15 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         if (!_movement.RefreshIfNeeded()) return Retreat(WardenResponseReason.UnsafeRoute, "Installed route became unsafe");
         var walkStatus = _movement.Tick(deltaTimeInHours);
         if (walkStatus == ExecutorStatus.Running) return ExecutorStatus.Running;
-        if (walkStatus == ExecutorStatus.Failure || !At(_destination))
+        bool approaching = _sortie.Phase == WardenPhase.Approaching;
+        bool arrived = approaching ? _field.AtSafeEndpoint(Transform.position, _target.Approach) : At(_destination);
+        if (walkStatus == ExecutorStatus.Failure || !arrived)
         {
-            if (_sortie.Phase == WardenPhase.Approaching)
+            if (approaching)
             {
                 (_failedApproaches ??= new()).Reject(_destination, _field.Revision);
                 Debug.Log($"wildfire_warden_approach_interrupted cell={_target.CellIndex} status={walkStatus} " +
-                    $"destination={_destination} position={_navigator.CurrentAccessOrPosition()}");
+                    $"destination={_destination} position={Transform.position} access={_navigator.CurrentAccessOrPosition()}");
             }
             return Retreat(WardenResponseReason.Interrupted, "Route interrupted before arrival");
         }
@@ -203,10 +203,20 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             Status = "Carrying water to fire";
             return ExecutorStatus.Running;
         }
-        if (_sortie.Phase == WardenPhase.Approaching)
-        { _sortie.Arrived(At(_target.Approach)); return ExecutorStatus.Running; }
+        if (approaching)
+        { _sortie.Arrived(arrived); return ExecutorStatus.Running; }
         if (_station is not null && _station && AtStation()) _equipment.TryReturn(_station.Inventory);
         return Finish(_equipment.Loaded ? WardenResponseReason.WaterRetained : WardenResponseReason.Complete, _equipment.Loaded ? "Water retained for next response" : "Response complete");
+    }
+
+    // A worker standing on a flag can have a navigation access one tile away.
+    // Spray from the worker's position. Keep access coordinates for station visits.
+    private bool CanSpray(out Vector3 target)
+    {
+        var position = Transform.position;
+        return _targets.TryCenter(_target.CellIndex, out target) && _equipment.Loaded &&
+            _field.AtSafeEndpoint(position, _target.Approach) && WardenTargetSelector.InReach(target, position) &&
+            _field.IsBurning(_target.CellIndex);
     }
 
     bool INativeWaterApplicationProducer.TryPrepareApplication(out FireSimChange input, out Action commit) =>
@@ -220,9 +230,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             _station is null || !_station || !_station.Operational || !_station.Enabled ||
             !_worker.Employed || _worker.Workplace != _station.Workplace ||
             _mortal.Dead || _mortal.ShouldDie || _needs.AnyNeedIsInCriticalState() ||
-            !At(_target.Approach) || !_targets.TryCenter(_target.CellIndex, out var target) ||
-            !WardenTargetSelector.InReach(target, _navigator.CurrentAccessOrPosition()) ||
-            !_field.SafePosition(_navigator.CurrentAccessOrPosition()) || !_field.IsBurning(_target.CellIndex)) return false;
+            !CanSpray(out var target)) return false;
         input = new FireSimChange(_target.CellIndex, AddWater: 3);
         commit = () =>
         {

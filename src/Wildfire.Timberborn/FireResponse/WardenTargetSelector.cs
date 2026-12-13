@@ -71,9 +71,6 @@ public sealed class WardenTargetSelector
         _burning.Where(item => (item.Position - station).sqrMagnitude <= range * range)
             .OrderBy(item => (item.Position - start).sqrMagnitude).Take(32);
 
-    internal bool InWorkingReach(int cellIndex, Vector3 position) =>
-        TryCenter(cellIndex, out var center) && InReach(center, position);
-
     internal bool TryCenter(int cellIndex, out Vector3 center)
     {
         center = default;

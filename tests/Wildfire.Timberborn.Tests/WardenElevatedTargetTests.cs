@@ -240,9 +240,15 @@ public sealed class WardenElevatedTargetTests
             target = args[2];
             return found;
         }
-        internal bool InReach(float x, float y, float z) => (bool)_selector.GetType()
-            .GetMethod("InWorkingReach", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(_selector, [FireIndex, Vector(x, y, z)])!;
+        internal bool InReach(float x, float y, float z)
+        {
+            var type = _selector.GetType();
+            object?[] args = [FireIndex, null];
+            Assert.True((bool)type.GetMethod("TryCenter", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(_selector, args)!);
+            return (bool)type.GetMethod("InReach", BindingFlags.Static | BindingFlags.NonPublic)!
+                .Invoke(null, [args[1], Vector(x, y, z)])!;
+        }
         internal float Coordinate(object vector, string name) => (float)vector.GetType().GetField(name)!.GetValue(vector)!;
         private Type T(string assembly, string name) => _native.LoadNative(assembly).GetType(assembly + "." + name)!;
         private Type Mod(string name) => _mod.GetType("Wildfire.Timberborn." + name)!;
