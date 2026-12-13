@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Three logs on a path · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:790px;padding-bottom:28px}
+header{flex-wrap:wrap}
+img{width:100%;height:auto;display:block;border-radius:12px;margin-top:16px}
+.intro{font-size:1.1rem;color:#d6e6ea}
+figure{padding:16px;margin:16px 0}
+figcaption{display:block;margin-bottom:10px;color:#b8d4dc}
+button:first-child:not([aria-pressed=true]){background:#1d3947;color:white}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+#stack{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:14px 0}
+#stack i{height:14px;background:#29404c;border-radius:3px}
+#stack .log{background:#d49455;border-radius:10px;box-shadow:inset 0 -4px #a76337}
+#stack .metal{background:#b3c9d0;clip-path:polygon(0 20%,100% 0,88% 80%,10% 100%)}
+#readout{color:#a3e6d6}
+</style>
+<header><small>IRON TEETH　/　DROUGHT</small><a href="roadmap.html">Roadmap →</a></header>
+<h1>Three logs on a path</h1>
+<p class="intro">Demolition can leave wood in the middle of a busy path. Can the beavers clear that fire risk while they go about their day?</p>
+<img src="iron114.webp" width="1200" height="600" alt="Iron Teeth workshops and a stand of trees on the cliff edge during drought">
+<p>We opened a copy of a 21-beaver settlement. The first surprise came before anyone went to work. Wildfire couldn’t load the valley. It didn’t recognize the supplies inside the three breeding pods. Then it found several things occupying the same space.</p>
+<h2>One tile, two owners</h2>
+<p>The path was harmless. The logs on it could burn. An early build kept counting them as fuel even after the beavers had hauled them away.</p>
+<figure>
+<figcaption>Goods on the same path at two consecutive dawns. Each mark represents one item.</figcaption>
+<nav aria-label="Time of observation"><button aria-pressed="true">Day 19</button><button aria-pressed="false">Day 20</button></nav>
+<div id="stack" aria-hidden="true"></div>
+<div aria-live="polite"><strong id="goods">3 logs · 20 scrap metal</strong><div id="readout">Pile active · 2 fuel</div></div>
+</figure>
+<p>We changed how Wildfire chooses which object can burn. Once the last log leaves, the path takes over again. The scrap can wait for another trip. A tank under an overhang and a pile under a platform also keep their supplies separate from the structure above them.</p>
+<h2>Does it survive a restart?</h2>
+<p id="proof">We restarted the game from the first dawn. The complete Wildfire snapshot matched, down to the fraction of a fire step. The pods, path and pile also matched. The diagram shows the uninterrupted run, where workers left 12 pieces of scrap and the path had zero fuel.</p>
+<p>All three breeding pods advanced one cycle. The population went from 17 adults and four kits to 18 adults and three kits. The drought roll missed, so no fire started. We still need to see how Wardens handle a fire alongside all those other jobs.</p>
+<p>We used the experimental slower fire clock. The weather, jobs and water supply came from the settlement.</p>
+<footer><a href="warden.html">Watch a Warden at work →</a>　<a href="./">All field studies</a></footer>
+<script>
+const days = document.querySelectorAll('button')
+function show(day) {
+  const logs = day === 0 ? 3 : 0
+  const metal = day === 0 ? 20 : 12
+  days.forEach((button, i) => button.setAttribute('aria-pressed', String(day === i)))
+  document.querySelector('#stack').replaceChildren(...Array.from({length:30}, (_, i) => {
+    const item = document.createElement('i')
+    item.className = i < logs ? 'log' : i < logs + metal ? 'metal' : ''
+    return item
+  }))
+  document.querySelector('#goods').textContent = logs + ' logs · ' + metal + ' scrap metal'
+  document.querySelector('#readout').textContent = logs ? 'Pile active · 2 fuel' : 'Path active · 0 fuel'
+}
+days.forEach((button, i) => button.addEventListener('click', () => show(i)))
+show(0)
+</script>
+</html>
