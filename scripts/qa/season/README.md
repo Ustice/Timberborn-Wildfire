@@ -1,6 +1,6 @@
 # Settlement watch
 
-This private Mac observer watches a copy of a pre-Wildfire Diorama settlement cross a drought and the first temperate day. The game chooses the weather, ignition opportunities, jobs and resources. The observer sets normal 3× speed, records quarterly views, and pauses to save at day boundaries. It never changes the simulation tick or the settlement.
+This private Mac observer watches a copy of a pre-Wildfire Diorama settlement cross a drought and the first temperate day. The game chooses the weather, ignition opportunities, jobs and resources. The observer runs at 3×, drops to 1× for the last 1% of each day to avoid stepping past dawn, records quarterly views, and pauses to save at day boundaries. It never changes the simulation tick or the settlement.
 
 With Steam running and the game and Unity closed, use the guarded launcher. Confirm the usual Mods dialog when it appears.
 

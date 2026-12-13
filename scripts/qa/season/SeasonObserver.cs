@@ -24,7 +24,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private int frame, day, lastQuarter = -1;
     private long lastRevision;
-    private bool done;
+    private bool done, approachingDawn;
     private float deadline;
     private readonly int finishDay = int.Parse(File.ReadAllText(FileAt("season")));
 
@@ -60,6 +60,13 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 }
                 speed.ChangeSpeed(3);
             }
+            // A single frame at 3× can cross midnight and finish an extra game tick.
+            // Return to ordinary speed for the final few ticks, keeping the exact audit.
+            if (!approachingDawn && clock.DayProgress >= .99f)
+            {
+                approachingDawn = true;
+                speed.ChangeSpeed(1);
+            }
             if (Time.realtimeSinceStartup > deadline) throw new TimeoutException("Incomplete settlement watch");
             if (field.Revision - lastRevision >= 120)
             {
@@ -79,6 +86,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
         speed.ChangeSpeed(0);
         ticker.FinishFullTick();
         day = clock.DayNumber;
+        approachingDawn = false;
         using var stream = new FileStream(FileAt(file + ".timber"), FileMode.CreateNew);
         saver.SaveWithoutFinishingTick(stream);
         Report(file);
