@@ -1,6 +1,7 @@
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
 using Timberborn.WaterBuildings;
+using Timberborn.WaterSystem;
 using Timberborn.WorldPersistence;
 using UnityEngine;
 using Wildfire.Timberborn.Compatibility;
@@ -41,6 +42,16 @@ internal sealed class TimberbornWaterCreditBoundary : IPostLoadableSingleton
         if (Environment.CurrentManagedThreadId != _thread)
             throw new InvalidOperationException("Native water ownership saving requires the owning native thread.");
     }
+    internal WaterAmountChange SettledWithdrawal(TimberbornNaturalWaterSource source)
+    {
+        CheckSave();
+        if (!ThreadReady || !source.Ready)
+            throw new InvalidOperationException("Cannot snapshot an unsettled water withdrawal.");
+        return Contract!.SettledRemoval(original, source.Input);
+    }
+    internal void RestoreWithdrawal(WaterInput input, WaterAmountChange receipt) =>
+        resources.TransferInventory(() => input.AddWater(receipt.CleanWaterChange, receipt.ContaminatedWaterChange));
+
     internal bool CanRead => Environment.CurrentManagedThreadId == _thread && !resources.IsIndeterminate;
     private bool ThreadReady => Environment.CurrentManagedThreadId == _thread && !scheduler.IsStartingParallelTick && scheduler.ParalleTicklIsFinished;
     internal bool CanFill(NativeResourceCoordinator candidate) => ReferenceEquals(resources, candidate) &&
@@ -118,6 +129,7 @@ internal sealed class TimberbornWaterCreditBoundary : IPostLoadableSingleton
                     inputs.Count(input => input.Coordinates == source.Coordinate) != 1) source.Refuse();
             }
             original.Tick(); // Same native service, exactly once; exceptions retain partial native state and poison.
+            foreach (var source in _sources) source.CreditPosted();
         });
         resources.CollectNaturalWater(); // Settled native singleton phase; each collector owns its existing resource operation.
     }

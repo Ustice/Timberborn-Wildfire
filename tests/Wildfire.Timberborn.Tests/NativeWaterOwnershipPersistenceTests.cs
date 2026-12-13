@@ -147,8 +147,46 @@ public sealed partial class NativeWaterOwnershipTests
         Assert.False((bool)f.Call(loader, "HasComponent", f.Key("Wildfire.NaturalWaterOwnership"))!);
     }
 
+    [Theory]
+    [InlineData(.2f, null)]
+    [InlineData(null, .1f)]
+    [InlineData(-.1f, 0f)]
+    [InlineData(0f, -.01f)]
+    [InlineData(float.NaN, 0f)]
+    [InlineData(0f, float.PositiveInfinity)]
+    public void PartialOrInvalidPendingWithdrawalCannotArm(float? clean, float? dirty)
+    {
+        using var f = new F(); f.Load();
+        var (_, entities, _, saved) = f.RestoreStage(marker: true);
+        f.AddReceipt(saved, clean, dirty);
+        Assert.Throws<TargetInvocationException>(() => f.Call(f.EntitiesLoader, "Load", entities));
+        Assert.False((bool)f.Property(f.Source, "Armed")!);
+        Assert.False((bool)NativeShorelineWaterFixture.Get(f.Source, "_restorePermit")!);
+    }
+
+    [Fact]
+    public void UnverifiedLoadCannotPostPendingWithdrawal()
+    {
+        using var f = new F(); f.Load();
+        var (_, entities, _, saved) = f.RestoreStage(marker: true, amount: .125f);
+        f.AddReceipt(saved, .2f, .1f);
+        f.Call(f.EntitiesLoader, "Load", entities);
+        f.Call(f.Source, "CompleteRestore", false);
+        f.Call(f.Source, "CompleteRestore", true);
+        Assert.True((bool)f.Property(f.Source, "Tainted")!);
+        Assert.Equal(.125f, f.Water.Buffer(f.Water.Source));
+        Assert.Equal(0f, NativeShorelineWaterFixture.Get(f.Water.Source, "_contaminatedWaterAmount"));
+    }
+
     private sealed partial class F
     {
+        internal void AddReceipt(object saved, float? clean, float? dirty)
+        {
+            var saver = Activator.CreateInstance(T("Timberborn.WorldPersistence", "Timberborn.WorldPersistence.EntitySaver"), saved)!;
+            var component = Call(saver, "GetComponent", Key("Wildfire.NaturalWaterOwnership"))!;
+            if (clean.HasValue) Call(component, "Set", PropertyKey(typeof(float), "CleanReceipt"), clean.Value);
+            if (dirty.HasValue) Call(component, "Set", PropertyKey(typeof(float), "DirtyReceipt"), dirty.Value);
+        }
         internal readonly Guid Owner = Guid.NewGuid();
         internal object EntitiesLoader = null!;
         internal object Repository = null!;

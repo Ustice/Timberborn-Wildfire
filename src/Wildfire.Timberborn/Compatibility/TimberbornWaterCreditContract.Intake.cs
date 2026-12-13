@@ -41,6 +41,9 @@ internal sealed partial class TimberbornWaterCreditContract
         var quantum = (float)method.Invoke(null, new object[] { amounts })!;
         return float.IsFinite(quantum) && quantum > 0 ? quantum : throw new NotSupportedException("Invalid native Water quantum.");
     }
+    internal WaterAmountChange SettledRemoval(WaterInputService service, WaterInput input) =>
+        ((IWaterRemovalService)_removal.GetValue(service)!).GetWaterChangeUnsafe(input.Coordinates);
+
     internal (float Clean, float Dirty) Buffer(WaterInput input) => ((float)_clean.GetValue(input)!, (float)_dirty.GetValue(input)!);
     internal bool TryCaptureCleanIntake(WaterInput input, WaterInputService creditService, out CleanIntake intake)
     {

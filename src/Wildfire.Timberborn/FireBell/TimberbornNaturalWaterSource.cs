@@ -3,6 +3,7 @@ using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Persistence;
 using Timberborn.WaterBuildings;
+using Timberborn.WaterSystem;
 using Timberborn.WorldPersistence;
 using UnityEngine;
 using Wildfire.Timberborn.Compatibility;
@@ -18,6 +19,7 @@ internal sealed class TimberbornNaturalWaterSource : BaseComponent,
     internal TimberbornNaturalWaterSource(TimberbornWaterCreditBoundary boundary) => this.boundary = boundary;
     private static readonly ComponentKey Key = new("Wildfire.NaturalWaterOwnership");
     private static readonly PropertyKey<int> Version = new("Version");
+    private static readonly PropertyKey<float> CleanReceipt = new("CleanReceipt"), DirtyReceipt = new("DirtyReceipt");
     private static readonly PropertyKey<bool> Taint = new("Tainted");
     private static readonly PropertyKey<string> Owner = new("Owner");
     private static readonly PropertyKey<int> X = new("X"), Y = new("Y"), Z = new("Z");
@@ -27,6 +29,12 @@ internal sealed class TimberbornNaturalWaterSource : BaseComponent,
     private Guid _owner;
     private Vector3Int _coordinate;
     private bool _loaded, _armed, _tainted, _restorePermit;
+    // The column is saved after physical removal, one tick before WaterInputService
+    // posts that batch. Its per-coordinate receipt dictionary is not serialized.
+    private bool _withdrawalQueued;
+    private WaterAmountChange _restoreReceipt;
+    internal void MarkWithdrawal() => _withdrawalQueued = true;
+    internal void CreditPosted() => _withdrawalQueued = false;
     internal bool Tainted => _tainted;
     internal bool Armed => _armed;
     internal Vector3Int Coordinate => _coordinate;
@@ -80,6 +88,8 @@ internal sealed class TimberbornNaturalWaterSource : BaseComponent,
             throw new InvalidOperationException("Unsupported or malformed native water ownership witness.");
         _tainted |= saved.Get(Taint);
         _coordinate = new(saved.Get(X), saved.Get(Y), saved.Get(Z));
+        if (saved.Has(CleanReceipt) || saved.Has(DirtyReceipt))
+            _restoreReceipt = Validate(new(saved.Get(CleanReceipt), saved.Get(DirtyReceipt)));
         _restorePermit = boundary.Contract!.SavedBufferPresent(loader);
         if (!_restorePermit) Refuse();
     }
@@ -90,13 +100,31 @@ internal sealed class TimberbornNaturalWaterSource : BaseComponent,
         if (!permitted || _tainted) return;
         if (!inNativeLoad || !boundary.Installed || !Active || !MatchesIdentity(boundary.Contract!) || !boundary.Exclusive(this, _coordinate))
         { Refuse(); return; }
+        if (_restoreReceipt.CleanWaterChange > 0 || _restoreReceipt.ContaminatedWaterChange > 0)
+        {
+            boundary.RestoreWithdrawal(Input, _restoreReceipt);
+            _restoreReceipt = default;
+        }
         _armed = true;
+    }
+    private static WaterAmountChange Validate(WaterAmountChange receipt)
+    {
+        static bool Valid(float amount) => float.IsFinite(amount) && amount >= 0;
+        if (!Valid(receipt.CleanWaterChange) || !Valid(receipt.ContaminatedWaterChange))
+            throw new InvalidOperationException("Invalid pending water receipt.");
+        return receipt;
     }
     public void Save(IEntitySaver saver)
     {
         boundary.CheckSave();
         if (!_armed || !boundary.Installed || !MatchesIdentity(boundary.Contract!)) Refuse();
         var saved = saver.GetComponent(Key);
+        if (_withdrawalQueued && !_tainted)
+        {
+            var receipt = Validate(boundary.SettledWithdrawal(this));
+            saved.Set(CleanReceipt, receipt.CleanWaterChange);
+            saved.Set(DirtyReceipt, receipt.ContaminatedWaterChange);
+        }
         saved.Set(Version, 1); saved.Set(Taint, _tainted);
         saved.Set(Owner, (_armed ? _owner : Entity.EntityId).ToString("D"));
         var coordinate = _coordinate;

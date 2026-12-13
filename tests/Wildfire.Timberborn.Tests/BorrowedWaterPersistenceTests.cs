@@ -47,17 +47,17 @@ public sealed partial class BorrowedDutyRecoveryTests
 
     [Theory]
     [InlineData(3, false)]
-    [InlineData(4, false)]
-    [InlineData(5, false)]
+    [InlineData(4, true)]
+    [InlineData(5, true)]
     [InlineData(6, true)]
     [InlineData(7, true)]
     public void OnlyAnUncancelledDeliveryMayCarryAPlanThroughSave(int phase, bool eligible)
     {
         using var f = new Fixture();
         var executor = WaterExecutor(f, phase);
-        Assert.Equal(eligible, f.Call(executor, "get_CarryingToFire"));
+        Assert.Equal(eligible, f.Call(executor, "get_ActiveDelivery"));
         f.Call(executor, "RequestCancel");
-        Assert.False((bool)f.Call(executor, "get_CarryingToFire")!);
+        Assert.False((bool)f.Call(executor, "get_ActiveDelivery")!);
     }
 
     [Fact]
@@ -111,7 +111,6 @@ public sealed partial class BorrowedDutyRecoveryTests
         f.Call(equipment, "InitializeInventory", inventory);
         var executor = WaterExecutor(f, 7);
         Set(executor, "_equipment", equipment);
-        Set(executor, "_returnBehavior", f.Behavior);
         var walk = new TimberbornFireWalkTests.Fixture();
         Set(executor, "_movement", walk.Helper);
         f.AssignMissingDestination();
@@ -156,6 +155,7 @@ public sealed partial class BorrowedDutyRecoveryTests
     {
         var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, null, Get(f.Behavior, "_resources"), null, null)!;
         Set(executor, "_manager", f.Roots.Manager);
+        Set(executor, "_returnBehavior", f.Behavior);
         Set(executor, "_waterIntent", phase != 0);
         f.Call(Get(executor, "_progress")!, "Restore", phase, .25f, false);
         return executor;

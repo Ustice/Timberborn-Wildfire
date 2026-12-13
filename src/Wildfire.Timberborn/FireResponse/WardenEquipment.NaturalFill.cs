@@ -40,6 +40,7 @@ public sealed partial class WardenEquipment
             {
                 RequireNative(); validatePickup(); RequireNative();
             }, commitLoaded);
+            if (result == NaturalWaterFillResult.AwaitingCredit) source.MarkWithdrawal();
             RequireNative(); // Caller phase changed; this checks only native identities after commit.
         });
         return result;

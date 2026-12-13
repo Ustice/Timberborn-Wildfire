@@ -110,10 +110,9 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         return standby;
     }
 
-    // A restored bucket is already paid for. Rejoin the original bell without
-    // creating a new shore request, workplace offer or equipment reservation.
+    // Rejoin the original bell and, for an empty bucket, the same physical intake.
     internal BorrowedWaterTrip? ResumeDelivery(BorrowedDutyExecutor actor, FireBrigadeWorkplace donor,
-        LoadedDelivery saved, global::Timberborn.InventorySystem.Inventory storage)
+        SavedWaterTrip saved, global::Timberborn.InventorySystem.Inventory storage)
     {
         var bell = saved.Bell;
         if (_failed || !Authorized(bell, donor) || _active.ContainsKey(actor) ||
@@ -122,8 +121,9 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
             !WardenTargetSelector.InReach(center, saved.Approach) ||
             (center - bell.Access.Accesses[0]).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange)
             return null;
+        if (saved.Pickup is { } pickup && !_sources.IsUsable(pickup.Source, pickup.Shore)) return null;
         _active.Add(actor, bell);
-        return new BorrowedWaterTrip(_sources, null, default, saved.Cell, saved.Approach, storage,
+        return new BorrowedWaterTrip(_sources, saved.Pickup?.Source, saved.Pickup?.Shore ?? default, saved.Cell, saved.Approach, storage,
             () => Authorized(bell, donor)) { Bell = bell, Rerouted = saved.Rerouted };
     }
 
