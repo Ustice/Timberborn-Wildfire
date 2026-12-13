@@ -1,3 +1,5 @@
+using Timberborn.BlockSystem;
+using Timberborn.Buildings;
 using Timberborn.Navigation;
 using Timberborn.MapStateSystem;
 using Timberborn.TerrainSystem;
@@ -12,13 +14,14 @@ namespace Wildfire.Timberborn.FireBell;
 internal sealed class NaturalWaterSourceShore
 {
     private readonly ITerrainService _terrain;
+    private readonly IBlockService _blocks;
     private readonly MapSize _map;
     private readonly IThreadSafeWaterMap _water;
     private readonly INavigationService _navigation;
     private readonly TimberbornWaterCreditBoundary _boundary;
     internal NaturalWaterSourceShore(ITerrainService terrain, IThreadSafeWaterMap water, INavigationService navigation,
-        MapSize map, TimberbornWaterCreditBoundary boundary)
-    { _terrain = terrain; _water = water; _navigation = navigation; _map = map; _boundary = boundary; }
+        MapSize map, TimberbornWaterCreditBoundary boundary, IBlockService blocks)
+    { _terrain = terrain; _water = water; _navigation = navigation; _map = map; _boundary = boundary; _blocks = blocks; }
 
     internal bool CanFill(TimberbornNaturalWaterSource source)
     {
@@ -38,6 +41,9 @@ internal sealed class NaturalWaterSourceShore
             !_terrain.OnGround(input) || !_terrain.OnGround(shore) ||
             !_water.TryGetColumnFloor(input, out int floor) || floor != input.z ||
             _water.CellIsUnderwater(shore)) return false;
+        // NavMesh can route through a workplace interior (including large piles).
+        // A volunteer needs open ground or a path, not a building's private access.
+        if (_blocks.GetFirstObjectWithComponentAt<BuildingAccessible>(shore)) return false;
         float contamination = _water.ColumnContamination(input);
         return float.IsFinite(contamination) && contamination == 0 && _navigation.IsOnNavMesh(point);
     }
