@@ -530,20 +530,24 @@ public static class TimberbornEntityComponentCells
         return component.TryGetComponent(out result);
     }
 
-    private static bool HasActiveLeftoverModel(BlockObject blockObject)
+    private static readonly System.Reflection.FieldInfo? LeftoverField = FindLeftoverField(typeof(Cuttable));
+
+    private static System.Reflection.FieldInfo? FindLeftoverField(Type type) =>
+        type.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .FirstOrDefault(static field =>
+                field.Name.Contains("leftover", StringComparison.OrdinalIgnoreCase) &&
+                typeof(GameObject).IsAssignableFrom(field.FieldType));
+
+    internal static bool HasActiveLeftoverModel(BlockObject blockObject)
     {
         if (!blockObject.TryGetComponent(out Cuttable cuttable))
         {
             return false;
         }
 
-        System.Reflection.FieldInfo? field = cuttable
-            .GetType()
-            .GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            .FirstOrDefault(static field =>
-                field.Name.Contains("leftover", StringComparison.OrdinalIgnoreCase) &&
-                typeof(GameObject).IsAssignableFrom(field.FieldType));
-
+        // Cache metadata only. A harvest can swap the model or change its active flag at any tick.
+        var type = cuttable.GetType();
+        var field = type == typeof(Cuttable) ? LeftoverField : FindLeftoverField(type);
         return field?.GetValue(cuttable) is GameObject leftoverModel && leftoverModel.activeSelf;
     }
 

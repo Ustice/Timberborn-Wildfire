@@ -255,9 +255,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (!block.Positioned) return TimberbornInitialCaptureExclusion.Unpositioned;
         if (!block.IsFinished) return HasPendingConstruction(entity)
             ? TimberbornInitialCaptureExclusion.PendingConstruction : TimberbornInitialCaptureExclusion.Unfinished;
-        if (TimberbornEntityComponentCells.IsWaterSourceName(block.Name) || TimberbornEntityComponentCells.IsBadwaterSourceName(block.Name))
+        var name = TimberbornMaterialName.Read(block.Name);
+        if (name.WaterSource)
             return TimberbornInitialCaptureExclusion.EnvironmentalWaterSource;
-        if (TimberbornEntityComponentCells.IsTreeName(block.Name) && !TimberbornEntityComponentCells.IsTreeFuelSource(block))
+        if (name.Tree && TimberbornEntityComponentCells.HasActiveLeftoverModel(block))
             return TimberbornInitialCaptureExclusion.TreeLeftover;
         return null;
     }
@@ -275,11 +276,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (entity.TryGetComponent<Stockpile>(out _)) return TimberbornInitialBodyShape.Stockpile;
         // Physical construction determines the body; a name may describe its function.
         if (entity.TryGetComponent<Building>(out _)) return TimberbornInitialBodyShape.Structure;
-        if (TimberbornEntityComponentCells.IsInfrastructureName(name)) return TimberbornInitialBodyShape.Infrastructure;
-        if (entity.TryGetComponent<TreeComponent>(out _) || TimberbornEntityComponentCells.IsTreeName(name)) return TimberbornInitialBodyShape.Tree;
-        var profile = TimberbornBurnableCatalog.Default.Lookup(name);
-        if (profile.Known && profile.Type == "crop") return TimberbornInitialBodyShape.Crop;
-        if (profile.Known && profile.Type == "bush") return TimberbornInitialBodyShape.Vegetation;
+        var facts = TimberbornMaterialName.Read(name);
+        if (facts.Infrastructure) return TimberbornInitialBodyShape.Infrastructure;
+        if (entity.TryGetComponent<TreeComponent>(out _) || facts.Tree) return TimberbornInitialBodyShape.Tree;
+        if (facts.NaturalShape != TimberbornInitialBodyShape.Unknown) return facts.NaturalShape;
         if (entity.TryGetComponent<RecoveredGoodStack>(out _)) return TimberbornInitialBodyShape.RecoveredGoodStack;
         if (entity.TryGetComponent<GoodStack>(out _)) return TimberbornInitialBodyShape.GoodStack;
         return TimberbornInitialBodyShape.Unknown;
