@@ -1,6 +1,6 @@
 """Check an unedited midgame colony across the onset of a hazardous season."""
+import argparse
 import re
-import sys
 from pathlib import Path
 
 from check import Reading, digest, profile, require
@@ -34,11 +34,40 @@ def audit(folder):
     require(steps == list(range(1, states[-1].tick + 1)), "Missing or repeated dispatch")
     profile(observed, 0, states[1].tick)
     profile(observed, states[1].tick, states[2].tick)
-    rolls = [line for line in observed.splitlines() if line.startswith("wildfire_natural_ignition_opportunity ")]
-    require(len(rolls) == 1 and f"tick=480 seed={states[0].seed} " in rolls[0] and
-            "drought=false " in rolls[0] and "chance=1/64 " in rolls[0], "Unexpected badtide ignition check")
+    rolls = [line for line in observed.splitlines() if line.startswith("wildfire_natural_ignition_")]
+    require(len(rolls) == 1 and rolls[0].startswith("wildfire_natural_ignition_opportunity "), "Expected one roll")
+    roll = dict(item.split("=", 1) for item in rolls[0].split()[1:])
+    require(roll["tick"] == roll["interval"] == "480" and roll["seed"] == str(states[0].seed) and
+            roll["drought"] == "false" and roll["drought_multiplier"] == "1" and roll["chance"] == "1/64" and
+            roll["selected"] == "none", "Unexpected badtide ignition check")
     print(rolls[0])
+    return states, roll
+
+
+def compare(before, after):
+    old, first = before
+    new, second = after
+    require(first["seed"] == second["seed"] and first["roll"] == second["roll"], "Ignition sequence changed")
+    for key in sorted(first):
+        if first[key] != second[key]:
+            print("Opportunity changed", key, first[key], second[key])
+    for a, b in zip(old, new):
+        require((a.time, a.tick, a.phase) == (b.time, b.tick, b.phase), "Misaligned checkpoints")
+        changes = [x ^ y for x, y in zip(a.cells, b.cells) if x != y]
+        print("day", a.day, "changed cells", len(changes), "of", len(a.cells),
+              "material", sum(bool(bits & 0x130f) for bits in changes),
+              "wetness", sum(bool(bits & 0x0c00) for bits in changes),
+              "heat or burning", sum(bool(bits & 0xe0f0) for bits in changes),
+              "transport", sum(x != y for x, y in zip(a.air, b.air)))
+        if a.day == 452:
+            require(not changes and a.air == b.air, "Opening fields differ")
 
 
 if __name__ == "__main__":
-    audit(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--compare", type=Path, help="Completed run of the same unedited colony")
+    args = parser.parse_args()
+    current = audit(args.folder)
+    if args.compare:
+        compare(audit(args.compare), current)
