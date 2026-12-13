@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · Two buckets from one pond</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:790px}
+header,footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+h1{max-width:16ch}
+.intro{font-size:1.15rem}
+figure{padding:12px;margin:18px auto}
+img{display:block;width:100%;height:auto;border-radius:6px}
+figcaption{display:block;margin-top:12px;min-height:4.6em;color:#d3e2eb}
+button{padding:9px 12px}
+button:first-child:not([aria-pressed=true]){background:#1d3947;color:white}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 3px;border-bottom:1px solid #384e57;text-align:right}
+th:first-child{text-align:left}
+td:last-child{color:#9ce0d8}
+footer{margin:26px 0}
+@media(min-width:640px){figure{max-width:540px}}
+</style>
+<header><small>FOLKTAILS　/　DEC 13</small><a href="roadmap.html?study=109">Roadmap</a></header>
+<h1>Two buckets from one pond</h1>
+<p class="intro">A volunteer filled a bucket at a pond beside the path, threw the water onto the fire and went back for more.</p>
+<figure>
+<nav aria-label="Choose a moment">
+<button aria-pressed="false" data-photo="dry26">Dry · 26</button>
+<button aria-pressed="true" data-photo="path26">Fill · 26</button>
+<button aria-pressed="false" data-photo="path29">Pour · 29</button>
+<button aria-pressed="false" data-photo="path36">Refill · 36</button>
+<button aria-pressed="false" data-photo="path37">Pour · 37</button>
+</nav>
+<img id="frame" src="path26-109.webp" width="792" height="754" alt="A beaver in a yellow hat fills a bucket beside a blue pond on the right.">
+<figcaption aria-live="polite">Step 26 · Look for the yellow hat between the path and the pond. The first bucket is full.</figcaption>
+</figure>
+<h2>Same fire, different water supply</h2>
+<p>We loaded the same burning pine twice in a working settlement of 21 beavers. We dug the same one-tile basin in both copies. In one we added 0.9 units of clean water. The game chose who answered the bell and where they went.</p>
+<table aria-label="Two trials through dawn">
+<thead><tr><th>By dawn</th><th>Dry</th><th>Filled</th></tr></thead>
+<tbody>
+<tr><th>First pour</th><td>Step 136</td><td>Step 29</td></tr>
+<tr><th>Pond pours</th><td>0</td><td>2</td></tr>
+<tr><th>Other pours</th><td>1</td><td>3</td></tr>
+<tr><th>Returned full</th><td>5</td><td>5</td></tr>
+<tr><th>Trees killed by fire</th><td>79</td><td>97</td></tr>
+</tbody></table>
+<p>A step is one update of the fire. The first two pours in the filled run came from the same volunteer at the same pond. The water level fell by 0.42 between steps 10 and 40. Two buckets account for 0.40.</p>
+<h2>Does a pond save trees?</h2>
+<p><strong>Still an open question.</strong> At step 40 the dry run had 40 burning cells and the filled run had 38. The ground around the pond was already greener before the first pour. By step 100 the wind differed too. These two mornings tell us a volunteer can use a pond twice. They can’t tell us how many trees that saves.</p>
+<h2>Three volunteers, two buckets</h2>
+<p>In the dry run three volunteers chose the same patch of river. It had enough water for two buckets. One volunteer came back empty. The bell now counts other volunteers already heading to the same water. On replay the crew split between two intakes. All three had water by step 13. Getting it to the fire was harder. All seven buckets filled during that replay came back unused.</p>
+<p>We also caught a volunteer trying to fill a bucket from inside a stockpile at another pond. The bell now rules out those collection points even when the game can find a route into the building.</p>
+<p>These are private playtests on a Mac. The test skipped construction and filling costs. We advanced the fire clock before the original drought roll and ran the responses at the ordinary fire rate. The table shows the comparison before the change to how crews share water.</p>
+<footer><a href="district108.html?study=108c#wood">Follow the surviving wood</a><a href="./">All field studies</a></footer>
+<script>
+const moments = {
+  dry26: ['An empty hole beside the path, with fires burning on both sides.', 'Step 26 · The dark square on the right is the empty basin. The volunteers went to the river.'],
+  path26: [document.querySelector('#frame').alt, document.querySelector('figcaption').textContent],
+  path29: ['A beaver stands left of the path below a blackened tree with blue droplets.', 'Step 29 · Left of the path, the first bucket lands on a burning pine. Look for blue drops at the trunk.'],
+  path36: ['A yellow hat just below the pond, beside a fire on the opposite bank.', 'Step 36 · The same volunteer has filled a second bucket from the lower bank. A tree across the water is burning.'],
+  path37: ['A pale splash among the flames on the far bank.', 'Step 37 · The volunteer throws water across the pond. Flames are still visible.']
+}
+const buttons = document.querySelectorAll('button')
+for (const button of buttons) button.addEventListener('click', () => {
+  const key = button.dataset.photo
+  const frame = document.querySelector('#frame')
+  frame.src = key + '-109.webp'
+  frame.alt = moments[key][0]
+  document.querySelector('figcaption').textContent = moments[key][1]
+  for (const item of buttons) item.setAttribute('aria-pressed', String(item === button))
+})
+</script>
+</html>
