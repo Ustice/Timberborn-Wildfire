@@ -41,6 +41,26 @@ public sealed class FloodContactTests
         Assert.Equal(wetMoved ? new[] { 1, 2 } : new[] { 2 }, changes.Select(c => c.CellIndex));
     }
 
+    [Fact]
+    public void DryingHonorsSoilStandingWaterAndQueuedInputsAtTheirActualElevations()
+    {
+        var capture = new TimberbornInitialEnvironmentCapture(new(1, 1, 5), [0],
+            [new(1, 12, 0, true, false)], [new(0, 0, 3, 5, .1f, 0, 0)]);
+        var wet = PackedCell.SetWater(Fuel, 3);
+        var sim = Snapshot(capture.Grid, [0, wet, wet, wet, wet], [0, 1, 2, 3, 4]) with
+            { PendingChanges = [new(4, AddWater: 1)] };
+        List<FireSimChange> changes = [];
+        for (uint tick = 123; tick < 123 + PassiveDrying.Interval; tick++)
+            TimberbornFloodContact.Append(changes, capture, sim with { Tick = tick }, null);
+        Assert.Equal(new FireSimChange(2, SetWater: 2), Assert.Single(changes));
+
+        var dry = new TimberbornInitialEnvironmentCapture(capture.Grid, [0], [new(1, 0, 0, false, false)], []);
+        changes.Clear();
+        for (uint tick = 123; tick < 123 + PassiveDrying.Interval; tick++)
+            TimberbornFloodContact.Append(changes, dry, sim with { Tick = tick }, null);
+        Assert.Equal(new[] { 1, 2, 3 }, changes.Select(c => c.CellIndex));
+    }
+
     private static FireSimSnapshot Snapshot(FireGrid grid, ushort[] cells, uint[] targets) =>
         new(1, grid, 0, FireSimParameters.Default, 0, cells, new uint[cells.Length], new uint[cells.Length],
             targets, targets.Select(id => id == 0 ? 0u : 1u).ToArray(), new(0, [], []), []);

@@ -8,11 +8,12 @@ internal static class TimberbornFloodContact
     public static void Append(List<FireSimChange> changes, TimberbornInitialEnvironmentCapture environment,
         FireSimSnapshot simulation, FireSimMaterialHandoffBatch? handoff)
     {
-        if (environment.WaterColumns.Count == 0) return;
         var arrivals = handoff?.Requests.ToDictionary(r => r.CellIndex);
+        var drying = DryingCandidates(environment, simulation, arrivals);
         foreach (var contact in TimberbornInitialEnvironmentProjection.ReadContacts(environment))
         {
             int index = contact.CellIndex;
+            drying?.Remove(index); // Even a saturated cell needs its contact respected.
             ushort cell = simulation.Cells[index];
             if (arrivals != null && arrivals.TryGetValue(index, out var request))
             {
@@ -31,5 +32,41 @@ internal static class TimberbornFloodContact
 
             if (FloodContact.WetFuel(index, cell) is { } change) changes.Add(change);
         }
+
+        if (drying is null) return;
+        // Do not overwrite a queued bucket, user command or restored absolute input.
+        foreach (var pending in simulation.PendingChanges) drying.Remove(pending.CellIndex);
+        foreach (var change in drying.Values) changes.Add(change);
+    }
+
+    private static Dictionary<int, FireSimChange>? DryingCandidates(TimberbornInitialEnvironmentCapture environment,
+        FireSimSnapshot simulation, Dictionary<int, FireSimMaterialHandoffRequest>? arrivals)
+    {
+        Dictionary<int, FireSimChange>? candidates = null;
+        for (int i = PassiveDrying.FirstCell(simulation.Tick); i < simulation.Cells.Length; i += PassiveDrying.Interval)
+        {
+            if (simulation.TargetIds[i] == 0 || PackedCell.Water(simulation.Cells[i]) == 0 ||
+                arrivals?.ContainsKey(i) == true) continue;
+            var ambient = SoilWetness(environment.SoilSurfaces, i);
+            if (PassiveDrying.DryFuel(i, simulation.Cells[i], ambient) is { } change)
+                (candidates ??= new()).Add(i, change);
+        }
+        return candidates;
+    }
+
+    private static byte SoilWetness(IReadOnlyList<TimberbornSurfaceSoilSample> surfaces, int index)
+    {
+        // Capture validates ascending, unique 3D surface indices. Soil at the
+        // base must not protect a dry crown or another floor above it.
+        int low = 0, high = surfaces.Count - 1;
+        while (low <= high)
+        {
+            int middle = low + (high - low) / 2;
+            var surface = surfaces[middle];
+            if (surface.CellIndex == index) return TimberbornTerrainAdapter.QuantizeSoilMoisture(surface.Moisture);
+            if (surface.CellIndex < index) low = middle + 1;
+            else high = middle - 1;
+        }
+        return 0;
     }
 }
