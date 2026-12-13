@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { install, restore } from "./session";
+import { install, requireStaged, restore } from "./session";
 
 export const root = resolve(import.meta.dir, "../../..");
 const home = homedir();
@@ -43,6 +43,11 @@ export async function launch(name: string, instructions: string) {
   process.on("SIGTERM", waitForExit);
   install(layout, name);
   try {
+    // Give Documents synchronization a chance to surface conflicts before
+    // Timberborn enumerates the mod. Reject later drift even if recovery succeeds.
+    await Bun.sleep(2500);
+    requireIdle();
+    requireStaged(layout, name);
     const launch = Bun.spawnSync(["/usr/bin/open", "steam://rungameid/1062090"]);
     if (!launch.success) throw new Error("Steam launch failed");
     for (let i = 0; i < 120 && !running("Timberborn"); i++) await Bun.sleep(500);
@@ -50,6 +55,7 @@ export async function launch(name: string, instructions: string) {
     console.log(instructions);
     while (running("Timberborn")) await Bun.sleep(1000);
     copyFileSync(log, join(path, "game.log"));
+    requireStaged(layout, name);
   } finally {
     while (running("Timberborn")) await Bun.sleep(1000);
     restore(layout, name);

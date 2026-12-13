@@ -186,3 +186,19 @@ The comparison checks the initial worker position, bucket history, timing of the
 Run `bun scripts/qa/forest/play.ts save-return` to pause one workplace and capture the walk back to storage. Use `bun scripts/qa/forest/play.ts resume-return QA-Wildfire-…` with that completed trial. The automatic launcher uses a separate seal so **Resume Forest Watch** still selects an outbound trip.
 
 The checkpoint is taken on the first tick of the return. The worker must have lost the job, kept one water and retained the capacity reservation. The saved walk goes to the source tank. A closed flag may have no usable entrance. On reload the original worker completes the return before the trial reopens the flag. Native hiring and timber delivery are verified separately. `python3 -B scripts/qa/field/check_return.py CONTROL REPLAY` reports timing differences as well as checking the carrier, actual transfer, next timber job, fire and ash.
+
+## When the mod folder changes during a trial
+
+The Mac launcher temporarily installs a probe that automatically opens a
+disposable settlement. After staging it waits briefly and checks the files
+again before opening Steam. It checks again after the game exits. Reject
+evidence from a changed installation, even when recovery succeeds.
+
+During the December 12 pond trials, numbered copies of old DLLs and
+blueprints appeared beside the probe. Timberborn loaded incompatible types.
+The recovery check now recognizes numbered siblings only if the files match
+the verified original installation byte for byte. It also recognizes the
+two original Wildfire symbol files beside their corresponding DLLs. The
+remaining tree must have the exact staged hash. The complete folder goes
+into the private trial archive. Any unrecognized file or change still
+blocks automatic recovery and leaves the lock and backup in place.

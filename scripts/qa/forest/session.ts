@@ -7,7 +7,7 @@ export function checksum(file: string) {
 }
 
 export function inventory(folder: string) {
-  return digestTree(folder, false);
+  return digestTree(folder);
 }
 
 // During Mac trials a sibling such as "Buildings 2" can gain the same
@@ -18,7 +18,20 @@ function mirrorsDirectoriesOnly(copy: string, original: string): boolean {
   return readdirSync(copy).every(name => mirrorsDirectoriesOnly(join(copy, name), join(original, name)));
 }
 
-function digestTree(folder: string, ignoreEmptyCopies: boolean) {
+// A synchronized Documents folder can put numbered copies of the previous
+// installation beside a probe. Only a byte-identical original is eligible.
+// The remaining tree still has to match the entire staged hash.
+function originalCopy(backup: string, relative: string, name: string, siblings: string[], file: string) {
+  const plain = name.replace(/ 2(?=\.[^.]+$|$)/, "");
+  const numbered = plain !== name && siblings.includes(plain);
+  const symbols = relative === "Scripts" && /^Wildfire\.(Core|Timberborn)\.pdb$/.test(name) &&
+    siblings.includes(name.replace(/\.pdb$/, ".dll"));
+  if (!numbered && !symbols) return false;
+  const previous = join(backup, relative, plain);
+  return lstatSync(previous, { throwIfNoEntry: false })?.isFile() && checksum(file) === checksum(previous);
+}
+
+function digestTree(folder: string, backup?: string) {
   if (!lstatSync(folder).isDirectory()) throw new Error("Expected a local directory at " + folder);
   const digest = createHash("sha256");
   function visit(relative: string) {
@@ -27,7 +40,8 @@ function digestTree(folder: string, ignoreEmptyCopies: boolean) {
       const key = join(relative, name);
       const path = join(folder, key);
       const entry = lstatSync(path);
-      if (ignoreEmptyCopies && entry.isDirectory() && name.endsWith(" 2") &&
+      if (backup && entry.isFile() && originalCopy(backup, relative, name, names, path)) continue;
+      if (backup && entry.isDirectory() && name.endsWith(" 2") &&
           names.includes(name.slice(0, -2)) && mirrorsDirectoriesOnly(path, path.slice(0, -2))) continue;
       digest.update(key + "\0");
       if (entry.isFile()) digest.update(checksum(path));
@@ -98,6 +112,12 @@ export function install(layout: Layout, name: string) {
   }
 }
 
+export function requireStaged(layout: Layout, name: string) {
+  const journal = readJournal(locations(layout, name).record, name);
+  if (journal.pid !== process.pid || inventory(layout.mod) !== journal.staged)
+    throw new Error("Trial installation changed. Discarding this run.");
+}
+
 export function restore(layout: Layout, name: string) {
   const p = locations(layout, name);
   const journal = readJournal(p.record, name);
@@ -114,8 +134,8 @@ export function restore(layout: Layout, name: string) {
     if (inventory(p.backup) !== journal.original) throw new Error("Original mod backup differs");
     if (existsSync(layout.mod)) {
       if (inventory(layout.mod) !== journal.staged) {
-        if (digestTree(layout.mod, true) !== journal.staged) throw new Error("Another mod replaced the probe");
-        console.warn("Verified probe with extra empty sibling folders. Preserving them in the trial archive.");
+        if (digestTree(layout.mod, p.backup) !== journal.staged) throw new Error("Another mod replaced the probe");
+        console.warn("Verified all probe files. Preserving extra copies in the private trial archive.");
       }
       move(layout.mod, p.stage);
     }

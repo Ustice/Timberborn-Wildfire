@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { install, inventory, restore } from "../scripts/qa/forest/session";
+import { install, inventory, requireStaged, restore } from "../scripts/qa/forest/session";
 
 const name = "QA-Wildfire-" + "a".repeat(32);
 const temp: string[] = [];
@@ -126,5 +126,36 @@ for (const changed of ["new directory", "nested file"]) {
     expect(() => restore(layout, name)).toThrow();
     expect(inventory(layout.mod)).toBe(staged);
     expect(existsSync(layout.lock)).toBe(true);
+  });
+}
+
+for (const drift of ["original copies", "foreign DLL", "foreign symbols", "changed probe"]) {
+  test("synchronized trial rejects evidence and protects files with " + drift, () => {
+    const { layout, run } = setup();
+    const scripts = join(layout.mod, "Scripts");
+    mkdirSync(scripts);
+    writeFileSync(join(scripts, "Wildfire.Core.dll"), "original");
+    writeFileSync(join(scripts, "Wildfire.Core.pdb"), "symbols");
+    const original = inventory(layout.mod);
+    mkdirSync(join(run, "probe", "Scripts"));
+    writeFileSync(join(run, "probe", "Scripts", "Wildfire.Core.dll"), "test");
+    install(layout, name);
+    requireStaged(layout, name);
+    writeFileSync(join(scripts, "Wildfire.Core 2.dll"), drift === "foreign DLL" ? "unknown" : "original");
+    writeFileSync(join(scripts, "Wildfire.Core.pdb"), drift === "foreign symbols" ? "unknown" : "symbols");
+    if (drift === "changed probe") writeFileSync(join(scripts, "Wildfire.Core.dll"), "changed");
+    expect(() => requireStaged(layout, name)).toThrow("Trial installation changed");
+    const observed = inventory(layout.mod);
+    if (drift === "original copies") {
+      restore(layout, name);
+      expect(inventory(join(run, "probe"))).toBe(observed);
+      expect(inventory(layout.mod)).toBe(original);
+      expect(existsSync(layout.lock)).toBe(false);
+    } else {
+      expect(() => restore(layout, name)).toThrow("Another mod");
+      expect(inventory(layout.mod)).toBe(observed);
+      expect(inventory(join(run, "original"))).toBe(original);
+      expect(existsSync(layout.lock)).toBe(true);
+    }
   });
 }
