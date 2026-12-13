@@ -35,7 +35,9 @@ Both factions need safe access, finite water, sensible retreat and a way to retu
 
 **Smoke and access.** Wildfire jobs check Timberborn’s proposed path at foot and head height. Dense smoke (3 or higher) and any tainted smoke can close the route. A worker already inside danger has a short allowance to get out. A farmer carrying ash to a crop can try a short bypass around a blocked path. Other jobs can still reject a trip even when another path exists. Ordinary commuters use the base game’s routing.
 
-A stationary plume test showed a farmer taking a second path and resuming after a save. Next test a moving plume. Keep a safe detour while the wind fluctuates. Compare the route, delivered goods and search cost on a clear day, in light smoke, under a dense plume and after it moves. Verify the actual walk, including ramps and bridges, and save mid-trip. A player should be able to build a second approach without directing a worker.
+After pickup a farmer can replace a rejected crop route as the smoke moves. Keep the current detour while it remains safe. Limit replacement searches to one per changed field and preserve the original job timeout. When no local path is safe, release the claim while retaining the marked crop and unspent ash. The plant panel shows delivery, detour or the last failed routing attempt. This feedback is transient. Reload restores the order and cargo and checks the route again.
+
+In an Iron Teeth colony, a controlled smoke patch moved across the direct path and then onto the detour. The farmer switched lanes twice and finished on the same fire step as on a clear road. Blocking 13 tiles forced a return to the farmhouse. The same farmer delivered the ash after the road cleared. Next test a wind-driven plume, ramps and bridges before expanding this to other jobs.
 
 ### Managing smoke
 

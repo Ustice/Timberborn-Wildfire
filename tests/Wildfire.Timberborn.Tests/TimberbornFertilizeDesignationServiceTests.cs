@@ -5,6 +5,39 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class TimberbornFertilizeDesignationServiceTests
 {
     [Fact]
+    public void BlockedFeedbackSurvivesAReleasedClaimUntilAnotherTripStarts()
+    {
+        var orders = new FertilizerOrders();
+        orders.Add(10);
+        Assert.Equal(FertilizerProgress.Pending, orders.Progress(10));
+        using (var first = orders.TryClaim(10)!) first.Report(FertilizerProgress.Blocked);
+        Assert.Equal(FertilizerProgress.Blocked, orders.Progress(10));
+        using (var retry = orders.TryClaim(10)!)
+        {
+            retry.Report(FertilizerProgress.Detour);
+            Assert.Equal(FertilizerProgress.Detour, orders.Progress(10));
+        }
+        Assert.Equal(FertilizerProgress.Pending, orders.Progress(10));
+    }
+
+    [Fact]
+    public void RepaintingIsolatesDeliveryFeedbackFromCancelledTrip()
+    {
+        var orders = new FertilizerOrders();
+        orders.Add(10);
+        using var old = orders.TryClaim(10)!;
+        orders.Remove(10);
+        orders.Add(10);
+        using var current = orders.TryClaim(10)!;
+        current.Report(FertilizerProgress.Delivering);
+        old.Report(FertilizerProgress.Blocked);
+        old.Dispose();
+        Assert.Equal(FertilizerProgress.Delivering, orders.Progress(10));
+        current.Complete();
+        Assert.Null(orders.Progress(10));
+    }
+
+    [Fact]
     public void OnlyOneUnambiguousOrderCanResumeAnOlderSave()
     {
         var orders = new FertilizerOrders();

@@ -221,10 +221,19 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         _remaining = null;
         _plannedRevision = _field.Revision;
         _destination = _target!.Standing;
-        if (_target.TreeApproach is { } native) return _walk.Launch(native);
+        if (_target.TreeApproach is { } native)
+        {
+            if (!_walk.Launch(native)) return false;
+            _order?.Report(FertilizerProgress.Delivering);
+            return true;
+        }
 
         var start = _navigator.CurrentAccessOrPosition();
-        if (!_field.TryDelivery(start, _destination, out var detour)) return false;
+        if (!_field.TryDelivery(start, _destination, out var detour))
+        {
+            _order?.Report(FertilizerProgress.Blocked);
+            return false;
+        }
         if (detour is { } via)
         {
             _remaining = new Queue<Vector3>(2);
@@ -232,7 +241,9 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
             _remaining.Enqueue(_destination);
             _destination = via.First;
         }
-        return _walk.Launch(_destination);
+        if (!_walk.Launch(_destination)) return false;
+        _order?.Report(detour.HasValue ? FertilizerProgress.Detour : FertilizerProgress.Delivering);
+        return true;
     }
 
     // The old route has already been rejected. Only a loaded point delivery

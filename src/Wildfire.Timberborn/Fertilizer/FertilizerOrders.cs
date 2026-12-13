@@ -1,12 +1,20 @@
 namespace Wildfire.Timberborn.Fertilizer;
 
+internal enum FertilizerProgress { Pending, Delivering, Detour, Blocked }
+
 /// <summary>One explicit application per marked cell. Claims are transient; pending work survives reload.</summary>
 internal sealed class FertilizerOrders
 {
-    internal sealed class Order { internal Lease? Claim; }
+    internal sealed class Order
+    {
+        internal Lease? Claim;
+        internal FertilizerProgress Progress;
+    }
+
     private readonly Dictionary<int, Order> _pending = new();
     internal IEnumerable<int> Cells => _pending.Keys.OrderBy(cell => cell).ToArray();
     internal int Count => _pending.Count;
+    internal FertilizerProgress? Progress(int cell) => _pending.GetValueOrDefault(cell)?.Progress;
     internal bool Contains(int cell) => _pending.ContainsKey(cell);
     // Older saves omitted the destination. Only an unambiguous order is
     // eligible for immediate recovery. Otherwise leave normal arbitration in charge.
@@ -35,6 +43,10 @@ internal sealed class FertilizerOrders
         internal Lease(FertilizerOrders owner, int cell, Order identity) => (_owner, _cell, _identity) = (owner, cell, identity);
         internal bool IsCurrent => !_released && _owner._pending.TryGetValue(_cell, out var order) &&
             ReferenceEquals(order, _identity) && ReferenceEquals(order.Claim, this);
+        internal void Report(FertilizerProgress progress)
+        {
+            if (IsCurrent) _identity.Progress = progress;
+        }
         internal void Complete()
         {
             if (!IsCurrent) throw new InvalidOperationException("Fertilizer designation changed before its accepted receipt.");
@@ -43,7 +55,13 @@ internal sealed class FertilizerOrders
         }
         public void Dispose()
         {
-            if (IsCurrent) _owner._pending[_cell].Claim = null;
+            if (IsCurrent)
+            {
+                _identity.Claim = null;
+                // The last failed attempt remains useful until a new trip starts.
+                if (_identity.Progress != FertilizerProgress.Blocked)
+                    _identity.Progress = FertilizerProgress.Pending;
+            }
             _released = true;
         }
     }

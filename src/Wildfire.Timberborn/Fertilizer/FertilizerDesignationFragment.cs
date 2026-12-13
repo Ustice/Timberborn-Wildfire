@@ -17,7 +17,8 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
     private readonly TimberbornFertilizeDesignationService _orders;
     private readonly TimberbornFireRuntime _runtime;
     private VisualElement _root = null!, _pending = null!;
-    private Label _soil = null!;
+    private Label _soil = null!, _delivery = null!;
+    private FertilizerProgress? _progress;
     private BlockObject? _plant;
     private PlantAshReading _shown;
 
@@ -31,9 +32,8 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
         _soil = FirePanel.Text();
         _root.Add(_soil);
         _pending = new VisualElement();
-        var label = FirePanel.Text();
-        label.text = _loc.T("Wildfire.Fertilizer.Pending");
-        _pending.Add(label);
+        _delivery = FirePanel.Text();
+        _pending.Add(_delivery);
         _pending.Add(FirePanel.ActionButton(_loc.T("Wildfire.Fertilizer.Cancel"), Cancel));
         _root.Add(_pending);
         ClearFragment();
@@ -52,7 +52,19 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
         if (!TryCell(out int cell)) { _root.style.display = DisplayStyle.None; return; }
         var reading = _runtime.IsWildfireEnabled() && _runtime.TryObserveFireField(out var field) &&
             cell < field.TransportFields.Count ? PlantAshReading.Read(field.TransportFields[cell]) : default;
-        bool pending = _orders.HasFertilizeDesignation(cell);
+        var progress = _orders.Orders.Progress(cell);
+        bool pending = progress.HasValue;
+        if (progress != _progress)
+        {
+            _progress = progress;
+            if (pending) _delivery.text = _loc.T(progress switch
+            {
+                FertilizerProgress.Delivering => "Wildfire.Fertilizer.Delivering",
+                FertilizerProgress.Detour => "Wildfire.Fertilizer.Detour",
+                FertilizerProgress.Blocked => "Wildfire.Fertilizer.Blocked",
+                _ => "Wildfire.Fertilizer.Pending"
+            });
+        }
         _root.style.display = pending || reading.Strength > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         _pending.style.display = pending ? DisplayStyle.Flex : DisplayStyle.None;
         _soil.style.display = reading.Strength > 0 ? DisplayStyle.Flex : DisplayStyle.None;

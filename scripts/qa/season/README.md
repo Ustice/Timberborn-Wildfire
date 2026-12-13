@@ -161,7 +161,13 @@ Run `bun scripts/qa/season/crop.ts PARENT_ID route` with the same day 219 parent
 
 Use the same day 219 parent with `crop.ts PARENT_ID delivery` and `crop.ts PARENT_ID detour`. Each uses an ordinary fertilizer designation. The observer copies the transport readback. Only the detour copy adds one stationary smoke cell to that observation. The GPU field, route choice, hunger, staffing, goods movement and application run normally. Run `crop.ts DETOUR_ID resume` on the archived crossing (the two pinned saves cover the old and new order formats). Compare the matching build with `python3 -B scripts/qa/season/smoke_route.py CLEAR_FOLDER DETOUR_FOLDER RESUME_FOLDER`.
 
-The audit uses Walker’s installed corners to connect observed positions, including path refreshes. A single game tick can span multiple tiles. A straight line between consecutive frame samples is insufficient evidence. The stationary plume tests walking and recovery. It does not measure how often an evolving fire forces workers to turn back.
+The audit uses Walker’s installed corners to connect observed positions, including path refreshes. A single game tick can span multiple tiles. A straight line between consecutive frame samples is insufficient evidence. The stationary plume tests walking and recovery.
+
+### Smoke moving onto an active delivery
+
+Use the same day 219 source for `delivery`, `light`, `drift`, `sweep` and `barrier`. For `drift-resume` use the pinned crossing from the drift trial. The private transport observation changes once per field update. These repeatable tests isolate the routing decision from wind physics. They do not change the saved air or the compute simulation.
+
+Run `python3 -B scripts/qa/season/smoke_route.py CLEAR DRIFT DRIFT_RESUME LIGHT SWEEP` with the five matching archives. Verify the same build, carrier, application step and plant growth. Check the colony clock separately since the fire step can span more than one settlement tick. The planner counter covers native path searches during route selection only. It is compiled exclusively for private crop trials. The barrier audit runs with the trial and verifies cargo and the pending order during the closure. Inspect the numbered order screenshots for the selected plant’s feedback.
 
 ### Private Clean Fur experiment
 

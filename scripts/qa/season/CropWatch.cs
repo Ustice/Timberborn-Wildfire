@@ -28,6 +28,8 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
     private readonly string mode = File.Exists(FileAt("crop")) ? File.ReadAllText(FileAt("crop")) : null;
     private bool Restarting => mode is "restart" or "cancel" or "resume" or "drift-resume";
     private SmokeDelivery delivery;
+    private string lastLabel;
+    private int panelNumber;
     private bool Marked => mode is "mark" or "harvest" || delivery != null;
     private bool FollowHarvest => mode is "harvest" or "harvest-control";
     private Growable original;
@@ -107,7 +109,11 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
         bool pending = orders.HasFertilizeDesignation(Cell);
         string state = $"pending={pending} stock={output.Inventory.AmountInStock("FertileAsh")} cargo={cargo}";
         if (state != last) { Debug.Log($"CROP {state}"); last = state; }
-        if (delivery != null) return delivery.Observe(satchels, pending, revision, checkpoint, speed, quit);
+        if (delivery != null)
+        {
+            if (pending) ObserveDeliveryPanel(revision);
+            return delivery.Observe(satchels, pending, revision, checkpoint, speed, quit);
+        }
         if (Restarting && (mode == "restart" && !pending || revision >= 96))
         {
             checkpoint("result");
@@ -127,5 +133,15 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
             speed.ChangeSpeed(3);
         }
         return false;
+    }
+
+    private void ObserveDeliveryPanel(long revision)
+    {
+        var label = (UnityEngine.UIElements.Label)typeof(FertilizerDesignationFragment)
+            .GetField("_delivery", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(panel);
+        if (label.panel == null || label.text == lastLabel) return;
+        lastLabel = label.text;
+        Debug.Log($"FARM_PANEL {revision} {lastLabel}");
+        ScreenCapture.CaptureScreenshot(FileAt($"order-{++panelNumber}.png"));
     }
 }
