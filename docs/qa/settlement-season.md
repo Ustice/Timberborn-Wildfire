@@ -129,3 +129,21 @@ The incident is evidence for [cooling](https://github.com/Ustice/Timberborn-Wild
 A neighboring pine at 11,134 caught at step 5. The step-40 save contained 88 burning cells. The largest observed count was 194 at step 72. A rendered frame missed step 45, so the recording uses step 46 instead. All 461 dispatches ran. The last observed flame was at step 399. At dawn all heat, smoke and fire were gone, 1,037 ash units remained, and the settlement still counted 16 adults and five children.
 
 The dispatcher recorded five entries into coughing and five recoveries, 91 heat observations, 56 nearby flame contacts and no applied heat actions. These are event counts. The 82 unsupported decisions are an aggregate across actions. The worker speed actuator explicitly returns unsupported for heat. The proximity test is a visual proxy, so making every contact a burn would be premature. Volunteer retreat and carried-goods emergency movement use separate paths. A useful next comparison would trace contact, route choice, retreat and recovery in this settlement with a Fire Bell, against the same burning checkpoint without one.
+
+### A staffed district around the pine
+
+[Compare the first 20 steps](../research/grove/district108.html). On a fresh day-80 copy with the same clock adjustment, native placement accepted a west-facing Fire Bell at (38,15,4). The fixture supplied the finished bell and set Very High priority, skipping its build time and cost. The native keeper arrived at 16,301. The roll at 16,320 selected the same dead pine. Five runs reloaded **one** burning save with the same keeper, field and starting wind. Only the participating workplaces and the tested build varied at launch. Native jobs and weather continued independently.
+
+| Routes | Fire clock | Opted in | Filled / poured / returned | First pour | Peak observed, step | Burning at dawn |
+| --- | --- | ---: | --- | ---: | --- | ---: |
+| No crew | Default | 0 | 0 / 0 / 0 | — | 219, 66 | 0 |
+| Original | Default | 13 | 6 / 0 / 6 | — | 219, 66 | 0 |
+| Follow a safe edge | Default | 13 | 7 / 1 / 6 | 117 | 219, 66 | 0 |
+| No crew | One third | 0 | 0 / 0 / 0 | — | 211, 76 | 92 |
+| Follow a safe edge | One third | 13 | 12 / 9 / 3 | 9 | 222, 72 | 52 |
+
+The first three volunteers originally abandoned pickup at step 10 when the approach became unsafe. Retargeting keeps the bell, intake, deadline and return commitment. The one default-speed pour landed at (41,14,6), after both the peak and a change in wind. The runs do not isolate the routing change as its cause. Every fill reconciled with a pour or a return. No borrowed water remained at dawn. Native production and consumption mean that a tank balance alone cannot measure firefighting.
+
+At one third speed, volunteers poured on steps 9, 11, 19, 22, 28, 31, 33, 41 and 42. At step 10 the root of the original pine held seven fuel, one heat and two water with no flame. At the same speed without volunteers it held six fuel, two heat and no water and was burning. The step-10 wind matched. At step 11 there were two burning cells with volunteers and four without. Both reached 21 at step 17. By step 40 the root was spent in both and wind differed. Dawn came after 144 fire steps instead of 432. Keep default pacing pending better evidence.
+
+The default-speed reroute save recorded damage after ignition on 110 tree, 103 crop and one structure target. The 13 pines were already dead. All 78 oaks and 19 birches retained their identities and had no native death flag at dawn. The lowest three grid cells starting at each tree had zero fuel. Check the difference between damage capacity from log yield and the fuel available to burn before treating a damage record as a death, a harvest loss or a repair bill.
