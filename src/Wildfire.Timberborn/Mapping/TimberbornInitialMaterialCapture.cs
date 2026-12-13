@@ -213,6 +213,21 @@ public sealed class TimberbornInitialWorldCapture
         InventoryDeclarations = inventoryDeclarations ?? throw new ArgumentNullException(nameof(inventoryDeclarations));
         InventoryDeclarations.RequireOwners(Bodies.Select(body => body.EntityId));
     }
+    // Only an exact native reread can authorize reuse of the immutable sorted body sets.
+    internal TimberbornInitialWorldCapture WithEnvironment(TimberbornInitialEnvironmentCapture environment) =>
+        new(this, environment);
+
+    private TimberbornInitialWorldCapture(TimberbornInitialWorldCapture verified, TimberbornInitialEnvironmentCapture environment)
+    {
+        if (environment.Grid != verified.Grid) throw new ArgumentException("Native projection grid changed.");
+        Grid = verified.Grid;
+        Bodies = verified.Bodies;
+        Excluded = verified.Excluded;
+        WaterSources = verified.WaterSources;
+        InventoryDeclarations = verified.InventoryDeclarations;
+        Environment = environment;
+    }
+
     /// <summary>Null means unavailable historical/prototype evidence; it never means every owner had no inventories.</summary>
     public TimberbornInventoryDeclarationCapture? InventoryDeclarations { get; }
     public FireGrid Grid { get; }

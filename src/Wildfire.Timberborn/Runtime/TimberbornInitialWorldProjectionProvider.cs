@@ -12,7 +12,6 @@ using Timberborn.Stockpiles;
 using Timberborn.Yielding;
 using Wildfire.Core;
 using Wildfire.Timberborn.Resources;
-using System.Diagnostics;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -45,127 +44,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var read = ReadWorldDuringScope(grid, historicalIds);
         read.ValidateUnchanged();
         return read.World;
-    }
-
-    private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
-    {
-        long started = Stopwatch.GetTimestamp();
-        var environment = _environment.Capture(grid);
-        long environmentAt = Stopwatch.GetTimestamp();
-        _reusedBodyCaptures = 0;
-        _freshBodyCaptures = 0;
-        var entities = _entities.Entities.ToArray(); // Native property is a view of a mutable instantiation list.
-        _footprints.RetainEntities(_entities.Entities.Select(entity => entity.EntityId));
-        var bodies = new List<TimberbornInitialMaterialBody>();
-        var excluded = new List<TimberbornInitialExcludedEntity>();
-        var declarations = new List<TimberbornBodyInventoryDeclarations>();
-        var waterSources = new List<TimberbornInitialWaterSource>();
-        var validate = new List<Action>();
-        foreach (var entity in entities)
-        {
-            if (!entity.TryGetComponent<BlockObject>(out var block))
-            {
-                validate.Add(() =>
-                {
-                    if (entity.TryGetComponent<BlockObject>(out _))
-                        throw new InvalidOperationException("Native entity acquired a block during initial capture.");
-                });
-                continue;
-            }
-            var id = entity.EntityId;
-            if (id == Guid.Empty) throw new InvalidOperationException("Native material has no settled Guid.");
-            if (!ReferenceEquals(block.GetComponent<EntityComponent>(), entity))
-                throw new InvalidOperationException("Native block references another entity.");
-            var reason = Exclusion(entity, block);
-            if (reason == TimberbornInitialCaptureExclusion.EnvironmentalWaterSource)
-            {
-                var waterPlacement = block.Placement;
-                var waterBlocks = block.Blocks;
-                var source = new TimberbornInitialWaterSource(id, block.Name, TimberbornEntityComponentCells.IsBadwaterSourceName(block.Name),
-                    _footprints.Project(id, waterBlocks, waterPlacement, grid));
-                waterSources.Add(source);
-                validate.Add(() =>
-                {
-                    if (!ReferenceEquals(_entities.GetEntity(id), entity) || entity.EntityId != id || block.Name != source.SpecId ||
-                        !entity.TryGetComponent<BlockObject>(out var currentBlock) || !ReferenceEquals(currentBlock, block) ||
-                        Exclusion(entity, block) != TimberbornInitialCaptureExclusion.EnvironmentalWaterSource ||
-                        !block.Placement.Equals(waterPlacement) || !ReferenceEquals(block.Blocks, waterBlocks))
-                        throw new InvalidOperationException("Native water source changed during initial capture.");
-                });
-                continue;
-            }
-            if (reason is { } omission &&
-                !(omission == TimberbornInitialCaptureExclusion.TreeLeftover &&
-                  (historicalIds.Contains(id) || HasUnownedHarvestStock(entity, block, grid))))
-            {
-                var excludedName = block.Name;
-                var classified = omission;
-                if (omission == TimberbornInitialCaptureExclusion.TreeLeftover &&
-                    CaptureEmptyRemnant(entity, block, grid, validate))
-                    classified = TimberbornInitialCaptureExclusion.EmptyTreeRemnant;
-                excluded.Add(new(id, excludedName, classified));
-                validate.Add(() =>
-                {
-                    if (!ReferenceEquals(_entities.GetEntity(id), entity) || entity.EntityId != id ||
-                        !entity.TryGetComponent<BlockObject>(out var currentBlock) || !ReferenceEquals(currentBlock, block) ||
-                        block.Name != excludedName || Exclusion(entity, block) != omission)
-                        throw new InvalidOperationException("Excluded native body eligibility changed during initial capture.");
-                });
-                continue;
-            }
-            var placement = block.Placement;
-            var blocks = block.Blocks;
-            var captured = CaptureBodyFacts(entity, block, grid);
-            var body = captured.Body;
-            if (reason == TimberbornInitialCaptureExclusion.TreeLeftover && !historicalIds.Contains(id) &&
-                (!body.IsHarvestedTree || !body.Inventories.Any(inventory => inventory.Stock.Count != 0)))
-                throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
-            bodies.Add(body);
-            declarations.Add(captured.Declarations);
-            validate.Add(() =>
-            {
-                if (!ReferenceEquals(_entities.GetEntity(id), entity) || entity.EntityId != id ||
-                    !entity.TryGetComponent<BlockObject>(out var currentBlock) || !ReferenceEquals(currentBlock, block) ||
-                    Exclusion(entity, block) != reason || !block.Placement.Equals(placement) || !ReferenceEquals(block.Blocks, blocks) ||
-                    !SameBodyInventoryReadings(entity, block, grid, body, captured.Inventories))
-                    throw new InvalidOperationException("Native body changed during initial capture; no projection was published.");
-            });
-        }
-        long bodiesAt = Stopwatch.GetTimestamp();
-        int reusedBodies = _reusedBodyCaptures, freshBodies = _freshBodyCaptures;
-        var world = new TimberbornInitialWorldCapture(grid, bodies, excluded, waterSources, environment, new(declarations));
-        return new(world, () =>
-        {
-            long verificationStarted = Stopwatch.GetTimestamp();
-            _environment.RequireUnchanged(environment);
-            long environmentVerifiedAt = Stopwatch.GetTimestamp();
-            foreach (var check in validate) check();
-            var current = _entities.Entities;
-            if (current.Count != entities.Length || current.Where((entity, index) => !ReferenceEquals(entity, entities[index])).Any())
-                throw new InvalidOperationException("Native entity membership changed during initial capture.");
-            double ms = 1000d / Stopwatch.Frequency;
-            LastCaptureProfile = FormattableString.Invariant($"native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
-        });
-    }
-
-    private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged);
-
-    private bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, List<Action> validate)
-    {
-        var captured = CaptureBodyFacts(entity, block, grid);
-        var body = captured.Body;
-        if (ReadDeathState(entity, body.Shape) != true || !TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body))
-            return false;
-        var placement = block.Placement;
-        var blocks = block.Blocks;
-        validate.Add(() =>
-        {
-            if (!block.Placement.Equals(placement) || !ReferenceEquals(block.Blocks, blocks) ||
-                !SameBodyInventoryReadings(entity, block, grid, body, captured.Inventories) ||
-                ReadDeathState(entity, body.Shape) != true || !TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body))
-                throw new InvalidOperationException("Empty native tree remnant changed during initial capture.");
-        });
-        return true;
     }
 
     /// <summary>

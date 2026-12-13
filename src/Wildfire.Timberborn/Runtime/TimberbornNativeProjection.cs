@@ -1,0 +1,153 @@
+using System.Diagnostics;
+using Timberborn.BlockSystem;
+using Timberborn.EntitySystem;
+using Wildfire.Core;
+
+namespace Wildfire.Timberborn.Runtime;
+
+public sealed partial class TimberbornInitialWorldProjectionProvider
+{
+    private NativeProjection? _lastProjection;
+
+    private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
+    {
+        long started = Stopwatch.GetTimestamp();
+        var environment = _environment.Capture(grid);
+        long environmentAt = Stopwatch.GetTimestamp();
+        _reusedBodyCaptures = 0;
+        _freshBodyCaptures = 0;
+        var projection = _lastProjection;
+        // Never retain an unverified read after a failed capture. A miss before planning is a
+        // normal world change. A miss during planning must abort this dispatch.
+        _lastProjection = null;
+        bool reused = projection is not null && projection.World.Grid == grid &&
+            projection.History.SequenceEqual(historicalIds) && Matches(projection);
+        if (!reused) projection = CaptureProjection(environment, historicalIds);
+        var current = projection!;
+        var world = reused ? current.World.WithEnvironment(environment) : current.World;
+        long bodiesAt = Stopwatch.GetTimestamp();
+        int reusedBodies = reused ? world.Bodies.Count : _reusedBodyCaptures, freshBodies = _freshBodyCaptures;
+        bool compared = false;
+#if WILDFIRE_VERIFY_PROJECTION
+        compared = reused;
+        if (reused && !world.SameReadings(CaptureProjection(environment, historicalIds).World))
+            throw new InvalidOperationException("Reused native projection differs from a full capture.");
+#endif
+        return new(world, () =>
+        {
+            long verificationStarted = Stopwatch.GetTimestamp();
+            _environment.RequireUnchanged(environment);
+            long environmentVerifiedAt = Stopwatch.GetTimestamp();
+            if (!Matches(current))
+                throw new InvalidOperationException("Native membership or body facts changed during material planning.");
+            if (current.Reusable) _lastProjection = current;
+            double ms = 1000d / Stopwatch.Frequency;
+            LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_projection_compared={compared} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+        });
+    }
+
+    private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged);
+
+    private sealed record NativeProjection(TimberbornInitialWorldCapture World, EntityComponent[] Entities,
+        Guid[] History, List<Func<bool>> Checks, bool Reusable);
+
+    private bool Matches(NativeProjection projection)
+    {
+        if (!SameMembers(projection)) return false;
+        foreach (var check in projection.Checks)
+            if (!check()) return false;
+        return SameMembers(projection);
+    }
+
+    private bool SameMembers(NativeProjection projection)
+    {
+        var native = _entities.Entities;
+        if (native.Count != projection.Entities.Length) return false;
+        for (int i = 0; i < native.Count; i++)
+            if (!ReferenceEquals(native[i], projection.Entities[i])) return false;
+        return true;
+    }
+
+    private NativeProjection CaptureProjection(TimberbornInitialEnvironmentCapture environment, IReadOnlyList<Guid> historicalIds)
+    {
+        var grid = environment.Grid;
+        var entities = _entities.Entities.ToArray();
+        _footprints.RetainEntities(entities.Select(entity => entity.EntityId));
+        var bodies = new List<TimberbornInitialMaterialBody>();
+        var excluded = new List<TimberbornInitialExcludedEntity>();
+        var declarations = new List<TimberbornBodyInventoryDeclarations>();
+        var waterSources = new List<TimberbornInitialWaterSource>();
+        var validate = new List<Func<bool>>(entities.Length);
+        bool reusable = true;
+        foreach (var entity in entities)
+        {
+            if (!entity.TryGetComponent<BlockObject>(out var block))
+            {
+                validate.Add(() => !entity.TryGetComponent<BlockObject>(out _));
+                continue;
+            }
+            var id = entity.EntityId;
+            if (id == Guid.Empty) throw new InvalidOperationException("Native material has no settled Guid.");
+            if (!ReferenceEquals(block.GetComponent<EntityComponent>(), entity))
+                throw new InvalidOperationException("Native block references another entity.");
+            var reason = Exclusion(entity, block);
+            bool SameBlock() => ReferenceEquals(_entities.GetEntity(id), entity) && entity.EntityId == id &&
+                entity.TryGetComponent<BlockObject>(out var currentBlock) && ReferenceEquals(currentBlock, block) &&
+                ReferenceEquals(block.GetComponent<EntityComponent>(), entity) && Exclusion(entity, block) == reason;
+
+            if (reason == TimberbornInitialCaptureExclusion.EnvironmentalWaterSource)
+            {
+                var waterPlacement = block.Placement;
+                var waterBlocks = block.Blocks;
+                var source = new TimberbornInitialWaterSource(id, block.Name, TimberbornEntityComponentCells.IsBadwaterSourceName(block.Name),
+                    _footprints.Project(id, waterBlocks, waterPlacement, grid));
+                waterSources.Add(source);
+                validate.Add(() => SameBlock() && block.Name == source.SpecId &&
+                    block.Placement.Equals(waterPlacement) && ReferenceEquals(block.Blocks, waterBlocks));
+                continue;
+            }
+            bool unownedRemnant = reason == TimberbornInitialCaptureExclusion.TreeLeftover && !historicalIds.Contains(id);
+            if (reason is { } omission && (omission != TimberbornInitialCaptureExclusion.TreeLeftover ||
+                unownedRemnant && !HasUnownedHarvestStock(entity, block, grid)))
+            {
+                var excludedName = block.Name;
+                var classified = omission;
+                validate.Add(() => SameBlock() && block.Name == excludedName);
+                if (unownedRemnant)
+                {
+                    if (CaptureEmptyRemnant(entity, block, grid, validate))
+                        classified = TimberbornInitialCaptureExclusion.EmptyTreeRemnant;
+                    else reusable = false; // Must repeat the full stock admission check next time.
+                }
+                excluded.Add(new(id, excludedName, classified));
+                continue;
+            }
+            var placement = block.Placement;
+            var blocks = block.Blocks;
+            var captured = CaptureBodyFacts(entity, block, grid);
+            var body = captured.Body;
+            if (unownedRemnant && (!body.IsHarvestedTree || !body.Inventories.Any(inventory => inventory.Stock.Count != 0)))
+                throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
+            bodies.Add(body);
+            declarations.Add(captured.Declarations);
+            validate.Add(() => SameBlock() && block.Placement.Equals(placement) && ReferenceEquals(block.Blocks, blocks) &&
+                SameBodyInventoryReadings(entity, block, grid, body, captured.Inventories));
+        }
+        var world = new TimberbornInitialWorldCapture(grid, bodies, excluded, waterSources, environment, new(declarations));
+        return new(world, entities, historicalIds.ToArray(), validate, reusable);
+    }
+
+    private bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, List<Func<bool>> validate)
+    {
+        var captured = CaptureBodyFacts(entity, block, grid);
+        var body = captured.Body;
+        if (ReadDeathState(entity, body.Shape) != true || !TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body))
+            return false;
+        var placement = block.Placement;
+        var blocks = block.Blocks;
+        validate.Add(() => block.Placement.Equals(placement) && ReferenceEquals(block.Blocks, blocks) &&
+            SameBodyInventoryReadings(entity, block, grid, body, captured.Inventories) &&
+            ReadDeathState(entity, body.Shape) == true && TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body));
+        return true;
+    }
+}

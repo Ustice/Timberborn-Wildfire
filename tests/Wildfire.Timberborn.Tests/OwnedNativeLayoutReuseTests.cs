@@ -156,5 +156,15 @@ public sealed class OwnedMaterialBaselineReuseTests
         var raised = new TimberbornInitialEnvironmentCapture(grid, [0, 1], [new(2, .5f, .2f, true, true)], []);
         Assert.False(dry.SameReadings(wet)); Assert.True(dry.SameMaterialBaseline(wet));
         Assert.False(wet.SameMaterialBaseline(raised));
+        var world = new TimberbornInitialWorldCapture(grid, [], [], [], dry, new([]));
+        var refreshed = world.WithEnvironment(wet);
+        Assert.Same(world.Bodies, refreshed.Bodies);
+        Assert.Same(world.InventoryDeclarations, refreshed.InventoryDeclarations);
+        Assert.Same(wet, refreshed.Environment);
+        Assert.Same(dry, world.Environment);
+        Assert.False(world.SameReadings(refreshed));
+        Assert.Equal(MaterialLayoutChange.None, world.CompareLayout(refreshed));
+        Assert.Equal(MaterialLayoutChange.Environment, world.CompareLayout(world.WithEnvironment(raised)));
+        Assert.Throws<ArgumentException>(() => world.WithEnvironment(new(new FireGrid(2, 1, 4), [], [], [])));
     }
 }
