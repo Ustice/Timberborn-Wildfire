@@ -28,7 +28,7 @@ internal static class TimberbornOwnedRemnantValidation
             observation.RetainedBodies.Single(body => body.EntityId == state.EntityId).Inventories.Any(inventory => inventory.Stock.Count != 0))
             .Select(state => state.EntityId).ToHashSet();
         return new(observation.RetainedBodies.Where(body => !detached.Contains(body.EntityId))
-            .Select(body => harvested.Contains(body.EntityId) ? TimberbornHarvestedTreeMaterial.Compile(body) : TimberbornMaterialProjectionCompiler.Compile(body)).ToArray(),
+            .Select(body => harvested.Contains(body.EntityId) ? TimberbornHarvestedTreeMaterial.Compile(body) : body.Material).ToArray(),
             detached, harvested);
     }
 

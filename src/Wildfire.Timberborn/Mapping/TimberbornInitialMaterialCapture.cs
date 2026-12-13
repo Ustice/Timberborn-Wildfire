@@ -129,6 +129,24 @@ public sealed class TimberbornInitialMaterialBody
     public IReadOnlyList<TimberbornInitialCompositionGap> CompositionGaps { get; }
     public IReadOnlyList<TimberbornBurnDamageResourceStack>? ConstructionResources { get; }
 
+    // The body owns immutable, copied inputs. Only its compiled declaration may
+    // be shared across rebuilds. A changed reading creates a different body.
+    private TimberbornMaterialProjection? _material;
+    internal TimberbornMaterialProjection Material
+    {
+        get
+        {
+            if (_material is null) return _material = TimberbornMaterialProjectionCompiler.Compile(this);
+#if WILDFIRE_VERIFY_PROJECTION
+            var fresh = TimberbornMaterialProjectionCompiler.Compile(this);
+            if (fresh.EntityId != _material.EntityId || fresh.MaterialGeneration != _material.MaterialGeneration ||
+                !fresh.Footprint.SequenceEqual(_material.Footprint) || !fresh.Parts.SequenceEqual(_material.Parts))
+                throw new InvalidOperationException("Retained material differs from a fresh projection.");
+#endif
+            return _material;
+        }
+    }
+
     // Compare one staging operation's native reads, never current quantities against saved accounting.
     internal bool SameReadings(TimberbornInitialMaterialBody other) =>
         CompareLayout(other, exactStock: true) == MaterialLayoutChange.None;

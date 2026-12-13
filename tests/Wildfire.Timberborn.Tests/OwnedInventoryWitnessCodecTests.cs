@@ -88,6 +88,26 @@ public sealed class OwnedInventoryWitnessCodecTests
     }
 
     [Fact]
+    public void DirectComparisonAgreesWithAnIndependentWitness()
+    {
+        TimberbornInventoryDeclaration[] roles = [new(TimberbornNativeInventoryRole.GoodStack, "Inventory.A")];
+        var expected = OwnedNativeDefinitionWitness.Capture(F.Facts(), roles);
+        foreach (var body in new[] { F.Facts(), F.Facts(actual: 0, enabled: false), F.Facts(declared: 6),
+            F.Facts(name: "Different"), F.Facts(good: "Log"), F.Facts(local: new(1, 0, 0)),
+            F.Facts(role: TimberbornCapturedYieldRole.Cuttable, remove: true) })
+        {
+            Assert.Equal(expected.Matches(OwnedNativeDefinitionWitness.Capture(body, roles)), expected.MatchesBody(body, roles));
+            Assert.False(expected.MatchesBody(body, []));
+            Assert.False(expected.MatchesBody(body, null));
+        }
+        Assert.False(expected.MatchesBody(F.Facts(), [new(TimberbornNativeInventoryRole.GoodStack, "Changed")]));
+        Assert.False(expected.MatchesBody(F.Facts(), [new(TimberbornNativeInventoryRole.RecoveredGoodStack, "Inventory.A")]));
+        var legacy = OwnedNativeDefinitionWitness.Capture(F.Facts());
+        Assert.True(legacy.MatchesBody(F.Facts(), null));
+        Assert.False(legacy.MatchesBody(F.Facts(), []));
+    }
+
+    [Fact]
     public void ExactRoleAndNameAffectStaticMatchButActualQuantityAndAvailabilityDoNot()
     {
         var declarations = new[] { new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.GoodStack, "Inventory.A") };

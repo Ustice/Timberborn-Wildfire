@@ -102,6 +102,28 @@ public sealed class OwnedNativeDefinitionWitness
         body.BodyProfile, body.Footprint.Select(slot => slot.LocalCoordinates), body.Yields.Select(y => new OwnedNamedYieldDefinition(
             y.Role, y.ComponentName, y.DeclaredGoodId, y.DeclaredAmount, y.RemoveOnCut)), body.ConstructionResources, inventoryDeclarations);
 
+    // The capture and witness constructors put these lists in the same canonical
+    // order. Compare the declaration fields only, never actual harvest or stock.
+    internal bool MatchesBody(TimberbornInitialMaterialBody body, IReadOnlyList<TimberbornInventoryDeclaration>? declarations)
+    {
+        if (EntityId != body.EntityId || SpecId != body.SpecId || Shape != body.Shape || BodyProfile != body.BodyProfile ||
+            LocalFootprint.Count != body.Footprint.Count || Yields.Count != body.Yields.Count) return false;
+        for (int i = 0; i < LocalFootprint.Count; i++)
+            if (LocalFootprint[i] != body.Footprint[i].LocalCoordinates) return false;
+        for (int i = 0; i < Yields.Count; i++)
+        {
+            var saved = Yields[i];
+            var current = body.Yields[i];
+            if (saved.Role != current.Role || saved.ComponentName != current.ComponentName ||
+                saved.GoodId != current.DeclaredGoodId || saved.Amount != current.DeclaredAmount ||
+                saved.RemoveOnCut != current.RemoveOnCut) return false;
+        }
+        return SameOptional(BuildingCost, body.ConstructionResources) && SameOptional(InventoryDeclarations, declarations);
+    }
+
+    private static bool SameOptional<T>(IReadOnlyList<T>? a, IReadOnlyList<T>? b) =>
+        a is null ? b is null : b is not null && a.SequenceEqual(b);
+
     internal bool Matches(OwnedNativeDefinitionWitness other) => EntityId == other.EntityId && SpecId == other.SpecId &&
         Shape == other.Shape && BodyProfile == other.BodyProfile && LocalFootprint.SequenceEqual(other.LocalFootprint) &&
         Yields.SequenceEqual(other.Yields) && (BuildingCost is null ? other.BuildingCost is null :
