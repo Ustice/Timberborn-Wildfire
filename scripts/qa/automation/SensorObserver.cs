@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Reflection;
+using Timberborn.DropdownSystem;
 using System.Linq;
 using Bindito.Core;
 using Timberborn.Automation;
@@ -30,12 +32,13 @@ public sealed class SensorConfiguration : Configurator
 
 public sealed class SensorObserver(GameLoader loader, SpeedManager speed, FireSafetyField field, Ticker ticker,
     ConstructionFactory construction, TemplateNameMapper templates, BlockValidator validator,
-    EntitySelectionService selection, CameraService camera, ToolGroupService groups) : IUpdatableSingleton
+    EntitySelectionService selection, CameraService camera, ToolGroupService groups, SensorFragment fragment) : IUpdatableSingleton
 {
     private static string FileAt(string file) => Path.Combine(GroveDrill.Directory, file);
     private readonly string faction = File.ReadAllText(FileAt("faction"));
     private int frame;
     private HeatSensor first, second;
+    private AirQualitySensor smoke, air;
     private long start;
     private bool done;
 
@@ -52,8 +55,8 @@ public sealed class SensorObserver(GameLoader loader, SpeedManager speed, FireSa
                 Build("DepthSensor", 23);
                 first = Build("Wildfire.HeatSensor", 24).GetComponent<HeatSensor>();
                 second = Build("Wildfire.HeatSensor", 25).GetComponent<HeatSensor>();
-                Build("PowerMeter", 26);
-                Build("Timer", 27);
+                smoke = Build("Wildfire.AirQualitySensor", 26).GetComponent<AirQualitySensor>();
+                air = Build("Wildfire.AirQualitySensor", 27).GetComponent<AirQualitySensor>();
                 camera.RestoreState(new CameraState(new Vector3(25.5f, 4.6f, 7.6f), -4.4f, 0, 31));
                 start = field.Revision;
                 speed.ChangeSpeed(1);
@@ -88,7 +91,37 @@ public sealed class SensorObserver(GameLoader loader, SpeedManager speed, FireSa
             if (frame == 105) Capture("signal");
             if (frame == 115) selection.Select(second);
             if (frame == 145) Capture("panel");
-            if (frame < 155) return;
+            if (frame == 155) selection.Select(air);
+            if (frame == 181) Capture("smoke");
+            if (frame == 185)
+            {
+                const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+                var picker = (Dropdown)typeof(SensorFragment).GetField("_metric", hidden).GetValue(fragment);
+                if (!picker.IsSet || picker.name != "AirMetric" || picker.panel == null || air.Metric != AirMetric.Smoke)
+                    throw new InvalidDataException("Missing live air selector");
+                typeof(Dropdown).GetMethod("SelectNext", hidden).Invoke(picker, new object[] { null });
+                if (air.Metric != AirMetric.Contamination || air.Readings is null || smoke.Readings is null)
+                    throw new InvalidDataException("Air signal selector did not switch");
+                if (air.Mode != NumericComparisonMode.GreaterOrEqual || air.Threshold != 3 ||
+                    air.Measurement != 0 || air.GetComponent<Automator>().State != AutomatorState.Off)
+                    throw new InvalidDataException("Metric change altered comparison or missed clean air");
+            }
+            if (frame == 199) Capture("contamination");
+            if (frame == 200)
+            {
+                var local = smoke.Readings;
+                air.Configure(NumericComparisonMode.Greater, 0);
+                smoke.DuplicateFrom(air);
+                if (smoke.Metric != AirMetric.Contamination || smoke.Mode != NumericComparisonMode.Greater ||
+                    smoke.Threshold != 0 || local != smoke.Readings)
+                    throw new InvalidDataException("Copying the circuit changed its measurements");
+                smoke.SelectMetric(AirMetric.Smoke);
+                Debug.Log($"SENSOR density={smoke.Readings} contamination={air.Readings}");
+            }
+            if (frame == 207) Capture("comparison");
+            if (frame == 210) selection.Select(smoke);
+            if (frame == 229) Capture("other");
+            if (frame < 235) return;
             Debug.Log("SENSOR finished " + faction);
         }
         catch (Exception error) { Debug.LogError("SENSOR failed " + error); }

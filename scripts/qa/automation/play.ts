@@ -30,5 +30,5 @@ await launch(name, "Checking the sensor beside native automation buildings in th
 const log = readFileSync(join(path, "game.log"), "utf8");
 for (const line of log.split("\n")) if (line.startsWith("SENSOR ")) console.log(line);
 if (!log.includes("SENSOR finished " + faction) || /Exception:|Shader error|SENSOR failed/.test(log) ||
-    !["tools", "stand", "signal", "panel"].every(key => existsSync(join(path, key + ".png"))))
+    !["tools", "stand", "signal", "panel", "smoke", "contamination", "other"].every(key => existsSync(join(path, key + ".png"))))
   throw new Error("Incomplete instrument review");

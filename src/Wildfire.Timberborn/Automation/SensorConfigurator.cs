@@ -6,12 +6,13 @@ using Timberborn.TemplateInstantiation;
 namespace Wildfire.Timberborn.Automation;
 
 [Context("Game")]
-public sealed class HeatSensorConfigurator : Configurator
+public sealed class SensorConfigurator : Configurator
 {
     protected override void Configure()
     {
+        Bind<AirQualitySensor>().AsTransient();
         Bind<HeatSensor>().AsTransient();
-        Bind<HeatSensorFragment>().AsSingleton();
+        Bind<SensorFragment>().AsSingleton();
         MultiBind<TemplateModule>().ToProvider<Module>().AsSingleton();
         MultiBind<EntityPanelModule>().ToProvider<Panel>().AsSingleton();
     }
@@ -23,15 +24,17 @@ public sealed class HeatSensorConfigurator : Configurator
             TemplateModule.Builder builder = new();
             builder.AddDecorator<WildfireHeatSensorSpec, HeatSensor>();
             builder.AddDecorator<HeatSensor, AutomatorIlluminator>();
+            builder.AddDecorator<WildfireAirQualitySensorSpec, AirQualitySensor>();
+            builder.AddDecorator<AirQualitySensor, AutomatorIlluminator>();
             return builder.Build();
         }
     }
 
     private sealed class Panel : IProvider<EntityPanelModule>
     {
-        private readonly HeatSensorFragment _fragment;
+        private readonly SensorFragment _fragment;
 
-        public Panel(HeatSensorFragment fragment)
+        public Panel(SensorFragment fragment)
         {
             _fragment = fragment;
         }

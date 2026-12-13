@@ -3,7 +3,8 @@
     "CollectionId": "Buildings.Folktails",
     "Blueprints#append": [
       "Buildings/FireResponse/FireBell.Folktails.blueprint",
-      "Buildings/FireResponse/HeatSensor.Folktails.blueprint"
+      "Buildings/FireResponse/HeatSensor.Folktails.blueprint",
+      "Buildings/FireResponse/AirQualitySensor.Folktails.blueprint"
     ]
   }
 }

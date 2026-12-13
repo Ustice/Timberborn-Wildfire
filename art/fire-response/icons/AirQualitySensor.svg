@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 56 56">
+  <defs>
+    <g id="air" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+      <path d="M19 18 V7 Q19 3 23 3 H33 Q37 3 37 7 V18 Z M17 21 H39 M18 25 H38"/>
+      <path d="M19 27 L10 22 V35 L19 30 Z M37 27 L46 22 V35 L37 30 Z M21 29 H35 M20 33 H36 M18 37 H38 M16 41 H40 M19 45 L17 48 H39 L37 45 M9 52 H47"/>
+      <path d="M5 30 C1 24 13 18 7 12 M51 30 C55 24 43 18 49 12" />
+    </g>
+  </defs>
+  <use xlink:href="#air" color="#201608" opacity=".88" y="1.8"/>
+  <use xlink:href="#air" color="#e5c581"/>
+</svg>
