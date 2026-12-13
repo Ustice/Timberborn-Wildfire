@@ -142,8 +142,19 @@ def district(folder, mode):
     return District((bell, staff, flags.keys()), deaths, alive, observed, pours)
 
 
-def compare_spread(left, right, end):
-    # One sample per simulated step or there is no comparable integral.
+def with_dawn(folder, spread):
+    dawn = Reading(folder/"end.timber")
+    end = dawn.tick - PINE.hit
+    flames = sum(1 for word in dawn.cells if word >> 13)
+    require(spread.get(end, flames) == flames, "Terminal count disagrees with dawn")
+    return end, {**spread, end: flames}
+
+
+def compare_spread(control, prepared, baseline, volunteers):
+    # Only the actual save can supply an unrendered terminal step.
+    end, left = with_dawn(control, baseline.flames)
+    other_end, right = with_dawn(prepared, volunteers.flames)
+    require(end == other_end, "Different dawn steps")
     if left.keys() != right.keys() or left.keys() != set(range(end+1)):
         print("incomplete frames, skipping cumulative fire exposure")
         return
@@ -168,7 +179,7 @@ def compare(control, prepared):
     require(trip_timing(control) == trip_timing(prepared), "Different clocks")
     require((control/"hold-wind").exists() == (prepared/"hold-wind").exists(), "Mixed wind schedules")
     compare_deliveries(control, prepared, baseline.flames, volunteers.flames, volunteers.pours)
-    compare_spread(baseline.flames, volunteers.flames, Reading(control/"end.timber").tick - PINE.hit)
+    compare_spread(control, prepared, baseline, volunteers)
     lost_a, alive_a = baseline.deaths, baseline.alive
     lost_b, alive_b = volunteers.deaths, volunteers.alive
     print("fire deaths in both", len(lost_a & lost_b),

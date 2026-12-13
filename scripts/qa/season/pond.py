@@ -62,8 +62,10 @@ def intake_trips(log, rows, end, site):
     require(len(records) == len(re.findall("^INTAKE ", log, re.M)), "Unreadable intake")
     records.reverse()
     active = {}
+    waiting = {}
     events_at_pond = []
     for tick, actor, phase, loaded, _, _, point, _, _ in rows:
+        prior, ready_at = waiting.pop(actor, (None, None))
         if phase == "Idle":
             active.pop(actor, None)
             continue
@@ -78,11 +80,20 @@ def intake_trips(log, rows, end, site):
         require(active.get(actor) == source, "Changed intake mid-trip")
         px, py, pz = map(float, position.split(","))
         x, y, z = sources[source]
+        # Native ticks can move a worker between the commit and its first
+        # rendered receipt. Prefer the preceding ready position on this trip.
+        if phase in ("AwaitingCredit", "AwaitingApplication"):
+            require((phase == "AwaitingApplication") == (loaded == "True"), "Unexpected cargo while waiting")
+            waiting[actor] = phase, (px, py, pz)
         if phase == "ApproachingFire" and loaded == "True":
+            if prior == "AwaitingCredit":
+                px, py, pz = ready_at
             bank = min(math.dist((px, py, pz), (x+.5+dx, y+.5+dy, z+dz))
                        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) for dz in (0, 1))
             require(bank <= .26, "Pickup away from bank")
         if point != "-":
+            if prior == "AwaitingApplication":
+                px, py, pz = ready_at
             tx, ty, tz = map(int, point.split(","))
             require(math.hypot(px-tx-.5, py-ty-.5) <= 2.26 and -.26 <= tz-pz <= 2.26, "Pour out of reach")
         if (x, y, z) == site:

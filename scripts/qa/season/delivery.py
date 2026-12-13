@@ -42,7 +42,9 @@ def trace(folder, spread, points):
     indices = {point: coordinates(point) for point in points}
     cells = [0] * CELLS
     with (folder/"fire-cells.bin").open("rb") as stream:
-        for step in range(max(saved)+1):
+        end = max(saved)
+        require(max(spread) in (end-1, end), "Unexpected last rendered step")
+        for step in range(max(spread)+1):
             apply_frame(stream, cells, PINE.hit + step)
             if step in saved:
                 require(tuple(cells) == saved[step], "Recorded cells differ from checkpoint")
@@ -50,6 +52,12 @@ def trace(folder, spread, points):
             for point, index in indices.items():
                 events[point].append(cells[index])
         require(not stream.read(1), "Unexpected cell data after dawn")
+    # Midnight can land exactly on a fire tick. The observer saves and
+    # quits before rendering that frame. Only use that actual save here.
+    if end not in spread:
+        print("terminal state from dawn save", end)
+        for point, index in indices.items():
+            events[point].append(saved[end][index])
     return events
 
 
