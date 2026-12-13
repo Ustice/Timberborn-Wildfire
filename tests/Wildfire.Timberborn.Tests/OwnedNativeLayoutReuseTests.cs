@@ -62,17 +62,40 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.NotEqual(0u, f.Save().OwnedMaterial!.CaptureSimulation().TargetIds[5]);
     }
 
-    [Fact]
-    public void ChangedPhysicalStockRebuildsTheNativeLayout()
+    private static TimberbornInitialMaterialBody Warehouse(int amount, string good = "Log", bool enabled = true) =>
+        new(C, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile, [new(new(0, 0, 0), 5)], [],
+            [new(new(TimberbornNativeInventoryRole.Stockpile, "Stockpile"), enabled, [new(good, amount)])], [new("Log", 3)]);
+
+    [Theory]
+    [InlineData(1, "Log", true, true)]
+    [InlineData(25, "Log", true, true)]
+    [InlineData(0, "Log", true, false)]
+    [InlineData(2, "Plank", true, false)]
+    [InlineData(2, "Log", false, false)]
+    public void BuildingStockReusesLayoutOnlyWhileTheSameGoodsRemain(int amount, string good, bool enabled, bool reuse)
     {
-        TimberbornInitialMaterialBody Stock(int amount) => new(C, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile,
-            [new(new(0, 0, 0), 5)], [], [new(new(TimberbornNativeInventoryRole.Stockpile, "Stockpile"), true, [new("Log", amount)])], [new("Log", 3)]);
-        using var f = new Fixture([Tree(A, 3), Tree(B, 4), Stock(2)]);
-        f.LifecycleStep(); var registry = f.Session.Registry;
-        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Stock(1)]);
-        f.LifecycleStep(); Assert.NotSame(registry, f.Session.Registry);
-        Assert.Contains("layout_change=Inventory ", f.Session.LastLifecycleProfile);
+        using var f = new Fixture([Tree(A, 3), Tree(B, 4), Warehouse(2)]);
+        f.LifecycleStep();
+        var registry = f.Session.Registry;
+        var previous = f.Current;
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Warehouse(amount, good, enabled)]);
+        Assert.False(previous.SameReadings(f.Current));
+        f.LifecycleStep();
+        Assert.Equal(reuse, ReferenceEquals(registry, f.Session.Registry));
+        Assert.Contains(reuse ? "layout_change=None " : "layout_change=Inventory ", f.Session.LastLifecycleProfile);
         f.AssertCompleteRestore(f.Save());
+    }
+
+    [Fact]
+    public void LateQuantityChangeStillRejectsBeforeDispatchEvenWhenLayoutWouldMatch()
+    {
+        using var f = new Fixture([Tree(A, 3), Tree(B, 4), Warehouse(2)]);
+        f.LifecycleStep();
+        var before = TimberbornWildfirePersistenceCodec.Encode(f.Save());
+        f.AfterCapture = () => f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Warehouse(1)]);
+        Assert.Throws<ArgumentException>(() => f.LifecycleStep());
+        Assert.Equal(1, f.Session.Simulator.Simulations);
+        Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.Save()));
     }
 
     private static void RuntimeLayoutReuseKeepsPaidResourceDispatch()

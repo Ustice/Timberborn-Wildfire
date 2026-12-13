@@ -118,9 +118,10 @@ public sealed class TimberbornInitialMaterialBody
     public IReadOnlyList<TimberbornBurnDamageResourceStack>? ConstructionResources { get; }
 
     // Compare one staging operation's native reads, never current quantities against saved accounting.
-    internal bool SameReadings(TimberbornInitialMaterialBody other) => CompareLayout(other) == MaterialLayoutChange.None;
+    internal bool SameReadings(TimberbornInitialMaterialBody other) =>
+        CompareLayout(other, exactStock: true) == MaterialLayoutChange.None;
 
-    internal MaterialLayoutChange CompareLayout(TimberbornInitialMaterialBody other)
+    internal MaterialLayoutChange CompareLayout(TimberbornInitialMaterialBody other, bool exactStock)
     {
         if (ReferenceEquals(this, other)) return MaterialLayoutChange.None;
         if (EntityId != other.EntityId || SpecId != other.SpecId || Shape != other.Shape)
@@ -136,8 +137,14 @@ public sealed class TimberbornInitialMaterialBody
         {
             var a = Inventories[i];
             var b = other.Inventories[i];
-            if (a.Declaration != b.Declaration || a.Enabled != b.Enabled || !a.Stock.SequenceEqual(b.Stock))
+            if (a.Declaration != b.Declaration || a.Enabled != b.Enabled || a.Stock.Count != b.Stock.Count)
                 return MaterialLayoutChange.Inventory;
+            // Building material contains one part per present good. These lists are sorted,
+            // unique and strictly positive. Native rereads still compare every quantity.
+            bool quantities = exactStock || Shape is not (TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile);
+            for (int j = 0; j < a.Stock.Count; j++)
+                if (a.Stock[j].ResourceId != b.Stock[j].ResourceId || quantities && a.Stock[j].Amount != b.Stock[j].Amount)
+                    return MaterialLayoutChange.Inventory;
         }
         return MaterialLayoutChange.None;
     }
@@ -236,21 +243,21 @@ public sealed class TimberbornInitialWorldCapture
     public IReadOnlyList<TimberbornInitialWaterSource> WaterSources { get; }
     public TimberbornInitialEnvironmentCapture Environment { get; }
     internal bool SameReadings(TimberbornInitialWorldCapture other) =>
-        CompareBodies(other) == MaterialLayoutChange.None && Environment.SameReadings(other.Environment);
+        CompareBodies(other, exactStock: true) == MaterialLayoutChange.None && Environment.SameReadings(other.Environment);
 
     internal MaterialLayoutChange CompareLayout(TimberbornInitialWorldCapture other)
     {
-        var change = CompareBodies(other);
+        var change = CompareBodies(other, exactStock: false);
         if (change != MaterialLayoutChange.None) return change;
         return Environment.SameMaterialBaseline(other.Environment) ? MaterialLayoutChange.None : MaterialLayoutChange.Environment;
     }
 
-    private MaterialLayoutChange CompareBodies(TimberbornInitialWorldCapture other)
+    private MaterialLayoutChange CompareBodies(TimberbornInitialWorldCapture other, bool exactStock)
     {
         if (Grid != other.Grid || Bodies.Count != other.Bodies.Count) return MaterialLayoutChange.Membership;
         for (int i = 0; i < Bodies.Count; i++)
         {
-            var change = Bodies[i].CompareLayout(other.Bodies[i]);
+            var change = Bodies[i].CompareLayout(other.Bodies[i], exactStock);
             if (change != MaterialLayoutChange.None) return change;
         }
         if (!Excluded.SequenceEqual(other.Excluded)) return MaterialLayoutChange.Exclusion;

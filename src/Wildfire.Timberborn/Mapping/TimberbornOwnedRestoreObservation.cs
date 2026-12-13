@@ -104,7 +104,8 @@ internal sealed class TimberbornOwnedRestoreObservation
         {
             if (RetainedBodies.Count != other.RetainedBodies.Count) return MaterialLayoutChange.Retained;
             for (int i = 0; i < RetainedBodies.Count; i++)
-                if (!RetainedBodies[i].SameReadings(other.RetainedBodies[i])) return MaterialLayoutChange.Retained;
+                if (RetainedBodies[i].CompareLayout(other.RetainedBodies[i], exactStock: false) != MaterialLayoutChange.None)
+                    return MaterialLayoutChange.Retained;
         }
         for (int i = 0; i < States.Count; i++)
             if (!States[i].SameMaterialReadings(other.States[i])) return MaterialLayoutChange.Lifecycle;
