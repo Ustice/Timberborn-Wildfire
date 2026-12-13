@@ -1,17 +1,22 @@
 """Two planned burns during the same drought workday, with one autonomous Warden."""
 import json
 import re
-import zipfile
 import sys
+import zipfile
 from pathlib import Path
 
 from check import Reading, check_archive, digest, require
-from ironfire import audit_day
 from delivery import apply_frame
 from grove import SITES, audit_burns, cargo, reserve, timing
+from ironfire import audit_day
 
+BUNDLE = "probe/ComputeShaders/wildfire_compute_mac"
 FIRST, SECOND = 597, 637
 ORDERS = [(FIRST, SITES[3:]), (SECOND, SITES[:3])]
+
+
+def trial_copy(folder):
+    return folder / "copy" / (folder.name + ".timber")
 
 
 def follow(folder, frames, sprays):
@@ -31,9 +36,10 @@ def follow(folder, frames, sprays):
     for t, sites in ORDERS:
         require(frames[t-1][0] == 0, "Earlier fire was still burning")
         require(frames[t][0] == len(sites) and all(states[t][i] >> 13 for i in sites), "Wrong new flames")
+    require(tuple(sorted(cell for _, cell in sprays)) == SITES, "Expected one spray per oak")
     for age, cell in sprays:
         tick = FIRST + age
-        require(cell in SITES and tick-1 in states and states[tick-1][cell] >> 13 and not states[tick][cell] >> 13,
+        require(tick-1 in states and states[tick-1][cell] >> 13 and not states[tick][cell] >> 13,
                 f"Check water application at {tick} against the target history")
     return states
 
@@ -51,7 +57,7 @@ def delivery(save):
             continue
         amount = capacity["GoodAmount"]
         require(amount["Good"] == "Water" and amount["Amount"] > 0, "Unexpected delivery")
-        incoming.append((e["Id"], c["Worker"]["Workplace"] == station, job))
+        incoming.append((e["Id"], c.get("Worker", {}).get("Workplace") == station, job))
     return incoming
 
 
@@ -80,14 +86,14 @@ def audit(folder, source):
 
 
 def compare(low, high, source):
-    for path in ("probe/ComputeShaders/wildfire_compute_mac", "copy"):
-        def asset(folder):
-            return folder / path / (folder.name + ".timber") if path == "copy" else folder / path
-        require(digest(asset(low)) == digest(asset(high)), "Changed input or shader")
+    require(digest(low / BUNDLE) == digest(high / BUNDLE), "Changed shader")
+    require(digest(trial_copy(low)) == digest(trial_copy(high)), "Changed input")
     a, b = [audit(folder, source) for folder in (low, high)]
     require((a[0], b[0]) == (2, 5), "Compare two then five")
     for t in (FIRST, SECOND):
         x, y = [Reading(folder / f"fire-{t}.timber", 128) for folder in (low, high)]
+        if t == FIRST:
+            require(x.cells == y.cells and x.air == y.air, "Different fields at first ignition")
         print("At", t, "differing packed cells", sum(i != j for i, j in zip(x.cells, y.cells)),
               "air", sum(i != j for i, j in zip(x.air, y.air)))
     for target, frames, sprays in (a, b):
@@ -114,15 +120,14 @@ def parent(previous):
 def reload_trial(folder, previous):
     check_archive(folder)
     source = parent(previous)
-    require(digest(folder / "copy" / (folder.name + ".timber")) == digest(source), "Changed copy")
-    bundle = "probe/ComputeShaders/wildfire_compute_mac"
-    require(digest(folder / bundle) == digest(previous / bundle), "Changed shader")
+    require(digest(trial_copy(folder)) == digest(source), "Changed copy")
+    require(digest(folder / BUNDLE) == digest(previous / BUNDLE), "Changed shader")
     opening = folder / "opening.timber"
     require(delivery(opening) == delivery(source) and cargo(opening) == cargo(source), "Changed water reservations")
     log, frames = audit_day(folder, source, 216, 3, SECOND, SECOND)
     require("GROVE tick=" not in log and "wildfire_natural_ignition_result" not in log, "Unexpected new ignition")
     require("STATION_WATER tick=637 label=Station water: 0/20  ·  Incoming: 2" in log and re.search(
-        r"^WARDEN tick=637 staff=1 stock=0 fetching=True .*panel=Fire in range. The Warden is fetching water[.]$",
+        r"^WARDEN tick=637 staff=1 stock=0 fetching=True .*panel=Fire in range[.] The Warden is fetching water[.]$",
         log, re.M), "Station did not explain the saved delivery")
     require((folder / "delivery.png").is_file(), "No visible panel capture")
     targets = re.findall(r'^wildfire_warden beaver=\S+ phase=Returning cell=(\d+) status="Water applied"$', log, re.M)

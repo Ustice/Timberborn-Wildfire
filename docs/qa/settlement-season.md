@@ -439,3 +439,20 @@ Every check over 500 ms in the revised run combined a full rebuild with an incre
 | Reused | Yes | 9 / 14 | 390.41 / 371.35 | 0 / 0 |
 
 The revised run still had 38 checks with a collection, the same count as the baseline. This identifies a useful place to measure allocation volume next. It cannot tell us which code triggered a collection or how long collection itself took.
+
+### A second fire during a Warden delivery
+
+[Follow the three oaks and both station inventories](../research/grove/second124.html). On Timberborn 1.1.2.9 for Mac, the same clean day 216 dawn (`STOCK_DAWN`) and private shader `6e0ec032` ran with ordinary fire timing and fixed wind. The observer prepared the same empty station, selected its target on the native slider, and accepted two planned burns at steps 597 and 637. Timberborn chose the worker, source, paths and assignments. The first two oaks stopped burning before the next three ignited. Both copies dispatched all 460 steps through dawn.
+
+| Reserve target | First fire out after | Stored at second ignition | Incoming | Second fire sprays at | Stored at last spray | Next dawn |
+| ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| 2 | 32 | 0 | 2 | +23, +34, +85 | 1 | 2 |
+| 5 | 27 | 3 | 2 | +17, +28, +40 | 2 | 5 |
+
+The first ignition matched across all 540,672 packed cells and their transport readings. At the second, one packed word and one transport reading differed. The two-unit Warden ran dry after the second spray, returned with unused water on an unsafe approach, then tried again. Each of the ten spray receipts across both trials coincided with its target changing from burning to out. The comparison follows the three root cells in the live trace. The five-unit trial missed the rendered sample at +61, after all three were out. These are two workdays with different worker schedules. The observed times do not establish a general speedup.
+
+**A delivery across a restart.** The two-unit save at 637 had no serialized inventory for the empty station. Its assigned worker held two matching reservations for Water, one for source stock and one for station capacity. The earlier status flag was set only at job assignment. The panel now derives that job from the worker’s native reservation and counts incoming water separately from stock. It checks the station radius without planning a route. After reloading we saw the correct warning and both units incoming in the selected building panel. The worker applied three sprays, the last at +94. The station returned to two units with no pending delivery. At dawn both copies held 372 water. Every atmospheric reading agreed. One packed cell (269121) had 11 fuel remaining after reload and 10 in the uninterrupted run.
+
+**Why keep the immediate refill?** An experimental Warden waited one settlement hour after a spray before leaving for more water if any unreserved water remained. In the first replay the last spray on the first fire landed only two steps before the second ignition. The Warden was still returning, so that trial could not test the wait. In a second replay we matched the 13-step gap observed with the five-unit target. The first fire ended at 628, the station showed watch duty at 633 and the second burn began at 641. The Warden had three units and no incoming delivery. Sprays landed at +15, +27 and +40. The earlier first spray did not change the last one. The tank was then empty, compared with two units remaining under immediate refill. Both reached five by dawn. Other worker choices and the first fire differed. Keep the simpler immediate refill for now. The experimental behavior and its observer are preserved at `e4a838c2` and removed from the gameplay build at `dff942d`.
+
+The final build passed 2,458 native adapter tests, 117 script tests and typechecking. The [trial instructions](../../scripts/qa/season/README.md#two-fires-in-one-workday) describe the scope of the independent checks. This covers one day of repeated Iron Teeth demand. Folktails recovery between calls, sustained water scarcity and season-long demand remain open.
