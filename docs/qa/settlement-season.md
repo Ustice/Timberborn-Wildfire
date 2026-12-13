@@ -226,3 +226,26 @@ At step 9 a river bucket hit (34,23,4). At 10 pond water reached (34,24,4). At 1
 With the pit empty, the first and third targets also received water at steps 9 and 11. At 10 the second pine was still burning. The crew's third pour came at 19. The final outcome is consistent with a short opportunity for containment. The pond also influences nearby soil and the game schedules work independently. The comparison cannot establish the effect of one particular pour in isolation. At the default clock the corresponding filled-pond pair had 82 fire deaths in both districts. Further testing should keep the time to ignition separate from time available to respond, and check other workplaces and both factions before choosing a default.
 
 A second filled-pond volunteer run repeated all four delivery steps and positions. Its 144 summaries matched the first on burning count, maximum heat, smoke, ash and first burning index. All 82 trees again survived. The replay had five fills and one returned bucket, compared with six and two. The sequence of successful applications repeated despite changes in native activity. A matching summary is not an assertion that every field or worker matched. The videos show the first run, pairing each step from 1 to 79 with its counterpart in the other districts.
+
+### The first check after admitting an owner
+
+[Explore the dispatches](../research/grove/nextcheck.html). The previous check could already have staged a new body. Its historical presence list still described the earlier owners. Comparing those inputs between steps triggered another complete rebuild. We now compare fresh presence against the committed owner history, validating live and retired identities in sorted order. The within-step reread stays exact. Independent restores still check the required identities. We also avoid validating current-world eligibility twice on reuse and sorting declarations already in body order.
+
+The diagnostic run covered 711 steps. All 584 reused layouts agreed with independent full staging of the same state, including 145 with local changes. All 174 reused observations matched independent captures. No diagnostic times contribute to this comparison.
+
+Two further launches used the same Mac, pre-mod source, installed shader and ordinary clock. We exported the previous source at `5c81a24d` and compared it with `f8792874`. The observer, native calendar boundaries and game update numbers agreed. The table covers the first badtide day only.
+
+| Measure | Previous | Current |
+| --- | ---: | ---: |
+| Full rebuilds in 461 checks | 112 | 92 |
+| Membership / inventory / harvest / historical presence as first difference | 45 / 32 / 15 / 20 | 46 / 29 / 17 / 0 |
+| Reuses immediately following a membership difference | 5 of 45 | 31 of 46 |
+| Median dispatch immediately after that difference | 422.59 ms | 244.34 ms |
+| Median dispatch overall | 245.81 ms | 243.83 ms |
+| 95th percentile | 556.93 ms | 553.18 ms |
+| Checks over 500 ms | 35 | 38 |
+| Total dispatch time | 139.66 s | 134.61 s |
+
+Nineteen previous presence rebuilds immediately followed a membership difference. The other followed an inventory difference at step 469. These labels capture only the first reason for rebuilding. The changes in other categories and native work preclude attributing the entire time difference to the 20 avoided presence rebuilds. Median planning on reused layouts fell from 24.98 to 16.74 ms. The median combined native observation and reread still took about 115 ms. Long pauses remain.
+
+At opening and both dawns, all 540,672 packed cells and transport words agreed between the timed builds. The two colonies ended with 103 and 102 beavers respectively, both with 1,176 water in inventories. At native update 800 both builds rolled 40, while the eligible dead vegetation count was 39 and 38.
