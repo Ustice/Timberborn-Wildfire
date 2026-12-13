@@ -6,12 +6,15 @@ import { checksum } from "../forest/session";
 
 const [mode, parent, ...extra] = Bun.argv.slice(2);
 const returning = mode === "return";
-const station = mode === "station" || mode === "standard";
+const near = mode === "near" || mode === "near-standard";
+const standard = mode === "standard" || mode === "near-standard";
+const aligned = mode === "aligned" || mode === "near";
+const station = mode === "station" || standard || aligned;
 const later = mode === "dry" || station || returning;
 const fire = mode === "fire" || mode === "dry" || station;
 if (extra.length || (mode === "resume" || fire || returning ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "")
     : mode !== "start" || parent !== undefined) || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
-  throw new Error("Use start, resume, fire, dry, station, standard or return with QA-Wildfire-… without district timing");
+  throw new Error("Use start, resume, fire, dry, station, standard, aligned, near, near-standard or return with QA-Wildfire-… without district timing");
 
 function check(script: string, ...args: string[]) {
   const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, script), ...args],
@@ -34,7 +37,9 @@ if (checksum(source) !== seal || JSON.parse(readFileSync(join(layout.mod, "manif
 mkdirSync(path);
 mkdirSync(join(path, "copy"));
 const copy = join(path, "copy", name + ".timber");
-if (mode !== "standard") writeFileSync(join(path, "season-clock"), "3");
+if (!standard) writeFileSync(join(path, "season-clock"), "3");
+if (aligned) writeFileSync(join(path, "settlement-drying"), "3");
+if (near) writeFileSync(join(path, "pine-road"), "67,56,16");
 if (station) writeFileSync(join(path, "district"), "station");
 if (fire) check("ironfire.py", "prepare", source, copy);
 else copyFileSync(source, copy);

@@ -17,6 +17,9 @@ using Timberborn.WorkSystem;
 using Timberborn.TerrainSystem;
 using Timberborn.WaterSystem;
 using UnityEngine;
+using UnityEngine.UIElements;
+using Wildfire.Timberborn.Resources;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.FireResponse;
 
@@ -26,7 +29,8 @@ namespace Wildfire.Research;
 // No worker picks, forced trips, inventory changes or fire commands.
 public sealed class DistrictWatch(ConstructionFactory construction, TemplateNameMapper templates,
     BlockValidator validator, EntityRegistry entities, EntityService service, FireBellMobilization response, ILoc loc,
-    ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid)
+    ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid,
+    NativeResourceCoordinator delivery, FireSafetyField field)
 {
     private FireBellStation bell;
     private WardenStation station;
@@ -85,18 +89,37 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         Debug.Log($"DISTRICT stairs={rotation}");
     }
 
-    // The pinned Iron Teeth copy has no free 3×3 site near the grove.
-    // Trade exactly nine kohlrabi for a completed station on the same road.
-    private void ClearStationSite()
+    private void ExtendPath()
     {
-        var crops = entities.Entities.Select(e => e.GetComponent<BlockObject>())
-            .Where(b => b && b.Positioned && !b.IsPreview && b.GetComponent<TemplateSpec>().TemplateName == "Kohlrabi")
-            .Where(b => b.Coordinates.x is >= 65 and <= 67 && b.Coordinates.y is >= 65 and <= 67 && b.Coordinates.z == 16)
+        // Leave every tree in the ignition sample. Cross the trench from the field road.
+        ClearPlot("Kohlrabi", 68, 58, 3, 1);
+        ClearPlot("RuinColumnH1", 67, 58, 1, 1, 15);
+        for (var y = 58; y >= 56; y--) AddBlock("Platform.IronTeeth", new Vector3Int(67, y, 15));
+        for (var x = 70; x >= 68; x--) AddBlock("Path", new Vector3Int(x, 58, 16));
+        for (var y = 58; y >= 56; y--) AddBlock("Path", new Vector3Int(67, y, 16));
+    }
+
+    private void AddBlock(string name, Vector3Int position)
+    {
+        var blueprint = templates.GetTemplate(name).Blueprint;
+        var placement = new Placement(position, Orientation.Cw0, default);
+        if (!validator.BlocksValid(blueprint.Specs.OfType<BlockObjectSpec>().Single(), placement))
+            throw new InvalidDataException($"Invalid {name} at {position}");
+        construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
+        Debug.Log($"DISTRICT added={name} at={position}");
+    }
+
+    private void ClearPlot(string template, int x, int y, int width, int height, int z = 16)
+    {
+        var occupants = entities.Entities.Select(e => e.GetComponent<BlockObject>())
+            .Where(b => b && b.Positioned && !b.IsPreview && b.GetComponent<TemplateSpec>().TemplateName == template)
+            .Where(b => b.Coordinates.x >= x && b.Coordinates.x < x + width &&
+                b.Coordinates.y >= y && b.Coordinates.y < y + height && b.Coordinates.z == z)
             .ToArray();
-        if (crops.Select(b => b.Coordinates).Distinct().Count() != 9 || crops.Length != 9)
-            throw new InvalidDataException("Expected the complete kohlrabi patch");
-        foreach (var crop in crops) service.Delete(crop);
-        Debug.Log("DISTRICT cleared=9 template=Kohlrabi");
+        if (occupants.Select(b => b.Coordinates).Distinct().Count() != width * height || occupants.Length != width * height)
+            throw new InvalidDataException($"Incomplete {template} plot at ({x}, {y})");
+        foreach (var item in occupants) service.Delete(item);
+        Debug.Log($"DISTRICT cleared={occupants.Length} template={template}");
     }
 
     public void Prepare(string choice)
@@ -112,9 +135,11 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         if (choice == "station")
         {
             var blueprint = templates.GetTemplate("Wildfire.WardenStation.IronTeeth").Blueprint;
-            ClearStationSite();
-            var orchard = new Vector3Int(66, 64, 16);
-            var placement = FindSite(blueprint.Specs.OfType<BlockObjectSpec>().Single(), orchard, orchard);
+            var near = File.Exists(Path.Combine(GroveDrill.Directory, "pine-road"));
+            if (near) ExtendPath();
+            ClearPlot("Kohlrabi", near ? 68 : 65, near ? 55 : 65, 3, 3);
+            var orchard = near ? new Vector3Int(67, 56, 16) : new Vector3Int(66, 64, 16);
+            var placement = FindSite(blueprint.Specs.OfType<BlockObjectSpec>().Single(), orchard, orchard, exact: true);
             var building = construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
             building.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
             station = building.GetComponent<WardenStation>();
@@ -141,12 +166,12 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         initialized = true;
     }
 
-    private Placement FindSite(BlockObjectSpec spec, Vector3Int center, Vector3Int preferred)
+    private Placement FindSite(BlockObjectSpec spec, Vector3Int center, Vector3Int preferred, bool exact = false)
     {
         var roads = entities.Entities.Select(e => e.GetComponent<BlockObject>())
             .Where(b => b && b.GetComponent<TemplateSpec>().TemplateName == "Path")
             .Select(b => b.Coordinates)
-            .Where(c => (c - center).sqrMagnitude <= 16 * 16)
+            .Where(c => exact ? c == preferred : (c - center).sqrMagnitude <= 16 * 16)
             .OrderBy(c => (c - preferred).sqrMagnitude).ToArray();
         var blocks = spec.GetBlocks();
         foreach (var access in roads)
@@ -171,6 +196,10 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private static readonly PropertyInfo Assigned = Receipt("ReturnAssigned");
     private readonly Dictionary<Guid, string> history = new();
 
+    // Exercise the real translated fragment without changing the selected entity.
+    private readonly WardenStationFragment panel = new(loc, delivery, field);
+    private Label status;
+
     private void ObserveStation(long tick)
     {
         var workers = station.Workplace.AssignedWorkers;
@@ -182,7 +211,9 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             $"reason={executor?.ResponseReason.ToString() ?? "-"} status={station.Status}";
         if (summary == previous) return;
         previous = summary;
-        Debug.Log($"WARDEN tick={tick} {summary}");
+        status ??= panel.InitializeFragment().Q<Label>("WildfireWardenStatus");
+        panel.ShowFragment(station);
+        Debug.Log($"WARDEN tick={tick} {summary} panel={status.text}");
     }
 
     public void Observe(long tick)

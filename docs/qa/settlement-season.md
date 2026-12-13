@@ -279,6 +279,28 @@ On December 13 we moved the fire tick of a private Iron Teeth day 216 dawn copy 
 
 Each run dispatched 153 steps. Neither spread beyond the oak. The station started empty. One worker brought a charge by 3963, collected it at 4004 and applied it at 4008. Smoke cleared by 4013. A new unit reached the station at 4019. Restarting at 4010 preserved the returning worker, destination, empty equipment and empty station. The new unit arrived at 4018 on replay. Across the 93 post-restart steps no second application occurred. Both versions finished with one unit in reserve, 376 total inventory water, and identical packed cells and transport. Exact hauling timing is not deterministic.
 
-**Clock comparison remains open.** The same site and normal cadence started at 11850. Step 12000 reached the same drought roll on update 250. A pine at (48,50,16) had also become eligible and won selection, outside the 20-tile range from (66,64,16). The Warden did not respond. The pine stopped burning at 12070. All 460 dispatches were observed. Five rendered samples were missed, outside the ignition window. This is not a same-target response comparison.
+**Why the first clock comparison failed.** The same site and normal cadence started at 11850. Step 12000 reached the same drought roll on update 250. A pine at (48,50,16) had also become eligible and won selection, outside the 20-tile range from (66,64,16). The Warden did not respond. The pine stopped burning at 12070. All 460 dispatches were observed. Five rendered samples were missed, outside the ignition window. This is not a same-target response comparison.
 
-The pine began at wetness 2 in both copies. At the check it had 1 on the slow clock and 0 at normal speed. [Passive drying](../../src/Wildfire.Timberborn/Mapping/TimberbornFloodContact.cs) tests each cell every 48 fire steps. Cell 268592 had one scheduled check at 3969 versus three at 11889, 11937 and 11985. Test a private settlement-time drying cadence next, preserving flood, queued water and handoff exclusions. Compare eligibility and the selected tree before interpreting travel time. [Reproduction commands](../../scripts/qa/season/README.md#stacked-terrain-and-the-warden).
+The pine began at wetness 2 in both copies. At the check it had 1 on the slow clock and 0 at normal speed. [Passive drying](../../src/Wildfire.Timberborn/Mapping/TimberbornFloodContact.cs) tests each cell every 48 fire steps. Cell 268592 had one scheduled check at 3969 versus three at 11889, 11937 and 11985. The private `aligned` build processes three groups of cold fuel per slow step, preserving flood, queued water and handoff exclusions. Production still runs one group per second. [Reproduction commands](../../scripts/qa/season/README.md#stacked-terrain-and-the-warden).
+
+
+### Matching the pine at ignition
+
+On the same site we compared the normal build to the aligned clock. Both selected the pine on update 250, with two eligible dead trees and eight wet rejections in the sample of 64. All 540,672 packed cells and the transport field matched at ignition. The historical slow build had differed in 16 wetness values. With no Warden in range, the pine burned for 46 slow steps or 70 normal steps, consuming all eight fuel in both. The schedules agree at this check. They still allow different weather, heat and fluid histories between checks.
+
+Moving the station exposed a confound. Removing two oaks for a path changed the registered source count from 212 to 210. The same roll picked a different oak at (47,55,16). We excluded that run from pine comparisons.
+
+A field approach left all trees intact. We replaced one ruin and three kohlrabi with three platforms and six path tiles, plus the nine crops under the completed station. The entrance at (67,56,16) is just inside the 20-tile radius. The original entrance at (66,64,16) is outside. We set the workplace priority to very high and left stocking, worker choice and routes to the game. Each layout matched its own full snapshot of packed cells and transport across clocks at ignition. The layouts have different material fields.
+
+| Station distance | Fire cadence | First spray after ignition | Pine fuel left at dawn | Refilled after ignition |
+|---|---|---:|---:|---:|
+| 22.8 tiles | normal | none | 0 | already stocked |
+| 22.8 tiles | experimental | none | 0 | already stocked |
+| 19.9 tiles | normal | 43 steps (about 43 game seconds) | 5 | 93 steps |
+| 19.9 tiles | experimental | 12 steps (36 game seconds) | 7 | 27 steps |
+
+Both closer-site trials recorded a single water application on the pine and finished with one charge in the station. The pine was dead before ignition. Neither fire spread. The [paired audit](../../scripts/qa/season/pine.py) uses burn starts and stops from dispatch and the Warden’s own transitions. The normal trial rendered no separate sample at 12042, the last step before the spray. All 460 dispatches were present. The three other missing rendered samples were 11851, 11855 and 12101. All 153 slow dispatches were sampled. [Reproduction commands](../../scripts/qa/season/README.md#stacked-terrain-and-the-warden).
+
+A separate instance of the station fragment ran inside Timberborn, without changing the selected entity. In a repeated slow trial at the original site, the stocked station displayed “On watch. No active fires.” at 3959, “All active fires are outside this station’s range.” at 4001 and the quiet message again at 4047. The fire ended at 4046. Automated selector tests also cover an in-range fire with blocked approaches.
+
+The clocks match the cold-fuel sample on this date. Native wind still differed at ignition in all four runs. Even at the same speed and site the repeated slow trial had a different wind and a different smoke total one step later. The timing and fuel counts describe these runs only. A controlled comparison of fire speed needs matched wind and a larger incident.

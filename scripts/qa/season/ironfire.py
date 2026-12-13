@@ -61,7 +61,7 @@ def audit(folder, source):
         require(len(roll) == 1 and not any(v[0] for v in frames.values()), "Unexpected ignition")
     else:
         cell = int(roll[0].split("selected=")[1])
-        allowed = {OAK: "Oak"} if rate == 1 else {OAK: "Oak", PINE: "Pine"}
+        allowed = {OAK: "Oak", PINE: "Pine"} if rate == 3 or (folder / "settlement-drying").exists() else {OAK: "Oak"}
         require(cell in allowed and len(roll) == 2 and
                 roll[1].endswith(f"result tick={hit} cell={cell} kind=DeadVegetation template={allowed[cell]} started=true"),
                 "Unexpected ignition source")
