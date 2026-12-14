@@ -42,8 +42,11 @@ public sealed class OwnedLifecycleHistoryTests
     {
         var f = new F();
         var tree = f.Registrations[0].EntityId;
+        var before = f.Guard.CaptureAtRest(f.Consumer.CopyHistoryForLifecycleDuringCapture);
         f.Consumer.Consume(1, [f.Delta(tree, 15)]);
         var old = f.Guard.CaptureAtRest(f.Consumer.CopyHistoryForLifecycleDuringCapture);
+        Assert.Equal(OwnedCharredPresentation.None, before.Natural.Single(n => n.EntityId == tree).DesiredPresentation);
+        Assert.NotEqual(OwnedCharredPresentation.None, old.Natural.Single(n => n.EntityId == tree).DesiredPresentation);
         f.Native.Live.Remove(tree);
         Assert.True(f.Consumer.RetireNativeOwner(tree));
         var current = f.Guard.CaptureAtRest(f.Consumer.CopyHistoryForLifecycleDuringCapture);

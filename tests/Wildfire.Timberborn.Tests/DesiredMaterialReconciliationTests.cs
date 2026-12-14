@@ -12,6 +12,21 @@ public sealed class DesiredMaterialReconciliationTests
         WildfireAshQuality.Fertile, WildfireContaminationBehavior.None, 6).Pack();
 
     [Fact]
+    public void CapturedPlansRequireExactMembershipUniqueEligibilityAndKnownRetention()
+    {
+        var registry = Registry(2);
+        registry.Reconcile([Projection(A, 0)], []);
+        var simulator = Sim(2, [5, 0], [Tree, 0], [1, 0], [1, 0], [new(1, 1)]);
+        var snapshot = simulator.CaptureSnapshot();
+        var owners = Owners(A);
+        Assert.Throws<ArgumentException>(() => Planner.PlanCaptured(registry, Owners(B), simulator, snapshot, [], []));
+        Assert.Throws<ArgumentException>(() => Planner.PlanCaptured(registry, owners, simulator, snapshot, [A, A], []));
+        owners[A] = (OwnedBodyRetention)999;
+        Assert.Throws<ArgumentException>(() => Planner.PlanCaptured(registry, owners, simulator, snapshot, [], []));
+        Assert.Null(Planner.PlanCaptured(registry, Owners(A), simulator, snapshot, [], []));
+    }
+
+    [Fact]
     public void SurvivingOwnerMovementNeedsOneCoherentPlan()
     {
         var registry = Registry(2); registry.Reconcile([Projection(A, 0)], []);

@@ -107,12 +107,10 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var consumer = updates.Any
             ? TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, Damage, _effects, _guard, history)
             : Consumer;
+        if (previous.FreshHarvests.Count != 0)
+            eligible = eligible.Union(previous.FreshHarvests).ToArray();
         var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(registry,
-            association.Retention, Simulator,
-            simulation,
-            eligible
-                .Concat(previous.FreshHarvests).Distinct().ToArray(),
-            previous.DetachedHarvests);
+            association.Retention, Simulator, simulation, eligible, previous.DetachedHarvests);
         return previous with { Registry = registry, Consumer = consumer, Handoff = batch };
     }
 
