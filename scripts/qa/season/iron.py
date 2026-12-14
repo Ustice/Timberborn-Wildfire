@@ -8,46 +8,17 @@ import uuid
 import zipfile
 from pathlib import Path
 
+from owned_grid import read_grid
 from check import Reading, check_archive, digest, profile, require
 
 SOURCE = "6c3532711e89e672a71d2b9bf0bbe1c6916d65d94bb83701bf13c97720bf9bff"
 
 
 def targets(raw):
-    """Decode the WF2 target grid and entity bindings for this quiet settlement."""
-    count = 128 * 128 * 33
-    pos = 104 + 2 * count
-
-    def read():
-        nonlocal pos
-        value, = struct.unpack_from("<I", raw, pos)
-        pos += 4
-        return value
-
-    for section in ("transport", "companion", "target", "slot"):
-        require(read() == count, "Incomplete " + section)
-        if section == "target":
-            grid = pos
-        pos += 4 * count
-    read()  # last attempt token
-    for width in (8, 24):  # known material identities, archived cells
-        n = read()
-        pos += n * width
-    require(read() == 0, "Unexpected pending commands")
-    version = read()
-    require(version in (1, 2), "Unknown bindings version")
-    limit = read()
-    entities = {}
-    for _ in range(read()):
-        identity = uuid.UUID(bytes_le=raw[pos:pos + 16])
-        pos += 16
-        target = read()
-        require(0 < target < limit and target not in entities, "Invalid binding")
-        entities[target] = identity
-        read()  # next slot
-        n = read()
-        pos += n * (20 if version == 2 else 16)
-    return lambda cell: entities[struct.unpack_from("<I", raw, grid + 4 * cell)[0]]
+    """The pinned drought checkpoints have no outstanding changes."""
+    grid = read_grid(raw)
+    require(not grid.pending, "Unexpected pending commands")
+    return lambda cell: grid.entities[grid.targets[cell]]
 
 
 def stock(entity, key):
