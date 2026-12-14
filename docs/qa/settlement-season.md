@@ -869,3 +869,34 @@ Terrain captures now keep the ordered solid list and a bounded support bitset. A
 The typical Folktails update still needs work. On unchanged layouts the median capture was 32.42 ms, previously 31.38 ms. The new `frames.py` report separates native environment, bodies and later verification. With no recorded collection, capture request, terrain columns read or body refresh, 178 single steps spent a median 21.48 ms reading bodies alone. Another 408 single steps refreshing individual bodies took 21.45 ms in that phase. A faster path must still detect a yield removed without an event and a delivery that changes a fuel slot.
 
 [Compare both settlements](../research/grove/reads157.html)
+
+### December 14 · Settlement read order and partial rebuilds
+
+Timed the same Folktails badtide and Iron Teeth drought on disposable saves with the standard fire clock. The comparison is between `05816b2d` and `0057fe3a`. Frame and stage traces were enabled. No private probe or full verification ran during these two timed replays.
+
+| Colony | One step median / p95 (ms) | Opening / longest later (ms) | Later measured fire median (ms) | ≥100 ms | ≥200 ms | Reuse heap KiB | History reused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 83.96 / 126.39 | 334.41 / 333.49 | 55.28 | 100/709 | 7/709 | 2,116 | 711 |
+| Folktails after | 81.59 / 118.11 | 349.85 / 366.47 | 52.65 | 99/710 | 9/710 | 1,880 | 711 |
+| Iron Teeth before | 50.68 / 99.55 | 284.03 / 199.62 | 34.45 | 25/455 | 1/455 | 1,650 | 460 |
+| Iron Teeth after | 60.35 / 95.68 | 315.73 / 250.34 | 33.02 | 22/455 | 2/455 | 1,464 | 460 |
+
+Median and p95 refer to intervals containing one fire step. Opening, longest later and threshold counts include intervals containing multiple steps. The new Iron Teeth replay began with two steps in one update. Timings exclude capture requests. Heap is the median net change during measured stages on single steps reusing both the native projection and the material layout, excluding collections. Other work and waiting can affect these process measurements.
+
+A private timing probe put most live body time in plants. The first draft visited bodies in native order and read the Unity name once per check. That helped on a match, but a mismatch late in a pass repeated work. In the held-wind factory trial, the median time checking bodies on the 16 rebuilds without terrain changes rose from 27.98 to 35.65 ms. The final implementation keeps previously checked bodies in the same synchronous dispatch, rechecking their binding before reuse. The world still receives canonical Guid order.
+
+An instrumented factory replay verified 48 full reads and retained 52,739 checks on 14 rebuilds. It counted ten inventory effects. Against the prior build, `owned_grid.py` found matching physical fields, pending inputs and live owner assignments at all seven checkpoints, accounting for new entities with different save-local identifiers. The final code also compares intake references explicitly because two different component specs can compare equal.
+
+The separate 711-step settlement audit repeated the complete reads. All 587 reused projections, 57 partial rebuilds (208,097 checked bodies) and 615 reused layouts matched independent captures or reconstructions. The full shader checked 498 resting steps, 71 wetness changes and 142 material edits. Relative to the previous timed build, the diagnostic run differed in seven material cells at the last dawn across an oak, wheat and a pine. All sampled heat, burning, wetness and transport fields agreed.
+
+At the end of the timed Folktails replay, four material cells differed at wheat and an oak. Heat, burning, wetness and transport matched at all three dawns. Pending inputs agreed. The count of inactive ignition candidates differed by one. The timed build ran 499 resting steps, 76 wetness edits, 134 material edits and two full steps.
+
+Across single steps with no capture request or collection, checking unchanged objects took a median 17.77 ms (182 samples), down from 21.48 ms (178). A refresh took 17.69 ms (405), down from 21.45 ms (408). Rebuilding the object list changed little, from 23.05 to 22.78 ms (115 samples each). Within the same single-step sample on unchanged material layouts, the median whole update fell from 83.66 to 67.92 ms. The median Wildfire dispatch in that group fell from 48.49 to 45.39 ms. Time between updates includes waiting and other game work.
+
+Across the full Folktails replay, 200 ms pauses rose from seven to nine. Seven coincided with collection. The longest later single update was 366.47 ms. One interval contained two fire steps. Timed results remain sensitive to worker timing and collections.
+
+In the Iron Teeth drought, the Warden sprayed all five oaks at ages 15, 26, 37, 49 and 61. The last sampled flame was at 60 and the reserve was five at ignition and dawn. All 67 active steps ran the full shader. With flames, the median single-step interval went from 92.86 ms (57 samples) to 91.03 ms (59 samples). Overall the single-step median rose from 50.68 to 60.35 ms. Median measured fire work on later single steps fell from 34.45 to 33.02 ms, while median time outside those measurements rose from 18.39 to 27.51 ms. Both pauses reaching 200 ms included two steps. No speedup for the whole Iron Teeth replay is established.
+
+In both Folktails runs every single-step material layout rebuild without a collection or capture reached 100 ms (85 of 85). On the new build median plan time was 32.99 ms for membership changes, 34.01 ms for harvests and 28.52 ms for inventory changes. With a reusable layout it was 2.15 ms. The next target is the repeated reconstruction of unchanged owners when a small number of contributors change.
+
+[Compare live object checks and update times](../research/grove/order158.html)
