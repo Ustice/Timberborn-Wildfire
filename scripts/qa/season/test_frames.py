@@ -36,11 +36,18 @@ class IntervalTests(unittest.TestCase):
         rows = [Interval(300, 2, 240, 1, 0), Interval(120, 1, 90, 0, 2), Interval(230, 1, 210, 1, 0)]
         plan = dict(layout_change="Membership", layout_reused="False", plan_ms="75.20")
         grouped = plan_groups(rows, [{}, {}, {}, plan])
-        self.assertEqual(grouped, {("Membership", True): [(210, 75.2)]})
+        self.assertEqual(grouped, {("Membership", True): [(230, 210, 75.2)]})
         with self.assertRaises(ValueError):
             plan_groups(rows, [plan])
         with self.assertRaises(ValueError):
             plan_groups(rows, [{}, {}, {}, dict(plan, layout_reused="True")])
+
+    def test_long_update_can_include_a_shorter_dispatch(self):
+        plan = dict(layout_change="None", layout_reused="True", plan_ms="3.8")
+        grouped = plan_groups([Interval(202, 1, 177, 0, 0)], [plan])
+        timing, = grouped["None", False]
+        self.assertEqual(timing.update_ms, 202)
+        self.assertEqual(timing.dispatch_ms, 177)
 
     def test_stage_breakdown_requires_consistent_timing_and_rebuild_scope(self):
         keys = "simulation history bindings association capture membership plan reread verify dispatch closure"

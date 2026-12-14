@@ -83,6 +83,12 @@ def long_updates(rows, minimum_ms=200):
     return len(ordinary), len(long), sum(bool(row.collections) for row in long)
 
 
+class PlanTiming(NamedTuple):
+    update_ms: float
+    dispatch_ms: float
+    planning_ms: float
+
+
 def plan_groups(rows, plans):
     """Only isolated steps can be paired unambiguously with a collection interval."""
     require(sum(row.steps for row in rows) == len(plans), "Missing lifecycle timings")
@@ -98,15 +104,16 @@ def plan_groups(rows, plans):
         require(math.isfinite(duration) and 0 <= duration <= row.dispatch_ms + .001,
                 "Invalid planning time")
         require(plan["layout_reused"] == str(reason == "None"), "Inconsistent layout reuse")
-        groups[reason, bool(row.collections)].append((row.dispatch_ms, duration))
+        groups[reason, bool(row.collections)].append(PlanTiming(row.ms, row.dispatch_ms, duration))
     return groups
 
 
 def report_planning(groups):
     for (reason, collected), values in sorted(groups.items()):
-        costs, planning = zip(*values)
+        updates, costs, planning = zip(*values)
         print(f"Layout change={reason}  GC interval={collected}  steps={len(values)}  "
-              f">=200ms={sum(ms >= 200 for ms in costs)}  median dispatch={statistics.median(costs):.2f}  "
+              f"updates >=200ms={sum(ms >= 200 for ms in updates)}  median update={statistics.median(updates):.2f}  "
+              f"dispatches >=200ms={sum(ms >= 200 for ms in costs)}  median dispatch={statistics.median(costs):.2f}  "
               f"median planning={statistics.median(planning):.2f}")
 
 
