@@ -1178,3 +1178,45 @@ At all 711 scheduled ticks the Wildfire interval was longer than its paired cont
 The total elapsed time was 282.13 s with the recorder and 282.81 s with Wildfire. The runs produced 16,916 and 14,269 measured intervals. The all-frame median was 16.67 ms in both. Six of the seven Wildfire intervals at or above 200 ms included a recorded collection. The opening fire step took 250.44 ms without one. The seventh collection fell in a 199.82 ms interval. The control had no recorded collection. Local validation included six comparison checks, 134 Bun tests, type checking and a standalone load with only the recorder and Wildfire in the staged scripts folder.
 
 See [the interactive comparison](../research/grove/baseline168.html). This is a pair of normal settlement replays on one Mac. The population, work decisions, native timing and rendering may diverge after loading. A wall interval measures elapsed time between recorder callbacks. It cannot isolate CPU time, GPU work or presentation latency. The experiment does not cover a sustained burn or larger colonies.
+
+### December 14 · Smaller fuel rebuilds in the 100-beaver settlement
+
+Compared the preceding Wildfire recording with the same normal build settings at `984ba490`. Both used a separate copy of the same unmodified Folktails save on the Mac, with just Wildfire and the recorder. The new run covered 1,185 native ticks in 282.736 seconds and 14,281 intervals. All 711 scheduled steps and all 474 intervening ticks matched the original recorder control. Neither Wildfire run ignited a fire.
+
+When a projection changes, the registry takes the affected cells from the old and new footprints. Each cell already holds all its contributors, including those covered by other structures. Only entries shared with the previous publication can keep their old contributions. New and changed projections add their current slots before resolving overlaps. The ordinary first capture and independent reconstruction still visit all projections.
+
+On a changed entity list, the previous body at the same position can guide a fresh check. This requires the very same native entity, ordinary admission, live bindings and matching current facts. A different position or a failed check falls through to discovery. In the new timing run 281,687 bodies were rechecked directly across 119 mixed captures. A further 197,544 were in prefixes that had already been checked during the same dispatch. A mixed capture can still leave the fuel map unchanged.
+
+| Update group | Build | Count | Median read + recheck ms | Median membership + plan ms | Median interval ms | ≥100 ms | ≥200 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rebuilt | Prior | 96 | 37.95 | 33.32 | 111.09 | 94 | 5 |
+| Rebuilt | Local | 93 | 35.68 | 29.40 | 101.37 | 92 | 4 |
+| Reused | Prior | 615 | 28.04 | 5.43 | 67.48 | 3 | 2 |
+| Reused | Local | 618 | 27.27 | 4.55 | 67.72 | 4 | 4 |
+| First two hours, rebuilt | Prior | 11 | 36.61 | 33.09 | 101.14 | 11 | 1 |
+| First two hours, rebuilt | Local | 11 | 33.72 | 29.36 | 100.85 | 11 | 0 |
+
+Each interval contained one scheduled step. Stage pairs are added within each step before taking the median. The interval includes time outside those stages. Across all updates, 97 and 96 reached 100 ms. The cumulative excess over 100 ms fell from 2,011.1 to 1,438.4 ms. The longest interval rose from 251.49 to 263.51 ms. Among all 39 scheduled steps in the first two working hours, 11 and 12 reached 100 ms. The extra one included a collection on a step that reused the map. For all 711 scheduled steps, the medians were 67.86 and 68.27 ms. The original recorder alone measured 16.79 ms. Shorter rebuilds in this pair did little for the frequency of pauses. The workload changed slightly, with 59 versus 57 membership events and 23 versus 22 harvest rebuilds.
+
+A separate held-wind factory fire ran all 48 steps with independent projection checks. It completed ten inventory effects. At steps 0, 1, 3, 6, 12, 24 and 48, cells, air, companion fields, slots and pending changes matched the earlier factory control. The physical ownership comparison allows new identifiers for the same new stack, wheat or oak at the same site with the same stock. There were 32,226 direct rechecks across 19 captures.
+
+In a separate unedited colony replay, all 711 steps ran the full shader. The audit checked 496 quiet predictions, 77 wetness edits and 138 material edits. Independent native checks passed on 592 reused projections and 119 mixed reads, including 279,444 direct rechecks on mixed reads. Against the earlier full-day reference, packed cells and transport matched at days 452 and 453. On day 454 the reference had a dead pine with zero logs at (57, 87, 5), where the trial had a pine without the dead marker. Three of 540,672 material cells differed and the companion fields differed. Heat, burning, wetness, transport and pending inputs matched. The ignition sample counted one fewer dead plant and one more wet candidate with the same roll and no ignition. The two colonies did not end in identical states.
+
+### December 14 · First update after loading
+
+The two normal 711-step runs both reported `FirstRead` on fire tick 1, at native tick 2. The intervals lasted 250.44 and 263.51 ms with no observed collection. In the latter run material planning took 88.56 ms and delivery 25.89 ms. Medians for the 89 later rebuilds without a collection were 23.10 and 0.42 ms. This compares scheduled work before ignition. It does not measure the first appearance of flames.
+
+At `9539d167` the opt-in trial ran one extra full read, layout preparation and recheck before publishing a new fire world. It rejected any requested material handoff. The first real dispatch still read the colony and made its own decision. Both variants ran 30 native ticks with 18 scheduled steps and the same inputs as above. We ran normal then prepared, then prepared then normal.
+
+| Trial in order | Scene load ms | Extra preparation ms | First plan ms | First dispatch ms | Delivery ms | First interval ms | Following 17 median ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normal | 11,811 | 0 | 89.15 | 179.78 | 23.85 | 240.97 | 84.62 |
+| Prepared | 12,277 | 228.27 | 25.00 | 131.22 | 27.44 | 200.30 | 84.10 |
+| Prepared | 12,126 | 217.32 | 25.03 | 127.86 | 24.73 | 192.87 | 75.31 |
+| Normal | 12,002 | 0 | 92.33 | 186.84 | 24.70 | 249.88 | 84.13 |
+
+The plan is part of dispatch. The game reports total scene load, which includes preparation and other variable work. No opening interval recorded a collection. Among the next 17 steps each normal run had a collection and each prepared run had none. This short sample cannot establish a lasting effect on collections. In both prepared trials the first live read detected a membership change. The load-time pass reduced first-step work, but cost more during loading than it saved on that step. No production build uses the extra pass. A better candidate is retaining immutable results of initial world formation and validating changed bodies at the first settled tick. Delivery and beaver checks also have first-use costs. We did not try running those effects during loading.
+
+All seven native replays restored the 46 installed files. The standalone runs restored the optional mod settings. Local validation passed for 2,599 native adapter tests, 475 Core tests, 134 Bun tests, type checking, 63 season checks and nine comparison checks. The portable suite skipped 63 licensed shader tests. We checked the trial method was present in the requested experimental DLL and absent from the normal DLL.
+
+See the [fuel comparisons](../research/grove/baseline168.html#local) and [opening steps](../research/grove/baseline168.html#startup). The [recorder instructions](../../scripts/qa/baseline/README.md) describe both experiments.
