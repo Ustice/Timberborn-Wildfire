@@ -9,10 +9,18 @@ internal interface IPlanningSnapshotSource
 }
 
 public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator,
-    IFireSimSnapshotBackend, IFireSimSnapshotInspector, IPlanningSnapshotSource
+    IFireSimRestBackend, IFireSimSnapshotInspector, IPlanningSnapshotSource
 {
     private SnapshotReadback? _snapshotReadback;
     internal TimberbornBaselineScan BaselineScan { get; } = new();
+
+    void IFireSimRestBackend.CompleteRest(uint tick)
+    {
+        _visualFieldBindingLifecycle?.MarkUpdated(tick);
+#if WILDFIRE_STAGE_TRACE
+        _logSink.Info($"wildfire_field_rest tick={tick}");
+#endif
+    }
 
     internal ReadOnlySpan<ushort> SettledFireCells()
     {

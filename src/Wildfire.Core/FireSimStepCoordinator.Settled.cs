@@ -10,6 +10,10 @@ public sealed partial class FireSimStepCoordinator
     private IFireSimSnapshotBackend? _settledBackend;
     private FireSimSnapshot? _settled;
     private SettledMaterialRead? _materialRead;
+    private sealed record RestingField(IFireSimRestBackend Backend, FireSimSnapshot Snapshot);
+    private RestingField? _restPlan;
+    private RestingField? _restResult;
+    private bool _stationary;
     private readonly ObservationPlane<ushort> _observedCells = new();
     private readonly ObservationPlane<uint> _observedTransport = new();
 
@@ -18,6 +22,8 @@ public sealed partial class FireSimStepCoordinator
     {
         ThrowIfSnapshotInProgress();
         _materialRead = null;
+        _restPlan = _restResult = null;
+        _stationary = false;
         _settled = null;
         _settledBackend = null;
     }
@@ -25,8 +31,22 @@ public sealed partial class FireSimStepCoordinator
     /// <summary>Read and validate the entire field once after the step, before publishing closure.</summary>
     public HashSet<uint> StageSettledField(IFireSimSnapshotBackend backend, int minimumHeat)
     {
-        var snapshot = CaptureForPlanning(backend, _settledWorkspace);
-        var hot = FireSimSnapshotInspection.HotTargets(snapshot, minimumHeat);
+        ValidateBackend(backend);
+        var carried = _restResult;
+        InvalidateSettledField();
+        FireSimSnapshot snapshot;
+        if (carried is not null && ReferenceEquals(backend, carried.Backend) && carried.Snapshot.Tick == CurrentTick)
+        {
+            snapshot = carried.Snapshot;
+            _stationary = true;
+        }
+        else
+        {
+            snapshot = CaptureForPlanning(backend, _settledWorkspace);
+            _stationary = backend is IFireSimRestBackend && FireSimRest.IsStationary(snapshot);
+        }
+        var hot = _stationary && minimumHeat > 0 ? new HashSet<uint>() :
+            FireSimSnapshotInspection.HotTargets(snapshot, minimumHeat);
         _settledBackend = backend;
         _settled = snapshot;
         return hot;
@@ -104,11 +124,17 @@ public sealed partial class FireSimStepCoordinator
         if (plan is null) throw new ArgumentNullException(nameof(plan));
         ValidateBackend(backend);
         var snapshot = Ready(backend) ? _settled : null;
+        bool stationary = _stationary;
         InvalidateSettledField();
         if (snapshot is null)
             return WithPlanningSnapshot(backend, _settledWorkspace, plan);
         _snapshotPhase = SnapshotPhase.Planning;
-        try { return plan(snapshot); }
+        try
+        {
+            var result = plan(snapshot);
+            if (stationary && backend is IFireSimRestBackend resting) _restPlan = new(resting, snapshot);
+            return result;
+        }
         finally { _snapshotPhase = SnapshotPhase.Idle; }
     }
 }

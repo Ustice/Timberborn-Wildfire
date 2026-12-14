@@ -187,6 +187,10 @@ public sealed partial class FireSimStepCoordinator
     private GpuFireStepResult RunStep(
         IFireSimStepBackend backend, FireSimChangeQueue.Batch batch, FireSimChange[] changes, Action? commitInput, Action? prepareInput = null)
     {
+        // Only an ordinary empty step can carry the previous validated planes.
+        // Handoffs, resource receipts, failed plans and new orders always wake it.
+        var rest = _restPlan is { } candidate && ReferenceEquals(candidate.Backend, backend) &&
+            changes.Length == 0 && commitInput is null && prepareInput is null ? candidate : null;
         InvalidateSettledField();
         _isTicking = true;
         _hasStarted = true;
@@ -197,7 +201,7 @@ public sealed partial class FireSimStepCoordinator
             LastIgnoredChangeCount = batch.IgnoredCount;
             LastUploadedChangeCount = changes.Length;
             uint dispatchTick = CurrentTick + 1;
-            backend.ResetDeltaCounter(dispatchTick);
+            if (rest is null) backend.ResetDeltaCounter(dispatchTick);
             if (changes.Length > 0)
             {
                 outcome = FireSimStepInputOutcome.Indeterminate;
@@ -209,9 +213,19 @@ public sealed partial class FireSimStepCoordinator
             _changes.Consume(batch);
             CurrentTick = dispatchTick;
             outcome = FireSimStepInputOutcome.Indeterminate;
-            backend.Simulate(dispatchTick);
-            CellDelta[] deltas = backend.ReadDeltas(dispatchTick);
-            backend.SwapBuffers(dispatchTick);
+            CellDelta[] deltas;
+            if (rest is null)
+            {
+                backend.Simulate(dispatchTick);
+                deltas = backend.ReadDeltas(dispatchTick);
+                backend.SwapBuffers(dispatchTick);
+            }
+            else
+            {
+                deltas = Array.Empty<CellDelta>();
+                _restResult = new(rest.Backend, rest.Snapshot with { Tick = dispatchTick });
+                rest.Backend.CompleteRest(dispatchTick);
+            }
             commitInput?.Invoke();
             outcome = FireSimStepInputOutcome.Committed;
             foreach (IFireSimListener listener in _listeners.ToArray())
@@ -223,6 +237,7 @@ public sealed partial class FireSimStepCoordinator
         }
         catch (Exception exception)
         {
+            _restResult = null;
             if (outcome == FireSimStepInputOutcome.Indeterminate) _stateUncertain = true;
             throw new FireSimStepInputException(outcome, exception);
         }

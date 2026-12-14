@@ -320,11 +320,13 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Throws<InvalidOperationException>(() => failed.Tick(backend));
     }
 
-    private sealed class Backend(FireSimSnapshot snapshot) : IFireSimSnapshotBackend, IFireSimMaterialHandoffBackend
+    private sealed class Backend(FireSimSnapshot snapshot) : IFireSimRestBackend, IFireSimMaterialHandoffBackend
     {
         public string? FailingStage;
         public Action? OnCapture;
         public int Captures;
+        public List<uint> Rested { get; } = [];
+        public void CompleteRest(uint tick) { Fail("rest"); Rested.Add(tick); }
         public uint[] Targets = snapshot.TargetIds;
         public FireSimChange[] Applied = [];
         public FireGrid SnapshotGrid => snapshot.Grid;
