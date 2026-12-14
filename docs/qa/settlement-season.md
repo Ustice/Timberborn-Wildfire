@@ -1220,3 +1220,32 @@ The plan is part of dispatch. The game reports total scene load, which includes 
 All seven native replays restored the 46 installed files. The standalone runs restored the optional mod settings. Local validation passed for 2,599 native adapter tests, 475 Core tests, 134 Bun tests, type checking, 63 season checks and nine comparison checks. The portable suite skipped 63 licensed shader tests. We checked the trial method was present in the requested experimental DLL and absent from the normal DLL.
 
 See the [fuel comparisons](../research/grove/baseline168.html#local) and [opening steps](../research/grove/baseline168.html#startup). The [recorder instructions](../../scripts/qa/baseline/README.md) describe both experiments.
+
+### December 14 · Scheduling fuel work between game ticks
+
+The normal native clock adds 600 ms per settled tick. Each whole second advances fire once. From phase zero the first six steps land on native ticks 2, 4, 5, 7, 9 and 10. The paired trial uses a 1,200 ms interval on the same stock native clock. This changes the pace of every step-based process. Native time continues to advance while the player waits for the next fire step. There is no machine-dependent change to simulation time.
+
+The optional registry experiment starts one private copy of the existing entity and cell dictionaries and advances it by up to 512 records on each rendered update. Published values are immutable. A baseline-only refresh with the exact same maps can transfer unfinished work. A replacement takes the private copy at most once, finishes any remainder and then applies the observed edits. Independent reconciliation and restored bindings invalidate previous work. No ignition, damage, inventory reading, flood contact or other decision is scheduled early. The separate terrain baseline scan remains in place. The fixed row cap bounds the loop count. It cannot guarantee a wall-clock deadline or prevent an allocation or collection.
+
+The [recorder](../../scripts/qa/baseline/README.md) checked the native time, dispatcher and game version across 1,185 ticks of each private 100-beaver Folktails replay on the Mac. The table includes collections. The first row is the preceding normal run. The next two are the sliced run at `994d4a9a` and the paired run at `4daf2692`. Neither experiment is enabled in a regular build. Each arm had a single measured run with no concurrent test suite or ignition.
+
+| Preparation and clock | Frames | Fire steps | Fire median ms | Rebuilds | Rebuild median ms | All ≥50 ms | All ≥100 ms | All ≥200 ms | Longest ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normal, 3 in 5 | 14,281 | 711 | 68.27 | 93 | 101.37 | 712 | 96 | 8 | 263.51 |
+| Sliced, 3 in 5 | 14,294 | 711 | 67.61 | 91 | 101.44 | 714 | 82 | 5 | 250.50 |
+| Sliced, 3 in 6 | 14,562 | 592 | 74.90 | 89 | 100.81 | 593 | 90 | 6 | 313.90 |
+
+With ordinary timing the sliced trial had 237 one-tick and 473 two-tick gaps between successive fire steps. The respective medians were 11 and 25 recorded frame intervals. With the paired clock all 591 gaps were two ticks with a median of 25 intervals. The opening copy took 27 batches, including preparation before the first scheduled step. Of the 91 rebuilds, 52 copies were complete in advance, and 1,118,322 of 1,244,669 rows were ready overall. On the paired clock 47 of 89 copies were complete but 1,150,738 of 1,217,413 rows were ready. The fraction of rows prepared and the fraction of complete copies measure different things. Small updates other than rebuilds changed 94 maps in each trial.
+
+The 4,465 batches during the first replay accounted for 276.36 ms, including one 136.98 ms outlier. The largest other batch took 0.42 ms. In the paired replay 4,637 batches accounted for 148.11 ms, with a peak of 0.48 ms. Timing uses elapsed time inside preparation, including coincident stalls. The per-step maximum does not identify the exact frame or establish the cause. Both runs had seven or fewer collections. The sums of time beyond 100 ms per update were 1,317.8 ms and 1,266.0 ms. Fewer opportunities for a pause and a more regular cadence did not reliably shorten individual pauses. A dynamic deadline on this copy loop alone has little room to help. Keep fire timing independent of frame load and focus on the live body capture and remaining planning work.
+
+
+#### What the comparison skips
+
+In the sliced 3-in-5 run, 620 steps reused the fuel layout including 94 with local replacements. The other 91 needed a new layout. Reuse still requires the current observation. The median combined capture and recheck took 26.90 ms on reuse and 34.66 ms on a rebuild. Among reused steps the separate medians were 17.16 ms for live objects, 4.84 ms for environmental capture and 3.10 ms for environment verification. These medians do not sum to the median total. The terrain refresh visited 16,384 columns once and zero on the next 710 steps. Verification still checked the packed terrain across the grid every step. Water and soil are sampled each time. Motion within the same liquid span and contamination class can leave the static layout intact while the current conditions still reach the fire simulation.
+
+#### Checking the active fire
+
+The [clock comparison](../research/grove/cadence170.html) also shows frames from two private factory copies with steady wind. Both completed all 48 independent native checks and recorded ten inventory effects each. At fire steps 0, 1, 3, 6, 12, 24 and 48, all 540,672 cells agreed on heat, burning and air transport. The normal game tick counts were 0, 2, 5, 10, 20, 40 and 80. The paired counts were 0, 2, 6, 12, 24, 48 and 96. Both had ten burning cells at step 6 and two at 12. By step 24 smoke remained without flames and by step 48 both were clear. This compares equal fire steps under fixed wind. Extra travel, weather changes or suppression between steps can still alter a live outcome. The renderer eases toward its targets each frame. The stills do not establish smoothness in motion.
+
+Local validation passed 2,605 Timberborn adapter tests, 134 script tests, type checking and 75 Python baseline and season tests. After the four runs all 46 original mod files matched their preflight hashes.
