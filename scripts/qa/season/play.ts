@@ -6,16 +6,19 @@ import { checksum } from "../forest/session";
 
 const [mode, id, ...extra] = Bun.argv.slice(2);
 const aftermath = mode === "aftermath";
+const demolition = mode === "demolition" || mode === "demolition-resume";
 const paced = mode === "midgame-paced";
 const midgame = mode === "midgame" || paced;
 if (Bun.env.WildfireTripTiming?.toLowerCase() === "true")
   throw new Error("Trip timing needs a district replay. Use midgame-paced for an unmodded colony.");
-if (extra.length || (mode === "resume" || aftermath ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(id ?? "")
-    : (mode !== "diorama" && !midgame) || id !== undefined))
-  throw new Error("Expected diorama, midgame, midgame-paced or resume/aftermath QA-Wildfire-…");
+const restart = mode === "resume" || aftermath || mode === "demolition-resume";
+const valid = restart ? /^QA-Wildfire-[a-f0-9]{32}$/.test(id ?? "")
+  : (mode === "diorama" || midgame || demolition) && id === undefined;
+if (!valid || extra.length)
+  throw new Error("Expected diorama, midgame, midgame-paced, demolition or resume/aftermath/demolition-resume QA-Wildfire-…");
 
 function audit(folder: string, comparison?: string) {
-  const script = aftermath ? "aftermath.py" : midgame ? "midgame.py" : "check.py";
+  const script = demolition ? "demolition.py" : aftermath ? "aftermath.py" : midgame ? "midgame.py" : "check.py";
   const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, script), folder, ...(comparison ? [comparison] : [])],
     { stdout: "inherit", stderr: "inherit" });
   if (!result.success) throw new Error("Season observations did not match the native saves");
@@ -24,8 +27,8 @@ function audit(folder: string, comparison?: string) {
 const name = newTrial();
 const path = join(layout.runs, name);
 const baseline = id ? join(layout.runs, id) : undefined;
-if (baseline) audit(baseline, aftermath ? undefined : "--allow-legacy");
-const source = baseline ? join(baseline, aftermath ? "end.timber" : "day-80.timber")
+if (baseline) audit(baseline, aftermath || demolition ? undefined : "--allow-legacy");
+const source = baseline ? join(baseline, demolition ? "smoke.timber" : aftermath ? "end.timber" : "day-80.timber")
   : midgame ? join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber")
   : join(layout.saves, "Wildfire Diorama 50 QA", "2026-05-04 23h29m, Day 4-18.autosave.timber");
 const seal = baseline ? checksum(source)
@@ -39,10 +42,12 @@ mkdirSync(join(path, "copy"));
 const copy = join(path, "copy", name + ".timber");
 copyFileSync(source, copy);
 if (checksum(copy) !== seal) throw new Error("Copy changed");
-writeFileSync(join(path, "season"), baseline && !aftermath ? "81" : midgame ? "454" : "82");
+writeFileSync(join(path, "season"), baseline && !aftermath && !demolition ? "81" : midgame ? "454" : "82");
+if (demolition) writeFileSync(join(path, "demolition"), baseline ? "resume" : "start");
 if (paced) writeFileSync(join(path, "season-clock"), "3");
 if (aftermath) writeFileSync(join(path, "aftermath"), "1");
 stageResponse(path, "season");
-await launch(name, "Following an ordinary settlement through the end of a season.");
+await launch(name, demolition ? "Checking demolition smoke in a private settlement." :
+  "Following an ordinary settlement through the end of a season.");
 if (!existsSync(copy) || checksum(copy) !== seal || checksum(source) !== seal) throw new Error("Source or copy changed");
 audit(path, baseline);

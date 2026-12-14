@@ -20,6 +20,7 @@ public sealed class SeasonConfiguration : Configurator
 {
     protected override void Configure()
     {
+        Bind<DemolitionWatch>().AsSingleton();
         Bind<GroveBurn>().AsSingleton();
         Bind<OrchardWatch>().AsSingleton();
         Bind<DistrictWatch>().AsSingleton();
@@ -42,7 +43,7 @@ public sealed class SeasonConfiguration : Configurator
 public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
     PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
-    ITimberbornWindProvider wind) : IUpdatableSingleton
+    ITimberbornWindProvider wind, DemolitionWatch demolition) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
@@ -82,7 +83,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                     return;
                 }
                 Checkpoint("opening");
-                if (heat.Active || hillside.Active) return;
+                if (heat.Active || hillside.Active || demolition.Active) return;
                 if (File.Exists(FileAt("soap")))
                 {
                     if (File.ReadAllText(FileAt("soap")) == "check") { soap.Run(Checkpoint); Quit(); }
@@ -116,6 +117,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 }
                 speed.ChangeSpeed(3);
             }
+            if (demolition.Active) { demolition.Observe(Checkpoint, Quit); return; }
             if (hillside.Active) { hillside.Observe(Checkpoint, Quit); return; }
             if (heat.Active) { heat.Observe(Checkpoint, Quit); return; }
             if (shower.Observe(Checkpoint, speed, Quit)) return;

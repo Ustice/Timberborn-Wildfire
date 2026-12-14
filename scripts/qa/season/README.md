@@ -270,3 +270,9 @@ For a fresh day 216 tainted-standard run, use the pinned compute bundle above. S
 Use the same compute bundle, settlement, observer and speed on both sides of a timing comparison. After a traced run use `python3 -B scripts/qa/season/rest.py TRIAL_DIRECTORY OPENING_TICK CLOSING_TICK`. The farm window starts at 1904 and ends at 2365. The tainted oaks start at 522 and end at 982. This checks every dispatch for exactly one execution path, even when the observer misses a rendered frame. It also rejects resting steps with active incident readings or fire deltas.
 
 Repeat with `WildfireVerifyProjection=true` and pass `--verify` to the audit. This build forces the full shader even on stationary predictions and repeats all native checks. Compare verification counts separately from timing. Use `frames.py` for update intervals, `farm_cost.py` for final fields on the unmarked farm and `breathing.py` for worker exposure during the oak fire.
+
+### Smoke from construction
+
+Run `bun scripts/qa/season/play.ts demolition` on the pinned Folktails copy. This creates two adjacent finished charges and a nearby air quality sensor through the native construction factory. Timberborn triggers the second charge. The observer takes ten checkpoints. Use `WildfireIncidentFilm=true` for pictures. The audit checks every cell for heat, flames, ash and contamination and verifies that the sensor detects the smoke and clears.
+
+Use `bun scripts/qa/season/play.ts demolition-resume QA-Wildfire-<completed-trial-id>` to load a copy of the first smoky checkpoint with one charge still pending. The audit compares the fire field, transported material, remaining charge count and instrument reading with the uninterrupted run through the last shared step. The native save, observations and game log stay in the private trial directory.
