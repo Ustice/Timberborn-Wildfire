@@ -297,11 +297,35 @@ public sealed class TimberbornInitialWorldCapture
     internal TimberbornInitialWorldCapture WithEnvironment(TimberbornInitialEnvironmentCapture environment) =>
         new(this, environment);
 
-    private TimberbornInitialWorldCapture(TimberbornInitialWorldCapture verified, TimberbornInitialEnvironmentCapture environment)
+    internal readonly record struct BodyRefresh(int Index, TimberbornInitialMaterialBody Body, TimberbornBodyInventoryDeclarations Roles);
+
+    // Bodies and role evidence share canonical owner order. Reuse only when all
+    // admission and layout facts still hold. Never edit a published prior reading.
+    internal TimberbornInitialWorldCapture? RefreshBodies(IReadOnlyList<BodyRefresh> changes)
+    {
+        if (InventoryDeclarations is null) return null;
+        int previous = -1;
+        foreach (var change in changes)
+        {
+            int i = change.Index;
+            if (i <= previous || i >= Bodies.Count || Bodies[i].IsHarvestedTree) return null;
+            var roles = InventoryDeclarations.Bodies[i];
+            if (roles.EntityId != change.Roles.EntityId || !roles.Declarations.SequenceEqual(change.Roles.Declarations) ||
+                Bodies[i].CompareLayout(change.Body, exactStock: false) is not (MaterialLayoutChange.None or MaterialLayoutChange.StockContents))
+                return null;
+            previous = i;
+        }
+        var bodies = Bodies.ToArray();
+        foreach (var change in changes) bodies[change.Index] = change.Body;
+        return new(this, Environment, Array.AsReadOnly(bodies));
+    }
+
+    private TimberbornInitialWorldCapture(TimberbornInitialWorldCapture verified, TimberbornInitialEnvironmentCapture environment,
+        IReadOnlyList<TimberbornInitialMaterialBody>? bodies = null)
     {
         if (environment.Grid != verified.Grid) throw new ArgumentException("Native projection grid changed.");
         Grid = verified.Grid;
-        Bodies = verified.Bodies;
+        Bodies = bodies ?? verified.Bodies;
         Excluded = verified.Excluded;
         WaterSources = verified.WaterSources;
         InventoryDeclarations = verified.InventoryDeclarations;

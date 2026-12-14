@@ -7,6 +7,35 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void RefreshCopiesOnlyChangedReadingsAndAgreesWithAnIndependentCapture()
+    {
+        var original = ObserveBodies([Warehouse(7), Tree(B, 4), Tree(A, 3)]).CurrentWorld;
+        var changed = ObserveBodies([Tree(A, 3, enabled: false), Tree(B, 4), Warehouse(3, "Plank")]).CurrentWorld;
+        var roles = changed.InventoryDeclarations!.Bodies;
+        var refreshed = original.RefreshBodies([new(0, changed.Bodies[0], roles[0]), new(2, changed.Bodies[2], roles[2])]);
+        Assert.NotNull(refreshed);
+        Assert.True(refreshed.SameReadings(changed));
+        Assert.Same(original.Bodies[1], refreshed.Bodies[1]);
+        Assert.True(original.SameReadings(ObserveBodies([Tree(A, 3), Tree(B, 4), Warehouse(7)]).CurrentWorld));
+        Assert.False(original.SameReadings(refreshed));
+    }
+
+    [Fact]
+    public void RefreshRejectsLayoutChangesAndAmbiguousOwnerOrRoleEvidence()
+    {
+        var world = ObserveBodies([Tree(A, 3), Tree(B, 4), Warehouse(3)]).CurrentWorld;
+        var roles = world.InventoryDeclarations!.Bodies;
+        Assert.Null(world.RefreshBodies([new(0, Tree(A, 4), roles[0])]));
+        Assert.Null(world.RefreshBodies([new(0, Tree(B, 3), roles[0])]));
+        Assert.Null(world.RefreshBodies([new(2, Warehouse(2), new(C, []))]));
+        Assert.Null(world.RefreshBodies([new(2, Warehouse(2), roles[0])]));
+        Assert.Null(world.RefreshBodies([new(2, Warehouse(2, enabled: false), roles[2])]));
+        Assert.Null(world.RefreshBodies([new(2, Warehouse(2), roles[2]), new(2, Warehouse(1), roles[2])]));
+        Assert.Null(world.RefreshBodies([new(-1, Warehouse(2), roles[2])]));
+        Assert.Null(world.RefreshBodies([new(3, Warehouse(2), roles[2])]));
+    }
+
+    [Fact]
     public void DisabledYieldIsReportedSeparatelyFromAChangeInAvailableStock()
     {
         var tree = Tree(A, 3);
