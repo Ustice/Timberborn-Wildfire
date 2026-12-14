@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · When the wind turned</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+header{flex-wrap:wrap}p{max-width:68ch}figure{margin:16px 0;padding:14px}
+figcaption{display:block;color:#b2c7cf;font-size:.91rem;margin-top:10px}
+video{max-width:100%;aspect-ratio:1240/660;margin:0}
+#map{display:block;width:100%;max-width:520px;margin:12px auto 8px;border-radius:6px}
+#readings{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;text-align:center}
+#readings div{background:#203e4a;border-radius:6px;padding:7px 2px;font-size:.9rem}
+#readings b{display:block;font-size:1.45rem}.fire{color:#ff9a4e}.warm{color:#e7ba84}.smoke{color:#bddeea}
+details{margin:18px 0}summary{color:#9ce0d8;cursor:pointer}#hint{min-height:3em}
+th,td{font-size:.9rem;padding:7px 3px}th:first-child{width:46%}table{margin:14px 0}
+#chart{width:100%;height:auto;display:block}.old{color:#e9aa7b}.now{color:#83dac4}
+</style>
+<header><small>WILDFIRE　/　149</small><a href="roadmap.html?study=149#rest">Roadmap ↗</a></header>
+<h1>When the wind turned</h1>
+<p>At step 24, no cells were burning. But 328 were still warm. The wind changed, and by step 48 flames were back on the other side of the factory site.</p>
+<p><a href="#timing">Jump to the performance results ↓</a></p>
+<figure><video controls playsinline muted preload="metadata" src="wind149.mp4" poster="wind149.jpg" aria-label="Smoke covers the factory as flames spread to the foreground"></video><figcaption>Accelerated replay from the step 48 save. Smoke rolls over the factory and the fire spreads into the foreground.</figcaption></figure>
+<h2>What happened to the 50 Fireworks?</h2>
+<p>At step 60, all 50 were still in the factory. Twelve steps later, the building was gone and 45 Fireworks lay in salvage piles. By step 96, only 37 were left on the ground.</p>
+<p>Eight had exploded. <strong>A beaver was carrying the other five.</strong> The warehouse still held all 1,200 of its own. The fire was still burning in 46 cells when we stopped watching.</p>
+
+<h2>Look past the flames</h2>
+<figure>
+<label for="time">Saved checkpoint <output id="step" for="time">Step 24</output></label>
+<input id="time" type="range" min="0" max="9" value="4">
+<div id="readings"><div class="fire"><b id="burning">0</b>Burning</div><div class="warm"><b id="warm">328</b>Warm</div><div class="smoke"><b id="smoke">2</b>Smoky</div></div>
+<canvas id="map" width="680" height="540" role="img"></canvas>
+<p id="hint" aria-live="polite"></p>
+<figcaption>One square per map tile, seen from above. Orange marks flames, brown marks heat, blue dots mark smoke. White outlines locate the first ignition and the fireworks factory. Counts include every height, so one tile can have several warm cells.</figcaption>
+</figure>
+<p>This was a prepared ignition in a copy of a 100-beaver Folktails town. No one directed the beavers. The first 48 steps ran with extra checks. We resumed the active fire from that save for the next 48. The timing runs below were separate.</p>
+<h2 id="timing">How much smoother?</h2>
+<p>We ran the same 100-beaver town for 711 fire steps at triple speed, from day 452 into a badtide. Fewer updates crossed 200 ms, but the pauses are still noticeable. At all three dawns, heat, flames, moisture and air matched the earlier build. Four fuel cells near wheat and pine differed on the last morning.</p>
+<table>
+<thead><tr><th>Game update</th><th>Before</th><th>Now</th></tr></thead>
+<tbody>
+<tr><th>Between steps</th><td>16.66 ms</td><td>16.66 ms</td></tr>
+<tr><th>One fire step</th><td>111 ms</td><td>101 ms</td></tr>
+<tr><th>95th percentile</th><td>275 ms</td><td>218 ms</td></tr>
+<tr><th>At least 200 ms</th><td>115 / 709</td><td>99 / 709</td></tr>
+</tbody></table>
+<p>The first two rows show median time between game updates. The third shows the cutoff for the slowest 5% of single-step updates. The last row counts all updates with fire work, including those with multiple steps. We excluded saves and screenshots.</p>
+<h2>Same fire, same wind</h2>
+<p>We delayed the next forecast in both copies to isolate the code changes. The typical time Wildfire spent running one step dropped from <strong>146 to 123 ms</strong>. All seven saved checkpoints matched across 540,672 cells, including heat, flames and air.</p>
+<figure>
+<label for="tick">Time inside Wildfire <output id="label" for="tick">Step 1</output></label>
+<input id="tick" type="range" min="1" max="48" value="1">
+<svg id="chart" viewBox="0 0 350 146" role="img" aria-label="Time inside Wildfire during each of 48 fire steps"></svg>
+<figcaption><span class="old" id="old"></span>　<span class="now" id="now"></span></figcaption>
+</figure>
+<p>The game still pauses during a busy fire. Even with the improvements, 16 of 48 updates took at least 200 ms in this test. This measures the whole game update, including the time outside Wildfire.</p>
+<details>
+<summary>What changed in the code?</summary>
+<p>When a worker moves goods or a tree comes down, Wildfire now rechecks the changed objects and keeps the readings it just confirmed for the others. It still checks the terrain and who is present. Saves get a full check.</p>
+<p>Objects with identical fuel and construction profiles share a calculation for damage capacity. Each keeps its own location, damage and supplies. We also check outstanding fuel balances before reusing the previous inventory history.</p>
+<p>In the run where the wind changed, all 48 steps passed the independent checks. That run failed a separate expectation that the fire would be out by step 48. We kept that result and followed the fire to step 96.</p>
+</details>
+<p><a href="core148.html?study=148">Watch the unstable core →</a>　<a href="index.html?study=149">All field notes →</a></p>
+<script>
+const data = [[1,1,1,1,[263],[263],[263]],[3,9,17,73,[228,229,230,262,263,264,265],[161,194,195,196,228,230,231,261,264,265,295,297,299,332],[161,194,195,196,227,228,229,230,231,261,262,263,264,265,266,295,296,297,298,299,330,331,332,365]],[6,10,31,237,[160,161,162,163,194,196,197,228,264,299],[160,162,163,194,195,196,197,198,229,230,231,232,233,261,264,265,266,267,268,295,300,332,333,367],[92,93,94,125,126,127,128,129,130,158,159,160,161,162,163,164,165,192,193,194,195,196,197,198,199,226,227,228,229,230,231,232,233,260,261,262,263,264,265,266,267,295,296,297,298,299,300,301,330,331,332,333,334,366,367]],[12,2,17,326,[160,163],[160,161,162,163,164,165,166,167,198,201,233,236,261,332,333],[58,59,60,91,92,93,94,95,124,125,126,127,128,129,130,158,159,160,161,162,163,164,165,191,192,193,194,195,196,197,198,199,225,226,227,228,229,230,231,232,233,260,261,262,263,264,265,266,267,295,296,297,298,299,300,301,330,331,332,333,334,366]],[24,0,2,328,[],[332,333],[57,58,59,60,90,91,92,93,94,95,123,124,125,126,127,128,129,130,157,158,159,160,161,162,163,164,165,166,191,192,193,194,195,196,197,198,199,225,226,227,228,229,230,231,232,233,260,261,262,263,264,265,266,267,295,296,297,298,299,300,331,332,333]],[48,3,32,87,[261,294,295],[258,259,260,261,290,291,292,293,294,295,324,325,326,327,328,329,358,359,395],[224,226,257,258,259,260,261,290,291,292,293,294,295,296,323,324,325,326,327,328,329,330,357,358,359,360,361,362,363,393,394,395]],[54,3,30,86,[261,294,295],[258,259,260,261,290,291,292,293,294,295,324,325,326,327,328,329,358,359,390,395],[224,226,257,258,259,260,261,290,291,292,293,294,295,323,324,325,326,327,328,329,330,357,358,359,360,361,362,363,393,394,395]],[60,7,37,104,[261,293,294,295,327,328,329],[258,259,260,261,290,291,292,293,294,295,324,325,326,327,328,329,358,359,360,391,395,396,429],[224,226,257,258,259,260,261,290,291,292,293,294,295,296,323,324,325,326,327,328,329,330,357,358,359,360,361,362,363,393,394,395,396,429]],[72,50,181,562,[261,289,290,291,293,294,323,324,325,326,327,328,329,357,358,359,395,396,397,423,432,457,458,459,460,461,462,465,491,492,493,494,525,527],[258,259,260,289,290,291,292,293,294,321,322,323,324,325,326,327,328,329,353,354,355,356,357,358,359,360,361,387,388,389,390,391,392,393,395,397,422,423,424,425,428,429,432,453,454,455,456,457,458,459,460,461,462,463,465,466,467,487,488,490,491,492,493,494,496,497,498,499,500,520,524,525,526,527,528,530,531,532,533,558,559,562,564,565,566,591,592,596,598,599,623,631,632],[223,224,226,253,254,255,256,257,258,259,260,261,286,287,288,289,290,291,292,293,294,295,320,321,322,323,324,325,326,327,328,329,354,355,356,357,358,359,360,361,362,363,364,387,388,389,390,391,392,393,394,395,396,397,398,422,423,424,425,426,427,428,429,430,431,432,456,457,458,459,460,461,462,463,464,465,466,467,490,491,492,493,494,495,496,497,498,499,500,523,524,525,526,527,528,529,530,531,532,533,558,559,560,561,562,563,564,565,566,593,594,595,596,597,598,599,629,630,631,632]],[96,46,178,1547,[289,290,291,293,323,324,325,327,328,329,353,354,355,357,358,359,387,388,398,421,422,423,458,461,656,657,658,659,660,661],[289,290,291,292,293,321,322,323,324,325,327,328,329,353,354,355,356,357,358,359,360,361,362,386,387,388,389,390,391,392,394,398,418,419,420,421,422,423,424,426,450,451,452,453,454,455,456,457,458,461,463,483,484,486,487,488,489,490,491,496,497,516,517,518,519,521,523,525,527,530,548,550,551,552,555,558,560,590,627,628,629,656,657,658,659,660,661,662,663,691,692,693,696,697,721,753,757,825],[223,252,253,254,255,256,257,258,285,286,287,288,289,290,291,292,293,294,316,317,318,319,320,321,322,323,324,325,326,327,328,329,347,348,349,350,351,352,353,354,355,356,357,358,359,360,361,362,363,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,415,416,417,418,419,420,421,422,423,424,425,426,427,428,429,430,431,432,433,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,481,482,483,484,485,486,487,488,489,490,491,492,493,494,495,496,514,515,516,517,518,519,520,521,522,523,524,525,526,527,528,529,530,547,548,549,550,551,552,553,554,555,556,557,558,559,560,561,562,563,564,580,581,582,583,584,585,586,587,588,589,590,591,592,593,594,595,596,597,614,615,616,617,618,619,620,621,622,623,624,625,626,627,628,629,630,647,648,649,650,651,652,653,654,655,656,657,658,659,660,661,662,663,664,681,682,683,684,685,686,687,688,689,690,691,692,693,694,695,696,697,698,716,717,718,719,720,721,722,723,724,725,726,727,728,729,730,731,732,750,751,752,753,754,755,756,757,758,759,760,761,762,763,785,786,787,788,789,790,791,792,793,794,795,796,797,821,822,823,824,825,826,827,828,830,858,859,860]]];
+const old = [283.4, 177.7, 263.9, 159.8, 262.7, 247.4, 164.5, 145.7, 257.4, 229.1, 146.2, 96.2, 145.1, 158.8, 94.9, 243.2, 161.8, 262.3, 142.5, 96.7, 95.4, 99.5, 96.3, 99.2, 179.6, 144.2, 97.0, 98.7, 143.0, 98.9, 97.2, 144.6, 243.8, 226.6, 142.0, 92.8, 127.8, 378.9, 227.2, 228.4, 245.2, 93.3, 141.6, 150.5, 95.0, 138.2, 224.4, 243.2], now = [236.9, 143.4, 217.9, 112.4, 210.5, 203.3, 124.4, 101.1, 219.2, 184.0, 130.9, 84.6, 105.5, 134.1, 100.6, 213.3, 123.1, 200.2, 110.8, 102.0, 86.4, 109.2, 110.8, 112.1, 124.4, 118.8, 103.9, 115.3, 103.1, 111.2, 93.0, 122.8, 202.1, 201.0, 131.8, 99.5, 108.5, 202.4, 197.7, 203.4, 222.9, 109.9, 126.5, 101.0, 99.5, 125.2, 196.9, 114.1];
+const get = id => document.getElementById(id);
+const map = get('map'), ctx = map.getContext('2d');
+function draw(){
+ const [step,fire,smoke,heat,burning,smoky,hot] = data[Number(get('time').value)];
+ get('step').textContent='Step '+step;
+ get('burning').textContent=fire;get('smoke').textContent=smoke;get('warm').textContent=heat;
+ ctx.fillStyle='#0c1d24';ctx.fillRect(0,0,680,540);
+ for(let i=0;i<918;i++){
+  const x=i%34*20,y=(26-Math.floor(i/34))*20;
+  ctx.fillStyle=burning.includes(i)?'#ff8e39':hot.includes(i)?'#955e39':'#1b3540';
+  ctx.fillRect(x+1,y+1,18,18);
+  if(smoky.includes(i)){ctx.fillStyle='#cbeaf6';ctx.beginPath();ctx.arc(x+10,y+10,5,0,7);ctx.fill()}
+ }
+ ctx.strokeStyle='#fff';ctx.lineWidth=3;
+ for(const [x,y] of [[34,24],[30,29]])ctx.strokeRect((x-9)*20,(43-y)*20,20,20);
+ get('hint').textContent=step<24?'The first fire starts at the lower of the two white squares.':step===24?'No flames. Two cells still hold smoke, and heat remains under the first site.':step<=60?'Fire has returned west of the first site, below the fireworks factory.':'The fireworks factory is gone. The fire is still moving.';
+ map.setAttribute('aria-label',fire+' burning cells, '+heat+' warm cells and '+smoke+' smoky cells at step '+step);
+}
+function chart(){
+ const t=Number(get('tick').value)-1;
+ get('label').textContent='Step '+(t+1);
+ get('old').textContent='Before '+old[t].toFixed(1)+' ms';
+ get('now').textContent='Now '+now[t].toFixed(1)+' ms';
+ const x=i=>33+i*6.6,y=v=>139-v*125/Math.max(300,...old,...now);
+ let svg='';
+ for(const v of [0,100,200,300])svg+='<path stroke="#395663" d="M30 '+y(v)+'h319"/><text x="0" y="'+(y(v)+4)+'" font-size="12" fill="#b2c7cf">'+v+'</text>';
+ svg+='<path stroke="white" d="M'+x(t)+' 4V140"/>';
+ for(const [values,color] of [[old,'#e9aa7b'],[now,'#83dac4']]){
+  svg+='<polyline points="'+values.map((v,i)=>x(i)+','+y(v)).join(' ')+'" stroke="'+color+'" stroke-width="1.7" fill="none"/><circle cx="'+x(t)+'" cy="'+y(values[t])+'" r="4" fill="'+color+'"/>';
+ }
+ get('chart').innerHTML=svg;
+}
+get('time').addEventListener('input',draw);get('tick').addEventListener('input',chart);draw();chart();
+</script>
+</html>
