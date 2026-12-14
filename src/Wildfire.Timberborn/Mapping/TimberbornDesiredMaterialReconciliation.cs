@@ -10,11 +10,6 @@ namespace Wildfire.Timberborn.Mapping;
 /// </summary>
 internal static class TimberbornDesiredMaterialReconciliation
 {
-    // Current static profile fields: terrain/flammability and class/capacity/ash-quality/behavior.
-    // Fuel, burning, burn history, heat, water, ash strength and soil are deliberately excluded.
-    private const uint StaticCellMask = 0x1300u;
-    private const uint StaticCompanionMask = FireSimMaterialHandoffProtocol.CompanionMaterialMask & ~0xf000u;
-
     internal static FireSimMaterialHandoffBatch? Plan(TimberbornNativeMaterialRegistry registry,
         IReadOnlyDictionary<Guid, OwnedBodyRetention> canonicalOwners, IFireSimSnapshotSimulator simulator,
         IReadOnlyCollection<Guid> freshEligibleOwners) => Plan(registry, canonicalOwners, simulator, freshEligibleOwners, Array.Empty<Guid>());
@@ -78,7 +73,16 @@ internal static class TimberbornDesiredMaterialReconciliation
         var desired = registry.DesiredCells;
         ValidateDesired(desired.Values, owners, registry, detachedHarvests);
 
-        var changes = ChangedCells(snapshot, registry);
+        int prefix = simulator is TimberbornComputeFireSimulator native
+            ? native.BaselineScan.CheckedPrefix(snapshot, registry) : 0;
+        var changes = ChangedCells(snapshot, registry, prefix);
+#if WILDFIRE_STAGE_TRACE || WILDFIRE_VERIFY_PROJECTION
+        UnityEngine.Debug.Log($"wildfire_material_scan tick={snapshot.Tick} prefix={prefix} cells={snapshot.Cells.Length}");
+#endif
+#if WILDFIRE_VERIFY_PROJECTION
+        if (prefix != 0 && !changes.SequenceEqual(ChangedCells(snapshot, registry, 0)))
+            throw new InvalidOperationException("Prepared baseline differs from the complete material scan.");
+#endif
         if (changes.Count == 0) return null;
 
         // Only a handoff needs to resolve an incoming identity back to its old cell.
@@ -118,7 +122,7 @@ internal static class TimberbornDesiredMaterialReconciliation
         return new(checked(snapshot.MaterialAuthority.LastAttemptToken + 1), requests.Values);
     }
 
-    private static List<int> ChangedCells(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry)
+    private static List<int> ChangedCells(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry, int start)
     {
         // The checkpoint has already validated every target/slot pair. Visit sparse
         // desired owners directly, including births on previously empty cells.
@@ -132,19 +136,14 @@ internal static class TimberbornDesiredMaterialReconciliation
                 changes.Add(i);
         }
 
-        // The remaining changes can only be removals or static baseline changes.
-        // No dictionary probe is needed for unchanged air, water or ground.
-        for (int i = 0; i < snapshot.TargetIds.Length; i++)
-        {
-            if (snapshot.TargetIds[i] == 0 && SameStaticBaseline(snapshot, i, registry.GetBaselineDefinition(i))) continue;
-            if (!desired.TryGetValue(i, out var cell) || cell.Owner is null) changes.Add(i);
-        }
+        ReadOnlySpan<ushort> cells = snapshot.Cells;
+        ReadOnlySpan<uint> companion = snapshot.CompanionFields;
+        ReadOnlySpan<uint> targets = snapshot.TargetIds;
+        for (int i = start; i < targets.Length; i++)
+            if (TimberbornBaselineScan.RequiresBaselineChange(registry, cells, companion, targets, i))
+                changes.Add(i);
         return changes;
     }
-
-    private static bool SameStaticBaseline(FireSimSnapshot snapshot, int cell, FireSimBaselineDefinition baseline) =>
-        ((uint)snapshot.Cells[cell] & StaticCellMask) == (baseline.PackedMaterial & StaticCellMask) &&
-        (snapshot.CompanionFields[cell] & StaticCompanionMask) == (baseline.CompanionMaterial & StaticCompanionMask);
 
     private static void ValidateDesired(IEnumerable<TimberbornResolvedMaterialCell> cells,
         IReadOnlyDictionary<Guid, OwnedBodyRetention> owners, TimberbornNativeMaterialRegistry registry, HashSet<Guid> detachedHarvests)

@@ -251,6 +251,7 @@ public sealed partial class TimberbornFireRuntime :
         if (_dispatcher is null || _ownedSession is not null)
         {
             _gpuIndirectRenderer?.OnUpdate();
+            if (_ownedSession is { } session) session.Simulator.PrepareBaseline(session.Registry);
             return;
         }
 

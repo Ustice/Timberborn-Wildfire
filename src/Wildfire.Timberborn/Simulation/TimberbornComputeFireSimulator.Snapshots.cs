@@ -12,6 +12,14 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     IFireSimSnapshotBackend, IFireSimSnapshotInspector, IPlanningSnapshotSource
 {
     private SnapshotReadback? _snapshotReadback;
+    internal TimberbornBaselineScan BaselineScan { get; } = new();
+
+    internal void PrepareBaseline(TimberbornNativeMaterialRegistry registry)
+    {
+        if (_step.PeekSettledMaterial(this, out var cells, out var companion, out var targets) is { } read)
+            BaselineScan.Advance(read, registry, cells, companion, targets);
+    }
+
     /// <summary>Construct complete state without publishing an external visual binding or changing a live simulator.</summary>
     public static TimberbornComputeFireSimulator CreateFromSnapshot(FireSimSnapshot snapshot, ComputeShader shader,
         ITimberbornFireLogSink logSink, ITimberbornWindProvider? windProvider = null)
