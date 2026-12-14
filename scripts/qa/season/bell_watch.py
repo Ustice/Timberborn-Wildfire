@@ -2,6 +2,8 @@
 import re
 from collections import Counter
 
+from delivery import apply_frame
+from check import CELLS
 from incident import PINE, require
 
 
@@ -33,18 +35,56 @@ def check_call(log, expected, rows, pours):
     require(first is not None and 0 <= first <= 100, "No early departure")
     require(any(int(age) <= first and participant in message and "Calling volunteers" in message
                 for age, _, message in panels), "Missing participation count or call before departure")
-    require(any(participant in message and "collecting water" in message.lower()
-                for _, _, message in panels), "Missing pickup status")
-    aborts = Counter()
-    returning = set()
-    for tick, actor, phase, loaded, _, _, _, reason, _ in rows:
-        if int(tick) - PINE.hit > 100:
-            break
-        if phase == "ApproachingFire":
-            returning.discard(actor)
-        if phase == "Returning" and loaded == "True" and actor not in returning:
-            returning.add(actor)
-            aborts[reason] += 1
-    print("bell first departure step", first, "elapsed game updates", updates[first] - updates[0],
+    panel_update = next((int(update) for _, update, message in panels
+                         if participant in message and "collecting water" in message.lower()), None)
+    require(panel_update is not None, "Missing pickup status")
+    aborts = Counter(reason for step, _, reason, first_turn in loaded_returns(rows)
+                     if first_turn and step <= 100)
+    print("bell first departure step", first, "updates until panel shows collection", panel_update - updates[0],
           "pours through step 100", [step for step, _ in pours if step <= 100],
           "loaded turnarounds through step 100", dict(aborts))
+
+
+def loaded_returns(rows):
+    # A full tank can temporarily interrupt a return. A resumed deposit
+    # has its own position but is still the same unused bucket.
+    returning = set()
+    for tick, actor, phase, loaded, _, _, _, reason, _ in rows:
+        if phase == "ApproachingFire":
+            returning.discard(actor)
+        if phase == "Returning" and loaded == "True":
+            yield int(tick) - PINE.hit, actor, reason, actor not in returning
+            returning.add(actor)
+
+
+def in_reach(position, index):
+    # WardenTargetSelector.InReach in save axes. A nearby cell is only
+    # a geometric possibility, not proof of a valid approach or a safe pour.
+    x, y, z = position
+    dx = index % 50 + .5 - x
+    dy = index // 50 % 50 + .5 - y
+    dz = index // 2500 - z
+    return -.25 <= dz <= 2.25 and dx*dx + dy*dy <= 2.25**2
+
+
+def check_returns(folder, log, rows):
+    turns = re.findall(r"^TURN_BACK tick=(\d+) actor=([0-9a-f]{32}) safe=(True|False) at=(\S+)$", log, re.M)
+    returns = list(loaded_returns(rows))
+    expected = [(str(PINE.hit + step), actor) for step, actor, *_ in returns]
+    require(len(turns) == len(re.findall("^TURN_BACK ", log, re.M)) and
+            [(tick, actor) for tick, actor, *_ in turns] == expected, "Unmatched return position")
+    cells = [0] * CELLS
+    previous = PINE.hit - 1
+    nearby = []
+    with (folder/"fire-cells.bin").open("rb") as stream:
+        for (tick, _, safe, point), (_, _, _, first_turn) in zip(turns, returns):
+            if not first_turn:
+                continue
+            require(int(tick) >= previous, "Return order")
+            while previous < int(tick):
+                previous += 1
+                apply_frame(stream, cells, previous)
+            position = tuple(map(float, point.split(",")))
+            count = sum(1 for index, word in enumerate(cells) if word >> 13 and in_reach(position, index))
+            nearby.append((int(tick) - PINE.hit, safe == "True", count))
+    print("loaded returns (step, safe position, flames within reach)", nearby)

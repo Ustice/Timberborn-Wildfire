@@ -130,8 +130,10 @@ def district(folder, mode):
     require(len(rows) == len(re.findall(r"^DUTY ", log, re.M)), "Unreadable duty transition")
     pours = water_trips(rows, end["Entities"])
     if (folder/"bell-watch").exists():
-        from bell_watch import check_call
+        from bell_watch import check_call, check_returns
         check_call(log, expected, rows, pours)
+        if (folder/"fire-cells.bin").exists():
+            check_returns(folder, log, rows)
     if (folder/"pond").exists():
         pond = (folder/"pond").read_text()
         excavation(folder, pond, log, world)
@@ -189,6 +191,7 @@ def compare(control, prepared):
           "killed in first and alive in second", len(lost_a & alive_b),
           "alive in first and killed in second", len(alive_a & lost_b),
           "unmatched", len(lost_a - lost_b - alive_b), len(lost_b - lost_a - alive_a))
+    divergent_wind = False
     for name in checkpoints(control):
         a, b = control/name, prepared/name
         left, right = Reading(a), Reading(b)
@@ -197,7 +200,11 @@ def compare(control, prepared):
         match = left.cells == right.cells and left.air == right.air
         if name == PINE.checkpoints[0]:
             require(match and wind(a) == wind(b), "Different starting field or wind")
-        print(name, "same field", match, "same wind", wind(a) == wind(b), "burning",
+        same_wind = wind(a) == wind(b)
+        if not same_wind and not divergent_wind:
+            print("Wind differs at", name, "so tree losses cannot isolate the brigade effect.")
+            divergent_wind = True
+        print(name, "same field", match, "same wind", same_wind, "burning",
               sum(bool(v >> 13) for v in left.cells), sum(bool(v >> 13) for v in right.cells))
 
 

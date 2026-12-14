@@ -16,6 +16,9 @@ The observer selects the Fire Bell, records changes to the actual panel, saves u
 panel views and holds 1× through the first 100 fire steps after the opening pause.
 The district audit checks the update clock, the zero-consent warning or the first call
 and participation count, and reconciles pickups, applications and returns with dawn.
+Combine the watch with `WILDFIRE_HOLD_WIND=1` to match each loaded return to its
+observed position and the packed fire field. The count within throw distance only
+describes geometry. Standing safely, targeting and committing a pour have separate checks.
 These copies begin with a flame already present. They cannot measure warning before ignition.
 
 With Steam running and the game and Unity closed, use the guarded launcher. Confirm the usual Mods dialog when it appears.

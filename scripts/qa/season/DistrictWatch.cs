@@ -382,6 +382,11 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
                 $"applied={location} abort={WaterAbort.GetValue(worker) ?? "-"} escape={phase}";
             if (history.TryGetValue(worker.EntityId, out var last) && last == state) continue;
             history[worker.EntityId] = state;
+            if (watch && loaded && worker.Phase == BorrowedDutyPhase.Returning)
+            {
+                var pos = worker.Transform.position;
+                Debug.Log(FormattableString.Invariant($"TURN_BACK tick={tick} actor={worker.EntityId:N} safe={field.SafePosition(pos)} at={pos.x:R},{pos.z:R},{pos.y:R}"));
+            }
             if (Intake.GetValue(worker) is Guid source)
             {
                 var pos = worker.Transform.position;
