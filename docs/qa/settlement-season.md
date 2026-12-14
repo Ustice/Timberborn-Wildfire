@@ -842,3 +842,30 @@ The Folktails factory control delayed the next wind change on a disposable copy.
 The next target is the live settlement read. Even on single-step updates with an unchanged layout and no capture or collection, median capture remained 31.38 ms. A shorter solver path leaves that cost in place. Recheck both native body validation time and allocations on membership changes. The latter matter because every later pause over 200 ms coincided with a collection, though the trace cannot attribute a process-wide collection to one allocation site.
 
 [Compare cold updates and firefighting](../research/grove/cold156.html)
+
+### December 14 · Native ownership and terrain edits
+
+Compared the preceding cold-edit build (`aaf52191`) and `c390f9c8` on disposable copies of the same Folktails and Iron Teeth settlements. Both timed runs used the normal simulation clock, frame tracing and stage tracing. The verification builds ran separately.
+
+| Colony | One step median / p95 (ms) | Opening / longest later (ms) | Later measured fire median (ms) | ≥100 ms | ≥200 ms | Reuse heap KiB | History reused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 83.26 / 133.19 | 334.94 / 383.62 | 54.09 | 107/711 | 10/711 | 2,092 | 711 |
+| Folktails after | 83.96 / 126.39 | 334.41 / 333.49 | 55.28 | 100/709 | 7/709 | 2,116 | 711 |
+| Iron Teeth before | 50.71 / 95.22 | 301.87 / 178.89 | 33.89 | 23/455 | 1/455 | 1,672 | 460 |
+| Iron Teeth after | 50.68 / 99.55 | 284.03 / 177.05 | 34.45 | 25/455 | 1/455 | 1,650 | 460 |
+
+The interval measures the whole game update. Threshold counts include intervals with multiple fire steps. The timing columns use single steps. Capture requests are excluded. Reuse heap is median net process heap growth during measured stages when both the material layout and native projection were reused. Heap samples exclude collections. The numbers are neither retained memory nor a count of bytes allocated by the mod alone.
+
+A private probe localized a large heap change to excluded blocks. The game's Mono array membership routine boxes a candidate for object equality. Repeated array-backed history searches for tree remnants were particularly expensive. The provider now builds one typed lookup per read. It rechecks the previous ownership answers for intakes and remnants, even when the number of owners is unchanged. Full lifecycle observation still sees the entire current history. The coordinator now applies just the cells in a validated GPU handoff. A move preserves the same material and only displaced owners leaving the active set receive an archive.
+
+In the Folktails replay the median heap delta on steps that rebuilt both the projection and layout went from 20,108 KiB (81 samples) to 12,928 KiB (85 samples). Within those groups, the median capture fell from 7,480 to 2,220 KiB and the dispatch stage from 2,584 to 324 KiB. When only the native projection rebuilt, the total went from 9,676 KiB (57) to 3,540 KiB (30). All six later single-step pauses of at least 200 ms coincided with a collection, down from nine. A pair of runs cannot establish the cause of any collection.
+
+The full diagnostic replay checked 711 native reads, 590 reused projections and 623 reused layouts. All 501 resting steps, 73 wetness edits and 137 material edits agreed with full shader execution. The timed replay took 496 resting steps, 77 wetness edits, 136 material edits and two full steps. Across the timed replays the first two dawns matched. At the last dawn seven material cells differed across two oaks and a pine. Heat, burning, wetness and transport agreed at all three dawns. The final pending inputs agreed. The diagnostic replay differed from the old timed replay at five material cells on the last dawn.
+
+The Iron Teeth Warden sprayed all five oaks at ages 14, 25, 37, 48 and 59. The last sampled flame was at age 58. The reserve was five at ignition and at dawn. The full shader handled all 66 steps with heat, smoke or flames. In the single-step sample with flames the median rose from 84.20 ms (62) to 92.86 ms (57) while the longest dropped from 178.89 to 128.07 ms. Different worker routes and native timing limit direct comparisons. This trial shows no clear improvement during active firefighting.
+
+Terrain captures now keep the ordered solid list and a bounded support bitset. A held-wind factory incident exercised five updates with terrain edits. The median environment read went from 29.94 ms in a private instrumented run just before the terrain change to 9.93 ms with it. These are small samples from different builds. After a reload from step 3 the independent scan verified five terrain refreshes. Fire, heat and transport matched at all five checkpoints and all ten inventory effects occurred exactly once across the reload. Native time differed by one tick. At step 12 one distant cell differed. All compared cells matched again at steps 24 and 48.
+
+The typical Folktails update still needs work. On unchanged layouts the median capture was 32.42 ms, previously 31.38 ms. The new `frames.py` report separates native environment, bodies and later verification. With no recorded collection, capture request, terrain columns read or body refresh, 178 single steps spent a median 21.48 ms reading bodies alone. Another 408 single steps refreshing individual bodies took 21.45 ms in that phase. A faster path must still detect a yield removed without an event and a delivery that changes a fuel slot.
+
+[Compare both settlements](../research/grove/reads157.html)
