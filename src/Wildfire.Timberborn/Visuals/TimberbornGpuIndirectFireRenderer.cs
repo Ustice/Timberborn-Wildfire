@@ -87,6 +87,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     private Material?      _steamMaterial;
     private Texture2D?     _cloudNoise;
     private ComputeShader? _smoothingShader;
+    private readonly Queue<int> _flashes = new();
+    private int _flashKernel;
     private int            _smoothingKernel;
     private int            _smokeCompactionKernel;
     private AssetBundle?   _bundle;
@@ -202,6 +204,11 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         }
     }
 
+    internal void FlashCore(int cell)
+    {
+        if (_initialized && _flashKernel >= 0) _flashes.Enqueue(cell);
+    }
+
     public void OnUpdate()
     {
         if (!_initialized)
@@ -213,6 +220,15 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         ComputeBuffer atmosphericBuffer = _simulator.CurrentTransportFieldsBuffer;
         _smoothingShader!.SetBuffer(_smoothingKernel, "_AtmosphericFields", atmosphericBuffer);
         _smoothingShader.SetFloat("_DeltaTime", Time.deltaTime);
+
+#if WILDFIRE_VERIFY_PROJECTION
+        if (_flashes.Count > 0) Debug.Log($"wildfire_core_flash cells={_flashes.Count}");
+#endif
+        while (_flashes.Count > 0)
+        {
+            _smoothingShader.SetInt("_FlashCell", _flashes.Dequeue());
+            _smoothingShader.Dispatch(_flashKernel, 1, 1, 1);
+        }
 
         // Smooth visual intensities toward live sim values (ramp-up/ramp-down).
         int threadGroups = (_grid.CellCount + 63) / 64;
@@ -435,6 +451,9 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     private void LoadSmoothingShader()
     {
         _smoothingShader = LoadComputeShader("WildfireSmoothing");
+        _flashKernel = _smoothingShader.HasKernel("FlashCore") ? _smoothingShader.FindKernel("FlashCore") : -1;
+        if (_flashKernel >= 0) _smoothingShader.SetBuffer(_flashKernel, "_SmoothedFields", _smoothedFieldsBuffer!);
+        else _logSink.Warning("wildfire_core_flash_unavailable update=effects_bundle");
         _smoothingKernel = _smoothingShader.FindKernel("SmoothFields");
         _smokeCompactionKernel = _smoothingShader.FindKernel("CompactSmoke");
         _smoothingShader.SetInts("_GridSize", _grid.Width, _grid.Height, _grid.Depth);

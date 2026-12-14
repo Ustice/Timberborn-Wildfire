@@ -40,7 +40,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<StructureRecoveryFragment>().AsSingleton();
         MultiBind<EntityPanelModule>().ToProvider<StructureRecoveryPanelModuleProvider>().AsSingleton();
         Bind<PlannedBurnService>().AsSingleton();
-        Bind<DemolitionObserver>().AsSingleton();
+        Bind<ExplosionObserver>().AsSingleton();
         Bind<TimberbornBurnSelectedEntityTool>().AsSingleton();
         Bind<TimberbornDemolitionBurnToolButton>().AsSingleton();
         Bind<TimberbornFertilizeDesignationService>().AsSingleton();

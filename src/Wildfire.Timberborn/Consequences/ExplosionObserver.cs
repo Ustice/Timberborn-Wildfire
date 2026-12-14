@@ -10,13 +10,13 @@ namespace Wildfire.Timberborn.Consequences;
 // Native Dynamite deletes itself synchronously, clears IsTriggered,
 // then posts a positionless DynamiteDetonatedEvent. The core's TilesExplosion
 // event does not identify dynamite. Keep only a coordinate until confirmation.
-public sealed class DemolitionObserver : ILoadableSingleton, IUnloadableSingleton
+public sealed class ExplosionObserver : ILoadableSingleton, IUnloadableSingleton
 {
     private readonly EventBus _events;
     private readonly TimberbornFireRuntime _runtime;
     private Vector3Int? _candidate;
 
-    public DemolitionObserver(EventBus events, TimberbornFireRuntime runtime)
+    public ExplosionObserver(EventBus events, TimberbornFireRuntime runtime)
     {
         _events = events;
         _runtime = runtime;
@@ -35,6 +35,20 @@ public sealed class DemolitionObserver : ILoadableSingleton, IUnloadableSingleto
     {
         _candidate = null;
         var entity = deleted.Entity;
+        // An unblocked UnstableCore triggers its explosion on deletion even if
+        // a different explosion caused it. One deletion per core avoids repeating
+        // the effect for every expanding TilesExplosion ring.
+        if (entity.TryGetComponent<UnstableCore>(out var core))
+        {
+            if (_runtime.FireResponseEnabled && _runtime.InitializedGrid is { } grid &&
+                core.GetComponent<UnstableCoreExplosionBlocker>() is { ExplosionBlocked: false } &&
+                entity.TryGetComponent<BlockObject>(out var site) && !site.IsPreview)
+            {
+                foreach (var slot in TimberbornNativeMaterialFootprint.Project(site.Blocks, site.Placement, grid))
+                    _runtime.FlashCore(slot.CellIndex);
+            }
+            return;
+        }
         if (entity.TryGetComponent<Dynamite>(out var dynamite) && dynamite.IsTriggered &&
             entity.TryGetComponent<BlockObject>(out var block))
             _candidate = block.Coordinates;

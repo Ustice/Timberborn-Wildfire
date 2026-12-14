@@ -599,34 +599,6 @@ public sealed partial class TimberbornFireRuntime :
         return (timberbornCoordinates.x, timberbornCoordinates.y, timberbornCoordinates.z);
     }
 
-    public void RegisterChange(FireSimChange change) => RegisterChange(change, "external");
-
-    internal void RegisterChange(FireSimChange change, string source)
-    {
-        if (TryAllowExternalChange(source, 1)) RequireFireSystem().RegisterChange(change, source);
-    }
-
-    public int RegisterSustainedIgnitionChanges(IEnumerable<FireSimChange> changes, string source)
-    {
-        FireSimChange[] ignitionChanges = (changes ?? throw new ArgumentNullException(nameof(changes))).ToArray();
-        if (!TryAllowExternalChange(source, ignitionChanges.Length))
-        {
-            return 0;
-        }
-
-        return RequireFireSystem().RegisterSustainedIgnitionChanges(ignitionChanges, source);
-    }
-
-    public void RegisterMappedCellChanges(IEnumerable<TimberbornCellSource> sources)
-    {
-        if (!TryAllowExternalChange("mapped_cell", null))
-        {
-            return;
-        }
-
-        RequireFireSystem().RegisterMappedCellChanges(sources);
-    }
-
     public TimberbornQaDeltaStimulusResult QueueDeltaStimulus(string targetSelector)
     {
         string normalizedSelector = TimberbornQaFieldTargetSelectors.Normalize(targetSelector);
@@ -1655,20 +1627,6 @@ public sealed partial class TimberbornFireRuntime :
             throw new InvalidOperationException("Fire system grid is unavailable.");
         (int x, int y, int z) = grid.FromIndex(cellIndex);
         return _soilContaminationService.SoilIsContaminated(new Vector3Int(x, y, z));
-    }
-
-    private bool TryAllowExternalChange(string source, int? count)
-    {
-        if (IsWildfireEnabled())
-        {
-            return true;
-        }
-
-        _logSink.Info(
-            "wildfire_timberborn_external_change_skipped_disabled " +
-            $"source={source} " +
-            $"count={count?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"}");
-        return false;
     }
 
     internal bool IsWildfireEnabled()

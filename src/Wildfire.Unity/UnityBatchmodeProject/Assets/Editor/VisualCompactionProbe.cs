@@ -22,7 +22,7 @@ namespace Wildfire.UnityBatchmode
                 var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>(asset);
                 if (!SystemInfo.supportsComputeShaders || shader == null) throw new Exception("Compute shader unavailable");
                 Verify(shader);
-                Debug.Log("wildfire_visual_compaction_probe passed=thresholds,stalled-frame,frame-rate,fade,empty-reset,all-active,tail-cell,indirect-count");
+                Debug.Log("wildfire_visual_compaction_probe passed=core-flash,thresholds,stalled-frame,frame-rate,fade,empty-reset,all-active,tail-cell,indirect-count");
                 EditorApplication.Exit(0);
             }
             catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
@@ -53,8 +53,16 @@ namespace Wildfire.UnityBatchmode
                 var values = new Vector4[Count];
                 values[0] = new Vector4(.014f, .010f, 0, .014f);
                 values[1] = new Vector4(.016f, .012f, 0, .016f);
-                values[Count - 1] = new Vector4(1, 1, .5f, 1);
+                values[Count - 1] = new Vector4(0, 1, .5f, 1);
                 smoothed.SetData(values);
+                int flash = shader.FindKernel("FlashCore");
+                shader.SetBuffer(flash, "_SmoothedFields", smoothed);
+                shader.SetInt("_FlashCell", Count - 1);
+                shader.Dispatch(flash, 1, 1, 1);
+                var flashed = new Vector4[Count];
+                smoothed.GetData(flashed);
+                values[Count - 1].x = 1;
+                if (!values.SequenceEqual(flashed)) throw new Exception("Core flash changed other cells or air channels");
                 Dispatch(shader, kernel, 0, flame, smoke, steam);
                 Expect(flame, args, 180, new uint[] { 1, Count - 1 });
                 Expect(smoke, args, 48, new uint[] { 1, Count - 1 });

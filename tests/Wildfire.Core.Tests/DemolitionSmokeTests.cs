@@ -3,6 +3,14 @@ namespace Wildfire.Core.Tests;
 public sealed class DemolitionSmokeTests
 {
     [Fact]
+    public void CoreAddsASingleHeatAndSmokeInputWithoutSupplyingFuelOrSettingFire()
+    {
+        var flash = ExplosionSmoke.UnstableCore(17);
+        Assert.Equal(new FireSimChange(17, AddHeat: 15, SetSmoke: 7), flash);
+        FireSimGpuProtocol.EncodeChange(flash);
+    }
+
+    [Fact]
     public void DemolitionAddsOnlyLightSmokeEvenWhenThereIsAshOrSteam()
     {
         var air = WildfireTransportFieldState.Empty with { Ash = 2, AshContamination = 5, Steam = 3 };

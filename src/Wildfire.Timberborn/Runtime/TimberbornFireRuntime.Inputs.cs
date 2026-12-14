@@ -1,0 +1,55 @@
+using Wildfire.Core;
+
+namespace Wildfire.Timberborn.Runtime;
+
+public sealed partial class TimberbornFireRuntime
+{
+    internal void FlashCore(int cell)
+    {
+        if (!TryAllowExternalChange("unstable_core", 1)) return;
+        RequireFireSystem().RegisterChange(ExplosionSmoke.UnstableCore(cell), "unstable_core");
+        _gpuIndirectRenderer?.FlashCore(cell);
+    }
+
+    public void RegisterChange(FireSimChange change) => RegisterChange(change, "external");
+
+    internal void RegisterChange(FireSimChange change, string source)
+    {
+        if (TryAllowExternalChange(source, 1)) RequireFireSystem().RegisterChange(change, source);
+    }
+
+    public int RegisterSustainedIgnitionChanges(IEnumerable<FireSimChange> changes, string source)
+    {
+        FireSimChange[] ignitionChanges = (changes ?? throw new ArgumentNullException(nameof(changes))).ToArray();
+        if (!TryAllowExternalChange(source, ignitionChanges.Length))
+        {
+            return 0;
+        }
+
+        return RequireFireSystem().RegisterSustainedIgnitionChanges(ignitionChanges, source);
+    }
+
+    public void RegisterMappedCellChanges(IEnumerable<TimberbornCellSource> sources)
+    {
+        if (!TryAllowExternalChange("mapped_cell", null))
+        {
+            return;
+        }
+
+        RequireFireSystem().RegisterMappedCellChanges(sources);
+    }
+
+    private bool TryAllowExternalChange(string source, int? count)
+    {
+        if (IsWildfireEnabled())
+        {
+            return true;
+        }
+
+        _logSink.Info(
+            "wildfire_timberborn_external_change_skipped_disabled " +
+            $"source={source} " +
+            $"count={count?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"}");
+        return false;
+    }
+}

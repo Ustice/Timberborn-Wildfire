@@ -5,6 +5,7 @@
 // _SmoothedFields layout per cell: float4(fire, smoke, smokeContam, steam)
 #pragma kernel SmoothFields
 #pragma kernel CompactSmoke
+#pragma kernel FlashCore
 
 StructuredBuffer<float4>   _VisualFields;       // fire sim output
 StructuredBuffer<uint>     _AtmosphericFields;  // packed: bits 0-2=steam 3-5=smoke 6-8=smokeContam
@@ -22,6 +23,18 @@ float _SteamDownSpeed;
 float _DeltaTime;
 uint  _CellCount;
 uint3 _GridSize;
+uint _FlashCell;
+
+// A native core can flash in empty air. Seed only the visible fire channel,
+// then let normal smoothing extinguish it unless the simulation has fuel.
+[numthreads(1, 1, 1)]
+void FlashCore(uint3 id : SV_DispatchThreadID)
+{
+    if (_FlashCell >= _CellCount) return;
+    float4 current = _SmoothedFields[_FlashCell];
+    current.x = 1.0;
+    _SmoothedFields[_FlashCell] = current;
+}
 
 [numthreads(64, 1, 1)]
 void SmoothFields(uint3 id : SV_DispatchThreadID)
