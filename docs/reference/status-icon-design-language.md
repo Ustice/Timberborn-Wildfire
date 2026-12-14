@@ -140,7 +140,9 @@ Use `WildfireCoughingStatus`. It uses a gold ring, tan inner background, dark fo
 
 ### Choking
 
-Use `WildfireChokingStatus`. It uses a red ring, dark inner background, tan foreground, with exclamation. This means the beaver cannot function or self-rescue.
+Use `WildfireChokingStatus`. The gold ring and tan field match coughing. A pair of lungs distinguishes the stronger slowdown from the coughing profile. This warning stays on the resident and takes priority while active. The beaver can still work and both effects clear in fresh air without treatment.
+
+Render the 512 px sprite with `rsvg-convert scripts/art/choking.svg -o src/Wildfire.Timberborn/Data/Sprites/StatusIcons/WildfireChokingStatus.png`.
 
 ### Burned
 

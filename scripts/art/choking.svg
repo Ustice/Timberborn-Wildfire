@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <title>Choking on smoke</title>
+  <desc>A pair of lungs with a warning badge. Work slows until the air clears.</desc>
+  <circle cx="64" cy="64" r="64" fill="#390301"/>
+  <circle cx="64" cy="64" r="59.6" fill="#f3b500"/>
+  <circle cx="64" cy="64" r="42.5" fill="#bfa36f"/>
+  <g fill="#390301">
+    <path d="M50 44 C40 49 30 65 30 82 Q30 98 43 92 L55 87 Q60 85 60 78 V68 L48 75 Q42 77 45 71 L56 61 V48 Q56 41 50 44Z"/>
+    <path d="M78 44 C88 49 98 65 98 82 Q98 98 85 92 L73 87 Q68 85 68 78 V68 L80 75 Q86 77 83 71 L72 61 V48 Q72 41 78 44Z"/>
+    <path d="M60 35 Q60 31 64 31 T68 35 V59 L76 66 L64 61 L52 66 L60 59Z"/>
+    <circle cx="88" cy="45" r="17.5" stroke="#bfa36f" stroke-width="4"/>
+    <path d="M84 37 Q84 33 88 33 T92 37 L90 46 Q88 50 86 46 Z" fill="#bfa36f"/>
+    <circle cx="88" cy="53.5" r="3.1" fill="#bfa36f"/>
+  </g>
+</svg>
