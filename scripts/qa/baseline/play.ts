@@ -1,0 +1,50 @@
+import { isolateRecorder } from "./isolate";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { stageWildfire } from "../field/response";
+import { layout, launch, newTrial, root } from "../forest/launch";
+import { checksum, requireArchivedProbe } from "../forest/session";
+
+const [mode, ...extra] = Bun.argv.slice(2);
+if ((mode !== "control" && mode !== "wildfire") || extra.length)
+  throw new Error("Expected control or wildfire");
+const name = newTrial();
+const path = join(layout.runs, name);
+const source = join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
+const seal = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b";
+const manifest = JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8"));
+if (manifest.Id !== "JasonKleinberg.Wildfire" || checksum(source) !== seal) throw new Error("Unexpected mod or input");
+console.log("Trial", path);
+mkdirSync(path);
+mkdirSync(join(path, "copy"));
+const copy = join(path, "copy", name + ".timber");
+copyFileSync(source, copy);
+if (checksum(copy) !== seal) throw new Error("Copy changed");
+writeFileSync(join(path, "season"), "454");
+writeFileSync(join(path, "baseline"), mode);
+function build(project: string, ...flags: string[]) {
+  const result = Bun.spawnSync(["dotnet", "build", project, "--nologo", "-c", "Release",
+    "-o", join(path, "build"), ...flags], { stdout: "inherit", stderr: "inherit" });
+  if (!result.success) throw new Error("Build failed");
+}
+build(join(import.meta.dir, "FrameRecorder.csproj"), "-p:ForestDrill=" + path);
+const probe = join(path, "probe");
+if (mode === "control") {
+  mkdirSync(join(probe, "Scripts"), { recursive: true });
+  // Keep the local mod slot, with no Wildfire content or gameplay assemblies.
+  writeFileSync(join(probe, "manifest.json"), JSON.stringify({ ...manifest,
+    Name: "Frame Recorder", Description: "Disposable native clock comparison." }));
+} else {
+  build(join(root, "src/Wildfire.Timberborn/Wildfire.Timberborn.csproj"),
+    "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=", "-p:WildfireVerifyProjection=false");
+  stageWildfire(path);
+}
+renameSync(join(path, "build/FrameRecorder.dll"), join(probe, "Scripts/FrameRecorder.dll"));
+
+await launch(name, "Following native ticks in a disposable colony.", () => isolateRecorder(path));
+requireArchivedProbe(path);
+if (!existsSync(copy) || checksum(copy) !== seal || checksum(source) !== seal) throw new Error("Source or copy changed");
+const log = readFileSync(join(path, "game.log"), "utf8");
+if (!log.includes("BASELINE complete") || /BASELINE failed|Exception:|^wildfire_\w+_failed /m.test(log))
+  throw new Error("Recorder did not finish cleanly");
+console.log(log.match(/^BASELINE complete.*$/m)?.[0]);

@@ -10,6 +10,11 @@ export function stageResponse(path: string, faction: "warden" | "bell" | "burn" 
     "--nologo", "-c", "Release", "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=" + path,
     "-o", join(path, "build")], { stdout: "inherit", stderr: "inherit" });
   if (!build.success) throw new Error("Observer build failed");
+  stageWildfire(path);
+  renameSync(join(path, "build", observer + ".dll"), join(path, "probe/Scripts", observer + ".dll"));
+}
+
+export function stageWildfire(path: string) {
   const stage = join(path, "probe");
   cpSync(join(root, "src/Wildfire.Timberborn/Data"), stage, { recursive: true });
   cpSync(join(layout.mod, "ComputeShaders"), join(stage, "ComputeShaders"), { recursive: true });
@@ -31,6 +36,6 @@ export function stageResponse(path: string, faction: "warden" | "bell" | "burn" 
   mkdirSync(join(stage, "Scripts"));
   // Both directories belong to this one fresh trial. Archive a single
   // copy of each assembly inside the exact, hash-checked probe.
-  for (const dll of ["Wildfire.Core.dll", "Wildfire.Timberborn.dll", observer + ".dll"])
+  for (const dll of ["Wildfire.Core.dll", "Wildfire.Timberborn.dll"])
     renameSync(join(path, "build", dll), join(stage, "Scripts", dll));
 }

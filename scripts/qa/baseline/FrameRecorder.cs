@@ -1,0 +1,74 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using Bindito.Core;
+using Timberborn.GameSaveRuntimeSystem;
+using Timberborn.SingletonSystem;
+using Timberborn.TickSystem;
+using Timberborn.TimeSystem;
+using Timberborn.WorkSystem;
+using UnityEngine;
+using Debug = UnityEngine.Debug;
+
+namespace Wildfire.Research;
+
+[Context("Game")]
+public sealed class RecorderConfiguration : Configurator
+{
+    protected override void Configure() => Bind<FrameRecorder>().AsSingleton();
+}
+
+// Compiled without a reference to either Wildfire DLL. Identical game clock in both arms.
+public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNightCycle clock,
+    WorkingHoursManager hours) : IUpdatableSingleton, ITickableSingleton, ILateTickable
+{
+    private readonly (int Frame, long Time, int Ticks, int Clock, bool Work, int Gc)[] _samples =
+        new (int, long, int, int, bool, int)[60000];
+    private int _frames, _count, _ticks;
+    private bool _done;
+
+    public void Tick() => _ticks++;
+
+    public void UpdateSingleton()
+    {
+        if (_done || loader.LoadedSave?.SaveName != GroveDrill.Name) return;
+        try
+        {
+            if (++_frames < 90) { speed.ChangeSpeed(0); return; }
+            var now = Stopwatch.GetTimestamp();
+            int time = (clock.DayNumber - 452) * 768 + (int)Math.Round(clock.DayProgress * 768) - 351;
+            if (_count == 0)
+            {
+                if (time != 0 || _ticks != 0) throw new InvalidDataException("Unexpected opening tick");
+                Debug.Log($"BASELINE start {Screen.width}x{Screen.height} vsync={QualitySettings.vSyncCount}");
+                speed.ChangeSpeed(3);
+                now = Stopwatch.GetTimestamp();
+            }
+            if (_count == _samples.Length || now - _samples[0].Time > 720L * Stopwatch.Frequency && _count > 0)
+                throw new TimeoutException("Frame trial stalled");
+            _samples[_count++] = (Time.frameCount, now, _ticks, time, hours.AreWorkingHours, GC.CollectionCount(GC.MaxGeneration));
+            if (_ticks < 1185) return;
+            _done = true;
+            speed.ChangeSpeed(0);
+            Write();
+            Debug.Log($"BASELINE complete ticks={_ticks} frames={_count}");
+        }
+        catch (Exception e)
+        {
+            _done = true;
+            Debug.LogError("BASELINE failed " + e);
+        }
+        if (_done) Application.Quit();
+    }
+
+    private void Write()
+    {
+        using var file = new StreamWriter(Path.Combine(GroveDrill.Directory, "native.tsv"));
+        file.WriteLine($"frequency\t{Stopwatch.Frequency}");
+        for (int i = 0; i < _count; i++)
+        {
+            var s = _samples[i];
+            file.WriteLine($"{s.Frame}\t{s.Time}\t{s.Ticks}\t{s.Clock}\t{(s.Work ? 1 : 0)}\t{s.Gc}");
+        }
+    }
+}

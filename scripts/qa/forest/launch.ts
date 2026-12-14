@@ -36,19 +36,21 @@ export function newTrial() {
   return "QA-Wildfire-" + crypto.randomUUID().replaceAll("-", "");
 }
 
-export async function launch(name: string, instructions: string) {
+export async function launch(name: string, instructions: string, setup?: () => () => void) {
   const path = join(layout.runs, name);
   requireIdle();
   const waitForExit = () => console.warn("Quit Timberborn to finish restoring the original mod.");
   process.on("SIGINT", waitForExit);
   process.on("SIGTERM", waitForExit);
   install(layout, name);
+  let undo: (() => void) | undefined;
   try {
     // Give Documents synchronization a chance to surface conflicts before
     // Timberborn enumerates the mod. Reject later drift even if recovery succeeds.
     await Bun.sleep(2500);
     requireIdle();
     requireStaged(layout, name);
+    undo = setup?.();
     const launch = Bun.spawnSync(["/usr/bin/open", "steam://rungameid/1062090"]);
     if (!launch.success) throw new Error("Steam launch failed");
     for (let i = 0; i < 120 && !running("Timberborn"); i++) await Bun.sleep(500);
@@ -59,7 +61,8 @@ export async function launch(name: string, instructions: string) {
     requireStaged(layout, name);
   } finally {
     while (running("Timberborn")) await Bun.sleep(1000);
-    restore(layout, name);
+    try { undo?.(); }
+    finally { restore(layout, name); }
     console.log("Original mod verified. The disposable save is back in the trial folder.");
   }
   if (Bun.env.WildfireVerifyProjection?.toLowerCase() === "true") {
