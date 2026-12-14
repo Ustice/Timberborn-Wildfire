@@ -189,7 +189,7 @@ public sealed class TimberbornNativeMaterialRegistry
         // projection or allocating slots, even if the old owner is disappearing.
         var staged = new Dictionary<Guid, Entry>(_entries);
         uint nextTarget = _nextTargetId;
-        bool addedSlot = false;
+        List<Guid>? extended = null;
         foreach (Guid id in removed)
             if (staged.TryGetValue(id, out var old) && old.Projection is not null)
             {
@@ -214,6 +214,7 @@ public sealed class TimberbornNativeMaterialRegistry
                 entry = entry.Clone();
                 staged[projection.EntityId] = entry;
             }
+            uint firstNewSlot = entry.NextSlotId;
             IEnumerable<TimberbornMaterialFootprintSlot> slots = projection.Footprint;
             if (projection.Footprint.Count > 1)
                 slots = slots.OrderBy(slot => slot.LocalCoordinates.Z)
@@ -230,23 +231,27 @@ public sealed class TimberbornNativeMaterialRegistry
                     uint id = entry.NextSlotId;
                     entry.NextSlotId = checked(id + 1);
                     entry.Slots.Add(key, id);
-                    addedSlot = true;
                 }
             }
+            if (previous is not null && entry.NextSlotId != firstNewSlot)
+                (extended ??= new()).Add(projection.EntityId);
             entry.Projection = projection;
         }
         // Slots are append-only. Moving or hiding an existing projection does
         // not change its durable identity. Validate overlaps before publication.
         var cells = ResolveCells(staged, previous, affected);
-        var retained = addedSlot ? null : previous;
-        var origins = retained?._origins ?? staged.ToDictionary(pair => pair.Value.TargetId, pair => pair.Key);
-        var boundSlots = retained?._boundSlots ?? BoundSlots(staged);
+        var origins = previous is not null && nextTarget == previous._nextTargetId
+            ? previous._origins : staged.ToDictionary(pair => pair.Value.TargetId, pair => pair.Key);
+        var boundSlots = previous is not null && extended is null ? previous._boundSlots : BoundSlots(staged);
+        var snapshot = previous?._capturedBindings;
+        if (snapshot is not null && extended is not null)
+            snapshot = MergeBindings(snapshot, staged, extended, nextTarget);
         _entries = staged;
         _boundSlots = boundSlots;
         _origins = origins;
         _cells = cells;
         _nextTargetId = nextTarget;
-        _capturedBindings = retained?._capturedBindings;
+        _capturedBindings = snapshot;
 
         void IncludeOldFootprint(Entry entry)
         {
@@ -257,11 +262,35 @@ public sealed class TimberbornNativeMaterialRegistry
 
     // Every published collection is read-only and every element immutable. Only a
     // successful reconciliation or restore changes durable binding authority.
-    public TimberbornMaterialBindingSnapshot CaptureBindings() => _capturedBindings ??= new(_boundSlots.Values.Any(generation => generation != 0) ? 2 : 1, _nextTargetId,
-        Array.AsReadOnly(_entries.OrderBy(pair => pair.Key).Select(pair => new TimberbornMaterialEntityBinding(
-            pair.Key, pair.Value.TargetId, pair.Value.NextSlotId,
-            Array.AsReadOnly(pair.Value.Slots.OrderBy(slot => slot.Value)
-                .Select(slot => new TimberbornMaterialSlotBinding(slot.Key.Coordinates, slot.Value, slot.Key.Generation)).ToArray()))).ToArray()));
+    public TimberbornMaterialBindingSnapshot CaptureBindings() => _capturedBindings ??= new(
+        _boundSlots.Values.Any(generation => generation != 0) ? 2 : 1, _nextTargetId,
+        Array.AsReadOnly(_entries.OrderBy(pair => pair.Key).Select(pair => CaptureBinding(pair.Key, pair.Value)).ToArray()));
+
+    private static TimberbornMaterialEntityBinding CaptureBinding(Guid id, Entry entry) =>
+        new(id, entry.TargetId, entry.NextSlotId, Array.AsReadOnly(entry.Slots.OrderBy(slot => slot.Value)
+            .Select(slot => new TimberbornMaterialSlotBinding(slot.Key.Coordinates, slot.Value, slot.Key.Generation)).ToArray()));
+
+    // Both inputs are unique and sorted by Guid. New targets always have at least
+    // one slot. Hidden targets keep their durable bindings even after retirement.
+    private static TimberbornMaterialBindingSnapshot MergeBindings(TimberbornMaterialBindingSnapshot previous,
+        Dictionary<Guid, Entry> staged, List<Guid> extended, uint nextTarget)
+    {
+        var prior = previous.Entities;
+        var merged = new TimberbornMaterialEntityBinding[staged.Count];
+        int read = 0, write = 0, version = previous.Version;
+        foreach (var id in extended)
+        {
+            while (read < prior.Count && prior[read].EntityId.CompareTo(id) < 0)
+                merged[write++] = prior[read++];
+            if (read < prior.Count && prior[read].EntityId == id) read++;
+            var binding = CaptureBinding(id, staged[id]);
+            if (binding.Slots.Any(slot => slot.MaterialGeneration != 0)) version = 2;
+            merged[write++] = binding;
+        }
+        while (read < prior.Count) merged[write++] = prior[read++];
+        if (write != merged.Length) throw new InvalidOperationException("Incomplete material binding merge.");
+        return new(version, nextTarget, Array.AsReadOnly(merged));
+    }
 
     /// <summary>Restore before world projection. This is not permission to synthesize GPU archives or fresh fuel.</summary>
     public void RestoreBindings(TimberbornMaterialBindingSnapshot snapshot)

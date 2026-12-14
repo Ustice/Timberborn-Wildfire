@@ -85,6 +85,46 @@ public sealed class NativeMaterialRegistryTests
     }
 
     [Fact]
+    public void AddedSlotsOnlyReplaceTheirOwnBindingsEvenAcrossGenerationsAndSortedInsertions()
+    {
+        var original = new TimberbornNativeMaterialRegistry(Grid, []);
+        var pine = TimberbornMaterialPart.Tree("Pine");
+        var tree = Project(TreeId, 10, pine);
+        var hidden = Project(BuildingId, 12, TimberbornMaterialPart.Building("SmallWarehouse.IronTeeth"));
+        original.Reconcile([tree, hidden], []);
+        var first = original.CaptureBindings();
+        var before = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var between = Guid.Parse("00000000-0000-0000-0000-000000000017");
+        var after = Guid.Parse("00000000-0000-0000-0000-000000000033");
+        var harvest = new TimberbornMaterialProjection(TreeId, [Slot(0, 10)], [pine], 1);
+        TimberbornMaterialProjection[] active =
+            [Project(after, 16, pine), harvest, Project(between, 14, pine), Project(before, 13, pine)];
+        var rebuilt = original.Rebuild(new(Grid, []), active);
+        var second = rebuilt.CaptureBindings();
+
+        Assert.Equal(new[] { before, TreeId, between, BuildingId, after }, second.Entities.Select(e => e.EntityId));
+        Assert.Same(first.Entities[1], second.Entities[3]);
+        Assert.NotSame(first.Entities[0], second.Entities[1]);
+        Assert.Equal(1, first.Version);
+        Assert.Single(first.Entities[0].Slots);
+        Assert.Equal(2, second.Version);
+        Assert.Equal(new uint[] { 0, 1 }, second.Entities[1].Slots.Select(s => s.MaterialGeneration));
+        Assert.Equal(3u, second.Entities[1].NextSlotId);
+        Assert.Equal(6u, second.NextTargetId);
+        Assert.Null(rebuilt.ResolveCell(12).Owner);
+
+        var independent = new TimberbornNativeMaterialRegistry(Grid, []);
+        independent.RestoreBindings(first);
+        independent.Reconcile(active, []);
+        Assert.Equal(JsonSerializer.Serialize(independent.CaptureBindings()), JsonSerializer.Serialize(second));
+        var restored = rebuilt.Rebuild(new(Grid, []), [tree, hidden]);
+        Assert.Same(second, restored.CaptureBindings());
+        Assert.Equal(original.ResolveCell(12).Owner, restored.ResolveCell(12).Owner);
+        Assert.Equal(1u, restored.GetMaterialGeneration(second.Entities[1].TargetId, 2));
+        Assert.Same(first, original.CaptureBindings());
+    }
+
+    [Fact]
     public void IncrementalRegistryMatchesFreshRestoreAcrossHarvestMovementAndRetirement()
     {
         var original = new TimberbornNativeMaterialRegistry(Grid, []);
