@@ -159,6 +159,7 @@ public sealed class FireSimMaterialHandoffBatch
         HashSet<(uint Token, int Cell)> consumedArchives = new();
         foreach (FireSimMaterialHandoffRequest request in sorted)
         {
+            if (request.Expected != request.Incoming) ChangesOwnership = true;
             if (request.Expected.IsOwned && !outgoingSlots.Add(request.Expected))
                 throw new ArgumentException("An active material slot cannot occupy two source cells.");
             if (request.Incoming.IsOwned && !incomingSlots.Add(request.Incoming))
@@ -177,6 +178,7 @@ public sealed class FireSimMaterialHandoffBatch
 
     public uint Token { get; }
     public IReadOnlyList<FireSimMaterialHandoffRequest> Requests { get; }
+    internal bool ChangesOwnership { get; }
 
     /// <returns>False only when the complete transition does not fit; nothing may be partially admitted.</returns>
     public bool ValidateAdmission(int cellCount, int capacity, IReadOnlyCollection<FireSimMaterialIdentity> knownSlots,
@@ -185,7 +187,14 @@ public sealed class FireSimMaterialHandoffBatch
         if (cellCount <= 0 || capacity < 0) throw new ArgumentOutOfRangeException(nameof(capacity));
         if (knownSlots is null) throw new ArgumentNullException(nameof(knownSlots));
         if (availableArchives is null) throw new ArgumentNullException(nameof(availableArchives));
-        HashSet<FireSimMaterialIdentity> known = new(knownSlots);
+        return ValidateSession(cellCount, capacity, new(knownSlots), availableArchives);
+    }
+
+    // The coordinator owns these collections for the entire synchronous check.
+    internal bool ValidateSession(int cellCount, int capacity, HashSet<FireSimMaterialIdentity> known,
+        IReadOnlyCollection<FireSimMaterialArchive> availableArchives)
+    {
+        if (cellCount <= 0 || capacity < 0) throw new ArgumentOutOfRangeException(nameof(capacity));
         foreach (FireSimMaterialHandoffRequest request in Requests)
         {
             if (request.CellIndex >= cellCount) throw new ArgumentOutOfRangeException(nameof(cellCount), "Handoff cell is outside the grid.");

@@ -10,6 +10,35 @@ public sealed partial class FireSimMaterialHandoffCoordinatorTests
     private static FireSimStepCoordinator Coordinator(int changeCapacity = 2) => new(2, changeCapacity, [A, default]);
 
     [Fact]
+    public void UnownedWaterUpdatesPreserveActiveOwnersAndArchivesButAdvanceAttemptTokens()
+    {
+        var step = Coordinator();
+        var backend = new Backend();
+        step.TryHandoffMaterial(backend, Replace(), _ => { });
+        backend.Active = B;
+        var before = step.CaptureSnapshot(backend).MaterialAuthority;
+        Assert.True(step.TryGetMaterialArchive(A, out var archive));
+
+        var water = FireSimBaselineDefinition.Badwater;
+        var batch = new FireSimMaterialHandoffBatch(2, [FireSimMaterialHandoffRequest.SetBaseline(1, default, water)]);
+        backend.Words = [1, 0, 0, 0x4a0, 0, 0, 0, 0x4a0, water.CompanionMaterial, 1];
+        Assert.NotNull(step.TryHandoffMaterial(backend, batch, r => Assert.True(r.Accepted)));
+        var after = step.CaptureSnapshot(backend).MaterialAuthority;
+        Assert.Equal(2u, after.LastAttemptToken);
+        Assert.Equal(before.KnownSlots, after.KnownSlots);
+        Assert.Equal(before.Archives, after.Archives);
+        Assert.NotSame(before.KnownSlots, after.KnownSlots);
+        Assert.True(step.TryGetMaterialArchive(A, out var same));
+        Assert.Same(archive, same);
+        Assert.Throws<ArgumentException>(() => step.TryHandoffMaterial(backend, batch, _ => { }));
+
+        // An unowned expectation still has to agree with the actual active cell.
+        var wrong = new FireSimMaterialHandoffBatch(3, [FireSimMaterialHandoffRequest.SetBaseline(0, default, water)]);
+        Assert.Throws<ArgumentException>(() => step.TryHandoffMaterial(backend, wrong, _ => { }));
+        Assert.Equal(2, backend.Uploads);
+    }
+
+    [Fact]
     public void PreparationFailurePreservesFullQueueAndAuthorityButRequiresNewAttemptToken()
     {
         var step = Coordinator(1);

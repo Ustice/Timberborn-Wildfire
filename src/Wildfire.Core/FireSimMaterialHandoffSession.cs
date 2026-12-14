@@ -84,20 +84,25 @@ internal sealed class FireSimMaterialHandoffSession
     {
         if (batch is null) throw new ArgumentNullException(nameof(batch));
         if (batch.Token <= _lastAttemptToken) throw new ArgumentException("Material transaction token was already attempted or is stale.");
-        if (!batch.ValidateAdmission(_cellCount, capacity, _known, _archives.Values.ToArray())) return false;
+        if (!batch.ValidateSession(_cellCount, capacity, _known, _archives.Values)) return false;
         foreach (FireSimMaterialHandoffRequest request in batch.Requests)
         {
             _active.TryGetValue(request.CellIndex, out FireSimMaterialIdentity current);
             if (current != request.Expected) throw new ArgumentException("Expected material slot does not match current host ownership.");
         }
-        ProjectActive(batch); // Validate aliases before upload, including cells outside this batch.
+        // Alias checks need a projected map only when a slot actually moves,
+        // appears or disappears. The expectations above still cover every cell.
+        if (batch.ChangesOwnership) ProjectActive(batch);
         return true;
     }
 
     public void BeginAttempt(uint token)
     {
         _lastAttemptToken = token;
-        _orderedAuthority = null; // Even a rejected handoff advances the attempt token.
+        // A rejected attempt or an unowned water change advances the token
+        // without changing either ordered array. Public snapshots still clone.
+        if (_orderedAuthority is not null)
+            _orderedAuthority = _orderedAuthority with { LastAttemptToken = token };
     }
 
     public void Commit(FireSimMaterialHandoffBatch batch, FireSimMaterialHandoffReceipt receipt)
@@ -111,6 +116,8 @@ internal sealed class FireSimMaterialHandoffSession
                     throw new InvalidOperationException("Rejected material receipt exposes divergent GPU ownership; reconcile before further simulation.");
             return; // Ordinary inputs and simulation still completed under the unchanged material map.
         }
+        // Accepted receipts have already verified both ownership fields.
+        if (!batch.ChangesOwnership) return;
         Dictionary<int, FireSimMaterialIdentity> active = ProjectActive(batch);
         HashSet<FireSimMaterialIdentity> known = new(_known);
         Dictionary<FireSimMaterialIdentity, FireSimMaterialArchive> archives = new(_archives);
