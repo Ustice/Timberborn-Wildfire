@@ -73,7 +73,10 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var membership = reuse ? null : TimberbornOwnedMembershipPlan.Build(previous, previousDamage, observation);
         MarkStage("membership");
         long membershipAt = Stopwatch.GetTimestamp();
-        var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates, association) :
+        var sequence = (Simulator as TimberbornComputeFireSimulator)?.PlanningSequence;
+        bool unchanged = reuse && !updates.Any && sequence is not null &&
+            _nativeLayout!.StillReconciled(sequence, association);
+        var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates, association, unchanged) :
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
                 observation.Current, requireExistingBindings: false);
         bool compared = false;
@@ -103,21 +106,26 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (flood is not null)
             TimberbornFloodContact.Append(flood, observation.Current.CurrentWorld.Environment, simulation, prepared.Handoff);
         MarkStage("verify");
-        _nativeLayout = new(observation.Current, prepared);
+        _nativeLayout = new(observation.Current, prepared, sequence, association, prepared.Registry.DesiredCells);
         double ms = 1000d / Stopwatch.Frequency;
-        LastLifecycleProfile = FormattableString.Invariant($"history_reused={reusedHistory} layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} refreshed_plants={(reuse ? updates.Plants : 0)} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
+        LastLifecycleProfile = FormattableString.Invariant($"history_reused={reusedHistory} stationary_reconciled={unchanged} layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} refreshed_plants={(reuse ? updates.Plants : 0)} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
         return prepared;
     }
 
     private PreparedWorld ReuseNativeLayout(TimberbornOwnedConsequenceSnapshot history, TimberbornOwnedLifecycleObservation observation,
-        FireSimSnapshot simulation, MaterialLayoutUpdates updates, OwnedHistoryAssociation association)
+        FireSimSnapshot simulation, MaterialLayoutUpdates updates, OwnedHistoryAssociation association, bool unchanged)
     {
         observation.RequirePresence(history, allowMembershipChanges: false);
-        var eligible = observation.Current.CaptureFreshEligibleOwners();
-        // Reuse native definitions and projections, never a previous GPU plan or receipt.
-        // Current eligibility and complete GPU authority still govern pending handoffs,
-        // including retries and a save captured before first activation.
         var previous = _nativeLayout!.World;
+        // The prior plan found no changed cells. Neither the desired layout nor
+        // any material plane has changed. Eligibility cannot introduce a request
+        // without a changed cell, but current native support must still be checked.
+        if (unchanged)
+        {
+            observation.Current.RequireSupportedCurrentWorld();
+            return previous;
+        }
+        var eligible = observation.Current.CaptureFreshEligibleOwners();
         var registry = updates.Any ? Registry.WithUpdates(updates, observation.Current.CurrentWorld.Environment) : Registry;
         var consumer = updates.Any
             ? TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, Damage, _effects, _guard, history)
@@ -129,5 +137,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         return previous with { Registry = registry, Consumer = consumer, Handoff = batch };
     }
 
-    private sealed record NativeLayout(TimberbornOwnedRestoreObservation Observation, PreparedWorld World);
+    private sealed record NativeLayout(TimberbornOwnedRestoreObservation Observation, PreparedWorld World,
+        FireSimStepCoordinator.StationarySequence? Sequence, OwnedHistoryAssociation Association,
+        IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> Desired)
+    {
+        internal bool StillReconciled(FireSimStepCoordinator.StationarySequence sequence, OwnedHistoryAssociation association) =>
+            World.Handoff is null && ReferenceEquals(Sequence, sequence) && ReferenceEquals(Association, association) &&
+            ReferenceEquals(Desired, World.Registry.DesiredCells);
+    }
 }

@@ -68,6 +68,43 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     }
 
     [Fact]
+    public void StationarySequenceSurvivesOnlyACompletedRestAndIsVisibleOnlyInsidePlanning()
+    {
+        var source = Quiet();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        FireSimStepCoordinator.StationarySequence Plan()
+        {
+            step.StageSettledField(backend, 5);
+            Assert.Null(step.PlanningSequence);
+            var key = step.PlanSettledField(backend, _ => step.PlanningSequence);
+            Assert.Null(step.PlanningSequence);
+            return Assert.IsType<FireSimStepCoordinator.StationarySequence>(key);
+        }
+        var first = Plan();
+        step.Tick(backend);
+        Assert.Same(first, Plan());
+        step.RegisterChange(new(0, AddWater: 1));
+        step.Tick(backend);
+        var second = Plan();
+        Assert.NotSame(first, second);
+        step.Tick(backend);
+        step.CaptureSnapshot(backend);
+        var third = Plan();
+        Assert.NotSame(second, third);
+        Assert.NotSame(third, Plan());
+        step.StageSettledField(backend, 5);
+        Assert.Throws<InvalidOperationException>(() => step.PlanSettledField<int>(backend, _ =>
+        {
+            Assert.NotNull(step.PlanningSequence);
+            throw new InvalidOperationException();
+        }));
+        Assert.Null(step.PlanningSequence);
+        step.Tick(backend);
+        Assert.Equal(new uint[] { 5, 7 }, backend.Rested);
+    }
+
+    [Fact]
     public void AListenerOrderDuringRestInvalidatesTheCarriedRead()
     {
         var source = Quiet();

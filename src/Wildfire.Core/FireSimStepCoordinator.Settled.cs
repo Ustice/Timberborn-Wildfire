@@ -10,10 +10,19 @@ public sealed partial class FireSimStepCoordinator
     private IFireSimSnapshotBackend? _settledBackend;
     private FireSimSnapshot? _settled;
     private SettledMaterialRead? _materialRead;
-    private sealed record RestingField(IFireSimRestBackend Backend, FireSimSnapshot Snapshot);
+    /// <summary>Opaque identity shared only by consecutive plans separated by a
+    /// completed rest. No references to the reusable grid arrays escape.</summary>
+    public sealed class StationarySequence
+    {
+        internal StationarySequence() { }
+    }
+
+    public StationarySequence? PlanningSequence { get; private set; }
+
+    private sealed record RestingField(IFireSimRestBackend Backend, FireSimSnapshot Snapshot, StationarySequence Sequence);
     private RestingField? _restPlan;
     private RestingField? _restResult;
-    private bool _stationary;
+    private StationarySequence? _stationary;
     private readonly ObservationPlane<ushort> _observedCells = new();
     private readonly ObservationPlane<uint> _observedTransport = new();
 
@@ -23,7 +32,7 @@ public sealed partial class FireSimStepCoordinator
         ThrowIfSnapshotInProgress();
         _materialRead = null;
         _restPlan = _restResult = null;
-        _stationary = false;
+        _stationary = null;
         _settled = null;
         _settledBackend = null;
     }
@@ -38,14 +47,15 @@ public sealed partial class FireSimStepCoordinator
         if (carried is not null && ReferenceEquals(backend, carried.Backend) && carried.Snapshot.Tick == CurrentTick)
         {
             snapshot = carried.Snapshot;
-            _stationary = true;
+            _stationary = carried.Sequence;
         }
         else
         {
             snapshot = CaptureForPlanning(backend, _settledWorkspace);
-            _stationary = backend is IFireSimRestBackend && FireSimRest.IsStationary(snapshot);
+            if (backend is IFireSimRestBackend && FireSimRest.IsStationary(snapshot))
+                _stationary = new StationarySequence();
         }
-        var hot = _stationary && minimumHeat > 0 ? new HashSet<uint>() :
+        var hot = _stationary is not null && minimumHeat > 0 ? new HashSet<uint>() :
             FireSimSnapshotInspection.HotTargets(snapshot, minimumHeat);
         _settledBackend = backend;
         _settled = snapshot;
@@ -124,17 +134,23 @@ public sealed partial class FireSimStepCoordinator
         if (plan is null) throw new ArgumentNullException(nameof(plan));
         ValidateBackend(backend);
         var snapshot = Ready(backend) ? _settled : null;
-        bool stationary = _stationary;
+        var stationary = _stationary;
         InvalidateSettledField();
         if (snapshot is null)
             return WithPlanningSnapshot(backend, _settledWorkspace, plan);
         _snapshotPhase = SnapshotPhase.Planning;
         try
         {
+            PlanningSequence = stationary;
             var result = plan(snapshot);
-            if (stationary && backend is IFireSimRestBackend resting) _restPlan = new(resting, snapshot);
+            if (stationary is not null && backend is IFireSimRestBackend resting)
+                _restPlan = new(resting, snapshot, stationary);
             return result;
         }
-        finally { _snapshotPhase = SnapshotPhase.Idle; }
+        finally
+        {
+            PlanningSequence = null;
+            _snapshotPhase = SnapshotPhase.Idle;
+        }
     }
 }

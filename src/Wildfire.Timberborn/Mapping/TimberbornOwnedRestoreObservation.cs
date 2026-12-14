@@ -144,7 +144,7 @@ internal sealed class TimberbornOwnedRestoreObservation
             throw new ArgumentException("Restore requires exact saved retained native membership.");
     }
 
-    private void RequireSupportedCurrentWorld()
+    internal void RequireSupportedCurrentWorld()
     {
         if (CurrentWorld.Environment.OwnedDomain is null)
             throw new NotSupportedException("Complete restore requires explicit native total-world domain evidence.");

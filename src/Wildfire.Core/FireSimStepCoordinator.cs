@@ -223,7 +223,7 @@ public sealed partial class FireSimStepCoordinator
             else
             {
                 deltas = Array.Empty<CellDelta>();
-                _restResult = new(rest.Backend, rest.Snapshot with { Tick = dispatchTick });
+                _restResult = rest with { Snapshot = rest.Snapshot with { Tick = dispatchTick } };
                 rest.Backend.CompleteRest(dispatchTick);
             }
             commitInput?.Invoke();

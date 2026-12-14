@@ -13,6 +13,7 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
 {
     private SnapshotReadback? _snapshotReadback;
     internal TimberbornBaselineScan BaselineScan { get; } = new();
+    internal FireSimStepCoordinator.StationarySequence? PlanningSequence => _step.PlanningSequence;
 
 #if WILDFIRE_VERIFY_PROJECTION
     private readonly FireSimSnapshotWorkspace _restProof = new();
