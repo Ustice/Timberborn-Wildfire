@@ -17,17 +17,26 @@ internal sealed class TimberbornOwnedBurnOrigins
     internal TimberbornOwnedBurnOrigins(TimberbornNativeMaterialRegistry origins) =>
         _origins = origins ?? throw new ArgumentNullException(nameof(origins));
 
+    // The sealed snapshot owns canonical, unique keys derived from each Guid and
+    // family. Only live registrations with a caller-supplied key need to rebuild it.
+    internal void Restore(TimberbornOwnedConsequenceSnapshot history, ITimberbornOwnedBodyLiveness bodies)
+    {
+        if (_bindings.Count != 0) throw new InvalidOperationException("Origin restore requires an empty registry.");
+        _bindings.EnsureCapacity(history.Owners.Count);
+        foreach (var owner in history.Owners)
+        {
+            if (owner.Retention == OwnedBodyRetention.RetiredNativeOwner &&
+                bodies.ObservePresence(owner.EntityId) != TimberbornOwnedBodyPresence.Absent)
+                throw new ArgumentException("A retired saved owner cannot authorize a remaining native registry entry.");
+            _bindings.Add(owner.EntityId, new(owner.TargetKey, owner.Family, owner.Retention));
+        }
+    }
+
     internal void Register(Guid entityId, NativeBurnTargetFamily family, TimberbornBurnDamageTargetKey key)
-        => Register(entityId, family, key, OwnedBodyRetention.RetainedBody);
-
-    internal void RegisterRetired(Guid entityId, NativeBurnTargetFamily family, TimberbornBurnDamageTargetKey key)
-        => Register(entityId, family, key, OwnedBodyRetention.RetiredNativeOwner);
-
-    private void Register(Guid entityId, NativeBurnTargetFamily family, TimberbornBurnDamageTargetKey key, OwnedBodyRetention retention)
     {
         if (!string.Equals(TimberbornBurnDamageIdentity.ForEntity(entityId, family), key.StableId, StringComparison.Ordinal))
             throw new ArgumentException("Owned consequence registration requires its exact native Guid/family key.", nameof(key));
-        var next = new Binding(key, family, retention);
+        var next = new Binding(key, family, OwnedBodyRetention.RetainedBody);
         if (_bindings.TryGetValue(entityId, out var previous) && previous != next)
             throw new ArgumentException("One native owner cannot change its canonical family or resurrect a retired body.", nameof(entityId));
         _bindings[entityId] = next; // Kept when an entity dies: old origins must never select replacement owners.

@@ -81,20 +81,16 @@ public sealed partial class TimberbornOwnedDeltaConsumer
     {
         // Caller owns the same guard read scope throughout restore construction.
         var consumer = new TimberbornOwnedDeltaConsumer(registry, damage, effects, guard, Array.Empty<TimberbornOwnedBodyRegistration>(), catalog);
+        consumer._origins.Restore(history, effects.Bodies);
+        // The snapshot sorts both sets by Guid and requires one progress row
+        // for every natural owner, including retired ones.
+        int natural = 0;
         foreach (var owner in history.Owners)
         {
-            if (owner.Retention == OwnedBodyRetention.RetiredNativeOwner)
-            {
-                if (effects.Bodies.ObservePresence(owner.EntityId) != TimberbornOwnedBodyPresence.Absent)
-                    throw new ArgumentException("A retired saved owner cannot authorize a remaining native registry entry.");
-                consumer._origins.RegisterRetired(owner.EntityId, owner.Family, owner.TargetKey);
-            }
-            else consumer._origins.Register(owner.EntityId, owner.Family, owner.TargetKey);
-        }
-        var owners = history.Owners.ToDictionary(owner => owner.EntityId);
-        foreach (var progress in history.Natural)
-        {
-            var owner = owners[progress.EntityId];
+            if (owner.Family is not (NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)) continue;
+            var progress = history.Natural[natural++];
+            if (progress.EntityId != owner.EntityId)
+                throw new InvalidOperationException("Natural history is out of owner order.");
             if (owner.Family == NativeBurnTargetFamily.Tree) consumer._trees.RestoreProgress(owner, progress);
             else consumer._crops.RestoreProgress(owner, progress);
         }

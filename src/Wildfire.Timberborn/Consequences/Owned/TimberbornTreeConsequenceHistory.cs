@@ -25,7 +25,8 @@ public sealed partial class TimberbornTreeBurnConsequenceSink
         if (progress.DryRequestSatisfied) _legacyDryRequests.Add(key);
         if (progress.DeathRequestSatisfied) _killedTargets.Add(key);
         if (progress.LeftoverRequestSatisfied) _leftoverTargets.Add(key);
-        _restoredPresentation.Add(key, progress.DesiredPresentation);
+        if (progress.DesiredPresentation != OwnedCharredPresentation.None)
+            _restoredPresentation.Add(key, progress.DesiredPresentation);
         // Applied renderer cache stays empty. Presentation rehydration never replays compound native effects.
     }
 }
