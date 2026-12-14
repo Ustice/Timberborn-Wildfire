@@ -5,6 +5,7 @@ export function verifyProjections(log: string) {
   const dispatched: string[] = [];
   const profiles: string[] = [];
   let layouts = 0, observations = 0, patches = 0;
+  let sampled = 0, componentLists = 0, entityLists = 0;
   for (const line of log.split(/\r?\n/)) {
     if (line.startsWith("wildfire_timberborn_runtime_dispatched ")) {
       const tick = line.match(/\btick=(\d+)\b/)?.[1];
@@ -35,6 +36,17 @@ export function verifyProjections(log: string) {
     const patched = flag("refreshed_baseline") || Number(buildings) > 0 || Number(plants) > 0;
     if (patched && !reused) throw new Error("Partial update during rebuild at tick " + tick);
     if (!tick) continue; // A deferred handoff has no completed step.
+    if (fields.has("checked_component_lists") || fields.has("checked_entity_lists")) {
+      const count = (key: string) => {
+        const value = fields.get(key);
+        if (!value || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))
+          throw new Error("Invalid list check count at tick " + tick);
+        return Number(value);
+      };
+      componentLists += count("checked_component_lists");
+      entityLists += count("checked_entity_lists");
+      sampled++;
+    }
     profiles.push(tick);
     if (reused) layouts++;
     if (projected) observations++;
@@ -46,5 +58,8 @@ export function verifyProjections(log: string) {
       new Set(profiles).size !== profiles.length)
     throw new Error("Completed dispatches and layout profiles differ");
   if (!layouts) throw new Error("No independently checked layout reuse in this trial");
-  return { dispatches: profiles.length, layouts, observations, patches };
+  if (sampled && sampled !== profiles.length) throw new Error("Incomplete list checks");
+  const counts = { dispatches: profiles.length, layouts, observations, patches };
+  // Old trials have no counters. Zero is valid on a runtime using exact scans.
+  return sampled ? { ...counts, componentLists, entityLists } : counts;
 }

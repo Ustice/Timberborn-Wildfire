@@ -33,3 +33,14 @@ test("a plant-only refresh needs the same independent comparison as a building",
   expect(() => verifyProjections(plants.replace("layout_reused=True layout_compared=True",
     "layout_reused=False layout_compared=False"))).toThrow("Partial update");
 });
+
+test("only completed steps count independently verified native list hits", () => {
+  const counts = " checked_component_lists=15 checked_entity_lists=3";
+  const input = trial.replaceAll(profile.slice(profile.indexOf("layout_reused")), value => value + counts);
+  expect(verifyProjections(input)).toMatchObject({ componentLists: 15, entityLists: 3 });
+  const second = [profile, dispatch].join("\n").replaceAll("tick=41", "tick=42");
+  expect(() => verifyProjections(input + "\n" + second)).toThrow("Incomplete list checks");
+  for (const bad of ["", "-1", "12.5", "9007199254740992"])
+    expect(() => verifyProjections(input.replaceAll("entity_lists=3", "entity_lists=" + bad))).toThrow("Invalid list");
+  expect(verifyProjections(input.replaceAll("lists=15", "lists=0"))).toMatchObject({ componentLists: 0 });
+});
