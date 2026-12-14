@@ -82,6 +82,51 @@ public sealed class NativeLifecycleReadTests
         else Assert.Throws<InvalidOperationException>(Verify);
     }
 
+    [Fact]
+    public void ShortNativeCheckRequiresAProjectionMatchAndTheSameDispatchCapture()
+    {
+        var environment = new NativeEnvironmentFixture();
+        var native = NativeEnvironmentFixture.Context;
+        var registry = Activator.CreateInstance(native.LoadNative("Timberborn.EntitySystem").GetType("Timberborn.EntitySystem.EntityRegistry")!)!;
+        var mod = native.LoadMod();
+        var guard = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
+        var provider = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!,
+            registry, environment.NativeProvider, guard)!;
+        const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
+        var capture = provider.GetType().GetMethod("ReadLifecycleDuringScope", members)!;
+        var dispatch = guard.GetType().GetMethod("ExcludeSavesDuringDispatch", members)!;
+        var read = guard.GetType().GetMethod("CaptureDuringDispatch", members)!.MakeGenericMethod(typeof(object));
+        object Observe() => capture.Invoke(provider, [new FireGrid(1, 1, 6), Array.Empty<Guid>()])!;
+        Action? Short(object state) => (Action?)state.GetType().GetProperty("FinishPurePlan", members)!.GetValue(state);
+        Action? escaped = null;
+        Action run = () =>
+        {
+            Func<object> first = () =>
+            {
+                var state = Observe();
+                Assert.Null(Short(state));
+                ((Action)state.GetType().GetProperty("ValidateUnchanged")!.GetValue(state)!)();
+                return state;
+            };
+            read.Invoke(guard, [first]);
+            Func<object> repeat = () =>
+            {
+                var state = Observe();
+                escaped = Short(state);
+                Assert.NotNull(escaped);
+                escaped();
+                return state;
+            };
+            read.Invoke(guard, [repeat]);
+            Func<object> later = () => Assert.Throws<InvalidOperationException>(escaped!);
+            read.Invoke(guard, [later]);
+        };
+        dispatch.Invoke(guard, [run]);
+        Assert.Throws<InvalidOperationException>(escaped!);
+        Assert.Null(Short(guard.GetType().GetMethod("CaptureAtRest")!.MakeGenericMethod(typeof(object))
+            .Invoke(guard, [(Func<object>)Observe])!));
+    }
+
     [Theory]
     [InlineData("unchanged")]
     [InlineData("water")]

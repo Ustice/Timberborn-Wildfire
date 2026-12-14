@@ -14,6 +14,29 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     private SnapshotReadback? _snapshotReadback;
     internal TimberbornBaselineScan BaselineScan { get; } = new();
 
+#if WILDFIRE_VERIFY_PROJECTION
+    private readonly FireSimSnapshotWorkspace _restProof = new();
+
+    // An independent read invalidates the rest plan and forces the real shader.
+    // Compare all five planes and authority, including smoke and falling ash
+    // which would be invisible to an empty burn-delta check.
+    private FireSimSnapshot? PredictRestForComparison()
+    {
+        if (_step.PendingChangeCount != 0 || _step.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
+            return null;
+        var before = _step.CaptureForPlanning(this, _restProof);
+        return FireSimRest.IsStationary(before) ? before : null;
+    }
+
+    private void VerifyRestAgainstShader(FireSimSnapshot before, GpuFireStepResult result)
+    {
+        if (result.Deltas.Count != 0 || result.Tick != unchecked(before.Tick + 1))
+            throw new InvalidOperationException("A stationary step changed fire cells or time.");
+        _step.RequireUnchanged(this, before with { Tick = result.Tick });
+        _logSink.Info($"wildfire_field_rest_verified tick={result.Tick}");
+    }
+#endif
+
     void IFireSimRestBackend.CompleteRest(uint tick)
     {
         _visualFieldBindingLifecycle?.MarkUpdated(tick);

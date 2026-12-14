@@ -264,3 +264,9 @@ coverage and missing rendered samples separately.
 ### Smoke in the oak fire and update spacing
 
 For a fresh day 216 tainted-standard run, use the pinned compute bundle above. Set `WILDFIRE_QA_EFFECTS` to a private directory containing a rebuilt Mac effects bundle and manifest. Check both printed digests. Enable `WildfireStageTrace=true WildfireFrameTrace=true` and leave projection comparison off. After the final checkpoint run `python3 -B scripts/qa/season/breathing.py TRIAL_DIRECTORY`. This checks the same adult at first exposure, ten steps later and at dawn, checks the native work speed immediately after the first three writes, and pairs observer intervals with flame counts. Timing comparisons need a quiet machine and the same save, observer, game speed and graphics settings. Use a separate projection verification run for `settled.py`.
+
+### Stationary fields
+
+Use the same compute bundle, settlement, observer and speed on both sides of a timing comparison. After a traced run use `python3 -B scripts/qa/season/rest.py TRIAL_DIRECTORY OPENING_TICK CLOSING_TICK`. The farm window starts at 1904 and ends at 2365. The tainted oaks start at 522 and end at 982. This checks every dispatch for exactly one execution path, even when the observer misses a rendered frame. It also rejects resting steps with active incident readings or fire deltas.
+
+Repeat with `WildfireVerifyProjection=true` and pass `--verify` to the audit. This build forces the full shader even on stationary predictions and repeats all native checks. Compare verification counts separately from timing. Use `frames.py` for update intervals, `farm_cost.py` for final fields on the unmarked farm and `breathing.py` for worker exposure during the oak fire.

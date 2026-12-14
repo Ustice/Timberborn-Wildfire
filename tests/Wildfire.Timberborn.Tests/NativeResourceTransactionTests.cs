@@ -7,6 +7,28 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeResourceTransactionTests
 {
     [Fact]
+    public void DispatchCaptureIdentityExpiresOnReturnAndOnFailure()
+    {
+        var transaction = new NativeResourceTransaction();
+        Assert.Null(transaction.CaptureAtRest(() => transaction.DispatchCapture));
+        transaction.ExcludeSavesDuringDispatch(() =>
+        {
+            Assert.Null(transaction.DispatchCapture);
+            object? first = transaction.CaptureDuringDispatch(() => transaction.DispatchCapture);
+            Assert.NotNull(first);
+            Assert.Null(transaction.DispatchCapture);
+            Assert.Throws<ApplicationException>(() => transaction.CaptureDuringDispatch<int>(() =>
+            {
+                Assert.NotNull(transaction.DispatchCapture);
+                Assert.NotSame(first, transaction.DispatchCapture);
+                throw new ApplicationException();
+            }));
+            Assert.Null(transaction.DispatchCapture);
+        });
+        Assert.Null(transaction.DispatchCapture);
+    }
+
+    [Fact]
     public void CapacityRejectionLeavesWaterAndPendingJobUnchanged()
     {
         var transaction = new NativeResourceTransaction();

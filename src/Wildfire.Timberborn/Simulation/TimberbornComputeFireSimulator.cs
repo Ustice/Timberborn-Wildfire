@@ -820,8 +820,14 @@ public sealed partial class TimberbornComputeFireSimulator :
         bool stepReturned = false;
         try
         {
+#if WILDFIRE_VERIFY_PROJECTION
+            var rest = PredictRestForComparison();
+#endif
             GpuFireStepResult result = _step.Tick(this);
             stepReturned = true;
+#if WILDFIRE_VERIFY_PROJECTION
+            if (rest is not null) VerifyRestAgainstShader(rest, result);
+#endif
             _logSink.Info(
                 $"wildfire_timberborn_gpu_listeners_notified tick={result.Tick} listener_count={_step.ListenerCount} delta_count={result.Deltas.Count}");
             return result;
