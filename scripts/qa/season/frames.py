@@ -124,17 +124,18 @@ def report_planning(groups):
               f"median planning={statistics.median(planning):.2f}")
 
 
-def stages(rows, plans, samples):
-    """Group one-step intervals without a capture or recorded collection."""
+def stage_intervals(rows, plans, samples):
+    """Only isolated steps without capture or collection can be timed by stage."""
     require(sum(r.steps for r in rows) == len(samples) == len(plans), "Incomplete stage timings")
-    groups = defaultdict(list)
     index = 0
     for row in rows:
         index += row.steps
         if row.steps != 1 or row.capture or row.collections:
             continue
         sample = samples[index - 1]
-        rebuilt = plans[index - 1]["layout_reused"] == "False"
+        reuse = plans[index - 1]["layout_reused"]
+        require(reuse in ("True", "False"), "Unknown layout reuse")
+        rebuilt = reuse == "False"
         keys = ["simulation", "history", "bindings", "association", "capture", "membership"]
         if rebuilt:
             keys.extend(["project", "damage", "registry", "consumer"])
@@ -145,8 +146,33 @@ def stages(rows, plans, samples):
         values = {key[:-3]: int(value) for key, value in sample.items() if key.endswith("_us")}
         require(set(keys) == values.keys() and min(values.values()) >= 0 and
                 sum(values.values()) <= row.dispatch_ms * 1000 + 1, "Inconsistent stage timings")
+        yield row, rebuilt, values
+
+
+def stages(rows, plans, samples):
+    groups = defaultdict(list)
+    for _, rebuilt, values in stage_intervals(rows, plans, samples):
         groups[rebuilt].append(values)
     return groups
+
+
+def update_breakdown(rows, plans, samples):
+    """Additive mean milliseconds per update. Include time outside the measured stages."""
+    groups = defaultdict(list)
+    for row, rebuilt, values in stage_intervals(rows, plans, samples):
+        measured = sum(values.values())
+        read = values["capture"] + values["reread"]
+        delivery = values["dispatch"] + values["closure"]
+        groups[rebuilt].append({
+            "read": read / 1000,
+            "prepare": (measured - read - delivery) / 1000,
+            "step_and_closure": delivery / 1000,
+            # Timestamps are rounded per dispatch and truncated per stage.
+            "other_dispatch": max(0, row.dispatch_ms - measured / 1000),
+            "outside_dispatch": max(0, row.ms - row.dispatch_ms),
+        })
+    return {rebuilt: (len(samples), {k: statistics.mean(s[k] for s in samples) for k in samples[0]})
+            for rebuilt, samples in groups.items()}
 
 
 def heap_groups(rows, plans, samples):
@@ -227,5 +253,8 @@ if __name__ == "__main__":
     if "wildfire_stage_cost " in log:
         samples = tick_samples(log, "wildfire_stage_cost", args.opening_tick, args.closing_tick)
         report_stages(stages(rows, plans, samples))
+        for rebuilt, (count, means) in sorted(update_breakdown(rows, plans, samples).items()):
+            print(f"Update mean ms  rebuilt={rebuilt}  n={count}  total={sum(means.values()):.2f}",
+                  {key: round(value, 2) for key, value in means.items()})
         if any(key.endswith("_heap") for sample in samples for key in sample):
             report_heap(heap_groups(rows, plans, samples))

@@ -1,6 +1,6 @@
 import unittest
 
-from frames import Interval, excess_ms, heap_groups, histogram, intervals, long_updates, plan_groups, spacing, stages
+from frames import Interval, excess_ms, heap_groups, histogram, intervals, long_updates, plan_groups, spacing, stages, update_breakdown
 
 
 def dispatch(tick, elapsed):
@@ -77,6 +77,24 @@ class IntervalTests(unittest.TestCase):
             stages([row], [rebuild], [sample])
         with self.assertRaises(ValueError):
             stages([row], [quiet], [dict(sample, plan_us=1200)])
+
+    def test_stage_means_reconstruct_the_full_update_and_keep_rebuilds_separate(self):
+        row = Interval(100, 1, 70, 0, 0)
+        sample = dict(simulation_us=0, history_us=2000, bindings_us=0, association_us=0,
+                      capture_us=20000, membership_us=1000, plan_us=1000, reread_us=3000,
+                      verify_us=1000, dispatch_us=25000, closure_us=7000)
+        rebuilt = dict(sample, project_us=1000, damage_us=3000, registry_us=0, consumer_us=0, handoff_us=2000)
+        reuse = dict(layout_reused="True")
+        rows = [row, row._replace(collections=1), row._replace(ms=102), row._replace(capture=1), row]
+        groups = update_breakdown(rows, [reuse] * 4 + [dict(layout_reused="False")],
+                                  [sample, {}, sample, {}, rebuilt])
+        self.assertEqual(groups[False], (2, dict(read=23, prepare=5, step_and_closure=32,
+                                                other_dispatch=10, outside_dispatch=31)))
+        self.assertEqual(groups[True][0], 1)
+        self.assertEqual(groups[True][1]["prepare"], 11)
+        self.assertEqual(sum(groups[True][1].values()), 100)
+        with self.assertRaises(ValueError):
+            update_breakdown([row], [dict(layout_reused="unknown")], [sample])
 
     def test_heap_deltas_can_shrink_and_exclude_ambiguous_steps(self):
         row = Interval(40, 1, 30, 0, 0)
