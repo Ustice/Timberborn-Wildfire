@@ -1,6 +1,6 @@
 import unittest
 
-from frames import Interval, heap_groups, histogram, intervals, long_updates, plan_groups, spacing, stages
+from frames import Interval, excess_ms, heap_groups, histogram, intervals, long_updates, plan_groups, spacing, stages
 
 
 def dispatch(tick, elapsed):
@@ -26,6 +26,16 @@ class IntervalTests(unittest.TestCase):
                 Interval(199, 1, 170, 1, 0), Interval(201, 1, 145, 0, 0), Interval(700, 1, 80, 0, 3)]
         self.assertEqual(long_updates(data), (3, 2, 1))
         self.assertEqual(long_updates(data, 150), (3, 3, 2))
+
+    def test_excess_counts_only_time_beyond_the_allowance_once_per_fire_update(self):
+        rows = [Interval(250, 0, 0, 2, 0), Interval(225, 2, 110, 2, 0),
+                Interval(199, 1, 170, 1, 0), Interval(200, 1, 145, 0, 0), Interval(700, 1, 80, 0, 3)]
+        self.assertEqual(excess_ms(rows, 200), 25)
+        self.assertEqual(excess_ms(rows, 150), 174)
+        self.assertEqual(excess_ms(rows, 250), 0)
+        for invalid in (-1, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                excess_ms(rows, invalid)
 
     def test_histogram_counts_intervals_and_excludes_capture_requests(self):
         data = [Interval(24.9, 0, 0, 0, 0), Interval(25, 0, 0, 0, 0),

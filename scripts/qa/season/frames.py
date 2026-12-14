@@ -83,6 +83,13 @@ def long_updates(rows, minimum_ms=200):
     return len(ordinary), len(long), sum(bool(row.collections) for row in long)
 
 
+def excess_ms(rows, budget_ms):
+    """Time beyond a per-update allowance, counted once even if two fire steps share an update."""
+    require(math.isfinite(budget_ms) and budget_ms >= 0, "Invalid update budget")
+    return math.fsum(row.ms - budget_ms for row in rows
+                     if row.steps and not row.capture and row.ms > budget_ms)
+
+
 class PlanTiming(NamedTuple):
     update_ms: float
     dispatch_ms: float
@@ -197,6 +204,8 @@ def report(rows):
     describe("One step without recorded GC", [r for r in ordinary if r.steps == 1 and not r.collections])
     describe("Multiple steps", [r for r in ordinary if r.steps > 1])
     print(f"Histogram at {THRESHOLDS_MS} ms, quiet then with steps  {histogram(rows)}")
+    print("Total ms past each threshold during updates with fire work ",
+          {ms: round(excess_ms(rows, ms), 2) for ms in THRESHOLDS_MS})
     total, long, collected = long_updates(rows)
     print(f"Fire updates >=200ms  {long}/{total}  with GC={collected}  without GC={long-collected}")
     gaps = spacing(rows)
