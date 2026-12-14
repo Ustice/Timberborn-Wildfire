@@ -1511,3 +1511,15 @@ The two targets reignited at steps 13 and 14. Both districts lost the same 73 oa
 The [restart comparison](../../scripts/qa/season/bell_resume.py) began with the wet crossing save at step 10. One volunteer had a full bucket and was ready to throw. Another was waiting at the intake and the third was walking to it. The first restart created an extra empty water intake before unpausing. A fourth worker set out at step 11 and the original walker lost the assignment. The managed delivery list had been empty until each actor received its first update.
 
 After reserving the original crew's places during entity initialization, the opening save matched the original three trips, water inventory, return destinations, intake records, keeper, workplace permissions, packed cells and air. The first volunteer hit the saved target at step 11. The second poured at 13. The original walker reached the bank at 12 and filled at 13 before turning back with unused water. All three followed the same opening sequence as the uninterrupted colony.
+
+### December 14 · Heat per fuel roll
+
+[Isolated GPU replays](../../scripts/qa/season/burn_heat.py) began on the same filled crossing field with either no pours or the two recorded destinations at steps 11 and 13. Both default repeats matched all 122 frames of their GPU controls. The recorded schedule matched native fuel, heat and flame through the comparison window of steps 0–60. Heat first differed at 78 and fuel or flame at 82. The isolated field lacks subsequent settlement changes.
+
+| Base heat | Fuel weight | First spread | Peak cells | Columns reached | Pours landed |
+|---|---|---|---|---|---|
+| 5 | 5 | Step 5 | 183 | 104 | 2 |
+| 4 | 5 | Step 5 | 171 | 98 | 2 |
+| 0–3 | 5 | None | 1 | 1 | 0 |
+
+Both schedules gave the same spread step, peak and footprint in each row. With base and weight pairs (4,2), (3,3) and (2,2) only the original pine burned. Lowering the bonus alone lost spread before it bought time for a bucket in this stand. The next comparison lets a burning cell build up heat over successive rolls while keeping the regular clock.

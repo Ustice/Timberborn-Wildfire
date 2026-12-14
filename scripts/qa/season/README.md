@@ -31,6 +31,8 @@ Run `bun scripts/qa/season/bell-resume.ts CROSSING_TRIAL` on the completed wet c
 
 For an isolated GPU comparison, run `bun scripts/qa/season/bucket.ts WET_TRIAL prepared` using that same shader bundle and the ordinary clock. This replays the saved ignition and recorded pour destinations with three wetness penalties, each with and without clearing the target's heat before the fire step. It skips a destination if it has gone cold. The audit checks the baseline against 122 native frames for fuel and flame. It restricts heat and delivery comparisons to steps 0–60, excluding the later spread into cells affected by settlement work and drying. If a changed site heats up within the comparison window, the audit rejects that run.
 
+Use `bun scripts/qa/season/bucket.ts WET_CROSSING_TRIAL heat` for the combustion sweep on the original bundle. Each base heat and fuel weight pair runs once without pours and once with the recorded schedule, skipping cold targets. Both default repeats must match the corresponding full 122-frame replay byte for byte. Compare against the native field through step 60 inclusive, with the same exclusion for changed sites. Report the first later disagreement separately. Replay holds the initial basin and wind fixed, so removing pours here differs from draining a pond in a live colony.
+
 With Steam running and the game and Unity closed, use the guarded launcher. Confirm the usual Mods dialog when it appears.
 
 ```sh

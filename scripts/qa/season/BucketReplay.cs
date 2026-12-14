@@ -28,6 +28,20 @@ internal sealed class BucketReplay(FireSimSnapshot source, ComputeShader shader,
         var replay = new BucketReplay(snapshot, original, wind, plan);
         replay.Play("recorded");
         replay.Play("dry");
+        if (File.Exists(FileAt("burn-heat")))
+        {
+            foreach (var row in File.ReadAllLines(FileAt("burn-heat")))
+            {
+                var pair = row.Split(' ');
+                uint heat = uint.Parse(pair[0]), weight = uint.Parse(pair[1]);
+                var parameters = snapshot.Parameters with { FireBurnHeatBase = heat, FireFuelHeatWeight = weight };
+                var candidate = snapshot with { Parameters = parameters };
+                new BucketReplay(candidate, original, wind, new()).Play($"heat-{heat}-{weight}-alone");
+                new BucketReplay(candidate, original, wind, plan).Play($"heat-{heat}-{weight}-crew");
+            }
+            Debug.Log("BUCKET finished");
+            return;
+        }
         if (File.Exists(FileAt("wetness")))
         {
             Debug.Log($"BUCKET penalty={snapshot.Parameters.FireWaterIgnitionPenalty} ignition={snapshot.Parameters.IgnitionPoint}");

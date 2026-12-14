@@ -5,14 +5,26 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from wetness import inspect
+from wetness import LAST, compare_live, measure
 
 
 class WetnessTests(unittest.TestCase):
     def trial(self, case, hits, cells, excluded=()):
         with TemporaryDirectory() as folder, redirect_stdout(StringIO()), patch("wetness.frames", return_value=cells):
             (Path(folder)/f"{case}.hits").write_text(hits)
-            inspect(case, Path(folder), cells[0], {1: 0, 2: 0}, excluded)
+            measure(case, Path(folder), cells[0], {1: 0, 2: 0}, excluded)
+
+    def test_only_heat_sweep_allows_later_settlement_fuel_changes(self):
+        with TemporaryDirectory() as folder, redirect_stdout(StringIO()), patch("wetness.apply_frame"):
+            root = Path(folder)
+            (root/"fire-cells.bin").touch()
+            with patch("wetness.frames", return_value=[[0]] * (LAST+1) + [[1]]):
+                self.assertEqual(set(), compare_live(root, root, full_fire_check=False))
+                with self.assertRaisesRegex(ValueError, "Fuel or flame"):
+                    compare_live(root, root)
+            with patch("wetness.frames", return_value=[[0]] * LAST + [[8192]]):
+                with self.assertRaisesRegex(ValueError, "Fuel or flame"):
+                    compare_live(root, root, full_fire_check=False)
 
     def test_same_target_can_go_cold_before_second_bucket(self):
         cells = [[8193], [2049], [1025]]

@@ -5,7 +5,7 @@ import { layout, launch, newTrial } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [id, mode, ...extra] = Bun.argv.slice(2);
-const prepared = mode === "prepared";
+const prepared = mode === "prepared" || mode === "heat";
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(id) || extra.length || (mode !== undefined && !prepared) ||
     prepared === (Bun.env.WildfireTripTiming === "true"))
   throw new Error("Use a prepared pond at normal cadence or an early recall with WildfireTripTiming=true");
@@ -17,8 +17,9 @@ const name = newTrial();
 const path = join(layout.runs, name);
 const copy = join(path, "copy", name + ".timber");
 const bundle = join("probe", "ComputeShaders", "wildfire_compute_mac");
+const audit = mode === "heat" ? "burn_heat.py" : prepared ? "wetness.py" : "bucket.py";
 function inspect(action: string) {
-  const check = Bun.spawnSync(["python3", "-B", join(import.meta.dir, prepared ? "wetness.py" : "bucket.py"), action, parent, path],
+  const check = Bun.spawnSync(["python3", "-B", join(import.meta.dir, audit), action, parent, path],
     { stdout: "inherit", stderr: "inherit" });
   if (!check.success) throw new Error("Bucket replay check failed");
 }
