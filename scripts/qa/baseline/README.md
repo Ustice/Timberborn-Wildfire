@@ -43,6 +43,10 @@ After both factory runs, compare their seven saves with the command below. This 
 
     python3 -B scripts/qa/season/factory.py cadence NORMAL_FACTORY PAIRED_FACTORY
 
+## Resident exposure
+
+When the replay records resident exposure, the comparison reports `fuel.exposure` over the same fire steps as the timing sample. It rejects missing, duplicate or unavailable readings within that series. Historical captures without this series omit the section. The counts add observations over time. A resident missed twice contributes two skips. Check `boundedSkips`, `partialSteps` and `positionSkips` separately from the number of affected residents. A quiet colony can have zero exposures and still miss observations.
+
 ## Change notifications
 
 Use `bun scripts/qa/baseline/play.ts wildfire watch` on the same disposable input, then compare to the recorder-only control with the normal command. The clock stays at one second. The experiment has two independent parts.

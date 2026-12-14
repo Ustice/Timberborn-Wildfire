@@ -144,7 +144,7 @@ Use `WildfireChokingStatus`. It uses a red ring, dark inner background, tan fore
 
 ### Burned
 
-Reserve the yellow paw (`WildfireBurnedStatus`) for a confirmed burn on the affected beaver. Its lifetime must follow that resident through movement and recovery. Proximity to heat, smoke exposure and damage to structures cannot establish an injury. The current game adapter has no burn injury delivery, so the paw remains unused. Native Injury, ChippedTeeth and BadwaterContamination all use gold rings. The ring alone cannot tell a player which conditions need treatment.
+Reserve the yellow paw (`WildfireBurnedStatus`) for a confirmed burn on the affected beaver. Its lifetime must follow that resident through movement and recovery. Proximity to heat, smoke exposure and damage to structures cannot establish an injury. The current game adapter has no burn injury delivery, so the paw remains unused. Native Injury, ChippedTeeth and BadwaterContamination all use gold rings. The ring alone cannot tell a player which conditions need treatment. In the installed 1.1.2.9 beaver need blueprints, Injury has a daily delta of +0.1 and prevents work. ChippedTeeth and BadwaterContamination have a daily delta of zero.
 
 ### Structural fire damage
 
