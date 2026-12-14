@@ -93,7 +93,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (TimberbornStepLog.Enabled)
             {
                 double ms = 1000d / Stopwatch.Frequency;
-                LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+                LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
 #if WILDFIRE_STREAM_PLANTS
                 LastCaptureProfile += $" streamed_plants={_stream.Reused} notified_plants={_stream.Notified} inspected_plants={_stream.Inspected}";
 #endif
@@ -179,6 +179,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private BodyCheck[] _bodies;
         private int _count;
         internal int Retained { get; private set; }
+        internal int Rechecked { get; private set; }
         internal int PairedPlants { get; private set; }
         internal int ConfirmedNames { get; private set; }
 
@@ -217,12 +218,25 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         internal void Discard() => _count = 0;
 
-        internal BodyCheck? At(int index, EntityComponent entity)
+        internal BodyCheck? Check(TimberbornInitialWorldProjectionProvider provider, int index, EntityComponent entity)
         {
-            if (index >= _count) return null;
+            if (index >= _order.Length) return null;
             var prior = _bodies[_order[index]];
-            if (!prior.Identity.StillBound(entity)) return null;
-            Retained++;
+            if (!prior.Identity.Ordinary || !ReferenceEquals(prior.Entity, entity)) return null;
+            if (index < _count)
+            {
+                // Already read during this dispatch, before a late mismatch.
+                if (!prior.Identity.StillBound(entity)) return null;
+                Retained++;
+            }
+            else
+            {
+                // A changed entity list often preserves most body positions. Use
+                // the position only as a hint and repeat the complete live check.
+                if (!prior.Identity.Matches(provider._entities, out var specId, this, prior.Facts.Body.SpecId) ||
+                    !provider.MatchesBody(entity, prior.Block, prior.Facts, specId)) return null;
+                Rechecked++;
+            }
             return prior.MatchedAtCapture ? prior : prior with { MatchedAtCapture = true };
         }
     }
@@ -308,9 +322,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         bool reusable = true;
         foreach (var entity in entities)
         {
-            // The prefix was fully read during this same dispatch. Recheck its
-            // bindings without repeating Unity name and tree-model lookups.
-            if (prefix?.At(checks.Count, entity) is { } verified)
+            if (prefix?.Check(this, checks.Count, entity) is { } verified)
             {
                 checks.Add(verified);
                 _reusedBodyCaptures++;
