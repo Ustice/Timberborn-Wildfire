@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does the colony hitch without Wildfire?</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:860px;margin-bottom:40px}
+section{margin-top:24px;padding-top:6px;border-top:1px solid #37505a}
+h1{max-width:660px}
+h2{margin-top:14px}
+a{font-size:15px}
+p{line-height:1.48}
+.panel{margin:14px 0;padding:14px;border-radius:15px;background:#122732}
+.legend{display:flex;gap:16px;font-size:14px;margin:10px 0}
+.legend span:before{content:'';display:inline-block;width:11px;height:11px;background:currentColor;border-radius:3px;margin-right:5px}
+.native{color:#80e5c8}.fire{color:#ffb36d}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:12px}
+nav button,nav button:first-child{font-size:14px;color:#e2eff4;background:#1c3946;padding:10px 2px;min-width:0;border:1px solid transparent}
+nav button[aria-pressed=true]{background:#13433f;color:#c4ffed;border-color:#80e5c8}
+#range{grid-template-columns:1fr 1fr}
+#profile{display:grid;grid-template-columns:repeat(24,1fr);height:136px;gap:2px;border-bottom:1px solid #6e828e;margin-top:10px}
+#profile div{display:flex;align-items:end;gap:1px;background:#1d3844}
+#profile div:nth-child(n+17){background:#101e29}
+#profile div.focus{outline:1px solid #dfedf3}
+#profile i{display:block;flex:1;background:currentColor}
+.axis{display:grid;grid-template-columns:2fr 1fr;color:#aac4cf;font-size:12px;gap:1px}
+.axis span{padding:4px;background:#1d3844;text-align:center}
+.axis span+span{background:#101e29}
+#breakdown{font-size:15px;color:#acc6cf;font-weight:500}
+#hourly{display:flex;justify-content:space-between;gap:5px;font-size:14px}
+table{border-collapse:collapse;font-size:clamp(13px,3.4vw,16px);width:100%}
+th,td{padding:8px 3px;border-bottom:1px solid #224453;color:#dcebf2;text-align:right;border-radius:0;background:transparent}
+td:first-child,th:first-child{text-align:left}
+tr:last-child td{border:0}
+.note{padding-left:13px;border-left:3px solid #ecb46d}
+footer{margin-top:20px}
+</style>
+</head>
+<body>
+<header><small>WILDFIRE / 168</small><a href="roadmap.html?study=168#rest">Roadmap ↗</a></header>
+<h1>Does the colony hitch without Wildfire?</h1>
+<p>The recurring pauses appeared with Wildfire. Out of 1,185 matched game ticks, 711 were due for a fire update. Those intervals went from a median of <strong>16.8 ms to 67.9 ms</strong>. The other 474 ticks stayed at 16.8 ms in both runs.</p>
+<p>Two fresh copies of the same 100-beaver settlement ran at the same speed. The first loaded only a frame recorder. The second added Wildfire. Both ran uninterrupted, without screenshots or checkpoint saves.</p>
+<section>
+<h2>One day, hour by hour</h2>
+<p>The bars count updates that took at least the selected time. No bar means zero. Slide through day 453 to compare individual hours.</p>
+<div class="panel">
+<nav id="limits" aria-label="Minimum interval"><button>50 ms</button><button>100 ms</button><button>200 ms</button></nav>
+<div class="legend"><span class="native">Recorder only</span><span class="fire">With Wildfire</span></div>
+<div id="breakdown"></div>
+<div id="profile" aria-hidden="true"></div>
+<div class="axis"><span>16 hours at work</span><span>8 hours off</span></div>
+<input aria-label="Hour since dawn" id="hour" type="range" min="0" max="23" step="1" value="0">
+<div id="hourly" aria-live="polite"></div>
+</div>
+<p>During the first two working hours, the longest interval with the recorder alone was 31 ms. With Wildfire, 11 reached 100 ms. All 11 included a fuel map rebuild. No fires ignited during the replay.</p>
+</section>
+<section>
+<h2>What changes on a fire step?</h2>
+<p>In this colony, Wildfire advances three times every five game ticks. We can look at those same ticks in both runs, even when the recorder is the only mod.</p>
+<nav id="range" aria-label="Sample group">
+<button>All updates</button><button>Fire step due</button>
+<button>Other game ticks</button><button>No game tick</button>
+<button>First two hours</button><button>After work</button>
+</nav>
+<div class="panel" aria-live="polite">
+<table><thead><tr><th>Interval</th><th class="native">Recorder</th><th class="fire">Wildfire</th></tr></thead><tbody id="values"></tbody></table>
+<p id="detail"></p>
+</div>
+<p>The 99th percentile is the time within which 99% of updates finished. Pauses include garbage collection, rendering, game simulation and any waiting between samples.</p>
+<p class="note">The median across all updates was 16.7 ms in both runs. That hides a recurring pause. With Wildfire, every scheduled fire step took at least 50 ms between updates. Without it, the longest interval at those same ticks was 33.8 ms.</p>
+</section>
+<section>
+<h2>What made some steps longer?</h2>
+<p>Across the full replay, 97 updates reached 100 ms with Wildfire. Every one included a fire step. <strong>94 included a fuel map rebuild.</strong> The other three coincided with a garbage collection. Four of the rebuilds also included a collection.</p>
+<p>We’ll test whether changes to a few crops or buildings can stay local. That targets the longer pauses. Even steps that reused the fuel map need work.</p>
+</section>
+<section>
+<h2>What this test covers</h2>
+<p>The Mac ran both copies at 1920 × 1080 with vertical sync on. We recorded every update across 1,185 native ticks, starting partway through day 452. Both runs included the first day of a badtide. The chart shows only that complete day.</p>
+<p>The recorder uses only game and Unity APIs. It buffers samples in memory and writes them after timing ends. We checked the active mods, starting save, game version and work schedule. The Wildfire run used the normal development branch with 711 fire steps. It left the experimental plant shortcut off and kept routine logging on.</p>
+<p>This is one pair of replays on one Mac. The result includes the game’s response to Wildfire. We also fixed a Fire Bell material dependency that prevented this colony from loading without the separate art preview.</p>
+</section>
+<footer><a href="stream166.html?study=167#logging">← Logging costs</a> · <a href="index.html?study=168">All studies</a></footer>
+<script>
+const trial={"display":"1920x1080 vsync=1","version":"1.1.2.9-2ca4f6e-xsm","control":{"all":{"n":16916,"ticks":1185,"seconds":282.128,"median":16.67,"mean":16.68,"p95":17.03,"p99":17.71,"peak":74.9,"over50":1,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":24.9},"idle":{"n":15731,"ticks":0,"seconds":262.144,"median":16.66,"mean":16.66,"p95":17.02,"p99":17.71,"peak":46.22,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0},"opening":{"n":5967,"ticks":416,"seconds":99.609,"median":16.66,"mean":16.69,"p95":16.95,"p99":17.63,"peak":74.9,"over50":1,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":24.9},"ticks":{"n":1185,"ticks":1185,"seconds":19.983,"median":16.79,"mean":16.86,"p95":17.09,"p99":17.74,"peak":74.9,"over50":1,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":24.9},"between":{"n":474,"ticks":474,"seconds":8.032,"median":16.79,"mean":16.94,"p95":17.14,"p99":17.77,"peak":74.9,"over50":1,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":24.9},"due":{"n":711,"ticks":711,"seconds":11.952,"median":16.79,"mean":16.81,"p95":17.04,"p99":17.69,"peak":33.79,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0},"scheduled":{"n":711,"ticks":711,"seconds":11.952,"median":16.79,"mean":16.81,"p95":17.04,"p99":17.69,"peak":33.79,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0},"openingScheduled":{"n":249,"ticks":249,"seconds":4.199,"median":16.78,"mean":16.86,"p95":17.24,"p99":17.76,"peak":33.79,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0},"morning":{"n":912,"ticks":64,"seconds":15.217,"median":16.67,"mean":16.69,"p95":17.0,"p99":17.53,"peak":31.1,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0},"morningScheduled":{"n":39,"ticks":39,"seconds":0.67,"median":16.79,"mean":17.17,"p95":17.67,"p99":31.1,"peak":31.1,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0},"day":{"n":6381,"ticks":448,"seconds":106.368,"median":16.67,"mean":16.67,"p95":16.87,"p99":17.5,"peak":29.54,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0},"dayScheduled":{"n":268,"ticks":268,"seconds":4.495,"median":16.79,"mean":16.77,"p95":16.93,"p99":17.18,"peak":17.67,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0},"night":{"n":3655,"ticks":256,"seconds":60.917,"median":16.66,"mean":16.67,"p95":17.56,"p99":17.92,"peak":18.82,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0},"nightScheduled":{"n":154,"ticks":154,"seconds":2.571,"median":16.79,"mean":16.7,"p95":17.03,"p99":17.62,"peak":17.69,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0},"end":{"n":1,"ticks":1,"seconds":0.017,"median":16.79,"mean":16.79,"p95":16.79,"p99":16.79,"peak":16.79,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0},"endScheduled":{"n":1,"ticks":1,"seconds":0.017,"median":16.79,"mean":16.79,"p95":16.79,"p99":16.79,"peak":16.79,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0}},"wildfire":{"all":{"n":14269,"ticks":1185,"seconds":282.812,"median":16.67,"mean":19.82,"p95":47.48,"p99":84.26,"peak":251.49,"over50":713,"over100":97,"over200":7,"gc":7,"slowGc":7,"excess":20706.9},"idle":{"n":13084,"ticks":0,"seconds":218.591,"median":16.66,"mean":16.71,"p95":17.57,"p99":18.84,"peak":74.45,"over50":1,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":24.4},"opening":{"n":5087,"ticks":416,"seconds":99.678,"median":16.67,"mean":19.59,"p95":33.72,"p99":81.82,"peak":251.49,"over50":250,"over100":21,"over200":2,"gc":2,"slowGc":2,"excess":6250.6},"ticks":{"n":1185,"ticks":1185,"seconds":64.221,"median":67.15,"mean":54.19,"p95":101.34,"p99":127.67,"peak":251.49,"over50":712,"over100":97,"over200":7,"gc":7,"slowGc":7,"excess":20682.4},"between":{"n":474,"ticks":474,"seconds":8.015,"median":16.79,"mean":16.91,"p95":17.94,"p99":18.71,"peak":76.71,"over50":1,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":26.7},"due":{"n":711,"ticks":711,"seconds":56.206,"median":67.86,"mean":79.05,"p95":116.82,"p99":199.82,"peak":251.49,"over50":711,"over100":97,"over200":7,"gc":7,"slowGc":7,"excess":20655.7},"scheduled":{"n":711,"ticks":711,"seconds":56.206,"median":67.86,"mean":79.05,"p95":116.82,"p99":199.82,"peak":251.49,"over50":711,"over100":97,"over200":7,"gc":7,"slowGc":7,"excess":20655.7},"openingScheduled":{"n":249,"ticks":249,"seconds":18.674,"median":67.44,"mean":75.0,"p95":100.63,"p99":199.82,"peak":251.49,"over50":249,"over100":21,"over200":2,"gc":2,"slowGc":2,"excess":6223.9},"morning":{"n":739,"ticks":64,"seconds":15.249,"median":16.68,"mean":20.64,"p95":66.99,"p99":100.75,"peak":250.71,"over50":39,"over100":11,"over200":1,"gc":1,"slowGc":1,"excess":1593.4},"morningScheduled":{"n":39,"ticks":39,"seconds":3.543,"median":84.04,"mean":90.86,"p95":126.43,"p99":250.71,"peak":250.71,"over50":39,"over100":11,"over200":1,"gc":1,"slowGc":1,"excess":1593.4},"day":{"n":5279,"ticks":448,"seconds":106.667,"median":16.67,"mean":20.21,"p95":66.25,"p99":100.57,"peak":251.33,"over50":268,"over100":61,"over200":3,"gc":3,"slowGc":3,"excess":9658.0},"dayScheduled":{"n":268,"ticks":268,"seconds":23.058,"median":84.04,"mean":86.04,"p95":118.04,"p99":234.12,"peak":251.33,"over50":268,"over100":61,"over200":3,"gc":3,"slowGc":3,"excess":9658.0},"night":{"n":3163,"ticks":256,"seconds":61.15,"median":16.66,"mean":19.33,"p95":27.88,"p99":68.03,"peak":227.41,"over50":155,"over100":4,"over200":1,"gc":1,"slowGc":1,"excess":3187.6},"nightScheduled":{"n":154,"ticks":154,"seconds":10.863,"median":67.36,"mean":70.54,"p95":84.02,"p99":112.08,"peak":227.41,"over50":154,"over100":4,"over200":1,"gc":1,"slowGc":1,"excess":3163.1},"end":{"n":1,"ticks":1,"seconds":0.067,"median":67.3,"mean":67.3,"p95":67.3,"p99":67.3,"peak":67.3,"over50":1,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":17.3},"endScheduled":{"n":1,"ticks":1,"seconds":0.067,"median":67.3,"mean":67.3,"p95":67.3,"p99":67.3,"peak":67.3,"over50":1,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":17.3}},"fuel":{"ignitions":0,"all":{"n":711,"rebuilt":96,"slowRebuilt":94,"slowReusedGc":3},"morning":{"n":39,"rebuilt":11,"slowRebuilt":11,"slowReusedGc":0}},"hours":[[{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0},{"over50":0,"over100":0,"over200":0}],[{"over50":19,"over100":4,"over200":0},{"over50":20,"over100":7,"over200":1},{"over50":19,"over100":5,"over200":0},{"over50":19,"over100":7,"over200":0},{"over50":19,"over100":9,"over200":0},{"over50":19,"over100":5,"over200":1},{"over50":20,"over100":9,"over200":0},{"over50":19,"over100":1,"over200":0},{"over50":19,"over100":1,"over200":0},{"over50":19,"over100":4,"over200":1},{"over50":19,"over100":3,"over200":0},{"over50":20,"over100":4,"over200":0},{"over50":19,"over100":3,"over200":0},{"over50":19,"over100":5,"over200":0},{"over50":19,"over100":3,"over200":1},{"over50":19,"over100":2,"over200":0},{"over50":21,"over100":3,"over200":0},{"over50":19,"over100":0,"over200":0},{"over50":19,"over100":0,"over200":0},{"over50":19,"over100":0,"over200":0},{"over50":19,"over100":0,"over200":0},{"over50":20,"over100":1,"over200":1},{"over50":19,"over100":0,"over200":0},{"over50":19,"over100":0,"over200":0}]],"paired":{"due":{"control":{"n":711,"ticks":711,"seconds":11.952,"median":16.79,"mean":16.81,"p95":17.04,"p99":17.69,"peak":33.79,"over50":0,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":0},"wildfire":{"n":711,"ticks":711,"seconds":56.206,"median":67.86,"mean":79.05,"p95":116.82,"p99":199.82,"peak":251.49,"over50":711,"over100":97,"over200":7,"gc":7,"slowGc":7,"excess":20655.7},"medianDifference":51.2,"longer":711},"between":{"control":{"n":474,"ticks":474,"seconds":8.032,"median":16.79,"mean":16.94,"p95":17.14,"p99":17.77,"peak":74.9,"over50":1,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":24.9},"wildfire":{"n":474,"ticks":474,"seconds":8.015,"median":16.79,"mean":16.91,"p95":17.94,"p99":18.71,"peak":76.71,"over50":1,"over100":0,"over200":0,"gc":0,"slowGc":0,"excess":26.7},"medianDifference":-0.0,"longer":237}}}
+const byId=id=>document.getElementById(id)
+const fmt=n=>n.toLocaleString('en-US')
+function buttons(id,initial,draw){
+ const list=Array.from(byId(id).querySelectorAll('button'))
+ list.forEach((b,i)=>b.onclick=()=>{
+   list.forEach(x=>x.setAttribute('aria-pressed',String(x===b)))
+   draw(i)
+ })
+ list[initial].click()
+}
+let threshold
+function plot(){
+ const i=Number(byId('hour').value),key='over'+threshold
+ const day=trial.hours.map(series=>series.map(hour=>hour[key]))
+ const tallest=Math.max(1,...day.flat())
+ byId('breakdown').textContent='Day total · '+day[0].reduce((a,b)=>a+b,0)+' recorder only · '+day[1].reduce((a,b)=>a+b,0)+' with Wildfire'
+ byId('profile').innerHTML=day[0].map((_,j)=>'<div class="'+(i===j?'focus':'')+'">'+day.map((seq,k)=>'<i class="'+(k?'fire':'native')+'" style="height:'+100*seq[j]/tallest+'%"></i>').join('')+'</div>').join('')
+ byId('hourly').innerHTML='<strong>Hour '+(i+1)+'</strong><span class="native">Recorder '+day[0][i]+'</span><span class="fire">Wildfire '+day[1][i]+'</span>'
+}
+byId('hour').oninput=plot
+buttons('limits',1,i=>{threshold=[50,100,200][i];plot()})
+buttons('range',0,i=>{
+ const key=['all','due','between','idle','morning','night'][i]
+ const source=trial.paired[key]
+ const pair=source?[source.control,source.wildfire]:[trial.control[key],trial.wildfire[key]]
+ const metrics=[['Updates','n'],['Median','median'],['99th percentile','p99'],['Longest','peak'],['≥50 ms','over50'],['≥100 ms','over100'],['≥200 ms','over200']]
+ byId('values').innerHTML=metrics.map(([name,field])=>'<tr><td>'+name+'</td>'+pair.map(v=>'<td>'+(['median','p99','peak'].includes(field)?v[field].toFixed(1)+' ms':fmt(v[field]))+'</td>').join('')+'</tr>').join('')
+ byId('detail').textContent=['Every frame interval, including updates with multiple ticks.','Matching tick numbers with a scheduled fire step. Both intervals must contain exactly one tick.','Matching tick numbers between fire steps. Both intervals must contain exactly one tick.','No completed native tick during the interval.','All updates in the first two working hours of day 453.','All updates during the eight hours off work on day 453.'][i]
+})
+</script>
+</body></html>
