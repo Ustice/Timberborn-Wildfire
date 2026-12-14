@@ -1449,3 +1449,22 @@ The native day fraction reopened one game tick earlier (141 instead of 142). The
 In the second copy of step 607, build 32a300af restored the active smoke reaction during world initialization. The original bonus trace began with three readings of 1.2. Now all 75 opening bonus readings are 0.3. The worker field itself starts at the native default of 1.0 for the first observation, then shows 0.3 for 74 ticks. We did not measure work output before the first worker tick. Full speed returned for three ticks, dropped again for five and stayed at 1.2 for the final 109 observations. The first new dose still arrived at step 609.
 
 All five deliveries reached distinct oaks. The Warden station refilled and the same adult cleared the dose by dawn. Resident comparisons agreed on 41,253 projections over all 376 fire steps. The native day fraction still reopened at 141/768 rather than 142/768. We preserved the saved fire phase and continued following native game ticks. Changing the game's clock would affect every system in the settlement.
+
+### December 14 · Four plots beside two farmhouses
+
+[Compare four pairs](../research/grove/plots178.html). Two copies opened the same unedited day 219 Iron Teeth checkpoint. Each ran for 1,536 game ticks and 922 Wildfire steps with the same gameplay assemblies and compute bundle. The observers carry different private trial identifiers. Their disassembled code agreed after accounting for the identifier metadata and module GUID. The marked copy added one normal order per plant. The control opened the same farm panel without marking any plants.
+
+The flag began with one unit. The panel reported four orders, then one on the way with no unreserved supply. It counted down as each order completed. In the control no fertilizer panel appeared. A separate inventory test verifies that a unit in a satchel, a reserved unit and stock in a disabled flag are excluded. The visible panel was checked at a farmhouse. Foresters share the component but were not selected in these runs.
+
+All times are first observations in native ticks from the start of day 219. Each day has 768 ticks. Removal means the original plant left the field.
+
+| Plot | Dose | Ripe, marked | Ripe, control | Removed, marked | Removed, control |
+|---|---:|---:|---:|---:|---:|
+| 64, 71 | 21 | 931 | 961 | 1003 | 1010 |
+| 65, 71 | 356 | 960 | 980 | 1005 | 1070 |
+| 64, 72 | 788 | 963 | 968 | 1060 | 1120 |
+| 65, 72 | 883 | 973 | 975 | 1063 | 1123 |
+
+Each order cleared with exactly one unit appearing in its soil. At the intervening dawn the first two plants led their controls by 1.082 and 0.597 percentage points. The last two still awaited delivery and matched their controls. All 41 clean ash units reconciled at each checkpoint. An earlier exploratory run found only three doses in the four cells at the last dawn despite all orders clearing. A plant can be removed before the last observation. That run cannot establish where the fourth dose went. The paired trial therefore follows the receipt and soil at each observed change and rejects loss while the original plant remains.
+
+Both farms combined produced 90 units with orders and 92 without. The marked settlement consumed 65 directly at farms and 47 from storage. The control consumed 56 and 57 respectively. Warehouse deliveries were 16 and 26. Both started with 79 stored and finished with 48, with no food still being hauled at the last checkpoint. Work schedules can diverge. The comparison supports earlier ripening on these four plants. It cannot establish a settlement-wide yield increase or a penalty from spending worker time on deliveries.

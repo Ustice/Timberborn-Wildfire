@@ -5,6 +5,30 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeFertileAshOutputTests
 {
     [Fact]
+    public void WorkplaceSupplyOnlyCountsFreeUnitsInEnabledPublicStorage()
+    {
+        using var f = new NativeFertilizerSatchelFixture();
+        var (output, inventory) = f.CreateAshOutput();
+        var read = f.Mod("FertilizerSatchelStock").GetMethod("Available", BindingFlags.NonPublic | BindingFlags.Static)!;
+        int Available(object source) => (int)read.Invoke(null, [source])!;
+
+        f.Call(output, "OnEnterFinishedState");
+        Assert.Equal(0, Available(inventory));
+        f.Give(inventory, 2);
+        Assert.Equal(2, Available(inventory));
+        f.Call(inventory, "ReserveStock", f.Amount());
+        Assert.Equal(1, Available(inventory));
+        f.Transfer(() => Assert.True(f.Move(inventory, f.Inventory)));
+        Assert.Equal(0, Available(f.Inventory));
+        Assert.Equal(0, Available(inventory));
+        f.Call(inventory, "UnreserveStock", f.Amount());
+        Assert.Equal(1, Available(inventory));
+        f.Call(output, "OnExitFinishedState");
+        Assert.Equal(0, Available(inventory));
+        Assert.Equal(1, f.Quantity(inventory));
+    }
+
+    [Fact]
     public void FinishedGathererAcceptsFiniteAshWithoutNativePlantYieldAndSuppliesFertilizer()
     {
         using var f = new NativeFertilizerSatchelFixture();
