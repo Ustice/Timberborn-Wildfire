@@ -1,0 +1,107 @@
+"""Follow the same crew, intake and committed throws across a live district reload."""
+from collections import Counter
+from pathlib import Path
+import re
+import sys
+
+from check import CELLS, Reading, check_archive, digest, require
+from delivery import apply_frame, coordinates
+from district import duties, water_trips, workplaces, world
+from incident import PINE, wind
+
+
+START = PINE.hit + 10
+
+
+def crew(file):
+    entities = world(file)["Entities"]
+    bell, keepers, donors = workplaces(entities)
+    trips = {}
+    sources = {}
+    for e in entities:
+        c = e["Components"]
+        if e["Template"] == "Wildfire.NaturalWaterIntake":
+            sources[e["Id"]] = c
+        trip = c.get("Wildfire.BorrowedDutyExecutor", {})
+        if not trip.get("WaterSortie"):
+            continue
+        recovery = c["Wildfire.BorrowedReturn"]
+        goods = c.get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods", [])
+        require(trip["Bell"] == bell["Id"] and donors[trip["Donor"]] and recovery["Assigned"] and
+                not trip["Cancel"] and not trip["ReturnOnly"], "Unassigned or revoked trip")
+        trips[e["Id"].replace("-", "")] = (trip, recovery, goods)
+    require(all(donors.values()) and len(trips) == 3, "Expected three active volunteers")
+    for trip, _, goods in trips.values():
+        if trip["Phase"] in (4, 5):  # Walking to the water or waiting at its bank.
+            require(not goods and trip["Intake"] in sources, "Missing intake or premature load")
+        else:
+            require(trip["Phase"] in (6, 7) and "Intake" not in trip and goods == [{"Good": "Water", "Amount": 1}],
+                    "Loaded trip lost its water or requested another pickup")
+    return trips, sources, bell["Id"], keepers, donors
+
+
+def verify_receipts(folder, parent, rows, carried):
+    # Allow the observer to see the same actor phase again on loading.
+    # Carry the opening inventory forward only once.
+    previous = [r for r in duties((parent/"game.log").read_text()) if int(r[0]) <= START]
+    pours = water_trips(previous + rows, world(folder/"end.timber")["Entities"])
+    require(len({step for step, _ in pours}) == len(pours), "Duplicate application step")
+    require(sum(r[6] != "-" for r in rows) == len(pours), "Duplicate or unpaid receipt")
+    for actor, (trip, _, goods) in carried.items():
+        status = [r for r in rows if r[1] == actor]
+        if not goods:
+            first = next((r for r in status if r[3] == "True" or r[2] in ("Idle", "Returning")), None)
+            require(first and first[3] == "True", "Original volunteer lost the pickup on reload")
+            continue
+        first_empty = next((r for r in status if r[3] == "False"), None)
+        require(first_empty is not None, "Opening bucket still carried at dawn")
+        if trip["Phase"] == 7:
+            require(first_empty[6] != "-" and coordinates(first_empty[6]) == trip["FireCell"],
+                    "Ready worker failed to apply the saved bucket to the original fire")
+        require(not any(r[2] in ("FetchingWater", "AwaitingCredit") for r in status[:status.index(first_empty)]),
+                "Original loaded worker returned to an intake before spending water")
+    return {PINE.hit + step: coordinates(point) for step, point in pours}
+
+
+def audit(folder, source):
+    check_archive(folder)
+    require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Different restart")
+    before, opening, end = (Reading(file) for file in (source, folder/"opening.timber", folder/"end.timber"))
+    require(before.tick == START and end.time == 81 * 768, "Wrong restart or dawn")
+    require((before.tick, before.phase, before.seed, before.cells, before.air, before.time) ==
+            (opening.tick, opening.phase, opening.seed, opening.cells, opening.air, opening.time),
+            "Field or clocks changed at load")
+    require(wind(source) == wind(opening.path) == wind(end.path), "Wind changed")
+    original = crew(source)
+    require(original == crew(opening.path), "Crew, return destination, cargo, source or consent changed")
+    require(digest(folder/"probe/ComputeShaders/wildfire_compute_mac") ==
+            digest(source.parent/"probe/ComputeShaders/wildfire_compute_mac"), "Changed compute shader")
+    trips = original[0]
+    phases = Counter(trip["Phase"] for trip, _, _ in trips.values())
+    require(phases == {4: 1, 5: 1, 7: 1}, "Expected fetching, waiting for credit and ready to pour")
+    print("Opening phases", phases)
+    log, marker, _ = (folder/"game.log").read_text().partition("SEASON finished day=81")
+    require(marker and "DISTRICT mode=rejoin workplaces=13 opted=13" in log and
+            not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed |^wildfire_natural_ignition_", log, re.M),
+            "Failed reload or repeated ignition")
+    ticks = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched .*?tick=(\d+) ", log, re.M)]
+    require((end.tick-before.tick)*10000000 + end.phase-before.phase == (end.time-before.time)*6000000,
+            "Native clock drift")
+    require(ticks == list(range(START + 1, end.tick + 1)), "Skipped or repeated dispatch")
+    pours = verify_receipts(folder, source.parent, duties(log), trips)
+    cells = [0] * CELLS
+    with (folder/"fire-cells.bin").open("rb") as stream:
+        for tick in range(START, end.tick + 1):
+            if tick in pours:
+                require(cells[pours[tick]] >> 13, "Throw at cold target")
+            apply_frame(stream, cells, tick)
+            if tick == START:
+                require(tuple(cells) == before.cells, "First observed field differs from save")
+            if tick in pours:
+                require(cells[pours[tick]] & 0xc00, "Missing water on the paid target")
+        require(not stream.read(1) and tuple(cells) == end.cells, "Terminal field differs from dawn")
+    print("Dispatches", len(ticks), "paid applications", sorted(pours.items()))
+
+
+if __name__ == "__main__":
+    audit(Path(sys.argv[1]), Path(sys.argv[2]))

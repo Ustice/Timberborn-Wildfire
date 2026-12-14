@@ -227,7 +227,12 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         spendWater = File.Exists(Path.Combine(GroveDrill.Directory, "bell-space"));
         donors = entities.Entities.Select(e => e.GetComponent<FireBrigadeWorkplace>())
             .Where(d => d && d.Supported).ToArray();
-        if (donors.Length == 0 || donors.Any(d => d.Volunteers)) throw new InvalidDataException("Expected protected district");
+        if (choice == "rejoin")
+        {
+            if (donors.Length != 13 || donors.Any(d => !d.Volunteers))
+                throw new InvalidDataException("District participation changed during reload");
+        }
+        else if (donors.Length == 0 || donors.Any(d => d.Volunteers)) throw new InvalidDataException("Expected protected district");
         if (choice is "volunteers" or "prepared")
             foreach (var donor in donors) donor.SetVolunteers(true);
         Debug.Log($"DISTRICT mode={choice} workplaces={donors.Length} opted={donors.Count(d => d.Volunteers)}");

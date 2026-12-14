@@ -27,6 +27,8 @@ To test a shorter route, add `WILDFIRE_HILL_BRIDGE=1` to the filled `prepared` c
 
 With that bridge in place, use `WILDFIRE_DISTRICT_POND=crossing` for a basin just past the bridge landing at (35,26,3). Repeat with `crossing-empty`. This keeps the route to the bank on the settlement side of the ignition. Compare only paired copies with the same excavation and the same build. The older `path` basin lies across the burning stand.
 
+Run `bun scripts/qa/season/bell-resume.ts CROSSING_TRIAL` on the completed wet crossing with the original compute bundle. This uses a copy of the step-10 save with one volunteer walking to the pond, one waiting for water and one ready to throw. The observer leaves all assignments intact. It compares the actual saved trips, goods, return destinations and intake ownership on loading, follows the original bucket through consumption and checks the field on every paid throw through dawn. Worker timing may differ on replay.
+
 For an isolated GPU comparison, run `bun scripts/qa/season/bucket.ts WET_TRIAL prepared` using that same shader bundle and the ordinary clock. This replays the saved ignition and recorded pour destinations with three wetness penalties, each with and without clearing the target's heat before the fire step. It skips a destination if it has gone cold. The audit checks the baseline against 122 native frames for fuel and flame. It restricts heat and delivery comparisons to steps 0–60, excluding the later spread into cells affected by settlement work and drying. If a changed site heats up within the comparison window, the audit rejects that run.
 
 With Steam running and the game and Unity closed, use the guarded launcher. Confirm the usual Mods dialog when it appears.
