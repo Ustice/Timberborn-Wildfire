@@ -786,3 +786,32 @@ The distribution gives a more specific target than the overall median. In the fi
  Recheck the release build’s diagnostic volume as well. In the earlier instrumented Folktails trace, the per-step delta summary alone wrote over 3.6 million characters. Preserve failure evidence, live QA instrumentation and all gameplay callbacks.
 
 [Compare pauses during both replays](../research/grove/pauses154.html)
+
+### December 14 · Shallow water and static material
+
+Compared `e2960467` with `01ffc813` using the same two starting saves, bundles and ranges as the previous study. These are separate playthroughs at ordinary speed. Workers, harvests and water levels may diverge. The timed builds use `WildfireFrameTrace=true` and `WildfireStageTrace=true`. The projection checks below ran separately and contribute no timing samples.
+
+| Colony | One step median / p95 (ms) | Opening / longest later (ms) | Later measured fire median (ms) | ≥100 ms | ≥200 ms | Reuse heap KiB | History reused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 84.14 / 162.00 | 365.53 / 309.55 | 54.67 | 208/709 | 11/709 | 2,108 | 711 |
+| Folktails after | 83.75 / 155.11 | 350.88 / 301.24 | 54.32 | 219/710 | 10/710 | 2,092 | 711 |
+| Iron Teeth before | 67.17 / 108.79 | 333.92 / 158.93 | 35.97 | 42/455 | 1/455 | 1,668 | 460 |
+| Iron Teeth after | 60.46 / 102.82 | 318.32 / 195.21 | 34.61 | 37/455 | 1/455 | 1,664 | 460 |
+
+The median, p95, opening and later columns cover intervals with exactly one fire step, including collections. Counts cover every interval with fire work. Screenshot and save requests are excluded. Heap is the median net change in the process heap across traced stages on single-step updates with both layout and native projection reused, excluding collections. The measured fire time includes dispatch, delivery and follow-up work. Whole update time includes other game work and waiting.
+
+The first diagnostic replay (`99a68ed9`) recorded 111 baseline refreshes within reused layouts. In 62 of them the material plan had no requests. The shallow-water change (`04d83e1b`) cut this to 47 refreshes with no empty plans. Both recorded 616 entries into water and 496 exits over the entire replay. Two of the 711 individual step counts differed. These are unowned grid cells, including during full rebuilds. Flood contact, the amount of water and the application of GPU writes are separate checks.
+
+In the final verification replay, all 711 native audits and paired plans completed. All 567 reused projections and 626 reused layouts agreed with independent captures or rebuilds. The shader confirmed 499 stationary predictions. The first two dawns matched the previous timed build exactly on the compared fields. At the third dawn a single oak had been harvested in one replay, changing three material cells. Heat, burning, wetness, air and pending inputs still matched at the end.
+
+A separate regression test reproduced stale material under a pile with no burnable goods. The refreshed registry now exposes the current water and keeps the pile’s contributor. A deterministic test also compares 120 transitions to a complete restore, covering moves, overlapping footprints, generation changes, terrain changes and removals.
+
+In the timed Folktails replay, 49 refreshes each had water changes. Across all 711 steps, 618 cells entered water and 498 left it. Of the 709 isolated updates, 49 had only water requests (41 at least 100 ms), 13 combined water with other changes and 81 had other changes. Every update in the latter two groups crossed 100 ms. Another 83 crossed that threshold without a material handoff. At the third dawn four material cells differed at an oak and a pine. The other two dawns agreed, and all three agreed on heat, burning, wetness and transport.
+
+For the 85 earlier and 89 new single-step layout rebuilds without collections or captures, median time in the registry stage fell from 11.37 to 4.08 ms and net heap growth there fell from 7,972 to 1,528 KiB. Across the entire rebuild dispatch, median net heap growth fell from 31,108 to 21,040 KiB. The median native capture took longer, rising from 26.91 to 31.39 ms on steps reusing the layout. Fewer refreshes and cheaper rebuilds did not translate into a lower count of 100 ms pauses.
+
+The Iron Teeth Warden sprayed the same five cells at ages 17, 28, 40, 51 and 62. The last sampled flame was at age 61. The station held five units of water both at ignition and at dawn. The median fell but the longest later single-step update rose from 158.93 to 195.21 ms.
+
+The next target is small input batches during a cold spell. Among Folktails updates with a reused layout, no baseline refresh, a single step and no collection or capture, 491 rested and 71 ran the shader. All 71 had queued inputs (median three). Of these 71, 68 reached 100 ms, compared with 11 of 491 rests. Median dispatch and closure stages on the 71 took 12.4 and 11.6 ms respectively, compared with 0.3 and 2.8 ms at rest. Queue size alone cannot establish which inputs are safe to process locally. Verify any shortcut against all GPU fields, emitted deltas, pending inputs and native accounting before relying on it. The native body read alone still cost a median 20.3 ms even on the resting group.
+
+[Compare water changes and pauses](../research/grove/water155.html)
