@@ -9,7 +9,7 @@ namespace Wildfire.Timberborn.Mapping;
 internal sealed record TimberbornOwnedLifecycleRead(TimberbornOwnedLifecycleObservation Observation, Action ValidateUnchanged)
 {
     // Valid only for the sealed compute adapter's synchronous, callback-free plan
-    // on a freshly matched projection. Never used on saves or material handoffs.
+    // on a freshly matched projection. Never used during a save or handoff execution.
     internal Action? FinishPurePlan { get; init; }
 
     // Portable sources retain their complete second observation. Native sources can
