@@ -1,7 +1,8 @@
 """Audit one resident through the day 216 tainted burn without exporting identity."""
 import base64
-import sys
+import argparse
 from collections import defaultdict
+from itertools import groupby
 from statistics import median
 from pathlib import Path
 from uuid import UUID
@@ -55,7 +56,38 @@ def report_updates(trial, log):
               [round(median(values), 2) for values in zip(*samples)])
 
 
-def verify(trial):
+def check_worker(log, actor):
+    rows = []
+    target = None
+    for line in log.splitlines():
+        if line.startswith("wildfire_smoke_speed "):
+            action = dict(pair.split("=") for pair in line.split()[1:])["action"]
+            target = {"CoughingWorkSlowdown": .6, "ChokingWorkSlowdown": .3, "Recovered": 1.2}[action]
+        elif line.startswith("SMOKE_TICK "):
+            row = dict(pair.split("=", 1) for pair in line.split()[1:])
+            require(round(float(row["bonus"]), 5) == target, "Native bonus disagrees with smoke action")
+            rows.append(row)
+    require([int(r["elapsed"]) for r in rows] == list(range(192)), "Incomplete worker trace")
+    require(all(UUID(r["id"]) == actor for r in rows), "Different worker")
+    def sequence(key):
+        return [(speed, len(list(group))) for speed, group in groupby(round(float(r[key]), 5) for r in rows)]
+    worker = sequence("worker")
+    bonus = sequence("bonus")
+    # At the edge of the plume a worker can get a second dose after a brief clear interval.
+    stages = [speed for speed, _ in bonus]
+    require(stages[:3] == [.6, .3, 1.2] and stages[-1] == 1.2, "Missing cough, choke or recovery")
+    observed = worker[1:] if worker[0][0] == 1.2 else worker
+    require([speed for speed, _ in observed] == stages, "Worker failed to follow smoke and recovery")
+    require(all(n >= 2 for _, n in observed), "Speed did not last across native ticks")
+    for previous, observed in zip(rows, rows[1:]):
+        value = round(float(observed["worker"]), 5)
+        require(value in (round(float(previous["bonus"]), 5), round(float(observed["bonus"]), 5)),
+                "Native worker lagged the bonus by more than one tick")
+    print("Worker speed and native tick counts", worker, "bonus", bonus)
+    return worker
+
+
+def verify(trial, worker_only=False):
     log = (trial / "game.log").read_text()
     prefix = "wildfire_timberborn_beaver_field_"
     exposures = tick_samples(log, prefix + "exposure_sampled", 522, 982)
@@ -80,7 +112,7 @@ def verify(trial):
             require(tick is not None, "Unexpected worker readback")
             fields = dict(pair.split("=") for pair in line.split()[1:])
             if 597 <= tick <= 606:
-                writes.append((tick, fields["action"], float(fields["baseline"]), float(fields["actual"])))
+                writes.append((tick, fields["action"], float(fields["baseline"]), round(float(fields["actual"]), 5)))
     require(writes == [(600, "CoughingWorkSlowdown", 1.2, .6), (603, "CoughingWorkSlowdown", 1.2, .6),
                        (606, "ChokingWorkSlowdown", 1.2, .3)], "Unexpected native speed sequence")
     for i, tick in enumerate(range(597, 607, 3), 1):
@@ -90,10 +122,21 @@ def verify(trial):
     final = behavior[-1]
     require(all(final[k] == "0" for k in ("unsupported_decisions", "failed_decisions", "fire_heat_decisions_applied")),
             "Unexpected injury or missing response")
-    require(final["smoke_choking_slowdowns_recovered"] == "1", "Expected a single choking recovery")
-    report_updates(trial, log)
-    print("One adult, native worker writes", writes, "exposure cleared by dawn")
+    watched = (trial / "watch-smoke-speed").exists()
+    require(watched or not worker_only, "Missing independent worker trace")
+    recoveries = 1
+    if watched:
+        sequence = check_worker(log, actor)
+        recoveries = sum(speed == 1.2 for speed, _ in sequence[1:])
+    require(int(final["smoke_choking_slowdowns_recovered"]) == recoveries, "Choking recovery count mismatch")
+    if not worker_only:
+        report_updates(trial, log)
+    print("One adult, native speed readings", writes, "exposure cleared by dawn")
 
 
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("trial", type=Path)
+    parser.add_argument("--worker-only", action="store_true", help="Audit native ticks without frame timing")
+    args = parser.parse_args()
+    verify(args.trial, args.worker_only)

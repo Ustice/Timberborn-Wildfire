@@ -64,6 +64,9 @@ const copy = join(path, "copy", name + ".timber");
 if (!standard) writeFileSync(join(path, "season-clock"), "3");
 if (aligned) writeFileSync(join(path, "settlement-drying"), "3");
 if (near) writeFileSync(join(path, "pine-road"), "67,56,16");
+const watchSpeed = mode === "tainted-standard" && process.env.WildfireStageTrace === "true";
+if (watchSpeed)
+  writeFileSync(join(path, "watch-smoke-speed"), "1");
 if (tainted) {
   writeFileSync(join(path, "tainted-oaks"), "5");
   writeFileSync(join(path, "review-grove"), "1");
@@ -102,6 +105,8 @@ else if (pair) check("repeat.py", "audit", path, source);
 else if (grove) {
   check("grove.py", "audit", path, source);
   if (injury) check("injury.py", path);
+  if (watchSpeed)
+    check("breathing.py", path, ...(process.env.WildfireFrameTrace === "true" ? [] : ["--worker-only"]));
   if (mode === "front-standard") {
     check("front.py", path);
     if (process.env.WildfireVerifyProjection === "true")
