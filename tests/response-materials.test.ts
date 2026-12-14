@@ -12,7 +12,7 @@ for (const folder of ["Buildings", "Equipment"]) {
   for (const name of readdirSync(models).filter(file => file.endsWith(".timbermesh"))) {
     test(name + " uses only its own faction's atlas or shared materials", () => {
       const faction = name.split(".").at(-2);
-      expect(["IronTeeth", "Folktails"]).toContain(faction);
+      if (faction !== "IronTeeth" && faction !== "Folktails") throw new Error("Missing faction in " + name);
       const model = inflateSync(readFileSync(new URL(name, models)));
       const meshes = fields(model, 3).flatMap(node => fields(node, 8));
       expect(meshes.length).toBeGreaterThan(0);
