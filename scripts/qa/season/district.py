@@ -28,6 +28,13 @@ def workplaces(entities):
     return bell, staff, flags
 
 
+def duties(log):
+    rows = re.findall(r"^DUTY tick=(\d+) actor=([0-9a-f]{32}) phase=(\w+) loaded=(\w+) owned=(\w+) "
+                      r"bound=(\w+) applied=(\S+) abort=(\S+) escape=(\w+)", log, re.M)
+    require(len(rows) == len(re.findall(r"^DUTY ", log, re.M)), "Unreadable duty transition")
+    return rows
+
+
 def water_trips(rows, entities):
     # Match phase transitions rather than counting rendered frames. A loaded
     # return can go idle while waiting for room and then resume the same trip.
@@ -39,7 +46,10 @@ def water_trips(rows, entities):
         if loaded == "True":
             require(bound == "True", "Missing return destination")
             if actor not in carried:
-                require(phase == "ApproachingFire" and owned == "True", "Unobserved pickup")
+                # At a defended bank the next observed state after pickup can
+                # already be a full bucket waiting for its application receipt.
+                at_bank = phase == "AwaitingApplication" and previous.get(actor) == "AwaitingCredit"
+                require((phase == "ApproachingFire" or at_bank) and owned == "True", "Unobserved pickup")
                 carried.add(actor)
                 fills.append(step)
         elif actor in carried:
@@ -128,9 +138,7 @@ def district(folder, mode):
     opening = world(folder/"opening.timber")["Entities"] if mode == "prepared" else start
     deaths, alive = tree_outcomes(folder, opening, end, log, PINE.hit)
     require(sum(flags.values()) == expected, "Opt-in mismatch")
-    rows = re.findall(r"^DUTY tick=(\d+) actor=([0-9a-f]{32}) phase=(\w+) loaded=(\w+) owned=(\w+) "
-                      r"bound=(\w+) applied=(\S+) abort=(\S+) escape=(\w+)", log, re.M)
-    require(len(rows) == len(re.findall(r"^DUTY ", log, re.M)), "Unreadable duty transition")
+    rows = duties(log)
     pours = water_trips(rows, end["Entities"])
     if (folder/"bell-watch").exists():
         from bell_watch import check_call, check_paths, check_returns

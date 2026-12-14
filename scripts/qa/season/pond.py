@@ -144,7 +144,10 @@ def intake_trips(log, rows, end, site):
         if phase in ("AwaitingCredit", "AwaitingApplication"):
             require((phase == "AwaitingApplication") == (loaded == "True"), "Unexpected cargo while waiting")
             waiting[actor] = phase, (px, py, pz)
-        if phase == "ApproachingFire" and loaded == "True":
+        at_bank = phase == "AwaitingApplication" and prior == "AwaitingCredit"
+        if at_bank:
+            require(math.dist(ready_at, (px, py, pz)) <= .26, "Walk between bank pickup and stationary throw")
+        if (phase == "ApproachingFire" or at_bank) and loaded == "True":
             if prior == "AwaitingCredit":
                 px, py, pz = ready_at
             bank = min(math.dist((px, py, pz), (x+.5+dx, y+.5+dy, z+dz))

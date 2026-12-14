@@ -50,7 +50,7 @@ def loaded_returns(rows):
     # has its own position but is still the same unused bucket.
     returning = set()
     for tick, actor, phase, loaded, _, _, _, reason, _ in rows:
-        if phase == "ApproachingFire":
+        if phase in ("ApproachingFire", "AwaitingApplication"):
             returning.discard(actor)
         if phase == "Returning" and loaded == "True":
             yield int(tick) - PINE.hit, actor, reason, actor not in returning
