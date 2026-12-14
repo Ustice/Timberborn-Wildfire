@@ -28,6 +28,7 @@ public sealed class TimberbornMaterialBaseline
     // Planning visits every grid cell. One byte per cell avoids hash lookups and
     // keeps even predominantly empty world domains smaller than dense definitions.
     private readonly byte[] _cells;
+    internal ReadOnlySpan<byte> Codes => _cells;
 
     public TimberbornMaterialBaseline(FireGrid grid, IEnumerable<KeyValuePair<int, FireSimBaselineDefinition>> cells)
     {

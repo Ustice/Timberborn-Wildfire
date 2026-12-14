@@ -44,6 +44,41 @@ internal sealed class TimberbornBaselineScan
     internal int CheckedPrefix(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry) =>
         SameLayout(registry) && _read?.Matches(snapshot) == true ? _through : 0;
 
+    // The read is exact even when the guarded native capture builds a different
+    // registry. Every checked cell either matched its old static baseline or was
+    // covered by a desired owner. Recheck both kinds of exceptions. New owners
+    // are always handled by the planner's separate sparse pass.
+    internal int AppendPrefixChanges(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry current,
+        List<int> changes)
+    {
+        if (_registry is null || _registry.Grid != current.Grid) return 0;
+        int end = CheckedPrefix(snapshot, _registry);
+        if (end == 0 || SameLayout(current)) return end;
+
+        var before = _registry.BaselineCodes;
+        var after = current.BaselineCodes;
+        if (before != after)
+        {
+            for (int i = 0; i < end; i++)
+                if (before[i] != after[i] &&
+                    RequiresBaselineChange(current, snapshot.Cells, snapshot.CompanionFields, snapshot.TargetIds, i))
+                    changes.Add(i);
+        }
+
+        if (!ReferenceEquals(_desired, current.DesiredCells))
+        {
+            foreach (var pair in _registry.DesiredCells)
+            {
+                int i = pair.Key;
+                // Changed baselines were checked above, including removals.
+                if (i < end && before[i] == after[i] && pair.Value.Owner is not null &&
+                    RequiresBaselineChange(current, snapshot.Cells, snapshot.CompanionFields, snapshot.TargetIds, i))
+                    changes.Add(i);
+            }
+        }
+        return end;
+    }
+
     // Ignore all dynamic attributes including heat, fuel, ash and wetness.
     private const uint StaticCellMask = 0x1300u;
     private const uint StaticCompanionMask = FireSimMaterialHandoffProtocol.CompanionMaterialMask & ~0xf000u;

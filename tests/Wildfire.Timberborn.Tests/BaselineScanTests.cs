@@ -35,7 +35,58 @@ public sealed class BaselineScanTests
         Assert.Equal(1, source.Reads);
     }
 
-    private sealed class Backend(FireGrid grid) : IFireSimSnapshotBackend
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void NewWaterAndReleasedTreesMatchAFullScanEvenAcrossPartialSlices(int slices)
+    {
+        var grid = new FireGrid(65538, 1, 1);
+        var before = new TimberbornNativeMaterialRegistry(grid, []);
+        var tree = Guid.NewGuid();
+        TimberbornMaterialProjection Project(Guid id, int cell) =>
+            new(id, [new(new(0, 0, 0), cell)], [TimberbornMaterialPart.Tree("Pine")]);
+        before.Reconcile([Project(tree, 4), Project(Guid.NewGuid(), 6)], []);
+        var after = new TimberbornNativeMaterialRegistry(new TimberbornMaterialBaseline(grid,
+        [
+            new(0, FireSimBaselineDefinition.OpenSoil),
+            new(1, FireSimBaselineDefinition.Water),
+            new(5, FireSimBaselineDefinition.Water),
+            new(6, FireSimBaselineDefinition.Badwater),
+            new(65535, FireSimBaselineDefinition.Water),
+            new(65536, FireSimBaselineDefinition.Badwater)
+        ]));
+        after.Reconcile([Project(tree, 5)], []);
+        var initial = new FireSimMaterialIdentity[grid.CellCount];
+        initial[4] = new(1, 1);
+        initial[6] = new(2, 1);
+        var source = new Backend(grid, initial);
+        var coordinator = new FireSimStepCoordinator(grid.CellCount, 1, initial);
+        var scan = new TimberbornBaselineScan();
+        coordinator.StageSettledField(source, 5);
+        for (int i = 0; i < slices; i++)
+        {
+            var read = coordinator.PeekSettledMaterial(source, out var cells, out var companion, out var targets);
+            scan.Advance(read!, before, cells, companion, targets);
+        }
+        coordinator.PlanSettledField(source, snapshot =>
+        {
+            var full = TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, after, null);
+            Assert.Equal(new[] { 0, 1, 4, 5, 6, 65535, 65536 }, full);
+            Assert.Equal(full, TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, after, scan));
+            var prefix = new List<int>();
+            int end = scan.AppendPrefixChanges(snapshot, after, prefix);
+            Assert.Equal(Math.Min(grid.CellCount, slices * 65536), end);
+            // The incoming tree at 5 belongs solely to the sparse owner pass.
+            Assert.Equal(full.Where(i => i != 5 && i < end), prefix.OrderBy(i => i));
+            Assert.Equal(0, scan.AppendPrefixChanges(snapshot with { }, after, []));
+            before.Reconcile([], [tree]);
+            Assert.Equal(0, scan.AppendPrefixChanges(snapshot, after, []));
+            return true;
+        });
+    }
+
+    private sealed class Backend(FireGrid grid, FireSimMaterialIdentity[]? owners = null) : IFireSimSnapshotBackend
     {
         internal int Reads { get; private set; }
         public FireGrid SnapshotGrid => grid;
@@ -45,7 +96,9 @@ public sealed class BaselineScanTests
         {
             Reads++;
             int n = grid.CellCount;
-            return new(new ushort[n], new uint[n], new uint[n], new uint[n], new uint[n]);
+            return new(new ushort[n], new uint[n], new uint[n],
+                owners?.Select(owner => owner.TargetId).ToArray() ?? new uint[n],
+                owners?.Select(owner => owner.SlotId).ToArray() ?? new uint[n]);
         }
         public void ResetDeltaCounter(uint tick) => throw new NotSupportedException();
         public void ApplyExternalChanges(uint tick, FireSimChange[] changes) => throw new NotSupportedException();

@@ -73,20 +73,16 @@ internal static class TimberbornDesiredMaterialReconciliation
         var desired = registry.DesiredCells;
         ValidateDesired(desired.Values, owners, registry, detachedHarvests);
 
-        int prefix = simulator is TimberbornComputeFireSimulator native
-            ? native.BaselineScan.CheckedPrefix(snapshot, registry) : 0;
-        var changes = ChangedCells(snapshot, registry, prefix);
+        var scan = (simulator as TimberbornComputeFireSimulator)?.BaselineScan;
+        var changes = ChangedCells(snapshot, registry, scan);
 #if WILDFIRE_VERIFY_PROJECTION
-        if (prefix != 0 && !changes.SequenceEqual(ChangedCells(snapshot, registry, 0)))
+        if (scan is not null && !changes.SequenceEqual(ChangedCells(snapshot, registry, null)))
             throw new InvalidOperationException("Prepared baseline differs from the complete material scan.");
 #endif
         if (changes.Count == 0) return null;
 
-        // Only a handoff needs to resolve an incoming identity back to its old cell.
-        var active = new Dictionary<FireSimMaterialIdentity, int>();
-        for (int i = 0; i < snapshot.TargetIds.Length; i++)
-            if (snapshot.TargetIds[i] != 0) active.Add(new(snapshot.TargetIds[i], snapshot.SlotIds[i]), i);
-        changes.Sort();
+        // Only a moved, previously active slot needs the inverse cell map.
+        Dictionary<FireSimMaterialIdentity, int>? active = null;
         var pending = new Queue<int>(changes);
         var requests = new Dictionary<int, FireSimMaterialHandoffRequest>();
         while (pending.TryDequeue(out int cell))
@@ -109,7 +105,7 @@ internal static class TimberbornDesiredMaterialReconciliation
             }
             else if (archives.TryGetValue(incoming, out var archive))
                 requests.Add(cell, FireSimMaterialHandoffRequest.RestoreArchived(cell, expected, archive));
-            else if (active.TryGetValue(incoming, out int source))
+            else if ((active ??= IndexActive(snapshot)).TryGetValue(incoming, out int source))
             {
                 requests.Add(cell, FireSimMaterialHandoffRequest.RestoreCaptured(cell, expected, incoming, source));
                 pending.Enqueue(source); // Include source replacement in the same admission, including swaps.
@@ -119,7 +115,16 @@ internal static class TimberbornDesiredMaterialReconciliation
         return new(checked(snapshot.MaterialAuthority.LastAttemptToken + 1), requests.Values);
     }
 
-    private static List<int> ChangedCells(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry, int start)
+    private static Dictionary<FireSimMaterialIdentity, int> IndexActive(FireSimSnapshot snapshot)
+    {
+        var active = new Dictionary<FireSimMaterialIdentity, int>();
+        for (int i = 0; i < snapshot.TargetIds.Length; i++)
+            if (snapshot.TargetIds[i] != 0) active.Add(new(snapshot.TargetIds[i], snapshot.SlotIds[i]), i);
+        return active;
+    }
+
+    internal static List<int> ChangedCells(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry,
+        TimberbornBaselineScan? scan)
     {
         // The checkpoint has already validated every target/slot pair. Visit sparse
         // desired owners directly, including births on previously empty cells.
@@ -136,9 +141,11 @@ internal static class TimberbornDesiredMaterialReconciliation
         ReadOnlySpan<ushort> cells = snapshot.Cells;
         ReadOnlySpan<uint> companion = snapshot.CompanionFields;
         ReadOnlySpan<uint> targets = snapshot.TargetIds;
+        int start = scan?.AppendPrefixChanges(snapshot, registry, changes) ?? 0;
         for (int i = start; i < targets.Length; i++)
             if (TimberbornBaselineScan.RequiresBaselineChange(registry, cells, companion, targets, i))
                 changes.Add(i);
+        changes.Sort();
         return changes;
     }
 
