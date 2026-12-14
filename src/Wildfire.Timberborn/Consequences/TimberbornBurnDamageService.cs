@@ -474,7 +474,8 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         bool IsUnknownSpec,
         int DuplicateCellCount,
         TimberbornBurnDamageDescriptor Descriptor,
-        int? TreeMortalityThreshold);
+        int? TreeMortalityThreshold,
+        OwnedBodyAccountingProfile? VerifiedProfile = null);
 
     private readonly record struct TimberbornBurnDamageCellHit(
         int CellIndex,

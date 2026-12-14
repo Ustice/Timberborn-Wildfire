@@ -10,6 +10,10 @@ public sealed partial class TimberbornBurnDamageService
     {
         var state = _states[key];
         var registration = _registrations[key];
+        // Owned registrations use a private descriptor compiled from a sealed
+        // profile. Only the damage totals and location can vary between reads.
+        if (registration.VerifiedProfile is { } verified && MatchesVerifiedState(verified, state))
+            return verified;
         var descriptor = registration.Descriptor;
         // State and descriptor collections remain publicly readable. Recheck their
         // actual values; reference identity alone must not hide a changed definition.
@@ -26,6 +30,12 @@ public sealed partial class TimberbornBurnDamageService
         _ownedProfiles.Add(registration, profile);
         return profile;
     }
+
+    private static bool MatchesVerifiedState(OwnedBodyAccountingProfile profile, TimberbornBurnDamageTargetState state) =>
+        profile.SpecId == state.SpecId && profile.TargetKind == state.TargetKind && profile.MaterialKind == state.MaterialKind &&
+        profile.Capacity == state.DamageCapacity && profile.FuelValue == state.FuelValue && profile.Flammability == state.Flammability &&
+        ReferenceEquals(profile.MissingResources, state.MissingResourceIds) &&
+        ReferenceEquals(profile.AccountedResources, state.AccountedResourceIds);
 
     internal static TimberbornBurnDamageService CreateFromSavedOwnedDefinitions(Wildfire.Core.FireGrid grid,
         TimberbornOwnedConsequenceSnapshot history, TimberbornConsequencePersistenceSnapshot damage,
@@ -69,42 +79,28 @@ public sealed partial class TimberbornBurnDamageService
             if (!templates.TryGetValue(profile.SpecId, out var template) || !template.Profile.Matches(profile))
                 templates[profile.SpecId] = template = restored.CompileDamageTemplate(profile);
             var key = owner.TargetKey;
-            states.Add(key, template.CreateState(grid, body, key));
+            states.Add(key, template.CreateState(grid, body, owner));
             int? mortality = body.Shape == TimberbornInitialBodyShape.Tree && body.BodyProfile.IsBurnable
                 ? body.BodyProfile.DamageCapacity : null;
-            targets.Add(key, new(0, true, false, 0, template.Descriptor, mortality));
+            targets.Add(key, new(0, true, false, 0, template.Descriptor, mortality, profile));
 #if WILDFIRE_VERIFY_PROJECTION
             restored.VerifyOwnedDamage(grid, body, owner, states[key], targets[key]);
 #endif
         }
         restored.PublishRegistration(grid, targets, states, Array.Empty<TimberbornBurnDamageTargetKey>(), reset: true);
-        restored.RestoreOwnedBodyHistory(history, damage);
+        restored.RestoreOwnedBodyHistory(damage);
         return restored;
     }
 
-    private void RestoreOwnedBodyHistory(TimberbornOwnedConsequenceSnapshot history, TimberbornConsequencePersistenceSnapshot damage)
+    private void RestoreOwnedBodyHistory(TimberbornConsequencePersistenceSnapshot damage)
     {
-        var retained = history.Owners.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody).ToArray();
-        if (_states.Count != retained.Length)
-            throw new ArgumentException("Restored native body count differs from the complete saved accounting profile.");
-        foreach (var owner in retained)
-        {
-            if (!_registrations.TryGetValue(owner.TargetKey, out var target))
-                throw new ArgumentException("Missing restored native body registration.");
-            // Fresh registrations have no cache yet. Try the immutable saved profile
-            // against every live field before paying to sort and copy its collections.
-            // A different native ordering still goes through canonical reconstruction.
-            var expected = owner.Profile!;
-            _ownedProfiles.Add(target, expected);
-            var actual = CaptureOwnedProfile(owner.TargetKey);
-            if (!ReferenceEquals(expected, actual) && !expected.Matches(actual))
-                throw new ArgumentException("Restored native body definition differs from the complete saved accounting profile.");
-        }
         // Whole-envelope validation has already checked exact membership/ranges; no legacy clamping.
         foreach (var entry in damage.BurnDamageStates)
         {
             var key = new TimberbornBurnDamageTargetKey(entry.TargetKey);
-            _states[key] = _states[key] with
+            var current = _states[key];
+            if (current.DamageTaken == entry.DamageTaken && current.LastDamagedTick == entry.LastDamagedTick) continue;
+            _states[key] = current with
             {
                 DamageTaken = entry.DamageTaken,
                 LastDamagedTick = entry.LastDamagedTick

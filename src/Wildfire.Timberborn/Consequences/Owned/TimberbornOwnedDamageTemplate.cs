@@ -10,14 +10,24 @@ public sealed partial class TimberbornBurnDamageService
     {
         var descriptor = new TimberbornBurnDamageDescriptor(profile.SpecId, profile.TargetKind, profile.MaterialKind,
             profile.ResourceYields, profile.ConstructionResources, profile.BurnableProfile);
-        return new(profile, descriptor, _capacityCalculator.Calculate(descriptor));
+        var capacity = _capacityCalculator.Calculate(descriptor);
+        // Validate once per distinct accounting definition. A save can claim a
+        // different fuel value or capacity even if its native shape matches.
+        var actual = new OwnedBodyAccountingProfile(descriptor.SpecId, descriptor.TargetKind, descriptor.MaterialKind,
+            capacity.Capacity, capacity.FuelValue, capacity.Flammability, capacity.MissingResourceIds,
+            capacity.AccountedResourceIds, descriptor.BurnableProfile, descriptor.ResourceYields, descriptor.ConstructionResources);
+        if (!profile.Matches(actual))
+            throw new ArgumentException("Restored native body definition differs from the complete saved accounting profile.");
+        bool sameOrder = capacity.MissingResourceIds.SequenceEqual(profile.MissingResources) &&
+            capacity.AccountedResourceIds.SequenceEqual(profile.AccountedResources);
+        return new(profile, descriptor, capacity, sameOrder);
     }
 
     private sealed record OwnedDamageTemplate(OwnedBodyAccountingProfile Profile,
-        TimberbornBurnDamageDescriptor Descriptor, TimberbornBurnDamageCapacity Capacity)
+        TimberbornBurnDamageDescriptor Descriptor, TimberbornBurnDamageCapacity Capacity, bool SameOrder)
     {
         internal TimberbornBurnDamageTargetState CreateState(FireGrid grid, TimberbornInitialMaterialBody body,
-            TimberbornBurnDamageTargetKey key)
+            OwnedConsequenceOwner owner)
         {
             // A captured footprint is already nonempty and bijective. It is
             // ordered by local coordinates, which can rotate in world space.
@@ -29,9 +39,11 @@ public sealed partial class TimberbornBurnDamageService
                 cells[i] = index;
             }
             if (cells.Length > 1) Array.Sort(cells);
-            return new(key, Descriptor.SpecId, Descriptor.TargetKind, Descriptor.MaterialKind,
-                Capacity.Capacity, Capacity.FuelValue, Capacity.Flammability, 0, 0, cells,
-                Capacity.MissingResourceIds.ToArray(), Capacity.AccountedResourceIds.ToArray());
+            var profile = owner.Profile!;
+            return new(owner.TargetKey, Descriptor.SpecId, Descriptor.TargetKind, Descriptor.MaterialKind,
+                Capacity.Capacity, Capacity.FuelValue, Capacity.Flammability, 0, 0, Array.AsReadOnly(cells),
+                SameOrder ? profile.MissingResources : Array.AsReadOnly(Capacity.MissingResourceIds.ToArray()),
+                SameOrder ? profile.AccountedResources : Array.AsReadOnly(Capacity.AccountedResourceIds.ToArray()));
         }
     }
 
@@ -52,7 +64,7 @@ public sealed partial class TimberbornBurnDamageService
             !state.OwnedCellIndices.SequenceEqual(other.OwnedCellIndices) ||
             !state.MissingResourceIds.SequenceEqual(other.MissingResourceIds) ||
             !state.AccountedResourceIds.SequenceEqual(other.AccountedResourceIds) ||
-            registration with { Descriptor = descriptor } != CreateRegistration(target, expected))
+            registration with { Descriptor = descriptor, VerifiedProfile = null } != CreateRegistration(target, expected))
             throw new InvalidOperationException("Grouped damage state differs from individual registration.");
     }
 #endif

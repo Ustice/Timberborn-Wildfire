@@ -43,6 +43,30 @@ public sealed class OwnedAccountingCaptureTests
     }
 
     [Fact]
+    public void GroupedRestoreChecksTheCatalogAndExposesOnlyReadOnlyOwnedCollections()
+    {
+        var fixture = new OwnedNativeRestoreFixture(5);
+        var history = fixture.Consumer.CaptureHistory();
+        var owner = history.Owners.Single();
+        var profile = owner.Profile!;
+        var facts = OwnedNativeRestoreFixture.Facts(5);
+        TimberbornBurnDamageService Restore(TimberbornOwnedConsequenceSnapshot snapshot) =>
+            TimberbornBurnDamageService.CreateFromSavedOwnedDefinitions(new(1, 1, 1), snapshot, new([]), [facts]);
+        var restored = Restore(history);
+        var state = restored.States[owner.TargetKey];
+        Assert.Same(profile, restored.CaptureOwnedProfile(owner.TargetKey));
+        Assert.Throws<NotSupportedException>(() => ((IList<int>)state.OwnedCellIndices)[0] = 2);
+        Assert.Throws<NotSupportedException>(() => ((IList<string>)state.AccountedResourceIds)[0] = "Log");
+
+        var changed = new OwnedBodyAccountingProfile(profile.SpecId, profile.TargetKind, profile.MaterialKind,
+            profile.Capacity + 1, profile.FuelValue, profile.Flammability, profile.MissingResources,
+            profile.AccountedResources, profile.BurnableProfile, profile.ResourceYields, profile.ConstructionResources);
+        var altered = new TimberbornOwnedConsequenceSnapshot([new(owner.EntityId, owner.Family, owner.Retention, changed)],
+            history.Natural, history.StorageCredits, history.NativeDefinitions);
+        Assert.Throws<ArgumentException>(() => Restore(altered));
+    }
+
+    [Fact]
     public void AccountingProfileReusePreservesDamageAndDetectsChangedDefinitionValues()
     {
         var key = new TimberbornBurnDamageTargetKey("tree:fixture");
