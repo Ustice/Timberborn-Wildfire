@@ -6,6 +6,8 @@ from check import check_archive, require, tick_samples
 
 REST = "wildfire_field_rest"
 PROOF = "wildfire_field_rest_verified"
+WETNESS = "wildfire_field_wetness"
+WETNESS_PROOF = "wildfire_field_wetness_verified"
 KERNEL = "wildfire_timberborn_gpu_dispatch_kernel_completed"
 
 
@@ -15,32 +17,48 @@ def audit(log, opening, closing, verify=False):
     published = tick_samples(log, "wildfire_timberborn_dispatch_completed", opening, closing)
     profiles = tick_samples(log, "wildfire_owned_runtime_profile", opening, closing)
     rest, proof, kernel, active = set(), set(), set(), set()
-    groups = {REST: rest, PROOF: proof, KERNEL: kernel, "INCIDENT": active}
+    water, verified_water, applied = set(), set(), set()
+    counts = {}
+    groups = {REST: rest, PROOF: proof, WETNESS: water, WETNESS_PROOF: verified_water,
+              KERNEL: kernel, "INCIDENT": active}
     for line in log.splitlines():
         event, _, details = line.partition(" ")
         if event not in groups:
             continue
         row = dict(word.split("=", 1) for word in details.split())
         tick = int(row["tick"])
-        if tick not in ticks or event == KERNEL and row["kernel"] != "SimulateFullGrid":
+        if tick not in ticks:
             continue
+        if event == KERNEL and row["kernel"] != "SimulateFullGrid":
+            if row["kernel"] == "ApplyExternalChanges":
+                require(tick not in applied, "Duplicate input kernel")
+                applied.add(tick)
+            continue
+        if event in (WETNESS, WETNESS_PROOF):
+            counts[tick] = int(row["count"])
+            require(counts[tick] > 0, "Empty wetness batch")
         if event == "INCIDENT" and not any(int(row[key]) for key in ("heat", "flames", "smoke")):
             continue
         require(tick not in groups[event], f"Duplicate {event} at {tick}")
         groups[event].add(tick)
 
-    require(not rest & kernel and rest | kernel == set(ticks), "Expected exactly one field path per tick")
+    require(len(rest) + len(water) + len(kernel) == len(ticks) and rest | water | kernel == set(ticks),
+            "Expected exactly one field path per tick")
     if verify:
-        require(proof and not rest, "Verification must run the shader even for stationary fields")
+        require(proof and not rest and not water, "Verification must run the full shader every step")
     else:
-        require(rest and not proof, "Expected a timing build with stationary fields")
+        require(rest and not proof and not verified_water, "Expected a timing build with stationary fields")
     quiet = proof | rest
-    require(not quiet & active, "An active field was classified as stationary")
+    wet = water | verified_water
+    require(not quiet & wet and wet <= applied and not quiet & applied, "Incorrect wetness input dispatch")
+    require(not (quiet | wet) & active, "An active field took a cold path")
     pure = 0
     unchanged = 0
     for tick, step, plan in zip(ticks, published, profiles):
         if tick in quiet:
             require(int(step["delta_count"]) == 0, "Stationary field changed")
+        if tick in wet:
+            require(int(step["delta_count"]) == counts[tick], "Missing or extra wetness delta")
         if plan.get("stationary_reconciled") == "True":
             require(tick - 1 in rest and plan["layout_reused"] == plan["history_reused"] == "True",
                     "Reused a material decision without an uninterrupted rest")
@@ -58,6 +76,7 @@ def audit(log, opening, closing, verify=False):
     require(pure > 0, "No matched native plans")
     return dict(steps=len(ticks), stationary=len(rest), shader=len(kernel),
                 verified_predictions=len(proof), matched_plans=pure, unchanged_material=unchanged,
+                wetness=len(water), verified_wetness=len(verified_water), wetness_deltas=sum(counts.values()),
                 active_samples=len(active))
 
 

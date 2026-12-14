@@ -1,6 +1,6 @@
 import unittest
 
-from rest import audit, KERNEL, PROOF, REST
+from rest import audit, KERNEL, PROOF, REST, WETNESS, WETNESS_PROOF
 
 
 def fixture(verify=False):
@@ -45,6 +45,24 @@ class TestRest(unittest.TestCase):
         self.assertEqual(audit(fixture(True), 0, 2, True)["verified_predictions"], 1)
         with self.assertRaises(ValueError):
             audit(fixture(), 0, 2, True)
+
+    def test_wetness_requires_input_kernel_and_exact_deltas_with_full_shader_only_during_audit(self):
+        full = f"{KERNEL} kernel=SimulateFullGrid tick=2"
+        apply = f"{KERNEL} kernel=ApplyExternalChanges tick=2"
+        for verify in (True, False):
+            event = WETNESS_PROOF if verify else WETNESS
+            trial = fixture(verify).replace(full, f"{apply}\n{event} tick=2 count=1")
+            if verify:
+                trial += "\n" + full
+            result = audit(trial, 0, 2, verify)
+            self.assertEqual(result["verified_wetness" if verify else "wetness"], 1)
+            self.assertEqual(result["wetness_deltas"], 1)
+            for invalid in (trial.replace(apply, ""), trial.replace("count=1", "count=0"),
+                            trial.replace("delta_count=1", "delta_count=2"),
+                            trial + "\nINCIDENT tick=2 smoke=1 heat=0 flames=0",
+                            trial.replace(full, "") if verify else trial + "\n" + full):
+                with self.assertRaises(ValueError):
+                    audit(invalid, 0, 2, verify)
 
     def test_reject_gaps_overlap_false_rest_and_wrong_audit_scope(self):
         log = fixture()
