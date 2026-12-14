@@ -47,6 +47,51 @@ def intervals(trace, log, start, end):
     return result
 
 
+class StepTime(NamedTuple):
+    update_ms: float
+    dispatch_ms: float
+    other_fire_ms: float
+    remainder_ms: float
+    collected: bool
+
+
+def step_times(rows, steps, followups):
+    """Pair whole intervals with all profiled phases, separating the first dispatch.
+
+    Captures and multiple steps advance the cursor but cannot be assigned to a
+    single step. The remainder includes host work, waits and unprofiled mod work.
+    """
+    require(sum(r.steps for r in rows) == len(steps) == len(followups), "Incomplete step profiles")
+    index = 0
+    groups = defaultdict(list)
+    for row in rows:
+        index += row.steps
+        if row.steps != 1 or row.capture:
+            continue
+        step, post = steps[index - 1], followups[index - 1]
+        require(float(step["dispatch_ms"]) == row.dispatch_ms, "Dispatch profile mismatch")
+        phases = [float(step[k]) for k in ("prepare_ms", "delivery_ms")]
+        phases.extend(float(post[k]) for k in ("ash_sync_ms", "ash_effects_ms", "beavers_ms", "completed_events_ms"))
+        require(all(math.isfinite(ms) and ms >= 0 for ms in phases), "Invalid step timing")
+        other = math.fsum(phases)
+        remaining = row.ms - row.dispatch_ms - other
+        # Seven independent durations rounded to the nearest microsecond.
+        require(remaining >= -.0035, "Profiled phases exceed update")
+        groups["opening" if index == 1 else "later"].append(
+            StepTime(row.ms, row.dispatch_ms, other, max(0, remaining), bool(row.collections)))
+    return groups
+
+
+def report_steps(groups):
+    for phase, samples in groups.items():
+        maximum = max(samples, key=lambda s: s.update_ms)
+        print(f"Single step {phase}  n={len(samples)}  median measured fire ms="
+              f"{statistics.median(s.dispatch_ms + s.other_fire_ms for s in samples):.2f}  "
+              f"median remaining ms={statistics.median(s.remainder_ms for s in samples):.2f}  "
+              f">=200ms={sum(s.update_ms >= 200 for s in samples)}  "
+              f"longest ms={maximum.update_ms:.2f}  longest GC interval={maximum.collected}")
+
+
 def spacing(rows):
     """Time between the ends of step intervals. Never bridge a capture request."""
     gaps = []
@@ -268,6 +313,10 @@ if __name__ == "__main__":
     log = (args.trial / "game.log").read_text()
     rows = intervals((args.trial / "frames.tsv").read_text(), log, args.opening_tick, args.closing_tick)
     report(rows)
+    if "wildfire_timberborn_followup_profile " in log:
+        steps = tick_samples(log, "wildfire_timberborn_step_profile", args.opening_tick, args.closing_tick)
+        followups = tick_samples(log, "wildfire_timberborn_followup_profile", args.opening_tick, args.closing_tick)
+        report_steps(step_times(rows, steps, followups))
     plans = tick_samples(log, "wildfire_owned_runtime_profile", args.opening_tick, args.closing_tick)
     report_planning(plan_groups(rows, plans))
     if "wildfire_stage_cost " in log:

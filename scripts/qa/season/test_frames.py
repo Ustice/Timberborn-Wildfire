@@ -1,7 +1,7 @@
 import unittest
 
 from frames import (Interval, excess_ms, heap_groups, histogram, intervals, long_updates,
-                    plan_groups, slow_stages, spacing, stages, update_breakdown)
+                    plan_groups, slow_stages, spacing, stages, step_times, update_breakdown)
 
 
 def dispatch(tick, elapsed):
@@ -15,6 +15,25 @@ class IntervalTests(unittest.TestCase):
     def test_marks_the_ending_frame_and_sums_multiple_steps(self):
         self.assertEqual(intervals(self.trace, self.log, 10, 12),
                          [(20, 0, 0, 0, 2), (130, 2, 121, 1, 1)])
+
+    def test_measured_phases_include_delivery_and_followups_without_counting_dispatch_twice(self):
+        row = Interval(100, 1, 70, 0, 0)
+        step = dict(dispatch_ms="70", prepare_ms="1", delivery_ms="3")
+        post = dict(ash_sync_ms="2", ash_effects_ms="3", beavers_ms="4", completed_events_ms="1")
+        rows = [row, row._replace(steps=2), row._replace(capture=2), row._replace(collections=1)]
+        steps, followups = [step, {}, {}, {}, step], [post, {}, {}, {}, post]
+        groups = step_times(rows, steps, followups)
+        self.assertEqual(groups["opening"], [(100, 70, 14, 16, False)])
+        self.assertEqual(groups["later"], [(100, 70, 14, 16, True)])
+        rows[0] = row._replace(capture=1)
+        self.assertNotIn("opening", step_times(rows, steps, followups))
+        with self.assertRaises(ValueError):
+            step_times([row], [dict(step, dispatch_ms="68")], [post])
+        with self.assertRaises(ValueError):
+            step_times([row], [step], [])
+        for ms in ("nan", "-1", "99"):
+            with self.assertRaises(ValueError):
+                step_times([row], [step], [dict(post, beavers_ms=ms)])
 
     def test_spacing_accumulates_quiet_updates_and_excludes_captures(self):
         pause = Interval(120, 1, 100, 0, 0)
