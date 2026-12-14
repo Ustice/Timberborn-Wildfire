@@ -5,6 +5,8 @@ from incident import PINE, require
 
 
 def trial_site(mode):
+    if mode in ("crossing", "crossing-empty"):
+        return (35, 26, 3)
     require(mode in ("filled", "empty", "stairs", "stairs-empty", "path", "path-empty"), "Unknown pond")
     return (37, 20, 3) if mode.startswith("path") else (32, 27, 2)
 
@@ -56,7 +58,7 @@ def excavation(folder, mode, log, world):
     stair = {"Coordinates": {"X": 32, "Y": 29, "Z": 3}, "Orientation": "Cw270"}
     require(existing.items() <= current.items(), "Existing stairs changed")
     if (folder/"hill-bridge").exists():
-        require(mode == "path", "Bridge requires path pond")
+        require(mode in ("path", "crossing", "crossing-empty"), "Unexpected bridge basin")
         if (folder/"district").read_text() == "prepared":
             check_bridge(before, world(folder/"built.timber"), new_bell=True)
         else:
@@ -94,9 +96,9 @@ def excavation(folder, mode, log, world):
 def check_bank(log, mode, depth):
     # This observer runs on the final fire step before the natural ignition.
     match = re.findall(r"^BELL_BANK depth=(\S+) banks=(\d+)$", log, re.M)
-    require(len(match) == 1 and mode in ("path", "path-empty"), "Missing pre-ignition bank survey")
+    require(len(match) == 1 and mode in ("path", "path-empty", "crossing", "crossing-empty"), "Missing pre-ignition bank survey")
     earlier, banks = match[0]
-    if mode == "path":
+    if mode in ("path", "crossing"):
         require(.2 < float(earlier) <= .9 and .2 < depth <= .9 and 0 < int(banks) <= 4,
                 "No bucket-ready pond before ignition")
     else:

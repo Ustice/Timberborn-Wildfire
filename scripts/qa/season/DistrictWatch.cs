@@ -45,6 +45,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private string previous;
     private bool initialized;
     private bool checkedBank;
+    private Vector3Int pondFloor;
     private bool checkedPaths;
     private bool hillBridge;
     private BellHaze haze;
@@ -69,8 +70,14 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     // one-tile basin at the foot of the hill before workers can accept offers.
     private void PreparePond(string mode)
     {
-        if (mode is not ("empty" or "filled" or "stairs" or "stairs-empty" or "path" or "path-empty")) throw new InvalidDataException("Unknown basin preparation");
-        var floor = mode is "path" or "path-empty" ? new Vector3Int(37, 20, 3) : new Vector3Int(32, 27, 2);
+        var floor = mode switch
+        {
+            "crossing" or "crossing-empty" => new Vector3Int(35, 26, 3),
+            "path" or "path-empty" => new Vector3Int(37, 20, 3),
+            "empty" or "filled" or "stairs" or "stairs-empty" => new Vector3Int(32, 27, 2),
+            _ => throw new InvalidDataException("Unknown basin preparation")
+        };
+        pondFloor = floor;
         var surface = floor + Vector3Int.forward;
         if (!terrain.OnGround(surface) || blocks.AnyObjectAt(surface) || water.CellIsUnderwater(surface))
             throw new InvalidDataException($"Pond site {surface} ground={terrain.OnGround(surface)} occupied={blocks.AnyObjectAt(surface)} wet={water.CellIsUnderwater(surface)}");
@@ -82,7 +89,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         }
         terrain.UnsetTerrain(new HashSet<Vector3Int> { floor });
         if (!terrain.OnGround(floor)) throw new InvalidDataException("Basin floor missing");
-        if (mode is "filled" or "stairs" or "path") liquid.AddCleanWater(floor, .9f);
+        if (mode is "filled" or "stairs" or "path" or "crossing") liquid.AddCleanWater(floor, .9f);
         if (mode is "stairs" or "stairs-empty") AddStairs();
         Debug.Log($"DISTRICT pond={mode} x={floor.x} y={floor.y} z={floor.z}");
     }
@@ -354,10 +361,10 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     {
         if (!initialized) return;
         if (station) { ObserveStation(tick); return; }
-        if (watch && tick == 16319 && !checkedBank)
+        if (watch && tick == 16319 && !checkedBank && pondFloor != default)
         {
             checkedBank = true;
-            BellWatch.CheckBank(response, water, field);
+            BellWatch.CheckBank(response, water, field, pondFloor);
         }
         if (watch && tick == 16357 && !checkedPaths)
         {

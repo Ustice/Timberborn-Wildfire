@@ -187,13 +187,14 @@ def compare(control, prepared):
         dry = (control/"pond").read_text()
         wet = (prepared/"pond").read_text()
         if dry != wet:
-            require((dry, wet) in {("empty", "filled"), ("stairs-empty", "stairs"), ("path-empty", "path")},
+            require((dry, wet) in {("empty", "filled"), ("stairs-empty", "stairs"), ("path-empty", "path"), ("crossing-empty", "crossing")},
                     "Compare a dry site with the same filled site")
             control_mode = "volunteers"
     from_dawn = (prepared/"district").read_text() == "prepared"
     if from_dawn:
-        require(control_mode == "volunteers" and dry == "path-empty" and wet == "path",
+        require(control_mode == "volunteers" and wet in ("path", "crossing"),
                 "Compare the same basin prepared empty and filled")
+        require((control/"hill-bridge").exists() == (prepared/"hill-bridge").exists(), "Different crossings")
         for file in ("Scripts/Wildfire.Timberborn.dll", "Scripts/Wildfire.Core.dll", "ComputeShaders/wildfire_compute_mac"):
             require(digest(control/"probe"/file) == digest(prepared/"probe"/file), "Different " + file)
     baseline = district(control, "prepared" if from_dawn else control_mode)

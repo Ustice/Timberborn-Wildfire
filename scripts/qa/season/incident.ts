@@ -13,8 +13,9 @@ if (!/^(start|pine|resume)$/.test(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(id
 const timing = Bun.env.WildfireTripTiming?.toLowerCase() === "true";
 if (timing && !paired) throw new Error("Timing trials require the paired district checkpoint");
 const pond = Bun.env.WILDFIRE_DISTRICT_POND;
-if (prepared && pond !== "path" && pond !== "path-empty")
-  throw new Error("A prepared district needs a path or path-empty pond at dawn");
+const crossing = pond === "crossing" || pond === "crossing-empty";
+if (prepared && !crossing && pond !== "path" && pond !== "path-empty")
+  throw new Error("A prepared district needs a path or crossing basin at dawn");
 if (!prepared && pond !== undefined && (!paired || !["empty", "filled", "stairs", "stairs-empty", "path", "path-empty"].includes(pond)))
   throw new Error("Use empty, filled, stairs, stairs-empty, path or path-empty with paired districts");
 const holdWind = prepared || Bun.env.WILDFIRE_HOLD_WIND === "1";
@@ -28,8 +29,9 @@ if (space !== undefined && (space !== "1" || repeat !== "2"))
   throw new Error("The spare tank capacity comparison requires the early second call");
 const bridge = Bun.env.WILDFIRE_HILL_BRIDGE;
 const pacedBridge = command === "volunteers" && timing && holdWind && (repeat === undefined || repeat === "2");
-if (bridge !== undefined && (bridge !== "1" || pond !== "path" || (!prepared && !pacedBridge)))
-  throw new Error("The hillside footbridge needs a prepared or paced volunteer trial with a full path pond");
+if (crossing && bridge !== "1") throw new Error("The crossing basin needs the hillside footbridge");
+if (bridge !== undefined && (bridge !== "1" || (!crossing && pond !== "path") || (!prepared && !pacedBridge)))
+  throw new Error("The hillside footbridge needs a prepared or paced volunteer trial with a compatible pond");
 const haze = Bun.env.WILDFIRE_BELL_HAZE;
 if (haze !== undefined && (haze !== "1" || !bridge || repeat))
   throw new Error("Bell access smoke requires one hillside fire and the footbridge");
