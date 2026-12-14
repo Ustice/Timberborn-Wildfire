@@ -527,3 +527,19 @@ Validation on the Mac covered 63 licensed Unity shader tests (including evaporat
 The intake audit now matches each worker’s departure, first observed loaded bucket and successful pour on the same trip. We reran it on eight completed district trials. In all five early second calls the first successful volunteer used the small pond at (37,20,3). In the live evaporation run, the pine lit at 22, that volunteer left at 23, filled at 30 and poured at 31. Seven of the nine observed intervals elapsed between departure and pickup. That includes any wait at the bank. It does not measure walking speed in isolation.
 
 Another volunteer who left at 25 already had a river bucket at 27 but poured at 33. Optimizing the pickup in isolation would have picked the slower delivery. On this hill a useful next experiment is to change where a participating workplace can reach the uphill path, preserving the same water budget. Compare complete delivery times and what survives.
+
+## Flames, smoke and update spacing
+
+On December 13 the Iron Teeth day 216 tainted burn exposed a failure in the worker response. At step 597 a single adult sampled toxic smoke beside a flame. An unsupported heat decision had discarded the smoke dose. With the fallback the dose was 2, then 4, 6 and 8 at three-step intervals. The [private check](../../scripts/qa/season/breathing.py) read back the native worker multiplier immediately after each write, 0.6, 0.6 and 0.3 against a 1.2 baseline. These readings do not measure sustained productivity. There was one choking cleanup and the same resident had zero dose at dawn. Proximity alone does not establish a burn injury. Five Warden sprays reached the grove. The last sampled flame was at age 63 in both the projection comparison and the separate timing run.
+
+The timing run included the revised Mac effects bundle. The Unity GPU probe checked capped exponential rise and decay and equivalent rise over two 60 Hz frames and one 30 Hz frame. We inspected gameplay captures. A still image cannot prove perceptual smoothness.
+
+| Game update | Count | Median interval | Wildfire dispatch | Read and recheck |
+|---|---:|---:|---:|---:|
+| Between fire steps | 6,522 | 16.67 ms | — | — |
+| One step without flames | 388 | 123.87 ms | 86.25 ms | 40.12 ms |
+| One step with flames | 64 | 127.95 ms | 93.17 ms | 40.10 ms |
+
+These are medians of individual intervals excluding observer capture requests and multi-step updates. Instrumentation, the observer and overlapping local tests add load. This shows the association with fire steps, not the exact cost in a player build. Measure a quiet repeat before comparing improvements. Staggering check preparation is promising, provided a change between preparation and application invalidates obsolete work.
+
+On the accelerated farm day the revised plant checks and material reuse matched five saved fields across 4,725 active cells after 461 steps with 13 new plants. Wildfire ran faster in 22 of 23 matched isolated rebuilds (median saving 12.48 ms), but only 180 of 397 routine pairs (median 0.36 ms slower). Intervals of 200 ms or longer went from 21/460 to 18/459 and the maximum increased from 333 to 399 ms. Median net process heap growth during single rebuilds without observed collection or capture fell from 40,852 KiB (25 observations) to 31,404 KiB (27 observations). This includes other threads and is not an allocation count.

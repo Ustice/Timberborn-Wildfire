@@ -260,3 +260,7 @@ each later checkpoint. The observer samples after the game update. At 3× it can
 straight from 796 to 798 even when dispatch 797 completed. Keep the exact checkpoint
 requirement and discard a run missing any required save. Check the printed dispatch
 coverage and missing rendered samples separately.
+
+### Smoke in the oak fire and update spacing
+
+For a fresh day 216 tainted-standard run, use the pinned compute bundle above. Set `WILDFIRE_QA_EFFECTS` to a private directory containing a rebuilt Mac effects bundle and manifest. Check both printed digests. Enable `WildfireStageTrace=true WildfireFrameTrace=true` and leave projection comparison off. After the final checkpoint run `python3 -B scripts/qa/season/breathing.py TRIAL_DIRECTORY`. This checks the same adult at first exposure, ten steps later and at dawn, checks the native work speed immediately after the first three writes, and pairs observer intervals with flame counts. Timing comparisons need a quiet machine and the same save, observer, game speed and graphics settings. Use a separate projection verification run for `settled.py`.
