@@ -1,4 +1,4 @@
-import { copyFileSync, cpSync, mkdirSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { layout, root } from "../forest/launch";
 import { checksum } from "../forest/session";
@@ -22,6 +22,8 @@ export function stageResponse(path: string, faction: "warden" | "bell" | "burn" 
   }
   copyFileSync(join(layout.mod, "manifest.json"), join(stage, "manifest.json"));
   mkdirSync(join(stage, "Scripts"));
+  // Both directories belong to this one fresh trial. Archive a single
+  // copy of each assembly inside the exact, hash-checked probe.
   for (const dll of ["Wildfire.Core.dll", "Wildfire.Timberborn.dll", observer + ".dll"])
-    copyFileSync(join(path, "build", dll), join(stage, "Scripts", dll));
+    renameSync(join(path, "build", dll), join(stage, "Scripts", dll));
 }

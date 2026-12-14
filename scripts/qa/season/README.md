@@ -1,5 +1,13 @@
 # Settlement watch
 
+Incident replays take pictures at save checkpoints by default. Prefix the command with
+`WildfireIncidentFilm=true` to include the denser action sequence for a visual study.
+The field traces, separately requested panel pictures and saves use the same rules in
+either mode. Compare timing runs with matching capture settings. The three compiled
+assemblies live in the archived probe's Scripts directory. The build folder retains
+the corresponding symbols and dependency descriptions.
+
+
 This private Mac observer watches a copy of a pre-Wildfire Diorama settlement cross a drought and the first temperate day. The game chooses the weather, ignition opportunities, jobs and resources. The observer runs at 3×, drops to 1× for the last 1% of each day to avoid stepping past dawn, records quarterly views, and pauses to save at day boundaries. It never changes the simulation tick or the settlement.
 
 With Steam running and the game and Unity closed, use the guarded launcher. Confirm the usual Mods dialog when it appears.

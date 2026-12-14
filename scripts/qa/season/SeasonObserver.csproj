@@ -5,6 +5,7 @@
     <LangVersion>latest</LangVersion>
     <DefineConstants>$(DefineConstants);FOREST_DRILL;SEASON_WATCH</DefineConstants>
     <DefineConstants Condition="'$(WildfireFrameTrace)' == 'true'">$(DefineConstants);WILDFIRE_FRAME_TRACE</DefineConstants>
+    <DefineConstants Condition="'$(WildfireIncidentFilm)' == 'true'">$(DefineConstants);WILDFIRE_INCIDENT_FILM</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="ForestDrill" Value="$(ForestDrill)" />

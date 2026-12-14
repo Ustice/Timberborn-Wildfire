@@ -78,17 +78,21 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         if (reviewGrove && speed.CurrentSpeed == 3 &&
             age is >= 36 and < 40 or >= 96 and < 100 or >= 196 and < 200 or >= 346 and < 350)
             speed.ChangeSpeed(1);
-        if (age is 0 or 10 or 40 or 100 or 200 or 350)
+        bool checkpoint = age is 0 or 10 or 40 or 100 or 200 or 350;
+        if (checkpoint)
         {
             save($"fire-{tick}");
             speed.ChangeSpeed(age < (paired ? 100 : 20) ? 1 : 3);
         }
         if (!paired && age == 20) speed.ChangeSpeed(3);
-        // Keep every field sample. A single bridge alarm only needs pictures
-        // of the opening response and the two later checkpoints.
-        bool capture = bridge && !repeatDelay.HasValue
+        // Saves and simulation traces always have the same sampling policy.
+        // Dense stills are only needed for visual review.
+        bool capture = checkpoint;
+#if WILDFIRE_INCIDENT_FILM
+        capture |= bridge && !repeatDelay.HasValue
             ? age <= 23 || age is 40 or 100
             : age < 80 || (age < 200 && age % 3 == 0) || age % 12 == 0;
+#endif
         if (capture)
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"fire-{tick}.png"));
     }
