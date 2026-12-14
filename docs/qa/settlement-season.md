@@ -1032,3 +1032,28 @@ In the Iron Teeth drought, both builds recorded 20 single-step rebuilds and 12 o
 Use `scripts/qa/season/frames.py` on the private trial to reproduce the single-step counts. It excludes saves, screenshots and ambiguous multi-step updates. The new test covers interleaved updates, collections, incomplete profiles and older traces. The next target is the repeated live body read. It runs even when fuel stays unchanged and still accounts for most of the cost of capturing a settlement.
 
 [When one tree changes](../research/grove/rebuild163.html)
+
+### December 14 · Two clocks and the settlement read
+
+Compared `51cd5fb2` and `d56c2f62` with the same Mac compute and effect bundles. Each replay starts from a fresh copy. Timed runs exclude concurrent test suites. The earlier Folktails repeat is included to show run-to-run variation. The opening interval includes startup work. Counts use all update intervals enclosing fire steps, excluding requested captures. The single-step percentiles include garbage collection. Rebuild heap measures the median net process heap change during measured stages in single-step rebuilds without a recorded collection. It cannot isolate thread allocations.
+
+| Colony | One step median / p95 (ms) | Opening / longest later (ms) | Later measured fire median (ms) | ≥100 ms | ≥200 ms | Rebuild heap KiB | History reused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 82.84 / 117.81 | 350.34 / 349.87 | 53.20 | 108/711 | 5/711 | 7,588 | 711 |
+| Folktails previous repeat | 68.19 / 117.57 | 351.07 / 334.52 | 49.46 | 102/710 | 6/710 | 7,430 | 711 |
+| Folktails after | 67.52 / 101.43 | 352.07 / 349.40 | 48.93 | 94/711 | 6/711 | 7,292 | 711 |
+| Folktails worker trial | 67.77 / 101.24 | 351.34 / 234.79 | 48.38 | 87/711 | 5/711 | 7,282 | 711 |
+| Iron Teeth before | 60.08 / 96.11 | 316.93 / 182.79 | 34.08 | 22/455 | 1/455 | 4,066 | 460 |
+| Iron Teeth after | 51.56 / 95.14 | 284.46 / 182.50 | 29.04 | 19/455 | 1/455 | 3,866 | 460 |
+
+In a separate independent audit, all 711 Folktails steps completed a fresh native check, 629 reused layouts matched full reconstruction and 598 fully reused projections matched fresh capture. The other 113 projections mixed new and previously matched bodies. Those steps confirmed 468,184 ordinary bindings. The diagnostic compared those captures with a new projection and used the full shader on every step, checking 502 quiet predictions, 75 wetness edits and 134 material edits. All 540,672 cells matched the previous replay at all three dawns. Final companion, air and pending data agreed. One ignition sample count differed for wetness, so this does not establish identical native water or plant behavior.
+
+The final native body check on mixed reads fell from 5.80 and 5.63 ms to 2.66 ms in Folktails (122, 119 and 125 observations) and from 2.85 to 1.48 ms in Iron Teeth (21 and 22 observations). These are medians without requested captures or recorded collections. With an unchanged Folktails layout the full read and reread still averaged 29.64 ms. During the Iron Teeth burn five Warden sprays landed at ages 21, 31, 43, 54 and 65. Nine cells flamed at the sampled peak. The median interval with flames was 84.17 ms across 63 samples, previously 93.83 ms across 69 samples. Response timing varied.
+
+The opt-in worker in `238ffe54` ran on a separate managed thread for all 92 guarded rebuilds. Every job overlapped projection and registry work. The worker read captured body facts, declarations, history, damage and the previous service's registrations under the dispatch guard. Median worker time was 7.60 ms, overlap 5.49 ms and remaining wait 2.13 ms. Across single rebuilds without capture or collection, the median of the sum of projection, registry and damage stages fell from 12.67 to 7.64 ms. The corresponding dispatch medians were 77.83 and 72.72 ms. The enclosing update medians were 100.83 and 100.73 ms (93 and 92 intervals). Two executions with different native changes cannot prove a reduction in visible hitching. The worker remains disabled outside explicitly requested experiments.
+
+The worker replay matched the old serial reference at all three dawns, including final companion, air and pending data. The new serial control matched at the first two dawns. Its last checkpoint differed at three material cells belonging to one extra native pine. Air and pending data agreed. Neither run had a heat, wetness or transport difference at these checkpoints.
+
+Local validation covered 2,584 native adapter tests, 475 Core tests, 117 Bun tests, 53 settlement checks, four burn checks, type checking, 379 blueprint checks and a dry deployment plan. The portable suite skipped 63 shader cases. The earlier hosted run failed to acquire a macOS runner before any checks started.
+
+The [clock study](../research/grove/clocks164.html) shows additive average costs per interval without captures, multiple steps or recorded collections. Read includes capture and final reread. Preparation includes the previous snapshot, history, bindings, association, membership, rebuild work, planning and verification. Delivery includes dispatch and closure. The remainder includes other fire work, game work and waits. A zero preparation time assumes no overhead and unchanged other costs. It does not predict worker performance.
