@@ -37,30 +37,6 @@ public sealed class InitialConstructionCaptureTests
     }
 
     [Fact]
-    public void ConstructionRereadMatchesNormalizedGoodsAndDetectsEdits()
-    {
-        using var native = new NativeManagedTestContext();
-        var (spec, read) = Fixture(native, [new("Log", 3), new("Plank", 2)]);
-        var expected = read.Invoke(null, [spec]);
-        var match = read.DeclaringType!.GetMethod("Matches", BindingFlags.Static | BindingFlags.NonPublic)!;
-        bool Matches(params TimberbornBurnDamageResourceStack[] current) =>
-            (bool)match.Invoke(null, [Fixture(native, current).Spec, expected])!;
-
-        Assert.True(Matches(new("Log", 3), new("Plank", 2)));
-        Assert.True(Matches(new("Plank", 2), new("Log", 3)));
-        Assert.False(Matches(new("Plank", 2), new("Log", 4)));
-        Assert.False(Matches(new("Log", 3), new("Plank", 1)));
-        Assert.False(Matches(new("Log", 3), new("Log", 3)));
-        Assert.False(Matches());
-
-        var free = Fixture(native, []).Spec;
-        var empty = read.Invoke(null, [free]);
-        Assert.True((bool)match.Invoke(null, [free, empty])!);
-        Assert.False((bool)match.Invoke(null, [spec, empty])!);
-        Assert.Throws<TargetInvocationException>(() => match.Invoke(null, [null, empty]));
-    }
-
-    [Fact]
     public void ExplicitFreeBuildingIsDifferentFromMissingConstructionDefinition()
     {
         using var native = new NativeManagedTestContext();

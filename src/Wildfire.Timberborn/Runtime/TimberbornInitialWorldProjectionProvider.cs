@@ -115,16 +115,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return body.IsHarvestedTree && body.Inventories.Any(inventory => inventory.Stock.Count != 0);
     }
 
-    private static IReadOnlyList<TimberbornBurnDamageResourceStack>? CaptureConstruction(EntityComponent entity) =>
-        ReadBuilding(entity) is { } building ? TimberbornConstructionMaterials.Read(building.Spec) : null;
-
-    private static Building? ReadBuilding(EntityComponent entity)
+    private static IReadOnlyList<TimberbornBurnDamageResourceStack>? CaptureConstruction(EntityComponent entity)
     {
         if (!entity.TryGetComponent<Building>(out var building)) return null;
         if (!ReferenceEquals(building.GetComponent<EntityComponent>(), entity))
             throw new InvalidOperationException("Construction definition belongs to another native entity.");
-        return building;
+        return TimberbornConstructionMaterials.Read(building.Spec);
     }
+
+
 
     private static TimberbornInitialCaptureExclusion? Exclusion(EntityComponent entity, BlockObject block)
     {
@@ -196,17 +195,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         declared.Select(binding => CaptureInventoryMaterial(binding.Declaration, binding.Inventory))
             .Where(material => material is not null).Cast<TimberbornInventoryMaterial>().ToArray();
 
-    // Both lists are in local Z/Y/X order. Index directly instead of allocating
-    // two enumerators per entity for each side of a guarded read.
-    private static bool SameFootprint(IReadOnlyList<TimberbornMaterialFootprintSlot> expected,
-        IReadOnlyList<TimberbornMaterialFootprintSlot> actual)
-    {
-        if (expected.Count != actual.Count) return false;
-        for (int i = 0; i < expected.Count; i++)
-            if (expected[i] != actual[i]) return false;
-        return true;
-    }
-
     private bool SameBodyInventoryReadings(EntityComponent entity, BlockObject block, FireGrid grid,
         TimberbornInitialMaterialBody before, IReadOnlyList<TimberbornDeclaredInventory> declared)
     {
@@ -214,11 +202,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // Compare the actual facts to the already validated immutable body. Rebuilding a
         // second body also recompiles profiles, gaps and canonical collections needlessly.
         if (entity.EntityId != before.EntityId || block.Name != before.SpecId || Shape(entity, block.Name) != before.Shape ||
-            !SameFootprint(before.Footprint, _footprints.Project(entity.EntityId, block.Blocks, block.Placement, grid)) ||
+            !before.Footprint.SequenceEqual(_footprints.Project(entity.EntityId, block.Blocks, block.Placement, grid)) ||
             !SameYieldReadings(entity, before.Yields)) return false;
-        var building = ReadBuilding(entity);
-        if (before.ConstructionResources is null ? building is not null :
-            building is null || !TimberbornConstructionMaterials.Matches(building.Spec, before.ConstructionResources)) return false;
+        var construction = CaptureConstruction(entity);
+        if (before.ConstructionResources is null ? construction is not null :
+            construction is null || !before.ConstructionResources.SequenceEqual(construction)) return false;
         if (!SameInventoryMaterialReadings(before.Inventories, declared)) return false;
         bool harvested = TimberbornHarvestedTreeEvidence.ObserveHarvest(entity, before) && ReadDeathState(entity, before.Shape) == true;
         return before.IsHarvestedTree == harvested && TimberbornNativeInventoryRoles.Matches(entity, declared, _inventories);
