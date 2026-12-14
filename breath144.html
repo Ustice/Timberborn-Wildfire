@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · A worker in the smoke</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+header{flex-wrap:wrap}p{max-width:68ch}img{width:100%;height:auto;display:block;border-radius:8px}
+figure{padding:8px;margin:15px 0}figcaption{padding:6px 4px 0;color:#b2c7cf;font-size:14px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:16px}
+button,button:first-child{min-width:0;padding:10px 2px;background:#1d3947;color:#e3edef}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a;font-weight:700}
+output{display:block;font-weight:650}details{border-block:1px solid #32505c;margin:18px 0}
+summary{cursor:pointer;color:#9ce0d8;padding:14px 0}details p{margin:0 0 16px}
+</style>
+<header><small>WILDFIRE　/　144</small><a href="roadmap.html?study=144#breath">Roadmap ↗</a></header>
+<h1>A worker in the smoke</h1>
+<p>Five contaminated oaks caught fire in an Iron Teeth settlement. A nearby flame used to stop Wildfire from counting the smoke a beaver breathed. We replayed the burn and followed one adult through the first ten steps.</p>
+<figure>
+<img src="oaks144.webp" width="1120" height="630" alt="Fire alerts over the edge of the oak grove, with dark smoke drifting past the crops.">
+<figcaption>Ten steps after first exposure. The Wardens are on their way.</figcaption>
+</figure>
+<nav aria-label="Fire steps since first exposure">
+<button aria-pressed="true">Start</button><button aria-pressed="false">+3</button><button aria-pressed="false">+9</button><button aria-pressed="false">Dawn</button>
+</nav>
+<output id="state">First exposure · 2 points</output>
+<p id="note">Toxic smoke counts twice. The nearby flame registers too. This first dose is below the coughing threshold.</p>
+<h2>Why the fire popped</h2>
+<p>The flame grew taller gradually, but each new tongue appeared at full size. Now each one grows and fades through its own range. A slow frame can advance that animation by at most 1/30 of a second. Water still changes the fire on its simulation step.</p>
+<h2>Where the game pauses</h2>
+<p>Between fire steps, the game updated in <strong>16.7 ms</strong> at the median. With one fire step it took <strong>124 ms</strong> without flames and <strong>128 ms</strong> with flames. Reading and rechecking the settlement took about 40 ms in both groups.</p>
+<p>We timed 6,522 updates between steps, 388 steps without flames and 64 with flames. This diagnostic run excludes saves, screenshots and updates with multiple steps. The observer and other tests running on the Mac may add overhead.</p>
+<details><summary>Did the farm get faster?</summary>
+<p>On an accelerated farm day, 22 of 23 comparable rebuilds were faster. The median saving was 12.5 ms of Wildfire work. All five saved simulation fields matched exactly.</p>
+<p>Routine steps were 0.36 ms slower at the median. We counted 21 game updates lasting at least 200 ms before the change and 18 afterward. The longest grew from 333 to 399 ms. This still needs work.</p></details>
+<p><a href="breeze143.html?study=143">Previous test · When the wind turns →</a></p>
+<script>
+const states=[
+ [document.getElementById('state').textContent,document.getElementById('note').textContent],
+ ['Coughing · 4 points','The game reported a work speed multiplier of 0.6, down from 1.2. Three steps later it was still 0.6 after another dose.'],
+ ['Choking · 8 points','The game reported 0.3, a quarter of the original work speed multiplier. These readings are snapshots taken when Wildfire applies the slowdown.'],
+ ['Clear · 0 points','The same adult was still in the settlement at dawn. The slowdown cleared once while the remaining smoke dose wore off over several steps.']
+]
+const buttons=document.querySelectorAll('button')
+buttons.forEach((button,i)=>button.onclick=()=>{
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+ document.getElementById('state').textContent=states[i][0]
+ document.getElementById('note').textContent=states[i][1]
+})
+</script>
+</html>
