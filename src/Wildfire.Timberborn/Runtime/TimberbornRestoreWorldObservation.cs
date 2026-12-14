@@ -23,7 +23,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     internal TimberbornOwnedLifecycleRead ReadLifecycleDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
-        var read = ReadWorldDuringScope(grid, historicalIds);
+        var read = ReadWorldDuringScope(grid, historicalIds, observeLifecycle: true);
         var validated = read.FinishMatched is not null && _guard is NativeResourceCoordinator { DispatchCapture: not null }
             ? read : null;
         var observation = ObserveLifecycle(read.World, historicalIds, validated);
@@ -66,13 +66,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             // Both sets are sorted by the native identity. A changed member
             // list can still contain plants verified against all prior facts.
-            var check = validated!.Bodies[index++];
+            int slot = index++;
+            var check = validated!.Bodies[slot];
             if (!ReferenceEquals(check.Facts.Body, body))
                 throw new InvalidOperationException("Native body checks are out of order.");
             // A mixed capture walked the entity list directly. ValidateProjection
             // already resolved this exact live mapping on an unchanged list.
             if (validated.Mixed && !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
                 throw new InvalidOperationException("Body identity differs from the native registry.");
+            if (validated.PlantStates?[slot] is { } state) return state;
             if (check.Facts.Plant is { } plant && (!validated.Mixed || check.MatchedAtCapture))
                 return plant.ReadState(check.Entity, body, declarations, check.Reason);
             return ReadState(check.Entity, body, declarations, check.Reason);

@@ -13,7 +13,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private readonly HashSet<Guid> _historicalOwners = new();
     internal void TrackTerrain(bool enabled) => _environment.TrackTerrain(enabled);
 
-    private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
+    private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds, bool observeLifecycle)
     {
         long started = Stopwatch.GetTimestamp();
         var environment = _environment.Capture(grid);
@@ -27,7 +27,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         _lastProjection = null;
         int refreshed = 0;
         var prefix = projection is not null && established && _guard is NativeResourceCoordinator { DispatchCapture: not null }
-            ? new CheckedBodies(projection) : null;
+            ? new CheckedBodies(projection, observeLifecycle) : null;
         // ReadOnlyCollection<Guid>.Contains over the array-backed history can box
         // every candidate on Mono. Refill one typed index for this guarded read.
         _historicalOwners.Clear();
@@ -53,7 +53,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
         return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
-            current.Bodies, mixed);
+            current.Bodies, mixed, reused ? prefix?.PlantStates : null);
 
         void Finish(bool pure)
         {
@@ -77,7 +77,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     }
 
     private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged, Action? FinishMatched,
-        BodyCheck[] Bodies, bool Mixed);
+        BodyCheck[] Bodies, bool Mixed, TimberbornRetainedBodyObservation?[]? PlantStates);
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, EntityComponent[] Entities,
         NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable);
@@ -129,20 +129,34 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private sealed class CheckedBodies
     {
         private readonly int[] _order;
+        private readonly TimberbornInventoryDeclarationCapture _declarations;
         private BodyCheck[] _bodies;
         private int _count;
         internal int Retained { get; private set; }
 
-        internal CheckedBodies(NativeProjection projection)
+        // These readings belong only to a complete, verified walk of the
+        // prior layout. Any fallback uses its own newly established ordering.
+        internal TimberbornRetainedBodyObservation?[]? PlantStates { get; }
+
+        internal CheckedBodies(NativeProjection projection, bool observeLifecycle)
         {
             _order = projection.ReadOrder;
+            // RefreshBodies retains the original, checked role objects even
+            // when a new capture contains equal declarations.
+            _declarations = projection.World.InventoryDeclarations!;
             _bodies = projection.Bodies;
+            if (observeLifecycle) PlantStates = new TimberbornRetainedBodyObservation?[_bodies.Length];
         }
 
         internal void Record(BodyCheck[]? refreshed)
         {
             if (refreshed is not null) _bodies = refreshed;
-            _count++;
+            int index = _order[_count++];
+            if (PlantStates is null) return;
+            var check = _bodies[index];
+            var facts = check.Facts;
+            if (facts.Plant is { } plant)
+                PlantStates[index] = plant.ReadState(check.Entity, facts.Body, _declarations.Bodies[index], check.Reason);
         }
 
         internal void Discard() => _count = 0;
@@ -183,7 +197,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             }
             if (!allowRefresh || check.UnownedRemnant || prior.Body.IsHarvestedTree ||
                 !ReferenceEquals(block.Blocks, prior.Blocks) || !block.Placement.Equals(prior.Placement)) return null;
-            var facts = CaptureBodyFacts(check.Entity, block, projection.World.Grid);
+            var facts = CaptureBodyFacts(check.Entity, block, projection.World.Grid, out _, specId);
             if (!check.Identity.Matches(_entities) || !MatchesBody(check.Entity, block, facts)) return null;
             (checks ??= (BodyCheck[])projection.Bodies.Clone())[i] = check with { Facts = facts };
             (changes ??= new()).Add(new(i, facts.Body, facts.Declarations));
@@ -234,7 +248,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (id == Guid.Empty) throw new InvalidOperationException("Native material has no settled Guid.");
             if (!ReferenceEquals(block.GetComponent<EntityComponent>(), entity))
                 throw new InvalidOperationException("Native block references another entity.");
-            var reason = Exclusion(entity, block);
+            var reason = Exclusion(entity, block, out var specId);
 
             // A Fire Bell intake is a native credit ledger at the water cell. Giving
             // it a passive footprint turns the water into a wall before anyone pours.
@@ -252,7 +266,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             {
                 var waterPlacement = block.Placement;
                 var waterBlocks = block.Blocks;
-                var source = new TimberbornInitialWaterSource(id, block.Name, TimberbornEntityComponentCells.IsBadwaterSourceName(block.Name),
+                var source = new TimberbornInitialWaterSource(id, specId!, TimberbornEntityComponentCells.IsBadwaterSourceName(specId!),
                     _footprints.Project(id, waterBlocks, waterPlacement, grid));
                 waterSources.Add(source);
                 var water = identity;
@@ -264,7 +278,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (reason is { } omission && (omission != TimberbornInitialCaptureExclusion.TreeLeftover ||
                 unownedRemnant && !HasUnownedHarvestStock(entity, block, grid)))
             {
-                var excludedName = block.Name;
+                var excludedName = specId ?? block.Name;
                 var classified = omission;
                 var omitted = identity;
                 validate.Add(() => omitted.Matches(_entities) && omitted.Block.Name == excludedName);
@@ -283,7 +297,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 _reusedBodyCaptures++;
                 continue;
             }
-            var captured = CaptureBodyFacts(entity, block, grid, out bool matched);
+            var captured = CaptureBodyFacts(entity, block, grid, out bool matched, specId);
             var body = captured.Body;
             if (unownedRemnant && (!body.IsHarvestedTree || !body.Inventories.Any(inventory => inventory.Stock.Count != 0)))
                 throw new InvalidOperationException("Unowned harvested stock changed during native admission.");

@@ -15,14 +15,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private CapturedNativeBody CaptureBodyFacts(EntityComponent entity, BlockObject block, FireGrid grid) =>
         CaptureBodyFacts(entity, block, grid, out _);
 
-    private CapturedNativeBody CaptureBodyFacts(EntityComponent entity, BlockObject block, FireGrid grid, out bool matched)
+    private CapturedNativeBody CaptureBodyFacts(EntityComponent entity, BlockObject block, FireGrid grid, out bool matched, string? observedName = null)
     {
         // Reuse the checked role declarations only after matching the live components,
         // their exact owners, inventory references and names. Current quantities, yields,
         // construction and placement still come from this read. A match here
         // covers this body only for the current synchronous planning scope.
         if (_capturedBodies.TryGetValue(entity, out var previous) && previous.Grid == grid &&
-            MatchesBody(entity, block, previous))
+            MatchesBody(entity, block, previous, observedName))
         {
             matched = true;
             _reusedBodyCaptures++;
@@ -32,7 +32,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var placement = block.Placement;
         var footprint = _footprints.Project(entity.EntityId, blocks, placement, grid);
         var inventories = TimberbornNativeInventoryRoles.Capture(entity);
-        var body = BuildBodyFacts(entity, block, footprint, inventories);
+        var body = BuildBodyFacts(entity, observedName ?? block.Name, footprint, inventories);
         var captured = new CapturedNativeBody(grid, blocks, placement, body, inventories,
             new(body.EntityId, inventories.Select(inventory => inventory.Declaration)),
             PlantBindings.Observe(entity, body, inventories),

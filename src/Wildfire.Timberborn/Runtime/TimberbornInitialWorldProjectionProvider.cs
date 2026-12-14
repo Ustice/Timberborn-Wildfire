@@ -42,7 +42,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private TimberbornInitialWorldCapture CaptureWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
-        var read = ReadWorldDuringScope(grid, historicalIds);
+        var read = ReadWorldDuringScope(grid, historicalIds, observeLifecycle: false);
         read.ValidateUnchanged();
         return read.World;
     }
@@ -98,11 +98,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return block;
     }
 
-    private TimberbornInitialMaterialBody BuildBodyFacts(EntityComponent entity, BlockObject block,
+    private TimberbornInitialMaterialBody BuildBodyFacts(EntityComponent entity, string specId,
         IReadOnlyList<TimberbornMaterialFootprintSlot> footprint,
         IReadOnlyList<TimberbornDeclaredInventory> declared)
     {
-        var body = new TimberbornInitialMaterialBody(entity.EntityId, block.Name, Shape(entity, block.Name), footprint,
+        var body = new TimberbornInitialMaterialBody(entity.EntityId, specId, Shape(entity, specId), footprint,
             CaptureYields(entity), CaptureInventories(declared), CaptureConstruction(entity));
         if (!_plants.ObserveHarvest(entity, body) || ReadDeathState(entity, body.Shape) != true) return body;
         return new(body.EntityId, body.SpecId, body.Shape, body.Footprint, body.Yields, body.Inventories, body.ConstructionResources, isHarvestedTree: true);
