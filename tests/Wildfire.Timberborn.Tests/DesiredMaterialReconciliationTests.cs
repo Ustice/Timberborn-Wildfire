@@ -19,11 +19,47 @@ public sealed class DesiredMaterialReconciliationTests
         var simulator = Sim(2, [5, 0], [Tree, 0], [1, 0], [1, 0], [new(1, 1)]);
         var snapshot = simulator.CaptureSnapshot();
         var owners = Owners(A);
-        Assert.Throws<ArgumentException>(() => Planner.PlanCaptured(registry, Owners(B), simulator, snapshot, [], []));
-        Assert.Throws<ArgumentException>(() => Planner.PlanCaptured(registry, owners, simulator, snapshot, [A, A], []));
+        var planner = new Planner();
+        Assert.Throws<ArgumentException>(() => planner.PlanCaptured(registry, Owners(B), simulator, snapshot, [], []));
+        Assert.Throws<ArgumentException>(() => planner.PlanCaptured(registry, owners, simulator, snapshot, [A, A], []));
         owners[A] = (OwnedBodyRetention)999;
-        Assert.Throws<ArgumentException>(() => Planner.PlanCaptured(registry, owners, simulator, snapshot, [], []));
-        Assert.Null(Planner.PlanCaptured(registry, Owners(A), simulator, snapshot, [], []));
+        Assert.Throws<ArgumentException>(() => planner.PlanCaptured(registry, owners, simulator, snapshot, [], []));
+        Assert.Null(planner.PlanCaptured(registry, Owners(A), simulator, snapshot, [], []));
+    }
+
+    [Fact]
+    public void ReusedPlannerClearsFirstActivationAndKnownSlotsEvenAfterFailure()
+    {
+        var planner = new Planner();
+        var registry = Registry(1);
+        registry.Reconcile([Projection(A, 0)], []);
+        var empty = Sim(1, [0], [0], [0], [0], []);
+        var known = Sim(1, [5], [Tree], [1], [1], [new(1, 1)]);
+        var owners = Owners(A);
+        var first = planner.PlanCaptured(registry, owners, empty, empty.CaptureSnapshot(), [A], [])!;
+        Assert.Throws<NotSupportedException>(() =>
+            planner.PlanCaptured(registry, owners, empty, empty.CaptureSnapshot(), [], []));
+        Assert.Null(planner.PlanCaptured(registry, owners, known, known.CaptureSnapshot(), [], []));
+        var next = planner.PlanCaptured(registry, owners, empty, empty.CaptureSnapshot(), [A], [])!;
+        Assert.Equal(FireSimMaterialHandoffMode.Fresh, Assert.Single(next.Requests).Mode);
+        Apply(empty, first);
+        Assert.Equal(1u, Assert.Single(empty.CaptureSnapshot().TargetIds));
+        Assert.Null(planner.PlanCaptured(registry, owners, empty, empty.CaptureSnapshot(), [], []));
+    }
+
+    [Fact]
+    public void HiddenContributorsCannotLeakAcrossPlans()
+    {
+        var planner = new Planner();
+        var registry = Registry(1);
+        registry.Reconcile([Projection(A, 0), Projection(B, 0)], []);
+        var simulator = Sim(1, [5], [Tree], [1], [1], [new(1, 1)]);
+        var snapshot = simulator.CaptureSnapshot();
+        Assert.Null(planner.PlanCaptured(registry, Owners(A, B), simulator, snapshot, [], []));
+        registry.Reconcile([], [B]);
+        Assert.Throws<InvalidOperationException>(() =>
+            planner.PlanCaptured(registry, Owners(A, B), simulator, snapshot, [], []));
+        Assert.Null(planner.PlanCaptured(registry, Owners(A, B), simulator, snapshot, [], [B]));
     }
 
     [Fact]

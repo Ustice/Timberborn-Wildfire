@@ -102,7 +102,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 #endif
         if (projection.FreshHarvests.Count != 0)
             eligible = eligible.Union(projection.FreshHarvests).ToArray();
-        var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(registry,
+        var batch = _materials.PlanCaptured(registry,
             association.Retention, Simulator, checkpoint.Simulation, eligible, projection.DetachedHarvests);
         MarkStage("handoff");
         // Only a sealed, synchronous native read can attest that the same history,
