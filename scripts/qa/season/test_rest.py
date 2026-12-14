@@ -18,6 +18,18 @@ def fixture(verify=False):
 
 
 class TestRest(unittest.TestCase):
+    def test_paired_plants_include_refreshed_bodies_and_never_survive_rebuilds(self):
+        from check import summarize_paired_plants
+
+        def row(reused, paired):
+            return dict(native_projection_reused=str(reused), native_paired_plants=str(paired),
+                        native_bodies_reused="3", native_bodies_built="1")
+
+        self.assertEqual(summarize_paired_plants([row(True, 4), row(False, 0), row(True, 2)]), (2, 6, 4))
+        for invalid in [row(False, 1), row(True, -1), row(True, 5), {}]:
+            with self.assertRaises(ValueError):
+                summarize_paired_plants([invalid])
+
     def test_checked_prefix_can_only_count_verified_bodies_during_a_rebuild(self):
         from check import summarize_prefixes
 

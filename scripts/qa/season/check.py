@@ -99,6 +99,20 @@ def summarize_refreshes(owners):
     return len(changes), sum(changes), max(changes, default=0)
 
 
+def summarize_paired_plants(owners):
+    counts = []
+    for row in owners:
+        require("native_paired_plants" in row, "Missing plant observation count")
+        paired = int(row["native_paired_plants"])
+        # Refreshed bodies can have a newly verified plant in the same walk.
+        total = int(row["native_bodies_reused"]) + int(row["native_bodies_built"])
+        require(0 <= paired <= total, "Invalid plant observation count")
+        if paired:
+            require(row["native_projection_reused"] == "True", "Plant observations carried into rebuild")
+            counts.append(paired)
+    return len(counts), sum(counts), max(counts, default=0)
+
+
 def summarize_prefixes(owners):
     counts = []
     for row in owners:
@@ -187,6 +201,9 @@ def profile(observed, start, end):
         if "native_checked_prefix" in owners[0]:
             steps, total, peak = summarize_prefixes(owners)
             print("Partial reads retained on", steps, "rebuilds,", total, "bodies, peak", peak)
+        if any("native_paired_plants" in row for row in owners):
+            steps, total, peak = summarize_paired_plants(owners)
+            print("Plant state paired with fuel on", steps, "steps,", total, "observations, peak", peak)
         if "native_refreshed_bodies" in owners[0]:
             steps, total, peak = summarize_refreshes(owners)
             print("Native refreshes", steps, "steps,", total, "bodies, peak", peak)
