@@ -53,3 +53,9 @@ Use `bun scripts/qa/baseline/play.ts wildfire watch` on the same disposable inpu
 The comparison rejects missing counters, impossible totals, another seed in the middle of a run and shortcuts outside rechecked bodies. Counts are per object and direction within a fire step. Events on objects that never enter the fuel list still count. A construction site becoming eligible, for example, need not be a newly initialized entity. Do not infer that the listener covers stock, growth, harvest or placement changes from this test.
 
 For a separate independent audit use `WildfireStreamPlants=true WildfireVerifyProjection=true` with a season or factory trial. Each shortcut checks against a fresh reading. `rechecked_streamed_plants` counts hits during the second pass alone. The ordinary plant counter also includes visits during a first pass that subsequently failed. Do not add those counts to estimate distinct plants.
+
+## Reading native lists
+
+For the ordinary clock, run `bun scripts/qa/baseline/play.ts wildfire` without trial flags. Under `fuel.costs.all`, the `bodies` timer covers live object projection including identity and history checks. The `environment` timer covers initial terrain, soil and liquid capture. Both are nested inside `capture`, which includes the recheck. Separate medians are not additive. Older logs without either detailed timer still work.
+
+For the independent correctness run, launch the season or factory observer with `WildfireVerifyProjection=true`. Each matching list revision is checked against a full ordered reference walk. The final counts include all verified hits within completed dispatches, including repeated reads during auditing. Zero hits are possible on runtimes that cannot access the list revision. An unchanged list says nothing about mutable fields on its members.

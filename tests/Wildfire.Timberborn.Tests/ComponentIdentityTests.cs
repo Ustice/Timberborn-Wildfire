@@ -31,6 +31,26 @@ public sealed class ComponentIdentityTests
     }
 
     [Fact]
+    public void EqualButReorderedObjectsAreDetectedAcrossRepeatedCaptures()
+    {
+        var items = Enumerable.Range(0, 64).Select(_ => new Component(1)).ToList();
+        for (int i = 0; i < items.Count; i++)
+        {
+            var view = items.AsReadOnlyList();
+            var snapshot = new NativeListSnapshot<Component>(view);
+            Assert.True(snapshot.Matches(view));
+            var previous = items[i];
+            items.RemoveAt(i);
+            items.Insert(i, new Component(1));
+            Assert.False(snapshot.Matches(view));
+            items[i] = previous;
+            Assert.True(snapshot.Matches(view));
+            items.Reverse();
+            Assert.False(snapshot.Matches(view));
+        }
+    }
+
+    [Fact]
     public void EqualVersionsOnDifferentSourcesCannotHideAReplacement()
     {
         object first = new Component(1);

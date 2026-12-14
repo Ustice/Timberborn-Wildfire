@@ -193,12 +193,22 @@ def layout_costs(group):
         return ms
 
     result = {}
+    stages_by_name = dict(capture=("capture_ms", "reread_ms"), plan=("membership_ms", "plan_ms"))
+    # Old traces lack the inner capture timers. Never compare a partial sample
+    # with a full one, or add either nested timer to the total capture time.
+    inner = ("native_bodies_ms", "native_environment_ms")
+    if any(key in p for _, p in group for key in inner):
+        for _, p in group:
+            require(all(k in p for k in inner), "Missing inner capture timer")
+            require(sum(duration(p[k]) for k in inner) <= duration(p["capture_ms"]) + .002,
+                    "Inner capture timers exceed capture time")
+        stages_by_name.update(bodies=(inner[0],), environment=(inner[1],))
     for kind, flag in (("rebuild", "False"), ("reuse", "True")):
         selected = [(r, plan) for r, plan in group if plan["layout_reused"] == flag]
         if not selected:
             continue
         stages = {}
-        for name, keys in (("capture", ("capture_ms", "reread_ms")), ("plan", ("membership_ms", "plan_ms"))):
+        for name, keys in stages_by_name.items():
             values = [sum(duration(plan[key]) for key in keys) for _, plan in selected]
             stages[name] = round(statistics.median(values), 2)
         result[kind] = dict(intervals=summarize([r for r, _ in selected]), medianMs=stages)

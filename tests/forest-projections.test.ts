@@ -36,7 +36,7 @@ test("a plant-only refresh needs the same independent comparison as a building",
 
 test("only completed steps count independently verified native list hits", () => {
   const counts = " checked_component_lists=15 checked_entity_lists=3";
-  const input = trial.replaceAll(profile.slice(profile.indexOf("layout_reused")), value => value + counts);
+  const input = [profile.replace("tick=41", "tick=") + counts, profile + counts, dispatch].join("\n");
   expect(verifyProjections(input)).toMatchObject({ componentLists: 15, entityLists: 3 });
   const second = [profile, dispatch].join("\n").replaceAll("tick=41", "tick=42");
   expect(() => verifyProjections(input + "\n" + second)).toThrow("Incomplete list checks");

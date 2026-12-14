@@ -80,6 +80,21 @@ class FrameTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rebuild_counts(rows, log.replace("tick=1", "tick=2"))
 
+    def test_inner_read_timers_are_subsets_and_must_cover_both_kinds_of_step(self):
+        rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 0)]
+        log = "\n".join(
+            f"wildfire_owned_runtime_profile tick={tick} layout_reused={tick == 2} "
+            f"capture_ms=20 reread_ms=3 membership_ms=1 plan_ms=4 "
+            f"native_bodies_ms={13 + tick} native_environment_ms=5\n"
+            f"wildfire_timberborn_delta_consumer_completed tick={tick} started_burning=0"
+            for tick in (1, 2))
+        costs = rebuild_counts(rows, log)["costs"]["all"]
+        self.assertEqual(costs["reuse"]["medianMs"], dict(capture=23, plan=5, bodies=15, environment=5))
+        self.assertEqual(costs["rebuild"]["medianMs"]["bodies"], 14)
+        for bad in ["", "native_bodies_ms=16", "native_bodies_ms=nan", "native_bodies_ms=-1"]:
+            with self.assertRaises(ValueError):
+                rebuild_counts(rows, log.replace("native_bodies_ms=14", bad))
+
     def test_costs_omit_double_steps_and_pair_stages_before_taking_the_median(self):
         rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 0), Interval(72, 4, 5, 0),
                 Interval(215, 5, 9, 1)]
