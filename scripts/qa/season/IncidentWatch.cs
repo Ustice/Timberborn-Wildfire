@@ -41,7 +41,7 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         seen = field.Revision;
         long tick = start + seen;
         var data = ReadField(field);
-        if (trace != null)
+        if (trace != null && (!watch || tick >= 16320))
         {
             RecordCells(tick, data);
             if (start == 16320) ObserveHill(tick, data);

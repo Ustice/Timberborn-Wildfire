@@ -6,16 +6,19 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [command, id, ...extra] = Bun.argv.slice(2);
 const paired = command === "volunteers" || command === "protected";
-const mode = command === "standby" ? "pine" : paired ? "resume" : command;
+const prepared = command === "prepared";
+const mode = command === "standby" || prepared ? "pine" : paired ? "resume" : command;
 if (!/^(start|pine|resume)$/.test(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(id) || extra.length)
-  throw new Error("Expected start, pine, standby, protected, volunteers or resume and a completed trial name");
+  throw new Error("Expected start, pine, standby, prepared, protected, volunteers or resume and a completed trial name");
 const timing = Bun.env.WildfireTripTiming?.toLowerCase() === "true";
 if (timing && !paired) throw new Error("Timing trials require the paired district checkpoint");
 const pond = Bun.env.WILDFIRE_DISTRICT_POND;
-if (pond !== undefined && (!paired || !["empty", "filled", "stairs", "stairs-empty", "path", "path-empty"].includes(pond)))
+if (prepared && pond !== "path" && pond !== "path-empty")
+  throw new Error("A prepared district needs a path or path-empty pond at dawn");
+if (!prepared && pond !== undefined && (!paired || !["empty", "filled", "stairs", "stairs-empty", "path", "path-empty"].includes(pond)))
   throw new Error("Use empty, filled, stairs, stairs-empty, path or path-empty with paired districts");
-const holdWind = Bun.env.WILDFIRE_HOLD_WIND === "1";
-if (holdWind && !paired) throw new Error("Hold wind only on district comparisons");
+const holdWind = prepared || Bun.env.WILDFIRE_HOLD_WIND === "1";
+if (holdWind && !paired && !prepared) throw new Error("Hold wind only on district comparisons");
 const repeat = Bun.env.WILDFIRE_BELL_REPEAT;
 if (repeat !== undefined && (command !== "volunteers" || !holdWind || !timing || pond !== "path" ||
     !["2", "40"].includes(repeat)))
@@ -30,8 +33,8 @@ if (bridge !== undefined && (bridge !== "1" || command !== "volunteers" || !hold
 const haze = Bun.env.WILDFIRE_BELL_HAZE;
 if (haze !== undefined && (haze !== "1" || !bridge || repeat))
   throw new Error("Bell access smoke requires one hillside fire and the footbridge");
-const watch = Bun.env.WILDFIRE_BELL_WATCH === "1";
-if (watch && (!paired || timing || repeat || haze))
+const watch = prepared || Bun.env.WILDFIRE_BELL_WATCH === "1";
+if (watch && ((!paired && !prepared) || timing || repeat || haze))
   throw new Error("The bell watch needs one district fire at the default cadence");
 const parent = join(layout.runs, id);
 const lead = 30;
@@ -54,7 +57,7 @@ requireArchivedProbe(parent);
 if (paired && (tick !== pine + lead || readFileSync(join(parent, "district"), "utf8") !== "standby"))
   throw new Error("The district comparison requires the prepared pine trial");
 const seal = checksum(source);
-if (holdWind && seal !== "4d40f622c342b43b65f0ce1ea886de94bd74f0f104ac230e012cfa513260fc17")
+if (holdWind && !prepared && seal !== "4d40f622c342b43b65f0ce1ea886de94bd74f0f104ac230e012cfa513260fc17")
   throw new Error("Use the pinned burning district for held wind");
 const name = newTrial();
 const path = join(layout.runs, name);
@@ -65,7 +68,8 @@ function check(script: string, ...args: string[]) {
   if (!result.success) throw new Error("Incident check failed");
 }
 function verifyCopy() {
-  if (holdWind) check("../bell/wind.py", "verify", source, copy, "district");
+  if (prepared) check("incident.py", "verify-prepared", source, copy);
+  else if (holdWind) check("../bell/wind.py", "verify", source, copy, "district");
   else check("incident.py", "verify", source, copy);
 }
 console.log("Trial", path);
@@ -79,8 +83,11 @@ if (bridge) writeFileSync(join(path, "hill-bridge"), bridge);
 if (space) writeFileSync(join(path, "bell-space"), space);
 if (pond) writeFileSync(join(path, "pond"), pond);
 if (timing) writeFileSync(join(path, "trip-timing"), "3");
-if (paired || command === "standby") writeFileSync(join(path, "district"), command);
-if (mode !== "resume") check("incident.py", "prepare", source, copy);
+if (paired || prepared || command === "standby") writeFileSync(join(path, "district"), command);
+if (prepared) {
+  writeFileSync(join(path, "hold-wind"), "81.25");
+  check("incident.py", "prepare-district", source, copy);
+} else if (mode !== "resume") check("incident.py", "prepare", source, copy);
 else if (holdWind) {
   writeFileSync(join(path, "hold-wind"), "81.25");
   check("../bell/wind.py", "create", source, copy, "district");
@@ -92,5 +99,5 @@ await launch(name, "Following a drought incident in a private copy.");
 if (checksum(source) !== seal) throw new Error("Original checkpoint changed");
 verifyCopy();
 if (repeat) check("recall.py", path);
-else if (paired) check("district.py", path);
+else if (paired || prepared) check("district.py", path);
 else check("incident.py", "audit", path);

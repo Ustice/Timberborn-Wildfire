@@ -70,6 +70,8 @@ def excavation(folder, mode, log, world):
     require(depths[0] == 0 if mode.endswith("empty") else 0 < depths[0] <= .9, "Unexpected initial depth")
     opening_depth = depth(after)
     print("basin", mode, "depths at 0, 10 and 40", (opening_depth, *depths))
+    if (folder/"district").read_text() == "prepared":
+        check_bank(log, mode, opening_depth)
     if not opening_depth and depths[0] and (folder/"bell-watch").exists():
         print("Basin still dry in opening WaterMapNew. A queued fill cannot establish water availability at dispatch.")
     for save in (ten, forty):
@@ -79,6 +81,19 @@ def excavation(folder, mode, log, world):
                 continue
             point = trip["Shore"]
             require((point["X"], point["Z"], point["Y"]) != (31.5, 27.5, 3), "Assigned inside Large Pile")
+
+
+def check_bank(log, mode, depth):
+    # This observer runs on the final fire step before the natural ignition.
+    match = re.findall(r"^BELL_BANK depth=(\S+) banks=(\d+)$", log, re.M)
+    require(len(match) == 1 and mode in ("path", "path-empty"), "Missing pre-ignition bank survey")
+    earlier, banks = match[0]
+    if mode == "path":
+        require(.2 < float(earlier) <= .9 and .2 < depth <= .9 and 0 < int(banks) <= 4,
+                "No bucket-ready pond before ignition")
+    else:
+        require(float(earlier) == depth == 0, "Expected a dry basin")
+    print("before ignition depth", earlier, "safe banks", banks)
 
 
 def intake_trips(log, rows, end, site):

@@ -113,7 +113,7 @@ def district(folder, mode):
     require((folder/"district").read_text() == mode and scenario(folder) == PINE, "Wrong district trial")
     audit(folder)
     log = (folder/"game.log").read_text().split("SEASON finished day=81")[0]
-    expected = 13 if mode == "volunteers" else 0
+    expected = 13 if mode in ("volunteers", "prepared") else 0
     require(f"DISTRICT mode={mode} workplaces=13 opted={expected}" in log, "Unexpected participation")
     if (folder/"hold-wind").exists():
         initial = wind(folder/"copy"/(folder.name+".timber"))
@@ -123,7 +123,10 @@ def district(folder, mode):
     start = world(folder/PINE.checkpoints[0])["Entities"]
     end = world(folder/"end.timber")
     bell, staff, flags = workplaces(start)
-    deaths, alive = tree_outcomes(folder, start, end, log, PINE.hit)
+    # The timber census is taken at load. A forester may remove a tree
+    # during the 30 quiet steps before the natural pine ignition.
+    opening = world(folder/"opening.timber")["Entities"] if mode == "prepared" else start
+    deaths, alive = tree_outcomes(folder, opening, end, log, PINE.hit)
     require(sum(flags.values()) == expected, "Opt-in mismatch")
     rows = re.findall(r"^DUTY tick=(\d+) actor=([0-9a-f]{32}) phase=(\w+) loaded=(\w+) owned=(\w+) "
                       r"bound=(\w+) applied=(\S+) abort=(\S+) escape=(\w+)", log, re.M)
@@ -131,7 +134,7 @@ def district(folder, mode):
     pours = water_trips(rows, end["Entities"])
     if (folder/"bell-watch").exists():
         from bell_watch import check_call, check_returns
-        check_call(log, expected, rows, pours)
+        check_call(log, expected, rows, pours, prepared=mode == "prepared")
         if (folder/"fire-cells.bin").exists():
             check_returns(folder, log, rows)
     if (folder/"pond").exists():
@@ -141,7 +144,7 @@ def district(folder, mode):
     if not expected:
         require(all(phase == "Idle" and loaded == bound == "False" and point == "-"
                     for _, _, phase, loaded, _, bound, point, _, _ in rows), "Borrowed without permission")
-    observed = {t - PINE.hit: row[0] for t, row in timeline(log, PINE).items()}
+    observed = {t - PINE.hit: row[0] for t, row in timeline(log, PINE).items() if t >= PINE.hit}
     print(mode, "peak observed", max(observed.items(), key=lambda sample: sample[1]), "last observed flame",
           max(t for t, n in observed.items() if n), "phases", Counter(row[2] for row in rows))
     return District((bell, staff, flags.keys()), deaths, alive, observed, pours)
@@ -167,8 +170,18 @@ def compare_spread(control, prepared, baseline, volunteers):
     print("first differing flame count", first, "burning cell-steps", sum(left.values()), sum(right.values()))
 
 
+def station_setup(result, from_dawn):
+    if not from_dawn:
+        return result.setup
+    # Construction assigns a fresh entity ID on each copy. Worker and
+    # donor IDs must still be identical to compare the two preparations.
+    bell, staff, donors = result.setup
+    return bell["Template"], bell["Components"]["BlockObject"], staff, donors
+
+
 def compare(control, prepared):
     control_mode = "protected"
+    dry = wet = None
     if (control/"pond").exists() or (prepared/"pond").exists():
         dry = (control/"pond").read_text()
         wet = (prepared/"pond").read_text()
@@ -176,9 +189,16 @@ def compare(control, prepared):
             require((dry, wet) in {("empty", "filled"), ("stairs-empty", "stairs"), ("path-empty", "path")},
                     "Compare a dry site with the same filled site")
             control_mode = "volunteers"
-    baseline = district(control, control_mode)
-    volunteers = district(prepared, "volunteers")
-    require(baseline.setup == volunteers.setup, "Different keeper, stations or workplaces")
+    from_dawn = (prepared/"district").read_text() == "prepared"
+    if from_dawn:
+        require(control_mode == "volunteers" and dry == "path-empty" and wet == "path",
+                "Compare the same basin prepared empty and filled")
+        for file in ("Scripts/Wildfire.Timberborn.dll", "Scripts/Wildfire.Core.dll", "ComputeShaders/wildfire_compute_mac"):
+            require(digest(control/"probe"/file) == digest(prepared/"probe"/file), "Different " + file)
+    baseline = district(control, "prepared" if from_dawn else control_mode)
+    volunteers = district(prepared, "prepared" if from_dawn else "volunteers")
+    require(station_setup(baseline, from_dawn) == station_setup(volunteers, from_dawn),
+            "Different keeper, stations or workplaces")
     require(digest(control/"copy"/(control.name+".timber")) == digest(prepared/"copy"/(prepared.name+".timber")),
             "Different input saves")
     require(trip_timing(control) == trip_timing(prepared), "Different clocks")
@@ -212,7 +232,7 @@ if __name__ == "__main__":
     if len(sys.argv) == 2:
         trial = Path(sys.argv[1])
         mode = (trial/"district").read_text()
-        require(mode in ("protected", "volunteers") and (trial/"timber-opening.csv").is_file()
+        require(mode in ("protected", "volunteers", "prepared") and (trial/"timber-opening.csv").is_file()
                 and (trial/"timber-end.csv").is_file(), "Expected paired run with timber census")
         district(trial, mode)
     else:

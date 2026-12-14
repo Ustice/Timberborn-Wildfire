@@ -44,6 +44,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private FireBrigadeWorkplace[] donors;
     private string previous;
     private bool initialized;
+    private bool checkedBank;
     private bool hillBridge;
     private BellHaze haze;
     private readonly bool watch = File.Exists(Path.Combine(GroveDrill.Directory, "bell-watch"));
@@ -203,7 +204,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             initialized = true;
             return;
         }
-        if (choice == "standby")
+        if (choice is "standby" or "prepared")
         {
             var blueprint = templates.GetTemplate("Wildfire.FireBell.Folktails").Blueprint;
             var placement = FindSite(blueprint.Specs.OfType<BlockObjectSpec>().Single(),
@@ -219,7 +220,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         donors = entities.Entities.Select(e => e.GetComponent<FireBrigadeWorkplace>())
             .Where(d => d && d.Supported).ToArray();
         if (donors.Length == 0 || donors.Any(d => d.Volunteers)) throw new InvalidDataException("Expected protected district");
-        if (choice == "volunteers")
+        if (choice is "volunteers" or "prepared")
             foreach (var donor in donors) donor.SetVolunteers(true);
         Debug.Log($"DISTRICT mode={choice} workplaces={donors.Length} opted={donors.Count(d => d.Volunteers)}");
         initialized = true;
@@ -352,6 +353,11 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     {
         if (!initialized) return;
         if (station) { ObserveStation(tick); return; }
+        if (watch && tick == 16319 && !checkedBank)
+        {
+            checkedBank = true;
+            BellWatch.CheckBank(response, water, field);
+        }
         haze?.Observe(tick);
         if (spendWater && tick == 16360)
         {

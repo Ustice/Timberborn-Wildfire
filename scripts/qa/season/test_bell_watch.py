@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from bell_watch import check_call, check_returns, clock, in_reach, loaded_returns
 from delivery import TICK, INDEX, CELL
 from incident import PINE
+from pond import check_bank
 
 
 def opening():
@@ -15,6 +16,21 @@ def opening():
 
 
 class BellWatchTests(unittest.TestCase):
+    def test_dawn_start_is_running_when_the_pine_ignites(self):
+        running = opening().replace("speed=0", "speed=1")
+        self.assertEqual(clock(running, prepared=True)[0], 49)
+        with self.assertRaises(ValueError):
+            clock(opening(), prepared=True)
+
+    def test_prepared_pond_needs_both_water_and_footing_before_the_call(self):
+        with redirect_stdout(StringIO()):
+            check_bank("BELL_BANK depth=0.88 banks=4", "path", .88)
+            check_bank("BELL_BANK depth=0 banks=0", "path-empty", 0)
+        for line, depth in [("BELL_BANK depth=0 banks=4", .88), ("BELL_BANK depth=0.88 banks=0", .88),
+                            ("BELL_BANK depth=0.88 banks=4", 0), ("", .88)]:
+            with self.assertRaises(ValueError):
+                check_bank(line, "path", depth)
+
     def test_worker_can_move_between_two_fire_steps(self):
         log = opening() + (
             "BELL_PANEL age=0 update=49 text=Calling volunteers / "

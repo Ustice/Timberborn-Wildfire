@@ -7,12 +7,12 @@ from check import CELLS
 from incident import PINE, require
 
 
-def clock(log):
+def clock(log, prepared=False):
     readings = re.findall(r"^BELL_CLOCK age=(\d+) update=(\d+) speed=(\d+)$", log, re.M)
     require(len(readings) == len(re.findall("^BELL_CLOCK ", log, re.M)) == 101, "Incomplete bell clock")
     updates = []
     for step, (age, update, speed) in enumerate(readings):
-        require(int(age) == step and int(speed) == (1 if step else 0), "Expected pause then normal speed")
+        require(int(age) == step and int(speed) == (1 if step or prepared else 0), "Unexpected bell watch speed")
         updates.append(int(update))
     # The pine save starts at update 49. Three field steps consume five game updates.
     require(all(update == 49 + (5 * step + 1) // 3 for step, update in enumerate(updates)),
@@ -20,8 +20,8 @@ def clock(log):
     return updates
 
 
-def check_call(log, expected, rows, pours):
-    updates = clock(log)
+def check_call(log, expected, rows, pours, *, prepared=False):
+    updates = clock(log, prepared)
     panels = re.findall(r"^BELL_PANEL age=(\d+) update=(\d+) text=(.*)$", log, re.M)
     require(panels and len(panels) == len(re.findall("^BELL_PANEL ", log, re.M)), "Unreadable bell panel")
     require(all(0 <= int(age) <= 100 and updates[int(age)] <= int(update) <= updates[int(age)] + 1

@@ -76,6 +76,25 @@ def advanced(data, case):
     return advance_tick(data, 50, 37, SEED, case.start)
 
 
+# Preserve the wind observed at the original pine ignition throughout both
+# preparations. All terrain, water, workers and the bell change in game.
+def advance_district(data):
+    old = b'"WindService":{"WindStrength":0.8767724,"WindDirection":{"X":-0.56505096,"Y":0.55050987},"NextWindChangeTime":80.00842}'
+    new = b'"WindService":{"WindStrength":0.283024251,"WindDirection":{"X":0.594446659,"Y":-0.4869234},"NextWindChangeTime":81.25}'
+    require(data.count(old) == 1, "Unexpected dawn wind")
+    return advanced(data.replace(old, new), PINE)
+
+
+def prepare_district(source, dest):
+    require(digest(source) == DAWN, "Use the pinned private day-80 checkpoint")
+    write_advanced(source, dest, advance_district)
+
+
+def verify_prepared(source, dest):
+    require(digest(source) == DAWN, "Wrong district source")
+    verify_advanced(source, dest, advance_district)
+
+
 def prepare(source, dest):
     case = scenario(dest.parent.parent)
     require(digest(source) == DAWN, "Use the pinned private day-80 checkpoint")
@@ -212,4 +231,5 @@ def cooling(first, resumed):
 
 if __name__ == "__main__":
     commands = {"prepare": prepare, "verify": verify, "audit": audit, "compare": compare, "cooling": cooling}
+    commands.update({"prepare-district": prepare_district, "verify-prepared": verify_prepared})
     commands[sys.argv[1]](*map(Path, sys.argv[2:]))

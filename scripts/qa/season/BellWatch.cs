@@ -1,4 +1,6 @@
 using System.IO;
+using Timberborn.WaterSystem;
+using Wildfire.Timberborn.FireSafety;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -15,9 +17,24 @@ internal sealed class BellWatch
     private int captures;
     private long revision = -1;
 
+    internal static void CheckBank(FireBellMobilization response, IThreadSafeWaterMap water, FireSafetyField field)
+    {
+        var input = new Vector3Int(37, 20, 3);
+        var shore = typeof(FireBellMobilization).GetField("_shore", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(response);
+        var safe = shore.GetType().GetMethod("IsSafeAccess", BindingFlags.Instance | BindingFlags.NonPublic);
+        int banks = 0;
+        foreach (var offset in new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+        {
+            var point = new Vector3(37.5f, 4, 20.5f) + offset;
+            if ((bool)safe.Invoke(shore, new object[] { input, point }) && field.SafePosition(point)) banks++;
+        }
+        float depth = water.CellIsUnderwater(input) ? water.WaterDepth(input) : 0;
+        Debug.Log(System.FormattableString.Invariant($"BELL_BANK depth={depth:R} banks={banks}"));
+    }
+
     internal void Observe(FireBellPreparationFragment panel, long age, float dayProgress, float speed)
     {
-        if (age > 100) return;
+        if (age < 0 || age > 100) return;
         int update = Mathf.RoundToInt(dayProgress * 768);
         if (revision != age)
         {
