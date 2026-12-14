@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · A shortcut over the log pile</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:860px;padding-bottom:36px}header{flex-wrap:wrap}
+figure{margin:18px 0 14px;padding:9px}nav{display:grid;grid-template-columns:1fr 1fr}
+nav button{min-height:46px;padding:6px 0}
+nav button[aria-pressed=false]{background:#1d3947;color:#cfecf0}
+nav button[aria-pressed=true]{background:#efb778;color:#122431}
+.view{display:block;overflow:hidden;aspect-ratio:16/9;border-radius:8px}
+.view img{display:block;width:100%;height:100%;object-fit:cover}
+[hidden]{display:none!important}
+@media(max-width:540px){.view{aspect-ratio:1.22}.view img{object-position:28% center;transform:scale(1.09);transform-origin:28% 40%}}
+figcaption{display:block;padding:10px 4px 2px;min-height:4em}
+figcaption strong{color:#f6d69c}
+table{width:100%;border-collapse:collapse;margin-bottom:20px}
+th,td{padding:8px 2px;text-align:right;border-bottom:1px solid #324752}
+td{background:transparent;border-radius:0}th:first-child{text-align:left}tbody th{font-weight:400;color:#b2c7cf}
+#graph{background:#152833;padding:14px;border-radius:12px}
+.row{display:grid;grid-template-columns:4em 1fr;align-items:center;margin:10px 0}
+.bars{display:flex;gap:2px;align-items:end;height:40px}
+.bars span{flex:1;background:#e89d63;border-radius:2px}
+#bridge span{background:#8fd8c8}
+.bars span[data-pour]{background-image:linear-gradient(#9bd9ff 0 4px,transparent 4px)}
+.bars span[data-current]{outline:2px solid white;outline-offset:1px}
+#step{min-height:42px;font:inherit;width:calc(100% - 4em);margin-left:4em}
+#count{display:block;font-size:15px}
+</style>
+<header><small>FIELD NOTES　/　DEC 13</small><a href="roadmap.html?study=136#crossing">Roadmap</a></header>
+<h1>A shortcut over the log pile</h1>
+<p>The same pine caught fire in two copies of a Folktails settlement. Both crews saved every living tree. With a bridge, they needed <strong>half as many bucket trips</strong>.</p>
+<figure>
+<nav aria-label="District layout">
+<button aria-pressed="true">Road</button>
+<button aria-pressed="false">Footbridge</button>
+</nav>
+<a class="view" href="crossing136-road.webp"><img src="crossing136-road.webp" alt="At step ten, a volunteer on the right throws water at the burning trees. A log pile separates the farm from the hill."></a>
+<a class="view" href="crossing136-bridge.webp" hidden><img src="crossing136-bridge.webp" alt="At step ten, the fire is out. A stairway on the left connects the farm to the hill across the log pile."></a>
+<figcaption aria-live="polite"><strong>Step 10</strong>　<span id="note">The second bucket lands. Two cells are still burning.</span></figcaption>
+</figure>
+<p>Switch layouts to see the same moment. Tap either picture to open the full game screen.</p>
+<table aria-label="One hillside fire">
+<thead><tr><th>Result</th><th>Road</th><th>Bridge</th></tr></thead>
+<tbody>
+<tr><th>First pour</th><td>Step 9</td><td>Step 7</td></tr>
+<tr><th>Fire out</th><td>Step 20</td><td>Step 8</td></tr>
+<tr><th>Trips started</th><td>6</td><td>3</td></tr>
+<tr><th>Buckets poured</th><td>4</td><td>2</td></tr>
+<tr><th>Buckets returned full</th><td>1</td><td>1</td></tr>
+</tbody>
+</table>
+<h2>Two steps made a difference</h2>
+<p>The first volunteer crossed the bridge empty on the way to the pond. The second crossed carrying water. By the time the road crew reached the hill in the other settlement, the fire had spread to a third cell.</p>
+<section id="graph" aria-label="Burning cells over time">
+<label for="step">Fire step <output id="age" for="step">10 of 20</output></label>
+<div class="row">Road<div class="bars" id="road" aria-hidden="true"></div></div>
+<div class="row">Bridge<div class="bars" id="bridge" aria-hidden="true"></div></div>
+<input type="range" id="step" min="0" max="20" value="10">
+<output id="count" for="step"></output>
+</section>
+<p>Slide to compare the burning cells at each step. A blue cap marks a pour. A fire step is one update of the simulation.</p>
+<h2>What the shortcut costs</h2>
+<p>The stairs and bridge took four carrot plots. At step 40, the volunteers in both settlements were back at their regular jobs. We haven’t measured the difference in food production.</p>
+<p>Both runs used the same build before the bell fix below. The starting fire, wind, pond, keeper and 13 participating workplaces matched. The trial gave beavers three times the usual travel time between fire steps. We watched 144 steps through dawn. Heat and smoke stayed below the danger thresholds on the span and its approaches.</p>
+<h2>What if smoke blocks the bell?</h2>
+<p>In a separate test, we added smoke to the air the volunteers sensed. It blocked the fire approaches for three steps and the keeper’s door for nine. The keeper stayed on duty.</p>
+<p>The old bell waited until step 10. Now the bell raises the alarm and explains when volunteers need a safe path. Three left at step 4, as soon as their own routes cleared. Water arrived at step 9 instead of 14. Both runs still lost the same 82 trees by dawn.</p>
+<h2>Why did one bucket come back full?</h2>
+<p>We also tried letting a volunteer who arrived too late switch to a different flame. In one replay two carriers aimed at separate trees. The third had already reached the edge when the air changed.</p>
+<p>At that volunteer’s last position before turning back, heat at foot level reached the danger threshold of 2. Smoke overhead reached 4, above the threshold of 3. The beaver turned back with a full bucket assigned to storage. The same 82 trees died. We’ve kept the alarm fix and put the targeting experiment aside.</p>
+<p><a href="bridge127.html?study=127">See the earlier two-fire trial →</a></p>
+<script>
+const buttons = document.querySelectorAll('nav button')
+const views = document.querySelectorAll('.view')
+const note = document.querySelector('#note')
+const roadNote = note.textContent
+buttons.forEach((button,i)=>button.onclick=()=>{
+  buttons.forEach((item,j)=>item.setAttribute('aria-pressed',String(i===j)))
+  views.forEach((view,j)=>view.hidden=i!==j)
+  note.textContent=i?'The fire went out two steps ago. Look left for the stairs over the pile.':roadNote
+})
+const trials = [{"flames":[1,1,1,1,1,2,2,2,3,2,2,1,1,1,1,1,1,1,1,1,0],"pours":[9,10,11,20]},{"flames":[1,1,1,1,1,2,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0],"pours":[7,8]}]
+const slider = document.querySelector('#step')
+const graphs = document.querySelectorAll('.bars')
+trials.forEach(({flames,pours},i)=>flames.forEach((cells,t)=>{
+  const bar=document.createElement('span')
+  bar.style.height=(4+cells*11)+'px'
+  if(!cells)bar.style.backgroundColor='#36505c'
+  bar.toggleAttribute('data-pour',pours.includes(t))
+  graphs[i].append(bar)
+}))
+function show(){
+  const t=slider.valueAsNumber
+  document.querySelector('#age').textContent=t+' of 20'
+  document.querySelector('#count').textContent='Burning cells · '+trials.map(({flames,pours},i)=>{
+    Array.from(graphs[i].children).forEach((bar,j)=>bar.toggleAttribute('data-current',j===t))
+    return (i?'Bridge ':'Road ')+flames[t]+(pours.includes(t)?' + pour':'')
+  }).join(' · ')
+}
+slider.oninput=show
+show()
+</script>
+</html>
