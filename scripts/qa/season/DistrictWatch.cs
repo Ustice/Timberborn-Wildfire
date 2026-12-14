@@ -288,6 +288,8 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         selection.Unselect();
     }
 
+    private readonly WardenInjuryWatch injury = new();
+
     private void ObserveStation(long tick)
     {
         if (showReserve) ObserveReserve();
@@ -300,6 +302,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         var worker = workers.FirstOrDefault();
         var executor = worker?.GetComponent<WardenExecutor>();
         var equipment = worker?.GetComponent<WardenEquipment>();
+        injury.Observe(tick, station, worker, executor, equipment);
         var summary = $"staff={station.Workplace.NumberOfAssignedWorkers} stock={station.Inventory.AmountInStock(WardenEquipment.WaterId)} " +
             $"fetching={station.Restocking} phase={executor?.Phase.ToString() ?? "-"} loaded={equipment?.Loaded ?? false} " +
             $"reason={executor?.ResponseReason.ToString() ?? "-"} status={station.Status}";

@@ -13,7 +13,7 @@ const modes = [
   ["aligned", "station"], ["near", "station"], ["near-standard", "station"],
   ["grove", "grove"], ["grove-standard", "grove"], ["grove-control", "grove"],
   ["two-standard", "pair"], ["five-standard", "pair"],
-  ["stocked", "grove"], ["stocked-standard", "grove"], ["tainted-standard", "grove"], ["reversed-standard", "grove"],
+  ["stocked", "grove"], ["stocked-standard", "grove"], ["injury-standard", "grove"], ["tainted-standard", "grove"], ["reversed-standard", "grove"],
 ] as const;
 const kind = modes.find(([key]) => key === mode)?.[1];
 if (!kind || extra.length || (kind === "original" ? parent !== undefined : !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? ""))
@@ -28,7 +28,8 @@ const restart = kind === "return" || kind === "reload" || kind === "refill" ? re
 const pair = kind === "pair";
 const grove = kind === "grove" || pair;
 const tainted = mode === "tainted-standard" || mode === "reversed-standard";
-const reserve = pair || mode === "stocked" || mode === "stocked-standard" || tainted;
+const injury = mode === "injury-standard";
+const reserve = injury || pair || mode === "stocked" || mode === "stocked-standard" || tainted;
 const near = mode === "near" || mode === "near-standard";
 const standard = mode === "standard" || mode.endsWith("-standard");
 const aligned = !standard && (grove || near || mode === "aligned" || kind === "reload");
@@ -68,6 +69,7 @@ if (mode === "reversed-standard") writeFileSync(join(path, "reverse-wind"), "1")
 if (pair) writeFileSync(join(path, "repeat-grove"), "40");
 if (reserve) writeFileSync(join(path, "reserve"), mode === "two-standard" ? "2" : "5");
 if (station) writeFileSync(join(path, "district"), "station");
+if (injury) writeFileSync(join(path, "injure-warden"), "approaching");
 if (grove) check("grove.py", "prepare", source, copy);
 else if (fire) check("ironfire.py", "prepare", source, copy);
 else copyFileSync(source, copy);
@@ -84,7 +86,7 @@ const bundle = "ComputeShaders/wildfire_compute_mac";
 // Only fresh comparison burns can compare a pinned dawn against another shader.
 // Restart and continuation trials always keep the exact parent bundle.
 const comparison = Bun.env.WILDFIRE_GROVE_SHADER_SHA256;
-if (comparison !== undefined && (!pair && !tainted && mode !== "stocked-standard"
+if (comparison !== undefined && (!pair && !tainted && !injury && mode !== "stocked-standard"
   || !/^[a-f0-9]{64}$/.test(comparison) || checksum(join(path, "probe", bundle)) !== comparison))
   throw new Error("Expected a fresh burn comparison with the specified shader");
 if (previous && comparison === undefined && checksum(join(previous, "probe", bundle)) !== checksum(join(path, "probe", bundle)))
@@ -93,6 +95,9 @@ await launch(name, "Following a drought in an Iron Teeth colony.");
 if (!existsSync(copy) || checksum(copy) !== copySeal || checksum(source) !== seal) throw new Error("Source or copy changed");
 if (restart && previous) check(restart.script, restart.check, path, previous);
 else if (pair) check("repeat.py", "audit", path, source);
-else if (grove) check("grove.py", "audit", path, source);
+else if (grove) {
+  check("grove.py", "audit", path, source);
+  if (injury) check("injury.py", path);
+}
 else if (fire) check("ironfire.py", "audit", path, source);
 else check("iron.py", path, ...(previous ? [previous] : []));
