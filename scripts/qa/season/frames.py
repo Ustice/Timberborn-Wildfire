@@ -3,6 +3,7 @@ import argparse
 import math
 import statistics
 from bisect import bisect_right
+from collections import defaultdict
 from pathlib import Path
 from typing import NamedTuple
 
@@ -75,6 +76,33 @@ def histogram(rows):
     return bins
 
 
+def plan_groups(rows, plans):
+    """Only isolated steps can be paired unambiguously with a collection interval."""
+    require(sum(row.steps for row in rows) == len(plans), "Missing lifecycle timings")
+    index = 0
+    groups = defaultdict(list)
+    for row in rows:
+        index += row.steps
+        if row.steps != 1 or row.capture:
+            continue
+        plan = plans[index - 1]
+        reason = plan["layout_change"]
+        duration = float(plan["plan_ms"])
+        require(math.isfinite(duration) and 0 <= duration <= row.dispatch_ms + .001,
+                "Invalid planning time")
+        require(plan["layout_reused"] == str(reason == "None"), "Inconsistent layout reuse")
+        groups[reason, bool(row.collections)].append((row.dispatch_ms, duration))
+    return groups
+
+
+def report_planning(groups):
+    for (reason, collected), values in sorted(groups.items()):
+        costs, planning = zip(*values)
+        print(f"Layout change={reason}  GC interval={collected}  steps={len(values)}  "
+              f">=200ms={sum(ms >= 200 for ms in costs)}  median dispatch={statistics.median(costs):.2f}  "
+              f"median planning={statistics.median(planning):.2f}")
+
+
 def report(rows):
     def describe(label, group):
         if not group:
@@ -106,5 +134,8 @@ if __name__ == "__main__":
     parser.add_argument("opening_tick", type=int)
     parser.add_argument("closing_tick", type=int)
     args = parser.parse_args()
-    report(intervals((args.trial / "frames.tsv").read_text(), (args.trial / "game.log").read_text(),
-                     args.opening_tick, args.closing_tick))
+    log = (args.trial / "game.log").read_text()
+    rows = intervals((args.trial / "frames.tsv").read_text(), log, args.opening_tick, args.closing_tick)
+    report(rows)
+    plans = tick_samples(log, "wildfire_owned_runtime_profile", args.opening_tick, args.closing_tick)
+    report_planning(plan_groups(rows, plans))

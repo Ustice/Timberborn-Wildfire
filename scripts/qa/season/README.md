@@ -208,7 +208,9 @@ python3 -B scripts/qa/season/frames.py "$trial" 1904 2365
 Supply the opening and closing saved fire ticks for other trials. The reader requires one sample per
 Unity frame, zero initial revisions, complete tick coverage and enough elapsed time for the enclosed
 dispatches. Save and screenshot flags mark the interval immediately after the request. A capture may
-also have later costs. GC counts indicate collections somewhere in the process. These are wall-clock
+also have later costs. GC counts indicate collections somewhere in the process. The layout comparison excludes captures
+and intervals containing multiple steps, so a collection cannot be counted against two steps.
+The histogram groups intervals using each threshold as an inclusive lower bound. These are wall-clock
 gaps between observer updates, independent of display presentation. Keep traces, saves and logs private.
 PY
 python3 -B -m unittest discover -s scripts/qa/season;sed -n '23,78p' src/Wildfire.Timberborn/Persistence/TimberbornOwnedWorldLifecycle.cs|cut -c1-133;rg '^wildfire_timberborn_runtime_dispatched ' "$log"|tail -1;date

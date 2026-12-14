@@ -1,6 +1,6 @@
 import unittest
 
-from frames import Interval, histogram, intervals, spacing
+from frames import Interval, histogram, intervals, plan_groups, spacing
 
 
 def dispatch(tick, elapsed):
@@ -25,6 +25,16 @@ class IntervalTests(unittest.TestCase):
         data = [Interval(24.9, 0, 0, 0, 0), Interval(25, 0, 0, 0, 0),
                 Interval(100, 2, 90, 0, 0), Interval(250, 1, 120, 1, 0), Interval(700, 2, 120, 0, 3)]
         self.assertEqual(histogram(data), [[1, 1, 0, 0, 0, 0, 0], [0, 0, 0, 1, 0, 0, 1]])
+
+    def test_distinguishes_layout_cost_without_attributing_multi_step_collections(self):
+        rows = [Interval(300, 2, 240, 1, 0), Interval(120, 1, 90, 0, 2), Interval(230, 1, 210, 1, 0)]
+        plan = dict(layout_change="Membership", layout_reused="False", plan_ms="75.20")
+        grouped = plan_groups(rows, [{}, {}, {}, plan])
+        self.assertEqual(grouped, {("Membership", True): [(210, 75.2)]})
+        with self.assertRaises(ValueError):
+            plan_groups(rows, [plan])
+        with self.assertRaises(ValueError):
+            plan_groups(rows, [{}, {}, {}, dict(plan, layout_reused="True")])
 
     def test_requires_unbroken_frame_and_revision_coverage(self):
         for old, new in [("6\t30", "8\t30"), ("6\t30", "6\t10"), ("7\t160\t2", "7\t160\t1"),
