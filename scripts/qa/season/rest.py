@@ -18,6 +18,8 @@ def audit(log, opening, closing, verify=False):
     require(len(ticks), "Expected a nonempty dispatch window")
     published = tick_samples(log, "wildfire_timberborn_dispatch_completed", opening, closing)
     profiles = tick_samples(log, "wildfire_owned_runtime_profile", opening, closing)
+    confirmations = any("native_confirmed_bodies" in p for p in profiles)
+    confirmed = 0
     rest, proof, kernel, active = set(), set(), set(), set()
     water, verified_water, applied = set(), set(), set()
     counts, materials = {}, {}
@@ -78,6 +80,11 @@ def audit(log, opening, closing, verify=False):
         mixed = plan.get("native_mixed_plan", "False") == "True"
         require(not mixed or matched and plan["native_projection_reused"] == "False" and
                 int(plan["native_bodies_reused"]) > 0, "Invalid mixed capture")
+        if confirmations:
+            count = int(plan.get("native_confirmed_bodies", "-1"))
+            require(0 <= count <= (int(plan["native_bodies_reused"]) if mixed else 0),
+                    "Invalid number of confirmed mixed bindings")
+            confirmed += count
         if matched:
             require(mixed or plan["native_projection_reused"] == "True",
                     "Unmatched native world used the short check")
@@ -89,7 +96,7 @@ def audit(log, opening, closing, verify=False):
                 wetness=len(water - materials.keys()), verified_wetness=len(verified_water - materials.keys()),
                 material=len(water & materials.keys()), verified_material=len(verified_water & materials.keys()),
                 material_cells=sum(materials.values()), wetness_deltas=sum(counts.values()),
-                active_samples=len(active))
+                active_samples=len(active), confirmed_bodies=confirmed if confirmations else None)
 
 
 if __name__ == "__main__":

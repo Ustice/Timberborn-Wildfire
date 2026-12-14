@@ -75,6 +75,19 @@ class TestRest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audit(changed, 0, 2)
 
+    def test_confirmed_bindings_require_a_matched_body_in_the_same_mixed_walk(self):
+        self.assertIsNone(audit(fixture(), 0, 2)["confirmed_bodies"])
+        log = fixture().replace("layout_reused=True native_projection_reused=True",
+                                "layout_reused=False native_projection_reused=False "
+                                "native_mixed_plan=True native_bodies_reused=2 native_confirmed_bodies=1")
+        log = log.replace("native_pure_plan=False", "native_pure_plan=False native_confirmed_bodies=0")
+        self.assertEqual(audit(log, 0, 2)["confirmed_bodies"], 1)
+        for invalid in (log.replace("confirmed_bodies=1", "confirmed_bodies=3"),
+                        log.replace("native_confirmed_bodies=0", ""),
+                        log.replace("confirmed_bodies=0", "confirmed_bodies=1")):
+            with self.assertRaises(ValueError):
+                audit(invalid, 0, 2)
+
     def test_production_and_verification_cover_the_same_ticks(self):
         self.assertEqual(audit(fixture(), 0, 2)["stationary"], 1)
         self.assertEqual(audit(fixture(True), 0, 2, True)["verified_predictions"], 1)
