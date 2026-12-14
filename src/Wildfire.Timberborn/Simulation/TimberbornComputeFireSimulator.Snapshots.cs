@@ -9,7 +9,7 @@ internal interface IPlanningSnapshotSource
 }
 
 public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator,
-    IFireSimRestBackend, IFireSimSnapshotInspector, IPlanningSnapshotSource
+    IFireSimWetnessBackend, IFireSimSnapshotInspector, IPlanningSnapshotSource
 {
     private SnapshotReadback? _snapshotReadback;
     internal TimberbornBaselineScan BaselineScan { get; } = new();
@@ -21,20 +21,31 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     // An independent read invalidates the rest plan and forces the real shader.
     // Compare all five planes and authority, including smoke and falling ash
     // which would be invisible to an empty burn-delta check.
-    private FireSimSnapshot? PredictRestForComparison()
+    private sealed record RestPrediction(FireSimSnapshot Before, CellDelta[] Deltas);
+
+    private RestPrediction? PredictRestForComparison()
     {
-        if (_step.PendingChangeCount != 0 || _step.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
-            return null;
-        var before = _step.CaptureForPlanning(this, _restProof);
-        return FireSimRest.IsStationary(before) ? before : null;
+        if (_step.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory ||
+            _step.PendingChangeCount > _externalChanges.count) return null;
+        var captured = _step.CaptureForPlanning(this, _restProof);
+        var before = captured with { PendingChanges = Array.Empty<FireSimChange>() };
+        if (!FireSimRest.IsStationary(before)) return null;
+        if (captured.PendingChanges.Length == 0) return new(before, Array.Empty<CellDelta>());
+        var edits = FireSimRest.PredictWetness(before, captured.PendingChanges);
+        return edits is null ? null : new(before, edits);
     }
 
-    private void VerifyRestAgainstShader(FireSimSnapshot before, GpuFireStepResult result)
+    private void VerifyRestAgainstShader(RestPrediction prediction, GpuFireStepResult result)
     {
-        if (result.Deltas.Count != 0 || result.Tick != unchecked(before.Tick + 1))
-            throw new InvalidOperationException("A stationary step changed fire cells or time.");
+        var before = prediction.Before;
+        if (!prediction.Deltas.SequenceEqual(result.Deltas) || result.Tick != unchecked(before.Tick + 1))
+            throw new InvalidOperationException("Cold step differs from the full shader deltas or time.");
+        foreach (var delta in prediction.Deltas) before.Cells[delta.CellIndex] = delta.NewCell;
         _step.RequireUnchanged(this, before with { Tick = result.Tick });
-        _logSink.Info($"wildfire_field_rest_verified tick={result.Tick}");
+        if (prediction.Deltas.Length == 0)
+            _logSink.Info($"wildfire_field_rest_verified tick={result.Tick}");
+        else
+            _logSink.Info($"wildfire_field_wetness_verified tick={result.Tick} count={prediction.Deltas.Length}");
     }
 #endif
 
@@ -43,6 +54,16 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
         _visualFieldBindingLifecycle?.MarkUpdated(tick);
 #if WILDFIRE_STAGE_TRACE
         _logSink.Info($"wildfire_field_rest tick={tick}");
+#endif
+    }
+
+    void IFireSimWetnessBackend.CompleteWetness(uint tick, int count)
+    {
+        // ApplyExternalChanges wrote the current buffer and emitted the deltas.
+        // Water alone has no visual channel while heat is zero.
+        _visualFieldBindingLifecycle?.MarkUpdated(tick);
+#if WILDFIRE_STAGE_TRACE
+        _logSink.Info($"wildfire_field_wetness tick={tick} count={count}");
 #endif
     }
 
