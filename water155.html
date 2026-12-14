@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · What changes when the river rises?</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}header{flex-wrap:wrap}h1{max-width:22ch}h2{max-width:28ch}
+nav{margin:18px 0 6px}button:first-child,button{background:#18313d;color:#dfeef0;font-size:.95rem}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+figure{margin-top:16px;padding:14px}figcaption{display:block;margin-top:10px;color:#bed1da;font-size:.92rem}
+img{display:block;width:100%;height:auto;border-radius:7px}
+table{border-collapse:collapse;table-layout:fixed;width:100%;margin:12px 0 6px}
+th,td{font-size:.92rem;background:none;border-radius:0;padding:8px 1px;color:#deebef;border-bottom:1px solid #2d4955;vertical-align:middle}
+td{white-space:nowrap}tr th:first-child{width:47%}tbody th{font-weight:400}td:last-child{color:#9ce0d8}
+summary{cursor:pointer;color:#9ce0d8;padding:12px 0}
+.line{display:flex;justify-content:space-between;gap:5px;margin:8px 0 4px}
+#sample,details,#note{font-size:.91rem;color:#b2c7cf}
+@media(max-width:390px){th,td{font-size:.8rem}figure{padding:10px}button:first-child,button{font-size:.87rem;padding:10px}}
+
+.series{display:flex;align-items:end;gap:3px;height:80px;margin:4px 0;background:linear-gradient(to top,#0c1921 49%,#2f4650 49%,#2f4650 51%,#0c1921 51%)}
+.period{height:100%;display:flex;flex:1;flex-direction:column-reverse;justify-content:flex-start}
+.period.selected{background:#c9eff525;outline:1px solid #9be0d9}
+.period i{display:block;background:#efb778}.period i+i{background:#ec6e50}
+.legend{font-size:.88rem;color:#ffbf75;display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.red{color:#ff906d}
+label{flex-wrap:wrap;margin-top:10px}input{accent-color:#98dcd8}
+#chart{font-size:.89rem}.read{font-size:.9rem;color:#c8dfe7}.line{align-items:baseline;flex-wrap:wrap}
+</style>
+<header><small>WILDFIRE　/　155</small><a href="roadmap.html?study=155#rest">Roadmap ↗</a></header>
+<h1>What changes when the river rises?</h1>
+<p>A thin layer of water used to make Wildfire rebuild the material map under the colony. It now keeps the existing map when water comes and goes over open soil. The game still checks whether the ground is wet or contaminated.</p>
+<figure>
+<img src="river155.jpg" width="960" height="540" alt="A wooden path crosses a pond full of yellow flowers below rows of crops in the Folktails settlement.">
+<figcaption>Cycle 23, day 19. Water and crops in the Folktails colony during a badtide. Watch the middle of the chart for the busiest part of this replay.</figcaption>
+</figure>
+<h2>Follow the settlement</h2>
+<nav aria-label="Settlement"><button id="city" aria-pressed="true">Folktails</button><button id="iron" aria-pressed="false">Iron Teeth</button></nav>
+<p id="story"></p>
+<figure id="chart">
+<strong>Updates lasting at least 100 ms</strong>
+<p>Move the slider to compare stretches of 30 fire steps. A full column means every update with fire work lasted at least 100 ms.</p>
+<div class="legend"><span>■ 100 to under 200 ms</span><span class="red">■ 200 ms or more</span></div>
+<div class="line">Before <span class="read" id="before"></span></div>
+<div class="series" id="earlier" aria-hidden="true"></div>
+<div class="line">After <span class="read" id="after"></span></div>
+<div class="series" id="later" aria-hidden="true"></div>
+<label for="window">Fire steps in replay <output id="range" for="window"></output></label>
+<input id="window" aria-label="Fire steps in replay" type="range" min="1" value="1" step="1">
+<figcaption id="sample" aria-live="polite"></figcaption>
+</figure>
+<h2>Opening and ongoing play</h2>
+<table><thead><tr><th scope="col">Update timing</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="times"></tbody></table>
+<p id="note"></p>
+<h2>What still slows the game?</h2>
+<p>In the Folktails replay, 71 updates kept the same layout and material map but still had new inputs for the simulation. Of those, 68 lasted at least 100 ms. The game ran the full simulation even though the median was just three queued changes.</p>
+<p>That makes these small updates the next place to look. We need to keep water moving and preserve every change that could affect a nearby fire.</p>
+<details><summary>How to read the results</summary>
+<p>Before and after use separate copies of the same save on the Mac mini. Worker timing and individual harvests can differ. We measured elapsed time between game updates. This includes other game work and any waiting.</p>
+<p>Median, 95th percentile, opening and longest later update each refer to intervals containing one fire step. The counts and chart include updates with more than one step. Each update goes in the column where its last step finished. The last column covers the remaining steps. Save and screenshot requests are excluded throughout. The group of 71 also excludes updates with multiple fire steps or a garbage collection.</p>
+<p>Soil stays soil under a thin layer of water. The new build still records flooding and contamination, but keeps the existing material when the film comes or goes. When deeper water really changes an unoccupied cell, Wildfire can keep the records for the settlement’s buildings and plants.</p>
+<p>The slider also counts steps that updated the terrain and water map while reusing the same building and plant layout. The last count covers planned water changes in unowned cells in the new replay, including changes during a layout rebuild. These counts measure grid cells and steps. Water volume is measured separately.</p>
+</details>
+<p><a href="pauses154.html?study=154">Previous study · When does the game pause? →</a></p>
+<p><a href="index.html?study=155">All field notes →</a></p>
+<script>
+const data={"final154":{"single":[707,84.14,162.0],"later":[706,54.67,22.92,309.55],"first":365.53,"total":709,"thresholds":{"100":[208],"200":[11]},"windows":[[29,11,2],[30,11,1],[30,4,0],[30,3,0],[30,0,0],[30,0,0],[30,0,0],[30,1,1],[29,15,0],[30,24,1],[30,29,1],[30,22,0],[30,28,1],[30,21,0],[30,8,1],[30,6,1],[30,10,0],[30,10,1],[30,3,0],[30,1,0],[30,0,0],[30,0,0],[30,1,1],[21,0,0]],"liquid":null,"terrain":[0,0,0,0,0,0,0,0,17,19,16,15,23,21,0,0,0,0,0,0,0,0,0,0],"steps":711},"city155":{"single":[709,83.75,155.11],"later":[708,54.32,25.79,301.24],"first":350.88,"total":710,"thresholds":{"100":[219],"200":[10]},"windows":[[30,12,1],[30,13,1],[30,4,0],[30,3,1],[30,0,0],[30,0,0],[30,0,0],[30,0,0],[29,15,1],[30,26,0],[30,24,1],[30,30,1],[30,28,0],[30,18,0],[30,12,1],[30,9,0],[30,6,0],[30,12,1],[30,6,1],[30,0,0],[30,0,0],[30,0,0],[30,1,1],[21,0,0]],"liquid":[0,0,0,0,0,0,0,0,58,66,0,0,546,446,0,0,0,0,0,0,0,0,0,0],"terrain":[0,0,0,0,0,0,0,0,5,2,0,0,24,18,0,0,0,0,0,0,0,0,0,0],"steps":711},"warden154":{"single":[452,67.17,108.79],"later":[451,35.97,28.22,158.93],"first":333.92,"total":455,"thresholds":{"100":[42],"200":[1]},"windows":[[29,8,1],[30,2,0],[30,12,0],[29,6,0],[30,4,0],[29,3,0],[30,4,0],[30,0,0],[30,0,0],[29,2,0],[30,0,0],[30,0,0],[30,1,0],[30,0,0],[29,0,0],[10,0,0]],"liquid":null,"terrain":[0,0,0,0,0,0,0,0,0,2,0,1,0,0,0,0],"steps":460},"warden155":{"single":[452,60.46,102.82],"later":[451,34.61,26.49,195.21],"first":318.32,"total":455,"thresholds":{"100":[37],"200":[1]},"windows":[[29,6,1],[30,1,0],[30,8,0],[29,7,0],[30,3,0],[29,3,0],[30,4,0],[30,0,0],[30,0,0],[29,2,0],[30,2,0],[30,1,0],[30,0,0],[30,0,0],[29,0,0],[10,0,0]],"liquid":[0,0,0,0,0,0,0,0,0,5,0,0,0,0,0,0],"terrain":[0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0],"steps":460}}
+const get=id=>document.getElementById(id)
+const ms=n=>n.toFixed(2)+' ms'
+let pair
+const slider=get('window')
+function draw(id,windows){
+ get(id).replaceChildren(...windows.map(([count,slow,very])=>{
+  const bar=document.createElement('span')
+  bar.className='period'
+  for(const n of [slow-very,very]){
+   const fill=document.createElement('i')
+   fill.style.height=(count?100*n/count:0)+'%'
+   bar.append(fill)
+  }
+  return bar
+ }))
+}
+function select(){
+ const i=Number(slider.value)-1
+ const range=(i*30+1)+'–'+Math.min((i+1)*30,pair[1].steps)
+ get('range').value=range
+ slider.setAttribute('aria-valuetext','Steps '+range)
+ const both=pair.map((r,n)=>{
+  const [total,slow,very]=r.windows[i]
+  const plot=get(n?'later':'earlier')
+  plot.querySelector('.selected')?.classList.remove('selected')
+  plot.children[i].classList.add('selected')
+  get(n?'after':'before').textContent=slow+' of '+total
+  return very
+ })
+ get('sample').textContent='At least 200 ms in this window · '+both[0]+' before, '+both[1]+' after. Map refreshes · '+pair[0].terrain[i]+' before, '+pair[1].terrain[i]+' after. The new replay included '+pair[1].liquid[i]+' water cell changes.'
+}
+function show(iron){
+ pair=iron?[data.warden154,data.warden155]:[data.final154,data.city155]
+ get('city').setAttribute('aria-pressed',String(!iron))
+ get('iron').setAttribute('aria-pressed',String(iron))
+ get('story').textContent=iron?'In a drought, a Warden sprayed five burning oaks without player orders. The last spray came 62 fire steps after ignition. The station had replenished its five units of water by dawn.':'In the Folktails replay, map refreshes during otherwise stable layouts fell from 111 to 49. All 49 involved a change in at least one water cell. No fires broke out.'
+ draw('earlier',pair[0].windows)
+ draw('later',pair[1].windows)
+ slider.max=pair[1].windows.length
+ slider.value=iron?4:11
+ select()
+ const rows=[['Median',r=>ms(r.single[1])],['95th percentile',r=>ms(r.single[2])],['First update',r=>ms(r.first)],['Longest later',r=>ms(r.later[3])],['All fire updates',r=>r.total],['At least 100 ms',r=>r.thresholds[100][0]],['At least 200 ms',r=>r.thresholds[200][0]]]
+ get('times').replaceChildren(...rows.map(([label,f])=>{
+  const tr=document.createElement('tr')
+  const th=document.createElement('th')
+  th.scope='row'
+  th.textContent=label
+  tr.append(th)
+  for(const r of pair)tr.insertCell().textContent=f(r)
+  return tr
+ }))
+ get('note').textContent=iron?'The median fell from 67 to 60 ms. Only the opening update reached 200 ms in either replay. The longest later single-step update rose from 159 to 195 ms.':'The slowest 5% of single-step updates started at 155 ms, down from 162 ms. The median barely changed. More updates crossed 100 ms, and all nine later pauses of 200 ms or more coincided with garbage collection.'
+}
+get('city').onclick=()=>show(false)
+get('iron').onclick=()=>show(true)
+slider.oninput=select
+show(false)
+</script>
