@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two clocks, one fire · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:830px;margin-bottom:48px}
+section{border-top:1px solid #27424e;margin-top:22px}
+figure{margin-top:14px;padding:0;overflow:hidden}
+figure img{display:block;width:100%;height:auto}
+figure figcaption{display:block;padding:11px 14px;color:#c6d8df;font-size:14px}
+.choices{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:14px 0}
+.choices button,.choices button:first-child{background:#1a3442;color:white;min-width:0;padding:9px 1px;font-weight:600;font-size:15px}
+.choices button[aria-pressed=true]{background:#f1bc72;color:#102430}
+button span{display:block;font-size:12px;font-weight:500}
+#cases{grid-template-columns:repeat(3,1fr)}
+#phase{display:block;min-height:3em}
+ol{padding:0;list-style:none;counter-reset:stages}
+li{counter-increment:stages;position:relative;padding:0 0 17px 45px;color:#b2c7cf}
+li:before{content:counter(stages);position:absolute;left:0;border:1px solid #547e89;border-radius:50%;width:30px;text-align:center;line-height:30px;color:#9ce0d8}
+li strong{display:block}
+#bar{height:26px;border-radius:7px;overflow:hidden;display:flex}
+#legend div{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:10px;margin:7px 0;font-size:15px}
+#legend i{width:10px;height:10px;border-radius:2px}
+#total{display:block;margin:8px 0;font-size:18px}
+.note{border-left:3px solid #f1bc72;margin:16px 0;padding-left:12px}
+table{width:100%;border-collapse:collapse;font-size:clamp(12px,3.4vw,16px)}
+td{background:transparent;border-radius:0}td,th{text-align:right;padding:9px 2px;border-bottom:1px solid #294753}
+td:first-child,th:first-child{text-align:left}
+th{color:#9ce0d8}
+td span{display:block;color:#a4bac2;font-size:.9em}
+footer{margin:22px 0}
+.work{padding:14px;font-size:15px}
+.work figcaption{padding:6px 0 0}
+.work small{display:block;margin:0 0 10px}
+.rail{height:13px;background:#0b151b;margin:4px 0 10px;border-radius:4px;overflow:hidden}
+.rail b{display:block;height:100%;background:#8bdacd}
+</style>
+</head>
+<body>
+<header><small>WILDFIRE / 164</small><a href="roadmap.html?study=164#rest">Roadmap ↗</a></header>
+<h1>Two clocks, one fire</h1>
+<p>Timberborn sets the pace of the fire. Unity draws every frame in between. The game thread connects the two, so a slow fire step can still hold up the picture.</p>
+<figure><img src="fire164.jpg" alt="Flames and grey smoke beside a path through an Iron Teeth grove with red fire alerts."><figcaption>Iron Teeth, 11 fire steps after ignition. Five Warden sprays followed. The last sampled flame appeared 64 steps after ignition.</figcaption></figure>
+<section>
+<h2>Five ticks, three fire steps</h2>
+<p>Start with an empty clock. Each tick adds 0.6 game seconds. Tap a tick to see how much time carries forward.</p>
+<div class="choices" id="ticks" role="group" aria-label="Game tick"></div>
+<output id="phase" aria-live="polite"></output>
+<p>Speeding up the colony brings those steps closer together in real time. Pausing adds no game time. Saving keeps the fraction left on the clock.</p>
+</section>
+<section>
+<h2>What runs where?</h2>
+<ol>
+<li><strong>Read the colony · game thread</strong>After Timberborn finishes its parallel work, check soil, water, terrain changes, plants, buildings and stock. A quiet field still pays for this read.</li>
+<li><strong>Prepare fuel · game thread</strong>Match the readings to the last fire state. Keep spent fuel and damage with the right owner. Queue water contact, spray and material changes.</li>
+<li><strong>Advance fire · GPU and game thread</strong>With active fire, the GPU updates heat, fuel, smoke and steam across the grid. A cold field can take a local edit or just advance the clock. The game thread waits for results needed by the colony.</li>
+<li><strong>Apply effects · game thread</strong>Check the owner before applying damage or closing a building. A new tree at the same location must never inherit the old tree’s damage.</li>
+</ol>
+<p><strong>Every Unity frame</strong> the renderer takes its targets directly from GPU buffers, smooths flame and smoke changes and draws the visible effects. The CPU can also check up to 65,536 cells against the previous terrain and fuel layout in preparation for the next step.</p>
+<p class="note"><strong>Can workers help?</strong> Timberborn already uses parallel tasks for water and soil. Wildfire uses that scheduler for contaminated ash in soil. A fire worker can compare copied facts while the game thread handles live objects. A worker that the game thread immediately waits for would still hold up the frame.</p>
+</section>
+<section>
+<h2>Two CPU threads in Timberborn</h2>
+<p>We tried rebuilding damage records from copied facts on a worker while the game thread prepared the fuel map. Both jobs had to finish before the colony could change. The trial checked the thread identities on every job.</p>
+<figure class="work">
+<small>FOLKTAILS · MEDIAN TIME FOR BOTH JOBS</small>
+<div>Serial · 12.67 ms</div><div class="rail"><b style="width:100%"></b></div>
+<div>With worker · 7.64 ms</div><div class="rail"><b style="width:60.3%;background:#f1bc72"></b></div>
+<figcaption>Projection, registry and damage work together took about 40% less time in the worker trial.</figcaption>
+</figure>
+<p>All 92 worker jobs overlapped with the game thread. Median overlap was 5.49 ms. The game thread still waited a median 2.13 ms for the worker to finish.</p>
+<p><strong>The whole update barely changed.</strong> The median was 100.83 ms on 93 serial rebuilds and 100.73 ms on 92 with a worker. These samples exclude captures and recorded garbage collections. Native plant and water changes varied between replays. The worker remains experimental.</p>
+</section>
+<section>
+<h2>Where the time went</h2>
+<p>Choose an example from the latest replays. These are average milliseconds between game updates containing one fire step. The colored pieces add up to the whole interval.</p>
+<div id="cases" class="choices" role="group" aria-label="Replay sample"></div>
+<div id="bar" aria-hidden="true"></div>
+<output id="total" aria-live="polite"></output>
+<div id="legend"></div>
+<p id="limit" class="note"></p>
+<p>Preparation includes the previous simulation snapshot, so only part of it could move to workers. The fire step includes CPU work and any wait for GPU results. The last segment includes other Wildfire work and the game. These timings cannot isolate GPU time.</p>
+<p>The first two samples split the serial Folktails replay by whether the fuel layout changed. The last includes Iron Teeth steps with reported flames. This chart excludes requested captures and intervals with a recorded garbage collection.</p>
+</section>
+<section>
+<h2>Did the change help?</h2>
+<p>The new version avoids repeating some tree and building checks when a few objects change. On those steps, the final check of Folktails objects took a median 2.66 ms, down from 5.80 and 5.63 ms in the two earlier replays.</p>
+<table>
+<thead><tr><th>Replay</th><th>Median</th><th>p95</th><th>≥100 ms</th><th>≥200 ms</th></tr></thead>
+<tbody id="records"></tbody>
+</table>
+<p>Median and 95th percentile use single steps, in milliseconds. Counts include all intervals with fire steps. Both include garbage collection and exclude requested captures. Each replay covers the same stretch of its own settlement.</p>
+<p>The two earlier Folktails runs differed by nearly 15 ms at the median. That variation makes the smaller changes hard to interpret. The clearest remaining cost is reading the live settlement. On steps reusing the fuel layout, reading and rechecking still averaged 29.64 ms.</p>
+</section>
+<footer><a href="rebuild163.html?study=163">← Fuel map rebuilds</a> · <a href="index.html?study=164">All studies</a></footer>
+<script>
+const runs={"city163":{"single":[711,82.84,117.81,350.34],"thresholds":{"50":[711,4,23297.2],"100":[108,4,2646.6],"150":[5,4,666.6],"200":[5,4,416.6],"250":[3,2,201.5]},"phases":{"rebuild":[92,43.73,0.17,36.08,8.0,33.01,120.98],"same":[615,32.2,0.02,11.63,4.0,28.01,75.85]}},"city164":{"single":[711,67.52,101.43,352.07],"thresholds":{"50":[709,6,19456.0],"100":[94,6,1438.3],"150":[7,6,750.7],"200":[6,5,400.7],"250":[2,1,201.5]},"phases":{"rebuild":[93,37.64,0.14,33.13,7.56,27.32,105.79],"same":[612,29.64,0.04,10.22,3.95,27.59,71.44]}},"repeat163":{"single":[709,68.19,117.57,351.07],"thresholds":{"50":[710,5,22108.6],"100":[102,5,2624.3],"150":[7,5,738.1],"200":[6,5,405.2],"250":[3,2,186.4]},"phases":{"rebuild":[92,41.44,0.11,32.96,8.72,35.72,118.95],"same":[612,29.94,0.01,10.38,4.19,29.38,73.9]}},"worker164":{"single":[711,67.77,101.24,351.34],"thresholds":{"50":[711,4,19679.7],"100":[87,4,952.4],"150":[5,4,489.7],"200":[5,4,239.7],"250":[1,0,101.3]},"phases":{"rebuild":[92,37.52,0.11,28.27,7.4,31.18,104.49],"same":[615,29.32,0.04,10.31,3.98,29.08,72.73]}},"warden163":{"single":[452,60.08,96.11,316.93],"thresholds":{"50":[455,1,8736.0],"100":[22,1,677.7],"150":[4,0,231.9],"200":[1,0,116.9],"250":[1,0,66.9]},"phases":{"rebuild":[20,24.63,1.04,21.68,21.12,42.43,110.9],"same":[431,17.65,0.1,8.87,6.05,33.71,66.37],"fire":[69,18.55,0.57,12.25,26.49,35.24,93.09]}},"warden164":{"single":[452,51.56,95.14,284.46],"thresholds":{"50":[441,1,5347.2],"100":[19,1,576.5],"150":[5,1,227.6],"200":[1,0,84.5],"250":[1,0,34.5]},"phases":{"rebuild":[20,19.93,0.73,19.38,20.11,40.56,100.7],"same":[431,14.97,0.11,7.7,5.38,30.75,58.9],"fire":[63,15.57,0.69,10.74,25.9,34.33,87.23]}}}
+const get=id=>document.getElementById(id)
+function choose(id,options,draw,first=0){
+  const box=get(id)
+  options.forEach(([label,sub],index)=>{
+    const button=document.createElement("button")
+    button.innerHTML=label+'<span>'+sub+'</span>'
+    button.onclick=()=>{
+      for(const item of box.children)item.setAttribute("aria-pressed",String(item===button))
+      draw(index)
+    }
+    box.append(button)
+  })
+  box.children[first].click()
+}
+const seconds=tenths=>(tenths/10).toFixed(1)+' s'
+const stepAt=tick=>Math.floor(tick*6/10)
+const advanced=tick=>stepAt(tick)>stepAt(tick-1)
+choose('ticks',[1,2,3,4,5].map(t=>[seconds(t*6),advanced(t)?'Step '+stepAt(t):'Wait']),i=>{
+  const t=i+1
+  get('phase').textContent='Tick '+t+' · '+(advanced(t)?'Fire step '+stepAt(t)+' runs.':'No fire step.')+' Carry '+seconds(t*6%10)+' into the next tick.'
+},1)
+const parts=['Read and recheck settlement','Prepare state and fuel','Fire step and effects','Rest of update']
+const colors=['#8bdacd','#f2ba76','#ee8273','#7895af']
+const examples=[runs.city164.phases.same,runs.city164.phases.rebuild,runs.warden164.phases.fire]
+choose('cases',[['Folktails','Same layout'],['Folktails','Rebuild'],['Iron Teeth','Flames']],i=>{
+  const [n,read,snapshot,plan,step,rest,ms]=examples[i]
+  const times=[read,snapshot+plan,step,rest]
+  get('bar').innerHTML=times.map((time,j)=>'<div style="flex:'+time+';background:'+colors[j]+'"></div>').join('')
+  get('total').textContent=ms.toFixed(1)+' ms average · '+n+' intervals'
+  get('legend').innerHTML=times.map((time,j)=>'<div><i style="background:'+colors[j]+'"></i>'+parts[j]+'<strong>'+time.toFixed(1)+' ms</strong></div>').join('')
+  get('limit').textContent='Even if preparation took zero time and everything else stayed the same, this average would still be '+(ms-snapshot-plan).toFixed(1)+' ms. At 60 frames per second, a frame has 16.7 ms.'
+})
+for(const [key,colony,version] of [['city163','Folktails','Before'],['repeat163','Folktails','Before · repeat'],['city164','Folktails','Now'],['worker164','Folktails','Worker trial'],['warden163','Iron Teeth','Before'],['warden164','Iron Teeth','Now']]){
+  const r=runs[key]
+  const row=get('records').insertRow()
+  row.insertCell().innerHTML=colony+'<span>'+version+'</span>'
+  for(const value of [r.single[1].toFixed(1),r.single[2].toFixed(1),r.thresholds[100][0],r.thresholds[200][0]])row.insertCell().textContent=value
+}
+</script>
+</body>
+</html>
