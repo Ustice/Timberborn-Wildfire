@@ -292,6 +292,16 @@ def rebuild_counts(rows, log):
     plans = events("wildfire_owned_runtime_profile")
     changes = events("wildfire_timberborn_delta_consumer_completed")
     result = dict(ignitions=sum(int(s["started_burning"]) for s in changes), costs={})
+    exposure = "wildfire_timberborn_beaver_field_exposure_sampled"
+    if exposure + " " in log:
+        samples = events(exposure)
+        require(all(s["available"] == "true" for s in samples), "Unavailable exposure reading")
+        skipped = [int(s["skipped_bounded_sampling"]) for s in samples]
+        result["exposure"] = dict(
+            steps=len(samples), sampled=sum(int(s["sampled_beavers"]) for s in samples),
+            exposed=sum(int(s["exposed_beavers"]) for s in samples),
+            positionSkips=sum(int(s["skipped_no_position_api"]) for s in samples),
+            boundedSkips=sum(skipped), partialSteps=sum(n > 0 for n in skipped), worstSkip=max(skipped, default=0))
     if any("member_seed" in p for p in plans):
         result["membership"] = membership(plans)
     slices = preparation(plans)

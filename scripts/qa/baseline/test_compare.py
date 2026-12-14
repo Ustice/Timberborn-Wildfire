@@ -60,6 +60,22 @@ class FrameTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_dispatches(b, timings.splitlines()[0])
 
+    def test_exposure_coverage_counts_resident_steps_and_rejects_gaps(self):
+        rows = [Interval(120, 1, 2, 0), Interval(170, 2, 4, 1)]
+        log = "\n".join(
+            f"wildfire_owned_runtime_profile tick={tick} layout_reused=False "
+            f"capture_ms=8 reread_ms=1 membership_ms=1 plan_ms=3\n"
+            f"wildfire_timberborn_delta_consumer_completed tick={tick} started_burning=0\n"
+            f"wildfire_timberborn_beaver_field_exposure_sampled tick={tick} available=true "
+            f"sampled_beavers={100-skips} exposed_beavers=2 skipped_no_position_api=0 "
+            f"skipped_bounded_sampling={skips}"
+            for tick, skips in [(1, 59), (2, 0), (3, 12)])
+        self.assertEqual(rebuild_counts(rows, log)["exposure"],
+                         dict(steps=2, sampled=141, exposed=4, positionSkips=0,
+                              boundedSkips=59, partialSteps=1, worstSkip=59))
+        with self.assertRaises(ValueError):
+            rebuild_counts(rows, log.replace("sampled tick=2", "sampled tick=3"))
+
     def test_rebuild_counts_use_tick_alignment_and_do_not_count_quit_events(self):
         rows = [Interval(16, 0, 1, 0), Interval(120, 1, 2, 0), Interval(170, 2, 4, 1)]
         log = "\n".join(

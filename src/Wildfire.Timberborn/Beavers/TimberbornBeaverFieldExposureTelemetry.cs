@@ -54,25 +54,17 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
         }
 
         TimberbornBeaverFieldExposureCandidate[] candidates = CreateCandidates(grid, positions.Beavers);
-        TimberbornBeaverFieldExposureCandidate[] sampledCandidates = SelectSampledCandidates(
-            candidates,
-            out int[] inspectedCellIndices,
-            out int skippedBoundedSampling);
-
-        IReadOnlyList<TimberbornGpuVisualFieldSample> samples = inspectedCellIndices.Length == 0
-            ? Array.Empty<TimberbornGpuVisualFieldSample>()
-            : _visualFieldSurface.InspectCells(inspectedCellIndices);
-        Dictionary<int, TimberbornGpuVisualFieldSample> sampleByCell = samples
-            .GroupBy(static sample => sample.CellIndex)
-            .ToDictionary(static group => group.Key, static group => group.First());
-
-        TimberbornBeaverFieldExposureClassification[] classifications = sampledCandidates
-            .Select(candidate => Classify(candidate.Beaver, candidate.CellIndices, sampleByCell))
-            .ToArray();
+        var sampleByCell = InspectNeighborhoods(candidates);
+        var classifications = new TimberbornBeaverFieldExposureClassification[candidates.Length];
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            var candidate = candidates[i];
+            classifications[i] = Classify(candidate.Beaver, candidate.CellIndices, sampleByCell);
+        }
         _lastSnapshot = TimberbornBeaverFieldExposureSnapshot.FromClassifications(
             sampledBeavers: classifications.Length,
             skippedNoPositionApi: positions.SkippedNoPositionApiCount,
-            skippedBoundedSampling: skippedBoundedSampling,
+            skippedBoundedSampling: 0,
             classifications);
         LogSnapshot(tick, _lastSnapshot);
         return _lastSnapshot;
@@ -89,11 +81,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
         }
 
         TimberbornBeaverFieldExposureCandidate[] candidates = CreateCandidates(grid, positions.Beavers);
-        TimberbornBeaverFieldExposureCandidate[] sampledCandidates = SelectSampledCandidates(
-            candidates,
-            out _,
-            out int skippedBoundedSampling);
-        TimberbornBeaverFieldExposureCandidate? selectedCandidate = sampledCandidates
+        TimberbornBeaverFieldExposureCandidate? selectedCandidate = candidates
             .OrderBy(static candidate => candidate.Beaver.BeaverId, StringComparer.Ordinal)
             .ThenBy(static candidate => candidate.CellIndices.Min())
             .Select(static candidate => (TimberbornBeaverFieldExposureCandidate?)candidate)
@@ -103,8 +91,8 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             return TimberbornBeaverFieldExposureQaTarget.Unavailable(
                 "no_sampled_beaver_candidate_cells",
                 positions.SkippedNoPositionApiCount,
-                sampledCandidates.Length,
-                skippedBoundedSampling);
+                candidates.Length,
+                skippedBoundedSamplingCount: 0);
         }
 
         int beaverCellIndex = grid.ToIndex(
@@ -126,26 +114,27 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             targetY,
             targetZ,
             targetCandidate.CellIndices.Count,
-            sampledCandidates.Length,
-            skippedBoundedSampling,
+            candidates.Length,
+            skippedBoundedSamplingCount: 0,
             targetCandidate.CellIndices);
     }
 
     public static IReadOnlyList<int> CandidateCellIndices(FireGrid grid, int x, int y, int z)
     {
-        return Enumerable.Range(-1, 3)
-            .SelectMany(dx => Enumerable.Range(-1, 3)
-                .Select(dy => new { X = x + dx, Y = y + dy, Z = z }))
-            .Where(candidate =>
-                candidate.X >= 0 &&
-                candidate.Y >= 0 &&
-                candidate.Z >= 0 &&
-                candidate.X < grid.Width &&
-                candidate.Y < grid.Height &&
-                candidate.Z < grid.Depth)
-            .Select(candidate => grid.ToIndex(candidate.X, candidate.Y, candidate.Z))
-            .Take(MaxSampleCellsPerBeaver)
-            .ToArray();
+        if ((uint)z >= grid.Depth) return Array.Empty<int>();
+        var cells = new int[MaxSampleCellsPerBeaver];
+        int count = 0;
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            if ((uint)(x + dx) >= grid.Width) continue;
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                if ((uint)(y + dy) < grid.Height)
+                    cells[count++] = grid.ToIndex(x + dx, y + dy, z);
+            }
+        }
+        if (count != cells.Length) Array.Resize(ref cells, count);
+        return cells;
     }
 
     public static TimberbornBeaverFieldExposureClassification Classify(
@@ -153,23 +142,33 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
         IReadOnlyList<int> candidateCellIndices,
         IReadOnlyDictionary<int, TimberbornGpuVisualFieldSample> sampleByCell)
     {
-        TimberbornGpuVisualFieldSample[] samples = candidateCellIndices
-            .Where(sampleByCell.ContainsKey)
-            .Select(cellIndex => sampleByCell[cellIndex])
-            .ToArray();
-        int respiratoryCells = samples.Count(static sample => sample.Smoke >= RespiratorySmokeThreshold);
-        int burnCells = samples.Count(static sample => sample.Fire >= BurnFireThreshold);
-        int contaminatedSmokeCells = samples.Count(static sample =>
-            sample.Smoke >= RespiratorySmokeThreshold &&
-            sample.SmokeContamination > 0f);
-        int toxicCells = samples.Count(static sample =>
-            sample.Smoke >= ToxicSmokeThreshold ||
-            sample.SmokeContamination >= ToxicSmokeThreshold);
-        int steamCells = samples.Count(static sample => sample.Steam >= RespiratorySmokeThreshold);
-        int taintedAftermathCells = samples.Count(static sample =>
-            sample.Ash >= TaintedAftermathAshThreshold &&
-            sample.AshContamination > 0f &&
-            sample.Fire < BurnFireThreshold);
+        int sampled = 0, respiratoryCells = 0, burnCells = 0, contaminatedSmokeCells = 0;
+        int toxicCells = 0, steamCells = 0, taintedAftermathCells = 0;
+        float fire = 0, smoke = 0, smokeContamination = 0, steam = 0, ash = 0, ashContamination = 0;
+        for (int i = 0; i < candidateCellIndices.Count; i++)
+        {
+            if (!sampleByCell.TryGetValue(candidateCellIndices[i], out var sample)) continue;
+            sampled++;
+            if (sample.Smoke >= RespiratorySmokeThreshold)
+            {
+                respiratoryCells++;
+                if (sample.SmokeContamination > 0f) contaminatedSmokeCells++;
+            }
+            if (sample.Fire >= BurnFireThreshold) burnCells++;
+            if (sample.Smoke >= ToxicSmokeThreshold || sample.SmokeContamination >= ToxicSmokeThreshold)
+                toxicCells++;
+            if (sample.Steam >= RespiratorySmokeThreshold) steamCells++;
+            if (sample.Ash >= TaintedAftermathAshThreshold && sample.AshContamination > 0f &&
+                sample.Fire < BurnFireThreshold)
+                taintedAftermathCells++;
+
+            fire = Math.Max(fire, sample.Fire);
+            smoke = Math.Max(smoke, sample.Smoke);
+            smokeContamination = Math.Max(smokeContamination, sample.SmokeContamination);
+            steam = Math.Max(steam, sample.Steam);
+            ash = Math.Max(ash, sample.Ash);
+            ashContamination = Math.Max(ashContamination, sample.AshContamination);
+        }
 
         return new TimberbornBeaverFieldExposureClassification(
             beaver.BeaverId,
@@ -184,13 +183,13 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             steamCells,
             taintedAftermathCells,
             candidateCellIndices.ToArray(),
-            samples.Length,
-            samples.Select(static sample => sample.Fire).DefaultIfEmpty(0f).Max(),
-            samples.Select(static sample => sample.Smoke).DefaultIfEmpty(0f).Max(),
-            samples.Select(static sample => sample.SmokeContamination).DefaultIfEmpty(0f).Max(),
-            samples.Select(static sample => sample.Steam).DefaultIfEmpty(0f).Max(),
-            samples.Select(static sample => sample.Ash).DefaultIfEmpty(0f).Max(),
-            samples.Select(static sample => sample.AshContamination).DefaultIfEmpty(0f).Max(),
+            sampled,
+            fire,
+            smoke,
+            smokeContamination,
+            steam,
+            ash,
+            ashContamination,
             beaver.WorldX,
             beaver.WorldY,
             beaver.WorldZ);
@@ -208,22 +207,30 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             .ToArray();
     }
 
-    private static TimberbornBeaverFieldExposureCandidate[] SelectSampledCandidates(
-        TimberbornBeaverFieldExposureCandidate[] candidates,
-        out int[] inspectedCellIndices,
-        out int skippedBoundedSampling)
+    private Dictionary<int, TimberbornGpuVisualFieldSample> InspectNeighborhoods(
+        TimberbornBeaverFieldExposureCandidate[] candidates)
     {
-        inspectedCellIndices = candidates
-            .SelectMany(static candidate => candidate.CellIndices)
-            .Distinct()
-            .Take(TimberbornGpuVisualFieldSurface.MaxInspectionCellCount)
-            .ToArray();
-        HashSet<int> inspectedCellIndexSet = inspectedCellIndices.ToHashSet();
-        TimberbornBeaverFieldExposureCandidate[] sampledCandidates = candidates
-            .Where(candidate => candidate.CellIndices.All(inspectedCellIndexSet.Contains))
-            .ToArray();
-        skippedBoundedSampling = candidates.Length - sampledCandidates.Length;
-        return sampledCandidates;
+        var distinct = new HashSet<int>();
+        foreach (var candidate in candidates)
+        {
+            var indices = candidate.CellIndices;
+            for (int i = 0; i < indices.Count; i++) distinct.Add(indices[i]);
+        }
+
+        // The GPU reader fetches the entire span from min to max. Sorted batches
+        // keep these spans disjoint even when residents share tiles or levels.
+        const int limit = TimberbornGpuVisualFieldSurface.MaxInspectionCellCount;
+        int[] cells = distinct.ToArray();
+        if (cells.Length > limit) Array.Sort(cells);
+        var samples = new Dictionary<int, TimberbornGpuVisualFieldSample>(cells.Length);
+        for (int start = 0; start < cells.Length; start += limit)
+        {
+            int count = Math.Min(limit, cells.Length - start);
+            var batch = new ArraySegment<int>(cells, start, count);
+            foreach (var sample in _visualFieldSurface.InspectCells(batch))
+                samples.TryAdd(sample.CellIndex, sample);
+        }
+        return samples;
     }
 
     private void LogSnapshot(uint? tick, TimberbornBeaverFieldExposureSnapshot snapshot)

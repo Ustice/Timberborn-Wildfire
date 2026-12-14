@@ -232,37 +232,41 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
         Assert.Null(target.CellIndex);
     }
 
-    [Fact]
-    public void SampleReportsBoundedSamplingSkipsWhenCandidateCellsExceedInspectionCap()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryResidentSeesTheWholeNeighborhoodAcrossBoundedReads(bool reverse)
     {
         FireGrid grid = new(87, 3, 1);
-        TimberbornBeaverPositionSample[] beavers = Enumerable.Range(0, 29)
-            .Select(index => new TimberbornBeaverPositionSample(
-                $"beaver-{index}",
-                X: 1 + (index * 3),
-                Y: 1,
-                Z: 0))
+        var residents = Enumerable.Range(0, 29)
+            .Select(i => new TimberbornBeaverPositionSample($"beaver-{i}", 1 + (i * 3), 1, 0))
+            .Append(new("neighbor", 85, 1, 0))
             .ToArray();
-        RecordingVisualFieldSurface surface = new(isBound: true);
-        RecordingFireLogSink logSink = new();
-        TimberbornBeaverFieldExposureTelemetry telemetry = new(
-            new StaticPositionProvider(beavers),
-            surface,
-            logSink);
+        if (reverse) Array.Reverse(residents);
 
-        TimberbornBeaverFieldExposureSnapshot snapshot = telemetry.Sample(grid, tick: 12);
+        // Two occupants share a neighborhood split across the read boundary.
+        var samples = Enumerable.Range(0, 261).ToDictionary(i => i,
+            i => Sample(i, fire: i == 260 ? 1f : 0f, smoke: i == 85 ? 1f : 0f, ash: 0));
+        RecordingVisualFieldSurface surface = new(true, samples);
+        TimberbornBeaverFieldExposureTelemetry telemetry = new(
+            new StaticPositionProvider(residents), surface, new RecordingFireLogSink());
+
+        var snapshot = telemetry.Sample(grid, tick: 12);
 
         Assert.True(snapshot.IsAvailable);
-        Assert.Equal(TimberbornGpuVisualFieldSurface.MaxInspectionCellCount, surface.LastInspectedCellIndices.Count);
-        Assert.Equal(28, snapshot.SampledBeavers);
-        Assert.Equal(1, snapshot.SkippedBoundedSampling);
-        Assert.Equal(0, snapshot.ExposedBeavers);
-        string aggregateLog = logSink.InfoMessages.Single(static message =>
-            message.StartsWith(
-                "wildfire_timberborn_beaver_field_exposure_sampled ",
-                StringComparison.Ordinal));
-        Assert.Contains("sampled_beavers=28", aggregateLog);
-        Assert.Contains("skipped_bounded_sampling=1", aggregateLog);
+        Assert.Equal(new[] { 256, 5 }, surface.Reads.Select(read => read.Count));
+        Assert.Equal(Enumerable.Range(0, 261), surface.Reads.SelectMany(read => read));
+        Assert.Equal(residents.Select(b => b.BeaverId), snapshot.Classifications.Select(c => c.BeaverId));
+        Assert.Equal(30, snapshot.SampledBeavers);
+        Assert.Equal(0, snapshot.SkippedBoundedSampling);
+        Assert.Equal(2, snapshot.ExposedBeavers);
+        Assert.All(snapshot.Classifications, c =>
+        {
+            Assert.Equal(9, c.SampledCellCount);
+            int expected = c.X == 85 ? 1 : 0;
+            Assert.Equal(expected, c.BurnExposureCells);
+            Assert.Equal(expected, c.RespiratoryExposureCells);
+        });
     }
 
     private static TimberbornGpuVisualFieldSample Sample(
@@ -312,6 +316,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
         private readonly IReadOnlyDictionary<int, TimberbornGpuVisualFieldSample> _samplesByCell =
             samplesByCell ?? new Dictionary<int, TimberbornGpuVisualFieldSample>();
 
+        public List<IReadOnlyList<int>> Reads { get; } = [];
         public IReadOnlyList<int> LastInspectedCellIndices { get; private set; } = [];
 
         public TimberbornGpuVisualFieldSurfaceState State { get; } = isBound
@@ -343,6 +348,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
         public IReadOnlyList<TimberbornGpuVisualFieldSample> InspectCells(IReadOnlyList<int> cellIndices)
         {
             LastInspectedCellIndices = cellIndices.ToArray();
+            Reads.Add(LastInspectedCellIndices);
             return cellIndices
                 .Where(_samplesByCell.ContainsKey)
                 .Select(cellIndex => _samplesByCell[cellIndex])
