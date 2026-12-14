@@ -3,7 +3,7 @@ import argparse
 import math
 import statistics
 from bisect import bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import NamedTuple
 
@@ -124,13 +124,13 @@ def report_planning(groups):
               f"median planning={statistics.median(planning):.2f}")
 
 
-def stage_intervals(rows, plans, samples):
-    """Only isolated steps without capture or collection can be timed by stage."""
+def stage_intervals(rows, plans, samples, *, include_collections=False):
+    """Pair isolated steps. By default exclude intervals with a recorded collection."""
     require(sum(r.steps for r in rows) == len(samples) == len(plans), "Incomplete stage timings")
     index = 0
     for row in rows:
         index += row.steps
-        if row.steps != 1 or row.capture or row.collections:
+        if row.steps != 1 or row.capture or (row.collections and not include_collections):
             continue
         sample = samples[index - 1]
         reuse = plans[index - 1]["layout_reused"]
@@ -156,6 +156,28 @@ def stages(rows, plans, samples):
     return groups
 
 
+def unmeasured_ms(row, measured_us):
+    # Timestamps are rounded per dispatch and truncated per stage.
+    return {
+        "other_dispatch": max(0, row.dispatch_ms - measured_us / 1000),
+        "outside_dispatch": max(0, row.ms - row.dispatch_ms),
+    }
+
+
+def slow_stages(rows, plans, samples, minimum_ms=200):
+    """Count the largest time slice of each slow single-step update, without assigning cause."""
+    groups = defaultdict(Counter)
+    for row, _, values in stage_intervals(rows, plans, samples, include_collections=True):
+        if row.ms < minimum_ms:
+            continue
+        costs = {k: v / 1000 for k, v in values.items()}
+        costs.update(unmeasured_ms(row, sum(values.values())))
+        largest = max(costs.values())
+        names = [key for key, ms in costs.items() if ms == largest]
+        groups[bool(row.collections)][names[0] if len(names) == 1 else "tied"] += 1
+    return groups
+
+
 def update_breakdown(rows, plans, samples):
     """Additive mean milliseconds per update. Include time outside the measured stages."""
     groups = defaultdict(list)
@@ -167,9 +189,7 @@ def update_breakdown(rows, plans, samples):
             "read": read / 1000,
             "prepare": (measured - read - delivery) / 1000,
             "step_and_closure": delivery / 1000,
-            # Timestamps are rounded per dispatch and truncated per stage.
-            "other_dispatch": max(0, row.dispatch_ms - measured / 1000),
-            "outside_dispatch": max(0, row.ms - row.dispatch_ms),
+            **unmeasured_ms(row, measured),
         })
     return {rebuilt: (len(samples), {k: statistics.mean(s[k] for s in samples) for k in samples[0]})
             for rebuilt, samples in groups.items()}
@@ -253,6 +273,9 @@ if __name__ == "__main__":
     if "wildfire_stage_cost " in log:
         samples = tick_samples(log, "wildfire_stage_cost", args.opening_tick, args.closing_tick)
         report_stages(stages(rows, plans, samples))
+        for collected, counts in sorted(slow_stages(rows, plans, samples).items()):
+            print(f"Largest slice on single steps >=200ms  GC interval={collected}  "
+                  f"n={sum(counts.values())}", dict(counts.most_common()))
         for rebuilt, (count, means) in sorted(update_breakdown(rows, plans, samples).items()):
             print(f"Update mean ms  rebuilt={rebuilt}  n={count}  total={sum(means.values()):.2f}",
                   {key: round(value, 2) for key, value in means.items()})

@@ -1,6 +1,7 @@
 import unittest
 
-from frames import Interval, excess_ms, heap_groups, histogram, intervals, long_updates, plan_groups, spacing, stages, update_breakdown
+from frames import (Interval, excess_ms, heap_groups, histogram, intervals, long_updates,
+                    plan_groups, slow_stages, spacing, stages, update_breakdown)
 
 
 def dispatch(tick, elapsed):
@@ -77,6 +78,22 @@ class IntervalTests(unittest.TestCase):
             stages([row], [rebuild], [sample])
         with self.assertRaises(ValueError):
             stages([row], [quiet], [dict(sample, plan_us=1200)])
+
+    def test_slow_stages_keep_collection_intervals_separate_and_skip_ambiguous_updates(self):
+        row = Interval(200, 1, 170, 2, 0)
+        plans = [dict(layout_reused="True")] * 7
+        sample = dict(simulation_us=0, history_us=2000, bindings_us=0, association_us=0,
+                      capture_us=92000, membership_us=1000, plan_us=1000, reread_us=3000,
+                      verify_us=1000, dispatch_us=25000, closure_us=7000)
+        rows = [row._replace(ms=199), row._replace(steps=2), row._replace(capture=1),
+                row, row._replace(ms=300), row._replace(collections=0, dispatch_ms=201, ms=205)]
+        samples = [sample, {}, {}, {}, sample, sample, dict(sample, capture_us=0)]
+        groups = slow_stages(rows, plans, samples)
+        self.assertEqual(groups[True], {"capture": 1, "outside_dispatch": 1})
+        self.assertEqual(groups[False], {"other_dispatch": 1})
+        self.assertEqual(stages(rows, plans, samples)[False][0]["capture"], 0)
+        with self.assertRaises(ValueError):
+            slow_stages([row], plans[:1], [dict(sample, capture_us=300000)])
 
     def test_stage_means_reconstruct_the_full_update_and_keep_rebuilds_separate(self):
         row = Interval(100, 1, 70, 0, 0)
