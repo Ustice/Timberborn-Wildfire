@@ -197,6 +197,22 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
         Assert.Equal(1, targetApi.NativeTriggerCalls);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(12)]
+    public void StorageBlastSmokesOnceWithoutChangingContaminationOrAcceptingDynamite(int heat)
+    {
+        FireGrid grid = new(3, 3, 3);
+        var placed = Target(depth: 1, cellIndex: grid.ToIndex(1, 1, 1));
+        var stored = placed with { Kind = TimberbornExplosiveInfrastructureKind.StoredGoods };
+        var changes = TimberbornQueuedFireSimHeatPulseSink.StoredBlastChanges(grid, stored, heat, 1);
+        Assert.Equal(heat > 0 ? 7 : 1, changes.Length);
+        var center = Assert.Single(changes, change => change.SetSmoke.HasValue);
+        Assert.Equal(new FireSimChange(stored.CellIndex, AddHeat: heat > 0 ? (byte)heat : null, SetSmoke: 7), center);
+        Assert.All(changes, change => Assert.Null(change.SetSmokeContamination));
+        Assert.Empty(TimberbornQueuedFireSimHeatPulseSink.StoredBlastChanges(grid, placed, heat, 1));
+    }
+
     [Fact]
     public void HeatPulseCreatesBoundedThreeDimensionalNeighborShell()
     {

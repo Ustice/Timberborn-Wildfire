@@ -444,21 +444,24 @@ public sealed class TimberbornQueuedFireSimHeatPulseSink : ITimberbornExplosiveI
         int pulseHeat,
         int pulseRadius)
     {
-        if (_fireSystem is null || pulseHeat <= 0 || pulseRadius < 0)
-        {
-            return 0;
-        }
-
-        FireSimChange[] changes = CreatePulseChanges(_grid, target.CellIndex, pulseHeat, pulseRadius);
-        changes
-            .ToList()
-            .ForEach(change => _fireSystem.RegisterChange(change, "explosive_infrastructure_heat_pulse", shouldLog: false));
-        if (changes.Length > 0)
-        {
-            _fireSystem.LogRegisteredChanges("explosive_infrastructure_heat_pulse", changes.Length);
-        }
-
+        if (_fireSystem is null || pulseRadius < 0) return 0;
+        var changes = StoredBlastChanges(_grid, target, pulseHeat, pulseRadius);
+        foreach (var change in changes)
+            _fireSystem.RegisterChange(change, "stored_explosives", shouldLog: false);
+        if (changes.Length > 0) _fireSystem.LogRegisteredChanges("stored_explosives", changes.Length);
         return changes.Length;
+    }
+
+    internal static FireSimChange[] StoredBlastChanges(FireGrid grid, TimberbornExplosiveInfrastructureTarget target,
+        int pulseHeat, int pulseRadius)
+    {
+        if (target.Kind != TimberbornExplosiveInfrastructureKind.StoredGoods) return Array.Empty<FireSimChange>();
+        var smoke = ExplosionSmoke.StoredGoods(target.CellIndex);
+        if (pulseHeat <= 0) return new[] { smoke };
+        var changes = CreatePulseChanges(grid, target.CellIndex, pulseHeat, pulseRadius);
+        int center = Array.FindIndex(changes, change => change.CellIndex == target.CellIndex);
+        changes[center] = smoke with { AddHeat = changes[center].AddHeat };
+        return changes;
     }
 
     public static FireSimChange[] CreatePulseChanges(FireGrid grid, int originCellIndex, int pulseHeat, int pulseRadius)

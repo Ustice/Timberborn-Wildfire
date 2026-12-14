@@ -49,6 +49,6 @@ public sealed class DemolitionObserver : ILoadableSingleton, IUnloadableSingleto
             !TimberbornEntityComponentCells.IsInsideGrid(position, grid) || !_runtime.TryObserveFireField(out var field)) return;
         int index = grid.ToIndex(position.x, position.y, position.z);
         var air = WildfireTransportFieldState.Unpack(field.TransportFields[index]);
-        if (DemolitionSmoke.At(index, air) is { } change) _runtime.RegisterChange(change, "demolition_smoke");
+        if (ExplosionSmoke.Demolition(index, air) is { } change) _runtime.RegisterChange(change, "demolition_smoke");
     }
 }
