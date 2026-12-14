@@ -278,6 +278,8 @@ For a fresh day 216 tainted-standard run, use the pinned compute bundle above. S
 
 Use the same compute bundle, settlement, observer and speed on both sides of a timing comparison. After a traced run use `python3 -B scripts/qa/season/rest.py TRIAL_DIRECTORY OPENING_TICK CLOSING_TICK`. The farm window starts at 1904 and ends at 2365. The tainted oaks start at 522 and end at 982. This checks every dispatch for exactly one execution path, even when the observer misses a rendered frame. It also rejects resting steps with active incident readings or fire deltas.
 
+Cold edits are a separate execution path. They still dispatch the input kernel and deliver its exact wetness deltas. The audit checks the published count, checks material cells against planned requests, rejects active incident readings and requires the full grid kernel to be absent on those steps in a timing run. Material steps can include wetness. The wetness step count covers only steps without a material handoff, while the delta count includes both paths.
+
 Repeat with `WildfireVerifyProjection=true` and pass `--verify` to the audit. This build forces the full shader even on stationary predictions and repeats all native checks. Compare verification counts separately from timing. Use `frames.py` for update intervals, `farm_cost.py` for final fields on the unmarked farm and `breathing.py` for worker exposure during the oak fire.
 
 ### Smoke from construction

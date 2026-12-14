@@ -59,6 +59,48 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     }
 
     [Fact]
+    public void AResourcePairedWithAMaterialChangeStillRequiresOrdinarySimulationAndPayment()
+    {
+        var source = Quiet();
+        var step = new FireSimStepCoordinator(source, 2);
+        var water = FireSimBaselineDefinition.Water;
+        var backend = new MaterialBackend(source)
+        {
+            Receipts = [0, 2, 21, source.Cells[0], 0, 0, 0, water.PackedMaterial, water.CompanionMaterial, 1]
+        };
+        step.StageSettledField(backend, 1);
+        step.PlanSettledField(backend, s => s.Tick);
+        var commits = new List<string>();
+        Assert.NotNull(step.TryHandoffWithInput(backend, RemoveWetTree(), new(1, SetWater: 3),
+            _ => commits.Add("material"), () => commits.Add("water")));
+        Assert.Equal(["material", "water"], commits);
+        Assert.Empty(backend.Edits);
+        Assert.Equal(2, backend.Applied.Length);
+        Assert.NotNull(backend.Applied[0].MaterialHandoff);
+        Assert.Equal((byte)3, backend.Applied[1].SetWater);
+    }
+
+    [Fact]
+    public void OrderFromMaterialCallbackInvalidatesTheCarriedField()
+    {
+        var source = Quiet();
+        var step = new FireSimStepCoordinator(source, 2);
+        var water = FireSimBaselineDefinition.Badwater;
+        var batch = new FireSimMaterialHandoffBatch(2, [FireSimMaterialHandoffRequest.SetBaseline(1, default, water)]);
+        var backend = new MaterialBackend(source)
+        {
+            Receipts = [1, 0, 0, source.Cells[1], 0, 0, 0, source.Cells[1] | water.PackedMaterial, water.CompanionMaterial, 1]
+        };
+        step.StageSettledField(backend, 1);
+        step.PlanSettledField(backend, s => s.Tick);
+        step.TryHandoffMaterial(backend, batch, _ => step.RegisterChange(new(0, Ignite: true)));
+        Assert.Equal((5u, 0, 1), Assert.Single(backend.Edits));
+        step.StageSettledField(backend, 1);
+        Assert.Equal(2, backend.Captures);
+        Assert.True(Assert.Single(step.PlanSettledField(backend, s => s.PendingChanges)).Ignite);
+    }
+
+    [Fact]
     public void AProtocolValidReceiptWithTheWrongPriorCellCannotBePublished()
     {
         var source = Quiet();
