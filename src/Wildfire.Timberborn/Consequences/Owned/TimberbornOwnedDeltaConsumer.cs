@@ -83,14 +83,20 @@ public sealed partial class TimberbornOwnedDeltaConsumer
     private TimberbornOwnedConsequenceBatchResult ApplyDelivery(uint tick, PreparedDelivery batch)
     {
         var live = batch.Live;
-        // Damage is sampled separately. Credit is compared against the live
-        // storage ledger on each read. Only the two natural sinks own progress.
-        if (live.Any(item => item.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop))
-            _planningHistory = null;
+        // A wetness or heat delta can touch thousands of plants without changing
+        // natural history. Keep the cache invalid through every callback and on
+        // failure. Damage and storage credit are checked on the next read.
+        var previous = _planningHistory;
+        _planningHistory = null;
+        var treeReceipts = _trees.PresentationReceipts;
+        var cropReceipts = _crops.PresentationReceipts;
         var damage = _damage.ApplyOwnedDamage(tick, live.Where(item => !item.IsHarvestedStock).ToArray(), batch.ReplaySuppressedCount);
         var trees = _trees.ApplyOwnedConsequences(tick, live.Where(item => item.Family == NativeBurnTargetFamily.Tree && !item.IsHarvestedStock).ToArray());
         var crops = _crops.ApplyOwnedConsequences(tick, live.Where(item => item.Family == NativeBurnTargetFamily.Crop).ToArray());
         var storage = _storage.ApplyOwnedConsequences(tick, live.Where(HasInventoryEffects).ToArray());
+        if (trees.YieldLost == 0 && crops.YieldLost == 0 &&
+            treeReceipts == _trees.PresentationReceipts && cropReceipts == _crops.PresentationReceipts)
+            _planningHistory = previous;
         return new(batch.UnownedCount, batch.NotLiveOwners, damage, trees, crops,
             new(storage.NotLive, storage.Unavailable, storage.Removed, storage.Hazardous, storage.Blasts,
                 storage.Pulses, storage.Unknown, storage.NonBurnable),

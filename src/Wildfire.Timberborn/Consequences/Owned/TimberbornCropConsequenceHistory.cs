@@ -5,6 +5,11 @@ public sealed partial class TimberbornCropBurnConsequenceSink
     // Round-trip old OWNED4 history without replaying the retired drought action.
     private readonly HashSet<TimberbornBurnDamageTargetKey> _legacyDryRequests = new();
     private readonly Dictionary<TimberbornBurnDamageTargetKey, OwnedCharredPresentation> _restoredPresentation = new();
+    // These receipts are append-only during a delivery, including native
+    // requests that were already satisfied. Yield changes are reported separately.
+    internal (int Deaths, int Leftovers, int Visuals) PresentationReceipts =>
+        (_killedTargets.Count, _leftoverTargets.Count, _burnedVisualTargets.Count);
+
     internal OwnedNaturalProgress CaptureProgress(OwnedConsequenceOwner owner)
     {
         var key = owner.TargetKey;

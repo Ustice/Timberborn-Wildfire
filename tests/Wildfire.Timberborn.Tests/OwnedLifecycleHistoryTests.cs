@@ -1,3 +1,4 @@
+using Wildfire.Core;
 using Wildfire.Timberborn.Mapping;
 using Wildfire.Timberborn.Persistence;
 using F = Wildfire.Timberborn.Tests.OwnedConsequenceBatchTests.Fixture;
@@ -22,6 +23,45 @@ public sealed class OwnedLifecycleHistoryTests
         Assert.Empty(first.StorageCredits);
         Assert.Equal(warehouse, Assert.Single(next.StorageCredits).EntityId);
         Assert.Equal(warehouse, Assert.Single(consumer.CaptureHistory().StorageCredits).EntityId);
+    }
+
+    [Fact]
+    public void RepeatedPartialYieldReceiptsInvalidateHistoryEvenWithTheSamePresentation()
+    {
+        var f = new F();
+        f.Native.TreeYieldReceipt = 1;
+        var id = f.Registrations[0].EntityId;
+        for (uint tick = 1; tick <= 4; tick++)
+        {
+            f.Consumer.Consume(tick, [f.Delta(id, 15)]);
+            var history = f.Guard.CaptureAtRest(f.Consumer.CopyHistoryForLifecycleDuringCapture);
+            Assert.Equal((int)tick, history.Natural.Single(n => n.EntityId == id).AppliedYieldLoss);
+            Assert.Equivalent(f.Consumer.CaptureHistory(), history, strict: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void NaturalWetnessChangesReuseProgressUntilYieldOrPresentationChanges(int index)
+    {
+        var f = new F();
+        var id = f.Registrations[index].EntityId;
+        TimberbornOwnedConsequenceSnapshot Read() =>
+            f.Guard.CaptureAtRest(f.Consumer.CopyHistoryForLifecycleDuringCapture);
+        var before = Read();
+        var evaporation = f.Delta(id, 0) with
+        {
+            OldCell = PackedCell.Pack(15, 0, 3, 2, 0, 0),
+            NewCell = PackedCell.Pack(15, 0, 3, 1, 0, 0)
+        };
+        f.Consumer.Consume(1, [evaporation]);
+        Assert.Same(before, Read());
+        Assert.Equivalent(before, f.Consumer.CaptureHistory(), strict: true);
+        f.Consumer.Consume(2, [f.Delta(id, 15)]);
+        var after = Read();
+        Assert.NotSame(before, after);
+        Assert.Equivalent(after, f.Consumer.CaptureHistory(), strict: true);
     }
 
     [Fact]
