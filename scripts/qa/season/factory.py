@@ -1,4 +1,5 @@
 """Trace native factory inventory and atmosphere on a pinned settlement copy."""
+from collections import Counter
 import json
 from pathlib import Path
 import re
@@ -45,6 +46,45 @@ def compare(r, wind, original, held):
         require(not heat and not nearby, "Incident diverged under the same wind")
 
 
+def firework_blasts(log):
+    # Fireworks and Explosives share the same heat source tag.
+    blasts = re.findall(r"^wildfire_stored_blast tick=(\d+) cell=(\d+) good=(\S+) amount=(\d+)", log, re.M)
+    require(blasts and all(60 < int(step) <= 96 and good == "Fireworks" and int(amount) > 0
+                           for step, _, good, amount in blasts), "Unexpected secondary inventory effect")
+    require(len(blasts) == log.count("source=stored_explosives "), "Mismatched blast receipts")
+    return [(int(step), int(amount)) for step, _, _, amount in blasts]
+
+
+def firework_counts(world):
+    counts = Counter()
+    for entity in world["Entities"]:
+        parts = entity["Components"]
+        for name, part in parts.items():
+            if name.startswith("Inventory"):
+                for item in part.get("Storage", {}).get("Goods", []):
+                    if item["Good"] == "Fireworks":
+                        counts[entity["Template"]] += item["Amount"]
+        # A capacity reservation describes the same goods as the carrier.
+        cargo = parts.get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
+        if cargo.get("Good") == "Fireworks":
+            counts["carried"] += cargo["Amount"]
+    return counts
+
+
+def verify_fireworks(world, tick, blasts):
+    counts = firework_counts(world)
+    consumed = sum(amount for step, amount in blasts if step <= tick)
+    factories = [e for e in world["Entities"] if e["Template"] == "ExplosivesFactory.Folktails"]
+    print("Fireworks", dict(counts), "consumed", consumed)
+    require(sum(counts.values()) + consumed == 1250, "Missing or duplicated Fireworks")
+    require(counts["LargeWarehouse.Folktails"] == 1200, "Warehouse stock changed")
+    if tick <= 60:
+        require(len(factories) == 1 and counts["ExplosivesFactory.Folktails"] == 50,
+                "Wrong secondary stock before the fire arrived")
+    else:
+        require(not factories and counts["RecoveredGoodStack"] > 0, "Expected recovered Fireworks")
+
+
 def audit(folder, source):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
@@ -54,9 +94,12 @@ def audit(folder, source):
         "Incomplete or unsafe watch")
     mode = (folder/"factory").read_text()
     resume = mode.endswith("resume")
-    opening = 3 if resume else 0
+    follow = mode == "follow"
+    blasts = firework_blasts(log) if follow else []
+    opening = 48 if follow else 3 if resume else 0
     peak = 0
-    for tick in (3, 6, 12, 24, 48) if resume else (0, 1, 3, 6, 12, 24, 48):
+    ticks = (48, 54, 60, 72, 96) if follow else (0, 1, 3, 6, 12, 24, 48)
+    for tick in (t for t in ticks if t >= opening):
         file = folder/("opening.timber" if tick == opening else f"factory-{tick}.timber")
         r = Reading(file, 128)
         require(r.tick == tick, "Missed checkpoint")
@@ -65,6 +108,10 @@ def audit(folder, source):
         held = mode.startswith("hold")
         if held:
             require(wind["NextWindChangeTime"] == 452.75, "Expected the delayed forecast")
+        if follow and tick == opening:
+            previous = Reading(source, 128)
+            require((r.tick, r.phase, r.cells, r.air) == (previous.tick, previous.phase, previous.cells, previous.air),
+                    "A running incident changed on reload")
         if resume:
             compare(r, wind, source.parent/f"factory-{tick}.timber", held)
         goods = [item["Amount"] for e in world["Entities"] if e["Template"] == "ExplosivesFactory.Folktails"
@@ -75,8 +122,18 @@ def audit(folder, source):
         print(tick, goods, "burning", burning, "peak smoke", smoke)
         if not tick:
             require(goods == [5, 5] and not burning and not smoke, "Wrong factory baseline")
-        if tick == 48:
+        if follow:
+            require(not goods, "Factory stock returned")
+            if tick == opening:
+                require(burning and smoke, "Expected an active incident at the follow-up checkpoint")
+            verify_fireworks(world, tick, blasts)
+            if tick == 96:
+                print("Fire still active" if burning or smoke else "Fire cleared")
+        elif tick == 48:
             require(not goods and not burning and not smoke, "Factories or field still active")
+    if follow:
+        print("Confirmed secondary fire in Fireworks", len(blasts), "events,", sum(n for _, n in blasts), "goods")
+        return
     require(peak >= 6, "No dense plume observed")
     registrations = log.count("source=stored_explosives ")
     if resume:

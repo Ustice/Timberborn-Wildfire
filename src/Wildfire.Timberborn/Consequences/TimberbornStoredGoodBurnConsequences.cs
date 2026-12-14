@@ -266,6 +266,10 @@ public sealed class TimberbornStoredGoodHazardConsequenceSink : ITimberbornStore
             : new TimberbornNativeBlastRadiusResult(AffectedTileCount: 0);
         if (explosiveGoodCount > 0)
         {
+#if WILDFIRE_STAGE_TRACE
+            foreach (var stack in stacks.Where(stack => stack.Explosive))
+                Debug.Log($"wildfire_stored_blast tick={consequence.Tick} cell={consequence.CellIndex} good={stack.ResourceId} amount={stack.Amount}");
+#endif
             _heatPulseSink.EnqueueHeatPulse(blastTarget, settings.PulseHeat, settings.PulseRadius);
         }
         int contaminationPulseCellCount = contaminatedGoodCount > 0

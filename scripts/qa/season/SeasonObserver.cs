@@ -49,6 +49,10 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
     private IncidentWatch incident;
     private readonly bool factory = File.Exists(FileAt("factory"));
     private int factoryOffset;
+#if WILDFIRE_INCIDENT_FILM
+    private float nextFactoryFrame;
+    private int factoryFrame;
+#endif
     private readonly bool orchardTrial = File.Exists(FileAt("season-clock")) ||
         (File.Exists(FileAt("district")) && File.ReadAllText(FileAt("district")) == "station");
     private int start;
@@ -87,7 +91,16 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 Checkpoint("opening");
                 if (factory)
                 {
-                    factoryOffset = File.ReadAllText(FileAt("factory")).EndsWith("resume", StringComparison.Ordinal) ? 3 : 0;
+                    factoryOffset = File.ReadAllText(FileAt("factory")) switch
+                    {
+                        "resume" or "hold-resume" => 3,
+                        "follow" => 48,
+                        _ => 0
+                    };
+#if WILDFIRE_INCIDENT_FILM
+                    if (factoryOffset == 48)
+                        camera.RestoreState(new CameraState(new Vector3(32f, 9f, 28.5f), -2.8f, 8, 52));
+#endif
                     if (factoryOffset == 0)
                         runtime.RegisterChange(new Wildfire.Core.FireSimChange(new Wildfire.Core.FireGrid(128, 128, 33)
                             .ToIndex(34, 24, 9), Ignite: true));
@@ -130,13 +143,20 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
             if (factory)
             {
                 if (Time.realtimeSinceStartup > deadline) throw new TimeoutException("Factory watch stalled");
+#if WILDFIRE_INCIDENT_FILM
+                if (factoryOffset == 48 && Time.realtimeSinceStartup >= nextFactoryFrame)
+                {
+                    FrameWatch.Screenshot(FileAt($"follow-{++factoryFrame:D4}.png"));
+                    nextFactoryFrame = Time.realtimeSinceStartup + .42f;
+                }
+#endif
                 if (field.Revision == lastRevision) return;
                 lastRevision = field.Revision;
                 var tick = lastRevision + factoryOffset;
-                if (tick is 1 or 3 or 6 or 12 or 24 or 48)
+                if (tick is 1 or 3 or 6 or 12 or 24 or 48 or 54 or 60 or 72 or 96)
                 {
                     Checkpoint($"factory-{tick}");
-                    if (tick == 48) { Debug.Log("FACTORY complete"); Quit(); return; }
+                    if (tick == (factoryOffset == 48 ? 96 : 48)) { Debug.Log("FACTORY complete"); Quit(); return; }
                     speed.ChangeSpeed(1);
                 }
                 return;
