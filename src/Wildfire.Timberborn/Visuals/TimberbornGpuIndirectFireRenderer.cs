@@ -316,7 +316,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
                 "Wildfire effects shader AssetBundle was not deployed.", bundlePath);
         }
 
-        _bundle = AssetBundle.LoadFromFile(bundlePath);
+        _bundle = WildfireAssetBundles.Load(bundlePath);
         if (_bundle == null)
         {
             throw new InvalidOperationException(

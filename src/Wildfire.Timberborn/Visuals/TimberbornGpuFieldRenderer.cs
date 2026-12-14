@@ -787,7 +787,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
             return null;
         }
 
-        _shaderBundle = AssetBundle.LoadFromFile(bundlePath);
+        _shaderBundle = WildfireAssetBundles.Load(bundlePath);
         if (_shaderBundle is null)
         {
             _logSink.Warning(

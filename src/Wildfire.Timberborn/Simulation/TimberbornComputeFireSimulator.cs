@@ -127,7 +127,7 @@ public sealed class TimberbornComputeShaderLoader : IDisposable
             }
             else
             {
-                _assetBundle = AssetBundle.LoadFromFile(bundlePath);
+                _assetBundle = WildfireAssetBundles.Load(bundlePath);
                 _ownsAssetBundle = _assetBundle != null;
             }
 
@@ -269,7 +269,7 @@ public sealed class TimberbornComputeShaderLoader : IDisposable
         AssetBundle? diagnosticBundle = null;
         try
         {
-            diagnosticBundle = AssetBundle.LoadFromFile(bundlePath);
+            diagnosticBundle = WildfireAssetBundles.Load(bundlePath);
             if (diagnosticBundle == null)
             {
                 _logSink.Warning($"wildfire_timberborn_diagnostic_asset_load_failed bundle={bundleName} reason=null_bundle");
