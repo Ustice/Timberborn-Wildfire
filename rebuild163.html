@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · When one tree changes</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}header{flex-wrap:wrap}h1{max-width:22ch}h2{max-width:28ch}
+nav{margin:18px 0 6px}button:first-child,button{background:#18313d;color:#dfeef0;font-size:.95rem}
+nav{flex-wrap:wrap}nav button{flex:1 0 auto}button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+figure{margin-top:16px;padding:14px}figcaption{display:block;margin-top:10px;color:#bed1da;font-size:.92rem}
+img{display:block;width:100%;height:auto;border-radius:7px}
+table{border-collapse:collapse;table-layout:fixed;width:100%;margin:12px 0 6px}
+th,td{font-size:.92rem;background:none;border-radius:0;padding:8px 1px;color:#deebef;border-bottom:1px solid #2d4955;vertical-align:middle}
+td{white-space:nowrap}tr th:first-child{width:47%}tbody th{font-weight:400}td:last-child{color:#9ce0d8}
+summary{cursor:pointer;color:#9ce0d8;padding:12px 0}
+.line{display:flex;justify-content:space-between;gap:5px;margin:8px 0 4px}
+#sample,details,#note{font-size:.91rem;color:#b2c7cf}
+@media(max-width:390px){th,td{font-size:.8rem}figure{padding:10px}button:first-child,button{font-size:.87rem;padding:10px}}
+
+.series{display:flex;align-items:end;gap:3px;height:80px;margin:4px 0;background:linear-gradient(to top,#0c1921 49%,#2f4650 49%,#2f4650 51%,#0c1921 51%)}
+.period{height:100%;display:flex;flex:1;flex-direction:column-reverse;justify-content:flex-start}
+.period.selected{background:#c9eff525;outline:1px solid #9be0d9}
+.period i{display:block;background:#efb778}.period i+i{background:#ec6e50}
+.legend{font-size:.88rem;color:#ffbf75;display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.red{color:#ff906d}
+label{flex-wrap:wrap;margin-top:10px}input{accent-color:#98dcd8}
+#chart{font-size:.89rem}.read{font-size:.9rem;color:#c8dfe7}.line{align-items:baseline;flex-wrap:wrap}
+</style>
+<header><small>WILDFIRE　/　163</small><a href="roadmap.html?study=163#rest">Roadmap ↗</a></header>
+<h1>When one tree changes</h1>
+<p>Wildfire used less memory when a harvest or a new building changed the fuel map. The game still paused during most of those changes. In the first Folktails replay the median update actually got slower.</p>
+<figure>
+<img src="grove163.jpg" width="960" height="540" alt="Flames and smoke rise from the edge of the Iron Teeth grove beside structures and crops. Red fire alerts mark trees in danger.">
+<figcaption>Cycle 11, day 20. The Iron Teeth grove before the first spray. The Warden reached all five oaks and the flames died out.</figcaption>
+</figure>
+<h2>Follow the settlement</h2>
+<nav aria-label="Settlement"><button id="city" aria-pressed="true">Folktails</button><button id="repeat" aria-pressed="false">Folktails repeat</button><button id="iron" aria-pressed="false">Iron Teeth</button></nav>
+<p id="story"></p>
+<figure id="chart">
+<strong>Updates lasting at least 100 ms</strong>
+<p>Move the slider to compare stretches of 30 fire steps. A full column means every update with fire work lasted at least 100 ms.</p>
+<div class="legend"><span>■ 100 to under 200 ms</span><span class="red">■ 200 ms or more</span></div>
+<div class="line">Before <span class="read" id="before"></span></div>
+<div class="series" id="earlier" aria-hidden="true"></div>
+<div class="line">After <span class="read" id="after"></span></div>
+<div class="series" id="later" aria-hidden="true"></div>
+<label for="window">Fire steps in replay <output id="range" for="window"></output></label>
+<input id="window" aria-label="Fire steps in replay" type="range" min="1" value="1" step="1">
+<figcaption id="sample" aria-live="polite"></figcaption>
+</figure>
+<h2>What changed with the tree?</h2>
+<p>Harvesting one tree can leave logs on the ground and expose the soil beneath it. Wildfire needs to remember the old tree, track the logs and check the water. It can now keep records for other trees and buildings while adding the new ones.</p>
+<p id="geometry"></p>
+<table><thead><tr><th scope="col">Rebuilds</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="fuel"></tbody></table>
+<p>The update time includes the rest of the game. Fire work covers the main Wildfire dispatch. Planning is part of that work. The figures are medians.</p>
+<h2>Memory during one update</h2>
+<p>These are median increases in managed memory, in KiB. The settlement read is part of a routine step. A rebuild happens when the list of objects or their fuel changes enough to require a fresh map.</p>
+<table><thead><tr><th scope="col">Work measured</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="reads"></tbody></table>
+<p id="counts"></p>
+<h2>When did the game pause?</h2>
+<p>Each row shows how many single-step updates in that group took at least 100 ms. A new building or tree can change the list of objects. Harvests and stock changes can also force Wildfire to rebuild its map of fuel.</p>
+<table><thead><tr><th scope="col">Fuel layout</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="reasons"></tbody></table>
+<p id="finding"></p>
+<h2>Which steps ran?</h2>
+<p>Every step still checks the settlement. A full step calculates fire and smoke across the map. A local edit applies wetness or a material change. A resting step advances the clock without a field change.</p>
+<table><thead><tr><th scope="col">Fire steps</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="steps"></tbody></table>
+<h2>Opening and ongoing play</h2>
+<table><thead><tr><th scope="col">Update timing</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="times"></tbody></table>
+<p id="note"></p>
+<details><summary>How to read the results</summary>
+<p>Before and after use separate copies of the same save on the Mac mini. Both Folktails tabs compare the previous build with the same new code. The repeat was a separate run after the Iron Teeth fire. Worker timing and individual harvests can differ. We measured elapsed time between game updates. This includes other game work and any waiting.</p>
+<p>Rebuilds count updates with one fire step that needed a fresh fuel map. A small change means at most three cells needed a new material request involving an owner, including requests to remove an owner. An update can also include water changes. Planning includes the membership check. We exclude updates with garbage collection from the fire work and planning medians.</p>
+<p>Median and 95th percentile use single-step updates. Opening, longest later, counts and chart include updates with more than one step. Each update goes in the column where its last step finished. The last column covers the remaining steps. Save and screenshot requests are excluded throughout.</p>
+<p>We measured the change in the managed heap while Wildfire was working. This can include other game activity. It does not tell us the total allocated or how much memory the mod needs. We omitted saves, pictures, collections and updates with multiple fire steps. The first two rows cover steps that kept both lists of objects and their fuel layout. The last row covers layout rebuilds. Medians do not add up.</p>
+<p>Wildfire still checks the settlement every fire step. With no heat, flames or moving smoke, steam or ash, some steps need only local changes. The GPU reports the water and material changes it made. The simulation checks those results before using them.</p>
+<p>Full steps run the fire and smoke calculation across the entire map. The slider counts every fire step, including those during saves and pictures. The timing chart omits these captures. A separate test ran the full calculation every time and compared the resulting fields with the shorter paths.</p>
+</details>
+<p><a href="fields162.html?study=162">Previous study · Same riverbed, fresh readings →</a></p>
+<p><a href="index.html?study=163">All field notes →</a></p>
+<script>
+const data={"city162":{"fuel":{"count":97,"slow":97,"small":96,"shared":null,"median":113.21,"work":81.53,"plan":34.56,"heap":9284.0,"stages":{"registry":4.02,"consumer":8.35,"damage":6.74,"capture":29.19,"handoff":6.05,"membership":6.13,"project":2.25,"reread":8.54}},"reasons":{"Harvest":[23,23,113.34],"Inventory":[14,14,101.47],"Membership":[60,60,113.37],"None":[612,4,67.58]},"net":{"bindings":0.0,"capture":752.0,"closure":144.0,"total":1128.0,"rebuilt":9284.0},"collections":[5,5],"single":[709,67.89,117.28],"later":[708,47.49,25.64,249.78],"first":368.11,"total":710,"thresholds":{"100":[102],"200":[6]},"windows":[[29,8,1],[30,5,0],[30,4,0],[30,3,0],[30,0,0],[30,0,0],[30,1,1],[30,0,0],[30,5,0],[30,11,0],[30,16,1],[30,9,0],[30,9,0],[30,4,1],[30,6,0],[30,6,1],[30,4,0],[30,5,0],[30,5,0],[30,1,1],[30,0,0],[30,0,0],[30,0,0],[21,0,0]],"paths":[[19,3,7,1],[20,5,5,0],[26,0,4,0],[27,0,3,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[17,3,9,1],[2,16,12,0],[1,13,16,0],[4,17,9,0],[0,0,30,0],[7,0,23,0],[21,3,6,0],[21,3,6,0],[21,5,4,0],[21,4,5,0],[25,0,5,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[21,0,0,0]],"steps":711},"city163":{"fuel":{"count":95,"slow":94,"small":91,"shared":82,"median":117.45,"work":87.98,"plan":33.39,"heap":7588.0,"stages":{"registry":3.63,"consumer":3.81,"damage":7.73,"capture":33.08,"handoff":6.02,"membership":7.86,"project":2.32,"reread":9.7}},"reasons":{"Harvest":[22,21,117.51],"Inventory":[11,11,117.53],"Membership":[62,62,117.44],"None":[616,14,68.28]},"net":{"bindings":0.0,"capture":796.0,"closure":144.0,"total":1128.0,"rebuilt":7588.0},"collections":[4,4],"single":[711,82.84,117.81],"later":[710,53.2,22.0,349.87],"first":350.34,"total":711,"thresholds":{"100":[108],"200":[5]},"windows":[[30,11,1],[30,7,0],[30,4,1],[30,2,0],[30,0,0],[30,0,0],[30,0,0],[30,0,0],[30,5,0],[30,12,0],[30,15,0],[30,11,1],[30,9,0],[30,4,0],[30,8,0],[30,4,0],[30,6,1],[30,5,0],[30,4,1],[30,1,0],[30,0,0],[30,0,0],[30,0,0],[21,0,0]],"paths":[[19,3,7,1],[20,5,5,0],[26,0,4,0],[27,0,3,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[15,5,9,1],[2,14,14,0],[2,14,14,0],[3,17,10,0],[0,0,30,0],[8,0,22,0],[20,3,7,0],[24,2,4,0],[22,4,4,0],[22,3,5,0],[26,0,4,0],[29,0,1,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[21,0,0,0]],"steps":711},"repeat163":{"fuel":{"count":93,"slow":91,"small":89,"shared":79,"median":117.43,"work":83.13,"plan":30.15,"heap":7430.0,"stages":{"registry":3.37,"consumer":3.31,"damage":7.29,"capture":31.86,"handoff":5.78,"membership":6.48,"project":2.05,"reread":8.8}},"reasons":{"Harvest":[23,23,117.46],"Inventory":[11,9,113.04],"Membership":[59,59,117.45],"None":[616,10,67.79]},"net":{"bindings":0.0,"capture":796.0,"closure":144.0,"total":1128.0,"rebuilt":7430.0},"collections":[5,5],"single":[709,68.19,117.57],"later":[708,49.46,22.61,334.52],"first":351.07,"total":710,"thresholds":{"100":[102],"200":[6]},"windows":[[30,8,1],[30,5,0],[30,5,1],[30,3,0],[30,0,0],[30,0,0],[30,0,0],[30,1,1],[29,4,0],[30,12,0],[30,15,0],[30,8,1],[30,9,0],[30,5,0],[30,6,0],[30,7,1],[30,4,0],[30,6,0],[30,4,1],[30,0,0],[30,0,0],[30,0,0],[30,0,0],[21,0,0]],"paths":[[19,3,7,1],[20,5,5,0],[26,0,4,0],[27,0,3,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[16,5,8,1],[3,13,14,0],[2,14,14,0],[4,20,6,0],[0,0,30,0],[7,0,23,0],[21,3,6,0],[22,2,6,0],[22,4,4,0],[20,4,6,0],[26,0,4,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[21,0,0,0]],"steps":711},"warden162":{"fuel":{"count":20,"slow":12,"small":19,"shared":null,"median":100.63,"work":68.87,"plan":18.39,"heap":4932.0,"stages":{"registry":3.47,"consumer":0.52,"damage":5.26,"capture":19.32,"handoff":3.88,"membership":1.7,"project":1.39,"reread":5.72}},"reasons":{"Inventory":[11,7,100.59],"Membership":[9,5,100.99],"None":[432,7,63.18]},"net":{"bindings":0.0,"capture":744.0,"closure":64.0,"total":876.0,"rebuilt":4932.0},"collections":[0,0],"single":[452,63.27,96.66],"later":[451,34.12,28.69,184.0],"first":333.6,"total":455,"thresholds":{"100":[22],"200":[1]},"windows":[[29,2,1],[30,0,0],[30,5,0],[29,6,0],[30,3,0],[29,1,0],[30,3,0],[30,0,0],[30,0,0],[29,2,0],[30,0,0],[30,0,0],[30,0,0],[30,0,0],[29,0,0],[10,0,0]],"paths":[[15,14,0,1],[18,12,0,0],[10,3,1,16],[0,0,0,30],[7,0,0,23],[28,0,1,1],[24,2,0,4],[29,1,0,0],[30,0,0,0],[27,0,2,1],[8,22,0,0],[10,20,0,0],[21,9,0,0],[30,0,0,0],[29,0,0,1],[10,0,0,0]],"steps":460},"warden163":{"fuel":{"count":20,"slow":12,"small":19,"shared":20,"median":109.03,"work":71.51,"plan":16.7,"heap":4066.0,"stages":{"registry":3.12,"consumer":0.51,"damage":5.2,"capture":18.98,"handoff":3.3,"membership":1.6,"project":0.97,"reread":5.89}},"reasons":{"Inventory":[11,6,101.02],"Membership":[9,6,110.18],"None":[432,7,59.97]},"net":{"bindings":0.0,"capture":684.0,"closure":64.0,"total":864.0,"rebuilt":4066.0},"collections":[1,0],"single":[452,60.08,96.11],"later":[451,34.08,26.7,182.79],"first":316.93,"total":455,"thresholds":{"100":[22],"200":[1]},"windows":[[29,2,1],[30,0,0],[30,5,0],[29,6,0],[30,2,0],[29,1,0],[30,5,0],[30,0,0],[30,0,0],[29,1,0],[30,0,0],[30,0,0],[30,0,0],[30,0,0],[29,0,0],[10,0,0]],"paths":[[15,14,0,1],[18,12,0,0],[10,3,1,16],[0,0,0,30],[0,0,0,30],[26,1,1,2],[23,3,0,4],[28,2,0,0],[30,0,0,0],[27,0,2,1],[8,22,0,0],[10,20,0,0],[21,9,0,0],[30,0,0,0],[29,0,0,1],[10,0,0,0]],"steps":460}}
+const get=id=>document.getElementById(id)
+const ms=n=>n.toFixed(2)+' ms'
+let pair
+const slider=get('window')
+function draw(id,windows){
+ get(id).replaceChildren(...windows.map(([count,slow,very])=>{
+  const bar=document.createElement('span')
+  bar.className='period'
+  for(const n of [slow-very,very]){
+   const fill=document.createElement('i')
+   fill.style.height=(count?100*n/count:0)+'%'
+   bar.append(fill)
+  }
+  return bar
+ }))
+}
+function select(){
+ const i=Number(slider.value)-1
+ const range=(i*30+1)+'–'+Math.min((i+1)*30,pair[1].steps)
+ get('range').value=range
+ slider.setAttribute('aria-valuetext','Steps '+range)
+ const both=pair.map((r,n)=>{
+  const [total,slow,very]=r.windows[i]
+  const plot=get(n?'later':'earlier')
+  plot.querySelector('.selected')?.classList.remove('selected')
+  plot.children[i].classList.add('selected')
+  get(n?'after':'before').textContent=slow+' of '+total
+  return very
+ })
+ const [rest,wet,material,full]=pair[1].paths[i]
+ get('sample').textContent='Before · '+pair[0].paths[i][3]+' full steps. After · '+full+' full, '+rest+' at rest, '+wet+' wetness only, '+material+' material changes. Updates at 200 ms or more · '+both[0]+' before, '+both[1]+' after.'
+}
+function show(iron,repeat=false){
+ pair=iron?[data.warden162,data.warden163]:[data.city162,repeat?data.repeat163:data.city163]
+ get('city').setAttribute('aria-pressed',String(!iron&&!repeat))
+ get('repeat').setAttribute('aria-pressed',String(repeat))
+ get('iron').setAttribute('aria-pressed',String(iron))
+ get('story').textContent=iron?'The Warden started spraying eight fire steps later than in the previous replay. Flames lasted seven steps longer. The reserve read five at ignition and again at dawn.':repeat?'The second run of the same build came back to 68 ms per single-step update. Rebuilds still took 117 ms and the median memory increase during a rebuild was 20% lower than before.':'Rebuilding the fuel map left 18% less extra managed memory. The median time between updates with a single fire step rose from 68 to 83 ms. A separate replay checked the same build again.'
+ draw('earlier',pair[0].windows)
+ draw('later',pair[1].windows)
+ slider.max=pair[1].windows.length
+ slider.value=iron?4:11
+ select()
+ const rows=[['Median',r=>ms(r.single[1])],['95th percentile',r=>ms(r.single[2])],['First update',r=>ms(r.first)],['Longest later',r=>ms(r.later[3])],['All fire updates',r=>r.total],['At least 100 ms',r=>r.thresholds[100][0]],['At least 200 ms',r=>r.thresholds[200][0]]]
+ const labels={None:'Reused',Membership:'Objects changed',Harvest:'Harvest',Inventory:'Stock'}
+ const reasons=Object.entries(labels).filter(([k])=>pair.some(r=>r.reasons[k])).map(([k,name])=>[name,r=>{
+  const group=r.reasons[k]
+  return group?group[1]+' of '+group[0]:'—'
+ }])
+ const [kept,slow]=pair[1].reasons.None
+ const rebuilt=pair[1].single[0]-kept
+ const delayed=Object.entries(pair[1].reasons).reduce((n,[k,g])=>k==='None'?n:n+g[1],0)
+ get('finding').textContent='In the new replay, '+delayed+' of '+rebuilt+' rebuilds reached 100 ms, compared with '+slow+' of '+kept+' updates that reused the layout. Other game work can also contribute to these pauses.'
+ const totals=['At rest','Wetness only','Material edits','Full map'].map((name,i)=>[name,r=>r.paths.reduce((sum,v)=>sum+v[i],0)])
+ const reads=[['Settlement read','capture'],['Routine step','total'],['Rebuild','rebuilt']].map(([label,key])=>[label,r=>r.net[key].toLocaleString('en-US')])
+ const {count,shared,small}=pair[1].fuel
+ const fuel=[['All rebuilds',r=>r.fuel.count],['Small changes',r=>r.fuel.small],['Update time',r=>ms(r.fuel.median)],['Fire work',r=>ms(r.fuel.work)],['Planning',r=>ms(r.fuel.plan)]]
+ get('geometry').textContent='In the new replay, '+small+' of '+count+' rebuilds changed at most three owned cells. Wildfire kept the terrain and water map for '+shared+' of those '+count+' rebuilds. Water depth and contamination were always read again.'
+ const [a,b]=pair.map(r=>r.collections)
+ get('counts').textContent='The game ran garbage collection during '+a[0]+' updates before and '+b[0]+' after. Of those updates, '+a[1]+' before and '+b[1]+' after reached 200 ms. The timing alone cannot tell us how much of each pause came from garbage collection.'
+ for(const [id,values] of [['times',rows],['fuel',fuel],['reasons',reasons],['steps',totals],['reads',reads]])get(id).replaceChildren(...values.map(([label,f])=>{
+  const tr=document.createElement('tr')
+  const th=document.createElement('th')
+  th.scope='row'
+  th.textContent=label
+  tr.append(th)
+  for(const r of pair)tr.insertCell().textContent=f(r)
+  return tr
+ }))
+ get('note').textContent=iron?'The overall single-step median fell from 63 to 60 ms. With flames present it rose from 85 to 94 ms. The Warden sprayed the trees in a different order, so the two fires did not follow the same course.':repeat?'Six updates took at least 200 ms, including five with garbage collection. Both new Folktails runs matched the earlier fire and material fields at all three dawns.':'Five updates took at least 200 ms. The first came at startup and the other four coincided with garbage collection.'
+}
+get('city').onclick=()=>show(false)
+get('iron').onclick=()=>show(true)
+get('repeat').onclick=()=>show(false,true)
+slider.oninput=select
+show(false)
+</script>
