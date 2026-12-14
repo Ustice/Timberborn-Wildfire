@@ -57,8 +57,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var ids = Array.AsReadOnly(history.Owners.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody)
             .Select(owner => owner.EntityId).OrderBy(id => id).ToArray());
         var observation = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No settled native world observation returned.");
-        observation.RequireSupported(ids);
-        var prepared = StageCurrentWorld(new(simulation, bindings, history, consequences), observation,
+        var eligible = observation.CaptureFreshEligibleOwners(ids);
+        var prepared = StageCurrentWorld(new(simulation, bindings, history, consequences), observation, eligible,
             requireExistingBindings: true);
         var final = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No final native world observation returned.");
         if (!observation.SameReadings(final)) throw new ArgumentException("Native world changed during retained material planning.");
@@ -68,7 +68,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     }
 
     private PreparedWorld StageCurrentWorld(OwnedWorldCheckpoint checkpoint,
-        TimberbornOwnedRestoreObservation current, bool requireExistingBindings, bool checkStagedHistory = false)
+        TimberbornOwnedRestoreObservation current, IReadOnlyCollection<Guid> eligible,
+        bool requireExistingBindings, bool checkStagedHistory = false)
     {
         var history = checkpoint.History;
         TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(checkpoint.Bindings, current);
@@ -84,15 +85,22 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         MarkStage("registry");
         var nextBindings = registry.CaptureBindings();
         if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);
-        var association = new OwnedHistoryAssociation(history, nextBindings);
+        // Stock and harvest can require new projections without changing
+        // either immutable index input. Always validate this step's damage.
+        var association = checkStagedHistory ? _nativeLayout?.World.Association : null;
+        if (association is null || !association.Matches(history, nextBindings))
+            association = new OwnedHistoryAssociation(history, nextBindings);
         association.Validate(checkpoint.Simulation, checkpoint.Consequences);
         var consumer = TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, damage, _effects, _guard, history);
         MarkStage("consumer");
+#if WILDFIRE_VERIFY_PROJECTION
+        if (!eligible.SequenceEqual(current.CaptureFreshEligibleOwners()))
+            throw new InvalidOperationException("Membership changed first-activation permissions.");
+#endif
+        if (projection.FreshHarvests.Count != 0)
+            eligible = eligible.Union(projection.FreshHarvests).ToArray();
         var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(registry,
-            association.Retention, Simulator,
-            checkpoint.Simulation,
-            current.CaptureFreshEligibleOwners()
-                .Concat(projection.FreshHarvests).Distinct().ToArray(), projection.DetachedHarvests);
+            association.Retention, Simulator, checkpoint.Simulation, eligible, projection.DetachedHarvests);
         MarkStage("handoff");
         // Only a sealed, synchronous native read can attest that the same history,
         // bindings and damage envelope were already validated just above.

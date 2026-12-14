@@ -13,7 +13,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     {
         var membership = TimberbornOwnedMembershipPlan.Build(checkpoint.History, checkpoint.Consequences, observation);
         var expected = StageCurrentWorld(checkpoint with { History = membership.History, Consequences = membership.Consequences },
-            observation.Current, requireExistingBindings: true);
+            observation.Current, observation.Current.CaptureFreshEligibleOwners(), requireExistingBindings: true);
         RequireUnchangedBindings(expected.Registry.CaptureBindings(), actual.Registry.CaptureBindings());
         if (!expected.DetachedHarvests.ToHashSet().SetEquals(actual.DetachedHarvests) ||
             !expected.FreshHarvests.ToHashSet().SetEquals(actual.FreshHarvests))

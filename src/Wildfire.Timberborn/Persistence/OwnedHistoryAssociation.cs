@@ -29,10 +29,29 @@ internal sealed class OwnedHistoryAssociation
         _bindings = bindings;
         var definitions = history.NativeDefinitions;
         var entities = bindings.Entities.ToDictionary(item => item.EntityId);
-        var owners = history.Owners.ToDictionary(item => item.EntityId);
-        _owners = owners;
-        foreach (var binding in bindings.Entities.Where(binding => binding.Slots.Any(slot => slot.MaterialGeneration != 0)))
+        var ids = new Guid[history.Owners.Count];
+        var owners = new Dictionary<Guid, OwnedConsequenceOwner>(ids.Length);
+        var retention = new Dictionary<Guid, OwnedBodyRetention>(ids.Length);
+        _retained = new(ids.Length, StringComparer.Ordinal);
+        for (int i = 0; i < ids.Length; i++)
         {
+            var owner = history.Owners[i];
+            if (!entities.ContainsKey(owner.EntityId))
+                throw new ArgumentException("History has no retained native binding.");
+            ids[i] = owner.EntityId;
+            owners.Add(owner.EntityId, owner);
+            retention.Add(owner.EntityId, owner.Retention);
+            if (owner.Retention == OwnedBodyRetention.RetainedBody)
+                _retained.Add(owner.TargetKey.StableId, owner);
+        }
+        Ids = Array.AsReadOnly(ids);
+        Retention = retention;
+        _owners = owners;
+        _unownedTargets = new();
+        foreach (var binding in bindings.Entities)
+        {
+            if (!owners.ContainsKey(binding.EntityId)) _unownedTargets.Add(binding.TargetId);
+            if (!HasNewGeneration(binding.Slots)) continue;
             if (!owners.TryGetValue(binding.EntityId, out var owner) || owner.Family != NativeBurnTargetFamily.Tree ||
                 definitions?.HasInventoryDeclarations != true ||
                 definitions.Get(binding.EntityId).InventoryDeclarations is not { Count: 1 } declarations ||
@@ -55,14 +74,13 @@ internal sealed class OwnedHistoryAssociation
                 if (!entities.TryGetValue(witness.EntityId, out var binding) ||
                     !SameFootprint(binding.Slots, witness.LocalFootprint))
                     throw new ArgumentException("Native definition footprint differs from its durable local slot bindings.");
-        if (history.Owners.Any(owner => !entities.ContainsKey(owner.EntityId)))
-            throw new ArgumentException("History has no retained native binding.");
-        _unownedTargets = bindings.Entities.Where(entity => !owners.ContainsKey(entity.EntityId))
-            .Select(entity => entity.TargetId).ToHashSet();
-        _retained = history.Owners.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody)
-            .ToDictionary(owner => owner.TargetKey.StableId);
-        Ids = Array.AsReadOnly(history.Owners.Select(owner => owner.EntityId).ToArray());
-        Retention = history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention);
+    }
+
+    private static bool HasNewGeneration(IReadOnlyList<TimberbornMaterialSlotBinding> slots)
+    {
+        for (int i = 0; i < slots.Count; i++)
+            if (slots[i].MaterialGeneration != 0) return true;
+        return false;
     }
 
     internal static bool SameFootprint(IReadOnlyList<TimberbornMaterialSlotBinding> slots,

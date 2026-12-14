@@ -225,12 +225,13 @@ internal sealed class TimberbornOwnedRestoreObservation
     }
 
     /// <summary>Derive anew inside the current observation scope; never persist this first-activation permission.</summary>
-    internal IReadOnlyCollection<Guid> CaptureFreshEligibleOwners()
+    internal IReadOnlyList<Guid> CaptureFreshEligibleOwners()
     {
         RequireSupportedCurrentWorld();
-        return Array.AsReadOnly(RetainedBodies.Where((body, index) =>
-            IsFreshEligible(body, States[index]))
-            .Select(body => body.EntityId).ToArray());
+        var eligible = new List<Guid>(RetainedBodies.Count);
+        for (int i = 0; i < RetainedBodies.Count; i++)
+            if (IsFreshEligible(RetainedBodies[i], States[i])) eligible.Add(RetainedBodies[i].EntityId);
+        return eligible.AsReadOnly();
     }
 
     private static bool HasInitialGrowthEvidence(TimberbornInitialMaterialBody body, TimberbornRetainedBodyObservation state)

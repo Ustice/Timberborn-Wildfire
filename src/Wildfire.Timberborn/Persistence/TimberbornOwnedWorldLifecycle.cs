@@ -81,7 +81,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             _effects.Bodies is TimberbornOwnedBodyLiveness ? read.FinishPurePlan : null;
         var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates, association, unchanged) :
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
-                observation.Current, requireExistingBindings: false, checkStagedHistory: finishMatched is not null);
+                observation.Current, membership.FreshEligibleOwners, requireExistingBindings: false, checkStagedHistory: finishMatched is not null);
         bool compared = false;
 #if WILDFIRE_VERIFY_PROJECTION
         if (reuse)
@@ -124,7 +124,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     private PreparedWorld ReuseNativeLayout(TimberbornOwnedConsequenceSnapshot history, TimberbornOwnedLifecycleObservation observation,
         FireSimSnapshot simulation, MaterialLayoutUpdates updates, OwnedHistoryAssociation association, bool unchanged)
     {
-        observation.ValidateMembership(history, allowMembershipChanges: false);
+        observation.RequireSameMembership(history);
         var previous = _nativeLayout!.World;
         // The prior plan found no changed cells. Neither the desired layout nor
         // any material plane has changed. Eligibility cannot introduce a request
