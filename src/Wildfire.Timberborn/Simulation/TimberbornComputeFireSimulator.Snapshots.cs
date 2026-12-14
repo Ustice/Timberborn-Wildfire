@@ -97,10 +97,34 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
         return cells;
     }
 
+#if WILDFIRE_SLICE_REGISTRY
+    private int _slices;
+    private long _peakSlice, _totalSlices;
+
+    internal string TakeSliceProfile()
+    {
+        var frequency = System.Diagnostics.Stopwatch.Frequency;
+        var report = $" fuel_slices={_slices} slice_peak_us={_peakSlice * 1000000 / frequency} slice_total_us={_totalSlices * 1000000 / frequency}";
+        _slices = 0;
+        _peakSlice = _totalSlices = 0;
+        return report;
+    }
+#endif
+
     internal void PrepareBaseline(TimberbornNativeMaterialRegistry registry)
     {
         if (_step.PeekSettledMaterial(this, out var cells, out var companion, out var targets) is { } read)
             BaselineScan.Advance(read, registry, cells, companion, targets);
+#if WILDFIRE_SLICE_REGISTRY
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (registry.PrepareCopy(512) != 0)
+        {
+            long duration = System.Diagnostics.Stopwatch.GetTimestamp() - start;
+            _slices++;
+            _peakSlice = Math.Max(_peakSlice, duration);
+            _totalSlices += duration;
+        }
+#endif
     }
 
     /// <summary>Construct complete state without publishing an external visual binding or changing a live simulator.</summary>

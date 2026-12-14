@@ -171,6 +171,7 @@ public sealed class NativeMaterialRegistryTests
             var full = new TimberbornNativeMaterialRegistry(baseline);
             full.RestoreBindings(original.CaptureBindings());
             full.Reconcile(active.Values, []);
+            for (int j = 0; j < step % 12; j++) original.PrepareCopy(3);
             var staged = original.Rebuild(baseline, active.Values.Reverse().ToArray());
             Assert.Equal(JsonSerializer.Serialize(full.CaptureBindings()), JsonSerializer.Serialize(staged.CaptureBindings()));
             Assert.Equal(full.DesiredCells.Count, staged.DesiredCells.Count);
@@ -182,6 +183,53 @@ public sealed class NativeMaterialRegistryTests
             }
             original = staged;
         }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void PreparedRowsArePrivateUntilACompleteRebuildAndCannotBeTakenTwice(int rows)
+    {
+        var source = new TimberbornNativeMaterialRegistry(Grid, []);
+        var tree = Project(TreeId, 10, TimberbornMaterialPart.Tree("Pine"));
+        var building = Project(BuildingId, 11, TimberbornMaterialPart.Building("SmallWarehouse.IronTeeth"));
+        source.Reconcile([tree, building], []);
+        Assert.Equal(4, source.SourceRows);
+        for (int i = 0; i < rows; i++)
+        {
+            Assert.Equal(1, source.PrepareCopy(1));
+            Assert.Equal(i + 1, source.PreparedRows);
+            Assert.Equal(TreeId, source.ResolveCell(10).Owner!.Value.EntityId);
+        }
+        if (rows == 4) Assert.Equal(0, source.PrepareCopy(1));
+        var cut = source.Rebuild(source.Baseline, [building]);
+        Assert.Equal(0, source.PreparedRows);
+        var demolished = source.Rebuild(source.Baseline, [tree]);
+        Assert.Null(cut.ResolveCell(10).Owner);
+        Assert.Equal(BuildingId, cut.ResolveCell(11).Owner!.Value.EntityId);
+        Assert.Null(demolished.ResolveCell(11).Owner);
+        Assert.Equal(TreeId, demolished.ResolveCell(10).Owner!.Value.EntityId);
+        Assert.Equal(2, source.DesiredCells.Count);
+    }
+
+    [Fact]
+    public void SuccessfulReconciliationInvalidatesUnfinishedWorkAndRejectedDraftDoesNotLeak()
+    {
+        var source = new TimberbornNativeMaterialRegistry(Grid, []);
+        var tree = Project(TreeId, 10, TimberbornMaterialPart.Tree("Pine"));
+        source.Reconcile([tree], []);
+        source.PrepareCopy(1);
+        source.Reconcile([], [TreeId]);
+        Assert.Equal(0, source.PreparedRows);
+        source.PrepareCopy(10);
+        var invalid = Project(BuildingId, Grid.CellCount, TimberbornMaterialPart.Infrastructure());
+        Assert.Throws<ArgumentOutOfRangeException>(() => source.Rebuild(source.Baseline, [tree, invalid]));
+        Assert.Equal(0, source.PreparedRows);
+        Assert.False(source.HasEntityBinding(BuildingId));
+        Assert.Null(source.ResolveCell(10).Owner);
+        Assert.Equal(TreeId, source.Rebuild(source.Baseline, [tree]).ResolveCell(10).Owner!.Value.EntityId);
     }
 
     [Fact]
@@ -213,7 +261,9 @@ public sealed class NativeMaterialRegistryTests
         updates.RefreshStock(new(BuildingId, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile,
             [Slot(0, 10)], [], [new(new(TimberbornNativeInventoryRole.Stockpile, "Stockpile"), true,
                 [new("Log", 2)])], [new("Log", 3)]));
+        original.PrepareCopy(1);
         var staged = original.WithUpdates(updates, environment);
+        Assert.Equal(0, original.PreparedRows);
         Assert.True(staged.ResolveCell(10).HasSameEntityStorageComposite);
         Assert.Equal(2, staged.ResolveCell(10).Contributors.Count);
         Assert.Equal(BuildingId, staged.ResolveCell(10).Owner!.Value.EntityId);

@@ -12,7 +12,7 @@ public sealed record TimberbornMaterialBindingSnapshot(int Version, uint NextTar
 /// Desired native projections and durable token bindings only. GPU active slots, remaining fuel and
 /// archives belong exclusively to the simulator coordinator.
 /// </summary>
-public sealed class TimberbornNativeMaterialRegistry
+public sealed partial class TimberbornNativeMaterialRegistry
 {
     private readonly FireGrid _grid;
     private readonly TimberbornMaterialBaseline _baseline;
@@ -57,10 +57,17 @@ public sealed class TimberbornNativeMaterialRegistry
             _nextTargetId = _nextTargetId, _capturedBindings = CaptureBindings()
         };
         var affected = ExposedBaselineChanges(baseline);
-        if (updates.StockChanges.Count == 0 && affected.Count == 0) return next;
+        if (updates.StockChanges.Count == 0 && affected.Count == 0)
+        {
+            // The environment changed, but both source dictionaries are identical.
+            next._copy = _copy;
+            _copy = null;
+            return next;
+        }
 
-        if (updates.StockChanges.Count != 0) next._entries = new(_entries);
-        next._cells = new(_cells);
+        var copy = TakeCopy();
+        if (updates.StockChanges.Count != 0) next._entries = copy?.Entries ?? new(_entries);
+        next._cells = copy?.Cells ?? new(_cells);
         foreach (var body in updates.StockChanges)
         {
             var replacement = body.Material;
@@ -188,7 +195,8 @@ public sealed class TimberbornNativeMaterialRegistry
         var affected = previous?.ExposedBaselineChanges(_baseline);
         // An entry is immutable after publication. Clone before changing a
         // projection or allocating slots, even if the old owner is disappearing.
-        var staged = new Dictionary<Guid, Entry>(_entries);
+        var copy = previous?.TakeCopy();
+        var staged = copy?.Entries ?? new Dictionary<Guid, Entry>(_entries);
         uint nextTarget = _nextTargetId;
         List<Guid>? extended = null;
         foreach (Guid id in removed)
@@ -240,13 +248,14 @@ public sealed class TimberbornNativeMaterialRegistry
         }
         // Slots are append-only. Moving or hiding an existing projection does
         // not change its durable identity. Validate overlaps before publication.
-        var cells = ResolveCells(staged, previous, affected, incoming);
+        var cells = ResolveCells(staged, previous, affected, incoming, copy);
         var origins = previous is not null && nextTarget == previous._nextTargetId
             ? previous._origins : staged.ToDictionary(pair => pair.Value.TargetId, pair => pair.Key);
         var boundSlots = previous is not null && extended is null ? previous._boundSlots : BoundSlots(staged);
         var snapshot = previous?._capturedBindings;
         if (snapshot is not null && extended is not null)
             snapshot = MergeBindings(snapshot, staged, extended, nextTarget);
+        _copy = null;
         _entries = staged;
         _boundSlots = boundSlots;
         _origins = origins;
@@ -321,6 +330,7 @@ public sealed class TimberbornNativeMaterialRegistry
         }
         var origins = staged.ToDictionary(pair => pair.Value.TargetId, pair => pair.Key);
         var boundSlots = BoundSlots(staged);
+        _copy = null;
         _entries = staged;
         _boundSlots = boundSlots;
         _origins = origins;
@@ -330,7 +340,7 @@ public sealed class TimberbornNativeMaterialRegistry
 
     private Dictionary<int, TimberbornResolvedMaterialCell> ResolveCells(Dictionary<Guid, Entry> entries,
         TimberbornNativeMaterialRegistry? previous, HashSet<int>? affected,
-        IReadOnlyList<TimberbornMaterialProjection> incoming)
+        IReadOnlyList<TimberbornMaterialProjection> incoming, RegistryCopy? copy)
     {
         var groups = new Dictionary<int, List<TimberbornMaterialContributor>>(affected?.Count ?? entries.Count);
         Dictionary<int, TimberbornResolvedMaterialCell> cells;
@@ -344,7 +354,7 @@ public sealed class TimberbornNativeMaterialRegistry
         else
         {
             if (affected.Count == 0) return previous._cells;
-            cells = new(previous._cells);
+            cells = copy?.Cells ?? new(previous._cells);
             foreach (int index in affected)
             {
                 if (!cells.Remove(index, out var prior)) continue;
