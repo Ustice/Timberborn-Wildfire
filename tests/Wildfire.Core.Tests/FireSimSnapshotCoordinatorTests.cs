@@ -49,6 +49,49 @@ public sealed class FireSimSnapshotCoordinatorTests
     }
 
     [Fact]
+    public void PlanningBlocksWritesAndNestedReadsThroughTheLastCheckAndReleasesOnError()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        var scratch = new FireSimSnapshotWorkspace();
+        uint tick = step.WithPlanningSnapshot(backend, scratch, snapshot =>
+        {
+            FireSimSnapshotInspection.RequireUnchanged(source, snapshot);
+            Assert.True(step.IsSlotKnown(new(2, 21)));
+            Assert.False(step.IsSlotKnown(new(2, 22)));
+            Assert.True(step.TryGetMaterialArchive(new(1, 11), out _));
+            Assert.Throws<InvalidOperationException>(() => step.Tick(backend));
+            Assert.Throws<InvalidOperationException>(() => step.RestoreTick(0));
+            Assert.Throws<InvalidOperationException>(() => step.RegisterChange(new(0, Ignite: true)));
+            Assert.Throws<InvalidOperationException>(() => step.CaptureSnapshot(backend));
+            Assert.Throws<InvalidOperationException>(() => step.CaptureForPlanning(backend, scratch));
+            snapshot.Cells[0] ^= 1;
+            Assert.NotEqual(source.Cells[0], snapshot.Cells[0]);
+            return snapshot.Tick;
+        });
+        Assert.Equal(source.Tick, tick);
+        Assert.Equal(1, backend.Captures);
+        Assert.Throws<ApplicationException>(() => step.WithPlanningSnapshot<int>(backend, scratch,
+            _ => throw new ApplicationException("settlement changed")));
+        FireSimSnapshotInspection.RequireUnchanged(source, step.CaptureSnapshot(backend));
+        step.Tick(backend);
+    }
+
+    [Fact]
+    public void PlanningValidatesBeforeCallingThePlanner()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        source.TransportFields[0] = 0x10000;
+        Assert.Throws<ArgumentException>(() => step.WithPlanningSnapshot<int>(backend, new(),
+            _ => throw new ApplicationException("unexpected plan")));
+        source.TransportFields[0] = 0;
+        Assert.Equal(source.Tick, step.WithPlanningSnapshot(backend, new(), snapshot => snapshot.Tick));
+    }
+
+    [Fact]
     public void PlanningReusesGridStorageButNeverBorrowsGpuPlanesOrOverwritesSaves()
     {
         var source = FireSimSnapshotValidationTests.Valid();

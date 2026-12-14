@@ -884,6 +884,7 @@ public sealed partial class TimberbornComputeFireSimulator :
     int IFireSimMaterialHandoffBackend.MaterialHandoffCapacity => Grid.CellCount;
     void IFireSimMaterialHandoffBackend.PrepareMaterialHandoff(FireSimMaterialHandoffBatch batch, int orderedCommandCount)
     {
+        _step.ThrowIfSnapshotInProgress();
         ReserveStepCapacity(orderedCommandCount);
         _materialHandoff!.Upload(batch);
     }
@@ -899,6 +900,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     void IFireSimStepBackend.ResetDeltaCounter(uint dispatchTick)
     {
+        _step.ThrowIfSnapshotInProgress();
         _logSink.Info(
             $"wildfire_timberborn_gpu_queued_changes tick={dispatchTick} queued_changes={_step.PendingChangeCount} upload_capacity={_externalChanges.count} valid_changes={_step.LastUploadedChangeCount} ignored_changes={_step.LastIgnoredChangeCount}");
         _deltas.SetCounterValue(0);
@@ -906,6 +908,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     void IFireSimStepBackend.ApplyExternalChanges(uint dispatchTick, FireSimChange[] changes)
     {
+        _step.ThrowIfSnapshotInProgress();
         _externalChanges.SetData(FireSimGpuProtocol.EncodeChanges(changes), 0, 0, changes.Length);
         BindKernel(_applyExternalChangesKernel, dispatchTick, checked((uint)changes.Length));
         DispatchKernel(_applyExternalChangesKernel, ApplyExternalChangesKernelName, dispatchTick, changes.Length, 1, 1, 1);
@@ -913,6 +916,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     void IFireSimStepBackend.Simulate(uint dispatchTick)
     {
+        _step.ThrowIfSnapshotInProgress();
         BindKernel(_fullGridKernel, dispatchTick, 0u);
         int groupsX = GetThreadGroups(Width, ThreadGroupSizeX);
         int groupsY = GetThreadGroups(Height, ThreadGroupSizeY);
@@ -933,6 +937,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     void IFireSimStepBackend.SwapBuffers(uint dispatchTick)
     {
+        _step.ThrowIfSnapshotInProgress();
         SwapCellBuffers();
         _visualFieldBindingLifecycle?.UpdateTransportFieldsBuffer(_readTransportFields);
         _visualFieldBindingLifecycle?.UpdateMaterialFieldsBuffer(_materialFields);

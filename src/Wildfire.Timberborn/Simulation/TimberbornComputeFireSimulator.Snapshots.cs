@@ -5,7 +5,7 @@ namespace Wildfire.Timberborn.Simulation;
 
 internal interface IPlanningSnapshotSource
 {
-    FireSimSnapshot CaptureForPlanning(FireSimSnapshotWorkspace workspace);
+    T WithPlanningSnapshot<T>(FireSimSnapshotWorkspace workspace, Func<FireSimSnapshot, T> plan);
 }
 
 public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator,
@@ -59,10 +59,23 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
         return _step.CaptureValidatedSnapshot(this);
     }
 
-    FireSimSnapshot IPlanningSnapshotSource.CaptureForPlanning(FireSimSnapshotWorkspace workspace)
+    T IPlanningSnapshotSource.WithPlanningSnapshot<T>(FireSimSnapshotWorkspace workspace, Func<FireSimSnapshot, T> plan)
     {
         ThrowIfDisposed();
-        return _step.CaptureForPlanning(this, workspace);
+        // Only this simulator submits writes to the settled field. Hold the same
+        // guard as GPU readback through the final synchronous native recheck.
+#if WILDFIRE_VERIFY_PROJECTION
+        FireSimSnapshot? expected = null;
+        var result = _step.WithPlanningSnapshot(this, workspace, snapshot =>
+        {
+            expected = snapshot;
+            return plan(snapshot);
+        });
+        _step.RequireUnchanged(this, expected!);
+        return result;
+#else
+        return _step.WithPlanningSnapshot(this, workspace, plan);
+#endif
     }
 
     void IFireSimSnapshotInspector.RequireUnchanged(FireSimSnapshot expected)

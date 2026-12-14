@@ -22,11 +22,19 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     {
         long started = Stopwatch.GetTimestamp();
         int collections = GC.CollectionCount(0);
-        // Session operations cannot overlap. Only the computed material requests leave
-        // planning. Neither PreparedWorld nor the save path retains these scratch planes.
-        var simulation = Simulator is IPlanningSnapshotSource source
-            ? source.CaptureForPlanning(_planning)
-            : FireSimSnapshotValidation.CaptureIndependent(Simulator);
+        // The compute runtime can exclude field writes throughout planning. Save
+        // operations and external simulators retain the independent final read.
+        if (flood is not null && Simulator is IPlanningSnapshotSource source)
+            return source.WithPlanningSnapshot(_planning, snapshot =>
+                PlanNativeLifecycle(snapshot, capture, flood, started, collections, guarded: true));
+        return PlanNativeLifecycle(FireSimSnapshotValidation.CaptureIndependent(Simulator),
+            capture, flood, started, collections, guarded: false);
+    }
+
+    private PreparedWorld PlanNativeLifecycle(FireSimSnapshot simulation,
+        Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleRead> capture,
+        List<FireSimChange>? flood, long started, int collections, bool guarded)
+    {
         MarkStage("simulation");
         long simulationAt = Stopwatch.GetTimestamp();
         var previous = Consumer.CopyHistoryForLifecycleDuringCapture();
@@ -82,8 +90,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         read.ValidateUnchanged();
         MarkStage("reread");
         long rereadAt = Stopwatch.GetTimestamp();
-        if (Simulator is IFireSimSnapshotInspector inspector) inspector.RequireUnchanged(simulation);
-        else FireSimSnapshotInspection.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
+        if (!guarded)
+        {
+            if (Simulator is IFireSimSnapshotInspector inspector) inspector.RequireUnchanged(simulation);
+            else FireSimSnapshotInspection.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
+        }
         // Read liquid again on reused layouts. Saving never submits water.
         if (flood is not null)
             TimberbornFloodContact.Append(flood, observation.Current.CurrentWorld.Environment, simulation, prepared.Handoff);

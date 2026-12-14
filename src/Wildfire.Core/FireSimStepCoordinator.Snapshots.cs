@@ -28,10 +28,25 @@ public sealed partial class FireSimStepCoordinator
 
     /// <summary>Validated scratch copy, valid only until the next use of this workspace.</summary>
     public FireSimSnapshot CaptureForPlanning(IFireSimSnapshotBackend backend, FireSimSnapshotWorkspace workspace)
+        => WithPlanningSnapshot(backend, workspace, static snapshot => snapshot);
+
+    /// <summary>
+    /// Run synchronous planning while coordinator writes and nested reads are blocked.
+    /// Only a validated workspace copy reaches the planner. Backends must separately
+    /// prevent writes outside this coordinator for the duration of the call.
+    /// </summary>
+    public T WithPlanningSnapshot<T>(IFireSimSnapshotBackend backend, FireSimSnapshotWorkspace workspace,
+        Func<FireSimSnapshot, T> plan)
     {
+        if (plan is null) throw new ArgumentNullException(nameof(plan));
         if (workspace is null) throw new ArgumentNullException(nameof(workspace));
         if (!_completeMaterialHistory) throw new InvalidOperationException("Complete material history is unavailable after legacy restore.");
-        return ReadSnapshot(backend, workspace.CopyFrom);
+        return ReadSnapshot(backend, source =>
+        {
+            var snapshot = workspace.CopyFrom(source);
+            _snapshotPhase = SnapshotPhase.Planning;
+            return plan(snapshot);
+        });
     }
 
     public FireSimLegacySnapshot CaptureLegacySnapshot(IFireSimSnapshotBackend backend)
@@ -67,7 +82,7 @@ public sealed partial class FireSimStepCoordinator
     private T ReadSnapshot<T>(IFireSimSnapshotBackend backend, Func<FireSimSnapshot, T> consume)
     {
         ValidateBackend(backend);
-        _isCapturingSnapshot = true;
+        _snapshotPhase = SnapshotPhase.Reading;
         try
         {
             var grid = backend.SnapshotGrid;
@@ -83,7 +98,7 @@ public sealed partial class FireSimStepCoordinator
                 parameters, seed, buffers.Cells, buffers.TransportFields, buffers.CompanionFields,
                 buffers.TargetIds, buffers.SlotIds, _material.BorrowAuthority(), _changes.CapturePending()));
         }
-        finally { _isCapturingSnapshot = false; }
+        finally { _snapshotPhase = SnapshotPhase.Idle; }
     }
 
     /// <summary>Legacy buffer-only restore is allowed once, before any simulation/admission; failure cannot be cleared in place.</summary>
@@ -96,19 +111,19 @@ public sealed partial class FireSimStepCoordinator
         _hasStarted = true;
         _completeMaterialHistory = false;
         _stateUncertain = true;
-        _isCapturingSnapshot = true; // Blocks input/step/capture reentry through backend callbacks.
+        _snapshotPhase = SnapshotPhase.Reading; // Blocks input/step/capture reentry through backend callbacks.
         try
         {
             initializeBuffers();
             CurrentTick = tick;
             _stateUncertain = false;
         }
-        finally { _isCapturingSnapshot = false; }
+        finally { _snapshotPhase = SnapshotPhase.Idle; }
     }
 
     /// <summary>Backends also use this guard for mutable simulator parameters during synchronous capture.</summary>
     public void ThrowIfSnapshotInProgress()
     {
-        if (_isCapturingSnapshot) throw new InvalidOperationException("Simulator input mutation and stepping cannot reenter snapshot capture.");
+        if (_snapshotPhase != SnapshotPhase.Idle) throw new InvalidOperationException("Simulator input mutation and stepping cannot reenter snapshot capture.");
     }
 }

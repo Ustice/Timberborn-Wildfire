@@ -16,7 +16,8 @@ public sealed partial class FireSimStepCoordinator
     private readonly FireSimChangeQueue _changes = new();
     private readonly List<IFireSimListener> _listeners = new();
     private bool _isTicking;
-    private bool _isCapturingSnapshot;
+    private enum SnapshotPhase { Idle, Reading, Planning }
+    private SnapshotPhase _snapshotPhase;
     private bool _stateUncertain;
     private bool _hasStarted;
     private readonly FireSimMaterialHandoffSession _material;
@@ -79,12 +80,13 @@ public sealed partial class FireSimStepCoordinator
 
     /// <summary>Read-only UI check. Never attribute an old occupant's fuel to a new body.</summary>
     public bool OwnsSettledCell(int index, FireSimMaterialIdentity identity) =>
-        !_isTicking && !_isCapturingSnapshot && !_stateUncertain && _completeMaterialHistory &&
+        !_isTicking && _snapshotPhase == SnapshotPhase.Idle && !_stateUncertain && _completeMaterialHistory &&
         _material.OwnsCell(index, identity);
 
     public bool IsSlotKnown(FireSimMaterialIdentity identity)
     {
-        ThrowIfSnapshotInProgress();
+        // The planner compares the validated copy against live material authority.
+        if (_snapshotPhase != SnapshotPhase.Planning) ThrowIfSnapshotInProgress();
         if (_isTicking || _stateUncertain || !_completeMaterialHistory)
             throw new InvalidOperationException("Material authority is unavailable, changing, or indeterminate.");
         return _material.IsSlotKnown(identity);
