@@ -154,12 +154,17 @@ public sealed class TimberbornAshFieldService
             throw new ArgumentNullException(nameof(transportFields));
         }
 
+        return SyncSettledTransport(tick, transportFields as uint[] ?? transportFields.ToArray(), dayNumber);
+    }
+
+    internal TimberbornAshFieldSummary SyncSettledTransport(uint tick, ReadOnlySpan<uint> transportFields, int dayNumber)
+    {
         Dictionary<int, TimberbornAshFieldEntry> existingEntries = _entries.ToDictionary(
             static pair => pair.Key,
             static pair => pair.Value);
         _entries.Clear();
         int newAshCells = 0;
-        for (int cellIndex = 0; cellIndex < transportFields.Count; cellIndex++)
+        for (int cellIndex = 0; cellIndex < transportFields.Length; cellIndex++)
         {
             uint packed = transportFields[cellIndex];
             if (packed == 0) continue;

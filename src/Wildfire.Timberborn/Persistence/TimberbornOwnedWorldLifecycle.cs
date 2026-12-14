@@ -10,7 +10,6 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     internal string LastLifecycleProfile { get; private set; } = "planning=unmeasured";
     private NativeLayout? _nativeLayout;
     private OwnedHistoryAssociation? _association;
-    private readonly FireSimSnapshotWorkspace _planning = new();
 
     private PreparedWorld PrepareNativeLifecycle(
         Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleObservation> capture) =>
@@ -25,7 +24,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         // The compute runtime can exclude field writes throughout planning. Save
         // operations and external simulators retain the independent final read.
         if (flood is not null && Simulator is IPlanningSnapshotSource source)
-            return source.WithPlanningSnapshot(_planning, snapshot =>
+            return source.WithPlanningSnapshot(snapshot =>
                 PlanNativeLifecycle(snapshot, capture, flood, started, collections, guarded: true));
         return PlanNativeLifecycle(FireSimSnapshotValidation.CaptureIndependent(Simulator),
             capture, flood, started, collections, guarded: false);

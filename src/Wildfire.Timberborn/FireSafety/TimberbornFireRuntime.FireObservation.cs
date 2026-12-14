@@ -51,8 +51,12 @@ public sealed partial class TimberbornFireRuntime
             var cellsReader = _observedCellsReader;
             var transportReader = _observedTransportReader;
             if (cellsReader is null || transportReader is null) return false;
-            var observed = new FireFieldObservation(system.Width!.Value, system.Height!.Value,
-                system.Depth!.Value, cellsReader.ReadFireCells(), transportReader.ReadTransportFields());
+            bool paired = ReferenceEquals(cellsReader, transportReader) && ReferenceEquals(cellsReader, system.Simulator);
+            var observed = paired && cellsReader is TimberbornComputeFireSimulator compute &&
+                compute.TryCopySettledObservation(out var cells, out var transport)
+                ? new FireFieldObservation(system.Width!.Value, system.Height!.Value, system.Depth!.Value, cells, transport)
+                : new FireFieldObservation(system.Width!.Value, system.Height!.Value, system.Depth!.Value,
+                    cellsReader.ReadFireCells(), transportReader.ReadTransportFields());
             // Readers may call host code. Never label old fields with a newer world or revision.
             if (!FieldWorldReady() || !ReferenceEquals(system, _fireSystem) || revision != _resources.FieldRevision ||
                 !ReferenceEquals(cellsReader, _observedCellsReader) || !ReferenceEquals(transportReader, _observedTransportReader))

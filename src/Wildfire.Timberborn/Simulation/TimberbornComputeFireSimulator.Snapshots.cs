@@ -5,7 +5,7 @@ namespace Wildfire.Timberborn.Simulation;
 
 internal interface IPlanningSnapshotSource
 {
-    T WithPlanningSnapshot<T>(FireSimSnapshotWorkspace workspace, Func<FireSimSnapshot, T> plan);
+    T WithPlanningSnapshot<T>(Func<FireSimSnapshot, T> plan);
 }
 
 public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator,
@@ -59,22 +59,24 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
         return _step.CaptureValidatedSnapshot(this);
     }
 
-    T IPlanningSnapshotSource.WithPlanningSnapshot<T>(FireSimSnapshotWorkspace workspace, Func<FireSimSnapshot, T> plan)
+    T IPlanningSnapshotSource.WithPlanningSnapshot<T>(Func<FireSimSnapshot, T> plan)
     {
         ThrowIfDisposed();
         // Only this simulator submits writes to the settled field. Hold the same
         // guard as GPU readback through the final synchronous native recheck.
 #if WILDFIRE_VERIFY_PROJECTION
+        bool reused = !_step.SettledTransport(this, _step.CurrentTick).IsEmpty;
         FireSimSnapshot? expected = null;
-        var result = _step.WithPlanningSnapshot(this, workspace, snapshot =>
+        var result = _step.PlanSettledField(this, snapshot =>
         {
             expected = snapshot;
             return plan(snapshot);
         });
         _step.RequireUnchanged(this, expected!);
+        _logSink.Info($"wildfire_settled_plan_verified tick={_step.CurrentTick} reused={reused}");
         return result;
 #else
-        return _step.WithPlanningSnapshot(this, workspace, plan);
+        return _step.PlanSettledField(this, plan);
 #endif
     }
 
@@ -87,8 +89,12 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     HashSet<uint> IFireSimSnapshotInspector.CaptureHotTargets(int minimumHeat)
     {
         ThrowIfDisposed();
-        return _step.CaptureHotTargets(this, minimumHeat);
+        return _step.StageSettledField(this, minimumHeat);
     }
+
+    internal ReadOnlySpan<uint> SettledTransport(uint tick) => _step.SettledTransport(this, tick);
+    internal bool TryCopySettledObservation(out ushort[] cells, out uint[] transport) =>
+        _step.TryCopySettledObservation(this, out cells, out transport);
 
     FireGrid IFireSimSnapshotBackend.SnapshotGrid => Grid;
     FireSimParameters IFireSimSnapshotBackend.SnapshotParameters => _parameters;

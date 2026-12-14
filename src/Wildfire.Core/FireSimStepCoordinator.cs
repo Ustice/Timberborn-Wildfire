@@ -44,12 +44,13 @@ public sealed partial class FireSimStepCoordinator
     {
         ThrowIfSnapshotInProgress();
         RejectUnacknowledgedInput(change);
+        InvalidateSettledField();
         _changes.Add(change);
     }
 
     public void RestoreTick(uint tick)
     {
-        ThrowIfSnapshotInProgress();
+        InvalidateSettledField();
         CurrentTick = tick;
     }
 
@@ -187,6 +188,7 @@ public sealed partial class FireSimStepCoordinator
     private GpuFireStepResult RunStep(
         IFireSimStepBackend backend, FireSimChangeQueue.Batch batch, FireSimChange[] changes, Action? commitInput, Action? prepareInput = null)
     {
+        InvalidateSettledField();
         _isTicking = true;
         _hasStarted = true;
         FireSimStepInputOutcome outcome = FireSimStepInputOutcome.NotApplied;

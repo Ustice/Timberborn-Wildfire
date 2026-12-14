@@ -1,6 +1,6 @@
 namespace Wildfire.Core.Tests;
 
-public sealed class FireSimSnapshotCoordinatorTests
+public sealed partial class FireSimSnapshotCoordinatorTests
 {
     [Fact]
     public void CellInspectionRequiresTheActiveSlotOnASettledField()

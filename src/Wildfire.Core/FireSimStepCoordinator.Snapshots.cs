@@ -108,6 +108,7 @@ public sealed partial class FireSimStepCoordinator
         ThrowIfSnapshotInProgress();
         if (_stateUncertain || _isTicking || _hasStarted || CurrentTick != 0 || PendingChangeCount != 0)
             throw new InvalidOperationException("Legacy restore is initialization-only; construct a new simulator.");
+        InvalidateSettledField();
         _hasStarted = true;
         _completeMaterialHistory = false;
         _stateUncertain = true;

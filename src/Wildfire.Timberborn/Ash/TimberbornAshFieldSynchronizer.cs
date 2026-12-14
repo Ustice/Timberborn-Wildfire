@@ -26,17 +26,22 @@ public sealed class TimberbornAshFieldSynchronizer
         }
 
         long started = Stopwatch.GetTimestamp();
-        if (fireSystem?.ReadTransportFields() is not { Count: > 0 } transportFields)
-        {
-            return;
-        }
+        var settled = fireSystem?.Simulator is TimberbornComputeFireSimulator compute
+            ? compute.SettledTransport(tick) : default;
+#if WILDFIRE_VERIFY_PROJECTION
+        if (!settled.IsEmpty && !settled.SequenceEqual(fireSystem!.ReadTransportFields()!.ToArray()))
+            throw new InvalidOperationException("Settled ash field differs from current GPU transport.");
+#endif
+        var fallback = settled.IsEmpty ? fireSystem?.ReadTransportFields() : null;
+        if (settled.IsEmpty && fallback is not { Count: > 0 }) return;
 
         long readAt = Stopwatch.GetTimestamp();
-        _ashFieldService.SyncFromTransportFields(tick, transportFields, dayNumber);
+        if (settled.IsEmpty) _ashFieldService.SyncFromTransportFields(tick, fallback!, dayNumber);
+        else _ashFieldService.SyncSettledTransport(tick, settled, dayNumber);
         _lastSyncTick = tick;
         double milliseconds = 1000d / Stopwatch.Frequency;
         _logSink.Info(FormattableString.Invariant(
-            $"wildfire_ash_sync_profile tick={tick} read_ms={(readAt - started) * milliseconds:F3} model_ms={(Stopwatch.GetTimestamp() - readAt) * milliseconds:F3}"));
+            $"wildfire_ash_sync_profile tick={tick} settled={!settled.IsEmpty} read_ms={(readAt - started) * milliseconds:F3} model_ms={(Stopwatch.GetTimestamp() - readAt) * milliseconds:F3}"));
     }
 
     public void Clear()

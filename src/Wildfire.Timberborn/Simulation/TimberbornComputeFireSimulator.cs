@@ -687,7 +687,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     public void UpdateParameters(FireSimParameters parameters)
     {
-        _step.ThrowIfSnapshotInProgress();
+        _step.InvalidateSettledField();
         _parameters = parameters;
         _logSink.Info(
             "wildfire_timberborn_gpu_parameters_updated " +
@@ -722,7 +722,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     public void RestoreFireSimState(TimberbornFireSimPersistenceSnapshot snapshot)
     {
-        _step.ThrowIfSnapshotInProgress();
+        _step.InvalidateSettledField();
         if (snapshot is null)
         {
             throw new ArgumentNullException(nameof(snapshot));
@@ -884,7 +884,7 @@ public sealed partial class TimberbornComputeFireSimulator :
     int IFireSimMaterialHandoffBackend.MaterialHandoffCapacity => Grid.CellCount;
     void IFireSimMaterialHandoffBackend.PrepareMaterialHandoff(FireSimMaterialHandoffBatch batch, int orderedCommandCount)
     {
-        _step.ThrowIfSnapshotInProgress();
+        _step.InvalidateSettledField();
         ReserveStepCapacity(orderedCommandCount);
         _materialHandoff!.Upload(batch);
     }
@@ -900,7 +900,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     void IFireSimStepBackend.ResetDeltaCounter(uint dispatchTick)
     {
-        _step.ThrowIfSnapshotInProgress();
+        _step.InvalidateSettledField();
         _logSink.Info(
             $"wildfire_timberborn_gpu_queued_changes tick={dispatchTick} queued_changes={_step.PendingChangeCount} upload_capacity={_externalChanges.count} valid_changes={_step.LastUploadedChangeCount} ignored_changes={_step.LastIgnoredChangeCount}");
         _deltas.SetCounterValue(0);
@@ -908,7 +908,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     void IFireSimStepBackend.ApplyExternalChanges(uint dispatchTick, FireSimChange[] changes)
     {
-        _step.ThrowIfSnapshotInProgress();
+        _step.InvalidateSettledField();
         _externalChanges.SetData(FireSimGpuProtocol.EncodeChanges(changes), 0, 0, changes.Length);
         BindKernel(_applyExternalChangesKernel, dispatchTick, checked((uint)changes.Length));
         DispatchKernel(_applyExternalChangesKernel, ApplyExternalChangesKernelName, dispatchTick, changes.Length, 1, 1, 1);
@@ -916,7 +916,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     void IFireSimStepBackend.Simulate(uint dispatchTick)
     {
-        _step.ThrowIfSnapshotInProgress();
+        _step.InvalidateSettledField();
         BindKernel(_fullGridKernel, dispatchTick, 0u);
         int groupsX = GetThreadGroups(Width, ThreadGroupSizeX);
         int groupsY = GetThreadGroups(Height, ThreadGroupSizeY);
@@ -937,7 +937,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     void IFireSimStepBackend.SwapBuffers(uint dispatchTick)
     {
-        _step.ThrowIfSnapshotInProgress();
+        _step.InvalidateSettledField();
         SwapCellBuffers();
         _visualFieldBindingLifecycle?.UpdateTransportFieldsBuffer(_readTransportFields);
         _visualFieldBindingLifecycle?.UpdateMaterialFieldsBuffer(_materialFields);
@@ -951,7 +951,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     public void Dispose()
     {
-        _step.ThrowIfSnapshotInProgress();
+        _step.InvalidateSettledField();
         if (_disposed)
         {
             return;

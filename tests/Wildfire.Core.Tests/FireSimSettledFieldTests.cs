@@ -1,0 +1,87 @@
+namespace Wildfire.Core.Tests;
+
+public sealed partial class FireSimSnapshotCoordinatorTests
+{
+    [Fact]
+    public void ClosureObserversAndNextPlanShareOneValidatedReadWithoutExposingMutablePlanes()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        source.Cells[0] = PackedCell.SetHeat(0, 5);
+        source.TransportFields[0] = 7;
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+
+        Assert.Equal(2u, Assert.Single(step.StageSettledField(backend, 5)));
+        Assert.True(step.SettledTransport(backend, source.Tick + 1).IsEmpty);
+        Assert.True(step.TryCopySettledObservation(backend, out var cells, out var transport));
+        cells[0] = 0;
+        transport[0] = 12;
+        Assert.Equal(7u, step.SettledTransport(backend, source.Tick)[0]);
+        Assert.Equal(source.Tick, step.PlanSettledField(backend, snapshot =>
+        {
+            FireSimSnapshotInspection.RequireUnchanged(source, snapshot);
+            Assert.Throws<InvalidOperationException>(() => step.InvalidateSettledField());
+            Assert.Throws<InvalidOperationException>(() => step.StageSettledField(backend, 5));
+            Assert.Throws<InvalidOperationException>(() => step.Tick(backend));
+            Assert.Throws<InvalidOperationException>(() => step.RegisterChange(new(0, Ignite: true)));
+            Assert.Throws<InvalidOperationException>(() => step.CaptureSnapshot(backend));
+            Assert.True(step.IsSlotKnown(new(2, 21)));
+            return snapshot.Tick;
+        }));
+        Assert.Equal(1, backend.Captures);
+        Assert.True(step.SettledTransport(backend, source.Tick).IsEmpty);
+        Assert.False(step.TryCopySettledObservation(backend, out _, out _));
+        source.TransportFields[0] = 33;
+        Assert.Equal(33u, step.PlanSettledField(backend, s => s.TransportFields[0]));
+        Assert.Equal(2, backend.Captures);
+        Assert.Equal(12u, transport[0]);
+    }
+
+    [Fact]
+    public void QueuedChangesStepsAndParameterChangesInvalidateBeforePlanningEvenAtTheSameTick()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 3);
+        var backend = new Backend(source);
+        step.StageSettledField(backend, 5);
+        step.RegisterChange(new(0, AddWater: 3));
+        Assert.Equal(source.PendingChanges.Length + 1, step.PlanSettledField(backend, s => s.PendingChanges.Length));
+        Assert.Equal(2, backend.Captures);
+        step.StageSettledField(backend, 5);
+        step.Tick(backend);
+        step.RestoreTick(source.Tick);
+        source.TransportFields[0] = 2;
+        Assert.Equal(2u, step.PlanSettledField(backend, s => s.TransportFields[0]));
+        Assert.Equal(4, backend.Captures);
+        step.StageSettledField(backend, 5);
+        step.InvalidateSettledField();
+        source.Cells[0] = 99;
+        Assert.Equal(99, step.PlanSettledField(backend, s => s.Cells[0]));
+        Assert.Equal(6, backend.Captures);
+    }
+
+    [Fact]
+    public void NeverReuseAfterBackendSwitchReadFailureOrRejectedPlanAndAlwaysReadSavesDirectly()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        var other = new Backend(source);
+        step.StageSettledField(backend, 5);
+        var saved = step.CaptureSnapshot(backend);
+        Assert.Equal(2, backend.Captures);
+        Assert.True(step.SettledTransport(other, source.Tick).IsEmpty);
+        Assert.False(step.TryCopySettledObservation(other, out _, out _));
+        step.PlanSettledField(other, s => s.Tick);
+        Assert.Equal(1, other.Captures);
+        step.StageSettledField(backend, 5);
+        Assert.Throws<ApplicationException>(() => step.PlanSettledField<int>(backend, _ => throw new ApplicationException()));
+        Assert.True(step.SettledTransport(backend, source.Tick).IsEmpty);
+        step.StageSettledField(backend, 5);
+        source.TransportFields[0] = uint.MaxValue;
+        Assert.Throws<ArgumentException>(() => step.StageSettledField(backend, 5));
+        Assert.True(step.SettledTransport(backend, source.Tick).IsEmpty);
+        Assert.Throws<ArgumentException>(() => step.PlanSettledField(backend, s => s.Tick));
+        FireSimSnapshotInspection.RequireUnchanged(FireSimSnapshotValidationTests.Valid(), saved);
+    }
+}
