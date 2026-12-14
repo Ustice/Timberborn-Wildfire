@@ -73,8 +73,23 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, EntityComponent[] Entities,
         Guid[] History, List<Func<bool>> Checks, BodyCheck[] Bodies, bool Reusable);
 
-    private sealed record BodyCheck(EntityComponent Entity, BlockObject Block, Func<bool> SameBlock,
-        CapturedNativeBody Facts, bool UnownedRemnant, bool MatchedAtCapture, TimberbornInitialCaptureExclusion? Reason);
+    // Keep the identity proof inline on each material owner. Only the exceptional
+    // entries outside Bodies need a separate validation callback.
+    private readonly record struct BlockIdentity(EntityComponent Entity, BlockObject Block, Guid Id,
+        TimberbornInitialCaptureExclusion? Reason)
+    {
+        internal bool Matches(EntityRegistry registry) =>
+            ReferenceEquals(registry.GetEntity(Id), Entity) && Entity.EntityId == Id &&
+            Entity.TryGetComponent<BlockObject>(out var current) && ReferenceEquals(current, Block) &&
+            ReferenceEquals(Block.GetComponent<EntityComponent>(), Entity) && Exclusion(Entity, Block) == Reason;
+    }
+
+    private sealed record BodyCheck(BlockIdentity Identity, CapturedNativeBody Facts, bool UnownedRemnant, bool MatchedAtCapture)
+    {
+        internal EntityComponent Entity => Identity.Entity;
+        internal BlockObject Block => Identity.Block;
+        internal TimberbornInitialCaptureExclusion? Reason => Identity.Reason;
+    }
 
     private bool VerifyMixedCapture(NativeProjection current)
     {
@@ -82,7 +97,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         foreach (var check in current.Checks)
             if (!check()) return false;
         foreach (var body in current.Bodies)
-            if (!body.SameBlock() || !body.MatchedAtCapture && !MatchesBody(body.Entity, body.Block, body.Facts))
+            if (!body.Identity.Matches(_entities) || !body.MatchedAtCapture && !MatchesBody(body.Entity, body.Block, body.Facts))
                 return false;
         return SameMembers(current);
     }
@@ -101,14 +116,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         for (int i = 0; i < projection.Bodies.Length; i++)
         {
             var check = projection.Bodies[i];
-            if (!check.SameBlock()) return null;
+            if (!check.Identity.Matches(_entities)) return null;
             var prior = check.Facts;
             var block = check.Block;
             if (MatchesBody(check.Entity, block, prior)) continue;
             if (!allowRefresh || check.UnownedRemnant || prior.Body.IsHarvestedTree ||
                 !ReferenceEquals(block.Blocks, prior.Blocks) || !block.Placement.Equals(prior.Placement)) return null;
             var facts = CaptureBodyFacts(check.Entity, block, projection.World.Grid);
-            if (!check.SameBlock() || !MatchesBody(check.Entity, block, facts)) return null;
+            if (!check.Identity.Matches(_entities) || !MatchesBody(check.Entity, block, facts)) return null;
             (checks ??= (BodyCheck[])projection.Bodies.Clone())[i] = check with { Facts = facts };
             (changes ??= new()).Add(new(i, facts.Body, facts.Declarations));
         }
@@ -143,7 +158,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (!entity.TryGetComponent<BlockObject>(out var block))
             {
-                validate.Add(() => !entity.TryGetComponent<BlockObject>(out _));
+                var nonBlock = entity;
+                validate.Add(() => !nonBlock.TryGetComponent<BlockObject>(out _));
                 continue;
             }
             var id = entity.EntityId;
@@ -151,16 +167,16 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (!ReferenceEquals(block.GetComponent<EntityComponent>(), entity))
                 throw new InvalidOperationException("Native block references another entity.");
             var reason = Exclusion(entity, block);
-            bool SameBlock() => ReferenceEquals(_entities.GetEntity(id), entity) && entity.EntityId == id &&
-                entity.TryGetComponent<BlockObject>(out var currentBlock) && ReferenceEquals(currentBlock, block) &&
-                ReferenceEquals(block.GetComponent<EntityComponent>(), entity) && Exclusion(entity, block) == reason;
 
             // A Fire Bell intake is a native credit ledger at the water cell. Giving
             // it a passive footprint turns the water into a wall before anyone pours.
             // Older saves still need their exact previously admitted material owners.
             if (entity.GetComponent<NaturalWaterIntakeSpec>() is { } intake && !historicalIds.Contains(id))
             {
-                validate.Add(() => SameBlock() && ReferenceEquals(entity.GetComponent<NaturalWaterIntakeSpec>(), intake));
+                var intakeIdentity = new BlockIdentity(entity, block, id, reason);
+                var intakeSpec = intake;
+                validate.Add(() => intakeIdentity.Matches(_entities) &&
+                    ReferenceEquals(intakeIdentity.Entity.GetComponent<NaturalWaterIntakeSpec>(), intakeSpec));
                 continue;
             }
 
@@ -171,8 +187,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 var source = new TimberbornInitialWaterSource(id, block.Name, TimberbornEntityComponentCells.IsBadwaterSourceName(block.Name),
                     _footprints.Project(id, waterBlocks, waterPlacement, grid));
                 waterSources.Add(source);
-                validate.Add(() => SameBlock() && block.Name == source.SpecId &&
-                    block.Placement.Equals(waterPlacement) && ReferenceEquals(block.Blocks, waterBlocks));
+                var water = new BlockIdentity(entity, block, id, reason);
+                validate.Add(() => water.Matches(_entities) && water.Block.Name == source.SpecId &&
+                    water.Block.Placement.Equals(waterPlacement) && ReferenceEquals(water.Block.Blocks, waterBlocks));
                 continue;
             }
             bool unownedRemnant = reason == TimberbornInitialCaptureExclusion.TreeLeftover && !historicalIds.Contains(id);
@@ -181,7 +198,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             {
                 var excludedName = block.Name;
                 var classified = omission;
-                validate.Add(() => SameBlock() && block.Name == excludedName);
+                var omitted = new BlockIdentity(entity, block, id, reason);
+                validate.Add(() => omitted.Matches(_entities) && omitted.Block.Name == excludedName);
                 if (unownedRemnant)
                 {
                     if (CaptureEmptyRemnant(entity, block, grid, validate))
@@ -195,7 +213,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var body = captured.Body;
             if (unownedRemnant && (!body.IsHarvestedTree || !body.Inventories.Any(inventory => inventory.Stock.Count != 0)))
                 throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
-            checks.Add(new(entity, block, SameBlock, captured, unownedRemnant, matched, reason));
+            checks.Add(new(new(entity, block, id, reason), captured, unownedRemnant, matched));
         }
         checks.Sort(static (a, b) => a.Facts.Body.EntityId.CompareTo(b.Facts.Body.EntityId));
         var world = new TimberbornInitialWorldCapture(grid, checks.Select(check => check.Facts.Body),
