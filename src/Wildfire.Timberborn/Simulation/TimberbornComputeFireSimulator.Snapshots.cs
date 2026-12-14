@@ -99,6 +99,7 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
 #if WILDFIRE_VERIFY_PROJECTION
         if (!cells.SequenceEqual(ReadFireCells()) || !transport.SequenceEqual(ReadTransportFields()))
             throw new InvalidOperationException("Published safety field differs from current fire or smoke.");
+        _logSink.Info($"wildfire_settled_observation_verified tick={_step.CurrentTick}");
 #endif
         return true;
     }

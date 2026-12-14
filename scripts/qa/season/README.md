@@ -212,8 +212,7 @@ also have later costs. GC counts indicate collections somewhere in the process. 
 and intervals containing multiple steps, so a collection cannot be counted against two steps.
 The histogram groups intervals using each threshold as an inclusive lower bound. These are wall-clock
 gaps between observer updates, independent of display presentation. Keep traces, saves and logs private.
-PY
-python3 -B -m unittest discover -s scripts/qa/season;sed -n '23,78p' src/Wildfire.Timberborn/Persistence/TimberbornOwnedWorldLifecycle.cs|cut -c1-133;rg '^wildfire_timberborn_runtime_dispatched ' "$log"|tail -1;date
+
 ### Find the cost of a fuel map rebuild
 
 Add `WildfireStageTrace=true` alongside `WildfireFrameTrace=true` on the farm control.
@@ -232,3 +231,13 @@ It runs the farm comparison first, then keeps matching fire ticks with the same 
 reason and one isolated step in each replay. Each difference is candidate minus baseline in
 milliseconds. A negative value means that the candidate was faster. This subset helps compare
 routine work and leaves out some of the longest pauses. Always check the full interval report too.
+
+### Check the field shared by closure, ash, safety and planning
+
+Run a complete colony trial with `WildfireVerifyProjection=true`. After the normal scenario
+audit, run `python3 -B scripts/qa/season/settled.py TRIAL OPENING_TICK CLOSING_TICK`.
+For a farm control the ticks are 1904 and 2365. Each plan has the previous tick number.
+This build compares every plan with a fresh complete read at the end of planning.
+It checks shared ash transport and both safety planes against their independent GPU
+readers. A step can have no safety query or several, so the report counts distinct ticks.
+A queued input, independent capture or changed parameter can force a fresh plan.
