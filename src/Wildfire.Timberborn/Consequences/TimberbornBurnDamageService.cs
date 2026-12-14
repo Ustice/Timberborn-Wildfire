@@ -200,13 +200,30 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
     {
         // Project all derived state before publication. Retaining every contributor makes removal
         // and suspension reveal the same deterministic owner as initial registration.
-        var owners = new Dictionary<int, TimberbornBurnDamageTargetKey>(targets.Count);
+        var missing = new HashSet<string>(StringComparer.Ordinal);
+        int capacity = 0, maximum = 0, zero = 0, slots = 0;
+        foreach (var state in states.Values)
+        {
+            capacity = checked(capacity + state.DamageCapacity);
+            maximum = Math.Max(maximum, state.DamageCapacity);
+            if (state.DamageCapacity == 0) zero++;
+            for (int i = 0; i < state.MissingResourceIds.Count; i++) missing.Add(state.MissingResourceIds[i]);
+            slots = checked(slots + state.OwnedCellIndices.Count);
+        }
+        // Trees and tall buildings contribute several cells. Size by footprint
+        // before filling the map to avoid resizing it during every rebuild.
+        var owners = new Dictionary<int, TimberbornBurnDamageTargetKey>(Math.Min(grid.CellCount, slots));
         var overlaps = new HashSet<int>();
+        int duplicates = 0, unknown = 0;
         foreach (var pair in targets)
         {
+            duplicates = checked(duplicates + pair.Value.DuplicateCellCount);
+            if (pair.Value.IsUnknownSpec) unknown++;
             if (!pair.Value.IsActive) continue;
-            foreach (int cell in states[pair.Key].OwnedCellIndices)
+            var cells = states[pair.Key].OwnedCellIndices;
+            for (int i = 0; i < cells.Count; i++)
             {
+                int cell = cells[i];
                 if (owners.TryAdd(cell, pair.Key)) continue;
                 overlaps.Add(cell);
                 var incumbent = owners[cell];
@@ -218,13 +235,13 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         TimberbornBurnDamageRegistrationSummary summary = new(
             TargetCount: targets.Count,
             OwnedCellCount: owners.Count,
-            DuplicateOwnedCellCount: targets.Values.Sum(static target => target.DuplicateCellCount),
+            DuplicateOwnedCellCount: duplicates,
             OverlappingCellCount: overlaps.Count,
-            UnknownSpecCount: targets.Values.Count(static target => target.IsUnknownSpec),
-            MissingResourceCount: states.Values.SelectMany(static state => state.MissingResourceIds).Distinct(StringComparer.Ordinal).Count(),
-            TotalDamageCapacity: states.Values.Sum(static state => state.DamageCapacity),
-            MaxDamageCapacity: states.Values.Select(static state => state.DamageCapacity).DefaultIfEmpty(0).Max(),
-            ZeroCapacityTargetCount: states.Values.Count(static state => state.DamageCapacity == 0));
+            UnknownSpecCount: unknown,
+            MissingResourceCount: missing.Count,
+            TotalDamageCapacity: capacity,
+            MaxDamageCapacity: maximum,
+            ZeroCapacityTargetCount: zero);
         Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageAppliedEvent> events = reset
             ? new()
             : _lastAppliedEventsByTargetKey.Where(pair => !invalidatedEventKeys.Contains(pair.Key))
