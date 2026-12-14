@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · The floating flame</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+header{flex-wrap:wrap}p{max-width:68ch}img{width:100%;height:auto;display:block;border-radius:8px}
+figure{padding:8px;margin:15px 0}figcaption{padding:6px 4px 0;color:#b2c7cf;font-size:14px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:16px}
+button,button:first-child{min-width:0;padding:10px 2px;background:#1d3947;color:#e3edef}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a;font-weight:700}
+output{display:block;font-weight:650}details{border-block:1px solid #32505c;margin:18px 0}
+summary{cursor:pointer;color:#9ce0d8;padding:14px 0}details p{margin:0 0 16px}
+</style>
+<header><small>WILDFIRE　/　145</small><a href="roadmap.html?study=145#canopy">Roadmap ↗</a></header>
+<h1>The floating flame</h1>
+<p>Watch the little trunk on the left. When this pine died, it was only 22% grown. Its flames still appeared where the crown of a full-grown tree would be.</p>
+<nav aria-label="Grove comparison">
+<button aria-pressed="true">Before</button><button aria-pressed="false">After</button><button aria-pressed="false">Cooled</button>
+</nav>
+<figure>
+<img src="coal145-58.webp" width="600" height="540" alt="A tall flame hangs in the air well above a small dead pine on the left.">
+<figcaption><output id="state">Before · Step 58</output><span id="note">The gap is easiest to see against the green grass.</span></figcaption>
+</figure>
+<h2>Same fire, shorter flames</h2>
+<p>The renderer now keeps the flame near the wood that remains. The tall pine beside it can still burn at full height. In both runs all four pines died, 65 units of ash settled and the fire went out within 120 steps.</p>
+<details><summary>What caused the pause when the trees died?</summary>
+<p>The first burned pine needed two large textures. Wildfire was reading them back and coloring each pixel on the CPU. The GPU now does the coloring once and keeps the wood grain visible.</p>
+<p>In this replay the first tree death took <strong>267 ms</strong> of Wildfire work, down from <strong>1,146 ms</strong>. That’s still a visible pause. These are single measurements from a diagnostic build.</p>
+<p>Regular fire updates still interrupt the game. Spreading some checks across frames reduced time inside those checks, but the median interval on fire updates rose from 117 to 124 ms on an accelerated farm day.</p>
+</details>
+<h2>What you’ll hear up close</h2>
+<p>In an Iron Teeth trial the fire sound started with five nearby burning cells and faded as the fire died down. Beavers coughed near the listener and Warden sprays triggered a hiss and splash. We checked playback events. The mix still needs a listening test.</p>
+<p><a href="breath144.html?study=144">Previous test · A worker in the smoke →</a></p>
+<script>
+const photo=document.querySelector('img')
+const state=document.getElementById('state')
+const note=document.getElementById('note')
+const stages=[
+ [photo.src,photo.alt,state.textContent,note.textContent],
+ ['char145-58.webp','A flicker hugs the short trunk while fire still climbs the tall pine.','After · Step 58','Look for a small orange flicker close to the sapling.'],
+ ['char145-80.webp','Three charred stumps and one thin trunk stand on a patch of blackened soil.','Cooled · Step 80','The tall pine has fallen. Three stumps and the little trunk remain.']
+]
+const buttons=document.querySelectorAll('button')
+buttons.forEach((button,i)=>button.onclick=()=>{
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+ const [src,alt,title,caption]=stages[i]
+ photo.alt=alt
+ photo.src=src
+ state.textContent=title
+ note.textContent=caption
+})
+</script>
+</html>
