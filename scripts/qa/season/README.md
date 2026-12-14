@@ -241,3 +241,9 @@ This build compares every plan with a fresh complete read at the end of planning
 It checks shared ash transport and both safety planes against their independent GPU
 readers. A step can have no safety query or several, so the report counts distinct ticks.
 A queued input, independent capture or changed parameter can force a fresh plan.
+
+The reviewed five-oak burn slows to ordinary speed for up to four fire steps before
+each later checkpoint. The observer samples after the game update. At 3× it can go
+straight from 796 to 798 even when dispatch 797 completed. Keep the exact checkpoint
+requirement and discard a run missing any required save. Check the printed dispatch
+coverage and missing rendered samples separately.
