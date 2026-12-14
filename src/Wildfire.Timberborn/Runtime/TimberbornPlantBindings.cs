@@ -1,7 +1,9 @@
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Cutting;
+using Timberborn.Gathering;
 using Timberborn.GoodStackSystem;
+using Timberborn.Yielding;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -10,7 +12,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // A tree or crop with only a harvest stack cannot acquire another component
     // type while every reference in the original component list is unchanged.
     // Keep mutable stock, role bindings, harvest status and yields live.
-    private sealed record PlantBindings(object[] Components, GoodStack? Stack, bool HasDeathRemoval)
+    private sealed record PlantBindings(object[] Components, GoodStack? Stack, bool HasDeathRemoval,
+        Yielder[] Yielders, Cuttable? Cut, Gatherable? Gather)
     {
         internal static PlantBindings? Observe(EntityComponent entity, TimberbornInitialMaterialBody body,
             IReadOnlyList<TimberbornDeclaredInventory> inventories)
@@ -22,7 +25,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var stack = entity.GetComponent<GoodStack>();
             if ((stack is null) != (inventories.Count == 0)) return null;
             var components = entity.AllComponents.ToArray();
-            return new(components, stack, TimberbornNativeYieldRemovalPolicy.ContainsRemoval(components));
+            // Only the identities and canonical order are reusable. Every live
+            // amount, spec, role link and component name must still match.
+            var yielders = components.OfType<Yielder>().OrderBy(yielder => yielder.ComponentName, StringComparer.Ordinal).ToArray();
+            if (yielders.Length != body.Yields.Count) return null;
+            return new(components, stack, TimberbornNativeYieldRemovalPolicy.ContainsRemoval(components),
+                yielders, entity.GetComponent<Cuttable>(), entity.GetComponent<Gatherable>());
         }
 
         // Called only after Matches succeeds in this synchronous dispatch.
@@ -32,8 +40,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             bool supported = !HasDeathRemoval && TimberbornPlantEvidence.SupportsMatchedYield(entity, body);
             bool tree = supported && body.Shape == TimberbornInitialBodyShape.Tree;
-            var cut = tree && Stack is not null ? entity.GetComponent<Cuttable>() : null;
-            bool harvested = cut is not null && cut.CanShowLeftoverModel && cut.Yielder.IsYieldRemoved;
+            bool harvested = tree && Stack is not null && Cut is not null && Cut.CanShowLeftoverModel && Cut.Yielder.IsYieldRemoved;
             bool empty = harvested && Stack!.Inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);
             return new(declarations, exclusion, ReadDeathState(entity, body.Shape), tree,
                 ReadInitialGrowth(entity, body.Shape), supported && !tree, empty, harvested);
@@ -54,9 +61,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     !ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity) ||
                     binding.Declaration.ComponentName != inventory.ComponentName) return false;
             }
-            if (!provider.SameYieldReadings(entity, body.Yields) ||
+            if (!MatchYielders(entity, body.Yields, Yielders, Cut, Gather) ||
                 !SameInventoryMaterialReadings(body.Inventories, captured.Inventories)) return false;
-            bool harvested = provider._plants.ObserveHarvest(entity, body) && ReadDeathState(entity, body.Shape) == true;
+            bool harvested = body.Shape == TimberbornInitialBodyShape.Tree && Cut is not null && Cut.CanShowLeftoverModel && Cut.Yielder.IsYieldRemoved &&
+                provider._plants.ObserveHarvest(entity, body) && ReadDeathState(entity, body.Shape) == true;
             return body.IsHarvestedTree == harvested;
         }
     }

@@ -20,19 +20,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         try
         {
             entity.GetComponents(_yielders);
-            return MatchYielders(entity, saved, _yielders);
+            if (_yielders.Count > 1)
+                _yielders.Sort(static (a, b) => StringComparer.Ordinal.Compare(a.ComponentName, b.ComponentName));
+            return MatchYielders(entity, saved, _yielders, entity.GetComponent<Cuttable>(), entity.GetComponent<Gatherable>());
         }
         finally { _yielders.Clear(); }
     }
 
     private static bool MatchYielders(EntityComponent entity, IReadOnlyList<TimberbornNamedYieldMaterial> saved,
-        List<Yielder> named)
+        IReadOnlyList<Yielder> named, Cuttable? cuttable, Gatherable? gatherable)
     {
         if (named.Count != saved.Count) return false;
-        entity.TryGetComponent<Cuttable>(out var cuttable);
-        entity.TryGetComponent<Gatherable>(out var gatherable);
         bool foundCuttable = cuttable is null, foundGatherable = gatherable is null;
-        if (named.Count > 1) named.Sort((a, b) => StringComparer.Ordinal.Compare(a.ComponentName, b.ComponentName));
         for (int index = 0; index < named.Count; index++)
         {
             var yielder = named[index];
