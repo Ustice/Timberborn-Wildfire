@@ -10,6 +10,10 @@ namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
+    // An empty token proves that a plant was read in this walk. It cannot
+    // retain the projection, native objects or other plants after the walk.
+    private sealed class PlantReadToken { }
+
     // A tree or crop with only a harvest stack cannot acquire another component
     // type while every reference in the original component list is unchanged.
     // Keep mutable stock, role bindings, harvest status and yields live.
@@ -37,11 +41,17 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
 
         private TimberbornRetainedBodyObservation? _lastObservation;
+        private PlantReadToken? _paired;
+
+        internal TimberbornRetainedBodyObservation PairedState(PlantReadToken token) =>
+            ReferenceEquals(_paired, token) && _lastObservation is { } current ? current :
+                throw new InvalidOperationException("Plant reading is not from the current native walk.");
 
         // Called only after Matches succeeds in this synchronous dispatch.
         // The entire component list, including death-removal specs, matched.
         internal TimberbornRetainedBodyObservation ReadState(EntityComponent entity, TimberbornInitialMaterialBody body,
-            TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion)
+            TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion,
+            PlantReadToken? token = null)
         {
             var cut = Links.Cut;
             bool supported = !HasDeathRemoval && Links.Supports(entity);
@@ -50,7 +60,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             bool empty = harvested && Stack!.Inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);
             var state = new NativePlantState(exclusion, CurrentDeath(entity, body.Shape, Life), tree,
                 CurrentGrowth(entity, Growth), supported && !tree, empty, harvested);
-            return _lastObservation = state.Observe(declarations, _lastObservation);
+            _lastObservation = state.Observe(declarations, _lastObservation);
+            _paired = token;
+            return _lastObservation;
         }
 
         internal bool Matches(EntityComponent entity, CapturedNativeBody captured,

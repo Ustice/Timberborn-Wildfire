@@ -135,7 +135,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private static TimberbornInitialCaptureExclusion? Exclusion(EntityComponent entity, BlockObject block) =>
         Exclusion(entity, block, out _);
 
-    private static TimberbornInitialCaptureExclusion? Exclusion(EntityComponent entity, BlockObject block, out string? specId)
+    private static TimberbornInitialCaptureExclusion? Exclusion(EntityComponent entity, BlockObject block,
+        out string? specId, string? confirmedName = null)
     {
         specId = null;
         if (entity.Deleted || !entity) return TimberbornInitialCaptureExclusion.Deleted;
@@ -144,7 +145,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (!block.Positioned) return TimberbornInitialCaptureExclusion.Unpositioned;
         if (!block.IsFinished) return HasPendingConstruction(entity)
             ? TimberbornInitialCaptureExclusion.PendingConstruction : TimberbornInitialCaptureExclusion.Unfinished;
-        specId = block.Name;
+        specId = confirmedName ?? block.Name;
+#if WILDFIRE_VERIFY_PROJECTION
+        if (confirmedName is not null && confirmedName != block.Name)
+            throw new InvalidOperationException("Native template differs from current Unity instance name.");
+#endif
         var name = TimberbornMaterialName.Read(specId);
         if (name.WaterSource)
             return TimberbornInitialCaptureExclusion.EnvironmentalWaterSource;

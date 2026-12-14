@@ -8,6 +8,16 @@ internal readonly record struct TimberbornMaterialName(bool WaterSource, bool In
     // Native observations run synchronously. Bound the working set even for mods generating unique names.
     [ThreadStatic] private static Dictionary<string, TimberbornMaterialName>? _names;
 
+    // A Unity instance can carry a clone suffix which also appears in saved
+    // material evidence. Keep that exact spelling when a live template confirms it.
+    internal static bool MatchesTemplate(string name, string template)
+    {
+        const string suffix = "(Clone)";
+        return !string.IsNullOrEmpty(template) && (name == template ||
+            name.Length == template.Length + suffix.Length && name.EndsWith(suffix, StringComparison.Ordinal) &&
+            name.StartsWith(template, StringComparison.Ordinal));
+    }
+
     internal static TimberbornMaterialName Read(string name)
     {
         var names = _names ??= new(StringComparer.Ordinal);

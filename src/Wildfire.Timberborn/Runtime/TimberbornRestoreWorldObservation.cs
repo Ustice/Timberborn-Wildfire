@@ -76,9 +76,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // already resolved this exact live mapping on an unchanged list.
             if (validated.Mixed && !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
                 throw new InvalidOperationException("Body identity differs from the native registry.");
-            if (validated.PlantStates?[slot] is { } state) return state;
             if (check.Facts.Plant is { } plant && (!validated.Mixed || check.MatchedAtCapture))
-                return plant.ReadState(check.Entity, body, declarations, check.Reason);
+                return validated.Pairing is { } token ? plant.PairedState(token) :
+                    plant.ReadState(check.Entity, body, declarations, check.Reason);
             return ReadState(check.Entity, body, declarations, check.Reason);
         }
 

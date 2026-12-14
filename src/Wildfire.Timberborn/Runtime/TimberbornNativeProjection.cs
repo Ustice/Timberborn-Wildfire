@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
+using Timberborn.TemplateSystem;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.Resources;
@@ -27,7 +28,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         _lastProjection = null;
         int refreshed = 0;
         var prefix = observeLifecycle && projection is not null && established && _guard is NativeResourceCoordinator { DispatchCapture: not null }
-            ? new CheckedBodies(projection, observeLifecycle) : null;
+            ? new CheckedBodies(projection) : null;
         // ReadOnlyCollection<Guid>.Contains over the array-backed history can box
         // every candidate on Mono. Refill one typed index for this guarded read.
         _historicalOwners.Clear();
@@ -53,7 +54,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
         return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
-            current.Bodies, mixed, reused ? prefix?.PlantStates : null);
+            current.Bodies, mixed, reused ? prefix?.Pairing : null);
 
         void Finish(bool pure)
         {
@@ -73,12 +74,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 throw new InvalidOperationException("Full native audit failed after material planning.");
             if (current.Reusable) _lastProjection = current;
             double ms = 1000d / Stopwatch.Frequency;
-            LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_confirmed_bodies={confirmed} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+            LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
         }
     }
 
     private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged, Action? FinishMatched,
-        BodyCheck[] Bodies, bool Mixed, TimberbornRetainedBodyObservation?[]? PlantStates);
+        BodyCheck[] Bodies, bool Mixed, PlantReadToken? Pairing);
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, EntityComponent[] Entities,
         NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable);
@@ -101,13 +102,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         internal bool Matches(EntityRegistry registry) => Matches(registry, out _);
 
-        internal bool Matches(EntityRegistry registry, out string? specId)
+        internal bool Matches(EntityRegistry registry, out string? specId,
+            CheckedBodies? prefix = null, string? savedName = null)
         {
             specId = null;
             return ReferenceEquals(registry.GetEntity(Id), Entity) && Entity.EntityId == Id &&
                 Entity.TryGetComponent<BlockObject>(out var current) && ReferenceEquals(current, Block) &&
                 ReferenceEquals(Block.GetComponent<EntityComponent>(), Entity) &&
-                Exclusion(Entity, Block, out specId) == Reason &&
+                Exclusion(Entity, Block, out specId, prefix?.ConfirmName(this, savedName)) == Reason &&
                 ReferenceEquals(Entity.GetComponent<NaturalWaterIntakeSpec>(), Intake);
         }
     }
@@ -155,30 +157,38 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private int _count;
         internal int Retained { get; private set; }
         internal int PairedPlants { get; private set; }
+        internal int ConfirmedNames { get; private set; }
+
+        internal string? ConfirmName(BlockIdentity identity, string? name)
+        {
+            if (name is null || !identity.Ordinary ||
+                !identity.Entity.TryGetComponent<TemplateSpec>(out var template) ||
+                !TimberbornMaterialName.MatchesTemplate(name, template.TemplateName)) return null;
+            ConfirmedNames++;
+            return name;
+        }
 
         // These readings belong only to a complete, verified walk of the
         // prior layout. Any fallback uses its own newly established ordering.
-        internal TimberbornRetainedBodyObservation?[]? PlantStates { get; }
+        internal PlantReadToken Pairing { get; } = new();
 
-        internal CheckedBodies(NativeProjection projection, bool observeLifecycle)
+        internal CheckedBodies(NativeProjection projection)
         {
             _order = projection.ReadOrder;
             // RefreshBodies retains the original, checked role objects even
             // when a new capture contains equal declarations.
             _declarations = projection.World.InventoryDeclarations!;
             _bodies = projection.Bodies;
-            if (observeLifecycle) PlantStates = new TimberbornRetainedBodyObservation?[_bodies.Length];
         }
 
         internal void Record(BodyCheck[]? refreshed)
         {
             if (refreshed is not null) _bodies = refreshed;
             int index = _order[_count++];
-            if (PlantStates is null) return;
             var check = _bodies[index];
             var facts = check.Facts;
             if (facts.Plant is not { } plant) return;
-            PlantStates[index] = plant.ReadState(check.Entity, facts.Body, _declarations.Bodies[index], check.Reason);
+            plant.ReadState(check.Entity, facts.Body, _declarations.Bodies[index], check.Reason, Pairing);
             PairedPlants++;
         }
 
@@ -210,8 +220,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         foreach (int i in projection.ReadOrder)
         {
             var check = projection.Bodies[i];
-            if (!check.Identity.Matches(_entities, out var specId)) return null;
             var prior = check.Facts;
+            // Only a guarded update can borrow the exact instance spelling.
+            // Restore, independent audits and new entities read Unity directly.
+            if (!check.Identity.Matches(_entities, out var specId, prefix, prior.Body.SpecId)) return null;
             var block = check.Block;
             if (MatchesBody(check.Entity, block, prior, specId))
             {
