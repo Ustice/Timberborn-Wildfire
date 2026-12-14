@@ -25,6 +25,8 @@ public sealed class TimberbornInitialEnvironmentCapture
         : this(new CapturedTerrain(grid, ownedDomain, solidVoxelIndices), soilSurfaces, waterColumns) { }
 
     private readonly CapturedTerrain _terrain;
+    private readonly TimberbornSurfaceSoilSample[] _soil;
+    private readonly TimberbornWaterColumnSample[] _water;
 
     // The provider may share this immutable geometry only after rereading every native
     // solid voxel. Soil and water are newly copied and validated for every capture.
@@ -66,7 +68,10 @@ public sealed class TimberbornInitialEnvironmentCapture
                 throw new ArgumentException($"Malformed native water column {column} previous ceiling={previousCeiling}.");
             previousX = column.X; previousY = column.Y; previousCeiling = column.Ceiling;
         }
-        SoilSurfaces = Array.AsReadOnly(soil); WaterColumns = Array.AsReadOnly(water);
+        _soil = soil;
+        _water = water;
+        SoilSurfaces = Array.AsReadOnly(_soil);
+        WaterColumns = Array.AsReadOnly(_water);
     }
 
     private sealed class CapturedTerrain
@@ -123,18 +128,58 @@ public sealed class TimberbornInitialEnvironmentCapture
 
     // Reconciliation owns static material only. Fractional liquid movement within the same
     // occupied voxels and ambient soil fields do not change that material baseline.
-    internal bool SameMaterialBaseline(TimberbornInitialEnvironmentCapture other) => Grid == other.Grid && OwnedDomain == other.OwnedDomain &&
-        SameTerrain(other) &&
-        SoilSurfaces.Select(sample => sample.CellIndex).SequenceEqual(other.SoilSurfaces.Select(sample => sample.CellIndex)) &&
-        LiquidMaterialColumns().SequenceEqual(other.LiquidMaterialColumns());
-
-    private IEnumerable<(int X, int Y, int Floor, int Cells, bool Badwater)> LiquidMaterialColumns()
+    internal bool SameMaterialBaseline(TimberbornInitialEnvironmentCapture other)
     {
-        foreach (var column in WaterColumns)
+        if (Grid != other.Grid || OwnedDomain != other.OwnedDomain || !SameTerrain(other) ||
+            _soil.Length != other._soil.Length) return false;
+        for (int i = 0; i < _soil.Length; i++)
+            if (_soil[i].CellIndex != other._soil[i].CellIndex) return false;
+
+        // Water columns have canonical tile/floor order. Skip matching spans
+        // directly. Only look up soil when an occupied span actually differs.
+        int left = 0, right = 0;
+        var a = NextLiquid(ref left);
+        var b = other.NextLiquid(ref right);
+        while (a.Cells != 0 || b.Cells != 0)
         {
-            double depth = Math.Min((double)column.Depth, Math.Min(column.Ceiling, Grid.Depth) - column.Floor);
-            if (depth > 0) yield return (column.X, column.Y, column.Floor, (int)Math.Ceiling(depth), column.Contamination > 0);
+            if (a == b)
+            {
+                a = NextLiquid(ref left);
+                b = other.NextLiquid(ref right);
+            }
+            else if (a.Cells == 1 && IsSoil(a.Start)) a = NextLiquid(ref left);
+            else if (b.Cells == 1 && IsSoil(b.Start)) b = other.NextLiquid(ref right);
+            else return false;
         }
+        return true;
     }
+
+    private (int Start, int Cells, bool Badwater) NextLiquid(ref int index)
+    {
+        while (index < _water.Length)
+        {
+            ref readonly var column = ref _water[index++];
+            double depth = Math.Min((double)column.Depth, Math.Min(column.Ceiling, Grid.Depth) - column.Floor);
+            if (depth > 0) return (Grid.ToIndex(column.X, column.Y, column.Floor), (int)Math.Ceiling(depth), column.Contamination > 0);
+        }
+        return default;
+    }
+
+    // Open soil takes precedence over liquid in TimberbornMaterialBaseline.
+    // It still receives flood contact and contamination through the field updates.
+    private bool IsSoil(int cell)
+    {
+        int low = 0, high = _soil.Length - 1;
+        while (low <= high)
+        {
+            int mid = low + (high - low) / 2;
+            int candidate = _soil[mid].CellIndex;
+            if (candidate == cell) return true;
+            if (candidate < cell) low = mid + 1;
+            else high = mid - 1;
+        }
+        return false;
+    }
+
     private static bool NonnegativeFinite(float value) => value >= 0 && !float.IsInfinity(value) && !float.IsNaN(value);
 }

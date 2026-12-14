@@ -428,6 +428,49 @@ public sealed class OwnedMaterialBaselineReuseTests
     }
 
     [Fact]
+    public void TidesOnOpenSoilStillChangeFloodContactWithoutChangingMaterial()
+    {
+        var grid = new FireGrid(1, 1, 4);
+        var dry = new TimberbornInitialEnvironmentCapture(grid, [0], [new(1, 0, 0, false, false)], []);
+        var wet = dry.RefreshFields(dry.SoilSurfaces, [new(0, 0, 1, 4, float.Epsilon, .8f, 0)]);
+        var deep = dry.RefreshFields(dry.SoilSurfaces, [new(0, 0, 1, 4, 1.01f, .8f, 0)]);
+        Assert.False(dry.SameReadings(wet));
+        Assert.True(dry.SameMaterialBaseline(wet));
+        Assert.True(wet.SameMaterialBaseline(dry));
+        Assert.False(wet.SameMaterialBaseline(deep));
+        var projection = TimberbornInitialEnvironmentProjection.Project(wet);
+        Assert.Equal(.8f, Assert.Single(projection.LiquidContacts).Contamination);
+        Assert.Equal(FireSimBaselineDefinition.OpenSoil, projection.MaterialBaseline.GetCell(1));
+        Assert.Equal(FloodContact.Saturated, projection.InitialFields[1].Wetness);
+    }
+
+    [Fact]
+    public void MixedLiquidComparisonsAgreeWithIndependentBaselineProjection()
+    {
+        // Vary a shallow film, an exposed liquid column and a second layer above a ledge.
+        var grid = new FireGrid(2, 1, 6);
+        var terrain = new TimberbornInitialEnvironmentCapture(grid, [0, 6],
+            [new(2, 0, 0, false, false), new(8, 0, 0, false, false)], []);
+        var states = new List<(TimberbornInitialEnvironmentCapture Capture, TimberbornMaterialBaseline Baseline)>();
+        for (int pattern = 0; pattern < 125; pattern++)
+        {
+            var water = new List<TimberbornWaterColumnSample>();
+            int code = pattern;
+            foreach (var (x, floor, ceiling) in new[] { (0, 1, 3), (1, 1, 6), (0, 4, 6) })
+            {
+                int state = code % 5;
+                code /= 5;
+                if (state != 0) water.Add(new(x, 0, floor, ceiling, state > 2 ? 1.1f : 1, state % 2, 0));
+            }
+            var capture = terrain.RefreshFields(terrain.SoilSurfaces, water);
+            states.Add((capture, TimberbornMaterialBaseline.FromEnvironment(capture)));
+        }
+        foreach (var a in states)
+        foreach (var b in states)
+            Assert.Equal(a.Baseline.Codes.SequenceEqual(b.Baseline.Codes), a.Capture.SameMaterialBaseline(b.Capture));
+    }
+
+    [Fact]
     public void AmbientSoilChangesReuseMaterialButGeometryChangesDoNot()
     {
         var grid = new FireGrid(1, 1, 4);
