@@ -204,6 +204,40 @@ def report_planning(groups):
               f"median planning={statistics.median(planning):.2f}")
 
 
+def native_groups(rows, plans):
+    """Split the live read from verification, excluding ambiguous or interrupted samples."""
+    require(sum(r.steps for r in rows) == len(plans), "Incomplete native trace")
+    groups = defaultdict(list)
+    index = 0
+    for row in rows:
+        index += row.steps
+        if row.steps != 1 or row.capture or row.collections:
+            continue
+        plan = plans[index - 1]
+        reuse = plan["native_projection_reused"]
+        refreshed = int(plan["native_refreshed_bodies"])
+        columns = int(plan["native_terrain_columns_read"])
+        require(reuse in ("True", "False") and columns >= 0 and refreshed >= 0 and
+                (reuse == "True" or not refreshed), "Inconsistent native read")
+        kind = "rebuild" if reuse == "False" else "refresh" if refreshed else "match"
+        capture = float(plan["capture_ms"])
+        parts = {key: float(plan[f"native_{key}_ms"])
+                 for key in ("environment", "bodies", "environment_verify", "bodies_verify")}
+        require(all(math.isfinite(ms) and ms >= 0 for ms in (capture, *parts.values())),
+                "Invalid native read duration")
+        # Capture also includes lifecycle observation. Verification runs later.
+        remainder = capture - parts["environment"] - parts["bodies"]
+        require(remainder >= -0.002, "Native read exceeds capture duration")
+        groups[kind, columns > 0].append(dict(capture=capture, **parts, remainder=max(0, remainder)))
+    return groups
+
+
+def report_native(groups):
+    for (kind, terrain), group in sorted(groups.items()):
+        print(f"Live read  projection={kind}  terrain columns read={terrain}  n={len(group)}  median ms",
+              {k: round(statistics.median(s[k] for s in group), 2) for k in group[0]})
+
+
 def stage_intervals(rows, plans, samples, *, include_collections=False):
     """Pair isolated steps. By default exclude intervals with a recorded collection."""
     require(sum(r.steps for r in rows) == len(samples) == len(plans), "Incomplete stage timings")
@@ -354,6 +388,8 @@ if __name__ == "__main__":
         report_steps(step_times(rows, steps, followups))
     plans = tick_samples(log, "wildfire_owned_runtime_profile", args.opening_tick, args.closing_tick)
     report_planning(plan_groups(rows, plans))
+    if any("native_terrain_columns_read" in plan for plan in plans):
+        report_native(native_groups(rows, plans))
     if any("water_enter" in plan for plan in plans):
         report_materials(material_groups(rows, plans))
     if "wildfire_stage_cost " in log:

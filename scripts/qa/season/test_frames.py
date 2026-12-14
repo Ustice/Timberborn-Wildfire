@@ -1,7 +1,7 @@
 import unittest
 
 from frames import (Interval, excess_ms, heap_groups, histogram, intervals, long_updates,
-                    material_groups, plan_groups, slow_stages, spacing, stages, step_times, update_breakdown)
+                    material_groups, native_groups, plan_groups, slow_stages, spacing, stages, step_times, update_breakdown)
 
 
 def dispatch(tick, elapsed):
@@ -147,6 +147,23 @@ class IntervalTests(unittest.TestCase):
         self.assertEqual(sum(groups[True][1].values()), 100)
         with self.assertRaises(ValueError):
             update_breakdown([row], [dict(layout_reused="unknown")], [sample])
+
+    def test_native_read_keeps_verification_out_of_capture_and_splits_terrain_edits(self):
+        row = Interval(40, 1, 30, 0, 0)
+        plan = dict(native_projection_reused="True", native_terrain_columns_read="0", native_refreshed_bodies="0",
+                    capture_ms="20", native_environment_ms="3", native_bodies_ms="15",
+                    native_environment_verify_ms="4", native_bodies_verify_ms="1")
+        edited = dict(plan, native_terrain_columns_read="2", native_projection_reused="False")
+        rows = [row, row._replace(steps=2), row._replace(capture=1), row._replace(collections=1), row, row]
+        groups = native_groups(rows, [plan, {}, {}, {}, {}, edited, dict(plan, native_refreshed_bodies="2")])
+        self.assertEqual(set(groups), {("match", False), ("rebuild", True), ("refresh", False)})
+        self.assertEqual(groups["match", False][0]["remainder"], 2)
+        for invalid in (dict(plan, capture_ms="17"), dict(edited, native_refreshed_bodies="1"),
+                        dict(plan, native_bodies_ms="nan")):
+            with self.assertRaises(ValueError):
+                native_groups([row], [invalid])
+        with self.assertRaises(ValueError):
+            native_groups(rows, [plan])
 
     def test_heap_deltas_can_shrink_and_exclude_ambiguous_steps(self):
         row = Interval(40, 1, 30, 0, 0)
