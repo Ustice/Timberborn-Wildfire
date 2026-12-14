@@ -196,6 +196,32 @@ def layout_costs(group):
     return result
 
 
+def preparation(plans):
+    """Only newly published cell maps count toward the fraction prepared early."""
+    if not any("fuel_ready" in p for p in plans):
+        return None
+    samples = defaultdict(list)
+    totals = dict(slices=0, totalUs=0, peakUs=0)
+    for p in plans:
+        ready, rows, count, peak, duration = (int(p.get(key, "-1")) for key in
+            ("fuel_ready", "fuel_rows", "fuel_slices", "slice_peak_us", "slice_total_us"))
+        require(0 <= ready <= rows and count >= 0 and 0 <= peak <= duration and
+                (count > 0 or duration == 0) and duration <= (peak + 1) * count,
+                "Invalid preparation counters")
+        require(p.get("fuel_replaced") in ("True", "False") and p.get("layout_reused") in ("True", "False"),
+                "Missing map status")
+        totals["slices"] += count
+        totals["peakUs"] = max(totals["peakUs"], peak)
+        totals["totalUs"] += duration
+        if p["fuel_replaced"] == "True":
+            samples["update" if p["layout_reused"] == "True" else "rebuild"].append((ready, rows))
+
+    for key, pairs in samples.items():
+        totals[key] = dict(n=len(pairs), done=sum(a == b for a, b in pairs),
+                           ready=sum(a for a, _ in pairs), rows=sum(b for _, b in pairs))
+    return totals
+
+
 def rebuild_counts(rows, log):
     """Join accepted plans only when a single step can explain the interval."""
     end = rows[-1].last * 3 // 5
@@ -209,6 +235,9 @@ def rebuild_counts(rows, log):
     plans = events("wildfire_owned_runtime_profile")
     changes = events("wildfire_timberborn_delta_consumer_completed")
     result = dict(ignitions=sum(int(s["started_burning"]) for s in changes), costs={})
+    slices = preparation(plans)
+    if slices is not None:
+        result["preparation"] = slices
     for label, start, stop in [("all", 0, END + 1), ("morning", DAWN, DAWN + 64)]:
         group = [(r, plans[r.last * 3 // 5 - 1]) for r in rows if start <= r.last < stop and r.opportunities == 1]
         require(all(p["layout_reused"] in ("True", "False") for _, p in group), "Invalid layout flag")

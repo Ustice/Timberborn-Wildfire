@@ -97,6 +97,23 @@ class FrameTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 opening(rows, invalid, True)
 
+    def test_preparation_counts_each_published_copy_once_and_includes_work_before_use(self):
+        from compare import preparation
+
+        row = dict(fuel_ready="512", fuel_rows="600", fuel_slices="1", slice_total_us="34",
+                   slice_peak_us="34", fuel_replaced="False", layout_reused="True")
+        full = dict(row, fuel_ready="600", fuel_replaced="True", layout_reused="False")
+        partial = dict(row, fuel_replaced="True")
+        self.assertIsNone(preparation([{}]))
+        self.assertEqual(preparation([row, full, partial]),
+                         dict(slices=3, totalUs=102, peakUs=34,
+                              rebuild=dict(n=1, done=1, ready=600, rows=600),
+                              update=dict(n=1, done=0, ready=512, rows=600)))
+        for bad in [{}, dict(row, fuel_ready="601"), dict(row, fuel_slices="0"),
+                    dict(row, slice_total_us="33"), dict(row, fuel_replaced="1")]:
+            with self.assertRaises(ValueError):
+                preparation([row, bad])
+
     def test_includes_long_updates_and_collections(self):
         result = summarize([Interval(50, 0, 0, 0), Interval(201, 0, 1, 2)])
         self.assertEqual((result["median"], result["p95"], result["gc"], result["slowGc"]), (125.5, 201, 2, 1))

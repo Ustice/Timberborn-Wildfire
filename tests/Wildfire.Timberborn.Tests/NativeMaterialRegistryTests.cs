@@ -39,6 +39,27 @@ public sealed class NativeMaterialRegistryTests
     }
 
     [Fact]
+    public void APartialCopyCanFollowUnchangedOwnersIntoANewBaselineWithoutPublishingItEarly()
+    {
+        var source = new TimberbornNativeMaterialRegistry(Grid, []);
+        var tree = Project(TreeId, 10, TimberbornMaterialPart.Tree("Pine"));
+        source.Reconcile([tree], []);
+        Assert.Equal(1, source.PrepareCopy(1));
+        var environment = new TimberbornInitialEnvironmentCapture(Grid, [], [], [new(10, 0, 0, 4, .2f, 0, 0)]);
+        var flooded = source.WithUpdates(new() { RefreshBaseline = true }, environment);
+
+        Assert.Equal(0, source.PreparedRows);
+        Assert.Equal(1, flooded.PreparedRows);
+        Assert.Equal(TreeId, flooded.ResolveCell(10).Owner!.Value.EntityId);
+        Assert.Equal(1, flooded.PrepareCopy(1));
+        var cut = flooded.Rebuild(flooded.Baseline, []);
+        Assert.Equal(WildfireMaterialClass.Water, cut.ResolveCell(10).Profile.MaterialClass);
+        Assert.Equal(TreeId, source.ResolveCell(10).Owner!.Value.EntityId);
+        Assert.Equal(TreeId, flooded.ResolveCell(10).Owner!.Value.EntityId);
+        Assert.Equal(WildfireMaterialClass.Empty, source.Rebuild(source.Baseline, []).ResolveCell(10).Profile.MaterialClass);
+    }
+
+    [Fact]
     public void EmptyRecoveredPileExposesTheCurrentWaterDuringBothKindsOfRefresh()
     {
         var original = new TimberbornNativeMaterialRegistry(Grid, []);

@@ -28,3 +28,9 @@ Run two short trials to isolate loading from the first scheduled fire step. Each
     bun scripts/qa/baseline/play.ts wildfire cold
     bun scripts/qa/baseline/play.ts wildfire prime
     python3 -B scripts/qa/baseline/startup.py COLD_TRIAL PRIME_TRIAL
+
+## Preparing fuel maps between steps
+
+Use `bun scripts/qa/baseline/play.ts wildfire slices` for the full 1,185-tick recorder window with incremental copying enabled. Compare against the same recorder-only control as a normal build. This trial and the short startup experiment are mutually exclusive. A separate season or factory audit can opt in with both `WildfireVerifyProjection=true` and `WildfireSliceRegistry=true`.
+
+Each rendered update can copy up to 512 existing entity or cell entries. Only a fire step or an independent capture can finish an incomplete copy and apply the actual changes. The preparation report counts rows available before a replacement. It counts each replacement once, distinguishing stock or terrain edits from full layout rebuilds. A fully copied map still needs live validation, damage, eligibility and handoff. Slice timings include the opening paused frames before the first step. The peak is the maximum recorded slice, including any coincident stall.
