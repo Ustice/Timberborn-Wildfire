@@ -1,7 +1,7 @@
 import unittest
 
 from frames import (Interval, excess_ms, heap_groups, histogram, intervals, long_updates,
-                    plan_groups, slow_stages, spacing, stages, step_times, update_breakdown)
+                    material_groups, plan_groups, slow_stages, spacing, stages, step_times, update_breakdown)
 
 
 def dispatch(tick, elapsed):
@@ -34,6 +34,22 @@ class IntervalTests(unittest.TestCase):
         for ms in ("nan", "-1", "99"):
             with self.assertRaises(ValueError):
                 step_times([row], [step], [dict(post, beavers_ms=ms)])
+
+    def test_materials_follow_isolated_steps_even_across_captures_and_combined_updates(self):
+        row = Interval(110, 1, 61, 0, 0)
+        base = dict(water_enter="0", water_leave="0", water_class_changed="0", other_baseline="0",
+                    owner_requests="0", refreshed_baseline="True")
+        rows = [row, row._replace(steps=2), row._replace(capture=1), row, row, row, row]
+        plans = [base, {}, {}, {}, dict(base, water_enter="4", water_leave="1"),
+                 dict(base, water_class_changed="2", owner_requests="1"),
+                 dict(base, other_baseline="3"), dict(base, refreshed_baseline="False")]
+        self.assertEqual(material_groups(rows, plans), {
+            "refresh without handoff": [(row, 0)], "water only": [(row, 5)], "mixed": [(row, 2)],
+            "other handoffs": [(row, 0)], "no handoff": [(row, 0)]})
+        with self.assertRaises(ValueError):
+            material_groups(rows, plans[:-1])
+        with self.assertRaises(ValueError):
+            material_groups([row], [dict(base, water_enter="-1")])
 
     def test_spacing_accumulates_quiet_updates_and_excludes_captures(self):
         pause = Interval(120, 1, 100, 0, 0)

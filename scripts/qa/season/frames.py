@@ -160,6 +160,41 @@ def plan_groups(rows, plans):
     return groups
 
 
+def material_groups(rows, plans):
+    """Classify static handoffs, independently of dynamic wetness or smoke."""
+    require(sum(row.steps for row in rows) == len(plans), "Missing material samples")
+    groups = defaultdict(list)
+    index = 0
+    for row in rows:
+        index += row.steps
+        if row.steps != 1 or row.capture:
+            continue
+        plan = plans[index - 1]
+        counts = [int(plan[key]) for key in ("water_enter", "water_leave", "water_class_changed",
+                                             "other_baseline", "owner_requests")]
+        require(min(counts) >= 0, "Negative material request count")
+        water = sum(counts[:3])
+        other = sum(counts[3:])
+        refresh = plan["refreshed_baseline"]
+        require(refresh in ("True", "False"), "Unknown baseline refresh")
+        if water:
+            reason = "mixed" if other else "water only"
+        elif other:
+            reason = "other handoffs"
+        else:
+            reason = "refresh without handoff" if refresh == "True" else "no handoff"
+        groups[reason].append((row, water))
+    return groups
+
+
+def report_materials(groups):
+    for reason, group in sorted(groups.items()):
+        print(f"Static material={reason}  steps={len(group)}  water requests={sum(n for _, n in group)}  "
+              f"updates >=100ms={sum(row.ms >= 100 for row, _ in group)}  "
+              f"GC intervals={sum(bool(row.collections) for row, _ in group)}  "
+              f"median update={statistics.median(row.ms for row, _ in group):.2f}")
+
+
 def report_planning(groups):
     for (reason, collected), values in sorted(groups.items()):
         updates, costs, planning = zip(*values)
@@ -319,6 +354,8 @@ if __name__ == "__main__":
         report_steps(step_times(rows, steps, followups))
     plans = tick_samples(log, "wildfire_owned_runtime_profile", args.opening_tick, args.closing_tick)
     report_planning(plan_groups(rows, plans))
+    if any("water_enter" in plan for plan in plans):
+        report_materials(material_groups(rows, plans))
     if "wildfire_stage_cost " in log:
         samples = tick_samples(log, "wildfire_stage_cost", args.opening_tick, args.closing_tick)
         report_stages(stages(rows, plans, samples))
