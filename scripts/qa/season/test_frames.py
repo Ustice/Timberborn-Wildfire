@@ -1,6 +1,6 @@
 import unittest
 
-from frames import Interval, histogram, intervals, plan_groups, spacing
+from frames import Interval, histogram, intervals, plan_groups, spacing, stages
 
 
 def dispatch(tick, elapsed):
@@ -35,6 +35,19 @@ class IntervalTests(unittest.TestCase):
             plan_groups(rows, [plan])
         with self.assertRaises(ValueError):
             plan_groups(rows, [{}, {}, {}, dict(plan, layout_reused="True")])
+
+    def test_stage_breakdown_requires_consistent_timing_and_rebuild_scope(self):
+        keys = "simulation history bindings association capture membership plan reread verify dispatch closure"
+        sample = {name + "_us": 100 for name in keys.split()}
+        quiet = {"layout_reused": "True"}
+        rebuild = {"layout_reused": "False"}
+        row = Interval(5, 1, 2, 0, 0)
+        self.assertEqual(stages([row], [quiet], [sample])[False][0]["plan"], 100)
+        self.assertEqual(stages([row._replace(collections=1)], [quiet], [sample]), {})
+        with self.assertRaises(ValueError):
+            stages([row], [rebuild], [sample])
+        with self.assertRaises(ValueError):
+            stages([row], [quiet], [dict(sample, plan_us=1200)])
 
     def test_requires_unbroken_frame_and_revision_coverage(self):
         for old, new in [("6\t30", "8\t30"), ("6\t30", "6\t10"), ("7\t160\t2", "7\t160\t1"),

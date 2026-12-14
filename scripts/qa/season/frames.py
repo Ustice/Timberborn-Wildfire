@@ -103,6 +103,35 @@ def report_planning(groups):
               f"median planning={statistics.median(planning):.2f}")
 
 
+def stages(rows, plans, samples):
+    """Group one-step intervals without a capture or recorded collection."""
+    require(sum(r.steps for r in rows) == len(samples) == len(plans), "Incomplete stage timings")
+    groups = defaultdict(list)
+    index = 0
+    for row in rows:
+        index += row.steps
+        if row.steps != 1 or row.capture or row.collections:
+            continue
+        sample = samples[index - 1]
+        rebuilt = plans[index - 1]["layout_reused"] == "False"
+        keys = ["simulation", "history", "bindings", "association", "capture", "membership"]
+        if rebuilt:
+            keys.extend(["project", "damage", "registry", "consumer"])
+        keys.extend(["plan", "reread", "verify", "dispatch", "closure"])
+        values = {key[:-3]: int(value) for key, value in sample.items() if key.endswith("_us")}
+        require(set(keys) == values.keys() and min(values.values()) >= 0 and
+                sum(values.values()) <= row.dispatch_ms * 1000 + 1, "Inconsistent stage timings")
+        groups[rebuilt].append(values)
+    return groups
+
+
+def report_stages(groups):
+    for rebuilt, samples in sorted(groups.items()):
+        print(f"Rebuilt={rebuilt}  steps={len(samples)}  median ms",
+              {key: round(statistics.median(sample[key] for sample in samples) / 1000, 2)
+               for key in samples[0]})
+
+
 def report(rows):
     def describe(label, group):
         if not group:
@@ -139,3 +168,6 @@ if __name__ == "__main__":
     report(rows)
     plans = tick_samples(log, "wildfire_owned_runtime_profile", args.opening_tick, args.closing_tick)
     report_planning(plan_groups(rows, plans))
+    if "wildfire_stage_cost " in log:
+        samples = tick_samples(log, "wildfire_stage_cost", args.opening_tick, args.closing_tick)
+        report_stages(stages(rows, plans, samples))

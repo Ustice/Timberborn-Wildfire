@@ -214,3 +214,15 @@ The histogram groups intervals using each threshold as an inclusive lower bound.
 gaps between observer updates, independent of display presentation. Keep traces, saves and logs private.
 PY
 python3 -B -m unittest discover -s scripts/qa/season;sed -n '23,78p' src/Wildfire.Timberborn/Persistence/TimberbornOwnedWorldLifecycle.cs|cut -c1-133;rg '^wildfire_timberborn_runtime_dispatched ' "$log"|tail -1;date
+### Find the cost of a fuel map rebuild
+
+Add `WildfireStageTrace=true` alongside `WildfireFrameTrace=true` on the farm control.
+The same `frames.py` command reports median wall time for each stage in milliseconds.
+It groups steps by whether the fuel map was rebuilt, dropping intervals with captures, multiple
+steps or a recorded collection. The groups can contain different numbers of samples across runs.
+Each median is independent. Compare totals from the dispatch timer directly.
+
+The project enables these private stage probes only for a drill without `WildfireVerifyProjection`.
+That verification build runs extra plans and is unsuitable for timing. The Mac game runtime
+returned zero for the managed thread allocation counter even while making new objects.
+The probes measure elapsed time only. Collection counts cannot establish allocation volume.
