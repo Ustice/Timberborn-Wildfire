@@ -1505,3 +1505,9 @@ We then let volunteers adjust their aim from an already verified position. Two c
 | Filled | 10 | 2 | 8 | 14,588 | 219 | 84 |
 
 The two targets reignited at steps 13 and 14. Both districts lost the same 73 oaks and 11 birches. The bank made delivery possible but did little to stop spread. Earlier trials without the bridge used a different layout and lost 82 trees. Keep comparisons within each layout.
+
+### December 14 · Three volunteers on reload
+
+The [restart comparison](../../scripts/qa/season/bell_resume.py) began with the wet crossing save at step 10. One volunteer had a full bucket and was ready to throw. Another was waiting at the intake and the third was walking to it. The first restart created an extra empty water intake before unpausing. A fourth worker set out at step 11 and the original walker lost the assignment. The managed delivery list had been empty until each actor received its first update.
+
+After reserving the original crew's places during entity initialization, the opening save matched the original three trips, water inventory, return destinations, intake records, keeper, workplace permissions, packed cells and air. The first volunteer hit the saved target at step 11. The second poured at 13. The original walker reached the bank at 12 and filled at 13 before turning back with unused water. All three followed the same opening sequence as the uninterrupted colony.

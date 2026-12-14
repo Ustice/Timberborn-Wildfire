@@ -21,7 +21,8 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     internal string? WaterAbortReason { get; private set; }
     internal float? WaterAbortHours { get; private set; }
     internal int? WaterStock => _equipment?.Inventory?.AmountInStock(WardenEquipment.WaterId);
-    internal Vector3Int? PendingIntake => BeforePickup ? _waterTrip?.Source?.Coordinate : null;
+    internal Vector3Int? PendingIntake => BeforePickup
+        ? (_waterTrip?.Source ?? _deliveryOnLoad?.Pickup?.Source)?.Coordinate : null;
     internal Guid? WaterSourceId => _waterTrip?.Source?.Entity.EntityId;
     internal bool ReturnAssigned => _returnBehavior is not null && _returnBehavior.ReturnAssigned;
     internal bool RetainedWater => ReturnAssigned && WaterStock > 0;

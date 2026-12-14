@@ -19,7 +19,7 @@ using Wildfire.Timberborn.Resources;
 namespace Wildfire.Timberborn.FireBell;
 
 /// <summary>Borrowed-duty trips and return-only recovery observe employment without changing it.</summary>
-public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAwakableComponent, IDeletableEntity
+public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAwakableComponent, IPostInitializableEntity, IDeletableEntity
 {
     private static readonly ComponentKey Key = new("Wildfire.BorrowedDutyExecutor");
     private static readonly PropertyKey<int> VersionKey = new("Version");

@@ -60,6 +60,17 @@ public sealed partial class BorrowedDutyExecutor
         _deliveryOnLoad = new(bell, state.Get(FireKey), state.Get(ApproachKey), state.Get(ReroutedKey), pickup);
     }
 
+    // The bell can offer vacant slots before all three native executors
+    // receive their first tick. Count the saved trip without moving the worker
+    // or touching its inventory. ResumeDelivery still validates every binding.
+    internal bool Rejoining => _deliveryOnLoad is not null && ActiveDelivery;
+
+    public void PostInitializeEntity()
+    {
+        if (_deliveryOnLoad is { Bell: var bell } && bell && ActiveDelivery)
+            bell.Mobilization.HoldPlace(this, bell);
+    }
+
     // Only rejoin an owned job. A filled bucket never needs its old shore or another withdrawal.
     private bool ResumeDelivery()
     {

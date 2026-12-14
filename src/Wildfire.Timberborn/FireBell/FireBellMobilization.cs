@@ -43,6 +43,11 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         foreach (var pair in _active.ToArray())
         {
             if (!pair.Key || pair.Key.Phase == BorrowedDutyPhase.Idle) { _active.Remove(pair.Key); continue; }
+            if (pair.Key.Rejoining)
+            {
+                if (!pair.Key.NativeExecutionOwned) _active.Remove(pair.Key);
+                continue;
+            }
             if (!pair.Value || !pair.Value.HasKeeper || !_field.Ready) pair.Key.RequestCancel();
         }
         if (_failed || Time.unscaledTime < _nextRefresh) return;
@@ -184,19 +189,28 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         return counts;
     }
 
+    internal void HoldPlace(BorrowedDutyExecutor actor, FireBellStation bell)
+    {
+        if (ActiveCount(bell) < FireBellStation.BrigadeLimit) _active.TryAdd(actor, bell);
+    }
+
     // Rejoin the original bell and, for an empty bucket, the same physical intake.
     internal BorrowedWaterTrip? ResumeDelivery(BorrowedDutyExecutor actor, FireBrigadeWorkplace donor,
         SavedWaterTrip saved, global::Timberborn.InventorySystem.Inventory storage)
     {
         var bell = saved.Bell;
-        if (_failed || !Authorized(bell, donor) || _active.ContainsKey(actor) ||
-            ActiveCount(bell) >= FireBellStation.BrigadeLimit || bell.Access.Accesses.Count == 0 ||
-            !_targets.TryCenter(saved.Cell, out var center) || !_field.IsBurning(saved.Cell) ||
+        if (_active.TryGetValue(actor, out var prior)
+            ? !ReferenceEquals(prior, bell)
+            : ActiveCount(bell) >= FireBellStation.BrigadeLimit) return null;
+        // A teammate may have quenched this target before the next worker
+        // tick. An empty bucket can redirect on the way to its original shore.
+        if (_failed || !Authorized(bell, donor) || bell.Access.Accesses.Count == 0 ||
+            !_targets.TryCenter(saved.Cell, out var center) || (saved.Pickup is null && !_field.IsBurning(saved.Cell)) ||
             !WardenTargetSelector.InReach(center, saved.Approach) ||
             (center - bell.Access.Accesses[0]).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange)
             return null;
         if (saved.Pickup is { } pickup && !_sources.IsUsable(pickup.Source, pickup.Shore)) return null;
-        _active.Add(actor, bell);
+        _active[actor] = bell;
         return new BorrowedWaterTrip(_sources, saved.Pickup?.Source, saved.Pickup?.Shore ?? default, saved.Cell, saved.Approach, storage,
             () => Authorized(bell, donor)) { Bell = bell, Rerouted = saved.Rerouted };
     }
