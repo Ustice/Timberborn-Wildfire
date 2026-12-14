@@ -1057,3 +1057,30 @@ The worker replay matched the old serial reference at all three dawns, including
 Local validation covered 2,584 native adapter tests, 475 Core tests, 117 Bun tests, 53 settlement checks, four burn checks, type checking, 379 blueprint checks and a dry deployment plan. The portable suite skipped 63 shader cases. The earlier hosted run failed to acquire a macOS runner before any checks started.
 
 The [clock study](../research/grove/clocks164.html) shows additive average costs per interval without captures, multiple steps or recorded collections. Read includes capture and final reread. Preparation includes the previous snapshot, history, bindings, association, membership, rebuild work, planning and verification. Delivery includes dispatch and closure. The remainder includes other fire work, game work and waits. A zero preparation time assumes no overhead and unchanged other costs. It does not predict worker performance.
+
+### December 14 · Memory and collection intervals
+
+Compared the serial reference `f71cfd1c` with `f446f08c` on copied settlements using identical Mac compute and effects archives, the default one-second cadence and private stage and frame tracing. The damage worker was off in both. No test suite ran during timing. See [the interactive comparison](../research/grove/heap165.html).
+
+The first diagnostic tried substituting a template name for the instance name. That failed on a blueberry bush with Unity’s `(Clone)` suffix. Keeping the instance spelling matters for existing material histories. In `0851e400` the first observation still reads the Unity name. On later guarded reads the live template can confirm the identical string or the original with one clone suffix. Ordinary template identity is authoritative for that comparison. A mod that only renames the Unity object could still cause the independent check to disagree. A per-walk token also replaces the array previously allocated to pass verified plant readings into the lifecycle observation.
+
+A separate Folktails verification run with those changes checked 2,645,613 names against Unity. Every one of the 711 dispatches completed the full native audit, including 620 comparisons with full layout reconstruction and 1,652,207 paired plant readings. It ran the shader on all 711 steps, verifying 496 rest predictions, 76 wetness batches and 139 material batches. The timed and verification runs agreed with the previous serial run at the first two dawns. At the third, a single extra pine in the reference accounted for three changed material cells. Heat, wetness and transport were identical at all three dawns. Final air and pending data matched.
+
+`f40eb2ca` added reusable sets for the four large material indexes. Fresh permission, known identities, selected identities and contributing owners all clear in a finally block, including on a rejected plan. The planner keeps the backing capacity for the session. This trades some resident memory for less repeated allocation. Each material contributor is now visited by index.
+
+| Replay | Routine / capture KiB | Rebuild / handoff KiB | Median / p95 ms | ≥100 ms | ≥200 ms | With GC | ≥200 ms with GC |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 1,128 / 792 | 7,292 / 1,100 | 67.52 / 101.43 | 94/711 | 6 | 6 | 5 |
+| Folktails after | 864 / 540 | 6,400 / 300 | 74.28 / 111.66 | 92/711 | 5 | 4 | 4 |
+| Iron Teeth before | 876 / 740 | 3,866 / 852 | 51.56 / 95.14 | 19/455 | 1 | 1 | 0 |
+| Iron Teeth after | 708 / 584 | 3,236 / 300 | 50.69 / 94.72 | 15/455 | 1 | 0 | 0 |
+
+Net heap growth during measured stages uses single-step update intervals without a capture request or recorded collection. Routine steps reused the fuel layout and native projection. The rebuild column includes all layout rebuilds. Stage medians need not add to the total. Memory is process-wide. This is neither a count of allocated bytes nor a measurement of retained memory after a collection. Time percentiles use single-step intervals including collections. Counts include all intervals with one or more fire steps, excluding requested captures. The observer records the collection count between game updates and cannot time the stop itself.
+
+The Folktails mean read plus recheck on unchanged layouts went from 29.64 to 28.12 ms. The longest later update fell from 349.40 to 228.36 ms. Both had a recorded collection. Both replays had 88 updates of at least 100 ms without a collection. Median fire dispatch moved from 42.90 to 41.81 ms, but the full interval rose from 67.52 to 74.28 ms. Fewer collections during this run do not establish a lasting change in frequency or a fix for the hitch.
+
+Iron Teeth Wardens sprayed at fire ages 17, 30, 40, 52 and 64 with nine burning cells at the sampled peak and the last sampled flame at age 63. The median single-step interval with flames was 84.13 ms across 62 samples, previously 84.17 ms across 63. No collection was recorded during the 455 measured fire intervals, but the first was still 299.95 ms.
+
+After the set reuse change, a held-wind factory replay passed 48 independent full native audits and all ten inventory effects. Physical material and field checks passed at steps 0, 1, 3, 6, 12, 24 and 48 after accounting for new native identities. The original 46 mod files matched their starting hashes after each trial.
+
+Local tests passed for 2,598 native adapter cases, 475 Core cases, 117 Bun cases, 53 settlement checks and four burn checks. Type checking, the 379 blueprint check and the dry deployment plan passed. The portable suite skipped 63 shader tests.
