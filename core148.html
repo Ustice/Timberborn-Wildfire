@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · When the hillside gives way</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+header{flex-wrap:wrap}p{max-width:68ch}figure{margin:16px 0;padding:14px}
+figcaption{display:block;color:#b2c7cf;font-size:.92rem;margin-top:10px}
+video{max-width:100%;margin:0;aspect-ratio:992/656}
+#readings{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center}
+#readings div{background:#203e4a;border-radius:6px;padding:8px 1px;font-size:.82rem}
+#readings b{display:block;font-size:1.5rem;color:#fff}
+#map{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;max-width:530px;margin:16px auto}
+#map span{display:grid;place-items:center;aspect-ratio:1.24;background:#0d2029;border-radius:3px;font-size:clamp(11px,3vw,16px);font-weight:700}
+#map .origin{outline:2px solid #ffbf77;color:#ffbf77}#map .smoke{background:#bed6df;color:#0d2029}
+#map .thin{background:#719daa;color:#07161e}#hint{min-height:3em}summary{cursor:pointer;color:#9ce0d8}details{margin:20px 0}
+</style>
+<header><small>WILDFIRE　/　148</small><a href="roadmap.html?study=148#core">Roadmap ↗</a></header>
+<h1>When the hillside gives way</h1>
+<p>An unstable core tore through the same hillside we used for <a href="demolition147.html?study=147">two construction charges</a>. Both events made smoke. Only the core added heat and a burst of flame. On bare ground, the flames had nothing to feed on.</p>
+<figure>
+<video controls muted playsinline preload="metadata" aria-label="An unstable core flashes on a hillside at night, then smoke drifts away from the crater" poster="core148.jpg" src="core148.mp4"></video>
+<figcaption>Timberborn creates the bright explosion and cuts the crater. Look for the smaller flames as the flash fades. Wildfire adds those flames and the drifting plume. Silent, slowed footage from a prepared Folktails settlement on Mac.</figcaption>
+</figure>
+<h2>Watch the smoke climb</h2>
+<figure>
+<label for="time">Fire simulation <output id="step" for="time">Step 3</output></label>
+<input id="time" type="range" min="1" max="10" step="1" value="3">
+<div id="readings"><div><b id="lost">82</b>Blocks lost</div><div><b id="heat">2</b>Peak heat</div><div><b id="peak">5</b>Peak smoke</div></div>
+<div id="map" role="img"></div>
+<figcaption>Side view across the slope. The four tiles under the core overlap in two columns outlined in gold. Each number is the strongest smoke reading at that height and distance across the map. The fire simulation uses a scale of 0–7 for smoke and 0–15 for heat.</figcaption>
+<p id="hint" aria-live="polite"></p>
+</figure>
+<h2>A save during the blast</h2>
+<p>We reloaded step two. Timberborn had already removed 19 blocks and still had 63 to go. The crater finished forming, the smoke moved on, and the core didn’t flash twice. By step eight the air was clear and the ground had cooled.</p>
+<details>
+<summary>How closely did the two runs match?</summary>
+<p>At each step from two through ten, we compared the terrain and all 82,500 fire and air cells. Every reading matched in this pair. In an earlier pair, an oak sprouted only in one copy, changing three fuel readings far from the crater. Heat and air still matched.</p>
+<p>The test also caught two crashes. During excavation the game briefly reported soil on ledges it had already removed. Reloading left an empty slot in the water map. Wildfire now checks each surface against the ground beneath it and skips fully empty water slots.</p>
+<p>We placed one core in a private copy and activated it through the game. This checks the explosion on a bare hillside. We still need to test what happens when nearby fuel survives.</p>
+</details>
+<h2 id="factory">Why the factory stayed warm</h2>
+<p>In a separate 100-beaver settlement, we reloaded a factory fire after two of ten stored Explosives had gone off. The remaining eight went off once each. Both copies were clear of smoke and flame at step 48, but one still had 218 warm cells.</p>
+<p>Timberborn had picked different wind strengths. We repeated the comparison with the next forecast delayed in both copies. This time all sampled heat and air readings agreed, including the same 196 warm cells at step 48.</p>
+<p><a href="demolition147.html?study=147">Compare ordinary demolition →</a>　<a href="index.html?study=148">All field notes →</a></p>
+<script>
+const frames = [[0, 0, 0, {}], [19, 3, 6, {"78": 6, "79": 6, "80": 6}], [82, 2, 5, {"65": 5, "66": 5, "67": 5}], [82, 2, 4, {"52": 4, "53": 4, "54": 4}], [82, 2, 3, {"115": 1, "102": 1, "52": 3, "39": 3, "40": 3, "41": 3}], [82, 2, 2, {"115": 1, "102": 1, "51": 2, "26": 2, "27": 2, "28": 2}], [82, 1, 1, {"102": 1, "38": 1, "26": 1, "27": 1, "13": 1}], [82, 0, 0, {}], [82, 0, 0, {}], [82, 0, 0, {}]];
+const byId = id => document.getElementById(id);
+const slider = byId("time");
+function show() {
+  const step = Number(slider.value);
+  const [lost,heat,peak,plume] = frames[step-1];
+  byId("step").textContent = "Step " + step;
+  byId("lost").textContent = lost;
+  byId("heat").textContent = heat;
+  byId("peak").textContent = peak;
+  const map = byId("map");
+  map.replaceChildren();
+  for (let z=18;z>=8;z--) for (let x=38;x<50;x++) {
+    const tile = document.createElement("span");
+    const level = plume[(18-z)*12+x-38] || 0;
+    if (z===11 && (x===46 || x===47)) tile.className = "origin";
+    if (level) {
+      tile.classList.add(level>2 ? "smoke" : "thin");
+      tile.textContent = level;
+    }
+    map.append(tile);
+  }
+  const height = 7-Math.floor(Math.min(...Object.keys(plume))/12);
+  const caption = peak ? "The highest smoke is "+height+" "+(height===1?"level":"levels")+" above the old shelf." :
+    step===1 ? "The core is still on the shelf. The air is clear." : "No smoke or added heat remains.";
+  byId("hint").textContent = caption;
+  map.setAttribute("aria-label","Step "+step+". Peak smoke "+peak+". "+caption);
+}
+slider.addEventListener("input",show);
+show();
+</script>
+</html>
