@@ -1,0 +1,20 @@
+# Settlement frame comparison
+
+Compare two uninterrupted replays from the same disposable copy source. The control contains one recorder assembly and its manifest in the local Wildfire slot. There are no Wildfire libraries, blueprints or bundles in that probe. The treatment uses the same recorder source and the standard game adapter with development command access disabled. Each recorder build embeds the location of its own disposable copy. No Harmony patches are required.
+
+This is a local Mac harness. It uses the shared QA lock, normal Steam launch and the pinned Folktails save at day 452. The optional Hats, Camera Bookmarks and Wildfire Asset Preview flags must already exist on this machine. The harness journals their initial values, disables them while holding the lock and restores the values before returning the original mod. The archive check rejects any extra enabled mod. The launcher never sends a command to an existing Timberborn process. Keep saves, logs and traces private.
+
+Run the following commands in order. Use the intended Mac compute and effects bundles for the Wildfire run. The same private bundle overrides as the season trials are supported. Leave unrelated environment flags unset.
+
+```sh
+bun scripts/qa/baseline/play.ts control
+bun scripts/qa/baseline/play.ts wildfire
+python3 -B scripts/qa/baseline/compare.py CONTROL_TRIAL WILDFIRE_TRIAL
+python3 -B -m unittest discover -s scripts/qa/baseline
+```
+
+Check that only Frame Recorder or only Wildfire is selected in the respective mod prompts. The recorder pauses during the opening frames, requests speed 3, and samples the intervals between successive singleton updates in memory. The final sample at native tick 1,185 precedes the file write and quit. No checkpoint, screenshot or change to a beaver is requested. VSync, display size, source hash, loaded mods, the clock and working hours are checked. The audit verifies that dispatch times fit inside their measured intervals.
+
+The full comparison includes every recorded interval, even if a collection occurred or multiple ticks completed. For matched samples, tick numbers are paired only when both intervals contain exactly one complete native tick. The normal fire clock advances three times in five native ticks. At tick `n` the expected step count is `floor(3n/5)`. In the control this marks the corresponding time without introducing any simulated fire. The hourly view uses the native tick visible at the end of the interval, starting with tick 417 for day 453 and stopping before tick 1,185.
+
+Treat the difference as the cost of enabling this build in this colony. It includes the game's response to the mod, interactions with frame pacing and normal logging. It does not distinguish GPU work from CPU work or establish active-fire performance.

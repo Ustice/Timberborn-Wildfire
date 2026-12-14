@@ -1,0 +1,71 @@
+import unittest
+
+from compare import DAWN, END, Interval, day_profile, groups, intervals, paired_ticks, rebuild_counts, summarize, verify_dispatches
+
+
+def trace(points):
+    lines = ["frequency\t1000"]
+    for frame, (time, tick) in enumerate(points):
+        lines.append(f"{frame}\t{time}\t{tick}\t{tick}\t{int((tick + 351) % 768 < 512)}\t0")
+    return "\n".join(lines)
+
+
+class FrameTests(unittest.TestCase):
+    def test_exact_counterfactual_schedule_and_multi_tick_accounting(self):
+        rows = intervals(trace([(0, 0), (16, 0), (32, 1), (132, 2), (148, 3), (248, 5)]), end=5)
+        self.assertEqual([r.opportunities for r in rows], [0, 0, 1, 0, 2])
+        report = groups(rows)
+        self.assertEqual(report["between"]["n"], 2)
+        self.assertEqual(report["due"]["n"], 1)
+        self.assertEqual(report["scheduled"]["n"], 2)
+        self.assertEqual(report["all"]["over100"], 2)
+        self.assertEqual(report["all"]["ticks"], 5)
+        self.assertEqual(report["all"]["excess"], 100)
+
+    def test_dawn_boundary_belongs_to_first_shift_interval(self):
+        rows = [Interval(16, i-1, i, 0) for i in range(1, END+1)]
+        report = groups(rows)
+        self.assertEqual(report["scheduled"]["n"], 711)
+        self.assertEqual(report["morning"]["ticks"], 64)
+        self.assertEqual(report["morningScheduled"]["n"], 39)
+        self.assertEqual(report["opening"]["ticks"], DAWN - 1)
+        self.assertEqual(report["night"]["ticks"], 256)
+        self.assertEqual([h["n"] for h in day_profile(rows)], [32] * 24)
+
+    def test_matching_never_assigns_a_combined_interval_to_individual_ticks(self):
+        a = [Interval(17, i-1, i, 0) for i in range(1, 6)]
+        b = [Interval(18, 0, 1, 0), Interval(67, 1, 2, 0), Interval(17, 2, 3, 0), Interval(144, 3, 5, 0)]
+        paired = paired_ticks(a, b)
+        self.assertEqual(paired["between"]["control"]["n"], 2)
+        self.assertEqual(paired["due"]["wildfire"]["n"], 1)
+        self.assertEqual(paired["due"]["medianDifference"], 50)
+        timings = "\n".join(f"wildfire_timberborn_dispatch_completed tick={i} elapsed_ms=60" for i in range(1, 4))
+        verify_dispatches(b, timings)
+        with self.assertRaises(ValueError):
+            verify_dispatches(a, timings)
+        with self.assertRaises(ValueError):
+            verify_dispatches(b, timings.splitlines()[0])
+
+    def test_rebuild_counts_use_tick_alignment_and_do_not_count_quit_events(self):
+        rows = [Interval(16, 0, 1, 0), Interval(120, 1, 2, 0), Interval(170, 2, 4, 1)]
+        log = "\n".join(
+            f"wildfire_owned_runtime_profile tick={tick} layout_reused={tick == 2}\n"
+            f"wildfire_timberborn_delta_consumer_completed tick={tick} started_burning={tick - 1}"
+            for tick in range(1, 4))
+        summary = rebuild_counts(rows, log)
+        self.assertEqual(summary["all"], dict(n=2, rebuilt=1, slowRebuilt=1, slowReusedGc=1))
+        self.assertEqual(summary["ignitions"], 1)
+        with self.assertRaises(ValueError):
+            rebuild_counts(rows, log.replace("tick=1", "tick=2"))
+
+    def test_includes_long_updates_and_collections(self):
+        result = summarize([Interval(50, 0, 0, 0), Interval(201, 0, 1, 2)])
+        self.assertEqual((result["median"], result["p95"], result["gc"], result["slowGc"]), (125.5, 201, 2, 1))
+
+    def test_rejects_partial_recordings_and_clock_drift(self):
+        valid = trace([(0, 0), (16, 1), (37, 2)])
+        for bad in [trace([(0, 0), (16, 1)]), valid.replace("37", "16"),
+                    valid.replace("\n1\t", "\n3\t"), valid.replace("\t2\t2\t1\t", "\t2\t5\t1\t"),
+                    valid.replace("\t2\t2\t1\t", "\t2\t2\t0\t")]:
+            with self.assertRaises(ValueError):
+                intervals(bad, end=2)

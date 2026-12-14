@@ -1,0 +1,214 @@
+"""Match every displayed update and settled tick of two disposable settlement replays."""
+import argparse
+import hashlib
+import json
+import math
+import re
+import statistics
+import subprocess
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+
+SOURCE = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b"
+DAWN, SHIFT, END = 417, 512, 1185
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+@dataclass(frozen=True)
+class Interval:
+    ms: float
+    first: int
+    last: int
+    collections: int
+
+    @property
+    def ticks(self):
+        return self.last - self.first
+
+    @property
+    def opportunities(self):
+        # Three one-second boundaries per five native ticks in the normal game.
+        return self.last * 3 // 5 - self.first * 3 // 5
+
+
+def intervals(trace, end=END):
+    header, *lines = trace.splitlines()
+    label, rate = header.split("\t")
+    frequency = int(rate)
+    require(label == "frequency" and frequency > 0 and len(lines) > 1, "Empty or invalid trace")
+    frames = [tuple(map(int, line.split("\t"))) for line in lines]
+    require(frames[0][2:4] == (0, 0) and frames[-2][2] < end <= frames[-1][2], "Misaligned endpoints")
+    result = []
+    for frame, stamp, tick, clock, work, gc in frames:
+        require(work in (0, 1) and abs(clock - tick) <= 1, "Clock and settled tick disagree")
+        require(work == int((clock + 351) % 768 < SHIFT), "Unexpected native work schedule")
+    for previous, current in zip(frames, frames[1:]):
+        count, stamp, tick, clock, _, gc = current
+        require(count == previous[0] + 1 and stamp > previous[1] and tick >= previous[2]
+                and clock >= previous[3] and gc >= previous[5], "Frame or tick discontinuity")
+        result.append(Interval((stamp - previous[1]) * 1000 / frequency, previous[2], tick, gc - previous[5]))
+    return result
+
+
+def summarize(rows):
+    require(rows, "Missing interval group")
+    values = sorted(r.ms for r in rows)
+    n = len(values)
+    def percentile(p):
+        return round(values[math.ceil(p * n) - 1], 2)
+    return dict(n=n, ticks=sum(r.ticks for r in rows), seconds=round(sum(values)/1000, 3),
+                median=round(statistics.median(values), 2), mean=round(statistics.mean(values), 2),
+                p95=percentile(.95), p99=percentile(.99), peak=round(values[-1], 2),
+                over50=sum(ms >= 50 for ms in values), over100=sum(ms >= 100 for ms in values),
+                over200=sum(ms >= 200 for ms in values), gc=sum(r.collections for r in rows),
+                slowGc=sum(r.ms >= 100 and r.collections > 0 for r in rows),
+                excess=round(sum(max(0, ms - 50) for ms in values), 1))
+
+
+def groups(rows):
+    out = defaultdict(list)
+    for row in rows:
+        out["all"].append(row)
+        if row.ticks:
+            out["ticks"].append(row)
+        kind = "idle" if not row.ticks else "multiple" if row.ticks > 1 else "due" if row.opportunities else "between"
+        out[kind].append(row)
+        if row.opportunities:
+            out["scheduled"].append(row)
+        if row.last < DAWN:
+            period = "opening"
+        elif row.last < DAWN + 64:
+            period = "morning"
+        elif row.last < DAWN + SHIFT:
+            period = "day"
+        elif row.last < END:
+            period = "night"
+        else:
+            period = "end"
+        out[period].append(row)
+        if row.opportunities:
+            out[period + "Scheduled"].append(row)
+    return {key: summarize(group) for key, group in out.items()}
+
+
+def day_profile(rows):
+    # Use the tick visible at the end of each frame. Keep the last partial
+    # day of the opening save and the next dawn out of the 24-hour chart.
+    hours = [[] for _ in range(24)]
+    for row in rows:
+        if DAWN <= row.last < END:
+            hours[(row.last - DAWN) // 32].append(row)
+    return [summarize(group) for group in hours]
+
+
+def audit(folder, mode):
+    verify = Path(__file__).resolve().parents[1] / "season/verify-archive.ts"
+    subprocess.run(["bun", str(verify), str(folder)], check=True)
+    require((folder / "baseline").read_text() == mode, "Wrong comparison side")
+    source = folder / "copy" / (folder.name + ".timber")
+    require(hashlib.sha256(source.read_bytes()).hexdigest() == SOURCE, "Input changed")
+    probe = folder / "probe"
+    assemblies = {p.name for p in (probe / "Scripts").iterdir()}
+    if mode == "control":
+        require(assemblies == {"FrameRecorder.dll"} and {p.name for p in probe.iterdir()} ==
+                {"manifest.json", "Scripts"}, "Control must contain only the recorder")
+    else:
+        require(assemblies == {"FrameRecorder.dll", "Wildfire.Core.dll", "Wildfire.Timberborn.dll"},
+                "Unexpected Wildfire build")
+    log = (folder / "game.log").read_text()
+    mods = re.findall(r"^Modded: true[^\n]*\n((?:- [^\n]*\n)+)", log, re.M)
+    title = "Frame Recorder" if mode == "control" else "Wildfire"
+    require(len(mods) == 1 and len(mods[0].splitlines()) == 1 and mods[0].startswith(f"- {title} (v"),
+            "Another mod is active or expected mod missing")
+    before, marker, _ = log.partition("BASELINE complete ")
+    require(marker and not re.search(r"Exception:|BASELINE failed|Shader error|^wildfire_\w+_failed ", log, re.M),
+            "Native trial failed")
+    display = re.findall(r"^BASELINE start (.+)$", before, re.M)
+    require(len(display) == 1, "Missing display settings")
+    rows = intervals((folder / "native.tsv").read_text())
+    require(f"BASELINE complete ticks={rows[-1].last} frames={len(rows)+1}" in log, "Incomplete capture")
+    if mode == "control":
+        require(not re.search("^wildfire_", log, re.M), "Wildfire ran during control")
+    else:
+        steps = [(int(a), int(b)) for a, b in re.findall(
+            r"^wildfire_timberborn_runtime_dispatched game_update_id=(\d+) tick=(\d+) ", before, re.M)]
+        require(steps == [((i*5+2)//3, i) for i in range(1, rows[-1].last * 3 // 5 + 1)],
+                "Missing or misaligned Wildfire step")
+        verify_dispatches(rows, before)
+    version = re.findall(r"^Starting game version (.+)$", before, re.M)
+    require(len(version) == 1, "Missing game build")
+    return (display[0], version[0]), rows
+
+
+def paired_ticks(a, b):
+    """Use only tick numbers with exactly one tick in both enclosing intervals."""
+    def index(rows):
+        return {row.last: row for row in rows if row.ticks == 1}
+    left, right = index(a), index(b)
+    matched = sorted(left.keys() & right.keys())
+    result = {}
+    for due, name in [(True, "due"), (False, "between")]:
+        keys = [t for t in matched if bool(left[t].opportunities) == due]
+        require(keys, "No matched " + name + " ticks")
+        pairs = [(left[t], right[t]) for t in keys]
+        result[name] = dict(
+            control=summarize([x for x, _ in pairs]), wildfire=summarize([y for _, y in pairs]),
+            medianDifference=round(statistics.median(y.ms-x.ms for x, y in pairs), 2),
+            longer=sum(y.ms > x.ms for x, y in pairs))
+    return result
+
+
+def verify_dispatches(rows, log):
+    """The dispatch timer must fit inside the interval the native clock assigned it."""
+    times = [(int(t), float(ms)) for t, ms in re.findall(
+        r"^wildfire_timberborn_dispatch_completed tick=(\d+) .*?elapsed_ms=([0-9.]+)", log, re.M)]
+    require([t for t, _ in times] == list(range(1, rows[-1].last * 3 // 5 + 1)), "Missing dispatch timings")
+    for row in rows:
+        window = times[row.first * 3 // 5:row.last * 3 // 5]
+        require(sum(ms for _, ms in window) <= row.ms + .0005 * len(window),
+                f"Dispatch outside native frame at {row.last}")
+
+
+def rebuild_counts(rows, log):
+    """Join accepted plans only when a single step can explain the interval."""
+    end = rows[-1].last * 3 // 5
+    def events(name):
+        samples = [dict(item.split("=", 1) for item in line.split()[1:])
+                   for line in log.splitlines() if line.startswith(name + " ")]
+        samples = [s for s in samples if int(s["tick"]) <= end]
+        require([int(s["tick"]) for s in samples] == list(range(1, end + 1)), "Missing " + name)
+        return samples
+
+    plans = events("wildfire_owned_runtime_profile")
+    changes = events("wildfire_timberborn_delta_consumer_completed")
+    result = dict(ignitions=sum(int(s["started_burning"]) for s in changes))
+    for label, start, stop in [("all", 0, END + 1), ("morning", DAWN, DAWN + 64)]:
+        group = [(r, plans[r.last * 3 // 5 - 1]) for r in rows if start <= r.last < stop and r.opportunities == 1]
+        require(all(p["layout_reused"] in ("True", "False") for _, p in group), "Invalid layout flag")
+        rebuilt = [r for r, p in group if p["layout_reused"] == "False"]
+        result[label] = dict(n=len(group), rebuilt=len(rebuilt), slowRebuilt=sum(r.ms >= 100 for r in rebuilt),
+                             slowReusedGc=sum(r.ms >= 100 and r.collections > 0 for r, p in group
+                                              if p["layout_reused"] == "True"))
+    return result
+
+
+def compare(control, wildfire):
+    settings, a = audit(control, "control")
+    other, b = audit(wildfire, "wildfire")
+    require(settings == other and a[-1].last == b[-1].last == END, "Unmatched clock, build or display")
+    return dict(display=settings[0], version=settings[1], control=groups(a), wildfire=groups(b),
+                fuel=rebuild_counts(b, (wildfire / "game.log").read_text()),
+                hours=[day_profile(a), day_profile(b)], paired=paired_ticks(a, b))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("control", type=Path)
+    parser.add_argument("wildfire", type=Path)
+    args = parser.parse_args()
+    print(json.dumps(compare(args.control, args.wildfire), indent=2))
