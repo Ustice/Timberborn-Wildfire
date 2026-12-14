@@ -5,7 +5,7 @@ import statistics
 from bisect import bisect_right
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 
 from check import require, tick_samples
 
@@ -139,6 +139,13 @@ class PlanTiming(NamedTuple):
     update_ms: float
     dispatch_ms: float
     planning_ms: float
+    membership_ms: Optional[float]
+
+    @property
+    def combined_ms(self):
+        # Eligibility can move between the two stages. Compare the sum for
+        # each step, never the sum of two independent medians.
+        return None if self.membership_ms is None else self.membership_ms + self.planning_ms
 
 
 def plan_groups(rows, plans):
@@ -156,7 +163,12 @@ def plan_groups(rows, plans):
         require(math.isfinite(duration) and 0 <= duration <= row.dispatch_ms + .001,
                 "Invalid planning time")
         require(plan["layout_reused"] == str(reason == "None"), "Inconsistent layout reuse")
-        groups[reason, bool(row.collections)].append(PlanTiming(row.ms, row.dispatch_ms, duration))
+        membership = float(plan["membership_ms"]) if "membership_ms" in plan else None
+        timing = PlanTiming(row.ms, row.dispatch_ms, duration, membership)
+        if membership is not None:
+            require(math.isfinite(membership) and membership >= 0 and timing.combined_ms <= row.dispatch_ms + .002,
+                    "Invalid combined membership and planning time")
+        groups[reason, bool(row.collections)].append(timing)
     return groups
 
 
@@ -197,11 +209,15 @@ def report_materials(groups):
 
 def report_planning(groups):
     for (reason, collected), values in sorted(groups.items()):
-        updates, costs, planning = zip(*values)
+        updates, costs, planning, membership = zip(*values)
+        combined = ""
+        if any(ms is not None for ms in membership):
+            require(None not in membership, "Incomplete membership timings")
+            combined = f"  median membership + planning={statistics.median(v.combined_ms for v in values):.2f}"
         print(f"Layout change={reason}  GC interval={collected}  steps={len(values)}  "
               f"updates >=200ms={sum(ms >= 200 for ms in updates)}  median update={statistics.median(updates):.2f}  "
               f"dispatches >=200ms={sum(ms >= 200 for ms in costs)}  median dispatch={statistics.median(costs):.2f}  "
-              f"median planning={statistics.median(planning):.2f}")
+              f"median planning={statistics.median(planning):.2f}{combined}")
 
 
 def native_groups(rows, plans):
