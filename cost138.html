@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · How much does a quiet day cost?</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:760px}
+header{flex-wrap:wrap}
+h1{max-width:17ch}
+figure{padding:16px;margin:20px 0}
+figcaption{font-weight:650;margin-bottom:12px}
+button,button:first-child{color:white;background:#254653;border-radius:7px;font-size:14px;min-width:0;min-height:44px;padding:8px}
+button[aria-pressed=true]{color:#122736;background:#f6c385}
+#bars{display:grid;gap:8px;margin-top:18px}
+.row{display:grid;grid-template-columns:6em 1fr 5.6em;align-items:center;font-size:15px;gap:8px}
+.row b{text-align:right;color:#a2ecdf}
+.row:first-child b{color:#f6c385}
+.row i{height:18px;border-radius:3px;background:#7acebd}
+.row:first-child i{background:#f6c385}
+.track{background:#0d1c24;border-radius:3px}
+#caption{font-size:14px;margin-bottom:0}
+table{margin:10px 0 18px}
+td,th{padding:6px;font-size:15px}
+td:first-child{text-align:left;background:#112531;color:#e3edef}
+td:nth-child(2){background:#3c322b;color:#f6c385}
+footer{margin:24px 0}
+@media(max-width:420px){td,th{font-size:13px;padding:5px 3px}figure{padding:12px}button,button:first-child{font-size:13px;padding:6px}.row{font-size:13px}}
+</style>
+<header><small>WILDFIRE　/　DEC 13</small><a href="roadmap.html?study=138#farm-cost">Roadmap →</a></header>
+<h1>How much does a quiet day cost?</h1>
+<p>Even without a fire, the valley keeps changing. Farmers pull up crops and haulers move stock. Wildfire checks which cells can burn, who owns them and whether they changed while it was looking.</p>
+<p>On this farm the median update went from <strong>131.21 ms</strong> to <strong>128.92 ms</strong> in the repeat with both changes. Even on a quiet day the player can still feel a pause.</p>
+<figure>
+<figcaption>Day 219 · 461 updates per run</figcaption>
+<nav aria-label="Timing measure">
+<button aria-pressed="true">Median</button>
+<button aria-pressed="false">Slow end</button>
+<button aria-pressed="false">Whole day</button>
+</nav>
+<div id="bars" aria-live="polite"></div>
+<p id="caption"></p>
+</figure>
+<h2>What changed?</h2>
+<p><strong>First pass.</strong> Wildfire keeps the list of material owners in order until an ownership transfer is attempted. It checks each cell, but only decodes the material properties again when the packed value changes.</p>
+<p><strong>Second pass.</strong> The planner reuses five arrays for 540,672 cells. Keeping that space available costs about 9.3 MiB on this map. Across the remaining 460 updates it avoids allocating about 4.2 GiB of temporary arrays in total. Saves still get their own copies.</p>
+<table><thead><tr><th>Measure</th><th>Start</th><th>First</th><th>Both</th><th>Repeat</th></tr></thead>
+<tbody><tr><td>Read grid (ms)</td><td>11.59</td><td>8.24</td><td>8.80</td><td>8.92</td></tr>
+<tr><td>Verify (ms)</td><td>14.69</td><td>12.63</td><td>12.59</td><td>12.70</td></tr>
+<tr><td>Structures (ms)</td><td>9.82</td><td>7.93</td><td>8.02</td><td>8.12</td></tr>
+<tr><td>World reads (ms)</td><td>49.95</td><td>48.50</td><td>49.53</td><td>52.86</td></tr>
+<tr><td>≥300 ms</td><td>7</td><td>2</td><td>2</td><td>9</td></tr>
+<tr><td>Rebuilds</td><td>30</td><td>31</td><td>30</td><td>30</td></tr>
+<tr><td>Collections</td><td>37</td><td>44</td><td>28</td><td>28</td></tr>
+</tbody></table>
+<p>Stage times are separate medians in milliseconds. The last row counts garbage collections during planning only. Collection timing can vary from run to run.</p>
+<h2>Did the same things happen?</h2>
+<p>At dawn both runs with the final build matched the original across all five grids, including all 4,725 occupied cells. In the first pass alone, two newly planted kohlrabi exchanged internal ID numbers. Each still belonged to the right plot and had the same growth.</p>
+<p>We also checked three new oaks. Each trunk had a single owner across all three levels. Native growth differed by up to 0.022 percentage points on two trees. These are separate playthroughs.</p>
+<p>We also replayed the <a href="crossing136.html?study=136">hillside fire with the bridge</a> on the experimental clock that gives volunteers three times as long to travel. They poured water on steps 7 and 8. The flames stayed out through dawn. Burning cell counts matched the earlier run across all 144 steps, and the cell and transport grids matched at all five checkpoints.</p>
+<p>All 21 original beavers were still there in both runs. Two additional kits appeared between step 100 and dawn in the new run. We have not established why the births differed.</p>
+<h2>Where this leaves us</h2>
+<p>Wildfire spent 1.17 to 3.69 fewer seconds on updates over the day than it did in the original run. The repeat had nine updates lasting at least 300 ms, up from seven in the original. Fewer allocations help, but slow updates still need work. The next target is reading the settlement and checking it again. Together those reads took a median of 52.86 ms in the repeat.</p>
+<details><summary>How we measured</summary>
+<p>We started each run from a copy of the same Iron Teeth farm with the same compute shader on a Mac mini. We left the field untreated. We checked the clock and every update from step 1,905 through 2,365. Each dispatch includes the fire simulation and the work of reading and updating the settlement. The game also spends time on its own simulation and drawing each frame.</p>
+<p>The starting build was 6b3d2b87. We tested the first change at 626fd115 and both changes at accb23fd. A local file scan briefly overlapped the first run with both changes, so we repeated it without the scan. The chart includes both runs.</p>
+</details>
+<footer><a href="food137.html?study=137">Follow the kohlrabi harvest →</a>　<a href="index.html?study=138">All trials →</a></footer>
+<script>
+const runs=[["Original", 131.21, 228.1, 66.97], ["First pass", 125.05, 223.41, 63.87], ["Both", 124.78, 218.8, 63.28], ["Repeat", 128.92, 228.5, 65.8]]
+const captions=[
+  'Half of the updates finished in this time or less.',
+  'The 95th percentile. About one in twenty updates took longer.',
+  'Seconds spent in Wildfire updates over one game day.'
+]
+const buttons=[...document.querySelectorAll('button')]
+function show(i){
+  const values=runs.map(run=>run[i+1])
+  const scale=Math.max(...values)
+  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+  document.getElementById('bars').innerHTML=runs.map(([label],j)=>
+    '<div class="row">'+label+'<div class="track"><i style="display:block;width:'+100*values[j]/scale+'%"></i></div><b>'+values[j].toFixed(2)+(i===2?' s':' ms')+'</b></div>').join('')
+  document.getElementById('caption').textContent=captions[i]
+}
+buttons.forEach((b,i)=>b.onclick=()=>show(i))
+show(0)
+</script>
+</html>
