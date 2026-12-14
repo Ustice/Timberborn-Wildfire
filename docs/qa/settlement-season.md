@@ -701,3 +701,29 @@ A separate build with `WildfireVerifyProjection=true` audited all 48 plans, incl
 In the Iron Teeth drought, the Warden sprayed the same five oaks in the same order at ages 23, 36, 46, 58 and 70. The first spray arrived five steps later than in the comparison run. The last observed flame shifted from age 63 to 69 and total remaining fuel in those five cells fell from 62 to 58. Stock returned to five by dawn. This is a gameplay comparison with different worker timing. Updates containing fire work that reached 100 ms changed from 151 to 45 out of 455. The maximum barely changed.
 
 [Compare cumulative time and managed memory](../research/grove/heap151.html)
+
+### December 14 · Live settlement reads and plant progress
+
+Runtime through `92d29bc6` compared to `e1594670` on the same Mac. Use the same midgame, stocked Iron Teeth and held factory sources as above. Timing uses `WildfireFrameTrace=true WildfireStageTrace=true`. With `frames.py`, the mean time per stage now accounts for the whole update. The means include single-step updates without a recorded collection or capture. The general timing table keeps collections, excludes captures and counts all updates with fire work for the thresholds.
+
+| Run | One step median / p95 (ms) | ≥100 ms | ≥200 ms | History reused | Mean read, same layout (ms) | Mean read, rebuilt (ms) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 95.99 / 196.10 | 312/711 | 21/711 | 540 | 42.55 | 54.87 |
+| Folktails intermediate | 93.02 / 191.67 | 293/709 | 24/709 | 537 | 39.32 | 49.91 |
+| Folktails after | 84.46 / 187.15 | 249/710 | 17/710 | 617 | 34.59 | 45.88 |
+| Iron Teeth before | 65.37 / 111.83 | 45/455 | 2/455 | 297 | 20.77 | 30.46 |
+| Iron Teeth after | 67.60 / 110.93 | 45/455 | 2/455 | 439 | 20.32 | 29.77 |
+
+The intermediate build `99f71e11` checked native construction costs without recreating a sorted collection and checked simple paths and buildings against exact component lists. It reached 200 ms more often than the previous build even though the median improved. The final build also verifies named yields against each plant’s ordered components, uses the current verified native identity for liveness within a guarded read and reuses plant history across deltas with no new yield or status receipts. New or missing owners, unsupported roles, changed components and callbacks still need their respective checks. A failed delivery invalidates planning history.
+
+Use `WildfireVerifyProjection=true` and `rest.py <trial> 0 711 --verify` on a separate copy. All 711 plans passed a full audit, 551 reused projections matched fresh captures and 617 reused layouts matched complete rebuilds. All 497 stationary predictions were checked by running the shader. This diagnostic build is excluded from the timings. Compared with the earlier timed build, its day 454 save differed in seven material cells across two oak plots and one pine plot. The ignition roll stayed at 40, with two fewer dead vegetation candidates and two more inactive ones. No differences in wetness, heat, flames or transported air at the three checkpoints.
+
+In the new timed badtide run the shader ran 216 times and rested 495 times. The first two checkpoints matched the previous build. At the last dawn all six material differences were at an oak (78,36,5) and a pine (57,87,5). Heat, burning, wetness, air transport and pending inputs matched. At tick 480 the ignition roll stayed at 40, with one more inactive candidate and one fewer wet candidate. These are independent colony runs, not a deterministic worker replay.
+
+Of the 17 updates that reached 200 ms, 15 also recorded a collection. Seven kept the same layout. The maximum increased from 384.42 to 468.01 ms. At tick 449 a membership change coincided with a collection and the damage reconstruction stage took 308 ms. Its median was 14.52 ms across 84 isolated rebuilds without a recorded collection. The trace cannot attribute the pause to garbage collection alone. A useful next test is to preserve unchanged damage records across verified membership changes and compare the full distribution. Cumulative time over 100 ms on updates with fire work fell from 14.70 to 11.85 seconds.
+
+The Iron Teeth Warden made five autonomous sprays at ages 11, 24, 34, 46 and 58. All five original oaks received water in the same order as before. Last sampled flame was age 57 and reserve returned to five by dawn. The first spray came 12 steps earlier, so these are different worker timelines. The median single-step update increased slightly. Both runs had 45 of 455 updates with fire work reaching 100 ms. With a reused layout, mean time outside the measured dispatch changed from 27.30 to 32.34 ms.
+
+The separate held factory run with full verification audited 48 plans, 23 mixed reads and 25 reused projections. All ten inventory effects passed. Comparing with the earlier timed build using `owned_grid.py` matched physical fields, pending inputs and every live owner at seven checkpoints, allowing save-local identities for new stock and plants with the same positions and goods.
+
+[Compare the measured stages and see both colonies](../research/grove/stages152.html)

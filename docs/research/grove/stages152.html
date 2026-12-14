@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · Where each update spends its time</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}header{flex-wrap:wrap}h1{max-width:20ch}h2{max-width:28ch}nav{margin:16px 0}
+button:first-child,button{background:#18313d;color:#dfeef0;font-size:.95rem}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+figure{margin-top:16px;padding:14px}figcaption{display:block;margin-top:10px;color:#bed1da;font-size:.92rem}
+img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:7px}
+table{border-collapse:collapse;table-layout:fixed;width:100%;margin:12px 0 6px}
+th,td{font-size:.9rem;background:none;border-radius:0;padding:8px 2px;color:#deebef;border-bottom:1px solid #2d4955;vertical-align:middle}
+td{white-space:nowrap}tr th:first-child{width:51%}tbody th{font-weight:400}tbody tr:last-child>*{font-weight:650;border:none}
+.swatch,.band i{display:inline-block;background:var(--color);height:100%}.swatch{width:8px;height:8px;margin:0 6px 2px 0;border-radius:2px}
+.labels{display:flex;justify-content:space-between;color:#adc8d1;margin:12px 0 5px}.band{display:flex;border-radius:4px;overflow:hidden;height:24px;background:#0c1a23}
+.key{color:#f1bc72}summary{cursor:pointer;color:#9ce0d8;padding:12px 0}
+#sample,#note{font-size:.9rem}#headline{font-size:1.1rem}
+@media(max-width:390px){th,td{font-size:.8rem}figure{padding:10px}button:first-child,button{font-size:.87rem;padding:10px}}
+</style>
+<header><small>WILDFIRE　/　152</small><a href="roadmap.html?study=152#rest">Roadmap ↗</a></header>
+<h1>Where each update spends its time</h1>
+<p>The 100-beaver colony spent less time checking plants and buildings. A typical update with one fire step fell from 96 to 84 ms. The worst still took almost half a second.</p>
+<nav aria-label="Colony replay"><button id="city" aria-pressed="true">Folktails</button><button id="iron" aria-pressed="false">Iron Teeth</button></nav>
+<img id="scene" width="960" height="540" alt="">
+<p id="description"></p>
+<h2>What changed in play?</h2>
+<p id="headline" aria-live="polite"></p>
+<p id="note"></p>
+<h2>Inside one update</h2>
+<p>Wildfire reads the colony before every fire step. A change such as harvesting a tree can also force it to rebuild the list of which objects occupy each cell.</p>
+<figure>
+<nav aria-label="Material layout"><button id="same" aria-pressed="true">Layout reused</button><button id="changed" aria-pressed="false">Layout rebuilt</button></nav>
+<div id="bars" aria-hidden="true"></div>
+<table aria-label="Mean milliseconds per update">
+<thead><tr><th>Mean time</th><th>Before</th><th>After</th></tr></thead>
+<tbody id="times"></tbody>
+</table>
+<figcaption id="sample"></figcaption>
+</figure>
+<p id="detail"></p>
+<h2>Why the longest pause still matters</h2>
+<p>The slowest Folktails update rose from 384 to 468 ms. Rebuilding damage records took 308 ms in that update. The game also recorded garbage collection. We can see where the wait happened, but we cannot yet tell how much time each cause added.</p>
+<h2>Did the simulation change?</h2>
+<p>In a separate run, all 711 fire steps passed the full checks. On 497 steps Wildfire predicted the field would stay still. We ran the shader anyway and confirmed all 497 predictions.</p>
+<p>At the last dawn, the two timed Folktails runs matched on heat, flames, wetness and air transport. Six material cells differed across one oak and one pine. Workers and plants can progress differently between runs.</p>
+<details><summary>Timing method and limitations</summary>
+<p>We used the same starting save per colony on one Mac. Timed builds were e1594670 and 92d29bc6. We excluded updates requesting saves or screenshots. The median and 95th percentile include updates with one fire step, including garbage collection. Counts of slower updates include any number of fire steps.</p>
+<p>The colored bars use averages for single steps without a recorded collection so each part can be added up. They share a scale within each pair. Rounding can affect the last digit. The full verification run is separate from the timing runs.</p>
+<p>Reading includes checking the native world again after planning. Preparing covers owner history, materials, damage records and validating the plan. Step and closures includes simulation, delivery and building safety checks. Other dispatch covers the remaining time in the mod’s timed call. Work outside that call can include both Timberborn and Wildfire.</p>
+</details>
+<p><a href="heap151.html?study=151">Earlier tests and memory measurements →</a></p>
+<script>
+const results={"city151":{"same":[614,97.99,42.55,18.45,6.95,0.07,29.98],"changed":[80,191.59,54.87,75.52,32.0,0.08,29.11],"single":[711,95.99,196.1,384.42],"total":711,"thresholds":{"50":[711,17,44929.6],"100":[312,17,14702.9],"150":[103,17,5817.1],"200":[21,17,1786.7],"250":[15,14,926.0]}},"city152":{"same":[610,90.07,34.59,15.73,7.35,0.06,32.34],"changed":[84,180.79,45.88,67.04,31.97,0.08,35.82],"single":[709,84.46,187.15,468.01],"total":710,"thresholds":{"50":[710,15,39272.9],"100":[249,15,11850.1],"150":[100,15,4828.1],"200":[17,15,1609.8],"250":[12,10,873.3]}},"warden151":{"same":[430,69.81,20.77,12.22,9.46,0.06,27.3],"changed":[20,135.06,30.46,42.48,22.24,0.09,39.79],"single":[452,65.37,111.83,318.41],"total":455,"thresholds":{"50":[411,2,10890.5],"100":[45,2,1225.7],"150":[5,1,333.2],"200":[2,0,118.9],"250":[1,0,68.4]}},"warden152":{"same":[431,73.72,20.32,11.69,9.31,0.06,32.34],"changed":[20,132.09,29.77,42.53,22.13,0.1,37.56],"single":[452,67.6,110.93,318.19],"total":455,"thresholds":{"50":[434,1,12399.9],"100":[45,1,1117.8],"150":[5,1,295.8],"200":[2,0,118.6],"250":[1,0,68.2]}}}
+const el=id=>document.getElementById(id)
+const scenarios={
+ city:['city151','city152','basin152.jpg','A flooded planting bed beside paths and wooden buildings during the badtide.','A 100-beaver Folktails colony through the start of a badtide. We followed the settlement for 711 fire steps, with no fire deliberately started.'],
+ iron:['warden151','warden152','grove152.jpg','Smoke rising from a stand of burning oaks beneath Iron Teeth buildings.','The Iron Teeth Warden reached all five burning oaks and restocked by dawn. The first spray came 12 steps earlier this time. Worker timing varies between replays.']
+}
+const phases=['Read the colony','Prepare materials','Step and closures','Other dispatch','Outside dispatch']
+const colors=['#7ad9cb','#f1bb6e','#ee8f73','#b79be6','#819dad']
+let colony='city',layout='same'
+function render(){
+ const [a,b,image,alt,description]=scenarios[colony]
+ const pair=[results[a],results[b]]
+ if(el('scene').getAttribute('src')!==image)el('scene').src=image
+ el('scene').alt=alt
+ el('description').textContent=description
+ const change=metric=>pair.map(metric).join(' → ')
+ const ms=v=>v.toFixed(1)+' ms'
+ el('headline').innerHTML='Single-step median <strong>'+change(r=>ms(r.single[1]))+'</strong><br>95th percentile <strong>'+change(r=>ms(r.single[2]))+'</strong>'
+ el('note').textContent='Updates with fire work lasting at least 100 ms · '+change(r=>r.thresholds[100][0]+' of '+r.total)+'. At least 200 ms · '+change(r=>r.thresholds[200][0]+' of '+r.total)+'.'
+ const costs=pair.map(r=>r[layout])
+ const max=Math.max(...costs.map(row=>row[1]))
+ el('bars').innerHTML=costs.map((row,i)=>'<div class="labels"><span>'+(i?'After':'Before')+'</span><strong>'+ms(row[1])+'</strong></div><div class="band">'+colors.map((color,j)=>'<i style="--color:'+color+';width:'+100*row[j+2]/max+'%"></i>').join('')+'</div>').join('')
+ function line(label,index){
+  return '<tr><th scope="row">'+label+'</th>'+costs.map(row=>'<td>'+row[index].toFixed(2)+' ms</td>').join('')+'</tr>'
+ }
+ el('times').innerHTML=phases.map((phase,i)=>line('<span class="swatch" style="--color:'+colors[i]+'"></span>'+phase,i+2)).join('')+line('Whole update',1)
+ el('sample').textContent='Average of '+costs[0][0]+' updates before and '+costs[1][0]+' after. These samples exclude garbage collection.'
+ el('detail').textContent=layout==='same'?'Wildfire can now verify an unchanged path or platform without searching for every possible kind of inventory. It still checks live goods and construction costs.':'After a layout change, Wildfire must match new objects to their cells and preserve the damage already done to the survivors. A new sapling cannot inherit a felled tree’s burn history.'
+}
+for(const choices of [['city','iron'],['same','changed']]){
+ for(const id of choices)el(id).onclick=()=>{
+  if(choices[0]==='city')colony=id
+  else layout=id
+  for(const key of choices)el(key).setAttribute('aria-pressed',String(key===id))
+  render()
+ }
+}
+render()
+</script>
+</html>
