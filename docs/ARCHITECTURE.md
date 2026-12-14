@@ -143,6 +143,16 @@ Runtime composition builds a complete `TimberbornRuntimeBindings` value and prep
 
 The optional `WildfireRuntime.FirePhaseTicks` integer stores the partial interval in 100 ns units alongside the owned snapshot. Older saves start at zero. A negative phase or a full interval fails owned initialization before presentation is restored. This synchronizes the fire clock across reloads. Native plant births and fluid calculations can still differ.
 
+### Which work can overlap?
+
+The fire clock and the renderer have separate cadences. Both enter through the game thread.
+
+- **Native workers.** Timberborn schedules water and soil tasks. [Ash contamination](../src/Wildfire.Timberborn/Ash/TimberbornNativeAshSoil.cs) captures sources at the start of a parallel tick, then schedules the source task between native candidate counting and publication. The task uses arrays belonging to that tick.
+- **Game thread.** [Settlement capture](../src/Wildfire.Timberborn/Runtime/TimberbornInitialEnvironmentCaptureProvider.cs) checks its original thread and requires a finished native parallel tick before reading the world. [Owned advancement](../src/Wildfire.Timberborn/Persistence/TimberbornOwnedWorldRuntimeAdvancement.cs) stages changes, runs the step and applies its results synchronously. A GPU readback can hold up the next frame.
+- **GPU.** The full field solver runs on the GPU. On each frame [the renderer](../src/Wildfire.Timberborn/Visuals/TimberbornGpuIndirectFireRenderer.cs) smooths the current targets and prepares visible instances directly from GPU buffers. [Baseline comparison](../src/Wildfire.Timberborn/Mapping/TimberbornBaselineScan.cs) spends a bounded slice of CPU time per frame checking the previous settled read.
+
+A worker comparing immutable copies could overlap independent work. Passing live entity references or extending the current dispatch guard across frames would invalidate the assumptions behind the shorter final check. Any calculation that outlives the guard needs a new check of its inputs and owners before publication.
+
 ## Gameplay and QA inputs
 
 The Demolition menu’s **Plan a burn** action asks [Core](../src/Wildfire.Core/PlannedBurn.cs) to inspect occupied fuel and current wind once on selection and again on confirmation. Each cold object offers at most one spark, at the lowest fuel cell in grid order. A wet base blocks that object even when its crown is dry. Exposure counts unique adjacent fuel tiles at occupied heights, including diagonals. The downwind subset has positive alignment with the wind. Neither count predicts containment. Each review reads current material data in 2,048-word pages covering selected fuel and exposed neighbours, including fuel directly overhead. The warning follows the shader’s source rules. A change in the warning invalidates the confirmation. Ordinary fire ticks do no extra readback for this preview.
