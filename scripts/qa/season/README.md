@@ -149,6 +149,12 @@ Run `python3 -B scripts/qa/season/recall.py watch LATE_FOLDER` on a completed 40
 
 Add `WILDFIRE_HILL_BRIDGE=1` to a paced, held-wind, path-pond volunteer trial with `WILDFIRE_BELL_REPEAT=2`. The observer clears four carrots and places finished native paths, platforms, stairs and a suspension bridge. It records crossings over the pile at deck height. Run `python3 -B scripts/qa/season/bridge.py BRIDGE_FOLDER` to match the first carrier on each call to that trip’s crossing. For a comparison pass ROAD_FOLDER before BRIDGE_FOLDER. Both runs must use the same production assemblies, compute bundle, starting copy and tank treatment. Compare the first call directly. The second starts relative to clearance and may differ in time, heat and worker positions.
 
+For one fire, omit `WILDFIRE_BELL_REPEAT` in both runs. Use `python3 -B scripts/qa/season/bridge.py ROAD_FOLDER BRIDGE_FOLDER` to compare the same start and check 144 samples at deck and head height against the intermediate saves. Review the printed heat and smoke hazards before drawing conclusions about route safety.
+
+### Separate bell coverage from volunteer routes
+
+Add `WILDFIRE_BELL_HAZE=1` to the **single** fire bridge run. A private reader adds dense smoke to the observed field around the first fire during steps 1–3 and at the bell entrance during steps 1–9. The GPU state stays untouched. Use `python3 -B scripts/qa/season/bell_haze.py BEFORE_FOLDER AFTER_FOLDER` with the previous and revised English panels. The original crew waits for the door to clear at step 10. The revised crew must wait through step 3, depart at step 4 and deliver before the door clears. This check depends on native work timing in the day 80 copy. Inspect other timings before treating a difference as a regression.
+
 ### Follow a seedling to maturity
 
 Use the archived day 219 Iron Teeth dawn with the same private compute bundle. Run `bun scripts/qa/season/crop.ts PARENT_ID harvest` and repeat with `harvest-control`. Each audit tracks the same plant for three full days, including the first observed mature frame and a removal checkpoint if it disappears. A ripe plant still standing at dawn is a valid outcome. Run `python3 -B scripts/qa/season/crop.py compare MARKED_FOLDER CONTROL_FOLDER` after both individual audits. The timestamp records the observed frame at 3×. It measures time to maturity, not delivered food.
