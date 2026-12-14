@@ -63,6 +63,24 @@ footer{margin:24px 0}
 <p>A collection can happen during the same interval as a slow read, a GPU wait or a save. We can see when they coincide. We cannot tell how long the collector itself stopped the game.</p>
 <p id="verdict">The Folktails replay still had 88 intervals at or above 100 ms without a collection, exactly as many as before. The median got worse even as memory use per step fell. Reducing garbage helps with only part of the problem.</p>
 </section>
+<section id="stream">
+<h2>Would a stream of changes help?</h2>
+<p>During separate replays, a listener flagged objects when Timberborn reported changes to inventory, yields, maturity, cutting and death. We still checked every object so we could see what the listener missed.</p>
+<div class="box">
+<small>FOLKTAILS · 710 COMPARISONS</small>
+<p><strong>1,297 of 1,297</strong> material or lifecycle changes had a notification for the same object in that interval.</p>
+<p><strong>230,605</strong> changes to growth progress alone went unannounced.</p>
+</div>
+<div class="box"><small>IRON TEETH · 460 COMPARISONS</small>
+<p><strong>124 of 124</strong> material or lifecycle changes had a notification on the same object in that interval.</p>
+<p>All 17,495 growth-only changes were silent, too. This replay included an active fire and five Warden sprays.</p></div>
+<p>Each count represents one existing object in one interval. Arrivals and departures are separate. A notification for one property could coincide with a different change on the same object. This test measures coverage, and the listener is disabled in ordinary builds.</p>
+<h2>Reading versus processing</h2>
+<p>Average milliseconds within the measured part of three kinds of update. Each interval had one fire step and no recorded collection or screenshot.</p>
+<div id="split"></div>
+<p>On routine Folktails steps, objects accounted for 18.2 of the 28.1 ms read. Environment fields took 4.9 ms, the final recheck took 3.3 ms and the remaining capture work took 1.8 ms. These are rounded averages.</p>
+<p>The read includes checking live objects and comparing them with saved values. Preparation includes planning fuel changes. The step includes applying results and any wait for the GPU. The remaining time between updates includes the base game and other work.</p>
+</section>
 <section>
 <h2>What changed?</h2>
 <p><strong>Reuse names.</strong> Reading a Unity object’s name creates a string. Wildfire can keep the spelling it already read when the live template confirms it, including the <code>(Clone)</code> suffix. New bodies and independent checks still read Unity directly.</p>
@@ -75,6 +93,16 @@ footer{margin:24px 0}
 const trials={"city164":{"single":[711,67.52,101.43,352.07],"thresholds":{"50":[709,6,19456.0],"100":[94,6,1438.3],"150":[7,6,750.7],"200":[6,5,400.7],"250":[2,1,201.5]},"total":711,"gcCounts":[0,6,5],"memory":[1128.0,792.0,7292.0,1100.0]},"city165":{"single":[711,74.28,111.66,333.79],"thresholds":{"50":[710,4,20351.5],"100":[92,4,1335.7],"150":[5,4,447.4],"200":[5,4,197.4],"250":[1,0,83.8]},"total":711,"gcCounts":[0,4,4],"memory":[864.0,540.0,6400.0,300.0]},"warden164":{"single":[452,51.56,95.14,284.46],"thresholds":{"50":[441,1,5347.2],"100":[19,1,576.5],"150":[5,1,227.6],"200":[1,0,84.5],"250":[1,0,34.5]},"total":455,"gcCounts":[0,1,0],"memory":[876.0,740.0,3866.0,852.0]},"warden165":{"single":[452,50.69,94.72,299.95],"thresholds":{"50":[406,0,4719.1],"100":[15,0,486.4],"150":[4,0,198.4],"200":[1,0,99.9],"250":[1,0,49.9]},"total":455,"gcCounts":[0,0,0],"memory":[708.0,584.0,3236.0,300.0]}}
 const byId=id=>document.getElementById(id)
 const selected={colony:0,version:1,threshold:1}
+const timings=[
+ ['Folktails · same layout',617,28.12,10.33,3.97],
+ ['Folktails · new layout',90,37.11,32.83,7.52],
+ ['Iron Teeth · flames',62,17.31,12.79,25.78]
+]
+byId('split').innerHTML=timings.map(([label,n,a,b,c])=>
+ '<div class="cost"><strong>'+label+' · '+n+' samples</strong>'+
+ '<div class="track" style="justify-content:start;gap:0;height:16px">'+
+ [a,b,c].map((v,j)=>'<i style="height:16px;width:'+v/0.8+'%;background:'+['#87dacd','#f3bd74','#ee8777'][j]+'"></i>').join('')+'</div>'+
+ '<div>'+[a,b,c].map((v,j)=>'<span style="color:'+['#87dacd','#f3bd74','#ee8777'][j]+'">'+['Read','Prep','Step'][j]+' '+v.toFixed(1)+'</span>').join('')+'</div></div>').join('')
 const labels=['Routine step','Reading the settlement within it','Fuel layout rebuild','Material planning within it']
 const kib=x=>Math.round(x).toLocaleString('en-US')+' KiB'
 function render(){
