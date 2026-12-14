@@ -1492,3 +1492,16 @@ An isolated GPU replay of the wet crew's pours reproduced the native fuel and fl
 ### December 14 · Path warnings
 
 In three hillside runs, none of the 188 path cells had fuel or flames in the 432 frames from ignition through dawn. Heat reached 39 of them. The native heat warning put the same floating flame over hot dirt as over a dangerous building. In the crossing replay, step 37 had 11 dangerous paths among 191, with no burning path cells. After the presentation change the observer counted 11 active path warnings and zero floating path icons. The field audit checks those counts against the recorded cells. A platform sharing a path cell can still contribute fuel.
+
+### December 14 · Throwing from the bank
+
+Moving the filled pond from the far side of the fire to (35,26,3) by the same footbridge let all three original volunteers reach water. At the far pond their route checks had failed at step 10. At the new pond the first trial still delivered only one bucket at step 12. Two volunteers turned back with full buckets at steps 12 and 13. The field showed two flames in reach at each first turnaround. A second trial allowed throwing from the bank but two workers chose the same target. Only one spent water.
+
+We then let volunteers adjust their aim from an already verified position. Two copies used this build with identical tower, keeper, participation, crossing, starting fire, wind, ordinary cadence and excavation. Native depth before ignition was zero or 0.883 m, with four safe banks in each copy. The first difference in the recorded cells was a single wet, extinguished cell at step 11. The first worker filled at step 10 and threw from the bank at step 11. The second filled at 11 and threw at 13.
+
+| Basin | Fills | Pours | Deposits | Burning cell-steps | Peak burning | Trees killed |
+|---|---:|---:|---:|---:|---:|---:|
+| Empty | 8 | 0 | 8 | 14,608 | 219 | 84 |
+| Filled | 10 | 2 | 8 | 14,588 | 219 | 84 |
+
+The two targets reignited at steps 13 and 14. Both districts lost the same 73 oaks and 11 birches. The bank made delivery possible but did little to stop spread. Earlier trials without the bridge used a different layout and lost 82 trees. Keep comparisons within each layout.
