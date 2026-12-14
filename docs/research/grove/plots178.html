@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · Four plots beside the farmhouse</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:820px;padding-bottom:32px}header{flex-wrap:wrap}p{max-width:68ch}
+figure{padding:14px;margin:18px 0}figcaption{display:block;color:#c1d3da;line-height:1.44}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0}
+button,button:first-child{min-width:0;padding:10px 0;background:#274555;color:#e6f1f4}
+button[aria-pressed=true]{background:#efb778;color:#102129;font-weight:700}
+#delivery{display:block;font-weight:650}
+.track{position:relative;background:#294453;border-radius:6px;height:18px;margin:8px 0 4px}
+.wait{position:absolute;top:0;bottom:0;background:#edb46e;border-radius:4px;min-width:2px}
+.wait:before,.wait:after{position:absolute;content:'';width:3px;top:-3px;bottom:-3px;background:#fbe1b7;border-radius:3px}
+.wait:after{right:0}.wait:before{left:0}
+.times{font-size:.88rem;color:#c4d7de}
+#chart>div{margin-top:14px}.axis{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:#aec8d2;margin-top:14px}
+#effect{color:#fff;margin:18px 0 4px}strong{font-weight:650}
+table{width:100%;border-collapse:collapse;font-size:clamp(14px,3.8vw,16px)}td,th{text-align:right;padding:9px 3px;border-bottom:1px solid #284450}
+th:first-child{text-align:left}tbody th{font-weight:500}td{color:#f7ce93}
+img{display:block;width:100%;height:auto;border-radius:6px}a.photo{display:block;overflow:hidden;margin-bottom:12px}
+summary{color:#9ce0d8;cursor:pointer;padding:10px 0}
+</style>
+</head>
+<body>
+<header><small>WILDFIRE　/　178</small><a href="roadmap.html?study=178#plots">Roadmap ↗</a></header>
+<h1>Four plots beside the farmhouse</h1>
+<p>All four marked plants ripened sooner. The plant that got ash first gained <strong>56 in-game minutes</strong>. The last gained about four. The farms still produced slightly less food over the two days.</p>
+<p>Two copies of the same Iron Teeth settlement started with one unit of fertile ash in storage. We marked four neighboring kohlrabi in one copy and left them unmarked in the other. Farmers and gatherers chose their own jobs.</p>
+<figure>
+<figcaption>Choose a plot. The gold bar shows how long the ripe plant waited in the field on the second day. Both rows use the same clock.</figcaption>
+<nav aria-label="Choose a plant"></nav>
+<output id="delivery"></output>
+<div id="chart"></div>
+<div class="axis"><span id="start"></span><span id="finish"></span></div>
+<p id="effect" aria-live="polite"></p>
+</figure>
+<h2>What reached the farms?</h2>
+<p>In the marked settlement, all four plants left the field earlier. But the two farms together produced <strong>90 kohlrabi</strong>, compared with <strong>92</strong> without the orders. Each settlement finished with 48 in storage.</p>
+<table>
+<thead><tr><th>Two days</th><th>Unmarked</th><th>Marked</th></tr></thead>
+<tbody id="counts"></tbody>
+</table>
+<p>We counted all kohlrabi handled by both farmhouses. A pickup can still be on the road at dawn. These counts cover the whole settlement, so a change in total food can’t be credited to the four plants alone.</p>
+<h2>Where is the ash?</h2>
+<figure>
+<a href="farm178.png" class="photo"><img width="1920" height="1080" loading="lazy" alt="An Iron Teeth farmhouse showing four fertilizer orders in range and one delivery underway." src="farm178.png"></a>
+<figcaption>The Farmhouse shows four orders in range. One is on the way. The last free unit is already spoken for. Tap to open the full game screen.</figcaption>
+</figure>
+<p>The new panel counts matching plants within the selected workplace’s reach. A plant can be in range of two farmhouses. It still has a single order. The supply line counts unreserved fertile ash in public district storage. It excludes the ash already in the soil and the worker’s satchel.</p>
+<p>The first two deliveries landed before the next dawn. The other two arrived on the second day, close to harvest. The earlier a dose arrived, the longer it could help the plant grow.</p>
+<details><summary>How we measured this</summary>
+<p>Each copy ran for 1,536 game ticks. We followed each original plant until it left the field and compared the first observations of ripeness and removal. We also checked that each delivered dose appeared in the soil. One tick is about 1.9 in-game minutes. The chart rounds to whole minutes and measures time from the start of the second day. The two work schedules can differ.</p>
+<p>We tracked all 41 units of clean ash in the soil, at the flag, in satchels and in transport at each saved checkpoint. We checked both farms and warehouse inventories against the goods they received and spent.</p>
+</details>
+<p><a href="food137.html?study=137">Earlier study · One plant over four days →</a></p>
+<script>
+const plots=[{"dose":21,"treated":[931,1003],"control":[961,1010]},{"dose":356,"treated":[960,1005],"control":[980,1070]},{"dose":788,"treated":[963,1060],"control":[968,1120]},{"dose":883,"treated":[973,1063],"control":[975,1123]}]
+const food=[["Produced",92,90],["Eaten at farms",56,65],["Picked up",26,16],["Delivered",26,16],["Eaten from stores",57,47],["Still at farms",10,9],["In stores",48,48],["In transit",0,0]]
+const byId=id=>document.getElementById(id)
+const minutes=t=>Math.round(Math.abs(t)*1440/768)
+const time=t=>Math.floor(minutes(t)/60)+'h '+String(minutes(t)%60).padStart(2,'0')+'m'
+const delta=n=>n===0?'at the same time':minutes(n)+' min '+(n>0?'later':'earlier')
+const bounds=plots.flatMap(p=>[...p.control,...p.treated]).map(t=>t-768)
+const lo=Math.max(0,Math.floor((Math.min(...bounds)-8)/32)*32)
+const hi=Math.ceil((Math.max(...bounds)+8)/32)*32
+byId('start').textContent=time(lo)+' into day 2'
+byId('finish').textContent=time(hi)
+function row(label,[ripe,gone]){
+ const item=document.createElement('div')
+ const name=document.createElement('strong')
+ name.textContent=label
+ const track=document.createElement('div')
+ track.className='track'
+ const wait=document.createElement('span')
+ wait.className='wait'
+ wait.style.left=100*(ripe-768-lo)/(hi-lo)+'%'
+ wait.style.width=100*(gone-ripe)/(hi-lo)+'%'
+ track.append(wait)
+ const times=document.createElement('div')
+ times.className='times'
+ times.textContent='Ripe '+time(ripe-768)+' · Removed '+time(gone-768)
+ item.append(name,track,times)
+ return item
+}
+function select(i){
+ const p=plots[i]
+ document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+ byId('delivery').textContent='Ash arrived '+time(p.dose)+' after the start'
+ byId('chart').replaceChildren(row('Unmarked',p.control),row('Marked',p.treated))
+ byId('effect').textContent='The marked plant ripened '+delta(p.treated[0]-p.control[0])+' and left the field '+delta(p.treated[1]-p.control[1])+'.'
+}
+plots.forEach((p,i)=>{
+ const button=document.createElement('button')
+ button.textContent='Plot '+String.fromCharCode(65+i)
+ button.onclick=()=>select(i)
+ document.querySelector('nav').append(button)
+})
+food.forEach(([label,...values])=>{
+ const r=byId('counts').insertRow()
+ const th=document.createElement('th')
+ th.scope='row'
+ th.textContent=label
+ r.append(th)
+ for(const n of values)r.insertCell().textContent=n
+})
+select(0)
+</script>
+</body>
+</html>
