@@ -5,8 +5,9 @@ import { watchRecovery } from "./recovery";
 
 const [parent, mode, ...extra] = Bun.argv.slice(2);
 const harvest = mode === "harvest" || mode === "harvest-control";
+const food = mode === "food" || mode === "food-control";
 const modes = ["mark", "control", "restart", "cancel", "route", "delivery", "light", "drift",
-  "drift-resume", "sweep", "barrier", "detour", "resume", "harvest", "harvest-control"];
+  "drift-resume", "sweep", "barrier", "detour", "resume", "harvest", "harvest-control", "food", "food-control"];
 if (!modes.includes(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") ||
     extra.length || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
   throw new Error(`Expected an archived day 219 trial and one of ${modes.join(", ")}`);
@@ -26,4 +27,4 @@ const crossing = resume ? checksum(join(previous, "crossing.timber")) : "";
 if (resume && !crossings.includes(crossing)) throw new Error("Unexpected detour checkpoint");
 const [file, seal] = resume ? ["crossing.timber", crossing] :
   restart ? ["satchel.timber", satchel] : ["end.timber", dawn];
-await watchRecovery(previous, join(previous, file), seal, "crop", mode, harvest ? 222 : 220, "crop.py");
+await watchRecovery(previous, join(previous, file), seal, "crop", mode, food ? 223 : harvest ? 222 : 220, "crop.py");

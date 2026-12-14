@@ -21,7 +21,7 @@ namespace Wildfire.Research;
 // Follow the replacement kohlrabi on the cell where the gatherer collected ash.
 public sealed class CropWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
     TimberbornFertilizeDesignationService orders, FertilizerDesignationFragment panel, INavigationService navigation,
-    TimberbornFireRuntime runtime)
+    TimberbornFireRuntime runtime, IDayNightCycle clock)
 {
     private const int Cell = 268867;
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
@@ -30,8 +30,10 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
     private SmokeDelivery delivery;
     private string lastLabel;
     private int panelNumber;
-    private bool Marked => mode is "mark" or "harvest" || delivery != null;
-    private bool FollowHarvest => mode is "harvest" or "harvest-control";
+    private bool Marked => mode is "mark" or "harvest" or "food" || delivery != null;
+    private bool FollowHarvest => mode is "harvest" or "harvest-control" or "food" or "food-control";
+    private FoodWatch food;
+    internal void Finish() => food?.Stop();
     private Growable original;
     private bool ripe, removed;
     public bool Active => mode != null;
@@ -47,6 +49,11 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
 
     public void Prepare()
     {
+        if (mode is "food" or "food-control")
+        {
+            food = new FoodWatch(clock);
+            food.Start(entities);
+        }
         var plant = Find("Kohlrabi", 67, 52);
         original = plant.GetComponent<Growable>();
         if (!original.GrowthInProgress) throw new InvalidDataException("Missing new crop");

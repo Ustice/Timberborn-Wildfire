@@ -3,11 +3,13 @@ import json
 import re
 import sys
 import zipfile
+from dataclasses import asdict
 from pathlib import Path
 
 from ash import field, stock
 from check import Reading, check_archive, digest, require
 from deck import at, world
+from food import audit_food
 from smoke_route import audit_routes, audit_walk
 
 CELL = 268867
@@ -61,8 +63,10 @@ def check_day(folder, source):
     mode = (folder / "crop").read_text()
     require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Source changed")
     log = (folder / "game.log").read_text()
-    follow = mode in ("harvest", "harvest-control")
-    observed, marker, _ = log.partition(f"SEASON finished day={222 if follow else 220}")
+    food = mode in ("food", "food-control")
+    follow = food or mode in ("harvest", "harvest-control")
+    finish = 223 if food else 222 if follow else 220
+    observed, marker, _ = log.partition(f"SEASON finished day={finish}")
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
     if mode == "route":
         require(not marker and "SEASON after-route day=219 fraction=0" in log, "Clock advanced")
@@ -86,7 +90,7 @@ def check_day(folder, source):
     require(first == world(source)[0] and start.time == 219*768 and start.tick == 1904 and
             counts == (1, 0, 0) and not request, "Wrong origin")
     state, selected, _, held, request, _ = sample(folder / "selected.timber")
-    marked = delivery or mode in ("mark", "harvest")
+    marked = delivery or mode in ("mark", "harvest", "food")
     require(origin == selected and state == first and held == counts and
             request == (str(CELL) if marked else ""), "Designation changed plant, stock or field")
     if marked:
@@ -117,17 +121,21 @@ def check_day(folder, source):
     require(plant["Id"] == origin["Id"] and not request and held[1:] == (0, int(marked)), "Wrong finish")
     require(end.time == start.time + 768 and end.tick == 2365 and end.phase == 2_000_000, "Wrong day length")
     if follow:
-        end = harvest(folder, origin, marked)
+        end = harvest(folder, origin, marked, finish)
     steps = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched game_update_id=\d+ tick=(\d+) ", observed, re.M)]
     require(steps == list(range(start.tick + 1, end.tick + 1)), "Fire step gap")
+    if food:
+        require(digest(source) == "5686a4e6fdd9971a0f13d04d6a4e121149e11283be74925d3096d358f25cbca6",
+                "Different day 219 source")
+        return audit_food(folder)
 
 
-def harvest(folder, origin, marked):
+def harvest(folder, origin, marked, finish):
     key = origin["Id"]
     _, before, dawn, held, request, _ = sample(folder / "day-221.timber")
     require(before["Id"] == key and not request and held[1:] == (0, int(marked)), "Unexpected second dawn")
     ripe, end = [Reading(folder / (tag + ".timber"), 128) for tag in ("ripe", "end")]
-    require(dawn.time <= ripe.time < end.time == 222 * 768, "Unexpected crop sequence")
+    require(dawn.time <= ripe.time < end.time == finish * 768, "Unexpected crop sequence")
     _, plants = world(folder / "ripe.timber")
     plant = at(plants, "Kohlrabi", 67, 52, 16)
     require(plant["Id"] == key and "Growable" not in plant["Components"] and
@@ -148,7 +156,8 @@ def harvest(folder, origin, marked):
 
 def compare(marked, control):
     modes = (marked / "crop").read_text(), (control / "crop").read_text()
-    follow = modes == ("harvest", "harvest-control")
+    food = modes == ("food", "food-control")
+    follow = food or modes == ("harvest", "harvest-control")
     require(follow or modes == ("mark", "control"),
             "Expected paired marked and control trials")
     for folder in (marked, control):
@@ -175,6 +184,15 @@ def compare(marked, control):
 
     if follow:
         compare_harvest(marked, control, key)
+    if food:
+        for binary in ("Wildfire.Core.dll", "Wildfire.Timberborn.dll"):
+            require(digest(marked/"probe"/"Scripts"/binary) == digest(control/"probe"/"Scripts"/binary),
+                    "Different builds of " + binary)
+        results = {}
+        for folder in (marked, control):
+            days = check_day(folder, folder/"copy"/(folder.name+".timber"))
+            results[(folder/"crop").read_text()] = [asdict(row) for row in days]
+        print(json.dumps(results, separators=(",", ":")))
 
 
 def compare_harvest(marked, control, key):
@@ -191,7 +209,7 @@ def compare_harvest(marked, control, key):
             growth = [p[key]["Components"]["Growable"]["GrowthProgress"] for p in plants]
             print("Second dawn progress", growth)
         else:
-            print("Original still standing at third dawn", [key in p for p in plants])
+            print("Original still standing at final dawn", [key in p for p in plants])
     ripe = [Reading(folder / "ripe.timber", 128).time - 221*768 for folder in (marked, control)]
     print("Day 221 maturity", ripe, "observed lead in native ticks", ripe[1] - ripe[0])
 

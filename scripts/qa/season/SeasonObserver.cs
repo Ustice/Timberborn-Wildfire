@@ -107,6 +107,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 Checkpoint(finish ? "end" : $"day-{clock.DayNumber}");
                 if (finish)
                 {
+                    crop.Finish();
                     Debug.Log($"SEASON finished day={clock.DayNumber}");
                     Quit();
                     return;
