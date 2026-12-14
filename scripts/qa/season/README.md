@@ -232,6 +232,15 @@ Each median is independent. Compare totals from the dispatch timer directly.
 The project enables these private stage probes only for a drill without `WildfireVerifyProjection`.
 That verification build runs extra plans and is unsuitable for timing. The Mac game runtime
 returned zero for the managed thread allocation counter even while making new objects.
+The static material summary groups updates containing one step and no capture.
+It reports intervals with water changes alone, water and other handoffs together,
+other handoffs alone, and steps without any handoff. The last group is split by
+whether a reused layout required a fresh baseline. A water request is one unowned
+cell entering or leaving liquid or switching between clean and contaminated liquid.
+A request involving a native owner belongs to the other handoffs. These counts
+describe planned changes. They do not measure volume, flood contact, or successful
+GPU writes. Older recordings omit this summary.
+
 Alongside elapsed time the probe reports changes in the process-wide managed heap using
 `GC.GetTotalMemory(false)`. This never requests a collection. Compare the medians from
 isolated steps within the same layout and native reuse group. Deltas may be negative.

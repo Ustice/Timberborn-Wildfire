@@ -156,23 +156,35 @@ public sealed class TimberbornNativeMaterialRegistry
             _entries = _entries,
             _nextTargetId = _nextTargetId
         };
-        var active = projections.Select(projection => projection.EntityId).ToHashSet();
-        next.Reconcile(projections, _entries.Where(pair => pair.Value.Projection is not null &&
-            !active.Contains(pair.Key)).Select(pair => pair.Key), this);
+        var active = new HashSet<Guid>(projections.Count);
+        var changed = new List<TimberbornMaterialProjection>();
+        foreach (var projection in projections)
+        {
+            if (!active.Add(projection.EntityId))
+                throw new ArgumentException("Each native entity must have one projection.", nameof(projections));
+            if (!_entries.TryGetValue(projection.EntityId, out var entry) || !ReferenceEquals(entry.Projection, projection))
+                changed.Add(projection);
+        }
+        var removed = _entries.Where(pair => pair.Value.Projection is not null && !active.Contains(pair.Key))
+            .Select(pair => pair.Key);
+        next.ApplyChanges(changed, removed, this);
         return next;
     }
 
-    public void Reconcile(IEnumerable<TimberbornMaterialProjection> projections, IEnumerable<Guid> removals) =>
-        Reconcile(projections, removals, null);
-
-    private void Reconcile(IEnumerable<TimberbornMaterialProjection> projections, IEnumerable<Guid> removals,
-        TimberbornNativeMaterialRegistry? previous)
+    public void Reconcile(IEnumerable<TimberbornMaterialProjection> projections, IEnumerable<Guid> removals)
     {
         var incoming = projections.ToArray();
         var removed = removals.ToHashSet();
         if (incoming.Select(projection => projection.EntityId).Distinct().Count() != incoming.Length ||
             incoming.Any(projection => removed.Contains(projection.EntityId)))
             throw new ArgumentException("Each native entity must have exactly one operation in a reconciliation.");
+        ApplyChanges(incoming, removed, null);
+    }
+
+    private void ApplyChanges(IEnumerable<TimberbornMaterialProjection> incoming, IEnumerable<Guid> removed,
+        TimberbornNativeMaterialRegistry? previous)
+    {
+        var affected = previous?.ExposedBaselineChanges(_baseline);
         // An entry is immutable after publication. Clone before changing a
         // projection or allocating slots, even if the old owner is disappearing.
         var staged = new Dictionary<Guid, Entry>(_entries);
@@ -181,6 +193,7 @@ public sealed class TimberbornNativeMaterialRegistry
         foreach (Guid id in removed)
             if (staged.TryGetValue(id, out var old) && old.Projection is not null)
             {
+                IncludeOldFootprint(old);
                 var detached = old.Clone();
                 detached.Projection = null;
                 staged[id] = detached;
@@ -197,6 +210,7 @@ public sealed class TimberbornNativeMaterialRegistry
             else
             {
                 if (ReferenceEquals(entry.Projection, projection)) continue;
+                IncludeOldFootprint(entry);
                 entry = entry.Clone();
                 staged[projection.EntityId] = entry;
             }
@@ -207,6 +221,7 @@ public sealed class TimberbornNativeMaterialRegistry
             foreach (var slot in slots)
             {
                 _grid.FromIndex(slot.CellIndex);
+                affected?.Add(slot.CellIndex);
                 if (slot.LocalCoordinates.X < 0 || slot.LocalCoordinates.Y < 0 || slot.LocalCoordinates.Z < 0)
                     throw new ArgumentException("Native local footprint coordinates cannot be negative.");
                 var key = new SlotKey(projection.MaterialGeneration, slot.LocalCoordinates);
@@ -222,7 +237,7 @@ public sealed class TimberbornNativeMaterialRegistry
         }
         // Slots are append-only. Moving or hiding an existing projection does
         // not change its durable identity. Validate overlaps before publication.
-        var cells = ResolveCells(staged, previous);
+        var cells = ResolveCells(staged, previous, affected);
         var retained = addedSlot ? null : previous;
         var origins = retained?._origins ?? staged.ToDictionary(pair => pair.Value.TargetId, pair => pair.Key);
         var boundSlots = retained?._boundSlots ?? BoundSlots(staged);
@@ -232,6 +247,12 @@ public sealed class TimberbornNativeMaterialRegistry
         _cells = cells;
         _nextTargetId = nextTarget;
         _capturedBindings = retained?._capturedBindings;
+
+        void IncludeOldFootprint(Entry entry)
+        {
+            if (affected is null || entry.Projection is null) return;
+            foreach (var slot in entry.Projection.Footprint) affected.Add(slot.CellIndex);
+        }
     }
 
     // Every published collection is read-only and every element immutable. Only a
@@ -277,27 +298,9 @@ public sealed class TimberbornNativeMaterialRegistry
         _capturedBindings = null;
     }
 
-    // The staged dictionary retains even removed entries, with their old slots
-    // and a null projection. Every changed entry is a fresh instance.
-    private HashSet<int> ChangedCells(Dictionary<Guid, Entry> staged, TimberbornMaterialBaseline baseline)
-    {
-        var affected = ExposedBaselineChanges(baseline);
-        foreach (var pair in staged)
-        {
-            _entries.TryGetValue(pair.Key, out var old);
-            if (ReferenceEquals(old, pair.Value)) continue;
-            if (old?.Projection is { } before)
-                foreach (var slot in before.Footprint) affected.Add(slot.CellIndex);
-            if (pair.Value.Projection is { } after)
-                foreach (var slot in after.Footprint) affected.Add(slot.CellIndex);
-        }
-        return affected;
-    }
-
     private Dictionary<int, TimberbornResolvedMaterialCell> ResolveCells(Dictionary<Guid, Entry> entries,
-        TimberbornNativeMaterialRegistry? previous)
+        TimberbornNativeMaterialRegistry? previous, HashSet<int>? affected)
     {
-        var affected = previous?.ChangedCells(entries, _baseline);
         if (previous is not null && affected is { Count: 0 }) return previous._cells;
         // Gather all contributors at changed cells, including unchanged owners
         // that an overhang or pile may now cover or reveal.

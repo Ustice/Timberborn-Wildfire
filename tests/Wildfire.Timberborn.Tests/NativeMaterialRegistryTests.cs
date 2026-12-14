@@ -85,6 +85,41 @@ public sealed class NativeMaterialRegistryTests
     }
 
     [Fact]
+    public void IncrementalRegistryMatchesFreshRestoreAcrossHarvestMovementAndRetirement()
+    {
+        var original = new TimberbornNativeMaterialRegistry(Grid, []);
+        var ids = Enumerable.Range(1, 16).Select(i => new Guid(i, 0, 0, new byte[8])).ToArray();
+        var active = new Dictionary<Guid, TimberbornMaterialProjection>();
+        var random = new Random(809);
+        for (int step = 0; step < 120; step++)
+        {
+            var id = ids[random.Next(ids.Length)];
+            if (step % 4 == 0) active.Remove(id);
+            else
+            {
+                int cell = random.Next(1, 20);
+                var part = step % 5 == 0 ? TimberbornMaterialPart.RecoveredStock() : TimberbornMaterialPart.Tree("Pine");
+                active[id] = new(id, step % 3 == 0 ? [Slot(0, cell), Slot(1, cell + 1)] : [Slot(0, cell)],
+                    [part], (uint)(step % 2));
+            }
+            var baseline = new TimberbornMaterialBaseline(Grid, [new(step % 20 + 1, FireSimBaselineDefinition.Water)]);
+            var full = new TimberbornNativeMaterialRegistry(baseline);
+            full.RestoreBindings(original.CaptureBindings());
+            full.Reconcile(active.Values, []);
+            var staged = original.Rebuild(baseline, active.Values.Reverse().ToArray());
+            Assert.Equal(JsonSerializer.Serialize(full.CaptureBindings()), JsonSerializer.Serialize(staged.CaptureBindings()));
+            Assert.Equal(full.DesiredCells.Count, staged.DesiredCells.Count);
+            foreach (var (cell, expected) in full.DesiredCells)
+            {
+                var actual = staged.DesiredCells[cell];
+                Assert.Equal(expected with { Contributors = actual.Contributors }, actual);
+                Assert.Equal(expected.Contributors.ToArray(), actual.Contributors.ToArray());
+            }
+            original = staged;
+        }
+    }
+
+    [Fact]
     public void RejectedRebuildDoesNotConsumeSlotsOrRetireOwners()
     {
         var original = new TimberbornNativeMaterialRegistry(Grid, []);
