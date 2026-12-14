@@ -9,6 +9,37 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeStructureClosureTests
 {
     [Fact]
+    public void QuietClosureRequiresBothLiveIconsAndUnderlyingDamageToMatch()
+    {
+        using var native = new NativeManagedTestContext();
+        var type = native.LoadMod().GetType("Wildfire.Timberborn.FireSafety.OwnedStructureFireStatus")!;
+        var status = RuntimeHelpers.GetUninitializedObject(type);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        bool Matches(bool damaged, bool hot) => (bool)type.GetMethod("Matches", flags)!.Invoke(status, [damaged, hot])!;
+        Assert.True(Matches(false, false));
+        Assert.False(Matches(false, true));
+
+        var toggle = native.LoadNative("Timberborn.StatusSystem").GetType("Timberborn.StatusSystem.StatusToggle")!;
+        var damage = RuntimeHelpers.GetUninitializedObject(toggle);
+        Set(status, "_danger", RuntimeHelpers.GetUninitializedObject(toggle));
+        Set(status, "_damage", damage);
+        void Apply(bool damaged, bool hot) => type.GetMethod("Apply", flags)!.Invoke(status, [damaged, hot]);
+        Apply(false, true);
+        Assert.True(Matches(false, true));
+        Assert.False(Matches(true, true));
+        Apply(true, true);
+        Assert.True(Matches(true, true));
+        Assert.False(Matches(true, false));
+        Apply(true, false);
+        Assert.True(Matches(true, false));
+        toggle.GetMethod("Deactivate")!.Invoke(damage, null);
+        Assert.False(Matches(true, false));
+        Assert.False(Matches(false, false));
+        Apply(false, false);
+        Assert.True(Matches(false, false));
+    }
+
+    [Fact]
     public void OwnedBlockerIsIdempotentAndCannotRemoveAnotherOwnersClosure()
     {
         using var f = new Fixture();

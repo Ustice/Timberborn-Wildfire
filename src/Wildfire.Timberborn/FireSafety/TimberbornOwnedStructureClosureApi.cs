@@ -27,31 +27,46 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
 
     public TimberbornOwnedStructureClosureResult Synchronize(IReadOnlyList<TimberbornOwnedStructureClosure> structures)
     {
-        if (structures.Any(item => item.EntityId == Guid.Empty) || structures.Select(item => item.EntityId).Distinct().Count() != structures.Count)
-            throw new ArgumentException("Structure closure requires unique native owners.", nameof(structures));
-        // Resolve every owner before the first callback can change native state.
-        var resolved = structures.Select(item => (Request: item, Entity: Resolve(item.EntityId))).ToArray();
-        int closed = 0, open = 0, unavailable = 0;
-        foreach (var item in resolved)
+        // Resolve the entire request before allowing the first native callback.
+        var resolved = new (TimberbornOwnedStructureClosure Request, Target? Target)[structures.Count];
+        var seen = new HashSet<Guid>(structures.Count);
+        for (int i = 0; i < resolved.Length; i++)
         {
-            var entity = item.Entity;
-            if (entity is null) { unavailable++; continue; }
-            if (!ReferenceEquals(entity, Resolve(item.Request.EntityId)))
-                throw new InvalidOperationException("Native structure changed during closure delivery.");
-            var blockable = entity.GetComponent<BlockableObject>();
-            if (_bindings.TryGetValue(item.Request.EntityId, out var binding))
+            var request = structures[i];
+            if (request.EntityId == Guid.Empty || !seen.Add(request.EntityId))
+                throw new ArgumentException("Structure closure requires unique native owners.", nameof(structures));
+            resolved[i] = (request, ResolveTarget(request.EntityId));
+        }
+        int closed = 0, open = 0, unavailable = 0;
+        bool callbacksPossible = false;
+        foreach (var (request, target) in resolved)
+        {
+            if (target is not { } current) { unavailable++; continue; }
+            // No native writes on a quiet pass. From the first write onwards a
+            // callback could have replaced any later target or changed its status.
+            if (callbacksPossible) RequireSameTarget(request.EntityId, current);
+            if (_bindings.TryGetValue(request.EntityId, out var binding))
             {
-                if (!ReferenceEquals(binding.Entity, entity) || !ReferenceEquals(binding.Blockable, blockable))
+                if (!ReferenceEquals(binding.Entity, current.Entity) || !ReferenceEquals(binding.Blockable, current.Blockable))
                     throw new InvalidOperationException("An owned closure binding cannot transfer to a replacement.");
             }
-            else if (item.Request.Closed)
+            else if (request.Closed)
             {
-                binding = new(entity, blockable, new ConstructionFireBlock(blockable));
-                _bindings.Add(item.Request.EntityId, binding);
+                binding = new(current.Entity, current.Blockable, new ConstructionFireBlock(current.Blockable));
+                _bindings.Add(request.EntityId, binding);
             }
-            binding?.Token.SetBlocked(item.Request.Closed);
-            entity.GetComponent<OwnedStructureFireStatus>().Apply(item.Request.Damaged, item.Request.Dangerous);
-            if (item.Request.Closed) closed++; else open++;
+            if (binding is not null && binding.Token.Blocked != request.Closed)
+            {
+                callbacksPossible = true;
+                binding.Token.SetBlocked(request.Closed);
+                RequireSameTarget(request.EntityId, current);
+            }
+            if (!current.Status.Matches(request.Damaged, request.Dangerous))
+            {
+                callbacksPossible = true;
+                current.Status.Apply(request.Damaged, request.Dangerous);
+            }
+            if (request.Closed) closed++; else open++;
         }
         // Deleted owners need no release; retaining their tokens would keep the dead native graphs alive.
         foreach (var id in _bindings.Keys.Where(id => _entities.GetEntity(id) is null).ToArray()) _bindings.Remove(id);
@@ -70,7 +85,18 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
         _bindings.Clear();
     }
 
-    private EntityComponent? Resolve(Guid id)
+    private readonly record struct Target(EntityComponent Entity, BlockableObject Blockable, OwnedStructureFireStatus Status);
+
+    private void RequireSameTarget(Guid id, Target previous)
+    {
+        if (ResolveTarget(id) is not { } current || !ReferenceEquals(previous.Entity, current.Entity) ||
+            !ReferenceEquals(previous.Blockable, current.Blockable) || !ReferenceEquals(previous.Status, current.Status))
+            throw new InvalidOperationException("Native structure changed during closure delivery.");
+    }
+
+    private EntityComponent? Resolve(Guid id) => ResolveTarget(id)?.Entity;
+
+    private Target? ResolveTarget(Guid id)
     {
         var entity = _entities.GetEntity(id);
         if (entity is null || !entity || entity.Deleted || !entity.Initialized) return null;
@@ -82,7 +108,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             !ReferenceEquals(blockable.GetComponent<EntityComponent>(), entity) ||
             !ReferenceEquals(status.GetComponent<EntityComponent>(), entity))
             throw new InvalidOperationException("Structure closure components belong to another native body.");
-        return entity;
+        return new Target(entity, blockable, status);
     }
 
     private sealed record Binding(EntityComponent Entity, BlockableObject Blockable, ConstructionFireBlock Token);

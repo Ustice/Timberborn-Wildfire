@@ -23,6 +23,9 @@ public sealed class OwnedStructureFireStatus : BaseComponent
 
     internal string Describe() => $"fire_heat_status={_danger?.IsActive == true} fire_damage_status={_damage?.IsActive == true}";
 
+    internal bool Matches(bool damaged, bool dangerous) =>
+        Damaged == damaged && Dangerous == dangerous && (_damage?.IsActive == true) == (damaged && !dangerous);
+
     internal void Apply(bool damaged, bool dangerous)
     {
         Damaged = damaged;
