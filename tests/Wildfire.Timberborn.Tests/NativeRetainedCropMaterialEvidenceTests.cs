@@ -82,7 +82,7 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
         internal readonly List<object> Components;
         internal readonly IDictionary Indices;
         private readonly object _body;
-        private readonly MethodInfo _observe;
+        private readonly object _evidence;
 
         internal Fixture()
         {
@@ -130,11 +130,12 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
             var shape = Enum.Parse(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialBodyShape"), "Crop");
             _body = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialMaterialBody"), Guid.NewGuid(), "Canola", shape,
                 ArrayOf(footprint), ArrayOf(captured), Array.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInventoryMaterial"), 0), null)!;
-            _observe = Native.ModType("Wildfire.Timberborn.Runtime.TimberbornRetainedCropMaterialEvidence")
-                .GetMethod("Observe", BindingFlags.Static | BindingFlags.NonPublic)!;
+            _evidence = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Runtime.TimberbornPlantEvidence"))!;
         }
 
-        internal bool Observe() => (bool)_observe.Invoke(null, [Entity, _body])!;
+        internal bool Observe() => Read("SupportsCrop");
+        private bool Read(string name) => (bool)_evidence.GetType().GetMethod(name,
+            BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_evidence, [Entity, _body])!;
         private static Array ArrayOf(object value) { var array = Array.CreateInstance(value.GetType(), 1); array.SetValue(value, 0); return array; }
         public void Dispose() => Native.Dispose();
     }

@@ -150,10 +150,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         var captured = CaptureBodyFacts(entity, block, grid);
         var body = captured.Body;
-        if (ReadDeathState(entity, body.Shape) != true || !TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body))
+        if (ReadDeathState(entity, body.Shape) != true || !_plants.ObserveEmpty(entity, body))
             return false;
         validate.Add(() => MatchesBody(entity, block, captured) &&
-            ReadDeathState(entity, body.Shape) == true && TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body));
+            ReadDeathState(entity, body.Shape) == true && _plants.ObserveEmpty(entity, body));
         return true;
     }
 }

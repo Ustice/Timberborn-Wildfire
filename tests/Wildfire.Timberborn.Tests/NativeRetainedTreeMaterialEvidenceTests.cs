@@ -105,7 +105,7 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         internal readonly List<object> Components;
         internal readonly IDictionary Indices;
         private readonly object _body;
-        private readonly MethodInfo _observe;
+        private readonly object _evidence;
 
         internal Fixture()
         {
@@ -152,15 +152,14 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             var shape = Enum.Parse(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialBodyShape"), "Tree");
             _body = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialMaterialBody"), Guid.NewGuid(), "Pine", shape,
                 ArrayOf(footprint), ArrayOf(captured), Array.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInventoryMaterial"), 0), null)!;
-            _observe = Native.ModType("Wildfire.Timberborn.Runtime.TimberbornRetainedTreeMaterialEvidence")
-                .GetMethod("Observe", BindingFlags.Static | BindingFlags.NonPublic)!;
+            _evidence = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Runtime.TimberbornPlantEvidence"))!;
         }
 
-        internal bool Observe() => (bool)_observe.Invoke(null, [Entity, _body])!;
-        internal bool ObserveEmptyRemnant() => (bool)Native.ModType("Wildfire.Timberborn.Runtime.TimberbornHarvestedTreeEvidence")
-            .GetMethod("ObserveEmpty", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body])!;
-        internal bool ObserveHarvest() => (bool)Native.ModType("Wildfire.Timberborn.Runtime.TimberbornHarvestedTreeEvidence")
-            .GetMethod("ObserveHarvest", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body])!;
+        internal bool Observe() => Read("SupportsTree");
+        internal bool ObserveEmptyRemnant() => Read("ObserveEmpty");
+        internal bool ObserveHarvest() => Read("ObserveHarvest");
+        private bool Read(string name) => (bool)_evidence.GetType().GetMethod(name,
+            BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_evidence, [Entity, _body])!;
 
         internal object AttachStack()
         {

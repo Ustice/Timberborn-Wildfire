@@ -47,13 +47,16 @@ internal sealed class TimberbornRetainedBodyObservation
          Exclusion is null && other.Exclusion is null &&
          !SupportsEmptyTreeRemnant && !other.SupportsEmptyTreeRemnant &&
          !SupportsHarvestedTreeStock && !other.SupportsHarvestedTreeStock &&
-         Inventories.SequenceEqual(other.Inventories));
+         SameInventories(other));
+
+    private bool SameInventories(TimberbornRetainedBodyObservation other) =>
+        ReferenceEquals(Inventories, other.Inventories) || Inventories.SequenceEqual(other.Inventories);
 
     private bool SameMaterialReadings(TimberbornRetainedBodyObservation other) => EntityId == other.EntityId &&
         Exclusion == other.Exclusion && IsDead == other.IsDead &&
         SupportsRetainedTreeMaterial == other.SupportsRetainedTreeMaterial && SupportsRetainedCropMaterial == other.SupportsRetainedCropMaterial &&
         SupportsEmptyTreeRemnant == other.SupportsEmptyTreeRemnant && SupportsHarvestedTreeStock == other.SupportsHarvestedTreeStock &&
-        Inventories.SequenceEqual(other.Inventories);
+        SameInventories(other);
 }
 
 /// <summary>One settled native observation, separate from saved accounting and GPU material history.</summary>

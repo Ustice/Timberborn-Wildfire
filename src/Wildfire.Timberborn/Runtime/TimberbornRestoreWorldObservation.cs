@@ -70,9 +70,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         declarations ??= new(body.EntityId,
             TimberbornNativeInventoryRoles.Capture(entity).Select(inventory => inventory.Declaration));
         return new(declarations, Exclusion(entity, block), dead,
-            TimberbornRetainedTreeMaterialEvidence.Observe(entity, body), ReadInitialGrowth(entity, body.Shape),
-            TimberbornRetainedCropMaterialEvidence.Observe(entity, body), TimberbornHarvestedTreeEvidence.ObserveEmpty(entity, body),
-            TimberbornHarvestedTreeEvidence.ObserveHarvest(entity, body));
+            _plants.SupportsTree(entity, body), ReadInitialGrowth(entity, body.Shape),
+            _plants.SupportsCrop(entity, body), _plants.ObserveEmpty(entity, body),
+            _plants.ObserveHarvest(entity, body));
     }
 
     private static float? ReadInitialGrowth(EntityComponent entity, TimberbornInitialBodyShape shape)

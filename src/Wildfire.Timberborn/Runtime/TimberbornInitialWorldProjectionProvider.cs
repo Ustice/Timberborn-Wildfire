@@ -22,6 +22,7 @@ namespace Wildfire.Timberborn.Runtime;
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
     private readonly EntityRegistry _entities;
+    private readonly TimberbornPlantEvidence _plants = new();
     private readonly TimberbornNativeFootprintCache _footprints = new();
     private readonly TimberbornInitialEnvironmentCaptureProvider _environment;
     private readonly INativeResourceMutationGuard _guard;
@@ -97,13 +98,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return block;
     }
 
-    private static TimberbornInitialMaterialBody BuildBodyFacts(EntityComponent entity, BlockObject block,
+    private TimberbornInitialMaterialBody BuildBodyFacts(EntityComponent entity, BlockObject block,
         IReadOnlyList<TimberbornMaterialFootprintSlot> footprint,
         IReadOnlyList<TimberbornDeclaredInventory> declared)
     {
         var body = new TimberbornInitialMaterialBody(entity.EntityId, block.Name, Shape(entity, block.Name), footprint,
             CaptureYields(entity), CaptureInventories(declared), CaptureConstruction(entity));
-        if (!TimberbornHarvestedTreeEvidence.ObserveHarvest(entity, body) || ReadDeathState(entity, body.Shape) != true) return body;
+        if (!_plants.ObserveHarvest(entity, body) || ReadDeathState(entity, body.Shape) != true) return body;
         return new(body.EntityId, body.SpecId, body.Shape, body.Footprint, body.Yields, body.Inventories, body.ConstructionResources, isHarvestedTree: true);
     }
 
@@ -207,7 +208,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (before.ConstructionResources is null ? construction is not null :
             construction is null || !before.ConstructionResources.SequenceEqual(construction)) return false;
         if (!SameInventoryMaterialReadings(before.Inventories, declared)) return false;
-        bool harvested = TimberbornHarvestedTreeEvidence.ObserveHarvest(entity, before) && ReadDeathState(entity, before.Shape) == true;
+        bool harvested = _plants.ObserveHarvest(entity, before) && ReadDeathState(entity, before.Shape) == true;
         return before.IsHarvestedTree == harvested && TimberbornNativeInventoryRoles.Matches(entity, declared, _inventories);
     }
 
