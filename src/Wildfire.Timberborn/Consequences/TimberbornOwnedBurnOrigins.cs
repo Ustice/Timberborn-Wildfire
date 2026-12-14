@@ -40,6 +40,22 @@ internal sealed class TimberbornOwnedBurnOrigins
             pair.Value.Retention == OwnedBodyRetention.RetainedBody ? damage.CaptureOwnedProfile(pair.Value.Key) : null);
     }).ToArray();
 
+    // Damage totals are captured separately every step. Recheck the actual accounting
+    // inputs here because external registrations may change without a fire delivery.
+    internal bool MatchesAccounting(IReadOnlyList<OwnedConsequenceOwner> owners, TimberbornBurnDamageService damage)
+    {
+        if (owners.Count != _bindings.Count) return false;
+        foreach (var owner in owners)
+        {
+            if (!_bindings.TryGetValue(owner.EntityId, out var binding) ||
+                owner.Family != binding.Family || owner.Retention != binding.Retention) return false;
+            ValidateBodyState(binding, damage);
+            if (owner.Retention == OwnedBodyRetention.RetainedBody &&
+                !ReferenceEquals(owner.Profile, damage.CaptureOwnedProfile(binding.Key))) return false;
+        }
+        return true;
+    }
+
     // Every owner still has to pass the native presence and retention checks.
     // Closure only consumes structure damage and heat. Natural progress, credits
     // and serialized definitions belong to lifecycle and save capture.

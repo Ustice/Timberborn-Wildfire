@@ -13,6 +13,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
     public IReadOnlyList<OwnedPresentationResult> RehydratePresentation(ITimberbornOwnedPresentationApi presentation)
     {
         if (presentation is null) throw new ArgumentNullException(nameof(presentation));
+        _planningHistory = null;
         var history = CaptureHistory();
         var owners = history.Owners.ToDictionary(owner => owner.EntityId);
         _consuming = true;

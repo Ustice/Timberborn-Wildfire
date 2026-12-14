@@ -12,6 +12,7 @@ internal sealed class TimberbornStoredGoodFuelBudget
 
     internal OwnedStorageCredit[] Capture(IReadOnlyList<OwnedConsequenceOwner> owners, TimberbornResourceFuelCatalog catalog)
     {
+        if (_partialFuel.Count == 0) return Array.Empty<OwnedStorageCredit>();
         var identities = owners.ToDictionary(owner => owner.TargetKey.StableId);
         return _partialFuel.Select(pair => new OwnedStorageCredit(identities[pair.Key.Owner].EntityId,
             pair.Key.Resource, pair.Value, catalog.Lookup(pair.Key.Resource).FuelValue)).ToArray();

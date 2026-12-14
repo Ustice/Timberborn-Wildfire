@@ -5,6 +5,7 @@ namespace Wildfire.Timberborn.Consequences;
 public sealed partial class TimberbornOwnedDeltaConsumer
 {
     private OwnedNativeDefinitionSet? _nativeDefinitions;
+    private TimberbornOwnedConsequenceSnapshot? _planningHistory;
 
     public TimberbornOwnedConsequenceSnapshot CaptureHistory() => _guard.CaptureAtRest(CopyHistoryDuringCapture);
 
@@ -21,6 +22,26 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         _consuming = true;
         try
         {
+            // Only planning may borrow immutable history. Saves always recheck native
+            // presence. A live delivery or presentation replay invalidates sink progress.
+            if (!requireNativePresence && _planningHistory is { } previous &&
+                _origins.MatchesAccounting(previous.Owners, _damage))
+            {
+#if WILDFIRE_VERIFY_PROJECTION
+                // Accounting was just checked against live registrations. Also compare
+                // every private sink value independently of delivery invalidation.
+                if (_storage.HasTransientFuelCredit ||
+                    !previous.Natural.Select(Progress).SequenceEqual(previous.Owners
+                        .Where(owner => owner.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)
+                        .Select(owner => Progress(owner.Family == NativeBurnTargetFamily.Tree
+                            ? _trees.CaptureProgress(owner) : _crops.CaptureProgress(owner)))))
+                    throw new InvalidOperationException("Cached history differs from live consequence progress.");
+                static (Guid, int, bool, bool, bool, OwnedCharredPresentation) Progress(OwnedNaturalProgress item) =>
+                    (item.EntityId, item.AppliedYieldLoss, item.DryRequestSatisfied, item.DeathRequestSatisfied,
+                        item.LeftoverRequestSatisfied, item.DesiredPresentation);
+#endif
+                return previous;
+            }
             var owners = _origins.Capture(_damage);
             if (requireNativePresence && owners.Any(owner => owner.Retention == OwnedBodyRetention.RetiredNativeOwner &&
                 _bodies.ObservePresence(owner.EntityId) != TimberbornOwnedBodyPresence.Absent))
@@ -30,7 +51,11 @@ public sealed partial class TimberbornOwnedDeltaConsumer
                 throw new InvalidOperationException("Cannot capture a witnessed retained body whose native entity is missing; removal must settle first.");
             var natural = owners.Where(owner => owner.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)
                 .Select(owner => owner.Family == NativeBurnTargetFamily.Tree ? _trees.CaptureProgress(owner) : _crops.CaptureProgress(owner));
-            return new(owners, natural, _storage.CaptureCredit(owners), _nativeDefinitions?.ForOwners(owners));
+            var history = new TimberbornOwnedConsequenceSnapshot(owners, natural,
+                _storage.CaptureCredit(owners), _nativeDefinitions?.ForOwners(owners));
+            // Outstanding credit must be checked against the resource catalog on every read.
+            if (!requireNativePresence) _planningHistory = history.StorageCredits.Count == 0 ? history : null;
+            return history;
         }
         finally { _consuming = false; }
     }

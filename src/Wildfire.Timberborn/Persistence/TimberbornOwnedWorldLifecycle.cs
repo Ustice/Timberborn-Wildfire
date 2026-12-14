@@ -9,6 +9,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 {
     internal string LastLifecycleProfile { get; private set; } = "planning=unmeasured";
     private NativeLayout? _nativeLayout;
+    private OwnedHistoryAssociation? _association;
     private readonly FireSimSnapshotWorkspace _planning = new();
 
     private PreparedWorld PrepareNativeLifecycle(
@@ -35,11 +36,16 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var bindings = Registry.CaptureBindings();
         MarkStage("bindings");
         long bindingsAt = Stopwatch.GetTimestamp();
+        var association = _association;
+        bool reusedHistory = association is not null && association.Matches(previous, bindings);
+        if (association is null || !reusedHistory) _association = association = new(previous, bindings);
+        association.Validate(simulation, previousDamage);
+#if WILDFIRE_VERIFY_PROJECTION
         previous.ValidateAssociation(simulation, bindings, previousDamage);
-        var ids = Array.AsReadOnly(previous.Owners.Select(owner => owner.EntityId).ToArray());
+#endif
         MarkStage("association");
         long savedAt = Stopwatch.GetTimestamp();
-        var read = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No complete native lifecycle read returned.");
+        var read = capture(simulation.Grid, association.Ids) ?? throw new InvalidOperationException("No complete native lifecycle read returned.");
         var observation = read.Observation;
         MarkStage("capture");
         long capturedAt = Stopwatch.GetTimestamp();
@@ -60,7 +66,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var membership = reuse ? null : TimberbornOwnedMembershipPlan.Build(previous, previousDamage, observation);
         MarkStage("membership");
         long membershipAt = Stopwatch.GetTimestamp();
-        var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates) :
+        var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates, association) :
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
                 observation.Current, requireExistingBindings: false);
         bool compared = false;
@@ -84,12 +90,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         MarkStage("verify");
         _nativeLayout = new(observation.Current, prepared);
         double ms = 1000d / Stopwatch.Frequency;
-        LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} refreshed_plants={(reuse ? updates.Plants : 0)} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
+        LastLifecycleProfile = FormattableString.Invariant($"history_reused={reusedHistory} layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} refreshed_plants={(reuse ? updates.Plants : 0)} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
         return prepared;
     }
 
     private PreparedWorld ReuseNativeLayout(TimberbornOwnedConsequenceSnapshot history, TimberbornOwnedLifecycleObservation observation,
-        FireSimSnapshot simulation, MaterialLayoutUpdates updates)
+        FireSimSnapshot simulation, MaterialLayoutUpdates updates, OwnedHistoryAssociation association)
     {
         observation.RequirePresence(history, allowMembershipChanges: false);
         var eligible = observation.Current.CaptureFreshEligibleOwners();
@@ -102,7 +108,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             ? TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, Damage, _effects, _guard, history)
             : Consumer;
         var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(registry,
-            history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
+            association.Retention, Simulator,
             simulation,
             eligible
                 .Concat(previous.FreshHarvests).Distinct().ToArray(),
