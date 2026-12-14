@@ -4,6 +4,22 @@ from factory import firework_blasts, verify_fireworks
 
 
 class FireworkTests(unittest.TestCase):
+    def test_held_factory_cadence_uses_elapsed_native_time_and_saved_phase(self):
+        from types import SimpleNamespace
+        from factory import clock_sample
+
+        start = 452 * 768 + 351
+        r = SimpleNamespace(time=start + 4, tick=2, phase=4_000_000)
+        self.assertEqual(clock_sample(r, 5), 4)
+        with self.assertRaises(ValueError):
+            clock_sample(r, 6)
+        r.phase = 0
+        self.assertEqual(clock_sample(r, 6), 4)
+        r.phase = 12_000_000
+        r.time += 2
+        with self.assertRaises(ValueError):
+            clock_sample(r, 6)
+
     def test_rejects_unmatched_early_or_wrong_goods(self):
         trace = ("wildfire_stored_blast tick=61 cell=151070 good=Fireworks amount=1\n"
                  "wildfire_timberborn_changes_registered source=stored_explosives count=7")

@@ -38,3 +38,7 @@ Each rendered update can copy up to 512 existing entity or cell entries. Only a 
 For a second full-window trial run `bun scripts/qa/baseline/play.ts wildfire paired`. It keeps the same 512-record preparation limit and changes the dispatcher interval to 1.2 seconds. With the stock native clock, the window then has 592 steps, one per two ticks. The comparison uses the actual dispatcher schedule for matching the recorder control and checks every tick. This changes the pace of step-based gameplay. Keep these trials on disposable copies.
 
 For a held-wind factory replay, set WildfireVerifyProjection, WildfireSliceRegistry and WildfirePairedTicks to true for the paired run. Keep the first two flags and omit WildfirePairedTicks for the normal comparison. Check actual game ticks at each saved fire step separately because the two clocks differ.
+
+After both factory runs, compare their seven saves with the command below. This requires all 48 dispatches in each trial, checks the saved clock against the native time and compares heat, flames and transport at equal fire steps. Field differences can also come from the extra time for native work.
+
+    python3 -B scripts/qa/season/factory.py cadence NORMAL_FACTORY PAIRED_FACTORY

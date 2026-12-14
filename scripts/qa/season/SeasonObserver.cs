@@ -100,6 +100,8 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
 #if WILDFIRE_INCIDENT_FILM
                     if (factoryOffset == 48)
                         camera.RestoreState(new CameraState(new Vector3(32f, 9f, 28.5f), -2.8f, 8, 52));
+                    else if (factoryOffset == 0)
+                        camera.RestoreState(new CameraState(new Vector3(34f, 9f, 24f), -2.8f, 10, 52));
 #endif
                     if (factoryOffset == 0)
                         runtime.RegisterChange(new Wildfire.Core.FireSimChange(new Wildfire.Core.FireGrid(128, 128, 33)
@@ -155,6 +157,10 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 var tick = lastRevision + factoryOffset;
                 if (tick is 1 or 3 or 6 or 12 or 24 or 48 or 54 or 60 or 72 or 96)
                 {
+#if WILDFIRE_INCIDENT_FILM
+                    if (factoryOffset == 0 && tick is 3 or 6 or 12 or 24)
+                        FrameWatch.Screenshot(FileAt($"factory-view-{tick}.png"));
+#endif
                     Checkpoint($"factory-{tick}");
                     if (tick == (factoryOffset == 48 ? 96 : 48)) { Debug.Log("FACTORY complete"); Quit(); return; }
                     speed.ChangeSpeed(1);

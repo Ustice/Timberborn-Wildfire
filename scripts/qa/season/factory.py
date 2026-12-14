@@ -143,8 +143,44 @@ def audit(folder, source):
     print("Verified ten inventory effects", "across reload" if resume else "without reload")
 
 
+def clock_sample(r, period):
+    elapsed = r.time - (452 * 768 + 351)
+    interval = period * 2_000_000
+    require(0 <= r.phase < interval and r.tick * interval + r.phase == elapsed * 6_000_000,
+            "Native clock and saved fire phase disagree")
+    return elapsed
+
+
+def cadence(normal, paired):
+    """Compare equal fire steps. Native work can diverge under the slower clock."""
+    for folder, period in ((normal, 5), (paired, 6)):
+        check_archive(folder)
+        require((folder / "factory").read_text() == "hold", "Expected a held-wind start")
+        log = (folder / "game.log").read_text()
+        require("FACTORY complete" in log and log.count("source=stored_explosives ") == 10,
+                "Incomplete fire trial")
+        steps = re.findall(r"^wildfire_timberborn_runtime_dispatched game_update_id=(\d+) tick=(\d+) ", log, re.M)
+        require(steps == [(str((t * period + 2) // 3), str(t)) for t in range(1, 49)], "Unexpected fire schedule")
+        require(log.count("native_full_audit=True") == 48 and log.count("fuel_ready=") == 48,
+                "Missing independent checks or sliced preparation")
+
+    for tick in (0, 1, 3, 6, 12, 24, 48):
+        name = f"factory-{tick}.timber" if tick else "opening.timber"
+        a, b = Reading(normal / name, 128), Reading(paired / name, 128)
+        require(a.tick == b.tick == tick and a.seed == b.seed, "Unexpected step or seed")
+        require(read_world(a.path)["Singletons"]["WindService"] == read_world(b.path)["Singletons"]["WindService"],
+                "Changing wind confounds the two schedules")
+        changed = sum(bool((x ^ y) & 0xe0f0) for x, y in zip(a.cells, b.cells, strict=True))
+        if tick == 0:
+            require(a.cells == b.cells and a.air == b.air, "Opening fields differ")
+        print("step", tick, "native ticks", clock_sample(a, 5), clock_sample(b, 6),
+              "heat or burning differences", changed, "air differences", sum(x != y for x, y in zip(a.air, b.air, strict=True)))
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "hold":
+    if sys.argv[1] == "cadence":
+        cadence(*map(Path, sys.argv[2:]))
+    elif sys.argv[1] == "hold":
         hold_wind(*map(Path, sys.argv[2:]))
     else:
         audit(*map(Path, sys.argv[1:]))
