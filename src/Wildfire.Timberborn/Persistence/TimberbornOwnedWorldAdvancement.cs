@@ -78,10 +78,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             history, checkpoint.Consequences, current.RetainedBodies, current.InventoryDeclarations);
         MarkStage("damage");
         var baseline = TimberbornMaterialBaseline.FromEnvironment(current.CurrentWorld.Environment);
-        var registry = new TimberbornNativeMaterialRegistry(baseline);
-        registry.RestoreBindings(checkpoint.Bindings);
-        TimberbornHarvestedTreeMaterial.BindInitialFootprints(registry, current.RetainedBodies);
-        registry.Reconcile(projection.Projections, Array.Empty<Guid>());
+        var registry = StageRegistry(baseline, checkpoint.Bindings, current.RetainedBodies,
+            projection.Projections, requireExistingBindings);
         MarkStage("registry");
         var nextBindings = registry.CaptureBindings();
         if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);
@@ -95,6 +93,35 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 .Concat(projection.FreshHarvests).Distinct().ToArray(), projection.DetachedHarvests);
         consumer.CopyHistoryDuringCapture().ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
         return new(registry, damage, consumer, batch, projection.DetachedHarvests, projection.FreshHarvests);
+    }
+
+    private TimberbornNativeMaterialRegistry StageRegistry(TimberbornMaterialBaseline baseline,
+        TimberbornMaterialBindingSnapshot bindings, IReadOnlyList<TimberbornInitialMaterialBody> bodies,
+        IReadOnlyList<TimberbornMaterialProjection> projections, bool requireExistingBindings)
+    {
+        // A newly observed harvest needs the original tree slots bound first.
+        // Restore, independent comparisons and foreign bindings take the full path.
+        if (!requireExistingBindings && ReferenceEquals(bindings, Registry.CaptureBindings()) &&
+            !bodies.Any(body => body.IsHarvestedTree && !Registry.HasEntityBinding(body.EntityId)))
+        {
+            var next = Registry.Rebuild(baseline, projections);
+#if WILDFIRE_VERIFY_PROJECTION
+            var full = Restore();
+            RequireUnchangedBindings(full.CaptureBindings(), next.CaptureBindings());
+            CompareMaterial(full, next);
+#endif
+            return next;
+        }
+        return Restore();
+
+        TimberbornNativeMaterialRegistry Restore()
+        {
+            var restored = new TimberbornNativeMaterialRegistry(baseline);
+            restored.RestoreBindings(bindings);
+            TimberbornHarvestedTreeMaterial.BindInitialFootprints(restored, bodies);
+            restored.Reconcile(projections, Array.Empty<Guid>());
+            return restored;
+        }
     }
 
     private sealed record OwnedWorldCheckpoint(FireSimSnapshot Simulation, TimberbornMaterialBindingSnapshot Bindings,

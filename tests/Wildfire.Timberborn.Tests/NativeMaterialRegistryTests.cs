@@ -11,6 +11,51 @@ public sealed class NativeMaterialRegistryTests
     private static readonly Guid BuildingId = Guid.Parse("00000000-0000-0000-0000-000000000022");
 
     [Fact]
+    public void RebuildReplacesActiveProjectionsWithoutChangingTheSourceOrItsHiddenSlots()
+    {
+        var original = new TimberbornNativeMaterialRegistry(Grid, []);
+        var pine = Project(TreeId, 10, TimberbornMaterialPart.Tree("Pine"));
+        var building = Project(BuildingId, 10, TimberbornMaterialPart.Building("SmallWarehouse.IronTeeth"));
+        original.Reconcile([pine, building], []);
+        var saved = original.CaptureBindings();
+        var hidden = original.ResolveCell(10).Contributors.Single(c => c.Owner.EntityId == TreeId).Owner;
+        var removed = original.ResolveCell(10).Owner!.Value;
+        var baseline = new TimberbornMaterialBaseline(Grid, [new(10, FireSimBaselineDefinition.Water)]);
+        var rebuilt = original.Rebuild(baseline, [pine]);
+
+        Assert.Equal(hidden, rebuilt.ResolveCell(10).Owner);
+        Assert.True(rebuilt.IsSlotBound(removed.TargetId, removed.SlotId));
+        Assert.Equal(removed, original.ResolveCell(10).Owner);
+        var moved = new TimberbornMaterialProjection(TreeId, [Slot(0, 11), Slot(1, 12)], pine.Parts);
+        rebuilt.Reconcile([moved], []);
+        Assert.Equal(hidden, rebuilt.ResolveCell(11).Owner);
+        Assert.Equal(FireSimBaselineDefinition.Water.PackedMaterial, (uint)rebuilt.ResolveCell(10).PackedDefinition);
+        Assert.True(rebuilt.IsSlotBound(hidden.TargetId, 2));
+        Assert.False(original.IsSlotBound(hidden.TargetId, 2));
+        Assert.Same(saved, original.CaptureBindings());
+        original.Reconcile([], [BuildingId]);
+        Assert.Equal(hidden, original.ResolveCell(10).Owner);
+        Assert.Null(original.ResolveCell(11).Owner);
+    }
+
+    [Fact]
+    public void RejectedRebuildDoesNotConsumeSlotsOrRetireOwners()
+    {
+        var original = new TimberbornNativeMaterialRegistry(Grid, []);
+        var pine = Project(TreeId, 10, TimberbornMaterialPart.Tree("Pine"));
+        original.Reconcile([pine], []);
+        var saved = original.CaptureBindings();
+        var invalid = new TimberbornMaterialProjection(TreeId, [Slot(1, 11), Slot(2, Grid.CellCount)], pine.Parts);
+        Assert.Throws<ArgumentOutOfRangeException>(() => original.Rebuild(new(Grid, []), [invalid]));
+        Assert.Throws<ArgumentException>(() => original.Rebuild(new(Grid, []), [pine, pine]));
+        Assert.Throws<ArgumentException>(() => original.Rebuild(new(new(2, 2, 2), []), [pine]));
+        Assert.Same(saved, original.CaptureBindings());
+        var again = original.Rebuild(new(Grid, []), [pine]);
+        Assert.Equal(original.ResolveCell(10).Owner, again.ResolveCell(10).Owner);
+        Assert.Single(Assert.Single(again.CaptureBindings().Entities).Slots);
+    }
+
+    [Fact]
     public void PartialUpdateKeepsHiddenContributorsAndRevealsNewWaterOnlyAfterRemoval()
     {
         var original = new TimberbornNativeMaterialRegistry(Grid, []);

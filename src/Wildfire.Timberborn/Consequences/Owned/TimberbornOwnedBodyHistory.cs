@@ -75,9 +75,21 @@ public sealed partial class TimberbornBurnDamageService
     private void RestoreOwnedBodyHistory(TimberbornOwnedConsequenceSnapshot history, TimberbornConsequencePersistenceSnapshot damage)
     {
         var retained = history.Owners.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody).ToArray();
-        if (_states.Count != retained.Length || retained.Any(owner => !_states.ContainsKey(owner.TargetKey) ||
-            !owner.Profile!.Matches(CaptureOwnedProfile(owner.TargetKey))))
-            throw new ArgumentException("Restored native body definition differs from the complete saved accounting profile.");
+        if (_states.Count != retained.Length)
+            throw new ArgumentException("Restored native body count differs from the complete saved accounting profile.");
+        foreach (var owner in retained)
+        {
+            if (!_registrations.TryGetValue(owner.TargetKey, out var target))
+                throw new ArgumentException("Missing restored native body registration.");
+            // Fresh registrations have no cache yet. Try the immutable saved profile
+            // against every live field before paying to sort and copy its collections.
+            // A different native ordering still goes through canonical reconstruction.
+            var expected = owner.Profile!;
+            _ownedProfiles.Add(target, expected);
+            var actual = CaptureOwnedProfile(owner.TargetKey);
+            if (!ReferenceEquals(expected, actual) && !expected.Matches(actual))
+                throw new ArgumentException("Restored native body definition differs from the complete saved accounting profile.");
+        }
         // Whole-envelope validation has already checked exact membership/ranges; no legacy clamping.
         foreach (var entry in damage.BurnDamageStates)
         {

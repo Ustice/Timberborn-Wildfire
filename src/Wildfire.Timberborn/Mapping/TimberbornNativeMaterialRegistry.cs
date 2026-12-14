@@ -133,6 +133,23 @@ public sealed class TimberbornNativeMaterialRegistry
         return FireSimMaterialHandoffRequest.Fresh(cellIndex, expectedGpuOwner, identity, definition);
     }
 
+    // Starting from this registry's own published bindings preserves archived
+    // identities. Only projections present in the new observation remain active.
+    internal TimberbornNativeMaterialRegistry Rebuild(TimberbornMaterialBaseline baseline,
+        IReadOnlyList<TimberbornMaterialProjection> projections)
+    {
+        if (baseline.Grid != Grid) throw new ArgumentException("Cannot reuse bindings across different grids.");
+        var next = new TimberbornNativeMaterialRegistry(baseline)
+        {
+            _entries = _entries,
+            _nextTargetId = _nextTargetId
+        };
+        var active = projections.Select(projection => projection.EntityId).ToHashSet();
+        next.Reconcile(projections, _entries.Where(pair => pair.Value.Projection is not null &&
+            !active.Contains(pair.Key)).Select(pair => pair.Key));
+        return next;
+    }
+
     public void Reconcile(IEnumerable<TimberbornMaterialProjection> projections, IEnumerable<Guid> removals)
     {
         var incoming = projections.ToArray();
@@ -140,10 +157,17 @@ public sealed class TimberbornNativeMaterialRegistry
         if (incoming.Select(projection => projection.EntityId).Distinct().Count() != incoming.Length ||
             incoming.Any(projection => removed.Contains(projection.EntityId)))
             throw new ArgumentException("Each native entity must have exactly one operation in a reconciliation.");
-        var staged = _entries.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
+        // An entry is immutable after publication. Clone before changing a
+        // projection or allocating slots, even if the old owner is disappearing.
+        var staged = new Dictionary<Guid, Entry>(_entries);
         uint nextTarget = _nextTargetId;
         foreach (Guid id in removed)
-            if (staged.TryGetValue(id, out var old)) old.Projection = null; // Retain token/slot bindings for archived material.
+            if (staged.TryGetValue(id, out var old) && old.Projection is not null)
+            {
+                var detached = old.Clone();
+                detached.Projection = null;
+                staged[id] = detached;
+            }
         foreach (var projection in incoming.OrderBy(projection => projection.EntityId))
         {
             if (!staged.TryGetValue(projection.EntityId, out var entry))
@@ -152,6 +176,12 @@ public sealed class TimberbornNativeMaterialRegistry
                 nextTarget = checked(nextTarget + 1);
                 entry = new Entry(target);
                 staged.Add(projection.EntityId, entry);
+            }
+            else
+            {
+                if (ReferenceEquals(entry.Projection, projection)) continue;
+                entry = entry.Clone();
+                staged[projection.EntityId] = entry;
             }
             IEnumerable<TimberbornMaterialFootprintSlot> slots = projection.Footprint;
             if (projection.Footprint.Count > 1)
@@ -226,21 +256,40 @@ public sealed class TimberbornNativeMaterialRegistry
         _capturedBindings = null;
     }
 
-    private Dictionary<int, TimberbornResolvedMaterialCell> ResolveAll(Dictionary<Guid, Entry> entries) => entries
-        .Where(pair => pair.Value.Projection is not null)
-        .SelectMany(pair => pair.Value.Projection!.Footprint.Select(slot => new
+    private Dictionary<int, TimberbornResolvedMaterialCell> ResolveAll(Dictionary<Guid, Entry> entries)
+    {
+        // Most cells have one contributor. Overlapping footprints
+        // must be resolved together after every contributor has arrived.
+        var groups = new Dictionary<int, List<TimberbornMaterialContributor>>(entries.Count);
+        foreach (var pair in entries)
         {
-            slot.CellIndex,
-            Contributor = new TimberbornMaterialContributor(new TimberbornMaterialOwner(pair.Key, pair.Value.TargetId,
-                pair.Value.Slots[new(pair.Value.Projection.MaterialGeneration, slot.LocalCoordinates)]), pair.Value.Projection.Parts),
-        }))
-        .GroupBy(value => value.CellIndex)
-        .ToDictionary(group => group.Key, group => TimberbornMaterialResolver.Resolve(group.Key,
-            _baseline.GetCell(group.Key), group.Select(value => value.Contributor)));
+            var entry = pair.Value;
+            if (entry.Projection is not { } projection) continue;
+            for (int i = 0; i < projection.Footprint.Count; i++)
+            {
+                var slot = projection.Footprint[i];
+                uint id = entry.Slots[new(projection.MaterialGeneration, slot.LocalCoordinates)];
+                if (!groups.TryGetValue(slot.CellIndex, out var group))
+                    groups.Add(slot.CellIndex, group = new(1));
+                group.Add(new(new(pair.Key, entry.TargetId, id), projection.Parts));
+            }
+        }
+        var cells = new Dictionary<int, TimberbornResolvedMaterialCell>(groups.Count);
+        foreach (var pair in groups)
+            cells.Add(pair.Key, TimberbornMaterialResolver.Resolve(pair.Key, _baseline.GetCell(pair.Key), pair.Value));
+        return cells;
+    }
 
-    private static Dictionary<FireSimMaterialIdentity, uint> BoundSlots(Dictionary<Guid, Entry> entries) => entries.Values
-        .SelectMany(entry => entry.Slots.Select(slot => new KeyValuePair<FireSimMaterialIdentity, uint>(
-            new(entry.TargetId, slot.Value), slot.Key.Generation))).ToDictionary(pair => pair.Key, pair => pair.Value);
+    private static Dictionary<FireSimMaterialIdentity, uint> BoundSlots(Dictionary<Guid, Entry> entries)
+    {
+        int count = 0;
+        foreach (var entry in entries.Values) count = checked(count + entry.Slots.Count);
+        var bound = new Dictionary<FireSimMaterialIdentity, uint>(count);
+        foreach (var entry in entries.Values)
+            foreach (var slot in entry.Slots)
+                bound.Add(new(entry.TargetId, slot.Value), slot.Key.Generation);
+        return bound;
+    }
 
     private readonly record struct SlotKey(uint Generation, TimberbornCellCoordinates Coordinates);
 
