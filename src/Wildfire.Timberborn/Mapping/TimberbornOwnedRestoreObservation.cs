@@ -70,7 +70,7 @@ internal sealed class TimberbornRetainedBodyObservation
     private bool SameInventories(TimberbornRetainedBodyObservation other) =>
         ReferenceEquals(Inventories, other.Inventories) || Inventories.SequenceEqual(other.Inventories);
 
-    private bool SameMaterialReadings(TimberbornRetainedBodyObservation other) => EntityId == other.EntityId &&
+    internal bool SameMaterialReadings(TimberbornRetainedBodyObservation other) => EntityId == other.EntityId &&
         Exclusion == other.Exclusion && IsDead == other.IsDead &&
         SupportsRetainedTreeMaterial == other.SupportsRetainedTreeMaterial && SupportsRetainedCropMaterial == other.SupportsRetainedCropMaterial &&
         SupportsEmptyTreeRemnant == other.SupportsEmptyTreeRemnant && SupportsHarvestedTreeStock == other.SupportsHarvestedTreeStock &&

@@ -41,6 +41,12 @@ This fixture expects one ordinary roll with no ignition. The opening fields, ela
 
 A reused layout may still require a local change. Count the steps with changes separately from the number of refreshed buildings, standing plant inventories and terrain baselines. One step can change multiple buildings and the waterline together. A new owner or an unsupported change discards the local plan and forces a full rebuild.
 
+### Check whether native events cover the settlement read
+
+On an isolated copy of the ordinary midgame replay, enable `WildfireObserveChanges=true WildfireStageTrace=true`. Leave the worker and projection verification off. Use `python3 -B scripts/qa/season/changes.py TRIAL 711`. The listener is compiled only for a drill with tracing. Do not use this run for performance measurements.
+
+The first read attaches listeners. On subsequent observations the probe counts stable IDs, arrivals and departures separately. A retained ID is dirty when any watched event fired since the previous read. A material or lifecycle difference takes priority over growth alone. Counts represent body-intervals, not distinct entities or numbers of events. The full read stays authoritative. Coinciding events cannot establish that every change to an object has a matching notification. In particular, establishment of a new entity, silent growth, component replacement, water and terrain require independent coverage.
+
 ### Compare damage planning on a worker
 
 Use two fresh copies of the ordinary midgame replay with the same compute and effects bundles. Set `WildfireFrameTrace=true WildfireStageTrace=true` for both and add `WildfireDamageWorker=true` only to the second. The worker compiles only for a drill with stage tracing or independent projection verification. Use `rest.py TRIAL 0 711` on each timed trial. The worker trial should report a job for each guarded layout rebuild. The runtime rejects a job that executes on the calling thread. No game object or field buffer is given to the worker. The guarded dispatch prevents writes to the previous damage registrations while the worker reads them.

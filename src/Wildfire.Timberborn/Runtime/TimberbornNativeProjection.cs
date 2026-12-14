@@ -12,7 +12,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 {
     private NativeProjection? _lastProjection;
     private readonly HashSet<Guid> _historicalOwners = new();
-    internal void TrackTerrain(bool enabled) => _environment.TrackTerrain(enabled);
+    internal void TrackTerrain(bool enabled)
+    {
+#if WILDFIRE_OBSERVE_CHANGES
+        if (!enabled) _changes.Dispose();
+#endif
+        _environment.TrackTerrain(enabled);
+    }
 
     private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds, bool observeLifecycle)
     {

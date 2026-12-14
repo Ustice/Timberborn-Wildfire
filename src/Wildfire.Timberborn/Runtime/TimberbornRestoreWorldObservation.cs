@@ -29,6 +29,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var validated = read.FinishMatched is not null && _guard is NativeResourceCoordinator { DispatchCapture: not null }
             ? read : null;
         var observation = ObserveLifecycle(read.World, historicalIds, validated);
+#if WILDFIRE_OBSERVE_CHANGES
+        _changes.Compare(read.Bodies, observation.Current.States);
+#endif
         var result = new TimberbornOwnedLifecycleRead(observation, () =>
         {
             read.ValidateUnchanged();
