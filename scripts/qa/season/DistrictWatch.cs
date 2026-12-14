@@ -173,6 +173,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         if (choice == "return")
         {
             station = entities.Entities.Select(e => e.GetComponent<WardenStation>()).Single(s => s);
+            injury.Resume(entities);
             showRefill = File.Exists(Path.Combine(GroveDrill.Directory, "show-refill"));
             if (showRefill) selection.Select(station);
             initialized = true;
@@ -288,7 +289,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         selection.Unselect();
     }
 
-    private readonly WardenInjuryWatch injury = new();
+    private readonly WardenInjuryWatch injury = new(camera);
 
     private void ObserveStation(long tick)
     {

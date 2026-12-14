@@ -53,6 +53,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
     private float nextFactoryFrame;
     private int factoryFrame;
 #endif
+    private readonly bool recoveryDay = File.Exists(FileAt("follow-warden"));
     private readonly bool orchardTrial = File.Exists(FileAt("season-clock")) ||
         (File.Exists(FileAt("district")) && File.ReadAllText(FileAt("district")) == "station");
     private int start;
@@ -175,6 +176,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
             if (ash.Active) ash.Sample(Checkpoint, speed, Quit);
             if (platform.Active && platform.Sample(Checkpoint, speed, Quit)) return;
             if (incident != null && orchardTrial) orchard.Observe(start + field.Revision);
+            if (recoveryDay && lastRevision < 22 && field.Revision >= 22) speed.ChangeSpeed(3);
             incident?.Sample(Checkpoint, speed);
             if (incident != null) burn.Observe(start + field.Revision, incident.NextPine);
             district.Observe(start + field.Revision);

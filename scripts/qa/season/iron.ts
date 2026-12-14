@@ -8,7 +8,7 @@ const [mode, parent, ...extra] = Bun.argv.slice(2);
 // Keep historical reproduction modes separate from matched drying and normal cadence.
 const modes = [
   ["start", "original"], ["resume", "quiet"], ["return", "return"], ["reload", "reload"],
-  ["refill-standard", "refill"],
+  ["refill-standard", "refill"], ["recovery-standard", "recovery"],
   ["fire", "early"], ["dry", "late"], ["station", "station"], ["standard", "station"],
   ["aligned", "station"], ["near", "station"], ["near-standard", "station"],
   ["grove", "grove"], ["grove-standard", "grove"], ["grove-control", "grove"],
@@ -22,9 +22,10 @@ if (!kind || extra.length || (kind === "original" ? parent !== undefined : !/^QA
 const restarts = {
   return: { tick: "4010", script: "restock.py", check: "audit" },
   reload: { tick: "209", script: "grove.py", check: "reload" },
+  recovery: { tick: "982", script: "recovery.py", check: "audit" },
   refill: { tick: "637", script: "repeat.py", check: "reload" },
 } as const;
-const restart = kind === "return" || kind === "reload" || kind === "refill" ? restarts[kind] : undefined;
+const restart = kind === "return" || kind === "reload" || kind === "refill" || kind === "recovery" ? restarts[kind] : undefined;
 const pair = kind === "pair";
 const grove = kind === "grove" || pair;
 const tainted = mode === "tainted-standard" || mode === "reversed-standard";
@@ -47,9 +48,11 @@ const name = newTrial();
 const path = join(layout.runs, name);
 console.log("Trial", path);
 const previous = parent ? join(layout.runs, parent) : undefined;
-if (previous && restart) check(restart.script, "parent", previous);
-else if (previous) check("iron.py", previous);
-const source = previous ? join(previous, restart ? `fire-${restart.tick}.timber` : later ? "end.timber" : "day-215.timber")
+if (previous && restart && kind !== "recovery") check(restart.script, "parent", previous);
+else if (previous && !restart) check("iron.py", previous);
+const fromIncident = restart && kind !== "recovery";
+const checkpoint = fromIncident ? `fire-${restart.tick}.timber` : later ? "end.timber" : "day-215.timber";
+const source = previous ? join(previous, checkpoint)
   : join(layout.saves, "The Rig", "2026-04-21 20h21m, Day 11-18.autosave.timber");
 const seal = previous ? checksum(source) : "6c3532711e89e672a71d2b9bf0bbe1c6916d65d94bb83701bf13c97720bf9bff";
 if (checksum(source) !== seal || JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8")).Id !== "JasonKleinberg.Wildfire")
@@ -75,12 +78,13 @@ else if (fire) check("ironfire.py", "prepare", source, copy);
 else copyFileSync(source, copy);
 const copySeal = fire ? checksum(copy) : seal;
 if (checksum(copy) !== copySeal) throw new Error("Copy changed");
-writeFileSync(join(path, "season"), later ? "217" : "216");
+writeFileSync(join(path, "season"), kind === "recovery" ? "218" : later ? "217" : "216");
 if (restart) {
   writeFileSync(join(path, "district"), "return");
   writeFileSync(join(path, "incident"), restart.tick);
   if (kind === "refill") writeFileSync(join(path, "show-refill"), "1");
 }
+if (kind === "recovery" && previous) check("recovery.py", "prepare", path, previous);
 stageResponse(path, "season");
 const bundle = "ComputeShaders/wildfire_compute_mac";
 // Only fresh comparison burns can compare a pinned dawn against another shader.
