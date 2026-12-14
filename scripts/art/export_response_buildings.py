@@ -55,7 +55,12 @@ def export(source, name, width, mapping, prepare, parts):
     model = model_pb2.Model()
     model.ParseFromString(zlib.decompress(target.read_bytes()))
     assert {n.name for n in model.nodes if n.meshes} == {'Scene Collection', *(key for key, *_ in parts)}
-    assert all(mesh.material in mapping.values() for n in model.nodes for mesh in n.meshes)
+    # The preview loads both factions' atlases. A real colony loads one.
+    faction = name.rsplit('.', 1)[1]
+    for node in model.nodes:
+        for mesh in node.meshes:
+            assert mesh.material in mapping.values()
+            assert '.' not in mesh.material or mesh.material.endswith('.' + faction), (name, mesh.material)
     assert sum(len(m.indices) // 3 for n in model.nodes for m in n.meshes) == sum(len(o.data.loop_triangles) for o in objects)
 
 

@@ -1,38 +1,11 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
+import { fields } from "./timbermesh";
 
 const root = new URL("../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root));
 type Point = [number, number, number];
-
-// Read the small protobuf wire subset used by the checked-in timbermesh model.
-// Geometry remains real artifact data; no Blender or installed native runtime is needed.
-function fields(bytes: Buffer, wanted: number): Buffer[] {
-  let offset = 0;
-  const result: Buffer[] = [];
-  const varint = () => {
-    let value = 0;
-    let shift = 0;
-    let byte: number;
-    do {
-      byte = bytes[offset++]!;
-      value += (byte & 127) * 2 ** shift;
-      shift += 7;
-    } while (byte & 128);
-    return value;
-  };
-  while (offset < bytes.length) {
-    const tag = varint();
-    const wire = tag & 7;
-    if (wire === 0) { varint(); continue; }
-    const length = wire === 2 ? varint() : wire === 5 ? 4 : wire === 1 ? 8 : -1;
-    if (length < 0 || offset + length > bytes.length) throw new Error("Invalid timbermesh field");
-    if (tag >>> 3 === wanted) result.push(bytes.subarray(offset, offset + length));
-    offset += length;
-  }
-  return result;
-}
 
 interface Glb {
   scene: number;

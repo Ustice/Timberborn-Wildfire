@@ -8,9 +8,9 @@ import bpy
 FOLK = {
     'wood': 'BaseWood_Brown.Folktails', 'plank': 'BaseWood_LightBrown.Folktails',
     'pale': 'BaseWood_LightBrown.Folktails', 'edge': 'BaseWood_Brown.Folktails',
-    'thatch': 'ThatchedRoof.Folktails', 'rope': 'Paper.IronTeeth',
+    'thatch': 'ThatchedRoof.Folktails', 'rope': 'Paper.Folktails',
     'brass': 'BaseMetal.Folktails', 'metal': 'BaseMetal.Folktails',
-    'cloth': 'Paper.IronTeeth', 'stone': 'Plaster_White.IronTeeth', 'earth': 'DirtCommon',
+    'cloth': 'Paper.Folktails', 'stone': 'Plaster_White.Folktails', 'earth': 'DirtCommon',
 }
 IRON = {key: 'BaseWood_DarkBrown.IronTeeth' for key in ('wood', 'plank', 'darkwood', 'edge')}
 IRON.update({key: 'BaseMetal.IronTeeth' for key in ('metal', 'iron', 'glass')})
