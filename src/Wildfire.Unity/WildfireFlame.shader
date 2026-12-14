@@ -16,6 +16,7 @@ Shader "Wildfire/Flame"
         _MaxTongueHeight ("Max Tongue Height", Float) = 2.2
         _BaseWidth       ("Base Width",        Float) = 0.42
         _VisualIntensity ("Visual intensity",  Float) = 1
+        [HideInInspector] _StumpCount ("Burned stumps", Float) = 0
     }
     SubShader
     {
@@ -46,6 +47,32 @@ Shader "Wildfire/Flame"
             float _MaxTongueHeight;
             float _BaseWidth;
             float _VisualIntensity;
+            float _StumpCount;
+            StructuredBuffer<uint> _MaterialTargetIds;
+            StructuredBuffer<uint2> _StumpRoots;
+
+            // Only drawn cells pay for lookup. The material target comes from
+            // the live GPU owner plane, including replacements on the same tile.
+            bool GroundStump(uint cell, inout float3 origin)
+            {
+                uint end = (uint)_StumpCount;
+                if (end == 0u) return false;
+                uint target = _MaterialTargetIds[cell];
+                uint begin = 0u;
+                [loop] while (begin < end)
+                {
+                    uint mid = begin + (end - begin) / 2u;
+                    uint2 root = _StumpRoots[mid];
+                    if (root.x == target)
+                    {
+                        origin.y = (float)root.y;
+                        return true;
+                    }
+                    if (root.x < target) begin = mid + 1u;
+                    else end = mid;
+                }
+                return false;
+            }
 
             // Within-cell base offsets (XZ, in BaseWidth units) and per-tongue scale.
             static const float2 TongueBaseOffsets[5] =
@@ -99,6 +126,8 @@ Shader "Wildfire/Flame"
                 uint slot      = vertexID / 36u;
                 vertexID %= 36u;
                 float fire = _SmoothedFields[cellIndex].x;
+                float3 base = _CellWorldPositions[cellIndex];
+                if (GroundStump(cellIndex, base)) fire *= 0.28;
 
                 // Keep the pilot flame legible. Each side tongue grows through
                 // its own fifth of the range and retraces that curve on cooling.
@@ -146,7 +175,6 @@ Shader "Wildfire/Flame"
                 float wz_mid = wz_full * midFrac
                     + cos(_Time.y * rippleFreq * 0.8 + h5 * 6.283) * wobbleMag * 0.25;
 
-                float3 base = _CellWorldPositions[cellIndex];
                 float2 ofs  = TongueBaseOffsets[slot] * _BaseWidth;
                 base.x += ofs.x;
                 base.z += ofs.y;

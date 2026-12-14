@@ -679,6 +679,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     // Exposed for the GPU indirect renderer. _visualFields is constant after init.
     public ComputeBuffer VisualFieldsBuffer => _visualFields;
+    internal ComputeBuffer MaterialTargetsBuffer => _materialTargetIds;
 
     // Exposed for the GPU indirect renderer. Swaps each tick via SwapCellBuffers().
     public ComputeBuffer CurrentTransportFieldsBuffer => _readTransportFields;

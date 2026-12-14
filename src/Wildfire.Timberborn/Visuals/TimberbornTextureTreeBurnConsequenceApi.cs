@@ -20,6 +20,7 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
     private readonly ITimberbornFireLogSink _logSink;
     private readonly TimberbornRuntimeBurnedTextureDeriver _textureDeriver;
     private readonly EntityRegistry _entities;
+    internal Action<Guid, int>? StumpShown { get; set; }
 
     public TimberbornTextureTreeBurnConsequenceApi(
         EntityRegistry entityRegistry,
@@ -145,6 +146,8 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
     {
 
         string textureLabel = TextureLabel(consequence, blockObject);
+        if (blockObject.TryGetComponent(out Cuttable cuttable) && IsDeadSapling(blockObject, cuttable))
+            StumpShown?.Invoke(consequence.EntityId, blockObject.Coordinates.z);
         int updatedMaterialCount = ApplyBurnedTextures(blockObject, textureLabel);
         // Reload may already have restored the charred materials before the first consequence retry.
         if (updatedMaterialCount == 0 && HasBurnedMaterial(blockObject))
@@ -233,6 +236,7 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
             }
         }
 
+        StumpShown?.Invoke(consequence.EntityId, blockObject.Coordinates.z);
         _logSink.Info(
             "wildfire_timberborn_tree_burned_leftover_applied " +
             $"stable_id={TimberbornQaCommandBridge.FormatToken(consequence.TargetKey.StableId)} " +

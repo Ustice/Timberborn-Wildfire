@@ -33,10 +33,24 @@ public static class TimberbornRuntimeBurnedTextureBehavior
 
 }
 
-public sealed class TimberbornRuntimeBurnedTextureDeriver
+public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
 {
     private readonly ITimberbornFireLogSink _logSink;
     private readonly Dictionary<EntityId, Texture2D> _burnedTexturesBySourceId = new();
+    private readonly HashSet<EntityId> _outputs = new();
+    private Material? _baker;
+
+    internal void UseShader(Shader shader) =>
+        _baker = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+
+    public void Dispose()
+    {
+        if (_baker != null) UnityEngine.Object.Destroy(_baker);
+        foreach (var texture in _burnedTexturesBySourceId.Values)
+            if (texture != null) UnityEngine.Object.Destroy(texture);
+        _burnedTexturesBySourceId.Clear();
+        _outputs.Clear();
+    }
 
     public TimberbornRuntimeBurnedTextureDeriver(ITimberbornFireLogSink? logSink = null)
     {
@@ -46,6 +60,8 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver
     public Texture2D? DeriveBurnedTexture(Texture sourceTexture, string textureLabel)
     {
         EntityId sourceId = sourceTexture.GetEntityId();
+        // Timberborn can clone a material when it swaps a dead model for a stump.
+        if (_outputs.Contains(sourceId)) return sourceTexture as Texture2D;
         if (_burnedTexturesBySourceId.TryGetValue(sourceId, out Texture2D? cachedTexture))
         {
             return cachedTexture;
@@ -53,13 +69,15 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver
 
         try
         {
-            Texture2D burnedTexture = CreateBurnedTexture(sourceTexture, textureLabel);
+            Texture2D burnedTexture = _baker == null ? CreateBurnedTexture(sourceTexture, textureLabel)
+                : Bake(sourceTexture, textureLabel, _baker);
+            _outputs.Add(burnedTexture.GetEntityId());
             _burnedTexturesBySourceId[sourceId] = burnedTexture;
             _logSink.Info(
                 "wildfire_timberborn_burned_texture_derived " +
                 $"target={TimberbornQaCommandBridge.FormatToken(textureLabel)} " +
                 $"source_texture={TimberbornQaCommandBridge.FormatToken(sourceTexture.name)} " +
-                $"width={burnedTexture.width} height={burnedTexture.height}");
+                $"width={burnedTexture.width} height={burnedTexture.height} gpu={_baker != null}");
             return burnedTexture;
         }
         catch (Exception exception)
@@ -70,6 +88,40 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver
                 $"source_texture={TimberbornQaCommandBridge.FormatToken(sourceTexture.name)} " +
                 $"reason={TimberbornQaCommandBridge.FormatToken(exception.GetType().Name)}");
             return null;
+        }
+    }
+
+    private static Texture2D Bake(Texture source, string label, Material baker)
+    {
+        var output = new Texture2D(source.width, source.height, TextureFormat.RGBA32, true)
+        {
+            name = $"{label} RuntimeBurned",
+            wrapMode = source.wrapMode, filterMode = source.filterMode, hideFlags = HideFlags.HideAndDontSave
+        };
+        var previous = RenderTexture.active;
+        RenderTexture? scratch = null;
+        try
+        {
+            output.Apply(false, true);
+            var descriptor = new RenderTextureDescriptor(source.width, source.height, output.graphicsFormat, 0)
+            {
+                useMipMap = true, autoGenerateMips = false
+            };
+            scratch = RenderTexture.GetTemporary(descriptor);
+            Graphics.Blit(source, scratch, baker);
+            scratch.GenerateMips();
+            Graphics.CopyTexture(scratch, output);
+            return output;
+        }
+        catch
+        {
+            UnityEngine.Object.Destroy(output);
+            throw;
+        }
+        finally
+        {
+            RenderTexture.active = previous;
+            if (scratch != null) RenderTexture.ReleaseTemporary(scratch);
         }
     }
 

@@ -7,6 +7,7 @@ namespace Wildfire.UnityBatchmode
 {
     public static class WildfireEffectsAssetBundleBuilder
     {
+        private const string CharAssetPath = "Assets/WildfireGenerated/WildfireChar.shader";
         private const string FlameAssetPath    = "Assets/WildfireGenerated/WildfireFlame.shader";
         private const string CloudAssetPath    = "Assets/WildfireGenerated/WildfireCloud.shader";
         private const string SmoothAssetPath   = "Assets/WildfireGenerated/WildfireSmoothing.compute";
@@ -24,6 +25,8 @@ namespace Wildfire.UnityBatchmode
                     " output=" + arguments.OutputDirectory);
 
                 ImportShader(arguments.FlameShaderPath,  FlameAssetPath,  arguments.BundleName);
+                ImportShader(Path.Combine(Path.GetDirectoryName(arguments.FlameShaderPath), "WildfireChar.shader"),
+                    CharAssetPath, arguments.BundleName);
                 ImportShader(arguments.CloudShaderPath,  CloudAssetPath,  arguments.BundleName);
                 CloudCompositeValidation.Run(AssetDatabase.LoadAssetAtPath<Shader>(CloudAssetPath));
                 ImportAsset( arguments.SmoothShaderPath, SmoothAssetPath, arguments.BundleName);
@@ -36,14 +39,14 @@ namespace Wildfire.UnityBatchmode
                     new AssetBundleBuild
                     {
                         assetBundleName = arguments.BundleName,
-                        assetNames = new[] { FlameAssetPath, CloudAssetPath, SmoothAssetPath },
+                        assetNames = new[] { FlameAssetPath, CloudAssetPath, SmoothAssetPath, CharAssetPath },
                     },
                 };
 
                 Debug.Log(
                     "wildfire_effects_builder phase=build " +
                     "target=" + arguments.BuildTarget +
-                    " assets=" + FlameAssetPath + "," + CloudAssetPath + "," + SmoothAssetPath);
+                    " assets=" + FlameAssetPath + "," + CloudAssetPath + "," + SmoothAssetPath + "," + CharAssetPath);
 
                 AssetBundleManifest manifest = BuildPipeline.BuildAssetBundles(
                     arguments.OutputDirectory,

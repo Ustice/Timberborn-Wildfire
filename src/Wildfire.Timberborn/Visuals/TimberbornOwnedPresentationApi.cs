@@ -11,6 +11,7 @@ public sealed class TimberbornOwnedPresentationApi : ITimberbornOwnedPresentatio
     private readonly TimberbornTextureCropBurnConsequenceApi _crops;
     public TimberbornOwnedPresentationApi(TimberbornTextureTreeBurnConsequenceApi trees, TimberbornTextureCropBurnConsequenceApi crops)
     { _trees = trees ?? throw new ArgumentNullException(nameof(trees)); _crops = crops ?? throw new ArgumentNullException(nameof(crops)); }
+    internal void ObserveStumps(Action<Guid, int> observer) => _trees.StumpShown = observer;
     public OwnedPresentationResult Rehydrate(Guid id, NativeBurnTargetFamily family, OwnedCharredPresentation desired)
     {
         if (id == Guid.Empty || desired is not (OwnedCharredPresentation.BurnedBody or OwnedCharredPresentation.BurnedLeftover))
@@ -38,6 +39,9 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi
         if (!TryResolveTree(id, out var tree)) return OwnedPresentationResult.NotLive;
         if (desired == OwnedCharredPresentation.BurnedLeftover && !CanRestoreRemnant(tree))
             return OwnedPresentationResult.Unavailable;
+        if (tree.TryGetComponent(out Cuttable cuttable) &&
+            (IsDeadSapling(tree, cuttable) || IsInLeftoverState(cuttable)))
+            StumpShown?.Invoke(id, tree.Coordinates.z);
         if (HasBurnedMaterial(tree)) return OwnedPresentationResult.AlreadySatisfied;
         int changed = ApplyBurnedTextures(tree, tree.Name);
         if (changed == 0) changed = ApplyCharredTintToActive(tree);

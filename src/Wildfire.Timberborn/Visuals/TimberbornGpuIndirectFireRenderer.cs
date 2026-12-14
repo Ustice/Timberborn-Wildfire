@@ -95,6 +95,16 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     private bool           _disposed;
     private float          _appliedVisualIntensity = -1f;
     private TimberbornCloudComposite? _cloudComposite;
+    private StumpFlameAnchors? _stumps;
+    private TimberbornRuntimeBurnedTextureDeriver? _burnedTextures;
+
+    internal void AttachTreePresentation(StumpFlameAnchors stumps, TimberbornRuntimeBurnedTextureDeriver textures)
+    {
+        _stumps = stumps;
+        _burnedTextures = textures;
+        if (_bundle!.GetAllAssetNames().Any(p => p.EndsWith("/wildfirechar.shader", StringComparison.OrdinalIgnoreCase)))
+            textures.UseShader(LoadShader("WildfireChar"));
+    }
 
     internal void SetVisualIntensityScale(float scale)
     {
@@ -218,6 +228,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         ComputeBuffer.CopyCount(_visibleSteamCells, _steamArgsBuffer!, sizeof(uint));
 
         BindWind();
+        (_stumps ??= new()).Bind(_flameMaterial!, _simulator.MaterialTargetsBuffer);
 
         // GPU-driven draw calls — no per-frame CPU work below this line.
         Graphics.DrawProceduralIndirect(
@@ -501,6 +512,10 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     {
         _cloudComposite?.Dispose();
         _cloudComposite = null;
+        _stumps?.Dispose();
+        _stumps = null;
+        _burnedTextures?.Dispose();
+        _burnedTextures = null;
         _cellPositionsBuffer?.Dispose();
         _smoothedFieldsBuffer?.Dispose();
         _visibleFlameCells?.Dispose();

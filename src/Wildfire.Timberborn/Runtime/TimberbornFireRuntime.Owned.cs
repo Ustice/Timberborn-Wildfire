@@ -33,7 +33,8 @@ public sealed partial class TimberbornFireRuntime
         var hazards = new TimberbornStoredGoodHazardConsequenceSink(grid,
             () => TimberbornExplosiveInfrastructureConsequenceSettings.FromSnapshot(_releaseSettings.GetSnapshot()),
             bindings.BlastRadius, heat, contamination);
-        var native = dependencies.CreateEffects(hazards, _logSink);
+        var textures = new TimberbornRuntimeBurnedTextureDeriver(_logSink);
+        var native = dependencies.CreateEffects(hazards, _logSink, textures);
         TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? owned = null;
         TimberbornFireSystem? system = null;
         TimberbornGpuIndirectFireRenderer? renderer = null;
@@ -65,13 +66,19 @@ public sealed partial class TimberbornFireRuntime
             }
             heat.Attach(system); contamination.Attach(system);
             _resources.Attach(session.Simulator); system.HostDispatch = _resources;
+            var stumps = new StumpFlameAnchors();
+            native.Presentation.ObserveStumps((id, level) =>
+            {
+                if (session.Registry.HasEntityBinding(id)) stumps.Record(session.Registry.TargetIdFor(id), level);
+            });
+            renderer = PrepareRenderer(system, grid);
+            renderer?.AttachTreePresentation(stumps, textures);
             var presentation = session.Consumer.RehydratePresentation(native.Presentation);
             if (presentation.Any(result => result is OwnedPresentationResult.Unavailable or OwnedPresentationResult.NotLive))
                 throw new InvalidOperationException("Saved owned presentation could not be restored to its native owner.");
             if (session.SynchronizeStructureClosure(native.Structures).Unavailable > 0)
                 throw new InvalidOperationException("Saved owned structure closure is unavailable.");
             factory.PublishOwned(session.Simulator);
-            renderer = PrepareRenderer(system, grid);
             _observedCellsReader = session.Simulator;
             _observedTransportReader = session.Simulator;
             _playerFireAlertCameraFocus.ConfigureGrid(grid);
