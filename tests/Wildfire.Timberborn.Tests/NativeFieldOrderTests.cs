@@ -5,6 +5,27 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeFieldOrderTests
 {
+    [Fact]
+    public void OrderedAndUnorderedAdditionsKeepDuplicatesAndLeaveTheSourceAlone()
+    {
+        var random = new Random(158);
+        for (int size = 0; size < 24; size++)
+        for (int split = 0; split <= size; split++)
+        {
+            var ids = Enumerable.Range(0, size)
+                .Select(_ => new Guid(random.Next(1, 12), 0, 0, new byte[8])).ToArray();
+            Check(ids);
+            Check(ids.Take(split).Order().Concat(ids.Skip(split).Order()).ToArray());
+        }
+
+        static void Check(Guid[] ids)
+        {
+            var before = ids.ToArray();
+            Assert.Equal(before.Order(), NativeFieldOrder.ByIdentity(ids, static id => id));
+            Assert.Equal(before, ids);
+        }
+    }
+
     [Theory]
     [InlineData(33)]
     [InlineData(4096)]

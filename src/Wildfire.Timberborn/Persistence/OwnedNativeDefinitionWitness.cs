@@ -140,14 +140,18 @@ public sealed class OwnedNativeDefinitionSet
     public static OwnedNativeDefinitionSet WithInventoryDeclarations(IEnumerable<OwnedNativeDefinitionWitness> definitions) => new(definitions, true);
     private OwnedNativeDefinitionSet(IEnumerable<OwnedNativeDefinitionWitness> definitions, bool hasInventoryDeclarations)
     {
-        var values = definitions.ToArray();
-        if (values.Any(d => d is null) || values.Select(d => d.EntityId).Distinct().Count() != values.Length)
-            throw new ArgumentException("Missing or duplicate native witness.");
-        if (values.Any(d => (d.InventoryDeclarations is not null) != hasInventoryDeclarations))
-            throw new ArgumentException("Native witness set cannot mix or discard inventory declaration evidence.");
-        Definitions = Array.AsReadOnly(values.OrderBy(d => d.EntityId).ToArray());
+        var values = NativeFieldOrder.ByIdentity(definitions, static d => d?.EntityId ?? Guid.Empty);
+        var byId = new Dictionary<Guid, OwnedNativeDefinitionWitness>(values.Length);
+        foreach (var witness in values)
+        {
+            if (witness is null || !byId.TryAdd(witness.EntityId, witness))
+                throw new ArgumentException("Missing or duplicate native witness.");
+            if ((witness.InventoryDeclarations is not null) != hasInventoryDeclarations)
+                throw new ArgumentException("Native witness set cannot mix or discard inventory declaration evidence.");
+        }
+        Definitions = Array.AsReadOnly(values);
         HasInventoryDeclarations = hasInventoryDeclarations;
-        _byId = values.ToDictionary(d => d.EntityId);
+        _byId = byId;
     }
     public bool HasInventoryDeclarations { get; }
     public IReadOnlyList<OwnedNativeDefinitionWitness> Definitions { get; }

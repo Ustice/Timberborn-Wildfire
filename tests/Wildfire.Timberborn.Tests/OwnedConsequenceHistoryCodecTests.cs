@@ -5,6 +5,36 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class OwnedConsequenceHistoryCodecTests
 {
     [Fact]
+    public void UnorderedRetiredOwnersRequireExactlyTheirOwnProgressAndCredits()
+    {
+        static OwnedConsequenceOwner Owner(int index, NativeBurnTargetFamily family) =>
+            new(new Guid(index, 0, 0, new byte[8]), family, OwnedBodyRetention.RetiredNativeOwner, null);
+        static OwnedNaturalProgress Progress(OwnedConsequenceOwner owner) =>
+            new(owner.EntityId, 0, false, false, false, OwnedCharredPresentation.None);
+        var crop = Owner(1, NativeBurnTargetFamily.Crop);
+        var store = Owner(2, NativeBurnTargetFamily.Stockpile);
+        var tree = Owner(3, NativeBurnTargetFamily.Tree);
+        var factory = Owner(4, NativeBurnTargetFamily.Structure);
+        OwnedConsequenceOwner[] owners = [factory, tree, crop, store];
+        OwnedNaturalProgress[] progress = [Progress(tree), Progress(crop)];
+        var log = new OwnedStorageCredit(store.EntityId, "Log", 1, 2);
+        var plank = new OwnedStorageCredit(store.EntityId, "Plank", 1, 2);
+        var used = new OwnedStorageCredit(factory.EntityId, "Log", 1, 2);
+        var saved = new TimberbornOwnedConsequenceSnapshot(owners, progress, [used, plank, log]);
+        Assert.Equal(new[] { crop, store, tree, factory }, saved.Owners);
+        Assert.Equal(new[] { progress[1], progress[0] }, saved.Natural);
+        Assert.Equal(new[] { log, plank, used }, saved.StorageCredits);
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot([.. owners, store], progress, []));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(owners, [Progress(tree), Progress(tree)], []));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(owners, [Progress(crop), Progress(store)], []));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(owners, [.. progress, Progress(factory)], []));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(owners, progress, [log, used, log]));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(owners, progress, [new(crop.EntityId, "Log", 1, 2)]));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(owners, progress, [new(tree.EntityId, "Log", 1, 2)]));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot([crop, tree], progress, [used]));
+    }
+
+    [Fact]
     public void NonemptyHistoryRoundtripsInsideOwnedTwoWithoutDuplicatingBodyDamage()
     {
         var source = Fixture();

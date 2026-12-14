@@ -14,12 +14,25 @@ internal static class NativeFieldOrder
     internal static T[] ByIdentity<T>(IEnumerable<T> source, Func<T, Guid> id)
     {
         var copy = source.ToArray();
-        for (int i = 1; i < copy.Length; i++)
+        int split = 1;
+        while (split < copy.Length && id(copy[split - 1]).CompareTo(id(copy[split])) <= 0) split++;
+        if (split >= copy.Length) return copy;
+
+        // New owners are appended in Guid order to the existing sorted history.
+        // Merge that suffix backwards. Independent callers may supply any order.
+        for (int i = split + 1; i < copy.Length; i++)
             if (id(copy[i - 1]).CompareTo(id(copy[i])) > 0)
             {
                 Array.Sort(copy, (a, b) => id(a).CompareTo(id(b)));
-                break;
+                return copy;
             }
+
+        var tail = copy.AsSpan(split).ToArray();
+        int left = split - 1;
+        int right = tail.Length - 1;
+        for (int i = copy.Length - 1; right >= 0; i--)
+            copy[i] = left >= 0 && id(copy[left]).CompareTo(id(tail[right])) > 0
+                ? copy[left--] : tail[right--];
         return copy;
     }
 

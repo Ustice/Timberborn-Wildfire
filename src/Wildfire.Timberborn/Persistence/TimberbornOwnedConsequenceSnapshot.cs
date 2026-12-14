@@ -120,26 +120,57 @@ public sealed class TimberbornOwnedConsequenceSnapshot
     public TimberbornOwnedConsequenceSnapshot(IEnumerable<OwnedConsequenceOwner> owners,
         IEnumerable<OwnedNaturalProgress> natural, IEnumerable<OwnedStorageCredit> credits, OwnedNativeDefinitionSet? nativeDefinitions = null)
     {
-        var all = owners.OrderBy(owner => owner.EntityId).ToArray();
-        if (all.Select(owner => owner.EntityId).Distinct().Count() != all.Length) throw new ArgumentException("Duplicate owned body identity.");
-        var map = all.ToDictionary(owner => owner.EntityId);
-        var progress = natural.OrderBy(item => item.EntityId).ToArray();
-        if (progress.Length != all.Count(owner => owner.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop) ||
-            progress.Select(item => item.EntityId).Distinct().Count() != progress.Length || progress.Any(item =>
-            !map.TryGetValue(item.EntityId, out var owner) || owner.Family is not (NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)))
-            throw new ArgumentException("Natural history needs a unique canonical natural owner.");
+        var all = NativeFieldOrder.ByIdentity(owners, static owner => owner.EntityId);
+        var progress = NativeFieldOrder.ByIdentity(natural, static item => item.EntityId);
+        RequireProgress(all, progress);
         var fractions = credits.OrderBy(item => item.EntityId).ThenBy(item => item.ResourceId, StringComparer.Ordinal).ToArray();
-        if (fractions.Select(item => (item.EntityId, item.ResourceId)).Distinct().Count() != fractions.Length || fractions.Any(item =>
-            !map.TryGetValue(item.EntityId, out var owner) || owner.Family is not (NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.RecoveredStock or NativeBurnTargetFamily.Tree)))
-            throw new ArgumentException("Storage history needs a unique canonical inventory owner.");
-        Owners = Array.AsReadOnly(all); Natural = Array.AsReadOnly(progress); StorageCredits = Array.AsReadOnly(fractions);
-        foreach (var credit in fractions.Where(credit => map[credit.EntityId].Family == NativeBurnTargetFamily.Tree))
-            if (nativeDefinitions?.HasInventoryDeclarations != true ||
-                nativeDefinitions.Get(credit.EntityId).InventoryDeclarations is not { Count: 1 } declarations ||
+        RequireCredits(all, fractions, nativeDefinitions);
+        Owners = Array.AsReadOnly(all);
+        Natural = Array.AsReadOnly(progress);
+        StorageCredits = Array.AsReadOnly(fractions);
+        nativeDefinitions?.Validate(Owners);
+        NativeDefinitions = nativeDefinitions;
+    }
+
+    // These arrays are canonical by Guid. Walk them together, including retired
+    // owners, so neither a duplicate nor a substitution can satisfy the count.
+    private static void RequireProgress(OwnedConsequenceOwner[] owners, OwnedNaturalProgress[] natural)
+    {
+        int next = 0;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            var owner = owners[i];
+            if (i > 0 && owner.EntityId == owners[i - 1].EntityId)
+                throw new ArgumentException("Duplicate owned body identity.");
+            if (owner.Family is not (NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)) continue;
+            if (next == natural.Length || natural[next++].EntityId != owner.EntityId)
+                throw new ArgumentException("Natural history needs a unique canonical natural owner.");
+        }
+        if (next != natural.Length)
+            throw new ArgumentException("Natural history needs a unique canonical natural owner.");
+    }
+
+    private static void RequireCredits(OwnedConsequenceOwner[] owners, OwnedStorageCredit[] credits,
+        OwnedNativeDefinitionSet? definitions)
+    {
+        int index = 0;
+        for (int i = 0; i < credits.Length; i++)
+        {
+            var credit = credits[i];
+            while (index < owners.Length && owners[index].EntityId.CompareTo(credit.EntityId) < 0) index++;
+            if (index == owners.Length || owners[index].EntityId != credit.EntityId ||
+                owners[index].Family is not (NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or
+                    NativeBurnTargetFamily.RecoveredStock or NativeBurnTargetFamily.Tree) ||
+                i > 0 && credits[i - 1].EntityId == credit.EntityId && credits[i - 1].ResourceId == credit.ResourceId)
+                throw new ArgumentException("Storage history needs a unique canonical inventory owner.");
+            if (owners[index].Family != NativeBurnTargetFamily.Tree) continue;
+            if (definitions?.HasInventoryDeclarations != true ||
+                definitions.Get(credit.EntityId).InventoryDeclarations is not { Count: 1 } declarations ||
                 declarations[0].Role != TimberbornNativeInventoryRole.GoodStack)
                 throw new ArgumentException("Tree storage credit requires its original ground-inventory witness.");
-        nativeDefinitions?.Validate(Owners); NativeDefinitions=nativeDefinitions;
+        }
     }
+
     internal void ValidateAssociation(FireSimSnapshot simulation, TimberbornMaterialBindingSnapshot bindings,
         TimberbornConsequencePersistenceSnapshot damage)
     {
