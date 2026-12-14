@@ -83,7 +83,10 @@ public sealed partial class TimberbornOwnedDeltaConsumer
     private TimberbornOwnedConsequenceBatchResult ApplyDelivery(uint tick, PreparedDelivery batch)
     {
         var live = batch.Live;
-        if (live.Length != 0) _planningHistory = null;
+        // Damage is sampled separately. Credit is compared against the live
+        // storage ledger on each read. Only the two natural sinks own progress.
+        if (live.Any(item => item.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop))
+            _planningHistory = null;
         var damage = _damage.ApplyOwnedDamage(tick, live.Where(item => !item.IsHarvestedStock).ToArray(), batch.ReplaySuppressedCount);
         var trees = _trees.ApplyOwnedConsequences(tick, live.Where(item => item.Family == NativeBurnTargetFamily.Tree && !item.IsHarvestedStock).ToArray());
         var crops = _crops.ApplyOwnedConsequences(tick, live.Where(item => item.Family == NativeBurnTargetFamily.Crop).ToArray());

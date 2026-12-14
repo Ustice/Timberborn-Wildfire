@@ -1,3 +1,4 @@
+using Wildfire.Timberborn.Mapping;
 using Wildfire.Timberborn.Persistence;
 using F = Wildfire.Timberborn.Tests.OwnedConsequenceBatchTests.Fixture;
 
@@ -21,6 +22,39 @@ public sealed class OwnedLifecycleHistoryTests
         Assert.Empty(first.StorageCredits);
         Assert.Equal(warehouse, Assert.Single(next.StorageCredits).EntityId);
         Assert.Equal(warehouse, Assert.Single(consumer.CaptureHistory().StorageCredits).EntityId);
+    }
+
+    [Fact]
+    public void OutstandingCreditCanBeReusedUntilMoreFuelIsSpent()
+    {
+        var f = new F();
+        var stock = f.Registrations[2].EntityId;
+        TimberbornOwnedConsequenceSnapshot Read() =>
+            f.Guard.CaptureAtRest(f.Consumer.CopyHistoryForLifecycleDuringCapture);
+        f.Consumer.Consume(1, [f.Delta(stock, 1)]);
+        var before = Read();
+        Assert.Single(before.StorageCredits);
+        Assert.Same(before, Read());
+        f.Consumer.Consume(2, [f.Delta(stock, 1)]);
+        var after = Read();
+        Assert.NotSame(before, after);
+        Assert.Single(before.StorageCredits);
+        Assert.Equivalent(f.Consumer.CaptureHistory().StorageCredits, after.StorageCredits, strict: true);
+        Assert.Same(after, Read());
+    }
+
+    [Fact]
+    public void AnUnavailableWarehouseChangesDamageWithoutRewritingHistory()
+    {
+        var f = new F();
+        var stock = f.Registrations[2].EntityId;
+        f.Native.InventoryAvailable.Remove(stock);
+        var history = f.Guard.CaptureAtRest(f.Consumer.CopyHistoryForLifecycleDuringCapture);
+        var owner = history.Owners.Single(item => item.EntityId == stock);
+        f.Consumer.Consume(2, [f.Delta(stock, 4)]);
+        Assert.True(f.Damage.States[owner.TargetKey].DamageTaken > 0);
+        Assert.Same(history, f.Guard.CaptureAtRest(f.Consumer.CopyHistoryForLifecycleDuringCapture));
+        Assert.Equivalent(history, f.Consumer.CaptureHistory(), strict: true);
     }
 
     [Fact]
@@ -53,6 +87,17 @@ public sealed class OwnedLifecycleHistoryTests
         Assert.Equal(OwnedBodyRetention.RetainedBody, old.Owners.Single(o => o.EntityId == tree).Retention);
         Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, current.Owners.Single(o => o.EntityId == tree).Retention);
         Assert.Equivalent(old.Natural, current.Natural, strict: true);
+    }
+
+    [Fact]
+    public void HarvestedStockCanShareTheFormerTreeGroundCell()
+    {
+        var ground = new TimberbornCellCoordinates(0, 0, 0);
+        var top = new TimberbornCellCoordinates(0, 0, 1);
+        Assert.True(OwnedHistoryAssociation.SameFootprint(
+            [new(ground, 1), new(top, 2), new(ground, 3, 1)], [ground, top]));
+        Assert.True(OwnedHistoryAssociation.SameFootprint([new(top, 1), new(ground, 2)], [ground, top]));
+        Assert.False(OwnedHistoryAssociation.SameFootprint([new(ground, 1), new(ground, 2, 1)], [ground, top]));
     }
 
     [Fact]

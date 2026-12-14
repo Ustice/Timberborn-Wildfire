@@ -15,6 +15,7 @@ internal sealed class TimberbornOwnedStorageBurnSink
         ITimberbornStoredGoodHazardConsequenceSink hazards, TimberbornResourceFuelCatalog catalog,
         Func<TimberbornOwnedBurnDecision, TimberbornOwnedStorageRegistration?> owner)
     { _inventory = inventory; _hazards = hazards; _catalog = catalog; _owner = owner; }
+    internal bool MatchesCredit(TimberbornOwnedConsequenceSnapshot history) => _credit.Matches(history, _catalog);
     internal OwnedStorageCredit[] CaptureCredit(IReadOnlyList<OwnedConsequenceOwner> owners) => _credit.Capture(owners, _catalog);
     internal void RestoreCredit(TimberbornOwnedConsequenceSnapshot history) => _credit.Restore(history, _catalog);
     internal bool HasTransientFuelCredit => _credit.HasCredit;

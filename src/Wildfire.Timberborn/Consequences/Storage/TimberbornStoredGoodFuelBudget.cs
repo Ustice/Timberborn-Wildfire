@@ -10,6 +10,24 @@ internal sealed class TimberbornStoredGoodFuelBudget
     private readonly Dictionary<(string Owner, string Resource), int> _partialFuel = new();
     internal bool HasCredit => _partialFuel.Count != 0;
 
+    // Both snapshot lists are sorted by identity. Check the actual live balance
+    // and today's resource definition before borrowing a previous planning read.
+    internal bool Matches(TimberbornOwnedConsequenceSnapshot history, TimberbornResourceFuelCatalog catalog)
+    {
+        if (history.StorageCredits.Count != _partialFuel.Count) return false;
+        int index = 0;
+        foreach (var credit in history.StorageCredits)
+        {
+            while (index < history.Owners.Count && history.Owners[index].EntityId.CompareTo(credit.EntityId) < 0)
+                index++;
+            if (index == history.Owners.Count || history.Owners[index].EntityId != credit.EntityId) return false;
+            var key = (history.Owners[index].TargetKey.StableId, credit.ResourceId);
+            if (!_partialFuel.TryGetValue(key, out int amount) || amount != credit.FractionalBudget ||
+                catalog.Lookup(credit.ResourceId).FuelValue != credit.FuelValue) return false;
+        }
+        return true;
+    }
+
     internal OwnedStorageCredit[] Capture(IReadOnlyList<OwnedConsequenceOwner> owners, TimberbornResourceFuelCatalog catalog)
     {
         if (_partialFuel.Count == 0) return Array.Empty<OwnedStorageCredit>();
@@ -20,6 +38,7 @@ internal sealed class TimberbornStoredGoodFuelBudget
     internal void Restore(TimberbornOwnedConsequenceSnapshot history, TimberbornResourceFuelCatalog catalog)
     {
         if (_partialFuel.Count != 0) throw new InvalidOperationException("Credit restore requires a new sink.");
+        if (history.StorageCredits.Count == 0) return;
         var owners = history.Owners.ToDictionary(owner => owner.EntityId);
         foreach (var credit in history.StorageCredits)
         {

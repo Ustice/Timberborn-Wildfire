@@ -50,7 +50,7 @@ internal sealed class OwnedHistoryAssociation
         if (definitions is not null)
             foreach (var witness in definitions.Definitions)
                 if (!entities.TryGetValue(witness.EntityId, out var binding) ||
-                    !binding.Slots.Select(slot => slot.LocalCoordinates).ToHashSet().SetEquals(witness.LocalFootprint))
+                    !SameFootprint(binding.Slots, witness.LocalFootprint))
                     throw new ArgumentException("Native definition footprint differs from its durable local slot bindings.");
         if (history.Owners.Any(owner => !entities.ContainsKey(owner.EntityId)))
             throw new ArgumentException("History has no retained native binding.");
@@ -60,6 +60,20 @@ internal sealed class OwnedHistoryAssociation
             .ToDictionary(owner => owner.TargetKey.StableId);
         Ids = Array.AsReadOnly(history.Owners.Select(owner => owner.EntityId).ToArray());
         Retention = history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention);
+    }
+
+    internal static bool SameFootprint(IReadOnlyList<TimberbornMaterialSlotBinding> slots,
+        IReadOnlyList<TimberbornCellCoordinates> footprint)
+    {
+        int i = 0;
+        if (slots.Count == footprint.Count)
+        {
+            while (i < slots.Count && slots[i].LocalCoordinates == footprint[i]) i++;
+            if (i == slots.Count) return true;
+        }
+        // The harvested stock generation shares its ground slot with the tree.
+        // Bindings also need not be in canonical coordinate order.
+        return slots.Select(slot => slot.LocalCoordinates).ToHashSet().SetEquals(footprint);
     }
 
     internal void Validate(FireSimSnapshot simulation, TimberbornConsequencePersistenceSnapshot damage)

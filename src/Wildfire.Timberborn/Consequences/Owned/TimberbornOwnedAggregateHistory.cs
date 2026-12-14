@@ -23,14 +23,18 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         try
         {
             // Only planning may borrow immutable history. Saves always recheck native
-            // presence. A live delivery or presentation replay invalidates sink progress.
+            // presence. Natural deliveries and presentation replays invalidate progress.
             if (!requireNativePresence && _planningHistory is { } previous &&
-                _origins.MatchesAccounting(previous.Owners, _damage))
+                _storage.MatchesCredit(previous) && _origins.MatchesAccounting(previous.Owners, _damage))
             {
 #if WILDFIRE_VERIFY_PROJECTION
                 // Accounting was just checked against live registrations. Also compare
                 // every private sink value independently of delivery invalidation.
-                if (_storage.HasTransientFuelCredit ||
+                var credits = _storage.CaptureCredit(previous.Owners)
+                    .OrderBy(c => c.EntityId).ThenBy(c => c.ResourceId, StringComparer.Ordinal);
+                static (Guid, string, int, byte) Credit(OwnedStorageCredit c) =>
+                    (c.EntityId, c.ResourceId, c.FractionalBudget, c.FuelValue);
+                if (!previous.StorageCredits.Select(Credit).SequenceEqual(credits.Select(Credit)) ||
                     !previous.Natural.Select(Progress).SequenceEqual(previous.Owners
                         .Where(owner => owner.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)
                         .Select(owner => Progress(owner.Family == NativeBurnTargetFamily.Tree
@@ -53,8 +57,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
                 .Select(owner => owner.Family == NativeBurnTargetFamily.Tree ? _trees.CaptureProgress(owner) : _crops.CaptureProgress(owner));
             var history = new TimberbornOwnedConsequenceSnapshot(owners, natural,
                 _storage.CaptureCredit(owners), _nativeDefinitions?.ForOwners(owners));
-            // Outstanding credit must be checked against the resource catalog on every read.
-            if (!requireNativePresence) _planningHistory = history.StorageCredits.Count == 0 ? history : null;
+            if (!requireNativePresence) _planningHistory = history;
             return history;
         }
         finally { _consuming = false; }
@@ -84,6 +87,11 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         }
         consumer._storage.RestoreCredit(history);
         consumer._nativeDefinitions = history.NativeDefinitions;
+        // Older presentations can normalize to BurnedLeftover during restore.
+        // In that case obtain the normalized progress from the sinks first.
+        if (!history.Natural.Any(p => p.LeftoverRequestSatisfied &&
+                p.DesiredPresentation != OwnedCharredPresentation.BurnedLeftover))
+            consumer._planningHistory = history;
         return consumer;
     }
 }
