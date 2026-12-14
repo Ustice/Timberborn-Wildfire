@@ -53,7 +53,7 @@ public sealed partial class TimberbornFireRuntime
             if (cellsReader is null || transportReader is null) return false;
             bool paired = ReferenceEquals(cellsReader, transportReader) && ReferenceEquals(cellsReader, system.Simulator);
             var observed = paired && cellsReader is TimberbornComputeFireSimulator compute &&
-                compute.TryCopySettledObservation(out var cells, out var transport)
+                compute.TryObserveSettledField(out var cells, out var transport)
                 ? new FireFieldObservation(system.Width!.Value, system.Height!.Value, system.Depth!.Value, cells, transport)
                 : new FireFieldObservation(system.Width!.Value, system.Height!.Value, system.Depth!.Value,
                     cellsReader.ReadFireCells(), transportReader.ReadTransportFields());

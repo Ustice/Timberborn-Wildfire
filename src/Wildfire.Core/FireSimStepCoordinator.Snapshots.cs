@@ -82,6 +82,9 @@ public sealed partial class FireSimStepCoordinator
     private T ReadSnapshot<T>(IFireSimSnapshotBackend backend, Func<FireSimSnapshot, T> consume)
     {
         ValidateBackend(backend);
+        // An independent inspection supersedes any earlier staged read, even
+        // when the new backend observation fails validation.
+        InvalidateSettledField();
         _snapshotPhase = SnapshotPhase.Reading;
         try
         {

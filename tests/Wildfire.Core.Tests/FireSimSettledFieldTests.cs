@@ -13,9 +13,9 @@ public sealed partial class FireSimSnapshotCoordinatorTests
 
         Assert.Equal(2u, Assert.Single(step.StageSettledField(backend, 5)));
         Assert.True(step.SettledTransport(backend, source.Tick + 1).IsEmpty);
-        Assert.True(step.TryCopySettledObservation(backend, out var cells, out var transport));
-        cells[0] = 0;
-        transport[0] = 12;
+        Assert.True(step.TryObserveSettledField(backend, out var cells, out var transport));
+        Assert.Throws<NotSupportedException>(() => ((IList<ushort>)cells)[0] = 0);
+        Assert.Throws<NotSupportedException>(() => ((IList<uint>)transport)[0] = 12);
         Assert.Equal(7u, step.SettledTransport(backend, source.Tick)[0]);
         Assert.Equal(source.Tick, step.PlanSettledField(backend, snapshot =>
         {
@@ -30,11 +30,37 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         }));
         Assert.Equal(1, backend.Captures);
         Assert.True(step.SettledTransport(backend, source.Tick).IsEmpty);
-        Assert.False(step.TryCopySettledObservation(backend, out _, out _));
+        Assert.False(step.TryObserveSettledField(backend, out _, out _));
         source.TransportFields[0] = 33;
         Assert.Equal(33u, step.PlanSettledField(backend, s => s.TransportFields[0]));
         Assert.Equal(2, backend.Captures);
-        Assert.Equal(12u, transport[0]);
+        Assert.Equal(7u, transport[0]);
+    }
+
+    [Fact]
+    public void UnchangedPlanesShareImmutableViewsAndLateChangesNeverOverwriteAnOlderObservation()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        step.StageSettledField(backend, 5);
+        Assert.True(step.TryObserveSettledField(backend, out var a, out var b));
+        var originalCell = a[^1];
+        var originalTransport = b[^1];
+        source.Cells[^1] ^= 1;
+        step.StageSettledField(backend, 5);
+        Assert.True(step.TryObserveSettledField(backend, out var c, out var d));
+        Assert.NotSame(a, c);
+        Assert.Same(b, d);
+        Assert.Equal(originalCell, a[^1]);
+        Assert.Equal(source.Cells[^1], c[^1]);
+        source.TransportFields[^1] ^= 1;
+        step.StageSettledField(backend, 5);
+        Assert.True(step.TryObserveSettledField(backend, out var e, out var f));
+        Assert.Same(c, e);
+        Assert.NotSame(d, f);
+        Assert.Equal(originalTransport, b[^1]);
+        Assert.Equal(source.TransportFields[^1], f[^1]);
     }
 
     [Fact]
@@ -70,8 +96,10 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         step.StageSettledField(backend, 5);
         var saved = step.CaptureSnapshot(backend);
         Assert.Equal(2, backend.Captures);
+        Assert.True(step.SettledTransport(backend, source.Tick).IsEmpty);
+        step.StageSettledField(backend, 5);
         Assert.True(step.SettledTransport(other, source.Tick).IsEmpty);
-        Assert.False(step.TryCopySettledObservation(other, out _, out _));
+        Assert.False(step.TryObserveSettledField(other, out _, out _));
         step.PlanSettledField(other, s => s.Tick);
         Assert.Equal(1, other.Captures);
         step.StageSettledField(backend, 5);
@@ -79,6 +107,8 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.True(step.SettledTransport(backend, source.Tick).IsEmpty);
         step.StageSettledField(backend, 5);
         source.TransportFields[0] = uint.MaxValue;
+        Assert.Throws<ArgumentException>(() => step.CaptureSnapshot(backend));
+        Assert.True(step.SettledTransport(backend, source.Tick).IsEmpty);
         Assert.Throws<ArgumentException>(() => step.StageSettledField(backend, 5));
         Assert.True(step.SettledTransport(backend, source.Tick).IsEmpty);
         Assert.Throws<ArgumentException>(() => step.PlanSettledField(backend, s => s.Tick));

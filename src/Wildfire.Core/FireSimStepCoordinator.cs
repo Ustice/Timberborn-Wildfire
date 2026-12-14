@@ -42,9 +42,8 @@ public sealed partial class FireSimStepCoordinator
 
     public void RegisterChange(FireSimChange change)
     {
-        ThrowIfSnapshotInProgress();
-        RejectUnacknowledgedInput(change);
         InvalidateSettledField();
+        RejectUnacknowledgedInput(change);
         _changes.Add(change);
     }
 

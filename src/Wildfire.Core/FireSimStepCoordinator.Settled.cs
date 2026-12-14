@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Wildfire.Core;
 
 public sealed partial class FireSimStepCoordinator
@@ -7,6 +9,8 @@ public sealed partial class FireSimStepCoordinator
     private readonly FireSimSnapshotWorkspace _settledWorkspace = new();
     private IFireSimSnapshotBackend? _settledBackend;
     private FireSimSnapshot? _settled;
+    private readonly ObservationPlane<ushort> _observedCells = new();
+    private readonly ObservationPlane<uint> _observedTransport = new();
 
     /// <summary>Invalidate before any out-of-band change to buffers or parameters.</summary>
     public void InvalidateSettledField()
@@ -19,7 +23,6 @@ public sealed partial class FireSimStepCoordinator
     /// <summary>Read and validate the entire field once after the step, before publishing closure.</summary>
     public HashSet<uint> StageSettledField(IFireSimSnapshotBackend backend, int minimumHeat)
     {
-        InvalidateSettledField();
         var snapshot = CaptureForPlanning(backend, _settledWorkspace);
         var hot = FireSimSnapshotInspection.HotTargets(snapshot, minimumHeat);
         _settledBackend = backend;
@@ -32,7 +35,8 @@ public sealed partial class FireSimStepCoordinator
         Ready(backend) && _settled!.Tick == tick ? _settled.TransportFields : default;
 
     /// <summary>Observers may outlive a dispatch. Give them independent planes.</summary>
-    public bool TryCopySettledObservation(IFireSimSnapshotBackend backend, out ushort[] cells, out uint[] transport)
+    public bool TryObserveSettledField(IFireSimSnapshotBackend backend,
+        out IReadOnlyList<ushort> cells, out IReadOnlyList<uint> transport)
     {
         if (!Ready(backend))
         {
@@ -40,9 +44,27 @@ public sealed partial class FireSimStepCoordinator
             transport = Array.Empty<uint>();
             return false;
         }
-        cells = (ushort[])_settled!.Cells.Clone();
-        transport = (uint[])_settled.TransportFields.Clone();
+        cells = _observedCells.Observe(_settled!.Cells);
+        transport = _observedTransport.Observe(_settled.TransportFields);
         return true;
+    }
+
+    // A quiet colony often has the same smoke and ash even when a plant's fuel
+    // changes. Only replace a published plane when one of its bits changes.
+    private sealed class ObservationPlane<T> where T : unmanaged
+    {
+        private T[] _last = Array.Empty<T>();
+        private IReadOnlyList<T> _view = Array.Empty<T>();
+
+        public IReadOnlyList<T> Observe(T[] source)
+        {
+            if (!MemoryMarshal.AsBytes(source.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(_last.AsSpan())))
+            {
+                _last = (T[])source.Clone();
+                _view = Array.AsReadOnly(_last);
+            }
+            return _view;
+        }
     }
 
     private bool Ready(IFireSimSnapshotBackend backend) =>

@@ -93,8 +93,15 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     }
 
     internal ReadOnlySpan<uint> SettledTransport(uint tick) => _step.SettledTransport(this, tick);
-    internal bool TryCopySettledObservation(out ushort[] cells, out uint[] transport) =>
-        _step.TryCopySettledObservation(this, out cells, out transport);
+    internal bool TryObserveSettledField(out IReadOnlyList<ushort> cells, out IReadOnlyList<uint> transport)
+    {
+        if (!_step.TryObserveSettledField(this, out cells, out transport)) return false;
+#if WILDFIRE_VERIFY_PROJECTION
+        if (!cells.SequenceEqual(ReadFireCells()) || !transport.SequenceEqual(ReadTransportFields()))
+            throw new InvalidOperationException("Published safety field differs from current fire or smoke.");
+#endif
+        return true;
+    }
 
     FireGrid IFireSimSnapshotBackend.SnapshotGrid => Grid;
     FireSimParameters IFireSimSnapshotBackend.SnapshotParameters => _parameters;
