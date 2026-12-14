@@ -1,7 +1,7 @@
 import unittest
 
 from frames import (Interval, excess_ms, heap_groups, histogram, intervals, long_updates,
-                    material_groups, native_groups, plan_groups, slow_stages, spacing, stages, step_times, update_breakdown)
+                    material_groups, native_groups, plan_groups, rebuild_summary, slow_stages, spacing, stages, step_times, update_breakdown)
 
 
 def dispatch(tick, elapsed):
@@ -50,6 +50,22 @@ class IntervalTests(unittest.TestCase):
             material_groups(rows, plans[:-1])
         with self.assertRaises(ValueError):
             material_groups([row], [dict(base, water_enter="-1")])
+
+    def test_rebuild_summary_includes_collections_and_distinguishes_legacy_profiles(self):
+        row = Interval(100, 1, 70, 1, 0)
+        plan = dict(layout_reused="False", owner_requests="3", baseline_reused="True")
+        rows = [row, row._replace(steps=2), row._replace(capture=1), row, row._replace(ms=80)]
+        plans = [plan, {}, {}, {}, dict(plan, layout_reused="True"),
+                 dict(plan, owner_requests="4", baseline_reused="False")]
+        self.assertEqual(rebuild_summary(rows, plans), dict(count=2, slow=1, small=1, shared=1, median=90))
+        legacy = dict(layout_reused="False", owner_requests="0")
+        self.assertIsNone(rebuild_summary([row], [legacy])["shared"])
+        self.assertIsNone(rebuild_summary([row], [dict(plan, layout_reused="True")])["median"])
+        for invalid in [legacy, dict(plan, baseline_reused="0"), dict(plan, owner_requests="-1")]:
+            with self.assertRaises(ValueError):
+                rebuild_summary([row, row], [plan, invalid])
+        with self.assertRaises(ValueError):
+            rebuild_summary(rows, plans[:-1])
 
     def test_spacing_accumulates_quiet_updates_and_excludes_captures(self):
         pause = Interval(120, 1, 100, 0, 0)

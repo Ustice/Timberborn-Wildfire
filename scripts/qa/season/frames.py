@@ -199,6 +199,35 @@ def material_groups(rows, plans):
     return groups
 
 
+def rebuild_summary(rows, plans):
+    """Count single-step rebuilds, including those with garbage collection.
+
+    A request refers to a changed cell with a prior or incoming owner. It
+    does not count entities, and excludes changes between unowned materials.
+    """
+    require(sum(row.steps for row in rows) == len(plans), "Incomplete material plans")
+    has_baseline = any("baseline_reused" in plan for plan in plans)
+    rebuilds = []
+    index = 0
+    for row in rows:
+        index += row.steps
+        if row.steps != 1 or row.capture:
+            continue
+        plan = plans[index - 1]
+        require(plan["layout_reused"] in ("True", "False"), "Unknown layout reuse")
+        if has_baseline:
+            require(plan.get("baseline_reused") in ("True", "False"), "Missing or invalid baseline reuse")
+        if plan["layout_reused"] == "True":
+            continue
+        requests = int(plan["owner_requests"])
+        require(requests >= 0, "Negative owner request count")
+        rebuilds.append((row.ms, requests, plan.get("baseline_reused") == "True"))
+    return dict(count=len(rebuilds), slow=sum(ms >= 100 for ms, _, _ in rebuilds),
+                small=sum(n <= 3 for _, n, _ in rebuilds),
+                shared=sum(shared for _, _, shared in rebuilds) if has_baseline else None,
+                median=round(statistics.median(ms for ms, _, _ in rebuilds), 2) if rebuilds else None)
+
+
 def report_materials(groups):
     for reason, group in sorted(groups.items()):
         print(f"Static material={reason}  steps={len(group)}  water requests={sum(n for _, n in group)}  "
@@ -409,6 +438,7 @@ if __name__ == "__main__":
         report_native(native_groups(rows, plans))
     if any("water_enter" in plan for plan in plans):
         report_materials(material_groups(rows, plans))
+        print("Single-step rebuilds (small means at most three owned cells)", rebuild_summary(rows, plans))
     if "wildfire_stage_cost " in log:
         samples = tick_samples(log, "wildfire_stage_cost", args.opening_tick, args.closing_tick)
         report_stages(stages(rows, plans, samples))
