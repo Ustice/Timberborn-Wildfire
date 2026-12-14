@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · When can the fire simulation rest?</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}header{flex-wrap:wrap}h1{max-width:22ch}h2{max-width:28ch}
+nav{margin:18px 0 6px}button:first-child,button{background:#18313d;color:#dfeef0;font-size:.95rem}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+figure{margin-top:16px;padding:14px}figcaption{display:block;margin-top:10px;color:#bed1da;font-size:.92rem}
+img{display:block;width:100%;height:auto;border-radius:7px}
+table{border-collapse:collapse;table-layout:fixed;width:100%;margin:12px 0 6px}
+th,td{font-size:.92rem;background:none;border-radius:0;padding:8px 1px;color:#deebef;border-bottom:1px solid #2d4955;vertical-align:middle}
+td{white-space:nowrap}tr th:first-child{width:47%}tbody th{font-weight:400}td:last-child{color:#9ce0d8}
+summary{cursor:pointer;color:#9ce0d8;padding:12px 0}
+.line{display:flex;justify-content:space-between;gap:5px;margin:8px 0 4px}
+#sample,details,#note{font-size:.91rem;color:#b2c7cf}
+@media(max-width:390px){th,td{font-size:.8rem}figure{padding:10px}button:first-child,button{font-size:.87rem;padding:10px}}
+
+.series{display:flex;align-items:end;gap:3px;height:80px;margin:4px 0;background:linear-gradient(to top,#0c1921 49%,#2f4650 49%,#2f4650 51%,#0c1921 51%)}
+.period{height:100%;display:flex;flex:1;flex-direction:column-reverse;justify-content:flex-start}
+.period.selected{background:#c9eff525;outline:1px solid #9be0d9}
+.period i{display:block;background:#efb778}.period i+i{background:#ec6e50}
+.legend{font-size:.88rem;color:#ffbf75;display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.red{color:#ff906d}
+label{flex-wrap:wrap;margin-top:10px}input{accent-color:#98dcd8}
+#chart{font-size:.89rem}.read{font-size:.9rem;color:#c8dfe7}.line{align-items:baseline;flex-wrap:wrap}
+</style>
+<header><small>WILDFIRE　/　156</small><a href="roadmap.html?study=156#rest">Roadmap ↗</a></header>
+<h1>When can the fire simulation rest?</h1>
+<p>In a Folktails colony during a badtide, the game checked for fire 711 times. Only two checks needed the full map calculation. The number of updates with fire work lasting at least 100 ms fell from 219 to 107.</p>
+<figure>
+<img src="grove156.jpg" width="960" height="540" alt="Flames and smoke rise from oaks beside an Iron Teeth workshop, with a warning above the trees.">
+<figcaption>Iron Teeth, cycle 11, day 20. The new build ran the full simulation throughout this fire. A Warden reached all five oaks.</figcaption>
+</figure>
+<h2>Follow the settlement</h2>
+<nav aria-label="Settlement"><button id="city" aria-pressed="true">Folktails</button><button id="iron" aria-pressed="false">Iron Teeth</button></nav>
+<p id="story"></p>
+<figure id="chart">
+<strong>Updates lasting at least 100 ms</strong>
+<p>Move the slider to compare stretches of 30 fire steps. A full column means every update with fire work lasted at least 100 ms.</p>
+<div class="legend"><span>■ 100 to under 200 ms</span><span class="red">■ 200 ms or more</span></div>
+<div class="line">Before <span class="read" id="before"></span></div>
+<div class="series" id="earlier" aria-hidden="true"></div>
+<div class="line">After <span class="read" id="after"></span></div>
+<div class="series" id="later" aria-hidden="true"></div>
+<label for="window">Fire steps in replay <output id="range" for="window"></output></label>
+<input id="window" aria-label="Fire steps in replay" type="range" min="1" value="1" step="1">
+<figcaption id="sample" aria-live="polite"></figcaption>
+</figure>
+<h2>Which steps ran?</h2>
+<p>Every step still checks the settlement. A full step calculates fire and smoke across the map. A local edit applies wetness or a material change. Material steps can also include wetness. A resting step advances the clock without a field change.</p>
+<table><thead><tr><th scope="col">Fire steps</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="steps"></tbody></table>
+<h2>Opening and ongoing play</h2>
+<table><thead><tr><th scope="col">Update timing</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="times"></tbody></table>
+<p id="note"></p>
+<h2>Reloading during a fire</h2>
+<p>In a separate Folktails trial, we reloaded while nine cells were burning around two factories. We held the wind steady to compare the runs. The fire and smoke matched at each checkpoint, and the game accounted for all ten inventory changes. One cell away from the fire differed briefly.</p>
+<details><summary>How to read the results</summary>
+<p>Before and after use separate copies of the same save on the Mac mini. Worker timing and individual harvests can differ. We measured elapsed time between game updates. This includes other game work and any waiting.</p>
+<p>Median, 95th percentile, opening and longest later update each refer to intervals containing one fire step. The counts and chart include updates with more than one step. Each update goes in the column where its last step finished. The last column covers the remaining steps. Save and screenshot requests are excluded throughout.</p>
+<p>Wildfire still checks the settlement every fire step. With no heat, flames or moving smoke, steam or ash, some steps need only local changes. The GPU reports the water and material changes it made. The simulation checks those results before using them.</p>
+<p>Full steps run the fire and smoke calculation across the entire map. The slider counts every fire step, including those during saves and pictures. The timing chart omits these captures. A separate test ran the full calculation every time and compared the resulting fields with the shorter paths.</p>
+</details>
+<p><a href="water155.html?study=155">Previous study · Water over soil →</a></p>
+<p><a href="index.html?study=156">All field notes →</a></p>
+<script>
+const data={"city155":{"single":[709,83.75,155.11],"later":[708,54.32,25.79,301.24],"first":350.88,"total":710,"thresholds":{"100":[219],"200":[10]},"windows":[[30,12,1],[30,13,1],[30,4,0],[30,3,1],[30,0,0],[30,0,0],[30,0,0],[30,0,0],[29,15,1],[30,26,0],[30,24,1],[30,30,1],[30,28,0],[30,18,0],[30,12,1],[30,9,0],[30,6,0],[30,12,1],[30,6,1],[30,0,0],[30,0,0],[30,0,0],[30,1,1],[21,0,0]],"paths":[[19,0,0,11],[20,0,0,10],[26,0,0,4],[27,0,0,3],[30,0,0,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[15,0,0,15],[3,0,0,27],[6,0,0,24],[1,0,0,29],[0,0,0,30],[6,0,0,24],[20,0,0,10],[22,0,0,8],[24,0,0,6],[21,0,0,9],[25,0,0,5],[30,0,0,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[21,0,0,0]],"steps":711},"city156":{"single":[711,83.26,133.19],"later":[710,54.09,25.38,383.62],"first":334.94,"total":711,"thresholds":{"100":[107],"200":[10]},"windows":[[30,11,1],[30,8,1],[30,4,0],[30,3,0],[30,0,0],[30,0,0],[30,1,1],[30,0,0],[30,5,0],[30,12,1],[30,11,0],[30,12,1],[30,7,0],[30,7,1],[30,4,1],[30,5,0],[30,5,1],[30,7,0],[30,4,1],[30,0,0],[30,0,0],[30,1,1],[30,0,0],[21,0,0]],"paths":[[19,3,7,1],[20,5,5,0],[26,0,4,0],[27,0,3,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[16,4,9,1],[1,16,13,0],[5,15,10,0],[3,18,9,0],[0,0,30,0],[8,0,22,0],[22,4,4,0],[22,3,5,0],[23,3,4,0],[21,2,7,0],[26,0,4,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[21,0,0,0]],"steps":711},"warden155":{"single":[452,60.46,102.82],"later":[451,34.61,26.49,195.21],"first":318.32,"total":455,"thresholds":{"100":[37],"200":[1]},"windows":[[29,6,1],[30,1,0],[30,8,0],[29,7,0],[30,3,0],[29,3,0],[30,4,0],[30,0,0],[30,0,0],[29,2,0],[30,2,0],[30,1,0],[30,0,0],[30,0,0],[29,0,0],[10,0,0]],"paths":[[15,0,0,15],[18,0,0,12],[10,0,0,20],[0,0,0,30],[7,0,0,23],[27,0,0,3],[23,0,0,7],[27,0,0,3],[30,0,0,0],[27,0,0,3],[8,0,0,22],[10,0,0,20],[21,0,0,9],[30,0,0,0],[29,0,0,1],[10,0,0,0]],"steps":460},"warden156":{"single":[452,50.71,95.22],"later":[451,33.89,18.89,178.89],"first":301.87,"total":455,"thresholds":{"100":[23],"200":[1]},"windows":[[29,2,1],[30,0,0],[30,5,0],[29,5,0],[30,3,0],[29,1,0],[30,5,0],[30,0,0],[30,0,0],[29,1,0],[30,0,0],[30,0,0],[30,0,0],[30,1,0],[29,0,0],[10,0,0]],"paths":[[15,14,0,1],[18,12,0,0],[10,3,1,16],[0,0,0,30],[7,0,0,23],[27,1,1,1],[24,2,0,4],[29,1,0,0],[30,0,0,0],[27,0,2,1],[8,22,0,0],[10,20,0,0],[21,9,0,0],[30,0,0,0],[29,0,0,1],[10,0,0,0]],"steps":460}}
+const get=id=>document.getElementById(id)
+const ms=n=>n.toFixed(2)+' ms'
+let pair
+const slider=get('window')
+function draw(id,windows){
+ get(id).replaceChildren(...windows.map(([count,slow,very])=>{
+  const bar=document.createElement('span')
+  bar.className='period'
+  for(const n of [slow-very,very]){
+   const fill=document.createElement('i')
+   fill.style.height=(count?100*n/count:0)+'%'
+   bar.append(fill)
+  }
+  return bar
+ }))
+}
+function select(){
+ const i=Number(slider.value)-1
+ const range=(i*30+1)+'–'+Math.min((i+1)*30,pair[1].steps)
+ get('range').value=range
+ slider.setAttribute('aria-valuetext','Steps '+range)
+ const both=pair.map((r,n)=>{
+  const [total,slow,very]=r.windows[i]
+  const plot=get(n?'later':'earlier')
+  plot.querySelector('.selected')?.classList.remove('selected')
+  plot.children[i].classList.add('selected')
+  get(n?'after':'before').textContent=slow+' of '+total
+  return very
+ })
+ const [rest,wet,material,full]=pair[1].paths[i]
+ get('sample').textContent='Before · '+pair[0].paths[i][3]+' full steps. After · '+full+' full, '+rest+' at rest, '+wet+' wetness only, '+material+' material changes. Updates at 200 ms or more · '+both[0]+' before, '+both[1]+' after.'
+}
+function show(iron){
+ pair=iron?[data.warden155,data.warden156]:[data.city155,data.city156]
+ get('city').setAttribute('aria-pressed',String(!iron))
+ get('iron').setAttribute('aria-pressed',String(iron))
+ get('story').textContent=iron?'A Warden sprayed five oaks during the drought. All 67 steps with observed heat, flames or smoke ran the full calculation. The station had five units of water at ignition and five again by dawn.':'No fires broke out. Look at steps 271–420, when the water was moving. In that stretch, 49 updates reached 100 ms, down from 126.'
+ draw('earlier',pair[0].windows)
+ draw('later',pair[1].windows)
+ slider.max=pair[1].windows.length
+ slider.value=iron?4:11
+ select()
+ const rows=[['Median',r=>ms(r.single[1])],['95th percentile',r=>ms(r.single[2])],['First update',r=>ms(r.first)],['Longest later',r=>ms(r.later[3])],['All fire updates',r=>r.total],['At least 100 ms',r=>r.thresholds[100][0]],['At least 200 ms',r=>r.thresholds[200][0]]]
+ const totals=['At rest','Wetness only','Material edits','Full map'].map((name,i)=>[name,r=>r.paths.reduce((sum,v)=>sum+v[i],0)])
+ for(const [id,values] of [['times',rows],['steps',totals]])get(id).replaceChildren(...values.map(([label,f])=>{
+  const tr=document.createElement('tr')
+  const th=document.createElement('th')
+  th.scope='row'
+  th.textContent=label
+  tr.append(th)
+  for(const r of pair)tr.insertCell().textContent=f(r)
+  return tr
+ }))
+ get('note').textContent=iron?'The median over the whole replay fell from 60 to 51 ms. With flames visible in the simulation, the median was 84 ms. The Warden took a different route on this run, so the trials are not identical.':'The median changed by less than a millisecond. Ten updates still took at least 200 ms. All nine of those after the opening update coincided with garbage collection, and the longest rose to 384 ms.'
+}
+get('city').onclick=()=>show(false)
+get('iron').onclick=()=>show(true)
+slider.oninput=select
+show(false)
+</script>

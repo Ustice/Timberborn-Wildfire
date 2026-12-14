@@ -815,3 +815,30 @@ The Iron Teeth Warden sprayed the same five cells at ages 17, 28, 40, 51 and 62.
 The next target is small input batches during a cold spell. Among Folktails updates with a reused layout, no baseline refresh, a single step and no collection or capture, 491 rested and 71 ran the shader. All 71 had queued inputs (median three). Of these 71, 68 reached 100 ms, compared with 11 of 491 rests. Median dispatch and closure stages on the 71 took 12.4 and 11.6 ms respectively, compared with 0.3 and 2.8 ms at rest. Queue size alone cannot establish which inputs are safe to process locally. Verify any shortcut against all GPU fields, emitted deltas, pending inputs and native accounting before relying on it. The native body read alone still cost a median 20.3 ms even on the resting group.
 
 [Compare water changes and pauses](../research/grove/water155.html)
+
+### December 14 · Cold edits and active fire
+
+Compared `01ffc813` with `72a95221` on separate copies of the same Folktails and Iron Teeth saves. Both used the pinned compute and effects bundles and the same tracing flags and windows as the previous study. Neither timing run enabled projection verification. Colony decisions and worker arrivals can differ. Check the runtime change and the observer independently with `rest.py` and `frames.py`.
+
+| Colony | One step median / p95 (ms) | Opening / longest later (ms) | Later measured fire median (ms) | ≥100 ms | ≥200 ms | Reuse heap KiB | History reused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 83.75 / 155.11 | 350.88 / 301.24 | 54.32 | 219/710 | 10/710 | 2,092 | 711 |
+| Folktails after | 83.26 / 133.19 | 334.94 / 383.62 | 54.09 | 107/711 | 10/711 | 2,092 | 711 |
+| Iron Teeth before | 60.46 / 102.82 | 318.32 / 195.21 | 34.61 | 37/455 | 1/455 | 1,664 | 460 |
+| Iron Teeth after | 50.71 / 95.22 | 301.87 / 178.89 | 33.89 | 23/455 | 1/455 | 1,672 | 460 |
+
+The median, p95, opening and later timings cover updates with one fire step. The threshold counts cover all updates with fire work. Captures are excluded from timings. Heap is the median net change in the process heap across traced stages for one step reusing both layout and native projection, without captures or collections. Counts of execution paths cover every step, including any coinciding with capture requests.
+
+The first diagnostic build (`643272c6`) checked 72 wetness-only predictions against full shader execution. With material handling added, a second diagnostic run executed the full solver on all 711 steps. It checked 497 empty steps, 78 wetness-only batches and 136 material batches. The edits covered 1,323 material cells and 387 wetness deltas. All five planes, the ordered deltas and tick agreed. The diagnostic checked the post-handoff token, active ownership and archive partition. All 711 native audits completed, with 558 reused projections and 624 reused layouts checked against independent captures or rebuilds.
+
+The timed Folktails run had 500 empty steps, 73 wetness-only steps, 136 material steps and 2 full updates (ticks 1 and 251). The previous run had 496 empty and 215 full steps. The first two dawns matched across the compared fields. At the last dawn a wheat plant at (45,60,5) differed by one material cell and its companion field. No heat, burning, wetness or transport difference appeared at any dawn. Final pending inputs agreed. The diagnostic replay instead differed from the earlier timed run at an oak and a pine on the last dawn.
+
+The count of updates reaching 100 ms fell from 219 to 107. The count reaching 200 ms stayed at ten. All nine later pauses in that group coincided with a collection. The median on 497 single-step rests without a collection or capture was still 81.43 ms. On the 73 wetness-only steps it was 84.11 ms. Of 130 single-step material updates without collections or captures, 85 reached 100 ms. The median on those 130 was 117.12 ms.
+
+The Iron Teeth drought replay went from 168 full steps to 77. All 67 incident steps with heat, smoke or flames ran in full. The Warden sprayed all five oaks at ages 17, 30, 40, 52 and 64 in a different order. The last sampled flame was at age 63 and the reserve was five at ignition and at dawn. Among single-step updates with recorded flames and no capture, the median went from 94.16 ms (60 samples) to 84.20 ms (62 samples). The longest went from 128.57 to 178.89 ms. The route, worker schedule and native game time vary. The cold path did not run during these flame samples.
+
+The Folktails factory control delayed the next wind change on a disposable copy. After reloading at step 3, the two runs agreed on fire, transport and all ten inventory effects. The native time differed by one tick. The only changed cell at step 12 was outside the factories and had no heat difference. The compared cells matched again at steps 24 and 48.
+
+The next target is the live settlement read. Even on single-step updates with an unchanged layout and no capture or collection, median capture remained 31.38 ms. A shorter solver path leaves that cost in place. Recheck both native body validation time and allocations on membership changes. The latter matter because every later pause over 200 ms coincided with a collection, though the trace cannot attribute a process-wide collection to one allocation site.
+
+[Compare cold updates and firefighting](../research/grove/cold156.html)
