@@ -42,9 +42,13 @@ public sealed partial class FireSimStepCoordinator
 
     public void RegisterChange(FireSimChange change)
     {
+        // Native flood and drying observations arrive after planning. Retain
+        // only the candidate for this tick, never a published or staged read.
+        var candidate = change.SetWater.HasValue ? _restPlan : null;
         InvalidateSettledField();
         RejectUnacknowledgedInput(change);
         _changes.Add(change);
+        _restPlan = candidate;
     }
 
     public void RestoreTick(uint tick)
@@ -187,10 +191,12 @@ public sealed partial class FireSimStepCoordinator
     private GpuFireStepResult RunStep(
         IFireSimStepBackend backend, FireSimChangeQueue.Batch batch, FireSimChange[] changes, Action? commitInput, Action? prepareInput = null)
     {
-        // Only an ordinary empty step can carry the previous validated planes.
-        // Handoffs, resource receipts, failed plans and new orders always wake it.
+        // A partial queue, paid resource or material handoff always runs the solver.
         var rest = _restPlan is { } candidate && ReferenceEquals(candidate.Backend, backend) &&
-            changes.Length == 0 && commitInput is null && prepareInput is null ? candidate : null;
+            changes.Length == _changes.Count && commitInput is null && prepareInput is null ? candidate : null;
+        var wetness = rest is not null && backend is IFireSimWetnessBackend && changes.Length != 0
+            ? FireSimRest.PredictWetness(rest.Snapshot, changes) : null;
+        if (changes.Length != 0 && wetness is null) rest = null;
         InvalidateSettledField();
         _isTicking = true;
         _hasStarted = true;
@@ -201,7 +207,7 @@ public sealed partial class FireSimStepCoordinator
             LastIgnoredChangeCount = batch.IgnoredCount;
             LastUploadedChangeCount = changes.Length;
             uint dispatchTick = CurrentTick + 1;
-            if (rest is null) backend.ResetDeltaCounter(dispatchTick);
+            if (rest is null || wetness is not null) backend.ResetDeltaCounter(dispatchTick);
             if (changes.Length > 0)
             {
                 outcome = FireSimStepInputOutcome.Indeterminate;
@@ -219,6 +225,11 @@ public sealed partial class FireSimStepCoordinator
                 backend.Simulate(dispatchTick);
                 deltas = backend.ReadDeltas(dispatchTick);
                 backend.SwapBuffers(dispatchTick);
+            }
+            else if (wetness is not null)
+            {
+                deltas = backend.ReadDeltas(dispatchTick);
+                CompleteWetness(rest, dispatchTick, wetness, deltas);
             }
             else
             {

@@ -320,7 +320,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Throws<InvalidOperationException>(() => failed.Tick(backend));
     }
 
-    private sealed class Backend(FireSimSnapshot snapshot) : IFireSimRestBackend, IFireSimMaterialHandoffBackend
+    private class Backend(FireSimSnapshot snapshot) : IFireSimRestBackend, IFireSimMaterialHandoffBackend
     {
         public string? FailingStage;
         public Action? OnCapture;
@@ -340,7 +340,8 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         public void ResetDeltaCounter(uint tick) => Fail("reset");
         public void ApplyExternalChanges(uint tick, FireSimChange[] changes) { Fail("apply"); Applied = changes; }
         public void Simulate(uint tick) => Fail("simulate");
-        public CellDelta[] ReadDeltas(uint tick) { Fail("read"); return []; }
+        public CellDelta[] Deltas = [];
+        public CellDelta[] ReadDeltas(uint tick) { Fail("read"); return Deltas; }
         public void SwapBuffers(uint tick) => Fail("swap");
         private void Fail(string stage) { if (stage == FailingStage) throw new InvalidOperationException(stage); }
         public int MaterialHandoffCapacity => 2;

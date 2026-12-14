@@ -8,8 +8,39 @@ public interface IFireSimRestBackend : IFireSimSnapshotBackend
     void CompleteRest(uint tick);
 }
 
+/// <summary>Opt in only if applying absolute wetness changes updates the current
+/// buffer in place and emits ordered deltas, and cold wetness affects neither
+/// atmospheric transport nor presentation. No swap occurs on this path.</summary>
+public interface IFireSimWetnessBackend : IFireSimRestBackend
+{
+    void CompleteWetness(uint tick, int count);
+}
+
 public static class FireSimRest
 {
+    // The input field must already be stationary. Wetness alone cannot start
+    // combustion, evaporate at zero heat, or change an ash landing surface.
+    // Restrict this to one real change per cell so every edit has an unambiguous
+    // GPU receipt. Repeated writes, no-ops and mixed commands use the full solver.
+    public static CellDelta[]? PredictWetness(FireSimSnapshot stationary, FireSimChange[] changes)
+    {
+        if (changes.Length == 0) return null;
+        var seen = new HashSet<int>();
+        var expected = new CellDelta[changes.Length];
+        for (int i = 0; i < changes.Length; i++)
+        {
+            var change = changes[i];
+            int index = change.CellIndex;
+            if (change.SetWater is not byte water || water > 3 || change != new FireSimChange(index, SetWater: water) ||
+                (uint)index >= (uint)stationary.Cells.Length || !seen.Add(index)) return null;
+            ushort before = stationary.Cells[index];
+            ushort after = PackedCell.SetWater(before, water);
+            if (before == after) return null;
+            expected[i] = new(index, before, after, stationary.TargetIds[index], stationary.SlotIds[index]);
+        }
+        return expected;
+    }
+
     // Sufficient conditions for StepCell and BuildAtmosphericField to return their
     // inputs for every seed, wind and tick. Called only on a validated snapshot.
     public static bool IsStationary(FireSimSnapshot state)
