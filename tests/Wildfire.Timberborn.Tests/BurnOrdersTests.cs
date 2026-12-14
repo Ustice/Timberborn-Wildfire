@@ -5,6 +5,7 @@ namespace Wildfire.Core.Tests;
 
 public sealed class BurnOrdersTests
 {
+    private static readonly FireSimWind East = new(1, 0, .6f);
     private readonly BurnSite _pine = new(Guid.NewGuid(), 41);
     private readonly BurnSite _oak = new(Guid.NewGuid(), 13);
 
@@ -12,12 +13,12 @@ public sealed class BurnOrdersTests
     public void ConfirmTwiceSaveReloadAndDispatchOnlyOnce()
     {
         var orders = new BurnOrders();
-        orders.Add([_pine, _oak]);
-        orders.Add([_pine]);
+        orders.Add([_pine, _oak], East);
+        orders.Add([_pine], East);
         var restored = new BurnOrders();
         Assert.True(restored.Restore(orders.Encode()));
-        Assert.Equal(new[] { 13, 41 }, restored.TakeMatching([_pine, _oak]));
-        Assert.Empty(restored.TakeMatching([_pine, _oak]));
+        Assert.Equal(new[] { 13, 41 }, restored.TakeMatching([_pine, _oak], East).Cells);
+        Assert.Empty(restored.TakeMatching([_pine, _oak], East).Cells);
         Assert.Equal("", restored.Encode());
     }
 
@@ -25,16 +26,81 @@ public sealed class BurnOrdersTests
     public void ReplacedMovedAndNowWetTargetsExpire()
     {
         var orders = new BurnOrders();
-        orders.Add([_pine, _oak, new(Guid.NewGuid(), 47)]);
-        Assert.Empty(orders.TakeMatching([new(Guid.NewGuid(), _pine.Cell), _oak with { Cell = 14 }]));
-        Assert.Empty(orders.TakeMatching([_pine, _oak]));
+        orders.Add([_pine, _oak, new(Guid.NewGuid(), 47)], East);
+        Assert.Empty(orders.TakeMatching([new(Guid.NewGuid(), _pine.Cell), _oak with { Cell = 14 }], East).Cells);
+        Assert.Empty(orders.TakeMatching([_pine, _oak], East).Cells);
+    }
+
+    [Theory]
+    [InlineData(-1, 0, .6f)]
+    [InlineData(0, 1, .6f)]
+    [InlineData(1, 0, .61f)]
+    [InlineData(0, 0, 0)]
+    public void ChangedWindAfterReloadCancelsWithoutAutomaticallyRetrying(float x, float y, float strength)
+    {
+        var orders = new BurnOrders();
+        orders.Add([_pine, _oak], East);
+        var restored = new BurnOrders();
+        Assert.True(restored.Restore(orders.Encode()));
+        var (cells, cancelled) = restored.TakeMatching([_pine, _oak], new(x, y, strength));
+        Assert.Empty(cells);
+        Assert.Equal(2, cancelled);
+        Assert.Empty(restored.TakeMatching([_pine, _oak], East).Cells);
+    }
+
+    [Fact]
+    public void RevisedSelectionOnlyUpdatesItsOwnWindAndLegacyOrdersStillRequireTheSameOwner()
+    {
+        var orders = new BurnOrders();
+        var older = new BurnSite(Guid.NewGuid(), 44);
+        var replaced = new BurnSite(Guid.NewGuid(), 75);
+        Assert.True(orders.Restore($"{older.Owner:N}/44,{replaced.Owner:N}/75"));
+        orders.Add([_pine, _oak], East);
+        var north = new FireSimWind(0, 1, .3f);
+        orders.Add([_oak], north);
+        var restored = new BurnOrders();
+        Assert.True(restored.Restore(orders.Encode()));
+        var (cells, cancelled) = restored.TakeMatching([_oak, _pine, older, new(Guid.NewGuid(), 75)], north);
+        Assert.Equal(new[] { 13, 44 }, cells);
+        Assert.Equal(1, cancelled);
+    }
+
+    [Fact]
+    public void WindComparisonToleratesFloatRoundTripsAndDistinguishesCalm()
+    {
+        var orders = new BurnOrders();
+        var wind = new FireSimWind(-.8f, .6f, .2110433f);
+        orders.Add([_pine], wind);
+        var restored = new BurnOrders();
+        Assert.True(restored.Restore(orders.Encode()));
+        var rounded = new FireSimWind(-.79999995f, .6f, .21104331f);
+        Assert.Equal(41, Assert.Single(restored.TakeMatching([_pine], rounded).Cells));
+        orders.Add([_pine], FireSimWind.None);
+        Assert.True(restored.Restore(orders.Encode()));
+        Assert.Equal(1, restored.TakeMatching([_pine], East).WindCancelled);
+        Assert.Equal(41, Assert.Single(orders.TakeMatching([_pine], default).Cells));
+    }
+
+    [Theory]
+    [InlineData("0/0/1")]
+    [InlineData("1/0/-1")]
+    [InlineData("NaN/0/1")]
+    [InlineData("1/0/Infinity")]
+    [InlineData("1/0/0")]
+    [InlineData("1/0")]
+    [InlineData("0/2/.85")]
+    public void InvalidWindRejectsEntireQueue(string wind)
+    {
+        var orders = new BurnOrders();
+        Assert.False(orders.Restore($"{_pine.Owner:N}/41,{_oak.Owner:N}/13/{wind}"));
+        Assert.Empty(orders.TakeMatching([_pine, _oak], East).Cells);
     }
 
     [Fact]
     public void MalformedOrAmbiguousOrdersCannotIgniteEvenTheValidPrefix()
     {
         var orders = new BurnOrders();
-        orders.Add([_pine]);
+        orders.Add([_pine], East);
         var encoded = orders.Encode();
         foreach (string suffix in new[] { "x", encoded, $"{Guid.Empty:N}/22", $"{_oak.Owner:N}/-1" })
         {

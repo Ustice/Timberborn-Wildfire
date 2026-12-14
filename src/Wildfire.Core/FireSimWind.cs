@@ -4,6 +4,14 @@ public readonly record struct FireSimWind(float DirectionX, float DirectionY, fl
 {
     public static FireSimWind None { get; } = new(0f, 0f, 0f);
 
+    // Both observations are normalized by the burn review. Allow small
+    // float round trips through a native save, but never cross calm air.
+    public bool MatchesForIgnition(FireSimWind current) =>
+        (Strength == 0) == (current.Strength == 0) &&
+        Math.Abs(DirectionX - current.DirectionX) <= 0.00001f &&
+        Math.Abs(DirectionY - current.DirectionY) <= 0.00001f &&
+        Math.Abs(Strength - current.Strength) <= 0.00001f;
+
     public FireSimWind Normalized()
     {
         float length = MathF.Sqrt((DirectionX * DirectionX) + (DirectionY * DirectionY));

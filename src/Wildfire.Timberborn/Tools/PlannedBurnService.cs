@@ -106,7 +106,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
             _notices.SendWarningNotification(_loc.T("Wildfire.Burn.Changed"));
             return;
         }
-        _orders.Add(reviewed.Sites);
+        _orders.Add(reviewed.Sites, reviewed.Wind);
         _notices.SendNotification(_loc.T("Wildfire.Burn.Queued", _orders.Count));
     }
 
@@ -148,10 +148,14 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
     private void Prepare(TimberbornFireSystem system)
     {
         if (_orders.Count == 0 || Inspect(_orders.Owners, review: false) is not { } plan) return;
-        _submitted = _orders.TakeMatching(plan.Sites);
+        var (cells, windCancelled) = _orders.TakeMatching(plan.Sites, plan.Wind);
+        _submitted = cells;
         foreach (int cell in _submitted)
             system.RegisterChange(new FireSimChange(cell, Ignite: true), "planned_burn", shouldLog: false);
-        if (_submitted.Length == 0) _notices.SendWarningNotification(_loc.T("Wildfire.Burn.Changed"));
+        if (windCancelled > 0)
+            _notices.SendWarningNotification(_loc.T("Wildfire.Burn.WindChanged", windCancelled));
+        else if (_submitted.Length == 0)
+            _notices.SendWarningNotification(_loc.T("Wildfire.Burn.Changed"));
     }
 
     private void Complete(GpuFireStepResult step)
