@@ -31,7 +31,7 @@ Native `Worker.Employed` uses BaseComponent liveness for its workplace. That pat
 
 Source expectations to verify rather than count as managed gameplay proof:
 
-- Warden notices lost employment/critical needs and retreats, retaining equipment water and releasing only its owned reservation.
+- A critical need can end the Warden executor before the worker reaches safety. The live interruption below confirms water retention. We still need an arrival observation for retreat and an interruption while the station has an outstanding stock reservation.
 - Ash cancels before collection on lost employment. Once it has a receipt and carried ash, it still returns/deposits without minting or losing units, even while no longer employed.
 - CarryEmergency rejects new critical-need admissions. An already owned escape preserves cargo; its critical-needs Holding limitation is unresolved. If injury arrives before a new emergency claim, admission ordering can prevent rescue. Do not clear Injury or grant immunity based on job type to hide that gap.
 
@@ -39,7 +39,15 @@ Source expectations to verify rather than count as managed gameplay proof:
 
 Run `bun scripts/qa/season/iron.ts injury-standard <archived-stock-dawn>` with the same private compute and effects bundles used for the stocked grove. Only this explicit mode stages the injury flag. The observer waits for the first healthy Warden approaching the fire with water. It applies one native Injury effect of −0.25 and follows that resident by ID even after reassignment. The value is a test input. The ordinary mod makes no injury call. A failed observation ends the trial without retrying the effect.
 
-The audit checks the synchronous need change, station and equipment counts with reservations, the subsequent interruption, the replacement responder’s spray receipts and saved Injury points and equipment. Review the native alert in the screenshot separately. This tests an interruption of a normal trip. It does not establish a safe retreat, a complete recovery or a successful reload.
+The audit checks the synchronous need change, station and equipment counts with reservations, the subsequent interruption, the replacement responder’s spray receipts and saved Injury points and equipment. Review the native alert in the screenshot separately.
+
+## Returning unused water
+
+Run `bun scripts/qa/season/iron.ts recovery-standard <injury-trial>` to follow the same resident through a normal day starting with the untouched dawn archive. Use the same bundles as the first run. This replay applies no injury. It checks that the dose, native cargo and fire fields survive the load, and that the resident keeps the water during the injury. The first recovered trip uses the existing district return behavior and its arrival checks. The audit requires a walk and a single tank credit from this resident followed by empty equipment and no pending return at dawn. Only this replay compiles the private receipt log.
+
+An idle former Warden with a full tank can enter this recovery during post-initialization or on finishing an interrupted sortie. Neither an active Warden trip nor a different bucket assignment can be replaced. A Warden still employed by a station can keep a charge for the next call. The optional WardenTank flag on a pending return distinguishes the gear from an ordinary Folktails bucket. No stored water amount is added to the assignment.
+
+This verifies one approach interruption. It does not prove a safe escape before the injury clears or establish a burn dose for normal play.
 
 ## Remaining controller coverage
 
@@ -49,6 +57,6 @@ Exercise the event at a real Warden fetching, approaching/spraying and returning
 
 An empty-handed idle/wander evacuation is separate movement coverage. General injury integration alone does not demonstrate avoidance. Native injury visuals, medical-bed behavior, player control, death and deletion must be observed in the game before release claims.
 
-## Recorded validation
+## Original managed validation
 
 On the installed native build, the full Release native suite passed 715 tests with zero failures/skips, including eight new Injury fixtures. Log: `/tmp/wildfire-responder-feasibility/injury-full-tests.log`. No Unity or game process was launched for this proof.

@@ -27,6 +27,15 @@ table{font-size:clamp(13px,3.5vw,16px);border-spacing:3px 5px}
 td{padding:6px}
 th{font-weight:500}
 footer{margin-top:20px;padding-top:15px;border-top:1px solid #32505e}
+.journey{margin:20px 0}
+.journey dl,.stepButtons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.journey dt{font-size:14px;color:#c3dbe5}
+.journey dd{margin:0;font-weight:650;font-size:22px;color:#9ce0d8}
+.journey button{background:#9ce0d8;color:#132734}
+.journey button:disabled{background:#253f4a;color:#93a6b1}
+.journey input{margin-bottom:10px}
+#eventNote{min-height:4.6em}
+#eventName{font-size:19px}
 </style>
 </head>
 <body>
@@ -74,7 +83,21 @@ footer{margin-top:20px;padding-top:15px;border-top:1px solid #32505e}
 <figcaption>In the game, red split timbers mark damage beside the path. Timberborn’s yellow injury alert is at bottom left. Tap the picture for a closer look.</figcaption>
 </figure>
 <p>We deliberately gave one Warden a native Injury while carrying water to the fire. The beaver immediately lost the job and stopped the trip by the next observation. The unit of water stayed with the beaver. A different worker took over and sprayed the fire.</p>
-<p>That interruption only runs in a private test. Smoke can make residents cough or slow down in regular play. Automatic burn injuries still need checks for safe retreat, treatment and returning supplies.</p>
+<p>That interruption only runs in a private test. Smoke can make residents cough or slow down in regular play.</p>
+<h2 id="return">Where did the last unit of water go?</h2>
+<p>We loaded the next morning twice. In the earlier build, the beaver healed and still had the water a full day later. Now a former Warden can take that unit to nearby storage once it’s safe to work again.</p>
+<figure class="journey">
+ <figcaption>Follow the same beaver <small id="stepNumber">1 / 6</small></figcaption>
+ <div id="reading" aria-live="polite" aria-atomic="true">
+  <strong id="eventName">Injured on the way</strong>
+  <dl><div><dt>Injury points</dt><dd id="injury">−0.2500</dd></div><div><dt>Water carried</dt><dd id="carried">1</dd></div></dl>
+  <p id="eventNote">The station loses its Warden. The beaver keeps the water.</p>
+ </div>
+ <input type="range" id="eventStep" min="0" max="5" value="0" step="1" aria-label="Recovery checkpoint">
+ <div class="stepButtons"><button id="back" disabled>← Earlier</button><button id="next">Later →</button></div>
+</figure>
+<p>These are six observations from the original injury trial and a replay from its dawn save. They are unevenly spaced in game time. At zero injury points, the beaver had healed. We checked both inventories at delivery. The carried unit went into a small tank, which went from empty to one.</p>
+<p>Automatic fire injuries remain off. We still need to check whether an injured beaver can get away from a fire safely and what happens during treatment.</p>
 <h2>What about stacked tree farms?</h2>
 <p>The Folktails colony had 1,902 tree records, each in a separate horizontal position. Our automated test stacked 1,800 birches over just 225 positions in eight tiers. Replacing a whole tier preserved the other trees’ identities. Flooding two tiers reached exactly 450 roots.</p>
 <p>That test checks which tree owns each cell. We still need a live settlement with stacked trees to measure frame times there.</p>
@@ -110,6 +133,32 @@ function choose(i){
 }
 buttons.forEach((button,index)=>button.onclick=()=>choose(index))
 choose(0)
+const checkpoints=[
+ ['Injured on the way','−0.2500',1,'The station loses its Warden. The beaver keeps the water.'],
+ ['Dawn after reload','−0.0649',1,'The same beaver is still injured and carries the same unit. Another worker has taken over.'],
+ ['Almost healed','−0.0003',1,'The injury is still active. The beaver waits before returning the water.'],
+ ['Ready to walk','0',1,'The injury clears. The former Warden begins a trip to storage.'],
+ ['At the small tank','0',0,'The tank receives one unit. The beaver’s equipment is empty.'],
+ ['The following dawn','0',0,'The saved beaver is healthy. The delivery is complete, with no water left to return.']
+]
+const byId=id=>document.getElementById(id)
+const step=byId('eventStep')
+function showEvent(){
+ const i=step.valueAsNumber
+ const [title,points,water,note]=checkpoints[i]
+ byId('stepNumber').textContent=(i+1)+' / '+checkpoints.length
+ byId('eventName').textContent=title
+ byId('injury').textContent=points
+ byId('carried').textContent=water
+ byId('eventNote').textContent=note
+ byId('back').disabled=i===0
+ byId('next').disabled=i===checkpoints.length-1
+ step.setAttribute('aria-valuetext',title)
+}
+step.oninput=showEvent
+byId('back').onclick=()=>{step.stepDown();showEvent()}
+byId('next').onclick=()=>{step.stepUp();showEvent()}
+showEvent()
 </script>
 </body>
 </html>

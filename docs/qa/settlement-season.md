@@ -1347,3 +1347,24 @@ In the [opt-in replay](native-injury-managed-proof.md) on December 14, we delibe
 Another responder took over. Five deliveries reached the original sites at ages 31, 42, 52, 64 and 110. The station had five units again at dawn, with one still held by the injured resident. Injury was −0.237422, −0.2074744, −0.157162413 and −0.0822928548 at the next four checkpoints, then −0.0649230257 at dawn. The reviewed screenshot shows the native yellow injury alert and red split timbers on structures. It does not establish that the alert follows a moving resident overhead. The game removed the resident from work. We still have to confirm a safe route away from the fire, treatment, returning the retained water and continuity across reload. The five deliveries do not imply a successful recovery for the injured worker.
 
 The season suite now passes 66 checks. The private observer compiled and the full incident audit passed. No automatic fire injury was enabled. The original installation matched all 46 files after exit.
+
+### December 14 · The last unit of water
+
+The interrupted Warden had a full tank at dawn and no station job. In a continuation with the earlier code, the native Injury cleared at step 1117 and the water stayed in the equipment until the following dawn. The Warden never ran a return trip. The resident had left the job that normally gives a Warden a reason to empty or reuse that charge.
+
+[The recovery change](native-injury-managed-proof.md#returning-unused-water) gives an idle former Warden access to the existing district return behavior. The worker waits until critical needs clear, chooses reachable storage with capacity and walks there. The destination receives one native unit through the existing transfer checks. We neither count a new water source nor direct the worker to a particular building. We keep the assignment through a save. A hired Warden can still reuse a loaded charge.
+
+Our first prototype made the trip but also tried to attach a Folktails bucket in an Iron Teeth district. The native game reported a missing Water material. We rejected that replay. A new optional flag records the Warden tank on the saved assignment. The active return now uses Warden gear. Both subsequent trials ran without that exception. The wide camera view did not resolve individual equipment well enough for a visual quality verdict.
+
+| Observation | Existing injury save | Fresh injury and reload |
+| --- | ---: | ---: |
+| Warden loses job on approach | 612 | 613 |
+| Interrupted response becomes idle | 613 | 614 |
+| Injury at dawn, step 982 | −0.064923 | −0.065522 |
+| First healed observation and return walk | 1117 | 1118 |
+| First empty equipment observation | 1120 | 1121 |
+| Small tank before and after delivery | 0 → 1 | 0 → 1 |
+
+The original day 217 archive had no return assignment. The new build recognized the unused tank during loading. On a fresh run the assignment was already present at the first checkpoint after injury and stayed with the beaver through save and reload. We verified the same resident, native inventory, fire, air and clock at reload. Each continuation observed one confirmed delivery, no further sprays by that beaver, and no water or pending return in their saved equipment at the next dawn. The private proof uses a deliberate Injury, never a new hazard rule. It does not establish a safe route away from a burning cell before the worker can walk again.
+
+Both day 217 continuations passed all 461 dispatch checks with no missing rendered observations. The fresh interruption also passed its 460-step incident audit. The 46 original mod files matched after each completed replay. On `8bca3f71` the hosted checks passed. Local checks included 2,619 adapter tests, 475 portable tests, 135 Bun tests, 69 season tests, type checking, 379 blueprint validations and a deployment dry run. The portable run skipped all 63 opt-in shader tests.
