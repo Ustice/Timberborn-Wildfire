@@ -65,8 +65,6 @@ public sealed class TimberbornFertilizeForestryToolButton : TimberbornFertilizeT
 
 public abstract class TimberbornFertilizeToolButton : IBottomBarElementsProvider
 {
-    private const string Tooltip = "Fertilize with fertile ash";
-
     private readonly TimberbornFertilizeTool _tool;
     private readonly ToolButtonFactory _toolButtonFactory;
     private readonly ToolButtonService _toolButtonService;
@@ -144,13 +142,13 @@ public abstract class TimberbornFertilizeToolButton : IBottomBarElementsProvider
     {
         button.Root.name = $"{_keyPrefix}Root";
         button.Root.viewDataKey = $"ToolButton-{_keyPrefix}.Root";
-        button.Root.tooltip = Tooltip;
+        button.Root.tooltip = _tool.Title;
         Button? rootButton = button.Root as Button ?? button.Root.Q<Button>();
         if (rootButton is not null)
         {
             rootButton.name = $"{_keyPrefix}Button";
             rootButton.viewDataKey = $"ToolButton-{_keyPrefix}.Title";
-            rootButton.tooltip = Tooltip;
+            rootButton.tooltip = _tool.Title;
         }
 
         VisualElement? toolImage = button.Root.Q<VisualElement>("ToolImage");

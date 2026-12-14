@@ -1484,9 +1484,7 @@ public sealed partial class TimberbornFireRuntime :
         return Math.Max(0, _dayNightCycle.DayNumber);
     }
 
-    internal bool CanAcceptFertileAsh(int cellIndex) =>
-        !_ashFieldService.TryGetEntry(cellIndex, out var entry) ||
-        (entry.Quality == WildfireAshQuality.Fertile && !entry.IsActiveSource && entry.Strength < 3);
+    internal bool CanAcceptFertileAsh(int cellIndex) => _ashFieldService.CanAcceptFertileAsh(cellIndex);
 
     public bool IsCellTaintedAsh(int cellIndex)
     {

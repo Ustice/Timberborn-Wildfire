@@ -3,6 +3,7 @@ using Timberborn.AreaSelectionSystemUI;
 using Timberborn.BlockSystem;
 using Timberborn.InputSystem;
 using Timberborn.Growing;
+using Timberborn.Localization;
 using Timberborn.Planting;
 using Timberborn.QuickNotificationSystem;
 using Timberborn.SingletonSystem;
@@ -20,6 +21,7 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
     private readonly TimberbornFireRuntime _fireRuntime;
     private readonly TimberbornFertilizeDesignationService _designationService;
     private readonly InputService _inputService;
+    private readonly ILoc _loc;
     private readonly CursorService _cursorService;
     private readonly AreaBlockObjectPickerFactory _areaBlockObjectPickerFactory;
     private readonly BlockObjectSelectionDrawerFactory _blockObjectSelectionDrawerFactory;
@@ -31,6 +33,7 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
         TimberbornFireRuntime fireRuntime,
         TimberbornFertilizeDesignationService designationService,
         InputService inputService,
+        ILoc loc,
         CursorService cursorService,
         AreaBlockObjectPickerFactory areaBlockObjectPickerFactory,
         BlockObjectSelectionDrawerFactory blockObjectSelectionDrawerFactory,
@@ -38,6 +41,7 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
     {
         _fireRuntime = fireRuntime ?? throw new ArgumentNullException(nameof(fireRuntime));
         _designationService = designationService ?? throw new ArgumentNullException(nameof(designationService));
+        _loc = loc;
         _inputService = inputService ?? throw new ArgumentNullException(nameof(inputService));
         _cursorService = cursorService ?? throw new ArgumentNullException(nameof(cursorService));
         _areaBlockObjectPickerFactory = areaBlockObjectPickerFactory ??
@@ -80,12 +84,11 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
             static _ => true);
     }
 
-    public ToolDescription DescribeTool()
-    {
-        return new ToolDescription.Builder("Fertilize with fertile ash")
-            .AddSection("Mark growing crops, trees, or bushes for one unit of FertileAsh each. Farmers and foresters fetch ash from district storage and carry it to plants in their working range. Re-mark after completion to add another unit, up to three. Select a marked plant to cancel its pending order.")
-            .Build();
-    }
+    internal string Title => _loc.T("Wildfire.Fertilizer.Tool");
+
+    public ToolDescription DescribeTool() => new ToolDescription.Builder(Title)
+        .AddSection(_loc.T("Wildfire.Fertilizer.Description"))
+        .Build();
 
     private void PreviewCallback(
         IEnumerable<BlockObject> blockObjects,
@@ -94,7 +97,13 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
         bool selectionStarted,
         bool selectingArea)
     {
-        GetBlockObjectSelectionDrawer().Draw(blockObjects, start, end, selectingArea);
+        if (!_fireRuntime.IsWildfireEnabled() || _fireRuntime.InitializedGrid is not { } grid)
+        {
+            ShowNoneCallback();
+            return;
+        }
+        var plants = EligiblePlants(grid, blockObjects, _inputService.IsKeyHeld("AlternateClickableAction"));
+        GetBlockObjectSelectionDrawer().Draw(plants.Select(item => item.Plant), start, end, selectingArea);
     }
 
     private void ActionCallback(
@@ -111,18 +120,19 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
             bool remove = _inputService.IsKeyHeld("AlternateClickableAction");
             int count = ApplyDesignations(grid, blockObjects, remove);
 
-            if (count > 0)
+            if (count == 0)
             {
                 _quickNotificationService.SendNotification(
-                    remove
-                        ? $"Wildfire: removed {count} fertile ash designations."
-                        : $"Wildfire: designated {count} cells for fertile ash application.");
-                Debug.Log(
-                    "wildfire_fertilize_tool_applied " +
-                    $"cell_count={count} " +
-                    $"remove={remove.ToString().ToLowerInvariant()} " +
-                    $"total_fertilize_designations={_designationService.FertilizeDesignationCount}");
+                    _loc.T(remove ? "Wildfire.Fertilizer.NoneToCancel" : "Wildfire.Fertilizer.NoneToMark"));
+                return;
             }
+            _quickNotificationService.SendNotification(
+                _loc.T(remove ? "Wildfire.Fertilizer.Cancelled" : "Wildfire.Fertilizer.Marked", count));
+            Debug.Log(
+                "wildfire_fertilize_tool_applied " +
+                $"cell_count={count} " +
+                $"remove={remove.ToString().ToLowerInvariant()} " +
+                $"total_fertilize_designations={_designationService.FertilizeDesignationCount}");
         }
         catch (InvalidOperationException exception)
         {
@@ -138,13 +148,31 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
         GetBlockObjectSelectionDrawer().StopDrawing();
     }
 
+    // Recheck at release because a plant can ripen or a farmer can
+    // finish a delivery during a drag. Cancellation must still work on ripe plants.
+    private IEnumerable<(BlockObject Plant, int Cell)> EligiblePlants(
+        FireGrid grid, IEnumerable<BlockObject> blocks, bool remove)
+    {
+        foreach (var block in blocks)
+        {
+            if (!block || !block.Positioned || block.IsPreview || block.GetComponent<Plantable>() is null) continue;
+            var p = block.CoordinatesAtBaseZ;
+            if ((uint)p.x >= grid.Width || (uint)p.y >= grid.Height || (uint)p.z >= grid.Depth) continue;
+            int cell = grid.ToIndex(p.x, p.y, p.z);
+            bool pending = _designationService.HasFertilizeDesignation(cell);
+            if (remove)
+            {
+                if (pending) yield return (block, cell);
+                continue;
+            }
+            if (!pending && block.GetComponent<Growable>()?.GrowthInProgress == true &&
+                _fireRuntime.CanAcceptFertileAsh(cell)) yield return (block, cell);
+        }
+    }
+
     private int ApplyDesignations(FireGrid grid, IEnumerable<BlockObject> blocks, bool remove)
     {
-        var cells = blocks.Where(block => block.GetComponent<Plantable>() is not null &&
-                (remove || block.GetComponent<Growable>()?.GrowthInProgress == true))
-            .Select(block => block.CoordinatesAtBaseZ)
-            .Where(p => (uint)p.x < grid.Width && (uint)p.y < grid.Height && (uint)p.z < grid.Depth)
-            .Select(p => grid.ToIndex(p.x, p.y, p.z)).Distinct().ToArray();
+        var cells = EligiblePlants(grid, blocks, remove).Select(item => item.Cell).Distinct().ToArray();
         foreach (int cell in cells)
             if (remove) _designationService.RemoveFertilizeDesignation(cell);
             else _designationService.AddFertilizeDesignation(cell);
@@ -153,18 +181,8 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
 
     private FireGrid GetFireGrid()
     {
-        TimberbornQaCommandState state = _fireRuntime.GetState();
-        if (!state.WildfireEnabled)
-        {
-            throw new InvalidOperationException("Wildfire is disabled.");
-        }
-
-        if (!state.IsSimulatorIntegrated || state.Width is null || state.Height is null || state.Depth is null)
-        {
-            throw new InvalidOperationException("Wildfire runtime is not initialized yet.");
-        }
-
-        return new FireGrid(state.Width.Value, state.Height.Value, state.Depth.Value);
+        if (!_fireRuntime.IsWildfireEnabled()) throw new InvalidOperationException("Wildfire is disabled.");
+        return _fireRuntime.InitializedGrid ?? throw new InvalidOperationException("Wildfire is still loading.");
     }
 
     private AreaBlockObjectPicker GetAreaBlockObjectPicker()

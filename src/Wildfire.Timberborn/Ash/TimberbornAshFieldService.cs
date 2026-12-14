@@ -26,6 +26,12 @@ public sealed class TimberbornAshFieldService
 
     public TimberbornAshFieldSummary LastSummary { get; private set; }
 
+    // The brush and the workplace use the same soil check. Only the
+    // simulator receipt authorizes spending the worker's unit of ash.
+    internal bool CanAcceptFertileAsh(int cellIndex) =>
+        !_entries.TryGetValue(cellIndex, out var entry) ||
+        (entry.Quality == WildfireAshQuality.Fertile && !entry.IsActiveSource && entry.Strength < MaxStrength);
+
     public bool TryGetEntry(int cellIndex, out TimberbornAshFieldEntry entry)
     {
         return _entries.TryGetValue(cellIndex, out entry);
