@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · Two charges on the hillside</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+header{flex-wrap:wrap}p{max-width:67ch}figure{margin:16px 0;padding:15px}figcaption{display:block;color:#b2c7cf;font-size:.92rem;margin-top:12px}
+#map{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:16px auto;max-width:420px}
+#map span{display:grid;place-items:center;aspect-ratio:1.35;background:#213b45;border-radius:5px;font-weight:700}
+#map .cut{background:#0b181c;color:#96b4bc}#map .placed{color:#ffca87;outline:1px solid #d3a15e}
+#map .high{background:#d7e2e8;color:#172c39}#map .low{background:#718c9b;color:#091a24}
+#map .sensor{color:#95e8cd;outline:2px solid #89d6c6}#map .active{background:#8ce5cc;color:#122836}
+#readings{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;text-align:center}
+#readings div{background:#203e4a;border-radius:5px;padding:7px 2px;font-size:.85rem}
+#readings b{display:block;font-size:1.45rem;color:#fff}#caption{min-height:3em}
+#step{min-width:4em}output{font-weight:700}.legend{font-size:14px;text-align:center;margin:15px auto}
+video{max-width:100%;width:100%;aspect-ratio:auto;border-radius:12px}
+details{margin:18px 0}summary{color:#9ce0d8;cursor:pointer}
+th,td{font-size:.9rem;line-height:1.2;padding:8px 4px}table{margin:14px 0}
+</style>
+<header><small>WILDFIRE　/　147</small><a href="roadmap.html?study=147#demolition">Roadmap ↗</a></header>
+<h1>Two charges on the hillside</h1>
+<p>Cut a channel beside a neighborhood and the air quality sensor can pick up smoke. The demolition itself adds no heat or flames. In this Folktails test the air cleared by step six, with no ash or contamination left behind.</p>
+<figure>
+<video controls muted loop playsinline preload="metadata" aria-label="Two charges disappear and the air sensor lights up, then goes dark" poster="demolition147.jpg" src="demolition147.mp4"></video>
+<figcaption>Watch the lamp above the charges. The orange flash is Timberborn’s own demolition effect. Wildfire adds smoke to the air. This silent replay shows selected frames at a slower pace.</figcaption>
+</figure>
+<h2>Follow the smoke</h2>
+<figure>
+<label for="time">Fire simulation <output id="step">Step 4</output></label>
+<input id="time" type="range" min="1" max="7" step="1" value="4">
+<div id="map" aria-hidden="true"></div>
+<div class="legend"><b>D</b> Dynamite　<b>×</b> Spent　<b>A</b> Air sensor<br>Numbers show smoke density above each tile.</div>
+<div id="readings"><div>Peak smoke<b id="peak">2</b></div><div>Sensor<b id="meter">2</b></div><div>Heat<b>0</b></div></div>
+<p id="caption" aria-live="polite"></p>
+<figcaption>Drag to move between saved steps. This overhead diagram combines heights. Wind carried the first puff up two levels. The sensor samples on the game’s own schedule, so its reading can lag behind the field.</figcaption>
+</figure>
+<p>We saved at step 3 with one charge still pending. After reopening the colony, the second charge went off once. The two runs matched on the fire and air readings in all 82,500 cells and on the sensor reading through step 10.</p>
+<p>A burning warehouse holding Explosives and an unstable core are separate cases. Both still need their own smoke tests. The core should also throw flames.</p>
+<section id="city">
+<h2>What about the pauses?</h2>
+<p>We replayed the same 100-beaver Folktails settlement into a badtide. The median game update with one fire step fell by <strong>40 ms</strong>. The longest pauses are still noticeable.</p>
+<table>
+<thead><tr><th>One fire step</th><th>Before</th><th>After</th></tr></thead>
+<tbody>
+<tr><th>Median</th><td>151 ms</td><td>111 ms</td></tr>
+<tr><th>95th percentile</th><td>293 ms</td><td>275 ms</td></tr>
+<tr><th>Longest</th><td>468 ms</td><td>482 ms</td></tr>
+</tbody></table>
+<p>Between fire steps the median stayed at 16.7 ms. These figures come from one run per build on the Mac. The fire and air fields matched at all three checkpoints. The final population differed by four beavers, so the two runs did slightly different work.</p>
+<details><summary>How we checked the shortcut</summary>
+<p>When a worker moves goods or a plant matures, Wildfire can now replace individual readings. It still checks who owns each building and where it stands. A change to the settlement layout can still require a full rebuild.</p>
+<p>In a separate diagnostic run, 381 steps refreshed a total of 863 records, at most eight at once. All 558 reused views of the settlement agreed with a full capture. We excluded that slower diagnostic run from the timing comparison.</p>
+</details>
+</section>
+<p><a href="rest146.html?study=146">Earlier timings with burning oaks →</a></p>
+<script>
+const samples=[
+ [2,[],0,'Two charges sit just below the air sensor. The air is clear.'],
+ [1,[],0,'The right charge has gone off. The other is waiting.'],
+ [1,[[46,36,2]],0,'The first puff drifts left. We saved here and restarted the game.'],
+ [0,[[45,36,2],[45,35,1]],2,'The second puff follows the first. The sensor now reads 2.'],
+ [0,[[44,35,1]],2,'One faint trace remains. The instrument still shows its last sample.'],
+ [0,[],0,'The air is clear again. The sensor returns to zero.'],
+ [0,[],0,'Both charges are gone. There is no lingering heat, smoke or ash.']
+]
+const byId=id=>document.getElementById(id)
+const time=byId('time')
+function show(){
+ const [charges,plumes,signal,caption]=samples[time.value-1]
+ const map=byId('map')
+ map.replaceChildren()
+ for(let y=38;y>=35;y--)for(let x=43;x<=48;x++){
+  const tile=document.createElement('span')
+  const plume=plumes.find(([a,b])=>x===a&&y===b)
+  if(plume){tile.className=plume[2]===2?'high':'low';tile.textContent=plume[2]}
+  if(y===37&&(x===46||x===47)){
+   const standing=x<46+charges
+   tile.className=standing?'placed':'cut'
+   tile.textContent=standing?'D':'×'
+  }
+  if(x===47&&y===38){tile.className=signal?'sensor active':'sensor';tile.textContent='A'}
+  map.append(tile)
+ }
+ byId('step').textContent='Step '+time.value
+ byId('peak').textContent=Math.max(0,...plumes.map(p=>p[2]))
+ byId('meter').textContent=signal
+ byId('caption').textContent=caption
+}
+time.addEventListener('input',show)
+show()
+</script>
+</html>
