@@ -39,18 +39,38 @@ public sealed class TimberbornGpuFieldRendererTests
     [Fact]
     public void UnityAshOverlayMeshUsesTopFacingTriangleWinding()
     {
-        string source = ReadTimberbornGpuFieldRendererSource();
-
-        Assert.Contains("AshOverlayShaderBundleMac = \"wildfire_visual_mac\"", source, StringComparison.Ordinal);
-        Assert.Contains("AshOverlayMaskTextureResourceName", source, StringComparison.Ordinal);
-        Assert.Contains(
-            "return new[] { offset, offset + 2, offset + 1, offset + 2, offset + 3, offset + 1 };",
-            source,
-            StringComparison.Ordinal);
-        Assert.Contains("mesh.uv = uvs;", source, StringComparison.Ordinal);
-        Assert.Contains("mesh.uv2 = uv2s;", source, StringComparison.Ordinal);
-        Assert.Contains("float y = Z + heightOffset;", source, StringComparison.Ordinal);
-        Assert.Contains("float vertexAlpha = debugOverlayEnabled ? DebugOverlayVertexAlpha : 0f;", source, StringComparison.Ordinal);
+        var field = new TimberbornGpuFieldRendererPresentation(new object(), new object(), 32, 12, 3);
+        var mesh = AshOverlayGeometry.Build(field, .125f, debug: false);
+        Assert.Equal(12, mesh.Vertices.Length);
+        Assert.Equal(18, mesh.Triangles.Length);
+        for (int layer = 0; layer < field.GridDepth; layer++)
+        {
+            var indices = mesh.Triangles.Skip(layer * 6).Take(6).ToArray();
+            Assert.Equal(Enumerable.Range(layer * 4, 4), indices.Distinct().Order());
+            for (int i = 0; i < 6; i += 3)
+            {
+                var a = mesh.Vertices[indices[i]];
+                var b = mesh.Vertices[indices[i + 1]];
+                var c = mesh.Vertices[indices[i + 2]];
+                // Positive Y normal, with each triangle covering half of the map.
+                float normalY = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
+                Assert.Equal(32f * 12, normalY);
+            }
+            foreach (int i in indices)
+            {
+                var v = mesh.Vertices[i];
+                Assert.Equal(layer + .125f, v.y);
+                Assert.Equal((0f, (float)layer), (mesh.Layers[i].x, mesh.Layers[i].y));
+                Assert.Equal((v.x / 16, v.z / 16), (mesh.Pattern[i].x, mesh.Pattern[i].y));
+                Assert.Equal(0f, mesh.Colors[i].a);
+            }
+        }
+        var debugMesh = AshOverlayGeometry.Build(field, .125f, debug: true);
+        Assert.All(debugMesh.Colors, color => Assert.Equal(.42f, color.a));
+        Assert.Empty(AshOverlayGeometry.Build(field with { TransportFieldsBuffer = null }, 0, true).Vertices);
+        Assert.Equal("wildfire_visual_mac", TimberbornUnityGpuFieldRendererPresenter.AshOverlayShaderBundleMac);
+        Assert.Contains(TimberbornUnityGpuFieldRendererPresenter.AshOverlayMaskTextureResourceName,
+            typeof(AshOverlayGeometry).Assembly.GetManifestResourceNames());
     }
 
     [Fact]

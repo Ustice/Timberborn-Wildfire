@@ -310,10 +310,9 @@ public sealed class TimberbornGpuFieldRendererSink :
 public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFieldRendererPresenter
 {
     private const int AshOverlayTextureSize = 2048;
-    private const float AshOverlayTextureWorldSizeCells = 16f;
     private const string AshOverlayTextureResourceName = "Wildfire.Timberborn.Assets.WildfireAshGround2048.png";
-    private const string AshOverlayMaskTextureResourceName = "Wildfire.Timberborn.Assets.WildfireAshMask2048Levels.png";
-    private const string AshOverlayShaderBundleMac = "wildfire_visual_mac";
+    internal const string AshOverlayMaskTextureResourceName = "Wildfire.Timberborn.Assets.WildfireAshMask2048Levels.png";
+    internal const string AshOverlayShaderBundleMac = "wildfire_visual_mac";
     private const string AshOverlayShaderBundleWindows = "wildfire_visual_win";
     private const string AshOverlayShaderAssetSuffix = "ashoverlay.shader";
     private const float AshOverlayMaxOpacity = 0.9f;
@@ -322,7 +321,6 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
     private const float AshOverlayLevel3Coverage = 0.92f;
     private const float AshOverlayCoverageSoftness = 0.065f;
     private const int AshOverlayRenderQueueOffset = -10;
-    private const float DebugOverlayVertexAlpha = 0.42f;
     private static readonly int MainTexturePropertyId = Shader.PropertyToID("_MainTex");
     private static readonly int BaseMapPropertyId = Shader.PropertyToID("_BaseMap");
     private static readonly int AshTexturePropertyId = Shader.PropertyToID("_AshTex");
@@ -664,88 +662,14 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
         float heightOffset,
         bool debugOverlayEnabled)
     {
-        AshFieldCellQuad[] ashFieldQuads = SelectAshFieldQuads(presentation).ToArray();
-        Vector3[] vertices = ashFieldQuads
-            .SelectMany(quad => quad.ToVertices(heightOffset))
-            .ToArray();
-        float vertexAlpha = debugOverlayEnabled ? DebugOverlayVertexAlpha : 0f;
-        Color[] colors = Enumerable.Repeat(new Color(1f, 1f, 1f, vertexAlpha), vertices.Length).ToArray();
-        Vector2[] uvs = ashFieldQuads
-            .SelectMany(quad => quad.ToPatternUvs())
-            .ToArray();
-        Vector2[] uv2s = ashFieldQuads
-            .SelectMany(static quad => quad.ToCellIndexUvs())
-            .ToArray();
-        int[] triangles = ashFieldQuads
-            .SelectMany((_, index) =>
-            {
-                int offset = index * 4;
-                return new[] { offset, offset + 2, offset + 1, offset + 2, offset + 3, offset + 1 };
-            })
-            .ToArray();
-
+        var geometry = AshOverlayGeometry.Build(presentation, heightOffset, debugOverlayEnabled);
         mesh.Clear();
-        mesh.vertices = vertices;
-        mesh.colors = colors;
-        mesh.uv = uvs;
-        mesh.uv2 = uv2s;
-        mesh.triangles = triangles;
+        mesh.vertices = geometry.Vertices;
+        mesh.colors = geometry.Colors;
+        mesh.uv = geometry.Pattern;
+        mesh.uv2 = geometry.Layers;
+        mesh.triangles = geometry.Triangles;
         mesh.RecalculateBounds();
-    }
-
-    private static IEnumerable<AshFieldCellQuad> SelectAshFieldQuads(TimberbornGpuFieldRendererPresentation presentation)
-    {
-        if (presentation.MaterialFieldsBuffer is null ||
-            presentation.TransportFieldsBuffer is null ||
-            presentation.GridWidth <= 0 ||
-            presentation.GridHeight <= 0 ||
-            presentation.GridDepth <= 0)
-        {
-            yield break;
-        }
-
-        for (int z = 0; z < presentation.GridDepth; z++)
-        {
-            yield return new AshFieldCellQuad(
-                checked(z * presentation.GridWidth * presentation.GridHeight),
-                0,
-                0,
-                presentation.GridWidth - 1,
-                presentation.GridHeight - 1,
-                z);
-        }
-    }
-
-    private readonly record struct AshFieldCellQuad(int CellIndex, int MinX, int MinY, int MaxX, int MaxY, int Z)
-    {
-        public IEnumerable<Vector3> ToVertices(float heightOffset)
-        {
-            float y = Z + heightOffset;
-            return new[]
-            {
-                new Vector3(MinX, y, MinY),
-                new Vector3(MaxX + 1f, y, MinY),
-                new Vector3(MinX, y, MaxY + 1f),
-                new Vector3(MaxX + 1f, y, MaxY + 1f),
-            };
-        }
-
-        public IEnumerable<Vector2> ToPatternUvs()
-        {
-            return new[]
-            {
-                new Vector2(MinX / AshOverlayTextureWorldSizeCells, MinY / AshOverlayTextureWorldSizeCells),
-                new Vector2((MaxX + 1f) / AshOverlayTextureWorldSizeCells, MinY / AshOverlayTextureWorldSizeCells),
-                new Vector2(MinX / AshOverlayTextureWorldSizeCells, (MaxY + 1f) / AshOverlayTextureWorldSizeCells),
-                new Vector2((MaxX + 1f) / AshOverlayTextureWorldSizeCells, (MaxY + 1f) / AshOverlayTextureWorldSizeCells),
-            };
-        }
-
-        public IEnumerable<Vector2> ToCellIndexUvs()
-        {
-            // uv2.x = 0 tells the shader to use the companion buffer; uv2.y = Z layer
-            return Enumerable.Repeat(new Vector2(0f, Z), 4);
-        }
     }
 
     private static void ConfigureTransparentMaterial(Material material)
