@@ -8,7 +8,15 @@ assemblies live in the archived probe's Scripts directory. The build folder reta
 the corresponding symbols and dependency descriptions.
 
 
-This private Mac observer watches a copy of a pre-Wildfire Diorama settlement cross a drought and the first temperate day. The game chooses the weather, ignition opportunities, jobs and resources. The observer runs at 3×, drops to 1× for the last 1% of each day to avoid stepping past dawn, records quarterly views, and pauses to save at day boundaries. It never changes the simulation tick or the settlement.
+This private Mac observer watches a copy of a pre-Wildfire Diorama settlement cross a drought and the first temperate day. The game chooses the weather, ignition opportunities, jobs and resources. The observer runs at 3×, drops to 1× for the last 1% of each day to avoid stepping past dawn, can record quarterly views with `WILDFIRE_SEASON_VIEWS=1`, and pauses to save at day boundaries. It never changes the simulation tick or the settlement.
+
+For a staffed district at the first burning pine, prefix the protected and volunteers
+commands for `incident.ts` with `WILDFIRE_BELL_WATCH=1`. Keep the default fire cadence.
+The observer selects the Fire Bell, records changes to the actual panel, saves up to six
+panel views and holds 1× through the first 100 fire steps after the opening pause.
+The district audit checks the update clock, the zero-consent warning or the first call
+and participation count, and reconciles pickups, applications and returns with dawn.
+These copies begin with a flame already present. They cannot measure warning before ignition.
 
 With Steam running and the game and Unity closed, use the guarded launcher. Confirm the usual Mods dialog when it appears.
 

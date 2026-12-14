@@ -129,6 +129,9 @@ def district(folder, mode):
                       r"bound=(\w+) applied=(\S+) abort=(\S+) escape=(\w+)", log, re.M)
     require(len(rows) == len(re.findall(r"^DUTY ", log, re.M)), "Unreadable duty transition")
     pours = water_trips(rows, end["Entities"])
+    if (folder/"bell-watch").exists():
+        from bell_watch import check_call
+        check_call(log, expected, rows, pours)
     if (folder/"pond").exists():
         pond = (folder/"pond").read_text()
         excavation(folder, pond, log, world)

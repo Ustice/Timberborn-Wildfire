@@ -25,6 +25,7 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
     public long? NextPine { get; private set; }
     private readonly bool bridge = File.Exists(Path.Combine(GroveDrill.Directory, "hill-bridge"));
     private readonly bool groveBurn = File.Exists(Path.Combine(GroveDrill.Directory, "grove-burn"));
+    private readonly bool watch = File.Exists(Path.Combine(GroveDrill.Directory, "bell-watch"));
     private readonly bool paired = File.Exists(Path.Combine(GroveDrill.Directory, "repeat-grove"));
 
     internal static FireFieldObservation ReadField(FireSafetyField field)
@@ -80,16 +81,16 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         // A slow verification frame can advance two fire steps before the
         // observer runs. Approach the later grove checkpoints at normal speed
         // so the save always names the exact observed tick.
-        if (groveBurn && speed.CurrentSpeed == 3 &&
+        if ((groveBurn || watch) && speed.CurrentSpeed == 3 &&
             age is >= 36 and < 40 or >= 96 and < 100 or >= 196 and < 200 or >= 346 and < 350)
             speed.ChangeSpeed(1);
         bool checkpoint = age is 0 or 10 or 40 or 100 or 200 or 350;
         if (checkpoint)
         {
             save($"fire-{tick}");
-            speed.ChangeSpeed(age < (paired ? 100 : 20) ? 1 : 3);
+            speed.ChangeSpeed(age < (paired || watch ? 100 : 20) ? 1 : 3);
         }
-        if (!paired && age == 20) speed.ChangeSpeed(3);
+        if (!paired && !watch && age == 20) speed.ChangeSpeed(3);
         // Saves and simulation traces always have the same sampling policy.
         // Dense stills are only needed for visual review.
         bool capture = checkpoint;

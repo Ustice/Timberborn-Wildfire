@@ -1,4 +1,4 @@
-import { copyFileSync, cpSync, mkdirSync, renameSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { layout, root } from "../forest/launch";
 import { checksum } from "../forest/session";
@@ -10,6 +10,8 @@ export function stageResponse(path: string, faction: "warden" | "bell" | "burn" 
     "--nologo", "-c", "Release", "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=" + path,
     "-o", join(path, "build")], { stdout: "inherit", stderr: "inherit" });
   if (!build.success) throw new Error("Observer build failed");
+  if (faction === "season" && process.env.WILDFIRE_SEASON_VIEWS === "1")
+    writeFileSync(join(path, "season-views"), "1");
   stageWildfire(path);
   renameSync(join(path, "build", observer + ".dll"), join(path, "probe/Scripts", observer + ".dll"));
 }

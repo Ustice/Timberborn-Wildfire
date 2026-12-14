@@ -42,7 +42,7 @@ public sealed class SeasonConfiguration : Configurator
 }
 
 // The optional planned burn is confined to explicitly marked private copies.
-public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
+public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparationFragment bellPanel, GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
     PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
     ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime) : IUpdatableSingleton
@@ -182,6 +182,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
             incident?.Sample(Checkpoint, speed);
             if (incident != null) burn.Observe(start + field.Revision, incident.NextPine);
             district.Observe(start + field.Revision);
+            bellWatch?.Observe(bellPanel, field.Revision, clock.DayProgress, speed.CurrentSpeed);
             // A single frame at 3× can cross midnight and finish an extra game tick.
             // Return to ordinary speed for the final few ticks, keeping the exact audit.
             if (!approachingDawn && clock.DayProgress >= .99f)
@@ -195,6 +196,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 Report("progress");
                 lastRevision = field.Revision;
             }
+            if (!captureQuarterDays) return;
             int quarter = day * 4 + (int)(clock.DayProgress * 4);
             if (quarter == lastQuarter) return;
             lastQuarter = quarter;
@@ -202,6 +204,9 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
         }
         catch (Exception e) { Debug.LogError("SEASON failed " + e); Quit(); }
     }
+
+    private readonly bool captureQuarterDays = File.Exists(Path.Combine(GroveDrill.Directory, "season-views"));
+    private readonly BellWatch bellWatch = File.Exists(Path.Combine(GroveDrill.Directory, "bell-watch")) ? new() : null;
 
     private void Checkpoint(string file)
     {

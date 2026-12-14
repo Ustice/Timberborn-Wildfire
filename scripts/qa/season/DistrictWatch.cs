@@ -46,6 +46,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private bool initialized;
     private bool hillBridge;
     private BellHaze haze;
+    private readonly bool watch = File.Exists(Path.Combine(GroveDrill.Directory, "bell-watch"));
     private bool showReserve;
     private bool showRefill;
 
@@ -213,7 +214,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
         if (File.Exists(Path.Combine(GroveDrill.Directory, "bell-haze")))
             haze = BellHaze.Install(runtime, field, bell);
-        if (haze != null || File.Exists(Path.Combine(GroveDrill.Directory, "repeat-bell"))) selection.Select(bell);
+        if (watch || haze != null || File.Exists(Path.Combine(GroveDrill.Directory, "repeat-bell"))) selection.Select(bell);
         spendWater = File.Exists(Path.Combine(GroveDrill.Directory, "bell-space"));
         donors = entities.Entities.Select(e => e.GetComponent<FireBrigadeWorkplace>())
             .Where(d => d && d.Supported).ToArray();

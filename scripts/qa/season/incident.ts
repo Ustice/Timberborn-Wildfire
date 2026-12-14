@@ -30,6 +30,9 @@ if (bridge !== undefined && (bridge !== "1" || command !== "volunteers" || !hold
 const haze = Bun.env.WILDFIRE_BELL_HAZE;
 if (haze !== undefined && (haze !== "1" || !bridge || repeat))
   throw new Error("Bell access smoke requires one hillside fire and the footbridge");
+const watch = Bun.env.WILDFIRE_BELL_WATCH === "1";
+if (watch && (!paired || timing || repeat || haze))
+  throw new Error("The bell watch needs one district fire at the default cadence");
 const parent = join(layout.runs, id);
 const lead = 30;
 const birch = 28 * 480 - lead;
@@ -69,6 +72,7 @@ console.log("Trial", path);
 mkdirSync(path);
 mkdirSync(join(path, "copy"));
 writeFileSync(join(path, "incident"), String(tick));
+if (watch) writeFileSync(join(path, "bell-watch"), "1");
 if (repeat) writeFileSync(join(path, "repeat-bell"), repeat);
 if (haze) writeFileSync(join(path, "bell-haze"), haze);
 if (bridge) writeFileSync(join(path, "hill-bridge"), bridge);
