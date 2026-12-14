@@ -7,7 +7,31 @@ internal static class TimberbornMaterialResolver
     internal static TimberbornResolvedMaterialCell Resolve(int cellIndex, FireSimBaselineDefinition baseline,
         IEnumerable<TimberbornMaterialContributor> contributors)
     {
-        var retained = contributors.OrderBy(contributor => contributor.Owner.EntityId).ToArray();
+        var retained = contributors.ToArray();
+        // A tree or crop standing alone has no priority contest and no stock to
+        // compose. Keep the contributor so later changes can still reveal overlaps.
+        if (retained.Length == 1 && retained[0].Parts.Count == 1 &&
+            retained[0].Parts[0] is { IsStorage: false, IsRecoveredPile: false } part)
+        {
+            var result = new TimberbornResolvedMaterialCell(cellIndex, retained[0].Owner,
+                PackedCell.Pack(part.InitialFuel, 0, part.Flammability, 0, 1, 0),
+                WildfireMaterialFieldSchema.Default.Lookup(part.MaterialClass), false, Array.AsReadOnly(retained));
+#if WILDFIRE_VERIFY_PROJECTION
+            var full = ResolveCombined(cellIndex, baseline, retained);
+            if (result.Owner != full.Owner || result.PackedDefinition != full.PackedDefinition ||
+                result.Profile != full.Profile || result.HasSameEntityStorageComposite != full.HasSameEntityStorageComposite)
+                throw new InvalidOperationException("Single material differs from the combined projection.");
+#endif
+            return result;
+        }
+        if (retained.Length > 1)
+            retained = retained.OrderBy(contributor => contributor.Owner.EntityId).ToArray();
+        return ResolveCombined(cellIndex, baseline, retained);
+    }
+
+    private static TimberbornResolvedMaterialCell ResolveCombined(int cellIndex, FireSimBaselineDefinition baseline,
+        TimberbornMaterialContributor[] retained)
+    {
         // A pile of scrap still owns its stock, but must leave the surface exposed.
         // Hiding the pile archives any partially spent fuel instead of refilling it.
         var candidates = retained.Select(Compose)

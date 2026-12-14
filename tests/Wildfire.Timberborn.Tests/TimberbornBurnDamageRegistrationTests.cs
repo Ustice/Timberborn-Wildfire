@@ -9,6 +9,26 @@ public sealed class TimberbornBurnDamageRegistrationTests
     private static readonly TimberbornBurnDamageTargetKey Second = new("structure:22222222-2222-2222-2222-222222222222");
     private static readonly TimberbornBurnDamageTargetKey Replacement = new("structure:33333333-3333-3333-3333-333333333333");
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ThreeWayOverlapCountsDistinctCellsAndBreaksTiesIndependentlyOfOrder(bool reverse)
+    {
+        var targets = new[] { Target(Second, [0, 1], 9), Target(First, [0, 1], 9), Target(Replacement, [0, 0, 2], 10) };
+        var service = CreateService();
+        var summary = service.RegisterTargets(Grid, reverse ? targets.Reverse() : targets);
+        Assert.Equal(2, summary.OverlappingCellCount);
+        Assert.Equal(1, summary.DuplicateOwnedCellCount);
+        Assert.Equal(Replacement, service.TargetKeyByCellIndex[0]);
+        Assert.Equal(First, service.TargetKeyByCellIndex[1]);
+        Assert.True(service.SuspendTarget(Replacement));
+        Assert.Equal(First, service.TargetKeyByCellIndex[0]);
+        Assert.Equal(2, service.LastRegistrationSummary.OverlappingCellCount);
+        Assert.True(service.RemoveTarget(First));
+        Assert.Equal(Second, service.TargetKeyByCellIndex[0]);
+        Assert.Equal(0, service.LastRegistrationSummary.OverlappingCellCount);
+    }
+
     [Fact]
     public void UpdatingFootprintPreservesDamageAndUnrelatedStateWithoutReplayingOldEvents()
     {

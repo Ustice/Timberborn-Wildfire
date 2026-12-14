@@ -200,21 +200,26 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
     {
         // Project all derived state before publication. Retaining every contributor makes removal
         // and suspension reveal the same deterministic owner as initial registration.
-        IGrouping<int, RegisteredCell>[] cellsByIndex = targets
-            .Where(static pair => pair.Value.IsActive)
-            .SelectMany(pair => states[pair.Key].OwnedCellIndices.Select(cell =>
-                new RegisteredCell(cell, pair.Key, pair.Value.OwnershipPriority)))
-            .GroupBy(static cell => cell.CellIndex)
-            .ToArray();
-        Dictionary<int, TimberbornBurnDamageTargetKey> owners = cellsByIndex.ToDictionary(
-            static group => group.Key,
-            static group => group.OrderByDescending(static cell => cell.OwnershipPriority)
-                .ThenBy(static cell => cell.TargetKey.StableId, StringComparer.Ordinal).First().TargetKey);
+        var owners = new Dictionary<int, TimberbornBurnDamageTargetKey>(targets.Count);
+        var overlaps = new HashSet<int>();
+        foreach (var pair in targets)
+        {
+            if (!pair.Value.IsActive) continue;
+            foreach (int cell in states[pair.Key].OwnedCellIndices)
+            {
+                if (owners.TryAdd(cell, pair.Key)) continue;
+                overlaps.Add(cell);
+                var incumbent = owners[cell];
+                int priority = pair.Value.OwnershipPriority.CompareTo(targets[incumbent].OwnershipPriority);
+                if (priority > 0 || priority == 0 && string.CompareOrdinal(pair.Key.StableId, incumbent.StableId) < 0)
+                    owners[cell] = pair.Key;
+            }
+        }
         TimberbornBurnDamageRegistrationSummary summary = new(
             TargetCount: targets.Count,
             OwnedCellCount: owners.Count,
             DuplicateOwnedCellCount: targets.Values.Sum(static target => target.DuplicateCellCount),
-            OverlappingCellCount: cellsByIndex.Count(static group => group.Count() > 1),
+            OverlappingCellCount: overlaps.Count,
             UnknownSpecCount: targets.Values.Count(static target => target.IsUnknownSpec),
             MissingResourceCount: states.Values.SelectMany(static state => state.MissingResourceIds).Distinct(StringComparer.Ordinal).Count(),
             TotalDamageCapacity: states.Values.Sum(static state => state.DamageCapacity),
@@ -392,11 +397,10 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         }
 
         TimberbornBurnDamageCapacity capacity = _capacityCalculator.Calculate(descriptor);
-        int[] ownedCellIndices = target.OwnedCells
-            .Select(cell => grid.ToIndex(cell.X, cell.Y, cell.Z))
-            .Distinct()
-            .OrderBy(static cellIndex => cellIndex)
-            .ToArray();
+        int Index(TimberbornCellCoordinates cell) => grid.ToIndex(cell.X, cell.Y, cell.Z);
+        int[] ownedCellIndices = target.OwnedCells.Count == 1
+            ? new[] { Index(target.OwnedCells[0]) }
+            : target.OwnedCells.Select(Index).Distinct().OrderBy(static index => index).ToArray();
 
         return new TargetStateBuildResult(
             new TimberbornBurnDamageTargetState(
@@ -471,11 +475,6 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         int DuplicateCellCount,
         TimberbornBurnDamageDescriptor Descriptor,
         int? TreeMortalityThreshold);
-
-    private readonly record struct RegisteredCell(
-        int CellIndex,
-        TimberbornBurnDamageTargetKey TargetKey,
-        int OwnershipPriority);
 
     private readonly record struct TimberbornBurnDamageCellHit(
         int CellIndex,

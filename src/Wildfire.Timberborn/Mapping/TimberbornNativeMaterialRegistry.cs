@@ -153,8 +153,11 @@ public sealed class TimberbornNativeMaterialRegistry
                 entry = new Entry(target);
                 staged.Add(projection.EntityId, entry);
             }
-            foreach (var slot in projection.Footprint.OrderBy(slot => slot.LocalCoordinates.Z)
-                         .ThenBy(slot => slot.LocalCoordinates.Y).ThenBy(slot => slot.LocalCoordinates.X))
+            IEnumerable<TimberbornMaterialFootprintSlot> slots = projection.Footprint;
+            if (projection.Footprint.Count > 1)
+                slots = slots.OrderBy(slot => slot.LocalCoordinates.Z)
+                    .ThenBy(slot => slot.LocalCoordinates.Y).ThenBy(slot => slot.LocalCoordinates.X);
+            foreach (var slot in slots)
             {
                 _grid.FromIndex(slot.CellIndex);
                 if (slot.LocalCoordinates.X < 0 || slot.LocalCoordinates.Y < 0 || slot.LocalCoordinates.Z < 0)
