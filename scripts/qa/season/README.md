@@ -47,6 +47,14 @@ On an isolated copy of the ordinary midgame replay, enable `WildfireObserveChang
 
 The first read attaches listeners. On subsequent observations the probe counts stable IDs, arrivals and departures separately. A retained ID is dirty when any watched event fired since the previous read. A material or lifecycle difference takes priority over growth alone. Counts represent body-intervals, not distinct entities or numbers of events. The full read stays authoritative. Coinciding events cannot establish that every change to an object has a matching notification. In particular, establishment of a new entity, silent growth, component replacement, water and terrain require independent coverage.
 
+### Try event-driven plant reads
+
+Use `WildfireStreamPlants=true` with `WildfireVerifyProjection=true` for the independent audit. For a separate timing run use `WildfireStreamPlants=true WildfireStageTrace=true WildfireFrameTrace=true`. Leave `WildfireObserveChanges` off. The observation probe and the candidate read path are mutually exclusive. Both are absent from ordinary builds.
+
+The candidate only handles ordinary, known, unharvested trees or crops with a living resource component, a cut binding and no material inventory. Native ownership, position, the active remnant model, growth and death are still read live. Callbacks flag the binding for a full check on the next walk. One of 16 cohorts receives the full check on each guarded walk even when quiet. The verification build checks **every** shortcut against a live body read as well as running the existing independent projection and lifecycle audits.
+
+Run `rest.py TRIAL 0 711 --verify` for the midgame audit and omit `--verify` for timing. Use the corresponding tick window for other settlements. The paired and reused counts include only completed projection walks. Hits on a walk that fell back to a new body list are reported separately. A nonzero fallback count does not establish that the shortcut reached publication.
+
 ### Compare damage planning on a worker
 
 Use two fresh copies of the ordinary midgame replay with the same compute and effects bundles. Set `WildfireFrameTrace=true WildfireStageTrace=true` for both and add `WildfireDamageWorker=true` only to the second. The worker compiles only for a drill with stage tracing or independent projection verification. Use `rest.py TRIAL 0 711` on each timed trial. The worker trial should report a job for each guarded layout rebuild. The runtime rejects a job that executes on the calling thread. No game object or field buffer is given to the worker. The guarded dispatch prevents writes to the previous damage registrations while the worker reads them.

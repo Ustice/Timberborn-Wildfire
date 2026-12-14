@@ -14,6 +14,31 @@ MATERIAL_PROOF = "wildfire_field_material_verified"
 KERNEL = "wildfire_timberborn_gpu_dispatch_kernel_completed"
 
 
+def plant_stream(profiles):
+    """Separate checks on accepted walks from work discarded by fallback."""
+    keys = ("streamed_plants", "notified_plants", "inspected_plants")
+    if not any(key in row for row in profiles for key in keys):
+        return None
+    accepted = [0, 0, 0]
+    fallback = 0
+    paired = 0
+    for row in profiles:
+        counts = [int(row.get(key, "-1")) for key in keys]
+        require(min(counts) >= 0, "Missing or invalid plant stream counters")
+        require(row["native_projection_reused"] in ("True", "False"), "Invalid projection flag")
+        if row["native_projection_reused"] == "False":
+            # A late failure can discard a checked prefix before membership changes.
+            fallback += counts[0]
+            continue
+        plants = int(row["native_paired_plants"])
+        require(sum(counts) <= plants, "Streamed, notified and inspected plants must be disjoint")
+        paired += plants
+        for i, count in enumerate(counts):
+            accepted[i] += count
+    return dict(paired=paired, reused=accepted[0], notified=accepted[1], inspected=accepted[2],
+                fallback_hits=fallback)
+
+
 def damage_workers(profiles):
     """Pair worker duration with concurrent projection and registry time, in milliseconds."""
     if not any("worker_ms" in row or "overlap_ms" in row for row in profiles):
@@ -109,7 +134,7 @@ def audit(log, opening, closing, verify=False):
         require(plan["native_full_audit"] == str(verify or not matched), "Unexpected native audit policy")
     require(pure > 0, "No matched native plans")
     jobs = damage_workers(profiles)
-    return dict(damage_workers=len(jobs) if jobs is not None else None,
+    return dict(plant_stream=plant_stream(profiles), damage_workers=len(jobs) if jobs is not None else None,
                 overlapped=sum(overlap > 0 for _, overlap in jobs) if jobs is not None else None,
                 steps=len(ticks), stationary=len(rest), shader=len(kernel),
                 verified_predictions=len(proof), matched_plans=pure, unchanged_material=unchanged,

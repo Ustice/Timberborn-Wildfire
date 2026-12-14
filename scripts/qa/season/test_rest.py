@@ -18,6 +18,20 @@ def fixture(verify=False):
 
 
 class TestRest(unittest.TestCase):
+    def test_plant_stream_distinguishes_reused_walks_from_fallbacks(self):
+        from rest import plant_stream
+
+        row = dict(native_projection_reused="True", native_paired_plants="11",
+                   streamed_plants="7", notified_plants="1", inspected_plants="2")
+        fallback = dict(row, native_projection_reused="False", native_paired_plants="0")
+        self.assertIsNone(plant_stream([dict(native_paired_plants="50")]))
+        self.assertEqual(plant_stream([row, fallback, row]),
+                         dict(paired=22, reused=14, notified=2, inspected=4, fallback_hits=7))
+        for bad in [{}, dict(row, inspected_plants="-1"), dict(row, native_projection_reused="unknown"),
+                    dict(row, native_paired_plants="9"), dict(row, notified_plants="5")]:
+            with self.assertRaises(ValueError):
+                plant_stream([row, bad])
+
     def test_worker_uses_only_guarded_rebuilds_and_cannot_overlap_more_than_its_duration(self):
         from rest import damage_workers
 

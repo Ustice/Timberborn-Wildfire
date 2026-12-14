@@ -17,6 +17,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 #if WILDFIRE_OBSERVE_CHANGES
         if (!enabled) _changes.Dispose();
 #endif
+#if WILDFIRE_STREAM_PLANTS
+        if (!enabled) _stream.Dispose();
+#endif
         _environment.TrackTerrain(enabled);
     }
 
@@ -32,6 +35,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // Never retain an unverified read after a failed capture. A miss before planning is a
         // normal world change. A miss during planning must abort this dispatch.
         _lastProjection = null;
+#if WILDFIRE_STREAM_PLANTS
+        _stream.Begin();
+#endif
         int refreshed = 0;
         var prefix = observeLifecycle && projection is not null && established && _guard is NativeResourceCoordinator { DispatchCapture: not null }
             ? new CheckedBodies(projection) : null;
@@ -78,9 +84,17 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 throw new InvalidOperationException("Native membership or body facts changed during material planning.");
             if (audit && ValidateProjection(current, allowRefresh: false, out _) is null)
                 throw new InvalidOperationException("Full native audit failed after material planning.");
+#if WILDFIRE_STREAM_PLANTS
+            if (current.Reusable && observeLifecycle && _guard is NativeResourceCoordinator { DispatchCapture: not null })
+                _stream.Accept(current.Bodies);
+            else _stream.Dispose();
+#endif
             if (current.Reusable) _lastProjection = current;
             double ms = 1000d / Stopwatch.Frequency;
             LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+#if WILDFIRE_STREAM_PLANTS
+            LastCaptureProfile += $" streamed_plants={_stream.Reused} notified_plants={_stream.Notified} inspected_plants={_stream.Inspected}";
+#endif
         }
     }
 
@@ -231,6 +245,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // Restore, independent audits and new entities read Unity directly.
             if (!check.Identity.Matches(_entities, out var specId, prefix, prior.Body.SpecId)) return null;
             var block = check.Block;
+#if WILDFIRE_STREAM_PLANTS
+            if (prefix is not null && _stream.TryReuse(projection.Bodies, i, specId))
+            {
+#if WILDFIRE_VERIFY_PROJECTION
+                if (!MatchesBody(check.Entity, block, prior, specId))
+                    throw new InvalidOperationException("Streamed plant differs from live yield, inventory or component readings.");
+#endif
+                // Always sample current growth and mortality, even on a hit.
+                prefix.Record(null);
+                continue;
+            }
+#endif
             if (MatchesBody(check.Entity, block, prior, specId))
             {
                 prefix?.Record(null);
