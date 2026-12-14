@@ -53,6 +53,8 @@ class Reading:
         entities = world["Entities"]
         counts = Counter(entity["Template"] for entity in entities)
         self.beavers = (counts["BeaverAdult"], counts["BeaverChild"])
+        self.resident_positions = [e["Components"].get("Character", {}).get("Position")
+                                   for e in entities if e["Template"] in ("BeaverAdult", "BeaverChild")]
         stores = Counter()
         for entity in entities:
             for key, inventory in entity["Components"].items():

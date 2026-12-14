@@ -1368,3 +1368,29 @@ Our first prototype made the trip but also tried to attach a Folktails bucket in
 The original day 217 archive had no return assignment. The new build recognized the unused tank during loading. On a fresh run the assignment was already present at the first checkpoint after injury and stayed with the beaver through save and reload. We verified the same resident, native inventory, fire, air and clock at reload. Each continuation observed one confirmed delivery, no further sprays by that beaver, and no water or pending return in their saved equipment at the next dawn. Both pairs also placed the resident on the same medical bed with a native treatment effect at four incident checkpoints, dawn and the opening of the reload. These observations cannot isolate the treatment rate from passive healing. The private proof uses a deliberate Injury, never a new hazard rule. It does not establish a safe route away from a burning cell before the worker can walk again.
 
 Both day 217 continuations passed all 461 dispatch checks with no missing rendered observations. The fresh interruption also passed its 460-step incident audit. The 46 original mod files matched after each completed replay. On `8bca3f71` the hosted checks passed. Local checks included 2,619 adapter tests, 475 portable tests, 135 Bun tests, 70 season tests, type checking, 379 blueprint validations and a deployment dry run. The portable run skipped all 63 opt-in shader tests.
+
+### December 14 · Interrupting a Warden at the spray site
+
+Two Iron Teeth replays used the same stocked grove and the ordinary five-oak fire. The private observer waited for the Applying phase before delivering a single −0.25 native Injury. In each case the target was still burning two tiles away. The responder kept the water, stopped working and walked to treatment. A replacement made five deliveries. The public route diagram follows the first replay, with coordinates rounded to a tenth of a tile.
+
+| Observation | Initial replay | Replay with paired cell reads |
+|---|---:|---:|
+| Interruption step | 613 | 621 |
+| First idle step | 614 | 622 |
+| First treatment step | 625 | 634 |
+| Native ticks to treatment | 21 | 23 |
+| Native positions including the start | 97 | 97 |
+| Highest sampled walking risk | 0 | 0 |
+| Last spray, steps after ignition | 110 | 120 |
+
+The saved beaver at step 637 was in the bed receiving treatment in each run. The [route audit](../../scripts/qa/season/front.py) checks direct fire at foot and head height and both versions of the fire field along each straight segment. The two trials had clear routes. Neither tests an escape through a blocked route. Injury remains confined to the explicit QA modes.
+
+### December 14 · Sampling the completed field
+
+The old resident reader requested a contiguous span of the GPU visual and transport buffers per batch. The replacement visits only the distinct neighborhood indices in the completed field already available on the CPU. It falls back to sorted GPU batches when that step is unavailable. The radius, thresholds and effects are unchanged.
+
+For a paired comparison use `WildfireVerifyProjection=true bun scripts/qa/season/iron.ts front-standard <archived-stock-dawn>` with the two private bundles. The [settled-field audit](../../scripts/qa/season/settled.py) requires a nonempty comparison on every step. The first diagnostic run failed. At 30 steps the first mismatch was visibility. The shader included a local contribution from hot fuel that save restoration omitted. For example, the restored calculation gave 0.12857 at one tile where the shader gave 0.1368. That failed diagnostic is excluded from the gameplay results above.
+
+After correcting restoration, all 54,002 paired cell checks across 460 steps passed, with at most 165 distinct cells on a step. The comparison includes tick, source, fire, smoke, ash, visibility, steam, atmospheric smoke and both contamination channels, with an absolute tolerance of 0.00001 for floats. There were 9,786 resident observations, zero reported skips and 107 positive observations over 86 steps. These include smoke and other exposures. The paired build does both reads and cannot measure the speedup.
+
+The [proximity audit](../../scripts/qa/season/proximity.py) compares saved physical positions with the packed fire layer and requires the same total count of burning neighbors as the live reader at each checkpoint. Run it on a completed grove archive. The two replays above had 127 resident observations apiece over six checkpoints each. At steps 597 and 607 in each replay, one burning cell appeared in one resident’s 3 × 3 neighborhood. All four involved an adjacent cell. No occupied foot or head cell was burning at any checkpoint. These snapshots cannot exclude contact between saves or establish that nearby heat is harmless. They show why the existing neighborhood count cannot stand in for a direct-contact injury rule.
