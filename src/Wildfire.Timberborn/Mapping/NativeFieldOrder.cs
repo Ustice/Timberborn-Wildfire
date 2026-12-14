@@ -9,6 +9,20 @@ namespace Wildfire.Timberborn.Mapping;
 /// </summary>
 internal static class NativeFieldOrder
 {
+    // Capture already sorts the bindings once. The model still owns a private
+    // copy and accepts unordered data from independent callers.
+    internal static T[] ByIdentity<T>(IEnumerable<T> source, Func<T, Guid> id)
+    {
+        var copy = source.ToArray();
+        for (int i = 1; i < copy.Length; i++)
+            if (id(copy[i - 1]).CompareTo(id(copy[i])) > 0)
+            {
+                Array.Sort(copy, (a, b) => id(a).CompareTo(id(b)));
+                break;
+            }
+        return copy;
+    }
+
     internal static TimberbornSurfaceSoilSample[] Soil(FireGrid grid, IEnumerable<TimberbornSurfaceSoilSample> samples)
     {
         if (samples is not List<TimberbornSurfaceSoilSample> rows || rows.Count < grid.Depth)

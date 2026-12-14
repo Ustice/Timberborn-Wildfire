@@ -23,28 +23,32 @@ public sealed class TimberbornInventoryDeclarationCapture
     private readonly IReadOnlyDictionary<Guid, IReadOnlyList<TimberbornInventoryDeclaration>> _byId;
     public TimberbornInventoryDeclarationCapture(IEnumerable<TimberbornBodyInventoryDeclarations> bodies)
     {
-        var copied = bodies?.OrderBy(body => body.EntityId).ToArray() ?? throw new ArgumentNullException(nameof(bodies));
-        if (copied.Select(body => body.EntityId).Distinct().Count() != copied.Length)
-            throw new ArgumentException("Each native owner requires exactly one declaration set.");
+        var copied = NativeFieldOrder.ByIdentity(bodies, static body => body.EntityId);
         Bodies = Array.AsReadOnly(copied);
         _byId = copied.ToDictionary(body => body.EntityId, body => body.Declarations);
     }
     public IReadOnlyList<TimberbornBodyInventoryDeclarations> Bodies { get; }
     internal IReadOnlyList<TimberbornInventoryDeclaration> Get(Guid id) => _byId.TryGetValue(id, out var declarations) ? declarations :
         throw new ArgumentException("Captured body has no native declaration evidence.");
-    internal void RequireOwners(IEnumerable<Guid> ids)
+    // Return true when the caller can index directly into the verified declarations.
+    // Independent captures can still supply their own ordering.
+    internal bool RequireOwners(IReadOnlyList<TimberbornInitialMaterialBody> bodies)
     {
-        if (!ids.OrderBy(id => id).SequenceEqual(Bodies.Select(body => body.EntityId)))
+        if (bodies.Count != Bodies.Count)
             throw new ArgumentException("Declaration evidence must cover every captured owner exactly once.");
+        for (int i = 0; i < bodies.Count; i++)
+        {
+            if (bodies[i].EntityId == Bodies[i].EntityId) continue;
+            if (!bodies.Select(body => body.EntityId).OrderBy(id => id).SequenceEqual(Bodies.Select(body => body.EntityId)))
+                throw new ArgumentException("Declaration evidence must cover every captured owner exactly once.");
+            return false;
+        }
+        return true;
     }
+
     internal void RequireSupportedMaterialBodies(IReadOnlyList<TimberbornInitialMaterialBody> bodies)
     {
-        // Native captures already have canonical order. Keep accepting independent
-        // unordered inputs, but only sort and look them up if the order differs.
-        bool aligned = bodies.Count == Bodies.Count;
-        for (int i = 0; aligned && i < bodies.Count; i++)
-            aligned = bodies[i].EntityId == Bodies[i].EntityId;
-        if (!aligned) RequireOwners(bodies.Select(body => body.EntityId));
+        bool aligned = RequireOwners(bodies);
         for (int i = 0; i < bodies.Count; i++)
         {
             var body = bodies[i];

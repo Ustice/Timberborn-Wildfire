@@ -7,6 +7,24 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void NativeOwnerAlignmentRequiresExactMembershipAndKeepsPrivateCanonicalOrder()
+    {
+        var world = ObserveBodies([Tree(A, 3), Tree(B, 4)]).CurrentWorld;
+        var declarations = world.InventoryDeclarations!;
+        var reversed = world.Bodies.Reverse().ToArray();
+        Assert.True(declarations.RequireOwners(world.Bodies));
+        Assert.False(declarations.RequireOwners(reversed));
+        Assert.Throws<ArgumentException>(() => declarations.RequireOwners([reversed[0], reversed[0]]));
+        Assert.Throws<ArgumentException>(() => declarations.RequireOwners([Tree(A, 3), Tree(C, 4)]));
+        Assert.Throws<ArgumentException>(() => new TimberbornInitialWorldCapture(Grid, reversed,
+            [new(A, "Pine", TimberbornInitialCaptureExclusion.PendingConstruction)], [], world.Environment));
+
+        var copy = new TimberbornInitialWorldCapture(Grid, reversed, [], [], world.Environment, declarations);
+        reversed[0] = Tree(C, 5);
+        Assert.Equal(world.Bodies, copy.Bodies);
+    }
+
+    [Fact]
     public void PresenceRemainsIndependentAndRequiresExactIdsInBothDirections()
     {
         using var f = new Fixture();

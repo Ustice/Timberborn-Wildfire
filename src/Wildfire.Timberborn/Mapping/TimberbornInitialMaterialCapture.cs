@@ -306,12 +306,33 @@ public sealed class TimberbornInitialWorldCapture
     {
         Environment = environment ?? throw new ArgumentNullException(nameof(environment));
         if (environment.Grid != grid) throw new ArgumentException("Body and environmental captures must share a grid.");
-        var captured = bodies.OrderBy(body => body.EntityId).ToArray(); var omitted = excluded.OrderBy(entity => entity.EntityId).ToArray();
-        var water = waterSources.OrderBy(source => source.EntityId).ToArray();
-        if (captured.Select(body => body.EntityId).Concat(omitted.Select(entity => entity.EntityId)).Concat(water.Select(source => source.EntityId)).Distinct().Count() != captured.Length + omitted.Length + water.Length)
-            throw new ArgumentException("Native snapshot contains duplicate entity identities.");
-        if (captured.SelectMany(body => body.Footprint).Concat(water.SelectMany(source => source.Footprint)).Any(slot => slot.CellIndex >= grid.CellCount))
-            throw new ArgumentOutOfRangeException(nameof(bodies), "A native footprint is outside the complete grid.");
+        var captured = NativeFieldOrder.ByIdentity(bodies, static body => body.EntityId);
+        var omitted = NativeFieldOrder.ByIdentity(excluded, static entity => entity.EntityId);
+        var water = NativeFieldOrder.ByIdentity(waterSources, static source => source.EntityId);
+        // Only the much smaller exclusion and source sets need a cross-list
+        // index. Duplicate physical owners are adjacent in the sorted array.
+        var reserved = new HashSet<Guid>();
+        foreach (var item in omitted)
+            if (!reserved.Add(item.EntityId)) throw Duplicate();
+        foreach (var source in water)
+        {
+            if (!reserved.Add(source.EntityId)) throw Duplicate();
+            CheckSlots(source.Footprint);
+        }
+        for (int i = 0; i < captured.Length; i++)
+        {
+            var body = captured[i];
+            if ((i > 0 && captured[i - 1].EntityId == body.EntityId) || reserved.Contains(body.EntityId))
+                throw Duplicate();
+            CheckSlots(body.Footprint);
+        }
+        static ArgumentException Duplicate() => new("Native snapshot contains duplicate entity identities.");
+        void CheckSlots(IReadOnlyList<TimberbornMaterialFootprintSlot> slots)
+        {
+            for (int i = 0; i < slots.Count; i++)
+                if (slots[i].CellIndex >= grid.CellCount)
+                    throw new ArgumentOutOfRangeException(nameof(bodies), "A native footprint is outside the complete grid.");
+        }
         Grid = grid; Bodies = Array.AsReadOnly(captured); Excluded = Array.AsReadOnly(omitted); WaterSources = Array.AsReadOnly(water);
     }
     public TimberbornInitialWorldCapture(FireGrid grid, IEnumerable<TimberbornInitialMaterialBody> bodies,
@@ -320,7 +341,7 @@ public sealed class TimberbornInitialWorldCapture
         : this(grid, bodies, excluded, waterSources, environment)
     {
         InventoryDeclarations = inventoryDeclarations ?? throw new ArgumentNullException(nameof(inventoryDeclarations));
-        InventoryDeclarations.RequireOwners(Bodies.Select(body => body.EntityId));
+        InventoryDeclarations.RequireOwners(Bodies);
     }
     // Only an exact native reread can authorize reuse of the immutable sorted body sets.
     internal TimberbornInitialWorldCapture WithEnvironment(TimberbornInitialEnvironmentCapture environment) =>

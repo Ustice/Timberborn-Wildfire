@@ -36,7 +36,7 @@ public sealed partial class TimberbornBurnDamageService
         TimberbornOwnedConsequenceSnapshot history, TimberbornConsequencePersistenceSnapshot damage,
         IReadOnlyList<TimberbornInitialMaterialBody> facts, TimberbornInventoryDeclarationCapture inventories)
     {
-        inventories.RequireOwners(facts.Select(body => body.EntityId));
+        inventories.RequireOwners(facts);
         return CreateFromObservedDefinitions(grid, history, damage, facts, inventories);
     }
 

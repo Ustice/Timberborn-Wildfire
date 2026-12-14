@@ -134,9 +134,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var grid = environment.Grid;
         var entities = _entities.Entities.ToArray();
         _footprints.RetainEntities(entities.Select(entity => entity.EntityId));
-        var bodies = new List<TimberbornInitialMaterialBody>();
         var excluded = new List<TimberbornInitialExcludedEntity>();
-        var declarations = new List<TimberbornBodyInventoryDeclarations>();
         var waterSources = new List<TimberbornInitialWaterSource>();
         var validate = new List<Func<bool>>();
         var checks = new List<BodyCheck>(entities.Length);
@@ -197,13 +195,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var body = captured.Body;
             if (unownedRemnant && (!body.IsHarvestedTree || !body.Inventories.Any(inventory => inventory.Stock.Count != 0)))
                 throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
-            bodies.Add(body);
-            declarations.Add(captured.Declarations);
             checks.Add(new(entity, block, SameBlock, captured, unownedRemnant, matched, reason));
         }
-        var world = new TimberbornInitialWorldCapture(grid, bodies, excluded, waterSources, environment, new(declarations));
-        return new(world, entities, historicalIds.ToArray(), validate,
-            checks.OrderBy(check => check.Facts.Body.EntityId).ToArray(), reusable);
+        checks.Sort(static (a, b) => a.Facts.Body.EntityId.CompareTo(b.Facts.Body.EntityId));
+        var world = new TimberbornInitialWorldCapture(grid, checks.Select(check => check.Facts.Body),
+            excluded, waterSources, environment, new(checks.Select(check => check.Facts.Declarations)));
+        return new(world, entities, historicalIds.ToArray(), validate, checks.ToArray(), reusable);
     }
 
     private bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, List<Func<bool>> validate)
