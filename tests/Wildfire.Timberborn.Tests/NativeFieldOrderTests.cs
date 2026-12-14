@@ -6,6 +6,23 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeFieldOrderTests
 {
     [Theory]
+    [InlineData(33)]
+    [InlineData(4096)]
+    public void DenseAndSparseTerrainKeepExactSurfaceSupportAcrossWordBoundaries(int width)
+    {
+        var grid = new FireGrid(width, 1, 2);
+        int[] cells = [32, 1, 31];
+        TimberbornSurfaceSoilSample Soil(int x) => new(width + x, 0, 0, false, false);
+        var capture = new TimberbornInitialEnvironmentCapture(grid, cells, [Soil(31), Soil(32)], []);
+        cells[0] = 0;
+        Assert.Equal(new[] { 1, 31, 32 }, capture.SolidVoxelIndices);
+        Assert.Throws<ArgumentException>(() => capture.RefreshFields([Soil(0)], []));
+        Assert.Throws<ArgumentException>(() => new TimberbornInitialEnvironmentCapture(grid, [32, 1, 32], [], []));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new TimberbornInitialEnvironmentCapture(grid, [grid.CellCount], [], []));
+    }
+
+    [Theory]
     [InlineData(1)]
     [InlineData(23)]
     [InlineData(32)]

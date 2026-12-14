@@ -76,12 +76,26 @@ public sealed class TimberbornInitialEnvironmentCapture
 
     private sealed class CapturedTerrain
     {
-        private readonly HashSet<int> _solid;
+        private readonly int[] _solid;
+        private readonly System.Collections.BitArray? _occupied;
+
         internal CapturedTerrain(FireGrid grid, TimberbornWorldDomain? ownedDomain, IEnumerable<int> indices)
         {
             if (grid.Width <= 0 || grid.Height <= 0 || grid.Depth <= 0) throw new ArgumentOutOfRangeException(nameof(grid));
             _ = checked(grid.Width * grid.Height * grid.Depth);
-            var solid = indices.OrderBy(cell => cell).ToArray();
+            // The column reader already emits increasing indices. Keep the private
+            // copy and canonical ordering for independent, unordered captures too.
+            var solid = indices.ToArray();
+            for (int i = 1; i < solid.Length; i++)
+                if (solid[i] < solid[i - 1])
+                {
+                    Array.Sort(solid);
+                    break;
+                }
+            // Bound the support index by the size of the solid list. Very sparse
+            // grids can search that sorted list directly without a grid allocation.
+            if ((grid.CellCount - 1) / 32 < solid.Length)
+                _occupied = new(grid.CellCount);
             for (int index = 0; index < solid.Length; index++)
             {
                 int cell = solid[index];
@@ -89,14 +103,15 @@ public sealed class TimberbornInitialEnvironmentCapture
                 if (index > 0 && cell == solid[index - 1]) throw new ArgumentException("Duplicate native geometry.");
                 if (ownedDomain is not null && cell / (grid.Width * grid.Height) >= ownedDomain.TerrainGrid.Depth)
                     throw new ArgumentException("Native solid geometry exceeds its captured terrain domain.");
+                _occupied?.Set(cell, true);
             }
             Grid = grid; OwnedDomain = ownedDomain; Indices = Array.AsReadOnly(solid);
-            _solid = solid.ToHashSet();
+            _solid = solid;
         }
         internal FireGrid Grid { get; }
         internal TimberbornWorldDomain? OwnedDomain { get; }
         internal IReadOnlyList<int> Indices { get; }
-        internal bool Contains(int cell) => _solid.Contains(cell);
+        internal bool Contains(int cell) => _occupied?[cell] ?? Array.BinarySearch(_solid, cell) >= 0;
     }
 
     public TimberbornWorldDomain? OwnedDomain => _terrain.OwnedDomain;
