@@ -21,6 +21,10 @@
       <HintPath>$(TimberbornManagedPath)/UnityEngine.CoreModule.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <Reference Include="Timberborn.Common">
+      <HintPath>$(TimberbornManagedPath)/Timberborn.Common.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
     <Reference Include="Timberborn.MapIndexSystem">
       <HintPath>$(TimberbornManagedPath)/Timberborn.MapIndexSystem.dll</HintPath>
       <Private>false</Private>

@@ -1,3 +1,4 @@
+using Timberborn.Common;
 using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Timberborn.Tests;
@@ -11,11 +12,21 @@ public sealed class ComponentIdentityTests
     {
         var first = new Component(1);
         var second = new Component(2);
-        object[] components = [first, second];
-        Assert.True(ComponentIdentity.Same(components, new List<Component> { first, second }));
-        Assert.False(ComponentIdentity.Same(components, new object[] { new Component(1), second }));
-        Assert.False(ComponentIdentity.Same(components, new object[] { second, first }));
-        Assert.False(ComponentIdentity.Same(components, new object[] { first }));
-        Assert.False(ComponentIdentity.Same(components, new object[] { first, second, second }));
+        object[] captured = [first, second];
+        var components = new List<object> { first, second };
+        var current = components.AsReadOnlyList();
+        Assert.True(ComponentIdentity.Same(captured, current));
+        components[0] = new Component(1);
+        Assert.False(ComponentIdentity.Same(captured, current));
+        components[0] = first;
+        components.Reverse();
+        Assert.False(ComponentIdentity.Same(captured, current));
+        components.Reverse();
+        components.Add(second);
+        Assert.False(ComponentIdentity.Same(captured, current));
+        components.RemoveRange(1, 2);
+        Assert.False(ComponentIdentity.Same(captured, current));
+        components.Add(second);
+        Assert.True(ComponentIdentity.Same(captured, current));
     }
 }

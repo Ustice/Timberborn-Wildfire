@@ -1,4 +1,5 @@
 using Timberborn.BlockSystem;
+using Timberborn.Common;
 using Timberborn.EntitySystem;
 using Timberborn.Cutting;
 using Timberborn.Gathering;
@@ -72,8 +73,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
 internal static class ComponentIdentity
 {
-    // The game's read-only list is a value type. Keep it unboxed in this loop.
-    internal static bool Same<T>(object[] captured, T current) where T : IReadOnlyList<object>
+    // This struct wraps a live list. Compare each reference on every read,
+    // using its concrete indexer in the inner loop on Mono.
+    internal static bool Same(object[] captured, ReadOnlyList<object> current)
     {
         if (captured.Length != current.Count) return false;
         for (int i = 0; i < captured.Length; i++)
