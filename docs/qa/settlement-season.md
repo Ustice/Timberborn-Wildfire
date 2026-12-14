@@ -1297,3 +1297,53 @@ The opening copy of the 100-beaver Folktails recorder settlement had 1,902 tree 
 [VerticalTreeFarmTests](../../tests/Wildfire.Timberborn.Tests/VerticalTreeFarmTests.cs) models a 15 × 15 footprint with eight tiers at three-cell spacing. It uses the installed birch footprint of two cells with a layer of solid ground under each tier. The 1,800 trees fill all available positions. It omits paths and supporting structures. Replacing 225 trees in one middle tier checks every owner after a rebuild and binding restore in reversed input order, including the original identities of removed trees. A half-depth flood on two nonadjacent tiers wets exactly 450 root cells. These are adapter checks for isolation across heights. They do not measure late-game frame times, simulate fire spread or establish whether this layout can be built in the game.
 
 For a dense settlement timing comparison, record horizontal map area, fuel owner count, active material cells, occupied soil surfaces and peak tree roots per horizontal position separately. Keep the ordinary fire clock and use a recorder-only control on a copy of the same settlement.
+
+### December 14 · Reading unchanged component lists
+
+The earlier listener experiment suggested checking what was attached to an object separately from what had changed inside it. In the installed Mac game (1.1.2.9), a component cache exposes a read-only view of its managed list. The entity registry exposes a similar view in instantiation order. We observed the same identities many times. Even a tree that changes growth on every tick usually has exactly the same components attached to it.
+
+At `01efb761`, [NativeListSnapshot](../../src/Wildfire.Timberborn/Runtime/NativeListSnapshot.cs) retains the checked reference sequence. A matching list instance, length and revision allow a constant-time membership check. A revision mismatch, replacement list or unavailable revision falls back to ordered reference comparison. Removing and adding at the same position can preserve length. Two lists can share a version number. Neither case alone permits reuse.
+
+This is an adapter optimization. The game still advances at the normal cadence. We read live quantities, component roles, yield declarations, weather, soil and water. No plant subscription, incremental registry preparation or slower clock was selected for the timing trial. Loading and independent capture still establish a new observation. The optional probe compiles a field reader once per closed list type. It checks list identity, replacement, reversal and remove/add operations on a throwaway list before permitting reuse. Unsupported field shapes and platforms without compiled access keep the exact walk. The fast path assumes normal list mutations increment the revision. A third-party mod that writes directly into the backing array could bypass that assumption. We have not tested other platforms or such modifications.
+
+#### Independent incident checks
+
+The held-wind factory replay checked every accepted shortcut against an exact ordered walk. Over 48 completed steps, 574,484 component-list checks and 235 entity-list checks matched. This includes repeated checks while verifying a single step. The independent native audit ran on every step. All ten inventory effects passed. At steps 0, 1, 3, 6, 12, 24 and 48, heat, burning and air transport matched the earlier normal-clock replay across all 540,672 cells. The lists are checked live during the incident. The field comparison covers saved checkpoints.
+
+The independent Iron Teeth replay completed 460 incident steps and one shutdown dispatch. It checked 2,591,999 component lists and 2,306 entity lists. The Warden started with five units of water, sprayed all five original cells at ages 21, 32, 44, 55 and 67, and had five in reserve the next dawn. The field was clear of fire and smoke at age 100.
+
+Our first attempt missed two exact saves. The game dispatched steps 797 and 947, but the observer at triple speed jumped from 796 to 798 and 946 to 948. We rejected that attempt and extended the existing temporary slowdown near grove checkpoints to all grove burns at `1a6b8f90`. The repeat produced the complete set of six required incident saves. These verification runs carry extra instrumentation. They do not measure normal play cost.
+
+#### Matched settlement timing
+
+The same 100-beaver starting colony ran for 1,185 native ticks and 711 scheduled fire steps per build. The comparison used the normal clock and included collection frames. Neither copy ignited. Times below are medians in milliseconds, with one run per build.
+
+| Measure | Earlier reuse | New reuse | Earlier rebuild | New rebuild |
+| --- | ---: | ---: | ---: | ---: |
+| Steps | 618 | 617 | 93 | 94 |
+| Live object reads | 17.42 | 13.01 | 20.01 | 14.70 |
+| Whole capture including reread | 27.27 | 22.50 | 35.68 | 29.86 |
+| Membership and planning | 4.55 | 4.18 | 29.40 | 29.09 |
+| Whole update interval | 67.72 | 67.48 | 101.37 | 100.75 |
+
+Across scheduled intervals, the median went from 68.27 to 67.55 ms, mean from 78.06 to 74.35 ms and p95 from 111.19 to 101.11 ms. The number below 75 ms rose from 398 to 566. Across all 14,281 and 14,478 updates, respectively, 712 reached 50 ms in each run, 96 and 85 reached 100 ms, and 8 and 7 reached 200 ms. The worst update went from 263.51 to 350.59 ms. The latter included collection during an interval with a reused layout, 33.424 ms in dispatch and 293.727 ms in resident follow-up. The preceding follow-up took 3.105 ms. We cannot attribute the entire spike to either the collector or the resident code from those timings. Checking lists reduced object read time. The typical whole interval in each group hardly moved.
+
+### December 14 · Who gets checked for smoke and fire?
+
+The same quiet Folktails replay exposed an unrelated correctness problem. The visual field reader accepts at most 256 requested cells. The caller took the first 256 distinct cells from the entire colony and dropped any resident whose 3 × 3 neighborhood was incomplete. The first step covered just 41 of 100 residents. Across 711 steps, 594 had omissions, with up to 65 residents left out in a single step. We saw 44,924 checks and 26,779 skipped observations. The total counts resident-steps. We did not track which residents missed multiple checks. Stable order and stationary residents could lead to repeated misses, including missed recovery checks.
+
+At `68bf0e81` we deduplicate neighborhoods, sort larger sets by cell index, and split into batches of at most 256. The reader fetches a contiguous span for each batch. Sorting keeps those spans disjoint. Classification sees the union, retains resident order, and computes counts and peaks in one pass. No change to reaction thresholds, cooldowns or the per-step budget for applying responses. The regression fixture uses 30 residents sharing 261 distinct cells. The same two occupants see smoke in one batch and flame in the other in both registry orders. Before the fix both orders failed.
+
+The follow-up Iron Teeth grove replay covered all 460 incident steps through dawn with 9,792 observations, zero reported position skips and zero skips from the batch limit. There were 78 positive observations over 65 steps. The Warden applied all five charges. The camera showed a damaged row of structures beside the grove. The previous yellow paw was a structure status, unrelated to resident injury. The first replacement showed a split timber. We then gave it a red ring to indicate lasting damage. The actor icon is reserved for confirmed burns.
+
+The fresh Folktails replay began with 100 residents and ended with 104. We recorded 71,320 observations, no position or bounded skips, and no unavailable results across all 711 steps. No fire ignited. The earlier copy ended with 103. Totals can differ as the colony develops. The scheduled median was 67.45 ms, mean 72.53 ms and p95 100.79 ms. Of 14,510 updates, 708 reached 50 ms, 61 reached 100 ms, and six reached 200 ms. Collection coincided with five of those six including the 362.58 ms worst interval. These single runs do not isolate the cost of extra reads from the savings of doing less work per resident.
+
+The Release adapter suite passed 2,613 tests. Type checking, 135 Bun tests, 16 baseline checks and 64 season checks passed before the injury fixture. Each completed native run restored all 46 files of the original mod.
+
+#### One Warden interrupted by native Injury
+
+In the [opt-in replay](native-injury-managed-proof.md) on December 14, we deliberately applied one −0.25 Injury effect at step 612 to the healthy Warden approaching the fire. Employment and the station assignment ended inside the call. The Warden executor was still approaching immediately after the call and idle with reason Interrupted at 613. The carried unit stayed in that resident’s equipment. The station held four units before and after the call. Neither inventory had a stock or capacity reservation at that moment.
+
+Another responder took over. Five deliveries reached the original sites at ages 31, 42, 52, 64 and 110. The station had five units again at dawn, with one still held by the injured resident. Injury was −0.237422, −0.2074744, −0.157162413 and −0.0822928548 at the next four checkpoints, then −0.0649230257 at dawn. The reviewed screenshot shows the native yellow injury alert and red split timbers on structures. It does not establish that the alert follows a moving resident overhead. The game removed the resident from work. We still have to confirm a safe route away from the fire, treatment, returning the retained water and continuity across reload. The five deliveries do not imply a successful recovery for the injured worker.
+
+The season suite now passes 66 checks. The private observer compiled and the full incident audit passed. No automatic fire injury was enabled. The original installation matched all 46 files after exit.

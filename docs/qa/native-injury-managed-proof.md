@@ -1,6 +1,6 @@
-# Native injury: managed proof and remaining controller fixture
+# Native injury and interruption of a Warden
 
-This is a tests-only native API proof. No automatic damage, injury dose/cadence policy, dispatch binding, UI, admission switch, or separate health ledger is introduced. Natural ignition and real injury activation remain outside release readiness until avoidance and cargo recovery are validated.
+The managed API proof below runs in tests. An opt-in settlement replay now covers one Warden interruption. No automatic damage, injury dose/cadence policy, dispatch binding, UI, admission switch, or separate health ledger is introduced. Natural ignition and real injury activation remain outside release readiness until avoidance and cargo recovery are validated.
 
 Run the bounded proof with the installed Timberborn build:
 
@@ -35,9 +35,15 @@ Source expectations to verify rather than count as managed gameplay proof:
 - Ash cancels before collection on lost employment. Once it has a receipt and carried ash, it still returns/deposits without minting or losing units, even while no longer employed.
 - CarryEmergency rejects new critical-need admissions. An already owned escape preserves cargo; its critical-needs Holding limitation is unresolved. If injury arrives before a new emergency claim, admission ordering can prevent rescue. Do not clear Injury or grant immunity based on job type to hide that gap.
 
-## Optional controller fixture: concrete next proof
+## Controlled interruption in the game
 
-This is a proposed fixture, not an implemented QA command. The single live controller can add/use a development-only explicit process opt-in on a copied disposable save. It should select one stable native EntityId and execute exactly one public NeedManager InstantEffect, with no tick-driven damage. Record pre/post points, need enabled/critical flags, current behavior/executor, worker/workplace IDs, carried good/count, raw stock/capacity reservations and source/destination inventory totals.
+Run `bun scripts/qa/season/iron.ts injury-standard <archived-stock-dawn>` with the same private compute and effects bundles used for the stocked grove. Only this explicit mode stages the injury flag. The observer waits for the first healthy Warden approaching the fire with water. It applies one native Injury effect of −0.25 and follows that resident by ID even after reassignment. The value is a test input. The ordinary mod makes no injury call. A failed observation ends the trial without retrying the effect.
+
+The audit checks the synchronous need change, station and equipment counts with reservations, the subsequent interruption, the replacement responder’s spray receipts and saved Injury points and equipment. Review the native alert in the screenshot separately. This tests an interruption of a normal trip. It does not establish a safe retreat, a complete recovery or a successful reload.
+
+## Remaining controller coverage
+
+Extend the development-only observer on a fresh disposable copy for each case. It should select one stable native EntityId and execute exactly one public NeedManager InstantEffect, with no tick-driven damage. Record pre/post points, need enabled/critical flags, current behavior/executor, worker/workplace IDs, carried good/count, raw stock/capacity reservations and source/destination inventory totals.
 
 Exercise the event at a real Warden fetching, approaching/spraying and returning; an Ash worker before collection and after a positive receipt; and a carrier before emergency admission, escaping and Holding. Inspect immediately after the synchronous call and after the next ordinary behavior tick. Require actual safe-route/arrival receipts, not canceled-walk completion. Save/reload healthy cases in each owned phase and verify points are restored once with native reservation/cargo ownership intact. Test partial failures only in a disposable run whose save is explicitly blocked after the injected failure; inject one temporary throwing subscriber, capture the changed points/job state, and do not retry the dose or overwrite the baseline save.
 

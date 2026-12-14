@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <title>Fire damage to a structure</title>
+  <desc>A split timber with two bolts and a warning badge.</desc>
+  <circle cx="64" cy="64" r="64" fill="#390301"/>
+  <circle cx="64" cy="64" r="59.6" fill="#ba0000"/>
+  <circle cx="64" cy="64" r="42.5" fill="#bfa36f"/>
+  <g fill="#390301">
+    <g transform="rotate(12 61 75)">
+      <path d="M29 59 Q29 57 32 57 L57 57 50 68 61 66 52 80 60 79 53 92 31 92 Q29 92 29 90 Z"/>
+      <path d="M65 57 H88 Q91 57 91 60 V90 Q91 92 89 92 H61 L70 72 61 74 71 61 60 63 Z"/>
+      <g fill="#bfa36f">
+        <circle cx="39" cy="75" r="4.2"/>
+        <circle cx="81" cy="75" r="4.2"/>
+      </g>
+    </g>
+    <circle cx="88" cy="45" r="17.5" stroke="#bfa36f" stroke-width="4"/>
+    <path d="M84 37 Q84 33 88 33 T92 37 L90 46 Q88 50 86 46 Z" fill="#bfa36f"/>
+    <circle cx="88" cy="53.5" r="3.1" fill="#bfa36f"/>
+  </g>
+</svg>
