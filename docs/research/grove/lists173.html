@@ -43,7 +43,7 @@ footer{margin-top:20px;padding-top:15px;border-top:1px solid #32505e}
 </style>
 </head>
 <body>
-<header><small>WILDFIRE / 176</small><a href="roadmap.html?study=176#lists">Roadmap ↗</a></header>
+<header><small>WILDFIRE / 177</small><a href="roadmap.html?study=177#lists">Roadmap ↗</a></header>
 <h1>What can we skip when a tree grows?</h1>
 <p>A tree can grow, dry out or lose its fruit without changing the list of components attached to it. We can check the list once and keep reading the values that change.</p>
 <aside><strong>With the fuel map in place, reading live objects took 17.4 ms before and 13.0 ms after the change.</strong><p>The typical update still took about 67 ms when we reused the map and 101 ms when we rebuilt it. Fewer updates reached 100 ms, but the longest pause got worse.</p></aside>
@@ -91,6 +91,21 @@ footer{margin-top:20px;padding-top:15px;border-top:1px solid #32505e}
 <p>The two new runs covered <strong>143,482 resident checks</strong> without a reported skip. Both used the completed field on every one of 711 fire updates. The Folktails colony started with 100 beavers. No fire broke out.</p>
 <p>In the earlier run, 61 updates lasted at least 100 ms. The new runs had 37 and 63. All three had six pauses of at least 200 ms. The typical update that included a fire step still took about 67 ms. Colony activity varied, so one change can’t explain all of the differences.</p>
 <aside><strong>Did the readings agree during a fire?</strong> In a separate Iron Teeth replay, we checked the two methods side by side. The first comparison caught a small difference in how bright hot fuel looked after reloading. We fixed that. All 54,002 comparisons then agreed across 460 fire updates.</aside>
+<h2 id="ownership">What changes when a tree loses fruit?</h2>
+<p>A harvest changes how much can burn. It usually leaves the same tree standing in the same place. Wildfire now checks whether each tile still belongs to the same tree or building before reusing that map. It still updates the fuel and tracks new damage.</p>
+<p>In two replays we kept the map for <strong>41 of 44 harvest changes</strong> and <strong>all 28 stock changes</strong>. We rebuilt it all 105 times the set of objects changed.</p>
+<figure>
+<figcaption>Same Folktails save, 711 fire updates per run</figcaption>
+<table>
+<thead><tr><th>Median time</th><th>Before</th><th>After</th></tr></thead>
+<tbody>
+<tr><th>Rebuild plan</th><td>23.3 and 23.6 ms</td><td>18.3 and 19.2 ms</td></tr>
+<tr><th>Whole update with rebuild</th><td>97.7 and 100.9 ms</td><td>84.3 and 93.0 ms</td></tr>
+<tr><th>All scheduled updates</th><td>67.4 and 67.5 ms</td><td>51.7 and 67.5 ms</td></tr>
+</tbody></table>
+</figure>
+<p>Both runs spent less time rebuilding. The first run’s overall speedup didn’t repeat. The new runs still had three and five pauses lasting at least 200 ms. No fire started, so these runs tell us about the cost of watching a working settlement. A large fire adds more work.</p>
+<p><a href="breath144.html?study=177#speed">See how smoke affects a worker during a fire →</a></p>
 <h2 id="damage">What did the yellow paws mean?</h2>
 <p><img src="structure-damage173.svg" width="64" height="64" style="float:left;margin:0 14px 6px 0" alt="A split timber with a red warning ring">The old paw stayed beside the path because we had assigned it to damaged structures. A split timber now marks lasting damage once the site cools. A platform can still carry weight while damaged.</p>
 <figure>
