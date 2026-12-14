@@ -44,6 +44,9 @@ internal sealed class TimberbornBaselineScan
     internal int CheckedPrefix(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry) =>
         SameLayout(registry) && _read?.Matches(snapshot) == true ? _through : 0;
 
+    internal int AvailablePrefix(FireSimSnapshot snapshot) =>
+        _registry is null ? 0 : CheckedPrefix(snapshot, _registry);
+
     // The read is exact even when the guarded native capture builds a different
     // registry. Every checked cell either matched its old static baseline or was
     // covered by a desired owner. Recheck both kinds of exceptions. New owners
@@ -52,7 +55,7 @@ internal sealed class TimberbornBaselineScan
         List<int> changes)
     {
         if (_registry is null || _registry.Grid != current.Grid) return 0;
-        int end = CheckedPrefix(snapshot, _registry);
+        int end = AvailablePrefix(snapshot);
         if (end == 0 || SameLayout(current)) return end;
 
         var before = _registry.BaselineCodes;

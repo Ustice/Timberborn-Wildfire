@@ -1,9 +1,39 @@
 using System.Diagnostics;
+using Wildfire.Core;
+using Wildfire.Timberborn.Simulation;
 
 namespace Wildfire.Timberborn.Persistence;
 
 public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 {
+#if WILDFIRE_STAGE_TRACE || WILDFIRE_VERIFY_PROJECTION
+    // Count planned static material changes. Dynamic wetness and actual water
+    // volume have separate representations and do not count as a handoff.
+    private string MaterialProfile(FireSimSnapshot snapshot, FireSimMaterialHandoffBatch? batch, bool unchanged)
+    {
+        int prefix = !unchanged && Simulator is TimberbornComputeFireSimulator compute
+            ? compute.BaselineScan.AvailablePrefix(snapshot) : 0;
+        int enter = 0, leave = 0, taint = 0, other = 0, owners = 0;
+        if (batch is not null)
+        foreach (var request in batch.Requests)
+        {
+            if (request.Expected.IsOwned || request.Incoming.IsOwned) { owners++; continue; }
+            var prior = (WildfireMaterialClass)(snapshot.CompanionFields[request.CellIndex] & 255u);
+            var next = (WildfireMaterialClass)(request.CompanionMaterial & 255u);
+            bool before = prior is WildfireMaterialClass.Water or WildfireMaterialClass.Badwater;
+            bool after = next is WildfireMaterialClass.Water or WildfireMaterialClass.Badwater;
+            if (before != after)
+            {
+                if (after) enter++;
+                else leave++;
+            }
+            else if (before && prior != next) taint++;
+            else other++;
+        }
+        return FormattableString.Invariant($" scan_prefix={prefix} water_enter={enter} water_leave={leave} water_class_changed={taint} other_baseline={other} owner_requests={owners}");
+    }
+#endif
+
     // Only active inside one synchronous runtime dispatch. Capture all counters before
     // formatting so the trace itself doesn't become part of the next stage.
 #if WILDFIRE_STAGE_TRACE
