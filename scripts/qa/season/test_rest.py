@@ -1,6 +1,6 @@
 import unittest
 
-from rest import audit, KERNEL, PROOF, REST, WETNESS, WETNESS_PROOF
+from rest import audit, KERNEL, PROOF, REST, WETNESS, WETNESS_PROOF, MATERIAL
 
 
 def fixture(verify=False):
@@ -63,6 +63,18 @@ class TestRest(unittest.TestCase):
                             trial.replace(full, "") if verify else trial + "\n" + full):
                 with self.assertRaises(ValueError):
                     audit(invalid, 0, 2, verify)
+
+    def test_material_edits_require_exact_planned_cell_count_even_without_burn_deltas(self):
+        trial = fixture().replace(f"{KERNEL} kernel=SimulateFullGrid tick=2",
+                                  f"{KERNEL} kernel=ApplyExternalChanges tick=2\n{MATERIAL} tick=2 count=0 materials=4")
+        trial = trial.replace("delta_count=1", "delta_count=0")
+        trial += " water_enter=1 water_leave=1 water_class_changed=1 other_baseline=0 owner_requests=1"
+        result = audit(trial, 0, 2)
+        self.assertEqual(result["material"], 1)
+        self.assertEqual(result["material_cells"], 4)
+        self.assertEqual(result["wetness"], 0)
+        with self.assertRaises(ValueError):
+            audit(trial.replace("materials=4", "materials=3"), 0, 2)
 
     def test_reject_gaps_overlap_false_rest_and_wrong_audit_scope(self):
         log = fixture()

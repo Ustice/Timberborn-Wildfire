@@ -115,7 +115,7 @@ public static class FireSimSnapshotValidation
         return new(target, slot);
     }
 
-    private static void ValidateCompanion(uint companion)
+    internal static void ValidateCompanion(uint companion)
     {
         if ((companion & 0xf0000000u) != 0 ||
             !MaterialClasses[companion & 255u] ||

@@ -885,6 +885,21 @@ public sealed partial class TimberbornComputeFireSimulator :
     public GpuFireStepResult? TryHandoffMaterial(FireSimMaterialHandoffBatch batch, Action<FireSimMaterialHandoffReceipt> commit)
     {
         ThrowIfDisposed();
+#if WILDFIRE_VERIFY_PROJECTION
+        var prediction = PredictRestForComparison();
+        if (prediction is not null && FireSimRest.PreservesAsh(prediction.Before, batch))
+        {
+            if (commit is null) throw new ArgumentNullException(nameof(commit));
+            FireSimMaterialHandoffReceipt? receipt = null;
+            var result = _step.TryHandoffMaterial(this, batch, value => { receipt = value; commit(value); });
+            if (result is { } step)
+            {
+                try { VerifyRestAgainstShader(prediction, step, receipt); }
+                catch (Exception ex) { throw new FireSimStepInputException(FireSimStepInputOutcome.Committed, ex); }
+            }
+            return result;
+        }
+#endif
         return _step.TryHandoffMaterial(this, batch, commit);
     }
 

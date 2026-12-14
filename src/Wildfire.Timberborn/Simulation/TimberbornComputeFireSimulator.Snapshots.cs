@@ -9,7 +9,7 @@ internal interface IPlanningSnapshotSource
 }
 
 public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator,
-    IFireSimWetnessBackend, IFireSimSnapshotInspector, IPlanningSnapshotSource
+    IFireSimColdEditBackend, IFireSimSnapshotInspector, IPlanningSnapshotSource
 {
     private SnapshotReadback? _snapshotReadback;
     internal TimberbornBaselineScan BaselineScan { get; } = new();
@@ -35,12 +35,35 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
         return edits is null ? null : new(before, edits);
     }
 
-    private void VerifyRestAgainstShader(RestPrediction prediction, GpuFireStepResult result)
+    private void VerifyRestAgainstShader(RestPrediction prediction, GpuFireStepResult result,
+        FireSimMaterialHandoffReceipt? receipt = null)
     {
         var before = prediction.Before;
         if (!prediction.Deltas.SequenceEqual(result.Deltas) || result.Tick != unchecked(before.Tick + 1))
             throw new InvalidOperationException("Cold step differs from the full shader deltas or time.");
         foreach (var delta in prediction.Deltas) before.Cells[delta.CellIndex] = delta.NewCell;
+        if (receipt is not null)
+        {
+            foreach (var cell in receipt.Cells)
+            {
+                int i = cell.CellIndex;
+                if (before.Cells[i] != cell.PriorCell || before.CompanionFields[i] != cell.PriorCompanion ||
+                    before.TargetIds[i] != cell.Prior.TargetId || before.SlotIds[i] != cell.Prior.SlotId)
+                    throw new InvalidOperationException("Cold receipt prior state differs from the independent read.");
+                before.Cells[i] = checked((ushort)cell.AppliedCell);
+                before.CompanionFields[i] = cell.AppliedCompanion;
+                before.TargetIds[i] = cell.Applied.TargetId;
+                before.SlotIds[i] = cell.Applied.SlotId;
+            }
+            // Validate the new active/archive partition independently of the carried field.
+            var actual = _step.CaptureSnapshot(this);
+            if (actual.MaterialAuthority.LastAttemptToken != receipt.Token || !FireSimRest.IsStationary(actual))
+                throw new InvalidOperationException("Cold material step changed activity or authority.");
+            FireSimSnapshotInspection.RequireUnchanged(
+                before with { Tick = result.Tick, MaterialAuthority = actual.MaterialAuthority }, actual);
+            _logSink.Info($"wildfire_field_material_verified tick={result.Tick} count={prediction.Deltas.Length} materials={receipt.Cells.Count}");
+            return;
+        }
         _step.RequireUnchanged(this, before with { Tick = result.Tick });
         if (prediction.Deltas.Length == 0)
             _logSink.Info($"wildfire_field_rest_verified tick={result.Tick}");
@@ -57,13 +80,14 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
 #endif
     }
 
-    void IFireSimWetnessBackend.CompleteWetness(uint tick, int count)
+    void IFireSimColdEditBackend.CompleteColdEdit(uint tick, int count, int materials)
     {
         // ApplyExternalChanges wrote the current buffer and emitted the deltas.
         // Water alone has no visual channel while heat is zero.
         _visualFieldBindingLifecycle?.MarkUpdated(tick);
 #if WILDFIRE_STAGE_TRACE
-        _logSink.Info($"wildfire_field_wetness tick={tick} count={count}");
+        if (materials == 0) _logSink.Info($"wildfire_field_wetness tick={tick} count={count}");
+        else _logSink.Info($"wildfire_field_material tick={tick} count={count} materials={materials}");
 #endif
     }
 

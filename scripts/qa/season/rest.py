@@ -8,6 +8,8 @@ REST = "wildfire_field_rest"
 PROOF = "wildfire_field_rest_verified"
 WETNESS = "wildfire_field_wetness"
 WETNESS_PROOF = "wildfire_field_wetness_verified"
+MATERIAL = "wildfire_field_material"
+MATERIAL_PROOF = "wildfire_field_material_verified"
 KERNEL = "wildfire_timberborn_gpu_dispatch_kernel_completed"
 
 
@@ -18,8 +20,9 @@ def audit(log, opening, closing, verify=False):
     profiles = tick_samples(log, "wildfire_owned_runtime_profile", opening, closing)
     rest, proof, kernel, active = set(), set(), set(), set()
     water, verified_water, applied = set(), set(), set()
-    counts = {}
+    counts, materials = {}, {}
     groups = {REST: rest, PROOF: proof, WETNESS: water, WETNESS_PROOF: verified_water,
+              MATERIAL: water, MATERIAL_PROOF: verified_water,
               KERNEL: kernel, "INCIDENT": active}
     for line in log.splitlines():
         event, _, details = line.partition(" ")
@@ -34,9 +37,12 @@ def audit(log, opening, closing, verify=False):
                 require(tick not in applied, "Duplicate input kernel")
                 applied.add(tick)
             continue
-        if event in (WETNESS, WETNESS_PROOF):
+        if event in (MATERIAL, MATERIAL_PROOF):
+            materials[tick] = int(row["materials"])
+            require(materials[tick] > 0, "Empty material batch")
+        if event in (WETNESS, WETNESS_PROOF, MATERIAL, MATERIAL_PROOF):
             counts[tick] = int(row["count"])
-            require(counts[tick] > 0, "Empty wetness batch")
+            require(counts[tick] >= (0 if tick in materials else 1), "Invalid wetness batch")
         if event == "INCIDENT" and not any(int(row[key]) for key in ("heat", "flames", "smoke")):
             continue
         require(tick not in groups[event], f"Duplicate {event} at {tick}")
@@ -59,6 +65,10 @@ def audit(log, opening, closing, verify=False):
             require(int(step["delta_count"]) == 0, "Stationary field changed")
         if tick in wet:
             require(int(step["delta_count"]) == counts[tick], "Missing or extra wetness delta")
+        if tick in materials:
+            requests = sum(int(plan[k]) for k in ("water_enter", "water_leave", "water_class_changed",
+                                                  "other_baseline", "owner_requests"))
+            require(requests == materials[tick], "Material edit differs from planned requests")
         if plan.get("stationary_reconciled") == "True":
             require(tick - 1 in rest and plan["layout_reused"] == plan["history_reused"] == "True",
                     "Reused a material decision without an uninterrupted rest")
@@ -76,7 +86,9 @@ def audit(log, opening, closing, verify=False):
     require(pure > 0, "No matched native plans")
     return dict(steps=len(ticks), stationary=len(rest), shader=len(kernel),
                 verified_predictions=len(proof), matched_plans=pure, unchanged_material=unchanged,
-                wetness=len(water), verified_wetness=len(verified_water), wetness_deltas=sum(counts.values()),
+                wetness=len(water - materials.keys()), verified_wetness=len(verified_water - materials.keys()),
+                material=len(water & materials.keys()), verified_material=len(verified_water & materials.keys()),
+                material_cells=sum(materials.values()), wetness_deltas=sum(counts.values()),
                 active_samples=len(active))
 
 

@@ -8,12 +8,13 @@ public interface IFireSimRestBackend : IFireSimSnapshotBackend
     void CompleteRest(uint tick);
 }
 
-/// <summary>Opt in only if applying absolute wetness changes updates the current
-/// buffer in place and emits ordered deltas, and cold wetness affects neither
-/// atmospheric transport nor presentation. No swap occurs on this path.</summary>
-public interface IFireSimWetnessBackend : IFireSimRestBackend
+/// <summary>Opt in only if external edits update current buffers in place,
+/// absolute wetness emits ordered deltas, and material writes report exact
+/// before/after receipts. Cold edits must preserve visual and air fields.
+/// No buffer swap occurs on this path.</summary>
+public interface IFireSimColdEditBackend : IFireSimRestBackend
 {
-    void CompleteWetness(uint tick, int count);
+    void CompleteColdEdit(uint tick, int count, int materials);
 }
 
 public static class FireSimRest
@@ -39,6 +40,22 @@ public static class FireSimRest
             expected[i] = new(index, before, after, stationary.TargetIds[index], stationary.SlotIds[index]);
         }
         return expected;
+    }
+
+    // Material transfers never introduce heat or burning. Changing a supporting
+    // material can dislodge ash in the same cell or immediately above, so leave
+    // those cases to transport even when the rest of the world is cold.
+    public static bool PreservesAsh(FireSimSnapshot stationary, FireSimMaterialHandoffBatch batch)
+    {
+        int layer = stationary.Grid.Width * stationary.Grid.Height;
+        var air = stationary.TransportFields;
+        foreach (var request in batch.Requests)
+        {
+            int i = request.CellIndex;
+            if ((uint)i >= (uint)air.Length || air[i] != 0 || i < air.Length - layer && air[i + layer] != 0)
+                return false;
+        }
+        return true;
     }
 
     // Sufficient conditions for StepCell and BuildAtmosphericField to return their

@@ -37,18 +37,6 @@ public sealed partial class FireSimStepCoordinator
         _settledBackend = null;
     }
 
-    // Only the backend's verified deltas enter the private workspace. A changed
-    // cell starts a new sequence, even though the resulting field is still cold.
-    private void CompleteWetness(RestingField prior, uint tick, CellDelta[] expected, CellDelta[] actual)
-    {
-        if (!actual.AsSpan().SequenceEqual(expected))
-            throw new InvalidOperationException("Wetness receipts differ from the planned changes.");
-        foreach (var delta in actual) prior.Snapshot.Cells[delta.CellIndex] = delta.NewCell;
-        ((IFireSimWetnessBackend)prior.Backend).CompleteWetness(tick, actual.Length);
-        if (_changes.Count == 0)
-            _restResult = new(prior.Backend, prior.Snapshot with { Tick = tick }, new StationarySequence());
-    }
-
     /// <summary>Read and validate the entire field once after the step, before publishing closure.</summary>
     public HashSet<uint> StageSettledField(IFireSimSnapshotBackend backend, int minimumHeat)
     {

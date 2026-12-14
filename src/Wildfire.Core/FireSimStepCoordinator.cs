@@ -61,7 +61,8 @@ public sealed partial class FireSimStepCoordinator
     {
         ValidateBackend(backend);
         FireSimChangeQueue.Batch batch = _changes.PrepareBatch(_cellCount, _changeCapacity);
-        return RunStep(backend, batch, batch.Changes, commitInput: null);
+        return RunStep(backend, batch, batch.Changes, commitInput: null,
+            cold: batch.Changes.Length == 0 ? null : PlanColdEdit(backend, batch, null));
     }
 
     public GpuFireStepResult? TryTickWithInput(IFireSimStepBackend backend, FireSimChange input, Action commitInput)
@@ -117,11 +118,14 @@ public sealed partial class FireSimStepCoordinator
         if (input is { } resource) changes[changes.Length - 1] = resource;
         FireSimGpuProtocol.ValidateStepBufferCapacity(_cellCount, changes.Length);
         foreach (var change in changes) FireSimGpuProtocol.EncodeChange(change);
+        var cold = input is null ? PlanColdEdit(backend, queued, batch) : null;
         return RunStep(backend, queued, changes, () =>
         {
             FireSimMaterialHandoffReceipt receipt = FireSimMaterialHandoffProtocol.DecodeReceipt(batch,
                 backend.ReadMaterialHandoffHeader(), backend.ReadMaterialHandoffReceipts(batch.Requests.Count));
+            cold?.AcceptMaterial(receipt);
             _material.Commit(batch, receipt);
+            if (cold is not null) CompleteColdEdit(cold, receipt.Cells.Count);
             commit(receipt);
             if (commitInput is not null)
             {
@@ -133,7 +137,7 @@ public sealed partial class FireSimStepCoordinator
         {
             _material.BeginAttempt(batch.Token);
             backend.PrepareMaterialHandoff(batch, changes.Length);
-        });
+        }, cold);
     }
 
     private static void RejectUnacknowledgedInput(FireSimChange change)
@@ -189,14 +193,11 @@ public sealed partial class FireSimStepCoordinator
     }
 
     private GpuFireStepResult RunStep(
-        IFireSimStepBackend backend, FireSimChangeQueue.Batch batch, FireSimChange[] changes, Action? commitInput, Action? prepareInput = null)
+        IFireSimStepBackend backend, FireSimChangeQueue.Batch batch, FireSimChange[] changes,
+        Action? commitInput, Action? prepareInput = null, ColdEdit? cold = null)
     {
-        // A partial queue, paid resource or material handoff always runs the solver.
         var rest = _restPlan is { } candidate && ReferenceEquals(candidate.Backend, backend) &&
-            changes.Length == _changes.Count && commitInput is null && prepareInput is null ? candidate : null;
-        var wetness = rest is not null && backend is IFireSimWetnessBackend && changes.Length != 0
-            ? FireSimRest.PredictWetness(rest.Snapshot, changes) : null;
-        if (changes.Length != 0 && wetness is null) rest = null;
+            changes.Length == 0 && _changes.Count == 0 && commitInput is null && prepareInput is null ? candidate : null;
         InvalidateSettledField();
         _isTicking = true;
         _hasStarted = true;
@@ -207,7 +208,7 @@ public sealed partial class FireSimStepCoordinator
             LastIgnoredChangeCount = batch.IgnoredCount;
             LastUploadedChangeCount = changes.Length;
             uint dispatchTick = CurrentTick + 1;
-            if (rest is null || wetness is not null) backend.ResetDeltaCounter(dispatchTick);
+            if (rest is null) backend.ResetDeltaCounter(dispatchTick);
             if (changes.Length > 0)
             {
                 outcome = FireSimStepInputOutcome.Indeterminate;
@@ -220,16 +221,18 @@ public sealed partial class FireSimStepCoordinator
             CurrentTick = dispatchTick;
             outcome = FireSimStepInputOutcome.Indeterminate;
             CellDelta[] deltas;
-            if (rest is null)
+            if (cold is not null)
+            {
+                deltas = backend.ReadDeltas(dispatchTick);
+                cold.AcceptWetness(deltas);
+                // A material edit publishes only after checking the handoff receipt.
+                if (commitInput is null) CompleteColdEdit(cold, 0);
+            }
+            else if (rest is null)
             {
                 backend.Simulate(dispatchTick);
                 deltas = backend.ReadDeltas(dispatchTick);
                 backend.SwapBuffers(dispatchTick);
-            }
-            else if (wetness is not null)
-            {
-                deltas = backend.ReadDeltas(dispatchTick);
-                CompleteWetness(rest, dispatchTick, wetness, deltas);
             }
             else
             {

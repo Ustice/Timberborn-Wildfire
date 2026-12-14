@@ -2,10 +2,10 @@ namespace Wildfire.Core.Tests;
 
 public sealed partial class FireSimSnapshotCoordinatorTests
 {
-    private sealed class WetnessBackend(FireSimSnapshot source) : Backend(source), IFireSimWetnessBackend
+    private sealed class WetnessBackend(FireSimSnapshot source) : Backend(source), IFireSimColdEditBackend
     {
         public List<(uint Tick, int Count)> Updates { get; } = [];
-        public void CompleteWetness(uint tick, int count) => Updates.Add((tick, count));
+        public void CompleteColdEdit(uint tick, int count, int materials) => Updates.Add((tick, count));
     }
 
     private sealed class WetnessListener : IFireSimListener
