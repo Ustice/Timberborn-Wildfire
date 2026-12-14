@@ -1004,3 +1004,31 @@ Iron Teeth reused soil coordinates on all 460 steps and water coordinates on 457
 A separate held-wind grove fire matched the reference at steps 0, 1, 3, 6, 12, 24 and 48. The clock, parameters, weather, fields, pending inputs and physical ownership agreed after matching new native identities. Ten inventory effects were verified without reloading. Burning had ended by step 24 and the last smoke cleared by step 48.
 
 [Compare water, memory and pauses](../research/grove/fields162.html)
+
+### December 14 · Rebuilding fuel after local settlement changes
+
+Compared `0c3df531` with `d33260ae` on separate copies of the same Folktails and Iron Teeth saves. Mac compute and effects archives and tracing were unchanged. No test suite ran during timing. Hitches are intervals between game updates, including work outside Wildfire. The table excludes requested captures. Rebuild heap is the median net change in managed memory across single steps that rebuilt the layout and had no recorded collection.
+
+| Colony | One step median / p95 (ms) | Opening / longest later (ms) | Later measured fire median (ms) | ≥100 ms | ≥200 ms | Rebuild heap KiB | History reused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 67.89 / 117.28 | 368.11 / 249.78 | 47.49 | 102/710 | 6/710 | 9,284 | 711 |
+| Folktails after | 82.84 / 117.81 | 350.34 / 349.87 | 53.20 | 108/711 | 5/711 | 7,588 | 711 |
+| Folktails repeat | 68.19 / 117.57 | 351.07 / 334.52 | 49.46 | 102/710 | 6/710 | 7,430 | 711 |
+| Iron Teeth before | 63.27 / 96.66 | 333.60 / 184.00 | 34.12 | 22/455 | 1/455 | 4,932 | 460 |
+| Iron Teeth after | 60.08 / 96.11 | 316.93 / 182.79 | 34.08 | 22/455 | 1/455 | 4,066 | 460 |
+
+The registry now merges bindings for newly allocated slots into the previous immutable snapshot in Guid order. A tree can leave ground stock in a new generation without losing the original tree slots. A hidden or retired owner keeps its durable identity. Terrain and liquid material can be shared when a fresh comparison matches the observation behind the same published registry. The simulation still receives current liquid contact. A changed baseline forces a fresh map even on the step a building disappears. Harvest checks now look up only identities with a harvested slot in the ordered native states.
+
+The verification build ran the full solver for 711 steps and checked 498 rest predictions, 67 wetness edits and 146 material batches. It independently compared 613 reused layouts and 585 reused native projections. Of 98 rebuilds, 84 retained the baseline. The first two dawns matched the earlier timed run. The third differed at three cells and their companion values at a single pine. Heat, flames, wetness, air and pending inputs agreed. The timed replay matched the earlier fields at all three dawns, including the final companion values. At the single hazard check one more candidate was inactive and one fewer was wet.
+
+The original timed Folktails run had 97 single-step rebuilds, all at least 100 ms. The new one had 95, with 94 reaching 100 ms. Of those 95, 91 involved three or fewer requests for cells with a prior or incoming owner. The terrain and liquid baseline stayed in place on 82 rebuilds. In the new replay all 711 updates with fire work covered a single step. Both comparisons count intervals with garbage collection.
+
+Excluding collections, the median for capturing bindings, checking the history association and preparing the consumer fell from 8.35 to 3.81 ms on Folktails rebuilds. Combined membership and planning fell from 34.56 to 33.39 ms. Rebuilds left 18% less net heap growth. Other work took longer. The median live settlement read during a rebuild rose from 29.19 to 33.08 ms and the median dispatch rose from 81.53 to 87.98 ms. The median full game interval during a rebuild went from 113.21 to 117.45 ms. The overall single-step median rose from 67.89 to 82.84 ms. This run does not show an improvement in responsiveness.
+
+A repeat on the same new build matched the earlier fields at all three dawns. The overall median came back to 68.19 ms. Planning during rebuilds took 30.15 ms, with 7,430 KiB median net heap growth. Rebuilds still took 117.43 ms between game updates and 91 of 93 reached 100 ms. This repeat supports lower memory use during rebuilds. It does not show a consistent reduction in hitching.
+
+In the Iron Teeth drought, both builds recorded 20 single-step rebuilds and 12 of those took at least 100 ms. All 20 kept the terrain and water baseline in the new replay. Net heap growth during rebuilds fell from 4,932 to 4,066 KiB. The overall single-step median fell from 63.27 to 60.08 ms. The median while flames were present rose from 84.95 ms across 62 samples to 93.83 ms across 69 samples. The Warden sprayed all five oaks in a different order at ages 26, 37, 49, 60 and 71. The last flame sample was at age 70, up from 63. The reserve read five at ignition and at dawn. All 75 active samples ran the complete solver. The different response timing limits comparisons between the two fires.
+
+Use `scripts/qa/season/frames.py` on the private trial to reproduce the single-step counts. It excludes saves, screenshots and ambiguous multi-step updates. The new test covers interleaved updates, collections, incomplete profiles and older traces. The next target is the repeated live body read. It runs even when fuel stays unchanged and still accounts for most of the cost of capturing a settlement.
+
+[When one tree changes](../research/grove/rebuild163.html)
