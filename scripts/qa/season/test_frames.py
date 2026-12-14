@@ -1,6 +1,6 @@
 import unittest
 
-from frames import Interval, histogram, intervals, long_updates, plan_groups, spacing, stages
+from frames import Interval, heap_groups, histogram, intervals, long_updates, plan_groups, spacing, stages
 
 
 def dispatch(tick, elapsed):
@@ -54,6 +54,16 @@ class IntervalTests(unittest.TestCase):
             stages([row], [rebuild], [sample])
         with self.assertRaises(ValueError):
             stages([row], [quiet], [dict(sample, plan_us=1200)])
+
+    def test_heap_deltas_can_shrink_and_exclude_ambiguous_steps(self):
+        row = Interval(40, 1, 30, 0, 0)
+        plan = dict(layout_reused="True", native_projection_reused="False")
+        sample = dict(capture_us=1, plan_us=2, capture_heap=123, plan_heap=-45)
+        data = [row, row._replace(collections=1), row._replace(steps=2), row._replace(capture=1)]
+        self.assertEqual(heap_groups(data, [plan] * 5, [sample] + [{}] * 4),
+                         {("True", "False"): [dict(capture=123, plan=-45)]})
+        with self.assertRaises(ValueError):
+            heap_groups([row], [plan], [dict(sample, reread_us=3)])
 
     def test_requires_unbroken_frame_and_revision_coverage(self):
         for old, new in [("6\t30", "8\t30"), ("6\t30", "6\t10"), ("7\t160\t2", "7\t160\t1"),

@@ -7,7 +7,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     // Only active inside one synchronous runtime dispatch. Capture all counters before
     // formatting so the trace itself doesn't become part of the next stage.
 #if WILDFIRE_STAGE_TRACE
-    private readonly List<(string Name, long Time)> _stageSamples = new(20);
+    private readonly List<(string Name, long Time, long Heap)> _stageSamples = new(20);
 #endif
 
     [Conditional("WILDFIRE_STAGE_TRACE")]
@@ -15,7 +15,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     {
 #if WILDFIRE_STAGE_TRACE
         _stageSamples.Clear();
-        _stageSamples.Add(("start", Stopwatch.GetTimestamp()));
+        RecordStage("start");
 #endif
     }
 
@@ -24,9 +24,16 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     {
 #if WILDFIRE_STAGE_TRACE
         if (_stageSamples.Count != 0)
-            _stageSamples.Add((name, Stopwatch.GetTimestamp()));
+            RecordStage(name);
 #endif
     }
+
+#if WILDFIRE_STAGE_TRACE
+    // Process-wide heap estimate. Never request a collection. Deltas can be
+    // negative and must not be interpreted as a count of thread allocations.
+    private void RecordStage(string name) =>
+        _stageSamples.Add((name, Stopwatch.GetTimestamp(), GC.GetTotalMemory(false)));
+#endif
 
     [Conditional("WILDFIRE_STAGE_TRACE")]
     internal void FinishStageTrace(uint? tick, ITimberbornFireLogSink log)
@@ -41,6 +48,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 var previous = _stageSamples[i - 1];
                 var current = _stageSamples[i];
                 text.Append($" {current.Name}_us={(current.Time - previous.Time) * 1000000 / Stopwatch.Frequency}");
+                text.Append($" {current.Name}_heap={current.Heap - previous.Heap}");
             }
             log.Info(text.ToString());
         }

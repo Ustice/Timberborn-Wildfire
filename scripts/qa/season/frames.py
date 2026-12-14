@@ -132,6 +132,34 @@ def stages(rows, plans, samples):
     return groups
 
 
+def heap_groups(rows, plans, samples):
+    """Net process heap changes during isolated steps, by material and native reuse."""
+    require(sum(row.steps for row in rows) == len(samples) == len(plans), "Incomplete heap trace")
+    groups = defaultdict(list)
+    index = 0
+    for row in rows:
+        index += row.steps
+        if row.steps != 1 or row.capture or row.collections:
+            continue
+        sample = samples[index - 1]
+        deltas = {key[:-5]: int(value) for key, value in sample.items() if key.endswith("_heap")}
+        keys = {key[:-3] for key in sample if key.endswith("_us")}
+        require(deltas and deltas.keys() == keys, "Incomplete stage heap data")
+        plan = plans[index - 1]
+        flags = plan["layout_reused"], plan["native_projection_reused"]
+        require(all(flag in ("True", "False") for flag in flags), "Unknown reuse status")
+        groups[flags].append(deltas)
+    return groups
+
+
+def report_heap(groups):
+    for (layout, native), samples in sorted(groups.items()):
+        totals = [sum(sample.values()) for sample in samples]
+        print(f"Net heap KiB  same layout={layout}  same native projection={native}  n={len(samples)}  "
+              f"median={statistics.median(totals)/1024:.1f}",
+              {key: round(statistics.median(sample[key] for sample in samples)/1024, 1) for key in samples[0]})
+
+
 def report_stages(groups):
     for rebuilt, samples in sorted(groups.items()):
         print(f"Rebuilt={rebuilt}  steps={len(samples)}  median ms",
@@ -180,3 +208,5 @@ if __name__ == "__main__":
     if "wildfire_stage_cost " in log:
         samples = tick_samples(log, "wildfire_stage_cost", args.opening_tick, args.closing_tick)
         report_stages(stages(rows, plans, samples))
+        if any(key.endswith("_heap") for sample in samples for key in sample):
+            report_heap(heap_groups(rows, plans, samples))

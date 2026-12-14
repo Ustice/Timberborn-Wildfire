@@ -232,7 +232,12 @@ Each median is independent. Compare totals from the dispatch timer directly.
 The project enables these private stage probes only for a drill without `WildfireVerifyProjection`.
 That verification build runs extra plans and is unsuitable for timing. The Mac game runtime
 returned zero for the managed thread allocation counter even while making new objects.
-The probes measure elapsed time only. Collection counts cannot establish allocation volume.
+Alongside elapsed time the probe reports changes in the process-wide managed heap using
+`GC.GetTotalMemory(false)`. This never requests a collection. Compare the medians from
+isolated steps within the same layout and native reuse group. Deltas may be negative.
+They include other threads and heap accounting granularity. They cannot establish
+allocation volume or the memory retained after collection. Earlier traces without
+heap samples still report stage timing.
 
 For two traced farm controls, run `python3 -B scripts/qa/season/paired_steps.py BASELINE CANDIDATE`.
 It runs the farm comparison first, then keeps matching fire ticks with the same layout change
