@@ -36,33 +36,36 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
             ? this with { FireCell = target.CellIndex, Approach = target.Approach }
             : null;
 
-    // The crew may reach its bank after the fire has spread to it. Check the
-    // actual stopping position as well as the planned bank. A verified pickup
-    // needs no second walk if a flame is already in throwing range.
-    internal BorrowedWaterTrip FromShore(FireSafetyField field, Vector3 origin, Vector3 station, Vector3 actual)
+    // Verified banks and completed approaches are tile centers. A volunteer
+    // can aim at a different flame without moving, including when a teammate
+    // has already put out the original target. Never grant a second journey.
+    internal BorrowedWaterTrip? AimFrom(FireSafetyField field, Vector3 origin, Vector3 station,
+        Vector3 footing, Vector3 actual)
     {
         const float range = FireBellStation.ResponseRange;
-        if (!field.AtSafeEndpoint(actual, Shore) || !field.SafePosition(Shore) ||
-            (Shore - origin).sqrMagnitude > range * range || !field.TryObserve(out var observation)) return this;
+        if (!field.AtSafeEndpoint(actual, footing) || !field.SafePosition(footing) ||
+            (footing - origin).sqrMagnitude > range * range || !field.TryObserve(out var observation)) return null;
 
         var grid = new FireGrid(observation.Width, observation.Height, observation.Depth);
         float best = float.PositiveInfinity;
         int chosen = -1;
-        // Shore is a ground tile center. Only inspect the local throw volume.
-        for (int z = (int)Shore.y; z <= Math.Min(grid.Depth - 1, (int)Shore.y + 2); z++)
-        for (int y = Math.Max(0, (int)Shore.z - 2); y <= Math.Min(grid.Height - 1, (int)Shore.z + 2); y++)
-        for (int x = Math.Max(0, (int)Shore.x - 2); x <= Math.Min(grid.Width - 1, (int)Shore.x + 2); x++)
+        // The local throw volume contains at most 75 cells.
+        const int radius = WardenTargetSelector.ThrowRadius;
+        int sx = (int)footing.x, sy = (int)footing.z, sz = (int)footing.y;
+        for (int z = sz; z <= Math.Min(grid.Depth - 1, sz + WardenTargetSelector.VerticalReach); z++)
+        for (int y = Math.Max(0, sy - radius); y <= Math.Min(grid.Height - 1, sy + radius); y++)
+        for (int x = Math.Max(0, sx - radius); x <= Math.Min(grid.Width - 1, sx + radius); x++)
         {
             int index = grid.ToIndex(x, y, z);
             if (PackedCell.BurningLevel(observation.Cells[index]) == 0) continue;
             var center = new Vector3(x + .5f, z, y + .5f);
             float distance = (center - actual).sqrMagnitude;
             if (distance >= best || (center - station).sqrMagnitude > range * range ||
-                !WardenTargetSelector.InReach(center, Shore) || !WardenTargetSelector.InReach(center, actual)) continue;
+                !WardenTargetSelector.InReach(center, footing) || !WardenTargetSelector.InReach(center, actual)) continue;
             best = distance;
             chosen = index;
         }
-        return chosen < 0 ? this : this with { FireCell = chosen, Approach = Shore };
+        return chosen < 0 ? null : this with { FireCell = chosen, Approach = footing };
     }
 
     // A route admitted before collection may be buried in smoke by pickup.

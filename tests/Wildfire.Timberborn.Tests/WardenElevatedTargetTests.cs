@@ -89,17 +89,18 @@ public sealed class WardenElevatedTargetTests
     }
 
     [Fact]
-    public void AVerifiedBankCanServeAsTheThrowingPositionWithoutAnotherWalk()
+    public void AVolunteerCanAimFromTheVerifiedBankOrArrivalWithoutAnotherWalk()
     {
         var fixture = new Fixture(3, blockPaths: true);
-        Assert.True(fixture.BankThrow());
+        Assert.True(fixture.StationaryThrow());
+        Assert.True(fixture.StationaryThrow(alreadyRerouted: true));
         Assert.Equal(0, fixture.PathQueries);
-        Assert.False(fixture.BankThrow(distantBell: true));
-        Assert.False(fixture.BankThrow(distantOrigin: true));
-        Assert.False(fixture.BankThrow(actualX: 3)); // Has left the assigned bank.
-        Assert.False(new Fixture(3, unsafeGround: true).BankThrow());
-        Assert.False(new Fixture(4).BankThrow());
-        Assert.False(new Fixture(null).BankThrow());
+        Assert.False(fixture.StationaryThrow(distantBell: true));
+        Assert.False(fixture.StationaryThrow(distantOrigin: true));
+        Assert.False(fixture.StationaryThrow(actualX: 3)); // Has left the assigned bank.
+        Assert.False(new Fixture(3, unsafeGround: true).StationaryThrow());
+        Assert.False(new Fixture(4).StationaryThrow());
+        Assert.False(new Fixture(null).StationaryThrow());
     }
 
     [Fact]
@@ -222,19 +223,24 @@ public sealed class WardenElevatedTargetTests
             return found;
         }
 
-        internal bool BankThrow(bool distantBell = false, bool distantOrigin = false, float actualX = 2.5f)
+        internal bool StationaryThrow(bool distantBell = false, bool distantOrigin = false, float actualX = 2.5f,
+            bool alreadyRerouted = false)
         {
-            var bank = Vector(2.5f, 1, 4.5f);
+            var footing = Vector(2.5f, 1, 4.5f);
+            var bank = alreadyRerouted ? Vector(.5f, 1, .5f) : footing;
             var far = Vector(30, 1, 1);
             var trip = New("FireBell.BorrowedWaterTrip", null!, null!, bank, 0,
-                Vector(6.5f, 1, 4.5f), null!, (Func<bool>)(() => true));
+                alreadyRerouted ? footing : Vector(6.5f, 1, 4.5f), null!, (Func<bool>)(() => true));
             var type = trip.GetType();
-            var chosen = type.GetMethod("FromShore", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .Invoke(trip, [_safety, distantOrigin ? far : bank, distantBell ? far : bank, Vector(actualX, 1, 4.5f)]);
-            if (ReferenceEquals(trip, chosen)) return false;
+            var rerouted = type.GetProperty("Rerouted", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            rerouted.SetValue(trip, alreadyRerouted);
+            var chosen = type.GetMethod("AimFrom", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(trip, [_safety, distantOrigin ? far : bank, distantBell ? far : bank, footing, Vector(actualX, 1, 4.5f)]);
+            if (chosen is null) return false;
             Assert.Equal(FireIndex, type.GetProperty("FireCell")!.GetValue(chosen));
-            Assert.Equal(bank, type.GetProperty("Approach")!.GetValue(chosen));
-            Assert.Equal(false, type.GetProperty("Rerouted", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(chosen));
+            Assert.Equal(footing, type.GetProperty("Approach")!.GetValue(chosen));
+            Assert.Equal(bank, type.GetProperty("Shore")!.GetValue(chosen));
+            Assert.Equal(alreadyRerouted, rerouted.GetValue(chosen));
             return true;
         }
 

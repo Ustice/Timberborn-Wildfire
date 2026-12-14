@@ -10,7 +10,8 @@ public readonly record struct WardenTarget(int CellIndex, Vector3 Approach);
 public sealed class WardenTargetSelector
 {
     public const int ResponseRange = 20;
-    private const int VerticalReach = 2;
+    internal const int VerticalReach = 2;
+    internal const int ThrowRadius = 2;
     private const float StoppingTolerance = .25f;
     private readonly FireSafetyField _field;
     private IReadOnlyList<ushort>? _observedCells;
@@ -104,7 +105,7 @@ public sealed class WardenTargetSelector
     {
         var difference = target - position;
         return difference.y >= -StoppingTolerance && difference.y <= VerticalReach + StoppingTolerance &&
-            difference.x * difference.x + difference.z * difference.z <= (2 + StoppingTolerance) * (2 + StoppingTolerance);
+            difference.x * difference.x + difference.z * difference.z <= (ThrowRadius + StoppingTolerance) * (ThrowRadius + StoppingTolerance);
     }
 
     internal static IEnumerable<Vector3> WorkingPositions(Vector3 fire)
@@ -129,7 +130,10 @@ public sealed class WardenTargetSelector
         }
     }
 
-    private static readonly Vector3[] ApproachOffsets = { new(2, 0, 0), new(-2, 0, 0), new(0, 0, 2), new(0, 0, -2) };
+    private static readonly Vector3[] ApproachOffsets =
+    {
+        new(ThrowRadius, 0, 0), new(-ThrowRadius, 0, 0), new(0, 0, ThrowRadius), new(0, 0, -ThrowRadius)
+    };
 }
 
 // A native route can pass the preview but end short of its destination. Let this

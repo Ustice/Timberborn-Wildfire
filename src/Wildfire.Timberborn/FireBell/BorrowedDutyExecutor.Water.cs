@@ -118,9 +118,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
             AbortWater("source_depleted");
             return;
         }
-        var delivery = trip.Bell is { } bell && bell && bell.Access.Accesses.Count > 0
-            ? trip.FromShore(_field, _origin, bell.Access.Accesses[0], Transform.position)
-            : trip;
+        var delivery = AimFrom(trip, trip.Shore) ?? trip;
         _equipment.TryFillFromNaturalSource(trip.Source, () => RequirePickupOwner(trip), () =>
         {
             RequirePickupOwner(trip);
@@ -132,6 +130,23 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
             if (!CurrentWaterActor(delivery) || Phase != BorrowedDutyPhase.ApproachingFire)
                 throw new InvalidOperationException("Borrowed water pickup could not publish its loaded phase.");
         });
+    }
+
+    private BorrowedWaterTrip? AimFrom(BorrowedWaterTrip trip, Vector3 footing) =>
+        trip.Bell is { } bell && bell && bell.Access.Accesses.Count > 0
+            ? trip.AimFrom(_field, _origin, bell.Access.Accesses[0], footing, Transform.position)
+            : null;
+
+    private BorrowedWaterTrip? ReplaceLostTarget(BorrowedWaterTrip trip)
+    {
+        if (BeforePickup) return trip.Redirect(_origin, trip.Shore);
+        if (Phase == BorrowedDutyPhase.AwaitingApplication)
+            return AimFrom(trip, trip.Approach);
+        // The field can advance between filling a bucket and starting the
+        // walk. A restored loaded trip no longer has a verified pickup site.
+        if (Phase == BorrowedDutyPhase.ApproachingFire && _waterRoutePending && trip.Source is not null)
+            return AimFrom(trip, trip.Shore);
+        return null;
     }
 
     private ExecutorStatus TickWater(float hours)
@@ -151,9 +166,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         if (_waterTrip is not { } trip || !CurrentWaterActor(trip)) return AbortWater("actor_ineligible");
         if (!trip.TargetUsable(_field))
         {
-            // A new destination beyond the shore need not interrupt the walk to it.
-            // The original deadline, intake, return binding and loaded reroute still apply.
-            if (!BeforePickup || trip.Redirect(_origin, trip.Shore) is not { } next)
+            if (ReplaceLostTarget(trip) is not { } next)
                 return RerouteOrReturn(trip, "target_unusable");
             _waterTrip = next;
             trip = next;
@@ -227,8 +240,8 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
 
     private ExecutorStatus RerouteOrReturn(BorrowedWaterTrip trip, string reason)
     {
-        // Only one alternate per loaded trip. No new application after arrival,
-        // cancellation or reload, and never relax the installed path checks.
+        // One alternate walk per loaded trip. A volunteer already waiting
+        // to throw may adjust aim in place but cannot start another walk.
         if (Phase != BorrowedDutyPhase.ApproachingFire || !CurrentWaterActor(trip) ||
             !BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return AbortWater(reason);
         var current = _navigator.CurrentAccessOrPosition();
