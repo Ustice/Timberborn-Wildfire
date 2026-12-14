@@ -106,6 +106,15 @@ Run `bun scripts/qa/season/crop.ts <archived-day-219-trial> control` once per bu
 
 The dispatch timer includes the simulation and its surrounding work. The collection count covers only lifecycle preparation. Neither metric measures frame rate. Use `python3 -B -m unittest discover -s scripts/qa/season` for the portable timing and food checks.
 
+To measure game update gaps, set `WildfireFrameTrace=true` on a normal control run. Compare
+`python3 -B scripts/qa/season/frames.py <trial> 1904 2365` for each build. This pairs every
+dispatch with the enclosing interval between two observer updates. See the
+[measurement limits](../scripts/qa/season/README.md#measure-the-pauses-between-game-updates).
+Use a separate `WildfireVerifyProjection=true` replay for independent footprint and terrain
+checks. Exclude that run from timing comparisons. For a district pond trial the first save
+after excavation should report `wildfire_terrain_refresh_verified columns=1 area=2500`
+even if the following step reads zero changed columns.
+
 ### Heat view
 
 Run `bun scripts/qa/season/heat-view.ts <archived-trial>` against the pinned private drought fire at tick 16420. Compare ordinary, all-level, cutaway, rotated and disabled screenshots. The observer uses the native toggle value and probes the same ground point from both angles. The audit decodes the fire and terrain independently, checks that the paused field and clock stayed unchanged, then checks an updated field after the fire advances. A manual pass should also check pointer input, HUD scaling and resource cost in a large settlement. The view excludes underground cells and respects the current level. Automation samples its own full neighborhood regardless of the cutaway.

@@ -65,8 +65,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             var entity = RequireRetainedEntity(id);
             var block = RequireRetainedBlock(entity);
-            var placement = block.Placement;
-            var blocks = block.Blocks;
             bool finished = block.IsFinished;
             var captured = CaptureBodyFacts(entity, block, grid);
             var body = captured.Body;
@@ -74,8 +72,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             validate.Add(() =>
             {
                 if (!ReferenceEquals(RequireRetainedEntity(id), entity) || !ReferenceEquals(RequireRetainedBlock(entity), block) ||
-                    !block.Placement.Equals(placement) || !ReferenceEquals(block.Blocks, blocks) || block.IsFinished != finished ||
-                    !SameBodyInventoryReadings(entity, block, grid, body, captured.Inventories))
+                    block.IsFinished != finished || !MatchesBody(entity, block, captured))
                     throw new InvalidOperationException("Retained native body changed during restore capture.");
             });
         }
@@ -100,10 +97,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return block;
     }
 
-    private TimberbornInitialMaterialBody BuildBodyFacts(EntityComponent entity, BlockObject block, FireGrid grid,
+    private static TimberbornInitialMaterialBody BuildBodyFacts(EntityComponent entity, BlockObject block,
+        IReadOnlyList<TimberbornMaterialFootprintSlot> footprint,
         IReadOnlyList<TimberbornDeclaredInventory> declared)
     {
-        var body = new TimberbornInitialMaterialBody(entity.EntityId, block.Name, Shape(entity, block.Name), _footprints.Project(entity.EntityId, block.Blocks, block.Placement, grid),
+        var body = new TimberbornInitialMaterialBody(entity.EntityId, block.Name, Shape(entity, block.Name), footprint,
             CaptureYields(entity), CaptureInventories(declared), CaptureConstruction(entity));
         if (!TimberbornHarvestedTreeEvidence.ObserveHarvest(entity, body) || ReadDeathState(entity, body.Shape) != true) return body;
         return new(body.EntityId, body.SpecId, body.Shape, body.Footprint, body.Yields, body.Inventories, body.ConstructionResources, isHarvestedTree: true);
@@ -195,14 +193,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         declared.Select(binding => CaptureInventoryMaterial(binding.Declaration, binding.Inventory))
             .Where(material => material is not null).Cast<TimberbornInventoryMaterial>().ToArray();
 
-    private bool SameBodyInventoryReadings(EntityComponent entity, BlockObject block, FireGrid grid,
+    private bool SameBodyInventoryReadings(EntityComponent entity, BlockObject block,
         TimberbornInitialMaterialBody before, IReadOnlyList<TimberbornDeclaredInventory> declared)
     {
-        if (!TimberbornNativeInventoryRoles.Matches(entity, declared, _inventories)) return false;
+        // Check references before reading stock. With no declared bindings there is
+        // nothing to dereference. The final check still discovers new or invalid roles.
+        if (declared.Count != 0 && !TimberbornNativeInventoryRoles.Matches(entity, declared, _inventories)) return false;
         // Compare the actual facts to the already validated immutable body. Rebuilding a
         // second body also recompiles profiles, gaps and canonical collections needlessly.
         if (entity.EntityId != before.EntityId || block.Name != before.SpecId || Shape(entity, block.Name) != before.Shape ||
-            !before.Footprint.SequenceEqual(_footprints.Project(entity.EntityId, block.Blocks, block.Placement, grid)) ||
             !SameYieldReadings(entity, before.Yields)) return false;
         var construction = CaptureConstruction(entity);
         if (before.ConstructionResources is null ? construction is not null :

@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Timberborn.BlockSystem;
+using Timberborn.Coordinates;
 using Timberborn.EntitySystem;
 using Wildfire.Core;
 
@@ -18,14 +19,17 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // construction and placement still come from this read. The enclosing capture
         // repeats validation after planning, including any reused declarations.
         if (_capturedBodies.TryGetValue(entity, out var previous) && previous.Grid == grid &&
-            SameBodyInventoryReadings(entity, block, grid, previous.Body, previous.Inventories))
+            MatchesBody(entity, block, previous))
         {
             _reusedBodyCaptures++;
             return previous;
         }
+        var blocks = block.Blocks;
+        var placement = block.Placement;
+        var footprint = _footprints.Project(entity.EntityId, blocks, placement, grid);
         var inventories = TimberbornNativeInventoryRoles.Capture(entity);
-        var body = BuildBodyFacts(entity, block, grid, inventories);
-        var captured = new CapturedNativeBody(grid, body, inventories,
+        var body = BuildBodyFacts(entity, block, footprint, inventories);
+        var captured = new CapturedNativeBody(grid, blocks, placement, body, inventories,
             new(body.EntityId, inventories.Select(inventory => inventory.Declaration)));
         _freshBodyCaptures++;
         _capturedBodies.Remove(entity);
@@ -33,6 +37,21 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return captured;
     }
 
-    private sealed record CapturedNativeBody(FireGrid Grid, TimberbornInitialMaterialBody Body,
+    private bool MatchesBody(EntityComponent entity, BlockObject block, CapturedNativeBody captured)
+    {
+        // Immutable Blocks + placement + grid are the footprint cache key. Keep that key
+        // with the result so every recheck can verify it without enumerating the slots.
+        if (!ReferenceEquals(block.Blocks, captured.Blocks) || !block.Placement.Equals(captured.Placement))
+            return false;
+#if WILDFIRE_VERIFY_PROJECTION
+        if (!captured.Body.Footprint.SequenceEqual(TimberbornNativeMaterialFootprint.Project(
+                block.Blocks, block.Placement, captured.Grid)))
+            throw new InvalidOperationException("Retained footprint differs from the current block projection.");
+#endif
+        return SameBodyInventoryReadings(entity, block, captured.Body, captured.Inventories);
+    }
+
+    private sealed record CapturedNativeBody(FireGrid Grid, Blocks Blocks, Placement Placement,
+        TimberbornInitialMaterialBody Body,
         IReadOnlyList<TimberbornDeclaredInventory> Inventories, TimberbornBodyInventoryDeclarations Declarations);
 }
