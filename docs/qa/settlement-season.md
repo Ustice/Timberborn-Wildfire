@@ -952,3 +952,30 @@ The held-wind factory comparison found matching physical fields, pending inputs 
 Next measure which recurring allocations can be removed from the live capture without weakening the independently checked world state. Large pauses cluster around collections, but the recurring short pause is present even without collection.
 
 [Compare settlement reads and inspect two moments in the grove](../research/grove/plants160.html)
+
+### December 14 · Memory use on routine settlement updates
+
+Compared `30c07e87` and `7492c216` on separate copies of the same Folktails and Iron Teeth saves with the pinned Mac compute and effects archives. Use the same tracing and frame report as the prior study. Reuse heap is the median net increase in the managed heap during isolated steps reusing both the native projection and material layout. Captures and recorded collections are excluded from this heap sample. Net growth cannot measure total allocation or retained memory.
+
+| Colony | One step median / p95 (ms) | Opening / longest later (ms) | Later measured fire median (ms) | ≥100 ms | ≥200 ms | Reuse heap KiB | History reused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 76.65 / 118.10 | 364.71 / 393.98 | 49.40 | 100/709 | 8/709 | 1,912 | 711 |
+| Folktails after | 67.94 / 117.50 | 299.24 / 364.88 | 49.79 | 101/710 | 6/710 | 1,520 | 711 |
+| Iron Teeth before | 60.13 / 101.51 | 299.79 / 267.36 | 33.55 | 30/455 | 2/455 | 1,500 | 460 |
+| Iron Teeth after | 63.04 / 100.62 | 317.02 / 182.54 | 33.67 | 29/455 | 1/455 | 1,264 | 460 |
+
+The lifecycle read still compares the stable key, damage amount and last damaged tick for each current row. It shares immutable rows until a change needs a private copy. The presence check similarly compares every historical ID and its current status, querying the registry for any owner outside the live set. Tests include an equal-count replacement, a restored tick with unchanged damage, a removed target, a changed presence reading and the original snapshot after mutation.
+
+On the diagnostic build `81bd369e` all 711 steps matched an independent capture of the damage records. The complete shader checked 500 stationary predictions, 74 wetness changes and 137 material changes. All 621 reused layouts and 592 reused projections passed independent checks. At the last dawn six material cells differed from the prior timed build at an oak and a pine. Heat, flames, wetness, transport and pending inputs agreed. An experiment comparing complete soil and water arrays found no identical fields in any of those 711 steps. We removed the extra comparisons before timing.
+
+On 584 routine Folktails steps, median net heap growth was 1,520 KiB, down from 1,912 KiB across 580 earlier steps. The median for the damage and binding stage fell from 312 to 0 KiB. The median single-step interval fell from 76.65 to 67.94 ms. Median measured fire work on later single steps went from 49.40 to 49.79 ms. Time outside that measurement fell from 27.08 to 21.37 ms. We cannot credit the full interval change to the mod. All five later updates reaching 200 ms coincided with collection. At the third dawn, only three material cells at one pine differed. Heat, burning, wetness, transport and pending inputs matched.
+
+On the Iron Teeth drought replay, median net growth fell from 1,500 to 1,264 KiB on routine steps. The overall single-step median rose from 60.13 to 63.04 ms. With flames, it fell from 94.54 ms across 57 samples to 89.13 ms across 62. The Warden sprayed all five oaks at ages 19, 29, 40, 52 and 64. The last flame sample was at 63. All 67 active samples ran the full simulation. The reserve read five at ignition and dawn. Only the first update reached 200 ms.
+
+The next optimization target is the live field read. The measurements favor separating the stable geometry from rapidly varying water and soil values. Reusing a whole field whenever it happens to match offered no benefit in the diagnostic replay.
+
+On the first attempt, Unity failed to read the compute and diagnostic archive headers after the compatibility probe passed. The staged files had the macOS dataless flag. A managed read retrieved the expected compute hash. The Mac player now reads archives up to 1 MiB into memory before asking Unity to open them. It keeps the normal file loader for larger archives, other platforms and managed I/O failures. The next diagnostic replay loaded both archives successfully. We did not deliberately evict files, so recovery from a second eviction is unproven.
+
+One local .NET test process aborted during garbage collection. A complete rerun with failure tracking passed 2,578 native tests on the final code. The game completed its separate diagnostic replay. No test suite ran during timing.
+
+[Memory and pauses in both settlements](../research/grove/memory161.html)
