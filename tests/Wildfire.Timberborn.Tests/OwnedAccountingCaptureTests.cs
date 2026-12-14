@@ -8,6 +8,41 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class OwnedAccountingCaptureTests
 {
     [Fact]
+    public void RepeatedCropNamesKeepIndependentDamageLocationsAndDifferentAccountingYields()
+    {
+        var grid = new FireGrid(4, 1, 1);
+        int[] amounts = [5, 5, 2, 5];
+        var owners = amounts.Select((amount, i) =>
+        {
+            var fixture = new OwnedNativeRestoreFixture(amount);
+            var profile = fixture.Consumer.CaptureHistory().Owners.Single().Profile;
+            return new OwnedConsequenceOwner(new Guid(i + 1, 0, 0, new byte[8]), NativeBurnTargetFamily.Crop,
+                OwnedBodyRetention.RetainedBody, profile);
+        }).ToArray();
+        var facts = owners.Select((owner, index) =>
+        {
+            var source = OwnedNativeRestoreFixture.Facts(amounts[index]);
+            return new TimberbornInitialMaterialBody(owner.EntityId, source.SpecId, source.Shape,
+                [new(new(0, 0, 0), 3 - index)], source.Yields, source.Inventories, null);
+        }).ToArray();
+        var history = new TimberbornOwnedConsequenceSnapshot(owners,
+            owners.Select(o => new OwnedNaturalProgress(o.EntityId, 0, false, false, false, OwnedCharredPresentation.None)),
+            [], new OwnedNativeDefinitionSet(facts.Select(OwnedNativeDefinitionWitness.Capture)));
+        var damage = new TimberbornConsequencePersistenceSnapshot([new(owners[0].TargetKey.StableId, 1, 7)]);
+        var restored = TimberbornBurnDamageService.CreateFromSavedOwnedDefinitions(grid, history, damage, facts.Reverse().ToArray());
+        for (int i = 0; i < owners.Length; i++)
+        {
+            var state = restored.States[owners[i].TargetKey];
+            Assert.Equal(amounts[i] * 3, state.DamageCapacity);
+            Assert.Equal(3 - i, Assert.Single(state.OwnedCellIndices));
+            Assert.Equal(i == 0 ? 1 : 0, state.DamageTaken);
+            Assert.Equal(owners[i].TargetKey, restored.TargetKeyByCellIndex[3 - i]);
+        }
+        Assert.NotSame(restored.States[owners[0].TargetKey].AccountedResourceIds,
+            restored.States[owners[1].TargetKey].AccountedResourceIds);
+    }
+
+    [Fact]
     public void AccountingProfileReusePreservesDamageAndDetectsChangedDefinitionValues()
     {
         var key = new TimberbornBurnDamageTargetKey("tree:fixture");

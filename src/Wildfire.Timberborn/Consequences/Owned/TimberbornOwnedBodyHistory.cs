@@ -46,10 +46,13 @@ public sealed partial class TimberbornBurnDamageService
     {
         var definitions = history.NativeDefinitions ?? throw new NotSupportedException("Saved native definition evidence is unavailable.");
         var retained = history.Owners.Where(o => o.Retention == OwnedBodyRetention.RetainedBody).ToArray();
-        if (facts.Count != retained.Length || facts.Select(f => f.EntityId).Distinct().Count() != facts.Count)
+        if (facts.Count != retained.Length)
             throw new ArgumentException("Restore requires exactly one current fact record for each retained native owner.");
         var byId = facts.ToDictionary(f => f.EntityId);
-        var registrations = new List<TimberbornBurnDamageTargetRegistration>();
+        var restored = new TimberbornBurnDamageService(new TimberbornBurnDamageDescriptorCatalog(Array.Empty<TimberbornBurnDamageDescriptor>()));
+        var targets = new Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget>(retained.Length);
+        var states = new Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>(retained.Length);
+        var templates = new Dictionary<string, OwnedDamageTemplate>(StringComparer.Ordinal);
         foreach (var owner in retained)
         {
             var profile = owner.Profile!;
@@ -62,12 +65,19 @@ public sealed partial class TimberbornBurnDamageService
             if (!definitions.Get(owner.EntityId).Matches(observed))
                 throw new InvalidOperationException("Direct native definition comparison disagrees with a fresh witness.");
 #endif
-            var descriptor = new TimberbornBurnDamageDescriptor(profile.SpecId, profile.TargetKind, profile.MaterialKind,
-                profile.ResourceYields, profile.ConstructionResources, profile.BurnableProfile);
-            registrations.Add(TimberbornBurnDamageTargetRegistration.FromBody(grid, body, owner.TargetKey, descriptor));
+            // The same species can have different yields. Never reuse on name alone.
+            if (!templates.TryGetValue(profile.SpecId, out var template) || !template.Profile.Matches(profile))
+                templates[profile.SpecId] = template = restored.CompileDamageTemplate(profile);
+            var key = owner.TargetKey;
+            states.Add(key, template.CreateState(grid, body, key));
+            int? mortality = body.Shape == TimberbornInitialBodyShape.Tree && body.BodyProfile.IsBurnable
+                ? body.BodyProfile.DamageCapacity : null;
+            targets.Add(key, new(0, true, false, 0, template.Descriptor, mortality));
+#if WILDFIRE_VERIFY_PROJECTION
+            restored.VerifyOwnedDamage(grid, body, owner, states[key], targets[key]);
+#endif
         }
-        var restored = new TimberbornBurnDamageService(new TimberbornBurnDamageDescriptorCatalog(Array.Empty<TimberbornBurnDamageDescriptor>()));
-        restored.RegisterTargets(grid, registrations);
+        restored.PublishRegistration(grid, targets, states, Array.Empty<TimberbornBurnDamageTargetKey>(), reset: true);
         restored.RestoreOwnedBodyHistory(history, damage);
         return restored;
     }
