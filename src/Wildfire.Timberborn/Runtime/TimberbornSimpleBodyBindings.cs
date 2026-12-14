@@ -8,7 +8,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // Paths, platforms and other simple bodies have no yields and at most a
     // construction inventory. The original capture rejected unknown or aliased
     // roles. An unchanged component list proves those roles are still absent.
-    private sealed record SimpleBodyBindings(object[] Components, ConstructionSite? Site)
+    private sealed record SimpleBodyBindings(NativeListSnapshot<object> Components, ConstructionSite? Site)
     {
         internal static SimpleBodyBindings? Observe(EntityComponent entity, TimberbornInitialMaterialBody body,
             IReadOnlyList<TimberbornDeclaredInventory> inventories)
@@ -19,13 +19,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 return null;
             var site = entity.GetComponent<ConstructionSite>();
             if ((site is null) != (inventories.Count == 0)) return null;
-            return new(entity.AllComponents.ToArray(), site);
+            return new(new(entity.AllComponents), site);
         }
 
         internal bool Matches(EntityComponent entity, CapturedNativeBody captured)
         {
             var body = captured.Body;
-            if (!ComponentIdentity.Same(Components, entity.AllComponents) || !MatchesConstruction(entity, body))
+            if (!Components.Matches(entity.AllComponents) || !MatchesConstruction(entity, body))
                 return false;
             if (Site is null) return true;
 

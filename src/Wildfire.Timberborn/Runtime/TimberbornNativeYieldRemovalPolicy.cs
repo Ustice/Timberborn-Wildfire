@@ -16,12 +16,12 @@ internal static class TimberbornNativeYieldRemovalPolicy
     internal static bool HasDeathRemoval(EntityComponent entity)
     {
         var components = entity.AllComponents;
-        if (Observations.TryGetValue(entity, out var previous) && ComponentIdentity.Same(previous.Components, components))
+        if (Observations.TryGetValue(entity, out var previous) && previous.Components.Matches(components))
             return previous.HasRemoval;
         // Object types cannot change. Reuse is valid only while every current reference
         // matches, including specs absent from the native typed component index.
-        var captured = components.ToArray();
-        bool hasRemoval = ContainsRemoval(captured);
+        var captured = new NativeListSnapshot<object>(components);
+        bool hasRemoval = ContainsRemoval(captured.Items);
         Observations.Remove(entity);
         Observations.Add(entity, new(captured, hasRemoval));
         return hasRemoval;
@@ -30,5 +30,5 @@ internal static class TimberbornNativeYieldRemovalPolicy
     internal static bool ContainsRemoval(object[] components) =>
         components.Any(component => Spec.IsInstanceOfType(component) || Decorator.IsInstanceOfType(component));
 
-    private sealed record Observation(object[] Components, bool HasRemoval);
+    private sealed record Observation(NativeListSnapshot<object> Components, bool HasRemoval);
 }

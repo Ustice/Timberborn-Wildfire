@@ -26,6 +26,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds, bool observeLifecycle)
     {
         long started = Stopwatch.GetTimestamp();
+#if WILDFIRE_VERIFY_PROJECTION
+        long componentChecks = NativeListSnapshot<object>.VerifiedHits;
+        long memberChecks = NativeListSnapshot<EntityComponent>.VerifiedHits;
+#endif
         var environment = _environment.Capture(grid);
         long environmentAt = Stopwatch.GetTimestamp();
         _reusedBodyCaptures = 0;
@@ -94,6 +98,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             {
                 double ms = 1000d / Stopwatch.Frequency;
                 LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+#if WILDFIRE_VERIFY_PROJECTION
+                LastCaptureProfile += $" checked_component_lists={NativeListSnapshot<object>.VerifiedHits - componentChecks} checked_entity_lists={NativeListSnapshot<EntityComponent>.VerifiedHits - memberChecks}";
+#endif
 #if WILDFIRE_MEMBERSHIP_PROBE
                 if (observeLifecycle && _guard is NativeResourceCoordinator { DispatchCapture: not null })
                     LastCaptureProfile += Membership.Compare(current.Bodies);
@@ -108,7 +115,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged, Action? FinishMatched,
         BodyCheck[] Bodies, bool Mixed, PlantReadToken? Pairing);
 
-    private sealed record NativeProjection(TimberbornInitialWorldCapture World, EntityComponent[] Entities,
+    private sealed record NativeProjection(TimberbornInitialWorldCapture World, NativeListSnapshot<EntityComponent> Entities,
         NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable);
 
     // Keep the identity proof inline on each material owner. Only the exceptional
@@ -309,20 +316,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return projection with { World = world, Bodies = checks! };
     }
 
-    private bool SameMembers(NativeProjection projection)
-    {
-        var native = _entities.Entities;
-        if (native.Count != projection.Entities.Length) return false;
-        for (int i = 0; i < native.Count; i++)
-            if (!ReferenceEquals(native[i], projection.Entities[i])) return false;
-        return true;
-    }
+    private bool SameMembers(NativeProjection projection) => projection.Entities.Matches(_entities.Entities);
 
     private NativeProjection CaptureProjection(TimberbornInitialEnvironmentCapture environment, CheckedBodies? prefix = null)
     {
         var history = new NativeAdmissionHistory();
         var grid = environment.Grid;
-        var entities = _entities.Entities.ToArray();
+        var membership = new NativeListSnapshot<EntityComponent>(_entities.Entities);
+        var entities = membership.Items;
         _footprints.RetainEntities(entities.Select(entity => entity.EntityId));
         var excluded = new List<TimberbornInitialExcludedEntity>();
         var waterSources = new List<TimberbornInitialWaterSource>();
@@ -401,7 +402,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             excluded, waterSources, environment, new(checks.Select(check => check.Facts.Declarations)));
         var readOrder = new int[checks.Count];
         for (int i = 0; i < checks.Count; i++) readOrder[checks[i].NativeIndex] = i;
-        return new(world, entities, history, validate, checks.ToArray(), readOrder, reusable);
+        return new(world, membership, history, validate, checks.ToArray(), readOrder, reusable);
     }
 
     private bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, List<Func<bool>> validate)

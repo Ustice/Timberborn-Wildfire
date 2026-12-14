@@ -1,4 +1,3 @@
-using Timberborn.Common;
 using Timberborn.EntitySystem;
 using Timberborn.Growing;
 using Timberborn.NaturalResourcesLifecycle;
@@ -17,7 +16,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // A tree or crop with only a harvest stack cannot acquire another component
     // type while every reference in the original component list is unchanged.
     // Keep mutable stock, role bindings, harvest status and yields live.
-    private sealed record PlantBindings(object[] Components, GoodStack? Stack, bool HasDeathRemoval,
+    private sealed record PlantBindings(NativeListSnapshot<object> Components, GoodStack? Stack, bool HasDeathRemoval,
         Yielder[] Yielders, TimberbornPlantEvidence.YieldLinks Links, Gatherable? Gather,
         Growable? Growth, LivingNaturalResource? Life)
     {
@@ -30,12 +29,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 return null;
             var stack = entity.GetComponent<GoodStack>();
             if ((stack is null) != (inventories.Count == 0)) return null;
-            var components = entity.AllComponents.ToArray();
+            var components = new NativeListSnapshot<object>(entity.AllComponents);
             // Only the identities and canonical order are reusable. Every live
             // amount, spec, role link and component name must still match.
-            var yielders = components.OfType<Yielder>().OrderBy(yielder => yielder.ComponentName, StringComparer.Ordinal).ToArray();
+            var yielders = components.Items.OfType<Yielder>().OrderBy(yielder => yielder.ComponentName, StringComparer.Ordinal).ToArray();
             if (yielders.Length != body.Yields.Count) return null;
-            return new(components, stack, TimberbornNativeYieldRemovalPolicy.ContainsRemoval(components),
+            return new(components, stack, TimberbornNativeYieldRemovalPolicy.ContainsRemoval(components.Items),
                 yielders, TimberbornPlantEvidence.BindYield(entity, body), entity.GetComponent<Gatherable>(),
                 entity.GetComponent<Growable>(), entity.GetComponent<LivingNaturalResource>());
         }
@@ -69,7 +68,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             TimberbornInitialWorldProjectionProvider provider)
         {
             var body = captured.Body;
-            if (!ComponentIdentity.Same(Components, entity.AllComponents)) return false;
+            if (!Components.Matches(entity.AllComponents)) return false;
             if (Stack is not null)
             {
                 var binding = captured.Inventories[0];
@@ -86,18 +85,5 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 provider._plants.ObserveHarvest(entity, body) && ReadDeathState(entity, body.Shape) == true;
             return body.IsHarvestedTree == harvested;
         }
-    }
-}
-
-internal static class ComponentIdentity
-{
-    // This struct wraps a live list. Compare each reference on every read,
-    // using its concrete indexer in the inner loop on Mono.
-    internal static bool Same(object[] captured, ReadOnlyList<object> current)
-    {
-        if (captured.Length != current.Count) return false;
-        for (int i = 0; i < captured.Length; i++)
-            if (!ReferenceEquals(captured[i], current[i])) return false;
-        return true;
     }
 }
