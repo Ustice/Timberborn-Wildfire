@@ -2,6 +2,7 @@
 import argparse
 import math
 import statistics
+from bisect import bisect_right
 from pathlib import Path
 from typing import NamedTuple
 
@@ -62,6 +63,18 @@ def spacing(rows):
     return gaps
 
 
+THRESHOLDS_MS = (25, 50, 100, 150, 200, 250)
+
+
+def histogram(rows):
+    """Only aggregate counts leave the private trial. Rows separate quiet updates and fire work."""
+    bins = [[0] * (len(THRESHOLDS_MS) + 1) for _ in range(2)]
+    for row in rows:
+        if not row.capture:
+            bins[int(row.steps > 0)][bisect_right(THRESHOLDS_MS, row.ms)] += 1
+    return bins
+
+
 def report(rows):
     def describe(label, group):
         if not group:
@@ -81,6 +94,7 @@ def report(rows):
     describe("One step", [r for r in ordinary if r.steps == 1])
     describe("One step without recorded GC", [r for r in ordinary if r.steps == 1 and not r.collections])
     describe("Multiple steps", [r for r in ordinary if r.steps > 1])
+    print(f"Histogram at {THRESHOLDS_MS} ms, quiet then with steps  {histogram(rows)}")
     gaps = spacing(rows)
     if gaps:
         print(f"Spacing between updates with steps in ms  n={len(gaps)}  median={statistics.median(gaps):.2f}")
