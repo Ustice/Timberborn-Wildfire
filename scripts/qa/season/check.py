@@ -126,11 +126,15 @@ def summarize_paired_plants(owners):
 
 def summarize_prefixes(owners):
     counts = []
+    rechecked = any("native_rechecked_bodies" in row for row in owners)
     for row in owners:
         count = int(row["native_checked_prefix"])
-        require(0 <= count <= int(row["native_bodies_reused"]), "Invalid checked body count")
+        direct = int(row.get("native_rechecked_bodies", "-1")) if rechecked else 0
+        require(min(count, direct) >= 0 and count + direct <= int(row["native_bodies_reused"]),
+                "Invalid checked body count")
+        if count or direct:
+            require(row["native_projection_reused"] == "False", "Checked body counted without a rebuild")
         if count:
-            require(row["native_projection_reused"] == "False", "Prefix counted without a rebuild")
             counts.append(count)
     return len(counts), sum(counts), max(counts, default=0)
 
@@ -212,6 +216,9 @@ def profile(observed, start, end):
         if "native_checked_prefix" in owners[0]:
             steps, total, peak = summarize_prefixes(owners)
             print("Partial reads retained on", steps, "rebuilds,", total, "bodies, peak", peak)
+            if "native_rechecked_bodies" in owners[0]:
+                counts = [int(row["native_rechecked_bodies"]) for row in owners]
+                print("Direct rechecks on", sum(n > 0 for n in counts), "rebuilds,", sum(counts), "bodies")
         geometry = summarize_geometry(owners)
         if geometry is not None:
             print(f"Reused soil coordinates on {geometry[0]}/{len(owners)} steps and water on {geometry[1]}/{len(owners)}")

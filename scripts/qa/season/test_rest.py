@@ -80,6 +80,18 @@ class TestRest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 summarize_prefixes([invalid])
 
+    def test_direct_rechecks_and_already_read_prefixes_cannot_double_count_bodies(self):
+        from check import summarize_prefixes
+
+        row = dict(native_projection_reused="False", native_checked_prefix="2",
+                   native_rechecked_bodies="3", native_bodies_reused="5")
+        self.assertEqual(summarize_prefixes([row]), (1, 2, 2))
+        for invalid in [dict(row, native_rechecked_bodies="4"), dict(row, native_rechecked_bodies="-1"),
+                        dict(row, native_checked_prefix="0", native_projection_reused="True"),
+                        {k: v for k, v in row.items() if k != "native_rechecked_bodies"}]:
+            with self.assertRaises(ValueError):
+                summarize_prefixes([row, invalid])
+
     def test_refreshes_exclude_rebuilds_and_agree_with_new_body_counts(self):
         from check import summarize_refreshes
         def row(reused, built, refreshed):
