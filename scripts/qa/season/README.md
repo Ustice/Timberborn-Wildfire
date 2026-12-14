@@ -255,7 +255,10 @@ The update means are additive within a row. On recent traces, `objects` counts t
 registry and body checks. `other_reads` includes the balance of capture and the final recheck.
 The separate `flames` row uses only ticks with a positive incident sample. It overlaps the
 two layout groups. Never add that row to their totals. A missing observation does not
-establish that a fire was out.
+establish that a fire was out. The flame dispatch detail is nested inside the step.
+Submission measures the call to dispatch the full shader. Readback includes any wait
+for queued GPU work, the delta counter, fetching the changes and converting them.
+Neither timer measures kernel execution alone.
 
 The project enables these private stage probes only for a drill without `WildfireVerifyProjection`.
 That verification build runs extra plans and is unsuitable for timing. The Mac game runtime

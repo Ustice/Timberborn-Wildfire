@@ -1,7 +1,7 @@
 import unittest
 
-from frames import (Interval, excess_ms, heap_groups, histogram, intervals, long_updates,
-                    flame_ticks, material_groups, native_groups, plan_groups, rebuild_summary, slow_stages, spacing, stages, step_times, update_breakdown)
+from frames import (Interval, excess_ms, flame_readbacks, flame_ticks, heap_groups, histogram, intervals,
+                    long_updates, material_groups, native_groups, plan_groups, rebuild_summary, slow_stages, spacing, stages, step_times, update_breakdown)
 
 
 def dispatch(tick, elapsed):
@@ -192,6 +192,22 @@ class IntervalTests(unittest.TestCase):
                 update_breakdown([row], [dict(plan, native_bodies_ms=cost)], [sample])
         with self.assertRaises(ValueError):
             flame_ticks("INCIDENT tick=21 flames=1\nINCIDENT tick=21 flames=0")
+
+    def test_gpu_wait_is_nested_in_flame_dispatch_and_excludes_other_kernels(self):
+        rows = [Interval(30, 1, 20, 0, 0), Interval(100, 1, 50, 1, 0)]
+        plans = [dict(tick="1", layout_reused="True"), dict(tick="2", layout_reused="False")]
+        sample = dict(simulation_us=0, history_us=0, bindings_us=0, association_us=0,
+                      capture_us=0, membership_us=0, plan_us=0, reread_us=0,
+                      verify_us=0, dispatch_us=16000, closure_us=1000)
+        issue = "wildfire_timberborn_gpu_dispatch_kernel_completed kernel=SimulateFullGrid tick=1 elapsed_ms=0.02"
+        read = "wildfire_timberborn_gpu_readback_completed tick=1 elapsed_ms=15.8"
+        log = "\n".join([issue.replace("SimulateFullGrid", "ApplyExternalChanges"), issue, read])
+        args = rows, plans, [sample, {}], {1, 2}
+        self.assertEqual(flame_readbacks(log, *args), [(.02, 15.8)])
+        self.assertEqual(flame_readbacks("", *args), [])
+        for bad in (issue, log + "\n" + read, log.replace("15.8", "16.1"), log.replace("15.8", "nan")):
+            with self.assertRaises(ValueError):
+                flame_readbacks(bad, *args)
 
     def test_native_read_keeps_verification_out_of_capture_and_splits_terrain_edits(self):
         row = Interval(40, 1, 30, 0, 0)

@@ -379,6 +379,34 @@ def update_breakdown(rows, plans, samples, flames=()):
             for key, group in groups.items()}
 
 
+def flame_readbacks(log, rows, plans, samples, flames):
+    """Wall time inside dispatch. Returning the counter can wait on earlier GPU work."""
+    ticks = {int(plan["tick"]): values["dispatch"] / 1000
+             for _, plan, _, values in stage_intervals(rows, plans, samples)
+             if int(plan["tick"]) in flames}
+    if not ticks:
+        return []
+    issue, read = {}, {}
+    names = {"wildfire_timberborn_gpu_dispatch_kernel_completed": issue,
+             "wildfire_timberborn_gpu_readback_completed": read}
+    for line in log.splitlines():
+        target = names.get(line.partition(" ")[0])
+        if target is None:
+            continue
+        fields = dict(item.split("=", 1) for item in line.split()[1:])
+        tick = int(fields["tick"])
+        if tick not in ticks or (target is issue and fields["kernel"] != "SimulateFullGrid"):
+            continue
+        value = float(fields["elapsed_ms"])
+        require(tick not in target and math.isfinite(value) and value >= 0, "Invalid GPU timing")
+        target[tick] = value
+    if not read and not issue:
+        return []  # Older builds may lack both timers.
+    require(read.keys() == issue.keys() == ticks.keys(), "Incomplete flame timings")
+    require(all(issue[t] + read[t] <= ticks[t] + .002 for t in ticks), "GPU time exceeds dispatch")
+    return [(issue[t], read[t]) for t in ticks]
+
+
 def heap_groups(rows, plans, samples):
     """Net process heap changes during isolated steps, by material and native reuse."""
     require(sum(row.steps for row in rows) == len(samples) == len(plans), "Incomplete heap trace")
@@ -469,8 +497,13 @@ if __name__ == "__main__":
         for collected, counts in sorted(slow_stages(rows, plans, samples).items()):
             print(f"Largest slice on single steps >=200ms  GC interval={collected}  "
                   f"n={sum(counts.values())}", dict(counts.most_common()))
-        for group, (count, means) in sorted(update_breakdown(rows, plans, samples, flame_ticks(log)).items()):
+        flames = flame_ticks(log)
+        for group, (count, means) in sorted(update_breakdown(rows, plans, samples, flames).items()):
             print(f"Update mean ms  group={group}  n={count}  total={sum(means.values()):.2f}",
                   {key: round(value, 2) for key, value in means.items()})
+        if flames and (times := flame_readbacks(log, rows, plans, samples, flames)):
+            issue, read = zip(*times)
+            print(f"Within flame dispatch  n={len(times)}  mean submission ms={statistics.mean(issue):.3f}  "
+                  f"mean readback including waits ms={statistics.mean(read):.3f}")
         if any(key.endswith("_heap") for sample in samples for key in sample):
             report_heap(heap_groups(rows, plans, samples))
