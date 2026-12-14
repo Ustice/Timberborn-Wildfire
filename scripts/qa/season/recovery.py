@@ -1,5 +1,6 @@
 """Follow the injured Warden across a dawn reload without repeating the effect."""
 import json
+import math
 import re
 import sys
 import zipfile
@@ -43,6 +44,27 @@ def check_return(rows, receipts):
     print("Healed", rows[healed]["tick"], "returned", rows[empty]["tick"], "to", receipts[0][1])
 
 
+def treatment_bed(entities, subject):
+    resident = entities[subject]["Components"]
+    manager = resident["BehaviorManager"]
+    owner, _, behavior = manager.get("RunningBehavior", "").partition(":")
+    bed = entities.get(owner, {})
+    require(bed.get("Template") == "MedicalBed.IronTeeth" and behavior == "AttractionNeedBehavior"
+            and manager.get("RunningExecutorId") == "ApplyEffectExecutor", "Expected native bed treatment")
+    tile = bed["Components"]["BlockObject"]["Coordinates"]
+    position = resident["Character"]["Position"]
+    # World Y is elevation. Native block coordinates use Z for elevation.
+    require(tuple(math.floor(position[axis]) for axis in "XZY") == tuple(tile[axis] for axis in "XYZ"),
+            "Resident is away from the bed")
+    return owner
+
+
+def saved_bed(file, subject):
+    with zipfile.ZipFile(file) as archive:
+        entities = json.loads(archive.read("world.json"))["Entities"]
+    return treatment_bed({e["Id"]: e for e in entities}, subject)
+
+
 def check_binding(file, subject, assigned):
     with zipfile.ZipFile(file) as archive:
         entities = json.loads(archive.read("world.json"))["Entities"]
@@ -67,6 +89,9 @@ def audit(path, previous):
     opening = path / "opening.timber"
     require(injury.saved_state(source, subject) == injury.saved_state(opening, subject) and
             cargo(source) == cargo(opening), "Changed injury or cargo at reload")
+    checkpoints = [previous / f"fire-{t}.timber" for t in (637, 697, 797, 947)]
+    beds = {saved_bed(f, subject) for f in [*checkpoints, source, opening]}
+    require(len(beds) == 1, "Treatment bed changed across incident saves or reload")
     log, frames = audit_day(path, source, 217, 3, 982, 982)
     rows = [dict(item.split("=", 1) for item in line.split()[1:])
             for line in log.splitlines() if line.startswith("WARDEN_INJURY ")]

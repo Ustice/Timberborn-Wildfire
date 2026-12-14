@@ -47,7 +47,9 @@ Run `bun scripts/qa/season/iron.ts recovery-standard <injury-trial>` to follow t
 
 An idle former Warden with a full tank can enter this recovery during post-initialization or on finishing an interrupted sortie. Neither an active Warden trip nor a different bucket assignment can be replaced. A Warden still employed by a station can keep a charge for the next call. The optional WardenTank flag on a pending return distinguishes the gear from an ordinary Folktails bucket. No stored water amount is added to the assignment.
 
-This verifies one approach interruption. It does not prove a safe escape before the injury clears or establish a burn dose for normal play.
+The follow-up audit checks that the same actor occupied the same Iron Teeth medical bed at steps 637, 697, 797, 947, dawn and immediately after reloading. It requires the bed to own the active attraction behavior, the resident to run the effect executor and the resident’s position to match the bed tile. A walk targeting the bed is insufficient. In both paired trials those checks passed.
+
+This verifies one approach interruption scenario. It does not prove a safe escape before the injury clears or establish a burn dose for normal play.
 
 ## Remaining controller coverage
 
