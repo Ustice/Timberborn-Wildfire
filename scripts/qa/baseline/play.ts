@@ -7,10 +7,11 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [mode, trial, ...extra] = Bun.argv.slice(2);
 const slices = trial === "slices" || trial === "paired";
-const startup = slices ? undefined : trial;
+const watch = trial === "watch";
+const startup = slices || watch ? undefined : trial;
 if ((mode !== "control" && mode !== "wildfire") || extra.length ||
-    (trial !== undefined && (mode !== "wildfire" || !["cold", "prime", "slices", "paired"].includes(trial))))
-  throw new Error("Expected control, wildfire, wildfire cold, wildfire prime, wildfire slices or wildfire paired");
+    (trial !== undefined && (mode !== "wildfire" || !["cold", "prime", "slices", "paired", "watch"].includes(trial))))
+  throw new Error("Expected control, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
 const name = newTrial();
 const path = join(layout.runs, name);
 const source = join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
@@ -26,6 +27,7 @@ if (checksum(copy) !== seal) throw new Error("Copy changed");
 writeFileSync(join(path, "season"), "454");
 writeFileSync(join(path, "baseline"), mode);
 if (trial === "paired") writeFileSync(join(path, "paired-ticks"), "1200");
+if (watch) writeFileSync(join(path, "watch-members"), "trial");
 if (slices) writeFileSync(join(path, "slices"), "512");
 if (startup) writeFileSync(join(path, "startup"), startup);
 if (startup === "prime") writeFileSync(join(path, "prime-layout"), "trial");
@@ -44,6 +46,7 @@ if (mode === "control") {
 } else {
   build(join(root, "src/Wildfire.Timberborn/Wildfire.Timberborn.csproj"),
     "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=", "-p:WildfireVerifyProjection=false",
+    "-p:WildfireWatchTrial=" + (watch ? path : ""),
     "-p:WildfireRegistryTrial=" + (slices ? path : ""),
     "-p:WildfireStartupTrial=" + (startup === "prime" ? path : ""));
   stageWildfire(path);

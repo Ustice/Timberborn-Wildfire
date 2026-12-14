@@ -49,7 +49,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (!ReferenceEquals(check.Facts, prior) || prior.Body.SpecId != specId ||
                 !ReferenceEquals(check.Block.Blocks, prior.Blocks) || !check.Block.Placement.Equals(prior.Placement))
                 return false;
-            if (!ComponentIdentity.Same(prior.Plant!.Components, check.Entity.AllComponents)) return false;
+            var plant = prior.Plant!;
+            if (!ComponentIdentity.Same(plant.Components, check.Entity.AllComponents)) return false;
+            // A yielder can be disabled or reset without an add/decrease.
+            // Recheck the mutable values even if no notification arrived.
+            for (int n = 0; n < plant.Yielders.Length; n++)
+            {
+                var yielder = plant.Yielders[n];
+                var saved = prior.Body.Yields[n];
+                var current = yielder.Yield;
+                if (saved.YieldEnabled != yielder.Enabled || saved.ActualAmount != current.Amount ||
+                    saved.ActualGoodId != (current.GoodId ?? "")) return false;
+            }
             if (rechecking) RecheckedHits++;
             else Reused++;
             return true;
