@@ -726,7 +726,13 @@ public sealed class TimberbornFixedCadenceFireDispatcher
 
 public readonly record struct TimberbornFireCadence
 {
+#if WILDFIRE_PAIRED_TICKS
+    // Disposable recorder trial only. The fire solver still takes its usual
+    // step, but gets one intervening 600 ms native tick between dispatches.
+    public static readonly TimberbornFireCadence Default = FromSeconds(1.2);
+#else
     public static readonly TimberbornFireCadence Default = FromSeconds(1);
+#endif
 
     public TimberbornFireCadence(TimeSpan interval)
     {

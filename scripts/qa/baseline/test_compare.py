@@ -22,6 +22,20 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(report["all"]["ticks"], 5)
         self.assertEqual(report["all"]["excess"], 100)
 
+    def test_alternating_steps_use_the_same_native_window_with_a_different_schedule(self):
+        records = trace([(17 * i, i) for i in range(END + 1)])
+        normal, paired = intervals(records), intervals(records, period=6)
+        self.assertEqual([r.last for r in normal[:10] if r.opportunities], [2, 4, 5, 7, 9, 10])
+        self.assertEqual([r.last for r in paired[:10] if r.opportunities], [2, 4, 6, 8, 10])
+        self.assertEqual([normal[-1].step, paired[-1].step], [711, 592])
+        self.assertEqual(groups(paired)["morningScheduled"]["n"], 32)
+        combined = intervals(trace([(0, 0), (65, 3), (190, 6)]), end=6, period=6)
+        self.assertEqual([r.opportunities for r in combined], [1, 2])
+        events = "\n".join(f"wildfire_timberborn_dispatch_completed tick={i} elapsed_ms=60" for i in range(1, 4))
+        verify_dispatches(combined, events)
+        with self.assertRaises(ValueError):
+            paired_ticks(normal, paired)
+
     def test_dawn_boundary_belongs_to_first_shift_interval(self):
         rows = [Interval(16, i-1, i, 0) for i in range(1, END+1)]
         report = groups(rows)

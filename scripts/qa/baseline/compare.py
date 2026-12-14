@@ -25,18 +25,23 @@ class Interval:
     first: int
     last: int
     collections: int
+    period: int = 5  # native ticks per three fire steps
 
     @property
     def ticks(self):
         return self.last - self.first
 
     @property
+    def step(self):
+        return self.last * 3 // self.period
+
+    @property
     def opportunities(self):
-        # Three one-second boundaries per five native ticks in the normal game.
-        return self.last * 3 // 5 - self.first * 3 // 5
+        return self.step - self.first * 3 // self.period
 
 
-def intervals(trace, end=END):
+def intervals(trace, end=END, period=5):
+    require(period in (5, 6), "Unknown fire cadence")
     header, *lines = trace.splitlines()
     label, rate = header.split("\t")
     frequency = int(rate)
@@ -51,7 +56,7 @@ def intervals(trace, end=END):
         count, stamp, tick, clock, _, gc = current
         require(count == previous[0] + 1 and stamp > previous[1] and tick >= previous[2]
                 and clock >= previous[3] and gc >= previous[5], "Frame or tick discontinuity")
-        result.append(Interval((stamp - previous[1]) * 1000 / frequency, previous[2], tick, gc - previous[5]))
+        result.append(Interval((stamp - previous[1]) * 1000 / frequency, previous[2], tick, gc - previous[5], period))
     return result
 
 
@@ -108,7 +113,7 @@ def day_profile(rows):
     return [summarize(group) for group in hours]
 
 
-def audit(folder, mode, end=END):
+def audit(folder, mode, end=END, period=5):
     verify = Path(__file__).resolve().parents[1] / "season/verify-archive.ts"
     subprocess.run(["bun", str(verify), str(folder)], check=True)
     require((folder / "baseline").read_text() == mode, "Wrong comparison side")
@@ -132,14 +137,17 @@ def audit(folder, mode, end=END):
             "Native trial failed")
     display = re.findall(r"^BASELINE start (.+)$", before, re.M)
     require(len(display) == 1, "Missing display settings")
-    rows = intervals((folder / "native.tsv").read_text(), end)
+    rows = intervals((folder / "native.tsv").read_text(), end, period)
     require(f"BASELINE complete ticks={rows[-1].last} frames={len(rows)+1}" in log, "Incomplete capture")
     if mode == "control":
         require(not re.search("^wildfire_", log, re.M), "Wildfire ran during control")
     else:
         steps = [(int(a), int(b)) for a, b in re.findall(
             r"^wildfire_timberborn_runtime_dispatched game_update_id=(\d+) tick=(\d+) ", before, re.M)]
-        require(steps == [((i*5+2)//3, i) for i in range(1, rows[-1].last * 3 // 5 + 1)],
+        require((folder / "paired-ticks").exists() == (period == 6), "Unmatched trial cadence")
+        cadence = re.findall(r"^wildfire_timberborn_cadence_configured interval_ms=(\d+)$", before, re.M)
+        require(cadence == [str(200 * period)], "Unexpected dispatcher interval")
+        require(steps == [((i*period+2)//3, i) for i in range(1, rows[-1].step + 1)],
                 "Missing or misaligned Wildfire step")
         verify_dispatches(rows, before)
     version = re.findall(r"^Starting game version (.+)$", before, re.M)
@@ -152,6 +160,7 @@ def paired_ticks(a, b):
     def index(rows):
         return {row.last: row for row in rows if row.ticks == 1}
     left, right = index(a), index(b)
+    require(a[0].period == b[0].period, "Mismatched fire schedules")
     matched = sorted(left.keys() & right.keys())
     result = {}
     for due, name in [(True, "due"), (False, "between")]:
@@ -169,9 +178,9 @@ def verify_dispatches(rows, log):
     """The dispatch timer must fit inside the interval the native clock assigned it."""
     times = [(int(t), float(ms)) for t, ms in re.findall(
         r"^wildfire_timberborn_dispatch_completed tick=(\d+) .*?elapsed_ms=([0-9.]+)", log, re.M)]
-    require([t for t, _ in times] == list(range(1, rows[-1].last * 3 // 5 + 1)), "Missing dispatch timings")
+    require([t for t, _ in times] == list(range(1, rows[-1].step + 1)), "Missing dispatch timings")
     for row in rows:
-        window = times[row.first * 3 // 5:row.last * 3 // 5]
+        window = times[row.step - row.opportunities:row.step]
         require(sum(ms for _, ms in window) <= row.ms + .0005 * len(window),
                 f"Dispatch outside native frame at {row.last}")
 
@@ -224,7 +233,7 @@ def preparation(plans):
 
 def rebuild_counts(rows, log):
     """Join accepted plans only when a single step can explain the interval."""
-    end = rows[-1].last * 3 // 5
+    end = rows[-1].step
     def events(name):
         samples = [dict(item.split("=", 1) for item in line.split()[1:])
                    for line in log.splitlines() if line.startswith(name + " ")]
@@ -239,7 +248,7 @@ def rebuild_counts(rows, log):
     if slices is not None:
         result["preparation"] = slices
     for label, start, stop in [("all", 0, END + 1), ("morning", DAWN, DAWN + 64)]:
-        group = [(r, plans[r.last * 3 // 5 - 1]) for r in rows if start <= r.last < stop and r.opportunities == 1]
+        group = [(r, plans[r.step - 1]) for r in rows if start <= r.last < stop and r.opportunities == 1]
         require(all(p["layout_reused"] in ("True", "False") for _, p in group), "Invalid layout flag")
         result["costs"][label] = layout_costs(group)
         rebuilt = [r for r, p in group if p["layout_reused"] == "False"]
@@ -250,10 +259,11 @@ def rebuild_counts(rows, log):
 
 
 def compare(control, wildfire):
-    settings, a = audit(control, "control")
-    other, b = audit(wildfire, "wildfire")
+    period = 6 if (wildfire / "paired-ticks").exists() else 5
+    settings, a = audit(control, "control", period=period)
+    other, b = audit(wildfire, "wildfire", period=period)
     require(settings == other and a[-1].last == b[-1].last == END, "Unmatched clock, build or display")
-    return dict(display=settings[0], version=settings[1], control=groups(a), wildfire=groups(b),
+    return dict(display=settings[0], version=settings[1], period=period, control=groups(a), wildfire=groups(b),
                 fuel=rebuild_counts(b, (wildfire / "game.log").read_text()),
                 hours=[day_profile(a), day_profile(b)], paired=paired_ticks(a, b))
 
