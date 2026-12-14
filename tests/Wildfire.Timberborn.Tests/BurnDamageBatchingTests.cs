@@ -1,4 +1,5 @@
 using Wildfire.Core;
+using Wildfire.Timberborn.Persistence;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -41,12 +42,47 @@ public sealed class BurnDamageBatchingTests
         Assert.Equal(0, service.ApplyDamage(2, [Loss(0, 1)]).TotalDamageApplied);
     }
 
-    private static TimberbornBurnDamageService Create()
+    [Fact]
+    public void RepeatedDamageReadsKeepOnlyIdenticalValuesAcrossHitsRestoreAndReplacement()
+    {
+        var source = new TimberbornDamageReadings();
+        var service = Create();
+        var intact = source.Capture(service);
+        Assert.Same(intact, source.Capture(service));
+        service.ApplyDamage(7, [Loss(0, 3)]);
+        var hit = source.Capture(service);
+        Assert.Equal(0, Assert.Single(intact.BurnDamageStates).DamageTaken);
+        Assert.Equal(3, Assert.Single(hit.BurnDamageStates).DamageTaken);
+        Assert.Equal(TimberbornWildfirePersistenceCodec.CaptureConsequences(service).BurnDamageStates,
+            hit.BurnDamageStates);
+        Assert.Same(hit, source.Capture(service));
+
+        service.RestoreState([service.CaptureState().Single() with { LastDamagedTick = 8 }]);
+        var restored = source.Capture(service);
+        Assert.Equal(7u, Assert.Single(hit.BurnDamageStates).LastDamagedTick);
+        Assert.Equal(8u, Assert.Single(restored.BurnDamageStates).LastDamagedTick);
+        Assert.Throws<NotSupportedException>(() =>
+            ((IList<TimberbornBurnDamagePersistenceEntry>)restored.BurnDamageStates).Clear());
+
+        var replacement = Create(new("new-pine"));
+        var original = source.Capture(Create());
+        var changed = source.Capture(replacement);
+        Assert.Equal("new-pine", Assert.Single(changed.BurnDamageStates).TargetKey);
+        Assert.Equal(Key.StableId, Assert.Single(original.BurnDamageStates).TargetKey);
+        Assert.Same(changed, source.Capture(replacement));
+        Assert.True(replacement.RemoveTarget(new("new-pine")));
+        Assert.Empty(source.Capture(replacement).BurnDamageStates);
+        Assert.Single(changed.BurnDamageStates);
+    }
+
+    private static TimberbornBurnDamageService Create() => Create(Key);
+
+    private static TimberbornBurnDamageService Create(TimberbornBurnDamageTargetKey key)
     {
         var descriptor = new TimberbornBurnDamageDescriptor("Pine", TimberbornBurnDamageTargetKind.Tree,
             TimberbornBurnMaterialKind.Wood, resourceYields: [new("Log", 2)]);
         var service = new TimberbornBurnDamageService(new([descriptor]));
-        service.RegisterTargets(Grid, [new(Key, "Pine", Enumerable.Range(0, 3)
+        service.RegisterTargets(Grid, [new(key, "Pine", Enumerable.Range(0, 3)
             .Select(z => new TimberbornCellCoordinates(0, 0, z)).ToArray())]);
         return service;
     }

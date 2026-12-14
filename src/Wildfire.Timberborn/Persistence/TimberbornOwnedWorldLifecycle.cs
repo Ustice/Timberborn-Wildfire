@@ -9,6 +9,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 {
     internal string LastLifecycleProfile { get; private set; } = "planning=unmeasured";
     private NativeLayout? _nativeLayout;
+    private readonly TimberbornDamageReadings _damageReadings = new();
 
     private PreparedWorld PrepareNativeLifecycle(
         Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleObservation> capture) =>
@@ -38,7 +39,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var previous = Consumer.CopyHistoryForLifecycleDuringCapture();
         MarkStage("history");
         long historyAt = Stopwatch.GetTimestamp();
-        var previousDamage = TimberbornWildfirePersistenceCodec.CaptureConsequences(Damage);
+        var previousDamage = _damageReadings.Capture(Damage);
         var bindings = Registry.CaptureBindings();
         MarkStage("bindings");
         long bindingsAt = Stopwatch.GetTimestamp();
@@ -49,7 +50,10 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (association is null || !reusedHistory) association = new(previous, bindings);
         association.Validate(simulation, previousDamage);
 #if WILDFIRE_VERIFY_PROJECTION
-        previous.ValidateAssociation(simulation, bindings, previousDamage);
+        var independent = TimberbornWildfirePersistenceCodec.CaptureConsequences(Damage);
+        if (!previousDamage.BurnDamageStates.SequenceEqual(independent.BurnDamageStates))
+            throw new InvalidOperationException("Lifecycle damage differs from the full persistence capture.");
+        previous.ValidateAssociation(simulation, bindings, independent);
 #endif
         MarkStage("association");
         long savedAt = Stopwatch.GetTimestamp();
