@@ -900,3 +900,28 @@ In the Iron Teeth drought, the Warden sprayed all five oaks at ages 15, 26, 37, 
 In both Folktails runs every single-step material layout rebuild without a collection or capture reached 100 ms (85 of 85). On the new build median plan time was 32.99 ms for membership changes, 34.01 ms for harvests and 28.52 ms for inventory changes. With a reusable layout it was 2.15 ms. The next target is the repeated reconstruction of unchanged owners when a small number of contributors change.
 
 [Compare live object checks and update times](../research/grove/order158.html)
+
+### December 14 · Native membership and material planning
+
+Compared `f97c3df4` and `3e48a556` on copies of the same Folktails and Iron Teeth settlements with the same pinned shaders and effects. Both timing runs used stage and frame tracing. The frame report pairs each interval with the steps it contains. For each isolated step add membership and plan time before computing medians. First-activation checks moved across that boundary.
+
+| Colony | One step median / p95 (ms) | Opening / longest later (ms) | Later measured fire median (ms) | ≥100 ms | ≥200 ms | Reuse heap KiB | History reused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 81.59 / 118.11 | 349.85 / 366.47 | 52.65 | 99/710 | 9/710 | 1,880 | 711 |
+| Folktails after | 82.15 / 117.75 | 351.83 / 233.22 | 52.54 | 100/711 | 5/711 | 1,880 | 711 |
+| Iron Teeth before | 60.35 / 95.68 | 315.73 / 250.34 | 33.02 | 22/455 | 2/455 | 1,464 | 460 |
+| Iron Teeth after | 50.63 / 95.28 | 283.91 / 200.33 | 32.73 | 22/455 | 2/455 | 1,480 | 460 |
+
+The planner now collects arrival indexes while verifying old identities and shares fresh fuel eligibility only within that observation. Removed objects keep their history. Reusing the owner index requires the exact history and binding snapshots and the new step still checks damage. Tests cover an arrival before and after a retained identity, an ineligible arrival, a replacement at equal count, shuffled histories, duplicates and gaps.
+
+The 711-step Folktails diagnostic run independently reread the world on every step, including 591 reused projections and 56 partial rebuilds. All 621 reused layouts agreed with independent plans. The full shader checked 497 resting steps, 78 wetness changes and 136 material changes. Compared with the previous timed replay, the last dawn differed in three cells belonging to one oak. Heat, burning, wetness, transport and queued inputs matched. The separate timed replay matched all 540,672 packed cells at each of three dawns. Companion data, air and pending inputs agreed at the final dawn.
+
+For single steps without a capture or recorded collection, Folktails median membership plus planning went from 43.25 to 37.30 ms on arrivals or removals (54 samples each), 36.98 to 33.78 ms on harvests (19 and 22) and 31.46 to 26.34 ms on inventory changes (12 each). Across all rebuilds median net process heap growth fell from 12,456 to 9,946 KiB and median dispatch from 92.89 to 89.83 ms. The full interval barely changed, from 117.47 to 117.38 ms. Previously 85 of 85 reached 100 ms, now 87 of 88 did. Net heap growth does not measure total allocations. Four of five intervals reaching 200 ms included a collection. The fifth was the opening update.
+
+In the Iron Teeth drought the Warden sprayed all five oaks at ages 14, 27, 37, 49 and 61. The last sampled flame was at 60. The reserve read five at ignition and dawn. All 67 active samples ran the full simulation. The median interval with recorded flames went from 91.03 to 84.67 ms (59 single steps each). Across all later single steps median measured fire work moved from 33.02 to 32.73 ms while time outside those measurements fell from 27.51 to 18.90 ms. The larger improvement in overall timing cannot be attributed to the code change alone. Longest later in the table includes multiple steps. The longest later single step was 150.64 ms.
+
+The separate held-wind factory replay confirmed ten inventory effects without reloading. Against the existing control, all seven checkpoints agreed on clock, wind, packed cells, air, companion fields, slots, pending inputs and physical owners after accounting for newly assigned identifiers. Flames were gone by step 24 and smoke by step 48.
+
+The next target is the recurring pause even without a layout change. On 619 isolated Folktails steps reusing the layout, median capture cost 29.57 ms of a 45.53 ms median dispatch. Ownership and planning together took 4.44 ms. Reducing full settlement reads has more potential than continuing to tune the rebuild alone.
+
+[Compare settlement changes and pauses](../research/grove/owners159.html)
