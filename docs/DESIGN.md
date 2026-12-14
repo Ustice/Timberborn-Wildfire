@@ -53,6 +53,10 @@ Compare the same ignition and weather with the same preparation budget. Record h
 
 Treat fire damage as lost construction investment. Builders restore the district through familiar work and priorities. Preserve settings where possible. Test native support removal on a stacked building before choosing collapse behavior.
 
+**Burned appearances before release.** A player looking across a cooled district should be able to distinguish salvage, damage awaiting repair and ordinary construction with the alerts hidden. Keep a recognizable building silhouette and its faction colors on surviving parts. Try soot under roof edges, charred beams and pale exposed grain on broken timber. Reserve scaffolds for actual construction. Tie the appearance to the same damage record as the repair job and clear it on completion.
+
+Keep the native plant stage and harvest model. A trunk with wood left should still look worth cutting. Test a dark broken rim and a pale center for an exhausted stump. Keep crop rows legible under patchy straw and ash. Ordinary drought deaths should remain distinct. Check the result at normal zoom, at night, after reload and after replanting. Presentation must never kill a plant, remove goods, advance construction or trigger a map scan.
+
 Emergency demolition can create a firebreak. Recovered goods stay combustible until hauled away, and heat remains after the original structure disappears. Save and reload during response and recovery without duplicating goods, water, damage or ash.
 
 A burned forest can leave salvageable wood and ash. Smoke carries contamination into deposited ash. A gatherer can recover clean ash. A player marks plants and a farmer carries one unit per application. The brush highlights growing plants that can take another unit. Dragging over existing orders leaves them intact and counts only new orders. Players can cancel pending orders even after plants ripen. The current growth bonus scales with clean ash on the tile up to 10% at three units. Timberborn controls growing conditions, harvesting and replanting. Compare time to harvest and output across a whole field before balancing the labor cost.
