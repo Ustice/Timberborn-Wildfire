@@ -37,8 +37,8 @@ public sealed class TimberbornInitialEnvironmentCapture
     {
         _terrain = terrain;
         var grid = terrain.Grid;
-        var soil = soilSurfaces.OrderBy(sample => sample.CellIndex).ToArray();
-        var water = waterColumns.OrderBy(column => column.Y).ThenBy(column => column.X).ThenBy(column => column.Floor).ToArray();
+        var soil = NativeFieldOrder.Soil(grid, soilSurfaces);
+        var water = NativeFieldOrder.Water(waterColumns);
         int stride = grid.Width * grid.Height;
         for (int index = 0; index < soil.Length; index++)
         {
@@ -97,8 +97,11 @@ public sealed class TimberbornInitialEnvironmentCapture
     public IReadOnlyList<int> SolidVoxelIndices => _terrain.Indices;
     public IReadOnlyList<TimberbornSurfaceSoilSample> SoilSurfaces { get; }
     public IReadOnlyList<TimberbornWaterColumnSample> WaterColumns { get; }
+    private bool SameTerrain(TimberbornInitialEnvironmentCapture other) =>
+        ReferenceEquals(_terrain, other._terrain) || SolidVoxelIndices.SequenceEqual(other.SolidVoxelIndices);
+
     internal bool SameReadings(TimberbornInitialEnvironmentCapture other) => Grid == other.Grid && OwnedDomain == other.OwnedDomain &&
-        SolidVoxelIndices.SequenceEqual(other.SolidVoxelIndices) && SoilSurfaces.SequenceEqual(other.SoilSurfaces) && WaterColumns.SequenceEqual(other.WaterColumns);
+        SameTerrain(other) && SoilSurfaces.SequenceEqual(other.SoilSurfaces) && WaterColumns.SequenceEqual(other.WaterColumns);
 
     internal IEnumerable<TimberbornInitialLiquidContact> ReadContacts()
     {
@@ -119,7 +122,7 @@ public sealed class TimberbornInitialEnvironmentCapture
     // Reconciliation owns static material only. Fractional liquid movement within the same
     // occupied voxels and ambient soil fields do not change that material baseline.
     internal bool SameMaterialBaseline(TimberbornInitialEnvironmentCapture other) => Grid == other.Grid && OwnedDomain == other.OwnedDomain &&
-        SolidVoxelIndices.SequenceEqual(other.SolidVoxelIndices) &&
+        SameTerrain(other) &&
         SoilSurfaces.Select(sample => sample.CellIndex).SequenceEqual(other.SoilSurfaces.Select(sample => sample.CellIndex)) &&
         LiquidMaterialColumns().SequenceEqual(other.LiquidMaterialColumns());
 

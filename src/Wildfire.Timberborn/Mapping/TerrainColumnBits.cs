@@ -1,0 +1,23 @@
+using Wildfire.Core;
+
+namespace Wildfire.Timberborn.Mapping;
+
+/// <summary>Lossless column-major terrain. Expand to fire indices only when geometry changes.</summary>
+internal static class TerrainColumnBits
+{
+    internal const int Width = 32;
+
+    internal static IEnumerable<int> Expand(FireGrid terrain, List<uint> words)
+    {
+        int stride = terrain.Width * terrain.Height;
+        int perColumn = 1 + (terrain.Depth - 1) / Width;
+        if (words.Count != stride * perColumn) throw new ArgumentException("Incomplete native terrain.");
+        for (int z = 0; z < terrain.Depth; z++)
+        {
+            uint mask = 1u << (z % Width);
+            for (int xy = 0; xy < stride; xy++)
+                if ((words[xy * perColumn + z / Width] & mask) != 0)
+                    yield return xy + stride * z;
+        }
+    }
+}

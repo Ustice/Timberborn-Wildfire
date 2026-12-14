@@ -72,6 +72,23 @@ public sealed class InitialEnvironmentCaptureTests
     }
 
     [Fact]
+    public void AddingRockBelowAnUnchangedCeilingInvalidatesGeometryAndOldReads()
+    {
+        var fixture = new NativeEnvironmentFixture();
+        var before = fixture.Capture();
+        fixture.SolidVoxels[22] = true; // z2 under the existing z3 block, same exposed surfaces.
+        var changed = fixture.Capture();
+        Assert.Equal(new[] { 0, 2, 3 }, changed.SolidVoxelIndices);
+        Assert.Equal(before.SoilSurfaces.ToArray(), changed.SoilSurfaces);
+        Assert.False(before.SameMaterialBaseline(changed));
+        Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(before));
+        fixture.RequireUnchanged(changed);
+        fixture.SolidVoxels[22] = false;
+        fixture.RequireUnchanged(before);
+        Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(changed));
+    }
+
+    [Fact]
     public void ActualNativeStackedColumnMethodsPreserveDifferentSurfaceSoilAndSolidGeometry()
     {
         var fixture = new NativeEnvironmentFixture();
