@@ -63,7 +63,7 @@ Check one native core, placed explosives and a storage fire separately. Each exp
 
 Use the unstable core as a reference for how clearly Timberborn warns the player of danger. Give the player time to react by changing the settlement. Compare an empty warehouse with one holding Explosives, and a water tank with a tank holding oil. A warning should follow the actual contents through deliveries and pickups.
 
-The owned storage adapter already calls the game’s explosion service and queues heat when fire consumes Explosives. Verify this in a copied settlement before adding a second effect. Check the behavior of the infrastructure settings, paused buildings, reserved goods, removal, rebuilding and saving during the warning. Require a single outcome per inventory loss. A reload should never replay the loss.
+The owned storage adapter calls the game’s explosion service and queues heat with one dense smoke source when fire consumes Explosives. Verify this in a copied settlement before adding a second effect. Check the behavior of the infrastructure settings, paused buildings, reserved goods, removal, rebuilding and saving during the warning. Require a single outcome per inventory loss. A reload should never replay the loss.
 
 Try a brief outward burst of flame from a burning oil or biofuel tank. Any continuing fire should depend on the ordinary fuel, heat, moisture and wind fields. Keep the oil response visually distinct from damage caused by the game’s explosion service. Test canola oil, sunflower oil and biofuel separately. A partially filled tank should read differently from an empty one.
 

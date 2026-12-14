@@ -578,3 +578,26 @@ Build `96d8c657` used the same Mac compute bundle as the oak check. The colony s
 Of 711 fire steps, 498 rested and 213 ran the shader. 365 reused an empty material decision. The median interval between game updates was 16.66 ms between steps and 150.63 ms with exactly one step. Of 710 intervals with at least one step, 133 reached 200 ms. Only 48 of those included a recorded collection. Performance remains a release blocker.
 
 The material layout stayed the same on 619 steps. Of those, 438 still needed a fresh native projection. On 358 of those 438, just one to three body records had to be rebuilt. The median native capture plus verification in that group of 438 was 91.15 ms. The 158 matched plans that qualified for shorter checks took 39.93 ms for capture plus verification. The groups contain different work. Next compare a local refresh of small stock or yield changes to the full read. Keep the full path for changed membership, roles, placement or harvest state and check against fresh captures before trusting it.
+
+### Refreshed native readings on the day 452 Folktails copy
+
+Build `24945b17` ran the full diagnostic path for 711 steps. All 558 reused projections matched full captures, including 381 steps with 863 individual replacements and a maximum of eight replacements in one step. The verification build checked all native facts again at the end of each plan. All 498 predictions of a stationary field held when the shader ran. The other 213 steps ran the same shader. The three saves contained 92 adults and eight children, 92 and nine, then 94 and nine. This run measures correctness. It includes the extra comparisons and is unsuitable for timing.
+
+With the normal shader path, build `dcce67ae` refreshed 821 records over 367 steps. Of 616 steps with the same layout, 61 needed a new native projection, down from 438 of 619. The median update containing a single fire step fell from 150.63 to 110.62 ms (709 and 707 samples). Its p95 fell from 293.42 to 275.32 ms. The maximum rose from 467.75 to 482.12 ms. Among all updates with fire steps, 115 of 709 still reached 200 ms, down from 133 of 710. Of those 115, 83 showed no garbage collection. The 95 rebuilds in the new run had a median dispatch of 235.04 ms.
+
+The same three calendar checkpoints matched the previous build on all 540,672 fire cells and air fields. The colony ended with 100 beavers and 1,178 stored water instead of 104 and 1,176. Rest applied on 491 steps instead of 498. These are two playthroughs of the same save with differing native work, so timings are indicative.
+
+### Smoke-only demolition on the Folktails hillside
+
+Build `dcce67ae` used two adjacent finished dynamites and an air sensor on the pinned day 79 Diorama copy. We triggered only the right-hand charge. Timberborn triggered the other. Two confirmed demolitions registered two inputs. The first puff appeared after the first native deletion. The instrument sampled the common atmosphere with a threshold above zero.
+
+| Fire step | Charges remaining | Airborne smoke levels | Sensor |
+| --- | ---: | --- | ---: |
+| 1 | 2 | Clear | 0 |
+| 2 | 1 | Clear | 0 |
+| 3 | 1 | 2 | 0 |
+| 4 | 0 | 2 and 1 | 2 |
+| 5 | 0 | 1 | 2 |
+| 6–10 | 0 | Clear | 0 |
+
+Reloading step 3 kept one charge pending. The second run registered only one new input. Each of the seven subsequent shared checkpoints matched all 82,500 packed fire cells and air fields, remaining charge count and smoke reading. The second run stayed clear through step 13. Neither run showed heat, flame, ash or contamination. The sensor reading is sampled independently of the save. The trial covers the native chain in this wind and terrain. Denser overlapping clouds, other depths, unstable cores and burning Explosives inventory need separate checks.
