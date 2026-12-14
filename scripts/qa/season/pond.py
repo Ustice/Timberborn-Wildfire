@@ -9,7 +9,7 @@ def trial_site(mode):
     return (37, 20, 3) if mode.startswith("path") else (32, 27, 2)
 
 
-def check_bridge(before, after):
+def check_bridge(before, after, *, new_bell=False):
     def changes(save, other):
         ids = {e["Id"] for e in other["Entities"]}
         for entity in save["Entities"]:
@@ -19,7 +19,10 @@ def check_bridge(before, after):
             yield (entity["Template"], *(block["Coordinates"][k] for k in "XYZ"), block.get("Orientation", "Cw0"))
 
     removed = list(changes(before, after))
-    require(len(removed) == 4 and {e[:4] for e in removed} == {("Carrot", 27, y, 3) for y in range(24, 28)},
+    cleared = {("Carrot", 27, y, 3) for y in range(24, 28)}
+    if new_bell:
+        cleared.add(("Pine", 37, 16, 4))  # Inside the new tower footprint.
+    require(len(removed) == len(cleared) and {e[:4] for e in removed} == cleared,
             "Unexpected crop or building removal")
     built = [
         ("Path", 27, 24, 3, "Cw0"), ("Path", 27, 27, 5, "Cw0"), ("Path", 32, 27, 5, "Cw0"),
@@ -28,6 +31,8 @@ def check_bridge(before, after):
         ("Stairs.Folktails", 27, 25, 3, "Cw180"), ("Stairs.Folktails", 27, 26, 4, "Cw180"),
         ("Stairs.Folktails", 33, 27, 4, "Cw90"), ("SuspensionBridge3x1.Folktails", 28, 27, 5, "Cw90"),
     ]
+    if new_bell:
+        built.append(("Wildfire.FireBell.Folktails", 38, 15, 4, "Cw270"))
     require(sorted(changes(after, before)) == sorted(built), "Unexpected bridge layout")
 
 
@@ -52,7 +57,10 @@ def excavation(folder, mode, log, world):
     require(existing.items() <= current.items(), "Existing stairs changed")
     if (folder/"hill-bridge").exists():
         require(mode == "path", "Bridge requires path pond")
-        check_bridge(before, after)
+        if (folder/"district").read_text() == "prepared":
+            check_bridge(before, world(folder/"built.timber"), new_bell=True)
+        else:
+            check_bridge(before, after)
     else:
         require(added == ([stair] if mode.startswith("stairs") else []), "Unexpected stair change")
 

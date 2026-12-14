@@ -44,7 +44,7 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         if (trace != null && (!watch || tick >= 16320))
         {
             RecordCells(tick, data);
-            if (start == 16320) ObserveHill(tick, data);
+            if (start == 16320 || watch && bridge) ObserveHill(tick, data);
         }
         int flames = 0, smoke = 0, ash = 0, heat = 0, origin = -1;
         for (int i = 0; i < data.Cells.Count; i++)

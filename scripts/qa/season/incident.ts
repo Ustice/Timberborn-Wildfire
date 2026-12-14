@@ -27,9 +27,9 @@ const space = Bun.env.WILDFIRE_BELL_SPACE;
 if (space !== undefined && (space !== "1" || repeat !== "2"))
   throw new Error("The spare tank capacity comparison requires the early second call");
 const bridge = Bun.env.WILDFIRE_HILL_BRIDGE;
-if (bridge !== undefined && (bridge !== "1" || command !== "volunteers" || !holdWind || !timing ||
-    pond !== "path" || (repeat !== undefined && repeat !== "2")))
-  throw new Error("The hillside footbridge requires the paced volunteer trial with steady wind and the path pond");
+const pacedBridge = command === "volunteers" && timing && holdWind && (repeat === undefined || repeat === "2");
+if (bridge !== undefined && (bridge !== "1" || pond !== "path" || (!prepared && !pacedBridge)))
+  throw new Error("The hillside footbridge needs a prepared or paced volunteer trial with a full path pond");
 const haze = Bun.env.WILDFIRE_BELL_HAZE;
 if (haze !== undefined && (haze !== "1" || !bridge || repeat))
   throw new Error("Bell access smoke requires one hillside fire and the footbridge");

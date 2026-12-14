@@ -126,7 +126,13 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 {
                     start = int.Parse(File.ReadAllText(FileAt("incident")));
                     incident = new IncidentWatch(field, camera, start);
-                    if (File.Exists(FileAt("district"))) district.Prepare(File.ReadAllText(FileAt("district")));
+                    if (File.Exists(FileAt("district")))
+                    {
+                        var choice = File.ReadAllText(FileAt("district"));
+                        district.Prepare(choice);
+                        // Separate construction from harvests and new plantings before ignition.
+                        if (choice == "prepared" && File.Exists(FileAt("hill-bridge"))) Checkpoint("built");
+                    }
                 }
                 // Run the orchard lead-in
                 // at 3× until IncidentWatch slows down for the ignition window.
