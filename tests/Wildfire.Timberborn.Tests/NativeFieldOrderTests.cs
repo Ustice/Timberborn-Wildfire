@@ -114,6 +114,88 @@ public sealed class NativeFieldOrderTests
     }
 
     [Fact]
+    public void StableSitesKeepFreshValuesAndDoNotRetainMutableInputs()
+    {
+        var grid = new FireGrid(3, 1, 4);
+        List<TimberbornSurfaceSoilSample> soil = [new(6, 0, 0, false, false), new(4, 1, 0, true, false)];
+        List<TimberbornWaterColumnSample> water = [new(0, 0, 2, 4, 0, 0, 0), new(1, 0, 1, 4, .2f, 0, 0)];
+        var before = new TimberbornInitialEnvironmentCapture(grid, [3, 1, 2], soil, water);
+        soil[0] = new(6, float.Epsilon, .3f, true, true);
+        soil[1] = new(4, -0f, 0, false, false);
+        water[0] = water[0] with { Depth = float.Epsilon, Contamination = .4f, Overflow = .1f };
+        water[1] = water[1] with { Depth = -0f, Overflow = .5f };
+        var after = before.RefreshFields(soil, water);
+        Assert.True(after.SharesSoilGeometry(before));
+        Assert.True(after.SharesWaterGeometry(before));
+        Assert.True(after.SameMaterialBaseline(before));
+        Assert.False(after.SameReadings(before));
+        Assert.Equal(soil.AsEnumerable().Reverse(), after.SoilSurfaces);
+        Assert.Equal(water, after.WaterColumns);
+        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(after.SoilSurfaces[0].Moisture));
+        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(after.WaterColumns[1].Depth));
+        soil.Clear();
+        water.Clear();
+        Assert.Equal(.3f, after.SoilSurfaces[1].Contamination);
+        Assert.Equal(0f, before.SoilSurfaces[1].Contamination);
+        Assert.Equal(.5f, after.WaterColumns[1].Overflow);
+        Assert.Equal(0f, before.WaterColumns[1].Overflow);
+        Assert.Single(after.ReadContacts());
+        Assert.NotEqual(before.ReadContacts().Single(), after.ReadContacts().Single());
+    }
+
+    [Fact]
+    public void SameLengthEditsRevalidateSitesIndependentlyAndRebuildNativeOrder()
+    {
+        var grid = new FireGrid(3, 1, 4);
+        List<TimberbornSurfaceSoilSample> soil = [new(6, 0, 0, false, false), new(4, 1, 0, true, false)];
+        List<TimberbornWaterColumnSample> water = [new(0, 0, 0, 2, 0, 0, 0), new(0, 0, 2, 4, 1, 0, 0)];
+        var first = new TimberbornInitialEnvironmentCapture(grid, [3, 1, 2], soil, water);
+        soil.Reverse();
+        var reordered = first.RefreshFields(soil, water);
+        Assert.True(first.SameReadings(reordered));
+        Assert.True(first.SharesWaterGeometry(reordered));
+        soil[1] = soil[1] with { CellIndex = 5 };
+        var moved = reordered.RefreshFields(soil, water);
+        Assert.False(moved.SharesSoilGeometry(reordered));
+        Assert.False(moved.SameMaterialBaseline(reordered));
+        water[1] = water[1] with { Ceiling = 3 };
+        var lowered = moved.RefreshFields(soil, water);
+        Assert.True(lowered.SharesSoilGeometry(moved));
+        Assert.False(lowered.SharesWaterGeometry(moved));
+        Assert.Equal(water, lowered.WaterColumns);
+        water[1] = water[1] with { Floor = 1 };
+        Assert.Throws<ArgumentException>(() => lowered.RefreshFields(soil, water));
+        water[1] = water[1] with { X = 2 };
+        Assert.Equal(water, lowered.RefreshFields(soil, water).WaterColumns);
+        soil[1] = soil[0];
+        Assert.Throws<ArgumentException>(() => lowered.RefreshFields(soil, water));
+    }
+
+    [Fact]
+    public void MatchingCoordinatesCannotBypassValidationOfAnyReading()
+    {
+        var grid = new FireGrid(1, 1, 2);
+        List<TimberbornSurfaceSoilSample> soil = [new(1, 0, 0, false, false)];
+        List<TimberbornWaterColumnSample> water = [new(0, 0, 1, 2, 0, 0, 0)];
+        var first = new TimberbornInitialEnvironmentCapture(grid, [0], soil, water);
+        var row = soil[0];
+        foreach (var invalid in new[] { row with { Moisture = float.NaN }, row with { IsMoist = true },
+            row with { Contamination = -1 }, row with { IsContaminated = true } })
+        {
+            soil[0] = invalid;
+            Assert.Throws<ArgumentException>(() => first.RefreshFields(soil, water));
+        }
+        soil[0] = row;
+        var column = water[0];
+        foreach (var invalid in new[] { column with { Depth = -1 }, column with { Overflow = float.PositiveInfinity },
+            column with { Contamination = float.NaN } })
+        {
+            water[0] = invalid;
+            Assert.Throws<ArgumentException>(() => first.RefreshFields(soil, water));
+        }
+    }
+
+    [Fact]
     public void RefreshedSoilRejectsOverlapsAndInvalidIndicesEvenWhenGroupingByHeight()
     {
         var grid = new FireGrid(4, 1, 2);

@@ -8,7 +8,7 @@ public readonly record struct TimberbornWaterColumnSample(int X, int Y, int Floo
     float Depth, float Contamination, float Overflow);
 
 /// <summary>Copied native facts only. Solid voxels are NOT the simulator's packed Terrain domain.</summary>
-public sealed class TimberbornInitialEnvironmentCapture
+public sealed partial class TimberbornInitialEnvironmentCapture
 {
     public TimberbornInitialEnvironmentCapture(FireGrid grid, IEnumerable<int> solidVoxelIndices,
         IEnumerable<TimberbornSurfaceSoilSample> soilSurfaces, IEnumerable<TimberbornWaterColumnSample> waterColumns)
@@ -22,57 +22,29 @@ public sealed class TimberbornInitialEnvironmentCapture
     private TimberbornInitialEnvironmentCapture(FireGrid grid, IEnumerable<int> solidVoxelIndices,
         IEnumerable<TimberbornSurfaceSoilSample> soilSurfaces, IEnumerable<TimberbornWaterColumnSample> waterColumns,
         TimberbornWorldDomain? ownedDomain)
-        : this(new CapturedTerrain(grid, ownedDomain, solidVoxelIndices), soilSurfaces, waterColumns) { }
+        : this(new CapturedTerrain(grid, ownedDomain, solidVoxelIndices), soilSurfaces, waterColumns, null) { }
 
     private readonly CapturedTerrain _terrain;
-    private readonly TimberbornSurfaceSoilSample[] _soil;
-    private readonly TimberbornWaterColumnSample[] _water;
+    private readonly SoilField _soil;
+    private readonly WaterField _water;
 
-    // The provider may share this immutable geometry only after rereading every native
-    // solid voxel. Soil and water are newly copied and validated for every capture.
+    // The provider checks terrain separately. Each field must also match its own
+    // complete set of sites before it can reuse a previous coordinate array.
     internal TimberbornInitialEnvironmentCapture RefreshFields(
         IEnumerable<TimberbornSurfaceSoilSample> soil, IEnumerable<TimberbornWaterColumnSample> water) =>
-        new(_terrain, soil, water);
+        new(_terrain, soil, water, this);
 
     private TimberbornInitialEnvironmentCapture(CapturedTerrain terrain,
-        IEnumerable<TimberbornSurfaceSoilSample> soilSurfaces, IEnumerable<TimberbornWaterColumnSample> waterColumns)
+        IEnumerable<TimberbornSurfaceSoilSample> soilSurfaces, IEnumerable<TimberbornWaterColumnSample> waterColumns,
+        TimberbornInitialEnvironmentCapture? previous)
     {
         _terrain = terrain;
-        var grid = terrain.Grid;
-        var soil = NativeFieldOrder.Soil(grid, soilSurfaces);
-        var water = NativeFieldOrder.Water(waterColumns);
-        int stride = grid.Width * grid.Height;
-        for (int index = 0; index < soil.Length; index++)
-        {
-            var sample = soil[index];
-            grid.FromIndex(sample.CellIndex);
-            if (index > 0 && sample.CellIndex == soil[index - 1].CellIndex)
-                throw new ArgumentException("Duplicate native surface identity.");
-            if (terrain.OwnedDomain is { } domain && sample.CellIndex / stride > domain.TerrainGrid.Depth)
-                throw new ArgumentException("Native surface geometry exceeds its captured terrain domain.");
-            if (terrain.Contains(sample.CellIndex) || sample.CellIndex < stride ||
-                !terrain.Contains(sample.CellIndex - stride) || !NonnegativeFinite(sample.Moisture) ||
-                !NonnegativeFinite(sample.Contamination) || sample.IsMoist != (sample.Moisture > 0) ||
-                sample.IsContaminated != (sample.Contamination > 0))
-                throw new ArgumentException($"Invalid surface at {grid.FromIndex(sample.CellIndex)} " +
-                    $"solid={terrain.Contains(sample.CellIndex)} supported={sample.CellIndex >= stride && terrain.Contains(sample.CellIndex - stride)} " +
-                    $"moisture={sample.Moisture:R}/{sample.IsMoist} contamination={sample.Contamination:R}/{sample.IsContaminated}.");
-        }
-        int previousX = -1, previousY = -1, previousCeiling = -1;
-        foreach (var column in water)
-        {
-            if (column.X != previousX || column.Y != previousY) previousCeiling = -1;
-            if (column.X < 0 || column.X >= grid.Width || column.Y < 0 || column.Y >= grid.Height ||
-                column.Floor < 0 || column.Ceiling <= column.Floor || column.Ceiling > byte.MaxValue || column.Floor < previousCeiling ||
-                !NonnegativeFinite(column.Depth) || !NonnegativeFinite(column.Contamination) || !NonnegativeFinite(column.Overflow))
-                throw new ArgumentException($"Malformed native water column {column} previous ceiling={previousCeiling}.");
-            previousX = column.X; previousY = column.Y; previousCeiling = column.Ceiling;
-        }
-        _soil = soil;
-        _water = water;
-        SoilSurfaces = Array.AsReadOnly(_soil);
-        WaterColumns = Array.AsReadOnly(_water);
+        _soil = new(terrain, soilSurfaces, previous?._soil);
+        _water = new(terrain.Grid, waterColumns, previous?._water);
     }
+
+    internal bool SharesSoilGeometry(TimberbornInitialEnvironmentCapture other) => _soil.SharesGeometry(other._soil);
+    internal bool SharesWaterGeometry(TimberbornInitialEnvironmentCapture other) => _water.SharesGeometry(other._water);
 
     private sealed class CapturedTerrain
     {
@@ -117,8 +89,8 @@ public sealed class TimberbornInitialEnvironmentCapture
     public TimberbornWorldDomain? OwnedDomain => _terrain.OwnedDomain;
     public FireGrid Grid => _terrain.Grid;
     public IReadOnlyList<int> SolidVoxelIndices => _terrain.Indices;
-    public IReadOnlyList<TimberbornSurfaceSoilSample> SoilSurfaces { get; }
-    public IReadOnlyList<TimberbornWaterColumnSample> WaterColumns { get; }
+    public IReadOnlyList<TimberbornSurfaceSoilSample> SoilSurfaces => _soil;
+    public IReadOnlyList<TimberbornWaterColumnSample> WaterColumns => _water;
     private bool SameTerrain(TimberbornInitialEnvironmentCapture other) =>
         ReferenceEquals(_terrain, other._terrain) || SolidVoxelIndices.SequenceEqual(other.SolidVoxelIndices);
 
@@ -127,7 +99,8 @@ public sealed class TimberbornInitialEnvironmentCapture
 
     internal IEnumerable<TimberbornInitialLiquidContact> ReadContacts()
     {
-        foreach (var column in WaterColumns)
+        int i = 0;
+        while (_water.TryReadWet(ref i, out var column))
         {
             int end = Math.Min(column.Ceiling, Grid.Depth);
             // Relative heights preserve even shallow films on elevated channels.
@@ -146,9 +119,7 @@ public sealed class TimberbornInitialEnvironmentCapture
     internal bool SameMaterialBaseline(TimberbornInitialEnvironmentCapture other)
     {
         if (Grid != other.Grid || OwnedDomain != other.OwnedDomain || !SameTerrain(other) ||
-            _soil.Length != other._soil.Length) return false;
-        for (int i = 0; i < _soil.Length; i++)
-            if (_soil[i].CellIndex != other._soil[i].CellIndex) return false;
+            !_soil.SameCells(other._soil)) return false;
 
         // Water columns have canonical tile/floor order. Skip matching spans
         // directly. Only look up soil when an occupied span actually differs.
@@ -171,9 +142,8 @@ public sealed class TimberbornInitialEnvironmentCapture
 
     private (int Start, int Cells, bool Badwater) NextLiquid(ref int index)
     {
-        while (index < _water.Length)
+        while (_water.TryReadWet(ref index, out var column))
         {
-            ref readonly var column = ref _water[index++];
             double depth = Math.Min((double)column.Depth, Math.Min(column.Ceiling, Grid.Depth) - column.Floor);
             if (depth > 0) return (Grid.ToIndex(column.X, column.Y, column.Floor), (int)Math.Ceiling(depth), column.Contamination > 0);
         }
@@ -182,19 +152,7 @@ public sealed class TimberbornInitialEnvironmentCapture
 
     // Open soil takes precedence over liquid in TimberbornMaterialBaseline.
     // It still receives flood contact and contamination through the field updates.
-    private bool IsSoil(int cell)
-    {
-        int low = 0, high = _soil.Length - 1;
-        while (low <= high)
-        {
-            int mid = low + (high - low) / 2;
-            int candidate = _soil[mid].CellIndex;
-            if (candidate == cell) return true;
-            if (candidate < cell) low = mid + 1;
-            else high = mid - 1;
-        }
-        return false;
-    }
+    private bool IsSoil(int cell) => _soil.Contains(cell);
 
     private static bool NonnegativeFinite(float value) => value >= 0 && !float.IsInfinity(value) && !float.IsNaN(value);
 }

@@ -20,6 +20,8 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
     private List<TimberbornSurfaceSoilSample>? _availableSoil;
     private List<TimberbornWaterColumnSample>? _availableWater;
     private bool _terrainVerified;
+    internal bool ReusedSoilGeometry { get; private set; }
+    internal bool ReusedWaterGeometry { get; private set; }
     internal int TerrainColumnsRead { get; private set; }
     private readonly int _captureThreadId = Environment.CurrentManagedThreadId;
     private readonly MapSize? _ownedMapSize;
@@ -117,6 +119,8 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         if (domain is not null && refreshed is not null && TerrainColumnsRead > 0)
             Debug.Log($"wildfire_terrain_refresh_verified columns={TerrainColumnsRead} area={area}");
 #endif
+        ReusedSoilGeometry = _lastTerrain is { } priorSoil && capture.SharesSoilGeometry(priorSoil.Capture);
+        ReusedWaterGeometry = _lastTerrain is { } priorWater && capture.SharesWaterGeometry(priorWater.Capture);
         _lastTerrain = (capture, solid);
         // Keep the exact native iteration order only as long as its immutable capture lives.
         // Final validation compares raw facts without constructing another normalized world.

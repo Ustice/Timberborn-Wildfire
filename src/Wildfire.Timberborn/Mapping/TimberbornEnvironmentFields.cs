@@ -1,0 +1,169 @@
+using Wildfire.Core;
+
+namespace Wildfire.Timberborn.Mapping;
+
+public sealed partial class TimberbornInitialEnvironmentCapture
+{
+    // Captures can outlive the native read buffers. Keep the changing floats in
+    // private snapshots and reconstruct the public samples only on demand.
+    private abstract class Field<T> : IReadOnlyList<T>
+    {
+        public abstract int Count { get; }
+        public abstract T this[int index] { get; }
+        public IEnumerator<T> GetEnumerator()
+        {
+            for (int i = 0; i < Count; i++) yield return this[i];
+        }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    private sealed class SoilField : Field<TimberbornSurfaceSoilSample>
+    {
+        private readonly record struct Reading(float Moisture, float Contamination);
+        private readonly int[] _cells;
+        private readonly int[]? _slots;
+        private readonly Reading[] _values;
+
+        internal SoilField(CapturedTerrain terrain, IEnumerable<TimberbornSurfaceSoilSample> samples, SoilField? previous)
+        {
+            var rows = samples as List<TimberbornSurfaceSoilSample>;
+            if (rows != null && previous?._slots is { } slots && rows.Count == slots.Length)
+            {
+                _values = new Reading[rows.Count];
+                int i = 0;
+                for (; i < rows.Count; i++)
+                {
+                    var row = rows[i];
+                    int slot = slots[i];
+                    if (row.CellIndex != previous._cells[slot]) break;
+                    _values[slot] = Read(row);
+                }
+                if (i == rows.Count)
+                {
+                    _cells = previous._cells;
+                    _slots = slots;
+                    return;
+                }
+            }
+
+            var grid = terrain.Grid;
+            int stride = grid.Width * grid.Height;
+            var sorted = NativeFieldOrder.Soil(grid, samples);
+            _cells = new int[sorted.Length];
+            _values ??= new Reading[sorted.Length];
+            for (int i = 0; i < sorted.Length; i++)
+            {
+                int cell = sorted[i].CellIndex;
+                grid.FromIndex(cell);
+                if (i > 0 && cell == _cells[i - 1]) throw new ArgumentException("Duplicate native surface identity.");
+                if (terrain.OwnedDomain is { } domain && cell / stride > domain.TerrainGrid.Depth)
+                    throw new ArgumentException("Native surface geometry exceeds its captured terrain domain.");
+                if (terrain.Contains(cell) || cell < stride || !terrain.Contains(cell - stride))
+                    throw new ArgumentException($"Invalid surface at {grid.FromIndex(cell)}.");
+                _cells[i] = cell;
+                _values[i] = Read(sorted[i]);
+            }
+
+            // The native tile walk interleaves heights. Cache its permutation
+            // only for repeatable list input. Never re-enumerate a stream.
+            if (rows == null) return;
+            _slots = new int[rows.Count];
+            for (int i = 0; i < rows.Count; i++) _slots[i] = Array.BinarySearch(_cells, rows[i].CellIndex);
+        }
+
+        private static Reading Read(TimberbornSurfaceSoilSample row)
+        {
+            if (!NonnegativeFinite(row.Moisture) || !NonnegativeFinite(row.Contamination) ||
+                row.IsMoist != (row.Moisture > 0) || row.IsContaminated != (row.Contamination > 0))
+                throw new ArgumentException($"Invalid surface reading {row}.");
+            return new(row.Moisture, row.Contamination);
+        }
+
+        internal bool SharesGeometry(SoilField other) => ReferenceEquals(_cells, other._cells);
+        internal bool SameCells(SoilField other) => SharesGeometry(other) || _cells.AsSpan().SequenceEqual(other._cells);
+        internal bool Contains(int cell) => Array.BinarySearch(_cells, cell) >= 0;
+        public override int Count => _cells.Length;
+        public override TimberbornSurfaceSoilSample this[int index]
+        {
+            get
+            {
+                var value = _values[index];
+                return new(_cells[index], value.Moisture, value.Contamination, value.Moisture > 0, value.Contamination > 0);
+            }
+        }
+    }
+
+    private sealed class WaterField : Field<TimberbornWaterColumnSample>
+    {
+        private readonly record struct Site(int X, int Y, int Floor, int Ceiling);
+        private readonly record struct Reading(float Depth, float Contamination, float Overflow);
+        private readonly Site[] _sites;
+        private readonly Reading[] _values;
+
+        internal WaterField(FireGrid grid, IEnumerable<TimberbornWaterColumnSample> samples, WaterField? previous)
+        {
+            if (previous != null && samples is List<TimberbornWaterColumnSample> rows && rows.Count == previous.Count)
+            {
+                _values = new Reading[rows.Count];
+                int i = 0;
+                for (; i < rows.Count; i++)
+                {
+                    var row = rows[i];
+                    ref readonly var site = ref previous._sites[i];
+                    if (row.X != site.X || row.Y != site.Y || row.Floor != site.Floor || row.Ceiling != site.Ceiling) break;
+                    _values[i] = Read(row);
+                }
+                if (i == rows.Count)
+                {
+                    _sites = previous._sites;
+                    return;
+                }
+            }
+
+            var sorted = NativeFieldOrder.Water(samples);
+            _sites = new Site[sorted.Length];
+            _values ??= new Reading[sorted.Length];
+            for (int i = 0; i < sorted.Length; i++)
+            {
+                var row = sorted[i];
+                if (row.X < 0 || row.X >= grid.Width || row.Y < 0 || row.Y >= grid.Height ||
+                    row.Floor < 0 || row.Ceiling <= row.Floor || row.Ceiling > byte.MaxValue ||
+                    i > 0 && row.X == _sites[i - 1].X && row.Y == _sites[i - 1].Y && row.Floor < _sites[i - 1].Ceiling)
+                    throw new ArgumentException($"Malformed native water column {row}.");
+                _sites[i] = new(row.X, row.Y, row.Floor, row.Ceiling);
+                _values[i] = Read(row);
+            }
+        }
+
+        private static Reading Read(TimberbornWaterColumnSample row)
+        {
+            if (!NonnegativeFinite(row.Depth) || !NonnegativeFinite(row.Contamination) || !NonnegativeFinite(row.Overflow))
+                throw new ArgumentException($"Invalid water reading {row}.");
+            return new(row.Depth, row.Contamination, row.Overflow);
+        }
+
+        internal bool SharesGeometry(WaterField other) => ReferenceEquals(_sites, other._sites);
+        public override int Count => _sites.Length;
+        public override TimberbornWaterColumnSample this[int index]
+        {
+            get
+            {
+                var site = _sites[index];
+                var value = _values[index];
+                return new(site.X, site.Y, site.Floor, site.Ceiling, value.Depth, value.Contamination, value.Overflow);
+            }
+        }
+
+        internal bool TryReadWet(ref int index, out TimberbornWaterColumnSample column)
+        {
+            while (index < Count && _values[index].Depth == 0) index++;
+            if (index < Count)
+            {
+                column = this[index++];
+                return true;
+            }
+            column = default;
+            return false;
+        }
+    }
+}
