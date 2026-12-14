@@ -756,3 +756,33 @@ The separate 48-step factory audit covered 23 mixed reads and 25 reused projecti
 Next priority is the cost on ordinary updates. Across 550 single steps with both the layout and native projection reused and no capture or recorded collection, median history time fell from 4.65 to 2.45 ms. Native reads and final checks together still took 34.48 ms. The body check alone took 20.48 ms, versus 5.33 ms for the initial environment read. Compare `native_bodies_ms`, `native_environment_ms` and the sum of `capture_ms` and `reread_ms` within that group. Measure which live body checks dominate before changing their frequency. A plant can change without a membership change.
 
 [Compare the two settlements](../research/grove/damage153.html)
+
+### December 14 · Owner checks and later updates
+
+Compared runtime `1569a3eb`, plant checks through `23cd3c36` and owner checks through `e2960467` on the preceding two saves. Use the same tracing flags and ranges with `frames.py`. The first observed step in these replays coincides with startup. The new report separates it and adds preparation, delivery, ash, beaver and event timings to dispatch. Unmeasured time includes other mod work, the host and any waiting.
+
+| Colony | One step median / p95 (ms) | Opening / longest later (ms) | Later measured fire median (ms) | ≥100 ms | ≥200 ms | Reuse heap KiB | History reused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 84.24 / 175.37 | 382.54 / 366.32 | 57.07 | 229/709 | 12/709 | 2,724 | 615 |
+| Folktails plant checks | 84.28 / 178.30 | 368.08 / 465.16 | 57.67 | 239/709 | 13/709 | 2,540 | 619 |
+| Folktails final | 84.14 / 162.00 | 365.53 / 309.55 | 54.67 | 208/709 | 11/709 | 2,108 | 711 |
+| Iron Teeth before | 67.39 / 111.07 | 317.71 / 293.70 | 36.85 | 38/455 | 2/455 | 1,884 | 439 |
+| Iron Teeth final | 67.17 / 108.79 | 333.92 / 158.93 | 35.97 | 42/455 | 1/455 | 1,668 | 460 |
+
+Opening and later times use single-step updates including collections. Counts include all updates with fire work. Heap figures are median net process changes across traced dispatch stages with both layout and native projection reused, one step and no recorded collection. As before, exclude all save and screenshot requests. The timeline groups updates by ending step in windows of 30 steps from the start of the replay.
+
+During development, extra timers on the body loop pointed to identity and component comparisons. These timers were removed before measurement. Direct indexing of the native list and sharing unchanged plant observations lowered heap growth on the Folktails trial, but median body check time was 20.48 ms both before and after. The intermediate trial had a 465 ms pause during play. Its final grid differed at one oak, with no difference in heat, wetness or air. The final build also keeps the owner index prepared during a rebuild and checks stumps against current damage instead of recreating three lookup tables on each update.
+
+The separate midgame verification build audited 711 plans. All 558 reused projections and 623 reused layouts matched independent captures and rebuilds, including harvest eligibility and handoff requests. Running the shader confirmed all 499 stationary predictions. Against the prior timed run, the first two dawns matched. At day 454 three material cells and their companion values differed at the pine at (57,87,5). No differences in heat, wetness, burning or transported air at any of the three checkpoints. Pending inputs matched on the final save.
+
+The timed Folktails run also differed only at that pine on the last dawn, including the same three changed companion records, with matching heat, wetness, burning, air and pending inputs. The shader ran 215 times and rested 496 times. The tick 480 roll stayed at 40. One fewer sampled plant was wet and one more inactive. Workers operate independently on each run.
+
+The median net change during membership checks went from 432 KiB to zero across ordinary reused reads. Zero is the resolution of this process-wide measure. It does not prove allocation-free execution. The median combined capture and reread was 29.58 ms on 556 reused reads, previously 34.48 ms on 550. Even the unchanged initial environment read moved from 5.33 to 3.95 ms. Treat individual timing differences as observations, not isolated effects of the code change. Total time past 100 ms on fire updates fell from 9.83 to 7.42 seconds. Nine later single-step updates reached 200 ms and every one recorded a collection. An additional multi-step interval and the first update also reached 200 ms.
+
+In the Iron Teeth replay a Warden sprayed all five oaks in the previous order at ages 16, 26, 39, 50 and 62. Last sampled flame was age 61. The reserve was five at ignition and five again at dawn. The first update took 333.92 ms. None of the 454 later updates with fire work reached 200 ms. The count reaching 100 ms rose from 38 to 42, although total time past 100 ms fell from 1.16 to 1.00 seconds. The worker delivered the first spray a step earlier, and two trees ended with one extra fuel unit each.
+
+The distribution gives a more specific target than the overall median. In the final replay, steps 271–420 contained 124 of the 208 updates reaching 100 ms. In the prior replay this window accounted for 131 of 229. The window was selected after inspecting the data. It is a lead for the next comparison. On the latest run, 94 of those 150 steps reported `refreshed_baseline=True`, compared with 17 across the other 561 steps. Another 43 rebuilt the layout. The shader rested just 17 times in this window. Median plan, dispatch-stage and closure times were 12.8, 14.2 and 10.6 ms, respectively, versus 1.9, 0.3 and 2.9 ms after the window. The comparison checks terrain, soil surface positions and liquid cell coverage including contamination. The trace cannot distinguish which field changed. Next, isolate the changed columns during this period and compare their handoff with a complete scan, keeping flooded buildings and wet fuel in the checks.
+
+ Recheck the release build’s diagnostic volume as well. In the earlier instrumented Folktails trace, the per-step delta summary alone wrote over 3.6 million characters. Preserve failure evidence, live QA instrumentation and all gameplay callbacks.
+
+[Compare pauses during both replays](../research/grove/pauses154.html)
