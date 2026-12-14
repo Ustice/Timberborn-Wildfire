@@ -39,6 +39,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             long verificationStarted = Stopwatch.GetTimestamp();
             _environment.RequireUnchanged(environment);
+            _environment.ReleaseRead(environment);
             long environmentVerifiedAt = Stopwatch.GetTimestamp();
             if (!Matches(current))
                 throw new InvalidOperationException("Native membership or body facts changed during material planning.");

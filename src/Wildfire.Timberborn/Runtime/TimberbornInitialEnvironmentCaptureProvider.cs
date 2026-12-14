@@ -17,6 +17,8 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
     private readonly ConditionalWeakTable<TimberbornInitialEnvironmentCapture, NativeRead> _reads = new();
     private (TimberbornInitialEnvironmentCapture Capture, List<uint> Solid)? _lastTerrain;
     private TimberbornTerrainChanges? _changes;
+    private List<TimberbornSurfaceSoilSample>? _availableSoil;
+    private List<TimberbornWaterColumnSample>? _availableWater;
     private bool _terrainVerified;
     internal int TerrainColumnsRead { get; private set; }
     private readonly int _captureThreadId = Environment.CurrentManagedThreadId;
@@ -93,8 +95,10 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         var refreshed = TryRefreshTerrain(grid, domain);
         var solid = refreshed ?? new List<uint>(area);
         if (refreshed is null) TerrainColumnsRead = area;
-        var soil = new List<TimberbornSurfaceSoilSample>(area);
-        var water = new List<TimberbornWaterColumnSample>(area);
+        var soil = _availableSoil ?? new List<TimberbornSurfaceSoilSample>(area);
+        var water = _availableWater ?? new List<TimberbornWaterColumnSample>(area);
+        _availableSoil = null;
+        _availableWater = null;
         Read(grid, domain, refreshed is null ? solid.Add : null, soil.Add, water.Add);
         TimberbornInitialEnvironmentCapture capture;
         if (_lastTerrain is { } previous && previous.Capture.Grid == grid &&
@@ -245,7 +249,18 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         new("Native environment changed during initial world capture; no projection was published.");
 
     private sealed record NativeRead(TimberbornWorldDomain? Domain, List<uint> Solid,
-        IReadOnlyList<TimberbornSurfaceSoilSample> Soil, IReadOnlyList<TimberbornWaterColumnSample> Water);
+        List<TimberbornSurfaceSoilSample> Soil, List<TimberbornWaterColumnSample> Water);
+
+    // Only release after the projection's final raw-order reread. The normalized
+    // capture owns separate, immutable copies and may live for many more steps.
+    internal void ReleaseRead(TimberbornInitialEnvironmentCapture capture)
+    {
+        if (!_reads.TryGetValue(capture, out var read) || !_reads.Remove(capture)) return;
+        read.Soil.Clear();
+        read.Water.Clear();
+        _availableSoil = read.Soil;
+        _availableWater = read.Water;
+    }
 
     private TimberbornSurfaceSoilSample ReadSurface(int cell, int horizontal, Vector3Int surface)
     {

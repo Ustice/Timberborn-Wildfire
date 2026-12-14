@@ -66,6 +66,29 @@ public sealed class InitialEnvironmentCaptureTests
     }
 
     [Fact]
+    public void RecyclingOneReadDoesNotOverwriteOtherRawWitnessesOrThePublishedFields()
+    {
+        var fixture = new NativeEnvironmentFixture();
+        var first = fixture.Capture();
+        var pending = fixture.Capture();
+        fixture.RequireUnchanged(first);
+        fixture.ReleaseRead(first);
+        fixture.SetWaterDepth(13, 2);
+        fixture.Moisture[13] = 7;
+        var next = fixture.Capture();
+        fixture.RequireUnchanged(next);
+        Assert.Equal(2f, next.WaterColumns[1].Depth);
+        Assert.Equal(7f, next.SoilSurfaces[1].Moisture);
+        Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(pending));
+        Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(first));
+        fixture.SetWaterDepth(13, 1.5f);
+        fixture.Moisture[13] = 12;
+        fixture.RequireUnchanged(first);
+        fixture.RequireUnchanged(pending);
+        Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(next));
+    }
+
+    [Fact]
     public void MissingEventCannotCommitStaleTerrainOrPoisonNextCapture()
     {
         var fixture = new NativeEnvironmentFixture();
@@ -331,6 +354,8 @@ internal sealed class NativeEnvironmentFixture
         var result = new TimberbornInitialEnvironmentCapture(new(1, 1, 6), Get<IEnumerable<int>>(raw, "SolidVoxelIndices"), soil, water);
         _captures.Add(result, raw); return result;
     }
+    internal void ReleaseRead(TimberbornInitialEnvironmentCapture capture) =>
+        _providerType.GetMethod("ReleaseRead", Private)!.Invoke(_provider, [_captures[capture]]);
     internal object NativeGeometry(TimberbornInitialEnvironmentCapture capture) => Get<object>(_captures[capture], "SolidVoxelIndices");
     internal void RequireUnchanged(TimberbornInitialEnvironmentCapture capture) => _providerType.GetMethod("RequireUnchanged")!.Invoke(_provider, [_captures[capture]]);
     private static IEnumerable<object> Values(object target, string name) => Get<System.Collections.IEnumerable>(target, name).Cast<object>();
