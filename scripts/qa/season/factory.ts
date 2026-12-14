@@ -1,9 +1,8 @@
-import { mkdtempSync, readFileSync, rmdirSync, unlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { layout } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
-import { watchRecovery } from "./recovery";
+import { watchRecovery, withPrivateFixture } from "./recovery";
 
 const [parent, mode = "start", ...extra] = Bun.argv.slice(2);
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length ||
@@ -21,12 +20,7 @@ async function run(source: string) {
   await watchRecovery(previous, source, checksum(source), "factory", mode, 454, "factory.py");
 }
 if (mode === "hold") {
-  const temp = mkdtempSync(join(tmpdir(), "wildfire-wind-"));
-  const source = join(temp, "held.timber");
-  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "factory.py"), "hold", copy, source],
-    { stdout: "inherit", stderr: "inherit" });
-  if (!result.success) throw new Error("Could not stage held wind");
-  try { await run(source); } finally { unlinkSync(source); rmdirSync(temp); }
+  await withPrivateFixture("factory.py", "hold", copy, run);
 } else {
   await run(resume ? join(previous, "factory-3.timber") : copy);
 }

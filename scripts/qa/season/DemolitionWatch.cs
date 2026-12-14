@@ -18,7 +18,7 @@ namespace Wildfire.Research;
 
 // The observer uses normal native placement, triggering and sampling. It never edits the fire field.
 public sealed class DemolitionWatch(ConstructionFactory construction, TemplateNameMapper templates,
-    BlockValidator validator, CameraService camera, FireSafetyField field, SpeedManager speed)
+    BlockValidator validator, CameraService camera, FireSafetyField field, SpeedManager speed, EntityRegistry entities)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("demolition"));
@@ -26,6 +26,7 @@ public sealed class DemolitionWatch(ConstructionFactory construction, TemplateNa
     private long previous;
     private int next;
     private Dynamite first;
+    private UnstableCore core;
     private bool resume;
 #if WILDFIRE_INCIDENT_FILM
     private int frame;
@@ -35,9 +36,12 @@ public sealed class DemolitionWatch(ConstructionFactory construction, TemplateNa
     {
         if (next == 0)
         {
-            resume = File.ReadAllText(FileAt("demolition")) == "resume";
-            camera.RestoreState(new CameraState(new Vector3(47, 11f, 37.7f), -5f, 11, 48));
-            if (!resume)
+            var mode = File.ReadAllText(FileAt("demolition"));
+            resume = mode == "resume";
+            camera.RestoreState(new CameraState(new Vector3(47, 11f, 37.7f), -5f, mode == "core" ? 14 : 11, 48));
+            if (mode == "core")
+                core = entities.Entities.Select(e => e.GetComponent<UnstableCore>()).Single(c => c);
+            else if (!resume)
             {
                 var sensor = Build("Wildfire.AirQualitySensor", 47, 38).GetComponent<AirQualitySensor>();
                 sensor.Configure(NumericComparisonMode.Greater, 0);
@@ -52,13 +56,17 @@ public sealed class DemolitionWatch(ConstructionFactory construction, TemplateNa
         }
         if (Time.realtimeSinceStartup > deadline) throw new TimeoutException("Demolition did not finish");
 #if WILDFIRE_INCIDENT_FILM
-        if (!resume && next <= 8 && ++frame % 2 == 0)
-            FrameWatch.Screenshot(FileAt($"demolition-{frame/2:D4}.png"));
+        if (!resume && next <= 8)
+            FrameWatch.Screenshot(FileAt($"demolition-{++frame:D4}.png"));
 #endif
         if (field.Revision == previous) return;
         previous = field.Revision;
         checkpoint($"sample-{next}");
-        if (next == 1 && !resume) first.Trigger();
+        if (next == 1 && !resume)
+        {
+            if (core) core.Activate();
+            else first.Trigger();
+        }
         if (next == 10) { Debug.Log("DEMOLITION complete"); quit(); return; }
         speed.ChangeSpeed(1);
         next++;

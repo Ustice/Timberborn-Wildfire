@@ -1,8 +1,24 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stageResponse } from "../field/response";
 import { layout, launch, newTrial } from "../forest/launch";
 import { checksum } from "../forest/session";
+
+// Only a freshly created temporary copy may be transformed. watchRecovery
+// archives its own sealed input and verifies it again after shutdown.
+export async function withPrivateFixture(script: string, mode: string, input: string, run: (file: string) => Promise<void>) {
+  const temp = mkdtempSync(join(tmpdir(), "wildfire-fixture-"));
+  try {
+    const file = join(temp, "prepared.timber");
+    const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, script), mode, input, file],
+      { stdout: "inherit", stderr: "inherit" });
+    if (!result.success) throw new Error("Could not prepare private fixture");
+    await run(file);
+  } finally {
+    rmSync(temp, { recursive: true });
+  }
+}
 
 export async function watchRecovery(previous: string, source: string, seal: string, marker: string,
     mode: string, finishDay: number, audit: string, prepare?: (probe: string) => void) {
