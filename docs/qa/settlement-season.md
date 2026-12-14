@@ -41,6 +41,20 @@ The last run repeated the roll of 57 and matched all 82,500 packed cells and tra
 
 A separate diagnostic restart compared all 395 reused native projections with fresh captures before the stock change. Positive counts of an existing good in a building can now change between steps without rebuilding material. Losing the last item, changing goods or changing an inventory declaration still invalidates that layout. An amount change during planning still fails the final check. Rebuild diagnostics give the first differing input only.
 
+### Reusing temporary material sets, December 13
+
+We tried clearing and refilling four temporary sets per owned session for fresh eligibility, contributing owners, known slots and selected slots. Both replays covered the same day 219 opening, 461 dispatches and 30 layout rebuilds on the Mac. The private comparison used `scripts/qa/season/paired_steps.py` and `frames.py` with ticks 1904 to 2365.
+
+| Measure | Prior build | Temporary sets |
+| --- | ---: | ---: |
+| Total dispatch | 45.04 s | 45.59 s |
+| Routine planning median, isolated without collection | 9.24 ms | 8.84 ms |
+| Median gap on game updates with fire work | 127.92 ms | 122.65 ms |
+| Gaps at least 200 ms with fire work | 18/460 | 21/459 |
+| Of those, intervals with a collection | 16 | 19 |
+
+The candidate was faster on 143 of 407 matched routine dispatches. Its median paired cost rose by 0.66 ms. At dawn, two target numbers differed, but all 4,725 occupied cells matched their owners, including 13 new plants. The other four simulation planes matched exactly. One comparison cannot establish the effect on collection frequency. We dropped the added state because it showed no clear benefit for the long pauses.
+
 ## Midgame badtide
 
 We then loaded a separate unedited Folktails settlement with 92 adults and 8 children on a 128 × 128 × 33 grid. This run used the stock and observation changes above. The first 250 dispatches covered the end of temperate weather. The next 461 covered the first day of a two-day badtide. The native observer recorded 711 consecutive dispatches and the expected fractional phase at both day boundaries. The sample at tick 480 had 38 eligible dead plants, a roll of 40 and an ordinary chance of 1/64. No cell started burning. Wetness still changed 352 times across 116 badtide dispatches.
