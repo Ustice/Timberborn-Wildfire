@@ -24,7 +24,7 @@ An Air Quality Sensor displays both peak smoke density and peak airborne contami
 
 Smoke should reveal a distant fire and show where the wind is taking it. Close to the ground, flames should fit Timberborn’s existing effects. Players need to see threatened structures, available water and why a response has stalled.
 
-- **Folktails** mobilize volunteers from participating workplaces through a Fire Bell. A staffed bell sounds for a fire in range even when smoke blocks the keeper’s door. Volunteers need safe paths from their own starting points. If none can approach, the panel explains why the crew is waiting. The cost is interrupted production. Compare runners with bucket relays at equal staffing, including startup time and the water actually delivered before damage.
+- **Folktails** mobilize volunteers from participating workplaces through a Fire Bell. The bell lists how many district workplaces allow brigade duty. When that count is zero during a fire, the panel tells players where to enable duty. A staffed bell sounds for a fire in range even when smoke blocks the keeper’s door. Volunteers need safe paths from their own starting points. If none can approach, the panel explains why the crew is waiting. The cost is interrupted production. Compare runners with bucket relays at equal staffing, including startup time and the water actually delivered before damage.
 - **Iron Teeth** invest in staffed stations, equipment and prepared water. A smaller team should sustain a stronger response while supplies last.
 
 Both factions need safe access, finite water, sensible retreat and a way to return unused supplies and resume work. A successful trip matters if it changes what survives.
