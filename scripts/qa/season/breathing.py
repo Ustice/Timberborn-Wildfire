@@ -56,32 +56,60 @@ def report_updates(trial, log):
               [round(median(values), 2) for values in zip(*samples)])
 
 
-def check_worker(log, actor):
+def worker_rows(log, resumed):
     rows = []
-    target = None
+    target = 1.2 if resumed else None
+    applied = recovered = 0
     for line in log.splitlines():
-        if line.startswith("wildfire_smoke_speed "):
+        # Projection verification disables stage tracing. The restart trial
+        # has one choking adult, so dispatch totals identify each change.
+        if resumed and line.startswith("wildfire_timberborn_beaver_field_behavior_dispatched "):
+            fields = dict(pair.split("=") for pair in line.split()[1:])
+            counts = int(fields["smoke_choking_slowdowns_applied"]), int(fields["smoke_choking_slowdowns_recovered"])
+            if counts != (applied, recovered):
+                if not applied:
+                    require(fields["tick"] == "609", "Unexpected first decision after the saved cooldown")
+                require(counts in ((applied + 1, recovered), (applied, recovered + 1)), "Ambiguous smoke action")
+                target = .3 if counts[0] > applied else 1.2
+                applied, recovered = counts
+        elif not resumed and line.startswith("wildfire_smoke_speed "):
             action = dict(pair.split("=") for pair in line.split()[1:])["action"]
             target = {"CoughingWorkSlowdown": .6, "ChokingWorkSlowdown": .3, "Recovered": 1.2}[action]
         elif line.startswith("SMOKE_TICK "):
             row = dict(pair.split("=", 1) for pair in line.split()[1:])
             require(round(float(row["bonus"]), 5) == target, "Native bonus disagrees with smoke action")
             rows.append(row)
+    return rows
+
+
+def check_worker(log, actor, resumed=False):
+    rows = worker_rows(log, resumed)
     require([int(r["elapsed"]) for r in rows] == list(range(192)), "Incomplete worker trace")
     require(all(UUID(r["id"]) == actor for r in rows), "Different worker")
+
     def sequence(key):
         return [(speed, len(list(group))) for speed, group in groupby(round(float(r[key]), 5) for r in rows)]
+
     worker = sequence("worker")
     bonus = sequence("bonus")
     # At the edge of the plume a worker can get a second dose after a brief clear interval.
     stages = [speed for speed, _ in bonus]
-    require(stages[:3] == [.6, .3, 1.2] and stages[-1] == 1.2, "Missing cough, choke or recovery")
-    observed = worker[1:] if worker[0][0] == 1.2 else worker
+    if resumed and stages[0] == 1.2:
+        require(bonus[0][1] <= 3, "Missed first post-load decision")
+        stages = stages[1:]
+    start = [.3, 1.2] if resumed else [.6, .3, 1.2]
+    require(stages[:len(start)] == start and stages[-1] == 1.2, "Missing smoke slowdown or recovery")
+    # The worker field starts at 1 on load until its first native update.
+    observed = worker
+    if resumed and worker[0] == (1., 1):
+        observed = observed[1:]
+    if observed and observed[0][0] == 1.2:
+        observed = observed[1:]
     require([speed for speed, _ in observed] == stages, "Worker failed to follow smoke and recovery")
     require(all(n >= 2 for _, n in observed), "Speed did not last across native ticks")
-    for previous, observed in zip(rows, rows[1:]):
-        value = round(float(observed["worker"]), 5)
-        require(value in (round(float(previous["bonus"]), 5), round(float(observed["bonus"]), 5)),
+    for previous, current in zip(rows, rows[1:]):
+        value = round(float(current["worker"]), 5)
+        require(value in (round(float(previous["bonus"]), 5), round(float(current["bonus"]), 5)),
                 "Native worker lagged the bonus by more than one tick")
     print("Worker speed and native tick counts", worker, "bonus", bonus)
     return worker

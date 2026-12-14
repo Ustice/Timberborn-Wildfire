@@ -1412,3 +1412,34 @@ One earlier full-coverage build and two runs of 0cb81d8d used the same copied Fo
 | Longest interval | 362.58 | 297.79 | 296.49 |
 
 Both new runs reused the field on all 711 steps. Median resident follow-up fell about 78%. The apparent drop in 100 ms intervals did not repeat. Five of six intervals over 200 ms included garbage collection in each run. The longest intervals in the two new trials were at steps 189 and 540, both with an unchanged layout. The remaining 100 ms delays clustered around fuel layout rebuilds, with 35 of 37 and 61 of 63 coinciding with one. Neither overlap establishes the sole cause.
+
+### December 14 · Reusing the damage map
+
+The fuel plan can change when inventory or harvest state changes. If object identity, footprint and damage rules still match, keep the old immutable ownership index. Each new damage service still has its own accounting state. Comparing local to world cell order initially rejected rotated buildings. The first instrumented trial on a 100-beaver Folktails settlement compared 302,317 resident projections successfully in 711 steps but reused the damage map on only two rebuilds. It predates the rotation fix and does not validate every reuse in the timing runs.
+
+These are four Wildfire-only replays of the same starting save on the Mac. Each covers 1,185 game ticks and 711 scheduled intervals. No fire broke out. The two earlier runs are from the previous table. The two new ones used 36a640d6 and 12bea201 respectively. The second build also changed the worker speed adapter. Neither new run recorded any smoke or heat exposures. Values below are medians in milliseconds unless labeled otherwise.
+
+| Observation | Earlier | Earlier repeat | Reuse | Reuse repeat |
+|---|---:|---:|---:|---:|
+| Rebuilds | 92 | 92 | 89 | 90 |
+| Planning on rebuild | 23.31 | 23.59 | 18.32 | 19.15 |
+| Membership and planning on rebuild | 29.78 | 29.76 | 24.73 | 25.82 |
+| Interval with rebuild | 97.66 | 100.85 | 84.26 | 93.04 |
+| Scheduled interval | 67.43 | 67.54 | 51.68 | 67.54 |
+| Intervals at least 100 ms | 37 | 63 | 6 | 30 |
+| Intervals at least 200 ms | 6 | 6 | 3 | 5 |
+| Longest interval | 297.79 | 296.49 | 249.43 | 243.93 |
+
+On the two new runs the index survived 19/22 and 22/22 harvest changes, 14/14 stock changes each and zero of 52 and 53 membership changes. Each also had one other rebuild. Both runs spent less time on the plan. The improvement in the overall scheduled median disappeared on repeat. Activity and collection timing vary. These intervals measure the observer’s game updates, not the presentation frame rate. Both runs used the completed field on all 711 steps, with 71,788 and 71,271 observations and no reported position or batch skips.
+
+### December 14 · Following smoke between fire updates
+
+The earlier three worker readbacks happened inside the actuator. They missed the next native tick overwriting the worker field. A private late-tick observer now samples the same adult independently. In a tainted Iron Teeth grove replay the bonus and worker field agreed for all 192 consecutive ticks. Starting from a 1.2 multiplier, the worker spent 10 ticks at 0.6, 77 at 0.3, three at 1.2, five at 0.3 and 97 at 1.2. These are multipliers, not measured output. The Warden made five deliveries and the resident’s dose cleared by dawn.
+
+The original single-recovery assertion failed. The exposure record independently shows a clear interval starting at step 652, renewed toxic exposure at 654 and clearance again at 657. The updated check pairs every reading with a smoke action, verifies the worker follows within one tick and compares the recovery count to the recorded transitions. The stage-only run omitted frame timing. It does not establish performance under load.
+
+#### Reloading at step 607
+
+The private controller reopened a copy while the resident was choking. The saved dose, decision tick, air, fire cells, water and Warden cargo agreed at opening. The worker started at 1.0 for one native tick and 1.2 for two. The penalty came back at step 609, the first eligible decision after the saved cooldown. The resulting sequence was 72 ticks at 0.3, three at 1.2, five at 0.3 and 109 at 1.2. The three-tick startup gap is real. The worker speed is not continuously restored from the save.
+
+The native day fraction reopened one game tick earlier (141 instead of 142). The next dawn landed at fire step 983 instead of 982. This was not a frame-identical continuation. All 376 dispatches were present, though some rendered frames covered multiple steps. The restart used projection verification with stage timing disabled. The paired resident readings agreed in 41,583 comparisons. The damage map was retained through seven inventory changes and rebuilt at both membership changes. All five oaks received a spray each. The station refilled and the dose cleared. Neither test enabled automatic injuries.

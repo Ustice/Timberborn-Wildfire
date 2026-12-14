@@ -14,34 +14,44 @@ namespace Wildfire.Research;
 // of the smoke adapter, including the native ticks between fire steps.
 public sealed class SmokeSpeedWatch(EntityRegistry entities) : ITickableSingleton, ILateTickable
 {
-    private bool enabled = File.Exists(Path.Combine(GroveDrill.Directory, "watch-smoke-speed"));
+    private readonly string watch = ReadWatch();
     private EntityComponent subject;
     private int elapsed;
 
+    private static string ReadWatch()
+    {
+        string path = Path.Combine(GroveDrill.Directory, "watch-smoke-speed");
+        return File.Exists(path) ? File.ReadAllText(path) : null;
+    }
+
+    private EntityComponent FindWorker()
+    {
+        // A restart names the saved resident so the first tick is visible
+        // even if the penalty has not been re-applied yet.
+        if (Guid.TryParse(watch, out var saved)) return entities.GetEntity(saved);
+        foreach (var entity in entities.Entities)
+        {
+            if (!entity.TryGetComponent(out Beaver _) || !entity.TryGetComponent(out Worker _)) continue;
+            if (entity.GetComponent<BonusManager>().Multiplier("WorkingSpeed") < .99f) return entity;
+        }
+        return null;
+    }
+
     public void Tick()
     {
-        if (!enabled) return;
+        if (watch is null || elapsed >= 192) return;
         try
         {
-            if (subject is null)
-            {
-                foreach (var entity in entities.Entities)
-                {
-                    if (!entity.TryGetComponent(out Beaver _) || !entity.TryGetComponent(out Worker _)) continue;
-                    if (entity.GetComponent<BonusManager>().Multiplier("WorkingSpeed") >= .99f) continue;
-                    subject = entity;
-                    break;
-                }
-                if (subject is null) return;
-            }
+            subject ??= FindWorker();
+            if (subject is null) return;
             float worker = subject.GetComponent<Worker>().WorkingSpeedMultiplier;
             float bonus = subject.GetComponent<BonusManager>().Multiplier("WorkingSpeed");
             Debug.Log(FormattableString.Invariant($"SMOKE_TICK id={subject.EntityId} elapsed={elapsed} worker={worker:R} bonus={bonus:R}"));
-            if (++elapsed == 192) enabled = false;
+            elapsed++;
         }
         catch (Exception e)
         {
-            enabled = false;
+            elapsed = 192;
             Debug.LogError("SEASON failed reading worker speed " + e);
         }
     }

@@ -8,7 +8,7 @@ const [mode, parent, ...extra] = Bun.argv.slice(2);
 // Keep historical reproduction modes separate from matched drying and normal cadence.
 const modes = [
   ["start", "original"], ["resume", "quiet"], ["return", "return"], ["reload", "reload"],
-  ["refill-standard", "refill"], ["recovery-standard", "recovery"],
+  ["smoke-standard", "smoke"], ["refill-standard", "refill"], ["recovery-standard", "recovery"],
   ["fire", "early"], ["dry", "late"], ["station", "station"], ["standard", "station"],
   ["aligned", "station"], ["near", "station"], ["near-standard", "station"],
   ["grove", "grove"], ["grove-standard", "grove"], ["grove-control", "grove"],
@@ -23,9 +23,10 @@ const restarts = {
   return: { tick: "4010", script: "restock.py", check: "audit" },
   reload: { tick: "209", script: "grove.py", check: "reload" },
   recovery: { tick: "982", script: "recovery.py", check: "audit" },
+  smoke: { tick: "607", script: "smoke_reload.py", check: "audit" },
   refill: { tick: "637", script: "repeat.py", check: "reload" },
 } as const;
-const restart = kind === "return" || kind === "reload" || kind === "refill" || kind === "recovery" ? restarts[kind] : undefined;
+const restart = Object.entries(restarts).find(([key]) => key === kind)?.[1];
 const pair = kind === "pair";
 const grove = kind === "grove" || pair;
 const tainted = mode === "tainted-standard" || mode === "reversed-standard";
@@ -64,7 +65,8 @@ const copy = join(path, "copy", name + ".timber");
 if (!standard) writeFileSync(join(path, "season-clock"), "3");
 if (aligned) writeFileSync(join(path, "settlement-drying"), "3");
 if (near) writeFileSync(join(path, "pine-road"), "67,56,16");
-const watchSpeed = mode === "tainted-standard" && process.env.WildfireStageTrace === "true";
+const watchSpeed = mode === "tainted-standard" && process.env.WildfireStageTrace === "true"
+  && process.env.WildfireVerifyProjection !== "true";
 if (watchSpeed)
   writeFileSync(join(path, "watch-smoke-speed"), "1");
 if (tainted) {
@@ -87,6 +89,7 @@ if (restart) {
   writeFileSync(join(path, "incident"), restart.tick);
   if (kind === "refill") writeFileSync(join(path, "show-refill"), "1");
 }
+if (kind === "smoke" && previous) check("smoke_reload.py", "prepare", path, previous);
 if (kind === "recovery" && previous) check("recovery.py", "prepare", path, previous);
 stageResponse(path, "season");
 const bundle = "ComputeShaders/wildfire_compute_mac";
