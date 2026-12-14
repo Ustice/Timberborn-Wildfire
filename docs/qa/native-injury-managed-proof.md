@@ -1,6 +1,6 @@
 # Native injury and interruption of a Warden
 
-The managed API proof below runs in tests. An opt-in settlement replay now covers one Warden interruption. No automatic damage, injury dose/cadence policy, dispatch binding, UI, admission switch, or separate health ledger is introduced. Natural ignition and real injury activation remain outside release readiness until avoidance and cargo recovery are validated.
+The managed API proof below runs in tests. Opt-in settlement replays cover interruptions on approach and while preparing to spray. No automatic damage, injury dose/cadence policy, dispatch binding, UI, admission switch, or separate health ledger is introduced. Natural ignition and real injury activation remain outside release readiness until avoidance and cargo recovery are validated.
 
 Run the bounded proof with the installed Timberborn build:
 
@@ -22,6 +22,12 @@ The fixture reads `StreamingAssets/Modding/Blueprints.zip` beside the configured
 - A throwing workplace-unassigned subscriber leaves injury, refusal and unemployment mutated, while worker-unemployed and injury-active listeners are skipped. Repeating injury does not repair that event chain.
 
 The fixtures deliberately do not introduce an `ApplyOnce` token API: an attempted mutation needs real persisted attempt ownership before such a promise can be made. Native points belong to NeedManager; the future exposure module owns its observation interval/cooldown, with a distinct uncertain-operation outcome. A post-mutation exception cannot safely be relabeled unsupported or automatically retried.
+
+## Recovery without treatment
+
+The installed Injury blueprint gives an enabled beaver +0.10 Injury points per day. The managed test starts at −0.25 and calls the native manager’s single-need update with an hour per update. The first update consumes the recent-effect flag. After 24 more hours the resident is at −0.15. After another 48 hours the need is clear, with exactly one critical transition in each direction. No treatment effect is applied in the fixture. We observed bed use in the settlement, so this passive result comes from the managed test.
+
+The installed medical beds for both base factions specify +0.015 Injury points per hour of use. The need update suppresses its passive change when an effect has just been applied. Do not add the two rates together. Badwater contamination has a daily delta of zero. The local definitions classify Injury as StateWithAlert and badwater contamination as Alert. These examples support the distinction between self-resolving and persistent conditions. They do not establish a universal color rule for all alerts.
 
 ## Boundaries still requiring Unity/Timberborn
 

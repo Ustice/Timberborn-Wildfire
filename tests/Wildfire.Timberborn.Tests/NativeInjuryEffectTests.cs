@@ -22,6 +22,28 @@ public sealed class NativeInjuryEffectTests
     }
 
     [Fact]
+    public void NativeInjuryCanClearWithTimeAloneAndPublishesRecovery()
+    {
+        using var fixture = new NativeInjuryFixture();
+        int transitions = 0;
+        fixture.On("NeedChangedCriticalState", () => transitions++);
+        fixture.Apply(-.25f);
+        Assert.Equal(1, transitions);
+
+        // The fixture constructs the installed Need with one hour per update.
+        // A fresh effect suppresses passive change for that update.
+        void Update() => NativeInjuryFixture.Call(fixture.Manager, "UpdateNeed", fixture.Need);
+        Update();
+        Assert.Equal(-.25f, fixture.Points);
+        for (int hour = 0; hour < 24; hour++) Update();
+        Assert.Equal(-.15f, fixture.Points, 5);
+        Assert.Equal(1, transitions);
+        for (int hour = 0; hour < 48; hour++) Update();
+        Assert.Equal(0f, fixture.Points);
+        Assert.Equal(2, transitions);
+    }
+
+    [Fact]
     public void NativeNeedManagerPersistsActualPointsRatherThanExposureHistory()
     {
         using var fixture = new NativeInjuryFixture();
