@@ -1480,3 +1480,15 @@ Both copies used the older compute bundle `6e0ec032` and the same gameplay sourc
 A third run used the evaporation bundle `0f817b24`, held wind and a path pond. The selected bell called while paused, showed the first collection one game update later and showed three by the second fire step. Seven loaded trips turned back, including one that resumed its deposit later. At every first turnaround the observed position was safe but no flame lay within throwing distance, even without testing the route.
 
 None of the seven fills used the pond. The test dug it and queued 0.9 m of clean water during setup. The native water column still read zero at the opening checkpoint and 0.894 m at step 10. This cannot test whether volunteers pass up an established pond. For the next comparison, prepare the pond before the emergency and verify native depth and a usable bank before offers. Keep the current clock, wind and ignition matched across copies.
+
+### December 14 · Preparing the pond before the call
+
+Two uninterrupted copies of the same day-80 settlement started 30 fire steps before the pine roll. The observer advanced Wildfire's clock, held the original incident wind, supplied the finished bell and excavated the same pit in both. All 13 workplaces participated. Only one pit received water. At the last step before ignition that pond had 0.883 m of clean water and four usable banks. The empty pit had none. Both ran the ordinary fire cadence with compute bundle `0f817b24` and 1× game speed through the opening 100 steps of the incident.
+
+The wet crew poured at steps 26, 28, 30 and 38. The dry crew made no deliveries. The first and last targets kept burning. The middle two went out and reignited one step later. Both districts lost the same 71 oaks and 11 birches by dawn. The wet district accumulated 13,775 burning cell-steps against 13,776 in the dry district.
+
+An isolated GPU replay of the wet crew's pours reproduced the native fuel and flame levels for 122 frames. Heat first differed at step 78, so we compared variants through step 60. Doubling the wet ignition penalty from 2 to 4 put out each target on delivery but left 183 cells burning at step 60 against 182 with the original rule. No balance change followed. A separate crossing trial had three volunteers turn back empty-handed at step 10 after a route refresh failed. Investigate those early turnarounds before tuning bucket strength.
+
+### December 14 · Path warnings
+
+In three hillside runs, none of the 188 path cells had fuel or flames in the 432 frames from ignition through dawn. Heat reached 39 of them. The native heat warning put the same floating flame over hot dirt as over a dangerous building. In the crossing replay, step 37 had 11 dangerous paths among 191, with no burning path cells. After the presentation change the observer counted 11 active path warnings and zero floating path icons. The field audit checks those counts against the recorded cells. A platform sharing a path cell can still contribute fuel.
