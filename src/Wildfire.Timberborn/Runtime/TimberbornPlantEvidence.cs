@@ -22,6 +22,11 @@ internal sealed class TimberbornPlantEvidence
             !entity.TryGetComponent<TreeComponent>(out var tree) ||
             !entity.TryGetComponent<Cuttable>(out var cuttable) || cuttable.RemoveOnCut)
             return null;
+        return ReadTree(entity, tree, cuttable);
+    }
+
+    private static Yielder? ReadTree(EntityComponent entity, TreeComponent tree, Cuttable cuttable)
+    {
         var yielder = cuttable.Yielder;
         if (yielder is null || !ReferenceEquals(cuttable.YielderSpec, yielder.YielderSpec) ||
             !ReferenceEquals(tree.GetComponent<EntityComponent>(), entity) ||
@@ -41,6 +46,11 @@ internal sealed class TimberbornPlantEvidence
             !entity.TryGetComponent<Crop>(out var crop) ||
             !entity.TryGetComponent<Cuttable>(out var cuttable) || !cuttable.RemoveOnCut)
             return null;
+        return ReadCrop(entity, crop, cuttable);
+    }
+
+    private static Yielder? ReadCrop(EntityComponent entity, Crop crop, Cuttable cuttable)
+    {
         var yielder = cuttable.Yielder;
         if (yielder is null || !ReferenceEquals(crop.Yielder, yielder) ||
             !ReferenceEquals(cuttable.YielderSpec, yielder.YielderSpec) ||
@@ -51,13 +61,29 @@ internal sealed class TimberbornPlantEvidence
         return yielder;
     }
 
-    // SameYieldReadings just verified all named components, roles, owners and
-    // quantities against unique declarations. Check mutable decorator links too.
-    internal static bool SupportsMatchedYield(EntityComponent entity, TimberbornInitialMaterialBody body)
+    // Valid only after matching every component reference in order and
+    // verifying the live named yields. Never cache the current role links.
+    internal readonly record struct YieldLinks(TreeComponent? Tree, Crop? Crop, Cuttable? Cut, string? ExpectedName)
+    {
+        internal bool Supports(EntityComponent entity)
+        {
+            if (Cut is null || ExpectedName is null) return false;
+            var yielder = Cut.RemoveOnCut switch
+            {
+                true when Crop is not null => ReadCrop(entity, Crop, Cut),
+                false when Tree is not null => ReadTree(entity, Tree, Cut),
+                _ => null
+            };
+            return yielder is not null && ExpectedName == yielder.ComponentName;
+        }
+    }
+
+    internal static YieldLinks BindYield(EntityComponent entity, TimberbornInitialMaterialBody body)
     {
         bool crop = body.Shape == TimberbornInitialBodyShape.Crop;
-        var yielder = crop ? CropYielder(entity, body) : TreeYielder(entity, body);
-        return yielder is not null && SingleCuttable(body.Yields, crop)?.ComponentName == yielder.ComponentName;
+        return new(body.Shape == TimberbornInitialBodyShape.Tree ? entity.GetComponent<TreeComponent>() : null,
+            crop && body.BodyProfile.Known ? entity.GetComponent<Crop>() : null,
+            entity.GetComponent<Cuttable>(), SingleCuttable(body.Yields, crop)?.ComponentName);
     }
 
     private bool MatchesYield(EntityComponent entity, TimberbornInitialMaterialBody body, Yielder yielder)

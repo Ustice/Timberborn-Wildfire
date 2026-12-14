@@ -36,6 +36,12 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
         Assert.False(f.ObserveMatched());
         spec.SetValue(f.CuttableSpec, prior);
         Assert.True(f.ObserveMatched());
+        var role = f.CuttableSpec.GetType().GetProperty("RemoveOnCut")!;
+        var original = (bool)role.GetValue(f.CuttableSpec)!;
+        role.SetValue(f.CuttableSpec, !original);
+        Assert.False(f.ObserveMatched());
+        role.SetValue(f.CuttableSpec, original);
+        Assert.True(f.ObserveMatched());
     }
 
     [Theory]
@@ -148,8 +154,14 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
             _evidence = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Runtime.TimberbornPlantEvidence"))!;
         }
 
-        internal bool ObserveMatched() => (bool)_evidence.GetType().GetMethod("SupportsMatchedYield",
-            BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body])!;
+        private object? _links;
+        internal bool ObserveMatched()
+        {
+            _links ??= _evidence.GetType().GetMethod("BindYield",
+                BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body])!;
+            return (bool)_links.GetType().GetMethod("Supports",
+                BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_links, [Entity])!;
+        }
         internal bool Observe() => Read("SupportsCrop");
         private bool Read(string name) => (bool)_evidence.GetType().GetMethod(name,
             BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_evidence, [Entity, _body])!;

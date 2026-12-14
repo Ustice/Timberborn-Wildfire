@@ -1,6 +1,7 @@
 using Timberborn.Common;
 using Timberborn.EntitySystem;
-using Timberborn.Cutting;
+using Timberborn.Growing;
+using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.Gathering;
 using Timberborn.GoodStackSystem;
 using Timberborn.Yielding;
@@ -13,7 +14,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // type while every reference in the original component list is unchanged.
     // Keep mutable stock, role bindings, harvest status and yields live.
     private sealed record PlantBindings(object[] Components, GoodStack? Stack, bool HasDeathRemoval,
-        Yielder[] Yielders, Cuttable? Cut, Gatherable? Gather)
+        Yielder[] Yielders, TimberbornPlantEvidence.YieldLinks Links, Gatherable? Gather,
+        Growable? Growth, LivingNaturalResource? Life)
     {
         internal static PlantBindings? Observe(EntityComponent entity, TimberbornInitialMaterialBody body,
             IReadOnlyList<TimberbornDeclaredInventory> inventories)
@@ -30,7 +32,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var yielders = components.OfType<Yielder>().OrderBy(yielder => yielder.ComponentName, StringComparer.Ordinal).ToArray();
             if (yielders.Length != body.Yields.Count) return null;
             return new(components, stack, TimberbornNativeYieldRemovalPolicy.ContainsRemoval(components),
-                yielders, entity.GetComponent<Cuttable>(), entity.GetComponent<Gatherable>());
+                yielders, TimberbornPlantEvidence.BindYield(entity, body), entity.GetComponent<Gatherable>(),
+                entity.GetComponent<Growable>(), entity.GetComponent<LivingNaturalResource>());
         }
 
         private TimberbornRetainedBodyObservation? _lastObservation;
@@ -40,12 +43,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal TimberbornRetainedBodyObservation ReadState(EntityComponent entity, TimberbornInitialMaterialBody body,
             TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion)
         {
-            bool supported = !HasDeathRemoval && TimberbornPlantEvidence.SupportsMatchedYield(entity, body);
+            var cut = Links.Cut;
+            bool supported = !HasDeathRemoval && Links.Supports(entity);
             bool tree = supported && body.Shape == TimberbornInitialBodyShape.Tree;
-            bool harvested = tree && Stack is not null && Cut is not null && Cut.CanShowLeftoverModel && Cut.Yielder.IsYieldRemoved;
+            bool harvested = tree && Stack is not null && cut is not null && cut.CanShowLeftoverModel && cut.Yielder.IsYieldRemoved;
             bool empty = harvested && Stack!.Inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);
-            var state = new NativePlantState(exclusion, ReadDeathState(entity, body.Shape), tree,
-                ReadInitialGrowth(entity, body.Shape), supported && !tree, empty, harvested);
+            var state = new NativePlantState(exclusion, CurrentDeath(entity, body.Shape, Life), tree,
+                CurrentGrowth(entity, Growth), supported && !tree, empty, harvested);
             return _lastObservation = state.Observe(declarations, _lastObservation);
         }
 
@@ -63,9 +67,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     !ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity) ||
                     binding.Declaration.ComponentName != inventory.ComponentName) return false;
             }
-            if (!MatchYielders(entity, body.Yields, Yielders, Cut, Gather) ||
+            var cut = Links.Cut;
+            if (!MatchYielders(entity, body.Yields, Yielders, cut, Gather) ||
                 !SameInventoryMaterialReadings(body.Inventories, captured.Inventories)) return false;
-            bool harvested = body.Shape == TimberbornInitialBodyShape.Tree && Cut is not null && Cut.CanShowLeftoverModel && Cut.Yielder.IsYieldRemoved &&
+            bool harvested = body.Shape == TimberbornInitialBodyShape.Tree && cut is not null && cut.CanShowLeftoverModel && cut.Yielder.IsYieldRemoved &&
                 provider._plants.ObserveHarvest(entity, body) && ReadDeathState(entity, body.Shape) == true;
             return body.IsHarvestedTree == harvested;
         }

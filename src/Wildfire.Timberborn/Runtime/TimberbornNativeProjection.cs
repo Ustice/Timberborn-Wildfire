@@ -72,7 +72,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 throw new InvalidOperationException("Full native audit failed after material planning.");
             if (current.Reusable) _lastProjection = current;
             double ms = 1000d / Stopwatch.Frequency;
-            LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+            LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
         }
     }
 
@@ -133,6 +133,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private BodyCheck[] _bodies;
         private int _count;
         internal int Retained { get; private set; }
+        internal int PairedPlants { get; private set; }
 
         // These readings belong only to a complete, verified walk of the
         // prior layout. Any fallback uses its own newly established ordering.
@@ -155,8 +156,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (PlantStates is null) return;
             var check = _bodies[index];
             var facts = check.Facts;
-            if (facts.Plant is { } plant)
-                PlantStates[index] = plant.ReadState(check.Entity, facts.Body, _declarations.Bodies[index], check.Reason);
+            if (facts.Plant is not { } plant) return;
+            PlantStates[index] = plant.ReadState(check.Entity, facts.Body, _declarations.Bodies[index], check.Reason);
+            PairedPlants++;
         }
 
         internal void Discard() => _count = 0;
