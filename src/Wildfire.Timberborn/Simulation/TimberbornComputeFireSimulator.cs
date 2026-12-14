@@ -790,12 +790,18 @@ public sealed partial class TimberbornComputeFireSimulator :
             : 0f;
         float smoke = atmospheric.Smoke / 7f;
         float ash = atmospheric.Ash / 7f;
+        // BuildVisualSample includes hot fuel in visibility even when the
+        // transported smoke channel has already moved to another cell.
+        float localSmoke = terrain && fuel > 0f && heat > 0f
+            ? Saturate(parameters.VisualSmokeBaseIntensity + (heat * parameters.VisualSmokeHeatWeight))
+            : 0f;
         float cellAsh = ashCandidate
             ? Saturate(parameters.AshPresentationBaseIntensity + ((1f - fuel) * parameters.AshPresentationFuelWeight) + (heat * parameters.AshPresentationHeatWeight))
             : 0f;
         float cellVisibility = MathF.Max(
             heat * parameters.VisualVisibilityHeatWeight,
-            MathF.Max(fire, cellAsh * parameters.AshPresentationVisibilityWeight));
+            MathF.Max(fire, MathF.Max(localSmoke * parameters.VisualVisibilitySmokeWeight,
+                cellAsh * parameters.AshPresentationVisibilityWeight)));
         float visibility = MathF.Max(
             cellVisibility,
             MathF.Max(smoke * parameters.VisualVisibilitySmokeWeight, ash * parameters.AshPresentationVisibilityWeight));

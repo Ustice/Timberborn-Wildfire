@@ -64,7 +64,18 @@ public sealed partial class FireSimStepCoordinator
 
     /// <summary>Synchronous read only, valid until the next simulator operation.</summary>
     public ReadOnlySpan<uint> SettledTransport(IFireSimSnapshotBackend backend, uint tick) =>
-        Ready(backend) && _settled!.Tick == tick ? _settled.TransportFields : default;
+        TryBorrowSettledField(backend, tick, out _, out var transport) ? transport : default;
+
+    /// <summary>Borrow both planes from the same completed step without a readback.
+    /// Consume synchronously before any subsequent simulator operation.</summary>
+    public bool TryBorrowSettledField(IFireSimSnapshotBackend backend, uint tick,
+        out ReadOnlySpan<ushort> cells, out ReadOnlySpan<uint> transport)
+    {
+        var current = Ready(backend) && _settled!.Tick == tick ? _settled : null;
+        cells = current?.Cells;
+        transport = current?.TransportFields;
+        return current is not null;
+    }
 
     /// <summary>Borrow read-only material planes for one synchronous slice. Never starts a readback.
     /// Keep only the identity between slices. A new capture at the same tick is a different read.</summary>

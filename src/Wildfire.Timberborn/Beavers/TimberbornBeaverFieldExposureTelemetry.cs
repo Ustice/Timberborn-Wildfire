@@ -34,7 +34,10 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
 
     public TimberbornBeaverFieldExposureSnapshot LastSnapshot => _lastSnapshot;
 
-    public TimberbornBeaverFieldExposureSnapshot Sample(FireGrid grid, uint? tick)
+    public TimberbornBeaverFieldExposureSnapshot Sample(FireGrid grid, uint? tick) => Sample(grid, tick, null);
+
+    internal TimberbornBeaverFieldExposureSnapshot Sample(FireGrid grid, uint? tick,
+        TimberbornComputeFireSimulator? simulator)
     {
         TimberbornBeaverPositionSnapshot positions = _positionProvider.GetPositions(grid);
         if (!positions.IsAvailable)
@@ -54,7 +57,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
         }
 
         TimberbornBeaverFieldExposureCandidate[] candidates = CreateCandidates(grid, positions.Beavers);
-        var sampleByCell = InspectNeighborhoods(candidates);
+        var sampleByCell = InspectNeighborhoods(candidates, grid, tick, simulator, out bool settled);
         var classifications = new TimberbornBeaverFieldExposureClassification[candidates.Length];
         for (int i = 0; i < candidates.Length; i++)
         {
@@ -66,7 +69,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             skippedNoPositionApi: positions.SkippedNoPositionApiCount,
             skippedBoundedSampling: 0,
             classifications);
-        LogSnapshot(tick, _lastSnapshot);
+        LogSnapshot(tick, _lastSnapshot, settled);
         return _lastSnapshot;
     }
 
@@ -208,8 +211,10 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
     }
 
     private Dictionary<int, TimberbornGpuVisualFieldSample> InspectNeighborhoods(
-        TimberbornBeaverFieldExposureCandidate[] candidates)
+        TimberbornBeaverFieldExposureCandidate[] candidates, FireGrid grid, uint? tick,
+        TimberbornComputeFireSimulator? simulator, out bool settled)
     {
+        settled = false;
         var distinct = new HashSet<int>();
         foreach (var candidate in candidates)
         {
@@ -217,12 +222,40 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             for (int i = 0; i < indices.Count; i++) distinct.Add(indices[i]);
         }
 
+        var samples = new Dictionary<int, TimberbornGpuVisualFieldSample>(distinct.Count);
+        if (tick is not uint current || simulator is null ||
+            !simulator.TrySampleSettledCells(grid, current, distinct, samples))
+            return InspectSurface(distinct, samples);
+#if WILDFIRE_VERIFY_PROJECTION
+        var observed = InspectSurface(distinct, new(distinct.Count));
+        foreach (var pair in samples)
+        {
+            var a = pair.Value;
+            var b = observed[pair.Key];
+            if (a.Tick != b.Tick || a.Source != b.Source || !Close(a.Fire, b.Fire) ||
+                !Close(a.Smoke, b.Smoke) || !Close(a.Visibility, b.Visibility) || !Close(a.Ash, b.Ash) ||
+                !Close(a.AtmosphericSmoke, b.AtmosphericSmoke) || !Close(a.Steam, b.Steam) ||
+                !Close(a.SmokeContamination, b.SmokeContamination) || !Close(a.AshContamination, b.AshContamination))
+            {
+                Debug.LogError($"Resident projection mismatch {a} vs {b}");
+                return observed;
+            }
+        }
+        Debug.Log($"wildfire_resident_projection tick={current} checked={samples.Count}");
+        static bool Close(float a, float b) => Math.Abs(a - b) <= 1e-5f;
+#endif
+        settled = true;
+        return samples;
+    }
+
+    private Dictionary<int, TimberbornGpuVisualFieldSample> InspectSurface(HashSet<int> distinct,
+        Dictionary<int, TimberbornGpuVisualFieldSample> samples)
+    {
         // The GPU reader fetches the entire span from min to max. Sorted batches
         // keep these spans disjoint even when residents share tiles or levels.
         const int limit = TimberbornGpuVisualFieldSurface.MaxInspectionCellCount;
         int[] cells = distinct.ToArray();
         if (cells.Length > limit) Array.Sort(cells);
-        var samples = new Dictionary<int, TimberbornGpuVisualFieldSample>(cells.Length);
         for (int start = 0; start < cells.Length; start += limit)
         {
             int count = Math.Min(limit, cells.Length - start);
@@ -233,7 +266,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
         return samples;
     }
 
-    private void LogSnapshot(uint? tick, TimberbornBeaverFieldExposureSnapshot snapshot)
+    private void LogSnapshot(uint? tick, TimberbornBeaverFieldExposureSnapshot snapshot, bool settled = false)
     {
         _logSink.StepInfo(
             "wildfire_timberborn_beaver_field_exposure_sampled " +
@@ -248,7 +281,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             $"steam_cells={snapshot.SteamCells} " +
             $"tainted_aftermath_cells={snapshot.TaintedAftermathCells} " +
             $"skipped_no_position_api={snapshot.SkippedNoPositionApi} " +
-            $"skipped_bounded_sampling={snapshot.SkippedBoundedSampling}");
+            $"skipped_bounded_sampling={snapshot.SkippedBoundedSampling} settled={settled}");
         if (!_logPerBeaverSamples)
         {
             return;

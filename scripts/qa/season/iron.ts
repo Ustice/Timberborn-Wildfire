@@ -102,7 +102,11 @@ else if (pair) check("repeat.py", "audit", path, source);
 else if (grove) {
   check("grove.py", "audit", path, source);
   if (injury) check("injury.py", path);
-  if (mode === "front-standard") check("front.py", path);
+  if (mode === "front-standard") {
+    check("front.py", path);
+    if (process.env.WildfireVerifyProjection === "true")
+      check("settled.py", path, "522", "982", "--residents");
+  }
 }
 else if (fire) check("ironfire.py", "audit", path, source);
 else check("iron.py", path, ...(previous ? [previous] : []));

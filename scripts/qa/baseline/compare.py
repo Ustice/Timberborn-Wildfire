@@ -302,6 +302,17 @@ def rebuild_counts(rows, log):
             exposed=sum(int(s["exposed_beavers"]) for s in samples),
             positionSkips=sum(int(s["skipped_no_position_api"]) for s in samples),
             boundedSkips=sum(skipped), partialSteps=sum(n > 0 for n in skipped), worstSkip=max(skipped, default=0))
+        if any("settled" in row for row in samples):
+            require(all(row.get("settled") in ("True", "False") for row in samples),
+                    "Incomplete resident sample source")
+            result["exposure"]["settledSteps"] = sum(row["settled"] == "True" for row in samples)
+    followup = "wildfire_timberborn_followup_profile"
+    if followup + " " in log:
+        times = sorted(float(s["beavers_ms"]) for s in events(followup))
+        require(all(math.isfinite(t) and t >= 0 for t in times), "Invalid resident timing")
+        result["residentFollowupMs"] = dict(
+            steps=len(times), median=statistics.median(times), p95=times[math.ceil(.95 * len(times)) - 1],
+            peak=times[-1], over50=sum(t >= 50 for t in times))
     if any("member_seed" in p for p in plans):
         result["membership"] = membership(plans)
     slices = preparation(plans)

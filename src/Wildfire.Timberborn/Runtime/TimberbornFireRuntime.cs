@@ -315,7 +315,7 @@ public sealed partial class TimberbornFireRuntime :
         {
             TimberbornBeaverFieldExposureSnapshot beaverExposure = _beaverFieldExposureTelemetry.Sample(
                 new FireGrid(fireSystem.Width!.Value, fireSystem.Height!.Value, fireSystem.Depth!.Value),
-                tick);
+                tick, fireSystem.Simulator as TimberbornComputeFireSimulator);
             _beaverFieldBehaviorDispatcher.Dispatch(beaverExposure, tick);
             _playerFireAlerts.PublishBeaverBehavior(tick, _beaverFieldBehaviorDispatcher.Counters);
             if (Cough is { } cough && beaverExposure.ExposedBeavers != 0)

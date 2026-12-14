@@ -23,11 +23,25 @@ def audit(log, opening, closing):
                 ash_checks=transport, safety_ticks=safety)
 
 
+def audit_residents(log, opening, closing):
+    require(closing > opening >= 0, "Empty comparison window")
+    require("Resident projection mismatch" not in log and "beaver_field_behavior_dispatch_failed" not in log,
+            "Resident sampling failed")
+    rows = tick_samples(log, "wildfire_resident_projection", opening, closing)
+    counts = [int(row["checked"]) for row in rows]
+    require(min(counts) > 0, "No resident samples")
+    return dict(steps=len(rows), checks=sum(counts), peak=max(counts))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("trial", type=Path)
     parser.add_argument("opening", type=int)
     parser.add_argument("closing", type=int)
+    parser.add_argument("--residents", action="store_true", help="Require paired resident checks every step")
     args = parser.parse_args()
     check_archive(args.trial)
-    print(audit((args.trial / "game.log").read_text(), args.opening, args.closing))
+    log = (args.trial / "game.log").read_text()
+    print(audit(log, args.opening, args.closing))
+    if args.residents:
+        print(audit_residents(log, args.opening, args.closing))

@@ -78,11 +78,7 @@ public sealed class TimberbornComputeBufferVisualFieldDataReader : ITimberbornGp
                 int offset = index - first;
                 TimberbornVisualFieldValues value = visual[offset];
                 var atmospheric = WildfireTransportFieldState.Unpack(transport?[offset] ?? 0u);
-                samples[i] = new TimberbornGpuVisualFieldSample(index, tick,
-                    Fire: value.Fire, Smoke: value.Smoke, Ash: value.Ash, Visibility: value.Visibility,
-                    Steam: atmospheric.Steam / 7f, AtmosphericSmoke: atmospheric.Smoke / 7f,
-                    SmokeContamination: atmospheric.SmokeContamination / 7f,
-                    AshContamination: atmospheric.AshContamination / 7f, Source: atmospheric.Source);
+                samples[i] = value.Sample(index, tick, atmospheric);
             }
             return samples;
         }
@@ -266,4 +262,12 @@ public sealed class NullTimberbornGpuVisualFieldDataReader : ITimberbornGpuVisua
 
 // Exact float4 payload written by FireSim.compute; independent of Unity object types.
 [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
-internal readonly record struct TimberbornVisualFieldValues(float Fire, float Smoke, float Ash, float Visibility);
+internal readonly record struct TimberbornVisualFieldValues(float Fire, float Smoke, float Ash, float Visibility)
+{
+    public TimberbornGpuVisualFieldSample Sample(int index, uint? tick, WildfireTransportFieldState atmospheric) =>
+        new TimberbornGpuVisualFieldSample(index, tick,
+            Fire: Fire, Smoke: Smoke, Ash: Ash, Visibility: Visibility,
+            Steam: atmospheric.Steam / 7f, AtmosphericSmoke: atmospheric.Smoke / 7f,
+            SmokeContamination: atmospheric.SmokeContamination / 7f,
+            AshContamination: atmospheric.AshContamination / 7f, Source: atmospheric.Source);
+}

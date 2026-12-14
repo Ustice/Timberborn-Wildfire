@@ -24,13 +24,38 @@ public sealed partial class FireSimSnapshotCoordinatorTests
             Assert.Equal(source.Tick + i, result.Tick);
             Assert.Empty(result.Deltas);
             Assert.Empty(step.StageSettledField(backend, 5));
-            Assert.True(step.SettledTransport(backend, result.Tick).SequenceEqual(source.TransportFields));
+            Assert.True(step.TryBorrowSettledField(backend, result.Tick, out var cells, out var transport));
+            Assert.True(cells.SequenceEqual(source.Cells));
+            Assert.True(transport.SequenceEqual(source.TransportFields));
         }
         Assert.Equal(4, observed);
         Assert.Equal(new uint[] { 5, 6, 7, 8 }, backend.Rested);
         Assert.Equal(1, backend.Captures);
         FireSimSnapshotInspection.RequireUnchanged(source with { Tick = 8 }, step.CaptureSnapshot(backend));
         Assert.Equal(2, backend.Captures);
+    }
+
+    [Fact]
+    public void BorrowRequiresTheSameCompletedFieldAndNeverStartsARead()
+    {
+        var source = Quiet();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        void Unavailable(Backend reader, uint tick)
+        {
+            Assert.False(step.TryBorrowSettledField(reader, tick, out var cells, out var transport));
+            Assert.True(cells.IsEmpty && transport.IsEmpty);
+        }
+        Unavailable(backend, source.Tick);
+        step.StageSettledField(backend, 5);
+        Assert.True(step.TryBorrowSettledField(backend, source.Tick, out _, out _));
+        Unavailable(backend, source.Tick + 1);
+        var other = new Backend(source);
+        Unavailable(other, source.Tick);
+        step.InvalidateSettledField();
+        Unavailable(backend, source.Tick);
+        Assert.Equal(1, backend.Captures);
+        Assert.Equal(0, other.Captures);
     }
 
     [Theory]

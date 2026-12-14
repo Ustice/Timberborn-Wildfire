@@ -37,9 +37,15 @@ Source expectations to verify rather than count as managed gameplay proof:
 
 ## Controlled interruption in the game
 
-Run `bun scripts/qa/season/iron.ts injury-standard <archived-stock-dawn>` with the same private compute and effects bundles used for the stocked grove. Only this explicit mode stages the injury flag. The observer waits for the first healthy Warden approaching the fire with water. It applies one native Injury effect of −0.25 and follows that resident by ID even after reassignment. The value is a test input. The ordinary mod makes no injury call. A failed observation ends the trial without retrying the effect.
+Run `bun scripts/qa/season/iron.ts injury-standard <archived-stock-dawn>` with the same private compute and effects bundles used for the stocked grove. This mode triggers on a healthy Warden approaching the fire with water. Use `front-standard` instead to interrupt the Warden while preparing a spray. It applies one native Injury effect of −0.25 and follows that resident by ID even after reassignment. The value is a test input. The ordinary mod makes no injury call. A failed observation ends the trial without retrying the effect.
 
 The audit checks the synchronous need change, station and equipment counts with reservations, the subsequent interruption, the replacement responder’s spray receipts and saved Injury points and equipment. Review the native alert in the screenshot separately.
+
+### From the spray site to the medical bed
+
+The private observer follows the worker’s transform for 96 native ticks after the effect. A navigation access point can be a tile away from the actual beaver. The audit joins the start to a live burning target and checks both occupied heights, every consecutive straight segment against both surrounding fields, arrival at the bed and continued treatment. The saved behavior, executor, owner and physical tile must agree with that destination. A missing observation, a position jump over two tiles in this fixture or a hazardous segment fails the check.
+
+In one clear-route replay the beaver stood two tiles from a burning oak at step 613. Treatment started 21 native ticks later at step 625. No sampled foot or head cell contained fire. These straight segments approximate the path between observed positions. They cannot resolve every within-tick turn. Safe travel from this spot says little about what an injured worker would do if a new flame cut off the path.
 
 ## Returning unused water
 

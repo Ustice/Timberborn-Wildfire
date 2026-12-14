@@ -76,6 +76,17 @@ class FrameTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rebuild_counts(rows, log.replace("sampled tick=2", "sampled tick=3"))
 
+        paired = log.replace("available=true", "available=true settled=True") + "".join(
+            f"\nwildfire_timberborn_followup_profile tick={t} beavers_ms={ms}"
+            for t, ms in [(1, 1), (2, 51), (3, 70)])
+        result = rebuild_counts(rows, paired)
+        self.assertEqual(result["exposure"]["settledSteps"], 2)
+        self.assertEqual(result["residentFollowupMs"], dict(steps=2, median=26, p95=51, peak=51, over50=1))
+        for bad in (paired.replace("settled=True", "", 1), paired.replace("profile tick=2 beavers", "profile tick=3 beavers"),
+                    paired.replace("beavers_ms=1", "beavers_ms=nan")):
+            with self.assertRaises(ValueError):
+                rebuild_counts(rows, bad)
+
     def test_rebuild_counts_use_tick_alignment_and_do_not_count_quit_events(self):
         rows = [Interval(16, 0, 1, 0), Interval(120, 1, 2, 0), Interval(170, 2, 4, 1)]
         log = "\n".join(
