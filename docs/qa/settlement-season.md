@@ -408,6 +408,15 @@ The Warden now checks physical position for arrival, preparation and delivery. N
 
 All 62 licensed Unity shader tests passed on Metal. The 2,449 native adapter tests passed again after the Warden correction. The live mod used the same arrival code with an unused reach helper subsequently removed. The observer checks and limitations are in [the trial instructions](../../scripts/qa/season/README.md#reversing-the-wind-in-the-burn-dialog).
 
+### Rechecking the wind guard with Wardens
+
+Two new copies of the day 216 five-oak test on December 13 differed only in wind direction at the start. Both used the same assemblies and compute bundle. Both reviews led to five planned sparks. The wind stayed steady between confirmation and ignition. Across 460 steps in each run, every ash, safety and material plan check passed.
+
+* Toward the farm, 48 of 48 crops and 51 of 107 trees were downwind. The Warden made five applications with no interrupted approaches. The last sampled flame was at +58. At +200 we found 16 dead crops and 28 dead trees.
+* Away from the farm, no crops and 68 of 107 trees were downwind. We recorded eight applications and the last sampled flame at +121. At +200 we found 15 dead trees. All 46 crops we could still identify were alive. The two missing identities have unknown outcomes.
+
+Both stations had five charges at dawn. Reversing the wind protected the observed crop in this example even though the second fire lasted longer. This experiment changes the wind **before** review. The [four-pine test](../../scripts/qa/burn/README.md) changes it **after** confirmation.
+
 ### A working colony during the first badtide day
 
 [Compare the checks](../research/grove/cost123.html) across two private copies of the same unedited 100-beaver colony. Timberborn 1.1.2.9 on Mac, shader `6e0ec032`, builds `71adfbf2` and `ad676ee7`. Both used the experimental clock with five native updates per fire step. Day 452 began at 351/768 in this sample. The first 83 checks led up to the badtide. The next 154 covered day 453 through dawn on day 454. No interventions. The only ignition opportunity came on native update 800 and rolled 40 against a one-in-64 chance. Neither copy caught fire.
