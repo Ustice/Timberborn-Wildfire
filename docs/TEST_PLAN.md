@@ -100,6 +100,12 @@ Last-dispatch counters can return to zero after an effect has occurred. The `las
 
 If startup or transport fails, inspect process and log state before retrying. Distinguish game failure, tool failure, and a missing prerequisite. [QA tooling](qa-tooling.md) documents automation commands and optional reliability analysis; [UI references](reference/timberborn-ui.md) and [debug panels](timberborn-debug-panels.md) support targeted inspection. Old screenshots provide landmarks, not current coordinates.
 
+### Snapshot cost on a working farm
+
+Run `bun scripts/qa/season/crop.ts <archived-day-219-trial> control` once per build with the same private compute bundle. Use the normal clock and wait for restoration between runs. Compare the completed trial directories with `python3 -B scripts/qa/season/farm_cost.py <baseline> <candidate> [repeat ...]`. The comparison checks the source, shader, save clock and 461 consecutive updates. It checks all five final grid planes and resolves target numbers back to saved owners. For new plants it checks the species and position, verifies that each oak has a single owner across its height, and reports growth differences separately.
+
+The dispatch timer includes the simulation and its surrounding work. The collection count covers only lifecycle preparation. Neither metric measures frame rate. Use `python3 -B -m unittest discover -s scripts/qa/season` for the portable timing and food checks.
+
 ### Heat view
 
 Run `bun scripts/qa/season/heat-view.ts <archived-trial>` against the pinned private drought fire at tick 16420. Compare ordinary, all-level, cutaway, rotated and disabled screenshots. The observer uses the native toggle value and probes the same ground point from both angles. The audit decodes the fire and terrain independently, checks that the paused field and clock stayed unchanged, then checks an updated field after the fire advances. A manual pass should also check pointer input, HUD scaling and resource cost in a large settlement. The view excludes underground cells and respects the current level. Automation samples its own full neighborhood regardless of the cutaway.

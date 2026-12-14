@@ -118,16 +118,19 @@ def summarize_membership(owners, times):
               f"median {statistics.median(ms for _, ms in following):.2f} ms")
 
 
-def profile(observed, start, end):
+def tick_samples(observed, event, start, end):
     # Pair actual timings by tick. A duplicated record must never conceal a missing one.
     ticks = range(start + 1, end + 1)
+    rows = [dict(item.split("=", 1) for item in line.split()[1:])
+            for line in observed.splitlines() if line.startswith(event + " ")]
+    window = [row for row in rows if int(row["tick"]) in ticks]
+    require([int(row["tick"]) for row in window] == list(ticks), f"Incomplete {event} profile")
+    return window
 
+
+def profile(observed, start, end):
     def samples(event):
-        rows = [dict(item.split("=", 1) for item in line.split()[1:])
-                for line in observed.splitlines() if line.startswith(event + " ")]
-        window = [row for row in rows if int(row["tick"]) in ticks]
-        require([int(row["tick"]) for row in window] == list(ticks), f"Incomplete {event} profile")
-        return window
+        return tick_samples(observed, event, start, end)
 
     times = [float(row["elapsed_ms"]) for row in samples("wildfire_timberborn_dispatch_completed")]
     require(all(math.isfinite(value) and value >= 0 for value in times), "Invalid dispatch duration")
