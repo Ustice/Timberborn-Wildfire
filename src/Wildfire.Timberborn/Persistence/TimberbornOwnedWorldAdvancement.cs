@@ -79,8 +79,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             history, checkpoint.Consequences, current.RetainedBodies, current.InventoryDeclarations,
             checkStagedHistory ? Damage : null);
         MarkStage("damage");
-        var baseline = TimberbornMaterialBaseline.FromEnvironment(current.CurrentWorld.Environment);
-        var registry = StageRegistry(baseline, checkpoint.Bindings, current.RetainedBodies,
+        var registry = StageRegistry(current.CurrentWorld.Environment, checkpoint.Bindings, current.RetainedBodies,
             projection.Projections, requireExistingBindings);
         MarkStage("registry");
         var nextBindings = registry.CaptureBindings();
@@ -114,7 +113,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         return new(registry, damage, consumer, batch, projection.DetachedHarvests, projection.FreshHarvests, association);
     }
 
-    private TimberbornNativeMaterialRegistry StageRegistry(TimberbornMaterialBaseline baseline,
+    private TimberbornNativeMaterialRegistry StageRegistry(TimberbornInitialEnvironmentCapture environment,
         TimberbornMaterialBindingSnapshot bindings, IReadOnlyList<TimberbornInitialMaterialBody> bodies,
         IReadOnlyList<TimberbornMaterialProjection> projections, bool requireExistingBindings)
     {
@@ -123,6 +122,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (!requireExistingBindings && ReferenceEquals(bindings, Registry.CaptureBindings()) &&
             !bodies.Any(body => body.IsHarvestedTree && !Registry.HasEntityBinding(body.EntityId)))
         {
+            // A membership or harvest change says nothing about the riverbed.
+            // Check the field independently before carrying forward its material.
+            var baseline = _nativeLayout is { } prior && ReferenceEquals(prior.World.Registry, Registry) &&
+                environment.SameMaterialBaseline(prior.Observation.CurrentWorld.Environment)
+                ? Registry.Baseline : TimberbornMaterialBaseline.FromEnvironment(environment);
             var next = Registry.Rebuild(baseline, projections);
 #if WILDFIRE_VERIFY_PROJECTION
             var full = Restore();
@@ -135,7 +139,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 
         TimberbornNativeMaterialRegistry Restore()
         {
-            var restored = new TimberbornNativeMaterialRegistry(baseline);
+            var restored = new TimberbornNativeMaterialRegistry(TimberbornMaterialBaseline.FromEnvironment(environment));
             restored.RestoreBindings(bindings);
             TimberbornHarvestedTreeMaterial.BindInitialFootprints(restored, bodies);
             restored.Reconcile(projections, Array.Empty<Guid>());

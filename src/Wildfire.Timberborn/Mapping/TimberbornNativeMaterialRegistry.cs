@@ -24,6 +24,7 @@ public sealed class TimberbornNativeMaterialRegistry
     private TimberbornMaterialBindingSnapshot? _capturedBindings;
 
     internal FireGrid Grid => _grid;
+    internal TimberbornMaterialBaseline Baseline => _baseline;
     internal ReadOnlySpan<byte> BaselineCodes => _baseline.Codes;
     internal uint TargetIdFor(Guid id) => _entries[id].TargetId;
     internal bool HasEntityBinding(Guid id) => _entries.ContainsKey(id);

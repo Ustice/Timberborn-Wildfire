@@ -29,6 +29,34 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void MembershipRebuildSharesOnlyAnUnchangedTerrainAndLiquidBaseline()
+    {
+        using var f = new Fixture();
+        f.LifecycleStep();
+        var original = f.Session.Registry;
+        f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
+        f.LifecycleStep();
+        Assert.NotSame(original, f.Session.Registry);
+        Assert.Same(original.Baseline, f.Session.Registry.Baseline);
+        Assert.Contains("layout_change=Membership ", f.Session.LastLifecycleProfile);
+        Assert.Contains("baseline_reused=True", f.Session.LastLifecycleProfile);
+
+        f.Native.Live.Remove(C);
+        var updated = ObserveBodies([Tree(A, 3), Tree(B, 4)]);
+        var river = TimberbornInitialEnvironmentCapture.ForOwnedDomain(new(Grid, new(3, 1, 1)), [0, 1, 2],
+            [new(3, 0, 0, false, false), new(4, 0, 0, false, false)], [new(2, 0, 1, 2, .1f, .5f, 0)]);
+        f.Current = new(updated.CurrentWorld.WithEnvironment(river), updated.RetainedBodies, updated.States);
+        f.LifecycleStep();
+        Assert.Contains("layout_change=Membership ", f.Session.LastLifecycleProfile);
+        Assert.Contains("baseline_reused=False", f.Session.LastLifecycleProfile);
+        Assert.NotSame(original.Baseline, f.Session.Registry.Baseline);
+        Assert.Equal(FireSimBaselineDefinition.Badwater, f.Session.Registry.GetBaselineDefinition(5));
+        Assert.Equal(FireSimBaselineDefinition.OpenSoil, original.GetBaselineDefinition(5));
+        f.AssertCompleteRestore(f.Save());
+    }
+
+    [Fact]
     public void ChangedStockAndRiverStageTogetherWithoutReactivatingSpentMaterial()
     {
         using var f = new Fixture([Tree(A, 3), Warehouse(2)]);
