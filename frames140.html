@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · Where the pauses happen</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:790px}
+header{flex-wrap:wrap}
+figure{margin:20px 0;padding:16px}
+#pour{display:block;overflow:hidden;aspect-ratio:1.72;border-radius:10px;margin-top:16px}
+#pour img{display:block;width:240%;height:auto;transform:translate(-35%,-31%)}
+#pond figcaption{display:block;color:#b2c7cf;margin:10px 0 0}
+#pond{margin:0;padding:0;background:none}
+nav{gap:5px;display:grid;grid-template-columns:1fr 1fr 1fr}
+button,button:first-child{background:#294352;color:white;padding:9px 4px;min-height:50px;font-size:14px}
+button[aria-pressed=true]{background:#f5bf79;color:#16242c}
+figcaption{gap:5px;align-items:flex-start;line-height:1.3;margin:14px 0;font-size:14px}
+figcaption span:first-child{color:#83e0d4}
+figcaption span:last-child{color:#ffbe7a;text-align:right}
+#bins{display:grid;grid-template-columns:6em 1fr;gap:8px 10px;font-size:14px;align-items:center}
+#bins div{display:grid;gap:3px;background:#0d1e28;border-radius:3px;padding:3px 0}
+i{display:block;height:8px;background:#83e0d4;border-radius:0 2px 2px 0}
+i+i{background:#ffbe7a}
+output{display:block;margin-top:12px;font-size:15px;color:#d5e2e8}
+figure p{font-size:14px}
+td, th{font-size:14px;padding:7px 3px}
+@media(max-width:375px){td,th{font-size:13px}figure{padding:10px}}
+details{margin:18px auto;padding-block:10px;border-block:1px solid #31515e}
+summary{color:#9ce0d8;cursor:pointer}
+</style>
+<header><small>WILDFIRE　/　140</small><a href="roadmap.html?study=140#pauses">Roadmap ↗</a></header>
+<h1>Where the pauses happen</h1>
+<p>Most updates on this Iron Teeth farm came about <strong>17 ms</strong> apart. When Wildfire took a turn, the game typically went <strong>149 ms</strong> between updates. That happened about every <strong>0.38 seconds</strong> at accelerated speed.</p>
+<figure>
+<nav aria-label="Farm replay">
+<button aria-pressed="true">Both changes</button>
+<button aria-pressed="false">Terrain only</button>
+<button aria-pressed="false">Full scans</button>
+</nav>
+<figcaption><span id="quiet"></span><span id="step"></span></figcaption>
+<div id="bins"></div>
+<output aria-live="polite"></output>
+<p>Each bar shows the share of its own group in that time range. A full bar means 100%.</p>
+</figure>
+<h2>What the subscription saved</h2>
+<p>Timberborn tells us which columns changed when terrain changes. On this day the ground stayed put. The first read skipped all 16,384 terrain columns on all 461 steps. Water and soil still got fresh readings. A second pass checked every voxel before committing the result.</p>
+<p>We now check each object’s shape and placement directly, which lets us skip comparing its occupied cells one by one. We also removed a duplicate inventory check for objects with no storage. Plant yields and stored goods still get checked.</p>
+<table>
+<thead><tr><th>Median, ms</th><th>Full scans</th><th>Terrain only</th><th>Both</th></tr></thead>
+<tbody>
+<tr><th>First environment read</th><td>7.36</td><td>3.69</td><td>4.31</td></tr>
+<tr><th>Settlement reads and checks</th><td>45.4</td><td>42.1</td><td>36.9</td></tr>
+<tr><th>Whole fire step</th><td>120</td><td>115</td><td>112</td></tr>
+<tr><th>Gap with fire work</th><td>156</td><td>150</td><td>149</td></tr>
+<tr><th>Gap without it</th><td>16.7</td><td>16.7</td><td>16.7</td></tr>
+</tbody>
+</table>
+<p>The five saved simulation fields and the material owners matched at dawn in all three timed replays. Each column represents one replay on the same Mac. Small timing differences can vary between runs.</p>
+<h2>What still costs time</h2>
+<p>In the latest replay, <strong>30 fire steps took at least 200 ms.</strong> We saw garbage collection in 26 of those intervals. On 13 of the 30 steps, Wildfire rebuilt the fuel map. Nine had both. Those counts show where to look next, though they can’t tell us how long a collection lasted.</p>
+<p>Without a recorded collection, planning took about 10 ms when the fuel map was reusable and 75 ms when membership changed. Even the 412 steps with neither a rebuild nor a recorded collection took a median of 111 ms inside Wildfire. Both the routine work and the spikes need attention.</p>
+<h2 id="water">A pond beside a burning grove</h2>
+<figure id="pond">
+<a id="pour" href="throw140.webp"><img src="throw140.webp" width="1920" height="1080" alt="A Folktails volunteer throws water from the path onto the burning grove. The square pond sits just below the path."></a>
+<figcaption>Step 7 · Water from the pond reaches the fire. Tap to see the full settlement view.</figcaption>
+</figure>
+<p>The smaller Folktails colony gave us a real terrain edit. Digging a one-tile pond queued exactly one of 2,500 columns. The save before the fire spread picked up the change. A separate check against the whole map agreed.</p>
+<p>The volunteers fetched water from the pond and river. Their pours landed on steps 7 and 8. Fire and smoke fields matched the earlier run at all five checkpoints through dawn.</p>
+<p>Here the typical gap with fire work was <strong>95 ms</strong>, including <strong>68 ms</strong> inside Wildfire. The median spacing was about three seconds during the first 20 steps at 1× and one second over the next 120 steps at 3×. That early stretch includes screenshots. This colony used a longer response window than the farm.</p>
+<details><summary>How we measured it</summary>
+<p>The private observer timed consecutive Unity updates with a monotonic clock. Each fire step was matched to the interval that contained it. Display presentation can differ. The measured gap includes game and observer work as well as the mod.</p>
+<p>All three farm runs replayed the same 128 × 128 farm day with the same shader, mostly at 3× speed. We excluded six intervals directly following a save or screenshot request in each run. Later effects are possible. One interval in the full scan run contained two steps.</p>
+<p>A fourth replay ran extra checks and is excluded from timing. We compared all 274 reused settlement snapshots and 431 reused fuel maps against fresh calculations. At dawn every occupied cell (4,725) still mapped to the same owner or newly planted crop and plot. Two new kohlrabi plants exchanged internal target numbers and two others differed in growth by less than 0.09 percentage points.</p>
+</details>
+<a href="index.html?study=140">More settlement trials →</a>
+<script>
+const trials=[
+ [[3984,404,0,0,0,0,0],[0,0,0,243,168,36,14]],
+ [[4298,287,1,1,0,0,0],[0,0,0,237,176,35,13]],
+ [[3654,472,2,1,0,0,0],[0,0,0,54,349,36,21]]
+]
+const labels=['Under 25 ms','25–49 ms','50–99 ms','100–149 ms','150–199 ms','200–249 ms','250+ ms']
+const buttons=[...document.querySelectorAll('button')]
+function render(index){
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
+ const sets=trials[index]
+ const totals=sets.map(s=>s.reduce((a,b)=>a+b,0))
+ document.querySelector('#quiet').textContent=totals[0].toLocaleString('en-US')+' without a step'
+ document.querySelector('#step').textContent=totals[1]+' with fire work'
+ const bins=document.querySelector('#bins')
+ bins.replaceChildren()
+ labels.forEach((label,i)=>{
+  const title=document.createElement('span'), row=document.createElement('div')
+  title.textContent=label
+  row.setAttribute('role','img')
+  row.setAttribute('aria-label',sets[0][i]+' without a step, '+sets[1][i]+' with fire work')
+  sets.forEach((s,j)=>{
+   const bar=document.createElement('i')
+   bar.style.width=100*s[i]/totals[j]+'%'
+   row.append(bar)
+  })
+  bins.append(title,row)
+ })
+ const long=sets.map(counts=>counts.slice(3).reduce((a,b)=>a+b,0))
+ document.querySelector('output').textContent=long[1]+' of '+(long[0]+long[1])+' gaps lasting 100 ms or more contained fire work.'
+}
+buttons.forEach((b,i)=>b.addEventListener('click',()=>render(i)))
+render(0)
+</script>
+</html>
