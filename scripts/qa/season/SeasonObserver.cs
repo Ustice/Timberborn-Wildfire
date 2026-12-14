@@ -120,7 +120,6 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 Checkpoint(finish ? "end" : $"day-{clock.DayNumber}");
                 if (finish)
                 {
-                    FrameWatch.Finish();
                     crop.Finish();
                     Debug.Log($"SEASON finished day={clock.DayNumber}");
                     Quit();
@@ -191,5 +190,11 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
     private void Report(string tag) => Debug.Log(FormattableString.Invariant(
         $"SEASON {tag} day={clock.DayNumber} fraction={clock.DayProgress:R} hazard={weather.IsHazardousWeather} revision={field.Revision} elapsed={Time.realtimeSinceStartup:R} speed={speed.CurrentSpeed:R}"));
 
-    private void Quit() { done = true; Application.Quit(); }
+    private void Quit()
+    {
+        done = true;
+        try { FrameWatch.Finish(); }
+        catch (IOException e) { Debug.LogError("SEASON failed writing frame trace " + e); }
+        finally { Application.Quit(); }
+    }
 }

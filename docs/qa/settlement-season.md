@@ -629,3 +629,11 @@ In the filmed pair the renderer received four cells together once. Excavation re
 An earlier pair diverged at step 4. Only the uninterrupted copy sprouted an oak at (14,31,4), which changed three material cells. All heat and air readings matched. Keep the field comparison strict and inspect any difference against the native entities. This test does not establish deterministic plant growth.
 
 The construction control still produced exactly two smoke inputs, no heat, fire, contamination or ash. The adjacent sensor read 2 at steps 4 and 5 and zero at step 6.
+
+### Update intervals during an active factory fire
+
+Short trials now flush the private frame recorder on exit. With `WildfireFrameTrace=true WildfireStageTrace=true` run `factory.ts` in start mode. Use `python3 -B scripts/qa/season/frames.py <trial> 0 48`. The final save occurs after the last observed update. Keep each preceding save interval separate.
+
+On the day 452 settlement, 1,839 ordinary updates without a fire step took a median 16.66 ms. The 48 single-step intervals took 195.01 ms at the median and 317.01 ms at p95. Of the 18 lasting at least 200 ms, only one recorded a collection. The six save intervals were excluded. These are instrumented timings during a factory incident, separate from the longer quiet settlement comparison.
+
+All 15 layout rebuilds spent over 200 ms in Wildfire dispatch. The 33 other steps stayed under 200 ms in dispatch. Without a collection, the median capture and validation reread alone took 68.94 and 42.56 ms during rebuilds, compared with 42.18 and 40.45 ms when the layout was reused. Inspect the second native read and the full layout rebuild before tuning GPU work. Preserve the independent verification path.
