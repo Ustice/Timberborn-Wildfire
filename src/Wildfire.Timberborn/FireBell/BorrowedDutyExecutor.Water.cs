@@ -118,14 +118,18 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
             AbortWater("source_depleted");
             return;
         }
+        var delivery = trip.Bell is { } bell && bell && bell.Access.Accesses.Count > 0
+            ? trip.FromShore(_field, _origin, bell.Access.Accesses[0], Transform.position)
+            : trip;
         _equipment.TryFillFromNaturalSource(trip.Source, () => RequirePickupOwner(trip), () =>
         {
             RequirePickupOwner(trip);
             if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory))
                 throw new InvalidOperationException("Native pickup did not produce exactly one unreserved Water good.");
+            _waterTrip = delivery;
             _progress.Loaded();
             _waterRoutePending = true;
-            if (!CurrentWaterActor(trip) || Phase != BorrowedDutyPhase.ApproachingFire)
+            if (!CurrentWaterActor(delivery) || Phase != BorrowedDutyPhase.ApproachingFire)
                 throw new InvalidOperationException("Borrowed water pickup could not publish its loaded phase.");
         });
     }
@@ -166,6 +170,12 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         if (_waterRoutePending)
         {
             _waterRoutePending = false;
+            if (Phase == BorrowedDutyPhase.ApproachingFire && AtFire(trip, out _))
+            {
+                // Still wait for an ordinary, revalidated application receipt.
+                _progress.ArriveFire(true);
+                return ExecutorStatus.Running;
+            }
             if (!Launch(expected)) return RerouteOrReturn(trip, "approach_launch_failed");
         }
         if (!_movement.RefreshIfNeeded()) return RerouteOrReturn(trip, "route_refresh_failed");
