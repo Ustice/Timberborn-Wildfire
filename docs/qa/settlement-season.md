@@ -1147,3 +1147,34 @@ In the fully traced replay, 81 of 85 single-step intervals reaching 100 ms inclu
 The two new replays had matching packed cells and transport across all three saves, and matching final companion fields and pending changes. Compared with the full trace, each had a growing oak where the full trial had a dead oak with zero logs on day 454. That accounted for three changed material cells. One dead vegetation sample replaced an inactive one at the ignition opportunity, with the same roll and result. All 46 installed mod files matched after each trial. Local checks passed for 2,598 native adapter tests and 62 settlement checks. Quiet, normal and stage builds compiled cleanly. Only the quiet drill contained the dispatch recorder. The normal build still contained routine logging and excluded the plant trial even when those environment flags were supplied.
 
 The cost of local changes is a separate opportunity. [Late Game Performance](https://github.com/timbermods/LateGamePerformance/blob/main/TECHNICAL.md) describes abandoning the district list cache in favor of individual building results. [T3MP’s active index](https://github.com/toropippi/Timberborn-More-More-More-Performance-Mod/blob/main/src/T3MP/Runtime/TickFrontier.cs) keeps the original traversal order. [TimberPerf](https://github.com/FezVrasta/timberperf/blob/main/TimberPerf/FrameFixes.cs) delays behavior log formatting. [Performance Plus](https://steamcommunity.com/sharedfiles/filedetails/?id=3830961792) describes selective invalidation of affected path and tree queries. We reviewed these approaches without installing or importing them. Test a small set of changed owners against full reconstruction before replacing broad rebuilds. Preserve ordering, inventory transfers and the current native decision boundary.
+
+### December 14 · Recorder-only control and standalone load
+
+### December 14 · Recorder-only control and standalone load
+
+The [native frame recorder](../../scripts/qa/baseline/README.md) built at `2c89f47a` has no assembly reference to Wildfire. A clean Folktails load from the pinned unedited 100-beaver save succeeded with just the recorder. The first attempt to add Wildfire stopped during Fire Bell prefab import. The separate asset preview had loaded materials from both factions, concealing a dependency on Iron Teeth paper and white plaster. We discarded that attempt. At `a9e0e9c2` the Fire Bell uses the Folktails equivalents in both the source mapping and the checked-in model. Decoding the before and after protobufs established equality after substituting those three material slots. The other meshes were also checked for cross-faction atlas names. This verifies asset loading and preserves authored geometry. It does not judge the new surface appearance at close range.
+
+The replacement Wildfire run used the ordinary development branch adapter with development commands disabled, no projection experiments, no extra stage probes and normal logging. The Mac game version was 1.1.2.9. Each run used an independent copy of the same save, the recorder built from the same source with a different trial path and the same 1920 × 1080 display with vertical sync enabled. Both requested game speed 3 and ran until day 454. There were no requested screenshots, saves or speed changes during sampling. The comparison verified staged hashes and enabled mod lists. The shared launcher restored all 46 original mod files and verified the three optional mod settings after the sessions.
+
+| Updates | Build | Count | Median ms | p99 ms | Longest ms | ≥50 ms | ≥100 ms | ≥200 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Full run | Recorder | 16,916 | 16.67 | 17.71 | 74.90 | 1 | 0 | 0 |
+| Full run | Wildfire | 14,269 | 16.67 | 84.26 | 251.49 | 713 | 97 | 7 |
+| First two working hours | Recorder | 912 | 16.67 | 17.53 | 31.10 | 0 | 0 | 0 |
+| First two working hours | Wildfire | 739 | 16.68 | 100.75 | 250.71 | 39 | 11 | 1 |
+| After work | Recorder | 3,655 | 16.66 | 17.92 | 18.82 | 0 | 0 | 0 |
+| After work | Wildfire | 3,163 | 16.66 | 68.03 | 227.41 | 155 | 4 | 1 |
+| Matched fire ticks | Recorder | 711 | 16.79 | 17.69 | 33.79 | 0 | 0 | 0 |
+| Matched fire ticks | Wildfire | 711 | 67.86 | 199.82 | 251.49 | 711 | 97 | 7 |
+| Matched intervening ticks | Recorder | 474 | 16.79 | 17.77 | 74.90 | 1 | 0 | 0 |
+| Matched intervening ticks | Wildfire | 474 | 16.79 | 18.71 | 76.71 | 1 | 0 | 0 |
+| No native tick | Recorder | 15,731 | 16.66 | 17.71 | 46.22 | 0 | 0 | 0 |
+| No native tick | Wildfire | 13,084 | 16.66 | 18.84 | 74.45 | 1 | 0 | 0 |
+
+All interval counts include collections. Each replay covered 1,185 native ticks. The hourly chart covers only the complete day 453. The other opening and closing intervals count toward the full run. A matched interval must include the same single native tick on both sides. A scheduled fire step occurs when the integer part of three fifths of the tick count advances. This gives the control matching time points without simulating fire. Each of the 711 Wildfire dispatches must fit the measured update interval containing its expected tick. Multi-tick intervals still count in full and time-of-day summaries.
+
+At all 711 scheduled ticks the Wildfire interval was longer than its paired control, with a median difference of 51.20 ms. The median paired difference at the other 474 native ticks was under 0.01 ms. The control contained a single interval above 50 ms, on an intervening tick. All 97 Wildfire intervals at or above 100 ms fell on fire steps. Of those, 94 included one of the 96 fuel layout rebuilds. The other three included a recorded collection. The first two working hours had 11 such intervals, ten involving membership and one inventory. The 39 fire steps during those hours had a median interval of 84.04 ms compared with 16.79 ms at the corresponding control ticks. No ignition occurred. These observations narrow the timing to scheduled work even in a colony without fire. Rebuilds are associated with most of the long pauses, but other fire steps also cost time.
+
+The total elapsed time was 282.13 s with the recorder and 282.81 s with Wildfire. The runs produced 16,916 and 14,269 measured intervals. The all-frame median was 16.67 ms in both. The seven Wildfire intervals at or above 200 ms all included a recorded collection. The control had no recorded collection. Local validation included six comparison checks, 134 Bun tests, type checking and a standalone load with only the recorder and Wildfire in the staged scripts folder.
+
+See [the interactive comparison](../research/grove/baseline168.html). This is a pair of normal settlement replays on one Mac. The population, work decisions, native timing and rendering may diverge after loading. A wall interval measures elapsed time between recorder callbacks. It cannot isolate CPU time, GPU work or presentation latency. The experiment does not cover a sustained burn or larger colonies.
