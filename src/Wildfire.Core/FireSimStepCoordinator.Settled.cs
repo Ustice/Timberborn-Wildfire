@@ -9,6 +9,7 @@ public sealed partial class FireSimStepCoordinator
     private readonly FireSimSnapshotWorkspace _settledWorkspace = new();
     private IFireSimSnapshotBackend? _settledBackend;
     private FireSimSnapshot? _settled;
+    private SettledMaterialRead? _materialRead;
     private readonly ObservationPlane<ushort> _observedCells = new();
     private readonly ObservationPlane<uint> _observedTransport = new();
 
@@ -16,6 +17,7 @@ public sealed partial class FireSimStepCoordinator
     public void InvalidateSettledField()
     {
         ThrowIfSnapshotInProgress();
+        _materialRead = null;
         _settled = null;
         _settledBackend = null;
     }
@@ -33,6 +35,27 @@ public sealed partial class FireSimStepCoordinator
     /// <summary>Synchronous read only, valid until the next simulator operation.</summary>
     public ReadOnlySpan<uint> SettledTransport(IFireSimSnapshotBackend backend, uint tick) =>
         Ready(backend) && _settled!.Tick == tick ? _settled.TransportFields : default;
+
+    /// <summary>Borrow read-only material planes for one synchronous slice. Never starts a readback.
+    /// Keep only the identity between slices. A new capture at the same tick is a different read.</summary>
+    public SettledMaterialRead? PeekSettledMaterial(IFireSimSnapshotBackend backend,
+        out ReadOnlySpan<ushort> cells, out ReadOnlySpan<uint> companion, out ReadOnlySpan<uint> targets)
+    {
+        var current = Ready(backend) ? _settled : null;
+        cells = current?.Cells;
+        companion = current?.CompanionFields;
+        targets = current?.TargetIds;
+        return current is null ? null : _materialRead ??= new(current);
+    }
+
+    public sealed class SettledMaterialRead
+    {
+        private readonly WeakReference<FireSimSnapshot> _source;
+        internal SettledMaterialRead(FireSimSnapshot source) => _source = new(source);
+
+        public bool Matches(FireSimSnapshot snapshot) =>
+            _source.TryGetTarget(out var previous) && ReferenceEquals(previous, snapshot);
+    }
 
     /// <summary>Observers may outlive a dispatch. Give them independent planes.</summary>
     public bool TryObserveSettledField(IFireSimSnapshotBackend backend,

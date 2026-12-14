@@ -3,6 +3,36 @@ namespace Wildfire.Core.Tests;
 public sealed partial class FireSimSnapshotCoordinatorTests
 {
     [Fact]
+    public void FrameChecksAreValidOnlyForOneExactSettledReadEvenAtTheSameTick()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        Assert.Null(step.PeekSettledMaterial(backend, out _, out _, out _));
+        step.StageSettledField(backend, 5);
+        var first = step.PeekSettledMaterial(backend, out var cells, out var materials, out var targets);
+        Assert.NotNull(first);
+        Assert.True(cells.SequenceEqual(source.Cells));
+        Assert.True(materials.SequenceEqual(source.CompanionFields));
+        Assert.True(targets.SequenceEqual(source.TargetIds));
+        Assert.Same(first, step.PeekSettledMaterial(backend, out _, out _, out _));
+        step.InvalidateSettledField();
+        Assert.Null(step.PeekSettledMaterial(backend, out _, out _, out _));
+        step.StageSettledField(backend, 5);
+        var second = step.PeekSettledMaterial(backend, out _, out _, out _);
+        Assert.NotNull(second);
+        step.PlanSettledField(backend, snapshot =>
+        {
+            Assert.False(first.Matches(snapshot));
+            Assert.True(second.Matches(snapshot));
+            Assert.False(second.Matches(snapshot with { }));
+            Assert.Null(step.PeekSettledMaterial(backend, out _, out _, out _));
+            return true;
+        });
+        Assert.Null(step.PeekSettledMaterial(backend, out _, out _, out _));
+    }
+
+    [Fact]
     public void ClosureObserversAndNextPlanShareOneValidatedReadWithoutExposingMutablePlanes()
     {
         var source = FireSimSnapshotValidationTests.Valid();
