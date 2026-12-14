@@ -69,7 +69,9 @@ td.full{background:#502f24;color:#ffd49b}
 <div id="now">
 <small>DEC 14　 /　 DEVELOPMENT BUILD</small>
 <p class="lead">In a working settlement of 21 beavers, a test with more time to respond left 82 trees alive that died in the other copy. We’re still tuning the pace.</p>
-<p><a href="roadmap.html?study=168">Overall roadmap →</a>　Both factions are in settlement playtests. See what works and what still blocks release.</p>
+<p><a href="roadmap.html?study=169">Overall roadmap →</a>　Both factions are in settlement playtests. See what works and what still blocks release.</p>
+<p><strong>Can loading absorb the first pause?</strong> We ran four copies of the colony. <a href="baseline168.html?study=169#startup">Compare the first step and the next 17 →</a></p>
+<p><strong>Can we limit work to the tiles that changed?</strong> The median update during a fuel map rebuild fell from 111 to 101 ms. The morning pauses remain. <a href="baseline168.html?study=169#local">Compare before and after →</a></p>
 <p><strong>Does the colony hitch without Wildfire?</strong> The recorder alone saw no updates of 100 ms or longer. With Wildfire, 97 reached that mark. All 97 coincided with fire steps. <a href="baseline168.html?study=168">Compare the same day with and without the mod →</a></p>
 <p><strong>Could the logging itself cause pauses?</strong> Cutting Wildfire’s output from 14,487 messages to 60 had little effect on the recurring pauses. <a href="stream166.html?study=167#logging">Compare three runs at the start of work →</a></p>
 <p><strong>Can plants tell us when to look?</strong> In a Folktails replay, listening for changes cut routine object checks from 18.2 to 12.9 ms. A separate audit checked every shortcut. <a href="stream166.html?study=166">Compare both colonies and the burning hillside →</a></p>
