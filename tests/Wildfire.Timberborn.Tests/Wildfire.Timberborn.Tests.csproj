@@ -17,6 +17,10 @@
     <ProjectReference Include="../../src/Wildfire.Unity/Wildfire.Unity.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(TimberbornManagedPath)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
     <Reference Include="Timberborn.MapIndexSystem">
       <HintPath>$(TimberbornManagedPath)/Timberborn.MapIndexSystem.dll</HintPath>
       <Private>false</Private>

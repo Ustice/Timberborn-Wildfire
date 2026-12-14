@@ -30,9 +30,10 @@ public sealed partial class TimberbornFireRuntime
         TimberbornCompatibilityRuntimeGate.ThrowIfRequiredProbesFailed(_compatibilityReport, _logSink);
         var heat = new TimberbornQueuedFireSimHeatPulseSink(grid);
         var contamination = new TimberbornQueuedStoredGoodContaminationPulseSink(grid);
+        var blasts = new OwnedBlastQueue(bindings.BlastRadius, _resources.RequireDispatchInProgress);
         var hazards = new TimberbornStoredGoodHazardConsequenceSink(grid,
             () => TimberbornExplosiveInfrastructureConsequenceSettings.FromSnapshot(_releaseSettings.GetSnapshot()),
-            bindings.BlastRadius, heat, contamination);
+            blasts, heat, contamination);
         var textures = new TimberbornRuntimeBurnedTextureDeriver(_logSink);
         var native = dependencies.CreateEffects(hazards, _logSink, textures);
         TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? owned = null;
@@ -51,7 +52,7 @@ public sealed partial class TimberbornFireRuntime
             bindings = bindings with { BurnDamageService = session.Damage };
             var currentDamage = new TimberbornCurrentBurnDamageState(() => session.Damage);
             system = TimberbornFireSystem.CreateOwned(session.Simulator,
-                () => AdvanceOwnedRuntime(session, dependencies, native.Structures), _logSink,
+                () => AdvanceOwnedRuntime(session, dependencies, native.Structures, blasts), _logSink,
                 CreateDeltaConsumerSinks(bindings, grid, heat, contamination, currentDamage));
             var dispatcher = new TimberbornFixedCadenceFireDispatcher(system, TimberbornFireCadence.Default, _logSink, IsAutoDispatchEnabled);
             if (_savedFirePhase is { } ticks) dispatcher.RestorePhase(TimeSpan.FromTicks(ticks));
@@ -101,7 +102,7 @@ public sealed partial class TimberbornFireRuntime
     }
 
     private TimberbornOwnedStepDelivery? AdvanceOwnedRuntime(TimberbornOwnedWorldSession<TimberbornComputeFireSimulator> session,
-        TimberbornOwnedRuntimeDependencies dependencies, TimberbornOwnedStructureClosureApi structures)
+        TimberbornOwnedRuntimeDependencies dependencies, TimberbornOwnedStructureClosureApi structures, OwnedBlastQueue blasts)
     {
         long started = Stopwatch.GetTimestamp();
         session.StartStageTrace();
@@ -114,6 +115,7 @@ public sealed partial class TimberbornFireRuntime
             _changedNativeEntities.Clear();
             if (result is not null && session.SynchronizeRuntimeStructureClosure(structures, _resources).Unavailable > 0)
                 throw new InvalidOperationException("Owned structure closure is unavailable after a completed step.");
+            if (result is not null) blasts.Deliver();
             session.FinishStageTrace(result?.Step.Tick, _logSink);
             double ms = 1000d / Stopwatch.Frequency;
             _logSink.Info(FormattableString.Invariant($"wildfire_owned_runtime_profile tick={result?.Step.Tick} advance_ms={(advanced - started) * ms:F3} closure_ms={(Stopwatch.GetTimestamp() - advanced) * ms:F3} {session.LastLifecycleProfile} {dependencies.Capture.LastCaptureProfile}"));
