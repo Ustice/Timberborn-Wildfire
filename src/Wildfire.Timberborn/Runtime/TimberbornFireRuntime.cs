@@ -599,14 +599,11 @@ public sealed partial class TimberbornFireRuntime :
         return (timberbornCoordinates.x, timberbornCoordinates.y, timberbornCoordinates.z);
     }
 
-    public void RegisterChange(FireSimChange change)
-    {
-        if (!TryAllowExternalChange("external", 1))
-        {
-            return;
-        }
+    public void RegisterChange(FireSimChange change) => RegisterChange(change, "external");
 
-        RequireFireSystem().RegisterChange(change);
+    internal void RegisterChange(FireSimChange change, string source)
+    {
+        if (TryAllowExternalChange(source, 1)) RequireFireSystem().RegisterChange(change, source);
     }
 
     public int RegisterSustainedIgnitionChanges(IEnumerable<FireSimChange> changes, string source)
@@ -1637,7 +1634,7 @@ public sealed partial class TimberbornFireRuntime :
                 bindings.StoredInventory, storedHazards, logSink: _logSink, burnDamageTargets: bindings.BurnDamageService),
             explosiveInfrastructureConsequenceSink: new TimberbornExplosiveInfrastructureConsequenceSink(
                 () => TimberbornExplosiveInfrastructureConsequenceSettings.FromSnapshot(_releaseSettings.GetSnapshot()),
-                bindings.ExplosiveInfrastructure, heatPulseSink, _logSink),
+                bindings.ExplosiveInfrastructure, _logSink),
             detonatorFireSafetySink: new TimberbornDetonatorFireSafetySink(
                 () => _releaseSettings.GetSnapshot().IsDetonatorFireSafetyEnabled, bindings.DetonatorSafety, _logSink),
             tunnelFireSink: new TimberbornTunnelFireSink(

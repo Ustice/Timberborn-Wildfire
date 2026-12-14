@@ -227,7 +227,6 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceSink :
 {
     private readonly Func<TimberbornExplosiveInfrastructureConsequenceSettings> _settingsProvider;
     private readonly ITimberbornExplosiveInfrastructureTargetApi _targetApi;
-    private readonly ITimberbornExplosiveInfrastructureHeatPulseSink _heatPulseSink;
     private readonly ITimberbornFireLogSink _logSink;
     private readonly Dictionary<string, int> _exposureTicksByTarget = new(StringComparer.Ordinal);
     private readonly HashSet<string> _triggeredTargets = new(StringComparer.Ordinal);
@@ -235,12 +234,10 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceSink :
     public TimberbornExplosiveInfrastructureConsequenceSink(
         Func<TimberbornExplosiveInfrastructureConsequenceSettings> settingsProvider,
         ITimberbornExplosiveInfrastructureTargetApi targetApi,
-        ITimberbornExplosiveInfrastructureHeatPulseSink heatPulseSink,
         ITimberbornFireLogSink? logSink = null)
     {
         _settingsProvider = settingsProvider ?? throw new ArgumentNullException(nameof(settingsProvider));
         _targetApi = targetApi ?? throw new ArgumentNullException(nameof(targetApi));
-        _heatPulseSink = heatPulseSink ?? throw new ArgumentNullException(nameof(heatPulseSink));
         _logSink = logSink ?? NullTimberbornFireLogSink.Instance;
     }
 
@@ -304,7 +301,7 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceSink :
             TriggeredTargetCount: triggeredResults.Count(static result => result.WasTriggeredThisTick),
             NativeTriggeredTargetCount: triggeredResults.Count(static result => result.NativeStatus ==
                 TimberbornExplosiveInfrastructureNativeTriggerStatus.Triggered),
-            HeatPulseCellCount: triggeredResults.Sum(static result => result.HeatPulseCellCount),
+            HeatPulseCellCount: 0,
             SkippedSettingDisabledCount: 0,
             SkippedAlreadyTriggeredCount: triggeredResults.Count(static result => result.NativeStatus ==
                 TimberbornExplosiveInfrastructureNativeTriggerStatus.SkippedAlreadyTriggered),
@@ -342,10 +339,8 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceSink :
         }
 
         _triggeredTargets.Add(exposureKey);
-        int heatPulseCellCount = _heatPulseSink.EnqueueHeatPulse(
-            target,
-            settings.PulseHeat,
-            settings.PulseRadius);
+        // Timberborn reports completed demolitions separately. Exposure and even a
+        // successful trigger request are not evidence of detonation.
         TimberbornExplosiveInfrastructureNativeTriggerStatus nativeStatus =
             TriggerNativeIfEnabled(settings, target);
 
@@ -353,7 +348,6 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceSink :
             WasArmedThisTick: true,
             WasTriggeredThisTick: true,
             NativeStatus: nativeStatus,
-            HeatPulseCellCount: heatPulseCellCount,
             Depth: target.Depth);
     }
 
@@ -395,7 +389,6 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceSink :
         bool WasArmedThisTick,
         bool WasTriggeredThisTick,
         TimberbornExplosiveInfrastructureNativeTriggerStatus NativeStatus,
-        int HeatPulseCellCount,
         int Depth)
     {
         public static TriggeredTargetResult NotTriggered(int depth)
@@ -404,7 +397,6 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceSink :
                 WasArmedThisTick: false,
                 WasTriggeredThisTick: false,
                 NativeStatus: TimberbornExplosiveInfrastructureNativeTriggerStatus.NotAttempted,
-                HeatPulseCellCount: 0,
                 Depth: depth);
         }
     }

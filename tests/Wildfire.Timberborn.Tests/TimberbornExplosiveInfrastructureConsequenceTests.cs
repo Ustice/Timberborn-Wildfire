@@ -19,11 +19,9 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
     public void SinkSkipsExposureWhenSettingDisabled()
     {
         RecordingExplosiveTargetApi targetApi = new(Target(depth: 1));
-        RecordingHeatPulseSink heatPulseSink = new();
         TimberbornExplosiveInfrastructureConsequenceSink sink = new(
             () => Settings(enabled: false),
-            targetApi,
-            heatPulseSink);
+            targetApi);
 
         TimberbornExplosiveInfrastructureConsequenceSummary summary = sink.ApplyConsequences(
             1,
@@ -33,18 +31,15 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
         Assert.Equal(1, summary.SkippedSettingDisabledCount);
         Assert.Equal(0, summary.TriggeredTargetCount);
         Assert.Empty(targetApi.ResolvedConsequences);
-        Assert.Empty(heatPulseSink.Pulses);
     }
 
     [Fact]
-    public void SinkTracksSustainedThresholdBeforeTriggeringPulse()
+    public void SinkTracksSustainedThresholdWithoutAddingHeat()
     {
         RecordingExplosiveTargetApi targetApi = new(Target(depth: 2));
-        RecordingHeatPulseSink heatPulseSink = new();
         TimberbornExplosiveInfrastructureConsequenceSink sink = new(
             () => Settings(thresholdTicks: 2),
-            targetApi,
-            heatPulseSink);
+            targetApi);
 
         TimberbornExplosiveInfrastructureConsequenceSummary firstSummary = sink.ApplyConsequences(
             7,
@@ -56,9 +51,8 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
         Assert.Equal(0, firstSummary.TriggeredTargetCount);
         Assert.Equal(1, secondSummary.ArmedTargetCount);
         Assert.Equal(1, secondSummary.TriggeredTargetCount);
-        Assert.Equal(5, secondSummary.HeatPulseCellCount);
+        Assert.Equal(0, secondSummary.HeatPulseCellCount);
         Assert.Equal(2, secondSummary.LastTriggeredDepth);
-        Assert.Single(heatPulseSink.Pulses);
     }
 
     [Fact]
@@ -67,11 +61,9 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
         RecordingExplosiveTargetApi targetApi = new(
             Target(depth: 2, canTriggerNative: true),
             stableIdByResolve: index => $"dynamite:volatile-{index}");
-        RecordingHeatPulseSink heatPulseSink = new();
         TimberbornExplosiveInfrastructureConsequenceSink sink = new(
             () => Settings(thresholdTicks: 2, nativeEnabled: false),
-            targetApi,
-            heatPulseSink);
+            targetApi);
 
         TimberbornExplosiveInfrastructureConsequenceSummary firstSummary = sink.ApplyConsequences(
             7,
@@ -84,9 +76,8 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
         Assert.Equal(0, firstSummary.TriggeredTargetCount);
         Assert.Equal(1, secondSummary.ArmedTargetCount);
         Assert.Equal(1, secondSummary.TriggeredTargetCount);
-        Assert.Equal(5, secondSummary.HeatPulseCellCount);
+        Assert.Equal(0, secondSummary.HeatPulseCellCount);
         Assert.Equal(0, targetApi.NativeTriggerCalls);
-        Assert.Single(heatPulseSink.Pulses);
     }
 
     [Fact]
@@ -95,11 +86,9 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
         RecordingExplosiveTargetApi targetApi = new(
             Target(depth: 2, canTriggerNative: true),
             stableIdByResolve: index => $"dynamite:volatile-{index}");
-        RecordingHeatPulseSink heatPulseSink = new();
         TimberbornExplosiveInfrastructureConsequenceSink sink = new(
             () => Settings(thresholdTicks: 2, nativeEnabled: false),
-            targetApi,
-            heatPulseSink);
+            targetApi);
 
         TimberbornExplosiveInfrastructureConsequenceSummary firstSummary = sink.ApplyConsequences(
             7,
@@ -115,7 +104,6 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
         Assert.Equal(0, firstSummary.TriggeredTargetCount);
         Assert.Equal(1, secondSummary.TriggeredTargetCount);
         Assert.Equal(0, targetApi.NativeTriggerCalls);
-        Assert.Single(heatPulseSink.Pulses);
     }
 
     [Fact]
@@ -123,11 +111,9 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
     {
         TimberbornExplosiveInfrastructureTarget target = Target(depth: 3);
         RecordingExplosiveTargetApi targetApi = new(target);
-        RecordingHeatPulseSink heatPulseSink = new();
         TimberbornExplosiveInfrastructureConsequenceSink sink = new(
             () => Settings(thresholdTicks: 1),
-            targetApi,
-            heatPulseSink);
+            targetApi);
 
         TimberbornExplosiveInfrastructureConsequenceSummary summary = sink.ApplyConsequences(
             9,
@@ -139,7 +125,6 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
         Assert.Equal(2, summary.MatchedTargetCellCount);
         Assert.Equal(1, summary.DuplicateTargetSuppressedCount);
         Assert.Equal(1, summary.TriggeredTargetCount);
-        Assert.Single(heatPulseSink.Pulses);
         Assert.Equal(13, targetApi.ResolvedConsequences[1].CellIndex);
     }
 
@@ -147,50 +132,44 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
     public void SinkCallsNativeWrapperOnlyWhenEnabledAndAvailable()
     {
         RecordingExplosiveTargetApi targetApi = new(Target(depth: 1, canTriggerNative: true));
-        RecordingHeatPulseSink heatPulseSink = new();
         TimberbornExplosiveInfrastructureConsequenceSink sink = new(
             () => Settings(thresholdTicks: 1, nativeEnabled: true),
-            targetApi,
-            heatPulseSink);
+            targetApi);
 
         TimberbornExplosiveInfrastructureConsequenceSummary summary = sink.ApplyConsequences(
             10,
             [Decision(12, heat: 10)]);
 
         Assert.Equal(1, summary.NativeTriggeredTargetCount);
+        Assert.Equal(0, summary.HeatPulseCellCount);
         Assert.Equal(1, targetApi.NativeTriggerCalls);
     }
 
     [Fact]
-    public void SinkKeepsNativeDisabledPathPulseOnlyWithoutCallingWrapper()
+    public void DisabledNativeTriggerDoesNotAddHeatOrCallWrapper()
     {
         RecordingExplosiveTargetApi targetApi = new(Target(depth: 1, canTriggerNative: true));
-        RecordingHeatPulseSink heatPulseSink = new();
         TimberbornExplosiveInfrastructureConsequenceSink sink = new(
             () => Settings(thresholdTicks: 1, nativeEnabled: false),
-            targetApi,
-            heatPulseSink);
+            targetApi);
 
         TimberbornExplosiveInfrastructureConsequenceSummary summary = sink.ApplyConsequences(
             10,
             [Decision(12, heat: 10)]);
 
         Assert.Equal(1, summary.TriggeredTargetCount);
-        Assert.Equal(5, summary.HeatPulseCellCount);
+        Assert.Equal(0, summary.HeatPulseCellCount);
         Assert.Equal(0, summary.NativeTriggeredTargetCount);
         Assert.Equal(0, targetApi.NativeTriggerCalls);
-        Assert.Single(heatPulseSink.Pulses);
     }
 
     [Fact]
     public void SinkFailsLoudlyWhenNativeWrapperUnavailable()
     {
         RecordingExplosiveTargetApi targetApi = new(Target(depth: 1, canTriggerNative: false));
-        RecordingHeatPulseSink heatPulseSink = new();
         TimberbornExplosiveInfrastructureConsequenceSink sink = new(
             () => Settings(thresholdTicks: 1, nativeEnabled: true),
-            targetApi,
-            heatPulseSink);
+            targetApi);
 
         InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => sink.ApplyConsequences(
             10,
@@ -206,11 +185,9 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
         RecordingExplosiveTargetApi targetApi = new(
             Target(depth: 1, canTriggerNative: true),
             throwOnNativeTrigger: true);
-        RecordingHeatPulseSink heatPulseSink = new();
         TimberbornExplosiveInfrastructureConsequenceSink sink = new(
             () => Settings(thresholdTicks: 1, nativeEnabled: true),
-            targetApi,
-            heatPulseSink);
+            targetApi);
 
         InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => sink.ApplyConsequences(
             10,
@@ -218,7 +195,6 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
 
         Assert.Contains("native trigger failed", exception.Message);
         Assert.Equal(1, targetApi.NativeTriggerCalls);
-        Assert.Single(heatPulseSink.Pulses);
     }
 
     [Fact]
@@ -251,14 +227,12 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
     public void DeltaConsumerRoutesExplosiveTelemetry()
     {
         RecordingExplosiveTargetApi targetApi = new(Target(depth: 1));
-        RecordingHeatPulseSink heatPulseSink = new();
         TimberbornFireDeltaConsumer consumer = new(
             new RecordingFireLogSink(),
             new TimberbornFireDeltaConsumerSinks(
                 explosiveInfrastructureConsequenceSink: new TimberbornExplosiveInfrastructureConsequenceSink(
                     () => Settings(thresholdTicks: 1),
-                    targetApi,
-                    heatPulseSink)));
+                    targetApi)));
 
         TimberbornFireDeltaConsumerSummary summary = consumer.Consume(
             11,
@@ -266,7 +240,7 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
 
         Assert.Equal(1, summary.ExplosiveInfrastructureConsideredDeltaCount);
         Assert.Equal(1, summary.ExplosiveInfrastructureTriggeredTargetCount);
-        Assert.Equal(5, summary.ExplosiveInfrastructureHeatPulseCellCount);
+        Assert.Equal(0, summary.ExplosiveInfrastructureHeatPulseCellCount);
     }
 
     private static TimberbornExplosiveInfrastructureConsequenceSettings Settings(
@@ -370,20 +344,6 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceTests
 
             return new TimberbornExplosiveInfrastructureNativeTriggerResult(
                 TimberbornExplosiveInfrastructureNativeTriggerStatus.Triggered);
-        }
-    }
-
-    private sealed class RecordingHeatPulseSink : ITimberbornExplosiveInfrastructureHeatPulseSink
-    {
-        public List<TimberbornExplosiveInfrastructureTarget> Pulses { get; } = [];
-
-        public int EnqueueHeatPulse(
-            TimberbornExplosiveInfrastructureTarget target,
-            int pulseHeat,
-            int pulseRadius)
-        {
-            Pulses.Add(target);
-            return 5;
         }
     }
 

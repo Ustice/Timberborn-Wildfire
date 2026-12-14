@@ -51,7 +51,13 @@ Compare the same ignition and weather with the same preparation budget. Record h
 
 ### Explosions and stored goods
 
-After the performance work, give every exploding unstable core a burst of flame and a plume of smoke. Explosives must also release smoke, even if nothing else catches fire. Let Timberborn own the original explosion and its consequences. Feed the plume into the same atmosphere as a forest fire so wind, exposure, visibility and air quality sensors all respond. The brief flash should fade on bare rock or wet ground. Only the normal fire simulation can sustain flames on nearby fuel.
+Timberborn owns each explosion and its native consequences. Distinguish three sources.
+
+- **Construction and demolition** should stay practical in dense settlements. Placed dynamite gives a brief puff of clean smoke when it actually goes off. Add no heat, flame or ignition, including when fire triggered the charge. Canceling or removing it produces no smoke.
+- **Stored Explosives** consumed by a fire should explode and smoke. Keep that inventory loss separate from ordinary demolition.
+- **Unstable cores** should produce a burst of flame and a plume of smoke. The flash should fade on bare rock or wet ground. Only the normal fire simulation can sustain flames on nearby fuel.
+
+Feed smoke into the same atmosphere as a forest fire so wind, exposure, visibility and air quality sensors respond.
 
 Check one native core, placed explosives and a storage fire separately. Each explosion must contribute once, including when Wildfire itself requested the game effect. Watch the plume drift across a sensor, then verify that it clears. Save during the smoke and reload. The plume should persist without replaying the explosion. Keep smoke quantity separate from contamination.
 
