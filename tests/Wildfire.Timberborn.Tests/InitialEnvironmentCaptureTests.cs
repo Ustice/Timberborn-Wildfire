@@ -7,6 +7,25 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class InitialEnvironmentCaptureTests
 {
+    [Fact]
+    public void PurePlanRejectsStaleReadsMissingTerrainEventsAndUnsettledTicks()
+    {
+        var fixture = new NativeEnvironmentFixture();
+        fixture.TrackTerrain(true);
+        var first = fixture.Capture();
+        fixture.VerifyCachedTerrain(first);
+        var next = fixture.Capture();
+        Assert.Equal(0, fixture.TerrainColumnsRead);
+        Assert.Throws<TargetInvocationException>(() => fixture.VerifyCachedTerrain(first));
+        fixture.SolidVoxels[22] = true;
+        Assert.Throws<TargetInvocationException>(() => fixture.VerifyCachedTerrain(next));
+        var fresh = fixture.Capture();
+        Assert.Equal(1, fixture.TerrainColumnsRead);
+        fixture.VerifyCachedTerrain(fresh);
+        fixture.TickFinished = false;
+        Assert.Throws<TargetInvocationException>(() => fixture.VerifyCachedTerrain(fresh));
+    }
+
     [Theory]
     [InlineData(0f, false)]
     [InlineData(.05f, true)]
@@ -357,6 +376,8 @@ internal sealed class NativeEnvironmentFixture
     internal void ReleaseRead(TimberbornInitialEnvironmentCapture capture) =>
         _providerType.GetMethod("ReleaseRead", Private)!.Invoke(_provider, [_captures[capture]]);
     internal object NativeGeometry(TimberbornInitialEnvironmentCapture capture) => Get<object>(_captures[capture], "SolidVoxelIndices");
+    internal void VerifyCachedTerrain(TimberbornInitialEnvironmentCapture capture) =>
+        _providerType.GetMethod("VerifyCachedTerrain", Private)!.Invoke(_provider, [_captures[capture]]);
     internal void RequireUnchanged(TimberbornInitialEnvironmentCapture capture) => _providerType.GetMethod("RequireUnchanged")!.Invoke(_provider, [_captures[capture]]);
     private static IEnumerable<object> Values(object target, string name) => Get<System.Collections.IEnumerable>(target, name).Cast<object>();
     private static T Get<T>(object target, string name) => (T)target.GetType().GetProperty(name)!.GetValue(target)!;

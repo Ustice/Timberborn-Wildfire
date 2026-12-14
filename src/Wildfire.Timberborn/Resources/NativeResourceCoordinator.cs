@@ -156,6 +156,8 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
 
     public T CaptureAtRest<T>(Func<T> capture) => _transaction.CaptureAtRest(capture);
 
+    internal object? DispatchCapture => _transaction.DispatchCapture;
+
     internal T CaptureDuringDispatch<T>(Func<T> capture) => _transaction.CaptureDuringDispatch(capture);
 
     internal void RequireAttachedSimulator(IGpuFireSimulator simulator)

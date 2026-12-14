@@ -35,21 +35,28 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (reused && !world.SameReadings(CaptureProjection(environment, historicalIds).World))
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
-        return new(world, () =>
+        return new(world, () => Finish(false), reused ? () => Finish(true) : null);
+
+        void Finish(bool pure)
         {
             long verificationStarted = Stopwatch.GetTimestamp();
-            _environment.RequireUnchanged(environment);
+            bool audit = !pure;
+#if WILDFIRE_VERIFY_PROJECTION
+            audit = true;
+#endif
+            if (pure) _environment.VerifyCachedTerrain(environment);
+            if (audit) _environment.RequireUnchanged(environment);
             _environment.ReleaseRead(environment);
             long environmentVerifiedAt = Stopwatch.GetTimestamp();
-            if (!Matches(current))
+            if (!(audit ? Matches(current) : SameMembers(current)))
                 throw new InvalidOperationException("Native membership or body facts changed during material planning.");
             if (current.Reusable) _lastProjection = current;
             double ms = 1000d / Stopwatch.Frequency;
-            LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
-        });
+            LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+        }
     }
 
-    private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged);
+    private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged, Action? FinishMatched);
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, EntityComponent[] Entities,
         Guid[] History, List<Func<bool>> Checks, bool Reusable);

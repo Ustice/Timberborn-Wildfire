@@ -224,6 +224,28 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         }
     }
 
+    // Soil and liquid were just sampled inside the same settled call. Terrain
+    // alone may be reused from prior ticks. Audit every voxel, including edits
+    // that failed to send a native height notification.
+    internal void VerifyCachedTerrain(TimberbornInitialEnvironmentCapture captured)
+    {
+        _terrainVerified = false;
+        var grid = captured.Grid;
+        if (!_reads.TryGetValue(captured, out var before) || _lastTerrain is not { } latest ||
+            !ReferenceEquals(latest.Capture, captured) || ReadSettledDomain(grid) != before.Domain) throw Changed();
+        int depth = before.Domain?.TerrainGrid.Depth ?? grid.Depth;
+        int offset = 0;
+        for (int y = 0; y < grid.Height; y++)
+        for (int x = 0; x < grid.Width; x++)
+        {
+            int horizontal = _indices.CellToIndex(new Vector2Int(x, y));
+            for (int z = 0; z < depth; z += TerrainColumnBits.Width)
+                if (ReadWord(horizontal, z, depth) != before.Solid[offset++]) throw Changed();
+        }
+        if (offset != before.Solid.Count || ReadSettledDomain(grid) != before.Domain) throw Changed();
+        _terrainVerified = true;
+    }
+
     public void RequireUnchanged(TimberbornInitialEnvironmentCapture captured)
     {
         if (!_reads.TryGetValue(captured, out var before))

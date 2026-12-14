@@ -86,7 +86,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 #endif
         MarkStage("plan");
         long plannedAt = Stopwatch.GetTimestamp();
-        read.ValidateUnchanged();
+        // From the fresh read through this point the unchanged-layout planner
+        // consults only material records and a locked compute snapshot. Any path
+        // involving new bindings, staging, or a material order gets the full audit.
+        if (guarded && Simulator is TimberbornComputeFireSimulator && reuse && !updates.Any &&
+            prepared.Handoff is null && read.FinishPurePlan is { } finish) finish();
+        else read.ValidateUnchanged();
         MarkStage("reread");
         long rereadAt = Stopwatch.GetTimestamp();
         if (!guarded)

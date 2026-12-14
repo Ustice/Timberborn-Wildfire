@@ -2,6 +2,7 @@ using Timberborn.EntitySystem;
 using Timberborn.Growing;
 using Timberborn.NaturalResourcesLifecycle;
 using Wildfire.Core;
+using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -24,16 +25,30 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         var read = ReadWorldDuringScope(grid, historicalIds);
         var observation = ObserveLifecycle(read.World, historicalIds);
-        return new(observation, () =>
+        var result = new TimberbornOwnedLifecycleRead(observation, () =>
         {
-            // Exact native references, body facts, environment and membership are rechecked
-            // after planning. Then reread death, growth, remnant and historical presence.
-            // The verified immutable body records need not be reconstructed a second time.
             read.ValidateUnchanged();
+            CheckLifecycle();
+        });
+        if (_guard is not NativeResourceCoordinator resources || resources.DispatchCapture is not { } scope ||
+            read.FinishMatched is not { } finish) return result;
+        return result with { FinishPurePlan = () =>
+        {
+            if (!ReferenceEquals(scope, resources.DispatchCapture))
+                throw new InvalidOperationException("Native dispatch capture ended.");
+            finish();
+#if WILDFIRE_VERIFY_PROJECTION
+            CheckLifecycle();
+#endif
+            _environment.RequireSettled(grid);
+        } };
+
+        void CheckLifecycle()
+        {
             var liveness = new TimberbornOwnedBodyLiveness(_entities);
             observation.RequireLifecycleUnchanged(ReadRetainedState, liveness.ObservePresence);
             _environment.RequireSettled(grid);
-        });
+        }
     }
 
     private TimberbornOwnedLifecycleObservation ObserveLifecycle(TimberbornInitialWorldCapture world, IReadOnlyList<Guid> historicalIds)

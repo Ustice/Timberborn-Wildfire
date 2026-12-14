@@ -101,10 +101,15 @@ public sealed class NativeResourceTransaction : INativeResourceMutationGuard
         return Capture(capture);
     }
 
+    private object? _dispatchCapture;
+    internal object? DispatchCapture => IsIndeterminate ? null : _dispatchCapture;
+
     internal T CaptureDuringDispatch<T>(Func<T> capture)
     {
         RequireDispatchInProgress();
-        return Capture(capture);
+        _dispatchCapture = new object();
+        try { return Capture(capture); }
+        finally { _dispatchCapture = null; }
     }
 
     private T Capture<T>(Func<T> capture)
