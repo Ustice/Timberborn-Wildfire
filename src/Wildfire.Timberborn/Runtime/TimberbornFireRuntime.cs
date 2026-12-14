@@ -44,6 +44,7 @@ public sealed partial class TimberbornFireRuntime :
     private readonly TimberbornPlayerFireAlertCameraFocus _playerFireAlertCameraFocus;
     private readonly TimberbornBeaverFieldExposureTelemetry _beaverFieldExposureTelemetry;
     private readonly TimberbornBeaverFieldBehaviorDispatcher _beaverFieldBehaviorDispatcher;
+    private readonly TimberbornEntityRegistryBeaverWorkerSpeedAdapter _smokeReactions;
     private readonly TimberbornSelectedTreeTargetProvider _selectedTreeTargetProvider;
     private readonly TimberbornSelectedCropTargetProvider _selectedCropTargetProvider;
     private readonly TimberbornAshFieldService _ashFieldService;
@@ -121,10 +122,9 @@ public sealed partial class TimberbornFireRuntime :
             new TimberbornEntityRegistryBeaverPositionProvider(_entityRegistry),
             visualFieldSurface,
             _logSink);
+        _smokeReactions = new TimberbornEntityRegistryBeaverWorkerSpeedAdapter(_entityRegistry, loc);
         _beaverFieldBehaviorDispatcher = new TimberbornBeaverFieldBehaviorDispatcher(
-            new TimberbornWorkerSpeedBeaverFieldBehaviorActuator(
-                new TimberbornEntityRegistryBeaverWorkerSpeedAdapter(_entityRegistry, loc)),
-            _logSink);
+            new TimberbornWorkerSpeedBeaverFieldBehaviorActuator(_smokeReactions), _logSink);
         _ashFieldService = new TimberbornAshFieldService(_logSink);
         _ashFieldSynchronizer = new TimberbornAshFieldSynchronizer(_ashFieldService, _logSink);
         _taintedAshSoilPoisoningService = new TimberbornTaintedAshSoilPoisoningService(
@@ -1563,6 +1563,12 @@ public sealed partial class TimberbornFireRuntime :
         _logSink.Info("wildfire_timberborn_persistence_load_skipped reason=no_saved_state");
     }
 
+    private void RestoreBeaverState(TimberbornBeaverFieldBehaviorSnapshot state)
+    {
+        _beaverFieldBehaviorDispatcher.RestoreState(state);
+        _smokeReactions.RestoreActive(_beaverFieldBehaviorDispatcher.ActiveSmokeReactions);
+    }
+
     private void RestorePersistentConsequenceAndAshState(
         TimberbornWildfirePersistenceSnapshot? snapshot, TimberbornRuntimeBindings bindings)
     {
@@ -1577,7 +1583,7 @@ public sealed partial class TimberbornFireRuntime :
                 $"targets={consequenceRestore.LegacyUnmatchedDamagedTargets} policy=skip_unmatched_damage " +
                 "reason=runtime_object_hashes_cannot_identify_reloaded_entities");
         TimberbornWildfirePersistenceCodec.RestoreAshState(_ashFieldService, snapshot, CurrentDayNumber());
-        _beaverFieldBehaviorDispatcher.RestoreState(snapshot.BeaverBehavior);
+        RestoreBeaverState(snapshot.BeaverBehavior);
         _logSink.Info(
             "wildfire_timberborn_persistence_runtime_state_restored " +
             $"ash_entries={snapshot.AshField.Entries.Count} " +

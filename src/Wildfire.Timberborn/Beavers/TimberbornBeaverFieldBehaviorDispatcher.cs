@@ -47,6 +47,10 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
 
     public TimberbornBeaverFieldBehaviorOptions Options { get; }
 
+    internal IEnumerable<TimberbornBeaverFieldBehaviorStateEntry> ActiveSmokeReactions =>
+        _statesByBeaverId.Values.Where(entry => entry.IsExposed && entry.ConsecutiveExposedSamples > 0 &&
+            IsSmokeReactionVariant(entry.LastVariant) && IsSmokeReactionAction(entry.LastAction));
+
     internal bool AppliedSlowdown(string id, uint tick) =>
         _statesByBeaverId.TryGetValue(id, out var state) && state.IsExposed && state.LastDecisionTick == tick &&
         state.LastAction is TimberbornBeaverFieldBehaviorAction.CoughingWorkSlowdown or

@@ -22,6 +22,20 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
         _loc = loc ?? throw new ArgumentNullException(nameof(loc));
     }
 
+    // Bonuses and status toggles belong to this native session. Recreate
+    // only active effects without advancing exposure, cooldown or alerts.
+    internal void RestoreActive(IEnumerable<TimberbornBeaverFieldBehaviorStateEntry> reactions)
+    {
+        foreach (var entry in reactions)
+        {
+            if (!Guid.TryParse(entry.BeaverId, out var id)) continue;
+            var entity = _entityRegistry.GetEntity(id);
+            if (entity is null || entity.Deleted || !entity.TryGetComponent(out Beaver _)) continue;
+            ApplySmokeReaction(entry.BeaverId, entry.LastAction,
+                TimberbornWorkerSpeedBeaverFieldBehaviorActuator.SmokeReactionWorkingSpeedMultiplier(entry.LastAction));
+        }
+    }
+
     public TimberbornBeaverWorkerSpeedResult ApplySmokeReaction(
         string beaverId, TimberbornBeaverFieldBehaviorAction action, float multiplier)
     {

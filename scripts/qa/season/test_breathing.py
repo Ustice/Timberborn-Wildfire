@@ -5,14 +5,14 @@ from breathing import check_worker
 
 
 class WorkerSpeedTests(unittest.TestCase):
-    def test_choking_restart_cannot_wait_past_next_decision(self):
+    def test_choking_restart_restores_the_bonus_before_the_first_tick(self):
         actor = UUID(int=2)
         def replay(gap):
             event = ("wildfire_timberborn_beaver_field_behavior_dispatched "
                      "smoke_choking_slowdowns_applied=1 smoke_choking_slowdowns_recovered=")
             lines = []
             for i in range(192):
-                if i == gap:
+                if i == 3:
                     lines.append(event + "0 tick=609")
                 if i == 70:
                     lines.append(event + "1 tick=650")
@@ -20,10 +20,12 @@ class WorkerSpeedTests(unittest.TestCase):
                 lines.append(f"SMOKE_TICK id={actor} elapsed={i} worker={speed} bonus={speed}")
             return "\n".join(lines)
 
-        for gap in [0, 3]:
-            self.assertEqual(check_worker(replay(gap), actor, resumed=True)[-1], (1.2, 122))
-        with self.assertRaises(ValueError):
-            check_worker(replay(4), actor, resumed=True)
+        log = replay(0)
+        for variant in (log, log.replace("worker=0.3", "worker=1", 1)):
+            self.assertEqual(check_worker(variant, actor, resumed=True)[-1], (1.2, 122))
+        for broken in (replay(3), replay(1), log.replace("tick=609", "tick=608")):
+            with self.assertRaises(ValueError):
+                check_worker(broken, actor, resumed=True)
 
     def test_independent_ticks_follow_one_resident_and_recover(self):
         actor = UUID(int=1)

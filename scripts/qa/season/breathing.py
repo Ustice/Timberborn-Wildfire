@@ -58,7 +58,7 @@ def report_updates(trial, log):
 
 def worker_rows(log, resumed):
     rows = []
-    target = 1.2 if resumed else None
+    target = .3 if resumed else None
     applied = recovered = 0
     for line in log.splitlines():
         # Projection verification disables stage tracing. The restart trial
@@ -94,16 +94,13 @@ def check_worker(log, actor, resumed=False):
     bonus = sequence("bonus")
     # At the edge of the plume a worker can get a second dose after a brief clear interval.
     stages = [speed for speed, _ in bonus]
-    if resumed and stages[0] == 1.2:
-        require(bonus[0][1] <= 3, "Missed first post-load decision")
-        stages = stages[1:]
     start = [.3, 1.2] if resumed else [.6, .3, 1.2]
     require(stages[:len(start)] == start and stages[-1] == 1.2, "Missing smoke slowdown or recovery")
     # The worker field starts at 1 on load until its first native update.
     observed = worker
     if resumed and worker[0] == (1., 1):
         observed = observed[1:]
-    if observed and observed[0][0] == 1.2:
+    if not resumed and observed[0][0] == 1.2:
         observed = observed[1:]
     require([speed for speed, _ in observed] == stages, "Worker failed to follow smoke and recovery")
     require(all(n >= 2 for _, n in observed), "Speed did not last across native ticks")

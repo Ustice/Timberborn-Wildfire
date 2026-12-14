@@ -72,7 +72,7 @@ public sealed partial class TimberbornFireRuntime
             if (saved is not null)
             {
                 TimberbornWildfirePersistenceCodec.RestoreAshState(_ashFieldService, saved, CurrentDayNumber());
-                _beaverFieldBehaviorDispatcher.RestoreState(saved.BeaverBehavior);
+                RestoreBeaverState(saved.BeaverBehavior);
             }
             heat.Attach(system); contamination.Attach(system);
             _resources.Attach(session.Simulator); system.HostDispatch = _resources;

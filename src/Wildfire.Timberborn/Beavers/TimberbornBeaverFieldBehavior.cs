@@ -262,7 +262,7 @@ public sealed class TimberbornWorkerSpeedBeaverFieldBehaviorActuator : ITimberbo
         return new TimberbornBeaverFieldBehaviorActuatorResult(result.Status, result.Reason);
     }
 
-    private static float SmokeReactionWorkingSpeedMultiplier(TimberbornBeaverFieldBehaviorAction action)
+    internal static float SmokeReactionWorkingSpeedMultiplier(TimberbornBeaverFieldBehaviorAction action)
     {
         return action == TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown
             ? ChokingWorkingSpeedMultiplier
