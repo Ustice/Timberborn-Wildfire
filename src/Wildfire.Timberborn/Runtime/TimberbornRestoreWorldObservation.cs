@@ -79,7 +79,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
 
         var liveness = new TimberbornOwnedBodyLiveness(_entities);
-        return new(current, historicalIds.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, liveness.ObservePresence(id))));
+        return TimberbornOwnedLifecycleObservation.Capture(current, historicalIds, liveness.ObservePresence);
     }
 
     private TimberbornOwnedRestoreObservation ObserveRetained(TimberbornInitialWorldCapture world, IReadOnlyList<Guid> requiredRetainedIds)

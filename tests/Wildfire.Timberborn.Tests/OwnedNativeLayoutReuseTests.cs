@@ -7,6 +7,29 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void PresenceRemainsIndependentAndRequiresExactIdsInBothDirections()
+    {
+        using var f = new Fixture();
+        var history = f.Save().OwnedMaterial!.History!;
+        var source = new KeyValuePair<Guid, TimberbornOwnedBodyPresence>[]
+        {
+            new(B, TimberbornOwnedBodyPresence.Live), new(A, TimberbornOwnedBodyPresence.Live)
+        };
+        var observed = new TimberbornOwnedLifecycleObservation(f.Current, source);
+        var capture = TimberbornOwnedLifecycleObservation.Capture(f.Current, [A, B], f.Native.ObservePresence);
+        Assert.Equal(B, source[0].Key);
+        source[0] = source[1];
+        Assert.True(observed.SameReadings(capture));
+        Assert.True(observed.ValidateMembership(history, false));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedLifecycleObservation(f.Current, source));
+        Assert.Throws<ArgumentException>(() =>
+            TimberbornOwnedLifecycleObservation.Capture(f.Current, [B, A, B], f.Native.ObservePresence));
+        var replaced = TimberbornOwnedLifecycleObservation.Capture(f.Current, [A, C], f.Native.ObservePresence);
+        Assert.False(observed.SameReadings(replaced));
+        Assert.Throws<ArgumentException>(() => replaced.ValidateMembership(history, true));
+    }
+
+    [Fact]
     public void MembershipKeepsOriginalHistoryOnlyForTheSameIdentities()
     {
         using var f = new Fixture();

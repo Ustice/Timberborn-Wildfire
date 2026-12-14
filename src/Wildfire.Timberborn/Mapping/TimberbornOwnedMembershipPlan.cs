@@ -30,8 +30,8 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
             Array.Empty<TimberbornInitialWaterSource>(), world.Environment, inventories);
         var compiled = TimberbornInitialBodyCompiler.Compile(initial, added.Select(TimberbornNativeInitialAccounting.Select));
         var newDamage = compiled.CreateDamage(world.Grid);
-        var owners = previous.Owners.Select(owner => owner.Retention == OwnedBodyRetention.RetainedBody &&
-                observation.HistoricalPresence[owner.EntityId] == TimberbornOwnedBodyPresence.Absent
+        var owners = previous.Owners.Select((owner, index) => owner.Retention == OwnedBodyRetention.RetainedBody &&
+                observation.PresenceAt(index, owner.EntityId) == TimberbornOwnedBodyPresence.Absent
                     ? new OwnedConsequenceOwner(owner.EntityId, owner.Family, OwnedBodyRetention.RetiredNativeOwner, null) : owner)
             .Concat(added.Select(body => new OwnedConsequenceOwner(body.EntityId, body.Family!.Value, OwnedBodyRetention.RetainedBody,
                 newDamage.CaptureOwnedProfile(new(TimberbornBurnDamageIdentity.ForEntity(body.EntityId, body.Family.Value)))))).ToArray();

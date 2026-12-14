@@ -29,20 +29,51 @@ internal sealed class MaterialLayoutUpdates
 /// <summary>Complete current world plus exact registry presence for every historical owner.</summary>
 internal sealed class TimberbornOwnedLifecycleObservation
 {
+    private readonly KeyValuePair<Guid, TimberbornOwnedBodyPresence>[] _presence;
+
     internal TimberbornOwnedLifecycleObservation(TimberbornOwnedRestoreObservation current,
         IEnumerable<KeyValuePair<Guid, TimberbornOwnedBodyPresence>> historicalPresence)
+        : this(current, historicalPresence.ToArray()) { }
+
+    internal static TimberbornOwnedLifecycleObservation Capture(TimberbornOwnedRestoreObservation current,
+        IReadOnlyList<Guid> ids, Func<Guid, TimberbornOwnedBodyPresence> observe)
+    {
+        var presence = new KeyValuePair<Guid, TimberbornOwnedBodyPresence>[ids.Count];
+        for (int i = 0; i < presence.Length; i++)
+        {
+            var id = ids[i];
+            presence[i] = new(id, observe(id));
+        }
+        return new(current, presence);
+    }
+
+    // Take ownership only of a private copy. Dispatch already supplies sorted
+    // IDs from the history. Independent reads can arrive in any order.
+    private TimberbornOwnedLifecycleObservation(TimberbornOwnedRestoreObservation current,
+        KeyValuePair<Guid, TimberbornOwnedBodyPresence>[] presence)
     {
         Current = current ?? throw new ArgumentNullException(nameof(current));
-        var presence = new Dictionary<Guid, TimberbornOwnedBodyPresence>();
-        foreach (var pair in historicalPresence)
-            if (pair.Key == Guid.Empty ||
-                pair.Value is < TimberbornOwnedBodyPresence.Absent or > TimberbornOwnedBodyPresence.InvalidNativeReference ||
-                !presence.TryAdd(pair.Key, pair.Value))
+        for (int i = 1; i < presence.Length; i++)
+            if (presence[i - 1].Key.CompareTo(presence[i].Key) > 0)
+            {
+                Array.Sort(presence, static (a, b) => a.Key.CompareTo(b.Key));
+                break;
+            }
+        for (int i = 0; i < presence.Length; i++)
+        {
+            var pair = presence[i];
+            if (pair.Key == Guid.Empty || (i > 0 && presence[i - 1].Key == pair.Key) ||
+                pair.Value is < TimberbornOwnedBodyPresence.Absent or > TimberbornOwnedBodyPresence.InvalidNativeReference)
                 throw new ArgumentException("Historical native presence requires unique exact identities and valid states.");
-        HistoricalPresence = new System.Collections.ObjectModel.ReadOnlyDictionary<Guid, TimberbornOwnedBodyPresence>(presence);
+        }
+        _presence = presence;
     }
+
     internal TimberbornOwnedRestoreObservation Current { get; }
-    internal IReadOnlyDictionary<Guid, TimberbornOwnedBodyPresence> HistoricalPresence { get; }
+
+    internal TimberbornOwnedBodyPresence PresenceAt(int index, Guid id) =>
+        _presence[index].Key == id ? _presence[index].Value :
+            throw new ArgumentException("Every historical owner requires current native presence evidence.");
 
     /// <summary>After exact native body, membership and environment revalidation in the same scope,
     /// reread the remaining lifecycle facts without rebuilding the complete world observation.</summary>
@@ -53,7 +84,7 @@ internal sealed class TimberbornOwnedLifecycleObservation
         for (int index = 0; index < Current.RetainedBodies.Count; index++)
             if (!Current.States[index].SameReadings(readState(Current.RetainedBodies[index], Current.InventoryDeclarations.Bodies[index])))
                 throw new InvalidOperationException("Native lifecycle state changed during material planning.");
-        foreach (var pair in HistoricalPresence)
+        foreach (var pair in _presence)
             if (readPresence(pair.Key) != pair.Value)
                 throw new InvalidOperationException("Historical native presence changed during material planning.");
     }
@@ -64,15 +95,15 @@ internal sealed class TimberbornOwnedLifecycleObservation
     // Return true when every retained identity matches and there are no additions.
     internal bool ValidateMembership(TimberbornOwnedConsequenceSnapshot history, bool allowMembershipChanges)
     {
-        if (HistoricalPresence.Count != history.Owners.Count)
+        if (_presence.Length != history.Owners.Count)
             throw new ArgumentException("Every historical owner requires current native presence evidence.");
         var bodies = Current.RetainedBodies;
         int index = 0, matched = 0;
         bool retired = false;
-        foreach (var owner in history.Owners)
+        for (int i = 0; i < history.Owners.Count; i++)
         {
-            if (!HistoricalPresence.TryGetValue(owner.EntityId, out var presence))
-                throw new ArgumentException("Every historical owner requires current native presence evidence.");
+            var owner = history.Owners[i];
+            var presence = PresenceAt(i, owner.EntityId);
             while (allowMembershipChanges && index < bodies.Count && bodies[index].EntityId.CompareTo(owner.EntityId) < 0)
                 index++;
             bool observed = index < bodies.Count && bodies[index].EntityId == owner.EntityId;
@@ -98,7 +129,12 @@ internal sealed class TimberbornOwnedLifecycleObservation
     }
 
     internal bool SameReadings(TimberbornOwnedLifecycleObservation other) => Current.SameReadings(other.Current) && SamePresence(other);
-    private bool SamePresence(TimberbornOwnedLifecycleObservation other) =>
-        HistoricalPresence.Count == other.HistoricalPresence.Count && HistoricalPresence.All(pair =>
-            other.HistoricalPresence.TryGetValue(pair.Key, out var presence) && pair.Value == presence);
+    private bool SamePresence(TimberbornOwnedLifecycleObservation other)
+    {
+        if (_presence.Length != other._presence.Length) return false;
+        for (int i = 0; i < _presence.Length; i++)
+            if (_presence[i].Key != other._presence[i].Key || _presence[i].Value != other._presence[i].Value)
+                return false;
+        return true;
+    }
 }
