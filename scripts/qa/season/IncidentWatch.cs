@@ -83,7 +83,7 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
             ? age <= 23 || age is 40 or 100
             : age < 80 || (age < 200 && age % 3 == 0) || age % 12 == 0;
         if (capture)
-            ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, $"fire-{tick}.png"));
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"fire-{tick}.png"));
     }
 
     // Both copies sample the same line at the height of the proposed deck.

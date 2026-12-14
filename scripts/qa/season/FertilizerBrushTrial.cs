@@ -34,7 +34,7 @@ internal sealed class FertilizerBrushTrial(TimberbornFertilizeTool tool,
             checkpoint(frame == 30 ? "painted" : "again");
         }
         if (frame is 22 or 50 or 82 or 110)
-            ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, $"brush-{frame}.png"));
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"brush-{frame}.png"));
         if (frame != 135) return;
         var grid = (FireGrid)Method("GetFireGrid").Invoke(tool, null);
         int Erase() => (int)Method("ApplyDesignations").Invoke(tool, new object[] { grid, plants, true });

@@ -75,7 +75,7 @@ public sealed class PlatformWatch(EntityRegistry entities, EntitySelectionServic
             captureFrame = frame + 12;
         }
         if (captureFrame == 0) return true;
-        if (frame == captureFrame) ScreenCapture.CaptureScreenshot(FileAt("reconciled.png"));
+        if (frame == captureFrame) FrameWatch.Screenshot(FileAt("reconciled.png"));
         if (frame == captureFrame + 8) { Debug.Log("PLATFORM completion verified"); quit(); }
         return true;
     }
@@ -107,7 +107,7 @@ public sealed class PlatformWatch(EntityRegistry entities, EntitySelectionServic
             !button.enabledInHierarchy || button.resolvedStyle.display == DisplayStyle.None || !site.IsFinished)
             throw new InvalidDataException("No recovery action on the selected platform");
         if (mode == "supported") checkpoint("loaded");
-        ScreenCapture.CaptureScreenshot(FileAt("before.png"));
+        FrameWatch.Screenshot(FileAt("before.png"));
     }
 
     private void RequestReplacement(Action<string> checkpoint)
@@ -138,14 +138,14 @@ public sealed class PlatformWatch(EntityRegistry entities, EntitySelectionServic
         if (!RestartingOrder && frame == 23) RequestReplacement(checkpoint);
         if (mode == "supported")
         {
-            if (frame == 37) ScreenCapture.CaptureScreenshot(FileAt("refused.png"));
+            if (frame == 37) FrameWatch.Screenshot(FileAt("refused.png"));
             if (frame == 48) { Debug.Log("PLATFORM refusal verified"); quit(); }
             return true;
         }
-        if (frame == 37) ScreenCapture.CaptureScreenshot(FileAt("site.png"));
+        if (frame == 37) FrameWatch.Screenshot(FileAt("site.png"));
         if (frame < 44) return true;
         if (frame == 44) speed.ChangeSpeed(3);
-        if (frame == captureFrame) ScreenCapture.CaptureScreenshot(FileAt(site.IsFinished ? "built.png" : "supply.png"));
+        if (frame == captureFrame) FrameWatch.Screenshot(FileAt(site.IsFinished ? "built.png" : "supply.png"));
         int planks = site.GetComponent<ConstructionSite>().Inventory.AmountInStock("Plank");
         string state = $"finished={site.IsFinished} planks={planks}";
         if (state == last) return false;

@@ -52,7 +52,7 @@ public sealed class AshWatch(EntityRegistry entities, TemplateNameMapper templat
     {
         if (delivered && restart)
         {
-            if (++frames == 14) ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, "returned.png"));
+            if (++frames == 14) FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "returned.png"));
             if (frames == 28) { Debug.Log("ASH returned after reload"); quit(); }
             return;
         }

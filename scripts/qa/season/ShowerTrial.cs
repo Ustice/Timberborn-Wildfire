@@ -127,7 +127,7 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
         if (pictures < visits && visit.Progress >= .43f)
         {
             pictures = visits;
-            ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, $"wash-{visits}.png"));
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"wash-{visits}.png"));
             Debug.Log($"SHOWER picture={visits} bubbles={visit.Soapy}");
         }
         if (visits == 2 && pictures == 2 && visit.Progress >= .8f)

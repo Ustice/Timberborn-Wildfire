@@ -45,7 +45,7 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
         if (dialog != null)
         {
             if (tick != due) throw new InvalidDataException("Fire clock advanced during review");
-            if (++frame == 12) ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, "review.png"));
+            if (++frame == 12) FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "review.png"));
             if (frame < 15) return;
             dialog.OnUIConfirmed();
             due = null;

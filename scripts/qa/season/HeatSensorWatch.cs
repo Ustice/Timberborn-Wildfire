@@ -104,7 +104,7 @@ public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNa
                 var legend = Member<UnityEngine.UIElements.VisualElement>(heat, "_legend");
                 var selector = Member<Dropdown>(fragment, "_metric");
                 Debug.Log($"HILLSIDE legend={legend.worldBound} selector={selector.worldBound}");
-                ScreenCapture.CaptureScreenshot(FileAt("combined.png"));
+                FrameWatch.Screenshot(FileAt("combined.png"));
                 break;
             case 120:
                 Debug.Log("HILLSIDE complete");
@@ -114,7 +114,7 @@ public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNa
     }
 
     private static void Capture(bool exposed) =>
-        ScreenCapture.CaptureScreenshot(FileAt(exposed ? "exposed.png" : "ground.png"));
+        FrameWatch.Screenshot(FileAt(exposed ? "exposed.png" : "ground.png"));
 
     private HeatSensor Existing(int x) =>
         entities.Entities.Select(e => e.GetComponent<HeatSensor>())

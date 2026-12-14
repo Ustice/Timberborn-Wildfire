@@ -281,7 +281,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         if (!captured && field.Revision >= 18)
         {
             captured = true;
-            ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, "reserve.png"));
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "reserve.png"));
         }
         if (field.Revision < 21) return;
         showReserve = false;
@@ -293,7 +293,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         if (showReserve) ObserveReserve();
         if (showRefill && field.Revision >= 3)
         {
-            ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, "delivery.png"));
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "delivery.png"));
             showRefill = false;
         }
         var workers = station.Workplace.AssignedWorkers;
@@ -395,7 +395,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         {
             captured = true;
             Debug.Log($"BELL_RECALL tick={tick}");
-            ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, "recall.png"));
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "recall.png"));
         }
         Debug.Log($"DISTRICT tick={tick} {summary}");
     }

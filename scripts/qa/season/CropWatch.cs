@@ -84,10 +84,10 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
             quit();
             return true;
         }
-        if (++frame == 15) ScreenCapture.CaptureScreenshot(FileAt("plant.png"));
+        if (++frame == 15) FrameWatch.Screenshot(FileAt("plant.png"));
         if (finishFrame != 0)
         {
-            if (frame == finishFrame) ScreenCapture.CaptureScreenshot(FileAt("result.png"));
+            if (frame == finishFrame) FrameWatch.Screenshot(FileAt("result.png"));
             if (frame == finishFrame + 10) { Debug.Log("CROP restart observed"); quit(); }
             return true;
         }
@@ -156,6 +156,6 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
         if (label.panel == null || label.text == lastLabel) return;
         lastLabel = label.text;
         Debug.Log($"FARM_PANEL {revision} {lastLabel}");
-        ScreenCapture.CaptureScreenshot(FileAt($"order-{++panelNumber}.png"));
+        FrameWatch.Screenshot(FileAt($"order-{++panelNumber}.png"));
     }
 }

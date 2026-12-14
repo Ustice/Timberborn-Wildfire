@@ -1,0 +1,96 @@
+"""Pair consecutive game updates with the Wildfire work they enclosed. Private trials only."""
+import argparse
+import math
+import statistics
+from pathlib import Path
+from typing import NamedTuple
+
+from check import require, tick_samples
+
+
+class Interval(NamedTuple):
+    ms: float
+    steps: int
+    dispatch_ms: float
+    collections: int
+    capture: int
+
+
+def intervals(trace, log, start, end):
+    require(end > start, "Empty tick range")
+    events = tick_samples(log, "wildfire_timberborn_dispatch_completed", start, end)
+    times = [float(event["elapsed_ms"]) for event in events]
+    require(all(math.isfinite(t) and t >= 0 for t in times), "Invalid dispatch duration")
+
+    header, *lines = trace.splitlines()
+    label, frequency = header.split("\t")
+    hz = int(frequency)
+    require(label == "frequency" and hz > 0 and len(lines) >= 2, "Missing frame trace")
+    samples = [tuple(map(int, line.split("\t"))) for line in lines]
+    require(all(len(row) == 5 and min(row) >= 0 and row[4] <= 3 for row in samples), "Invalid frame")
+    require(samples[0][2] == samples[0][4] == 0 and samples[-1][2] == len(times),
+            "Trace must cover the entire dispatch window")
+
+    result = []
+    for previous, current in zip(samples, samples[1:]):
+        frame, timestamp, revision, gc, capture = current
+        require(frame == previous[0] + 1 and timestamp > previous[1], "Discontinuous frame trace")
+        require(revision >= previous[2] and gc >= previous[3], "Counters moved backwards")
+        elapsed = (timestamp - previous[1]) * 1000 / hz
+        steps = revision - previous[2]
+        dispatch = sum(times[previous[2]:revision])
+        # Runtime reports milliseconds rounded to three decimal places per step.
+        require(dispatch <= elapsed + steps * .0005, "Dispatch time exceeds its enclosing interval")
+        result.append(Interval(elapsed, steps, dispatch, gc - previous[3], capture))
+    return result
+
+
+def spacing(rows):
+    """Time between the ends of step intervals. Never bridge a capture request."""
+    gaps = []
+    since = None
+    for row in rows:
+        if row.capture:
+            since = None
+            continue
+        if since is not None:
+            since += row.ms
+        if row.steps:
+            if since is not None:
+                gaps.append(since)
+            since = 0
+    return gaps
+
+
+def report(rows):
+    def describe(label, group):
+        if not group:
+            return
+        ms = sorted(row.ms for row in group)
+        print(f"{label}  n={len(ms)}  steps={sum(r.steps for r in group)}  "
+              f"median={statistics.median(ms):.2f}  p95={ms[math.ceil(.95 * len(ms)) - 1]:.2f}  "
+              f"max={max(ms):.2f}  >=100ms={sum(t >= 100 for t in ms)}  "
+              f"median dispatch={statistics.median(r.dispatch_ms for r in group):.2f}  "
+              f"GC intervals={sum(bool(r.collections) for r in group)}")
+
+    ordinary = [r for r in rows if not r.capture]
+    describe("All intervals", rows)
+    describe("Save or screenshot requested", [r for r in rows if r.capture])
+    describe("No step", [r for r in ordinary if not r.steps])
+    describe("With steps", [r for r in ordinary if r.steps])
+    describe("One step", [r for r in ordinary if r.steps == 1])
+    describe("One step without recorded GC", [r for r in ordinary if r.steps == 1 and not r.collections])
+    describe("Multiple steps", [r for r in ordinary if r.steps > 1])
+    gaps = spacing(rows)
+    if gaps:
+        print(f"Spacing between updates with steps in ms  n={len(gaps)}  median={statistics.median(gaps):.2f}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("trial", type=Path)
+    parser.add_argument("opening_tick", type=int)
+    parser.add_argument("closing_tick", type=int)
+    args = parser.parse_args()
+    report(intervals((args.trial / "frames.tsv").read_text(), (args.trial / "game.log").read_text(),
+                     args.opening_tick, args.closing_tick))

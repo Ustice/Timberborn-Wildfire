@@ -194,3 +194,21 @@ Run `python3 -B scripts/qa/season/smoke_route.py CLEAR DRIFT DRIFT_RESUME LIGHT 
 Run `bun scripts/qa/season/soap.ts STANDBY_ID` with the original private compute bundle and pinned day 80 standby copy. The staged probe alone appends temporary Folktails goods, two provisional recipes and a need. Placeholder icons, production ratios and the one-point reward exist only for this trial. The release data is unchanged.
 
 The paused observer checks that the Gristmill retains both flours, the Herbalist retains antidote, the two recipes resolve, and the Shower still offers Wet Fur. A mock native effect gives one of 21 residents Clean Fur. Compare the two saves after removing that single need entry. The fire snapshot and entities must match. This proves registration and wellbeing isolation. It does not test production, safe ash processing, actual shower visits, consumption, bubbles, or balance.
+
+### Measure the pauses between game updates
+
+Set `WildfireFrameTrace=true` on the guarded launcher for a short run ending at a day boundary.
+The private observer buffers up to 120,000 updates and writes `frames.tsv` once at the end.
+For a complete day-219 farm control, run the following command after shutdown.
+
+```sh
+python3 -B scripts/qa/season/frames.py "$trial" 1904 2365
+```
+
+Supply the opening and closing saved fire ticks for other trials. The reader requires one sample per
+Unity frame, zero initial revisions, complete tick coverage and enough elapsed time for the enclosed
+dispatches. Save and screenshot flags mark the interval immediately after the request. A capture may
+also have later costs. GC counts indicate collections somewhere in the process. These are wall-clock
+gaps between observer updates, independent of display presentation. Keep traces, saves and logs private.
+PY
+python3 -B -m unittest discover -s scripts/qa/season;sed -n '23,78p' src/Wildfire.Timberborn/Persistence/TimberbornOwnedWorldLifecycle.cs|cut -c1-133;rg '^wildfire_timberborn_runtime_dispatched ' "$log"|tail -1;date

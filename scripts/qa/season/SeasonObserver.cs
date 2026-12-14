@@ -66,6 +66,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 if (frame < 600 && day == 0) return;
                 throw new InvalidDataException("Fire field unavailable");
             }
+            FrameWatch.Observe(field.Revision);
             if (day == 0)
             {
                 if (clock.DayNumber >= finishDay || finishDay - clock.DayNumber > 30)
@@ -107,6 +108,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 Checkpoint(finish ? "end" : $"day-{clock.DayNumber}");
                 if (finish)
                 {
+                    FrameWatch.Finish();
                     crop.Finish();
                     Debug.Log($"SEASON finished day={clock.DayNumber}");
                     Quit();
@@ -140,13 +142,14 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
             int quarter = day * 4 + (int)(clock.DayProgress * 4);
             if (quarter == lastQuarter) return;
             lastQuarter = quarter;
-            ScreenCapture.CaptureScreenshot(FileAt($"view-{quarter}.png"));
+            FrameWatch.Screenshot(FileAt($"view-{quarter}.png"));
         }
         catch (Exception e) { Debug.LogError("SEASON failed " + e); Quit(); }
     }
 
     private void Checkpoint(string file)
     {
+        FrameWatch.Saving();
         speed.ChangeSpeed(0);
         ticker.FinishFullTick();
         day = clock.DayNumber;

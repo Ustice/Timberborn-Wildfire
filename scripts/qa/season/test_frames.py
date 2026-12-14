@@ -1,0 +1,34 @@
+import unittest
+
+from frames import Interval, intervals, spacing
+
+
+def dispatch(tick, elapsed):
+    return f"wildfire_timberborn_dispatch_completed tick={tick} elapsed_ms={elapsed}\n"
+
+
+class IntervalTests(unittest.TestCase):
+    trace = "frequency\t1000\n5\t10\t0\t1\t0\n6\t30\t0\t1\t2\n7\t160\t2\t2\t1\n"
+    log = dispatch(11, 60) + dispatch(12, 61)
+
+    def test_marks_the_ending_frame_and_sums_multiple_steps(self):
+        self.assertEqual(intervals(self.trace, self.log, 10, 12),
+                         [(20, 0, 0, 0, 2), (130, 2, 121, 1, 1)])
+
+    def test_spacing_accumulates_quiet_updates_and_excludes_captures(self):
+        pause = Interval(120, 1, 100, 0, 0)
+        quiet = Interval(17, 0, 0, 0, 0)
+        save = Interval(700, 1, 100, 2, 1)
+        self.assertEqual(spacing([quiet, pause, quiet, pause, save, pause, pause]), [137, 120])
+
+    def test_requires_unbroken_frame_and_revision_coverage(self):
+        for old, new in [("6\t30", "8\t30"), ("6\t30", "6\t10"), ("7\t160\t2", "7\t160\t1"),
+                         ("6\t30\t0", "6\t30\t3"), ("1000", "0"), ("1\t2\n", "1\t4\n")]:
+            with self.subTest(old=old, new=new), self.assertRaises(ValueError):
+                intervals(self.trace.replace(old, new), self.log, 10, 12)
+
+    def test_rejects_impossible_or_incomplete_dispatch_pairings(self):
+        for log in [dispatch(11, 20) * 2, dispatch(11, 100) + dispatch(12, 31),
+                    dispatch(11, "nan") + dispatch(12, 61)]:
+            with self.subTest(log=log), self.assertRaises(ValueError):
+                intervals(self.trace, log, 10, 12)

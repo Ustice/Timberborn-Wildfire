@@ -83,6 +83,6 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
             Debug.Log($"HEATPICK {name} x={reading.X} y={reading.Y} z={reading.Z} heat={reading.Heat}");
         }
         Debug.Log($"HEATVIEW {name} active={toggle.value} top={levels.MaxVisibleLevel} columns={columns.Readings.Count} peak={columns.Peak} display={tiles.resolvedStyle.display} size={tiles.worldBound.size} button={toggle.worldBound}");
-        ScreenCapture.CaptureScreenshot(Path.Combine(GroveDrill.Directory, name + ".png"));
+        FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, name + ".png"));
     }
 }
