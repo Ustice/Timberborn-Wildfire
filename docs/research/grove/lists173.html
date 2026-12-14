@@ -36,10 +36,14 @@ footer{margin-top:20px;padding-top:15px;border-top:1px solid #32505e}
 .journey input{margin-bottom:10px}
 #eventNote{min-height:4.6em}
 #eventName{font-size:19px}
+.cost176>div{margin:16px 0}
+.cost176 span{font-size:14px;color:#cae2e8}
+.meter176{margin:6px 0;height:12px;background:#294859;border-radius:3px}
+.meter176 i{display:block;height:100%;border-radius:3px}
 </style>
 </head>
 <body>
-<header><small>WILDFIRE / 173</small><a href="roadmap.html?study=173#lists">Roadmap ↗</a></header>
+<header><small>WILDFIRE / 176</small><a href="roadmap.html?study=176#lists">Roadmap ↗</a></header>
 <h1>What can we skip when a tree grows?</h1>
 <p>A tree can grow, dry out or lose its fruit without changing the list of components attached to it. We can check the list once and keep reading the values that change.</p>
 <aside><strong>With the fuel map in place, reading live objects took 17.4 ms before and 13.0 ms after the change.</strong><p>The typical update still took about 67 ms when we reused the map and 101 ms when we rebuilt it. Fewer updates reached 100 ms, but the longest pause got worse.</p></aside>
@@ -73,9 +77,20 @@ footer{margin-top:20px;padding-top:15px;border-top:1px solid #32505e}
 <p>In an Iron Teeth grove, another 2,591,999 component checks and 2,306 colony list checks agreed. The Warden reached all five original fires and the station had five units of water again at dawn.</p>
 <h2 id="residents">Who was missing from the smoke checks?</h2>
 <p>In the first step we checked just 41 of 100 beavers. A limit of 256 map cells per request had become a limit for the entire colony. Shared tiles let us cover more residents when they gathered together. When they spread out, we missed some.</p>
-<p>We now read the cells in batches and put each neighborhood back together before checking anyone. In a fresh replay, Wildfire checked <strong>71,320 resident positions across 711 steps</strong>. The limit skipped zero checks, down from 26,779. Each resident counts again on every step.</p>
+<p>In that version we read the cells in batches and put each neighborhood back together before checking anyone. In a fresh replay, Wildfire checked <strong>71,320 resident positions across 711 steps</strong>. The limit skipped zero checks, down from 26,779. Each resident counts again on every step.</p>
 <p>The population grew from 100 to 104. No fire broke out. In a separate Iron Teeth fire the checks registered exposure on 65 of 460 steps. One beaver can register exposure several times without an injury.</p>
 <p>In the new Folktails run, 61 updates reached 100 ms. The longest took 363 ms and included garbage collection. The typical scheduled update still took 67 ms. Each build ran once, and population and activity varied.</p>
+<h2 id="reuse">How much faster are the smoke checks?</h2>
+<p>Wildfire already has a copy of the latest fire and smoke on the CPU. Checking the cells around each beaver used to ask the graphics card for that data again. Now the beavers share the copy we already have.</p>
+<figure class="cost176">
+ <figcaption>Time spent checking residents and applying effects during one fire update. Shorter bars mean less time.</figcaption>
+ <div><b>Earlier build</b><div class="meter176"><i style="width:65.78%;background:#ffbb71"></i></div><span>3.95 ms median · 5.55 ms at the 95th percentile</span></div>
+ <div><b>New build</b><div class="meter176"><i style="width:14.75%;background:#83ddcc"></i></div><span>0.89 ms median · 0.99 ms at the 95th percentile</span></div>
+ <div><b>New build, repeat</b><div class="meter176"><i style="width:14.83%;background:#83ddcc"></i></div><span>0.89 ms median · 0.97 ms at the 95th percentile</span></div>
+</figure>
+<p>The two new runs covered <strong>143,482 resident checks</strong> without a reported skip. Both used the completed field on every one of 711 fire updates. The Folktails colony started with 100 beavers. No fire broke out.</p>
+<p>In the earlier run, 61 updates lasted at least 100 ms. The new runs had 37 and 63. All three had six pauses of at least 200 ms. The typical update that included a fire step still took about 67 ms. Colony activity varied, so one change can’t explain all of the differences.</p>
+<aside><strong>Did the readings agree during a fire?</strong> In a separate Iron Teeth replay, we checked the two methods side by side. The first comparison caught a small difference in how bright hot fuel looked after reloading. We fixed that. All 54,002 comparisons then agreed across 460 fire updates.</aside>
 <h2 id="damage">What did the yellow paws mean?</h2>
 <p><img src="structure-damage173.svg" width="64" height="64" style="float:left;margin:0 14px 6px 0" alt="A split timber with a red warning ring">The old paw stayed beside the path because we had assigned it to damaged structures. A split timber now marks lasting damage once the site cools. A platform can still carry weight while damaged.</p>
 <figure>
@@ -84,6 +99,55 @@ footer{margin-top:20px;padding-top:15px;border-top:1px solid #32505e}
 </figure>
 <p>We deliberately gave one Warden a native Injury while carrying water to the fire. The beaver immediately lost the job and stopped the trip by the next observation. The unit of water stayed with the beaver. A different worker took over and sprayed the fire.</p>
 <p>That interruption only runs in a private test. Smoke can make residents cough or slow down in regular play.</p>
+<aside><strong>Can an injured beaver get better on its own?</strong> Yes. We ran Timberborn’s injury updates without treatment. The injury improved by 0.10 points in a day and eventually cleared. A medical bed speeds recovery for both factions. Badwater contamination has no daily recovery.</aside>
+<h2 id="walk">Can a Warden get back from the fire?</h2>
+<p>In a separate replay we interrupted a Warden just as the beaver was about to spray a burning oak. A test applied Timberborn’s Injury two tiles from the tree. The beaver stopped working and walked to a medical bed.</p>
+<figure class="journey" id="route">
+  <figcaption>Drag to follow the Warden. The dots show the beaver’s position at each game tick. Each square is one tile.</figcaption>
+  <svg viewBox="0 0 240 220" style="display:block;width:100%;max-width:380px;margin:auto" role="img" aria-label="The Warden walks away from a burning oak and turns twice on the way to a medical bed.">
+    <defs><pattern id="tiles" x="5" y="5" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 10V0H10" fill="none" stroke="#33515e" stroke-width=".8"/></pattern></defs>
+    <rect width="240" height="220" rx="6" fill="url(#tiles)"/>
+    <g font-size="12" font-weight="600" fill="#e8f1f5">
+      <text x="178" y="16" text-anchor="end" fill="#ffbb71">Burning oak</text>
+      <path fill="#ffbb71" d="M190 22l7 8-7 8-7-8Z"/>
+      <text x="177" y="54" text-anchor="end">Spray site</text>
+      <text x="15" y="177">Medical bed</text>
+      <rect x="24" y="192" width="16" height="16" rx="3" fill="#a8e8cb"/>
+    </g>
+    <polyline id="track" fill="none" stroke="#92d4c3" stroke-width="1.8" points="190,50 190,50 197,60 200,74 200,91 200,108 200,125 198,140 181,140 174,150 157,150 140,150 123,150 110,154 110,171 110,188 95,190 78,190 61,190 44,190 32,200 32,200"/>
+    <g id="stops" fill="#92d4c3"></g>
+    <circle id="walker" cx="190" cy="50" r="6" stroke="#142e38" stroke-width="2" fill="#ffed91"/>
+  </svg>
+  <p id="walkStatus" aria-live="polite">Tick 0 · Injury at the spray site</p>
+  <input id="walkTime" type="range" min="0" max="21" value="0" step="1" aria-label="Game ticks after injury">
+</figure>
+<p>Treatment began after <strong>21 game ticks</strong>, while the fire advanced 12 times. Another Warden took over. Five sprays reached the five oaks.</p>
+<p>On a second run, the Warden started at a different spray site and reached treatment after 23 ticks.</p>
+<p>We checked 97 positions for flames at paw and head height. We also checked the line between each pair against the fire before and after the move. All passed. This route was clear from the start. We still need to see what happens when fire blocks the way.</p>
+<script>
+{
+  const track=document.querySelector('#track').points
+  const walker=document.querySelector('#walker')
+  const time=document.querySelector('#walkTime')
+  const status=document.querySelector('#walkStatus')
+  for(const p of Array.from(track)){
+    const dot=document.createElementNS('http://www.w3.org/2000/svg','circle')
+    dot.setAttribute('r',2.6)
+    dot.setAttribute('cx',p.x)
+    dot.setAttribute('cy',p.y)
+    document.querySelector('#stops').append(dot)
+  }
+  time.addEventListener('input',()=>{
+    const i=Number(time.value)
+    const point=track.getItem(i)
+    walker.setAttribute('cx',point.x)
+    walker.setAttribute('cy',point.y)
+    const event=i===0?'Injury at the spray site':i===1?'Still at the spray site':i<20?'Walking to the bed':i===20?'At the bed':'Treatment begins'
+    status.textContent='Tick '+i+' · '+event
+  })
+}
+</script>
+<aside><strong>How close is too close?</strong> Across 12 saved moments in these two fires, we found four times when a beaver had a burning tile nearby. In all four, the cells at the beaver’s feet and head were clear of flames. That’s why we keep proximity and direct contact separate.</aside>
 <h2 id="return">Where did the last unit of water go?</h2>
 <p>We loaded the next morning twice. In the earlier build, the beaver healed and still had the water a full day later. Now a former Warden can take that unit to nearby storage once it’s safe to work again.</p>
 <figure class="journey">

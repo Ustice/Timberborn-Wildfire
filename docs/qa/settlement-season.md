@@ -1394,3 +1394,21 @@ For a paired comparison use `WildfireVerifyProjection=true bun scripts/qa/season
 After correcting restoration, all 54,002 paired cell checks across 460 steps passed, with at most 165 distinct cells on a step. The comparison includes tick, source, fire, smoke, ash, visibility, steam, atmospheric smoke and both contamination channels, with an absolute tolerance of 0.00001 for floats. There were 9,786 resident observations, zero reported skips and 107 positive observations over 86 steps. These include smoke and other exposures. The paired build does both reads and cannot measure the speedup.
 
 The [proximity audit](../../scripts/qa/season/proximity.py) compares saved physical positions with the packed fire layer and requires the same total count of burning neighbors as the live reader at each checkpoint. Run it on a completed grove archive. The two replays above had 127 resident observations apiece over six checkpoints each. At steps 597 and 607 in each replay, one burning cell appeared in one resident’s 3 × 3 neighborhood. All four involved an adjacent cell. No occupied foot or head cell was burning at any checkpoint. These snapshots cannot exclude contact between saves or establish that nearby heat is harmless. They show why the existing neighborhood count cannot stand in for a direct-contact injury rule.
+
+### December 14 · Repeating the resident timing comparison
+
+One earlier full-coverage build and two runs of 0cb81d8d used the same copied Folktails settlement for 1,185 native ticks apiece. Each ran with Wildfire alone and no paired verification. No fire ignited. Resident follow-up includes position reads, field sampling, dispatch and alerts. All times are milliseconds.
+
+| Observation | Earlier GPU batches | Completed field | Repeat |
+|---|---:|---:|---:|
+| Resident observations | 71,320 | 71,714 | 71,768 |
+| Reported position or batch skips | 0 | 0 | 0 |
+| Resident follow-up median | 3.947 | 0.885 | 0.890 |
+| Resident follow-up p95 | 5.550 | 0.993 | 0.970 |
+| Scheduled interval median | 67.45 | 67.43 | 67.54 |
+| Scheduled interval mean | 72.53 | 68.61 | 72.04 |
+| Intervals at least 100 ms | 61 | 37 | 63 |
+| Intervals at least 200 ms | 6 | 6 | 6 |
+| Longest interval | 362.58 | 297.79 | 296.49 |
+
+Both new runs reused the field on all 711 steps. Median resident follow-up fell about 78%. The apparent drop in 100 ms intervals did not repeat. Five of six intervals over 200 ms included garbage collection in each run. The longest intervals in the two new trials were at steps 189 and 540, both with an unchanged layout. The remaining 100 ms delays clustered around fuel layout rebuilds, with 35 of 37 and 61 of 63 coinciding with one. Neither overlap establishes the sole cause.
