@@ -44,8 +44,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return captured;
     }
 
-    private bool MatchesBody(EntityComponent entity, BlockObject block, CapturedNativeBody captured)
+    private bool MatchesBody(EntityComponent entity, BlockObject block, CapturedNativeBody captured, string? observedName = null)
     {
+        // BaseComponent.Name crosses into Unity and creates a managed string.
+        // Classification in this same read may already have retrieved it.
+        if (entity.EntityId != captured.Body.EntityId || (observedName ?? block.Name) != captured.Body.SpecId)
+            return false;
         // Immutable Blocks + placement + grid are the footprint cache key. Keep that key
         // with the result so every recheck can verify it without enumerating the slots.
         if (!ReferenceEquals(block.Blocks, captured.Blocks) || !block.Placement.Equals(captured.Placement))
@@ -56,11 +60,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             throw new InvalidOperationException("Retained footprint differs from the current block projection.");
 #endif
         bool matches;
-        if (captured.Plant is { } plant) matches = plant.Matches(entity, block, captured, this);
-        else if (captured.Simple is { } simple) matches = simple.Matches(entity, block, captured);
-        else return SameBodyInventoryReadings(entity, block, captured.Body, captured.Inventories);
+        if (captured.Plant is { } plant) matches = plant.Matches(entity, captured, this);
+        else if (captured.Simple is { } simple) matches = simple.Matches(entity, captured);
+        else return SameBodyInventoryReadings(entity, captured.Body, captured.Inventories);
 #if WILDFIRE_VERIFY_PROJECTION
-        if (matches && !SameBodyInventoryReadings(entity, block, captured.Body, captured.Inventories))
+        if (matches && !SameBodyInventoryReadings(entity, captured.Body, captured.Inventories))
             throw new InvalidOperationException("Body binding differs from full native inventory discovery.");
 #endif
         return matches;

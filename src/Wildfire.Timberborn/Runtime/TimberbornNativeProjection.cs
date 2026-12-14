@@ -76,21 +76,27 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         BodyCheck[] Bodies, bool Mixed);
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, EntityComponent[] Entities,
-        NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, bool Reusable);
+        NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable);
 
     // Keep the identity proof inline on each material owner. Only the exceptional
     // entries outside Bodies need a separate validation callback.
     private readonly record struct BlockIdentity(EntityComponent Entity, BlockObject Block, Guid Id,
         TimberbornInitialCaptureExclusion? Reason, NaturalWaterIntakeSpec? Intake)
     {
-        internal bool Matches(EntityRegistry registry) =>
-            ReferenceEquals(registry.GetEntity(Id), Entity) && Entity.EntityId == Id &&
-            Entity.TryGetComponent<BlockObject>(out var current) && ReferenceEquals(current, Block) &&
-            ReferenceEquals(Block.GetComponent<EntityComponent>(), Entity) && Exclusion(Entity, Block) == Reason &&
-            ReferenceEquals(Entity.GetComponent<NaturalWaterIntakeSpec>(), Intake);
+        internal bool Matches(EntityRegistry registry) => Matches(registry, out _);
+
+        internal bool Matches(EntityRegistry registry, out string? specId)
+        {
+            specId = null;
+            return ReferenceEquals(registry.GetEntity(Id), Entity) && Entity.EntityId == Id &&
+                Entity.TryGetComponent<BlockObject>(out var current) && ReferenceEquals(current, Block) &&
+                ReferenceEquals(Block.GetComponent<EntityComponent>(), Entity) &&
+                Exclusion(Entity, Block, out specId) == Reason &&
+                ReferenceEquals(Entity.GetComponent<NaturalWaterIntakeSpec>(), Intake);
+        }
     }
 
-    private sealed record BodyCheck(BlockIdentity Identity, CapturedNativeBody Facts, bool UnownedRemnant, bool MatchedAtCapture)
+    private sealed record BodyCheck(BlockIdentity Identity, CapturedNativeBody Facts, bool UnownedRemnant, bool MatchedAtCapture, int NativeIndex)
     {
         internal EntityComponent Entity => Identity.Entity;
         internal BlockObject Block => Identity.Block;
@@ -119,13 +125,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         BodyCheck[]? checks = null;
         List<TimberbornInitialWorldCapture.BodyRefresh>? changes = null;
-        for (int i = 0; i < projection.Bodies.Length; i++)
+        // Walk related native objects together. Refreshes still address the
+        // canonical Guid ordering used by the world and its declarations.
+        foreach (int i in projection.ReadOrder)
         {
             var check = projection.Bodies[i];
-            if (!check.Identity.Matches(_entities)) return null;
+            if (!check.Identity.Matches(_entities, out var specId)) return null;
             var prior = check.Facts;
             var block = check.Block;
-            if (MatchesBody(check.Entity, block, prior)) continue;
+            if (MatchesBody(check.Entity, block, prior, specId)) continue;
             if (!allowRefresh || check.UnownedRemnant || prior.Body.IsHarvestedTree ||
                 !ReferenceEquals(block.Blocks, prior.Blocks) || !block.Placement.Equals(prior.Placement)) return null;
             var facts = CaptureBodyFacts(check.Entity, block, projection.World.Grid);
@@ -135,6 +143,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
         if (!SameMembers(projection)) return null;
         if (changes is null) return projection;
+        if (changes.Count > 1) changes.Sort(static (a, b) => a.Index.CompareTo(b.Index));
         var world = projection.World.RefreshBodies(changes);
         if (world is null) return null;
         refreshed = changes.Count;
@@ -220,12 +229,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var body = captured.Body;
             if (unownedRemnant && (!body.IsHarvestedTree || !body.Inventories.Any(inventory => inventory.Stock.Count != 0)))
                 throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
-            checks.Add(new(identity, captured, unownedRemnant, matched));
+            checks.Add(new(identity, captured, unownedRemnant, matched, checks.Count));
         }
         checks.Sort(static (a, b) => a.Facts.Body.EntityId.CompareTo(b.Facts.Body.EntityId));
         var world = new TimberbornInitialWorldCapture(grid, checks.Select(check => check.Facts.Body),
             excluded, waterSources, environment, new(checks.Select(check => check.Facts.Declarations)));
-        return new(world, entities, history, validate, checks.ToArray(), reusable);
+        var readOrder = new int[checks.Count];
+        for (int i = 0; i < checks.Count; i++) readOrder[checks[i].NativeIndex] = i;
+        return new(world, entities, history, validate, checks.ToArray(), readOrder, reusable);
     }
 
     private bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, List<Func<bool>> validate)

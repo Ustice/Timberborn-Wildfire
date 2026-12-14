@@ -132,15 +132,20 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return body.ConstructionResources is { } costs && TimberbornConstructionMaterials.Matches(building.Spec, costs);
     }
 
-    private static TimberbornInitialCaptureExclusion? Exclusion(EntityComponent entity, BlockObject block)
+    private static TimberbornInitialCaptureExclusion? Exclusion(EntityComponent entity, BlockObject block) =>
+        Exclusion(entity, block, out _);
+
+    private static TimberbornInitialCaptureExclusion? Exclusion(EntityComponent entity, BlockObject block, out string? specId)
     {
+        specId = null;
         if (entity.Deleted || !entity) return TimberbornInitialCaptureExclusion.Deleted;
         if (!entity.Initialized) return TimberbornInitialCaptureExclusion.Uninitialized;
         if (block.IsPreview) return TimberbornInitialCaptureExclusion.Preview;
         if (!block.Positioned) return TimberbornInitialCaptureExclusion.Unpositioned;
         if (!block.IsFinished) return HasPendingConstruction(entity)
             ? TimberbornInitialCaptureExclusion.PendingConstruction : TimberbornInitialCaptureExclusion.Unfinished;
-        var name = TimberbornMaterialName.Read(block.Name);
+        specId = block.Name;
+        var name = TimberbornMaterialName.Read(specId);
         if (name.WaterSource)
             return TimberbornInitialCaptureExclusion.EnvironmentalWaterSource;
         if (name.Tree && TimberbornEntityComponentCells.HasActiveLeftoverModel(block))
@@ -202,7 +207,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         declared.Select(binding => CaptureInventoryMaterial(binding.Declaration, binding.Inventory))
             .Where(material => material is not null).Cast<TimberbornInventoryMaterial>().ToArray();
 
-    private bool SameBodyInventoryReadings(EntityComponent entity, BlockObject block,
+    private bool SameBodyInventoryReadings(EntityComponent entity,
         TimberbornInitialMaterialBody before, IReadOnlyList<TimberbornDeclaredInventory> declared)
     {
         // Check references before reading stock. With no declared bindings there is
@@ -210,7 +215,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (declared.Count != 0 && !TimberbornNativeInventoryRoles.Matches(entity, declared, _inventories)) return false;
         // Compare the actual facts to the already validated immutable body. Rebuilding a
         // second body also recompiles profiles, gaps and canonical collections needlessly.
-        if (entity.EntityId != before.EntityId || block.Name != before.SpecId || Shape(entity, block.Name) != before.Shape ||
+        if (Shape(entity, before.SpecId) != before.Shape ||
             !SameYieldReadings(entity, before.Yields)) return false;
 #if WILDFIRE_VERIFY_PROJECTION
         var construction = CaptureConstruction(entity);

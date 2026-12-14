@@ -1,4 +1,3 @@
-using Timberborn.BlockSystem;
 using Timberborn.Common;
 using Timberborn.EntitySystem;
 using Timberborn.Cutting;
@@ -50,12 +49,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return _lastObservation = state.Observe(declarations, _lastObservation);
         }
 
-        internal bool Matches(EntityComponent entity, BlockObject block, CapturedNativeBody captured,
+        internal bool Matches(EntityComponent entity, CapturedNativeBody captured,
             TimberbornInitialWorldProjectionProvider provider)
         {
             var body = captured.Body;
-            if (entity.EntityId != body.EntityId || block.Name != body.SpecId ||
-                !ComponentIdentity.Same(Components, entity.AllComponents)) return false;
+            if (!ComponentIdentity.Same(Components, entity.AllComponents)) return false;
             if (Stack is not null)
             {
                 var binding = captured.Inventories[0];

@@ -1,4 +1,3 @@
-using Timberborn.BlockSystem;
 using Timberborn.ConstructionSites;
 using Timberborn.EntitySystem;
 
@@ -23,11 +22,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return new(entity.AllComponents.ToArray(), site);
         }
 
-        internal bool Matches(EntityComponent entity, BlockObject block, CapturedNativeBody captured)
+        internal bool Matches(EntityComponent entity, CapturedNativeBody captured)
         {
             var body = captured.Body;
-            if (entity.EntityId != body.EntityId || block.Name != body.SpecId ||
-                !ComponentIdentity.Same(Components, entity.AllComponents) || !MatchesConstruction(entity, body))
+            if (!ComponentIdentity.Same(Components, entity.AllComponents) || !MatchesConstruction(entity, body))
                 return false;
             if (Site is null) return true;
 
