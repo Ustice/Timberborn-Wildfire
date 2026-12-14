@@ -13,6 +13,26 @@ public sealed class PlantEvidenceTests
         TimberbornCapturedYieldRole.Cuttable, "Crop", "", 0, "Kohlrabi", 1, true, false);
 
     [Fact]
+    public void CapturedPrimaryNeverSubstitutesFruitForAbsentOrAmbiguousWood()
+    {
+        var tree = CapturedYieldFacts.Read([Fruit, Wood], TimberbornInitialBodyShape.Tree);
+        Assert.True(tree.Classified);
+        Assert.False(tree.Enabled);
+        Assert.Same(Wood, tree.Primary);
+        Assert.Null(CapturedYieldFacts.Read([Fruit], TimberbornInitialBodyShape.Tree).Primary);
+        Assert.Null(CapturedYieldFacts.Read([Wood, Crop, Fruit], TimberbornInitialBodyShape.Tree).Primary);
+        Assert.Same(Fruit, CapturedYieldFacts.Read([Fruit], TimberbornInitialBodyShape.Vegetation).Primary);
+        Assert.Same(Crop, CapturedYieldFacts.Read([Fruit, Crop], TimberbornInitialBodyShape.Crop).Primary);
+        Assert.Null(CapturedYieldFacts.Read([Fruit, Fruit], TimberbornInitialBodyShape.Crop).Primary);
+        var unknown = new TimberbornNamedYieldMaterial(TimberbornCapturedYieldRole.Unclassified,
+            "Other", "Log", 1, "Log", 1, false, true);
+        var mixed = CapturedYieldFacts.Read([unknown, Wood], TimberbornInitialBodyShape.Tree);
+        Assert.False(mixed.Classified);
+        Assert.True(mixed.Enabled);
+        Assert.Same(Wood, mixed.Primary);
+    }
+
+    [Fact]
     public void TreeNeedsOnePersistentWoodSourceAndMayHaveFruit()
     {
         Assert.Same(Wood, TimberbornPlantEvidence.SingleCuttable([Fruit, Wood], crop: false));

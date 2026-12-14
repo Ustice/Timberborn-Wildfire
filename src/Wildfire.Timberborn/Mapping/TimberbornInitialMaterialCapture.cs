@@ -42,6 +42,33 @@ public sealed record TimberbornNamedYieldMaterial
         DeclaredAmount == other.DeclaredAmount && RemoveOnCut == other.RemoveOnCut;
 }
 
+// Only summarize this immutable set of yield readings. Growth and death still
+// come from the current observation. Replacing any yield creates a new body.
+internal readonly record struct CapturedYieldFacts(bool Classified, bool Enabled, TimberbornNamedYieldMaterial? Primary)
+{
+    internal static CapturedYieldFacts Read(TimberbornNamedYieldMaterial[] yields, TimberbornInitialBodyShape shape)
+    {
+        bool classified = true, enabled = true;
+        int cuts = 0, gathers = 0;
+        TimberbornNamedYieldMaterial? cut = null, gather = null;
+        foreach (var item in yields)
+        {
+            enabled &= item.YieldEnabled;
+            switch (item.Role)
+            {
+                case TimberbornCapturedYieldRole.Cuttable: cuts++; cut = item; break;
+                case TimberbornCapturedYieldRole.Gatherable: gathers++; gather = item; break;
+                default: classified = false; break;
+            }
+        }
+        // Fruit and resin never stand in for the tree's wood, even when
+        // wood is missing or more than one cuttable component was observed.
+        if (cuts != 0 || shape == TimberbornInitialBodyShape.Tree)
+            return new(classified, enabled, cuts == 1 ? cut : null);
+        return new(classified, enabled, gathers == 1 ? gather : null);
+    }
+}
+
 /// <summary>All physical stock in one exact native role, including reserved stock. Never a mutation allowance.</summary>
 public sealed class TimberbornInventoryMaterial
 {
@@ -107,6 +134,7 @@ public sealed class TimberbornInitialMaterialBody
         IsHarvestedTree = isHarvestedTree;
         Footprint = Array.AsReadOnly(slots.OrderBy(slot => slot.LocalCoordinates.Z).ThenBy(slot => slot.LocalCoordinates.Y).ThenBy(slot => slot.LocalCoordinates.X).ToArray());
         Yields = Array.AsReadOnly(yieldParts); Inventories = Array.AsReadOnly(inventoryParts);
+        YieldFacts = CapturedYieldFacts.Read(yieldParts, shape);
         BodyProfile = TimberbornBurnableCatalog.Default.Lookup(specId);
         Family = TimberbornPassiveMaterialPolicy.Family(shape);
         PhysicalBodyKind = shape switch { TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile => TimberbornBurnDamageTargetKind.Structure,
@@ -125,6 +153,7 @@ public sealed class TimberbornInitialMaterialBody
     public TimberbornBurnableProfile BodyProfile { get; }
     public IReadOnlyList<TimberbornMaterialFootprintSlot> Footprint { get; }
     public IReadOnlyList<TimberbornNamedYieldMaterial> Yields { get; }
+    internal CapturedYieldFacts YieldFacts { get; }
     public IReadOnlyList<TimberbornInventoryMaterial> Inventories { get; }
     public IReadOnlyList<TimberbornInitialCompositionGap> CompositionGaps { get; }
     public IReadOnlyList<TimberbornBurnDamageResourceStack>? ConstructionResources { get; }

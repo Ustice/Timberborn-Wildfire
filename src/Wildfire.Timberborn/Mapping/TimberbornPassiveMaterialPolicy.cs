@@ -27,8 +27,13 @@ internal static class TimberbornPassiveMaterialPolicy
 
     internal static void RequireInertContents(TimberbornInitialMaterialBody body)
     {
-        foreach (var yield in body.Yields) RequireInertGood(yield.DeclaredGoodId);
-        foreach (var good in body.Inventories.SelectMany(inventory => inventory.Stock)) RequireInertGood(good.ResourceId);
+        for (int i = 0; i < body.Yields.Count; i++)
+            RequireInertGood(body.Yields[i].DeclaredGoodId);
+        for (int i = 0; i < body.Inventories.Count; i++)
+        {
+            var stock = body.Inventories[i].Stock;
+            for (int j = 0; j < stock.Count; j++) RequireInertGood(stock[j].ResourceId);
+        }
     }
 
     private static void RequireInertGood(string good)

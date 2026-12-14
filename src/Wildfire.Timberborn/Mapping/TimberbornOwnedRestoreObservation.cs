@@ -186,13 +186,13 @@ internal sealed class TimberbornOwnedRestoreObservation
             }
             if (body.Shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation &&
                 state.IsDead == false && body.BodyProfile.Known &&
-                body.Yields.All(yield => yield.Role != TimberbornCapturedYieldRole.Unclassified))
+                body.YieldFacts.Classified)
                 continue; // A living physical plant survives unavailable harvest. Preserve saved material; never reconstruct its quantity.
             if (body.Shape == TimberbornInitialBodyShape.Crop && state.IsDead == true && state.SupportsRetainedCropMaterial)
                 continue; // Native Crop disables its yielder on death; exact saved body material remains until explicit removal.
             // Disabled inventories still contain physical Stock; logistics eligibility belongs to
             // the mutation sink. Disabled Yielder publicly reports zero and needs separate evidence.
-            if ((state.IsDead == true || body.Yields.Any(yield => !yield.YieldEnabled)) &&
+            if ((state.IsDead == true || !body.YieldFacts.Enabled) &&
                 (body.Shape != TimberbornInitialBodyShape.Tree || !state.SupportsRetainedTreeMaterial))
                 throw new NotSupportedException($"Native body {body.SpecId} ({body.EntityId}) has dead={state.IsDead} " +
                     $"disabled_yields={string.Join(",", body.Yields.Where(yield => !yield.YieldEnabled).Select(yield => yield.ComponentName))} " +
@@ -219,14 +219,11 @@ internal sealed class TimberbornOwnedRestoreObservation
     {
         if (state.IsDead != false || state.InitialGrowthProgress is not (>= 0 and < 1) || !body.BodyProfile.Known ||
             body.Shape is not (TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation) ||
-            body.Yields.Any(yield => yield.Role == TimberbornCapturedYieldRole.Unclassified)) return false;
+            !body.YieldFacts.Classified) return false;
         if (body.Shape == TimberbornInitialBodyShape.Tree && !state.SupportsRetainedTreeMaterial) return false;
-        var cuttable = body.Yields.Where(yield => yield.Role == TimberbornCapturedYieldRole.Cuttable).ToArray();
-        var primary = body.Shape == TimberbornInitialBodyShape.Tree || cuttable.Length != 0 ? cuttable :
-            body.Yields.Where(yield => yield.Role == TimberbornCapturedYieldRole.Gatherable).ToArray();
         // Growable tracks initial body growth, unlike seasonal GatherableYieldGrower. Initial
         // capacity uses its declared primary yield once; neither cycle refills a known GPU slot.
-        return primary.Length == 1 && !primary[0].YieldEnabled && primary[0].DeclaredAmount > 0;
+        return body.YieldFacts.Primary is { YieldEnabled: false, DeclaredAmount: > 0 };
     }
 
     private static bool IsFreshEligible(TimberbornInitialMaterialBody body, TimberbornRetainedBodyObservation state)
@@ -238,19 +235,11 @@ internal sealed class TimberbornOwnedRestoreObservation
         if (body.Family == NativeBurnTargetFamily.Passive) return state.IsDead != true;
         if (HasInitialGrowthEvidence(body, state)) return true;
         if (body.Shape != TimberbornInitialBodyShape.Tree)
-            return state.IsDead != true && body.Yields.All(yield => yield.YieldEnabled);
+            return state.IsDead != true && body.YieldFacts.Enabled;
         if (state.IsDead != false || !state.SupportsRetainedTreeMaterial) return false;
         // Native first fruit/resin growth can remain disabled after the Cuttable wood is mature.
         // That auxiliary harvest cycle neither removes the trunk nor authorizes its later refill.
-        TimberbornNamedYieldMaterial? wood = null;
-        for (int i = 0; i < body.Yields.Count; i++)
-        {
-            var yield = body.Yields[i];
-            if (yield.Role != TimberbornCapturedYieldRole.Cuttable) continue;
-            if (wood is not null) return false;
-            wood = yield;
-        }
-        return wood is { YieldEnabled: true, ActualAmount: > 0 };
+        return body.YieldFacts.Primary is { YieldEnabled: true, ActualAmount: > 0 };
     }
 
 }

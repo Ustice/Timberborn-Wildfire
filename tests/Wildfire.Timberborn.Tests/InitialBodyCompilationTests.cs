@@ -133,6 +133,22 @@ public sealed class InitialBodyCompilationTests
     }
 
     [Fact]
+    public void PhysicalValidationPairsExactRolesAndAllowsOnlyAnAbsentNaturalStack()
+    {
+        var site = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.ConstructionSite, "Site");
+        var store = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.Stockpile, "Store");
+        var both = Building([new(site, true, []), new(store, true, [])]);
+        var all = new TimberbornInventoryDeclarationCapture([new(A, [store, site])]);
+        all.RequireSupportedMaterialBodies([both]);
+        Assert.Throws<ArgumentException>(() => all.RequireSupportedMaterialBodies([Building([new(site, true, [])])]));
+        var one = new TimberbornInventoryDeclarationCapture([new(A, [store])]);
+        Assert.Throws<ArgumentException>(() => one.RequireSupportedMaterialBodies([both]));
+        Assert.Throws<ArgumentException>(() => one.RequireSupportedMaterialBodies([Building([])]));
+        var dormant = new TimberbornInventoryDeclarationCapture([new(A, [new(TimberbornNativeInventoryRole.GoodStack, "Logs")])]);
+        dormant.RequireSupportedMaterialBodies([Tree(A, 0, 2)]);
+    }
+
+    [Fact]
     public void InventorySelectionRequiresExactNameAndCannotReuseAnotherRoleOrDeclaration()
     {
         var declaration = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.Stockpile, "Exact.Store");
