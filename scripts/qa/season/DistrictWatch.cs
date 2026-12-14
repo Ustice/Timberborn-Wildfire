@@ -37,7 +37,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     BlockValidator validator, EntityRegistry entities, EntityService service, FireBellMobilization response, ILoc loc,
     ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid,
     NativeResourceCoordinator delivery, FireSafetyField field, EntitySelectionService selection, CameraService camera, VisualElementLoader views,
-    WardenStationFragment livePanel, WardenTargetSelector targets)
+    WardenStationFragment livePanel, WardenTargetSelector targets, Wildfire.Timberborn.Runtime.TimberbornFireRuntime runtime)
 {
     private FireBellStation bell;
     private WardenStation station;
@@ -45,6 +45,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private string previous;
     private bool initialized;
     private bool hillBridge;
+    private BellHaze haze;
     private bool showReserve;
     private bool showRefill;
 
@@ -209,7 +210,9 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             tower.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
         }
         bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
-        if (File.Exists(Path.Combine(GroveDrill.Directory, "repeat-bell"))) selection.Select(bell);
+        if (File.Exists(Path.Combine(GroveDrill.Directory, "bell-haze")))
+            haze = BellHaze.Install(runtime, field, bell);
+        if (haze != null || File.Exists(Path.Combine(GroveDrill.Directory, "repeat-bell"))) selection.Select(bell);
         spendWater = File.Exists(Path.Combine(GroveDrill.Directory, "bell-space"));
         donors = entities.Entities.Select(e => e.GetComponent<FireBrigadeWorkplace>())
             .Where(d => d && d.Supported).ToArray();
@@ -344,6 +347,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     {
         if (!initialized) return;
         if (station) { ObserveStation(tick); return; }
+        haze?.Observe(tick);
         if (spendWater && tick == 16360)
         {
             spendWater = false;

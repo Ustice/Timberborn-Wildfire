@@ -27,6 +27,9 @@ const bridge = Bun.env.WILDFIRE_HILL_BRIDGE;
 if (bridge !== undefined && (bridge !== "1" || command !== "volunteers" || !holdWind || !timing ||
     pond !== "path" || (repeat !== undefined && repeat !== "2")))
   throw new Error("The hillside footbridge requires the paced volunteer trial with steady wind and the path pond");
+const haze = Bun.env.WILDFIRE_BELL_HAZE;
+if (haze !== undefined && (haze !== "1" || !bridge || repeat))
+  throw new Error("Bell access smoke requires one hillside fire and the footbridge");
 const parent = join(layout.runs, id);
 const lead = 30;
 const birch = 28 * 480 - lead;
@@ -67,6 +70,7 @@ mkdirSync(path);
 mkdirSync(join(path, "copy"));
 writeFileSync(join(path, "incident"), String(tick));
 if (repeat) writeFileSync(join(path, "repeat-bell"), repeat);
+if (haze) writeFileSync(join(path, "bell-haze"), haze);
 if (bridge) writeFileSync(join(path, "hill-bridge"), bridge);
 if (space) writeFileSync(join(path, "bell-space"), space);
 if (pond) writeFileSync(join(path, "pond"), pond);
