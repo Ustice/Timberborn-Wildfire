@@ -100,8 +100,10 @@ Shader "Wildfire/Flame"
                 vertexID %= 36u;
                 float fire = _SmoothedFields[cellIndex].x;
 
-                uint activeTongues = min(5u, max(1u, (uint)ceil(fire * 5.0)));
-                if (fire < 0.015 || slot >= activeTongues)
+                // Keep the pilot flame legible. Each side tongue grows through
+                // its own fifth of the range and retraces that curve on cooling.
+                float growth = slot == 0u ? 1.0 : smoothstep(0.0, 1.0, fire * 5.0 - float(slot));
+                if (fire < 0.015 || growth <= 0.0)
                 {
                     o.pos      = float4(2.0, 2.0, 2.0, 1.0);
                     o.faceUV   = 0;
@@ -112,8 +114,8 @@ Shader "Wildfire/Flame"
                 }
 
                 // Per-tongue geometry parameters
-                float hw     = _BaseWidth * TongueWidthScale[slot] * 0.5;
-                float height = fire * _MaxTongueHeight * TongueHeightScale[slot];
+                float hw     = _BaseWidth * TongueWidthScale[slot] * 0.5 * growth;
+                float height = fire * _MaxTongueHeight * TongueHeightScale[slot] * growth;
                 float midFrac = 0.52;  // mid-ring at ~52% of height
 
                 // Per-tongue hashes for independent, non-synchronised movement
@@ -198,7 +200,7 @@ Shader "Wildfire/Flame"
                 o.pos      = UnityWorldToClipPos(vPos);
                 o.faceUV   = faceUV;
                 o.tHeight  = tHeight;
-                o.fire     = fire;
+                o.fire     = fire * growth;
                 o.tongueId = h1 * 100.0;  // float seed for noise variation in fragment
                 return o;
             }

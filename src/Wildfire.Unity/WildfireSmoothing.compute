@@ -46,6 +46,9 @@ void SmoothFields(uint3 id : SV_DispatchThreadID)
     float4 downRate = float4(_FireDownSpeed, _SmokeDownSpeed, _SmokeDownSpeed, _SteamDownSpeed);
     float4 rate     = current < target ? upRate : downRate;
     float4 alpha    = saturate(rate * _DeltaTime);
+    // A long simulation frame must not fast-forward a newly observed flame.
+    // Integrate the exponential exactly for ordinary display frame times.
+    alpha.x = 1.0 - exp(-rate.x * min(_DeltaTime, 1.0 / 30.0));
 
     float4 smoothed = lerp(current, target, alpha);
     _SmoothedFields[i] = smoothed;

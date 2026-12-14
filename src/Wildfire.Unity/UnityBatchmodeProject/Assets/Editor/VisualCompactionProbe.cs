@@ -22,7 +22,7 @@ namespace Wildfire.UnityBatchmode
                 var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>(asset);
                 if (!SystemInfo.supportsComputeShaders || shader == null) throw new Exception("Compute shader unavailable");
                 Verify(shader);
-                Debug.Log("wildfire_visual_compaction_probe passed=thresholds,fade,empty-reset,all-active,tail-cell,indirect-count");
+                Debug.Log("wildfire_visual_compaction_probe passed=thresholds,stalled-frame,frame-rate,fade,empty-reset,all-active,tail-cell,indirect-count");
                 EditorApplication.Exit(0);
             }
             catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
@@ -43,7 +43,7 @@ namespace Wildfire.UnityBatchmode
                 shader.SetBuffer(kernel, "_AtmosphericFields", transport);
                 shader.SetBuffer(kernel, "_SmoothedFields", smoothed);
                 shader.SetBuffer(kernel, "_VisibleFlameCells", flame);
-                shader.SetBuffer(kernel, "_VisibleSmokeCells", smoke);
+                shader.SetBuffer(shader.FindKernel("CompactSmoke"), "_SmoothedFields", smoothed);
                 shader.SetBuffer(kernel, "_VisibleSteamCells", steam);
                 shader.SetInt("_CellCount", Count);
                 shader.SetFloat("_FireUpSpeed", 4); shader.SetFloat("_FireDownSpeed", 2);
@@ -63,11 +63,27 @@ namespace Wildfire.UnityBatchmode
                 Expect(flame, args, 180, new uint[] { Count - 1 });
                 Expect(smoke, args, 48, new uint[] { 1, Count - 1 });
                 Expect(steam, args, 48, new uint[] { Count - 1 });
+                // The fire animation caps elapsed time, even after a long stall.
                 Dispatch(shader, kernel, 2, flame, smoke, steam);
+                smoothed.GetData(values);
+                if (Mathf.Abs(values[Count - 1].x - Mathf.Exp(-4f / 30)) > .0001f)
+                    throw new Exception("Stalled frames skipped the flame fade");
+                for (int j = 0; j < 64; j++) Dispatch(shader, kernel, 1f / 30, flame, smoke, steam);
                 foreach (var buffer in new[] { flame, smoke, steam }) Expect(buffer, args, 48, Array.Empty<uint>());
+                smoothed.SetData(new Vector4[Count]); // Below the draw cutoff still leaves a residual.
                 visual.SetData(Enumerable.Repeat(new Vector4(1, 0, 0, 0), Count).ToArray());
                 transport.SetData(Enumerable.Repeat(63u, Count).ToArray());
                 Dispatch(shader, kernel, 1, flame, smoke, steam);
+                smoothed.GetData(values);
+                float first = values[0].x;
+                if (Mathf.Abs(first - (1 - Mathf.Exp(-4f / 30))) > .0001f)
+                    throw new Exception("Ignition jumped on a long frame");
+                smoothed.SetData(new Vector4[Count]);
+                Dispatch(shader, kernel, 1f / 60, flame, smoke, steam);
+                Dispatch(shader, kernel, 1f / 60, flame, smoke, steam);
+                smoothed.GetData(values);
+                if (Mathf.Abs(first - values[0].x) > .0001f)
+                    throw new Exception("Ignition depends on frame rate");
                 var all = Enumerable.Range(0, Count).Select(x => (uint)x).ToArray();
                 foreach (var buffer in new[] { flame, smoke, steam }) Expect(buffer, args, 48, all);
             }
@@ -77,7 +93,11 @@ namespace Wildfire.UnityBatchmode
         {
             foreach (var list in lists) list.SetCounterValue(0);
             shader.SetFloat("_DeltaTime", elapsed);
+            int compact = shader.FindKernel("CompactSmoke");
+            shader.SetInts("_GridSize", Count, 1, 1);
+            shader.SetBuffer(compact, "_VisibleSmokeCells", lists[1]);
             shader.Dispatch(kernel, (Count + 63) / 64, 1, 1);
+            shader.Dispatch(compact, (Count + 63) / 64, 1, 1);
         }
 
         private static void Expect(ComputeBuffer list, ComputeBuffer args, uint vertices, uint[] expected)

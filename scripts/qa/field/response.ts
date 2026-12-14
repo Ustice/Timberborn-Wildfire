@@ -20,6 +20,13 @@ export function stageResponse(path: string, faction: "warden" | "bell" | "burn" 
       copyFileSync(join(compute, file), join(stage, "ComputeShaders", file));
     console.log("Private compute bundle", checksum(join(stage, "ComputeShaders", bundle)));
   }
+  const effects = process.env.WILDFIRE_QA_EFFECTS;
+  if (effects) {
+    const bundle = "wildfire_effects_mac";
+    for (const file of [bundle, bundle + ".manifest"])
+      copyFileSync(join(effects, file), join(stage, "ComputeShaders", file));
+    console.log("Private effects bundle", checksum(join(stage, "ComputeShaders", bundle)));
+  }
   copyFileSync(join(layout.mod, "manifest.json"), join(stage, "manifest.json"));
   mkdirSync(join(stage, "Scripts"));
   // Both directories belong to this one fresh trial. Archive a single
