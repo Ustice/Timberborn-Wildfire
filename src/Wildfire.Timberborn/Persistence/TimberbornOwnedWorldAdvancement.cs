@@ -73,17 +73,21 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var history = checkpoint.History;
         TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(checkpoint.Bindings, current);
         var projection = TimberbornOwnedRemnantValidation.CreatePlan(current, history, checkpoint.Consequences);
+        MarkStage("project");
         var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(checkpoint.Simulation.Grid,
             history, checkpoint.Consequences, current.RetainedBodies, current.InventoryDeclarations);
+        MarkStage("damage");
         var baseline = TimberbornMaterialBaseline.FromEnvironment(current.CurrentWorld.Environment);
         var registry = new TimberbornNativeMaterialRegistry(baseline);
         registry.RestoreBindings(checkpoint.Bindings);
         TimberbornHarvestedTreeMaterial.BindInitialFootprints(registry, current.RetainedBodies);
         registry.Reconcile(projection.Projections, Array.Empty<Guid>());
+        MarkStage("registry");
         var nextBindings = registry.CaptureBindings();
         if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);
         history.ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
         var consumer = TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, damage, _effects, _guard, history);
+        MarkStage("consumer");
         var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(registry,
             history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
             checkpoint.Simulation,

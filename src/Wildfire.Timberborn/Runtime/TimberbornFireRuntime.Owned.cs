@@ -97,7 +97,9 @@ public sealed partial class TimberbornFireRuntime
         TimberbornOwnedRuntimeDependencies dependencies, TimberbornOwnedStructureClosureApi structures)
     {
         long started = Stopwatch.GetTimestamp();
+        session.StartStageTrace();
         var result = session.AdvanceRuntimeNativeWorld(_resources, dependencies.Capture.ReadLifecycleDuringScope);
+        session.MarkStage("dispatch");
         long advanced = Stopwatch.GetTimestamp();
         try
         {
@@ -105,6 +107,7 @@ public sealed partial class TimberbornFireRuntime
             _changedNativeEntities.Clear();
             if (result is not null && session.SynchronizeRuntimeStructureClosure(structures, _resources).Unavailable > 0)
                 throw new InvalidOperationException("Owned structure closure is unavailable after a completed step.");
+            session.FinishStageTrace(result?.Step.Tick, _logSink);
             double ms = 1000d / Stopwatch.Frequency;
             _logSink.Info(FormattableString.Invariant($"wildfire_owned_runtime_profile tick={result?.Step.Tick} advance_ms={(advanced - started) * ms:F3} closure_ms={(Stopwatch.GetTimestamp() - advanced) * ms:F3} {session.LastLifecycleProfile} {dependencies.Capture.LastCaptureProfile}"));
             return result;

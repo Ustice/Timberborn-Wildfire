@@ -26,17 +26,22 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var simulation = Simulator is IPlanningSnapshotSource source
             ? source.CaptureForPlanning(_planning)
             : FireSimSnapshotValidation.CaptureIndependent(Simulator);
+        MarkStage("simulation");
         long simulationAt = Stopwatch.GetTimestamp();
         var previous = Consumer.CopyHistoryForLifecycleDuringCapture();
+        MarkStage("history");
         long historyAt = Stopwatch.GetTimestamp();
         var previousDamage = TimberbornWildfirePersistenceCodec.CaptureConsequences(Damage);
         var bindings = Registry.CaptureBindings();
+        MarkStage("bindings");
         long bindingsAt = Stopwatch.GetTimestamp();
         previous.ValidateAssociation(simulation, bindings, previousDamage);
         var ids = Array.AsReadOnly(previous.Owners.Select(owner => owner.EntityId).ToArray());
+        MarkStage("association");
         long savedAt = Stopwatch.GetTimestamp();
         var read = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No complete native lifecycle read returned.");
         var observation = read.Observation;
+        MarkStage("capture");
         long capturedAt = Stopwatch.GetTimestamp();
         var updates = new MaterialLayoutUpdates();
         var change = _nativeLayout switch
@@ -53,6 +58,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             change = MaterialLayoutChange.Harvest;
         bool reuse = change == MaterialLayoutChange.None;
         var membership = reuse ? null : TimberbornOwnedMembershipPlan.Build(previous, previousDamage, observation);
+        MarkStage("membership");
         long membershipAt = Stopwatch.GetTimestamp();
         var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates) :
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
@@ -65,14 +71,17 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             compared = true;
         }
 #endif
+        MarkStage("plan");
         long plannedAt = Stopwatch.GetTimestamp();
         read.ValidateUnchanged();
+        MarkStage("reread");
         long rereadAt = Stopwatch.GetTimestamp();
         if (Simulator is IFireSimSnapshotInspector inspector) inspector.RequireUnchanged(simulation);
         else FireSimSnapshotInspection.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
         // Read liquid again on reused layouts. Saving never submits water.
         if (flood is not null)
             TimberbornFloodContact.Append(flood, observation.Current.CurrentWorld.Environment, simulation, prepared.Handoff);
+        MarkStage("verify");
         _nativeLayout = new(observation.Current, prepared);
         double ms = 1000d / Stopwatch.Frequency;
         LastLifecycleProfile = FormattableString.Invariant($"layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} refreshed_plants={(reuse ? updates.Plants : 0)} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");

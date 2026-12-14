@@ -7,6 +7,7 @@
     <DefineConstants Condition="'$(WildfireTripTiming)' == 'true' And '$(ForestDrill)' != ''">$(DefineConstants);WILDFIRE_TRIP_TIMING</DefineConstants>
     <DefineConstants Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/season-clock')">$(DefineConstants);WILDFIRE_SEASON_TIMING</DefineConstants>
     <DefineConstants Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/season-clock') And Exists('$(ForestDrill)/settlement-drying')">$(DefineConstants);WILDFIRE_SETTLEMENT_DRYING</DefineConstants>
+    <DefineConstants Condition="'$(WildfireStageTrace)' == 'true' And '$(ForestDrill)' != ''">$(DefineConstants);WILDFIRE_STAGE_TRACE</DefineConstants>
     <DefineConstants Condition="'$(WildfireVerifyProjection)' == 'true'">$(DefineConstants);WILDFIRE_VERIFY_PROJECTION</DefineConstants>
   </PropertyGroup>
 
