@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · How often does the farm pause?</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:790px}
+header{flex-wrap:wrap}
+figure{margin:18px 0;padding:15px}
+main{margin:14px 0}main figure{margin:0;padding:7px}main img{display:block;border-radius:7px;width:100%;height:auto}figcaption{margin:6px 3px 2px}
+label{font-weight:600}
+output{min-width:4.5em;text-align:right;font-weight:700}
+input{display:block;margin:7px 0 2px;min-height:40px}
+.legend,.row{font-size:15px;display:flex;justify-content:space-between;gap:3px}
+.legend{font-size:13px;color:#b2c7cf}
+.row{margin-top:14px;align-items:baseline}
+.track{margin:5px 0;height:13px;border-radius:3px;overflow:hidden;display:flex;background:#0b1b24}
+.track i:first-child{background:#79d5c7}
+.track i+i{background:#efb778}
+.legend b{color:#efb778;font-weight:500}
+#analysis{font-size:14px;margin:16px 0 0;min-height:4.5em}
+th,td{font-size:15px;padding:7px 5px}
+summary{cursor:pointer;color:#9ce0d8;padding:14px 0}
+details{border-block:1px solid #32505c;margin:18px 0}
+@media(max-width:370px){figure{padding:10px}.row,td,th{font-size:13px}}
+</style>
+<header><small>WILDFIRE　/　142</small><a href="roadmap.html?study=142#shared">Roadmap ↗</a></header>
+<h1>How often does the farm pause?</h1>
+<p>The colony grew kohlrabi for a day. Nothing caught fire. Every time Wildfire checked the settlement, the game still had to wait.</p>
+<p>Updates with fire work took at least a fifth of a second <strong>18 times, down from 40</strong>. Drag the slider to see which shorter pauses are still there.</p>
+<figure>
+<label for="limit">Count gaps of at least <output id="ms" for="limit">200 ms</output></label>
+<input type="range" min="60" max="260" step="5" value="200" id="limit">
+<div class="legend"><span>60 ms</span><span>260 ms</span></div>
+<div id="chart"></div>
+<div class="legend"><span>No collection</span><b>With garbage collection</b></div>
+<p id="analysis" aria-live="polite"></p>
+</figure>
+<h2>One reading, several jobs</h2>
+<p>At the end of each fire step, Wildfire checks which buildings are too hot to use. That check already reads the whole fire simulation from the graphics processor. Now ash, beaver safety and the next fire calculation can use the same reading. A new input such as a bucket of water forces another look.</p>
+<p>All 461 ash updates used the shared reading. The median time to refresh the ash map fell from <strong>3.25 ms to 0.38 ms</strong>. That work happens after the fire step and is separate from the Wildfire time below.</p>
+<table>
+<thead><tr><th>One farm day</th><th>Before</th><th>Now</th></tr></thead>
+<tbody>
+<tr><th>Wildfire time</th><td>52.85 s</td><td>45.04 s</td></tr>
+<tr><th>Median fire step</th><td>106 ms</td><td>89 ms</td></tr>
+<tr><th>Steps ≥ 200 ms</th><td>17</td><td>8</td></tr>
+<tr><th>Median update gap¹</th><td>144 ms</td><td>128 ms</td></tr>
+<tr><th>Longest gap¹</th><td>367 ms</td><td>363 ms</td></tr>
+<tr><th>Median without fire work</th><td>17 ms</td><td>17 ms</td></tr>
+</tbody>
+</table>
+<p>¹ These gaps include the rest of the game update around the fire step. They’re still long enough to feel. A typical update without fire work took just 17 ms.</p>
+<h2 id="oaks">When the alarm sounds</h2>
+<main>
+<figure><img src="grove142-610.webp" width="1120" height="630" alt="Flames in the grove and a plume blowing over the farm."><figcaption>Before the first spray</figcaption></figure>
+<figure><img src="grove142-696.webp" width="1120" height="630" alt="The same grove after the smoke cleared. Scorched soil remains beside the factory."><figcaption>After the smoke cleared</figcaption></figure>
+</main>
+<p>In a separate Iron Teeth test, we marked five contaminated oaks for a controlled burn. One Warden sprayed all five without an interrupted approach. The fifth spray landed 59 steps after ignition. The station had five units of water at ignition and five again at dawn.</p>
+<p>Smoke had already crossed the farm. After 40 steps, 16 of the 48 nearby kohlrabi plants showed contamination damage. At 200 steps, 16 crops and 28 of the 107 nearby trees were dead at full contamination. <a href="wind122.html?study=122#warden">See what happened when we changed the wind →</a></p>
+<p>In a Folktails settlement, two volunteers crossed the bridge and threw water on steps 7 and 8. The second throw put out the last flame. A third volunteer turned back with a full bucket. <a href="frames140.html?study=140#water">Watch the pond throw from the earlier trial →</a></p>
+<details>
+<summary>How we checked the numbers</summary>
+<p>The farm replays start from the same copied Iron Teeth settlement on the same Mac. Each covers 461 fire steps at accelerated game speed, slowing near dawn. We timed the Wildfire dispatch and measured the full gap between game updates around it. Those gaps include other work and can contain more than one step. They don’t measure what reached the display.</p>
+<p>Each row represents one run. The shared reading alone gave the shortest median gap, 117 ms. The last version copied fewer unchanged fields and reused temporary soil and water lists. It had fewer long gaps, but the median rose to 128 ms. One run per version can’t tell us how much of that difference will repeat.</p>
+<p>The slider counts gaps during fire work. The longest bar sets the scale at each threshold. We left out updates immediately after a save or screenshot request. Gold marks updates in which Unity also reported a garbage collection. The counter cannot tell us how much of the pause that collection caused.</p>
+<p>When we paired the same ticks and excluded captures, collections and multi-step updates on both sides, Wildfire took less time on 402 of 403 routine steps and all 20 rebuilds. All five saved simulation fields matched at dawn, including the owners of 4,725 occupied cells and the 13 new plants.</p>
+<p>We checked all 460 plans in the Iron Teeth burn against a fresh read. Of these, 452 used the previous reading and eight needed a fresh one. Ash and safety agreed with independent readings for all 460 steps. The first attempt missed a requested save when one game update covered two fire steps. We slowed the observer near each checkpoint and used the rerun with all six saves. Rendered frames can still skip individual steps. We excluded live fire checks from the farm timings.</p>
+</details>
+<a href="work141.html?study=141">Earlier farm comparison →</a>　<a href="index.html?study=142">All settlement trials →</a>
+<script>
+const runs=[{"label":"Previous build","curve":[461,461,461,461,461,461,461,461,461,461,461,461,460,460,457,359,267,187,163,78,62,53,49,49,49,49,49,48,40,24,22,22,21,18,18,9,9,9,9,5,5],"collection":[20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,17,17,8,8,8,8,4,4],"n":461},{"label":"Guarded planning","curve":[461,461,461,461,461,461,461,461,461,461,461,461,350,350,230,166,164,72,55,53,53,51,50,50,50,29,29,29,25,25,25,17,11,11,11,8,8,8,8,8,8],"collection":[25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,24,24,24,16,10,10,10,7,7,7,7,7,7],"n":461},{"label":"Shared reading","curve":[459,459,459,459,459,459,459,459,450,394,346,252,119,114,62,54,53,53,53,52,52,52,48,48,31,29,29,23,21,21,14,9,7,7,7,6,6,6,6,6,6],"collection":[25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,21,19,19,12,7,5,5,5,5,5,5,5,5,5],"n":459},{"label":"Shared + less copying","curve":[460,460,460,460,460,460,460,460,455,455,455,446,362,362,76,59,59,44,42,41,41,41,41,41,41,24,24,24,18,18,18,17,17,17,10,10,10,10,10,9,9],"collection":[16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,15,15,15,8,8,8,8,8,7,7],"n":460}]
+const limit=document.getElementById('limit')
+const chart=document.getElementById('chart')
+const summary=document.getElementById('analysis')
+function draw(){
+ const index=(Number(limit.value)-Number(limit.min))/Number(limit.step)
+ const scale=Math.max(1,...runs.map(run=>run.curve[index]))
+ document.getElementById('ms').value=limit.value+' ms'
+ limit.setAttribute('aria-valuetext',limit.value+' milliseconds')
+ chart.replaceChildren()
+ for(const run of runs){
+  const total=run.curve[index]
+  const collected=run.collection[index]
+  const row=document.createElement('div')
+  row.className='row'
+  const label=document.createElement('span')
+  label.textContent=run.label
+  const n=document.createElement('strong')
+  n.textContent=total+' of '+run.n
+  row.append(label,n)
+  const track=document.createElement('div')
+  track.className='track'
+  track.setAttribute('role','img')
+  track.setAttribute('aria-label',collected+' with a garbage collection, '+(total-collected)+' without')
+  for(const count of [total-collected,collected]){
+   const part=document.createElement('i')
+   part.style.width=(100*count/scale)+'%'
+   track.append(part)
+  }
+  chart.append(row,track)
+ }
+ const last=runs[runs.length-1]
+ const total=last.curve[index],gc=last.collection[index]
+ summary.textContent=total?'In the latest replay, '+total+' updates reached '+limit.value+' ms or more. The game recorded a garbage collection during '+gc+' of them.':'In the latest replay, no updates with fire work reached this threshold.'
+}
+limit.addEventListener('input',draw)
+draw()
+</script>
+</html>
