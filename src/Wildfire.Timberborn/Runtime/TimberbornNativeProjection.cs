@@ -3,6 +3,7 @@ using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireBell;
+using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -25,15 +26,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // normal world change. A miss during planning must abort this dispatch.
         _lastProjection = null;
         int refreshed = 0;
+        var prefix = projection is not null && established && _guard is NativeResourceCoordinator { DispatchCapture: not null }
+            ? new CheckedBodies(projection) : null;
         // ReadOnlyCollection<Guid>.Contains over the array-backed history can box
         // every candidate on Mono. Refill one typed index for this guarded read.
         _historicalOwners.Clear();
         for (int i = 0; i < historicalIds.Count; i++) _historicalOwners.Add(historicalIds[i]);
         projection = projection is not null && projection.World.Grid == grid && projection.History.Matches(_historicalOwners)
-            ? ValidateProjection(projection, allowRefresh: true, out refreshed) : null;
+            ? ValidateProjection(projection, allowRefresh: true, out refreshed, prefix) : null;
         bool reused = projection is not null;
         if (!reused) _reusedBodyCaptures = _freshBodyCaptures = refreshed = 0;
-        var current = projection ?? CaptureProjection(environment);
+        var current = projection ?? CaptureProjection(environment, prefix);
+        int retained = prefix?.Retained ?? 0;
         var world = reused ? current.World.WithEnvironment(environment) : current.World;
         long bodiesAt = Stopwatch.GetTimestamp();
         int reusedBodies = reused ? world.Bodies.Count - refreshed : _reusedBodyCaptures;
@@ -45,7 +49,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         bool compared = false;
 #if WILDFIRE_VERIFY_PROJECTION
         compared = reused;
-        if (reused && !world.SameReadings(CaptureProjection(environment).World))
+        if ((reused || retained > 0) && !world.SameReadings(CaptureProjection(environment).World))
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
         return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
@@ -68,7 +72,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 throw new InvalidOperationException("Full native audit failed after material planning.");
             if (current.Reusable) _lastProjection = current;
             double ms = 1000d / Stopwatch.Frequency;
-            LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+            LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
         }
     }
 
@@ -83,6 +87,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private readonly record struct BlockIdentity(EntityComponent Entity, BlockObject Block, Guid Id,
         TimberbornInitialCaptureExclusion? Reason, NaturalWaterIntakeSpec? Intake)
     {
+        // Intake specs are records. An equal replacement is a different binding.
+        internal bool SameBinding(BlockIdentity other) =>
+            Id == other.Id && Reason == other.Reason && ReferenceEquals(Entity, other.Entity) &&
+            ReferenceEquals(Block, other.Block) && ReferenceEquals(Intake, other.Intake);
+
         internal bool Matches(EntityRegistry registry) => Matches(registry, out _);
 
         internal bool Matches(EntityRegistry registry, out string? specId)
@@ -114,9 +123,43 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return SameMembers(current);
     }
 
+    // A late mismatch may force a rebuild after thousands of successful reads.
+    // Carry just this synchronous dispatch's checked prefix into the fallback.
+    // A new scope, full audit or independent capture always starts empty.
+    private sealed class CheckedBodies
+    {
+        private readonly int[] _order;
+        private BodyCheck[] _bodies;
+        private int _count;
+        internal int Retained { get; private set; }
+
+        internal CheckedBodies(NativeProjection projection)
+        {
+            _order = projection.ReadOrder;
+            _bodies = projection.Bodies;
+        }
+
+        internal void Record(BodyCheck[]? refreshed)
+        {
+            if (refreshed is not null) _bodies = refreshed;
+            _count++;
+        }
+
+        internal void Discard() => _count = 0;
+
+        internal BodyCheck? At(int index, BlockIdentity identity)
+        {
+            if (index >= _count) return null;
+            var prior = _bodies[_order[index]];
+            if (!prior.Identity.SameBinding(identity)) return null;
+            Retained++;
+            return prior.MatchedAtCapture ? prior : prior with { MatchedAtCapture = true };
+        }
+    }
+
     // Before planning a delivery or growth change can replace just the affected readings.
     // During planning any change, including another delivery, must invalidate the plan.
-    private NativeProjection? ValidateProjection(NativeProjection projection, bool allowRefresh, out int refreshed)
+    private NativeProjection? ValidateProjection(NativeProjection projection, bool allowRefresh, out int refreshed, CheckedBodies? prefix = null)
     {
         refreshed = 0;
         if (!SameMembers(projection)) return null;
@@ -133,15 +176,24 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (!check.Identity.Matches(_entities, out var specId)) return null;
             var prior = check.Facts;
             var block = check.Block;
-            if (MatchesBody(check.Entity, block, prior, specId)) continue;
+            if (MatchesBody(check.Entity, block, prior, specId))
+            {
+                prefix?.Record(null);
+                continue;
+            }
             if (!allowRefresh || check.UnownedRemnant || prior.Body.IsHarvestedTree ||
                 !ReferenceEquals(block.Blocks, prior.Blocks) || !block.Placement.Equals(prior.Placement)) return null;
             var facts = CaptureBodyFacts(check.Entity, block, projection.World.Grid);
             if (!check.Identity.Matches(_entities) || !MatchesBody(check.Entity, block, facts)) return null;
             (checks ??= (BodyCheck[])projection.Bodies.Clone())[i] = check with { Facts = facts };
             (changes ??= new()).Add(new(i, facts.Body, facts.Declarations));
+            prefix?.Record(checks);
         }
-        if (!SameMembers(projection)) return null;
+        if (!SameMembers(projection))
+        {
+            prefix?.Discard();
+            return null;
+        }
         if (changes is null) return projection;
         if (changes.Count > 1) changes.Sort(static (a, b) => a.Index.CompareTo(b.Index));
         var world = projection.World.RefreshBodies(changes);
@@ -159,7 +211,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return true;
     }
 
-    private NativeProjection CaptureProjection(TimberbornInitialEnvironmentCapture environment)
+    private NativeProjection CaptureProjection(TimberbornInitialEnvironmentCapture environment, CheckedBodies? prefix = null)
     {
         var history = new NativeAdmissionHistory();
         var grid = environment.Grid;
@@ -223,6 +275,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     else reusable = false; // Must repeat the full stock admission check next time.
                 }
                 excluded.Add(new(id, excludedName, classified));
+                continue;
+            }
+            if (!unownedRemnant && prefix?.At(checks.Count, identity) is { } verified)
+            {
+                checks.Add(verified);
+                _reusedBodyCaptures++;
                 continue;
             }
             var captured = CaptureBodyFacts(entity, block, grid, out bool matched);

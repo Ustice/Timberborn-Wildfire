@@ -99,6 +99,17 @@ def summarize_refreshes(owners):
     return len(changes), sum(changes), max(changes, default=0)
 
 
+def summarize_prefixes(owners):
+    counts = []
+    for row in owners:
+        count = int(row["native_checked_prefix"])
+        require(0 <= count <= int(row["native_bodies_reused"]), "Invalid checked body count")
+        if count:
+            require(row["native_projection_reused"] == "False", "Prefix counted without a rebuild")
+            counts.append(count)
+    return len(counts), sum(counts), max(counts, default=0)
+
+
 def summarize_updates(owners):
     # A failed comparison stops native dispatch. Count only completed plans,
     # including local changes on a step that also refreshed its environment.
@@ -173,6 +184,9 @@ def profile(observed, start, end):
         compared = [r for r in owners if r["native_projection_compared"] == "True"]
         require(not compared or compared == reused, "Incomplete full projection check")
         print("Reused projections", len(reused), "compared to full capture", len(compared))
+        if "native_checked_prefix" in owners[0]:
+            steps, total, peak = summarize_prefixes(owners)
+            print("Partial reads retained on", steps, "rebuilds,", total, "bodies, peak", peak)
         if "native_refreshed_bodies" in owners[0]:
             steps, total, peak = summarize_refreshes(owners)
             print("Native refreshes", steps, "steps,", total, "bodies, peak", peak)

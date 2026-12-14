@@ -18,6 +18,18 @@ def fixture(verify=False):
 
 
 class TestRest(unittest.TestCase):
+    def test_checked_prefix_can_only_count_verified_bodies_during_a_rebuild(self):
+        from check import summarize_prefixes
+
+        def row(reused, prefix):
+            return dict(native_projection_reused=str(reused), native_checked_prefix=str(prefix),
+                        native_bodies_reused="5")
+
+        self.assertEqual(summarize_prefixes([row(True, 0), row(False, 2), row(False, 5)]), (2, 7, 5))
+        for invalid in [row(True, 2), row(False, -1), row(False, 6)]:
+            with self.assertRaises(ValueError):
+                summarize_prefixes([invalid])
+
     def test_refreshes_exclude_rebuilds_and_agree_with_new_body_counts(self):
         from check import summarize_refreshes
         def row(reused, built, refreshed):
