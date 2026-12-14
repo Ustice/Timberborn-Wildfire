@@ -24,7 +24,7 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         ? int.Parse(File.ReadAllText(Path.Combine(GroveDrill.Directory, "repeat-bell"))) : null;
     public long? NextPine { get; private set; }
     private readonly bool bridge = File.Exists(Path.Combine(GroveDrill.Directory, "hill-bridge"));
-    private readonly bool reviewGrove = File.Exists(Path.Combine(GroveDrill.Directory, "review-grove"));
+    private readonly bool groveBurn = File.Exists(Path.Combine(GroveDrill.Directory, "grove-burn"));
     private readonly bool paired = File.Exists(Path.Combine(GroveDrill.Directory, "repeat-grove"));
 
     public void Sample(Action<string> save, SpeedManager speed)
@@ -75,7 +75,7 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         // A slow verification frame can advance two fire steps before the
         // observer runs. Approach the later grove checkpoints at normal speed
         // so the save always names the exact observed tick.
-        if (reviewGrove && speed.CurrentSpeed == 3 &&
+        if (groveBurn && speed.CurrentSpeed == 3 &&
             age is >= 36 and < 40 or >= 96 and < 100 or >= 196 and < 200 or >= 346 and < 350)
             speed.ChangeSpeed(1);
         bool checkpoint = age is 0 or 10 or 40 or 100 or 200 or 350;
