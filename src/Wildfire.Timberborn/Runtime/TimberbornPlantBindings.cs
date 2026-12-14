@@ -34,6 +34,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 yielders, entity.GetComponent<Cuttable>(), entity.GetComponent<Gatherable>());
         }
 
+        private TimberbornRetainedBodyObservation? _lastObservation;
+
         // Called only after Matches succeeds in this synchronous dispatch.
         // The entire component list, including death-removal specs, matched.
         internal TimberbornRetainedBodyObservation ReadState(EntityComponent entity, TimberbornInitialMaterialBody body,
@@ -43,8 +45,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             bool tree = supported && body.Shape == TimberbornInitialBodyShape.Tree;
             bool harvested = tree && Stack is not null && Cut is not null && Cut.CanShowLeftoverModel && Cut.Yielder.IsYieldRemoved;
             bool empty = harvested && Stack!.Inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);
-            return new(declarations, exclusion, ReadDeathState(entity, body.Shape), tree,
+            var state = new NativePlantState(exclusion, ReadDeathState(entity, body.Shape), tree,
                 ReadInitialGrowth(entity, body.Shape), supported && !tree, empty, harvested);
+            return _lastObservation = state.Observe(declarations, _lastObservation);
         }
 
         internal bool Matches(EntityComponent entity, BlockObject block, CapturedNativeBody captured,

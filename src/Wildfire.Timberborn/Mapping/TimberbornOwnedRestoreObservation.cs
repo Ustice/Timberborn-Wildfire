@@ -1,5 +1,23 @@
 namespace Wildfire.Timberborn.Mapping;
 
+// Sampled afresh under the native guard. Only the immutable observation
+// wrapper can be shared across reads, never the decision to read these fields.
+internal readonly record struct NativePlantState(TimberbornInitialCaptureExclusion? Exclusion, bool? IsDead,
+    bool Tree, float? Growth, bool Crop, bool Empty, bool Harvested)
+{
+    internal TimberbornRetainedBodyObservation Observe(TimberbornBodyInventoryDeclarations declarations,
+        TimberbornRetainedBodyObservation? previous)
+    {
+        if (previous is not null && ReferenceEquals(previous.Inventories, declarations.Declarations) &&
+            previous.EntityId == declarations.EntityId && previous.InitialGrowthProgress == Growth &&
+            previous.IsDead == IsDead && previous.Exclusion == Exclusion &&
+            previous.SupportsRetainedTreeMaterial == Tree && previous.SupportsRetainedCropMaterial == Crop &&
+            previous.SupportsEmptyTreeRemnant == Empty && previous.SupportsHarvestedTreeStock == Harvested)
+            return previous;
+        return new(declarations, Exclusion, IsDead, Tree, Growth, Crop, Empty, Harvested);
+    }
+}
+
 /// <summary>Transient native state evidence. Initial exclusion is recorded, never interpreted as material removal.</summary>
 internal sealed class TimberbornRetainedBodyObservation
 {
@@ -41,7 +59,7 @@ internal sealed class TimberbornRetainedBodyObservation
     // A newly dead but still standing plant keeps its identity. RequireSupported
     // independently checks the new evidence, and fresh eligibility is recomputed.
     internal bool SameLayout(TimberbornRetainedBodyObservation other, TimberbornInitialBodyShape shape) =>
-        SameMaterialReadings(other) ||
+        ReferenceEquals(this, other) || SameMaterialReadings(other) ||
         (shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Tree &&
          EntityId == other.EntityId && IsDead == false && other.IsDead == true &&
          Exclusion is null && other.Exclusion is null &&
