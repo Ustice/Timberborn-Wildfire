@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · When the grove is quiet</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+header{flex-wrap:wrap}p{max-width:69ch}figure{padding:16px 14px;margin:16px 0}
+nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:14px 0}
+button,button:first-child{background:#23414e;color:#fff;min-width:0;padding:10px 3px}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a;font-weight:700}
+output{display:block;font-size:1.15rem;font-weight:650}
+.measure{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin:12px 0 5px}
+.measure b{font-size:1.3em}.track{height:14px;background:#29434d;border-radius:3px}
+.bar{background:#f0b774;height:100%;border-radius:3px;transition:width .2s}
+#current{background:#7adfd0}.scale{display:flex;justify-content:space-between;font-size:13px;color:#b2c7cf;margin-top:5px}
+figcaption{display:block;margin-top:1em;color:#c1d4db;font-size:.92em}
+details{border-block:1px solid #32505c;margin:18px 0}summary{cursor:pointer;color:#9ce0d8;padding:14px 0}
+details p{margin:0 0 16px}strong{color:#fff}@media(prefers-reduced-motion:reduce){.bar{transition:none}}
+.readings{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin:18px 0 0;gap:5px;font-size:13px}
+.readings div{background:#1e3d4b;border-radius:6px;padding:7px 1px}.readings strong{display:block;color:#f1bc72;font-size:23px}
+#phase{min-height:3em}input[type=range]{margin:9px 0 0}
+</style>
+<header><small>WILDFIRE　/　146</small><a href="roadmap.html?study=146#rest">Roadmap ↗</a></header>
+<h1>When the grove is quiet</h1>
+<p>The game usually took 16.7 ms between updates when no fire step ran. A fire step could push that past 100 ms even on a quiet morning. We replayed the same Iron Teeth settlement twice to see where we could save time.</p>
+<figure>
+<output id="state">No flames · Median update</output>
+<nav aria-label="Updates with one fire step">
+<button aria-pressed="true">No flames</button><button aria-pressed="false">Burning</button><button aria-pressed="false">All steps</button>
+</nav>
+<div class="measure">Before <b id="old">111.9 ms</b></div>
+<div class="track"><div id="prior" class="bar" style="width:79.92%"></div></div>
+<div class="measure">After <b id="now">67.6 ms</b></div>
+<div class="track"><div id="current" class="bar" style="width:48.26%"></div></div>
+<div class="scale"><span>0</span><span>70</span><span>140 ms</span></div>
+<figcaption id="note">393 updates before, 390 after. Some still carried heat or smoke. The slowest 5% began around 130 and 128 ms.</figcaption>
+</figure>
+<p>With a fire step running, <strong>451 of 454</strong> updates used to take at least 100 ms. That fell to <strong>144 of 452</strong>. The longest update still took 352 ms. A burning grove and changes to which plants or buildings occupy a tile remain expensive.</p>
+<h2>What the GPU can skip</h2>
+<p>Cold wood can stay cold without recalculating every cell. Wildfire now checks for heat, flames, smoke, steam, airborne ash and incoming changes. Settled ash can stay put. The clock keeps ticking and the settlement keeps working.</p>
+<p>In the latest replay, 299 of 460 steps left the field alone. The other 161 ran the simulation. All five oaks lit up on cue. Wardens made five sprays and the exposed worker recovered by dawn.</p>
+<h2>After the last flame</h2>
+<p>Move through six observations from the replay. Heat and smoke lingered after the last visible flame. The GPU kept working until they cleared.</p>
+<figure>
+<label for="time">Grove replay <strong id="step">Step 661</strong></label>
+<input type="range" id="time" min="0" max="5" value="3" step="1">
+<div class="scale"><span>Five oaks ignite</span><span>Field at rest</span></div>
+<div class="readings">
+<div>Burning cells<strong id="fire">0</strong></div><div>Peak heat<strong id="heat">4</strong></div><div>Smoke<strong id="smoke">8</strong></div>
+</div>
+<figcaption id="phase" aria-live="polite">The last flame is out. Warm air and smoke still move.</figcaption>
+</figure>
+<details><summary>How did we check the skipped steps?</summary>
+<p>We ran a separate check that forced the GPU to calculate all 460 steps anyway. All 295 predictions of no change agreed with the resulting fields, material history and clock. We also repeated full native checks on all 359 plans that qualified for a shorter check in that run.</p>
+<p>Both replays started from the same saved dawn and used the same shader. Worker travel differed by a few steps. The timing chart excludes screenshots, saves and updates containing multiple fire steps. It includes the game’s own work and the observer’s overhead. These are individual Mac playtests. They don’t establish a frame rate for other maps.</p>
+</details>
+<h2>A larger settlement</h2>
+<p>We also watched 100 Folktails enter a badtide. No fire started. The GPU sat out 498 of 711 steps, but the median update with a single fire step still took <strong>151 ms</strong>. Between steps the median was 16.7 ms.</p>
+<p>On 358 steps only one to three records needed replacing, yet Wildfire went back through the whole settlement. That’s the next place to look.</p>
+<p><a href="canopy145.html?study=145">Previous test · The floating flame →</a></p>
+<script>
+const groups=[
+ [111.89,67.56,document.getElementById('note').textContent],
+ [117.53,110.44,'61 updates before, 62 after. The slowest 5% began around 178 and 168 ms. Active fires still run the full simulation.'],
+ [112.01,72.37,'454 updates before, 452 after. The slowest 5% began around 150 and 134 ms. Each update shown here includes exactly one fire step.']
+]
+const buttons=document.querySelectorAll('button')
+buttons.forEach((button,i)=>button.onclick=()=>{
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+ const [before,after,note]=groups[i]
+ document.getElementById('old').textContent=before.toFixed(1)+' ms'
+ document.getElementById('now').textContent=after.toFixed(1)+' ms'
+ document.getElementById('prior').style.width=before/140*100+'%'
+ document.getElementById('current').style.width=after/140*100+'%'
+ document.getElementById('note').textContent=note
+ document.getElementById('state').textContent=button.textContent+' · Median update'
+})
+const frames=[
+ [597,5,15,19,'Five oaks catch fire. Smoke starts drifting into the settlement.'],
+ [607,9,15,63,'Nine cells are burning. A nearby worker is now choking.'],
+ [660,1,4,9,'One cell still burns. The grove is cooling.'],
+ [661,0,4,8,'The last flame is out. Warm air and smoke still move.'],
+ [664,0,0,2,'The heat is gone. A little smoke remains.'],
+ [666,0,0,0,'The field can rest again. Thirty units of ash remain.']
+]
+const time=document.getElementById('time')
+time.oninput=()=>{
+ const [step,fire,heat,smoke,phase]=frames[Number(time.value)]
+ time.setAttribute('aria-valuetext','Step '+step)
+ for(const [id,value] of Object.entries({step:'Step '+step,fire,heat,smoke,phase}))
+  document.getElementById(id).textContent=value
+}
+time.oninput()
+</script>
+</html>

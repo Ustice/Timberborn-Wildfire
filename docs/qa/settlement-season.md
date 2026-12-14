@@ -553,3 +553,28 @@ The first tree death took 1,146 ms in the control and 1,164 ms with only the stu
 On the accelerated farm, reusing plant component identities while rereading variable facts saved a median 3.22 ms of Wildfire work across 402 matched routine steps. Spreading the static material comparison over intervening frames saved another 1.45 ms across 406 matched routine steps. The latter comparison gave mixed results for playability. Median intervals containing steps rose from 116.86 to 124.15 ms and intervals of at least 200 ms rose from 9/461 to 13/460. The four packed fields matched. Two new plant identifiers differed but mapped to the same species and plots. Keep comparing the live registry and finish unchecked cells at dispatch.
 
 On the Iron Teeth day 216 replay, five contaminated oaks triggered one nearby fire loop. The Environment mixer received ten cough starts and five spray starts, one for each discharge. The fire loop stopped and the tracked adult cleared exposure by dawn. These traces verify scheduling, not audibility or mix. At the median, the game interval was 16.67 ms between steps, 111.89 ms with one step without flames, and 117.53 ms with one step with flames. Six of 456 intervals containing steps took at least 200 ms. No local test suite overlapped the playtest. The observer and diagnostic checks still cost time. The recurring hitch remains open.
+
+## When the field is stationary
+
+On December 14 we tested the [stationary field check](../../src/Wildfire.Core/FireSimRest.cs) on the Mac. A zero delta count is insufficient evidence. Ash may still fall and smoke may still move. A separate diagnostic run at `11b9c6f5` forced the actual shader for all 460 steps in the five-oak trial. All 295 stationary predictions agreed with the five resulting planes, material history, pending changes, tick and empty deltas. All 359 shorter native checks in this run also passed independent revalidation. This run preceded the optimization that retains a previous empty material decision. Use the diagnostic run for correctness only.
+
+The untreated farm replay compared the previous split-check build to GPU rest at `7d602fad`, then to the shorter native check at `26874196`. These runs used the same farm dawn and archived farm shader. Both new versions let 428 of 461 steps rest. All 4,725 occupied cells matched including the types and plots of 13 new plants. Two new target numbers differed, and cell, transport, companion and slot words agreed. Median game intervals containing one or more steps fell from 124.15 to 91.20 to 74.44 ms. The 95th percentile went from 174.96 to 179.65 to 177.30 ms. Rebuilds still dominate the slow end.
+
+The [oak comparison](../research/grove/rest146.html) uses the same day 216 Iron Teeth dawn, compute bundle and effects bundle at `602c7a75` and `133fb9f1`. Each row excludes save and screenshot requests and updates containing multiple steps. The two runs used independent native worker schedules.
+
+| Game interval | Earlier count | Earlier median ms | Latest count | Latest median ms |
+| --- | ---: | ---: | ---: | ---: |
+| Between steps | 6,750 | 16.67 | 7,760 | 16.67 |
+| One step without flames | 393 | 111.89 | 390 | 67.56 |
+| One step with flames | 61 | 117.53 | 62 | 110.44 |
+| Any single step | 454 | 112.01 | 452 | 72.37 |
+
+In the latest run, 299 steps rested and 161 dispatched the shader. 280 decisions reused an empty material plan. All 67 observed steps with flames, heat or smoke used the shader. Flames ended after step 660, smoke remained at 664 and the first subsequent resting step was 666. Wardens sprayed five times. The worker cleared exposure by dawn. Final ash differed by one unit (29 versus 30). Of 452 single-step updates, 144 reached 100 ms, down from 451 of 454. The slowest single-step update lasted 351.54 ms. Sixteen single-step updates in each run rebuilt the material layout, with respective median game intervals of 167.22 and 166.39 ms.
+
+### 100-beaver Folktails settlement at normal cadence
+
+Build `96d8c657` used the same Mac compute bundle as the oak check. The colony started with 92 adults and eight children. The observer accelerated play and slowed at day boundaries. Fire time followed the ordinary native clock. The badtide started on day 453. Fire step 480 made the scheduled check on native update 800 and no ignition occurred. Day 454 opened with 95 adults, nine children and 1,176 stored water. The observer reported changes in cell wetness on 128 steps.
+
+Of 711 fire steps, 498 rested and 213 ran the shader. 365 reused an empty material decision. The median interval between game updates was 16.66 ms between steps and 150.63 ms with exactly one step. Of 710 intervals with at least one step, 133 reached 200 ms. Only 48 of those included a recorded collection. Performance remains a release blocker.
+
+The material layout stayed the same on 619 steps. Of those, 438 still needed a fresh native projection. On 358 of those 438, just one to three body records had to be rebuilt. The median native capture plus verification in that group of 438 was 91.15 ms. The 158 matched plans that qualified for shorter checks took 39.93 ms for capture plus verification. The groups contain different work. Next compare a local refresh of small stock or yield changes to the full read. Keep the full path for changed membership, roles, placement or harvest state and check against fresh captures before trusting it.
