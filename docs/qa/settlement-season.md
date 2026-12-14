@@ -925,3 +925,30 @@ The separate held-wind factory replay confirmed ten inventory effects without re
 The next target is the recurring pause even without a layout change. On 619 isolated Folktails steps reusing the layout, median capture cost 29.57 ms of a 45.53 ms median dispatch. Ownership and planning together took 4.44 ms. Reducing full settlement reads has more potential than continuing to tune the rebuild alone.
 
 [Compare settlement changes and pauses](../research/grove/owners159.html)
+
+### December 14 · Reading plant state during fuel checks
+
+Compared `d1771125` with `5943132c` on fresh copies of the same settlements, using the same private effects, compute bundle and tracing options. Only the diagnostic replay enabled independent projection and shader verification. The table shows the first timed pass for each faction. The opening and longest later interval include updates with more than one step. Timing and heap values use the same definitions as the previous study.
+
+| Colony | One step median / p95 (ms) | Opening / longest later (ms) | Later measured fire median (ms) | ≥100 ms | ≥200 ms | Reuse heap KiB | History reused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 82.15 / 117.75 | 351.83 / 233.22 | 52.54 | 100/711 | 5/711 | 1,880 | 711 |
+| Folktails after | 76.65 / 118.10 | 364.71 / 393.98 | 49.40 | 100/709 | 8/709 | 1,912 | 711 |
+| Iron Teeth before | 50.63 / 95.28 | 283.91 / 200.33 | 32.73 | 22/455 | 2/455 | 1,480 | 460 |
+| Iron Teeth after | 60.13 / 101.51 | 299.79 / 267.36 | 33.55 | 30/455 | 2/455 | 1,500 | 460 |
+
+The projection walk now reads growth, mortality and harvest state when each plant passes its component, stock and yield checks. It keeps the exact declaration objects from the accepted world, including on refresh. A failed walk discards those readings. It still checks mutable links from the crop or tree to the yielder, its owner and its current spec. Rebuilding the list can use the block name already read during classification. No plant state or newly granted fuel eligibility carries forward without a new check.
+
+On the 711-step diagnostic replay, 1,669,073 paired observations on 594 steps passed the independent reread. All 621 reused layouts agreed with full plans. The shader verified 495 stationary steps, 78 wetness updates and 138 material changes. Both the timed and diagnostic replays matched the prior build on 540,672 cells at all three dawns. Final companion fields, air and pending inputs agreed. The inactive candidate count at an ignition check differed by one.
+
+Compare total capture time in `frames.py` because part of the lifecycle read moved inside the body timer. On isolated Folktails steps without collection, capture requests or terrain column rereads, median capture fell from 29.26 to 25.92 ms with an unchanged object list, 29.57 to 25.91 ms on refresh and 36.37 to 31.71 ms on rebuild. On 612 isolated steps with the same material layout, median dispatch fell from 45.53 to 42.00 ms. The number of intervals reaching 100 ms stayed at 100. Seven of the eight reaching 200 ms included collection. Net heap growth for unchanged layouts and reused native projections rose by 32 KiB. The paired observation array costs about this much at 4,145 entries.
+
+The Iron Teeth Warden sprayed all five oaks at ages 13, 23, 36, 47 and 59, in a different order than before. The last flame sample was at 58 and the reserve read five at ignition and dawn. All 66 active samples ran the full simulation. The median single-step update with flames rose from 84.67 ms (59 samples) to 94.54 ms (57). On later single steps overall the median measured fire work rose from 32.73 to 33.55 ms. The median outside those timings rose from 18.90 to 27.05 ms.
+
+A repeat on the same build reached all five oaks again. The last flame sample was again at 58 and the median interval with flames fell back to 84.33 ms (57 samples). The overall one-step median was 62.27 ms. Median measured fire work on later steps was 33.67 ms with 27.54 ms outside those measurements. Of 455 updates, 24 reached 100 ms and one reached 200 ms. Both new runs were slower overall than the prior Iron Teeth run. Time outside the measured fire work varied more than the measured work itself. A speedup for this settlement is unproven.
+
+The held-wind factory comparison found matching physical fields, pending inputs and owner assignments at all seven checkpoints, including independent new oak, wheat and dropped stock identities. Ten inventory effects completed. No flame remained at step 24 and no smoke at 48.
+
+Next measure which recurring allocations can be removed from the live capture without weakening the independently checked world state. Large pauses cluster around collections, but the recurring short pause is present even without collection.
+
+[Compare settlement reads and inspect two moments in the grove](../research/grove/plants160.html)

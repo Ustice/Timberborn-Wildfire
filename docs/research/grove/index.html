@@ -69,7 +69,8 @@ td.full{background:#502f24;color:#ffd49b}
 <div id="now">
 <small>DEC 14　 /　 DEVELOPMENT BUILD</small>
 <p class="lead">In a working settlement of 21 beavers, a test with more time to respond left 82 trees alive that died in the other copy. We’re still tuning the pace.</p>
-<p><a href="roadmap.html?study=159">Overall roadmap →</a>　Both factions are in settlement playtests. See what works and what still blocks release.</p>
+<p><a href="roadmap.html?study=160">Overall roadmap →</a>　Both factions are in settlement playtests. See what works and what still blocks release.</p>
+<p><strong>Reading a growing forest.</strong>　Checking plant health and fuel together saved about 3.6 ms on routine Folktails settlement reads. The long pauses remain. <a href="plants160.html?study=160">See the grove catch fire and compare timings →</a></p>
 <p><strong>When the settlement changes.</strong>　Rebuilding fuel information produced about 20% less net heap growth in the Folktails replay. The median update during a rebuild still took 117 ms. <a href="owners159.html?study=159">Compare harvests, deliveries and pauses →</a></p>
 <p><strong>Checking a busy settlement.</strong>　Wildfire read unchanged Folktails buildings and plants in 18 ms, down from 21 ms. Updates that rebuilt the fuel layout still took at least 100 ms in the single-step sample. <a href="order158.html?study=158">Compare checks and pauses →</a></p>
 <p><strong>What happens when a tree is cut?</strong>　In the Folktails replay, temporary memory use during a rebuild fell by 36%. Seven updates with fire work lasted 200 ms or more, down from ten. The typical update still took 84 ms. <a href="reads157.html?study=157">Compare memory and pauses →</a></p>
