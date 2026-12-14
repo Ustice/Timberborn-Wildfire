@@ -99,6 +99,16 @@ def summarize_refreshes(owners):
     return len(changes), sum(changes), max(changes, default=0)
 
 
+def summarize_geometry(owners):
+    soil, water = "native_soil_geometry_reused", "native_water_geometry_reused"
+    if not any(soil in row or water in row for row in owners):
+        return None  # Profiles recorded before separate field snapshots.
+    for row in owners:
+        for key in (soil, water):
+            require(row.get(key) in ("True", "False"), f"Missing or invalid {key}")
+    return sum(r[soil] == "True" for r in owners), sum(r[water] == "True" for r in owners)
+
+
 def summarize_paired_plants(owners):
     counts = []
     for row in owners:
@@ -201,6 +211,9 @@ def profile(observed, start, end):
         if "native_checked_prefix" in owners[0]:
             steps, total, peak = summarize_prefixes(owners)
             print("Partial reads retained on", steps, "rebuilds,", total, "bodies, peak", peak)
+        geometry = summarize_geometry(owners)
+        if geometry is not None:
+            print(f"Reused soil coordinates on {geometry[0]}/{len(owners)} steps and water on {geometry[1]}/{len(owners)}")
         if any("native_paired_plants" in row for row in owners):
             steps, total, peak = summarize_paired_plants(owners)
             print("Plant state paired with fuel on", steps, "steps,", total, "observations, peak", peak)

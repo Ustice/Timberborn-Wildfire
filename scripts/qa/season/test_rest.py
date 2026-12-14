@@ -18,6 +18,17 @@ def fixture(verify=False):
 
 
 class TestRest(unittest.TestCase):
+    def test_field_coordinates_are_independent_and_require_complete_profiles(self):
+        from check import summarize_geometry
+
+        both = dict(native_soil_geometry_reused="True", native_water_geometry_reused="True")
+        water = dict(both, native_soil_geometry_reused="False")
+        self.assertEqual(summarize_geometry([both, water]), (1, 2))
+        self.assertIsNone(summarize_geometry([{}, {}]))
+        for invalid in [{}, dict(native_water_geometry_reused="True"), dict(both, native_water_geometry_reused="1")]:
+            with self.assertRaises(ValueError):
+                summarize_geometry([invalid, both])
+
     def test_paired_plants_include_refreshed_bodies_and_never_survive_rebuilds(self):
         from check import summarize_paired_plants
 
