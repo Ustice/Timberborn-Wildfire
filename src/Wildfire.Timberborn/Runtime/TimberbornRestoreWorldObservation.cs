@@ -8,6 +8,8 @@ namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
+    private readonly TimberbornOwnedLifecycleObservation.VerifiedPresence _livePresence = new();
+
     /// <summary>Caller holds the session's same CaptureAtRest guard through staging and the final full reread.</summary>
     internal TimberbornOwnedRestoreObservation CaptureForRestoreDuringScope(FireGrid grid, IReadOnlyList<Guid> requiredRetainedIds)
     {
@@ -83,7 +85,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var liveness = new TimberbornOwnedBodyLiveness(_entities);
         return validated is null
             ? TimberbornOwnedLifecycleObservation.Capture(current, historicalIds, liveness.ObservePresence)
-            : TimberbornOwnedLifecycleObservation.CaptureVerifiedLiveBodies(current, historicalIds, liveness.ObservePresence);
+            : _livePresence.Capture(current, historicalIds, liveness.ObservePresence);
     }
 
     private TimberbornOwnedRestoreObservation ObserveRetained(TimberbornInitialWorldCapture world, IReadOnlyList<Guid> requiredRetainedIds)

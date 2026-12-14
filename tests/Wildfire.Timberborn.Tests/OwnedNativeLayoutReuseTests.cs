@@ -13,7 +13,8 @@ public sealed partial class OwnedWorldAdvancementTests
             [new(B, "Pine", TimberbornInitialCaptureExclusion.PendingConstruction)]);
         var retired = new Guid("00000000-0000-0000-0000-000000000004");
         var queried = new List<Guid>();
-        var reading = TimberbornOwnedLifecycleObservation.CaptureVerifiedLiveBodies(world, [A, B, retired], id =>
+        var reader = new TimberbornOwnedLifecycleObservation.VerifiedPresence();
+        var reading = reader.Capture(world, [A, B, retired], id =>
         {
             queried.Add(id);
             return id == B ? TimberbornOwnedBodyPresence.Uninitialized : TimberbornOwnedBodyPresence.Absent;
@@ -23,6 +24,17 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Equal(TimberbornOwnedBodyPresence.Uninitialized, reading.PresenceAt(1, B));
         Assert.Equal(TimberbornOwnedBodyPresence.Absent, reading.PresenceAt(2, retired));
         Assert.Throws<ArgumentException>(() => reading.PresenceAt(2, C));
+
+        var repeated = reader.Capture(world, [A, B, retired], id =>
+            id == B ? TimberbornOwnedBodyPresence.Uninitialized : TimberbornOwnedBodyPresence.Absent);
+        Assert.True(repeated.SameReadings(reading));
+        var changed = reader.Capture(world, [A, B, retired], _ => TimberbornOwnedBodyPresence.Absent);
+        Assert.False(changed.SameReadings(reading));
+        Assert.Equal(TimberbornOwnedBodyPresence.Uninitialized, repeated.PresenceAt(1, B));
+        Assert.Throws<ArgumentException>(() => reader.Capture(world, [A, A, C], _ => TimberbornOwnedBodyPresence.Live));
+        var replaced = reader.Capture(world, [A, C, retired], _ => TimberbornOwnedBodyPresence.Absent);
+        Assert.Equal(TimberbornOwnedBodyPresence.Live, replaced.PresenceAt(1, C));
+        Assert.Equal(TimberbornOwnedBodyPresence.Absent, changed.PresenceAt(1, B));
     }
 
     [Fact]

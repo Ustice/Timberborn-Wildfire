@@ -47,23 +47,37 @@ internal sealed class TimberbornOwnedLifecycleObservation
         return new(current, presence);
     }
 
-    // Only for a guarded read which already resolved every current body against
-    // the live registry. Never infer absence from a missing or excluded body.
-    internal static TimberbornOwnedLifecycleObservation CaptureVerifiedLiveBodies(
-        TimberbornOwnedRestoreObservation current, IReadOnlyList<Guid> ids,
-        Func<Guid, TimberbornOwnedBodyPresence> observeOther)
+    // Only the guarded read has already resolved each live body against
+    // the registry. Query every other identity afresh, even after a match.
+    internal sealed class VerifiedPresence
     {
-        var bodies = current.CurrentWorld.Bodies;
-        int next = 0;
-        return Capture(current, ids, id =>
+        private KeyValuePair<Guid, TimberbornOwnedBodyPresence>[] _last =
+            Array.Empty<KeyValuePair<Guid, TimberbornOwnedBodyPresence>>();
+
+        internal TimberbornOwnedLifecycleObservation Capture(TimberbornOwnedRestoreObservation current,
+            IReadOnlyList<Guid> ids, Func<Guid, TimberbornOwnedBodyPresence> observeOther)
         {
-            // Both inputs normally arrive in Guid order. If an independent
-            // caller goes backwards we simply query the registry for that id.
-            while (next < bodies.Count && bodies[next].EntityId.CompareTo(id) < 0) next++;
-            if (next < bodies.Count && bodies[next].EntityId == id)
-                return TimberbornOwnedBodyPresence.Live;
-            return observeOther(id);
-        });
+            var bodies = current.CurrentWorld.Bodies;
+            var rows = ids.Count == _last.Length ? _last : new KeyValuePair<Guid, TimberbornOwnedBodyPresence>[ids.Count];
+            int next = 0;
+            for (int i = 0; i < ids.Count; i++)
+            {
+                var id = ids[i];
+                // An out-of-order input may require an extra registry query.
+                while (next < bodies.Count && bodies[next].EntityId.CompareTo(id) < 0) next++;
+                var value = next < bodies.Count && bodies[next].EntityId == id
+                    ? TimberbornOwnedBodyPresence.Live : observeOther(id);
+                if (ReferenceEquals(rows, _last))
+                {
+                    if (rows[i].Key == id && rows[i].Value == value) continue;
+                    rows = (KeyValuePair<Guid, TimberbornOwnedBodyPresence>[])_last.Clone();
+                }
+                rows[i] = new(id, value);
+            }
+            var observation = new TimberbornOwnedLifecycleObservation(current, rows);
+            _last = rows;
+            return observation;
+        }
     }
 
     // Take ownership only of a private copy. Dispatch already supplies sorted
