@@ -33,6 +33,7 @@ class TestRest(unittest.TestCase):
             log.replace("delta_count=0", "delta_count=2"),
             log.replace("native_projection_reused=True", "native_projection_reused=False"),
             log.replace("native_full_audit=True", "native_full_audit=False"),
+            log.replace("native_pure_plan=True", "stationary_reconciled=True native_pure_plan=True"),
         ):
             with self.assertRaises(ValueError):
                 audit(changed, 0, 2)

@@ -76,9 +76,6 @@ internal static class TimberbornDesiredMaterialReconciliation
         int prefix = simulator is TimberbornComputeFireSimulator native
             ? native.BaselineScan.CheckedPrefix(snapshot, registry) : 0;
         var changes = ChangedCells(snapshot, registry, prefix);
-#if WILDFIRE_STAGE_TRACE || WILDFIRE_VERIFY_PROJECTION
-        UnityEngine.Debug.Log($"wildfire_material_scan tick={snapshot.Tick} prefix={prefix} cells={snapshot.Cells.Length}");
-#endif
 #if WILDFIRE_VERIFY_PROJECTION
         if (prefix != 0 && !changes.SequenceEqual(ChangedCells(snapshot, registry, 0)))
             throw new InvalidOperationException("Prepared baseline differs from the complete material scan.");

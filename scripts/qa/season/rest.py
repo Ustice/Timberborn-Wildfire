@@ -37,9 +37,15 @@ def audit(log, opening, closing, verify=False):
     quiet = proof | rest
     require(not quiet & active, "An active field was classified as stationary")
     pure = 0
+    unchanged = 0
     for tick, step, plan in zip(ticks, published, profiles):
         if tick in quiet:
             require(int(step["delta_count"]) == 0, "Stationary field changed")
+        if plan.get("stationary_reconciled") == "True":
+            require(tick - 1 in rest and plan["layout_reused"] == plan["history_reused"] == "True",
+                    "Reused a material decision without an uninterrupted rest")
+            unchanged += 1
+        require(plan["native_pure_plan"] in ("True", "False"), "Missing native check decision")
         matched = plan["native_pure_plan"] == "True"
         if matched:
             require(plan["layout_reused"] == plan["native_projection_reused"] == "True",
@@ -48,7 +54,8 @@ def audit(log, opening, closing, verify=False):
         require(plan["native_full_audit"] == str(verify or not matched), "Unexpected native audit policy")
     require(pure > 0, "No matched native plans")
     return dict(steps=len(ticks), stationary=len(rest), shader=len(kernel),
-                verified_predictions=len(proof), matched_plans=pure, active_samples=len(active))
+                verified_predictions=len(proof), matched_plans=pure, unchanged_material=unchanged,
+                active_samples=len(active))
 
 
 if __name__ == "__main__":

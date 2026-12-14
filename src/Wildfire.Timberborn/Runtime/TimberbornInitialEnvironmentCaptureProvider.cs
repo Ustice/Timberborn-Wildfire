@@ -114,7 +114,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         }
 #if WILDFIRE_VERIFY_PROJECTION
         VerifyEnvironment(capture, soil, water);
-        if (refreshed is not null && TerrainColumnsRead > 0)
+        if (domain is not null && refreshed is not null && TerrainColumnsRead > 0)
             Debug.Log($"wildfire_terrain_refresh_verified columns={TerrainColumnsRead} area={area}");
 #endif
         _lastTerrain = (capture, solid);

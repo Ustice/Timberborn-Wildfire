@@ -114,9 +114,10 @@ public sealed class InitialEnvironmentCaptureTests
         fixture.TrackTerrain(true);
         fixture.RequireUnchanged(fixture.Capture());
         fixture.SolidVoxels[31] = false;
-        var pending = fixture.Capture();
+        // The independent diagnostic voxel scan can reject the stale geometry
+        // during capture itself. Release builds reject it at final validation.
+        var failure = Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(fixture.Capture()));
         Assert.Equal(0, fixture.TerrainColumnsRead);
-        var failure = Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(pending));
         Assert.IsType<InvalidOperationException>(failure.InnerException);
         var fresh = fixture.Capture();
         Assert.Equal(1, fixture.TerrainColumnsRead);
