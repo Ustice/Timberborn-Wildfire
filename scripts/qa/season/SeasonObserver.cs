@@ -48,6 +48,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
     private readonly bool factory = File.Exists(FileAt("factory"));
+    private int factoryOffset;
     private readonly bool orchardTrial = File.Exists(FileAt("season-clock")) ||
         (File.Exists(FileAt("district")) && File.ReadAllText(FileAt("district")) == "station");
     private int start;
@@ -86,8 +87,10 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 Checkpoint("opening");
                 if (factory)
                 {
-                    runtime.RegisterChange(new Wildfire.Core.FireSimChange(new Wildfire.Core.FireGrid(128, 128, 33)
-                        .ToIndex(34, 24, 9), Ignite: true));
+                    factoryOffset = File.ReadAllText(FileAt("factory")).EndsWith("resume", StringComparison.Ordinal) ? 3 : 0;
+                    if (factoryOffset == 0)
+                        runtime.RegisterChange(new Wildfire.Core.FireSimChange(new Wildfire.Core.FireGrid(128, 128, 33)
+                            .ToIndex(34, 24, 9), Ignite: true));
                     speed.ChangeSpeed(1);
                     return;
                 }
@@ -130,10 +133,11 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                 if (Time.realtimeSinceStartup > deadline) throw new TimeoutException("Factory watch stalled");
                 if (field.Revision == lastRevision) return;
                 lastRevision = field.Revision;
-                if (lastRevision is 1 or 3 or 6 or 12 or 24 or 48)
+                var tick = lastRevision + factoryOffset;
+                if (tick is 1 or 3 or 6 or 12 or 24 or 48)
                 {
-                    Checkpoint($"factory-{lastRevision}");
-                    if (lastRevision == 48) { Debug.Log("FACTORY complete"); Quit(); return; }
+                    Checkpoint($"factory-{tick}");
+                    if (tick == 48) { Debug.Log("FACTORY complete"); Quit(); return; }
                     speed.ChangeSpeed(1);
                 }
                 return;

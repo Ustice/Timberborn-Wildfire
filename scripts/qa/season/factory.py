@@ -8,6 +8,43 @@ import zipfile
 from check import Reading, check_archive, digest, require
 
 
+def hold_wind(original, dest):
+    require(digest(original) == "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b",
+            "Expected pinned 100-beaver colony")
+    with zipfile.ZipFile(original) as source, zipfile.ZipFile(dest, "x", zipfile.ZIP_DEFLATED) as output:
+        for entry in source.namelist():
+            data = source.read(entry)
+            if entry == "world.json":
+                key = b'"NextWindChangeTime":452.5132'
+                require(data.count(key) == 1, "Unexpected wind forecast")
+                data = data.replace(key, b'"NextWindChangeTime":452.75')
+            output.writestr(entry, data)
+
+
+def read_world(file):
+    with zipfile.ZipFile(file) as archive:
+        return json.loads(archive.read("world.json"))
+
+
+def compare(r, wind, original, held):
+    saved = Reading(original, 128)
+    same_wind = read_world(original)["Singletons"]["WindService"] == wind
+    changed = [(i, a ^ b) for i, (a, b) in enumerate(zip(r.cells, saved.cells)) if a != b]
+    heat = sum(bool(bits & 0xf0) for _, bits in changed)
+    nearby = sum(abs(i % 128 - 34) <= 16 and abs(i // 128 % 128 - 24) <= 16 for i, _ in changed)
+    print("compare", r.tick, "native time offset", r.time - saved.time, "same weather", same_wind,
+          "changed cells", len(changed), "near factories", nearby, "heat differences", heat)
+    require((r.tick, r.phase, r.air) == (saved.tick, saved.phase, saved.air),
+            "Fire clock or transported material changed")
+    require(r.tick != 3 or not changed, "Restored field differs from save")
+    require(not held or same_wind, "Weather changed during held-wind trial")
+    require(not any(bits & 0xe000 for _, bits in changed), "Different burning cells")
+    # A distant log pickup can change a material cell for a single checkpoint.
+    # Always report whole-map differences, even if all fire outcomes match.
+    if same_wind:
+        require(not heat and not nearby, "Incident diverged under the same wind")
+
+
 def audit(folder, source):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
@@ -15,13 +52,21 @@ def audit(folder, source):
     require("FACTORY complete" in log and not re.search(
         r"SEASON failed|Exception:|Shader error|indeterminate operation|^wildfire_\w+_failed ", log, re.M),
         "Incomplete or unsafe watch")
+    mode = (folder/"factory").read_text()
+    resume = mode.endswith("resume")
+    opening = 3 if resume else 0
     peak = 0
-    for tick in (0, 1, 3, 6, 12, 24, 48):
-        file = folder/("opening.timber" if not tick else f"factory-{tick}.timber")
+    for tick in (3, 6, 12, 24, 48) if resume else (0, 1, 3, 6, 12, 24, 48):
+        file = folder/("opening.timber" if tick == opening else f"factory-{tick}.timber")
         r = Reading(file, 128)
         require(r.tick == tick, "Missed checkpoint")
-        with zipfile.ZipFile(file) as archive:
-            world = json.loads(archive.read("world.json"))
+        world = read_world(file)
+        wind = world["Singletons"]["WindService"]
+        held = mode.startswith("hold")
+        if held:
+            require(wind["NextWindChangeTime"] == 452.75, "Expected the delayed forecast")
+        if resume:
+            compare(r, wind, source.parent/f"factory-{tick}.timber", held)
         goods = [item["Amount"] for e in world["Entities"] if e["Template"] == "ExplosivesFactory.Folktails"
                  for item in e["Components"]["Inventory:Manufactory"]["Storage"]["Goods"] if item["Good"] == "Explosives"]
         burning = sum(bool(v & 0xe000) for v in r.cells)
@@ -33,8 +78,16 @@ def audit(folder, source):
         if tick == 48:
             require(not goods and not burning and not smoke, "Factories or field still active")
     require(peak >= 6, "No dense plume observed")
-    require("source=stored_explosives " in log, "No blast registered")
+    registrations = log.count("source=stored_explosives ")
+    if resume:
+        baseline = (source.parent/"game.log").read_text()
+        registrations += baseline.split("SEASON factory-3 ", 1)[0].count("source=stored_explosives ")
+    require(registrations == 10, "Missing or replayed inventory effect")
+    print("Verified ten inventory effects", "across reload" if resume else "without reload")
 
 
 if __name__ == "__main__":
-    audit(*map(Path, sys.argv[1:]))
+    if sys.argv[1] == "hold":
+        hold_wind(*map(Path, sys.argv[2:]))
+    else:
+        audit(*map(Path, sys.argv[1:]))
