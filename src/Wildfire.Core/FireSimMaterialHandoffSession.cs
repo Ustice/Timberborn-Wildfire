@@ -48,7 +48,10 @@ internal sealed class FireSimMaterialHandoffSession
                 entry.Identity, entry.PackedCell, entry.Companion));
     }
 
-    internal FireSimMaterialAuthoritySnapshot CaptureAuthority() => new(_lastAttemptToken,
+    // Sorting is only needed after a handoff. The coordinator may borrow these arrays
+    // for inspection, but clones them before returning any mutable snapshot.
+    private FireSimMaterialAuthoritySnapshot? _orderedAuthority;
+    internal FireSimMaterialAuthoritySnapshot BorrowAuthority() => _orderedAuthority ??= new(_lastAttemptToken,
         _known.OrderBy(static id => id.TargetId).ThenBy(static id => id.SlotId).ToArray(),
         _archives.Values.OrderBy(static entry => entry.Identity.TargetId).ThenBy(static entry => entry.Identity.SlotId)
             .Select(static entry => new FireSimMaterialArchiveSnapshot(entry.Identity, entry.CaptureToken,
@@ -91,7 +94,11 @@ internal sealed class FireSimMaterialHandoffSession
         return true;
     }
 
-    public void BeginAttempt(uint token) => _lastAttemptToken = token;
+    public void BeginAttempt(uint token)
+    {
+        _lastAttemptToken = token;
+        _orderedAuthority = null; // Even a rejected handoff advances the attempt token.
+    }
 
     public void Commit(FireSimMaterialHandoffBatch batch, FireSimMaterialHandoffReceipt receipt)
     {
@@ -121,6 +128,7 @@ internal sealed class FireSimMaterialHandoffSession
         _active = active;
         _known = known;
         _archives = archives;
+        _orderedAuthority = null;
     }
 
     private Dictionary<int, FireSimMaterialIdentity> ProjectActive(FireSimMaterialHandoffBatch batch)

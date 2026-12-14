@@ -29,11 +29,19 @@ public static class FireSimSnapshotInspection
             !actual.TransportFields.AsSpan().SequenceEqual(expected.TransportFields) || !actual.TargetIds.AsSpan().SequenceEqual(expected.TargetIds) ||
             !actual.SlotIds.AsSpan().SequenceEqual(expected.SlotIds) || !actual.PendingChanges.SequenceEqual(expected.PendingChanges) ||
             actual.MaterialAuthority.LastAttemptToken != expected.MaterialAuthority.LastAttemptToken ||
-            !actual.MaterialAuthority.KnownSlots.ToHashSet().SetEquals(expected.MaterialAuthority.KnownSlots) ||
-            !OrderedArchives(actual).SequenceEqual(OrderedArchives(expected)))
+            !SameAuthority(actual.MaterialAuthority, expected.MaterialAuthority))
             throw new ArgumentException("New backend did not preserve the complete prepared snapshot.");
     }
 
-    private static IEnumerable<FireSimMaterialArchiveSnapshot> OrderedArchives(FireSimSnapshot snapshot) =>
-        snapshot.MaterialAuthority.Archives.OrderBy(archive => archive.Identity.TargetId).ThenBy(archive => archive.Identity.SlotId);
+    private static bool SameAuthority(FireSimMaterialAuthoritySnapshot actual, FireSimMaterialAuthoritySnapshot expected)
+    {
+        // Coordinator captures already have the same order. External snapshots need not.
+        if (!actual.KnownSlots.AsSpan().SequenceEqual(expected.KnownSlots) &&
+            !actual.KnownSlots.ToHashSet().SetEquals(expected.KnownSlots)) return false;
+        return actual.Archives.AsSpan().SequenceEqual(expected.Archives) ||
+            OrderedArchives(actual).SequenceEqual(OrderedArchives(expected));
+    }
+
+    private static IEnumerable<FireSimMaterialArchiveSnapshot> OrderedArchives(FireSimMaterialAuthoritySnapshot authority) =>
+        authority.Archives.OrderBy(archive => archive.Identity.TargetId).ThenBy(archive => archive.Identity.SlotId);
 }

@@ -96,6 +96,34 @@ public sealed partial class FireSimMaterialHandoffCoordinatorTests
     }
 
     [Fact]
+    public void SnapshotsRefreshAfterRejectedAndAcceptedAttemptsWithoutPublishingCachedArrays()
+    {
+        var step = Coordinator();
+        var backend = new Backend { Accepted = false };
+        var original = step.CaptureSnapshot(backend);
+        Assert.Equal(0u, original.MaterialAuthority.LastAttemptToken);
+        original.MaterialAuthority.KnownSlots[0] = B;
+        Assert.Equal(A, Assert.Single(step.CaptureSnapshot(backend).MaterialAuthority.KnownSlots));
+
+        step.TryHandoffMaterial(backend, Replace(), _ => { });
+        var rejected = step.CaptureSnapshot(backend).MaterialAuthority;
+        Assert.Equal(1u, rejected.LastAttemptToken);
+        Assert.Equal(A, Assert.Single(rejected.KnownSlots));
+        Assert.Empty(rejected.Archives);
+
+        backend.Accepted = true;
+        step.TryHandoffMaterial(backend, Replace(2), _ => { });
+        backend.Active = B;
+        var accepted = step.CaptureSnapshot(backend).MaterialAuthority;
+        Assert.Equal(2u, accepted.LastAttemptToken);
+        Assert.Equal(new[] { A, B }, accepted.KnownSlots);
+        var archive = Assert.Single(accepted.Archives);
+        Assert.Equal(A, archive.Identity);
+        accepted.Archives[0] = archive with { PackedCell = 0 };
+        Assert.Equal(archive, Assert.Single(step.CaptureSnapshot(backend).MaterialAuthority.Archives));
+    }
+
+    [Fact]
     public void CoordinatorOwnsSingleUseArchiveAcrossActualAcceptedCommitCallbacks()
     {
         var step = Coordinator();
@@ -257,8 +285,15 @@ public sealed partial class FireSimMaterialHandoffCoordinatorTests
         public CellDelta[] Deltas = [];
         public void OnFireSimDeltas(ReadOnlySpan<CellDelta> deltas) => Deltas = deltas.ToArray();
     }
-    private sealed class Backend : IFireSimMaterialHandoffBackend, IFireSimAshCollectionBackend
+    private sealed class Backend : IFireSimMaterialHandoffBackend, IFireSimAshCollectionBackend, IFireSimSnapshotBackend
     {
+        public FireSimMaterialIdentity Active = A;
+        public FireGrid SnapshotGrid => new(2, 1, 1);
+        public FireSimParameters SnapshotParameters => FireSimParameters.Default;
+        public uint SnapshotSeed => 1;
+        public FireSimSnapshotBuffers ReadSnapshotBuffers() =>
+            new([0, 0], [0, 0], [0, 0], [Active.TargetId, 0], [Active.SlotId, 0]);
+
         private FireSimMaterialHandoffBatch? batch;
         public int MaterialHandoffCapacity { get; set; } = 2;
         public int Uploads;

@@ -49,16 +49,7 @@ public static class FireSimSnapshotValidation
             MaterialAuthority = authority with { KnownSlots = Read(authority.KnownSlots), Archives = Read(authority.Archives) },
         };
         ValidateParameters(copy.Parameters);
-        HashSet<FireSimMaterialIdentity> active = new();
-        for (int cell = 0; cell < count; cell++)
-        {
-            ValidateCompanion(copy.CompanionFields[cell]);
-            if ((copy.TransportFields[cell] & 0xffff0000u) != 0) throw Invalid("Transport field exceeds packed bits.");
-            if ((copy.TargetIds[cell] | copy.SlotIds[cell]) == 0) continue;
-            var identity = Identity(copy.TargetIds[cell], copy.SlotIds[cell]);
-            if (!active.Add(identity)) throw Invalid("A material slot is active at multiple cells.");
-        }
-        ValidateAuthority(copy.MaterialAuthority, active, count);
+        ValidateMaterials(copy);
         foreach (var change in copy.PendingChanges)
         {
             if (change.MaterialHandoff is not null || change.CollectCleanAsh.HasValue || change.ApplyCleanAshLimit.HasValue || change.WashOutAsh.HasValue)
@@ -69,12 +60,30 @@ public static class FireSimSnapshotValidation
         return copy;
     }
 
-    private static void ValidateAuthority(FireSimMaterialAuthoritySnapshot authority, HashSet<FireSimMaterialIdentity> active, int count)
+    private static void ValidateMaterials(FireSimSnapshot snapshot)
     {
-        HashSet<FireSimMaterialIdentity> known = new();
-        foreach (var identity in authority.KnownSlots)
-            if (!identity.IsOwned || !known.Add(identity)) throw Invalid("Known material slots must be nonzero and unique.");
-        HashSet<FireSimMaterialIdentity> partition = new(active);
+        var authority = snapshot.MaterialAuthority;
+        var companions = snapshot.CompanionFields;
+        var transport = snapshot.TransportFields;
+        var targets = snapshot.TargetIds;
+        var slots = snapshot.SlotIds;
+        var count = companions.Length;
+        var partition = new HashSet<FireSimMaterialIdentity>(authority.KnownSlots.Length);
+        // Long contiguous runs of air, terrain and water share the same packed value.
+        // Compare the entire word, so even one changed reserved bit forces validation.
+        uint previous = 0;
+        for (int cell = 0; cell < count; cell++)
+        {
+            uint companion = companions[cell];
+            if (cell == 0 || companion != previous)
+            {
+                ValidateCompanion(companion);
+                previous = companion;
+            }
+            if ((transport[cell] & 0xffff0000u) != 0) throw Invalid("Transport field exceeds packed bits.");
+            if ((targets[cell] | slots[cell]) == 0) continue;
+            if (!partition.Add(Identity(targets[cell], slots[cell]))) throw Invalid("A material slot is active at multiple cells.");
+        }
         HashSet<(uint, int)> origins = new();
         foreach (var archive in authority.Archives)
         {
@@ -85,7 +94,10 @@ public static class FireSimSnapshotValidation
             if (!partition.Add(archive.Identity)) throw Invalid("Archived slots must be unique and inactive.");
             if (!origins.Add((archive.CaptureToken, archive.SourceCellIndex))) throw Invalid("One GPU capture cannot authorize two archived slots.");
         }
-        if (!known.SetEquals(partition)) throw Invalid("Known slots must exactly partition current active and inactive archived material.");
+        // Each known slot must consume exactly one active or archived identity.
+        foreach (var identity in authority.KnownSlots)
+            if (!partition.Remove(identity)) throw Invalid("Known material slots must be owned, present and unique.");
+        if (partition.Count != 0) throw Invalid("Known slots must exactly partition current active and inactive archived material.");
     }
 
     private static FireSimMaterialIdentity Identity(uint target, uint slot)

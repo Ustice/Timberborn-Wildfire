@@ -39,6 +39,46 @@ public sealed class FireSimSnapshotValidationTests
     }
 
     [Fact]
+    public void ReorderedAuthorityStillChecksEveryArchivedWord()
+    {
+        var snapshot = Valid();
+        var authority = snapshot.MaterialAuthority;
+        var second = authority.Archives[0] with { Identity = new(3, 31), SourceCellIndex = 1 };
+        var original = snapshot with { MaterialAuthority = authority with
+        {
+            KnownSlots = [.. authority.KnownSlots, second.Identity], Archives = [.. authority.Archives, second]
+        } };
+        var reordered = FireSimSnapshotValidation.ValidateAndClone(original);
+        Array.Reverse(reordered.MaterialAuthority.KnownSlots);
+        Array.Reverse(reordered.MaterialAuthority.Archives);
+        FireSimSnapshotInspection.RequireUnchanged(original, reordered);
+        reordered.MaterialAuthority.Archives[0] = second with { PackedCell = 7 };
+        Assert.Throws<ArgumentException>(() => FireSimSnapshotInspection.RequireUnchanged(original, reordered));
+    }
+
+    [Fact]
+    public void UniformMaterialStillChecksEachOwnerTransportAndCompanionWord()
+    {
+        const int n = 513;
+        var snapshot = Valid() with
+        {
+            Grid = new(n, 1, 1), Cells = new ushort[n], TransportFields = new uint[n],
+            CompanionFields = Enumerable.Repeat(1u, n).ToArray(), TargetIds = new uint[n], SlotIds = new uint[n]
+        };
+        snapshot.TargetIds[0] = 2;
+        snapshot.SlotIds[0] = 21;
+        FireSimSnapshotValidation.ValidateAndClone(snapshot);
+        foreach (var (plane, bit) in new[] { (snapshot.CompanionFields, 1u << 31), (snapshot.TransportFields, 1u << 16),
+            (snapshot.TargetIds, 1u), (snapshot.SlotIds, 1u) })
+        foreach (int index in new[] { 1, 256, n - 1 })
+        {
+            plane[index] ^= bit;
+            Assert.Throws<ArgumentException>(() => FireSimSnapshotValidation.ValidateAndClone(snapshot));
+            plane[index] ^= bit;
+        }
+    }
+
+    [Fact]
     public void MalformedGraphsRejectBeforeAnyRestoreCanConstructBuffers()
     {
         var value = Valid();

@@ -73,7 +73,7 @@ public sealed partial class FireSimStepCoordinator
             }
             return consume(new(FireSimSnapshot.CurrentVersion, grid, CurrentTick,
                 parameters, seed, buffers.Cells, buffers.TransportFields, buffers.CompanionFields,
-                buffers.TargetIds, buffers.SlotIds, _material.CaptureAuthority(), _changes.CapturePending()));
+                buffers.TargetIds, buffers.SlotIds, _material.BorrowAuthority(), _changes.CapturePending()));
         }
         finally { _isCapturingSnapshot = false; }
     }
