@@ -8,6 +8,26 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void HarvestChecksFindReturningTreesAmongUnsortedBindingsAndAbsentOwners()
+    {
+        var live = ObserveBodies([Tree(C, 5), Tree(A, 3), Tree(B, 4)]);
+        var missing = ObserveBodies([Tree(A, 3), Tree(C, 5)]);
+        TimberbornMaterialSlotBinding ground = new(new(0, 0, 0), 1);
+        TimberbornMaterialSlotBinding harvest = new(new(0, 0, 0), 2, 1);
+        TimberbornMaterialBindingSnapshot bindings = new(2, 4,
+            [new(C, 3, 2, [ground]), new(B, 2, 3, [ground, harvest]), new(A, 1, 2, [ground])]);
+        TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(bindings, missing);
+        Assert.Throws<NotSupportedException>(() =>
+            TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(bindings, live));
+        foreach (var id in new[] { A, B, C })
+        {
+            var one = bindings with { Entities = [new(id, 1, 3, [ground, harvest])] };
+            Assert.Throws<NotSupportedException>(() =>
+                TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(one, live));
+        }
+    }
+
+    [Fact]
     public void InitialHarvestStockOwnsOnlyPresentWoodWithoutInventingPriorTreeFuelOrDamage()
     {
         using var f = new Fixture([HarvestTree(true, 4)]);

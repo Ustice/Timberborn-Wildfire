@@ -6,12 +6,35 @@ internal static class TimberbornOwnedRemnantValidation
     internal const uint HarvestedStockGeneration = 1;
     internal static void RequireRetainedHarvestState(TimberbornMaterialBindingSnapshot bindings, TimberbornOwnedRestoreObservation observation)
     {
-        var states = observation.States.ToDictionary(state => state.EntityId);
-        foreach (var binding in bindings.Entities.Where(binding => binding.Slots.Any(slot => slot.MaterialGeneration == HarvestedStockGeneration)))
-            if (states.TryGetValue(binding.EntityId, out var state) &&
+        // Bindings from a save may be unordered. Only harvested slots need
+        // a lookup, and the observation guarantees unique, Guid-sorted states.
+        foreach (var binding in bindings.Entities)
+        for (int i = 0; i < binding.Slots.Count; i++)
+        {
+            if (binding.Slots[i].MaterialGeneration != HarvestedStockGeneration) continue;
+            if (FindState(observation.States, binding.EntityId) is { } state &&
                 (state.Exclusion != TimberbornInitialCaptureExclusion.TreeLeftover || state.IsDead != true || !state.SupportsHarvestedTreeStock))
                 throw new NotSupportedException("Harvested tree material cannot return to its original tree generation.");
+            break;
+        }
     }
+
+    private static TimberbornRetainedBodyObservation? FindState(
+        IReadOnlyList<TimberbornRetainedBodyObservation> states, Guid id)
+    {
+        int low = 0, high = states.Count - 1;
+        while (low <= high)
+        {
+            int middle = low + (high - low) / 2;
+            var state = states[middle];
+            int order = state.EntityId.CompareTo(id);
+            if (order == 0) return state;
+            if (order < 0) low = middle + 1;
+            else high = middle - 1;
+        }
+        return null; // A retained binding can outlive its native owner.
+    }
+
     internal static void RequireSupported(TimberbornOwnedRestoreObservation observation,
         TimberbornOwnedConsequenceSnapshot history, TimberbornConsequencePersistenceSnapshot consequences) =>
         CaptureDetachedHarvests(observation, history, consequences);
@@ -24,13 +47,23 @@ internal static class TimberbornOwnedRemnantValidation
     {
         var detached = CaptureDetachedHarvests(observation, history, consequences);
         // Restore observations require paired states and bodies in canonical ID order.
-        var harvested = observation.States.Where((state, index) => state.SupportsHarvestedTreeStock &&
-            state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover && !detached.Contains(state.EntityId) &&
-            observation.RetainedBodies[index].Inventories.Any(inventory => inventory.Stock.Count != 0))
-            .Select(state => state.EntityId).ToHashSet();
-        return new(observation.RetainedBodies.Where(body => !detached.Contains(body.EntityId))
-            .Select(body => harvested.Contains(body.EntityId) ? TimberbornHarvestedTreeMaterial.Compile(body) : body.Material).ToArray(),
-            detached, harvested);
+        var harvested = new HashSet<Guid>();
+        var projections = new TimberbornMaterialProjection[observation.RetainedBodies.Count - detached.Count];
+        int next = 0;
+        for (int i = 0; i < observation.States.Count; i++)
+        {
+            var state = observation.States[i];
+            if (detached.Contains(state.EntityId)) continue;
+            var body = observation.RetainedBodies[i];
+            if (state.SupportsHarvestedTreeStock && state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover &&
+                body.Inventories.Any(inventory => inventory.Stock.Count != 0))
+            {
+                harvested.Add(state.EntityId);
+                projections[next++] = TimberbornHarvestedTreeMaterial.Compile(body);
+            }
+            else projections[next++] = body.Material;
+        }
+        return new(projections, detached, harvested);
     }
 
     internal static HashSet<Guid> CaptureDetachedHarvests(TimberbornOwnedRestoreObservation observation,
