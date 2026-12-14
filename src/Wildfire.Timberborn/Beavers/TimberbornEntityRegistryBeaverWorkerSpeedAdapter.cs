@@ -1,4 +1,5 @@
-using System.Reflection;
+using Timberborn.BonusSystem;
+using Timberborn.Localization;
 using Timberborn.Beavers;
 using Timberborn.EntitySystem;
 using Timberborn.StatusSystem;
@@ -8,128 +9,138 @@ namespace Wildfire.Timberborn.Beavers;
 
 public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbornBeaverWorkerSpeedAdapter
 {
-    private const float RestoreTolerance = 0.001f;
-    private static readonly PropertyInfo? WorkerSpeedMultiplierProperty =
-        typeof(Worker).GetProperty(
-            nameof(Worker.WorkingSpeedMultiplier),
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+    private const string WorkingSpeed = "WorkingSpeed";
     private readonly EntityRegistry _entityRegistry;
-    private readonly Dictionary<string, float> _originalWorkingSpeedMultiplierByBeaverId = new(StringComparer.Ordinal);
+    private readonly ILoc _loc;
+    private readonly Dictionary<string, SmokePenalty> _penalties = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TimberbornBeaverSmokeStatusToggles> _statusTogglesByBeaverId =
         new(StringComparer.Ordinal);
 
-    public TimberbornEntityRegistryBeaverWorkerSpeedAdapter(EntityRegistry entityRegistry)
+    public TimberbornEntityRegistryBeaverWorkerSpeedAdapter(EntityRegistry entityRegistry, ILoc loc)
     {
         _entityRegistry = entityRegistry ?? throw new ArgumentNullException(nameof(entityRegistry));
+        _loc = loc ?? throw new ArgumentNullException(nameof(loc));
     }
 
     public TimberbornBeaverWorkerSpeedResult ApplySmokeReaction(
-        string beaverId,
-        TimberbornBeaverFieldBehaviorAction action,
-        float multiplier)
+        string beaverId, TimberbornBeaverFieldBehaviorAction action, float multiplier)
     {
-        EntityComponent entity = GetEntityOrThrow(beaverId);
-        entity.TryGetComponent(out Worker? worker);
-        entity.TryGetComponent(out StatusSubject statusSubject);
-        MethodInfo? setter = WorkerSpeedMultiplierProperty?.GetSetMethod(nonPublic: true);
-        if (worker is not null && setter is null)
-            return UnsupportedSetter(); // No status has changed yet.
-        _ = worker is null ? 1f : worker.WorkingSpeedMultiplier; // Read-only preflight; callbacks can change it.
+        var entity = GetEntityOrThrow(beaverId);
+        var speed = ReadSpeed(entity, beaverId);
+        entity.TryGetComponent(out StatusSubject status);
         bool register = !_statusTogglesByBeaverId.TryGetValue(beaverId, out var toggles);
-        if (statusSubject is not null && register) toggles = TimberbornBeaverSmokeStatusToggles.Create();
-
-        bool nativeStarted = false;
+        if (status is not null && register) toggles = TimberbornBeaverSmokeStatusToggles.Create(_loc);
         try
         {
-            if (statusSubject is not null)
+            if (status is not null)
             {
-                if (register) _statusTogglesByBeaverId.Add(beaverId, toggles!);
-                nativeStarted = true;
-                if (register) toggles!.Register(statusSubject);
+                if (register)
+                {
+                    _statusTogglesByBeaverId.Add(beaverId, toggles!);
+                    toggles!.Register(status);
+                }
                 toggles!.Apply(action);
-                worker = RefreshWorkerAfterStatus(entity, beaverId);
+                speed = AfterStatus(entity, beaverId);
             }
-            if (worker is not null)
-            {
-                if (setter is null) throw new InvalidOperationException("Worker speed setter is unavailable after status callbacks.");
-                float current = worker.WorkingSpeedMultiplier;
-                float original = _originalWorkingSpeedMultiplierByBeaverId.TryGetValue(beaverId, out float saved) ? saved : current;
-                _originalWorkingSpeedMultiplierByBeaverId.TryAdd(beaverId, original);
-                nativeStarted = true;
-                setter!.Invoke(worker, new object[] { Math.Min(current, original * multiplier) });
-#if WILDFIRE_STAGE_TRACE
-                UnityEngine.Debug.Log($"wildfire_smoke_speed action={action} baseline={original:R} actual={worker!.WorkingSpeedMultiplier:R}");
-#endif
-            }
+            if (speed is { } worker) ApplyPenalty(beaverId, worker, multiplier, action);
             return TimberbornBeaverWorkerSpeedResult.Applied;
         }
-        catch (Exception exception) when (nativeStarted)
+        catch (Exception exception)
         {
-            // Native status/speed writes precede their callbacks. Never infer rollback.
             throw new TimberbornBeaverFieldDeliveryException(beaverId, exception);
         }
     }
 
     public TimberbornBeaverWorkerSpeedResult RecoverSmokeReaction(string beaverId)
     {
-        EntityComponent entity = GetEntityOrThrow(beaverId);
-        entity.TryGetComponent(out Worker? worker);
-        float original = _originalWorkingSpeedMultiplierByBeaverId.TryGetValue(beaverId, out float saved) ? saved : 1f;
-        bool restore = worker is not null && worker.WorkingSpeedMultiplier <=
-            original * TimberbornWorkerSpeedBeaverFieldBehaviorActuator.CoughingWorkingSpeedMultiplier + RestoreTolerance;
-        MethodInfo? setter = WorkerSpeedMultiplierProperty?.GetSetMethod(nonPublic: true);
-        if (restore && setter is null) return UnsupportedSetter();
-        _statusTogglesByBeaverId.TryGetValue(beaverId, out var toggles);
-
-        bool nativeStarted = false;
+        var entity = GetEntityOrThrow(beaverId);
+        var speed = ReadSpeed(entity, beaverId);
         try
         {
-            if (toggles is not null)
+            if (_statusTogglesByBeaverId.TryGetValue(beaverId, out var toggles))
             {
-                nativeStarted = true;
                 toggles.DeactivateAll();
-                worker = RefreshWorkerAfterStatus(entity, beaverId);
+                speed = AfterStatus(entity, beaverId);
             }
-            // Native callbacks may change both the speed and this adapter's cached baseline.
-            original = _originalWorkingSpeedMultiplierByBeaverId.TryGetValue(beaverId, out saved) ? saved : 1f;
-            restore = worker is not null && worker.WorkingSpeedMultiplier <=
-                original * TimberbornWorkerSpeedBeaverFieldBehaviorActuator.CoughingWorkingSpeedMultiplier + RestoreTolerance;
-            if (restore)
+            if (_penalties.Remove(beaverId, out var penalty))
             {
-                if (setter is null) throw new InvalidOperationException("Worker speed setter is unavailable after status callbacks.");
-                nativeStarted = true;
-                setter!.Invoke(worker, new object[] { original });
+                penalty.Release();
 #if WILDFIRE_STAGE_TRACE
-                UnityEngine.Debug.Log($"wildfire_smoke_speed action=Recovered baseline={original:R} actual={worker!.WorkingSpeedMultiplier:R}");
+                TraceSpeed("Recovered", speed!.Value, penalty.Baseline);
 #endif
             }
-            _originalWorkingSpeedMultiplierByBeaverId.Remove(beaverId);
             return TimberbornBeaverWorkerSpeedResult.Applied;
         }
-        catch (Exception exception) when (nativeStarted)
+        catch (Exception exception)
         {
             throw new TimberbornBeaverFieldDeliveryException(beaverId, exception);
         }
     }
 
-    private Worker? RefreshWorkerAfterStatus(EntityComponent expectedEntity, string beaverId)
+    // Worker.Tick replaces the worker field from BonusManager every native tick.
+    // Keep one additive contribution. Only escalation changes its size. Removing
+    // exactly that contribution preserves independent changes during exposure.
+    private sealed record SmokePenalty(BonusManager Manager, float Baseline, float Delta)
     {
-        EntityComponent currentEntity = GetEntityOrThrow(beaverId);
-        if (!ReferenceEquals(currentEntity, expectedEntity))
-            throw new InvalidOperationException("Smoke actor changed during native status callbacks.");
-        currentEntity.TryGetComponent(out Worker worker);
-        return worker;
+        internal void Release() => Manager.RemoveBonus(WorkingSpeed, Delta);
     }
 
-    private static TimberbornBeaverWorkerSpeedResult UnsupportedSetter() => new(
-        TimberbornBeaverFieldBehaviorActuatorStatus.Unsupported, "worker_speed_setter_unavailable");
+    private void ApplyPenalty(string id, WorkerSpeed speed, float multiplier, TimberbornBeaverFieldBehaviorAction action)
+    {
+        _penalties.TryGetValue(id, out var prior);
+        float baseline = prior?.Baseline ?? speed.Multiplier;
+        float delta = baseline * (multiplier - 1f);
+        float difference = delta - (prior?.Delta ?? 0f);
+        if (difference < 0)
+        {
+            // AddBonus writes before notifying listeners. If one throws, the
+            // runtime blocks saving and teardown still knows what to remove.
+            _penalties[id] = new(speed.Manager, baseline, delta);
+            speed.Manager.AddBonus(WorkingSpeed, difference);
+        }
+#if WILDFIRE_STAGE_TRACE
+        TraceSpeed(action.ToString(), speed, baseline);
+#endif
+    }
+
+    private readonly record struct WorkerSpeed(BonusManager Manager, float Multiplier, float PreviousTick);
+
+    private WorkerSpeed? ReadSpeed(EntityComponent entity, string id)
+    {
+        entity.TryGetComponent(out Worker worker);
+        entity.TryGetComponent(out BonusManager manager);
+        if (_penalties.TryGetValue(id, out var penalty) &&
+            (worker is null || !ReferenceEquals(penalty.Manager, manager)))
+            throw new InvalidOperationException("Smoke worker lost the original bonus manager.");
+        if (worker is null) return null;
+        if (manager is null) throw new InvalidOperationException("Worker has no bonus manager.");
+        return new(manager, manager.Multiplier(WorkingSpeed), worker.WorkingSpeedMultiplier);
+    }
+
+    private WorkerSpeed? AfterStatus(EntityComponent expected, string id)
+    {
+        var current = GetEntityOrThrow(id);
+        if (!ReferenceEquals(current, expected))
+            throw new InvalidOperationException("Smoke actor changed during native status callbacks.");
+        return ReadSpeed(current, id);
+    }
+
+#if WILDFIRE_STAGE_TRACE
+    private static void TraceSpeed(string action, WorkerSpeed speed, float baseline) =>
+        UnityEngine.Debug.Log(FormattableString.Invariant(
+            $"wildfire_smoke_speed action={action} baseline={baseline:R} actual={speed.Manager.Multiplier(WorkingSpeed):R} worker={speed.PreviousTick:R}"));
+#endif
 
     public void Clear()
     {
-        _originalWorkingSpeedMultiplierByBeaverId.Clear();
-        _statusTogglesByBeaverId.Values
-            .ToList()
-            .ForEach(static toggles => toggles.DeactivateForTeardown());
+        var active = _penalties.Values.ToArray();
+        _penalties.Clear();
+        foreach (var penalty in active)
+        {
+            try { penalty.Release(); }
+            catch (Exception) { /* Native objects may already be gone during world teardown. */ }
+        }
+        foreach (var toggles in _statusTogglesByBeaverId.Values.ToArray()) toggles.DeactivateForTeardown();
         _statusTogglesByBeaverId.Clear();
     }
 
@@ -163,15 +174,15 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
             _chokingStatus = chokingStatus;
         }
 
-        public static TimberbornBeaverSmokeStatusToggles Create()
+        public static TimberbornBeaverSmokeStatusToggles Create(ILoc loc)
         {
             StatusToggle coughingStatus = StatusToggle.CreateNormalStatusWithFloatingIcon(
                 CoughingStatusIcon,
-                "Coughing from smoke",
+                loc.T("Wildfire.Status.Coughing"),
                 delayInHours: 0f);
             StatusToggle chokingStatus = StatusToggle.CreatePriorityStatusWithFloatingIcon(
                 ChokingStatusIcon,
-                "Choking on smoke",
+                loc.T("Wildfire.Status.Choking"),
                 delayInHours: 0f);
             return new TimberbornBeaverSmokeStatusToggles(coughingStatus, chokingStatus);
         }

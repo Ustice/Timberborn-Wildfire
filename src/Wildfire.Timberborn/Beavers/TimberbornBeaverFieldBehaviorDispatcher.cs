@@ -102,8 +102,12 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
         HashSet<string> sampledBeaverIds = classifications
             .Select(static classification => classification.BeaverId)
             .ToHashSet(StringComparer.Ordinal);
+        // A worker can leave the smoke but still be beside flames or standing
+        // over ash. Neither should prolong the native work-speed penalty.
         HashSet<string> exposedBeaverIds = classifications
-            .Where(static classification => classification.HasExposure)
+            .Where(c => c.HasRespiratoryExposure || (c.BurnExposureCells > 0 &&
+                _statesByBeaverId.TryGetValue(c.BeaverId, out var state) &&
+                state.LastVariant == TimberbornBeaverFieldBehaviorVariant.FireHeat))
             .Select(static classification => classification.BeaverId)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -121,7 +125,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
         // Existing successful state provides fair order across advancing ticks and saves.
         // Unsupported and cooling actors never spend the supported-application budget.
         var exposedClassifications = classifications
-            .Where(static classification => classification.HasExposure)
+            .Where(static c => c.HasRespiratoryExposure || c.BurnExposureCells > 0)
             .OrderBy(classification => _statesByBeaverId.ContainsKey(classification.BeaverId) ? 1 : 0)
             .ThenBy(classification => _statesByBeaverId.TryGetValue(classification.BeaverId, out var state) ? state.LastDecisionTick : 0)
             .ThenBy(static classification => classification.BeaverId, StringComparer.Ordinal)

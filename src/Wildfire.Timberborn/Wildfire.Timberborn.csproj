@@ -243,6 +243,10 @@
       <HintPath>$(TimberbornManagedPath)/Timberborn.WalkingSystem.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Timberborn.BonusSystem">
+      <HintPath>$(TimberbornManagedPath)/Timberborn.BonusSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Timberborn.WorkSystem">
       <HintPath>$(TimberbornManagedPath)/Timberborn.WorkSystem.dll</HintPath>
       <Private>false</Private>

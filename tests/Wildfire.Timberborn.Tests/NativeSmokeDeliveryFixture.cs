@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 
 namespace Wildfire.Timberborn.Tests;
 
-// Executes native managed setters/status events on supplied component caches.
+// Executes native managed bonuses and status events on supplied component caches.
 // No Unity GameObject truth, animation, status rendering, or complete beaver lifecycle is modeled.
 internal sealed class NativeSmokeDeliveryFixture
 {
@@ -20,7 +20,8 @@ internal sealed class NativeSmokeDeliveryFixture
     internal NativeSmokeDeliveryFixture()
     {
         Registry = Activator.CreateInstance(T("Timberborn.EntitySystem", "EntityRegistry"))!;
-        Adapter = New("Beavers.TimberbornEntityRegistryBeaverWorkerSpeedAdapter", Registry);
+        var loc = NativePersistenceProxy.Create(T("Timberborn.Localization", "ILoc"), (_, args) => args[0]);
+        Adapter = New("Beavers.TimberbornEntityRegistryBeaverWorkerSpeedAdapter", Registry, loc);
         Actuator = New("Beavers.TimberbornWorkerSpeedBeaverFieldBehaviorActuator", Adapter);
         var log = Proxy("Runtime.ITimberbornFireLogSink", (_, args) => { OnLog?.Invoke((string)args[0]!); return null; });
         var options = Record("Beavers.TimberbornBeaverFieldBehaviorOptions", new() { ["SmokeCoughingThresholdSamples"] = 1 });
@@ -36,6 +37,13 @@ internal sealed class NativeSmokeDeliveryFixture
         {
             var nativeWorker = Blank(T("Timberborn.WorkSystem", "Worker"));
             Set(nativeWorker, "_workingSpeedMultiplier", 1f);
+            var manager = Blank(T("Timberborn.BonusSystem", "BonusManager"));
+            var bonusType = manager.GetType().GetNestedType("Bonus", BindingFlags.NonPublic)!;
+            var bonuses = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(string), bonusType))!;
+            bonuses.Add("WorkingSpeed", Activator.CreateInstance(bonusType, 1f, .05f, 1000f));
+            Set(manager, "_bonuses", bonuses);
+            Set(nativeWorker, "_bonusManager", manager);
+            components.Add(manager);
             components.Add(nativeWorker); Workers.Add(id, nativeWorker);
         }
         if (status)
@@ -58,7 +66,19 @@ internal sealed class NativeSmokeDeliveryFixture
         Coughs[id].GetType().GetEvent("StatusToggled")!.AddEventHandler(Coughs[id], handler);
     }
     internal bool Active(string id) => (bool)Get(Coughs[id], "IsActive")!;
-    internal float Speed(string id) => (float)Get(Workers[id], "WorkingSpeedMultiplier")!;
+    internal object Bonuses(string id) => GetField(Workers[id], "_bonusManager")!;
+    internal void AddSpeed(string id, float delta) => Call(Bonuses(id), "AddBonus", "WorkingSpeed", delta);
+    internal float Speed(string id) => (float)Call(Bonuses(id), "Multiplier", "WorkingSpeed")!;
+    internal void OnBonus(string id, Action action)
+    {
+        var owner = Bonuses(id);
+        var changed = owner.GetType().GetEvent("BonusValueChanged")!;
+        var type = changed.EventHandlerType!;
+        var arguments = type.GetMethod("Invoke")!.GetParameters().Select(p =>
+            System.Linq.Expressions.Expression.Parameter(p.ParameterType)).ToArray();
+        var invoke = System.Linq.Expressions.Expression.Invoke(System.Linq.Expressions.Expression.Constant(action));
+        changed.AddEventHandler(owner, System.Linq.Expressions.Expression.Lambda(type, invoke, arguments).Compile());
+    }
     internal void Dispatch(uint tick, bool exposed, params string[] ids) => Call(Dispatcher, "Dispatch", Snapshot(exposed, ids), tick);
     internal object Snapshot(bool exposed, params string[] ids)
     {
@@ -88,7 +108,7 @@ internal sealed class NativeSmokeDeliveryFixture
         var cache = Blank(T("Timberborn.BaseComponentSystem", "ComponentCache")); Set(cache, "_components", components);
         var index = Activator.CreateInstance(T("Timberborn.BaseComponentSystem", "TypeIndexMap"))!;
         var list = Activator.CreateInstance(T("Timberborn.Common", "ReadOnlyList`1").MakeGenericType(typeof(object)), Flags, null, [components], null)!;
-        foreach (Type type in new[] { T("Timberborn.Beavers", "Beaver"), T("Timberborn.WorkSystem", "Worker"), T("Timberborn.StatusSystem", "StatusSubject") })
+        foreach (Type type in new[] { T("Timberborn.Beavers", "Beaver"), T("Timberborn.WorkSystem", "Worker"), T("Timberborn.BonusSystem", "BonusManager"), T("Timberborn.StatusSystem", "StatusSubject") })
             index.GetType().GetMethod("CacheType")!.MakeGenericMethod(type).Invoke(index, [list]);
         Set(cache, "_typeIndexMap", index);
         foreach (object component in components) T("Timberborn.BaseComponentSystem", "BaseComponent").GetField("_componentCache", Flags)!.SetValue(component, cache);

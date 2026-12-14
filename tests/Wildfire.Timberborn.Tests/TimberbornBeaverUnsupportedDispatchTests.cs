@@ -65,8 +65,10 @@ public sealed partial class TimberbornBeaverFieldBehaviorTests
         Assert.Equal(0, dispatcher.Counters.DecisionsSkippedCooldown);
     }
 
-    [Fact]
-    public void UnsupportedFirePreservesSavedSmokeCleanupAndSuccessfulCooldown()
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(0, 1)]
+    public void CleanAirClearsSmokeOnceEvenBesideFireOrAsh(int burn, int ash)
     {
         var adapter = new RecordingWorkerSpeedAdapter();
         var actuator = new TimberbornWorkerSpeedBeaverFieldBehaviorActuator(adapter);
@@ -74,13 +76,17 @@ public sealed partial class TimberbornBeaverFieldBehaviorTests
         var source = new TimberbornBeaverFieldBehaviorDispatcher(actuator, new RecordingFireLogSink(), options);
         source.Dispatch(Snapshot([Classification("beaver", respiratory: 1)]), 10);
         var smoke = Assert.Single(source.CaptureState().Entries);
-        source.Dispatch(Snapshot([Classification("beaver", burn: 1)]), 11);
-        Assert.Equal(smoke, Assert.Single(source.CaptureState().Entries));
+        source.Dispatch(Snapshot([Classification("beaver", burn: burn, taintedAftermath: ash)]), 11);
+        var clear = Assert.Single(source.CaptureState().Entries);
+        Assert.False(clear.IsExposed);
+        Assert.Equal(smoke.LastDecisionTick, clear.LastDecisionTick);
+        Assert.Equal(1, source.Counters.SmokeCoughingSlowdownsRecovered);
+        Assert.Equal(burn, source.Counters.UnsupportedDecisions);
         var restored = new TimberbornBeaverFieldBehaviorDispatcher(actuator, new RecordingFireLogSink(), options);
         restored.RestoreState(source.CaptureState());
         restored.Dispatch(Snapshot([Classification("beaver")]), 12);
         Assert.Equal(new[] { "beaver" }, adapter.RecoveredBeaverIds);
-        Assert.Equal(1, restored.Counters.SmokeCoughingSlowdownsRecovered);
+        Assert.Equal(0, restored.Counters.SmokeCoughingSlowdownsRecovered);
         Assert.False(Assert.Single(restored.CaptureState().Entries).IsExposed);
     }
 

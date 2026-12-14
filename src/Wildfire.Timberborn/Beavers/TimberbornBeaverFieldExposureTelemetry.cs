@@ -620,11 +620,8 @@ public sealed record TimberbornBeaverFieldExposureClassification(
 {
     public IReadOnlyList<int> CellIndices { get; } = CellIndices ?? Array.Empty<int>();
 
-    public bool HasExposure =>
-        RespiratoryExposureCells > 0 ||
-        BurnExposureCells > 0 ||
-        ContaminatedSmokeCells > 0 ||
-        ToxicExposureCells > 0 ||
-        SteamCells > 0 ||
-        TaintedAftermathCells > 0;
+    public bool HasRespiratoryExposure =>
+        RespiratoryExposureCells > 0 || ContaminatedSmokeCells > 0 || ToxicExposureCells > 0 || SteamCells > 0;
+
+    public bool HasExposure => HasRespiratoryExposure || BurnExposureCells > 0 || TaintedAftermathCells > 0;
 }

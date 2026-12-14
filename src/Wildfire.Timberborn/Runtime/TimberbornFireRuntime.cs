@@ -1,6 +1,7 @@
 using Wildfire.Timberborn.Resources;
 using Wildfire.Timberborn.FireResponse;
 using Timberborn.SingletonSystem;
+using Timberborn.Localization;
 using Timberborn.QuickNotificationSystem;
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
@@ -88,7 +89,8 @@ public sealed partial class TimberbornFireRuntime :
         MapIndexService mapIndexService,
         IDayNightCycle dayNightCycle,
         ISingletonLoader singletonLoader,
-        NativeResourceCoordinator resources)
+        NativeResourceCoordinator resources,
+        ILoc loc)
     {
         _resources = resources;
         _blocks = blockService;
@@ -121,7 +123,7 @@ public sealed partial class TimberbornFireRuntime :
             _logSink);
         _beaverFieldBehaviorDispatcher = new TimberbornBeaverFieldBehaviorDispatcher(
             new TimberbornWorkerSpeedBeaverFieldBehaviorActuator(
-                new TimberbornEntityRegistryBeaverWorkerSpeedAdapter(_entityRegistry)),
+                new TimberbornEntityRegistryBeaverWorkerSpeedAdapter(_entityRegistry, loc)),
             _logSink);
         _ashFieldService = new TimberbornAshFieldService(_logSink);
         _ashFieldSynchronizer = new TimberbornAshFieldSynchronizer(_ashFieldService, _logSink);

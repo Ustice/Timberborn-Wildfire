@@ -8,12 +8,15 @@ public sealed class NativeSmokeDeliveryTests
     private const string Incomplete = "Wildfire.Timberborn.Beavers.TimberbornBeaverFieldDeliveryException";
 
     [Fact]
-    public void ActualNativeSpeedSetterWritesBeforeMissingAnimatorThrowsAndDoesNotPublishHistory()
+    public void NativeBonusWritesBeforeSubscriberFailureAndDoesNotPublishHistory()
     {
         var f = new NativeSmokeDeliveryFixture(); f.Add(A, status: false, worker: true);
+        f.OnBonus(A, () => throw new InvalidOperationException("after native bonus change"));
         var error = Assert.Throws<TargetInvocationException>(() => f.Dispatch(1, true, A));
         Assert.Equal(.5f, f.Speed(A));
-        Assert.IsType<NullReferenceException>(error.GetBaseException());
+        Assert.IsType<InvalidOperationException>(error.GetBaseException());
+        Call(f.Adapter, "Clear");
+        Assert.Equal(1f, f.Speed(A));
         Assert.Equal(Incomplete, error.InnerException!.GetType().FullName);
         Assert.Empty(f.History());
     }

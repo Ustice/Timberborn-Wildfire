@@ -6,21 +6,31 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeSmokeCallbackOrderTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void StatusCallbackSpeedReductionIsReadBeforeApplyingAndCachingSmokeSpeed(bool alreadyCached)
+    [Fact]
+    public void StatusCallbackChangesTheBaselineBeforeSmokeApplies()
     {
         var f = new NativeSmokeDeliveryFixture(); f.Add(A, worker: true);
-        var originals = (IDictionary)GetField(f.Adapter, "_originalWorkingSpeedMultiplierByBeaverId")!;
-        if (alreadyCached) originals.Add(A, 1f);
-        // Actual StatusToggle event; the supplied subscriber changes the native worker backing field.
-        f.OnToggle(A, () => Set(f.Workers[A], "_workingSpeedMultiplier", .2f));
-        var error = Assert.Throws<TargetInvocationException>(() => f.Dispatch(1, true, A));
-        Assert.IsType<NullReferenceException>(error.GetBaseException()); // Actual setter writes before missing animator.
-        Assert.Equal(alreadyCached ? .2f : .1f, f.Speed(A));
-        Assert.Equal(alreadyCached ? 1f : .2f, originals[A]);
-        Assert.Empty(f.History());
+        f.OnToggle(A, () => f.AddSpeed(A, -.8f));
+        f.Dispatch(1, true, A);
+        Assert.Equal(.1f, f.Speed(A), 5);
+        Assert.Single(f.History());
+    }
+
+    [Fact]
+    public void NativeWorkerTickReadsThePenaltyUntilRecoveryWithoutCompounding()
+    {
+        var f = new NativeSmokeDeliveryFixture(); f.Add(A, status: false, worker: true);
+        f.AddSpeed(A, .2f);
+        f.Dispatch(1, true, A);
+        f.Dispatch(5, true, A);
+        Assert.Equal(.6f, f.Speed(A), 5);
+        // The real Worker.Tick writes the property before its absent Unity animator fails.
+        var error = Assert.Throws<TargetInvocationException>(() => Call(f.Workers[A], "Tick"));
+        Assert.IsType<NullReferenceException>(error.GetBaseException());
+        Assert.Equal(.6f, (float)Get(f.Workers[A], "WorkingSpeedMultiplier")!, 5);
+        f.AddSpeed(A, .2f);
+        f.Dispatch(9, false, A);
+        Assert.Equal(1.4f, f.Speed(A), 5);
     }
 
     [Fact]
@@ -34,17 +44,43 @@ public sealed class NativeSmokeCallbackOrderTests
         // Supplied registry removal, not Unity GameObject destruction or full native death lifecycle.
     }
 
-    [Fact]
-    public void RecoveryCallbackHigherSpeedPreventsStaleRestoration()
+    [Theory]
+    [InlineData(.2f)]
+    [InlineData(-.4f)]
+    public void RecoveryRemovesOnlySmokeEvenWhenAnotherBonusChangesDuringTheCallback(float delta)
     {
         var f = new NativeSmokeDeliveryFixture(); f.Add(A, worker: true);
-        Set(f.Workers[A], "_workingSpeedMultiplier", .5f);
-        var originals = (IDictionary)GetField(f.Adapter, "_originalWorkingSpeedMultiplierByBeaverId")!;
-        originals.Add(A, 1f);
-        Call(f.Coughs[A], "Activate");
-        f.OnToggle(A, () => Set(f.Workers[A], "_workingSpeedMultiplier", .8f));
-        var result = Call(f.Adapter, "RecoverSmokeReaction", A)!;
-        Assert.Equal("Applied", Get(result, "Status")!.ToString());
-        Assert.Equal(.8f, f.Speed(A)); Assert.False(f.Active(A)); Assert.Empty(originals);
+        f.Dispatch(1, true, A);
+        Assert.Equal(.5f, f.Speed(A));
+        f.OnToggle(A, () => f.AddSpeed(A, delta));
+        f.Dispatch(2, false, A);
+        Assert.Equal(1f + delta, f.Speed(A), 5);
+        Assert.False(f.Active(A));
+        Assert.Empty((IDictionary)GetField(f.Adapter, "_penalties")!);
+    }
+
+    [Fact]
+    public void RepeatedSmokeOnlyChangesBonusAtOnsetEscalationAndRelease()
+    {
+        var f = new NativeSmokeDeliveryFixture(); f.Add(A, status: false, worker: true);
+        int changes = 0;
+        f.OnBonus(A, () => changes++);
+        for (uint tick = 1; tick < 42; tick += 4) f.Dispatch(tick, true, A);
+        Assert.Equal(.25f, f.Speed(A));
+        Assert.Equal(2, changes);
+        Call(f.Adapter, "Clear");
+        Assert.Equal(1f, f.Speed(A));
+        Assert.Equal(3, changes);
+        Call(f.Adapter, "Clear");
+        Assert.Equal(3, changes);
+    }
+
+    [Fact]
+    public void RestoredHistoryCannotRemoveASeparatePenalty()
+    {
+        var f = new NativeSmokeDeliveryFixture(); f.Add(A, worker: true);
+        f.AddSpeed(A, -.7f);
+        Call(f.Adapter, "RecoverSmokeReaction", A);
+        Assert.Equal(.3f, f.Speed(A), 5);
     }
 }
