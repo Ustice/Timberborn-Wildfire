@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One fire step every two ticks? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:760px;margin-bottom:42px}
+a{font-size:15px}
+figure{padding:15px;margin:18px 0}
+figcaption{font-size:14px;color:#b2c7cf}
+:is(#mode,#sample){display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:15px 0}
+:is(#mode,#sample) button{background:#243e4d;color:#bcd2dc;font-size:15px;padding:10px 3px}
+:is(#mode,#sample) [aria-pressed=true]{background:#a5ece1;color:#142327}
+#ticks{display:grid;grid-auto-columns:1fr;grid-auto-flow:column;gap:5px;margin:12px 0}
+#ticks button{color:#bcd2dc;min-width:0;padding:9px 0;background:#243e4d;font-size:14px;border:2px solid transparent}
+#ticks button.fire{background:#51321f;color:#ffc37a}
+#ticks button[aria-pressed=true]{border-color:#ffebcc;color:white}
+#ticks strong{display:block;font-size:23px}
+#ticks span{display:block;font-size:12px}
+#ticks i{display:block;margin:7px 5px;height:5px;border-radius:4px;background:linear-gradient(to right,#95e5cf var(--fill),#0c1b23 var(--fill))}
+label,output{font-size:14px}
+#detail{padding-top:10px;border-top:1px solid #32505e;min-height:69px}
+#detail b{color:#f3ba78}
+h2{margin-top:26px}
+table{font-size:clamp(13px,3.5vw,16px);border-collapse:collapse}
+th,td{padding:9px 3px;border-bottom:1px solid #244452;border-radius:0}
+th{font-weight:500}
+td{color:#ebf1f3;background:none}
+td:last-child{color:#b0ebd7}
+.bar{height:10px;background:#244452;border-radius:6px;margin:6px 0 13px;overflow:hidden}
+.bar div{height:100%;background:#80d9bd}
+.bar:last-child{margin-bottom:0}
+section{margin:23px 0}
+footer{padding-top:16px;border-top:1px solid #34515e}
+.stills{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:10px}
+.stills figure{padding:0;overflow:hidden;margin:0}
+.stills figcaption{padding:10px}
+.stills img{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<header><small>WILDFIRE / 170</small><a href="roadmap.html?study=170#cadence">Roadmap ↗</a></header>
+<h1>One fire step every two ticks?</h1>
+<p>Each Timberborn tick adds 0.6 seconds to the fire clock. Normally Wildfire takes a step at one second and carries the extra time forward. In the trial we waited for 1.2 seconds. That gave us one intervening game tick every time.</p>
+<figure>
+<div id="mode" role="group" aria-label="Fire clock"><button aria-pressed="true">3 in 5 · Normal</button><button aria-pressed="false">3 in 6 · Trial</button></div>
+<figcaption>Tap a tick to inspect the clock</figcaption>
+<div id="ticks" role="group" aria-label="Game ticks"></div>
+<label for="phase">Time carried into tick 1 <output id="carry" for="phase"></output></label>
+<input id="phase" type="range" min="0" max="4" step="1" value="0">
+<div id="detail" aria-live="polite"></div>
+</figure>
+<p>With an empty clock, the normal steps land on ticks <strong>2, 4, 5, 7, 9, 10</strong>. The trial steps land on <strong>2, 4, 6, 8, 10</strong>. That gives a beaver 20% more time to reach a tree over the same number of fire steps.</p>
+<section>
+<h2>How much can we do ahead of time?</h2>
+<p>We tried using the frames between fire steps to copy up to 512 records at a time. A record describes an object or an occupied tile in the previous fuel map. When a step is due we check the live colony and finish any copy we need before publishing the new map. A felled tree or a newly flooded tile can still affect that step.</p>
+<figure>
+<figcaption>Share of records copied ahead of time</figcaption>
+<div style="font-size:14px">3 in 5 · Rebuilds <strong>89.8%</strong></div><div class="bar"><div style="width:89.8%"></div></div>
+<div style="font-size:14px">3 in 5 · Local edits <strong>88.5%</strong></div><div class="bar"><div style="width:88.5%"></div></div>
+<div style="font-size:14px">3 in 6 · Rebuilds <strong>94.5%</strong></div><div class="bar"><div style="width:94.5%"></div></div>
+<div style="font-size:14px">3 in 6 · Local edits <strong>93.0%</strong></div><div class="bar"><div style="width:93.0%"></div></div>
+</figure>
+<p>The normal clock sometimes gave us just one tick between steps. In this replay that gap usually contained 11 frames. A two-tick gap usually contained 25. The first copy needed 27 frames, so we still had work left on some fire ticks.</p>
+</section>
+<section>
+<h2>What can we skip?</h2>
+<p>The normal clock let us reuse the fuel layout on <strong>620 of 711 steps</strong> in the batching trial, including 94 with local edits. We still have to find out what changed.</p>
+<p>On those 620 steps the median time to read and recheck the world was <strong>26.9 ms</strong>. Reading live objects took 17.2 ms, sampling the environment took 4.8 ms and verifying terrain took 3.1 ms. Each is a separate median. Terrain notifications tell us which columns to refresh. We still check the whole grid to catch missed edits.</p>
+</section>
+<section>
+<h2>Did the pauses get shorter?</h2>
+<p>The trial had 119 fewer fire steps and 121 fewer pauses of at least 50 ms. But <strong>the median rebuild still took about 101 ms</strong>. The number of pauses reaching 100 ms went up.</p>
+<table>
+<thead><tr><th>Update intervals</th><th>3 in 5</th><th>3 in 6</th></tr></thead>
+<tbody>
+<tr><th scope="row">Rebuild median</th><td>101.4 ms</td><td>100.8 ms</td></tr>
+<tr><th scope="row">All fire steps</th><td>711</td><td>592</td></tr>
+<tr><th scope="row">Fire step median</th><td>67.6 ms</td><td>74.9 ms</td></tr>
+<tr><th scope="row">All pauses ≥50 ms</th><td>714</td><td>593</td></tr>
+<tr><th scope="row">All pauses ≥100 ms</th><td>82</td><td>90</td></tr>
+<tr><th scope="row">All pauses ≥200 ms</th><td>5</td><td>6</td></tr>
+<tr><th scope="row">Longest</th><td>250.5 ms</td><td>313.9 ms</td></tr>
+</tbody>
+</table>
+<p>We have one replay per schedule. We’ll keep the normal clock while we work on the long pauses. We also tried the normal clock without batches. The median rebuild was 101.4 ms there too. We’ll keep these changes experimental.</p>
+</section>
+<p>Both trials used 512-record batches on fresh copies of the same 100-beaver Folktails settlement on one Mac. We recorded 1,185 game ticks each time. That gave us 711 and 592 fire steps. The colony kept working. No fire started. Each interval includes game work, waits and any garbage collection.</p>
+<section id="incident">
+<h2>What changed during a fire?</h2>
+<p>In a separate factory fire with steady wind, all 540,672 cells agreed on heat, flames and air transport at seven checkpoints. The first 48 steps took 80 game ticks on the normal clock and 96 on the trial clock. Both fires cleared.</p>
+<nav id="sample" aria-label="Factory checkpoint">
+<button aria-pressed="true">Step 6</button><button aria-pressed="false">Step 12</button>
+</nav>
+<div class="stills">
+<figure><figcaption>Normal · 3 in 5 <span id="elapsed5">10 ticks</span></figcaption>
+<img width="1200" height="675" id="still5" alt="Factory district during the normal fire replay" src="cadence170-5-6.webp"></figure>
+<figure><figcaption>Trial · 3 in 6 <span id="elapsed6">12 ticks</span></figcaption>
+<img width="1200" height="675" id="still6" alt="Factory district during the two-tick replay" src="cadence170-6-6.webp"></figure>
+</div>
+<p>The pictures capture individual frames near each checkpoint. Flame intensity eases toward its target each frame, so the pictures can look different even when the simulation agrees. They can’t tell us whether a player would notice the slower clock in motion.</p>
+</section>
+<footer><a href="baseline168.html?study=169#local">← Earlier timings</a> · <a href="index.html?study=170">All studies</a></footer>
+<script>
+const ticks=document.getElementById('ticks'), phase=document.getElementById('phase')
+const seconds=n=>(n/10).toFixed(1)+' s'
+let selected=4,period=5
+function draw(){
+ const start=Number(phase.value)*2
+ document.getElementById('carry').textContent=seconds(start)
+ for(let i=0;i<period;i++){
+  const button=ticks.children[i]
+  const threshold=period*2, prior=(start+i*6)%threshold, total=prior+6, fire=total>=threshold, left=total%threshold
+  button.className=fire?'fire':''
+  button.setAttribute('aria-pressed',String(i===selected))
+  button.style.setProperty('--fill',left*100/threshold+'%')
+  button.innerHTML='<strong>'+(i+1)+'</strong>'+(fire?'Step':'Wait')+'<i></i><span>'+seconds(left)+'</span>'
+  if(i===selected){
+   document.getElementById('detail').innerHTML='<b>Tick '+(i+1)+'</b> · '+seconds(prior)+' + 0.6 s = '+seconds(total)+'.<br>'+
+    (fire?'Take one fire step. Carry ':'Wait for more time. Carry ')+seconds(left)+' forward.'
+  }
+ }
+}
+const modes=Array.from(document.querySelectorAll('#mode button'))
+function choose(i){
+ period=5+i
+ selected=period-1
+ modes.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+ phase.max=period-1
+ phase.value=0
+ ticks.replaceChildren()
+ for(let j=0;j<period;j++){
+  const button=document.createElement('button')
+  button.onclick=()=>{selected=j;draw()}
+  ticks.append(button)
+ }
+ draw()
+}
+modes.forEach((b,i)=>b.onclick=()=>choose(i))
+phase.oninput=draw
+choose(0)
+const samples=Array.from(document.querySelectorAll('#sample button'))
+samples.forEach((button,i)=>button.onclick=()=>{
+ const step=i?12:6
+ samples.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)))
+ for(const p of [5,6]){
+  document.getElementById('still'+p).src='cadence170-'+p+'-'+step+'.webp'
+  document.getElementById('elapsed'+p).textContent=step*p/3+' ticks'
+ }
+})
+</script>
+</body></html>
