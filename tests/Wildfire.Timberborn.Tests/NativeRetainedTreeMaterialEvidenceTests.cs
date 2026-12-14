@@ -46,6 +46,21 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         Assert.Equal(state is "empty" or "stock", f.ObserveHarvest());
     }
 
+    [Fact]
+    public void MatchingTheYieldDoesNotAuthorizeAChangedDecoratorBinding()
+    {
+        using var f = new Fixture();
+        Assert.True(f.ObserveMatched());
+        var spec = f.CuttableSpec.GetType().GetProperty("Yielder")!;
+        var prior = spec.GetValue(f.CuttableSpec)!;
+        // Keep the entity list, yielder and quantity unchanged. Only the
+        // decorator's link to that same declaration has been lost.
+        spec.SetValue(f.CuttableSpec, null);
+        Assert.False(f.ObserveMatched());
+        spec.SetValue(f.CuttableSpec, prior);
+        Assert.True(f.ObserveMatched());
+    }
+
     [Theory]
     [InlineData("spec-only")]
     [InlineData("component-only")]
@@ -155,6 +170,8 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             _evidence = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Runtime.TimberbornPlantEvidence"))!;
         }
 
+        internal bool ObserveMatched() => (bool)_evidence.GetType().GetMethod("SupportsMatchedYield",
+            BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body])!;
         internal bool Observe() => Read("SupportsTree");
         internal bool ObserveEmptyRemnant() => Read("ObserveEmpty");
         internal bool ObserveHarvest() => Read("ObserveHarvest");

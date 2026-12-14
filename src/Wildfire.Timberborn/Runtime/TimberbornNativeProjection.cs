@@ -43,7 +43,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (reused && !world.SameReadings(CaptureProjection(environment, historicalIds).World))
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
-        return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null);
+        return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
+            current.Bodies, mixed);
 
         void Finish(bool pure)
         {
@@ -66,13 +67,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
     }
 
-    private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged, Action? FinishMatched);
+    private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged, Action? FinishMatched,
+        BodyCheck[] Bodies, bool Mixed);
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, EntityComponent[] Entities,
         Guid[] History, List<Func<bool>> Checks, BodyCheck[] Bodies, bool Reusable);
 
     private sealed record BodyCheck(EntityComponent Entity, BlockObject Block, Func<bool> SameBlock,
-        CapturedNativeBody Facts, bool UnownedRemnant, bool MatchedAtCapture);
+        CapturedNativeBody Facts, bool UnownedRemnant, bool MatchedAtCapture, TimberbornInitialCaptureExclusion? Reason);
 
     private bool VerifyMixedCapture(NativeProjection current)
     {
@@ -197,7 +199,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
             bodies.Add(body);
             declarations.Add(captured.Declarations);
-            checks.Add(new(entity, block, SameBlock, captured, unownedRemnant, matched));
+            checks.Add(new(entity, block, SameBlock, captured, unownedRemnant, matched, reason));
         }
         var world = new TimberbornInitialWorldCapture(grid, bodies, excluded, waterSources, environment, new(declarations));
         return new(world, entities, historicalIds.ToArray(), validate,

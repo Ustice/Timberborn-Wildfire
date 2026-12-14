@@ -24,7 +24,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     internal TimberbornOwnedLifecycleRead ReadLifecycleDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
         var read = ReadWorldDuringScope(grid, historicalIds);
-        var observation = ObserveLifecycle(read.World, historicalIds);
+        var validated = read.FinishMatched is not null && _guard is NativeResourceCoordinator { DispatchCapture: not null }
+            ? read : null;
+        var observation = ObserveLifecycle(read.World, historicalIds, validated);
         var result = new TimberbornOwnedLifecycleRead(observation, () =>
         {
             read.ValidateUnchanged();
@@ -51,12 +53,31 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
     }
 
-    private TimberbornOwnedLifecycleObservation ObserveLifecycle(TimberbornInitialWorldCapture world, IReadOnlyList<Guid> historicalIds)
+    private TimberbornOwnedLifecycleObservation ObserveLifecycle(TimberbornInitialWorldCapture world,
+        IReadOnlyList<Guid> historicalIds, NativeWorldRead? validated = null)
     {
         _environment.RequireSettled(world.Grid);
         // Lifecycle captures already contain every current body. Restore alone needs
         // the separate path which resolves retained identities missing from admission.
-        var current = new TimberbornOwnedRestoreObservation(world, ReadRetainedState);
+        int index = 0;
+        var current = new TimberbornOwnedRestoreObservation(world, validated is null ? ReadRetainedState : ReadValidated);
+
+        TimberbornRetainedBodyObservation ReadValidated(TimberbornInitialMaterialBody body, TimberbornBodyInventoryDeclarations declarations)
+        {
+            // Both sets are sorted by the native identity. A changed member
+            // list can still contain plants verified against all prior facts.
+            var check = validated!.Bodies[index++];
+            if (!ReferenceEquals(check.Facts.Body, body))
+                throw new InvalidOperationException("Native body checks are out of order.");
+            if (check.Facts.Plant is not { } plant || (validated.Mixed && !check.MatchedAtCapture))
+                return ReadRetainedState(body, declarations);
+            // A mixed capture walked the entity list directly. ValidateProjection
+            // already checked this mapping on an unchanged list.
+            if (validated.Mixed && !ReferenceEquals(_entities.GetEntity(body.EntityId), check.Entity))
+                throw new InvalidOperationException("Plant identity differs from the native registry.");
+            return plant.ReadState(check.Entity, body, declarations, check.Reason);
+        }
+
         var liveness = new TimberbornOwnedBodyLiveness(_entities);
         return new(current, historicalIds.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, liveness.ObservePresence(id))));
     }

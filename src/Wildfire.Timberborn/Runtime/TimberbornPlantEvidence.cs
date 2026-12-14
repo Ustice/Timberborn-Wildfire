@@ -12,41 +12,52 @@ internal sealed class TimberbornPlantEvidence
 {
     private readonly List<Yielder> _yielders = new();
 
-    internal bool SupportsTree(EntityComponent entity, TimberbornInitialMaterialBody body)
+    internal bool SupportsTree(EntityComponent entity, TimberbornInitialMaterialBody body) =>
+        TreeYielder(entity, body) is { } yielder && !TimberbornNativeYieldRemovalPolicy.HasDeathRemoval(entity) &&
+        MatchesYield(entity, body, yielder);
+
+    private static Yielder? TreeYielder(EntityComponent entity, TimberbornInitialMaterialBody body)
     {
         if (body.Shape != TimberbornInitialBodyShape.Tree ||
             !entity.TryGetComponent<TreeComponent>(out var tree) ||
             !entity.TryGetComponent<Cuttable>(out var cuttable) || cuttable.RemoveOnCut)
-            return false;
-        // Specs and their runtime decorators are both in the full native component list. Missing a
-        // decorator alone cannot disguise a configured death-time yield removal policy.
-        if (TimberbornNativeYieldRemovalPolicy.HasDeathRemoval(entity))
-            return false;
+            return null;
         var yielder = cuttable.Yielder;
         if (yielder is null || !ReferenceEquals(cuttable.YielderSpec, yielder.YielderSpec) ||
             !ReferenceEquals(tree.GetComponent<EntityComponent>(), entity) ||
             !ReferenceEquals(cuttable.GetComponent<EntityComponent>(), entity) ||
             !ReferenceEquals(yielder.GetComponent<EntityComponent>(), entity))
-            return false;
-        return MatchesYield(entity, body, yielder);
+            return null;
+        return yielder;
     }
 
-    internal bool SupportsCrop(EntityComponent entity, TimberbornInitialMaterialBody body)
+    internal bool SupportsCrop(EntityComponent entity, TimberbornInitialMaterialBody body) =>
+        CropYielder(entity, body) is { } yielder && !TimberbornNativeYieldRemovalPolicy.HasDeathRemoval(entity) &&
+        MatchesYield(entity, body, yielder);
+
+    private static Yielder? CropYielder(EntityComponent entity, TimberbornInitialMaterialBody body)
     {
         if (body.Shape != TimberbornInitialBodyShape.Crop || !body.BodyProfile.Known ||
             !entity.TryGetComponent<Crop>(out var crop) ||
             !entity.TryGetComponent<Cuttable>(out var cuttable) || !cuttable.RemoveOnCut)
-            return false;
-        if (TimberbornNativeYieldRemovalPolicy.HasDeathRemoval(entity))
-            return false;
+            return null;
         var yielder = cuttable.Yielder;
         if (yielder is null || !ReferenceEquals(crop.Yielder, yielder) ||
             !ReferenceEquals(cuttable.YielderSpec, yielder.YielderSpec) ||
             !ReferenceEquals(crop.GetComponent<EntityComponent>(), entity) ||
             !ReferenceEquals(cuttable.GetComponent<EntityComponent>(), entity) ||
             !ReferenceEquals(yielder.GetComponent<EntityComponent>(), entity))
-            return false;
-        return MatchesYield(entity, body, yielder);
+            return null;
+        return yielder;
+    }
+
+    // SameYieldReadings just verified all named components, roles, owners and
+    // quantities against unique declarations. Check mutable decorator links too.
+    internal static bool SupportsMatchedYield(EntityComponent entity, TimberbornInitialMaterialBody body)
+    {
+        bool crop = body.Shape == TimberbornInitialBodyShape.Crop;
+        var yielder = crop ? CropYielder(entity, body) : TreeYielder(entity, body);
+        return yielder is not null && SingleCuttable(body.Yields, crop)?.ComponentName == yielder.ComponentName;
     }
 
     private bool MatchesYield(EntityComponent entity, TimberbornInitialMaterialBody body, Yielder yielder)

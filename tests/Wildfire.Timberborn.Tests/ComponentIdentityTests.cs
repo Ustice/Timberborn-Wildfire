@@ -13,9 +13,9 @@ public sealed class ComponentIdentityTests
         var second = new Component(2);
         object[] components = [first, second];
         Assert.True(ComponentIdentity.Same(components, new List<Component> { first, second }));
-        Assert.False(ComponentIdentity.Same(components, [new Component(1), second]));
-        Assert.False(ComponentIdentity.Same(components, [second, first]));
-        Assert.False(ComponentIdentity.Same(components, [first]));
-        Assert.False(ComponentIdentity.Same(components, [first, second, second]));
+        Assert.False(ComponentIdentity.Same(components, new object[] { new Component(1), second }));
+        Assert.False(ComponentIdentity.Same(components, new object[] { second, first }));
+        Assert.False(ComponentIdentity.Same(components, new object[] { first }));
+        Assert.False(ComponentIdentity.Same(components, new object[] { first, second, second }));
     }
 }

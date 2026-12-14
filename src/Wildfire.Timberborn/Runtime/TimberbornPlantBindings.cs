@@ -1,5 +1,6 @@
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
+using Timberborn.Cutting;
 using Timberborn.GoodStackSystem;
 
 namespace Wildfire.Timberborn.Runtime;
@@ -9,7 +10,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // A tree or crop with only a harvest stack cannot acquire another component
     // type while every reference in the original component list is unchanged.
     // Keep mutable stock, role bindings, harvest status and yields live.
-    private sealed record PlantBindings(object[] Components, GoodStack? Stack)
+    private sealed record PlantBindings(object[] Components, GoodStack? Stack, bool HasDeathRemoval)
     {
         internal static PlantBindings? Observe(EntityComponent entity, TimberbornInitialMaterialBody body,
             IReadOnlyList<TimberbornDeclaredInventory> inventories)
@@ -20,7 +21,22 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 return null;
             var stack = entity.GetComponent<GoodStack>();
             if ((stack is null) != (inventories.Count == 0)) return null;
-            return new(entity.AllComponents.ToArray(), stack);
+            var components = entity.AllComponents.ToArray();
+            return new(components, stack, TimberbornNativeYieldRemovalPolicy.ContainsRemoval(components));
+        }
+
+        // Called only after Matches succeeds in this synchronous dispatch.
+        // The entire component list, including death-removal specs, matched.
+        internal TimberbornRetainedBodyObservation ReadState(EntityComponent entity, TimberbornInitialMaterialBody body,
+            TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion)
+        {
+            bool supported = !HasDeathRemoval && TimberbornPlantEvidence.SupportsMatchedYield(entity, body);
+            bool tree = supported && body.Shape == TimberbornInitialBodyShape.Tree;
+            var cut = tree && Stack is not null ? entity.GetComponent<Cuttable>() : null;
+            bool harvested = cut is not null && cut.CanShowLeftoverModel && cut.Yielder.IsYieldRemoved;
+            bool empty = harvested && Stack!.Inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);
+            return new(declarations, exclusion, ReadDeathState(entity, body.Shape), tree,
+                ReadInitialGrowth(entity, body.Shape), supported && !tree, empty, harvested);
         }
 
         internal bool Matches(EntityComponent entity, BlockObject block, CapturedNativeBody captured,
@@ -48,7 +64,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
 internal static class ComponentIdentity
 {
-    internal static bool Same(object[] captured, IReadOnlyList<object> current)
+    // The game's read-only list is a value type. Keep it unboxed in this loop.
+    internal static bool Same<T>(object[] captured, T current) where T : IReadOnlyList<object>
     {
         if (captured.Length != current.Count) return false;
         for (int i = 0; i < captured.Length; i++)

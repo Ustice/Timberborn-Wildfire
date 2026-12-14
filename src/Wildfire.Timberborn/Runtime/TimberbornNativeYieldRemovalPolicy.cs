@@ -21,11 +21,14 @@ internal static class TimberbornNativeYieldRemovalPolicy
         // Object types cannot change. Reuse is valid only while every current reference
         // matches, including specs absent from the native typed component index.
         var captured = components.ToArray();
-        bool hasRemoval = captured.Any(component => Spec.IsInstanceOfType(component) || Decorator.IsInstanceOfType(component));
+        bool hasRemoval = ContainsRemoval(captured);
         Observations.Remove(entity);
         Observations.Add(entity, new(captured, hasRemoval));
         return hasRemoval;
     }
+
+    internal static bool ContainsRemoval(object[] components) =>
+        components.Any(component => Spec.IsInstanceOfType(component) || Decorator.IsInstanceOfType(component));
 
     private sealed record Observation(object[] Components, bool HasRemoval);
 }
