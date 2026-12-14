@@ -49,6 +49,15 @@ public sealed partial class TimberbornFireRuntime
                 : TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareCompleteRestore(saved,
                     factory.PrepareOwned, dependencies.Capture.CaptureForRestoreDuringScope, native.Effects, _resources);
             var session = owned;
+#if WILDFIRE_PRIME_LAYOUT
+            if (saved is null)
+            {
+                var started = Stopwatch.GetTimestamp();
+                session.PrimeInitialLayout(dependencies.Capture.ReadLifecycleDuringScope);
+                double elapsed = (Stopwatch.GetTimestamp() - started) * 1000d / Stopwatch.Frequency;
+                _logSink.Info(FormattableString.Invariant($"wildfire_initial_layout_prepared elapsed_ms={elapsed:F3}"));
+            }
+#endif
             bindings = bindings with { BurnDamageService = session.Damage };
             var currentDamage = new TimberbornCurrentBurnDamageState(() => session.Damage);
             system = TimberbornFireSystem.CreateOwned(session.Simulator,

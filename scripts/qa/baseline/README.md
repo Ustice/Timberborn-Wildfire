@@ -20,3 +20,11 @@ The full comparison includes every recorded interval, even if a collection occur
 The fuel report groups intervals containing exactly one fire step by whether they reused the layout. For each group, `costs` gives wall intervals including collections. Capture combines the first native read and its recheck. Planning combines membership and material planning. Each stage pair is summed within a step before taking the median. These pairs exclude other work and cannot be added to reconstruct the median wall interval.
 
 Treat the difference as the cost of enabling this build in this colony. It includes the game's response to the mod, interactions with frame pacing and normal logging. It does not distinguish GPU work from CPU work or establish active-fire performance.
+
+## First update
+
+Run two short trials to isolate loading from the first scheduled fire step. Each stops at 30 native ticks. The second compiles an extra check into the disposable build. It prepares the layout before publishing a new fire world, rejects any requested material edits and leaves the normal first step responsible for reading the live colony. Neither trial requests an ignition. Check both the added load work and intervals after the first step before considering any change to normal builds.
+
+    bun scripts/qa/baseline/play.ts wildfire cold
+    bun scripts/qa/baseline/play.ts wildfire prime
+    python3 -B scripts/qa/baseline/startup.py COLD_TRIAL PRIME_TRIAL

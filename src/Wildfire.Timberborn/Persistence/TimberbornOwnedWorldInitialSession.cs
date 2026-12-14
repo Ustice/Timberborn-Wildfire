@@ -6,6 +6,28 @@ namespace Wildfire.Timberborn.Persistence;
 public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     where TSimulator : class, IGpuFireSimulator, IFireSimSnapshotSimulator, IDisposable
 {
+#if WILDFIRE_PRIME_LAYOUT
+    // Disposable timing trial only. Run a full initial read and recheck while
+    // loading. Never advance the clock, accept a material edit, or authorize
+    // reuse without the ordinary settled read on the first real step.
+    internal void PrimeInitialLayout(Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleRead> capture)
+    {
+        RequireUsable();
+        if (_nativeLayout is not null) throw new InvalidOperationException("Initial layout already prepared.");
+        _operationActive = true;
+        try
+        {
+            var prepared = _guard.CaptureAtRest(() => PrepareNativeLifecycle(capture));
+            if (prepared.Handoff is not null)
+                throw new InvalidOperationException("Initial layout requested a material change before the first tick.");
+            Registry = prepared.Registry;
+            Damage = prepared.Damage;
+            Consumer = prepared.Consumer;
+        }
+        finally { _operationActive = false; }
+    }
+#endif
+
     /// <summary>Stage a genuinely new fire world. Never use this entry as fallback after failed restore.</summary>
     internal static TimberbornOwnedWorldSession<TSimulator> PrepareInitial(FireGrid grid,
         Func<FireGrid, TimberbornInitialWorldCapture> captureDuringScope,

@@ -24,6 +24,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
 {
     private readonly (int Frame, long Time, int Ticks, int Clock, bool Work, int Gc)[] _samples =
         new (int, long, int, int, bool, int)[60000];
+    private readonly int _end = File.Exists(Path.Combine(GroveDrill.Directory, "startup")) ? 30 : 1185;
     private int _frames, _count, _ticks;
     private bool _done;
 
@@ -47,7 +48,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             if (_count == _samples.Length || now - _samples[0].Time > 720L * Stopwatch.Frequency && _count > 0)
                 throw new TimeoutException("Frame trial stalled");
             _samples[_count++] = (Time.frameCount, now, _ticks, time, hours.AreWorkingHours, GC.CollectionCount(GC.MaxGeneration));
-            if (_ticks < 1185) return;
+            if (_ticks < _end) return;
             _done = true;
             speed.ChangeSpeed(0);
             Write();

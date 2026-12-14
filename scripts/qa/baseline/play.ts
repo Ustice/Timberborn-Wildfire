@@ -5,9 +5,10 @@ import { stageWildfire } from "../field/response";
 import { layout, launch, newTrial, root } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
 
-const [mode, ...extra] = Bun.argv.slice(2);
-if ((mode !== "control" && mode !== "wildfire") || extra.length)
-  throw new Error("Expected control or wildfire");
+const [mode, startup, ...extra] = Bun.argv.slice(2);
+if ((mode !== "control" && mode !== "wildfire") || extra.length ||
+    (startup !== undefined && (mode !== "wildfire" || !["cold", "prime"].includes(startup))))
+  throw new Error("Expected control, wildfire, wildfire cold or wildfire prime");
 const name = newTrial();
 const path = join(layout.runs, name);
 const source = join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
@@ -22,6 +23,8 @@ copyFileSync(source, copy);
 if (checksum(copy) !== seal) throw new Error("Copy changed");
 writeFileSync(join(path, "season"), "454");
 writeFileSync(join(path, "baseline"), mode);
+if (startup) writeFileSync(join(path, "startup"), startup);
+if (startup === "prime") writeFileSync(join(path, "prime-layout"), "trial");
 function build(project: string, ...flags: string[]) {
   const result = Bun.spawnSync(["dotnet", "build", project, "--nologo", "-c", "Release",
     "-o", join(path, "build"), ...flags], { stdout: "inherit", stderr: "inherit" });
@@ -36,7 +39,8 @@ if (mode === "control") {
     Name: "Frame Recorder", Description: "Disposable native clock comparison." }));
 } else {
   build(join(root, "src/Wildfire.Timberborn/Wildfire.Timberborn.csproj"),
-    "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=", "-p:WildfireVerifyProjection=false");
+    "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=", "-p:WildfireVerifyProjection=false",
+    "-p:WildfireStartupTrial=" + (startup === "prime" ? path : ""));
   stageWildfire(path);
 }
 renameSync(join(path, "build/FrameRecorder.dll"), join(probe, "Scripts/FrameRecorder.dll"));

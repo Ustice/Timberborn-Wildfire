@@ -108,7 +108,7 @@ def day_profile(rows):
     return [summarize(group) for group in hours]
 
 
-def audit(folder, mode):
+def audit(folder, mode, end=END):
     verify = Path(__file__).resolve().parents[1] / "season/verify-archive.ts"
     subprocess.run(["bun", str(verify), str(folder)], check=True)
     require((folder / "baseline").read_text() == mode, "Wrong comparison side")
@@ -132,7 +132,7 @@ def audit(folder, mode):
             "Native trial failed")
     display = re.findall(r"^BASELINE start (.+)$", before, re.M)
     require(len(display) == 1, "Missing display settings")
-    rows = intervals((folder / "native.tsv").read_text())
+    rows = intervals((folder / "native.tsv").read_text(), end)
     require(f"BASELINE complete ticks={rows[-1].last} frames={len(rows)+1}" in log, "Incomplete capture")
     if mode == "control":
         require(not re.search("^wildfire_", log, re.M), "Wildfire ran during control")

@@ -4,6 +4,7 @@
   <Import Project="../../build/Timberborn.Trace.props" />
   <PropertyGroup>
     <WildfireDevelopmentQa Condition="'$(WildfireDevelopmentQa)' == ''">true</WildfireDevelopmentQa>
+    <DefineConstants Condition="'$(WildfireStartupTrial)' != '' And Exists('$(WildfireStartupTrial)/prime-layout')">$(DefineConstants);WILDFIRE_PRIME_LAYOUT</DefineConstants>
     <DefineConstants Condition="'$(WildfireDevelopmentQa)' == 'true'">$(DefineConstants);WILDFIRE_DEVELOPMENT_QA</DefineConstants>
     <DefineConstants Condition="'$(WildfireTripTiming)' == 'true' And '$(ForestDrill)' != ''">$(DefineConstants);WILDFIRE_TRIP_TIMING</DefineConstants>
     <DefineConstants Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/season-clock')">$(DefineConstants);WILDFIRE_SEASON_TIMING</DefineConstants>
