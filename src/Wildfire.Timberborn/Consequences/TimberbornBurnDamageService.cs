@@ -250,7 +250,7 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         _grid = grid;
         _registrations = targets;
         _states = states;
-        _targetKeyByCellIndex = owners;
+        _targetKeyByCellIndex = new System.Collections.ObjectModel.ReadOnlyDictionary<int, TimberbornBurnDamageTargetKey>(owners);
         _lastAppliedEventsByTargetKey = events;
         LastRegistrationSummary = summary;
         // LastApplySummary remains historical telemetry for the last ApplyDamage call. It is not
@@ -492,8 +492,7 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         int DuplicateCellCount,
         TimberbornBurnDamageDescriptor Descriptor,
         int? TreeMortalityThreshold,
-        OwnedBodyAccountingProfile? VerifiedProfile = null,
-        TimberbornBurnDamageTargetState? UndamagedState = null);
+        VerifiedDamageBody? Verified = null);
 
     private readonly record struct TimberbornBurnDamageCellHit(
         int CellIndex,

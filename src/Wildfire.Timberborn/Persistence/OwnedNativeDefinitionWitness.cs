@@ -122,7 +122,8 @@ public sealed class OwnedNativeDefinitionWitness
     }
 
     private static bool SameOptional<T>(IReadOnlyList<T>? a, IReadOnlyList<T>? b) =>
-        a is null ? b is null : b is not null && a.SequenceEqual(b);
+        ReferenceEquals(a, b) || a is not null && b is not null && a.Count == b.Count &&
+            (a.Count == 0 || a.SequenceEqual(b));
 
     internal bool Matches(OwnedNativeDefinitionWitness other) => EntityId == other.EntityId && SpecId == other.SpecId &&
         Shape == other.Shape && BodyProfile == other.BodyProfile && LocalFootprint.SequenceEqual(other.LocalFootprint) &&

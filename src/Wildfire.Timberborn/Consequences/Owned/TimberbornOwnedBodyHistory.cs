@@ -12,7 +12,7 @@ public sealed partial class TimberbornBurnDamageService
         var registration = _registrations[key];
         // Owned registrations use a private descriptor compiled from a sealed
         // profile. Only the damage totals and location can vary between reads.
-        if (registration.VerifiedProfile is { } verified && MatchesVerifiedState(verified, state))
+        if (registration.Verified?.Profile is { } verified && MatchesVerifiedState(verified, state))
             return verified;
         var descriptor = registration.Descriptor;
         // State and descriptor collections remain publicly readable. Recheck their
@@ -58,7 +58,10 @@ public sealed partial class TimberbornBurnDamageService
         Dictionary<Guid, TimberbornInitialMaterialBody>? byId = null;
         int index = 0;
         var restored = new TimberbornBurnDamageService(new TimberbornBurnDamageDescriptorCatalog(Array.Empty<TimberbornBurnDamageDescriptor>()));
-        var targets = new Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget>(facts.Count);
+        // A harvest can change fuel generations without moving a damage target.
+        // Delay rebuilding the static maps until the first changed registration.
+        Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget>? targets =
+            previous?._grid == grid && previous._registrations.Count == facts.Count ? null : new(facts.Count);
         var states = new Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>(facts.Count);
         var templates = new Dictionary<string, OwnedDamageTemplate>(StringComparer.Ordinal);
         foreach (var owner in history.Owners)
@@ -75,8 +78,13 @@ public sealed partial class TimberbornBurnDamageService
             var declarations = aligned ? inventories!.Bodies[index].Declarations : inventories?.Get(body.EntityId);
             index++;
             var profile = owner.Profile!;
+            var key = owner.TargetKey;
+            var witness = definitions.Get(owner.EntityId);
+            RegisteredTarget? prior = null;
+            if (previous?._grid == grid) previous._registrations.TryGetValue(key, out prior);
+            bool matched = prior?.Verified?.Matches(body, witness, declarations) == true;
             if (body.SpecId != profile.SpecId || body.Family != owner.Family ||
-                body.PhysicalBodyKind != profile.TargetKind || !definitions.Get(owner.EntityId).MatchesBody(body, declarations))
+                body.PhysicalBodyKind != profile.TargetKind || !matched && !witness.MatchesBody(body, declarations))
                 throw new ArgumentException("A required native body's static definition differs from its saved witness.");
 #if WILDFIRE_VERIFY_PROJECTION
             var observed = inventories is null ? OwnedNativeDefinitionWitness.Capture(body) :
@@ -84,19 +92,16 @@ public sealed partial class TimberbornBurnDamageService
             if (!definitions.Get(owner.EntityId).Matches(observed))
                 throw new InvalidOperationException("Direct native definition comparison disagrees with a fresh witness.");
 #endif
-            var key = owner.TargetKey;
             int? mortality = body.Shape == TimberbornInitialBodyShape.Tree && body.BodyProfile.IsBurnable
                 ? body.BodyProfile.DamageCapacity : null;
-            if (previous is not null && previous._grid == grid &&
-                previous._registrations.TryGetValue(key, out var prior) &&
-                prior is { IsActive: true, DuplicateCellCount: 0, OwnershipPriority: 0, UndamagedState: { } baseline } &&
-                prior.TreeMortalityThreshold == mortality && ReferenceEquals(prior.VerifiedProfile, profile) &&
-                SamePlacement(baseline, body))
+            if (prior is { IsActive: true, DuplicateCellCount: 0, OwnershipPriority: 0, Verified: { } verified } &&
+                prior.TreeMortalityThreshold == mortality && ReferenceEquals(verified.Profile, profile) &&
+                (matched || SamePlacement(verified.Body, body)))
             {
                 // Only the private, immutable zero-damage state is shared. Apply the
                 // new ledger below even when the previous service is already damaged.
-                states.Add(key, baseline);
-                targets.Add(key, prior);
+                states.Add(key, verified.Undamaged);
+                targets?.Add(key, prior);
             }
             else
             {
@@ -104,28 +109,70 @@ public sealed partial class TimberbornBurnDamageService
                 if (!templates.TryGetValue(profile.SpecId, out var template) || !template.Profile.Matches(profile))
                     templates[profile.SpecId] = template = restored.CompileDamageTemplate(profile);
                 var state = template.CreateState(grid, body, owner);
+                if (targets is null)
+                {
+                    targets = new(facts.Count);
+                    foreach (var existing in states.Keys) targets.Add(existing, previous!._registrations[existing]);
+                }
                 states.Add(key, state);
-                targets.Add(key, new(0, true, false, 0, template.Descriptor, mortality, profile, state));
+                targets.Add(key, new(0, true, false, 0, template.Descriptor, mortality,
+                    new(profile, state, body, witness, declarations)));
             }
 #if WILDFIRE_VERIFY_PROJECTION
-            restored.VerifyOwnedDamage(grid, body, owner, states[key], targets[key]);
+            restored.VerifyOwnedDamage(grid, body, owner, states[key], (targets ?? previous!._registrations)[key]);
 #endif
         }
         if (index != facts.Count) throw MissingFact();
-        restored.PublishRegistration(grid, targets, states, Array.Empty<TimberbornBurnDamageTargetKey>(), reset: true);
+        if (targets is null)
+            restored.UseUnchangedRegistration(previous!, states);
+        else
+            restored.PublishRegistration(grid, targets, states, Array.Empty<TimberbornBurnDamageTargetKey>(), reset: true);
         restored.RestoreOwnedBodyHistory(damage);
         return restored;
 
         static ArgumentException MissingFact() => new("Restore requires exactly one current fact record for each retained native owner.");
     }
 
-    private static bool SamePlacement(TimberbornBurnDamageTargetState state, TimberbornInitialMaterialBody body)
+    // These inputs are immutable copies, never live entities. A changed
+    // declaration, including absent versus explicitly empty, needs a full check.
+    private sealed record VerifiedDamageBody(OwnedBodyAccountingProfile Profile,
+        TimberbornBurnDamageTargetState Undamaged, TimberbornInitialMaterialBody Body,
+        OwnedNativeDefinitionWitness Witness, IReadOnlyList<TimberbornInventoryDeclaration>? Declarations)
     {
-        var cells = state.OwnedCellIndices;
-        if (body.Footprint.Count != cells.Count) return false;
-        // Rotations can reorder cells. A mismatch safely selects full reconstruction.
-        for (int i = 0; i < cells.Count; i++)
-            if (body.Footprint[i].CellIndex != cells[i]) return false;
+        internal bool Matches(TimberbornInitialMaterialBody body, OwnedNativeDefinitionWitness witness,
+            IReadOnlyList<TimberbornInventoryDeclaration>? declarations) =>
+            ReferenceEquals(Body, body) && ReferenceEquals(Witness, witness) &&
+            (ReferenceEquals(Declarations, declarations) || Declarations?.Count == 0 && declarations?.Count == 0);
+    }
+
+    // Only called on a fresh service after matching every key, verified profile,
+    // active registration and footprint. Registration changes publish new maps.
+    // The mutable damage ledger and the last-hit events always remain private.
+    private void UseUnchangedRegistration(TimberbornBurnDamageService previous,
+        Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> states)
+    {
+#if WILDFIRE_VERIFY_PROJECTION
+        PublishRegistration(previous._grid!.Value, previous._registrations, states,
+            Array.Empty<TimberbornBurnDamageTargetKey>(), reset: true);
+        if (LastRegistrationSummary != previous.LastRegistrationSummary ||
+            _targetKeyByCellIndex.Count != previous._targetKeyByCellIndex.Count ||
+            _targetKeyByCellIndex.Any(p => !previous._targetKeyByCellIndex.TryGetValue(p.Key, out var key) || key != p.Value))
+            throw new InvalidOperationException("Damage ownership differs from a full registration.");
+#endif
+        _grid = previous._grid;
+        _registrations = previous._registrations;
+        _targetKeyByCellIndex = previous._targetKeyByCellIndex;
+        LastRegistrationSummary = previous.LastRegistrationSummary;
+        _states = states;
+    }
+
+    private static bool SamePlacement(TimberbornInitialMaterialBody previous, TimberbornInitialMaterialBody body)
+    {
+        // Compare two captures in local slot order. The damage state's world
+        // indices are sorted numerically, which differs on rotated buildings.
+        if (previous.Footprint.Count != body.Footprint.Count) return false;
+        for (int i = 0; i < body.Footprint.Count; i++)
+            if (previous.Footprint[i] != body.Footprint[i]) return false;
         return true;
     }
 

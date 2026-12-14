@@ -62,6 +62,12 @@ public sealed class OwnedAccountingCaptureTests
         var first = Stage(body, 0);
         var injured = Stage(body, 4, first);
         var clean = Stage(body, 0, injured);
+        Assert.Same(first.TargetKeyByCellIndex, injured.TargetKeyByCellIndex);
+        Assert.Same(first.TargetKeyByCellIndex, clean.TargetKeyByCellIndex);
+        Assert.Same(first.LastRegistrationSummary, clean.LastRegistrationSummary);
+        Assert.NotSame(first.States, injured.States);
+        Assert.Throws<NotSupportedException>(() =>
+            ((IDictionary<int, TimberbornBurnDamageTargetKey>)first.TargetKeyByCellIndex).Clear());
         Assert.Same(first.States[key], clean.States[key]);
         Assert.NotSame(first.States[key], injured.States[key]);
         Assert.Equal(4, injured.States[key].DamageTaken);
@@ -71,10 +77,70 @@ public sealed class OwnedAccountingCaptureTests
         var moved = new TimberbornInitialMaterialBody(id, body.SpecId, body.Shape,
             [new(new(0, 0, 0), 1)], body.Yields, body.Inventories, null);
         var next = Stage(moved, 4, injured);
+        Assert.NotSame(injured.TargetKeyByCellIndex, next.TargetKeyByCellIndex);
+        Assert.Equal(key, next.TargetKeyByCellIndex[1]);
         Assert.Equal(1, Assert.Single(next.States[key].OwnedCellIndices));
         Assert.Equal(0, Assert.Single(injured.States[key].OwnedCellIndices));
         Assert.Equal(4, next.States[key].DamageTaken);
         Assert.Throws<ArgumentException>(() => Stage(OwnedNativeRestoreFixture.Facts(5, declared: 6), 4, injured));
+        Assert.True(injured.SuspendTarget(key));
+        Assert.Empty(injured.TargetKeyByCellIndex);
+        Assert.Equal(key, clean.TargetKeyByCellIndex[0]);
+        var active = Stage(body, 4, injured);
+        Assert.Equal(key, active.TargetKeyByCellIndex[0]);
+        Assert.Equal(4, active.States[key].DamageTaken);
+    }
+
+    [Fact]
+    public void ChangingOnlyTheLastTargetRetainsThePrefixAndRecomputesOverlaps()
+    {
+        var profile = new OwnedNativeRestoreFixture(5).Consumer.CaptureHistory().Owners.Single().Profile;
+        var owners = Enumerable.Range(1, 2).Select(i => new OwnedConsequenceOwner(
+            new Guid(i, 0, 0, new byte[8]), NativeBurnTargetFamily.Crop,
+            OwnedBodyRetention.RetainedBody, profile)).ToArray();
+        var fact = OwnedNativeRestoreFixture.Facts(5);
+        TimberbornInitialMaterialBody Body(int i, int cell) => new(owners[i].EntityId, fact.SpecId, fact.Shape,
+            [new(new(0, 0, 0), cell)], fact.Yields, fact.Inventories, null);
+        var first = Body(0, 0);
+        var second = Body(1, 1);
+        var declarations = new TimberbornInventoryDeclarationCapture(owners.Select(o =>
+            new TimberbornBodyInventoryDeclarations(o.EntityId, [])));
+        var history = new TimberbornOwnedConsequenceSnapshot(owners, owners.Select(o =>
+            new OwnedNaturalProgress(o.EntityId, 0, false, false, false, OwnedCharredPresentation.None)), [],
+            OwnedNativeDefinitionSet.WithInventoryDeclarations(
+                [OwnedNativeDefinitionWitness.Capture(first, []), OwnedNativeDefinitionWitness.Capture(second, [])]));
+        TimberbornBurnDamageService Stage(TimberbornInitialMaterialBody last, TimberbornBurnDamageService? prior) =>
+            TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(new(2, 1, 1), history,
+                new([]), [first, last], declarations, prior);
+        var separate = Stage(second, null);
+        var overlap = Stage(Body(1, 0), separate);
+        Assert.Equal(2, separate.TargetKeyByCellIndex.Count);
+        Assert.Equal(1, overlap.LastRegistrationSummary.OverlappingCellCount);
+        Assert.Equal(2, overlap.LastRegistrationSummary.TargetCount);
+        Assert.Equal(owners[0].TargetKey, Assert.Single(overlap.TargetKeyByCellIndex).Value);
+        Assert.Same(separate.States[owners[0].TargetKey], overlap.States[owners[0].TargetKey]);
+    }
+
+    [Fact]
+    public void ReobservedRotatedFootprintReusesOwnershipButAnyMovedSlotRebuildsIt()
+    {
+        var owner = new OwnedNativeRestoreFixture(5).Consumer.CaptureHistory();
+        var fact = OwnedNativeRestoreFixture.Facts(5);
+        TimberbornInitialMaterialBody Body(int left) => new(fact.EntityId, fact.SpecId, fact.Shape,
+            [new(new(0, 0, 0), 2), new(new(1, 0, 0), left)], fact.Yields, fact.Inventories, null);
+        var declarations = new TimberbornInventoryDeclarationCapture([new(fact.EntityId, [])]);
+        var history = new TimberbornOwnedConsequenceSnapshot(owner.Owners, owner.Natural, [],
+            OwnedNativeDefinitionSet.WithInventoryDeclarations([OwnedNativeDefinitionWitness.Capture(Body(1), [])]));
+        TimberbornBurnDamageService Stage(int left, TimberbornBurnDamageService? previous = null) =>
+            TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(new(3, 1, 1), history,
+                new([]), [Body(left)], declarations, previous);
+        var first = Stage(1);
+        var repeated = Stage(1, first);
+        var moved = Stage(0, repeated);
+        Assert.Same(first.TargetKeyByCellIndex, repeated.TargetKeyByCellIndex);
+        Assert.NotSame(repeated.TargetKeyByCellIndex, moved.TargetKeyByCellIndex);
+        Assert.Equal([1, 2], repeated.TargetKeyByCellIndex.Keys.Order());
+        Assert.Equal([0, 2], moved.TargetKeyByCellIndex.Keys.Order());
     }
 
     [Fact]
