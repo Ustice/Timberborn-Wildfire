@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Wildfire.Timberborn.Resources;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
@@ -534,6 +535,24 @@ public static class TimberbornEntityComponentCells
 
     private static readonly System.Reflection.FieldInfo? LeftoverField = FindLeftoverField(typeof(Cuttable));
 
+    private static readonly Func<Cuttable, GameObject?>? ReadLeftover = CreateLeftoverReader();
+
+    // Compile the existing field lookup once. Never retain a tree or model.
+    private static Func<Cuttable, GameObject?>? CreateLeftoverReader()
+    {
+        if (LeftoverField is null) return null;
+        try
+        {
+            var tree = Expression.Parameter(typeof(Cuttable));
+            return Expression.Lambda<Func<Cuttable, GameObject?>>(
+                Expression.Field(tree, LeftoverField), tree).Compile();
+        }
+        catch (Exception error) when (error is NotSupportedException or MemberAccessException)
+        {
+            return null; // Runtimes without compiled access keep using reflection.
+        }
+    }
+
     private static System.Reflection.FieldInfo? FindLeftoverField(Type type) =>
         type.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .FirstOrDefault(static field =>
@@ -547,8 +566,17 @@ public static class TimberbornEntityComponentCells
             return false;
         }
 
-        // Cache metadata only. A harvest can swap the model or change its active flag at any tick.
+        // A harvest can swap the model or change its active flag at any tick.
         var type = cuttable.GetType();
+        if (type == typeof(Cuttable) && ReadLeftover is not null)
+        {
+            var model = ReadLeftover(cuttable);
+#if WILDFIRE_VERIFY_PROJECTION
+            if (!ReferenceEquals(model, LeftoverField!.GetValue(cuttable)))
+                throw new InvalidOperationException("Native leftover model lookup differs from reflection.");
+#endif
+            return model is not null && model.activeSelf;
+        }
         var field = type == typeof(Cuttable) ? LeftoverField : FindLeftoverField(type);
         return field?.GetValue(cuttable) is GameObject leftoverModel && leftoverModel.activeSelf;
     }
