@@ -81,11 +81,12 @@ public sealed partial class TimberbornFireRuntime
             _explosiveInfrastructureHeatPulseSink = heat; _storedGoodContaminationPulseSink = contamination;
             _gameUpdateId = 0; _nativeBoundaryUpdates.Clear(); _changedNativeEntities.Clear(); _vacatedTreeCells.Clear();
             _persistence.ReleaseRestoredSnapshot();
+            dependencies.Capture.TrackTerrain(true);
             _logSink.Info($"wildfire_owned_runtime_initialized origin={(saved is null ? "new_world" : "saved_world")} tick={system.LastTick} width={grid.Width} height={grid.Height} depth={grid.Depth} owners={session.Damage.States.Count}");
         }
         catch (Exception failure)
         {
-            CleanupFailedPreparation(failure, () => renderer?.Dispose(), () => system?.Dispose(),
+            CleanupFailedPreparation(failure, () => dependencies.Capture.TrackTerrain(false), () => renderer?.Dispose(), () => system?.Dispose(),
                 () => owned?.Dispose(), heat.Detach, contamination.Detach, ClearPreparedWorldState);
             throw;
         }

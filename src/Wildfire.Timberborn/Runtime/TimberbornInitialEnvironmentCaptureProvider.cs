@@ -16,6 +16,9 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
 {
     private readonly ConditionalWeakTable<TimberbornInitialEnvironmentCapture, NativeRead> _reads = new();
     private (TimberbornInitialEnvironmentCapture Capture, List<uint> Solid)? _lastTerrain;
+    private TimberbornTerrainChanges? _changes;
+    private bool _terrainVerified;
+    internal int TerrainColumnsRead { get; private set; }
     private readonly int _captureThreadId = Environment.CurrentManagedThreadId;
     private readonly MapSize? _ownedMapSize;
     private readonly ITerrainService _terrain;
@@ -50,17 +53,52 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         _ticks = ticks ?? throw new ArgumentNullException(nameof(ticks));
     }
 
+    internal void TrackTerrain(bool enabled)
+    {
+        _changes?.Dispose();
+        _changes = enabled ? new(_terrain) : null;
+        _terrainVerified = false;
+    }
+
+    // Only the running session opts in. Initial load, restore, and standalone reads
+    // always start from the complete native map. Never mutate a previous snapshot.
+    private List<uint>? TryRefreshTerrain(FireGrid grid, TimberbornWorldDomain? domain)
+    {
+        bool verified = _terrainVerified;
+        _terrainVerified = false;
+        if (_changes is null) return null;
+        var edited = _changes.Drain();
+        if (!verified || _lastTerrain is not { } previous || previous.Capture.Grid != grid ||
+            previous.Capture.OwnedDomain != domain) return null;
+        TerrainColumnsRead = edited.Length;
+        if (edited.Length == 0) return previous.Solid;
+        int depth = domain?.TerrainGrid.Depth ?? grid.Depth;
+        int words = 1 + (depth - 1) / TerrainColumnBits.Width;
+        var result = new List<uint>(previous.Solid);
+        foreach (var xy in edited)
+        {
+            if ((uint)xy.x >= grid.Width || (uint)xy.y >= grid.Height) return null;
+            int offset = (xy.x + xy.y * grid.Width) * words;
+            int horizontal = _indices.CellToIndex(xy);
+            for (int i = 0; i < words; i++)
+                result[offset + i] = ReadWord(horizontal, i * TerrainColumnBits.Width, depth);
+        }
+        return result;
+    }
+
     public TimberbornInitialEnvironmentCapture Capture(FireGrid grid)
     {
         var domain = ReadSettledDomain(grid);
         int area = grid.Width * grid.Height;
-        var solid = new List<uint>(area);
+        var refreshed = TryRefreshTerrain(grid, domain);
+        var solid = refreshed ?? new List<uint>(area);
+        if (refreshed is null) TerrainColumnsRead = area;
         var soil = new List<TimberbornSurfaceSoilSample>(area);
         var water = new List<TimberbornWaterColumnSample>(area);
-        Read(grid, domain, solid.Add, soil.Add, water.Add);
+        Read(grid, domain, refreshed is null ? solid.Add : null, soil.Add, water.Add);
         TimberbornInitialEnvironmentCapture capture;
         if (_lastTerrain is { } previous && previous.Capture.Grid == grid &&
-            previous.Capture.OwnedDomain == domain && previous.Solid.SequenceEqual(solid))
+            previous.Capture.OwnedDomain == domain && (ReferenceEquals(previous.Solid, solid) || previous.Solid.SequenceEqual(solid)))
         {
             capture = previous.Capture.RefreshFields(soil, water);
         }
@@ -72,6 +110,8 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         }
 #if WILDFIRE_VERIFY_PROJECTION
         VerifyEnvironment(capture, soil, water);
+        if (refreshed is not null && TerrainColumnsRead > 0)
+            Debug.Log($"wildfire_terrain_refresh_verified columns={TerrainColumnsRead} area={area}");
 #endif
         _lastTerrain = (capture, solid);
         // Keep the exact native iteration order only as long as its immutable capture lives.
@@ -103,27 +143,30 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
     }
 #endif
 
-    private void Read(FireGrid grid, TimberbornWorldDomain? domain, Action<uint> solid,
+    // CellToIndex includes the native map margin. Higher voxels use the native vertical stride.
+    private uint ReadWord(int horizontal, int start, int depth)
+    {
+        int stride = _indices.VerticalStride;
+        int end = Math.Min(depth, start + TerrainColumnBits.Width);
+        uint word = 0;
+        for (int z = start; z < end; z++)
+            if (_terrain.UnsafeCellIsTerrain(checked(horizontal + z * stride)))
+                word |= 1u << (z - start);
+        return word;
+    }
+
+    private void Read(FireGrid grid, TimberbornWorldDomain? domain, Action<uint>? solid,
         Action<TimberbornSurfaceSoilSample> soil, Action<TimberbornWaterColumnSample> water)
     {
         int terrainDepth = domain?.TerrainGrid.Depth ?? grid.Depth;
-        int verticalStride = _indices.VerticalStride;
         for (int y = 0; y < grid.Height; y++)
         for (int x = 0; x < grid.Width; x++)
         {
             var xy = new Vector2Int(x, y);
             int horizontal = _indices.CellToIndex(xy);
-            // CellToIndex includes the native map margin. Each higher voxel is one
-            // native vertical stride away, independent of the fire grid's stride.
-            for (int start = 0; start < terrainDepth; start += TerrainColumnBits.Width)
-            {
-                int end = Math.Min(terrainDepth, start + TerrainColumnBits.Width);
-                uint word = 0;
-                for (int z = start; z < end; z++)
-                    if (_terrain.UnsafeCellIsTerrain(checked(horizontal + z * verticalStride)))
-                        word |= 1u << (z - start);
-                solid(word);
-            }
+            if (solid is not null)
+                for (int start = 0; start < terrainDepth; start += TerrainColumnBits.Width)
+                    solid(ReadWord(horizontal, start, terrainDepth));
             if (domain is not null) ReadOwnedSurfaces(domain, xy, horizontal, soil);
             else
                 foreach (var surface in _terrain.GetAllHeightsInCell(xy))
@@ -184,6 +227,9 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
             if (!captured.SameReadings(Capture(captured.Grid))) throw Changed();
             return;
         }
+        // A missing notification must never publish stale geometry. Always audit every
+        // voxel after planning, and force a full read next time if validation fails.
+        _terrainVerified = false;
         int solid = 0, soil = 0, water = 0;
         var domain = ReadSettledDomain(captured.Grid);
         Read(captured.Grid, domain,
@@ -192,6 +238,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
             column => { if (water >= before.Water.Count || before.Water[water++] != column) throw Changed(); });
         if (domain != before.Domain || solid != before.Solid.Count || soil != before.Soil.Count || water != before.Water.Count)
             throw Changed();
+        _terrainVerified = _lastTerrain is { } latest && ReferenceEquals(latest.Capture, captured);
     }
 
     private static InvalidOperationException Changed() =>

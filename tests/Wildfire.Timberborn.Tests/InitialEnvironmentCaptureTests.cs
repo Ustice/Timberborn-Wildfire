@@ -35,6 +35,54 @@ public sealed class InitialEnvironmentCaptureTests
     }
 
     [Fact]
+    public void RunningWorldCombinesRepeatedTerrainEditsAndStopsListeningOnReset()
+    {
+        var fixture = new NativeEnvironmentFixture();
+        fixture.TrackTerrain(true);
+        fixture.TrackTerrain(true);
+        Assert.Single(fixture.TerrainHandlers);
+        var first = fixture.Capture();
+        Assert.Equal(1, fixture.TerrainColumnsRead);
+        fixture.RequireUnchanged(first);
+        fixture.SetWaterDepth(13, 2);
+        var quiet = fixture.Capture();
+        Assert.Equal(0, fixture.TerrainColumnsRead);
+        Assert.Same(fixture.NativeGeometry(first), fixture.NativeGeometry(quiet));
+        Assert.Equal(2, quiet.WaterColumns[1].Depth);
+        fixture.RequireUnchanged(quiet);
+
+        fixture.SolidVoxels[31] = false;
+        fixture.NotifyTerrainChange();
+        fixture.NotifyTerrainChange();
+        var changed = fixture.Capture();
+        Assert.Equal(1, fixture.TerrainColumnsRead);
+        Assert.Equal(new[] { 0 }, changed.SolidVoxelIndices);
+        Assert.Equal(new[] { 0, 3 }, first.SolidVoxelIndices);
+        fixture.RequireUnchanged(changed);
+        fixture.TrackTerrain(false);
+        Assert.Empty(fixture.TerrainHandlers);
+        fixture.SolidVoxels[31] = true;
+        Assert.Equal(new[] { 0, 3 }, fixture.Capture().SolidVoxelIndices);
+    }
+
+    [Fact]
+    public void MissingEventCannotCommitStaleTerrainOrPoisonNextCapture()
+    {
+        var fixture = new NativeEnvironmentFixture();
+        fixture.TrackTerrain(true);
+        fixture.RequireUnchanged(fixture.Capture());
+        fixture.SolidVoxels[31] = false;
+        var pending = fixture.Capture();
+        Assert.Equal(0, fixture.TerrainColumnsRead);
+        var failure = Assert.Throws<TargetInvocationException>(() => fixture.RequireUnchanged(pending));
+        Assert.IsType<InvalidOperationException>(failure.InnerException);
+        var fresh = fixture.Capture();
+        Assert.Equal(1, fixture.TerrainColumnsRead);
+        Assert.Equal(new[] { 0 }, fresh.SolidVoxelIndices);
+        fixture.RequireUnchanged(fresh);
+    }
+
+    [Fact]
     public void ReusedTerrainKeepsChangingFieldsIndependentAndRecapturesEditedNativeGeometry()
     {
         var fixture = new NativeEnvironmentFixture();
@@ -201,7 +249,7 @@ public sealed class InitialEnvironmentCaptureTests
 internal sealed class NativeEnvironmentFixture
 {
     private static readonly NativeManagedTestContext Native = NativeManagedTestContext.ProxyContracts;
-    private readonly object _provider, _water;
+    private readonly object _provider, _water, _terrain;
     internal object NativeProvider => _provider;
     internal static NativeManagedTestContext Context => Native;
     private readonly Type _providerType;
@@ -222,7 +270,7 @@ internal sealed class NativeEnvironmentFixture
         var terrainMap = New("Timberborn.TerrainSystem", "Timberborn.TerrainSystem.TerrainMap");
         Set(terrainMap, "_mapSize", size); Set(terrainMap, "_mapIndexService", indices); Set(terrainMap, "_terrainVoxels", SolidVoxels);
         SolidVoxels[4] = true; SolidVoxels[31] = true; // Native margin index4; z3 adds3*9. FireGrid indices0/3.
-        var terrain = New("Timberborn.TerrainSystem", "Timberborn.TerrainSystem.TerrainService");
+        var terrain = _terrain = New("Timberborn.TerrainSystem", "Timberborn.TerrainSystem.TerrainService");
         Set(terrain, "_mapSize", size); Set(terrain, "_terrainMap", terrainMap);
         var columns = New("Timberborn.TerrainSystem", "Timberborn.TerrainSystem.ThreadSafeColumnTerrainMap");
         Set(columns, "_verticalStride", 9); Set(columns, "_columnCounts", TerrainColumnCounts); TerrainColumnCounts[4] = 2;
@@ -259,6 +307,20 @@ internal sealed class NativeEnvironmentFixture
         _providerType = Native.LoadMod().GetType("Wildfire.Timberborn.Runtime.TimberbornInitialEnvironmentCaptureProvider")!;
         _provider = Activator.CreateInstance(_providerType, terrain, indices, columns, moisture, contamination, _water, ticks)!;
     }
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    internal int TerrainColumnsRead => (int)_providerType.GetProperty("TerrainColumnsRead", Private)!.GetValue(_provider)!;
+    internal void TrackTerrain(bool enabled) => _providerType.GetMethod("TrackTerrain", Private)!.Invoke(_provider, [enabled]);
+    internal Delegate[] TerrainHandlers =>
+        (_terrain.GetType().GetField("TerrainHeightChanged", Private)!.GetValue(_terrain) as Delegate)?.GetInvocationList() ?? [];
+    internal void NotifyTerrainChange()
+    {
+        var point = Activator.CreateInstance(Type("UnityEngine.CoreModule", "UnityEngine.Vector2Int"), 0, 0)!;
+        var change = Activator.CreateInstance(Type("Timberborn.TerrainSystem", "Timberborn.TerrainSystem.TerrainHeightChange"),
+            point, 3, 4, false)!;
+        var args = Activator.CreateInstance(Type("Timberborn.TerrainSystem", "Timberborn.TerrainSystem.TerrainHeightChangeEventArgs"), change)!;
+        foreach (var handler in TerrainHandlers) handler.DynamicInvoke(_terrain, args);
+    }
+
     internal TimberbornInitialEnvironmentCapture Capture()
     {
         var raw = _providerType.GetMethod("Capture")!.Invoke(_provider, [new FireGrid(1, 1, 6)])!;

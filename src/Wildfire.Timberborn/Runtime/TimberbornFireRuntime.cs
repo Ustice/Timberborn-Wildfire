@@ -178,6 +178,7 @@ public sealed partial class TimberbornFireRuntime :
         _changedNativeEntities.Clear();
         if (_ownedStructures is { } structures) _resources.TransferInventory(structures.Release);
         _ownedStructures = null;
+        _ownedDependencies?.Capture.TrackTerrain(false);
         _ownedSession?.Dispose(); _ownedSession = null; _ownedDependencies = null;
         _fireSystem?.Dispose();
         _gpuIndirectRenderer?.Dispose();
