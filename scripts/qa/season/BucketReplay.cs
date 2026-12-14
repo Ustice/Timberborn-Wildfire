@@ -28,6 +28,19 @@ internal sealed class BucketReplay(FireSimSnapshot source, ComputeShader shader,
         var replay = new BucketReplay(snapshot, original, wind, plan);
         replay.Play("recorded");
         replay.Play("dry");
+        if (File.Exists(FileAt("wetness")))
+        {
+            Debug.Log($"BUCKET penalty={snapshot.Parameters.FireWaterIgnitionPenalty} ignition={snapshot.Parameters.IgnitionPoint}");
+            foreach (uint penalty in new uint[] { 2, 4, 7 })
+            {
+                var parameters = snapshot.Parameters with { FireWaterIgnitionPenalty = penalty };
+                var trial = new BucketReplay(snapshot with { Parameters = parameters }, original, wind, plan);
+                trial.Play($"wet-{penalty}");
+                trial.Play($"cool-{penalty}", cool: true);
+            }
+            Debug.Log("BUCKET finished");
+            return;
+        }
         replay.Play("near");
         replay.Play("anywhere");
         int first = plan.Keys.Min();
@@ -35,7 +48,7 @@ internal sealed class BucketReplay(FireSimSnapshot source, ComputeShader shader,
         Debug.Log("BUCKET finished");
     }
 
-    private void Play(string name, int first = 0)
+    private void Play(string name, int first = 0, bool cool = false)
     {
         var clone = UnityEngine.Object.Instantiate(shader);
         try
@@ -56,7 +69,7 @@ internal sealed class BucketReplay(FireSimSnapshot source, ComputeShader shader,
                     if (step == first) hit = deliveries[deliveries.Keys.Min()];
                 }
                 else if (name != "dry" && deliveries.TryGetValue(step, out int destination))
-                    hit = name == "recorded" ? destination : Choose(destination, cells, usedTiles, name == "near");
+                    hit = name is "near" or "anywhere" ? Choose(destination, cells, usedTiles, name == "near") : destination;
 
                 if (hit >= 0 && PackedCell.BurningLevel(cells[hit]) == 0) hit = -1;
                 if (hit >= 0)
@@ -65,7 +78,7 @@ internal sealed class BucketReplay(FireSimSnapshot source, ComputeShader shader,
                     log.WriteLine($"{step} {hit}");
                 }
                 var result = hit >= 0
-                    ? simulation.TryTickWithInput(new FireSimChange(hit, AddWater: 3), () => {})
+                    ? simulation.TryTickWithInput(new FireSimChange(hit, AddWater: 3, SetHeat: cool ? (byte)0 : null), () => {})
                     : simulation.Tick();
                 if (result?.Tick != source.Tick + step) throw new InvalidDataException("Missing bucket step");
                 cells = simulation.ReadFireCells().ToArray();

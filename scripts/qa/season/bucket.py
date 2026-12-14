@@ -25,8 +25,8 @@ def source(parent):
     return dict(rows)
 
 
-def inputs(parent, folder, plan, prepare):
-    save = parent / "recall.timber"
+def inputs(parent, folder, plan, prepare, checkpoint="recall.timber"):
+    save = parent / checkpoint
     require(digest(save) == digest(folder / "copy" / (folder.name + ".timber")), "Wrong ignition copy")
     files = {"bucket-source": world(save)["Singletons"]["WildfireRuntime"]["Snapshot"],
              "bucket-plan": "".join(f"{t} {i}\n" for t, i in plan.items())}

@@ -23,6 +23,8 @@ These copies begin with a flame already present. They cannot measure warning bef
 
 For an uninterrupted approach from dawn, run `WILDFIRE_DISTRICT_POND=path bun scripts/qa/season/incident.ts prepared DAY_80_PARENT` with the evaporation compute bundle. Repeat with `path-empty` on the same build. Both copies advance the fire clock to 30 steps before the natural pine opportunity and carry the original incident wind through dawn. The observer builds the bell, opts in the 13 workplaces and digs the same pit while the colony is still quiet. It checks water depth and safe footing one step before ignition. Use `python3 -B scripts/qa/season/district.py DRY_FOLDER WET_FOLDER` to check matching inputs, keeper, bell placement, district permissions, ignition and water receipts. The apparatus supplies finished construction and initial pond water. The settlement chooses the workers and routes.
 
+For an isolated GPU comparison, run `bun scripts/qa/season/bucket.ts WET_TRIAL prepared` using that same shader bundle and the ordinary clock. This replays the saved ignition and recorded pour destinations with three wetness penalties, each with and without clearing the target's heat before the fire step. It skips a destination if it has gone cold. The audit checks the baseline against 122 native frames for fuel and flame. It restricts heat and delivery comparisons to steps 0–60, excluding the later spread into cells affected by settlement work and drying. If a changed site heats up within the comparison window, the audit rejects that run.
+
 With Steam running and the game and Unity closed, use the guarded launcher. Confirm the usual Mods dialog when it appears.
 
 ```sh
