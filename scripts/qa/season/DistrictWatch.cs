@@ -45,6 +45,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private string previous;
     private bool initialized;
     private bool checkedBank;
+    private bool checkedPaths;
     private bool hillBridge;
     private BellHaze haze;
     private readonly bool watch = File.Exists(Path.Combine(GroveDrill.Directory, "bell-watch"));
@@ -357,6 +358,22 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         {
             checkedBank = true;
             BellWatch.CheckBank(response, water, field);
+        }
+        if (watch && tick == 16357 && !checkedPaths)
+        {
+            checkedPaths = true;
+            var statusField = typeof(OwnedStructureFireStatus).GetField("_danger", BindingFlags.Instance | BindingFlags.NonPublic);
+            int hot = 0, floating = 0;
+            foreach (var entity in entities.Entities)
+            {
+                if (entity.GetComponent<TemplateSpec>()?.TemplateName != "Path" ||
+                    entity.GetComponent<OwnedStructureFireStatus>() is not { } owner ||
+                    statusField.GetValue(owner) is not global::Timberborn.StatusSystem.StatusToggle { IsActive: true } status) continue;
+                hot++;
+                if (status.StatusSpecification.ShowFloatingIcon) floating++;
+            }
+            Debug.Log($"BELL_PATHS hot={hot} floating={floating}");
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "path-closure.png"));
         }
         haze?.Observe(tick);
         if (spendWater && tick == 16360)

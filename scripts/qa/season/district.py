@@ -133,9 +133,10 @@ def district(folder, mode):
     require(len(rows) == len(re.findall(r"^DUTY ", log, re.M)), "Unreadable duty transition")
     pours = water_trips(rows, end["Entities"])
     if (folder/"bell-watch").exists():
-        from bell_watch import check_call, check_returns
+        from bell_watch import check_call, check_paths, check_returns
         check_call(log, expected, rows, pours, prepared=mode == "prepared")
         if (folder/"fire-cells.bin").exists():
+            check_paths(folder, log, start)
             check_returns(folder, log, rows)
     if (folder/"pond").exists():
         pond = (folder/"pond").read_text()

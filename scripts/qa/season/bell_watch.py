@@ -67,6 +67,21 @@ def in_reach(position, index):
     return -.25 <= dz <= 2.25 and dx*dx + dy*dy <= 2.25**2
 
 
+def check_paths(folder, log, entities):
+    if "BELL_PATHS" not in log and not (folder/"path-closure.png").exists():
+        return  # Historical trials predate this observation.
+    paths = [e["Components"]["BlockObject"]["Coordinates"] for e in entities if e["Template"] == "Path"]
+    cells = [0] * CELLS
+    with (folder/"fire-cells.bin").open("rb") as stream:
+        for age in range(38):
+            apply_frame(stream, cells, PINE.hit + age)
+    words = [cells[p["X"] + 50*p["Y"] + 2500*p["Z"]] for p in paths]
+    hot = sum(1 for word in words if word >> 13 or (word >> 4 & 15) >= 5)
+    require(paths and re.findall(r"^BELL_PATHS .*$", log, re.M) == [f"BELL_PATHS hot={hot} floating=0"],
+            "Path heat warnings disagree with the field or show floating flames")
+    print("paths at step 37", len(paths), "unsafe", hot, "burning cells", sum(word >= 8192 for word in words))
+
+
 def check_returns(folder, log, rows):
     turns = re.findall(r"^TURN_BACK tick=(\d+) actor=([0-9a-f]{32}) safe=(True|False) at=(\S+)$", log, re.M)
     returns = list(loaded_returns(rows))

@@ -154,7 +154,7 @@ Use `WildfireStructureDamageStatus` for lasting damage after heat subsides. Its 
 
 ### Burning
 
-Use `WildfireBurningStatus` for unsafe heat at a structure. Its flame takes precedence over the damage marker until the site cools. A hot floodgate can remain open.
+Use `WildfireBurningStatus` for unsafe heat at a structure. Its flame takes precedence over the damage marker until the site cools. A hot floodgate can remain open. Plain paths keep their priority heat warning on selection only. A line of floating flames over hot dirt reads as fire spreading along the road. Platforms and other structures retain their own warnings.
 
 ### Dead
 

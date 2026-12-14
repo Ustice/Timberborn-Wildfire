@@ -9,6 +9,21 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeStructureClosureTests
 {
     [Fact]
+    public void HotPathKeepsItsWarningWithoutFloatingFlamesOverEveryTile()
+    {
+        using var native = new NativeManagedTestContext();
+        var type = native.LoadMod().GetType("Wildfire.Timberborn.FireSafety.OwnedStructureFireStatus")!;
+        var create = type.GetMethod("HeatWarning", BindingFlags.Static | BindingFlags.NonPublic)!;
+        foreach (string name in new[] { "Path", "Platform.Folktails", "FarmHouse.IronTeeth" })
+        {
+            object toggle = create.Invoke(null, [name, "Unsafe heat"])!;
+            var spec = toggle.GetType().GetProperty("StatusSpecification")!.GetValue(toggle)!;
+            Assert.Equal(name != "Path", spec.GetType().GetProperty("ShowFloatingIcon")!.GetValue(spec));
+            Assert.Equal(true, toggle.GetType().GetProperty("IsPriorityStatus")!.GetValue(toggle));
+        }
+    }
+
+    [Fact]
     public void QuietClosureRequiresBothLiveIconsAndUnderlyingDamageToMatch()
     {
         using var native = new NativeManagedTestContext();

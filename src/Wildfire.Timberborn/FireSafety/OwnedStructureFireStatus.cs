@@ -34,11 +34,13 @@ public sealed class OwnedStructureFireStatus : BaseComponent
             if (!damaged && !dangerous) return;
             // A fire closure does not change the gate height. Calling it closed
             // would tell players that the gate is holding water even when open.
+            string template = GetComponent<TemplateSpec>().TemplateName;
             bool passive = GetComponent<Floodgate>() ||
-                TimberbornOwnedStructureRebuildApi.IsSinglePlatform(GetComponent<TemplateSpec>().TemplateName);
+                TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template);
             bool heatWarning = passive || GetComponent<FieldSensor>();
-            _danger = StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireBurningStatus",
-                _loc.T(heatWarning ? "Wildfire.Status.GateHot" : "Wildfire.Status.Hot"), delayInHours: 0f);
+            string warning = template == "Path" ? "Wildfire.Status.PathHot" :
+                heatWarning ? "Wildfire.Status.GateHot" : "Wildfire.Status.Hot";
+            _danger = HeatWarning(template, _loc.T(warning));
             _damage = StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireStructureDamageStatus",
                 _loc.T(passive ? "Wildfire.Status.GateDamage" : "Wildfire.Status.Damage"), delayInHours: 0f);
             var subject = GetComponent<StatusSubject>();
@@ -49,6 +51,13 @@ public sealed class OwnedStructureFireStatus : BaseComponent
         Set(_danger, dangerous);
         Set(_damage!, damaged && !dangerous);
     }
+
+    // A hot stretch of dirt path can close without burning. Keep its status
+    // available on selection without drawing a line of flames over the road.
+    internal static StatusToggle HeatWarning(string template, string description) =>
+        template == "Path"
+            ? StatusToggle.CreatePriorityStatus("WildfireBurningStatus", description)
+            : StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireBurningStatus", description, delayInHours: 0f);
 
     private static void Set(StatusToggle status, bool active)
     {

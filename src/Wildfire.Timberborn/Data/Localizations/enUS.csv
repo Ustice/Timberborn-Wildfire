@@ -157,6 +157,7 @@ Wildfire.Recovery.Gate,A damaged gate can still hold back water. Divert the wate
 Wildfire.Status.Coughing,Coughing from smoke. Fresh air restores work speed.,
 Wildfire.Status.Choking,Choking on smoke. Work slows sharply until the air clears.,
 Wildfire.Status.Hot,Closed: unsafe fire heat,
+Wildfire.Status.PathHot,Unsafe heat from nearby fire.,
 Wildfire.Status.Damage,Closed: fire damage,
 Wildfire.Status.GateHot,Unsafe fire heat,
 Wildfire.Status.GateDamage,Fire damage,
