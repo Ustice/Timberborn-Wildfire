@@ -727,3 +727,32 @@ The Iron Teeth Warden made five autonomous sprays at ages 11, 24, 34, 46 and 58.
 The separate held factory run with full verification audited 48 plans, 23 mixed reads and 25 reused projections. All ten inventory effects passed. Comparing with the earlier timed build using `owned_grid.py` matched physical fields, pending inputs and every live owner at seven checkpoints, allowing save-local identities for new stock and plants with the same positions and goods.
 
 [Compare the measured stages and see both colonies](../research/grove/stages152.html)
+
+### December 14 · Verified damage records
+
+Runtime through `1569a3eb` compared with `92d29bc6`. The factory, Folktails midgame and stocked Iron Teeth trials use the same saves and shader as the preceding study. This build keeps pristine records for unchanged, fully verified placements, checks new damage definitions against the catalog and applies the current ledger every time. It sizes the cell lookup for the total footprint.
+
+| Colony | Rebuilds | Damage ms | Damage KiB | All stages KiB | Update median / p95 / max (ms) | ≥100 ms | ≥200 ms | Seconds over 100 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 84 | 14.52 | 2,914 | 31,364 | 84.46 / 187.15 / 468.01 | 249/710 | 17/710 | 11.85 |
+| Folktails after | 88 | 7.01 | 656 | 30,542 | 84.24 / 175.37 / 382.54 | 229/709 | 12/709 | 9.83 |
+| Iron Teeth before | 20 | 8.86 | 1,522 | 13,374 | 67.60 / 110.93 / 318.19 | 45/455 | 2/455 | 1.12 |
+| Iron Teeth after | 19 | 5.20 | 476 | 11,652 | 67.39 / 111.07 / 317.71 | 38/455 | 2/455 | 1.16 |
+
+Use `WildfireFrameTrace=true WildfireStageTrace=true` for the two timed runs. Run `python3 -B scripts/qa/season/frames.py <trial> 0 711` for Folktails and substitute `522 982` for Iron Teeth. The first four measurements cover single-step rebuilds without recorded collections. Time and heap figures are medians. KiB measures the net change in process managed heap during a stage or summed across stages, not bytes allocated solely by the mod. Update timings include collections. Percentiles and maxima use single-step intervals. Thresholds include updates with multiple steps, counted once. All columns exclude requests for a save or screenshot.
+
+The first timed Folktails attempt acquired seven extra empty directory trees during play. The staging check rejected it, restored the original installation and preserved the extras in the private archive. The table uses a fresh run that passed the exact inventory check.
+
+A separate Folktails run with `WildfireVerifyProjection=true` audited all 711 plans. The 557 reused projections matched fresh native captures and 617 reused layouts matched full rebuilds. The shader verified all 500 stationary predictions. Compared with the prior timed run, days 452 and 453 matched. At day 454 only the three cells of the pine at (57,87,5) and their companion records differed. Wetness, heat, flames and air matched at the three checkpoints. Pending inputs matched at the final dawn. This is a different worker timeline.
+
+The timed Folktails replay ran the shader 215 times and rested 496 times. Material, heat, wetness, burning and air matched the preceding build at all three dawns. Companion fields and pending inputs matched at the last dawn. At tick 480 one more sampled candidate was wet and one fewer inactive. The ignition roll was still 40. The mean update during isolated rebuilds fell from 180.79 to 168.43 ms, while the mean with an unchanged layout moved from 90.07 to 88.50 ms.
+
+Use `frames.py` at `feed7ab5` to count the largest measured slice in each isolated update lasting at least 200 ms. This includes separate categories for time outside dispatch and gaps within dispatch. Ten of the twelve long updates recorded collections. Among the eleven single-step pauses the largest slice was never damage preparation, down from three in the previous build. The longest update lasted 382.54 ms and included 183.16 ms in dispatch. No collection was recorded in that interval. The remainder can include Wildfire work outside dispatch and normal host activity.
+
+On the Iron Teeth drought replay the Warden sprayed all five marked oaks at ages 17, 28, 40, 51 and 62. The visit order differed from the previous replay. The last sampled flame was at age 61 and the reserve returned to five by dawn. Updates of at least 100 ms fell from 45 to 38. Cumulative time above 100 ms rose slightly and both runs contained two pauses of at least 200 ms.
+
+The separate 48-step factory audit covered 23 mixed reads and 25 reused projections. All ten inventory effects passed. At seven checkpoints the physical fields, pending inputs and live owners matched the earlier held-wind run, allowing local identities for newly generated stock or plants matching position and contents.
+
+Next priority is the cost on ordinary updates. Across 550 single steps with both the layout and native projection reused and no capture or recorded collection, median history time fell from 4.65 to 2.45 ms. Native reads and final checks together still took 34.48 ms. The body check alone took 20.48 ms, versus 5.33 ms for the initial environment read. Compare `native_bodies_ms`, `native_environment_ms` and the sum of `capture_ms` and `reread_ms` within that group. Measure which live body checks dominate before changing their frequency. A plant can change without a membership change.
+
+[Compare the two settlements](../research/grove/damage153.html)

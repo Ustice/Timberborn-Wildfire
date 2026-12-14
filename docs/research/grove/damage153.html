@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · The cost of a changing colony</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}header{flex-wrap:wrap}h1{max-width:22ch}h2{max-width:28ch}
+nav{margin:18px 0 6px}button:first-child,button{background:#18313d;color:#dfeef0;font-size:.95rem}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+figure{margin-top:16px;padding:14px}figcaption{display:block;margin-top:10px;color:#bed1da;font-size:.92rem}
+img{display:block;width:100%;height:auto;border-radius:7px}
+table{border-collapse:collapse;table-layout:fixed;width:100%;margin:12px 0 6px}
+th,td{font-size:.92rem;background:none;border-radius:0;padding:8px 1px;color:#deebef;border-bottom:1px solid #2d4955;vertical-align:middle}
+td{white-space:nowrap}tr th:first-child{width:47%}tbody th{font-weight:400}td:last-child{color:#9ce0d8}
+summary{cursor:pointer;color:#9ce0d8;padding:12px 0}
+#headline{font-size:1.05rem}.line{display:flex;justify-content:space-between;gap:5px;margin:8px 0 4px}
+.track{border-radius:4px;background:#0b1921}.bar{border-radius:4px;height:15px;background:#efb778}
+#after{background:#8edbd4}#sample,details,#slow{font-size:.91rem;color:#b2c7cf}
+@media(max-width:390px){th,td{font-size:.8rem}figure{padding:10px}button:first-child,button{font-size:.87rem;padding:10px}}
+</style>
+<header><small>WILDFIRE　/　153</small><a href="roadmap.html?study=153#rest">Roadmap ↗</a></header>
+<h1>The cost of a changing colony</h1>
+<p>The 100-beaver colony spent half as long preparing damage records when the layout changed. Long pauses were less frequent. A typical update with one fire step still took 84 ms.</p>
+<figure>
+<img src="oaks153.jpg" width="960" height="540" alt="Flames and red warning icons among young oaks beside an Iron Teeth farm, with smoke drifting across the path.">
+<figcaption>Ten steps into the Iron Teeth drought fire. The oaks beside the farm are burning, and smoke has reached the path.</figcaption>
+</figure>
+<h2>Compare the two builds</h2>
+<p>When beavers harvest or replant a tree, Wildfire checks what can burn. Unchanged trees and buildings now keep their verified starting values. The game still applies the latest damage to each one.</p>
+<nav aria-label="Settlement"><button id="city" aria-pressed="true">Folktails</button><button id="iron" aria-pressed="false">Iron Teeth</button></nav>
+<div aria-live="polite">
+<p id="headline"></p>
+<figure>
+<strong>Time to prepare damage records</strong>
+<div class="line">Before <span id="old"></span></div>
+<div class="track"><div class="bar" id="before"></div></div>
+<div class="line">After <span id="now"></span></div>
+<div class="track"><div class="bar" id="after"></div></div>
+<figcaption id="sample"></figcaption>
+</figure>
+<h2>How long was the whole update?</h2>
+<table>
+<thead><tr><th scope="col">Update timing</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+<tbody id="times"></tbody>
+</table>
+<p id="slow"></p>
+</div>
+<details>
+<summary>What the measurements cover</summary>
+<p>Each column is a separate run on the Mac mini, from a copy of the same save for that settlement. Individual workers can change the timing. The measurements include game work between consecutive updates. They do not measure display latency or average FPS.</p>
+<p>The first three rows count updates with exactly one Wildfire step. Counts below them include all updates with fire work, even when two steps shared an update. The last row adds only the time beyond 100 ms in each such update. Save and screenshot requests are excluded throughout.</p>
+<p>The bars compare median time inside the damage stage during single-step layout rebuilds without a recorded garbage collection. The full update table includes collections. Memory figures describe the change in managed heap size across that stage for the whole process.</p>
+</details>
+<p><a href="stages152.html?study=152">Previous study · Where the time goes →</a></p>
+<p><a href="index.html?study=153">All field notes →</a></p>
+<script>
+const data={"city152":{"damage":[84,14.52,2914.0,31364.0],"single":[709,84.46,187.15,468.01],"thresholds":{"50":[710,15,39272.9],"100":[249,15,11850.1],"150":[100,15,4828.1],"200":[17,15,1609.8],"250":[12,10,873.3]},"total":710},"city153":{"damage":[88,7.01,656.0,30542.0],"single":[707,84.24,175.37,382.54],"thresholds":{"50":[709,10,36606.3],"100":[229,10,9827.5],"150":[99,10,3158.6],"200":[12,10,1135.9],"250":[10,8,570.7]},"total":709},"warden152":{"damage":[20,8.86,1522.0,13374.0],"single":[452,67.6,110.93,318.19],"thresholds":{"50":[434,1,12399.9],"100":[45,1,1117.8],"150":[5,1,295.8],"200":[2,0,118.6],"250":[1,0,68.2]},"total":455},"warden153":{"damage":[19,5.2,476.0,11652.0],"single":[452,67.39,111.07,317.71],"thresholds":{"50":[454,2,11928.6],"100":[38,2,1157.1],"150":[6,2,398.2],"200":[2,1,211.4],"250":[2,1,111.4]},"total":455}}
+const get=id=>document.getElementById(id)
+const ms=n=>n.toFixed(2)+' ms'
+function show(iron){
+ const pair=iron?[data.warden152,data.warden153]:[data.city152,data.city153]
+ const [a,b]=pair
+ get('city').setAttribute('aria-pressed',String(!iron))
+ get('iron').setAttribute('aria-pressed',String(iron))
+ get('headline').textContent=iron?'A Warden sprayed all five marked oaks without player orders. The last flames were recorded one step before the final spray. The station had all five units of water back by dawn.':'The two runs matched on fuel, wetness, heat and smoke at all three checkpoints through the badtide. Wildfire skipped 496 of 711 shader runs when the field was stationary.'
+ const scale=Math.max(a.damage[1],b.damage[1])
+ get('old').textContent=ms(a.damage[1])
+ get('now').textContent=ms(b.damage[1])
+ get('before').style.width=a.damage[1]*100/scale+'%'
+ get('after').style.width=b.damage[1]*100/scale+'%'
+ get('sample').textContent='Median across '+a.damage[0]+' rebuilds before and '+b.damage[0]+' after. Median heap growth during this stage went from '+a.damage[2].toLocaleString('en-US')+' to '+b.damage[2].toLocaleString('en-US')+' KiB.'
+ const rows=[['Median',r=>ms(r.single[1])],['95th percentile',r=>ms(r.single[2])],['Longest',r=>ms(r.single[3])],['All fire updates',r=>r.total],['At least 100 ms',r=>r.thresholds[100][0]],['At least 200 ms',r=>r.thresholds[200][0]],['Time over 100 ms',r=>(r.thresholds[100][2]/1000).toFixed(2)+' s']]
+ get('times').replaceChildren(...rows.map(([label,f])=>{
+  const tr=document.createElement('tr')
+  const th=document.createElement('th')
+  th.scope='row'
+  th.textContent=label
+  tr.append(th)
+  for(const r of pair)tr.insertCell().textContent=f(r)
+  return tr
+ }))
+ get('slow').textContent=iron?'Both runs had two updates of at least 200 ms. Fewer reached 100 ms, but the total time over that threshold rose slightly. The Warden visited the trees in a different order.':'Ten of the 12 updates reaching 200 ms also recorded a garbage collection. The longest pause lasted 383 ms. About 199 ms of it fell outside the measured Wildfire dispatch.'
+}
+get('city').onclick=()=>show(false)
+get('iron').onclick=()=>show(true)
+show(false)
+</script>
