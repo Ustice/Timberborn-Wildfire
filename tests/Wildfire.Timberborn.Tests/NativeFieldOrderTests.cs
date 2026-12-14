@@ -28,6 +28,14 @@ public sealed class NativeFieldOrderTests
             words.AddRange(column);
         }
         Assert.Equal(expected.Order(), TerrainColumnBits.Expand(grid, words));
+        var solid = expected.ToHashSet();
+        for (int tile = 0; tile < 21; tile++)
+        for (int ceiling = 0; ceiling <= depth; ceiling++)
+        {
+            int cell = tile + ceiling * 21;
+            Assert.Equal(solid.Contains(cell - 21) && !solid.Contains(cell),
+                TerrainColumnBits.IsSurface(grid, words, tile % 7, tile / 7, ceiling));
+        }
         words.RemoveAt(words.Count - 1);
         Assert.Throws<ArgumentException>(() => TerrainColumnBits.Expand(grid, words).ToArray());
     }

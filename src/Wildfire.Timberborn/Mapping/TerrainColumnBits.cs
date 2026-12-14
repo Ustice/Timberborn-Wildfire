@@ -7,6 +7,14 @@ internal static class TerrainColumnBits
 {
     internal const int Width = 32;
 
+    internal static bool IsSurface(FireGrid terrain, List<uint> words, int x, int y, int ceiling)
+    {
+        if (ceiling <= 0 || ceiling > terrain.Depth) return false;
+        int offset = (x + y * terrain.Width) * (1 + (terrain.Depth - 1) / Width);
+        bool Solid(int z) => (words[offset + z / Width] & (1u << (z % Width))) != 0;
+        return Solid(ceiling - 1) && (ceiling == terrain.Depth || !Solid(ceiling));
+    }
+
     internal static IEnumerable<int> Expand(FireGrid terrain, List<uint> words)
     {
         int stride = terrain.Width * terrain.Height;

@@ -99,7 +99,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         var water = _availableWater ?? new List<TimberbornWaterColumnSample>(area);
         _availableSoil = null;
         _availableWater = null;
-        Read(grid, domain, refreshed is null ? solid.Add : null, soil.Add, water.Add);
+        Read(grid, domain, solid, refreshed is null ? solid.Add : null, soil.Add, water.Add);
         TimberbornInitialEnvironmentCapture capture;
         if (_lastTerrain is { } previous && previous.Capture.Grid == grid &&
             previous.Capture.OwnedDomain == domain && (ReferenceEquals(previous.Solid, solid) || previous.Solid.SequenceEqual(solid)))
@@ -159,7 +159,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         return word;
     }
 
-    private void Read(FireGrid grid, TimberbornWorldDomain? domain, Action<uint>? solid,
+    private void Read(FireGrid grid, TimberbornWorldDomain? domain, List<uint> terrain, Action<uint>? solid,
         Action<TimberbornSurfaceSoilSample> soil, Action<TimberbornWaterColumnSample> water)
     {
         int terrainDepth = domain?.TerrainGrid.Depth ?? grid.Depth;
@@ -171,7 +171,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
             if (solid is not null)
                 for (int start = 0; start < terrainDepth; start += TerrainColumnBits.Width)
                     solid(ReadWord(horizontal, start, terrainDepth));
-            if (domain is not null) ReadOwnedSurfaces(domain, xy, horizontal, soil);
+            if (domain is not null) ReadOwnedSurfaces(domain, xy, horizontal, terrain, soil);
             else
                 foreach (var surface in _terrain.GetAllHeightsInCell(xy))
                 {
@@ -186,6 +186,10 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
             {
                 int columnIndex = checked(ordinal * _indices.VerticalStride + horizontal);
                 var column = values[columnIndex];
+                // Reloading a crater mid-expansion leaves cleared slots inside
+                // ColumnCount. Only a completely empty slot has no liquid facts.
+                if (column.Floor == 0 && column.Ceiling == 0 && column.WaterDepth == 0 &&
+                    column.Contamination == 0 && column.Overflow == 0) continue;
                 water(new(x, y, column.Floor, column.Ceiling, column.WaterDepth, column.Contamination, column.Overflow));
             }
         }
@@ -194,7 +198,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
 
     // The native height iterator stops below TerrainSize.z and omits a ceiling at that boundary.
     // Owned worlds have native air above it; enumerate the actual columns, never infer soil values.
-    private void ReadOwnedSurfaces(TimberbornWorldDomain domain, Vector2Int xy, int horizontal,
+    private void ReadOwnedSurfaces(TimberbornWorldDomain domain, Vector2Int xy, int horizontal, List<uint> terrain,
         Action<TimberbornSurfaceSoilSample> soil)
     {
         if ((uint)horizontal >= (uint)_columns.ColumnCounts.AsSpan.Length)
@@ -218,9 +222,19 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
                     $"previousCeiling={previousCeiling} terrainDepth={domain.TerrainGrid.Depth} worldDepth={domain.WorldGrid.Depth}.");
             if (!_columns.TryGetIndexAtCeiling(horizontal, ceiling, out int resolved) || resolved != index)
                 throw new InvalidOperationException("Native terrain column ceiling does not resolve its original index.");
+            previousCeiling = ceiling;
+            // Multi-level excavation can publish soil for a ledge already removed
+            // from the voxel map. Never move that sample to another elevation.
+            // Read all soil columns again next step, even when terrain is cached.
+            if (!TerrainColumnBits.IsSurface(domain.TerrainGrid, terrain, xy.x, xy.y, ceiling))
+            {
+#if WILDFIRE_VERIFY_PROJECTION
+                Debug.Log($"wildfire_soil_pending x={xy.x} y={xy.y} ceiling={ceiling}");
+#endif
+                continue;
+            }
             var surface = new Vector3Int(xy.x, xy.y, ceiling);
             soil(ReadSurface(domain.WorldGrid.ToIndex(xy.x, xy.y, ceiling), horizontal, surface));
-            previousCeiling = ceiling;
         }
     }
 
@@ -258,7 +272,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         _terrainVerified = false;
         int solid = 0, soil = 0, water = 0;
         var domain = ReadSettledDomain(captured.Grid);
-        Read(captured.Grid, domain,
+        Read(captured.Grid, domain, before.Solid,
             word => { if (solid >= before.Solid.Count || before.Solid[solid++] != word) throw Changed(); },
             sample => { if (soil >= before.Soil.Count || before.Soil[soil++] != sample) throw Changed(); },
             column => { if (water >= before.Water.Count || before.Water[water++] != column) throw Changed(); });

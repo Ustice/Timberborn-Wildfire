@@ -52,7 +52,9 @@ public sealed class TimberbornInitialEnvironmentCapture
                 !terrain.Contains(sample.CellIndex - stride) || !NonnegativeFinite(sample.Moisture) ||
                 !NonnegativeFinite(sample.Contamination) || sample.IsMoist != (sample.Moisture > 0) ||
                 sample.IsContaminated != (sample.Contamination > 0))
-                throw new ArgumentException("Surface soil must be finite and located above solid native terrain, not in it.");
+                throw new ArgumentException($"Invalid surface at {grid.FromIndex(sample.CellIndex)} " +
+                    $"solid={terrain.Contains(sample.CellIndex)} supported={sample.CellIndex >= stride && terrain.Contains(sample.CellIndex - stride)} " +
+                    $"moisture={sample.Moisture:R}/{sample.IsMoist} contamination={sample.Contamination:R}/{sample.IsContaminated}.");
         }
         int previousX = -1, previousY = -1, previousCeiling = -1;
         foreach (var column in water)
@@ -61,7 +63,7 @@ public sealed class TimberbornInitialEnvironmentCapture
             if (column.X < 0 || column.X >= grid.Width || column.Y < 0 || column.Y >= grid.Height ||
                 column.Floor < 0 || column.Ceiling <= column.Floor || column.Ceiling > byte.MaxValue || column.Floor < previousCeiling ||
                 !NonnegativeFinite(column.Depth) || !NonnegativeFinite(column.Contamination) || !NonnegativeFinite(column.Overflow))
-                throw new ArgumentException("Malformed native water column.");
+                throw new ArgumentException($"Malformed native water column {column} previous ceiling={previousCeiling}.");
             previousX = column.X; previousY = column.Y; previousCeiling = column.Ceiling;
         }
         SoilSurfaces = Array.AsReadOnly(soil); WaterColumns = Array.AsReadOnly(water);

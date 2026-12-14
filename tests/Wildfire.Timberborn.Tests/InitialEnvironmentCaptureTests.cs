@@ -8,6 +8,18 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class InitialEnvironmentCaptureTests
 {
     [Fact]
+    public void MidCraterReloadDropsOnlyTheClearedWaterSlotAndKeepsTheUpperColumn()
+    {
+        var fixture = new NativeEnvironmentFixture();
+        var upper = fixture.Capture().WaterColumns[1];
+        fixture.ClearWaterSlot(4);
+        Assert.Equal(upper, Assert.Single(fixture.Capture().WaterColumns));
+        fixture.SetWaterDepth(4, .01f);
+        var error = Assert.Throws<TargetInvocationException>(() => fixture.Capture());
+        Assert.IsType<ArgumentException>(error.InnerException);
+    }
+
+    [Fact]
     public void PurePlanRejectsStaleReadsMissingTerrainEventsAndUnsettledTicks()
     {
         var fixture = new NativeEnvironmentFixture();
@@ -393,9 +405,14 @@ internal sealed class NativeEnvironmentFixture
     internal void SetWaterColumnCount(byte count) =>
         ((byte[])_water.GetType().GetField("_threadSafeColumnCounts", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_water)!)[4] = count;
 
+    private Array WaterSlots => (Array)_water.GetType().GetField("_threadSafeWaterColumns",
+        BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_water)!;
+
+    internal void ClearWaterSlot(int index) => WaterSlots.SetValue(null, index);
+
     internal void SetWaterDepth(int index, float depth)
     {
-        var array = (Array)_water.GetType().GetField("_threadSafeWaterColumns", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_water)!;
+        var array = WaterSlots;
         var value = array.GetValue(index)!; Set(value, "<WaterDepth>k__BackingField", depth); array.SetValue(value, index);
     }
     private static Type Type(string assembly, string name) => Native.LoadNative(assembly).GetType(name)!;
