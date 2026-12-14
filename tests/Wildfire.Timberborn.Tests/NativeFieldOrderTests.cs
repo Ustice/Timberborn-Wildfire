@@ -26,51 +26,6 @@ public sealed class NativeFieldOrderTests
         }
     }
 
-    [Fact]
-    public void FieldSharingIsIndependentAndPreservesEveryRawReading()
-    {
-        var grid = new FireGrid(4, 1, 3);
-        // Native tile order visits the taller second column before the lower third one.
-        var soil = new List<TimberbornSurfaceSoilSample>
-        {
-            new(4, 0, 0, false, false), new(9, 1, 0, true, false),
-            new(6, .5f, .1f, true, true), new(7, 0, 0, false, false)
-        };
-        var water = new List<TimberbornWaterColumnSample>
-        {
-            new(0, 0, 1, 3, .25f, 0, 0), new(2, 0, 1, 3, 1, .1f, 0)
-        };
-        var first = new TimberbornInitialEnvironmentCapture(grid, [0, 1, 2, 3, 5], soil, water);
-        var same = first.RefreshFields(soil, water);
-        Assert.NotSame(first, same);
-        Assert.Same(first.SoilSurfaces, same.SoilSurfaces);
-        Assert.Same(first.WaterColumns, same.WaterColumns);
-
-        soil[2] = soil[2] with { Moisture = .6f };
-        var moister = same.RefreshFields(soil, water);
-        Assert.NotSame(same.SoilSurfaces, moister.SoilSurfaces);
-        Assert.Same(same.WaterColumns, moister.WaterColumns);
-        Assert.Equal(.5f, same.SoilSurfaces[1].Moisture);
-        Assert.Equal(.6f, moister.SoilSurfaces[1].Moisture);
-        Assert.Equal(soil.OrderBy(s => s.CellIndex), moister.SoilSurfaces);
-
-        water[1] = water[1] with { Overflow = float.Epsilon };
-        var overflowing = moister.RefreshFields(soil, water);
-        Assert.Same(moister.SoilSurfaces, overflowing.SoilSurfaces);
-        Assert.NotSame(moister.WaterColumns, overflowing.WaterColumns);
-        Assert.Equal(0f, moister.WaterColumns[1].Overflow);
-        Assert.Equal(float.Epsilon, overflowing.WaterColumns[1].Overflow);
-        water[0] = water[0] with { Contamination = -0f };
-        var signed = overflowing.RefreshFields(soil, water);
-        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(signed.WaterColumns[0].Contamination));
-        Assert.Equal(0, BitConverter.SingleToInt32Bits(overflowing.WaterColumns[0].Contamination));
-        water[1] = water[1] with { Depth = float.NaN };
-        Assert.Throws<ArgumentException>(() => signed.RefreshFields(soil, water));
-        soil[2] = soil[2] with { IsMoist = false };
-        Assert.Throws<ArgumentException>(() => signed.RefreshFields(soil, []));
-        Assert.True(same.SameReadings(first));
-    }
-
     [Theory]
     [InlineData(33)]
     [InlineData(4096)]

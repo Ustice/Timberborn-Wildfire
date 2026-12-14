@@ -22,42 +22,25 @@ public sealed class TimberbornInitialEnvironmentCapture
     private TimberbornInitialEnvironmentCapture(FireGrid grid, IEnumerable<int> solidVoxelIndices,
         IEnumerable<TimberbornSurfaceSoilSample> soilSurfaces, IEnumerable<TimberbornWaterColumnSample> waterColumns,
         TimberbornWorldDomain? ownedDomain)
-        : this(new CapturedTerrain(grid, ownedDomain, solidVoxelIndices), soilSurfaces, waterColumns, null) { }
+        : this(new CapturedTerrain(grid, ownedDomain, solidVoxelIndices), soilSurfaces, waterColumns) { }
 
     private readonly CapturedTerrain _terrain;
     private readonly TimberbornSurfaceSoilSample[] _soil;
     private readonly TimberbornWaterColumnSample[] _water;
 
-    // Each capture has its own lifetime for verification. Only an identical
-    // current field on the same immutable terrain may share the validated rows.
+    // The provider may share this immutable geometry only after rereading every native
+    // solid voxel. Soil and water are newly copied and validated for every capture.
     internal TimberbornInitialEnvironmentCapture RefreshFields(
         IEnumerable<TimberbornSurfaceSoilSample> soil, IEnumerable<TimberbornWaterColumnSample> water) =>
-        new(_terrain, soil, water, this);
+        new(_terrain, soil, water);
 
     private TimberbornInitialEnvironmentCapture(CapturedTerrain terrain,
-        IEnumerable<TimberbornSurfaceSoilSample> soilSurfaces, IEnumerable<TimberbornWaterColumnSample> waterColumns,
-        TimberbornInitialEnvironmentCapture? previous)
+        IEnumerable<TimberbornSurfaceSoilSample> soilSurfaces, IEnumerable<TimberbornWaterColumnSample> waterColumns)
     {
         _terrain = terrain;
-        _soil = NativeFieldOrder.Soil(terrain.Grid, soilSurfaces, previous?._soil);
-        _water = NativeFieldOrder.Water(waterColumns, previous?._water);
-        if (previous is not null && ReferenceEquals(_soil, previous._soil)) SoilSurfaces = previous.SoilSurfaces;
-        else
-        {
-            ValidateSoil(terrain, _soil);
-            SoilSurfaces = Array.AsReadOnly(_soil);
-        }
-        if (previous is not null && ReferenceEquals(_water, previous._water)) WaterColumns = previous.WaterColumns;
-        else
-        {
-            ValidateWater(terrain.Grid, _water);
-            WaterColumns = Array.AsReadOnly(_water);
-        }
-    }
-
-    private static void ValidateSoil(CapturedTerrain terrain, TimberbornSurfaceSoilSample[] soil)
-    {
         var grid = terrain.Grid;
+        var soil = NativeFieldOrder.Soil(grid, soilSurfaces);
+        var water = NativeFieldOrder.Water(waterColumns);
         int stride = grid.Width * grid.Height;
         for (int index = 0; index < soil.Length; index++)
         {
@@ -75,10 +58,6 @@ public sealed class TimberbornInitialEnvironmentCapture
                     $"solid={terrain.Contains(sample.CellIndex)} supported={sample.CellIndex >= stride && terrain.Contains(sample.CellIndex - stride)} " +
                     $"moisture={sample.Moisture:R}/{sample.IsMoist} contamination={sample.Contamination:R}/{sample.IsContaminated}.");
         }
-    }
-
-    private static void ValidateWater(FireGrid grid, TimberbornWaterColumnSample[] water)
-    {
         int previousX = -1, previousY = -1, previousCeiling = -1;
         foreach (var column in water)
         {
@@ -89,6 +68,10 @@ public sealed class TimberbornInitialEnvironmentCapture
                 throw new ArgumentException($"Malformed native water column {column} previous ceiling={previousCeiling}.");
             previousX = column.X; previousY = column.Y; previousCeiling = column.Ceiling;
         }
+        _soil = soil;
+        _water = water;
+        SoilSurfaces = Array.AsReadOnly(_soil);
+        WaterColumns = Array.AsReadOnly(_water);
     }
 
     private sealed class CapturedTerrain
@@ -167,7 +150,6 @@ public sealed class TimberbornInitialEnvironmentCapture
         for (int i = 0; i < _soil.Length; i++)
             if (_soil[i].CellIndex != other._soil[i].CellIndex) return false;
 
-        if (ReferenceEquals(_water, other._water)) return true;
         // Water columns have canonical tile/floor order. Skip matching spans
         // directly. Only look up soil when an occupied span actually differs.
         int left = 0, right = 0;
