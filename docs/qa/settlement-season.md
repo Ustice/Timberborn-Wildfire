@@ -677,3 +677,27 @@ With layout and projection both reused, excluding captures, multi-step intervals
 ### Iron Teeth after the settlement changes
 
 On 57a1b702, run `iron.ts stocked-standard <archived-stock-dawn>` with the matching bundle. The station started with five water when the five oaks ignited at tick 597. The Warden applied one unit at each of ages 18, 29, 40, 52 and 64, reaching all five original cells. At 64, sampled fire reached zero with peak heat 4 and eight total smoke units. At 68 all three were zero. The station reported full stock and no active fires by age 92. The dawn archive at tick 982 held five reserve units and the five trees retained 13, 12, 11, 14 and 12 fuel. The chart omits age 41 because no frame sampled that step. The simulation dispatched it.
+
+### December 14 · Rebuild cost and cumulative pauses
+
+Runtime through `e1594670` compared with `57a1b702` on the same Mac, at normal speed unless noted. Use the same disposable midgame, held factory and stocked Iron Teeth sources as above, with `WildfireStageTrace=true WildfireFrameTrace=true`. Run `python3 -B scripts/qa/season/frames.py <trial> <opening tick> <closing tick>` with windows 0–711, 0–48 and 522–982. In addition to counts it now sums time beyond each allowance, once per update with fire work. A 230 ms update contributes 30 ms at the 200 ms setting, even if it contains two fire steps. Capture requests are excluded. Both the game and the mod contribute to the measured intervals.
+
+| Replay | Updates with fire work | One step median / p95 (ms) | At least 200 ms | Total past 100 ms (s) |
+| --- | --- | --- | --- | --- |
+| Badtide | 709 → 711 | 95.50 / 196.78 → 95.99 / 196.10 | 21 → 21 | 15.45 → 14.70 |
+| Factory | 48 → 48 | 129.64 / 213.70 → 117.90 / 199.69 | 5 → 2 | 2.35 → 1.96 |
+| Wardens | 455 → 455 | 74.67 / 125.11 → 65.37 / 111.83 | 3 → 2 | 2.45 → 1.23 |
+
+The owner checks compare sorted, privately owned evidence directly, while retaining the independent path for unordered data. A material owner now stores its block identity directly. Restoration uses canonical keys from the sealed history, pairs each natural owner with its validated progress and records only nonempty presentation overrides. Structure closure validates every target before delivery. Until the first mutation it can reuse those checks and skip status writes when the damage flag and both native icons already agree. After a possible callback it verifies the target again.
+
+The 100-beaver settlement completed all 711 plans. The simulator rested for 498 steps and ran the shader for 213. Day 452 and 453 fields matched. At day 454 one oak at (78,36,5) accounted for all three changed material cells and the three corresponding companion entries. The earlier native save had a new sapling at 1.18% growth. The later save had a harvested tree holding two logs. Wetness, heat, flames, air transport and pending inputs matched at the end. The ignition roll remained 40 at tick 480. This comparison also raises a balance question about the full three-cell footprint and fuel of a very young oak.
+
+In this replay 17 of 21 long updates coincided with a collection in both builds. The longest single-step interval changed from 463.71 to 384.42 ms, but the median was essentially flat. With no step the median was 16.66 ms in both runs. The median net managed heap increase across measured stages on a material rebuild changed from 40,216 KiB (77 samples) to 32,188 KiB (80). With the layout and native projection both reused it changed from 4,204 KiB (555) to 3,690 KiB (556). These are single-step process measurements without a recorded collection. They do not measure allocated bytes or retained memory. The native read still costs 39.37 ms at the median over 694 single-step intervals without collections. On updates at or above 200 ms the first failed layout check was membership eight times, inventory four times and harvest once. The other eight kept their layouts, all with collections. This rules out focusing exclusively on rebuilds. The next timing target is the repeated scan of live components, especially on steps with no active fire.
+
+With held wind and extra time between steps, the factory replay matched all seven checkpoints via `owned_grid.py`, including pending inputs and live owner correspondence. All ten inventory effects passed. The 15 rebuilds in each run had median net heap changes of 42,248 and 30,836 KiB respectively. Intermediate builds reached 200 ms on 7/48 and 6/48 updates. The final 2/48 includes a 199.69 ms p95 just below the threshold. This is a short test subject to timing variation.
+
+A separate build with `WildfireVerifyProjection=true` audited all 48 plans, including 23 mixed reads. All 25 reused projections were compared against fresh reads, all 33 reused layouts were checked against full rebuilds and the same seven checkpoints matched.
+
+In the Iron Teeth drought, the Warden sprayed the same five oaks in the same order at ages 23, 36, 46, 58 and 70. The first spray arrived five steps later than in the comparison run. The last observed flame shifted from age 63 to 69 and total remaining fuel in those five cells fell from 62 to 58. Stock returned to five by dawn. This is a gameplay comparison with different worker timing. Updates containing fire work that reached 100 ms changed from 151 to 45 out of 455. The maximum barely changed.
+
+[Compare cumulative time and managed memory](../research/grove/heap151.html)
