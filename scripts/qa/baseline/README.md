@@ -42,3 +42,14 @@ For a held-wind factory replay, set WildfireVerifyProjection, WildfireSliceRegis
 After both factory runs, compare their seven saves with the command below. This requires all 48 dispatches in each trial, checks the saved clock against the native time and compares heat, flames and transport at equal fire steps. Field differences can also come from the extra time for native work.
 
     python3 -B scripts/qa/season/factory.py cadence NORMAL_FACTORY PAIRED_FACTORY
+
+## Change notifications
+
+Use `bun scripts/qa/baseline/play.ts wildfire watch` on the same disposable input, then compare to the recorder-only control with the normal command. The clock stays at one second. The experiment has two independent parts.
+
+- The listener records initialized and deleted entity references. After the first sample, it checks those sets against the previous and current fuel owners in GUID order. A replacement with the same ID counts as both a departure and an arrival. The listener cannot change the fuel map. It only reports coverage.
+- The plant experiment shares watched bindings with a second pass when the original list changes. Callbacks increment a revision. Only a successfully checked walk accepts the captured revision. Changes after that observation stay pending. A hit still checks placement, component identity, current yields, enablement and lifecycle readings. An extra rotating cohort receives a full check.
+
+The comparison rejects missing counters, impossible totals, another seed in the middle of a run and shortcuts outside rechecked bodies. Counts are per object and direction within a fire step. Events on objects that never enter the fuel list still count. A construction site becoming eligible, for example, need not be a newly initialized entity. Do not infer that the listener covers stock, growth, harvest or placement changes from this test.
+
+For a separate independent audit use `WildfireStreamPlants=true WildfireVerifyProjection=true` with a season or factory trial. Each shortcut checks against a fresh reading. `rechecked_streamed_plants` counts hits during the second pass alone. The ordinary plant counter also includes visits during a first pass that subsequently failed. Do not add those counts to estimate distinct plants.

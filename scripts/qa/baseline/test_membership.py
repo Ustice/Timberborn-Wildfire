@@ -1,0 +1,39 @@
+import unittest
+
+from compare import membership
+
+
+FIRST = dict(member_seed="True", member_count=8, member_created=0, member_deleted=0, member_added=0,
+             member_removed=0, missed_added=0, missed_removed=0, rechecked_streamed_plants=0,
+             native_rechecked_bodies=0, native_projection_reused="False", layout_change="FirstRead")
+NEXT = dict(FIRST, member_seed="False", layout_change="None", native_projection_reused="True")
+
+
+class MembershipTests(unittest.TestCase):
+    def test_a_replacement_and_an_unrelated_creation_are_not_the_same(self):
+        unrelated = dict(NEXT, member_created=1)
+        replacement = dict(NEXT, member_added=1, member_removed=1, member_deleted=1, missed_added=1,
+                           native_projection_reused="False", native_rechecked_bodies=5,
+                           rechecked_streamed_plants=3, layout_change="Membership")
+        result = membership([FIRST, unrelated, replacement])
+        self.assertEqual((result["opening"], result["closing"]), (8, 8))
+        self.assertEqual((result["changed"], result["notified"], result["unannounced"]), (1, 2, 1))
+        self.assertEqual((result["eventOnly"], result["missedAdds"], result["missedRemovals"]), (1, 1, 0))
+        self.assertEqual((result["membershipRebuilds"], result["fallbackSteps"], result["fallbackHits"]), (1, 1, 3))
+
+    def test_changes_can_all_be_silent(self):
+        result = membership([FIRST, dict(NEXT, member_removed=2, missed_removed=2, member_count=6)])
+        self.assertEqual(result["unannounced"], 1)
+        self.assertEqual(result["notified"], 0)
+
+    def test_incomplete_or_impossible_results_fail(self):
+        for bad in [[], [NEXT], [FIRST, FIRST], [FIRST, {}], [dict(FIRST, member_deleted=1)]]:
+            with self.assertRaises(ValueError):
+                membership(bad)
+        for patch in [dict(member_count=7), dict(member_created=-1), dict(missed_added=1),
+                      dict(member_added=1, member_count=9), dict(missed_removed=-1),
+                      dict(member_removed=9, member_added=9, member_created=9, member_deleted=9),
+                      dict(rechecked_streamed_plants=2, native_rechecked_bodies=2),
+                      dict(rechecked_streamed_plants=3, native_rechecked_bodies=2, native_projection_reused="False")]:
+            with self.assertRaises(ValueError):
+                membership([FIRST, dict(NEXT, **patch)])

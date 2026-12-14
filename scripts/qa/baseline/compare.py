@@ -231,6 +231,42 @@ def preparation(plans):
     return totals
 
 
+def membership(plans):
+    """Distinguish native lifetime events from changes in admitted fire owners."""
+    stats = defaultdict(int)
+    before = None
+    for p in plans:
+        seed = before is None
+        require(p.get("member_seed") == str(seed), "Expected one opening membership sample")
+        count, created, deleted, added, removed, missed_a, missed_r, hits, checked = (
+            int(p.get(key, "-1")) for key in (
+                "member_count", "member_created", "member_deleted", "member_added", "member_removed",
+                "missed_added", "missed_removed", "rechecked_streamed_plants", "native_rechecked_bodies"))
+        require(count >= 0 and 0 <= missed_a <= added and 0 <= missed_r <= removed and
+                created >= added - missed_a and deleted >= removed - missed_r,
+                "Inconsistent native membership events")
+        require(0 <= hits <= checked and (p.get("native_projection_reused") == "False" or hits == 0),
+                "Plant shortcut outside a fallback")
+        if seed:
+            require(created + deleted + added + removed + hits == 0, "Changes before the first observation")
+            stats["opening"] = count
+        else:
+            require(removed <= before and count == before + added - removed, "Unbalanced fuel membership")
+            stats["intervals"] += 1
+            stats["changed"] += int(added + removed > 0)
+            stats["notified"] += int(created + deleted > 0)
+            stats["unannounced"] += int(missed_a + missed_r > 0)
+            stats["eventOnly"] += int(created + deleted > 0 and added + removed == 0)
+            stats["membershipRebuilds"] += int(p["layout_change"] == "Membership")
+            stats["fallbackSteps"] += int(hits > 0)
+            for key, n in (("created", created), ("deleted", deleted), ("added", added), ("removed", removed),
+                           ("missedAdds", missed_a), ("missedRemovals", missed_r), ("fallbackHits", hits)):
+                stats[key] += n
+        before = count
+    require(before is not None, "No membership readings")
+    return dict(stats, closing=before)
+
+
 def rebuild_counts(rows, log):
     """Join accepted plans only when a single step can explain the interval."""
     end = rows[-1].step
@@ -244,6 +280,8 @@ def rebuild_counts(rows, log):
     plans = events("wildfire_owned_runtime_profile")
     changes = events("wildfire_timberborn_delta_consumer_completed")
     result = dict(ignitions=sum(int(s["started_burning"]) for s in changes), costs={})
+    if any("member_seed" in p for p in plans):
+        result["membership"] = membership(plans)
     slices = preparation(plans)
     if slices is not None:
         result["preparation"] = slices
@@ -263,8 +301,10 @@ def compare(control, wildfire):
     settings, a = audit(control, "control", period=period)
     other, b = audit(wildfire, "wildfire", period=period)
     require(settings == other and a[-1].last == b[-1].last == END, "Unmatched clock, build or display")
+    fuel = rebuild_counts(b, (wildfire / "game.log").read_text())
+    require(("membership" in fuel) == (wildfire / "watch-members").exists(), "Wrong membership build")
     return dict(display=settings[0], version=settings[1], period=period, control=groups(a), wildfire=groups(b),
-                fuel=rebuild_counts(b, (wildfire / "game.log").read_text()),
+                fuel=fuel,
                 hours=[day_profile(a), day_profile(b)], paired=paired_ticks(a, b))
 
 
