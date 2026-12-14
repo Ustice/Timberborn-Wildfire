@@ -64,7 +64,7 @@ public sealed partial class TimberbornBurnDamageService
             !state.OwnedCellIndices.SequenceEqual(other.OwnedCellIndices) ||
             !state.MissingResourceIds.SequenceEqual(other.MissingResourceIds) ||
             !state.AccountedResourceIds.SequenceEqual(other.AccountedResourceIds) ||
-            registration with { Descriptor = descriptor, VerifiedProfile = null } != CreateRegistration(target, expected))
+            registration with { Descriptor = descriptor, VerifiedProfile = null, UndamagedState = null } != CreateRegistration(target, expected))
             throw new InvalidOperationException("Grouped damage state differs from individual registration.");
     }
 #endif

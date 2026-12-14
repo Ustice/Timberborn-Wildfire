@@ -75,7 +75,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var projection = TimberbornOwnedRemnantValidation.CreatePlan(current, history, checkpoint.Consequences);
         MarkStage("project");
         var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(checkpoint.Simulation.Grid,
-            history, checkpoint.Consequences, current.RetainedBodies, current.InventoryDeclarations);
+            history, checkpoint.Consequences, current.RetainedBodies, current.InventoryDeclarations,
+            checkStagedHistory ? Damage : null);
         MarkStage("damage");
         var baseline = TimberbornMaterialBaseline.FromEnvironment(current.CurrentWorld.Environment);
         var registry = StageRegistry(baseline, checkpoint.Bindings, current.RetainedBodies,

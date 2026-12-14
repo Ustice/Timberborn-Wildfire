@@ -43,6 +43,41 @@ public sealed class OwnedAccountingCaptureTests
     }
 
     [Fact]
+    public void StagedRebuildSharesOnlyPristineVerifiedStatesAndAppliesTheCurrentLedger()
+    {
+        var f = new OwnedNativeRestoreFixture(5);
+        var id = OwnedNativeRestoreFixture.Id;
+        var key = OwnedNativeRestoreFixture.Key;
+        var grid = new FireGrid(2, 1, 1);
+        var body = OwnedNativeRestoreFixture.Facts(5);
+        var saved = f.Consumer.CaptureHistory();
+        var declarations = new TimberbornInventoryDeclarationCapture([new(id, [])]);
+        var history = new TimberbornOwnedConsequenceSnapshot(saved.Owners, saved.Natural, [],
+            OwnedNativeDefinitionSet.WithInventoryDeclarations([OwnedNativeDefinitionWitness.Capture(body, [])]));
+        TimberbornBurnDamageService Stage(TimberbornInitialMaterialBody current, int amount,
+            TimberbornBurnDamageService? previous = null) =>
+            TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(grid, history,
+                new([new(key.StableId, amount, amount == 0 ? 0u : 9u)]), [current], declarations, previous);
+
+        var first = Stage(body, 0);
+        var injured = Stage(body, 4, first);
+        var clean = Stage(body, 0, injured);
+        Assert.Same(first.States[key], clean.States[key]);
+        Assert.NotSame(first.States[key], injured.States[key]);
+        Assert.Equal(4, injured.States[key].DamageTaken);
+        Assert.Equal(9u, injured.States[key].LastDamagedTick);
+        Assert.Equal(0, first.States[key].DamageTaken);
+
+        var moved = new TimberbornInitialMaterialBody(id, body.SpecId, body.Shape,
+            [new(new(0, 0, 0), 1)], body.Yields, body.Inventories, null);
+        var next = Stage(moved, 4, injured);
+        Assert.Equal(1, Assert.Single(next.States[key].OwnedCellIndices));
+        Assert.Equal(0, Assert.Single(injured.States[key].OwnedCellIndices));
+        Assert.Equal(4, next.States[key].DamageTaken);
+        Assert.Throws<ArgumentException>(() => Stage(OwnedNativeRestoreFixture.Facts(5, declared: 6), 4, injured));
+    }
+
+    [Fact]
     public void GroupedRestoreChecksTheCatalogAndExposesOnlyReadOnlyOwnedCollections()
     {
         var fixture = new OwnedNativeRestoreFixture(5);
