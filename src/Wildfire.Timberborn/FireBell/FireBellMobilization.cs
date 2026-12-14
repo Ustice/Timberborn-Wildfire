@@ -69,19 +69,34 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         }
     }
 
-    public string Describe(FireBellStation bell, ILoc loc)
+    public string Describe(FireBellStation bell, ILoc loc) => Describe(Observe(bell), loc);
+
+    internal BrigadeReport Observe(FireBellStation bell)
     {
         var activity = new BrigadeActivity();
         foreach (var pair in _active)
-            if (pair.Key && ReferenceEquals(pair.Value, bell)) activity = activity.Include(pair.Key.Phase);
+        {
+            var actor = pair.Key;
+            if (!actor || !ReferenceEquals(pair.Value, bell)) continue;
+            activity = activity.Include(actor.Phase, actor.Phase == BorrowedDutyPhase.Returning && actor.RetainedWater);
+        }
         // A pour can put out the last flame before the next search for volunteers.
         bool burning = activity.Returning == FireBellStation.BrigadeLimit &&
             bell.AlarmCell >= 0 && _field.Ready && _field.IsBurning(bell.AlarmCell);
-        var key = activity.Message(bell.Standby, PendingCount(bell), burning);
+        return new(activity, bell.Standby, PendingCount(bell), burning);
+    }
+
+    internal static string Describe(BrigadeReport report, ILoc loc)
+    {
+        var activity = report.Crew;
+        var key = activity.Message(report.Standby, report.Pending, report.Burning);
         return key switch
         {
             "Wildfire.FireBell.Crew" => loc.T(key, activity.Fetching, activity.Delivering, activity.Returning),
+            "Wildfire.FireBell.CrewWithWater" => loc.T("Wildfire.FireBell.Crew", activity.Fetching,
+                activity.Delivering, loc.T(key, activity.Returning, activity.WithWater)),
             "Wildfire.FireBell.AllReturning" => loc.T(key, activity.Returning),
+            "Wildfire.FireBell.AllReturningWithWater" => loc.T(key, activity.Returning, activity.WithWater),
             _ => loc.T(key)
         };
     }
@@ -203,7 +218,13 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         ReferenceEquals(donor.GetComponent<DistrictBuilding>()?.District, district);
 
     private int ActiveCount(FireBellStation bell) => _active.Count(pair => ReferenceEquals(pair.Value, bell));
-    private int PendingCount(FireBellStation bell) => _offers.Values.Count(offer => ReferenceEquals(offer.Bell, bell));
+    private int PendingCount(FireBellStation bell)
+    {
+        int count = 0;
+        foreach (var offer in _offers.Values)
+            if (ReferenceEquals(offer.Bell, bell)) count++;
+        return count;
+    }
 
     private bool OfferUsable(Offer offer) => Authorized(offer.Bell, offer.Donor) && offer.Actor &&
         offer.Bell.Access.Accesses.Count > 0 &&

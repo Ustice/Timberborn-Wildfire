@@ -11,6 +11,10 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     private VisualElement _root = null!;
     private Label _status = null!;
     private Toggle _volunteers = null!;
+    private readonly record struct BellState(bool Finished, bool Operational, int Keepers, int Capacity,
+        int Participants, BrigadeReport Response);
+
+    private BellState? _displayed;
     private FireBellStation? _bell;
     private FireBrigadeWorkplace? _donor;
 
@@ -44,6 +48,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
 
     public void ShowFragment(BaseComponent entity)
     {
+        _displayed = null;
         _bell = entity.GetComponent<FireBellStation>();
         _donor = entity.GetComponent<FireBrigadeWorkplace>();
         UpdateFragment();
@@ -66,16 +71,27 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         if (bell)
         {
             var station = _bell!;
-            _status.text = !station.Finished ? _loc.T("Wildfire.FireBell.Construction") :
-                !station.Operational ? _loc.T("Wildfire.FireBell.Paused") :
-                _loc.T("Wildfire.FireBell.Keepers", station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers);
-            if (station.Operational) _status.text += "\n" + _mobilization.Describe(station, _loc);
-            if (station.Operational)
-                _status.text += "\n" + _loc.T("Wildfire.FireBell.Participants", station.ParticipatingWorkplaces);
-            _status.text += "\n" + _loc.T("Wildfire.FireBell.Coverage", FireBellStation.ResponseRange, FireBellStation.BrigadeLimit);
+            bool operating = station.Operational;
+            var state = operating
+                ? new BellState(true, true, station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers,
+                    station.ParticipatingWorkplaces, _mobilization.Observe(station))
+                : new BellState(station.Finished, false, 0, 0, 0, default);
+            if (_displayed == state) return;
+            _status.text = Describe(state);
+            _displayed = state;
             return;
         }
         _volunteers.SetValueWithoutNotify(_donor!.Volunteers);
         _status.text = _loc.T(_donor.Volunteers ? "Wildfire.FireBell.Volunteering" : "Wildfire.FireBell.Protected");
+    }
+
+    private string Describe(BellState state)
+    {
+        string status = !state.Finished ? _loc.T("Wildfire.FireBell.Construction") :
+            !state.Operational ? _loc.T("Wildfire.FireBell.Paused") :
+            _loc.T("Wildfire.FireBell.Keepers", state.Keepers, state.Capacity) +
+            "\n" + FireBellMobilization.Describe(state.Response, _loc) +
+            "\n" + _loc.T("Wildfire.FireBell.Participants", state.Participants);
+        return status + "\n" + _loc.T("Wildfire.FireBell.Coverage", FireBellStation.ResponseRange, FireBellStation.BrigadeLimit);
     }
 }

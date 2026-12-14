@@ -15,6 +15,7 @@ internal sealed class BellWatch
         .GetField("_status", BindingFlags.NonPublic | BindingFlags.Instance);
     private string previous;
     private int captures;
+    private bool capturedReturn;
     private long revision = -1;
 
     internal static void CheckBank(FireBellMobilization response, IThreadSafeWaterMap water, FireSafetyField field)
@@ -46,6 +47,12 @@ internal sealed class BellWatch
         if (message == previous) return;
         previous = message;
         Debug.Log($"BELL_PANEL age={age} update={update} text={message}");
+        if (!capturedReturn && (message.Contains(" with water)") || message.Contains("unused water back")))
+        {
+            capturedReturn = true;
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "unused-water.png"));
+            return;
+        }
         if (++captures <= 6)
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"bell-{captures}.png"));
     }

@@ -59,6 +59,29 @@ public sealed class BrigadeActivityTests
     }
 
     [Fact]
+    public void ReturningCargoIsSeparateFromBucketsHeadedToTheFire()
+    {
+        var crew = new BrigadeActivity()
+            .Include(BorrowedDutyPhase.ApproachingFire, hasWater: true)
+            .Include(BorrowedDutyPhase.Returning, hasWater: true)
+            .Include(BorrowedDutyPhase.Returning, hasWater: false);
+        Assert.Equal(new BrigadeActivity(0, 1, 2, 1), crew);
+        Assert.Equal("Wildfire.FireBell.CrewWithWater", crew.Message(BellStandby.NoVolunteer, 0, true));
+        Assert.Equal("Wildfire.FireBell.Error", crew.Message(BellStandby.Error, 0, true));
+        Assert.NotEqual(crew, crew with { WithWater = 0 });
+    }
+
+    [Fact]
+    public void WaterDoesNotHideAnAlarmAndDoesNotImplyAnotherTrip()
+    {
+        var single = new BrigadeActivity().Include(BorrowedDutyPhase.Returning, hasWater: true);
+        Assert.Equal("Wildfire.FireBell.ReturningWithWater", single.Message(BellStandby.Watching, 0, false));
+        var full = single.Include(BorrowedDutyPhase.Returning).Include(BorrowedDutyPhase.Returning);
+        Assert.Equal("Wildfire.FireBell.AllReturningWithWater", full.Message(BellStandby.NoVolunteer, 0, true));
+        Assert.Equal("Wildfire.FireBell.CrewWithWater", full.Message(BellStandby.NoVolunteer, 0, false));
+    }
+
+    [Fact]
     public void CountAcceptedJobsSeparatelyFromOffers()
     {
         var activity = new BrigadeActivity();
