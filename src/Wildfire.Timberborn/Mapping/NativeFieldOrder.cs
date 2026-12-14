@@ -36,7 +36,8 @@ internal static class NativeFieldOrder
         return copy;
     }
 
-    internal static TimberbornSurfaceSoilSample[] Soil(FireGrid grid, IEnumerable<TimberbornSurfaceSoilSample> samples)
+    internal static TimberbornSurfaceSoilSample[] Soil(FireGrid grid, IEnumerable<TimberbornSurfaceSoilSample> samples,
+        TimberbornSurfaceSoilSample[]? previous)
     {
         if (samples is not List<TimberbornSurfaceSoilSample> rows || rows.Count < grid.Depth)
             return samples.OrderBy(sample => sample.CellIndex).ToArray();
@@ -56,9 +57,20 @@ internal static class NativeFieldOrder
             offsets[z] = sum;
             sum += count;
         }
-        var result = new TimberbornSurfaceSoilSample[rows.Count];
+        // Each canonical destination is visited once. Until the first
+        // mismatch the old array is also the exact prefix of the new read.
+        var result = previous?.Length == rows.Count ? previous : new TimberbornSurfaceSoilSample[rows.Count];
         foreach (var sample in rows)
-            result[offsets[sample.CellIndex / area]++] = sample;
+        {
+            int index = offsets[sample.CellIndex / area]++;
+            if (ReferenceEquals(result, previous))
+            {
+                if (Same(result[index], sample)) continue;
+                result = (TimberbornSurfaceSoilSample[])result.Clone();
+            }
+            result[index] = sample;
+        }
+        if (ReferenceEquals(result, previous)) return result;
         for (int i = 1; i < result.Length; i++)
             if (result[i - 1].CellIndex > result[i].CellIndex)
             {
@@ -68,8 +80,15 @@ internal static class NativeFieldOrder
         return result;
     }
 
-    internal static TimberbornWaterColumnSample[] Water(IEnumerable<TimberbornWaterColumnSample> columns)
+    internal static TimberbornWaterColumnSample[] Water(IEnumerable<TimberbornWaterColumnSample> columns,
+        TimberbornWaterColumnSample[]? previous)
     {
+        if (columns is List<TimberbornWaterColumnSample> rows && previous?.Length == rows.Count)
+        {
+            int i = 0;
+            while (i < rows.Count && Same(previous[i], rows[i])) i++;
+            if (i == rows.Count) return previous;
+        }
         var result = columns.ToArray();
         for (int i = 1; i < result.Length; i++)
             if (Compare(result[i - 1], result[i]) > 0)
@@ -79,6 +98,19 @@ internal static class NativeFieldOrder
             }
         return result;
     }
+
+    // Preserve even signed zero in the raw observations. A quantized
+    // material match alone cannot stand in for the actual water or soil.
+    private static bool Same(float a, float b) =>
+        BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
+
+    private static bool Same(TimberbornSurfaceSoilSample a, TimberbornSurfaceSoilSample b) =>
+        a.CellIndex == b.CellIndex && Same(a.Moisture, b.Moisture) && Same(a.Contamination, b.Contamination) &&
+        a.IsMoist == b.IsMoist && a.IsContaminated == b.IsContaminated;
+
+    private static bool Same(TimberbornWaterColumnSample a, TimberbornWaterColumnSample b) =>
+        a.X == b.X && a.Y == b.Y && a.Floor == b.Floor && a.Ceiling == b.Ceiling &&
+        Same(a.Depth, b.Depth) && Same(a.Contamination, b.Contamination) && Same(a.Overflow, b.Overflow);
 
     private static int Compare(TimberbornWaterColumnSample a, TimberbornWaterColumnSample b)
     {
