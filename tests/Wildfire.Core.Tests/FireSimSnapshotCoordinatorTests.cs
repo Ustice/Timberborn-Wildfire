@@ -49,6 +49,74 @@ public sealed class FireSimSnapshotCoordinatorTests
     }
 
     [Fact]
+    public void PlanningReusesGridStorageButNeverBorrowsGpuPlanesOrOverwritesSaves()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        var scratch = new FireSimSnapshotWorkspace();
+        var saved = step.CaptureSnapshot(backend);
+        var first = step.CaptureForPlanning(backend, scratch);
+        source.Cells[1] = 7;
+        source.CompanionFields[1] = 1;
+        source.TransportFields[1] = 8;
+        FireSimSnapshotInspection.RequireUnchanged(saved, first);
+        Assert.Throws<ArgumentException>(() => step.RequireUnchanged(backend, first));
+
+        first.TargetIds[0] = 77;
+        first.SlotIds[0] = 88;
+        first.MaterialAuthority.KnownSlots[0] = default;
+        first.PendingChanges[0] = default;
+        backend.OnCapture = () => Assert.Throws<InvalidOperationException>(() => step.CaptureForPlanning(backend, scratch));
+        var next = step.CaptureForPlanning(backend, scratch);
+        Assert.Same(first.Cells, next.Cells);
+        Assert.Same(first.TransportFields, next.TransportFields);
+        Assert.Same(first.CompanionFields, next.CompanionFields);
+        Assert.Same(first.TargetIds, next.TargetIds);
+        Assert.Same(first.SlotIds, next.SlotIds);
+        FireSimSnapshotInspection.RequireUnchanged(source, next);
+        FireSimSnapshotInspection.RequireUnchanged(FireSimSnapshotValidationTests.Valid(), saved);
+        step.RequireUnchanged(backend, next);
+    }
+
+    [Fact]
+    public void PlanningRejectsDamagedReadsAndRefreshesAllPlanesAfterRetryOrResize()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        var scratch = new FireSimSnapshotWorkspace();
+        step.CaptureForPlanning(backend, scratch);
+        source.TransportFields[0] = 0x10000;
+        Assert.Throws<ArgumentException>(() => step.CaptureForPlanning(backend, scratch));
+        source.TransportFields[0] = 9;
+        FireSimSnapshotInspection.RequireUnchanged(source, step.CaptureForPlanning(backend, scratch));
+
+        const int n = 128 * 128 * 33;
+        var large = source with
+        {
+            Grid = new(128, 128, 33), Cells = new ushort[n], CompanionFields = new uint[n],
+            TargetIds = new uint[n], SlotIds = new uint[n], TransportFields = new uint[n]
+        };
+        large.TargetIds[^1] = 2;
+        large.SlotIds[^1] = 21;
+        backend = new Backend(large);
+        step = new FireSimStepCoordinator(large, 2);
+        FireSimSnapshotInspection.RequireUnchanged(large, step.CaptureForPlanning(backend, scratch));
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        var plan = step.CaptureForPlanning(backend, scratch);
+        long planned = GC.GetAllocatedBytesForCurrentThread() - start;
+        start = GC.GetAllocatedBytesForCurrentThread();
+        var save = step.CaptureSnapshot(backend);
+        long saved = GC.GetAllocatedBytesForCurrentThread() - start;
+        FireSimSnapshotInspection.RequireUnchanged(save, plan);
+        Assert.True(saved - planned >= 18L * n - 16384, $"save={saved}, planning={planned}");
+        backend.Targets[^1] = 0;
+        Assert.Throws<InvalidOperationException>(() => step.CaptureForPlanning(backend, scratch));
+        Assert.Throws<InvalidOperationException>(() => step.CaptureSnapshot(backend));
+    }
+
+    [Fact]
     public void TwoReadOnlyInspectionsAvoidTwoGridCopies()
     {
         const int n = 165000;
@@ -198,6 +266,7 @@ public sealed class FireSimSnapshotCoordinatorTests
         Assert.Throws<InvalidOperationException>(() => step.InitializeLegacyBuffers(0, () => { }));
         Assert.Equal(FireSimSnapshotCapability.LegacyMaterialHistoryUnavailable, step.SnapshotCapability);
         Assert.Throws<InvalidOperationException>(() => step.CaptureSnapshot(backend));
+        Assert.Throws<InvalidOperationException>(() => step.CaptureForPlanning(backend, new()));
         Assert.NotNull(step.CaptureLegacySnapshot(backend));
         Assert.Throws<InvalidOperationException>(() => step.IsSlotKnown(new(2, 22)));
         var failed = new FireSimStepCoordinator(2, 2);

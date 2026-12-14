@@ -25,7 +25,10 @@ public static class FireSimSnapshotValidation
     // Only the coordinator can borrow a backend's buffers, under its synchronous capture guard.
     internal static void ValidateBorrowed(FireSimSnapshot snapshot) => Validate(snapshot, false);
 
-    private static FireSimSnapshot Validate(FireSimSnapshot snapshot, bool clone)
+    internal static FireSimSnapshot CopyForPlanning(FireSimSnapshot snapshot, FireSimSnapshotBuffers? planes) =>
+        Validate(snapshot, true, planes);
+
+    private static FireSimSnapshot Validate(FireSimSnapshot snapshot, bool clone, FireSimSnapshotBuffers? planes = null)
     {
         if (snapshot is null) throw Invalid("Snapshot is missing.");
         if (snapshot.Version != FireSimSnapshot.CurrentVersion) throw Invalid("Unsupported complete snapshot version.");
@@ -35,17 +38,23 @@ public static class FireSimSnapshotValidation
         if (snapshot.Grid.Width <= 0 || snapshot.Grid.Height <= 0 || snapshot.Grid.Depth <= 0 || count <= 0)
             throw Invalid("Snapshot grid dimensions must be positive.");
         var authority = snapshot.MaterialAuthority ?? throw Invalid("Complete material authority is missing; legacy data cannot supply it.");
-        T[] Read<T>(T[]? values, int? length = null)
+        T[] Read<T>(T[]? values, int? length = null, T[]? destination = null)
         {
             if (values is null || length.HasValue && values.Length != length.Value)
                 throw Invalid("Complete snapshot array is missing or has incorrect length.");
-            return clone ? (T[])values.Clone() : values;
+            if (!clone) return values;
+            if (destination is null || destination.Length != values.Length) return (T[])values.Clone();
+            Array.Copy(values, destination, values.Length);
+            return destination;
         }
         var copy = snapshot with
         {
-            Cells = Read(snapshot.Cells, count), TransportFields = Read(snapshot.TransportFields, count),
-            CompanionFields = Read(snapshot.CompanionFields, count), TargetIds = Read(snapshot.TargetIds, count),
-            SlotIds = Read(snapshot.SlotIds, count), PendingChanges = Read(snapshot.PendingChanges),
+            Cells = Read(snapshot.Cells, count, planes?.Cells),
+            TransportFields = Read(snapshot.TransportFields, count, planes?.TransportFields),
+            CompanionFields = Read(snapshot.CompanionFields, count, planes?.CompanionFields),
+            TargetIds = Read(snapshot.TargetIds, count, planes?.TargetIds),
+            SlotIds = Read(snapshot.SlotIds, count, planes?.SlotIds),
+            PendingChanges = Read(snapshot.PendingChanges),
             MaterialAuthority = authority with { KnownSlots = Read(authority.KnownSlots), Archives = Read(authority.Archives) },
         };
         ValidateParameters(copy.Parameters);

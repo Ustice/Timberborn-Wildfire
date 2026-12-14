@@ -26,6 +26,14 @@ public sealed partial class FireSimStepCoordinator
         return CaptureSnapshotCore(backend);
     }
 
+    /// <summary>Validated scratch copy, valid only until the next use of this workspace.</summary>
+    public FireSimSnapshot CaptureForPlanning(IFireSimSnapshotBackend backend, FireSimSnapshotWorkspace workspace)
+    {
+        if (workspace is null) throw new ArgumentNullException(nameof(workspace));
+        if (!_completeMaterialHistory) throw new InvalidOperationException("Complete material history is unavailable after legacy restore.");
+        return ReadSnapshot(backend, workspace.CopyFrom);
+    }
+
     public FireSimLegacySnapshot CaptureLegacySnapshot(IFireSimSnapshotBackend backend)
     {
         var snapshot = CaptureSnapshotCore(backend).Take();

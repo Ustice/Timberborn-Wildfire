@@ -1,4 +1,5 @@
 using Wildfire.Core;
+using Wildfire.Timberborn.Simulation;
 using System.Diagnostics;
 
 namespace Wildfire.Timberborn.Persistence;
@@ -8,6 +9,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 {
     internal string LastLifecycleProfile { get; private set; } = "planning=unmeasured";
     private NativeLayout? _nativeLayout;
+    private readonly FireSimSnapshotWorkspace _planning = new();
 
     private PreparedWorld PrepareNativeLifecycle(
         Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleObservation> capture) =>
@@ -19,7 +21,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     {
         long started = Stopwatch.GetTimestamp();
         int collections = GC.CollectionCount(0);
-        var simulation = FireSimSnapshotValidation.CaptureIndependent(Simulator);
+        // Session operations cannot overlap. Only the computed material requests leave
+        // planning. Neither PreparedWorld nor the save path retains these scratch planes.
+        var simulation = Simulator is IPlanningSnapshotSource source
+            ? source.CaptureForPlanning(_planning)
+            : FireSimSnapshotValidation.CaptureIndependent(Simulator);
         long simulationAt = Stopwatch.GetTimestamp();
         var previous = Consumer.CopyHistoryForLifecycleDuringCapture();
         long historyAt = Stopwatch.GetTimestamp();

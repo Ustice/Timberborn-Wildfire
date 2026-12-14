@@ -3,7 +3,13 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Simulation;
 
-public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator, IFireSimSnapshotBackend, IFireSimSnapshotInspector
+internal interface IPlanningSnapshotSource
+{
+    FireSimSnapshot CaptureForPlanning(FireSimSnapshotWorkspace workspace);
+}
+
+public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator,
+    IFireSimSnapshotBackend, IFireSimSnapshotInspector, IPlanningSnapshotSource
 {
     private SnapshotReadback? _snapshotReadback;
     /// <summary>Construct complete state without publishing an external visual binding or changing a live simulator.</summary>
@@ -51,6 +57,12 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     {
         ThrowIfDisposed();
         return _step.CaptureValidatedSnapshot(this);
+    }
+
+    FireSimSnapshot IPlanningSnapshotSource.CaptureForPlanning(FireSimSnapshotWorkspace workspace)
+    {
+        ThrowIfDisposed();
+        return _step.CaptureForPlanning(this, workspace);
     }
 
     void IFireSimSnapshotInspector.RequireUnchanged(FireSimSnapshot expected)
