@@ -97,7 +97,7 @@ footer{margin-top:20px;padding-top:15px;border-top:1px solid #32505e}
  <div class="stepButtons"><button id="back" disabled>← Earlier</button><button id="next">Later →</button></div>
 </figure>
 <p>These are six observations from the original injury trial and a replay from its dawn save. They are unevenly spaced in game time. At zero injury points, the beaver had healed. We checked both inventories at delivery. The carried unit went into a small tank, which went from empty to one.</p>
-<p>Automatic fire injuries remain off. We still need to check whether an injured beaver can get away from a fire safely and what happens during treatment.</p>
+<p>In two trials, the beaver reached a medical bed and was still receiving treatment in that same bed after reloading. We verified the location and the treatment at six checkpoints per trial. Automatic fire injuries remain off until we can check how safely beavers get there.</p>
 <h2>What about stacked tree farms?</h2>
 <p>The Folktails colony had 1,902 tree records, each in a separate horizontal position. Our automated test stacked 1,800 birches over just 225 positions in eight tiers. Replacing a whole tier preserved the other trees’ identities. Flooding two tiers reached exactly 450 roots.</p>
 <p>That test checks which tree owns each cell. We still need a live settlement with stacked trees to measure frame times there.</p>
@@ -135,7 +135,7 @@ buttons.forEach((button,index)=>button.onclick=()=>choose(index))
 choose(0)
 const checkpoints=[
  ['Injured on the way','−0.2500',1,'The station loses its Warden. The beaver keeps the water.'],
- ['Dawn after reload','−0.0649',1,'The same beaver is still injured and carries the same unit. Another worker has taken over.'],
+ ['Dawn after reload','−0.0649',1,'The same beaver is in a medical bed, still carrying one unit. Another worker has taken over.'],
  ['Almost healed','−0.0003',1,'The injury is still active. The beaver waits before returning the water.'],
  ['Ready to walk','0',1,'The injury clears. The former Warden begins a trip to storage.'],
  ['At the small tank','0',0,'The tank receives one unit. The beaver’s equipment is empty.'],
