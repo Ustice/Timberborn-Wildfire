@@ -226,3 +226,9 @@ The project enables these private stage probes only for a drill without `Wildfir
 That verification build runs extra plans and is unsuitable for timing. The Mac game runtime
 returned zero for the managed thread allocation counter even while making new objects.
 The probes measure elapsed time only. Collection counts cannot establish allocation volume.
+
+For two traced farm controls, run `python3 -B scripts/qa/season/paired_steps.py BASELINE CANDIDATE`.
+It runs the farm comparison first, then keeps matching fire ticks with the same layout change
+reason and one isolated step in each replay. Each difference is candidate minus baseline in
+milliseconds. A negative value means that the candidate was faster. This subset helps compare
+routine work and leaves out some of the longest pauses. Always check the full interval report too.
