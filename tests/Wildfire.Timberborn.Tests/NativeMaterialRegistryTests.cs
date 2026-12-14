@@ -39,6 +39,52 @@ public sealed class NativeMaterialRegistryTests
     }
 
     [Fact]
+    public void EmptyRecoveredPileExposesTheCurrentWaterDuringBothKindsOfRefresh()
+    {
+        var original = new TimberbornNativeMaterialRegistry(Grid, []);
+        var scrap = Project(TreeId, 10, TimberbornMaterialPart.RecoveredStock());
+        original.Reconcile([scrap], []);
+        var environment = new TimberbornInitialEnvironmentCapture(Grid, [], [], [new(10, 0, 0, 4, .2f, .7f, 0)]);
+        var wet = original.WithUpdates(new() { RefreshBaseline = true }, environment);
+        var rebuilt = original.Rebuild(TimberbornMaterialBaseline.FromEnvironment(environment), [scrap]);
+        foreach (var registry in new[] { wet, rebuilt })
+        {
+            var exposed = registry.ResolveCell(10);
+            Assert.Null(exposed.Owner);
+            Assert.Single(exposed.Contributors);
+            Assert.Equal(WildfireMaterialClass.Badwater, exposed.Profile.MaterialClass);
+            Assert.Equal(FireSimBaselineDefinition.Badwater.PackedMaterial, (uint)exposed.PackedDefinition);
+        }
+        Assert.Equal(WildfireMaterialClass.Empty, original.ResolveCell(10).Profile.MaterialClass);
+    }
+
+    [Fact]
+    public void MovingAnOverhangRechecksBothFootprintsButKeepsAnUntouchedTree()
+    {
+        var original = new TimberbornNativeMaterialRegistry(Grid, []);
+        var trees = new TimberbornMaterialProjection(TreeId, [Slot(0, 1), Slot(1, 2), Slot(2, 3)],
+            [TimberbornMaterialPart.Tree("Pine")]);
+        var warehouse = TimberbornMaterialPart.Building("SmallWarehouse.IronTeeth");
+        original.Reconcile([trees, Project(BuildingId, 1, warehouse)], []);
+        var bindings = original.CaptureBindings();
+        var moved = original.Rebuild(new(Grid, []), [Project(BuildingId, 2, warehouse), trees]);
+        Assert.Same(bindings, moved.CaptureBindings());
+        Assert.Same(original.ResolveCell(3), moved.ResolveCell(3));
+        Assert.Single(moved.ResolveCell(1).Contributors);
+        Assert.Equal(TreeId, moved.ResolveCell(1).Owner!.Value.EntityId);
+        Assert.Equal(2, moved.ResolveCell(2).Contributors.Count);
+        Assert.Equal(original.ResolveCell(1).Owner, moved.ResolveCell(2).Owner);
+        var grown = new TimberbornMaterialProjection(BuildingId, [Slot(0, 2), Slot(1, 3)], [warehouse]);
+        var enlarged = moved.Rebuild(new(Grid, []), [grown, trees]);
+        Assert.NotSame(bindings, enlarged.CaptureBindings());
+        Assert.Equal(2u, enlarged.ResolveCell(3).Owner!.Value.SlotId);
+        Assert.Equal(BuildingId, enlarged.ResolveCell(3).Owner!.Value.EntityId);
+        Assert.True(enlarged.IsSlotBound(enlarged.TargetIdFor(BuildingId), 2));
+        Assert.False(moved.IsSlotBound(moved.TargetIdFor(BuildingId), 2));
+        Assert.Equal(TreeId, moved.ResolveCell(3).Owner!.Value.EntityId);
+    }
+
+    [Fact]
     public void RejectedRebuildDoesNotConsumeSlotsOrRetireOwners()
     {
         var original = new TimberbornNativeMaterialRegistry(Grid, []);
