@@ -245,8 +245,10 @@ def membership(plans):
         require(count >= 0 and 0 <= missed_a <= added and 0 <= missed_r <= removed and
                 created >= added - missed_a and deleted >= removed - missed_r,
                 "Inconsistent native membership events")
-        require(0 <= hits <= checked and (p.get("native_projection_reused") == "False" or hits == 0),
-                "Plant shortcut outside a fallback")
+        reused = p.get("native_projection_reused")
+        require(reused in ("True", "False") and 0 <= hits <= checked and
+                (reused == "False" or checked + added + removed == 0),
+                "Changed membership or second pass on a reused projection")
         if seed:
             require(created + deleted + added + removed + hits == 0, "Changes before the first observation")
             stats["opening"] = count

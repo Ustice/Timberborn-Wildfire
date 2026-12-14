@@ -22,7 +22,8 @@ class MembershipTests(unittest.TestCase):
         self.assertEqual((result["membershipRebuilds"], result["fallbackSteps"], result["fallbackHits"]), (1, 1, 3))
 
     def test_changes_can_all_be_silent(self):
-        result = membership([FIRST, dict(NEXT, member_removed=2, missed_removed=2, member_count=6)])
+        result = membership([FIRST, dict(NEXT, member_removed=2, missed_removed=2, member_count=6,
+                                          native_projection_reused="False")])
         self.assertEqual(result["unannounced"], 1)
         self.assertEqual(result["notified"], 0)
 
@@ -30,7 +31,8 @@ class MembershipTests(unittest.TestCase):
         for bad in [[], [NEXT], [FIRST, FIRST], [FIRST, {}], [dict(FIRST, member_deleted=1)]]:
             with self.assertRaises(ValueError):
                 membership(bad)
-        for patch in [dict(member_count=7), dict(member_created=-1), dict(missed_added=1),
+        for patch in [dict(native_projection_reused="invalid"), dict(native_rechecked_bodies=1),
+                      dict(member_count=7), dict(member_created=-1), dict(missed_added=1),
                       dict(member_added=1, member_count=9), dict(missed_removed=-1),
                       dict(member_removed=9, member_added=9, member_created=9, member_deleted=9),
                       dict(rechecked_streamed_plants=2, native_rechecked_bodies=2),
