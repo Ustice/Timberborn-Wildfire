@@ -84,11 +84,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         MarkStage("registry");
         var nextBindings = registry.CaptureBindings();
         if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);
-        history.ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
+        var association = new OwnedHistoryAssociation(history, nextBindings);
+        association.Validate(checkpoint.Simulation, checkpoint.Consequences);
         var consumer = TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, damage, _effects, _guard, history);
         MarkStage("consumer");
         var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(registry,
-            history.Owners.ToDictionary(owner => owner.EntityId, owner => owner.Retention), Simulator,
+            association.Retention, Simulator,
             checkpoint.Simulation,
             current.CaptureFreshEligibleOwners()
                 .Concat(projection.FreshHarvests).Distinct().ToArray(), projection.DetachedHarvests);
@@ -102,7 +103,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (checkStagedHistory)
             consumer.CopyHistoryDuringCapture().ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
 #endif
-        return new(registry, damage, consumer, batch, projection.DetachedHarvests, projection.FreshHarvests);
+        return new(registry, damage, consumer, batch, projection.DetachedHarvests, projection.FreshHarvests, association);
     }
 
     private TimberbornNativeMaterialRegistry StageRegistry(TimberbornMaterialBaseline baseline,
@@ -139,5 +140,6 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 
     private sealed record PreparedWorld(TimberbornNativeMaterialRegistry Registry,
         TimberbornBurnDamageService Damage, TimberbornOwnedDeltaConsumer Consumer, FireSimMaterialHandoffBatch? Handoff,
-        IReadOnlyCollection<Guid> DetachedHarvests, IReadOnlyCollection<Guid> FreshHarvests);
+        IReadOnlyCollection<Guid> DetachedHarvests, IReadOnlyCollection<Guid> FreshHarvests,
+        OwnedHistoryAssociation Association);
 }

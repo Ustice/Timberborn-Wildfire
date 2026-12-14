@@ -169,6 +169,7 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4)], new Dictionary<Guid, float> { [A] = .5f });
         f.Session.Simulator.RegisterChange(new(3, SetFuel: 5));
         Assert.Equal(2u, f.LifecycleStep()!.Value.Step.Tick);
+        Assert.Contains("history_reused=True ", f.Session.LastLifecycleProfile);
         Assert.Contains("layout_change=None ", f.Session.LastLifecycleProfile);
         Assert.Same(registry, f.Session.Registry); Assert.Same(consumer, f.Session.Consumer);
         var saved = f.Save();
@@ -179,6 +180,22 @@ public sealed partial class OwnedWorldAdvancementTests
         f.LifecycleStep(); Assert.NotSame(registry, f.Session.Registry);
         Assert.Contains("layout_change=Membership ", f.Session.LastLifecycleProfile);
         Assert.Equal(2, PackedCell.Fuel(f.Save().OwnedMaterial!.CaptureSimulation().Cells[5]));
+    }
+
+    [Fact]
+    public void NewOwnerIndexIsReadyOnTheNextStepButDoesNotProveStationarity()
+    {
+        using var f = new Fixture();
+        f.LifecycleStep();
+        f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
+        f.LifecycleStep();
+        Assert.Contains("layout_change=Membership ", f.Session.LastLifecycleProfile);
+
+        Assert.Equal(3u, f.LifecycleStep()!.Value.Step.Tick);
+        Assert.Contains("history_reused=True ", f.Session.LastLifecycleProfile);
+        Assert.Contains("stationary_reconciled=False ", f.Session.LastLifecycleProfile);
+        f.AssertCompleteRestore(f.Save());
     }
 
     [Fact]

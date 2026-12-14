@@ -9,7 +9,6 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 {
     internal string LastLifecycleProfile { get; private set; } = "planning=unmeasured";
     private NativeLayout? _nativeLayout;
-    private OwnedHistoryAssociation? _association;
 
     private PreparedWorld PrepareNativeLifecycle(
         Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleObservation> capture) =>
@@ -43,9 +42,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var bindings = Registry.CaptureBindings();
         MarkStage("bindings");
         long bindingsAt = Stopwatch.GetTimestamp();
-        var association = _association;
+        // Borrow only the static index validated for this exact history and registry.
+        // Damage, known slots and native presence must still agree on every step.
+        var association = _nativeLayout?.World.Association;
         bool reusedHistory = association is not null && association.Matches(previous, bindings);
-        if (association is null || !reusedHistory) _association = association = new(previous, bindings);
+        if (association is null || !reusedHistory) association = new(previous, bindings);
         association.Validate(simulation, previousDamage);
 #if WILDFIRE_VERIFY_PROJECTION
         previous.ValidateAssociation(simulation, bindings, previousDamage);
@@ -110,7 +111,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (flood is not null)
             TimberbornFloodContact.Append(flood, observation.Current.CurrentWorld.Environment, simulation, prepared.Handoff);
         MarkStage("verify");
-        _nativeLayout = new(observation.Current, prepared, sequence, association, prepared.Registry.DesiredCells);
+        // A new layout has not yet seen a stationary step with its new bindings.
+        _nativeLayout = new(observation.Current, prepared, reuse ? sequence : null, prepared.Registry.DesiredCells);
         double ms = 1000d / Stopwatch.Frequency;
         LastLifecycleProfile = FormattableString.Invariant($"history_reused={reusedHistory} stationary_reconciled={unchanged} layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} refreshed_plants={(reuse ? updates.Plants : 0)} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3}");
         return prepared;
@@ -138,15 +140,15 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             eligible = eligible.Union(previous.FreshHarvests).ToArray();
         var batch = TimberbornDesiredMaterialReconciliation.PlanCaptured(registry,
             association.Retention, Simulator, simulation, eligible, previous.DetachedHarvests);
-        return previous with { Registry = registry, Consumer = consumer, Handoff = batch };
+        return previous with { Registry = registry, Consumer = consumer, Handoff = batch, Association = association };
     }
 
     private sealed record NativeLayout(TimberbornOwnedRestoreObservation Observation, PreparedWorld World,
-        FireSimStepCoordinator.StationarySequence? Sequence, OwnedHistoryAssociation Association,
+        FireSimStepCoordinator.StationarySequence? Sequence,
         IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> Desired)
     {
         internal bool StillReconciled(FireSimStepCoordinator.StationarySequence sequence, OwnedHistoryAssociation association) =>
-            World.Handoff is null && ReferenceEquals(Sequence, sequence) && ReferenceEquals(Association, association) &&
+            World.Handoff is null && ReferenceEquals(Sequence, sequence) && ReferenceEquals(World.Association, association) &&
             ReferenceEquals(Desired, World.Registry.DesiredCells);
     }
 }
