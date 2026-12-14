@@ -16,12 +16,8 @@ internal static class TimberbornNativeYieldRemovalPolicy
     internal static bool HasDeathRemoval(EntityComponent entity)
     {
         var components = entity.AllComponents;
-        if (Observations.TryGetValue(entity, out var previous) && previous.Components.Length == components.Count)
-        {
-            int index = 0;
-            while (index < components.Count && ReferenceEquals(previous.Components[index], components[index])) index++;
-            if (index == components.Count) return previous.HasRemoval;
-        }
+        if (Observations.TryGetValue(entity, out var previous) && ComponentIdentity.Same(previous.Components, components))
+            return previous.HasRemoval;
         // Object types cannot change. Reuse is valid only while every current reference
         // matches, including specs absent from the native typed component index.
         var captured = components.ToArray();
