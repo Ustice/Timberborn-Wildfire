@@ -37,7 +37,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     BlockValidator validator, EntityRegistry entities, EntityService service, FireBellMobilization response, ILoc loc,
     ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid,
     NativeResourceCoordinator delivery, FireSafetyField field, EntitySelectionService selection, CameraService camera, VisualElementLoader views,
-    WardenStationFragment livePanel, WardenTargetSelector targets, Wildfire.Timberborn.Runtime.TimberbornFireRuntime runtime)
+    WardenRouteWatch route, WardenStationFragment livePanel, WardenTargetSelector targets, Wildfire.Timberborn.Runtime.TimberbornFireRuntime runtime)
 {
     private FireBellStation bell;
     private WardenStation station;
@@ -289,7 +289,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         selection.Unselect();
     }
 
-    private readonly WardenInjuryWatch injury = new(camera);
+    private readonly WardenInjuryWatch injury = new(camera, route);
 
     private void ObserveStation(long tick)
     {

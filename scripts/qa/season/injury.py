@@ -8,7 +8,7 @@ from pathlib import Path
 from check import require
 
 
-def check_response(log):
+def check_response(log, phase="Approaching"):
     rows = [dict(item.split("=", 1) for item in line.split()[1:])
             for line in log.splitlines() if line.startswith("WARDEN_INJURY ")]
     require(len(rows) >= 4, "Missing injury or follow-up")
@@ -18,7 +18,7 @@ def check_response(log):
     require(len({r["id"] for r in rows}) == 1, "Changed resident")
     ticks = [int(r["tick"]) for r in rows[1:]]
     require(before["tick"] == after["tick"] and ticks == sorted(set(ticks)), "Invalid observation order")
-    require(before["phase"] == "Approaching" and before["assigned"] == "True" and
+    require(before["phase"] == phase and before["assigned"] == "True" and
             before["critical"] == "False" and float(before["points"]) == 0, "Unexpected initial state")
     require(after["critical"] == "True" and float(after["points"]) == -.25, "Need effect missing")
     require(before["station"] == after["station"], "Station stock or reservations changed during injection")
@@ -41,9 +41,10 @@ def saved_state(path, subject):
 
 
 def audit(path):
-    require((path / "injure-warden").read_text() == "approaching", "Wrong trial mode")
+    phase = (path / "injure-warden").read_text().capitalize()
+    require(phase in ("Approaching", "Applying"), "Wrong trial mode")
     log = (path / "game.log").read_text()
-    rows = check_response(log)
+    rows = check_response(log, phase)
     responders = re.findall(r'^wildfire_warden beaver=(\S+) phase=Returning cell=\d+ status="Water applied"$',
                             log, re.M)
     require(responders and rows[0]["id"] not in responders, "No replacement or injured Warden sprayed")

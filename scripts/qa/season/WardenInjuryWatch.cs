@@ -14,9 +14,15 @@ namespace Wildfire.Research;
 
 // SeasonObserver only. One controlled interruption on a disposable grove copy.
 // Follow the same resident even if employment transfers to another worker.
-internal sealed class WardenInjuryWatch(CameraService camera)
+internal sealed class WardenInjuryWatch(CameraService camera, WardenRouteWatch route)
 {
-    private readonly bool enabled = File.Exists(Path.Combine(GroveDrill.Directory, "injure-warden"));
+    private static readonly string ModeFile = Path.Combine(GroveDrill.Directory, "injure-warden");
+    private readonly WardenPhase? atPhase = !File.Exists(ModeFile) ? null : File.ReadAllText(ModeFile) switch
+    {
+        "approaching" => WardenPhase.Approaching,
+        "applying" => WardenPhase.Applying,
+        _ => throw new InvalidDataException("Unknown injury timing")
+    };
     private Worker subject;
     private bool recovering;
     private long? started;
@@ -27,14 +33,14 @@ internal sealed class WardenInjuryWatch(CameraService camera)
     {
         var path = Path.Combine(GroveDrill.Directory, "follow-warden");
         if (!File.Exists(path)) return;
-        if (enabled) throw new InvalidDataException("Cannot repeat an injury on reload");
+        if (atPhase.HasValue) throw new InvalidDataException("Cannot repeat an injury on reload");
         subject = entities.GetEntity(Guid.Parse(File.ReadAllText(path))).GetComponent<Worker>();
         recovering = true;
     }
 
     public void Observe(long tick, WardenStation station, Worker worker, WardenExecutor executor, WardenEquipment equipment)
     {
-        if ((!enabled && !recovering) || previous == tick) return;
+        if ((!atPhase.HasValue && !recovering) || previous == tick) return;
         previous = tick;
         if (recovering)
         {
@@ -50,12 +56,13 @@ internal sealed class WardenInjuryWatch(CameraService camera)
         }
         if (started == null)
         {
-            if (executor?.Phase != WardenPhase.Approaching || !equipment.Loaded) return;
+            if (executor?.Phase != atPhase || !equipment.Loaded) return;
             subject = worker;
             var needs = subject.GetComponent<NeedManager>();
             if (!needs.HasNeed("Injury") || needs.GetNeedPoints("Injury") != 0 || needs.AnyNeedIsInCriticalState())
                 throw new InvalidDataException("Expected healthy Warden");
             started = tick; // Never retry a callback which may already have mutated the need.
+            route.Follow(subject, tick);
             Record(tick, "before", station);
             needs.ApplyEffect(new InstantEffect("Injury", -.25f, 1));
             Record(tick, "after", station);

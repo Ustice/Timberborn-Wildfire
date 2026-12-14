@@ -13,7 +13,7 @@ const modes = [
   ["aligned", "station"], ["near", "station"], ["near-standard", "station"],
   ["grove", "grove"], ["grove-standard", "grove"], ["grove-control", "grove"],
   ["two-standard", "pair"], ["five-standard", "pair"],
-  ["stocked", "grove"], ["stocked-standard", "grove"], ["injury-standard", "grove"], ["tainted-standard", "grove"], ["reversed-standard", "grove"],
+  ["stocked", "grove"], ["stocked-standard", "grove"], ["injury-standard", "grove"], ["front-standard", "grove"], ["tainted-standard", "grove"], ["reversed-standard", "grove"],
 ] as const;
 const kind = modes.find(([key]) => key === mode)?.[1];
 if (!kind || extra.length || (kind === "original" ? parent !== undefined : !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? ""))
@@ -29,7 +29,7 @@ const restart = kind === "return" || kind === "reload" || kind === "refill" || k
 const pair = kind === "pair";
 const grove = kind === "grove" || pair;
 const tainted = mode === "tainted-standard" || mode === "reversed-standard";
-const injury = mode === "injury-standard";
+const injury = mode === "injury-standard" || mode === "front-standard";
 const reserve = injury || pair || mode === "stocked" || mode === "stocked-standard" || tainted;
 const near = mode === "near" || mode === "near-standard";
 const standard = mode === "standard" || mode.endsWith("-standard");
@@ -72,7 +72,7 @@ if (mode === "reversed-standard") writeFileSync(join(path, "reverse-wind"), "1")
 if (pair) writeFileSync(join(path, "repeat-grove"), "40");
 if (reserve) writeFileSync(join(path, "reserve"), mode === "two-standard" ? "2" : "5");
 if (station) writeFileSync(join(path, "district"), "station");
-if (injury) writeFileSync(join(path, "injure-warden"), "approaching");
+if (injury) writeFileSync(join(path, "injure-warden"), mode === "front-standard" ? "applying" : "approaching");
 if (grove) check("grove.py", "prepare", source, copy);
 else if (fire) check("ironfire.py", "prepare", source, copy);
 else copyFileSync(source, copy);
@@ -102,6 +102,7 @@ else if (pair) check("repeat.py", "audit", path, source);
 else if (grove) {
   check("grove.py", "audit", path, source);
   if (injury) check("injury.py", path);
+  if (mode === "front-standard") check("front.py", path);
 }
 else if (fire) check("ironfire.py", "audit", path, source);
 else check("iron.py", path, ...(previous ? [previous] : []));

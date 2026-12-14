@@ -17,7 +17,8 @@ def parent(previous):
     injury.audit(previous)
     state = Reading(previous / "end.timber", 128)
     require(state.time == 217 * 768 and state.tick == 982, "Expected the first dawn after injury")
-    return injury.check_response((previous / "game.log").read_text())[0]["id"]
+    return injury.check_response((previous / "game.log").read_text(),
+                                 (previous / "injure-warden").read_text().capitalize())[0]["id"]
 
 
 def prepare(path, previous):

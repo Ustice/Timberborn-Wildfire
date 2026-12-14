@@ -27,14 +27,19 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
     private readonly bool groveBurn = File.Exists(Path.Combine(GroveDrill.Directory, "grove-burn"));
     private readonly bool paired = File.Exists(Path.Combine(GroveDrill.Directory, "repeat-grove"));
 
+    internal static FireFieldObservation ReadField(FireSafetyField field)
+    {
+        object[] args = { null };
+        if (!(bool)Read.Invoke(field, args)) throw new InvalidDataException("No incident field");
+        return (FireFieldObservation)args[0];
+    }
+
     public void Sample(Action<string> save, SpeedManager speed)
     {
         if (field.Revision == seen) return;
         seen = field.Revision;
         long tick = start + seen;
-        object[] args = { null };
-        if (!(bool)Read.Invoke(field, args)) throw new InvalidDataException("No incident field");
-        var data = (FireFieldObservation)args[0];
+        var data = ReadField(field);
         if (trace != null)
         {
             RecordCells(tick, data);
