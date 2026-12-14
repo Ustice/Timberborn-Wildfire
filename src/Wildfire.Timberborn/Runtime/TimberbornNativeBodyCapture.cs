@@ -35,7 +35,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var body = BuildBodyFacts(entity, block, footprint, inventories);
         var captured = new CapturedNativeBody(grid, blocks, placement, body, inventories,
             new(body.EntityId, inventories.Select(inventory => inventory.Declaration)),
-            PlantBindings.Observe(entity, body, inventories));
+            PlantBindings.Observe(entity, body, inventories),
+            SimpleBodyBindings.Observe(entity, body, inventories));
         matched = false;
         _freshBodyCaptures++;
         _capturedBodies.Remove(entity);
@@ -54,13 +55,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 block.Blocks, block.Placement, captured.Grid)))
             throw new InvalidOperationException("Retained footprint differs from the current block projection.");
 #endif
-        if (captured.Plant is not { } plant)
-            return SameBodyInventoryReadings(entity, block, captured.Body, captured.Inventories);
-
-        bool matches = plant.Matches(entity, block, captured, this);
+        bool matches;
+        if (captured.Plant is { } plant) matches = plant.Matches(entity, block, captured, this);
+        else if (captured.Simple is { } simple) matches = simple.Matches(entity, block, captured);
+        else return SameBodyInventoryReadings(entity, block, captured.Body, captured.Inventories);
 #if WILDFIRE_VERIFY_PROJECTION
         if (matches && !SameBodyInventoryReadings(entity, block, captured.Body, captured.Inventories))
-            throw new InvalidOperationException("Plant binding differs from full native inventory discovery.");
+            throw new InvalidOperationException("Body binding differs from full native inventory discovery.");
 #endif
         return matches;
     }
@@ -68,5 +69,5 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private sealed record CapturedNativeBody(FireGrid Grid, Blocks Blocks, Placement Placement,
         TimberbornInitialMaterialBody Body,
         IReadOnlyList<TimberbornDeclaredInventory> Inventories, TimberbornBodyInventoryDeclarations Declarations,
-        PlantBindings? Plant);
+        PlantBindings? Plant, SimpleBodyBindings? Simple);
 }

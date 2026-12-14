@@ -212,7 +212,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // second body also recompiles profiles, gaps and canonical collections needlessly.
         if (entity.EntityId != before.EntityId || block.Name != before.SpecId || Shape(entity, block.Name) != before.Shape ||
             !SameYieldReadings(entity, before.Yields)) return false;
+#if WILDFIRE_VERIFY_PROJECTION
+        var construction = CaptureConstruction(entity);
+        if (before.ConstructionResources is null ? construction is not null :
+            construction is null || !before.ConstructionResources.SequenceEqual(construction)) return false;
+#else
         if (!MatchesConstruction(entity, before)) return false;
+#endif
         if (!SameInventoryMaterialReadings(before.Inventories, declared)) return false;
         bool harvested = _plants.ObserveHarvest(entity, before) && ReadDeathState(entity, before.Shape) == true;
         return before.IsHarvestedTree == harvested && TimberbornNativeInventoryRoles.Matches(entity, declared, _inventories);
