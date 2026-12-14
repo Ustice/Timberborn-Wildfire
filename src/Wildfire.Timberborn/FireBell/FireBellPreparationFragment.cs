@@ -70,6 +70,8 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
                 !station.Operational ? _loc.T("Wildfire.FireBell.Paused") :
                 _loc.T("Wildfire.FireBell.Keepers", station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers);
             if (station.Operational) _status.text += "\n" + _mobilization.Describe(station, _loc);
+            if (station.Operational)
+                _status.text += "\n" + _loc.T("Wildfire.FireBell.Participants", station.ParticipatingWorkplaces);
             _status.text += "\n" + _loc.T("Wildfire.FireBell.Coverage", FireBellStation.ResponseRange, FireBellStation.BrigadeLimit);
             return;
         }

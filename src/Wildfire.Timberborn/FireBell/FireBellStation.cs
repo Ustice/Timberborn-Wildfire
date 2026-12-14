@@ -1,4 +1,5 @@
 using Timberborn.BaseComponentSystem;
+using Timberborn.EntitySystem;
 using Timberborn.BlockSystem;
 using Timberborn.BlueprintSystem;
 using Timberborn.Buildings;
@@ -35,6 +36,16 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
         Access = GetComponent<BuildingAccessible>().Accessible;
     }
 
-    public void OnEnterFinishedState() => Finished = true;
-    public void OnExitFinishedState() => Finished = false;
+    internal int ParticipatingWorkplaces { get; set; }
+    public void OnEnterFinishedState()
+    {
+        Finished = true;
+        Mobilization.Roster.Bells.Register(GetComponent<EntityComponent>().EntityId, this);
+    }
+
+    public void OnExitFinishedState()
+    {
+        Finished = false;
+        Mobilization.Roster.Bells.Remove(GetComponent<EntityComponent>().EntityId, this);
+    }
 }

@@ -5,6 +5,14 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class BrigadeActivityTests
 {
     [Fact]
+    public void DistinguishMissingConsentFromBusyWorkers()
+    {
+        var idle = new BrigadeActivity();
+        Assert.Equal("Wildfire.FireBell.NoParticipation", idle.Message(BellStandby.NoParticipation, 0, true));
+        Assert.Equal("Wildfire.FireBell.NoVolunteer", idle.Message(BellStandby.NoVolunteer, 0, true));
+    }
+
+    [Fact]
     public void ABlockedApproachExplainsAnIdleCrewWithoutHidingOtherTrips()
     {
         var idle = new BrigadeActivity();

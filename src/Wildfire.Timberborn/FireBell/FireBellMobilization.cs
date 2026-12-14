@@ -1,4 +1,3 @@
-using Timberborn.EntitySystem;
 using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
 using Timberborn.Localization;
@@ -14,7 +13,7 @@ namespace Wildfire.Timberborn.FireBell;
 /// <summary>Normal bell offers; native workplace arbitration decides when an employee can accept.</summary>
 public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingleton
 {
-    private readonly EntityRegistry _entities;
+    internal FireBellRoster Roster { get; }
     private readonly FireSafetyField _field;
     private readonly WardenTargetSelector _targets;
     private readonly NaturalWaterSourceFactory _sources;
@@ -25,11 +24,19 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
     private float _nextRefresh;
     private bool _failed;
 
-    internal FireBellMobilization(EntityRegistry entities, FireSafetyField field, WardenTargetSelector targets,
+    internal FireBellMobilization(FireBellRoster roster, FireSafetyField field, WardenTargetSelector targets,
         NaturalWaterSourceFactory sources, NaturalWaterSourceShore shore, NativeResourceCoordinator resources)
-    { _entities = entities; _field = field; _targets = targets; _sources = sources; _shore = shore; _resources = resources; }
+    { Roster = roster; _field = field; _targets = targets; _sources = sources; _shore = shore; _resources = resources; }
 
-    public void Unload() { _offers.Clear(); _active.Clear(); _failed = false; _nextRefresh = 0; }
+    public void Unload()
+    {
+        _offers.Clear();
+        _active.Clear();
+        Roster.Bells.Clear();
+        Roster.Workplaces.Clear();
+        _failed = false;
+        _nextRefresh = 0;
+    }
 
     public void UpdateSingleton()
     {
@@ -40,20 +47,24 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         }
         if (_failed || Time.unscaledTime < _nextRefresh) return;
         _nextRefresh = Time.unscaledTime + .5f;
-        var bells = _entities.Entities.Select(entity => entity.GetComponent<FireBellStation>())
-            .Where(bell => bell is not null && bell).ToArray();
+        var bells = Roster.Bells.Snapshot;
         try
         {
             foreach (var pair in _offers.ToArray())
                 if (!OfferUsable(pair.Value)) _offers.Remove(pair.Key);
-            foreach (var bell in bells) bell!.Standby = Prepare(bell);
+            foreach (var bell in bells)
+            {
+                if (!bell || !bell.Finished) continue;
+                bell.ParticipatingWorkplaces = CountParticipants(bell);
+                bell.Standby = Prepare(bell);
+            }
         }
         catch (Exception failure)
         {
             _failed = true;
             _offers.Clear();
             foreach (var actor in _active.Keys) actor.RequestCancel();
-            foreach (var bell in bells) bell!.Standby = BellStandby.Error;
+            foreach (var bell in bells) if (bell) bell.Standby = BellStandby.Error;
             Debug.LogError($"wildfire_firebell_mobilization_failed error={failure}");
         }
     }
@@ -89,12 +100,12 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         int active = ActiveCount(bell);
         if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
         var standby = BellStandby.NoVolunteer;
-        var donors = _entities.Entities.Select(entity => entity.GetComponent<FireBrigadeWorkplace>())
-            .Where(donor => donor is not null && Authorized(bell, donor)).ToArray();
-        foreach (var donor in donors)
+        if (bell.ParticipatingWorkplaces == 0) return BellStandby.NoParticipation;
+        foreach (var donor in Roster.Workplaces.Snapshot)
         {
+            if (!Authorized(bell, donor)) continue;
             if (active + PendingCount(bell) >= FireBellStation.BrigadeLimit) break;
-            if (_offers.ContainsKey(donor!.Workplace)) continue;
+            if (_offers.ContainsKey(donor.Workplace)) continue;
             foreach (var worker in donor.Workplace.AssignedWorkers.ToArray())
             {
                 var actor = worker.GetComponent<BorrowedDutyExecutor>();
@@ -173,6 +184,17 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         _active.Add(actor, bell);
         return new BorrowedWaterTrip(_sources, saved.Pickup?.Source, saved.Pickup?.Shore ?? default, saved.Cell, saved.Approach, storage,
             () => Authorized(bell, donor)) { Bell = bell, Rerouted = saved.Rerouted };
+    }
+
+    private int CountParticipants(FireBellStation bell)
+    {
+        var district = bell.GetComponent<DistrictBuilding>()?.District;
+        if (district is null) return 0;
+        int count = 0;
+        foreach (var donor in Roster.Workplaces.Snapshot)
+            if (donor && donor.Volunteers && ReferenceEquals(donor.GetComponent<DistrictBuilding>()?.District, district))
+                count++;
+        return count;
     }
 
     private bool Authorized(FireBellStation bell, FireBrigadeWorkplace donor) =>

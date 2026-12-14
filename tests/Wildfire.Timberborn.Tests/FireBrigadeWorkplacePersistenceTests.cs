@@ -13,7 +13,7 @@ public sealed class FireBrigadeWorkplacePersistenceTests
     public void NativePersistenceRetainsConsentOnlyForSupportedWorkplaces(bool supported, bool savedConsent, bool expected)
     {
         var type = Native.LoadMod().GetType("Wildfire.Timberborn.FireBell.FireBrigadeWorkplace")!;
-        var source = Activator.CreateInstance(type)!;
+        var source = Activator.CreateInstance(type, new object?[1])!;
         Set(type, source, "Volunteers", savedConsent);
         var values = new Dictionary<object, object?>();
         var persistence = Native.LoadNative("Timberborn.Persistence");
@@ -37,7 +37,7 @@ public sealed class FireBrigadeWorkplacePersistenceTests
             args[1] = objectLoader;
             return true;
         });
-        var restored = Activator.CreateInstance(type)!;
+        var restored = Activator.CreateInstance(type, new object?[1])!;
         Set(type, restored, "Supported", supported);
         type.GetMethod("Load")!.Invoke(restored, [loader]);
         Assert.Equal(expected, type.GetProperty("Volunteers")!.GetValue(restored));
@@ -47,7 +47,7 @@ public sealed class FireBrigadeWorkplacePersistenceTests
     public void ExistingNativeSaveWithoutConsentProtectsTheWorkplace()
     {
         var type = Native.LoadMod().GetType("Wildfire.Timberborn.FireBell.FireBrigadeWorkplace")!;
-        var workplace = Activator.CreateInstance(type)!;
+        var workplace = Activator.CreateInstance(type, new object?[1])!;
         Set(type, workplace, "Supported", true);
         var loaderType = Native.LoadNative("Timberborn.WorldPersistence").GetType("Timberborn.WorldPersistence.IEntityLoader")!;
         var loader = NativePersistenceProxy.Create(loaderType, (method, _) =>
