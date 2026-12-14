@@ -249,6 +249,12 @@ It groups steps by whether the fuel map was rebuilt, dropping intervals with cap
 steps or a recorded collection. The groups can contain different numbers of samples across runs.
 Each median is independent. Compare totals from the dispatch timer directly.
 
+The update means are additive within a row. On recent traces, `objects` counts the native
+registry and body checks. `other_reads` includes the balance of capture and the final recheck.
+The separate `flames` row uses only ticks with a positive incident sample. It overlaps the
+two layout groups. Never add that row to their totals. A missing observation does not
+establish that a fire was out.
+
 The project enables these private stage probes only for a drill without `WildfireVerifyProjection`.
 That verification build runs extra plans and is unsuitable for timing. The Mac game runtime
 returned zero for the managed thread allocation counter even while making new objects.

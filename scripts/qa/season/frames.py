@@ -306,12 +306,12 @@ def stage_intervals(rows, plans, samples, *, include_collections=False):
         values = {key[:-3]: int(value) for key, value in sample.items() if key.endswith("_us")}
         require(set(keys) == values.keys() and min(values.values()) >= 0 and
                 sum(values.values()) <= row.dispatch_ms * 1000 + 1, "Inconsistent stage timings")
-        yield row, rebuilt, values
+        yield row, plans[index - 1], rebuilt, values
 
 
 def stages(rows, plans, samples):
     groups = defaultdict(list)
-    for _, rebuilt, values in stage_intervals(rows, plans, samples):
+    for _, _, rebuilt, values in stage_intervals(rows, plans, samples):
         groups[rebuilt].append(values)
     return groups
 
@@ -327,7 +327,7 @@ def unmeasured_ms(row, measured_us):
 def slow_stages(rows, plans, samples, minimum_ms=200):
     """Count the largest time slice of each slow single-step update, without assigning cause."""
     groups = defaultdict(Counter)
-    for row, _, values in stage_intervals(rows, plans, samples, include_collections=True):
+    for row, _, _, values in stage_intervals(rows, plans, samples, include_collections=True):
         if row.ms < minimum_ms:
             continue
         costs = {k: v / 1000 for k, v in values.items()}
@@ -338,21 +338,45 @@ def slow_stages(rows, plans, samples, minimum_ms=200):
     return groups
 
 
-def update_breakdown(rows, plans, samples):
-    """Additive mean milliseconds per update. Include time outside the measured stages."""
+def flame_ticks(log):
+    """An incident sample may be absent when multiple fire steps share an update."""
+    seen = set()
+    flames = set()
+    for line in log.splitlines():
+        if not line.startswith("INCIDENT "):
+            continue
+        fields = dict(item.split("=", 1) for item in line.split()[1:])
+        tick, count = int(fields["tick"]), int(fields["flames"])
+        require(tick not in seen and count >= 0, "Invalid incident sample")
+        seen.add(tick)
+        if count:
+            flames.add(tick)
+    return flames
+
+
+def update_breakdown(rows, plans, samples, flames=()):
+    """Additive means within each group. Flame samples also belong to a layout group."""
     groups = defaultdict(list)
-    for row, rebuilt, values in stage_intervals(rows, plans, samples):
+    split = any("native_bodies_ms" in plan for plan in plans)
+    for row, plan, rebuilt, values in stage_intervals(rows, plans, samples):
         measured = sum(values.values())
         read = values["capture"] + values["reread"]
         delivery = values["dispatch"] + values["closure"]
-        groups[rebuilt].append({
-            "read": read / 1000,
-            "prepare": (measured - read - delivery) / 1000,
-            "step_and_closure": delivery / 1000,
-            **unmeasured_ms(row, measured),
-        })
-    return {rebuilt: (len(samples), {k: statistics.mean(s[k] for s in samples) for k in samples[0]})
-            for rebuilt, samples in groups.items()}
+        costs = {"read": read / 1000}
+        if split:
+            bodies = float(plan.get("native_bodies_ms", "nan"))
+            # Stage durations truncate to microseconds. Nested timers round to the nearest.
+            capture = values["capture"] / 1000
+            require(0 <= bodies <= capture + .002, "Missing or inconsistent native body time")
+            bodies = min(bodies, capture)
+            costs = {"objects": bodies, "other_reads": read / 1000 - bodies}
+        costs.update(prepare=(measured - read - delivery) / 1000,
+                     step_and_closure=delivery / 1000, **unmeasured_ms(row, measured))
+        groups["rebuilt" if rebuilt else "reused"].append(costs)
+        if flames and int(plan["tick"]) in flames:
+            groups["flames"].append(costs)
+    return {key: (len(group), {k: statistics.mean(s[k] for s in group) for k in group[0]})
+            for key, group in groups.items()}
 
 
 def heap_groups(rows, plans, samples):
@@ -445,8 +469,8 @@ if __name__ == "__main__":
         for collected, counts in sorted(slow_stages(rows, plans, samples).items()):
             print(f"Largest slice on single steps >=200ms  GC interval={collected}  "
                   f"n={sum(counts.values())}", dict(counts.most_common()))
-        for rebuilt, (count, means) in sorted(update_breakdown(rows, plans, samples).items()):
-            print(f"Update mean ms  rebuilt={rebuilt}  n={count}  total={sum(means.values()):.2f}",
+        for group, (count, means) in sorted(update_breakdown(rows, plans, samples, flame_ticks(log)).items()):
+            print(f"Update mean ms  group={group}  n={count}  total={sum(means.values()):.2f}",
                   {key: round(value, 2) for key, value in means.items()})
         if any(key.endswith("_heap") for sample in samples for key in sample):
             report_heap(heap_groups(rows, plans, samples))

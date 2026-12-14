@@ -1,7 +1,7 @@
 import unittest
 
 from frames import (Interval, excess_ms, heap_groups, histogram, intervals, long_updates,
-                    material_groups, native_groups, plan_groups, rebuild_summary, slow_stages, spacing, stages, step_times, update_breakdown)
+                    flame_ticks, material_groups, native_groups, plan_groups, rebuild_summary, slow_stages, spacing, stages, step_times, update_breakdown)
 
 
 def dispatch(tick, elapsed):
@@ -165,13 +165,33 @@ class IntervalTests(unittest.TestCase):
         rows = [row, row._replace(collections=1), row._replace(ms=102), row._replace(capture=1), row]
         groups = update_breakdown(rows, [reuse] * 4 + [dict(layout_reused="False")],
                                   [sample, {}, sample, {}, rebuilt])
-        self.assertEqual(groups[False], (2, dict(read=23, prepare=5, step_and_closure=32,
+        self.assertEqual(groups["reused"], (2, dict(read=23, prepare=5, step_and_closure=32,
                                                 other_dispatch=10, outside_dispatch=31)))
-        self.assertEqual(groups[True][0], 1)
-        self.assertEqual(groups[True][1]["prepare"], 11)
-        self.assertEqual(sum(groups[True][1].values()), 100)
+        self.assertEqual(groups["rebuilt"][0], 1)
+        self.assertEqual(groups["rebuilt"][1]["prepare"], 11)
+        self.assertEqual(sum(groups["rebuilt"][1].values()), 100)
         with self.assertRaises(ValueError):
             update_breakdown([row], [dict(layout_reused="unknown")], [sample])
+
+    def test_object_read_is_nested_and_flames_follow_ticks_after_gaps(self):
+        row = Interval(70, 1, 60, 0, 0)
+        sample = dict(simulation_us=0, history_us=0, bindings_us=0, association_us=0,
+                      capture_us=15000, membership_us=0, plan_us=3000, reread_us=2000,
+                      verify_us=0, dispatch_us=6000, closure_us=0)
+        plan = dict(layout_reused="True", native_bodies_ms="12.5", tick="40")
+        rows = [row, row._replace(steps=2), row._replace(collections=1), row]
+        plans = [plan, {}, {}, {}, dict(plan, tick="44", native_bodies_ms="10.5")]
+        flames = flame_ticks("INCIDENT tick=40 flames=0\nINCIDENT tick=43 flames=2\nINCIDENT tick=44 flames=1")
+        result = update_breakdown(rows, plans, [sample, {}, {}, {}, sample], flames)
+        self.assertEqual(result["reused"][0], 2)
+        self.assertEqual(result["reused"][1]["objects"], 11.5)
+        self.assertEqual(result["flames"], (1, dict(objects=10.5, other_reads=6.5, prepare=3,
+                                                   step_and_closure=6, other_dispatch=34, outside_dispatch=10)))
+        for cost in ("nan", "-1", "15.1"):
+            with self.assertRaises(ValueError):
+                update_breakdown([row], [dict(plan, native_bodies_ms=cost)], [sample])
+        with self.assertRaises(ValueError):
+            flame_ticks("INCIDENT tick=21 flames=1\nINCIDENT tick=21 flames=0")
 
     def test_native_read_keeps_verification_out_of_capture_and_splits_terrain_edits(self):
         row = Interval(40, 1, 30, 0, 0)
