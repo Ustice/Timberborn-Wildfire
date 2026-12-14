@@ -47,8 +47,11 @@ def audit(log, opening, closing, verify=False):
             unchanged += 1
         require(plan["native_pure_plan"] in ("True", "False"), "Missing native check decision")
         matched = plan["native_pure_plan"] == "True"
+        mixed = plan.get("native_mixed_plan", "False") == "True"
+        require(not mixed or matched and plan["native_projection_reused"] == "False" and
+                int(plan["native_bodies_reused"]) > 0, "Invalid mixed capture")
         if matched:
-            require(plan["layout_reused"] == plan["native_projection_reused"] == "True",
+            require(mixed or plan["native_projection_reused"] == "True",
                     "Unmatched native world used the short check")
             pure += 1
         require(plan["native_full_audit"] == str(verify or not matched), "Unexpected native audit policy")

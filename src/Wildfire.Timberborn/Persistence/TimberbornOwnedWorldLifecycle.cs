@@ -89,11 +89,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 #endif
         MarkStage("plan");
         long plannedAt = Stopwatch.GetTimestamp();
-        // With a freshly matched projection, even a stock refresh and its material
+        // After a guarded read, rebuilding the registry and preparing its material
         // handoff are still just plans. The only native adapter queried by consumer
         // staging is body liveness. Restrict that lookup to the sealed registry reader.
         // No resource callback, GPU submission or world write occurs until after Finish.
-        if (guarded && reuse && Simulator is TimberbornComputeFireSimulator &&
+        if (guarded && Simulator is TimberbornComputeFireSimulator &&
             _effects.Bodies is TimberbornOwnedBodyLiveness && read.FinishPurePlan is { } finish)
             finish();
         else

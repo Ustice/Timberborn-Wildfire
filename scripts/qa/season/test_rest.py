@@ -29,6 +29,17 @@ class TestRest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 summarize_refreshes([invalid])
 
+    def test_rebuilt_layout_requires_freshly_matched_bodies_for_mixed_validation(self):
+        log = fixture().replace("layout_reused=True native_projection_reused=True",
+                                "layout_reused=False native_projection_reused=False "
+                                "native_mixed_plan=True native_bodies_reused=2")
+        self.assertEqual(audit(log, 0, 2)["matched_plans"], 1)
+        for changed in (log.replace("native_bodies_reused=2", "native_bodies_reused=0"),
+                        log.replace("native_mixed_plan=True", "native_mixed_plan=False"),
+                        log.replace("native_pure_plan=True", "native_pure_plan=False")):
+            with self.assertRaises(ValueError):
+                audit(changed, 0, 2)
+
     def test_production_and_verification_cover_the_same_ticks(self):
         self.assertEqual(audit(fixture(), 0, 2)["stationary"], 1)
         self.assertEqual(audit(fixture(True), 0, 2, True)["verified_predictions"], 1)

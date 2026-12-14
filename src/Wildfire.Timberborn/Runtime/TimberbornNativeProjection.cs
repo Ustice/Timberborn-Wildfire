@@ -19,6 +19,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         _reusedBodyCaptures = 0;
         _freshBodyCaptures = 0;
         var projection = _lastProjection;
+        bool established = projection is not null && projection.World.Grid == grid;
         // Never retain an unverified read after a failed capture. A miss before planning is a
         // normal world change. A miss during planning must abort this dispatch.
         _lastProjection = null;
@@ -32,13 +33,17 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         long bodiesAt = Stopwatch.GetTimestamp();
         int reusedBodies = reused ? world.Bodies.Count - refreshed : _reusedBodyCaptures;
         int freshBodies = reused ? refreshed : _freshBodyCaptures;
+        // Membership changes can force a new entity list even when almost every
+        // body's complete live facts matched in CaptureBodyFacts. Those matches
+        // are valid for this synchronous planning scope only.
+        bool mixed = !reused && established && current.Reusable && reusedBodies > 0;
         bool compared = false;
 #if WILDFIRE_VERIFY_PROJECTION
         compared = reused;
         if (reused && !world.SameReadings(CaptureProjection(environment, historicalIds).World))
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
-        return new(world, () => Finish(false), reused ? () => Finish(true) : null);
+        return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null);
 
         void Finish(bool pure)
         {
@@ -51,11 +56,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (audit) _environment.RequireUnchanged(environment);
             _environment.ReleaseRead(environment);
             long environmentVerifiedAt = Stopwatch.GetTimestamp();
-            if (!(audit ? ValidateProjection(current, allowRefresh: false, out _) is not null : SameMembers(current)))
+            if (pure && !(mixed ? VerifyMixedCapture(current) : SameMembers(current)))
                 throw new InvalidOperationException("Native membership or body facts changed during material planning.");
+            if (audit && ValidateProjection(current, allowRefresh: false, out _) is null)
+                throw new InvalidOperationException("Full native audit failed after material planning.");
             if (current.Reusable) _lastProjection = current;
             double ms = 1000d / Stopwatch.Frequency;
-            LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+            LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
         }
     }
 
@@ -65,7 +72,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         Guid[] History, List<Func<bool>> Checks, BodyCheck[] Bodies, bool Reusable);
 
     private sealed record BodyCheck(EntityComponent Entity, BlockObject Block, Func<bool> SameBlock,
-        CapturedNativeBody Facts, bool UnownedRemnant);
+        CapturedNativeBody Facts, bool UnownedRemnant, bool MatchedAtCapture);
+
+    private bool VerifyMixedCapture(NativeProjection current)
+    {
+        if (!SameMembers(current)) return false;
+        foreach (var check in current.Checks)
+            if (!check()) return false;
+        foreach (var body in current.Bodies)
+            if (!body.SameBlock() || !body.MatchedAtCapture && !MatchesBody(body.Entity, body.Block, body.Facts))
+                return false;
+        return SameMembers(current);
+    }
 
     // Before planning a delivery or growth change can replace just the affected readings.
     // During planning any change, including another delivery, must invalidate the plan.
@@ -173,13 +191,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 excluded.Add(new(id, excludedName, classified));
                 continue;
             }
-            var captured = CaptureBodyFacts(entity, block, grid);
+            var captured = CaptureBodyFacts(entity, block, grid, out bool matched);
             var body = captured.Body;
             if (unownedRemnant && (!body.IsHarvestedTree || !body.Inventories.Any(inventory => inventory.Stock.Count != 0)))
                 throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
             bodies.Add(body);
             declarations.Add(captured.Declarations);
-            checks.Add(new(entity, block, SameBlock, captured, unownedRemnant));
+            checks.Add(new(entity, block, SameBlock, captured, unownedRemnant, matched));
         }
         var world = new TimberbornInitialWorldCapture(grid, bodies, excluded, waterSources, environment, new(declarations));
         return new(world, entities, historicalIds.ToArray(), validate,
