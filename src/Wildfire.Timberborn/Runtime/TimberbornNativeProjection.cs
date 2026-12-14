@@ -9,6 +9,7 @@ namespace Wildfire.Timberborn.Runtime;
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
     private NativeProjection? _lastProjection;
+    private readonly HashSet<Guid> _historicalOwners = new();
     internal void TrackTerrain(bool enabled) => _environment.TrackTerrain(enabled);
 
     private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
@@ -24,11 +25,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // normal world change. A miss during planning must abort this dispatch.
         _lastProjection = null;
         int refreshed = 0;
-        projection = projection is not null && projection.World.Grid == grid && projection.History.SequenceEqual(historicalIds)
+        // ReadOnlyCollection<Guid>.Contains over the array-backed history can box
+        // every candidate on Mono. Refill one typed index for this guarded read.
+        _historicalOwners.Clear();
+        for (int i = 0; i < historicalIds.Count; i++) _historicalOwners.Add(historicalIds[i]);
+        projection = projection is not null && projection.World.Grid == grid && projection.History.Matches(_historicalOwners)
             ? ValidateProjection(projection, allowRefresh: true, out refreshed) : null;
         bool reused = projection is not null;
         if (!reused) _reusedBodyCaptures = _freshBodyCaptures = refreshed = 0;
-        var current = projection ?? CaptureProjection(environment, historicalIds);
+        var current = projection ?? CaptureProjection(environment);
         var world = reused ? current.World.WithEnvironment(environment) : current.World;
         long bodiesAt = Stopwatch.GetTimestamp();
         int reusedBodies = reused ? world.Bodies.Count - refreshed : _reusedBodyCaptures;
@@ -40,7 +45,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         bool compared = false;
 #if WILDFIRE_VERIFY_PROJECTION
         compared = reused;
-        if (reused && !world.SameReadings(CaptureProjection(environment, historicalIds).World))
+        if (reused && !world.SameReadings(CaptureProjection(environment).World))
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
         return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
@@ -71,17 +76,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         BodyCheck[] Bodies, bool Mixed);
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, EntityComponent[] Entities,
-        Guid[] History, List<Func<bool>> Checks, BodyCheck[] Bodies, bool Reusable);
+        NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, bool Reusable);
 
     // Keep the identity proof inline on each material owner. Only the exceptional
     // entries outside Bodies need a separate validation callback.
     private readonly record struct BlockIdentity(EntityComponent Entity, BlockObject Block, Guid Id,
-        TimberbornInitialCaptureExclusion? Reason)
+        TimberbornInitialCaptureExclusion? Reason, NaturalWaterIntakeSpec? Intake)
     {
         internal bool Matches(EntityRegistry registry) =>
             ReferenceEquals(registry.GetEntity(Id), Entity) && Entity.EntityId == Id &&
             Entity.TryGetComponent<BlockObject>(out var current) && ReferenceEquals(current, Block) &&
-            ReferenceEquals(Block.GetComponent<EntityComponent>(), Entity) && Exclusion(Entity, Block) == Reason;
+            ReferenceEquals(Block.GetComponent<EntityComponent>(), Entity) && Exclusion(Entity, Block) == Reason &&
+            ReferenceEquals(Entity.GetComponent<NaturalWaterIntakeSpec>(), Intake);
     }
 
     private sealed record BodyCheck(BlockIdentity Identity, CapturedNativeBody Facts, bool UnownedRemnant, bool MatchedAtCapture)
@@ -144,8 +150,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return true;
     }
 
-    private NativeProjection CaptureProjection(TimberbornInitialEnvironmentCapture environment, IReadOnlyList<Guid> historicalIds)
+    private NativeProjection CaptureProjection(TimberbornInitialEnvironmentCapture environment)
     {
+        var history = new NativeAdmissionHistory();
         var grid = environment.Grid;
         var entities = _entities.Entities.ToArray();
         _footprints.RetainEntities(entities.Select(entity => entity.EntityId));
@@ -171,12 +178,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // A Fire Bell intake is a native credit ledger at the water cell. Giving
             // it a passive footprint turns the water into a wall before anyone pours.
             // Older saves still need their exact previously admitted material owners.
-            if (entity.GetComponent<NaturalWaterIntakeSpec>() is { } intake && !historicalIds.Contains(id))
+            var intake = entity.GetComponent<NaturalWaterIntakeSpec>();
+            var identity = new BlockIdentity(entity, block, id, reason, intake);
+            if (intake is not null && !history.WasOwned(id, _historicalOwners))
             {
-                var intakeIdentity = new BlockIdentity(entity, block, id, reason);
-                var intakeSpec = intake;
-                validate.Add(() => intakeIdentity.Matches(_entities) &&
-                    ReferenceEquals(intakeIdentity.Entity.GetComponent<NaturalWaterIntakeSpec>(), intakeSpec));
+                var intakeIdentity = identity;
+                validate.Add(() => intakeIdentity.Matches(_entities));
                 continue;
             }
 
@@ -187,18 +194,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 var source = new TimberbornInitialWaterSource(id, block.Name, TimberbornEntityComponentCells.IsBadwaterSourceName(block.Name),
                     _footprints.Project(id, waterBlocks, waterPlacement, grid));
                 waterSources.Add(source);
-                var water = new BlockIdentity(entity, block, id, reason);
+                var water = identity;
                 validate.Add(() => water.Matches(_entities) && water.Block.Name == source.SpecId &&
                     water.Block.Placement.Equals(waterPlacement) && ReferenceEquals(water.Block.Blocks, waterBlocks));
                 continue;
             }
-            bool unownedRemnant = reason == TimberbornInitialCaptureExclusion.TreeLeftover && !historicalIds.Contains(id);
+            bool unownedRemnant = reason == TimberbornInitialCaptureExclusion.TreeLeftover && !history.WasOwned(id, _historicalOwners);
             if (reason is { } omission && (omission != TimberbornInitialCaptureExclusion.TreeLeftover ||
                 unownedRemnant && !HasUnownedHarvestStock(entity, block, grid)))
             {
                 var excludedName = block.Name;
                 var classified = omission;
-                var omitted = new BlockIdentity(entity, block, id, reason);
+                var omitted = identity;
                 validate.Add(() => omitted.Matches(_entities) && omitted.Block.Name == excludedName);
                 if (unownedRemnant)
                 {
@@ -213,12 +220,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var body = captured.Body;
             if (unownedRemnant && (!body.IsHarvestedTree || !body.Inventories.Any(inventory => inventory.Stock.Count != 0)))
                 throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
-            checks.Add(new(new(entity, block, id, reason), captured, unownedRemnant, matched));
+            checks.Add(new(identity, captured, unownedRemnant, matched));
         }
         checks.Sort(static (a, b) => a.Facts.Body.EntityId.CompareTo(b.Facts.Body.EntityId));
         var world = new TimberbornInitialWorldCapture(grid, checks.Select(check => check.Facts.Body),
             excluded, waterSources, environment, new(checks.Select(check => check.Facts.Declarations)));
-        return new(world, entities, historicalIds.ToArray(), validate, checks.ToArray(), reusable);
+        return new(world, entities, history, validate, checks.ToArray(), reusable);
     }
 
     private bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, List<Func<bool>> validate)
