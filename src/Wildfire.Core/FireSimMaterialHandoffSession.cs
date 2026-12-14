@@ -21,9 +21,9 @@ public interface IFireSimMaterialHandoffBackend : IFireSimStepBackend
 internal sealed class FireSimMaterialHandoffSession
 {
     private readonly int _cellCount;
-    private Dictionary<int, FireSimMaterialIdentity> _active;
-    private HashSet<FireSimMaterialIdentity> _known;
-    private Dictionary<FireSimMaterialIdentity, FireSimMaterialArchive> _archives = new();
+    private readonly Dictionary<int, FireSimMaterialIdentity> _active;
+    private readonly HashSet<FireSimMaterialIdentity> _known;
+    private readonly Dictionary<FireSimMaterialIdentity, FireSimMaterialArchive> _archives = new();
     private uint _lastAttemptToken;
 
     public FireSimMaterialHandoffSession(int cellCount, IReadOnlyList<FireSimMaterialIdentity>? initial)
@@ -90,9 +90,10 @@ internal sealed class FireSimMaterialHandoffSession
             _active.TryGetValue(request.CellIndex, out FireSimMaterialIdentity current);
             if (current != request.Expected) throw new ArgumentException("Expected material slot does not match current host ownership.");
         }
-        // Alias checks need a projected map only when a slot actually moves,
-        // appears or disappears. The expectations above still cover every cell.
-        if (batch.ChangesOwnership) ProjectActive(batch);
+        // Incoming identities are unique within the batch. Fresh identities were
+        // never known, archives are inactive, and captured moves must relinquish
+        // their exact source in this batch. Refresh keeps the same owner. Thus
+        // no incoming identity can alias an untouched cell.
         return true;
     }
 
@@ -116,36 +117,20 @@ internal sealed class FireSimMaterialHandoffSession
                     throw new InvalidOperationException("Rejected material receipt exposes divergent GPU ownership; reconcile before further simulation.");
             return; // Ordinary inputs and simulation still completed under the unchanged material map.
         }
-        // Accepted receipts have already verified both ownership fields.
+        // DecodeReceipt verified every prior and applied identity before we got
+        // here. No listener or host callback runs until this entire edit finishes.
         if (!batch.ChangesOwnership) return;
-        Dictionary<int, FireSimMaterialIdentity> active = ProjectActive(batch);
-        HashSet<FireSimMaterialIdentity> known = new(_known);
-        Dictionary<FireSimMaterialIdentity, FireSimMaterialArchive> archives = new(_archives);
-        foreach (FireSimMaterialHandoffRequest request in batch.Requests)
-        {
-            if (request.Incoming.IsOwned) known.Add(request.Incoming);
-            if (request.Archive is not null) archives.Remove(request.Archive.Identity);
-        }
-        HashSet<FireSimMaterialIdentity> activeSlots = new(active.Values);
-        for (int index = 0; index < receipt.Cells.Count; index++)
-        {
-            FireSimMaterialIdentity prior = receipt.Cells[index].Prior;
-            if (prior.IsOwned && !activeSlots.Contains(prior)) archives.Add(prior, receipt.ArchiveOutgoing(index));
-        }
-        _active = active;
-        _known = known;
-        _archives = archives;
         _orderedAuthority = null;
-    }
-
-    private Dictionary<int, FireSimMaterialIdentity> ProjectActive(FireSimMaterialHandoffBatch batch)
-    {
-        Dictionary<int, FireSimMaterialIdentity> active = new(_active);
-        foreach (FireSimMaterialHandoffRequest request in batch.Requests) active.Remove(request.CellIndex);
-        foreach (FireSimMaterialHandoffRequest request in batch.Requests)
-            if (request.Incoming.IsOwned) active.Add(request.CellIndex, request.Incoming);
-        if (active.Values.Distinct().Count() != active.Count)
-            throw new ArgumentException("Incoming material slot is still active at another cell.");
-        return active;
+        foreach (var request in batch.Requests)
+        {
+            if (request.Expected == request.Incoming) continue;
+            if (request.Incoming.IsOwned) _active[request.CellIndex] = request.Incoming;
+            else _active.Remove(request.CellIndex);
+            if (request.Mode == FireSimMaterialHandoffMode.Fresh) _known.Add(request.Incoming);
+            if (request.Archive is { } archive) _archives.Remove(archive.Identity);
+        }
+        // The receipt excludes owners moved elsewhere in the same transaction.
+        foreach (var outgoing in receipt.OutgoingArchives)
+            _archives.Add(outgoing.Identity, outgoing);
     }
 }

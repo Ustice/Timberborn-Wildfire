@@ -148,6 +148,8 @@ public sealed class FireSimMaterialHandoffReceipt
     public bool Accepted { get; }
     public IReadOnlyList<FireSimMaterialCellReceipt> Cells { get; }
 
+    internal Dictionary<int, FireSimMaterialArchive>.ValueCollection OutgoingArchives => _outgoingArchives.Values;
+
     public FireSimMaterialArchive ArchiveOutgoing(int index)
     {
         if (!_outgoingArchives.TryGetValue(index, out FireSimMaterialArchive archive))

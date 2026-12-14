@@ -10,6 +10,37 @@ public sealed partial class FireSimMaterialHandoffCoordinatorTests
     private static FireSimStepCoordinator Coordinator(int changeCapacity = 2) => new(2, changeCapacity, [A, default]);
 
     [Fact]
+    public void MovingOneOwnerOverAnotherArchivesOnlyTheDisplacedSlot()
+    {
+        var step = new FireSimStepCoordinator(2, 2, [A, B]);
+        var backend = new Backend
+        {
+            Words = [
+                0, 1, 11, 3, 0, 2, 21, 5, 0, 1,
+                1, 2, 21, 5, 0, 0, 0, 0, 0, 1]
+        };
+        // Even when the destination is visited first the source is consumed
+        // exactly once, and must not leave a second copy in the archive.
+        var move = new FireSimMaterialHandoffBatch(1, [
+            FireSimMaterialHandoffRequest.RestoreCaptured(0, A, B, 1),
+            FireSimMaterialHandoffRequest.Remove(1, B, false)]);
+        step.TryHandoffMaterial(backend, move, _ => { });
+        Assert.True(step.OwnsSettledCell(0, B));
+        Assert.False(step.OwnsSettledCell(1, B));
+        Assert.False(step.TryGetMaterialArchive(B, out _));
+        Assert.True(step.TryGetMaterialArchive(A, out var archive));
+        Assert.Equal(3u, archive.PackedCell);
+        backend.Active = B;
+        var snapshot = step.CaptureSnapshot(backend);
+        Assert.Equal(A, Assert.Single(snapshot.MaterialAuthority.Archives).Identity);
+
+        var duplicate = new FireSimMaterialHandoffBatch(2, [
+            FireSimMaterialHandoffRequest.Fresh(1, default, B, Material(9))]);
+        Assert.Throws<ArgumentException>(() => step.TryHandoffMaterial(backend, duplicate, _ => { }));
+        Assert.Equal(1, backend.Uploads);
+    }
+
+    [Fact]
     public void UnownedWaterUpdatesPreserveActiveOwnersAndArchivesButAdvanceAttemptTokens()
     {
         var step = Coordinator();
@@ -349,7 +380,7 @@ public sealed partial class FireSimMaterialHandoffCoordinatorTests
             if (FailUpload) throw new InvalidOperationException("allocation failed");
             batch = value;
         }
-        public uint[] ReadMaterialHandoffHeader() => [batch!.Token, Accepted ? 1u : 2u, 1, Accepted ? uint.MaxValue : 0];
+        public uint[] ReadMaterialHandoffHeader() => [batch!.Token, Accepted ? 1u : 2u, (uint)batch.Requests.Count, Accepted ? uint.MaxValue : 0];
         public uint[] ReadMaterialHandoffReceipts(int count)
         {
             if (Words is not null) return Words;
