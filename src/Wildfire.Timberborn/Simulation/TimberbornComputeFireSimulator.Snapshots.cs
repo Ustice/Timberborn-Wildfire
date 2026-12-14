@@ -14,6 +14,12 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     private SnapshotReadback? _snapshotReadback;
     internal TimberbornBaselineScan BaselineScan { get; } = new();
 
+    internal ReadOnlySpan<ushort> SettledFireCells()
+    {
+        _step.PeekSettledMaterial(this, out var cells, out _, out _);
+        return cells;
+    }
+
     internal void PrepareBaseline(TimberbornNativeMaterialRegistry registry)
     {
         if (_step.PeekSettledMaterial(this, out var cells, out var companion, out var targets) is { } read)

@@ -32,6 +32,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<ITimberbornFireSimulatorFactory>().To<TimberbornComputeFireSimulatorFactory>().AsSingleton();
         Bind<TimberbornPlayerFireAlertCameraFocus>().AsSingleton();
         Bind<TimberbornFireRuntime>().AsSingleton();
+        Bind<Audio.FireAudio>().AsSingleton();
         Bind<TimberbornFireRuntimeInitializer>().AsSingleton();
         Bind<TimberbornOwnedRuntimeDependencies>().AsSingleton();
         Bind<TimberbornOwnedStructureRebuildApi>().AsSingleton();

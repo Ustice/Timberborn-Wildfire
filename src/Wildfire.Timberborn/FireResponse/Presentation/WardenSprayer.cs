@@ -41,7 +41,7 @@ internal sealed class WardenSprayer
         _stowedScale = wand.localScale;
     }
 
-    internal void Update(WardenExecutor owner, float speed)
+    internal void Update(WardenExecutor owner, float speed, Audio.FireAudio audio)
     {
         if (_failed) return;
         try
@@ -67,6 +67,7 @@ internal sealed class WardenSprayer
                 _elapsed = 0;
                 var origin = _wand.TransformPoint(Tip - Barrel.normalized * .022f);
                 _spray = ResponseSplash.Sprayer(_model.Model, water, _wand.gameObject.layer, origin, target);
+                audio.Spray(origin);
             }
             if (_spray is null) { Stow(); return; }
             _elapsed = WaterPulse.Advance(_elapsed, Time.deltaTime, speed);

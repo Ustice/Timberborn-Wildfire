@@ -325,6 +325,8 @@
       <HintPath>$(TimberbornManagedPath)/Unity.RenderPipelines.Universal.Runtime.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Timberborn.SoundSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.SoundSystem.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(TimberbornManagedPath)/UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(TimberbornManagedPath)/UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>

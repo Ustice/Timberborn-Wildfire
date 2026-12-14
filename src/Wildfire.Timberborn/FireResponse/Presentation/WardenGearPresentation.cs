@@ -32,8 +32,11 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
     private readonly SpeedManager _speed;
     private readonly IAssetLoader _assets;
 
-    public WardenGearPresentation(SpeedManager speed, IAssetLoader assets)
+    private readonly Audio.FireAudio _audio;
+
+    public WardenGearPresentation(SpeedManager speed, IAssetLoader assets, Audio.FireAudio audio)
     {
+        _audio = audio;
         _speed = speed;
         _assets = assets;
     }
@@ -68,7 +71,7 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
         {
             bool alive = _manager && _warden && _mortal && !_mortal.Dead && !_mortal.ShouldDie;
             _visibility?.Observe(alive && _manager.IsRunningExecutor<WardenExecutor>(), _warden ? _warden.Phase : WardenPhase.Idle, alive);
-            if (_visibility?.Visible == true) _sprayer?.Update(_warden, _speed.CurrentSpeed);
+            if (_visibility?.Visible == true) _sprayer?.Update(_warden, _speed.CurrentSpeed, _audio);
             else _sprayer?.Reset();
         }
         catch (Exception error)

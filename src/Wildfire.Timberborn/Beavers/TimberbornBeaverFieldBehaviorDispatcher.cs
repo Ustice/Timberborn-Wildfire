@@ -47,6 +47,11 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
 
     public TimberbornBeaverFieldBehaviorOptions Options { get; }
 
+    internal bool AppliedSlowdown(string id, uint tick) =>
+        _statesByBeaverId.TryGetValue(id, out var state) && state.IsExposed && state.LastDecisionTick == tick &&
+        state.LastAction is TimberbornBeaverFieldBehaviorAction.CoughingWorkSlowdown or
+            TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown;
+
     public TimberbornBeaverFieldBehaviorCounters Counters => new(
         DispatcherEnabled: true,
         TrackedBeaverCount: _statesByBeaverId.Count,

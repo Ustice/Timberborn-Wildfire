@@ -297,6 +297,9 @@ public sealed partial class TimberbornFireRuntime :
         }
     }
 
+    internal event Action<Vector3>? Cough;
+    internal TimberbornComputeFireSimulator? AudioField => _ownedSession?.Simulator;
+
     private void TryDispatchBeaverFieldBehavior(uint tick)
     {
         if (_fireSystem is not { IsInitialized: true } fireSystem)
@@ -311,6 +314,10 @@ public sealed partial class TimberbornFireRuntime :
                 tick);
             _beaverFieldBehaviorDispatcher.Dispatch(beaverExposure, tick);
             _playerFireAlerts.PublishBeaverBehavior(tick, _beaverFieldBehaviorDispatcher.Counters);
+            if (Cough is { } cough && beaverExposure.ExposedBeavers != 0)
+                foreach (var resident in beaverExposure.Classifications)
+                    if (_beaverFieldBehaviorDispatcher.AppliedSlowdown(resident.BeaverId, tick))
+                        cough(new(resident.X + .5f, resident.Z + .45f, resident.Y + .5f));
         }
         catch (TimberbornBeaverFieldDeliveryException)
         {
