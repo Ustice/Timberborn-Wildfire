@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · The cost of a changing farm</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:780px}
+header{flex-wrap:wrap}
+figure{padding:14px;margin-top:18px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+button,button:first-child{background:#294352;color:#fff;padding:9px 5px;min-height:48px;font-size:15px}
+button[aria-pressed=true]{background:#f2bc74;color:#102432}
+#stages{display:grid;gap:13px;margin:14px 0}
+.keyline,.row{display:grid;grid-template-columns:minmax(0,1fr) 4.1em 4.1em;align-items:center;text-align:right;gap:5px;font-size:15px}
+.keyline span:first-child,.row span{text-align:left}
+.keyline{font-size:13px;color:#b2c7cf}
+.row b:nth-of-type(1),.keyline span:nth-child(2){color:#ffbf78}
+.row b:nth-of-type(2),.keyline span:last-child{color:#86e8d8}
+.track{grid-column:1/-1;background:#0e1c24;display:grid;gap:3px;border-radius:3px;padding:3px 0}
+.track i{display:block;height:6px;background:#ffbf78;border-radius:0 3px 3px 0}
+.track i+i{background:#86e8d8}
+output{display:block;font-size:14px;color:#b7cfd5}
+td,th{font-size:14px;padding:7px 4px}
+summary{cursor:pointer;color:#9ce0d8;padding:14px 0}
+details{border-block:1px solid #32505c;margin:18px 0}
+@media(max-width:370px){figure{padding:10px}.row{font-size:14px}td,th{font-size:13px}}
+</style>
+<header><small>WILDFIRE　/　141</small><a href="roadmap.html?study=141#farm">Roadmap ↗</a></header>
+<h1>The cost of a changing farm</h1>
+<p>Beavers grew and harvested kohlrabi on an Iron Teeth farm. No fire started, but Wildfire had to keep track of what could burn. It rebuilt the fuel map on <strong>30 of 461 steps</strong>. On the other 431 steps it could reuse the layout.</p>
+<figure>
+<nav aria-label="Type of fire step">
+<button aria-pressed="true">Rebuild the map</button>
+<button aria-pressed="false">Reuse the layout</button>
+</nav>
+<div class="keyline"><span>Median time in ms</span><span>Before</span><span>After</span></div>
+<div id="stages"></div>
+<output aria-live="polite"></output>
+</figure>
+<h2>Comparing the same moments</h2>
+<p>We paired steps by fire tick and the reason the map changed. With captures, collections and multi-step updates excluded from both runs, Wildfire was faster on <strong>all 19 paired rebuilds</strong> and <strong>358 of 387 routine steps</strong>. The median saving was 25.2 ms on rebuilds and 8.9 ms on routine steps.</p>
+<h2>What changed</h2>
+<p>Most plants occupy their cells alone. We can assign fuel to those plants directly. A building over a path or a pile of goods still requires checking which object is exposed. When owners overlap, the damage system now picks a winner in one pass and keeps the other owners available.</p>
+<p>Wildfire reused the settlement’s burn history on 400 steps after checking the objects and their material definitions. It checks actual damage, fuel ownership and plant yields on every step. A live burn or a change of owner invalidates the cached data.</p>
+<h2>How it felt in the game</h2>
+<table>
+<thead><tr><th>Median time</th><th>Before</th><th>After</th></tr></thead>
+<tbody>
+<tr><th>Ordinary update gap</th><td>16.7 ms</td><td>16.7 ms</td></tr>
+<tr><th>Gap with fire work</th><td>157 ms</td><td>144 ms</td></tr>
+<tr><th>Wildfire alone</th><td>115 ms</td><td>106 ms</td></tr>
+</tbody>
+</table>
+<p>The game still stutters. Wildfire took <strong>52.85 seconds</strong> across the full day, down from 58.11. The number of steps taking 200 ms or more fell from 30 to 17. The slowest 5% of steps still took about 177 ms or longer. One gap reached 367 ms. Both runs used accelerated game speed, slowing near dawn.</p>
+<h2>Did it change the outcome?</h2>
+<p>Every one of the <strong>4,725 occupied cells</strong> matched at dawn, including the plots and species of 13 new plants. Fire, smoke, fuel and local slots agreed. Two new kohlrabi plants exchanged internal numbers. The growth readings for the 13 plants matched.</p>
+<p>In a separate Folktails replay, volunteers drew water from a pond and a river. Their throws landed on steps 7 and 8. The second put the fire out. Fire and smoke readings matched the earlier replay at all five checkpoints through dawn. <a href="frames140.html?study=140#water">See the throw from the pond →</a></p>
+<details><summary>How to read these timings</summary>
+<p>The chart compares the original and final timing builds on one Mac. Each replayed the same farm day. Two intermediate builds spent 53.8 and 54.0 seconds inside Wildfire. That spread makes small differences hard to interpret. The bars show individual stages, each on a scale from zero to 25 ms. They exclude updates containing multiple steps, a recorded garbage collection or a save or screenshot request. The medians come from different samples and should be read separately.</p>
+<p>The table includes slow steps and collections. The number of intervals with fire work and a recorded collection varied from 20 to 37 across the four timed replays. These are single runs, so the improvement in the slowest steps needs repeating. It excludes intervals immediately following a save or screenshot request. Gaps are measured between Unity updates and include Timberborn and observer work. The game can present frames on a different schedule.</p>
+<p>A separate farm replay ran extra checks on every reused layout. All 431 fuel map comparisons and 271 settlement snapshot comparisons agreed with fresh calculations. All five saved fields matched the baseline at dawn in this diagnostic run.</p>
+<p>The Folktails replay had extra consistency checks and is excluded from the timing comparison. All 21 original beavers were present at dawn. Population counts across these replays varied because zero to two kits joined the colony.</p>
+<p>The first timing build also tried to read allocation counts. That counter always returned zero, so we removed it. We can observe a collection during an update without knowing exactly how long it took.</p>
+</details>
+<a href="index.html?study=141">More settlement trials →</a>
+<script>
+const runs=[{"n": [22, 27], "points": [["Assign cells to owners", 23.44, 11.99], ["Prepare damage records", 22.79, 17.43], ["Set up fire effects", 8.26, 6.84], ["Finish the plan", 20.04, 16.52]]}, {"n": [404, 414], "points": [["Read burn history", 7.08, 2.58], ["Check owner records", 5.12, 0.57], ["Plan material changes", 10.47, 8.58], ["Read the settlement", 19.16, 20.45], ["Verify the reading", 18.19, 18.33]]}]
+const buttons=Array.from(document.querySelectorAll('button'))
+function show(index){
+ buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)))
+ const {points,n}=runs[index]
+ const target=document.querySelector('#stages')
+ target.replaceChildren()
+ for(const [label,before,after] of points){
+  const row=document.createElement('div')
+  row.className='row'
+  const title=document.createElement('span')
+  title.textContent=label
+  row.append(title)
+  const track=document.createElement('div')
+  track.className='track'
+  for(const value of [before,after]){
+   const number=document.createElement('b')
+   number.textContent=value.toFixed(1)
+   const bar=document.createElement('i')
+   bar.style.width=100*value/25+'%'
+   track.append(bar)
+   row.append(number)
+  }
+  row.append(track)
+  target.append(row)
+ }
+ document.querySelector('output').textContent=n[0]+' steps before and '+n[1]+' after, excluding captures, multiple steps and recorded garbage collections.'
+}
+buttons.forEach((b,i)=>b.addEventListener('click',()=>show(i)))
+show(0)
+</script>
+</html>
