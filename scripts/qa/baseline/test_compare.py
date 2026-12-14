@@ -49,14 +49,37 @@ class FrameTests(unittest.TestCase):
     def test_rebuild_counts_use_tick_alignment_and_do_not_count_quit_events(self):
         rows = [Interval(16, 0, 1, 0), Interval(120, 1, 2, 0), Interval(170, 2, 4, 1)]
         log = "\n".join(
-            f"wildfire_owned_runtime_profile tick={tick} layout_reused={tick == 2}\n"
+            f"wildfire_owned_runtime_profile tick={tick} layout_reused={tick == 2} "
+            f"capture_ms={tick} reread_ms=0.5 membership_ms=1 plan_ms=3\n"
             f"wildfire_timberborn_delta_consumer_completed tick={tick} started_burning={tick - 1}"
             for tick in range(1, 4))
         summary = rebuild_counts(rows, log)
         self.assertEqual(summary["all"], dict(n=2, rebuilt=1, slowRebuilt=1, slowReusedGc=1))
         self.assertEqual(summary["ignitions"], 1)
+        costs = summary["costs"]["all"]
+        self.assertEqual(costs["rebuild"]["medianMs"], dict(capture=1.5, plan=4))
+        self.assertEqual(costs["reuse"]["intervals"]["gc"], 1)
+        self.assertEqual(costs["reuse"]["intervals"]["median"], 170)
+        self.assertEqual(summary["costs"]["morning"], {})
+        with self.assertRaises(ValueError):
+            rebuild_counts(rows, log.replace("plan_ms=3", "plan_ms=nan"))
         with self.assertRaises(ValueError):
             rebuild_counts(rows, log.replace("tick=1", "tick=2"))
+
+    def test_costs_omit_double_steps_and_pair_stages_before_taking_the_median(self):
+        rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 0), Interval(72, 4, 5, 0),
+                Interval(215, 5, 9, 1)]
+        log = "\n".join(
+            f"wildfire_owned_runtime_profile tick={tick} layout_reused=False "
+            f"capture_ms={capture} reread_ms={verify} membership_ms=1 plan_ms=3\n"
+            f"wildfire_timberborn_delta_consumer_completed tick={tick} started_burning=0"
+            for tick, (capture, verify) in enumerate([(2, 10), (12, 1), (5, 2), (99, 0), (99, 0)], 1))
+        costs = rebuild_counts(rows, log)["costs"]["all"]
+        self.assertEqual(list(costs), ["rebuild"])
+        self.assertEqual(costs["rebuild"]["medianMs"]["capture"], 12)
+        self.assertEqual(costs["rebuild"]["intervals"]["n"], 3)
+        with self.assertRaises(ValueError):
+            rebuild_counts(rows, log.replace("reread_ms=1 ", "reread_ms=-1 "))
 
     def test_includes_long_updates_and_collections(self):
         result = summarize([Interval(50, 0, 0, 0), Interval(201, 0, 1, 2)])

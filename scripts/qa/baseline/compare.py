@@ -174,6 +174,26 @@ def verify_dispatches(rows, log):
                 f"Dispatch outside native frame at {row.last}")
 
 
+def layout_costs(group):
+    """One dispatch per interval. Preserve collections in the wall and stage samples."""
+    def duration(value):
+        ms = float(value)
+        require(math.isfinite(ms) and ms >= 0, "Invalid stage time")
+        return ms
+
+    result = {}
+    for kind, flag in (("rebuild", "False"), ("reuse", "True")):
+        selected = [(r, plan) for r, plan in group if plan["layout_reused"] == flag]
+        if not selected:
+            continue
+        stages = {}
+        for name, keys in (("capture", ("capture_ms", "reread_ms")), ("plan", ("membership_ms", "plan_ms"))):
+            values = [sum(duration(plan[key]) for key in keys) for _, plan in selected]
+            stages[name] = round(statistics.median(values), 2)
+        result[kind] = dict(intervals=summarize([r for r, _ in selected]), medianMs=stages)
+    return result
+
+
 def rebuild_counts(rows, log):
     """Join accepted plans only when a single step can explain the interval."""
     end = rows[-1].last * 3 // 5
@@ -186,10 +206,11 @@ def rebuild_counts(rows, log):
 
     plans = events("wildfire_owned_runtime_profile")
     changes = events("wildfire_timberborn_delta_consumer_completed")
-    result = dict(ignitions=sum(int(s["started_burning"]) for s in changes))
+    result = dict(ignitions=sum(int(s["started_burning"]) for s in changes), costs={})
     for label, start, stop in [("all", 0, END + 1), ("morning", DAWN, DAWN + 64)]:
         group = [(r, plans[r.last * 3 // 5 - 1]) for r in rows if start <= r.last < stop and r.opportunities == 1]
         require(all(p["layout_reused"] in ("True", "False") for _, p in group), "Invalid layout flag")
+        result["costs"][label] = layout_costs(group)
         rebuilt = [r for r, p in group if p["layout_reused"] == "False"]
         result[label] = dict(n=len(group), rebuilt=len(rebuilt), slowRebuilt=sum(r.ms >= 100 for r in rebuilt),
                              slowReusedGc=sum(r.ms >= 100 and r.collections > 0 for r, p in group

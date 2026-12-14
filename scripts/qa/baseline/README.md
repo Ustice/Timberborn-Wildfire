@@ -17,4 +17,6 @@ Check that only Frame Recorder or only Wildfire is selected in the respective mo
 
 The full comparison includes every recorded interval, even if a collection occurred or multiple ticks completed. For matched samples, tick numbers are paired only when both intervals contain exactly one complete native tick. The normal fire clock advances three times in five native ticks. At tick `n` the expected step count is `floor(3n/5)`. In the control this marks the corresponding time without introducing any simulated fire. The hourly view uses the native tick visible at the end of the interval, starting with tick 417 for day 453 and stopping before tick 1,185.
 
+The fuel report groups intervals containing exactly one fire step by whether they reused the layout. For each group, `costs` gives wall intervals including collections. Capture combines the first native read and its recheck. Planning combines membership and material planning. Each stage pair is summed within a step before taking the median. These pairs exclude other work and cannot be added to reconstruct the median wall interval.
+
 Treat the difference as the cost of enabling this build in this colony. It includes the game's response to the mod, interactions with frame pacing and normal logging. It does not distinguish GPU work from CPU work or establish active-fire performance.
