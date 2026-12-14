@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from check import Reading, check_archive, digest, profile, require
+from owned_grid import checkpoint
 
 SOURCE = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b"
 
@@ -54,6 +55,43 @@ def audit(folder):
     return states, roll, pace
 
 
+def block_site(entity):
+    point = entity["Components"].get("BlockObject", {}).get("Coordinates")
+    return tuple(point[k] for k in "XYZ") if point else None
+
+
+def native_sites(before, after, changed):
+    """Describe both saves at a changed owner's base, including unowned cut remnants."""
+    sites = {}
+    for _, grid, world in (before, after):
+        for i in changed:
+            entity = world.get(grid.entities.get(grid.targets[i]))
+            site = block_site(entity) if entity else None
+            if site is not None:
+                sites.setdefault(site, set()).add(i)
+
+    def records(world):
+        found = {site: [] for site in sites}
+        for entity in world.values():
+            site = block_site(entity)
+            if site not in found:
+                continue
+            parts = entity["Components"]
+            facts = [entity["Template"]]
+            if parts.get("LivingNaturalResource", {}).get("IsDead"):
+                facts.append("dead")
+            if "GrowthProgress" in parts.get("Growable", {}):
+                facts.append(f'growth={parts["Growable"]["GrowthProgress"]:.4f}')
+            cut = parts.get("Yielder:Cuttable", {}).get("Yield")
+            if cut:
+                facts.append(f'{cut["Good"]}={cut["Amount"]}')
+            found[site].append(" ".join(facts))
+        return found
+
+    left, right = records(before[2]), records(after[2])
+    return [(site, len(sites[site]), sorted(left[site]), sorted(right[site])) for site in sorted(sites)]
+
+
 def compare(before, after):
     old, first, old_pace = before
     new, second, new_pace = after
@@ -61,15 +99,22 @@ def compare(before, after):
     for key in sorted(first):
         if first[key] != second[key]:
             print("Opportunity changed", key, first[key], second[key])
-    for a, b in zip(old, new):
+    for a, b in zip(old, new, strict=True):
         require(a.time == b.time and (a.tick * 10_000_000 + a.phase) * old_pace ==
                 (b.tick * 10_000_000 + b.phase) * new_pace, "Misaligned checkpoints")
-        changes = [x ^ y for x, y in zip(a.cells, b.cells) if x != y]
+        changes = {i: x ^ y for i, (x, y) in enumerate(zip(a.cells, b.cells, strict=True)) if x != y}
         print("day", a.day, "changed cells", len(changes), "of", len(a.cells),
-              "material", sum(bool(bits & 0x130f) for bits in changes),
-              "wetness", sum(bool(bits & 0x0c00) for bits in changes),
-              "heat or burning", sum(bool(bits & 0xe0f0) for bits in changes),
+              "material", sum(bool(bits & 0x130f) for bits in changes.values()),
+              "wetness", sum(bool(bits & 0x0c00) for bits in changes.values()),
+              "heat or burning", sum(bool(bits & 0xe0f0) for bits in changes.values()),
               "transport", sum(x != y for x, y in zip(a.air, b.air)))
+        if changes:
+            left, right = checkpoint(a.path), checkpoint(b.path)
+            sites = native_sites(left, right, changes)
+            print("Changed owner sites", len(sites), "companion equal", left[1].companion == right[1].companion,
+                  "pending equal", left[1].pending == right[1].pending)
+            for site, count, first_site, last_site in sites[:8]:
+                print("  Base", site, "changed cells", count, first_site, "->", last_site)
         if a.day == 452:
             require(not changes and a.air == b.air, "Opening fields differ")
 

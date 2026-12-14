@@ -29,6 +29,7 @@ def digest(file):
 
 class Reading:
     def __init__(self, file, size=50):
+        self.path = file
         with zipfile.ZipFile(file) as archive:
             world = json.loads(archive.read("world.json"))
         state = world["Singletons"]
