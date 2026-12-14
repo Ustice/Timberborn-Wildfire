@@ -219,13 +219,21 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
             : Math.Max(0, previousFireHeatExposedSamples - Options.FireHeatRecoveryDecaySamples);
         TimberbornBeaverFieldBehaviorDecision progressedDecision = decision with
         {
-            Action = SelectAction(
-                decision,
-                exposedSamples,
-                fireHeatExposedSamples),
+            Action = SelectAction(decision, exposedSamples),
         };
 
-        TimberbornBeaverFieldBehaviorActuatorResult result = _actuator.Apply(progressedDecision);
+        var result = _actuator.Apply(progressedDecision);
+        if (result.Status == TimberbornBeaverFieldBehaviorActuatorStatus.Unsupported &&
+            decision.Variant == TimberbornBeaverFieldBehaviorVariant.FireHeat && HasSmokeReactionExposure(decision))
+        {
+            // The unsupported heat attempt has made no native change. Keep one
+            // observation, one cooldown and at most one successful application.
+            var smoke = decision with { Variant = IsToxicSmokeExposure(decision)
+                ? TimberbornBeaverFieldBehaviorVariant.ToxicSmoke : TimberbornBeaverFieldBehaviorVariant.Smoke };
+            progressedDecision = smoke with { Action = SelectAction(smoke, exposedSamples) };
+            fireHeatExposedSamples = previousFireHeatExposedSamples;
+            result = _actuator.Apply(progressedDecision);
+        }
         if (result.Status == TimberbornBeaverFieldBehaviorActuatorStatus.Unsupported)
         {
             _unsupportedDecisions++;
@@ -349,10 +357,12 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
             recoveredExposedSamples < entry.ConsecutiveExposedSamples
                 ? 1
                 : 0;
-        _smokeCoughingSlowdownsRecovered += entry.LastAction == TimberbornBeaverFieldBehaviorAction.CoughingWorkSlowdown
+        _smokeCoughingSlowdownsRecovered +=
+            entry.IsExposed && entry.LastAction == TimberbornBeaverFieldBehaviorAction.CoughingWorkSlowdown
             ? 1
             : 0;
-        _smokeChokingSlowdownsRecovered += entry.LastAction == TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown
+        _smokeChokingSlowdownsRecovered +=
+            entry.IsExposed && entry.LastAction == TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown
             ? 1
             : 0;
         _smokeCoughingRecovered +=
@@ -395,8 +405,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
 
     private TimberbornBeaverFieldBehaviorAction SelectAction(
         TimberbornBeaverFieldBehaviorDecision decision,
-        int exposedSamples,
-        int fireHeatExposedSamples)
+        int exposedSamples)
     {
         if (decision.Variant == TimberbornBeaverFieldBehaviorVariant.FireHeat)
         {

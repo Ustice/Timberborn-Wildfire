@@ -248,7 +248,7 @@ public sealed partial class TimberbornBeaverFieldBehaviorTests
         dispatcher.Dispatch(Snapshot([Classification("beaver-1")]), tick: 13);
         dispatcher.Dispatch(Snapshot([Classification("beaver-1")]), tick: 14);
 
-        Assert.Equal(2, dispatcher.Counters.SmokeChokingSlowdownsRecovered);
+        Assert.Equal(1, dispatcher.Counters.SmokeChokingSlowdownsRecovered);
         Assert.Equal(2, dispatcher.Counters.SmokeRecoveryDecays);
         Assert.Equal(1, dispatcher.Counters.SmokeCoughingRecovered);
         TimberbornBeaverFieldBehaviorStateEntry entry = Assert.Single(dispatcher.CaptureState().Entries);

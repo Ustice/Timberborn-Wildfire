@@ -157,6 +157,8 @@ public readonly record struct TimberbornBeaverFieldBehaviorActuatorResult(
 
 public interface ITimberbornBeaverFieldBehaviorActuator
 {
+    // Unsupported guarantees no native change. A failed or uncertain mutation
+    // must instead report failure or throw, preventing a second action.
     TimberbornBeaverFieldBehaviorActuatorResult Apply(TimberbornBeaverFieldBehaviorDecision decision);
 
     TimberbornBeaverFieldBehaviorActuatorResult Recover(TimberbornBeaverFieldBehaviorStateEntry entry, uint? tick);
@@ -244,7 +246,7 @@ public sealed class TimberbornWorkerSpeedBeaverFieldBehaviorActuator : ITimberbo
         TimberbornBeaverFieldBehaviorStateEntry entry,
         uint? tick)
     {
-        return IsSmokeReactionAction(entry.LastAction)
+        return entry.IsExposed && IsSmokeReactionAction(entry.LastAction)
             ? ToActuatorResult(_workerSpeedAdapter.RecoverSmokeReaction(entry.BeaverId))
             : TimberbornBeaverFieldBehaviorActuatorResult.Applied;
     }

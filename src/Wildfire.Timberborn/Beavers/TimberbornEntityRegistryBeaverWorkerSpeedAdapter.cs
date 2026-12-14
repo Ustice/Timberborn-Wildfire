@@ -57,6 +57,9 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
                 _originalWorkingSpeedMultiplierByBeaverId.TryAdd(beaverId, original);
                 nativeStarted = true;
                 setter!.Invoke(worker, new object[] { Math.Min(current, original * multiplier) });
+#if WILDFIRE_STAGE_TRACE
+                UnityEngine.Debug.Log($"wildfire_smoke_speed action={action} baseline={original:R} actual={worker!.WorkingSpeedMultiplier:R}");
+#endif
             }
             return TimberbornBeaverWorkerSpeedResult.Applied;
         }
@@ -96,6 +99,9 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
                 if (setter is null) throw new InvalidOperationException("Worker speed setter is unavailable after status callbacks.");
                 nativeStarted = true;
                 setter!.Invoke(worker, new object[] { original });
+#if WILDFIRE_STAGE_TRACE
+                UnityEngine.Debug.Log($"wildfire_smoke_speed action=Recovered baseline={original:R} actual={worker!.WorkingSpeedMultiplier:R}");
+#endif
             }
             _originalWorkingSpeedMultiplierByBeaverId.Remove(beaverId);
             return TimberbornBeaverWorkerSpeedResult.Applied;
