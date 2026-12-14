@@ -34,12 +34,16 @@ def timings(observed, start, end):
     total = durations(steps, "elapsed_ms")
     stages = [durations(plans, key) for key in ("gpu_snapshot_ms", "verify_ms", "closure_ms")]
     reads = [a + b for a, b in zip(durations(plans, "capture_ms"), durations(plans, "reread_ms"))]
+    environment = [a + b for a, b in zip(durations(plans, "native_environment_ms"),
+                                          durations(plans, "native_environment_verify_ms"))]
+    require(all(terrain <= read + .002 for terrain, read in zip(environment, reads)), "Environment exceeds read")
     require(all(sum(parts) <= ms + .003 for ms, *parts in zip(total, reads, *stages)), "Stages exceed dispatch")
     return dict(steps=len(total), seconds=round(sum(total)/1000, 2), median=round(statistics.median(total), 2),
                 p95=round(statistics.quantiles(total, n=20)[18], 2), over=sum(ms >= 300 for ms in total),
                 rebuilt=sum(row["layout_reused"] == "False" for row in plans),
                 collections=sum(int(row["gc_collections"]) for row in plans),
                 reads=round(statistics.median(reads), 2),
+                environment=round(statistics.median(environment), 2),
                 stages=[round(statistics.median(stage), 2) for stage in stages])
 
 

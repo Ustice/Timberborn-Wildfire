@@ -35,6 +35,10 @@ A reused layout may still require a local change. Count the steps with changes s
 
 ### Compare the cost of two paced runs
 
+Run `python3 -B scripts/qa/season/badtide.py FOLDER` on a completed midgame trial. It checks the native terrain and liquid columns against the saved fire field at each checkpoint. A dry top counts only if it belongs to the same object as the wet cell immediately below. The last line contains aggregate counts and a 64 × 64 map. Each hexadecimal digit describes a 2 × 2 patch with flags for water (1), submerged fuel (2), a dry top on the same object (4) and contact on a previously dry cell of the same object (8). Keep private archives and the full command output out of the public board.
+
+`WildfireVerifyProjection=true` also compares packed ground columns with an independent read of each voxel using native coordinates. It checks soil and water order against full sorts. A timing run must leave this off.
+
 Run `python3 -B scripts/qa/season/cost.py BEFORE_FOLDER AFTER_FOLDER` on two completed `midgame-paced` trials. The comparison requires the same private source, Mac shader, initial field, clock and ignition sequence, then checks the dispatch and planning records by tick. It excludes runs with independent rebuild checks enabled. The last line gives aggregate timings for the whole window, the 83 checks before dawn and the 154 checks in the badtide. The histogram groups elapsed milliseconds into half-open 100 ms intervals and ends with 800 ms or more. Long checks are strictly greater than 500 ms. These are synchronous mod dispatch measurements. Rendering, ordinary native updates and later effects take additional time.
 
 The lines above the JSON split each run by layout reuse and whether the generation-zero collection counter advanced during lifecycle preparation. Timings in those groups cover the entire dispatch. A collection can coincide with a rebuild even if earlier work created the allocation pressure. The counter does not measure pause duration or attribute allocations to Wildfire.
