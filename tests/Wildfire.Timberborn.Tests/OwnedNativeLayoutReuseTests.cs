@@ -7,6 +7,25 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void OnlyVerifiedLiveIdsCanSkipTheSecondRegistryLookup()
+    {
+        var world = ObserveBodies([Tree(A, 3), Tree(C, 4)], excluded:
+            [new(B, "Pine", TimberbornInitialCaptureExclusion.PendingConstruction)]);
+        var retired = new Guid("00000000-0000-0000-0000-000000000004");
+        var queried = new List<Guid>();
+        var reading = TimberbornOwnedLifecycleObservation.CaptureVerifiedLiveBodies(world, [A, B, retired], id =>
+        {
+            queried.Add(id);
+            return id == B ? TimberbornOwnedBodyPresence.Uninitialized : TimberbornOwnedBodyPresence.Absent;
+        });
+        Assert.Equal([B, retired], queried);
+        Assert.Equal(TimberbornOwnedBodyPresence.Live, reading.PresenceAt(0, A));
+        Assert.Equal(TimberbornOwnedBodyPresence.Uninitialized, reading.PresenceAt(1, B));
+        Assert.Equal(TimberbornOwnedBodyPresence.Absent, reading.PresenceAt(2, retired));
+        Assert.Throws<ArgumentException>(() => reading.PresenceAt(2, C));
+    }
+
+    [Fact]
     public void NativeOwnerAlignmentRequiresExactMembershipAndKeepsPrivateCanonicalOrder()
     {
         var world = ObserveBodies([Tree(A, 3), Tree(B, 4)]).CurrentWorld;

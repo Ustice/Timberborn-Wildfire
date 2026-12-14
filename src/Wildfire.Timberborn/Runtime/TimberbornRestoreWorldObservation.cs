@@ -69,17 +69,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var check = validated!.Bodies[index++];
             if (!ReferenceEquals(check.Facts.Body, body))
                 throw new InvalidOperationException("Native body checks are out of order.");
-            if (check.Facts.Plant is not { } plant || (validated.Mixed && !check.MatchedAtCapture))
-                return ReadRetainedState(body, declarations);
             // A mixed capture walked the entity list directly. ValidateProjection
-            // already checked this mapping on an unchanged list.
-            if (validated.Mixed && !ReferenceEquals(_entities.GetEntity(body.EntityId), check.Entity))
-                throw new InvalidOperationException("Plant identity differs from the native registry.");
-            return plant.ReadState(check.Entity, body, declarations, check.Reason);
+            // already resolved this exact live mapping on an unchanged list.
+            if (validated.Mixed && !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
+                throw new InvalidOperationException("Body identity differs from the native registry.");
+            if (check.Facts.Plant is { } plant && (!validated.Mixed || check.MatchedAtCapture))
+                return plant.ReadState(check.Entity, body, declarations, check.Reason);
+            return ReadState(check.Entity, body, declarations, check.Reason);
         }
 
         var liveness = new TimberbornOwnedBodyLiveness(_entities);
-        return TimberbornOwnedLifecycleObservation.Capture(current, historicalIds, liveness.ObservePresence);
+        return validated is null
+            ? TimberbornOwnedLifecycleObservation.Capture(current, historicalIds, liveness.ObservePresence)
+            : TimberbornOwnedLifecycleObservation.CaptureVerifiedLiveBodies(current, historicalIds, liveness.ObservePresence);
     }
 
     private TimberbornOwnedRestoreObservation ObserveRetained(TimberbornInitialWorldCapture world, IReadOnlyList<Guid> requiredRetainedIds)
@@ -100,12 +102,17 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         var entity = RequireRetainedEntity(body.EntityId);
         var block = RequireRetainedBlock(entity);
-        var dead = ReadDeathState(entity, body.Shape);
         // Lifecycle input is paired with the body's exact native inventory check.
         // Only independent restore may need owners outside this capture.
         declarations ??= new(body.EntityId,
             TimberbornNativeInventoryRoles.Capture(entity).Select(inventory => inventory.Declaration));
-        return new(declarations, Exclusion(entity, block), dead,
+        return ReadState(entity, body, declarations, Exclusion(entity, block));
+    }
+
+    private TimberbornRetainedBodyObservation ReadState(EntityComponent entity, TimberbornInitialMaterialBody body,
+        TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion)
+    {
+        return new(declarations, exclusion, ReadDeathState(entity, body.Shape),
             _plants.SupportsTree(entity, body), ReadInitialGrowth(entity, body.Shape),
             _plants.SupportsCrop(entity, body), _plants.ObserveEmpty(entity, body),
             _plants.ObserveHarvest(entity, body));

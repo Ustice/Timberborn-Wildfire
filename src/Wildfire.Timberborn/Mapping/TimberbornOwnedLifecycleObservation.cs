@@ -47,6 +47,25 @@ internal sealed class TimberbornOwnedLifecycleObservation
         return new(current, presence);
     }
 
+    // Only for a guarded read which already resolved every current body against
+    // the live registry. Never infer absence from a missing or excluded body.
+    internal static TimberbornOwnedLifecycleObservation CaptureVerifiedLiveBodies(
+        TimberbornOwnedRestoreObservation current, IReadOnlyList<Guid> ids,
+        Func<Guid, TimberbornOwnedBodyPresence> observeOther)
+    {
+        var bodies = current.CurrentWorld.Bodies;
+        int next = 0;
+        return Capture(current, ids, id =>
+        {
+            // Both inputs normally arrive in Guid order. If an independent
+            // caller goes backwards we simply query the registry for that id.
+            while (next < bodies.Count && bodies[next].EntityId.CompareTo(id) < 0) next++;
+            if (next < bodies.Count && bodies[next].EntityId == id)
+                return TimberbornOwnedBodyPresence.Live;
+            return observeOther(id);
+        });
+    }
+
     // Take ownership only of a private copy. Dispatch already supplies sorted
     // IDs from the history. Independent reads can arrive in any order.
     private TimberbornOwnedLifecycleObservation(TimberbornOwnedRestoreObservation current,
