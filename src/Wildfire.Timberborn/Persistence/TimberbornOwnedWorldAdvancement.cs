@@ -68,7 +68,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     }
 
     private PreparedWorld StageCurrentWorld(OwnedWorldCheckpoint checkpoint,
-        TimberbornOwnedRestoreObservation current, bool requireExistingBindings)
+        TimberbornOwnedRestoreObservation current, bool requireExistingBindings, bool checkStagedHistory = false)
     {
         var history = checkpoint.History;
         TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(checkpoint.Bindings, current);
@@ -91,7 +91,16 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             checkpoint.Simulation,
             current.CaptureFreshEligibleOwners()
                 .Concat(projection.FreshHarvests).Distinct().ToArray(), projection.DetachedHarvests);
-        consumer.CopyHistoryDuringCapture().ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
+        MarkStage("handoff");
+        // Only a sealed, synchronous native read can attest that the same history,
+        // bindings and damage envelope were already validated just above.
+        var staged = checkStagedHistory ? consumer.CopyStagedHistoryDuringCapture() : consumer.CopyHistoryDuringCapture();
+        if (!ReferenceEquals(history, staged))
+            staged.ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
+#if WILDFIRE_VERIFY_PROJECTION
+        if (checkStagedHistory)
+            consumer.CopyHistoryDuringCapture().ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
+#endif
         return new(registry, damage, consumer, batch, projection.DetachedHarvests, projection.FreshHarvests);
     }
 

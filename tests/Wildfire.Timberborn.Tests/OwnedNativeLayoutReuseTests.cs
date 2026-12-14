@@ -7,6 +7,29 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void MembershipKeepsOriginalHistoryOnlyForTheSameIdentities()
+    {
+        using var f = new Fixture();
+        var saved = f.Save();
+        var history = saved.OwnedMaterial!.History!;
+        TimberbornOwnedMembershipPlan Plan() => TimberbornOwnedMembershipPlan.Build(history, saved.Consequences,
+            f.CaptureLifecycle(Grid, [A, B]));
+        f.Current = ObserveBodies([Tree(A, 3, enabled: false), Tree(B, 4)]);
+        var unchanged = Plan();
+        Assert.Same(history, unchanged.History);
+        Assert.Same(saved.Consequences, unchanged.Consequences);
+
+        f.Current = ObserveBodies([Tree(A, 3), Warehouse(7)]);
+        Assert.Throws<NotSupportedException>(() => Plan());
+        f.Native.Live.Remove(B);
+        f.Native.Live.Add(C);
+        var replaced = Plan();
+        Assert.NotSame(history, replaced.History);
+        Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, replaced.History.Owners.Single(o => o.EntityId == B).Retention);
+        Assert.Equal(OwnedBodyRetention.RetainedBody, replaced.History.Owners.Single(o => o.EntityId == C).Retention);
+    }
+
+    [Fact]
     public void RefreshCopiesOnlyChangedReadingsAndAgreesWithAnIndependentCapture()
     {
         var original = ObserveBodies([Warehouse(7), Tree(B, 4), Tree(A, 3)]).CurrentWorld;

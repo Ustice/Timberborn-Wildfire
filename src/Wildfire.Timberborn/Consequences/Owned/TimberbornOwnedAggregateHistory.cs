@@ -10,13 +10,19 @@ public sealed partial class TimberbornOwnedDeltaConsumer
     public TimberbornOwnedConsequenceSnapshot CaptureHistory() => _guard.CaptureAtRest(CopyHistoryDuringCapture);
 
     // Called only under this consumer's same runtime guard, including complete world capture.
-    internal TimberbornOwnedConsequenceSnapshot CopyHistoryDuringCapture() => CopyHistory(requireNativePresence: true);
+    internal TimberbornOwnedConsequenceSnapshot CopyHistoryDuringCapture() => CopyHistory(HistoryRead.Save);
 
     // Candidate input for explicit lifecycle planning only. It cannot be published or saved until
     // settled native membership is revalidated and every absent retained owner is retired.
-    internal TimberbornOwnedConsequenceSnapshot CopyHistoryForLifecycleDuringCapture() => CopyHistory(requireNativePresence: false);
+    internal TimberbornOwnedConsequenceSnapshot CopyHistoryForLifecycleDuringCapture() => CopyHistory(HistoryRead.Planning);
 
-    private TimberbornOwnedConsequenceSnapshot CopyHistory(bool requireNativePresence)
+    // A freshly staged consumer still needs live evidence for every owner,
+    // but can check the history it just restored instead of serializing it.
+    internal TimberbornOwnedConsequenceSnapshot CopyStagedHistoryDuringCapture() => CopyHistory(HistoryRead.Staged);
+
+    private enum HistoryRead { Planning, Staged, Save }
+
+    private TimberbornOwnedConsequenceSnapshot CopyHistory(HistoryRead mode)
     {
         if (_consuming) throw new InvalidOperationException("Cannot capture consequence history during delivery.");
         _consuming = true;
@@ -24,7 +30,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         {
             // Only planning may borrow immutable history. Saves always recheck native
             // presence. Natural deliveries and presentation replays invalidate progress.
-            if (!requireNativePresence && _planningHistory is { } previous &&
+            if (mode != HistoryRead.Save && _planningHistory is { } previous &&
                 _storage.MatchesCredit(previous) && _origins.MatchesAccounting(previous.Owners, _damage))
             {
 #if WILDFIRE_VERIFY_PROJECTION
@@ -44,24 +50,31 @@ public sealed partial class TimberbornOwnedDeltaConsumer
                     (item.EntityId, item.AppliedYieldLoss, item.DryRequestSatisfied, item.DeathRequestSatisfied,
                         item.LeftoverRequestSatisfied, item.DesiredPresentation);
 #endif
+                if (mode == HistoryRead.Staged) RequirePresence(previous.Owners);
                 return previous;
             }
             var owners = _origins.Capture(_damage);
-            if (requireNativePresence && owners.Any(owner => owner.Retention == OwnedBodyRetention.RetiredNativeOwner &&
-                _bodies.ObservePresence(owner.EntityId) != TimberbornOwnedBodyPresence.Absent))
-                throw new InvalidOperationException("A native registry entry remains for a retired owner; it cannot be saved as a tombstone.");
-            if (requireNativePresence && _nativeDefinitions is not null && owners.Any(owner => owner.Retention == OwnedBodyRetention.RetainedBody &&
-                _bodies.ObservePresence(owner.EntityId) != TimberbornOwnedBodyPresence.Live))
-                throw new InvalidOperationException("Cannot capture a witnessed retained body whose native entity is missing; removal must settle first.");
+            if (mode != HistoryRead.Planning) RequirePresence(owners);
             var natural = owners.Where(owner => owner.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)
                 .Select(owner => owner.Family == NativeBurnTargetFamily.Tree ? _trees.CaptureProgress(owner) : _crops.CaptureProgress(owner));
             var history = new TimberbornOwnedConsequenceSnapshot(owners, natural,
                 _storage.CaptureCredit(owners), _nativeDefinitions?.ForOwners(owners));
-            if (!requireNativePresence) _planningHistory = history;
+            if (mode != HistoryRead.Save) _planningHistory = history;
             return history;
         }
         finally { _consuming = false; }
     }
+
+    private void RequirePresence(IReadOnlyList<OwnedConsequenceOwner> owners)
+    {
+        if (owners.Any(owner => owner.Retention == OwnedBodyRetention.RetiredNativeOwner &&
+            _bodies.ObservePresence(owner.EntityId) != TimberbornOwnedBodyPresence.Absent))
+            throw new InvalidOperationException("A native registry entry remains for a retired owner; it cannot be saved as a tombstone.");
+        if (_nativeDefinitions is not null && owners.Any(owner => owner.Retention == OwnedBodyRetention.RetainedBody &&
+            _bodies.ObservePresence(owner.EntityId) != TimberbornOwnedBodyPresence.Live))
+            throw new InvalidOperationException("Cannot capture a witnessed retained body whose native entity is missing; removal must settle first.");
+    }
+
     internal static TimberbornOwnedDeltaConsumer CreateFromHistory(TimberbornNativeMaterialRegistry registry,
         TimberbornBurnDamageService damage, TimberbornOwnedNativeEffects effects, INativeResourceMutationGuard guard,
         TimberbornOwnedConsequenceSnapshot history, TimberbornResourceFuelCatalog? catalog = null)

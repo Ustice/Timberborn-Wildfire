@@ -48,6 +48,12 @@ class IntervalTests(unittest.TestCase):
         quiet = {"layout_reused": "True"}
         rebuild = {"layout_reused": "False"}
         row = Interval(5, 1, 2, 0, 0)
+        older = dict(sample, project_us=70, damage_us=80, registry_us=90, consumer_us=100)
+        self.assertNotIn("handoff", stages([row], [rebuild], [older])[True][0])
+        separate = dict(older, handoff_us=90)
+        self.assertEqual(stages([row], [rebuild], [separate])[True][0]["handoff"], 90)
+        with self.assertRaises(ValueError):
+            stages([row], [quiet], [dict(sample, handoff_us=100)])
         self.assertEqual(stages([row], [quiet], [sample])[False][0]["plan"], 100)
         self.assertEqual(stages([row._replace(collections=1)], [quiet], [sample]), {})
         with self.assertRaises(ValueError):

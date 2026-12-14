@@ -61,12 +61,14 @@ internal sealed class TimberbornOwnedLifecycleObservation
     // The history supplied to a read predates any births in that read. On reuse compare
     // the freshly observed presence with the committed history, never the old input keys.
     // Both lists are unique and sorted. Only a membership rebuild may admit or retire bodies.
-    internal void RequirePresence(TimberbornOwnedConsequenceSnapshot history, bool allowMembershipChanges)
+    // Return true when every retained identity matches and there are no additions.
+    internal bool ValidateMembership(TimberbornOwnedConsequenceSnapshot history, bool allowMembershipChanges)
     {
         if (HistoricalPresence.Count != history.Owners.Count)
             throw new ArgumentException("Every historical owner requires current native presence evidence.");
         var bodies = Current.RetainedBodies;
-        int index = 0;
+        int index = 0, matched = 0;
+        bool retired = false;
         foreach (var owner in history.Owners)
         {
             if (!HistoricalPresence.TryGetValue(owner.EntityId, out var presence))
@@ -81,10 +83,18 @@ internal sealed class TimberbornOwnedLifecycleObservation
                 throw new NotSupportedException("Native owner is neither completely observed nor confirmed absent; lifecycle admission is incomplete.");
             if (!allowMembershipChanges && retained != observed)
                 throw new NotSupportedException("Reusing a material layout requires unchanged native membership.");
-            if (observed) index++;
+            if (observed)
+            {
+                index++;
+                matched++;
+            }
+            else if (retained) retired = true;
         }
         if (!allowMembershipChanges && index != bodies.Count)
             throw new NotSupportedException("Reusing a material layout cannot admit new bodies.");
+        // Count identities matched, not just total bodies. An arrival and a
+        // retirement can occur in the same native tick.
+        return !retired && matched == bodies.Count;
     }
 
     internal bool SameReadings(TimberbornOwnedLifecycleObservation other) => Current.SameReadings(other.Current) && SamePresence(other);

@@ -72,6 +72,27 @@ public sealed class OwnedLifecycleHistoryTests
     }
 
     [Fact]
+    public void StagedHistoryAlwaysChecksPresenceEvenOnAnExactAccountingMatch()
+    {
+        var f = new F();
+        var consumer = f.Consumer;
+        var history = f.Guard.CaptureAtRest(consumer.CopyHistoryForLifecycleDuringCapture);
+        TimberbornOwnedConsequenceSnapshot Read() =>
+            f.Guard.CaptureAtRest(consumer.CopyStagedHistoryDuringCapture);
+        Assert.Same(history, Read());
+        Assert.NotSame(history, consumer.CaptureHistory());
+        var tree = f.Registrations[0].EntityId;
+        f.Native.Live.Remove(tree);
+        Assert.Throws<InvalidOperationException>(() => Read());
+        Assert.True(consumer.RetireNativeOwner(tree));
+        var retired = Read();
+        Assert.NotSame(history, retired);
+        Assert.Same(retired, Read());
+        f.Native.Live.Add(tree);
+        Assert.Throws<InvalidOperationException>(() => Read());
+    }
+
+    [Fact]
     public void RetiringATreeRebuildsHistoryAndPreservesItsPast()
     {
         var f = new F();

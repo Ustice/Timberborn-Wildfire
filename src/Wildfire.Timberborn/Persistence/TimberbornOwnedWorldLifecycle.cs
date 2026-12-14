@@ -76,9 +76,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var sequence = (Simulator as TimberbornComputeFireSimulator)?.PlanningSequence;
         bool unchanged = reuse && !updates.Any && sequence is not null &&
             _nativeLayout!.StillReconciled(sequence, association);
+        var finishMatched = guarded && Simulator is TimberbornComputeFireSimulator &&
+            _effects.Bodies is TimberbornOwnedBodyLiveness ? read.FinishPurePlan : null;
         var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates, association, unchanged) :
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
-                observation.Current, requireExistingBindings: false);
+                observation.Current, requireExistingBindings: false, checkStagedHistory: finishMatched is not null);
         bool compared = false;
 #if WILDFIRE_VERIFY_PROJECTION
         if (reuse)
@@ -93,9 +95,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         // handoff are still just plans. The only native adapter queried by consumer
         // staging is body liveness. Restrict that lookup to the sealed registry reader.
         // No resource callback, GPU submission or world write occurs until after Finish.
-        if (guarded && Simulator is TimberbornComputeFireSimulator &&
-            _effects.Bodies is TimberbornOwnedBodyLiveness && read.FinishPurePlan is { } finish)
-            finish();
+        if (finishMatched is not null)
+            finishMatched();
         else
             read.ValidateUnchanged();
         MarkStage("reread");
@@ -118,7 +119,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     private PreparedWorld ReuseNativeLayout(TimberbornOwnedConsequenceSnapshot history, TimberbornOwnedLifecycleObservation observation,
         FireSimSnapshot simulation, MaterialLayoutUpdates updates, OwnedHistoryAssociation association, bool unchanged)
     {
-        observation.RequirePresence(history, allowMembershipChanges: false);
+        observation.ValidateMembership(history, allowMembershipChanges: false);
         var previous = _nativeLayout!.World;
         // The prior plan found no changed cells. Neither the desired layout nor
         // any material plane has changed. Eligibility cannot introduce a request

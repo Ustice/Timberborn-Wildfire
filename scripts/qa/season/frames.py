@@ -124,6 +124,9 @@ def stages(rows, plans, samples):
         keys = ["simulation", "history", "bindings", "association", "capture", "membership"]
         if rebuilt:
             keys.extend(["project", "damage", "registry", "consumer"])
+            # Older traces include material reconciliation in the final plan check.
+            if "handoff_us" in sample:
+                keys.append("handoff")
         keys.extend(["plan", "reread", "verify", "dispatch", "closure"])
         values = {key[:-3]: int(value) for key, value in sample.items() if key.endswith("_us")}
         require(set(keys) == values.keys() and min(values.values()) >= 0 and

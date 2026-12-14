@@ -7,10 +7,17 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
     internal static TimberbornOwnedMembershipPlan Build(TimberbornOwnedConsequenceSnapshot previous,
         TimberbornConsequencePersistenceSnapshot previousDamage, TimberbornOwnedLifecycleObservation observation)
     {
-        observation.RequirePresence(previous, allowMembershipChanges: true);
+        bool sameOwners = observation.ValidateMembership(previous, allowMembershipChanges: true);
         var definitions = previous.NativeDefinitions;
         if (definitions?.HasInventoryDeclarations != true)
             throw new NotSupportedException("Native membership updates require complete original definition evidence.");
+        // Harvest, placement or stock changes can need a new registry without
+        // changing membership. Staging still checks every definition and slot.
+        if (sameOwners)
+        {
+            observation.Current.RequireSupportedCurrentWorld();
+            return new(previous, previousDamage);
+        }
         var world = observation.Current.CurrentWorld;
         var existing = previous.Owners.Select(owner => owner.EntityId).ToHashSet();
         var added = world.Bodies.Where(body => !existing.Contains(body.EntityId)).ToArray();
