@@ -37,7 +37,12 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   stageResponse(path, "season");
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";
-  if (checksum(join(previous, "probe", bundle)) !== checksum(join(path, "probe", bundle)))
+  // Fresh paired plot runs can use a new, explicitly pinned shader against
+  // the same archived dawn. All in-progress restarts retain the parent shader.
+  const comparison = marker === "crop" && (mode === "plots" || mode === "plots-control")
+    ? Bun.env.WILDFIRE_GROVE_SHADER_SHA256 : undefined;
+  const expected = comparison ?? checksum(join(previous, "probe", bundle));
+  if (expected !== checksum(join(path, "probe", bundle)))
     throw new Error("Use the same compute bundle on restart");
   await launch(name, "Following the colony after the grove burn.");
   if (checksum(copy) !== seal || checksum(source) !== seal) throw new Error("Source or copy changed");

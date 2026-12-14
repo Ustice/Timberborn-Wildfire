@@ -226,6 +226,12 @@ With the day 219 parent, run `bun scripts/qa/season/crop.ts PARENT_ID food` and 
 
 Track production, direct consumption at farms, pickups, warehouse deliveries and warehouse consumption separately. At a snapshot, pickups minus deliveries are still in transit. The auditor checks the native stock after every change and matches the saved inventories. This fixture starts with no kohlrabi in transit and no farm stock. If a new transfer route appears, investigate its source before counting it as a delivery. A missing plant alone cannot establish warehouse output.
 
+### Four plots by the Iron Teeth farmhouses
+
+From the day 219 parent used for food, run `bun scripts/qa/season/crop.ts PARENT_ID plots` and repeat with `plots-control`. For a fresh pair using another compute build, set `WILDFIRE_GROVE_SHADER_SHA256` to its digest for both runs. The original input stays pinned. Compare with `python3 -B scripts/qa/season/plots.py compare MARKED_FOLDER CONTROL_FOLDER`. Keep the game language set to English for the panel checks.
+
+The observer selects a farm and watches the four original kohlrabi immediately beside it over two days. The first copy gets four ordinary one-unit orders. Both start with one unit at the flag. The audit follows ash at each change in plant stage or soil strength and reconciles the recorded state to the saves. Ash can leave a cell after harvest, so the last dawn alone cannot prove delivery. The food ledger counts both farms. Removal time is the first observed absence of each original plant, not a receipt at a particular farmhouse.
+
 ### Smoke on the way to a crop
 
 Run `bun scripts/qa/season/crop.ts PARENT_ID route` with the same day 219 parent and compute bundle. This pauses the colony. The source is the gatherer flag access where we observed pickup. Timberborn supplies the navigation mesh and path corners. A separate empty field gets one patch of smoke at head height halfway to the kohlrabi. The probe checks light, toxic and dense smoke, then moves the smoke away. It tries pairs of waypoints on either side and checks each complete journey without resetting exposure. The Python audit verifies segment crossings from the corner files and compares the saved entities and fire state. No walker is assigned this route. The probe only tests whether a path exists.

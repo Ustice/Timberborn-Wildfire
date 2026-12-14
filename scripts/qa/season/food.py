@@ -96,7 +96,7 @@ class FoodLedger:
         return {kind: sum(n for (role, _), n in self.stock.items() if role == kind) for kind in SITES}
 
 
-def audit_food(folder):
+def audit_food(folder, finish=223):
     ledger = FoodLedger()
     days = {}
     log = (folder/"game.log").read_text()
@@ -116,7 +116,7 @@ def audit_food(folder):
             days[day] = Dawn(int(day), **stock, **ledger.totals)
             require(ledger.previous <= int(day), "Movement beyond checkpoint")
             ledger.previous = int(day)
-    require(list(days) == ["219", "220", "221", "222", "223"], "Incomplete observation")
+    require(list(days) == [str(day) for day in range(219, finish + 1)], "Incomplete observation")
     require(ledger.closed == set(ledger.stock) and sum(k == "farm" for k, _ in ledger.stock) == 2,
             "Missing farm or incomplete inventory history")
     opening = days["219"]

@@ -13,6 +13,7 @@ using Timberborn.TimeSystem;
 using UnityEngine;
 using Wildfire.Timberborn.Ash;
 using Wildfire.Timberborn.Fertilizer;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Tools;
 using Wildfire.Timberborn.Runtime;
 
@@ -21,7 +22,8 @@ namespace Wildfire.Research;
 // Follow the replacement kohlrabi on the cell where the gatherer collected ash.
 public sealed class CropWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
     TimberbornFertilizeDesignationService orders, FertilizerDesignationFragment panel, INavigationService navigation,
-    TimberbornFireRuntime runtime, IDayNightCycle clock, TimberbornFertilizeTool tool)
+    TimberbornFireRuntime runtime, IDayNightCycle clock, TimberbornFertilizeTool tool,
+    FireSafetyField field, FertilizerWorkplaceFragment workplacePanel)
 {
     private const int Cell = 268867;
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
@@ -34,6 +36,7 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
     private bool Marked => mode is "mark" or "harvest" or "food" || delivery != null;
     private bool FollowHarvest => mode is "harvest" or "harvest-control" or "food" or "food-control";
     private FoodWatch food;
+    private FarmPlots plots;
     internal void Finish() => food?.Stop();
     private Growable original;
     private bool ripe, removed;
@@ -50,10 +53,17 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
 
     public void Prepare()
     {
-        if (mode is "food" or "food-control")
+        if (mode is "food" or "food-control" or "plots" or "plots-control")
         {
             food = new FoodWatch(clock);
             food.Start(entities);
+        }
+        if (mode is "plots" or "plots-control")
+        {
+            plots = new FarmPlots(clock, orders, Find, mode == "plots");
+            selection.Select(Find("FarmHouse.IronTeeth", 62, 71));
+            camera.RestoreState(new CameraState(new Vector3(63, 16, 70), .49f, 5, 60));
+            return;
         }
         var plant = Find("Kohlrabi", 67, 52);
         original = plant.GetComponent<Growable>();
@@ -71,6 +81,11 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
 
     public bool Sample(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
     {
+        if (plots != null)
+        {
+            plots.Observe(checkpoint, speed, field, workplacePanel);
+            return false;
+        }
         if (mode == "brush")
         {
             brush ??= new FertilizerBrushTrial(tool, orders, Find);

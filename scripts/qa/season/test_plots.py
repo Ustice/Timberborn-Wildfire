@@ -1,0 +1,39 @@
+import unittest
+
+from plots import SITES, changes, check_panel
+
+
+class PlotHistoryTest(unittest.TestCase):
+    def test_reports_distinguish_available_stock_from_a_trip_in_progress(self):
+        rows = ["PLOT_PANEL in range 4 · On the way 0 / Fertile ash available in district storage 1"]
+        rows.extend(f"PLOT_PANEL in range {n} · On the way 1 / No free fertile ash" for n in (4, 3, 2, 1))
+        log = "\n".join(rows)
+        check_panel(log, True)
+        check_panel("", False)
+        for broken in (log.replace("way 1", "way 0"), log.replace("range 2", "range 3"),
+                       log.replace("storage 1", "storage 0"), log.replace("way 1", "way 2")):
+            with self.assertRaises(ValueError):
+                check_panel(broken, True)
+        with self.assertRaises(ValueError):
+            check_panel(log, False)
+
+    def test_one_receipt_per_plot_then_ripeness_before_removal(self):
+        lines = []
+        for tick, pending, stage in [(0, True, "growing"), (21, False, "growing"),
+                                      (163, False, "ripe"), (173, False, "gone")]:
+            for cell in SITES:
+                lines.append(f"PLOT cell={cell} day=219 time={tick / 768} revision={(2 + 3*tick)//5} "
+                             f"pending={pending} stage={stage} ash={int(not pending)}")
+        log = "\n".join(lines)
+        self.assertEqual(len(changes(log, True)), 4)
+        last = lines[-1].replace("ash=1", "ash=0")
+        self.assertEqual(changes(log + "\n" + last, True)[next(reversed(SITES))][-1][-1], 0)
+        for broken in (log.replace("revision=13 ", "revision=14 ", 1),
+                       log.replace("ash=1", "ash=0", 1),
+                       log.replace("ripe ash=1", "ripe ash=0", 1),
+                       log.replace("stage=ripe", "stage=gone", 1),
+                       log.replace("pending=False stage=ripe", "pending=True stage=ripe", 1),
+                       log.replace("cell=271425", "cell=0"),
+                       log + "\n" + lines[-1]):
+            with self.assertRaises(ValueError):
+                changes(broken, True)
