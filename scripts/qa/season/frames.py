@@ -215,6 +215,7 @@ def report_planning(groups):
             require(None not in membership, "Incomplete membership timings")
             combined = f"  median membership + planning={statistics.median(v.combined_ms for v in values):.2f}"
         print(f"Layout change={reason}  GC interval={collected}  steps={len(values)}  "
+              f"updates >=100ms={sum(ms >= 100 for ms in updates)}  "
               f"updates >=200ms={sum(ms >= 200 for ms in updates)}  median update={statistics.median(updates):.2f}  "
               f"dispatches >=200ms={sum(ms >= 200 for ms in costs)}  median dispatch={statistics.median(costs):.2f}  "
               f"median planning={statistics.median(planning):.2f}{combined}")

@@ -979,3 +979,28 @@ On the first attempt, Unity failed to read the compute and diagnostic archive he
 One local .NET test process aborted during garbage collection. A complete rerun with failure tracking passed 2,578 native tests on the final code. The game completed its separate diagnostic replay. No test suite ran during timing.
 
 [Memory and pauses in both settlements](../research/grove/memory161.html)
+
+### December 14 · Shared surface and column coordinates
+
+Compared `0c4fe51f` and `58d7f91f` on copies of the same two settlements with the same Mac compute and effects archives. The implementation is in `d03df5c3`. The second commit adds reporting. Neither timed run overlapped the test suite. Update counts exclude saves and screenshots. Reuse heap is the median net change in managed memory during single steps that reused both the native projection and material layout, excluding collections. It can include other game memory and does not measure total allocation.
+
+| Colony | One step median / p95 (ms) | Opening / longest later (ms) | Later measured fire median (ms) | ≥100 ms | ≥200 ms | Reuse heap KiB | History reused |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Folktails before | 67.94 / 117.50 | 299.24 / 364.88 | 49.79 | 101/710 | 6/710 | 1,520 | 711 |
+| Folktails after | 67.89 / 117.28 | 368.11 / 249.78 | 47.49 | 102/710 | 6/710 | 1,128 | 711 |
+| Iron Teeth before | 63.04 / 100.62 | 317.02 / 182.54 | 33.67 | 29/455 | 1/455 | 1,264 | 460 |
+| Iron Teeth after | 63.27 / 96.66 | 333.60 / 184.00 | 34.12 | 22/455 | 1/455 | 876 | 460 |
+
+Each capture owns fresh floating-point readings. Matching soil coordinates reuse the mapping from native tile order to canonical cell order. Matching water columns reuse tile, floor and ceiling. Tests check reordered input, a replacement with the same number of sites, invalid readings and geometry, very shallow water, signed zero, and snapshots after the source buffers change.
+
+The diagnostic Folktails replay compared all 711 steps against independent terrain and field readings and the full solver. It verified 500 resting predictions, 72 wetness changes and 139 material batches. All 621 reused layouts and 588 reused native projections matched the independent checks. Both diagnostic and timed runs shared soil coordinates on 711 steps and water coordinates on 710. Against the previous timed build the first two dawns matched. At the third dawn three cells and their companion values differed at one pine. Heat, burning, wetness, air transport and pending inputs matched.
+
+In the timed Folktails replay, median capture time on isolated steps reusing the layout went from 26.48 to 22.93 ms. Net heap growth during capture on routine steps went from 1,184 to 752 KiB. The median interval for a single fire step stayed near 68 ms. All five later fire updates reaching 200 ms coincided with collection. One additional 283 ms interval without a fire step also included collection.
+
+Of 709 single-step updates, 101 reached 100 ms. These included every one of 60 membership, 23 harvest and 14 inventory rebuilds, plus four of the 612 updates that kept the layout. One additional multi-step update reached 100 ms. Before the change 89 of 90 rebuilds and 11 of 619 updates that reused the layout reached 100 ms. The next target is the cost of handling an isolated owner change. Excluding collections, the combined membership and planning median was 36.84 ms for membership changes and 4.66 ms when the layout stayed in place. The association alone cannot attribute an entire pause to the rebuild.
+
+Iron Teeth reused soil coordinates on all 460 steps and water coordinates on 457. The Warden sprayed all five oaks at ages 18, 29, 40, 52 and 64. The reserve read five at ignition and dawn. The last flame sample was at age 63. All 67 active samples ran the full solver. With flames present, median update time across 62 isolated samples fell from 89.13 to 84.95 ms. Only the opening update reached 200 ms.
+
+A separate held-wind grove fire matched the reference at steps 0, 1, 3, 6, 12, 24 and 48. The clock, parameters, weather, fields, pending inputs and physical ownership agreed after matching new native identities. Ten inventory effects were verified without reloading. Burning had ended by step 24 and the last smoke cleared by step 48.
+
+[Compare water, memory and pauses](../research/grove/fields162.html)
