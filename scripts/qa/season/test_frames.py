@@ -1,6 +1,6 @@
 import unittest
 
-from frames import Interval, histogram, intervals, plan_groups, spacing, stages
+from frames import Interval, histogram, intervals, long_updates, plan_groups, spacing, stages
 
 
 def dispatch(tick, elapsed):
@@ -20,6 +20,12 @@ class IntervalTests(unittest.TestCase):
         quiet = Interval(17, 0, 0, 0, 0)
         save = Interval(700, 1, 100, 2, 1)
         self.assertEqual(spacing([quiet, pause, quiet, pause, save, pause, pause]), [137, 120])
+
+    def test_long_updates_count_the_entire_frame_and_at_most_one_collection_interval(self):
+        data = [Interval(250, 0, 0, 2, 0), Interval(200, 2, 105, 2, 0),
+                Interval(199, 1, 170, 1, 0), Interval(201, 1, 145, 0, 0), Interval(700, 1, 80, 0, 3)]
+        self.assertEqual(long_updates(data), (3, 2, 1))
+        self.assertEqual(long_updates(data, 150), (3, 3, 2))
 
     def test_histogram_counts_intervals_and_excludes_capture_requests(self):
         data = [Interval(24.9, 0, 0, 0, 0), Interval(25, 0, 0, 0, 0),

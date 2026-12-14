@@ -76,6 +76,13 @@ def histogram(rows):
     return bins
 
 
+def long_updates(rows, minimum_ms=200):
+    """Count update gaps during fire work and simultaneous collections. No causal inference."""
+    ordinary = [row for row in rows if row.steps and not row.capture]
+    long = [row for row in ordinary if row.ms >= minimum_ms]
+    return len(ordinary), len(long), sum(bool(row.collections) for row in long)
+
+
 def plan_groups(rows, plans):
     """Only isolated steps can be paired unambiguously with a collection interval."""
     require(sum(row.steps for row in rows) == len(plans), "Missing lifecycle timings")
@@ -152,6 +159,8 @@ def report(rows):
     describe("One step without recorded GC", [r for r in ordinary if r.steps == 1 and not r.collections])
     describe("Multiple steps", [r for r in ordinary if r.steps > 1])
     print(f"Histogram at {THRESHOLDS_MS} ms, quiet then with steps  {histogram(rows)}")
+    total, long, collected = long_updates(rows)
+    print(f"Fire updates >=200ms  {long}/{total}  with GC={collected}  without GC={long-collected}")
     gaps = spacing(rows)
     if gaps:
         print(f"Spacing between updates with steps in ms  n={len(gaps)}  median={statistics.median(gaps):.2f}")
