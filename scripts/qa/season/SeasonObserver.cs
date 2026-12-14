@@ -43,10 +43,11 @@ public sealed class SeasonConfiguration : Configurator
 public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
     PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
-    ITimberbornWindProvider wind, DemolitionWatch demolition) : IUpdatableSingleton
+    ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
+    private readonly bool factory = File.Exists(FileAt("factory"));
     private readonly bool orchardTrial = File.Exists(FileAt("season-clock")) ||
         (File.Exists(FileAt("district")) && File.ReadAllText(FileAt("district")) == "station");
     private int start;
@@ -72,7 +73,7 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
             {
                 if (clock.DayNumber >= finishDay || finishDay - clock.DayNumber > 30)
                     throw new InvalidDataException("Unexpected calendar");
-                deadline = Time.realtimeSinceStartup + 1200;
+                deadline = Time.realtimeSinceStartup + (factory ? 120 : 1200);
                 lastRevision = field.Revision;
                 if (File.Exists(FileAt("bucket-plan")))
                 {
@@ -83,6 +84,13 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                     return;
                 }
                 Checkpoint("opening");
+                if (factory)
+                {
+                    runtime.RegisterChange(new Wildfire.Core.FireSimChange(new Wildfire.Core.FireGrid(128, 128, 33)
+                        .ToIndex(34, 24, 9), Ignite: true));
+                    speed.ChangeSpeed(1);
+                    return;
+                }
                 if (heat.Active || hillside.Active || demolition.Active) return;
                 if (File.Exists(FileAt("soap")))
                 {
@@ -116,6 +124,19 @@ public sealed class SeasonObserver(GameLoader loader, SpeedManager speed, FireSa
                     return;
                 }
                 speed.ChangeSpeed(3);
+            }
+            if (factory)
+            {
+                if (Time.realtimeSinceStartup > deadline) throw new TimeoutException("Factory watch stalled");
+                if (field.Revision == lastRevision) return;
+                lastRevision = field.Revision;
+                if (lastRevision is 1 or 3 or 6 or 12 or 24 or 48)
+                {
+                    Checkpoint($"factory-{lastRevision}");
+                    if (lastRevision == 48) { Debug.Log("FACTORY complete"); Quit(); return; }
+                    speed.ChangeSpeed(1);
+                }
+                return;
             }
             if (demolition.Active) { demolition.Observe(Checkpoint, Quit); return; }
             if (hillside.Active) { hillside.Observe(Checkpoint, Quit); return; }

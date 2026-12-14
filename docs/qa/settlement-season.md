@@ -601,3 +601,11 @@ Build `dcce67ae` used two adjacent finished dynamites and an air sensor on the p
 | 6–10 | 0 | Clear | 0 |
 
 Reloading step 3 kept one charge pending. The second run registered only one new input. Each of the seven subsequent shared checkpoints matched all 82,500 packed fire cells and air fields, remaining charge count and smoke reading. The second run stayed clear through step 13. Neither run showed heat, flame, ash or contamination. The sensor reading is sampled independently of the save. The trial covers the native chain in this wind and terrain. Denser overlapping clouds, other depths, unstable cores and burning Explosives inventory need separate checks.
+
+### Factory inventory and worker cleanup
+
+Run `bun scripts/qa/season/factory.ts QA-Wildfire-<archived-midgame-trial>` with the original pinned day 452 copy and the same compute bundle. The probe requests one ignition in an existing Folktails factory. It adds no stock or smoke. The settlement starts with two factories holding five Explosives each and a third without Explosives.
+
+The first run stopped at step 2. A native blast called worker cleanup while the inventory transaction was still delivering a loss. The guard correctly rejected the nested operation and refused an exception save. We moved native blasts after the inventory transaction and structure synchronization, still inside save exclusion. A failed effect must invalidate that dispatch.
+
+A fresh replay with deferred delivery completed 48 steps and saved six checkpoints. Two factories disappeared. The two stocks of five were absent by step 6. The log recorded ten groups of changes from stored Explosives. Peak smoke measured 6 at steps 3 and 6, 5 at step 12, 1 at step 24 and zero at step 48. No cells burned at steps 24 or 48. The second run retained 100 beavers, so it establishes a successful factory sequence without proving the same worker death occurred. The automated test exercises the nested cleanup boundary directly. Still check a native death during a blast, a warehouse rather than a factory, reservations, and a restart between losses. Check how the game handles the concentration of several losses in one update.
