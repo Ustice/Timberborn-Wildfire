@@ -80,12 +80,12 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         bell.AlarmCell = -1;
         if (!_field.Ready || _resources.IsIndeterminate) return BellStandby.Unavailable;
         if (!bell.HasKeeper || bell.Access.Accesses.Count == 0) return BellStandby.NoKeeper;
-        // Check the incident even with a full crew. Returning volunteers
-        // still occupy slots after the last reachable fire has gone out.
+        // The keeper stays at the bell. Check coverage even with a full crew,
+        // then check paths from each volunteer’s actual departure point.
         var anchor = bell.Access.Accesses[0];
-        if (!_targets.TryFindTargetInRange(anchor, anchor, FireBellStation.ResponseRange, out var incident))
+        if (!_targets.TryFindFireInRange(anchor, FireBellStation.ResponseRange, out var alarmCell))
             return Watch(bell);
-        bell.AlarmCell = incident.CellIndex;
+        bell.AlarmCell = alarmCell;
         int active = ActiveCount(bell);
         if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
         var standby = BellStandby.NoVolunteer;
@@ -101,9 +101,17 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                 if (actor is null || _active.ContainsKey(actor) || !actor.PrepareWaterOffer(donor.Workplace)) continue;
                 var origin = actor.ResponseOrigin;
                 if ((origin - anchor).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange) continue;
-                if (!_targets.TryFindTargetInRange(origin, anchor, FireBellStation.ResponseRange, out var target)) continue;
+                if (!_targets.TryFindTargetInRange(origin, anchor, FireBellStation.ResponseRange, out var target))
+                {
+                    if (standby == BellStandby.NoVolunteer) standby = BellStandby.NoApproach;
+                    continue;
+                }
                 var storage = actor.FindReturnInventory(origin);
-                if (storage is null) { standby = BellStandby.NoStorage; continue; }
+                if (storage is null)
+                {
+                    if (standby != BellStandby.NoShore) standby = BellStandby.NoStorage;
+                    continue;
+                }
                 foreach (var candidate in _shore.Routes(origin, target.Approach, FireBellStation.ResponseRange, _field, PendingPickups()))
                 {
                     if (!_sources.TryGetOrCreate(candidate.Input, candidate.Shore, out var source)) continue;

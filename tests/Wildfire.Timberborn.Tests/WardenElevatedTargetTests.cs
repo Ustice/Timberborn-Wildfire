@@ -132,6 +132,19 @@ public sealed class WardenElevatedTargetTests
 
     // Real selector and FireSafetyField with supplied native navigation and field readback.
     // This establishes admission geometry, not native NavMesh availability or physical application.
+    [Fact]
+    public void AlarmCoverageIsIndependentOfTheKeepersPathAndUsesTheStationsOwnRadius()
+    {
+        var fixture = new Fixture(1, blockPaths: true);
+        Assert.Equal(fixture.FireIndex, fixture.Alarm(20.5f, 16));
+        Assert.Equal(-1, fixture.Alarm(20.51f, 16));
+        Assert.Equal(fixture.FireIndex, fixture.Alarm(24.5f, 20));
+        Assert.Equal(-1, new Fixture(null).Alarm(4.5f, 16));
+        Assert.Equal(0, fixture.PathQueries);
+        Assert.Equal("NoSafeFire", fixture.Reason(20.5f));
+        Assert.True(fixture.PathQueries > 0);
+    }
+
     private sealed class Fixture
     {
         private readonly NativeManagedTestContext _native = NativeManagedTestContext.ProxyContracts;
@@ -221,6 +234,16 @@ public sealed class WardenElevatedTargetTests
         internal bool StillBlocked(object history, object target, long revision) =>
             (bool)history.GetType().GetMethod("Avoid")!.Invoke(history,
                 [target.GetType().GetProperty("Approach")!.GetValue(target), revision])!;
+
+        internal int Alarm(float stationX, int range)
+        {
+            var find = _selector.GetType().GetMethod("TryFindFireInRange", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            object?[] args = [Vector(stationX, 1, 4.5f), range, -1];
+            bool found = (bool)find.Invoke(_selector, args)!;
+            int index = (int)args[2]!;
+            Assert.Equal(index >= 0, found);
+            return index;
+        }
 
         internal string Reason(float stationX) => Reason(stationX, null, out _);
 

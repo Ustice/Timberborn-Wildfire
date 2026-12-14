@@ -4,6 +4,16 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class BrigadeActivityTests
 {
+    [Fact]
+    public void ABlockedApproachExplainsAnIdleCrewWithoutHidingOtherTrips()
+    {
+        var idle = new BrigadeActivity();
+        Assert.Equal("Wildfire.FireBell.NoApproach", idle.Message(BellStandby.NoApproach, 0, true));
+        Assert.Equal("Wildfire.FireBell.Calling", idle.Message(BellStandby.NoApproach, 1, true));
+        var active = idle.Include(BorrowedDutyPhase.ApproachingFire);
+        Assert.Equal("Wildfire.FireBell.Delivering", active.Message(BellStandby.NoApproach, 0, true));
+    }
+
     [Theory]
     [InlineData(BorrowedDutyPhase.FetchingWater, "Fetching")]
     [InlineData(BorrowedDutyPhase.AwaitingCredit, "Fetching")]

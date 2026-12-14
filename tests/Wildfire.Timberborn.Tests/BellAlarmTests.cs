@@ -5,10 +5,10 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class BellAlarmTests
 {
     [Fact]
-    public void ReachableFireCallsEvenBeforeWaterOrLaborIsAvailable()
+    public void FireInRangeCallsEvenBeforeAPathWaterOrLaborIsAvailable()
     {
         var calling = Enum.GetValues<BellStandby>().Where(BellAlarm.Calling);
-        Assert.Equal([BellStandby.NoVolunteer, BellStandby.NoStorage, BellStandby.NoShore], calling);
+        Assert.Equal([BellStandby.NoVolunteer, BellStandby.NoApproach, BellStandby.NoStorage, BellStandby.NoShore], calling);
     }
 
     [Fact]

@@ -68,12 +68,19 @@ public sealed class WardenTargetSelector
     }
 
     // Reporting a fire in range does not imply there is a safe path to it.
-    internal bool FireInRange(Vector3 station)
+    internal bool FireInRange(Vector3 station) => TryFindFireInRange(station, ResponseRange, out _);
+
+    internal bool TryFindFireInRange(Vector3 station, int range, out int cellIndex)
     {
+        cellIndex = -1;
         if (!_field.TryObserve(out var field)) return false;
         RefreshFireTargets(field);
         foreach (var fire in _burning)
-            if (InRange(fire.Position, station, ResponseRange)) return true;
+        {
+            if (!InRange(fire.Position, station, range)) continue;
+            cellIndex = fire.Index;
+            return true;
+        }
         return false;
     }
 
