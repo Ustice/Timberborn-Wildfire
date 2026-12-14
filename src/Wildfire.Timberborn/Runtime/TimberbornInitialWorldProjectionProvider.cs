@@ -124,6 +124,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
 
 
+    private static bool MatchesConstruction(EntityComponent entity, TimberbornInitialMaterialBody body)
+    {
+        if (!entity.TryGetComponent<Building>(out var building)) return body.ConstructionResources is null;
+        if (!ReferenceEquals(building.GetComponent<EntityComponent>(), entity))
+            throw new InvalidOperationException("Construction definition belongs to another native entity.");
+        return body.ConstructionResources is { } costs && TimberbornConstructionMaterials.Matches(building.Spec, costs);
+    }
+
     private static TimberbornInitialCaptureExclusion? Exclusion(EntityComponent entity, BlockObject block)
     {
         if (entity.Deleted || !entity) return TimberbornInitialCaptureExclusion.Deleted;
@@ -204,9 +212,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // second body also recompiles profiles, gaps and canonical collections needlessly.
         if (entity.EntityId != before.EntityId || block.Name != before.SpecId || Shape(entity, block.Name) != before.Shape ||
             !SameYieldReadings(entity, before.Yields)) return false;
-        var construction = CaptureConstruction(entity);
-        if (before.ConstructionResources is null ? construction is not null :
-            construction is null || !before.ConstructionResources.SequenceEqual(construction)) return false;
+        if (!MatchesConstruction(entity, before)) return false;
         if (!SameInventoryMaterialReadings(before.Inventories, declared)) return false;
         bool harvested = _plants.ObserveHarvest(entity, before) && ReadDeathState(entity, before.Shape) == true;
         return before.IsHarvestedTree == harvested && TimberbornNativeInventoryRoles.Matches(entity, declared, _inventories);

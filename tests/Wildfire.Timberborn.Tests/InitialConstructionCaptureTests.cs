@@ -37,6 +37,22 @@ public sealed class InitialConstructionCaptureTests
     }
 
     [Fact]
+    public void LiveCostCheckAcceptsReorderingButRejectsChangedOrDuplicateGoods()
+    {
+        using var native = new NativeManagedTestContext();
+        var (spec, helper) = Fixture(native, [new("Plank", 10), new("Log", 3)]);
+        var saved = helper.Invoke(null, [spec]);
+        var matches = helper.DeclaringType!.GetMethod("Matches", BindingFlags.Static | BindingFlags.NonPublic)!;
+        bool Check(params TimberbornBurnDamageResourceStack[] costs) =>
+            (bool)matches.Invoke(null, [Fixture(native, costs).Spec, saved])!;
+        Assert.True(Check(new("Log", 3), new("Plank", 10)));
+        Assert.True(Check(new("Plank", 10), new("Log", 3)));
+        Assert.False(Check(new("Log", 3), new("Plank", 9)));
+        Assert.False(Check(new("Log", 3), new("Log", 3)));
+        Assert.False(Check());
+    }
+
+    [Fact]
     public void ExplicitFreeBuildingIsDifferentFromMissingConstructionDefinition()
     {
         using var native = new NativeManagedTestContext();

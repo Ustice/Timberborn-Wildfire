@@ -71,7 +71,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var inventory = binding.Inventory;
             // Dormant empty harvest stacks remain declarations, without material.
             if (binding.Declaration.Role == TimberbornNativeInventoryRole.GoodStack && !inventory.Enabled &&
-                !inventory.Stock.Any(good => good.Amount != 0 || string.IsNullOrWhiteSpace(good.GoodId))) continue;
+                EmptyStock(inventory)) continue;
             if (materialIndex == saved.Count || saved[materialIndex].Declaration != binding.Declaration ||
                 !SameInventoryStockReading(saved[materialIndex], inventory)) return false;
             materialIndex++;
@@ -79,17 +79,30 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return materialIndex == saved.Count;
     }
 
+    private static bool EmptyStock(Inventory inventory)
+    {
+        foreach (var good in inventory.Stock)
+            if (good.Amount != 0 || string.IsNullOrWhiteSpace(good.GoodId)) return false;
+        return true;
+    }
+
     private static bool SameInventoryStockReading(TimberbornInventoryMaterial saved, Inventory inventory)
     {
         if (saved.Enabled != inventory.Enabled) return false;
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        // Most native stores have zero or one good. A second nonzero row
+        // must fail even when it repeats the same resource and amount.
+        var stock = saved.Stock;
+        var seen = stock.Count > 1 ? new HashSet<string>(StringComparer.Ordinal) : null;
+        int count = 0;
         foreach (var good in inventory.Stock)
         {
             if (string.IsNullOrWhiteSpace(good.GoodId) || good.Amount < 0) return false;
             if (good.Amount == 0) continue;
-            if (!seen.Add(good.GoodId) || !saved.Stock.Any(expected =>
-                    expected.ResourceId == good.GoodId && expected.Amount == good.Amount)) return false;
+            if (++count > stock.Count || seen is not null && !seen.Add(good.GoodId)) return false;
+            int i = 0;
+            while (i < stock.Count && stock[i].ResourceId != good.GoodId) i++;
+            if (i == stock.Count || stock[i].Amount != good.Amount) return false;
         }
-        return seen.Count == saved.Stock.Count;
+        return count == stock.Count;
     }
 }
