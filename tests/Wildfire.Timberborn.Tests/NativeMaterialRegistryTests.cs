@@ -125,6 +125,31 @@ public sealed class NativeMaterialRegistryTests
     }
 
     [Fact]
+    public void OneRebuildCanSwapOverhangsAndRetireOneOfSeveralHiddenContributors()
+    {
+        var original = new TimberbornNativeMaterialRegistry(Grid, []);
+        var building = TimberbornMaterialPart.Building("SmallWarehouse.IronTeeth");
+        var pine = Project(TreeId, 10, TimberbornMaterialPart.Tree("Pine"));
+        var pile = Project(Guid.NewGuid(), 10, TimberbornMaterialPart.RecoveredStock());
+        var second = Guid.NewGuid();
+        original.Reconcile([pine, pile, Project(BuildingId, 10, building), Project(second, 11, building)], []);
+        var prior = original.ResolveCell(10);
+        var hidden = prior.Contributors.Single(c => c.Owner.EntityId == TreeId);
+        var swapped = original.Rebuild(original.Baseline,
+            [Project(second, 10, building), Project(BuildingId, 11, building), pine]);
+
+        Assert.Equal(second, swapped.ResolveCell(10).Owner!.Value.EntityId);
+        Assert.Equal(BuildingId, swapped.ResolveCell(11).Owner!.Value.EntityId);
+        Assert.Equal(2, swapped.ResolveCell(10).Contributors.Count);
+        Assert.Same(hidden, swapped.ResolveCell(10).Contributors.Single(c => c.Owner.EntityId == TreeId));
+        Assert.Single(swapped.ResolveCell(11).Contributors);
+        Assert.Equal(3, prior.Contributors.Count);
+        var exposed = swapped.Rebuild(original.Baseline, [pine]);
+        Assert.Equal(hidden.Owner, exposed.ResolveCell(10).Owner);
+        Assert.False(exposed.DesiredCells.ContainsKey(11));
+    }
+
+    [Fact]
     public void IncrementalRegistryMatchesFreshRestoreAcrossHarvestMovementAndRetirement()
     {
         var original = new TimberbornNativeMaterialRegistry(Grid, []);

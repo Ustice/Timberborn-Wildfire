@@ -182,7 +182,7 @@ public sealed class TimberbornNativeMaterialRegistry
         ApplyChanges(incoming, removed, null);
     }
 
-    private void ApplyChanges(IEnumerable<TimberbornMaterialProjection> incoming, IEnumerable<Guid> removed,
+    private void ApplyChanges(IReadOnlyList<TimberbornMaterialProjection> incoming, IEnumerable<Guid> removed,
         TimberbornNativeMaterialRegistry? previous)
     {
         var affected = previous?.ExposedBaselineChanges(_baseline);
@@ -240,7 +240,7 @@ public sealed class TimberbornNativeMaterialRegistry
         }
         // Slots are append-only. Moving or hiding an existing projection does
         // not change its durable identity. Validate overlaps before publication.
-        var cells = ResolveCells(staged, previous, affected);
+        var cells = ResolveCells(staged, previous, affected, incoming);
         var origins = previous is not null && nextTarget == previous._nextTargetId
             ? previous._origins : staged.ToDictionary(pair => pair.Value.TargetId, pair => pair.Key);
         var boundSlots = previous is not null && extended is null ? previous._boundSlots : BoundSlots(staged);
@@ -329,32 +329,54 @@ public sealed class TimberbornNativeMaterialRegistry
     }
 
     private Dictionary<int, TimberbornResolvedMaterialCell> ResolveCells(Dictionary<Guid, Entry> entries,
-        TimberbornNativeMaterialRegistry? previous, HashSet<int>? affected)
+        TimberbornNativeMaterialRegistry? previous, HashSet<int>? affected,
+        IReadOnlyList<TimberbornMaterialProjection> incoming)
     {
-        if (previous is not null && affected is { Count: 0 }) return previous._cells;
-        // Gather all contributors at changed cells, including unchanged owners
-        // that an overhang or pile may now cover or reveal.
         var groups = new Dictionary<int, List<TimberbornMaterialContributor>>(affected?.Count ?? entries.Count);
-        foreach (var pair in entries)
+        Dictionary<int, TimberbornResolvedMaterialCell> cells;
+        if (previous is null || affected is null)
         {
-            var entry = pair.Value;
-            if (entry.Projection is not { } projection) continue;
-            for (int i = 0; i < projection.Footprint.Count; i++)
-            {
-                var slot = projection.Footprint[i];
-                if (affected is not null && !affected.Contains(slot.CellIndex)) continue;
-                uint id = entry.Slots[new(projection.MaterialGeneration, slot.LocalCoordinates)];
-                if (!groups.TryGetValue(slot.CellIndex, out var group))
-                    groups.Add(slot.CellIndex, group = new(1));
-                group.Add(new(new(pair.Key, entry.TargetId, id), projection.Parts));
-            }
+            // Independent reconstruction for initial projection and public reconciliation.
+            foreach (var entry in entries.Values)
+                if (entry.Projection is { } projection) AddProjection(entry, projection);
+            cells = new(groups.Count);
         }
-        var cells = previous is null ? new Dictionary<int, TimberbornResolvedMaterialCell>(groups.Count) : new(previous._cells);
-        if (affected is not null)
-            foreach (int index in affected) cells.Remove(index);
+        else
+        {
+            if (affected.Count == 0) return previous._cells;
+            cells = new(previous._cells);
+            foreach (int index in affected)
+            {
+                if (!cells.Remove(index, out var prior)) continue;
+                // Even hidden contributors were retained. Every moved, replaced or
+                // retired entry was cloned above, so only untouched ones survive.
+                foreach (var contributor in prior.Contributors)
+                {
+                    var id = contributor.Owner.EntityId;
+                    if (ReferenceEquals(entries[id], previous._entries[id])) Add(index, contributor);
+                }
+            }
+            foreach (var projection in incoming) AddProjection(entries[projection.EntityId], projection);
+        }
         foreach (var pair in groups)
             cells.Add(pair.Key, TimberbornMaterialResolver.Resolve(pair.Key, _baseline.GetCell(pair.Key), pair.Value));
         return cells;
+
+        void AddProjection(Entry entry, TimberbornMaterialProjection projection)
+        {
+            for (int i = 0; i < projection.Footprint.Count; i++)
+            {
+                var slot = projection.Footprint[i];
+                uint id = entry.Slots[new(projection.MaterialGeneration, slot.LocalCoordinates)];
+                Add(slot.CellIndex, new(new(projection.EntityId, entry.TargetId, id), projection.Parts));
+            }
+        }
+
+        void Add(int index, TimberbornMaterialContributor contributor)
+        {
+            if (!groups.TryGetValue(index, out var group)) groups.Add(index, group = new(1));
+            group.Add(contributor);
+        }
     }
 
     private static Dictionary<FireSimMaterialIdentity, uint> BoundSlots(Dictionary<Guid, Entry> entries)
