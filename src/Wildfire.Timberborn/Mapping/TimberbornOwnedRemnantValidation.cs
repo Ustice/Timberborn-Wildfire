@@ -36,21 +36,27 @@ internal static class TimberbornOwnedRemnantValidation
     internal static HashSet<Guid> CaptureDetachedHarvests(TimberbornOwnedRestoreObservation observation,
         TimberbornOwnedConsequenceSnapshot history, TimberbornConsequencePersistenceSnapshot consequences)
     {
+        if (!observation.States.Any(state => state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover))
+            return new();
+        return CaptureDetachedHarvests(observation, history.Owners.ToDictionary(owner => owner.EntityId),
+            history.Natural.ToDictionary(progress => progress.EntityId),
+            consequences.BurnDamageStates.ToDictionary(entry => entry.TargetKey, entry => entry.DamageTaken, StringComparer.Ordinal));
+    }
+
+    internal static HashSet<Guid> CaptureDetachedHarvests(TimberbornOwnedRestoreObservation observation,
+        IReadOnlyDictionary<Guid, OwnedConsequenceOwner> owners, IReadOnlyDictionary<Guid, OwnedNaturalProgress> natural,
+        IReadOnlyDictionary<string, int> damage)
+    {
         var detached = new HashSet<Guid>();
-        var remnants = Enumerable.Range(0, observation.States.Count)
-            .Where(i => observation.States[i].Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover).ToArray();
-        if (remnants.Length == 0) return detached;
-        var owners = history.Owners.ToDictionary(owner => owner.EntityId);
-        var natural = history.Natural.ToDictionary(progress => progress.EntityId);
-        var damage = consequences.BurnDamageStates.ToDictionary(entry => entry.TargetKey, StringComparer.Ordinal);
-        foreach (int index in remnants)
+        for (int index = 0; index < observation.States.Count; index++)
         {
             var remnant = observation.States[index];
+            if (remnant.Exclusion != TimberbornInitialCaptureExclusion.TreeLeftover) continue;
             if (!owners.TryGetValue(remnant.EntityId, out var owner) || owner.Family != NativeBurnTargetFamily.Tree ||
                 owner.Retention != OwnedBodyRetention.RetainedBody || owner.Profile is not { } profile ||
                 !natural.TryGetValue(remnant.EntityId, out var progress))
                 throw new NotSupportedException("Native tree remnant requires its original retained tree accounting.");
-            bool completedBurn = profile.Capacity > 0 && damage.TryGetValue(owner.TargetKey.StableId, out var entry) && entry.DamageTaken == profile.Capacity &&
+            bool completedBurn = profile.Capacity > 0 && damage.TryGetValue(owner.TargetKey.StableId, out int amount) && amount == profile.Capacity &&
                 progress.DeathRequestSatisfied && progress.LeftoverRequestSatisfied &&
                 progress.DesiredPresentation == OwnedCharredPresentation.BurnedLeftover;
             var body = observation.RetainedBodies[index];

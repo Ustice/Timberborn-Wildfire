@@ -67,7 +67,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             var layout => layout.Observation.CompareLayout(observation.Current, updates)
         };
         if (change == MaterialLayoutChange.None &&
-            !TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observation.Current, previous, previousDamage)
+            !association.DetachedHarvests(observation.Current)
                 .SetEquals(_nativeLayout!.World.DetachedHarvests))
             change = MaterialLayoutChange.Harvest;
         bool reuse = change == MaterialLayoutChange.None;

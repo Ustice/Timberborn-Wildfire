@@ -183,6 +183,30 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void ReusedRemnantIndexRequiresCurrentDamageEvenWithTheSameBurnReceipts()
+    {
+        using var f = new Fixture([ThreeCellTree()]);
+        for (int cell = 3; cell <= 5; cell++) f.Session.Simulator.RegisterChange(new(cell, SetFuel: 0));
+        f.LifecycleStep();
+        var saved = f.Save();
+        var material = saved.OwnedMaterial!;
+        var simulation = material.CaptureSimulation();
+        var index = new OwnedHistoryAssociation(material.History!, material.Bindings);
+        var remnant = ObserveTreeRemnant();
+        var burned = Assert.Single(saved.Consequences.BurnDamageStates);
+        Assert.True(burned.DamageTaken > 0);
+        index.Validate(simulation, saved.Consequences);
+        Assert.Empty(index.DetachedHarvests(remnant));
+
+        index.Validate(simulation, new([burned with { DamageTaken = burned.DamageTaken - 1 }]));
+        Assert.Throws<NotSupportedException>(() => index.DetachedHarvests(remnant));
+        Assert.Equal(A, Assert.Single(index.DetachedHarvests(ObserveTreeRemnant(emptyHarvest: true))));
+        Assert.Throws<ArgumentException>(() => index.Validate(simulation, new([burned, burned])));
+        index.Validate(simulation, saved.Consequences);
+        Assert.Empty(index.DetachedHarvests(remnant));
+    }
+
+    [Fact]
     public void NewOwnerIndexIsReadyOnTheNextStepButDoesNotProveStationarity()
     {
         using var f = new Fixture();

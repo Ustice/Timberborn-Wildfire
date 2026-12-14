@@ -14,7 +14,9 @@ internal sealed class OwnedHistoryAssociation
     private readonly HashSet<uint> _unownedTargets;
     private readonly List<FireSimMaterialIdentity> _creditSlots = new();
     private readonly Dictionary<string, OwnedConsequenceOwner> _retained;
-    private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _damage = new(StringComparer.Ordinal);
+    private readonly IReadOnlyDictionary<Guid, OwnedConsequenceOwner> _owners;
+    private Dictionary<Guid, OwnedNaturalProgress>? _natural;
     internal IReadOnlyList<Guid> Ids { get; }
     internal IReadOnlyDictionary<Guid, OwnedBodyRetention> Retention { get; }
 
@@ -28,6 +30,7 @@ internal sealed class OwnedHistoryAssociation
         var definitions = history.NativeDefinitions;
         var entities = bindings.Entities.ToDictionary(item => item.EntityId);
         var owners = history.Owners.ToDictionary(item => item.EntityId);
+        _owners = owners;
         foreach (var binding in bindings.Entities.Where(binding => binding.Slots.Any(slot => slot.MaterialGeneration != 0)))
         {
             if (!owners.TryGetValue(binding.EntityId, out var owner) || owner.Family != NativeBurnTargetFamily.Tree ||
@@ -76,6 +79,12 @@ internal sealed class OwnedHistoryAssociation
         return slots.Select(slot => slot.LocalCoordinates).ToHashSet().SetEquals(footprint);
     }
 
+    // The caller consumes this index synchronously, before the next validation.
+    // Refill the damage table even when the immutable owner and progress rows match.
+    internal HashSet<Guid> DetachedHarvests(TimberbornOwnedRestoreObservation observation) =>
+        TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observation, _owners,
+            _natural ??= _history.Natural.ToDictionary(item => item.EntityId), _damage);
+
     internal void Validate(FireSimSnapshot simulation, TimberbornConsequencePersistenceSnapshot damage)
     {
         var known = simulation.MaterialAuthority.KnownSlots;
@@ -84,11 +93,11 @@ internal sealed class OwnedHistoryAssociation
                 throw new ArgumentException("Harvest stock credit requires a previously activated stock generation.");
         if (_unownedTargets.Count != 0 && known.Any(slot => _unownedTargets.Contains(slot.TargetId)))
             throw new ArgumentException("Known material origin has no canonical consequence history.");
-        _seen.Clear();
+        _damage.Clear();
         foreach (var entry in damage.BurnDamageStates)
-            if (!_seen.Add(entry.TargetKey) || !_retained.TryGetValue(entry.TargetKey, out var owner) || entry.DamageTaken < 0 ||
+            if (!_damage.TryAdd(entry.TargetKey, entry.DamageTaken) || !_retained.TryGetValue(entry.TargetKey, out var owner) || entry.DamageTaken < 0 ||
                 entry.DamageTaken > owner.Profile!.Capacity || entry.LastDamagedTick > simulation.Tick)
                 throw new ArgumentException("Complete body history has duplicate, extra, out-of-range, or future damage.");
-        if (_seen.Count != _retained.Count) throw new ArgumentException("Complete body history is missing a retained owner's damage.");
+        if (_damage.Count != _retained.Count) throw new ArgumentException("Complete body history is missing a retained owner's damage.");
     }
 }
