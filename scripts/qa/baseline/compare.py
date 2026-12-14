@@ -67,6 +67,8 @@ def summarize(rows):
                 over50=sum(ms >= 50 for ms in values), over100=sum(ms >= 100 for ms in values),
                 over200=sum(ms >= 200 for ms in values), gc=sum(r.collections for r in rows),
                 slowGc=sum(r.ms >= 100 and r.collections > 0 for r in rows),
+                over200Gc=sum(r.ms >= 200 and r.collections > 0 for r in rows),
+                excess100=round(sum(max(0, ms - 100) for ms in values), 1),
                 excess=round(sum(max(0, ms - 50) for ms in values), 1))
 
 

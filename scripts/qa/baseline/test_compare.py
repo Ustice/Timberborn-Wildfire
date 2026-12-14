@@ -85,6 +85,14 @@ class FrameTests(unittest.TestCase):
         result = summarize([Interval(50, 0, 0, 0), Interval(201, 0, 1, 2)])
         self.assertEqual((result["median"], result["p95"], result["gc"], result["slowGc"]), (125.5, 201, 2, 1))
 
+    def test_equal_collection_and_pause_totals_do_not_imply_overlap(self):
+        rows = [Interval(250, 1, 2, 0), Interval(199.82, 2, 4, 1), Interval(200, 4, 5, 1)]
+        report = summarize(rows)
+        self.assertEqual(report["over200"], report["gc"])
+        self.assertEqual(report["slowGc"], 2)
+        self.assertEqual(report["over200Gc"], 1)
+        self.assertEqual(report["excess100"], 349.8)
+
     def test_rejects_partial_recordings_and_clock_drift(self):
         valid = trace([(0, 0), (16, 1), (37, 2)])
         for bad in [trace([(0, 0), (16, 1)]), valid.replace("37", "16"),
