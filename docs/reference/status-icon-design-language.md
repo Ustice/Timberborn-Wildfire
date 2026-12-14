@@ -144,11 +144,15 @@ Use `WildfireChokingStatus`. It uses a red ring, dark inner background, tan fore
 
 ### Burned
 
-Use `WildfireBurnedStatus` for beaver fire or heat injury. It uses a gold ring, tan inner background, dark foreground, with optional exclamation. This means the beaver is burned but may still function until work-prevention behavior is implemented and validated.
+Reserve the yellow paw (`WildfireBurnedStatus`) for a confirmed burn on the affected beaver. Its lifetime must follow that resident through movement and recovery. Proximity to heat, smoke exposure and damage to structures cannot establish an injury. The current game adapter has no burn injury delivery, so the paw remains unused. Native Injury, ChippedTeeth and BadwaterContamination all use gold rings. The ring alone cannot tell a player which conditions need treatment.
+
+### Structural fire damage
+
+Use `WildfireStructureDamageStatus` for lasting damage after heat subsides. Its red ring and split timber distinguish a repair problem from a resident’s paw or an active flame. Damaged platforms can still support a load. Keep the specific explanation on the structure. The vector source is [structure_damage.svg](../../scripts/art/structure_damage.svg).
 
 ### Burning
 
-Use `WildfireBurningStatus` for structures, not beavers. It uses a red ring, dark inner background, tan foreground, with exclamation. This means the building is actively on fire and inoperable.
+Use `WildfireBurningStatus` for unsafe heat at a structure. Its flame takes precedence over the damage marker until the site cools. A hot floodgate can remain open.
 
 ### Dead
 

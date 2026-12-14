@@ -39,7 +39,7 @@ public sealed class OwnedStructureFireStatus : BaseComponent
             bool heatWarning = passive || GetComponent<FieldSensor>();
             _danger = StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireBurningStatus",
                 _loc.T(heatWarning ? "Wildfire.Status.GateHot" : "Wildfire.Status.Hot"), delayInHours: 0f);
-            _damage = StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireBurnedStatus",
+            _damage = StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireStructureDamageStatus",
                 _loc.T(passive ? "Wildfire.Status.GateDamage" : "Wildfire.Status.Damage"), delayInHours: 0f);
             var subject = GetComponent<StatusSubject>();
             subject.RegisterStatus(_danger);
