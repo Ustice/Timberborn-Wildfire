@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · When does the game pause?</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}header{flex-wrap:wrap}h1{max-width:22ch}h2{max-width:28ch}
+nav{margin:18px 0 6px}button:first-child,button{background:#18313d;color:#dfeef0;font-size:.95rem}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+figure{margin-top:16px;padding:14px}figcaption{display:block;margin-top:10px;color:#bed1da;font-size:.92rem}
+img{display:block;width:100%;height:auto;border-radius:7px}
+table{border-collapse:collapse;table-layout:fixed;width:100%;margin:12px 0 6px}
+th,td{font-size:.92rem;background:none;border-radius:0;padding:8px 1px;color:#deebef;border-bottom:1px solid #2d4955;vertical-align:middle}
+td{white-space:nowrap}tr th:first-child{width:47%}tbody th{font-weight:400}td:last-child{color:#9ce0d8}
+summary{cursor:pointer;color:#9ce0d8;padding:12px 0}
+.line{display:flex;justify-content:space-between;gap:5px;margin:8px 0 4px}
+#sample,details,#note{font-size:.91rem;color:#b2c7cf}
+@media(max-width:390px){th,td{font-size:.8rem}figure{padding:10px}button:first-child,button{font-size:.87rem;padding:10px}}
+
+.series{display:flex;align-items:end;gap:3px;height:80px;margin:4px 0;background:linear-gradient(to top,#0c1921 49%,#2f4650 49%,#2f4650 51%,#0c1921 51%)}
+.period{height:100%;display:flex;flex:1;flex-direction:column-reverse;justify-content:flex-start}
+.period.selected{background:#c9eff525;outline:1px solid #9be0d9}
+.period i{display:block;background:#efb778}.period i+i{background:#ec6e50}
+.legend{font-size:.88rem;color:#ffbf75;display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.red{color:#ff906d}
+label{flex-wrap:wrap;margin-top:10px}input{accent-color:#98dcd8}
+#chart{font-size:.89rem}.read{font-size:.9rem;color:#c8dfe7}.line{align-items:baseline;flex-wrap:wrap}
+</style>
+<header><small>WILDFIRE　/　154</small><a href="roadmap.html?study=154#rest">Roadmap ↗</a></header>
+<h1>When does the game pause?</h1>
+<p>Nearly 60% of the slow updates in the Folktails replay came during one stretch of the badtide. Between steps 271 and 420, 124 of 150 updates with fire work took at least 100 ms.</p>
+<figure>
+<img src="basin154.jpg" width="960" height="540" alt="A badtide warning appears above yellow flowers and a wooden crossing in the Folktails settlement.">
+<figcaption>Cycle 23, day 19. A badtide starts in the Folktails colony. The simulation still checks for changes as workers gather crops and wood.</figcaption>
+</figure>
+<h2>Follow the settlement</h2>
+<nav aria-label="Settlement"><button id="city" aria-pressed="true">Folktails</button><button id="iron" aria-pressed="false">Iron Teeth</button></nav>
+<p id="story"></p>
+<figure id="chart">
+<strong>Updates lasting at least 100 ms</strong>
+<p>Move the slider to compare stretches of 30 fire steps. A full column means every update with fire work lasted at least 100 ms.</p>
+<div class="legend"><span>■ 100 to under 200 ms</span><span class="red">■ 200 ms or more</span></div>
+<div class="line">Before <span class="read" id="before"></span></div>
+<div class="series" id="earlier" aria-hidden="true"></div>
+<div class="line">After <span class="read" id="after"></span></div>
+<div class="series" id="later" aria-hidden="true"></div>
+<label for="window">Fire steps in replay <output id="range" for="window"></output></label>
+<input id="window" aria-label="Fire steps in replay" type="range" min="1" value="1" step="1">
+<figcaption id="sample" aria-live="polite"></figcaption>
+</figure>
+<h2>Opening and ongoing play</h2>
+<table><thead><tr><th scope="col">Update timing</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="times"></tbody></table>
+<p id="note"></p>
+<details><summary>How to read the results</summary>
+<p>Before and after use separate copies of the same save on the Mac mini. Worker timing and individual harvests can differ. We measured elapsed time between game updates. This includes other game work and any waiting.</p>
+<p>Median, 95th percentile, opening and longest later update each refer to intervals containing one fire step. The counts and chart include updates with more than one step. Each update goes in the column where its last step finished. The last column covers the remaining steps. Save and screenshot requests are excluded throughout.</p>
+<p>The new build checks growth and health each time it reads a plant. If its growth, health, harvest state and inventory declarations still match, Wildfire can use the earlier record. It also reuses the list of material owners to check stumps, with fresh damage readings each step.</p>
+</details>
+<p><a href="damage153.html?study=153">Previous study · Damage records →</a></p>
+<p><a href="index.html?study=154">All field notes →</a></p>
+<script>
+const data={"city153":{"single":[707,84.24,175.37],"later":[706,57.07,28.06,366.32],"first":382.54,"total":709,"thresholds":{"100":[229],"200":[12]},"windows":[[29,14,3],[30,13,0],[30,6,1],[30,3,0],[30,2,1],[30,0,0],[30,0,0],[30,0,0],[29,13,0],[30,28,1],[30,27,1],[30,24,0],[30,29,1],[30,23,1],[30,11,0],[30,11,1],[30,12,1],[30,9,0],[30,4,1],[30,0,0],[30,0,0],[30,0,0],[30,0,0],[21,0,0]],"steps":711},"final154":{"single":[707,84.14,162.0],"later":[706,54.67,22.92,309.55],"first":365.53,"total":709,"thresholds":{"100":[208],"200":[11]},"windows":[[29,11,2],[30,11,1],[30,4,0],[30,3,0],[30,0,0],[30,0,0],[30,0,0],[30,1,1],[29,15,0],[30,24,1],[30,29,1],[30,22,0],[30,28,1],[30,21,0],[30,8,1],[30,6,1],[30,10,0],[30,10,1],[30,3,0],[30,1,0],[30,0,0],[30,0,0],[30,1,1],[21,0,0]],"steps":711},"warden153":{"single":[452,67.39,111.07],"later":[451,36.85,25.91,293.7],"first":317.71,"total":455,"thresholds":{"100":[38],"200":[2]},"windows":[[29,7,1],[30,2,1],[30,6,0],[29,6,0],[30,3,0],[29,4,0],[30,5,0],[30,0,0],[30,0,0],[29,2,0],[30,1,0],[30,0,0],[30,0,0],[30,0,0],[29,2,0],[10,0,0]],"steps":460},"warden154":{"single":[452,67.17,108.79],"later":[451,35.97,28.22,158.93],"first":333.92,"total":455,"thresholds":{"100":[42],"200":[1]},"windows":[[29,8,1],[30,2,0],[30,12,0],[29,6,0],[30,4,0],[29,3,0],[30,4,0],[30,0,0],[30,0,0],[29,2,0],[30,0,0],[30,0,0],[30,1,0],[30,0,0],[29,0,0],[10,0,0]],"steps":460}}
+const get=id=>document.getElementById(id)
+const ms=n=>n.toFixed(2)+' ms'
+let pair
+const slider=get('window')
+function draw(id,windows){
+ get(id).replaceChildren(...windows.map(([count,slow,very])=>{
+  const bar=document.createElement('span')
+  bar.className='period'
+  for(const n of [slow-very,very]){
+   const fill=document.createElement('i')
+   fill.style.height=(count?100*n/count:0)+'%'
+   bar.append(fill)
+  }
+  return bar
+ }))
+}
+function select(){
+ const i=Number(slider.value)-1
+ const range=(i*30+1)+'–'+Math.min((i+1)*30,pair[1].steps)
+ get('range').value=range
+ slider.setAttribute('aria-valuetext','Steps '+range)
+ const both=pair.map((r,n)=>{
+  const [total,slow,very]=r.windows[i]
+  const plot=get(n?'later':'earlier')
+  plot.querySelector('.selected')?.classList.remove('selected')
+  plot.children[i].classList.add('selected')
+  get(n?'after':'before').textContent=slow+' of '+total
+  return very
+ })
+ get('sample').textContent='At least 200 ms in this window · '+both[0]+' before, '+both[1]+' after.'
+}
+function show(iron){
+ pair=iron?[data.warden153,data.warden154]:[data.city153,data.final154]
+ get('city').setAttribute('aria-pressed',String(!iron))
+ get('iron').setAttribute('aria-pressed',String(iron))
+ get('story').textContent=iron?'Five oaks catch fire at step 75 in a drought. A Warden visits all five without player orders. By dawn the station has replenished its five units of water.':'No trees caught fire. In the slow stretch, Wildfire had to refresh terrain and water data on 94 steps even though the layout of trees and buildings could be reused.'
+ draw('earlier',pair[0].windows)
+ draw('later',pair[1].windows)
+ slider.max=pair[1].windows.length
+ slider.value=iron?4:11
+ select()
+ const rows=[['Median',r=>ms(r.single[1])],['95th percentile',r=>ms(r.single[2])],['First update',r=>ms(r.first)],['Longest later',r=>ms(r.later[3])],['All fire updates',r=>r.total],['At least 100 ms',r=>r.thresholds[100][0]],['At least 200 ms',r=>r.thresholds[200][0]]]
+ get('times').replaceChildren(...rows.map(([label,f])=>{
+  const tr=document.createElement('tr')
+  const th=document.createElement('th')
+  th.scope='row'
+  th.textContent=label
+  tr.append(th)
+  for(const r of pair)tr.insertCell().textContent=f(r)
+  return tr
+ }))
+ get('note').textContent=iron?'The opening update was slower this time. None of the 454 later updates with fire work reached 200 ms, although more crossed 100 ms than before.':'The median stayed near 84 ms. The time spent beyond 100 ms across all fire updates fell from 9.83 to 7.42 seconds. The workers followed slightly different schedules, so one replay cannot tell us how much of the change will hold.'
+}
+get('city').onclick=()=>show(false)
+get('iron').onclick=()=>show(true)
+slider.oninput=select
+show(false)
+</script>
