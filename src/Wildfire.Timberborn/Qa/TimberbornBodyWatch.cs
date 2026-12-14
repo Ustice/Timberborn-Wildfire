@@ -1,5 +1,4 @@
 #if WILDFIRE_OBSERVE_CHANGES || WILDFIRE_STREAM_PLANTS
-using System.Threading;
 using Timberborn.InventorySystem;
 
 namespace Wildfire.Timberborn.Runtime;
@@ -10,11 +9,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private class BodyWatch : IDisposable
     {
         internal readonly CapturedNativeBody Facts;
-        private int _dirty;
+        private readonly ChangeSignal _changes = new();
+        internal ChangeSignal.Stamp Accepted;
+        internal bool Dirty => !Accepted.Matches(_changes);
+        internal ChangeSignal.Stamp Observe() => _changes.Observe();
 
         internal BodyWatch(CapturedNativeBody facts)
         {
             Facts = facts;
+            Accepted = Observe();
             foreach (var role in facts.Inventories)
             {
                 role.Inventory.InventoryStockChanged += Stock;
@@ -36,9 +39,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             }
         }
 
-        private void Changed(object sender, EventArgs args) => Interlocked.Exchange(ref _dirty, 1);
-        private void Stock(object sender, InventoryStockChangedEventArgs args) => Interlocked.Exchange(ref _dirty, 1);
-        internal bool Drain() => Interlocked.Exchange(ref _dirty, 0) != 0;
+        private void Changed(object sender, EventArgs args) => _changes.Notify();
+        private void Stock(object sender, InventoryStockChangedEventArgs args) => _changes.Notify();
 
         public void Dispose()
         {

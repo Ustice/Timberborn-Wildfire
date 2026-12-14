@@ -11,7 +11,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         private BodyCheck[] _published = Array.Empty<BodyCheck>();
         private BodyWatch?[] _watches = Array.Empty<BodyWatch?>();
+        private readonly List<(BodyWatch Watch, ChangeSignal.Stamp Stamp)> _pending = new();
         private int _turn;
+        internal int RecheckedHits { get; private set; }
         internal int Reused { get; private set; }
         internal int Notified { get; private set; }
         internal int Inspected { get; private set; }
@@ -19,18 +21,24 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal void Begin()
         {
             _turn = (_turn + 1) & 15;
-            Reused = Notified = Inspected = 0;
+            _pending.Clear();
+            Reused = Notified = Inspected = RecheckedHits = 0;
         }
 
-        internal bool TryReuse(BodyCheck[] bodies, int i, string? specId)
+        internal bool TryReuse(BodyCheck check, int i, string? specId, bool rechecking)
         {
-            if (!ReferenceEquals(_published, bodies) || _watches[i] is not { } watch) return false;
-            if (watch.Drain())
+            // A mixed walk can carry a cloned array after an earlier refresh.
+            // The actual slot and native facts still have to match exactly.
+            if (i >= _published.Length || !ReferenceEquals(_published[i], check) ||
+                _watches[i] is not { } watch) return false;
+            if (watch.Dirty)
             {
+                // Keep this dirty on a second visit during fallback. A callback
+                // during the ensuing read must also survive publication.
+                _pending.Add((watch, watch.Observe()));
                 Notified++;
                 return false;
             }
-            var check = bodies[i];
             var prior = watch.Facts;
             // Revisit one cohort each dispatch even without a notification.
             if ((check.Identity.Id.GetHashCode() & 15) == _turn)
@@ -41,7 +49,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (!ReferenceEquals(check.Facts, prior) || prior.Body.SpecId != specId ||
                 !ReferenceEquals(check.Block.Blocks, prior.Blocks) || !check.Block.Placement.Equals(prior.Placement))
                 return false;
-            Reused++;
+            if (!ComponentIdentity.Same(prior.Plant!.Components, check.Entity.AllComponents)) return false;
+            if (rechecking) RecheckedHits++;
+            else Reused++;
             return true;
         }
 
@@ -52,6 +62,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         internal void Accept(BodyCheck[] bodies)
         {
+            foreach (var (watch, stamp) in _pending) watch.Accepted = stamp;
+            _pending.Clear();
             if (ReferenceEquals(_published, bodies)) return;
             // Both sets are Guid sorted. Insertions shift indexes. Keep a
             // subscription only if it is still attached to these exact facts.
@@ -83,6 +95,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         public void Dispose()
         {
+            _pending.Clear();
             foreach (var watch in _watches) watch?.Dispose();
             _published = Array.Empty<BodyCheck>();
             _watches = Array.Empty<BodyWatch?>();

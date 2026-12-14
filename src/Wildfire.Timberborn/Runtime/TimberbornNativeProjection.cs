@@ -95,7 +95,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 double ms = 1000d / Stopwatch.Frequency;
                 LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
 #if WILDFIRE_STREAM_PLANTS
-                LastCaptureProfile += $" streamed_plants={_stream.Reused} notified_plants={_stream.Notified} inspected_plants={_stream.Inspected}";
+                LastCaptureProfile += $" streamed_plants={_stream.Reused} notified_plants={_stream.Notified} inspected_plants={_stream.Inspected} rechecked_streamed_plants={_stream.RecheckedHits}";
 #endif
             }
         }
@@ -231,14 +231,30 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             }
             else
             {
-                // A changed entity list often preserves most body positions. Use
-                // the position only as a hint and repeat the complete live check.
+                // Position is a hint. Recheck identity even on a watched plant.
                 if (!prior.Identity.Matches(provider._entities, out var specId, this, prior.Facts.Body.SpecId) ||
-                    !provider.MatchesBody(entity, prior.Block, prior.Facts, specId)) return null;
+                    !provider.MatchesRetainedBody(prior, _order[index], specId, rechecking: true)) return null;
                 Rechecked++;
             }
             return prior.MatchedAtCapture ? prior : prior with { MatchedAtCapture = true };
         }
+    }
+
+    // Only guarded walks can use a subscription. Independent captures and
+    // verification still call MatchesBody directly. Growth remains live.
+    private bool MatchesRetainedBody(BodyCheck check, int index, string? specId, bool rechecking)
+    {
+#if WILDFIRE_STREAM_PLANTS
+        if (_stream.TryReuse(check, index, specId, rechecking))
+        {
+#if WILDFIRE_VERIFY_PROJECTION
+            if (!MatchesBody(check.Entity, check.Block, check.Facts, specId))
+                throw new InvalidOperationException("Streamed plant differs from live yield, inventory or component readings.");
+#endif
+            return true;
+        }
+#endif
+        return MatchesBody(check.Entity, check.Block, check.Facts, specId);
     }
 
     // Before planning a delivery or growth change can replace just the affected readings.
@@ -262,19 +278,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // Restore, independent audits and new entities read Unity directly.
             if (!check.Identity.Matches(_entities, out var specId, prefix, prior.Body.SpecId)) return null;
             var block = check.Block;
-#if WILDFIRE_STREAM_PLANTS
-            if (prefix is not null && _stream.TryReuse(projection.Bodies, i, specId))
-            {
-#if WILDFIRE_VERIFY_PROJECTION
-                if (!MatchesBody(check.Entity, block, prior, specId))
-                    throw new InvalidOperationException("Streamed plant differs from live yield, inventory or component readings.");
-#endif
-                // Always sample current growth and mortality, even on a hit.
-                prefix.Record(null);
-                continue;
-            }
-#endif
-            if (MatchesBody(check.Entity, block, prior, specId))
+            if (prefix is null ? MatchesBody(check.Entity, block, prior, specId)
+                : MatchesRetainedBody(check, i, specId, rechecking: false))
             {
                 prefix?.Record(null);
                 continue;

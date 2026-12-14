@@ -23,7 +23,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 if (state.EntityId != facts.Body.EntityId) throw new InvalidOperationException("Unpaired change probe.");
                 if (_live.TryGetValue(state.EntityId, out var watch))
                 {
-                    bool alerted = watch.Drain();
+                    var stamp = watch.Observe();
+                    bool alerted = watch.Dirty;
+                    watch.Accepted = stamp;
                     if (alerted) notified++;
                     if (!watch.Facts.Body.SameReadings(facts.Body) || !watch.State.SameMaterialReadings(state))
                     {
