@@ -1,0 +1,119 @@
+using Timberborn.BaseComponentSystem;
+using Timberborn.BlockSystem;
+using Timberborn.BuildingsNavigation;
+using Timberborn.EntityPanelSystem;
+using Timberborn.GameDistricts;
+using Timberborn.InventorySystem;
+using Timberborn.Localization;
+using Timberborn.Planting;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.Tools;
+
+namespace Wildfire.Timberborn.Fertilizer;
+
+/// <summary>Only the selected workplace reads local orders and unreserved district stock.</summary>
+public sealed class FertilizerWorkplaceFragment : IEntityPanelFragment
+{
+    private readonly ILoc _loc;
+    private readonly TimberbornFertilizeDesignationService _designations;
+    private readonly TimberbornFireRuntime _runtime;
+    private readonly IBlockService _blocks;
+
+    public FertilizerWorkplaceFragment(ILoc loc, TimberbornFertilizeDesignationService designations,
+        TimberbornFireRuntime runtime, IBlockService blocks)
+    {
+        _loc = loc;
+        _designations = designations;
+        _runtime = runtime;
+        _blocks = blocks;
+    }
+
+    private PlanterBuilding? _planter;
+    private Label _orders = null!, _supply = null!;
+    private VisualElement _root = null!;
+    private float _nextRefresh;
+    private FertilizerSummary? _shown;
+
+    public VisualElement InitializeFragment()
+    {
+        _root = FirePanel.Section("WildfireFertilizerWorkplace");
+        _orders = FirePanel.Text();
+        _supply = FirePanel.Text();
+        _root.Add(_orders);
+        _root.Add(_supply);
+        ClearFragment();
+        return _root;
+    }
+
+    public void ShowFragment(BaseComponent entity)
+    {
+        ClearFragment();
+        _planter = entity.GetComponent<PlanterBuilding>();
+        UpdateFragment();
+    }
+
+    public void ClearFragment()
+    {
+        _planter = null;
+        _shown = null;
+        _nextRefresh = 0;
+        _root.style.display = DisplayStyle.None;
+    }
+
+    public void UpdateFragment()
+    {
+        if (!_planter || Time.unscaledTime < _nextRefresh) return;
+        _nextRefresh = Time.unscaledTime + .35f;
+        var next = Read(_planter!);
+        if (next == _shown) return;
+        _shown = next;
+        _root.style.display = next is null ? DisplayStyle.None : DisplayStyle.Flex;
+        if (next is not { } summary) return;
+        _orders.text = _loc.T("Wildfire.Fertilizer.InRange", summary.Total.ToString(), summary.Delivering.ToString());
+        _supply.text = summary.Stock switch
+        {
+            null => _loc.T("Wildfire.Fertilizer.NoDistrict"),
+            0 when summary.Delivering < summary.Total => _loc.T("Wildfire.Fertilizer.NoSupply"),
+            int n => _loc.T("Wildfire.Fertilizer.Available", n.ToString())
+        };
+    }
+
+    private FertilizerSummary? Read(PlanterBuilding planter)
+    {
+        if (_designations.FertilizeDesignationCount == 0 || !_runtime.IsWildfireEnabled() ||
+            _runtime.InitializedGrid is not { } grid ||
+            planter.GetComponent<BuildingTerrainRange>() is not { } area) return null;
+        var range = area.GetRange();
+        int count = 0, trips = 0;
+        foreach (int cell in _designations.Orders.Cells)
+        {
+            if ((uint)cell >= grid.CellCount) continue;
+            var (x, y, z) = grid.FromIndex(cell);
+            var point = new Vector3Int(x, y, z);
+            if (!range.Contains(point) || !CanTend(planter, point)) continue;
+            count++;
+            if (_designations.Orders.Progress(cell) is FertilizerProgress.Delivering or FertilizerProgress.Detour) trips++;
+        }
+        if (count == 0) return null;
+        var district = planter.GetComponent<DistrictBuilding>()?.District;
+        var inventories = district?.GetComponent<DistrictInventoryRegistry>();
+        if (inventories is null) return new(count, trips, null);
+        int stock = 0;
+        foreach (var inventory in inventories.Inventories)
+            stock += FertilizerSatchelStock.Available(inventory);
+        return new(count, trips, stock);
+    }
+
+    private bool CanTend(PlanterBuilding planter, Vector3Int point)
+    {
+        foreach (var plant in _blocks.GetObjectsWithComponentAt<Plantable>(point))
+            if (plant.GetComponent<BlockObject>().CoordinatesAtBaseZ == point &&
+                plant.GetComponent<PlantableSpec>() is { } spec && planter.CanPlant(spec.TemplateName))
+                return true;
+        return false;
+    }
+
+    private readonly record struct FertilizerSummary(int Total, int Delivering, int? Stock);
+}

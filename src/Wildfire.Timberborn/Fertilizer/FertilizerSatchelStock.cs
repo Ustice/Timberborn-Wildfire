@@ -10,6 +10,10 @@ internal static class FertilizerSatchelStock
     internal const string GoodId = "FertileAsh";
     internal static readonly GoodAmount Unit = new(GoodId, 1);
 
+    internal static int Available(Inventory inventory) =>
+        inventory.Enabled && inventory.PublicOutput && inventory.Gives(GoodId)
+            ? Math.Max(0, inventory.UnreservedAmountInStock(GoodId)) : 0;
+
     internal static bool IsEmpty(Inventory inventory) => inventory.IsEmpty;
 
     internal static bool HasUnit(Inventory inventory) =>

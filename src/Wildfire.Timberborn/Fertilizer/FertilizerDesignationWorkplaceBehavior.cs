@@ -52,8 +52,7 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         else
         {
             foreach (var source in district.GetComponent<DistrictInventoryRegistry>().Inventories)
-                if (source.Enabled && source.PublicOutput && source.Gives(FertilizerSatchelStock.GoodId) &&
-                    source.HasUnreservedStock(FertilizerSatchelStock.Unit)) sources.Add(source);
+                if (FertilizerSatchelStock.Available(source) > 0) sources.Add(source);
         }
         if (sources.Count == 0) return Wait("no_source_stock");
         var range = _workplace.GetComponent<BuildingTerrainRange>().GetRange();
