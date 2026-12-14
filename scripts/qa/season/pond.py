@@ -68,7 +68,10 @@ def excavation(folder, mode, log, world):
     ten, forty = [world(folder/name) for name in PINE.checkpoints[1:3]]
     depths = depth(ten), depth(forty)
     require(depths[0] == 0 if mode.endswith("empty") else 0 < depths[0] <= .9, "Unexpected initial depth")
-    print("basin", mode, "depths at 10 and 40", depths)
+    opening_depth = depth(after)
+    print("basin", mode, "depths at 0, 10 and 40", (opening_depth, *depths))
+    if not opening_depth and depths[0] and (folder/"bell-watch").exists():
+        print("Basin still dry in opening WaterMapNew. A queued fill cannot establish water availability at dispatch.")
     for save in (ten, forty):
         for entity in save["Entities"]:
             trip = entity["Components"].get("Wildfire.BorrowedDutyExecutor", {})
