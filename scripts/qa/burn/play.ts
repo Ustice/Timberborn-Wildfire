@@ -65,6 +65,9 @@ const gateCheckpoint = new Map([["sensor", "gate-2"], ["late", "step-45"], ["air
 const crewCheckpoint = staffed && control ? Bun.env.WILDFIRE_CREW_STEP : undefined;
 if (staffed && control && (!["pond", "last"].includes(staffed) || !["5", "6", "7", "8", "9", "10"].includes(crewCheckpoint ?? "")))
   throw new Error("Use WILDFIRE_CREW_STEP from 5 through 10 to restart a pond delivery");
+const rollWind = Bun.env.WILDFIRE_ROLL_WIND === "1";
+if (rollWind && (!control || !fixed || staffed || gate || release || polluted))
+  throw new Error("Roll wind only on a fixed four-pine restart without other changes");
 const checkpoint = crewCheckpoint ? "crew-" + crewCheckpoint : continuing ? gateCheckpoint : "queued";
 const source = control ? join(control, checkpoint + ".timber") : original;
 mkdirSync(path);
@@ -84,7 +87,12 @@ if (pulse) writeFileSync(join(path, "pulse"), pulse);
 if (release) writeFileSync(join(path, "release"), release);
 if (polluted) writeFileSync(join(path, "polluted"), polluted);
 if (fixed) writeFileSync(join(path, "fixed"), "7");
-if (fixed && !control) steady("create", copy);
+if (rollWind) {
+  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "pending_wind.py"), source, copy],
+    { stdout: "inherit", stderr: "inherit" });
+  if (!result.success) throw new Error("Could not advance the wind schedule");
+  writeFileSync(join(path, "roll-wind"), "1");
+} else if (fixed && !control) steady("create", copy);
 else {
   copyFileSync(source, copy);
   if (checksum(copy) !== checksum(source)) throw new Error("Fixture copy differs");

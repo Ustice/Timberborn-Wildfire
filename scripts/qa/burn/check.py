@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from crew import check_crew, resume_crew
+from pending_wind import reviewed, check_shift
 from gate import check_gate, check_continuation
 from runoff import check_runoff
 from snapshot import Snapshot, require, steady_clock
@@ -88,8 +89,12 @@ def audit(folder, control=None):
         return check_continuation(folder, control, log)
     require("BURN finished step=120" in log, "Incomplete run")
     queued = Snapshot(folder / "queued.timber")
-    order = f"{queued.trees[root]}/{root}"
-    require(queued.tick == 1887 and not queued.burning and queued.order == order, "Wrong pending order")
+    require(queued.tick == 1887 and not queued.burning and queued.order, "Wrong pending order")
+    reviewed(queued, root)
+    if (folder / "roll-wind").exists():
+        require(mode == "resume" and control, "Expected a cold restart")
+        return check_shift(folder, control, queued, Snapshot(folder / "first.timber"),
+                           Snapshot(folder / "after.timber"), log)
     require(queued.fuel(root) == (8, 8, 8), "Unexpected starting pine")
     if mode == "resume":
         require(control and (folder / "copy" / (folder.name + ".timber")).read_bytes() ==
