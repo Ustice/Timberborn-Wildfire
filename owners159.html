@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · When the settlement changes</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:800px}header{flex-wrap:wrap}h1{max-width:22ch}h2{max-width:28ch}
+nav{margin:18px 0 6px}button:first-child,button{background:#18313d;color:#dfeef0;font-size:.95rem}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a}
+figure{margin-top:16px;padding:14px}figcaption{display:block;margin-top:10px;color:#bed1da;font-size:.92rem}
+img{display:block;width:100%;height:auto;border-radius:7px}
+table{border-collapse:collapse;table-layout:fixed;width:100%;margin:12px 0 6px}
+th,td{font-size:.92rem;background:none;border-radius:0;padding:8px 1px;color:#deebef;border-bottom:1px solid #2d4955;vertical-align:middle}
+td{white-space:nowrap}tr th:first-child{width:47%}tbody th{font-weight:400}td:last-child{color:#9ce0d8}
+summary{cursor:pointer;color:#9ce0d8;padding:12px 0}
+.line{display:flex;justify-content:space-between;gap:5px;margin:8px 0 4px}
+#sample,details,#note{font-size:.91rem;color:#b2c7cf}
+@media(max-width:390px){th,td{font-size:.8rem}figure{padding:10px}button:first-child,button{font-size:.87rem;padding:10px}}
+
+.series{display:flex;align-items:end;gap:3px;height:80px;margin:4px 0;background:linear-gradient(to top,#0c1921 49%,#2f4650 49%,#2f4650 51%,#0c1921 51%)}
+.period{height:100%;display:flex;flex:1;flex-direction:column-reverse;justify-content:flex-start}
+.period.selected{background:#c9eff525;outline:1px solid #9be0d9}
+.period i{display:block;background:#efb778}.period i+i{background:#ec6e50}
+.legend{font-size:.88rem;color:#ffbf75;display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.red{color:#ff906d}
+label{flex-wrap:wrap;margin-top:10px}input{accent-color:#98dcd8}
+#chart{font-size:.89rem}.read{font-size:.9rem;color:#c8dfe7}.line{align-items:baseline;flex-wrap:wrap}
+</style>
+<header><small>WILDFIRE　/　159</small><a href="roadmap.html?study=159#rest">Roadmap ↗</a></header>
+<h1>When the settlement changes</h1>
+<p>Wildfire spent less time working out what can burn after a harvest or a delivery. In the Folktails replay that saved about 3.5 ms on a typical rebuild. The whole update still took about 117 ms, so the hitch remains visible.</p>
+<figure>
+<img src="change159.jpg" width="960" height="540" alt="Rows of yellow flowers growing in water under the Badtide started banner in the Folktails colony.">
+<figcaption>Badtide begins in the Folktails replay. The settlement stayed free of fire, which let us measure the pauses that happen even on a quiet day.</figcaption>
+</figure>
+<h2>Follow the settlement</h2>
+<nav aria-label="Settlement"><button id="city" aria-pressed="true">Folktails</button><button id="iron" aria-pressed="false">Iron Teeth</button></nav>
+<p id="story"></p>
+<figure id="chart">
+<strong>Updates lasting at least 100 ms</strong>
+<p>Move the slider to compare stretches of 30 fire steps. A full column means every update with fire work lasted at least 100 ms.</p>
+<div class="legend"><span>■ 100 to under 200 ms</span><span class="red">■ 200 ms or more</span></div>
+<div class="line">Before <span class="read" id="before"></span></div>
+<div class="series" id="earlier" aria-hidden="true"></div>
+<div class="line">After <span class="read" id="after"></span></div>
+<div class="series" id="later" aria-hidden="true"></div>
+<label for="window">Fire steps in replay <output id="range" for="window"></output></label>
+<input id="window" aria-label="Fire steps in replay" type="range" min="1" value="1" step="1">
+<figcaption id="sample" aria-live="polite"></figcaption>
+</figure>
+<h2>What makes an update expensive?</h2>
+<p>When a tree appears or gets cut, Wildfire has to work out which wood is still there. It now identifies new objects while checking existing ones. It uses that same check to decide which objects can supply fresh fuel.</p>
+<p>These are median times to check ownership and plan material changes. They cover part of a game update. This table and the rebuild counts below omit captures, garbage collection and updates with multiple fire steps.</p>
+<table><thead><tr><th scope="col">Change</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="reads"></tbody></table>
+<p id="counts"></p>
+<h2>Which steps ran?</h2>
+<p>Every step still checks the settlement. A full step calculates fire and smoke across the map. A local edit applies wetness or a material change. A resting step advances the clock without a field change.</p>
+<table><thead><tr><th scope="col">Fire steps</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="steps"></tbody></table>
+<h2>Opening and ongoing play</h2>
+<table><thead><tr><th scope="col">Update timing</th><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="times"></tbody></table>
+<p id="note"></p>
+<details><summary>How to read the results</summary>
+<p>Before and after use separate copies of the same save on the Mac mini. Worker timing and individual harvests can differ. We measured elapsed time between game updates. This includes other game work and any waiting.</p>
+<p>Median and 95th percentile refer to intervals with a single fire step. Opening, longest later, counts and chart include updates with more than one step. Each update goes in the column where its last step finished. The last column covers the remaining steps. Save and screenshot requests are excluded throughout.</p>
+<p>The change table includes only single steps without captures or a recorded garbage collection. It adds the two timings within each step before taking the median. A dash means no samples. A reusable layout can still need an update to water or plant growth.</p>
+<p>Wildfire still checks the settlement every fire step. With no heat, flames or moving smoke, steam or ash, some steps need only local changes. The GPU reports the water and material changes it made. The simulation checks those results before using them.</p>
+<p>Full steps run the fire and smoke calculation across the entire map. The slider counts every fire step, including those during saves and pictures. The timing chart omits these captures. A separate test ran the full calculation every time and compared the resulting fields with the shorter paths.</p>
+</details>
+<p><a href="order158.html?study=158">Previous study · Checking a busy settlement →</a></p>
+<p><a href="index.html?study=159">All field notes →</a></p>
+<script>
+const data={"city158":{"work":{"Membership":[54,43.25,94.76,117.49],"Harvest":[19,36.98,91.93,117.44],"None":[617,4.74,45.39,67.92],"Inventory":[12,31.46,87.9,117.44]},"activity":[85,85,92.89,38.34,117.47],"single":[709,81.59,118.11],"later":[708,52.65,20.32,366.47],"first":349.85,"total":710,"thresholds":{"100":[99],"200":[9]},"windows":[[29,8,2],[30,5,0],[30,5,1],[30,3,0],[30,0,0],[30,1,1],[30,0,0],[30,0,0],[30,4,0],[30,11,0],[30,9,1],[30,7,0],[30,8,1],[30,7,0],[30,7,0],[30,6,1],[30,7,0],[30,5,1],[30,4,0],[30,0,0],[30,0,0],[30,1,1],[30,1,0],[21,0,0]],"paths":[[19,3,7,1],[20,5,5,0],[26,0,4,0],[27,0,3,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[16,5,8,1],[3,15,12,0],[6,15,9,0],[3,20,7,0],[0,0,30,0],[7,0,23,0],[21,3,6,0],[22,3,5,0],[20,3,7,0],[22,4,4,0],[26,0,4,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[21,0,0,0]],"steps":711},"city159":{"work":{"Membership":[54,37.3,91.38,117.4],"None":[619,4.44,45.53,81.31],"Harvest":[22,33.78,89.75,117.15],"Inventory":[12,26.34,84.16,117.38]},"activity":[88,87,89.83,34.81,117.38],"single":[711,82.15,117.75],"later":[710,52.54,24.56,233.22],"first":351.83,"total":711,"thresholds":{"100":[100],"200":[5]},"windows":[[30,9,1],[30,5,0],[30,2,0],[30,4,1],[30,0,0],[30,0,0],[30,0,0],[30,0,0],[30,6,0],[30,11,0],[30,11,1],[30,8,0],[30,9,0],[30,7,1],[30,7,0],[30,4,0],[30,7,0],[30,4,0],[30,4,0],[30,1,0],[30,0,0],[30,1,1],[30,0,0],[21,0,0]],"paths":[[19,3,7,1],[20,5,5,0],[28,0,2,0],[27,0,3,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[14,5,10,1],[2,15,13,0],[3,16,11,0],[3,19,8,0],[0,0,30,0],[7,0,23,0],[19,5,6,0],[22,4,4,0],[21,2,7,0],[21,5,4,0],[27,0,3,0],[29,0,1,0],[30,0,0,0],[30,0,0,0],[30,0,0,0],[21,0,0,0]],"steps":711},"warden158":{"work":{"None":[431,3.04,26.41,60.25],"Inventory":[11,19.73,72.15,100.9],"Membership":[8,23.46,78.74,108.78]},"activity":[19,12,72.22,20.43,101.2],"single":[452,60.35,95.68],"later":[452,33.02,27.51,250.34],"first":315.73,"total":455,"thresholds":{"100":[22],"200":[2]},"windows":[[29,2,1],[30,0,0],[30,4,0],[29,5,0],[30,3,0],[29,1,1],[30,4,0],[30,0,0],[30,1,0],[29,1,0],[30,0,0],[30,1,0],[30,0,0],[30,0,0],[29,0,0],[10,0,0]],"paths":[[15,14,0,1],[18,12,0,0],[10,3,1,16],[0,0,0,30],[7,0,0,23],[28,0,1,1],[24,2,0,4],[29,1,0,0],[30,0,0,0],[27,0,2,1],[8,22,0,0],[10,20,0,0],[21,9,0,0],[30,0,0,0],[29,0,0,1],[10,0,0,0]],"steps":460},"warden159":{"work":{"Membership":[9,20.52,70.8,100.65],"None":[430,3.07,26.47,50.61],"Inventory":[11,16.99,68.99,100.72]},"activity":[20,11,69.08,17.6,100.68],"single":[452,50.63,95.28],"later":[451,32.73,18.9,200.33],"first":283.91,"total":455,"thresholds":{"100":[22],"200":[2]},"windows":[[29,2,1],[30,0,0],[30,7,0],[29,5,1],[30,2,0],[29,1,0],[30,3,0],[30,0,0],[30,0,0],[29,1,0],[30,0,0],[30,0,0],[30,0,0],[30,1,0],[29,0,0],[10,0,0]],"paths":[[15,14,0,1],[18,12,0,0],[10,3,1,16],[0,0,0,30],[7,0,0,23],[28,0,1,1],[24,2,0,4],[29,1,0,0],[30,0,0,0],[27,0,2,1],[8,22,0,0],[10,20,0,0],[21,9,0,0],[30,0,0,0],[29,0,0,1],[10,0,0,0]],"steps":460}}
+const get=id=>document.getElementById(id)
+const ms=n=>n.toFixed(2)+' ms'
+let pair
+const slider=get('window')
+function draw(id,windows){
+ get(id).replaceChildren(...windows.map(([count,slow,very])=>{
+  const bar=document.createElement('span')
+  bar.className='period'
+  for(const n of [slow-very,very]){
+   const fill=document.createElement('i')
+   fill.style.height=(count?100*n/count:0)+'%'
+   bar.append(fill)
+  }
+  return bar
+ }))
+}
+function select(){
+ const i=Number(slider.value)-1
+ const range=(i*30+1)+'–'+Math.min((i+1)*30,pair[1].steps)
+ get('range').value=range
+ slider.setAttribute('aria-valuetext','Steps '+range)
+ const both=pair.map((r,n)=>{
+  const [total,slow,very]=r.windows[i]
+  const plot=get(n?'later':'earlier')
+  plot.querySelector('.selected')?.classList.remove('selected')
+  plot.children[i].classList.add('selected')
+  get(n?'after':'before').textContent=slow+' of '+total
+  return very
+ })
+ const [rest,wet,material,full]=pair[1].paths[i]
+ get('sample').textContent='Before · '+pair[0].paths[i][3]+' full steps. After · '+full+' full, '+rest+' at rest, '+wet+' wetness only, '+material+' material changes. Updates at 200 ms or more · '+both[0]+' before, '+both[1]+' after.'
+}
+function show(iron){
+ pair=iron?[data.warden158,data.warden159]:[data.city158,data.city159]
+ get('city').setAttribute('aria-pressed',String(!iron))
+ get('iron').setAttribute('aria-pressed',String(iron))
+ get('story').textContent=iron?'The Warden reached all five oaks. The last flame disappeared by the final spray. The median update with recorded flames fell from 91 to 85 ms across 59 samples in each replay.':'All three dawn checks agreed on fuel, heat, burning, wetness and airborne material. The median single-step update stayed near 82 ms. Between fire steps the median was 17 ms.'
+ draw('earlier',pair[0].windows)
+ draw('later',pair[1].windows)
+ slider.max=pair[1].windows.length
+ slider.value=iron?4:11
+ select()
+ const rows=[['Median',r=>ms(r.single[1])],['95th percentile',r=>ms(r.single[2])],['First update',r=>ms(r.first)],['Longest later',r=>ms(r.later[3])],['All fire updates',r=>r.total],['At least 100 ms',r=>r.thresholds[100][0]],['At least 200 ms',r=>r.thresholds[200][0]]]
+ const totals=['At rest','Wetness only','Material edits','Full map'].map((name,i)=>[name,r=>r.paths.reduce((sum,v)=>sum+v[i],0)])
+ const reads=[['Objects added or removed','Membership'],['Harvest','Harvest'],['Inventory','Inventory'],['Layout reused','None']].map(([label,key])=>[label,r=>r.work[key]?ms(r.work[key][1]):'—'])
+ const [a,b]=pair.map(r=>r.activity)
+ get('counts').textContent='Of the updates that rebuilt a material layout, '+a[1]+' of '+a[0]+' reached 100 ms before and '+b[1]+' of '+b[0]+' after. The median time for ownership and planning on those rebuilds went from '+ms(a[3])+' to '+ms(b[3])+'.'
+ for(const [id,values] of [['times',rows],['steps',totals],['reads',reads]])get(id).replaceChildren(...values.map(([label,f])=>{
+  const tr=document.createElement('tr')
+  const th=document.createElement('th')
+  th.scope='row'
+  th.textContent=label
+  tr.append(th)
+  for(const r of pair)tr.insertCell().textContent=f(r)
+  return tr
+ }))
+ get('note').textContent=iron?'The first update and one later update both exceeded 200 ms. The later one included two fire steps. The longest later update with just one step took 151 ms.':'Five updates reached 200 ms, down from nine. Four coincided with garbage collection. The opening update took 352 ms. Updates reaching 100 ms remained common.'
+}
+get('city').onclick=()=>show(false)
+get('iron').onclick=()=>show(true)
+slider.oninput=select
+show(false)
+</script>
