@@ -56,7 +56,7 @@ summary{color:#9ce0d8;cursor:pointer}
 <tr><th>Gap without it</th><td>16.7</td><td>16.7</td><td>16.7</td></tr>
 </tbody>
 </table>
-<p>The five saved simulation fields and the material owners matched at dawn. Each column represents one replay on the same Mac. Small timing differences can vary between runs.</p>
+<p>The five saved simulation fields and the material owners matched at dawn in all three timed replays. Each column represents one replay on the same Mac. Small timing differences can vary between runs.</p>
 <h2>What still costs time</h2>
 <p>In the latest replay, <strong>30 fire steps took at least 200 ms.</strong> We saw garbage collection in 26 of those intervals. On 13 of the 30 steps, Wildfire rebuilt the fuel map. Nine had both. Those counts show where to look next, though they can’t tell us how long a collection lasted.</p>
 <p>Without a recorded collection, planning took about 10 ms when the fuel map was reusable and 75 ms when membership changed. Even the 412 steps with neither a rebuild nor a recorded collection took a median of 111 ms inside Wildfire. Both the routine work and the spikes need attention.</p>
@@ -71,6 +71,7 @@ summary{color:#9ce0d8;cursor:pointer}
 <details><summary>How we measured it</summary>
 <p>The private observer timed consecutive Unity updates with a monotonic clock. Each fire step was matched to the interval that contained it. Display presentation can differ. The measured gap includes game and observer work as well as the mod.</p>
 <p>All three farm runs replayed the same 128 × 128 farm day with the same shader, mostly at 3× speed. We excluded six intervals directly following a save or screenshot request in each run. Later effects are possible. One interval in the full scan run contained two steps.</p>
+<p>A fourth replay ran extra checks and is excluded from timing. We compared all 274 reused settlement snapshots and 431 reused fuel maps against fresh calculations. At dawn every occupied cell (4,725) still mapped to the same owner or newly planted crop and plot. Two new kohlrabi plants exchanged internal target numbers and two others differed in growth by less than 0.09 percentage points.</p>
 </details>
 <a href="index.html?study=140">More settlement trials →</a>
 <script>
