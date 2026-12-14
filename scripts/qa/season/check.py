@@ -88,6 +88,17 @@ def opportunity(log, seed):
     return fields
 
 
+def summarize_refreshes(owners):
+    changes = []
+    for row in owners:
+        refreshed = int(row["native_refreshed_bodies"])
+        expected = int(row["native_bodies_built"]) if row["native_projection_reused"] == "True" else 0
+        require(refreshed >= 0 and refreshed == expected, "Inconsistent native refresh accounting")
+        if refreshed:
+            changes.append(refreshed)
+    return len(changes), sum(changes), max(changes, default=0)
+
+
 def summarize_updates(owners):
     # A failed comparison stops native dispatch. Count only completed plans,
     # including local changes on a step that also refreshed its environment.
@@ -162,6 +173,9 @@ def profile(observed, start, end):
         compared = [r for r in owners if r["native_projection_compared"] == "True"]
         require(not compared or compared == reused, "Incomplete full projection check")
         print("Reused projections", len(reused), "compared to full capture", len(compared))
+        if "native_refreshed_bodies" in owners[0]:
+            steps, total, peak = summarize_refreshes(owners)
+            print("Native refreshes", steps, "steps,", total, "bodies, peak", peak)
     for value, label in [("True", "Reused"), ("False", "Rebuilt")]:
         group = [ms for ms, row in zip(times, owners) if row["layout_reused"] == value]
         if group:

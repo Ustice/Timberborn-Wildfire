@@ -18,6 +18,17 @@ def fixture(verify=False):
 
 
 class TestRest(unittest.TestCase):
+    def test_refreshes_exclude_rebuilds_and_agree_with_new_body_counts(self):
+        from check import summarize_refreshes
+        def row(reused, built, refreshed):
+            return dict(native_projection_reused=str(reused), native_bodies_built=str(built),
+                        native_refreshed_bodies=str(refreshed))
+        sample = [row(True, 2, 2), row(False, 3, 0), row(True, 0, 0), row(True, 1, 1)]
+        self.assertEqual(summarize_refreshes(sample), (2, 3, 2))
+        for invalid in [row(True, 1, 0), row(False, 1, 1), row(True, -1, -1)]:
+            with self.assertRaises(ValueError):
+                summarize_refreshes([invalid])
+
     def test_production_and_verification_cover_the_same_ticks(self):
         self.assertEqual(audit(fixture(), 0, 2)["stationary"], 1)
         self.assertEqual(audit(fixture(True), 0, 2, True)["verified_predictions"], 1)
