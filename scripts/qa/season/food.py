@@ -126,3 +126,36 @@ def audit_food(folder):
                 row.store == opening.store + row.delivered - row.store_meals, "Unexplained stock")
         print(row, "in transit", row.in_transit)
     return list(days.values())
+
+
+def field_map(folder):
+    """Return the first dawn without each original plant. Replanting cannot reset a plot."""
+    _, entities = world(folder/"opening.timber")
+    tiles = {}
+    houses = set()
+    for key, entity in entities.items():
+        template = entity["Template"]
+        if template not in ("Kohlrabi", "FarmHouse.IronTeeth"):
+            continue
+        p = entity["Components"]["BlockObject"]["Coordinates"]
+        require(60 <= p["X"] <= 74 and 50 <= p["Y"] <= 74 and p["Z"] == 16, "Changed field bounds")
+        site = (p["Y"] - 50)*15 + p["X"] - 60
+        if template == "Kohlrabi":
+            tiles[key] = site
+        else:
+            houses.add(site)
+    require(len(set(tiles.values())) == len(tiles) == 109 and len(houses) == 2 and
+            houses.isdisjoint(tiles.values()), "Unexpected plots or farmhouses")
+    grid = ["."] * 375
+    for site in houses:
+        grid[site] = "F"
+    for site in tiles.values():
+        grid[site] = "0"
+    for day, tag in enumerate(("day-220", "day-221", "day-222", "end"), 1):
+        _, now = world(folder/(tag+".timber"))
+        for key, site in tiles.items():
+            if key in now:
+                require(grid[site] == "0" and now[key]["Template"] == "Kohlrabi", "Plant reappeared")
+            elif grid[site] == "0":
+                grid[site] = str(day)
+    return "".join(grid)

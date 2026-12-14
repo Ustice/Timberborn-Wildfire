@@ -21,13 +21,14 @@ namespace Wildfire.Research;
 // Follow the replacement kohlrabi on the cell where the gatherer collected ash.
 public sealed class CropWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
     TimberbornFertilizeDesignationService orders, FertilizerDesignationFragment panel, INavigationService navigation,
-    TimberbornFireRuntime runtime, IDayNightCycle clock)
+    TimberbornFireRuntime runtime, IDayNightCycle clock, TimberbornFertilizeTool tool)
 {
     private const int Cell = 268867;
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private readonly string mode = File.Exists(FileAt("crop")) ? File.ReadAllText(FileAt("crop")) : null;
     private bool Restarting => mode is "restart" or "cancel" or "resume" or "drift-resume";
     private SmokeDelivery delivery;
+    private FertilizerBrushTrial brush;
     private string lastLabel;
     private int panelNumber;
     private bool Marked => mode is "mark" or "harvest" or "food" || delivery != null;
@@ -70,6 +71,12 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
 
     public bool Sample(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
     {
+        if (mode == "brush")
+        {
+            brush ??= new FertilizerBrushTrial(tool, orders, Find);
+            brush.Observe(++frame, checkpoint, quit);
+            return true;
+        }
         if (mode == "route")
         {
             new SmokeRoute(navigation).Run();

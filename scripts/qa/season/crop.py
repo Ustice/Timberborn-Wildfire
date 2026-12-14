@@ -9,7 +9,7 @@ from pathlib import Path
 from ash import field, stock
 from check import Reading, check_archive, digest, require
 from deck import at, world
-from food import audit_food
+from food import audit_food, field_map
 from smoke_route import audit_routes, audit_walk
 
 CELL = 268867
@@ -68,6 +68,19 @@ def check_day(folder, source):
     finish = 223 if food else 222 if follow else 220
     observed, marker, _ = log.partition(f"SEASON finished day={finish}")
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
+    if mode == "brush":
+        require(not marker and "SEASON erased day=219 fraction=0 " in log, "Clock advanced")
+        require("BRUSH ripe order canceled" in log and "wildfire_fertilize_tool_failed" not in log,
+                "Missing ripe cancellation or failed callback")
+        require(re.findall(r"^wildfire_fertilize_tool_applied cell_count=(\d+)", log, re.M) == ["2"],
+                "Wrong new order count or duplicate notification")
+        original, plants = world(source)
+        for tag, orders in (("painted", f"{CELL},{CELL+1}"), ("again", f"{CELL},{CELL+1}"), ("erased", "")):
+            state, plant, _, stock, pending, _ = sample(folder/(tag+".timber"))
+            require(state == original and pending == orders and stock == (1, 0, 0) and
+                    plant == at(plants, "Kohlrabi", 67, 52, 16), "Brush changed the field, plant, cargo or orders")
+        print("Two unique orders, zero duplicate orders, two cancellations, zero duplicate cancellations")
+        return
     if mode == "route":
         require(not marker and "SEASON after-route day=219 fraction=0" in log, "Clock advanced")
         return audit_routes(folder, log)
@@ -191,7 +204,7 @@ def compare(marked, control):
         results = {}
         for folder in (marked, control):
             days = check_day(folder, folder/"copy"/(folder.name+".timber"))
-            results[(folder/"crop").read_text()] = [asdict(row) for row in days]
+            results[(folder/"crop").read_text()] = dict(days=[asdict(row) for row in days], plots=field_map(folder))
         print(json.dumps(results, separators=(",", ":")))
 
 

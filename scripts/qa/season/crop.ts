@@ -7,7 +7,7 @@ const [parent, mode, ...extra] = Bun.argv.slice(2);
 const harvest = mode === "harvest" || mode === "harvest-control";
 const food = mode === "food" || mode === "food-control";
 const modes = ["mark", "control", "restart", "cancel", "route", "delivery", "light", "drift",
-  "drift-resume", "sweep", "barrier", "detour", "resume", "harvest", "harvest-control", "food", "food-control"];
+  "drift-resume", "sweep", "barrier", "detour", "resume", "harvest", "harvest-control", "food", "food-control", "brush"];
 if (!modes.includes(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") ||
     extra.length || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
   throw new Error(`Expected an archived day 219 trial and one of ${modes.join(", ")}`);

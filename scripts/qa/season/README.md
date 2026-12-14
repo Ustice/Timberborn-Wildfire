@@ -159,9 +159,13 @@ Add `WILDFIRE_BELL_HAZE=1` to the **single** fire bridge run. A private reader a
 
 Use the archived day 219 Iron Teeth dawn with the same private compute bundle. Run `bun scripts/qa/season/crop.ts PARENT_ID harvest` and repeat with `harvest-control`. Each audit tracks the same plant for three full days, including the first observed mature frame and a removal checkpoint if it disappears. A ripe plant still standing at dawn is a valid outcome. Run `python3 -B scripts/qa/season/crop.py compare MARKED_FOLDER CONTROL_FOLDER` after both individual audits. The timestamp records the observed frame at 3×. It measures time to maturity, not delivered food.
 
+### Check the fertilizer brush while paused
+
+Use `bun scripts/qa/season/crop.ts PARENT_ID brush` on the day 219 parent. The observer supplies two growing plants, one mature plant, a repeated plant and a gatherer flag to the native tool callbacks. It checks the first and repeated selections and then exercises removal twice. Inspect the four pictures for the preview and notifications. This bypasses pointer picking and the alternate input binding.
+
 ### Follow food through the farms and warehouses
 
-With the day 219 parent, run `bun scripts/qa/season/crop.ts PARENT_ID food` and repeat with `food-control` using the same build. These cover four days, including the day after the original harvest comparison. Run `python3 -B scripts/qa/season/crop.py compare FOOD_FOLDER FOOD_CONTROL_FOLDER` on the private archives. The last line contains only aggregate dawn counts. Use `python3 -B scripts/qa/season/test_food.py` for the small accounting checks.
+With the day 219 parent, run `bun scripts/qa/season/crop.ts PARENT_ID food` and repeat with `food-control` using the same build. These cover four days, including the day after the original harvest comparison. Run `python3 -B scripts/qa/season/crop.py compare FOOD_FOLDER FOOD_CONTROL_FOLDER` on the private archives. The last line contains dawn counts and a small plot map. Each digit gives the first dawn without that original plant. Zero means still present at the end. F marks a farmhouse. Use `python3 -B scripts/qa/season/test_food.py` for the small accounting checks.
 
 Track production, direct consumption at farms, pickups, warehouse deliveries and warehouse consumption separately. At a snapshot, pickups minus deliveries are still in transit. The auditor checks the native stock after every change and matches the saved inventories. This fixture starts with no kohlrabi in transit and no farm stock. If a new transfer route appears, investigate its source before counting it as a delivery. A missing plant alone cannot establish warehouse output.
 
