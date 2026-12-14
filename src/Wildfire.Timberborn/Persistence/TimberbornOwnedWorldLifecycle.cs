@@ -83,6 +83,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             _nativeLayout!.StillReconciled(sequence, association);
         var finishMatched = guarded && Simulator is TimberbornComputeFireSimulator &&
             _effects.Bodies is TimberbornOwnedBodyLiveness ? read.FinishPurePlan : null;
+#if WILDFIRE_DAMAGE_WORKER
+        _damageDuration = _damageOverlap = 0;
+#endif
         var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates, association, unchanged) :
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
                 observation.Current, membership.FreshEligibleOwners, requireExistingBindings: false, checkStagedHistory: finishMatched is not null);
@@ -121,6 +124,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         LastLifecycleProfile = FormattableString.Invariant($"history_reused={reusedHistory} stationary_reconciled={unchanged} layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} refreshed_plants={(reuse ? updates.Plants : 0)} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3} baseline_reused={ReferenceEquals(Registry.Baseline, prepared.Registry.Baseline)}");
 #if WILDFIRE_STAGE_TRACE || WILDFIRE_VERIFY_PROJECTION
         LastLifecycleProfile += MaterialProfile(simulation, prepared.Handoff, unchanged);
+#endif
+#if WILDFIRE_DAMAGE_WORKER
+        LastLifecycleProfile += FormattableString.Invariant($" worker_ms={_damageDuration * ms:F3} overlap_ms={_damageOverlap * ms:F3}");
 #endif
         return prepared;
     }

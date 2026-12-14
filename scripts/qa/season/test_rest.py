@@ -18,6 +18,19 @@ def fixture(verify=False):
 
 
 class TestRest(unittest.TestCase):
+    def test_worker_uses_only_guarded_rebuilds_and_cannot_overlap_more_than_its_duration(self):
+        from rest import damage_workers
+
+        job = dict(layout_reused="False", native_pure_plan="True", worker_ms="7", overlap_ms="4")
+        quiet = dict(job, layout_reused="True", worker_ms="0", overlap_ms="0")
+        self.assertIsNone(damage_workers([{}]))
+        self.assertEqual(damage_workers([job, quiet, dict(job, overlap_ms="0")]), [(7, 4), (7, 0)])
+        for invalid in [{}, dict(job, layout_reused="True"), dict(job, native_pure_plan="False"),
+                        dict(job, overlap_ms="8"), dict(job, worker_ms="inf"), dict(job, overlap_ms="nan"),
+                        dict(job, overlap_ms="-1"), dict(quiet, layout_reused="False")]:
+            with self.assertRaises(ValueError):
+                damage_workers([job, invalid])
+
     def test_field_coordinates_are_independent_and_require_complete_profiles(self):
         from check import summarize_geometry
 

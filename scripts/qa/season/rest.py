@@ -1,5 +1,6 @@
 """Check a private colony trace for missed fire steps and false idle decisions."""
 import argparse
+import math
 from pathlib import Path
 
 from check import check_archive, require, tick_samples
@@ -11,6 +12,22 @@ WETNESS_PROOF = "wildfire_field_wetness_verified"
 MATERIAL = "wildfire_field_material"
 MATERIAL_PROOF = "wildfire_field_material_verified"
 KERNEL = "wildfire_timberborn_gpu_dispatch_kernel_completed"
+
+
+def damage_workers(profiles):
+    """Pair worker duration with concurrent projection and registry time, in milliseconds."""
+    if not any("worker_ms" in row or "overlap_ms" in row for row in profiles):
+        return None
+    jobs = []
+    for row in profiles:
+        work = float(row.get("worker_ms", "-1"))
+        overlap = float(row.get("overlap_ms", "-1"))
+        require(math.isfinite(work) and 0 <= overlap <= work, "Invalid damage worker interval")
+        guarded = row["native_pure_plan"] == "True" and row["layout_reused"] == "False"
+        require((work > 0) == guarded, "Expected a worker only for a guarded rebuild")
+        if guarded:
+            jobs.append((work, overlap))
+    return jobs
 
 
 def audit(log, opening, closing, verify=False):
@@ -91,7 +108,10 @@ def audit(log, opening, closing, verify=False):
             pure += 1
         require(plan["native_full_audit"] == str(verify or not matched), "Unexpected native audit policy")
     require(pure > 0, "No matched native plans")
-    return dict(steps=len(ticks), stationary=len(rest), shader=len(kernel),
+    jobs = damage_workers(profiles)
+    return dict(damage_workers=len(jobs) if jobs is not None else None,
+                overlapped=sum(overlap > 0 for _, overlap in jobs) if jobs is not None else None,
+                steps=len(ticks), stationary=len(rest), shader=len(kernel),
                 verified_predictions=len(proof), matched_plans=pure, unchanged_material=unchanged,
                 wetness=len(water - materials.keys()), verified_wetness=len(verified_water - materials.keys()),
                 material=len(water & materials.keys()), verified_material=len(verified_water & materials.keys()),

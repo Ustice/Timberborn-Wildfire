@@ -41,6 +41,12 @@ This fixture expects one ordinary roll with no ignition. The opening fields, ela
 
 A reused layout may still require a local change. Count the steps with changes separately from the number of refreshed buildings, standing plant inventories and terrain baselines. One step can change multiple buildings and the waterline together. A new owner or an unsupported change discards the local plan and forces a full rebuild.
 
+### Compare damage planning on a worker
+
+Use two fresh copies of the ordinary midgame replay with the same compute and effects bundles. Set `WildfireFrameTrace=true WildfireStageTrace=true` for both and add `WildfireDamageWorker=true` only to the second. The worker compiles only for a drill with stage tracing or independent projection verification. Use `rest.py TRIAL 0 711` on each timed trial. The worker trial should report a job for each guarded layout rebuild. The runtime rejects a job that executes on the calling thread. No game object or field buffer is given to the worker. The guarded dispatch prevents writes to the previous damage registrations while the worker reads them.
+
+Compare the sum of `project_us`, `registry_us` and `damage_us` within each single-step rebuild before taking medians. Exclude requested captures and recorded collections. In the worker run the damage stage counts the remaining wait after registry construction. The profile's `worker_ms` measures the job itself and `overlap_ms` measures its intersection with projection and registry construction. Adding either to the step total would double count time. Net heap samples are process-wide and can cross stages. Compare the whole update as well as these parts.
+
 ### Compare the cost of two paced runs
 
 Run `python3 -B scripts/qa/season/badtide.py FOLDER` on a completed midgame trial. It checks the native terrain and liquid columns against the saved fire field at each checkpoint. A dry top counts only if it belongs to the same object as the wet cell immediately below. The last line contains aggregate counts and a 64 × 64 map. Each hexadecimal digit describes a 2 × 2 patch with flags for water (1), submerged fuel (2), a dry top on the same object (4) and contact on a previously dry cell of the same object (8). Keep private archives and the full command output out of the public board.

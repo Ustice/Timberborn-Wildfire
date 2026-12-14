@@ -72,6 +72,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         bool requireExistingBindings, bool checkStagedHistory = false)
     {
         var history = checkpoint.History;
+#if WILDFIRE_DAMAGE_WORKER
+        var (projection, registry, damage) = StageWithDamageWorker(checkpoint, current, requireExistingBindings, checkStagedHistory);
+#else
         TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(checkpoint.Bindings, current);
         var projection = TimberbornOwnedRemnantValidation.CreatePlan(current, history, checkpoint.Consequences);
         MarkStage("project");
@@ -82,6 +85,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var registry = StageRegistry(current.CurrentWorld.Environment, checkpoint.Bindings, current.RetainedBodies,
             projection.Projections, requireExistingBindings);
         MarkStage("registry");
+#endif
         var nextBindings = registry.CaptureBindings();
         if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);
         // Stock and harvest can require new projections without changing
