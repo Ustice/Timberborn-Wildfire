@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · The wind turned before the spark</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+header{flex-wrap:wrap}h1{max-width:19em;text-wrap:balance}
+p{max-width:68ch}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:18px 0 10px}
+button,button:first-child{background:#1d3947;color:#e3edef;min-width:0;padding:10px 1px}
+button[aria-pressed=true]{background:#f1bc72;color:#15232a;font-weight:700}
+figure{padding:8px}img{display:block;width:100%;height:auto;border-radius:6px}
+figcaption{padding:0 2px 7px;flex-wrap:wrap;font-size:15px}figure+figure span{color:#9ce0d8}
+figure:first-child span{color:#efb778}
+#reading{margin:12px 0;color:#e3edef}
+details{border-block:1px solid #32505c;margin:18px 0}summary{cursor:pointer;color:#9ce0d8;padding:14px 0}
+details p{margin:0 0 16px}
+@media(max-width:370px){figcaption,button{font-size:14px}}
+</style>
+<header><small>WILDFIRE　/　143</small><a href="roadmap.html?study=143#breeze">Roadmap ↗</a></header>
+<h1>The wind turned before the spark</h1>
+<p>We marked one pine for a controlled burn, confirmed it and saved while paused. On one reload the wind held. On the other, it turned and eased from 37% to 15% strength. Wildfire cancelled the spark and asked us to review the site again.</p>
+<nav aria-label="Compare the same fire step in both settlements">
+<button aria-pressed="true">Step 1</button><button aria-pressed="false">25</button><button aria-pressed="false">45</button><button aria-pressed="false">80</button>
+</nav>
+<main>
+<figure>
+<figcaption><strong>Steady wind</strong><span id="fuel">96 fuel left</span></figcaption>
+<img width="800" height="560" src="breeze143-resume-1.webp" alt="The first flame catches at the foot of one pine.">
+</figure>
+<figure>
+<figcaption><strong>Wind changed</strong><span>96 fuel left</span></figcaption>
+<img width="800" height="560" src="breeze143-gust-1.webp" alt="The trees stay dark. A warning asks for a new review.">
+</figure>
+</main>
+<p id="reading" aria-live="polite">The first spark reaches just one pine. In the other grove, the order expires immediately.</p>
+<h2>Once it catches, you own the risk</h2>
+<p>Four pines grew in two rows, one behind the other. With the Fire Bell paused, one spark cost the whole stand. By daylight only stumps and ash remained. The other grove still had all four pines after 120 steps.</p>
+<p>New orders remember the wind through a save. If the direction or strength changes before ignition, you can choose a new time. After ignition, a turn in the wind can carry the fire beyond your selection.</p>
+<h2>Why check the wind?</h2>
+<p>We also tried two burns beside an Iron Teeth farm. Both started under the wind we reviewed. With all 48 kohlrabi downwind of contaminated oaks, 16 died within 200 steps. With the wind reversed, the fire lasted longer but all 46 crops we could still identify were alive. Two were missing.</p>
+<p><a href="wind122.html?study=122c">See the earlier map of this farm →</a></p>
+<details>
+<summary>How closely did the saves match?</summary>
+<p>We changed only the time of the next wind update in a copy of the paused Folktails save. Timberborn chose the weather. Neither reload needed a second click to confirm the original order. A cancelled order never retries by itself.</p>
+<p>The steady reload also matched the uninterrupted run on time, heat, flame and smoke at eight checkpoints. The full map comparison failed at step 120. Timberborn grew a distant birch in one run and a pine in the other. Those two trees account for all five differing cells. Water was identical there.</p>
+<p>Orders saved by earlier builds have no wind reading. They still use the original tree and fuel checks. This comparison covers a single planned spark on the Mac.</p>
+</details>
+<h2>Did the farm run more smoothly?</h2>
+<p>We tried reusing temporary storage during fire updates. Routine planning took 8.84 ms instead of 9.24 ms, but the full day took slightly more Wildfire time. We saw 21 game updates lasting at least 200 ms during fire work, up from 18. We left that experiment out.</p>
+<p>These are two accelerated runs on one Mac. The pauses still need work. <a href="field142.html?study=142">Explore the earlier timing comparisons →</a></p>
+<p><a href="index.html?study=143">Back to the playtests →</a></p>
+<script>
+const frames = [
+  [1,96,'The first flame catches at the foot of one pine.','The trees stay dark. A warning asks for a new review.','The first spark reaches just one pine. In the other grove, the order expires immediately.'],
+  [25,89,'Flames have reached the neighbouring trunk.','The pines are still green in the dark.','The fire has crossed to another pine. All four are still alive, but the fire has consumed seven units of fuel.'],
+  [45,20,'Flames rise through blackened crowns.','The unburned pines stand over clean grass.','All four burning pines have died. Their remaining wood still feeds the fire.'],
+  [80,0,'Four stumps stand in black ash at daybreak.','Daylight reaches the intact pine stand.','The fire is out. We counted 65 units of ash across the first map and none on the second.']
+]
+const buttons = document.querySelectorAll('nav button')
+const pictures = document.querySelectorAll('main img')
+buttons.forEach((button,i) => button.addEventListener('click',()=>{
+  const [step,fuel,fire,clear,caption] = frames[i]
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(button===b)))
+  pictures[0].src = 'breeze143-resume-'+step+'.webp'
+  pictures[0].alt = fire
+  pictures[1].src = 'breeze143-gust-'+step+'.webp'
+  pictures[1].alt = clear
+  document.querySelector('#fuel').textContent = fuel+' fuel left'
+  document.querySelector('#reading').textContent = caption
+}))
+</script>
+</html>
