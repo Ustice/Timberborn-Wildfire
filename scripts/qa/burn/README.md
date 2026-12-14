@@ -17,11 +17,17 @@ Mac shaders. It restores the original mod before checking the local saves.
 WILDFIRE_FIXED_BURN=1 bun scripts/qa/burn/play.ts allow
 WILDFIRE_FIXED_BURN=1 bun scripts/qa/burn/play.ts corner
 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
+WILDFIRE_ROLL_WIND=1 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
 ```
 
 Supply the trial ID from the completed allow run for resume. Without the
 environment variable, allow and corner use ordinary weather and staffing.
-Resume inherits its parent’s conditions. Keep every save and log private.
+Use the same parent for both restarts. The second restart changes only the
+time of the next wind change in a fresh copy. Timberborn chooses the new
+wind. Check the warning in the first frame and the saved order before and
+after the first step. This exercises newly confirmed orders. Legacy orders
+lack wind data and retain their original eligibility checks.
+Keep every save and log private.
 
 The fixed comparison postpones the next wind roll past the trial and pauses
 the Fire Bell. The observer checks the real tool's selection callback and
@@ -32,6 +38,26 @@ the tool. The corner setup deletes just the two side neighbours via the
 native entity service in the disposable world. One preparation step settles
 material ownership before both tests. This fixture does not measure logging
 labor or harvested wood.
+
+## December 13, wind before ignition
+
+The steady reload lit the selected base at step 1. By step 45 all four
+pines were dead with 20 fuel remaining. At step 80 the fire was out and
+65 ash units remained. With the next wind update due immediately, the
+game turned the wind and reduced its strength from 37% to 15%. The
+warning appeared on step 1. We saw no fire on the selected pine through
+step 120, and all four trees kept all 96 fuel. See the
+[paired screenshots](../../../docs/research/grove/breeze143.html).
+
+The steady reload matched the uninterrupted burn on clocks, heat, flame
+and transport at eight checkpoints. The strict whole-field check failed
+at step 120. Two cells matched a new distant birch in the uninterrupted
+run and three matched a new distant pine on reload. Water matched in
+all five cells. The diagnostic requires the complete tree profile over
+previously vacant space and leaves the exact comparison in place.
+
+Run `python3 -B -m unittest discover -s scripts/qa/burn` for the portable
+checks on wind evidence, archive edits and attribution of cold cells.
 
 ## December 12, Timberborn 1.1.2.9 on Mac
 

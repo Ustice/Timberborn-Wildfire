@@ -48,7 +48,10 @@ def check_shift(folder, parent, queued, first, end, log):
             queued.wind == dict(before.wind, NextWindChangeTime=0), "Wrong paused state after reload")
     require(first.wind["WindDirection"] != queued.wind["WindDirection"] and
             first.wind["NextWindChangeTime"] > 0, "Native wind did not change before the first step")
-    require("BURN review" not in log and "BURN step=1 base=False" in log, "Unexpected review or first flame")
+    readings = [line for line in log.splitlines() if line.startswith("BURN step=")]
+    expected = [f"BURN step={step} base=False middle=False top=False keeper=False dead=False active="
+                for step in range(121)]
+    require("BURN review" not in log and readings == expected, "Unexpected review, flame, response or missing step")
     for age, sample in [(1, first), (120, end)]:
         steady_clock(queued, sample)
         require(sample.tick == queued.tick + age and not sample.order and not sample.burning,

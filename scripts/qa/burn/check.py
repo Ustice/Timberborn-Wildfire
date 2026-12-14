@@ -5,6 +5,7 @@ from pathlib import Path
 
 from crew import check_crew, resume_crew
 from pending_wind import reviewed, check_shift
+from growth import explain
 from gate import check_gate, check_continuation
 from runoff import check_runoff
 from snapshot import Snapshot, require, steady_clock
@@ -23,12 +24,17 @@ def compare_replay(control, folder, queued):
         require(a.transport == b.transport, f"Transport diverged at {step}")
         # Keep the strict comparison. Diagnose cold native births separately from
         # heat, flame or smoke divergence, even when an earlier checkpoint failed.
+        require(len(a.cells) == len(b.cells) == len(queued.cells), "Changed field size")
+        changed = set()
         for i, (left, right) in enumerate(zip(a.cells, b.cells)):
             if left == right:
                 continue
             require((left | right) & 0xe0f0 == 0, f"Heat or flame diverged at {step} in cell {i}")
-            changes.add(i)
-        if a.cells != b.cells:
+            changed.add(i)
+        if changed:
+            changes.update(changed)
+            original, replay, other = explain(queued, a, b, changed)
+            print("New tree cells (original, replay)", original, replay, "unexplained", len(other), other[:8])
             plants = sorted(a.plants.items() ^ b.plants.items())
             print("Checkpoint", step, "native plant differences", plants[:12])
     print("All eight checkpoints match in time, heat, flame and transport")
