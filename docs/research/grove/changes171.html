@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can Timberborn tell us what changed? · Wildfire</title>
+<link rel="stylesheet" href="compare.css">
+<style>
+body{max-width:770px;margin-bottom:42px}
+figure{margin:18px 0;padding:16px}
+figcaption{margin-bottom:10px}
+table{font-size:clamp(13px,3.5vw,16px);border-spacing:3px 6px}
+td{padding:6px 4px}
+th{text-align:right;font-weight:500}
+th:first-child{width:49%}
+button{font-size:15px;padding:9px 10px}
+#demo{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#demo button{background:#255466;color:#f5fafa;min-width:0}
+#demo #change{background:#f1bc72;color:#15232a}
+#demo output{font-size:15px;background:#0b1a22;border-radius:7px;padding:10px}
+#demo output[data-dirty=true]{color:#ffc488}
+#revision{font:600 14px monospace}
+aside{border-left:3px solid #92d4c3;padding-left:14px;margin:20px 0}
+footer{padding-top:15px;border-top:1px solid #32505e}
+</style>
+</head>
+<body>
+<header><small>WILDFIRE / 171</small><a href="roadmap.html?study=171#changes">Roadmap ↗</a></header>
+<h1>Can Timberborn tell us what changed?</h1>
+<p>When a beaver cuts a tree, the tree can leave a pile of logs. Does the game tell us enough to update just those fuel records?</p>
+<aside><strong>The game announced all 84 arrivals and departures on the fuel map.</strong><p>This covers one working settlement. A tree can grow or lose its yield and a warehouse can change stock while the object itself stays on the map. We still need other checks.</p></aside>
+<h2>Who entered or left the fuel map?</h2>
+<p>We watched the game announce new and deleted objects. Each fire step still checked the colony. We compared those two lists by object identity, so replacing one object with another counted even if the total stayed the same.</p>
+<table>
+<thead><tr><th scope="col">In the colony</th><th scope="col">Added</th><th scope="col">Removed</th></tr></thead>
+<tbody>
+<tr><th scope="row">Game events</th><td>49</td><td>46</td></tr>
+<tr><th scope="row">Fuel records</th><td>42</td><td>42</td></tr>
+<tr><th scope="row">Without an event</th><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+<p>We started with 4,147 fuel records and compared the next 710 fire steps. The list changed on 55 steps. On 8 other steps the game announced changes outside that list. Repeated events of the same kind for one object count once per step.</p>
+<h2>Two mods, one tree</h2>
+<p>Try changing the tree, then let only one mod check it. Each reader remembers its own last successful read. A failed read leaves its place unchanged.</p>
+<figure>
+<figcaption>Illustration <span id="revision">Revision 0</span></figcaption>
+<div id="demo">
+<button id="change">Change tree</button><button id="reset">Reset</button>
+<output id="one" aria-label="Fire reader"></output><output id="two" aria-label="Map reader"></output>
+<button id="fire">Read for fire</button><button id="map">Read for map</button>
+<button id="fail">Fail fire read</button><button id="replace">Replace tree</button>
+</div>
+<p id="status" aria-live="polite"></p>
+</figure>
+<p>This illustrates the change tracker we tested inside Wildfire. The second reader is simulated. We haven’t shipped a shared mod.</p>
+<h2>Did it save time?</h2>
+<p>Both runs started from copies of the same 100-beaver Folktails settlement on one Mac. We recorded 1,185 game ticks at the normal fire cadence. The trial also checked plant notifications and reread quantities and growth. The event comparison itself adds work.</p>
+<table>
+<thead><tr><th scope="col">Median time</th><th scope="col">Earlier</th><th scope="col">Trial</th></tr></thead>
+<tbody>
+<tr><th scope="row">Read on reuse</th><td>27.3 ms</td><td>27.3 ms</td></tr>
+<tr><th scope="row">Read on rebuild</th><td>35.7 ms</td><td>36.0 ms</td></tr>
+<tr><th scope="row">Whole update on reuse</th><td>67.7 ms</td><td>67.5 ms</td></tr>
+<tr><th scope="row">Whole update on rebuild</th><td>101.4 ms</td><td>100.7 ms</td></tr>
+</tbody>
+</table>
+<p>Read times include verification. The median read was almost unchanged. Across all updates, 96 reached 100 ms in the earlier run and 87 in the trial. The longest intervals were 263.5 and 268.3 ms. Each build ran once. Workers can make different choices and garbage collection can shift between runs. Both the listener and the plant shortcut remain experimental.</p>
+<h2>During a fire</h2>
+<p>Before adding the extra yield checks, we tried the plant shortcut on a copy of the factory fire. Changes elsewhere forced another pass through the colony. Across 16 steps, we reused 18,717 plant readings on those passes. We checked every shortcut against a full read and all 48 fire steps passed the independent audit.</p>
+<p>With the extra checks in place, the second replay reused 18,714 readings on those passes. All 48 steps passed again. In both replays the heat, flames and air transport matched the earlier factory fire in all 540,672 cells at seven checkpoints under steady wind.</p>
+<p>A check means one plant at one moment. The same tree can contribute many checks.</p>
+<h2>What other modders do</h2>
+<p><a href="https://github.com/datvm/TimberbornMods/blob/8f4b283d052aa56b72b28cc98df13adce46cd817/ModdableTimberborn/EntityTracker/EntityTrackerController.cs#L3-L36">ModdableTimberborn</a> shares creation and deletion events across trackers. <a href="https://github.com/abix-/TimberbornMods/blob/7b8d5de8d266b2253741bd786580f0f586de2d5e/timberbot/src/TimberbotReadV2.cs#L2152-L2176">Timberbot</a> uses them to maintain lists of buildings and plants.</p>
+<p><a href="https://github.com/FezVrasta/timberperf/blob/dc90ac725c4f5880766a86ac2f7132f65d7229f4/TimberPerf/GoodsCounts.cs#L17-L117">TimberPerf</a> gives inventories revision numbers. <a href="https://github.com/timbermods/LateGamePerformance/blob/99a4950a3121508afaa522629957d9eb9f33fabc/source/GrownTrees.cs#L334-L377">Late Game Performance</a> watches several ways a plant’s yield can change, including resets. That led us to keep checking live values even on quiet plants.</p>
+<p>We reviewed their code. We haven’t tested running those mods with Wildfire.</p>
+<footer><a href="cadence170.html?study=170">← Fire clocks</a> · <a href="index.html?study=171">All studies</a></footer>
+<script>
+const byId=id=>document.getElementById(id)
+let source,revision,fire,map
+const stamp=()=>source+'.'+revision
+function show(message){
+ byId('revision').textContent='Tree '+source+' · rev '+revision
+ for(const [id,name,seen] of [['one','Fire',fire],['two','Map',map]]){
+  const field=byId(id),dirty=seen!==stamp()
+  field.dataset.dirty=String(dirty)
+  field.textContent=name+' · '+(dirty?'Needs read':'Current')
+ }
+ byId('status').textContent=message
+}
+function reset(){
+ source=1
+ revision=0
+ fire=map=stamp()
+ show('Both readers have seen the tree.')
+}
+byId('change').onclick=()=>{revision++;show('The tree changed. Each reader can catch up separately.')}
+byId('fire').onclick=()=>{fire=stamp();show('Fire recorded the latest revision.')}
+byId('map').onclick=()=>{map=stamp();show('The map recorded the latest revision.')}
+byId('fail').onclick=()=>show('Fire could not finish its read. Both records stayed where they were.')
+byId('replace').onclick=()=>{source++;revision=0;show('A different tree starts at revision zero. Both readers must check again.')}
+byId('reset').onclick=reset
+reset()
+</script>
+</body>
+</html>

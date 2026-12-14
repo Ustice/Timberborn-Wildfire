@@ -1249,3 +1249,43 @@ In the sliced 3-in-5 run, 620 steps reused the fuel layout including 94 with loc
 The [clock comparison](../research/grove/cadence170.html) also shows frames from two private factory copies with steady wind. Both completed all 48 independent native checks and recorded ten inventory effects each. At fire steps 0, 1, 3, 6, 12, 24 and 48, all 540,672 cells agreed on heat, burning and air transport. The normal game tick counts were 0, 2, 5, 10, 20, 40 and 80. The paired counts were 0, 2, 6, 12, 24, 48 and 96. Both had ten burning cells at step 6 and two at 12. By step 24 smoke remained without flames and by step 48 both were clear. This compares equal fire steps under fixed wind. Extra travel, weather changes or suppression between steps can still alter a live outcome. The renderer eases toward its targets each frame. The stills do not establish smoothness in motion.
 
 Local validation passed 2,605 Timberborn adapter tests, 134 script tests, type checking and 75 Python baseline and season tests. After the four runs all 46 original mod files matched their preflight hashes.
+
+### December 14 · Who can tell us the fuel list changed?
+
+The separate [membership and plant trial](../research/grove/changes171.html) measures whether messages can help us find changes. The [recorder commands](../../scripts/qa/baseline/README.md) include the exact comparison and scope. No experimental listener is enabled on an ordinary build.
+
+#### Lessons from other mods
+
+- [ModdableTimberborn’s tracker controller](https://github.com/datvm/TimberbornMods/blob/8f4b283d052aa56b72b28cc98df13adce46cd817/ModdableTimberborn/EntityTracker/EntityTrackerController.cs#L3-L36) distributes entity lifecycle callbacks to multiple trackers. [Timberbot](https://github.com/abix-/TimberbornMods/blob/7b8d5de8d266b2253741bd786580f0f586de2d5e/timberbot/src/TimberbotReadV2.cs#L2152-L2176) maintains lists of buildings and natural resources with those callbacks. Our experiment compares initialized and deleted references against actual changes to admitted fuel owners, including replacements with the same ID. It counts an unrelated event separately from a missed change.
+- [TimberPerf](https://github.com/FezVrasta/timberperf/blob/dc90ac725c4f5880766a86ac2f7132f65d7229f4/TimberPerf/GoodsCounts.cs#L17-L117) versions inventory and rule changes. Wildfire gives each reader its own observation of a source revision. The callback advances the revision. Keeping an observation taken before the read prevents an intervening notification from getting cleared when the read completes. Dropping a failed read leaves the earlier observation intact. A different source invalidates even an equal revision.
+- [Late Game Performance’s hauling cache](https://github.com/timbermods/LateGamePerformance/blob/99a4950a3121508afaa522629957d9eb9f33fabc/source/HaulCache.cs#L16-L81) illustrates how changes elsewhere in a district can invalidate a broad cache. [Its plant hooks](https://github.com/timbermods/LateGamePerformance/blob/99a4950a3121508afaa522629957d9eb9f33fabc/source/GrownTrees.cs#L334-L377) also cover resets, zeroing and other yield writes. On watched plants we still check current amounts, goods, enablement, component membership, placement, identity and lifecycle state. A rotating sixteenth of the eligible plants receives a full inspection on each walk. This remains experimental because changes to a modded declaration or binding could still be silent.
+- [Timberbot’s resumable capture](https://github.com/abix-/TimberbornMods/blob/7b8d5de8d266b2253741bd786580f0f586de2d5e/timberbot/src/TimberbotReadV2.cs#L2507-L2589) can yield between batches. That approach suits diagnostics. A fuel decision must still use the settled colony at the moment of dispatch.
+
+These are source comparisons. No third-party mod was added or tested for compatibility. The independent-reader tests exercise a small C# type inside the adapter. Timberborn Lab, its SDK and the user’s installation do not acquire a new dependency.
+
+#### Colony replay on the Mac
+
+At `b5c2ff85` the recorder ran with only Wildfire enabled on a fresh Folktails copy. Game version 1.1.2.9, display, working hours, 1,185 native ticks and 711 dispatches matched the earlier recorder baseline. The comparison is against the earlier ordinary build used for the local fuel update study. The trial checks event coverage in parallel with the normal membership decision, uses the guarded plant shortcut and does no incremental registry copying. Neither replay had an ignition.
+
+| Counts over 710 intervals after the first sample | Arrivals | Departures |
+| --- | ---: | ---: |
+| Native lifecycle events, coalesced per reference and direction | 49 | 46 |
+| Observed changes on the fuel map | 42 | 42 |
+| Fuel changes without the matching event | 0 | 0 |
+
+The fuel list began and ended with 4,147 entries. A change occurred in 55 intervals. Eight more intervals had events outside the set of admitted owners. Of 92 layout rebuilds, the first encountered difference was membership on 55, harvest on 22 and inventory on 14. One was the opening scan. The plant shortcut matched 1,540,132 times on completed walks and 181,974 times during rechecks on 124 steps. The latter counts can include a fallback that keeps the same final fuel layout.
+
+| Median ms, including collections | Earlier | Trial |
+| --- | ---: | ---: |
+| Capture and verification with layout reuse | 27.27 | 27.30 |
+| Capture and verification during rebuild | 35.68 | 35.98 |
+| Whole interval with layout reuse | 67.72 | 67.47 |
+| Whole interval during rebuild | 101.37 | 100.69 |
+
+Of 14,426 intervals, 87 reached 100 ms, including 84 rebuilds. The earlier 14,281 intervals had 96, including 92 rebuilds. Both runs had 712 intervals of 50 ms or longer. The maximum went from 263.51 to 268.27 ms. The trials include different work and collection counts. The extra protections on plant readings and the comparison probe together leave little evidence of a typical improvement. Keep the experiment disabled. Membership notifications can identify candidate edits. A future implementation should test whether those candidates let us avoid planning unaffected owners and should still cover eligibility changes without native creation or deletion.
+
+#### Factory fire and validation
+
+Two private steady-wind replays with full projection validation ran the normal clock. At `fae9bac5` the recheck used 18,717 plant shortcuts across 16 steps. After additional live yield checks at `6783fd02` the same window used 18,714 across 16 steps. Both independently checked every shortcut, passed all 48 native audits and completed ten inventory effects. Compared with the earlier 3-in-5 factory replay, all 540,672 cells matched on heat, burning and air transport at steps 0, 1, 3, 6, 12, 24 and 48. These are correctness runs. During the second run local tests also ran, so its timing is excluded.
+
+Local validation passed 2,608 Timberborn adapter tests, 134 Bun tests, type checking, 14 recorder tests and 64 settlement checks. The separate native change observation build compiled. The recorder restored the optional mod settings. All 46 original mod files matched their starting hashes after each trial.
