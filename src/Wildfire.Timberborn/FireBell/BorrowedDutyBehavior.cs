@@ -16,6 +16,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     private static readonly ComponentKey Key = new("Wildfire.BorrowedReturn");
     private static readonly PropertyKey<int> Version = new("Version");
     private static readonly PropertyKey<bool> Assigned = new("Assigned");
+    private static readonly PropertyKey<bool> WardenTank = new("WardenTank");
     private static readonly PropertyKey<Inventory> Destination = new("Destination");
     private readonly NativeResourceCoordinator _resources;
     private readonly ReferenceSerializer _references;
@@ -26,6 +27,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     private bool _initialized;
     private float _retryAfterDay;
     internal bool ReturnAssigned { get; private set; }
+    internal bool ReturningTank { get; private set; }
     internal Inventory? ReturnDestination { get; private set; }
     public string? UnsupportedReason { get; private set; }
     internal bool RecoveryReady => ReturnAssigned && RecoveryPrepared;
@@ -50,7 +52,24 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     public void PostInitializeEntity()
     {
         _initialized = true;
-        if (!ReturnAssigned) return;
+        if (ReturnAssigned) InstallReturn();
+    }
+
+    // A Warden who lost the job can still own one native water unit. The
+    // existing return executor finds storage only after critical needs clear.
+    // Called during post-initialization or an owned Tick, never in Decide.
+    internal void AdoptWardenWater()
+    {
+        if (ReturnAssigned || _executor.Phase != BorrowedDutyPhase.Idle ||
+            !HasReturnWater(_equipment.Inventory)) return;
+        ReturnDestination = null;
+        ReturningTank = true;
+        ReturnAssigned = true;
+        if (_initialized) InstallReturn();
+    }
+
+    private void InstallReturn()
+    {
         try { BorrowedDutyRecoveryOrder.Install(_manager, this); UnsupportedReason = null; }
         catch (Exception exception) { UnsupportedReason = exception.Message; }
     }
@@ -71,6 +90,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
         {
             if (!RecoveryPrepared) throw new InvalidOperationException("Prepared borrowed recovery order changed before binding.");
             ReturnAssigned = true;
+            ReturningTank = false;
             ReturnDestination = destination;
         });
     }
@@ -103,6 +123,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     internal void Returned()
     {
         ReturnAssigned = false;
+        ReturningTank = false;
         ReturnDestination = null;
     }
     internal Decision Own(BorrowedDutyExecutor executor)
@@ -116,16 +137,17 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
         var state = saver.GetComponent(Key);
         state.Set(Version, 1);
         state.Set(Assigned, ReturnAssigned);
+        if (ReturningTank) state.Set(WardenTank, true);
         if (ReturnDestination is not null && ReturnDestination)
             state.Set(Destination, ReturnDestination, _references.Of<Inventory>());
     }
     public void Load(IEntityLoader loader)
     {
-        ReturnAssigned = false;
-        ReturnDestination = null;
+        Returned();
         if (!loader.TryGetComponent(Key, out var state)) return;
         if (state.Get(Version) != 1) throw new InvalidOperationException("Unsupported borrowed return binding.");
         ReturnAssigned = state.Get(Assigned);
+        ReturningTank = ReturnAssigned && state.Has(WardenTank) && state.Get(WardenTank);
         if (ReturnAssigned && state.Has(Destination))
         {
             state.GetObsoletable(Destination, _references.Of<Inventory>(), out var destination);

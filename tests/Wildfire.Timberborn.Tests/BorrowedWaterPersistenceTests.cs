@@ -127,6 +127,62 @@ public sealed partial class BorrowedDutyRecoveryTests
         f.Call(Get(f.Behavior, "_resources")!, "ThrowIfSaveUnsafe");
     }
 
+    [Theory]
+    [InlineData(true, 0, true, true)]
+    [InlineData(false, 0, true, true)]
+    [InlineData(true, 0, false, false)]
+    [InlineData(true, 5, true, false)]
+    public void FormerWardenHandsOnlyIdleWaterToRecovery(bool initialized, int phase, bool full, bool expected)
+    {
+        using var f = new Fixture();
+        using var water = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
+        var (executor, inventory, _) = CancelledWaterTrip(f, water, phase, full);
+        f.Call(f.Behavior, "Returned");
+        Set(f.Behavior, "_executor", executor);
+        Set(f.Behavior, "_equipment", Get(executor, "_equipment")!);
+        if (initialized) f.Call(f.Behavior, "PostInitializeEntity");
+        f.Call(f.Behavior, "AdoptWardenWater");
+        if (!initialized) f.Call(f.Behavior, "PostInitializeEntity");
+        Assert.Equal(expected, f.Ready);
+        Assert.Null(f.Call(f.Behavior, "get_ReturnDestination"));
+        int version = f.Roots.Version;
+        f.Call(f.Behavior, "AdoptWardenWater");
+        Assert.Equal(version, f.Roots.Version);
+        Assert.Equal(full ? 1 : 0, water.Stock(inventory));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SavedReturnKeepsTheRightGearUntilTheUnitIsDeposited(bool tank)
+    {
+        using var saved = new Fixture();
+        using var restored = new Fixture();
+        using var water = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
+        var (source, _, _) = CancelledWaterTrip(saved, water, 0, true);
+        if (tank)
+        {
+            saved.Call(saved.Behavior, "Returned");
+            Set(saved.Behavior, "_executor", source);
+            Set(saved.Behavior, "_equipment", Get(source, "_equipment")!);
+            saved.Call(saved.Behavior, "AdoptWardenWater");
+        }
+        var serialized = saved.NewSerialized();
+        var saver = Activator.CreateInstance(saved.Type("Timberborn.WorldPersistence", "EntitySaver"), serialized)!;
+        saved.Call(saved.Behavior, "Save", saver);
+        restored.Call(restored.Behavior, "Load", restored.Loader(serialized));
+        var actor = WaterExecutor(restored, 0);
+        Assert.True((bool)restored.Call(restored.Behavior, "get_ReturnAssigned")!);
+        Assert.False((bool)restored.Call(actor, "get_CarriesTank")!);
+        Assert.False((bool)restored.Call(actor, "get_CarriesBucket")!);
+        Set(actor, "_returnOnly", true);
+        Assert.Equal(tank, restored.Call(actor, "get_CarriesTank"));
+        Assert.Equal(!tank, restored.Call(actor, "get_CarriesBucket"));
+        restored.Call(restored.Behavior, "Returned");
+        Assert.False((bool)restored.Call(restored.Behavior, "get_ReturningTank")!);
+        Assert.False((bool)restored.Call(actor, "get_CarriesBucket")!);
+    }
+
     private static (object Executor, object Inventory, TimberbornFireWalkTests.Fixture Walk) CancelledWaterTrip(
         Fixture f, NativeShorelineWaterFixture nativeWater, int phase, bool full)
     {

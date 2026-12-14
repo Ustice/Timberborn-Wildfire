@@ -15,7 +15,8 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     private bool _waterIntent, _waterRoutePending;
     // Transient receipt for the current trip. A cancelled trip or a deposit never creates one.
     internal Vector3? AppliedAt { get; private set; }
-    internal bool CarriesBucket => _waterIntent || _returnOnly;
+    internal bool CarriesTank => _returnOnly && _returnBehavior.ReturningTank;
+    internal bool CarriesBucket => _waterIntent || (_returnOnly && _returnBehavior.ReturnAssigned && !CarriesTank);
     internal bool WaterIntent => _waterIntent;
     internal string? WaterAbortReason { get; private set; }
     internal float? WaterAbortHours { get; private set; }

@@ -9,6 +9,7 @@ using Timberborn.AssetSystem;
 using Timberborn.TimeSystem;
 using Timberborn.Carrying;
 using UnityEngine;
+using Wildfire.Timberborn.FireBell;
 
 namespace Wildfire.Timberborn.FireResponse.Presentation;
 
@@ -21,6 +22,7 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
     private CharacterModel _model = null!;
     private BehaviorManager _manager = null!;
     private WardenExecutor _warden = null!;
+    private BorrowedDutyExecutor _duty = null!;
     private Mortal _mortal = null!;
     private Character? _character;
     private Guid _entityId;
@@ -50,6 +52,7 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
             _model = GetComponent<CharacterModel>();
             _manager = GetComponent<BehaviorManager>();
             _warden = GetComponent<WardenExecutor>();
+            _duty = GetComponent<BorrowedDutyExecutor>();
             _mortal = GetComponent<Mortal>();
             _character = GetComponent<Character>();
             if (!_attachments || !_model || !_manager || !_warden || !_mortal || !_character)
@@ -70,7 +73,10 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
         try
         {
             bool alive = _manager && _warden && _mortal && !_mortal.Dead && !_mortal.ShouldDie;
-            _visibility?.Observe(alive && _manager.IsRunningExecutor<WardenExecutor>(), _warden ? _warden.Phase : WardenPhase.Idle, alive);
+            bool carryingTank = alive && _duty.CarriesTank && _duty.NativeExecutionOwned;
+            bool onDuty = alive && _manager.IsRunningExecutor<WardenExecutor>();
+            var phase = carryingTank ? WardenPhase.Returning : onDuty ? _warden.Phase : WardenPhase.Idle;
+            _visibility?.Observe(onDuty || carryingTank, phase, alive);
             if (_visibility?.Visible == true) _sprayer?.Update(_warden, _speed.CurrentSpeed, _audio);
             else _sprayer?.Reset();
         }

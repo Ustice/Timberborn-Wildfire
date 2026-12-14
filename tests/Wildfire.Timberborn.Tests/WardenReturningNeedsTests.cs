@@ -83,6 +83,11 @@ public sealed class WardenReturningNeedsTests
             Set(_inventory, "_storage", storage); // Native inventory remains the only quantity owner.
             var equipment = New("FireResponse.WardenEquipment", Resources);
             Set(equipment, "<Inventory>k__BackingField", _inventory); Set(Executor, "_equipment", equipment);
+            Set(Executor, "_worker", Blank("Timberborn.WorkSystem", "Worker"));
+            var recovery = New("FireBell.BorrowedDutyBehavior", Resources, null, null);
+            Set(recovery, "_executor", New("FireBell.BorrowedDutyExecutor", null, null, Resources, null, null));
+            Set(recovery, "_equipment", equipment);
+            Set(Executor, "_returnBehavior", recovery);
             Manager = Blank("Timberborn.BehaviorSystem", "BehaviorManager");
             Set(Manager, "_tickService", NativePersistenceProxy.Create(T("Timberborn.TickSystem", "ITickService"), (_, _) => .01f));
             Set(Manager, "_dayNightCycle", NativePersistenceProxy.Create(T("Timberborn.TimeSystem", "IDayNightCycle"), (_, _) => .01f));

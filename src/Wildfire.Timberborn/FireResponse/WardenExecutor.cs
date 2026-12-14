@@ -1,4 +1,5 @@
 using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.Compatibility;
 using Wildfire.Timberborn.Resources;
 using Timberborn.BaseComponentSystem;
@@ -19,7 +20,7 @@ using Wildfire.Core;
 namespace Wildfire.Timberborn.FireResponse;
 
 /// <summary>A registered native executor owns one sortie, including its pending application after reload.</summary>
-public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponent, IDeletableEntity,
+public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponent, IPostInitializableEntity, IDeletableEntity,
     INativeWaterApplicationProducer
 {
     private static readonly ComponentKey Key = new("Wildfire.WardenExecutor");
@@ -40,6 +41,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     private TimberbornFireWalk _movement = null!;
     private Navigator _navigator = null!;
     private WardenEquipment _equipment = null!;
+    private BorrowedDutyBehavior _returnBehavior = null!;
     private GoodReserver _reserver = null!;
     private GoodCarrier _carrier = null!;
     private Worker _worker = null!;
@@ -85,12 +87,22 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         });
         _navigator = GetComponent<Navigator>();
         _equipment = GetComponent<WardenEquipment>();
+        _returnBehavior = GetComponent<BorrowedDutyBehavior>();
         _reserver = GetComponent<GoodReserver>();
         _carrier = GetComponent<GoodCarrier>();
         _worker = GetComponent<Worker>();
         _needs = GetComponent<NeedManager>();
         _mortal = GetComponent<Mortal>();
         _delivery.Register(this);
+    }
+
+    public void PostInitializeEntity() => OfferUnusedWater();
+
+    private void OfferUnusedWater()
+    {
+        if (_sortie.Phase != WardenPhase.Idle || !_equipment.Loaded ||
+            (_worker.Employed && _worker.Workplace.GetComponent<WardenStation>())) return;
+        _returnBehavior.AdoptWardenWater();
     }
 
     public void DeleteEntity()
@@ -133,6 +145,8 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             _sortie.Begin(alreadyLoaded: true);
             if (!LaunchWalk(_target.Approach)) { _sortie.Finish(); _movement.ReleasePause(); return Refuse(WardenResponseReason.UnsafeRoute, "Fire approach unsafe"); }
         }
+        // If rehired before a return could start, the new trip now owns the unit.
+        if (_equipment.Loaded && _returnBehavior.ReturnAssigned) _returnBehavior.Returned();
         ResponseReason = WardenResponseReason.None;
         Status = "Responding";
         return true;
@@ -286,6 +300,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         _sortie.Finish();
         AppliedAt = null;
         _movement.ReleasePause();
+        OfferUnusedWater();
         ResponseReason = responseReason;
         Status = reason;
         return ExecutorStatus.Success;
