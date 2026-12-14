@@ -423,13 +423,22 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             : "removed";
         if (summary == previous) return;
         previous = summary;
-        if (!captured && bell && summary.EndsWith(
-            loc.T("Wildfire.FireBell.AllReturning", FireBellStation.BrigadeLimit), StringComparison.Ordinal))
+        if (!captured && bell && IsRecall(summary))
         {
             captured = true;
             Debug.Log($"BELL_RECALL tick={tick}");
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "recall.png"));
         }
         Debug.Log($"DISTRICT tick={tick} {summary}");
+    }
+
+    private bool IsRecall(string summary)
+    {
+        int crew = FireBellStation.BrigadeLimit;
+        if (summary.EndsWith(loc.T("Wildfire.FireBell.AllReturning", crew), StringComparison.Ordinal)) return true;
+        for (int loaded = 1; loaded <= crew; loaded++)
+            if (summary.EndsWith(loc.T("Wildfire.FireBell.AllReturningWithWater", crew, loaded), StringComparison.Ordinal))
+                return true;
+        return false;
     }
 }
