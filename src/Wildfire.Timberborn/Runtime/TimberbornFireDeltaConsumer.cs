@@ -203,7 +203,7 @@ public sealed class TimberbornFireDeltaConsumer
                 LastSummary.StructureBurnDamageRollbackTotalDamageApplied;
         }
 
-        _logSink.Info(LastSummary.ToLogToken());
+        _logSink.StepInfo(LastSummary.ToLogToken());
         return LastSummary;
     }
 

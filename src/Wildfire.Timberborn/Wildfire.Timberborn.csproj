@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../../build/Timberborn.Managed.props" />
 
+  <Import Project="../../build/Timberborn.Trace.props" />
   <PropertyGroup>
     <WildfireDevelopmentQa Condition="'$(WildfireDevelopmentQa)' == ''">true</WildfireDevelopmentQa>
     <DefineConstants Condition="'$(WildfireDevelopmentQa)' == 'true'">$(DefineConstants);WILDFIRE_DEVELOPMENT_QA</DefineConstants>
@@ -8,7 +9,7 @@
     <DefineConstants Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/season-clock')">$(DefineConstants);WILDFIRE_SEASON_TIMING</DefineConstants>
     <DefineConstants Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/season-clock') And Exists('$(ForestDrill)/settlement-drying')">$(DefineConstants);WILDFIRE_SETTLEMENT_DRYING</DefineConstants>
     <DefineConstants Condition="'$(WildfireStageTrace)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireVerifyProjection)' != 'true'">$(DefineConstants);WILDFIRE_STAGE_TRACE</DefineConstants>
-    <DefineConstants Condition="'$(WildfireStreamPlants)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireObserveChanges)' != 'true' And ('$(WildfireStageTrace)' == 'true' Or '$(WildfireVerifyProjection)' == 'true')">$(DefineConstants);WILDFIRE_STREAM_PLANTS</DefineConstants>
+    <DefineConstants Condition="'$(WildfireStreamPlants)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireObserveChanges)' != 'true' And ('$(WildfireStageTrace)' == 'true' Or '$(WildfireVerifyProjection)' == 'true' Or '$(WildfireFrameTrace)' == 'true')">$(DefineConstants);WILDFIRE_STREAM_PLANTS</DefineConstants>
     <DefineConstants Condition="'$(WildfireObserveChanges)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireStageTrace)' == 'true'">$(DefineConstants);WILDFIRE_OBSERVE_CHANGES</DefineConstants>
     <DefineConstants Condition="'$(WildfireDamageWorker)' == 'true' And '$(ForestDrill)' != '' And ('$(WildfireStageTrace)' == 'true' Or '$(WildfireVerifyProjection)' == 'true')">$(DefineConstants);WILDFIRE_DAMAGE_WORKER</DefineConstants>
     <DefineConstants Condition="'$(WildfireVerifyProjection)' == 'true'">$(DefineConstants);WILDFIRE_VERIFY_PROJECTION</DefineConstants>

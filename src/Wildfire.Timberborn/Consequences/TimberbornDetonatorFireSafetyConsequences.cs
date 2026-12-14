@@ -145,7 +145,7 @@ public sealed class TimberbornDetonatorFireSafetySink : ITimberbornDetonatorFire
                 SkippedSettingDisabledCount: consequences.Length,
                 RecoverabilityPreservedCount: 0,
                 RecoverabilityUnknownCount: 0);
-            _logSink.Info(disabledSummary.ToLogToken(tick));
+            _logSink.StepInfo(disabledSummary.ToLogToken(tick));
             return disabledSummary;
         }
 
@@ -177,7 +177,7 @@ public sealed class TimberbornDetonatorFireSafetySink : ITimberbornDetonatorFire
             RecoverabilityPreservedCount: results.Count(static result => result.RecoverabilityPreserved),
             RecoverabilityUnknownCount: results.Count(static result =>
                 !result.RecoverabilityPreserved));
-        _logSink.Info(summary.ToLogToken(tick));
+        _logSink.StepInfo(summary.ToLogToken(tick));
         return summary;
     }
 

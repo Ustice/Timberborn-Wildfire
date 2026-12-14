@@ -228,7 +228,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
 
     private void LogSnapshot(uint? tick, TimberbornBeaverFieldExposureSnapshot snapshot)
     {
-        _logSink.Info(
+        _logSink.StepInfo(
             "wildfire_timberborn_beaver_field_exposure_sampled " +
             $"tick={FormatNumber(tick)} " +
             $"available={snapshot.IsAvailable.ToString().ToLowerInvariant()} " +

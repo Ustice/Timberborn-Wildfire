@@ -518,7 +518,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
     private void LogState(uint? tick, string status)
     {
         TimberbornBeaverFieldBehaviorCounters counters = Counters;
-        _logSink.Info(
+        _logSink.StepInfo(
             "wildfire_timberborn_beaver_field_behavior_dispatched " +
             $"status={TimberbornQaCommandBridge.FormatToken(status)} " +
             $"tick={FormatNumber(tick)} " +

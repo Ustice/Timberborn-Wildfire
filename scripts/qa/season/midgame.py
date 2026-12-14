@@ -5,6 +5,7 @@ from pathlib import Path
 
 from check import Reading, check_archive, digest, profile, require
 from owned_grid import checkpoint
+from frames import intervals, quiet_dispatches
 
 SOURCE = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b"
 
@@ -35,13 +36,21 @@ def audit(folder):
               "inventory water", record.water, "positive water records", record.wet,
               "burning", sum(v >> 13 > 0 for v in record.cells), "smoky", sum(v & 56 > 0 for v in record.air))
     require(states[0].beavers == (92, 8), "Unexpected starting population")
-    steps = [(int(n), int(t)) for n, t in re.findall(
-        r"^wildfire_timberborn_runtime_dispatched game_update_id=(\d+) tick=(\d+) ", observed, re.M)]
+    quiet = folder / "dispatch.tsv"
+    if quiet.exists():
+        trace = quiet.read_text()
+        end = states[-1].tick
+        steps = [(update, tick) for tick, update, _ in quiet_dispatches(trace, observed, 0, end)]
+        intervals((folder / "frames.tsv").read_text(), observed, 0, end, quiet=trace)
+    else:
+        steps = [(int(n), int(t)) for n, t in re.findall(
+            r"^wildfire_timberborn_runtime_dispatched game_update_id=(\d+) tick=(\d+) ", observed, re.M)]
     # Five native updates per three ordinary fire seconds, rounded up at each boundary.
     require(steps == [((tick * 5 * pace + 2) // 3, tick) for tick in range(1, states[-1].tick + 1)],
             "Missing, repeated or mistimed dispatch")
-    profile(observed, 0, states[1].tick)
-    profile(observed, states[1].tick, states[2].tick)
+    if not quiet.exists():
+        profile(observed, 0, states[1].tick)
+        profile(observed, states[1].tick, states[2].tick)
     rolls = [line for line in observed.splitlines() if line.startswith("wildfire_natural_ignition_")]
     require(len(rolls) == 1 and rolls[0].startswith("wildfire_natural_ignition_opportunity "), "Expected one roll")
     roll = dict(item.split("=", 1) for item in rolls[0].split()[1:])

@@ -1,6 +1,8 @@
 import unittest
 
+from frames import Interval
 from midgame import native_sites
+from workday import summary, windows
 from owned_grid import Grid
 
 
@@ -29,3 +31,20 @@ class SiteTests(unittest.TestCase):
                                                      ((6, 8, 0), 1, [], ["Pine"])])
         self.assertEqual(native_sites(old, old, [0]), [((3, 8, 0), 1, ["Pine"], ["Pine"])])
         self.assertEqual(native_sites(old, new, []), [])
+
+
+class WorkdayTests(unittest.TestCase):
+    def test_shift_windows_use_native_ticks_and_advance_through_skipped_intervals(self):
+        row = Interval(100, 1, 40, 0, 0)
+        rows = [row] * 711
+        groups = windows(rows)
+        self.assertEqual(summary(groups["wake"]), [39, 100, 100, 39])
+        self.assertEqual(len(groups["night"]), 155)
+        rows[249] = row._replace(capture=1)  # fire step 250 is native tick 417
+        rows[250:252] = [row._replace(steps=2)]
+        rows[252] = row._replace(collections=1, ms=90)
+        mixed = windows(rows)
+        self.assertEqual(summary(mixed["wake"]), [36, 100, 100, 35])
+        self.assertEqual(mixed["night"], groups["night"])
+        with self.assertRaises(ValueError):
+            windows(rows[:-1])

@@ -828,7 +828,7 @@ public sealed partial class TimberbornComputeFireSimulator :
 #if WILDFIRE_VERIFY_PROJECTION
             if (rest is not null) VerifyRestAgainstShader(rest, result);
 #endif
-            _logSink.Info(
+            _logSink.StepInfo(
                 $"wildfire_timberborn_gpu_listeners_notified tick={result.Tick} listener_count={_step.ListenerCount} delta_count={result.Deltas.Count}");
             return result;
         }
@@ -923,7 +923,7 @@ public sealed partial class TimberbornComputeFireSimulator :
     void IFireSimStepBackend.ResetDeltaCounter(uint dispatchTick)
     {
         _step.InvalidateSettledField();
-        _logSink.Info(
+        _logSink.StepInfo(
             $"wildfire_timberborn_gpu_queued_changes tick={dispatchTick} queued_changes={_step.PendingChangeCount} upload_capacity={_externalChanges.count} valid_changes={_step.LastUploadedChangeCount} ignored_changes={_step.LastIgnoredChangeCount}");
         _deltas.SetCounterValue(0);
     }
@@ -948,11 +948,11 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     CellDelta[] IFireSimStepBackend.ReadDeltas(uint dispatchTick)
     {
-        _logSink.Info($"wildfire_timberborn_gpu_readback_started tick={dispatchTick}");
+        _logSink.StepInfo($"wildfire_timberborn_gpu_readback_started tick={dispatchTick}");
         Stopwatch readbackStopwatch = Stopwatch.StartNew();
         CellDelta[] deltas = ReadDeltas();
         readbackStopwatch.Stop();
-        _logSink.Info(
+        _logSink.StepInfo(
             $"wildfire_timberborn_gpu_readback_completed tick={dispatchTick} delta_count={deltas.Length} elapsed_ms={readbackStopwatch.Elapsed.TotalMilliseconds:F3}");
         return deltas;
     }
@@ -1006,11 +1006,11 @@ public sealed partial class TimberbornComputeFireSimulator :
     private void DispatchKernel(int kernel, string kernelName, uint tick, int changeCount, int groupsX, int groupsY, int groupsZ)
     {
         Stopwatch stopwatch = Stopwatch.StartNew();
-        _logSink.Info(
+        _logSink.StepInfo(
             $"wildfire_timberborn_gpu_dispatch_kernel_started kernel={kernelName} tick={tick} groups={groupsX}x{groupsY}x{groupsZ} change_count={changeCount}");
         _shader.Dispatch(kernel, groupsX, groupsY, groupsZ);
         stopwatch.Stop();
-        _logSink.Info(
+        _logSink.StepInfo(
             $"wildfire_timberborn_gpu_dispatch_kernel_completed kernel={kernelName} tick={tick} elapsed_ms={stopwatch.Elapsed.TotalMilliseconds:F3}");
     }
 
@@ -1081,7 +1081,7 @@ public sealed partial class TimberbornComputeFireSimulator :
         }
 
         int deltaCount = checked((int)rawDeltaCount);
-        _logSink.Info($"wildfire_timberborn_gpu_readback_counter tick={_step.CurrentTick} delta_count={deltaCount}");
+        _logSink.StepInfo($"wildfire_timberborn_gpu_readback_counter tick={_step.CurrentTick} delta_count={deltaCount}");
         if (deltaCount == 0)
         {
             return Array.Empty<CellDelta>();

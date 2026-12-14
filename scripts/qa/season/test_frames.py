@@ -12,6 +12,18 @@ class IntervalTests(unittest.TestCase):
     trace = "frequency\t1000\n5\t10\t0\t1\t0\n6\t30\t0\t1\t2\n7\t160\t2\t2\t1\n"
     log = dispatch(11, 60) + dispatch(12, 61)
 
+    def test_buffered_timings_require_complete_ticks_and_exclude_verbose_traces(self):
+        frames = "frequency\t1000\n1\t0\t0\t0\t0\n2\t50\t2\t0\t0"
+        header = "tick\tupdate\telapsed_ms\n"
+        steps = header + "5\t10\t12.25\n6\t12\t5.5"
+        self.assertEqual(intervals(frames, "", 4, 6, quiet=steps), [Interval(50, 2, 17.75, 0, 0)])
+        for bad in (steps.replace("12.25", "nan"), steps.replace("12.25", "72.25"),
+                    steps.replace("6\t", "5\t"), steps.replace("update", "bad"), header):
+            with self.assertRaises(ValueError):
+                intervals(frames, "", 4, 6, quiet=bad)
+        with self.assertRaises(ValueError):
+            intervals(frames, dispatch(5, 3), 4, 6, quiet=steps)
+
     def test_marks_the_ending_frame_and_sums_multiple_steps(self):
         self.assertEqual(intervals(self.trace, self.log, 10, 12),
                          [(20, 0, 0, 0, 2), (130, 2, 121, 1, 1)])

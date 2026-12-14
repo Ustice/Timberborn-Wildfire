@@ -49,6 +49,29 @@ On an isolated copy of the ordinary midgame replay, enable `WildfireObserveChang
 
 The first read attaches listeners. On subsequent observations the probe counts stable IDs, arrivals and departures separately. A retained ID is dirty when any watched event fired since the previous read. A material or lifecycle difference takes priority over growth alone. Counts represent body-intervals, not distinct entities or numbers of events. The full read stays authoritative. Coinciding events cannot establish that every change to an object has a matching notification. In particular, establishment of a new entity, silent growth, component replacement, water and terrain require independent coverage.
 
+### Isolate the cost of measurement
+
+Start from the ordinary midgame replay and set `WildfireFrameTrace=true` in every case.
+Keep optional simulation flags and the compute and effects bundles identical. For a fully
+instrumented control add `WildfireStageTrace=true`. Remove that flag for the second run,
+which retains per-step messages but skips the stage timers and heap probes. For the third
+run add `WildfireQuietTrace=true` with no stage or verification flag. The quiet mode omits
+routine messages and their argument evaluation. It keeps startup, save, event and failure
+logs. It buffers the tick, game update and elapsed dispatch time until the last frame.
+The frame sampler, collection counter, observer and some internal clocks are still active.
+This measures a group of probes. It cannot separate string formatting from Unity logging.
+
+Run `frames.py TRIAL 0 711` and `midgame.py TRIAL --compare CONTROL` on each copy.
+In the quiet run the paired dispatch and frame files replace the per-tick log records.
+The full clock, dispatch, save, weather and ignition checks still apply. There is no
+per-stage, lifecycle or delta report for that run. Restrict this experiment to the
+midgame observer. Other observers may rely on the detailed logs.
+
+Use `workday.py TRIAL` to compare the final hour before dawn, the first two
+hours of day 453, the rest of the working day and the night shift break.
+It uses the pinned settlement’s 16-hour schedule and normal fire cadence.
+The full replay also includes the preceding afternoon and the opening step.
+
 ### Try event-driven plant reads
 
 Use `WildfireStreamPlants=true` with `WildfireVerifyProjection=true` for the independent audit. For a separate timing run use `WildfireStreamPlants=true WildfireStageTrace=true WildfireFrameTrace=true`. Leave `WildfireObserveChanges` off. The observation probe and the candidate read path are mutually exclusive. Both are absent from ordinary builds.

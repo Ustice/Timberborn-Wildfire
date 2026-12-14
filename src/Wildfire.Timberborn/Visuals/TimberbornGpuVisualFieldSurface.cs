@@ -333,7 +333,7 @@ public class TimberbornGpuVisualFieldSurface : ITimberbornGpuVisualFieldSurface
             LastUpdatedTick = tick,
             SmokeHeightTelemetry = null,
         };
-        _logSink.Info(
+        _logSink.StepInfo(
             "wildfire_timberborn_gpu_visual_field_surface_updated " +
             $"tick={tick} " +
             $"cell_count={_binding.CellCount} " +

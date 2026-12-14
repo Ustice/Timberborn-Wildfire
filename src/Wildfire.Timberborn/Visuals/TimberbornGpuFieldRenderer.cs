@@ -276,7 +276,7 @@ public sealed class TimberbornGpuFieldRendererSink :
                 $"stage=presenter tick={tick} message=\"{EscapeLogValue(presentationResult.Message ?? "presentation failed")}\"");
         }
 
-        _logSink.Info(
+        _logSink.StepInfo(
             "wildfire_timberborn_gpu_field_renderer_updated " +
             $"tick={tick} " +
             $"material_failures={_materialFailuresThisDispatch} " +

@@ -118,7 +118,7 @@ public sealed partial class TimberbornFireRuntime
             if (result is not null) blasts.Deliver();
             session.FinishStageTrace(result?.Step.Tick, _logSink);
             double ms = 1000d / Stopwatch.Frequency;
-            _logSink.Info(FormattableString.Invariant($"wildfire_owned_runtime_profile tick={result?.Step.Tick} advance_ms={(advanced - started) * ms:F3} closure_ms={(Stopwatch.GetTimestamp() - advanced) * ms:F3} {session.LastLifecycleProfile} {dependencies.Capture.LastCaptureProfile}"));
+            _logSink.StepInfo(FormattableString.Invariant($"wildfire_owned_runtime_profile tick={result?.Step.Tick} advance_ms={(advanced - started) * ms:F3} closure_ms={(Stopwatch.GetTimestamp() - advanced) * ms:F3} {session.LastLifecycleProfile} {dependencies.Capture.LastCaptureProfile}"));
             return result;
         }
         catch

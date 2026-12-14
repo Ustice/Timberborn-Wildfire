@@ -40,7 +40,7 @@ public sealed class TimberbornAshFieldSynchronizer
         else _ashFieldService.SyncSettledTransport(tick, settled, dayNumber);
         _lastSyncTick = tick;
         double milliseconds = 1000d / Stopwatch.Frequency;
-        _logSink.Info(FormattableString.Invariant(
+        _logSink.StepInfo(FormattableString.Invariant(
             $"wildfire_ash_sync_profile tick={tick} settled={!settled.IsEmpty} read_ms={(readAt - started) * milliseconds:F3} model_ms={(Stopwatch.GetTimestamp() - readAt) * milliseconds:F3}"));
     }
 

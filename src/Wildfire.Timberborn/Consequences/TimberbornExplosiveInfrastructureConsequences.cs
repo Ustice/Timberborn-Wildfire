@@ -264,7 +264,7 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceSink :
                 SkippedSettingDisabledCount: consequences.Length,
                 SkippedAlreadyTriggeredCount: 0,
                 LastTriggeredDepth: 0);
-            _logSink.Info(disabledSummary.ToLogToken(tick));
+            _logSink.StepInfo(disabledSummary.ToLogToken(tick));
             return disabledSummary;
         }
 
@@ -310,7 +310,7 @@ public sealed class TimberbornExplosiveInfrastructureConsequenceSink :
                 .Select(static result => result.Depth)
                 .DefaultIfEmpty(0)
                 .Last());
-        _logSink.Info(summary.ToLogToken(tick));
+        _logSink.StepInfo(summary.ToLogToken(tick));
         return summary;
     }
 

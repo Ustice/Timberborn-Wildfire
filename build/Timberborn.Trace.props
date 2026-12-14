@@ -1,0 +1,15 @@
+<Project>
+  <!-- The recorder and observer must agree about which dispatch records to expect. -->
+  <Choose>
+    <When Condition="'$(WildfireQuietTrace)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireFrameTrace)' == 'true' And '$(WildfireStageTrace)' != 'true' And '$(WildfireVerifyProjection)' != 'true'">
+      <PropertyGroup>
+        <DefineConstants>$(DefineConstants);WILDFIRE_QUIET_TRACE</DefineConstants>
+      </PropertyGroup>
+    </When>
+    <Otherwise>
+      <PropertyGroup>
+        <DefineConstants>$(DefineConstants);WILDFIRE_STEP_MESSAGES</DefineConstants>
+      </PropertyGroup>
+    </Otherwise>
+  </Choose>
+</Project>

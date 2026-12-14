@@ -18,10 +18,29 @@ class Interval(NamedTuple):
     capture: int
 
 
-def intervals(trace, log, start, end):
+def quiet_dispatches(trace, log, start, end):
+    """Quiet trials flush one row per completed step after recording the final frame."""
+    require("wildfire_timberborn_dispatch_completed " not in log and
+            "wildfire_timberborn_runtime_dispatched " not in log and
+            "wildfire_owned_runtime_profile " not in log and "wildfire_stage_cost " not in log,
+            "Mixed verbose and quiet dispatches")
+    header, *lines = trace.splitlines()
+    require(header == "tick\tupdate\telapsed_ms" and end > start, "Invalid quiet trace")
+    rows = [(int(tick), int(update), float(ms)) for tick, update, ms in
+            (line.split("\t") for line in lines)]
+    require([tick for tick, _, _ in rows] == list(range(start + 1, end + 1)) and
+            all(update > 0 and math.isfinite(ms) and ms >= 0 for _, update, ms in rows),
+            "Invalid or incomplete quiet dispatches")
+    return rows
+
+
+def intervals(trace, log, start, end, *, quiet=None):
     require(end > start, "Empty tick range")
-    events = tick_samples(log, "wildfire_timberborn_dispatch_completed", start, end)
-    times = [float(event["elapsed_ms"]) for event in events]
+    if quiet is None:
+        events = tick_samples(log, "wildfire_timberborn_dispatch_completed", start, end)
+        times = [float(event["elapsed_ms"]) for event in events]
+    else:
+        times = [ms for _, _, ms in quiet_dispatches(quiet, log, start, end)]
     require(all(math.isfinite(t) and t >= 0 for t in times), "Invalid dispatch duration")
 
     header, *lines = trace.splitlines()
@@ -478,8 +497,13 @@ if __name__ == "__main__":
     parser.add_argument("closing_tick", type=int)
     args = parser.parse_args()
     log = (args.trial / "game.log").read_text()
-    rows = intervals((args.trial / "frames.tsv").read_text(), log, args.opening_tick, args.closing_tick)
+    quiet = args.trial / "dispatch.tsv"
+    rows = intervals((args.trial / "frames.tsv").read_text(), log, args.opening_tick, args.closing_tick,
+                     quiet=quiet.read_text() if quiet.exists() else None)
     report(rows)
+    if quiet.exists():
+        print("Buffered dispatch timing only. No per-stage breakdown.")
+        raise SystemExit(0)
     if "wildfire_timberborn_followup_profile " in log:
         steps = tick_samples(log, "wildfire_timberborn_step_profile", args.opening_tick, args.closing_tick)
         followups = tick_samples(log, "wildfire_timberborn_followup_profile", args.opening_tick, args.closing_tick)

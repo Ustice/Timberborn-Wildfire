@@ -43,6 +43,9 @@ internal static class FrameWatch
     internal static void Finish()
     {
 #if WILDFIRE_FRAME_TRACE
+#if WILDFIRE_QUIET_TRACE
+        Wildfire.Timberborn.Runtime.QuietDispatchTrace.Finish(Path.Combine(GroveDrill.Directory, "dispatch.tsv"));
+#endif
         using var output = new StreamWriter(Path.Combine(GroveDrill.Directory, "frames.tsv"));
         output.WriteLine($"frequency\t{Stopwatch.Frequency}");
         for (int i = 0; i < count; i++)

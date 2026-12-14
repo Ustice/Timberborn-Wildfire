@@ -35,7 +35,7 @@ public sealed partial class TimberbornFireRuntime
         long beavers = Stopwatch.GetTimestamp();
         CompletedFireTick?.Invoke(step);
         double scale = 1000d / Stopwatch.Frequency;
-        _logSink.Info(FormattableString.Invariant(
+        _logSink.StepInfo(FormattableString.Invariant(
             $"wildfire_timberborn_followup_profile tick={step.Tick} ash_sync_ms={(ash - start) * scale:F3} ash_effects_ms={(effects - ash) * scale:F3} beavers_ms={(beavers - effects) * scale:F3} completed_events_ms={(Stopwatch.GetTimestamp() - beavers) * scale:F3}"));
     }
 }

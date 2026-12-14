@@ -404,7 +404,7 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
         int pendingChangeCount = _registeredChangeCountSinceLastDispatch;
         long preparedAt = Stopwatch.GetTimestamp();
 
-        _logSink.Info($"wildfire_timberborn_dispatch_started pending_changes={pendingChangeCount}");
+        _logSink.StepInfo($"wildfire_timberborn_dispatch_started pending_changes={pendingChangeCount}");
         bool stepReturned = false;
         try
         {
@@ -420,10 +420,14 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
             else _deltaConsumer.Consume(result.Tick, result.Deltas.ToArray());
             Qa.AfterTick(result);
             double profileScale = 1000d / Stopwatch.Frequency;
-            _logSink.Info(FormattableString.Invariant(
+            _logSink.StepInfo(FormattableString.Invariant(
                 $"wildfire_timberborn_step_profile tick={result.Tick} prepare_ms={(preparedAt - profileStart) * profileScale:F3} dispatch_ms={stopwatch.Elapsed.TotalMilliseconds:F3} delivery_ms={(Stopwatch.GetTimestamp() - preparedAt) * profileScale - stopwatch.Elapsed.TotalMilliseconds:F3}"));
+#if WILDFIRE_QUIET_TRACE
+            QuietDispatchTrace.Measure(result.Tick, stopwatch.Elapsed.TotalMilliseconds);
+#else
             _logSink.Info(
                 $"wildfire_timberborn_dispatch_completed tick={result.Tick} delta_count={result.Deltas.Count} elapsed_ms={stopwatch.Elapsed.TotalMilliseconds:F3}");
+#endif
 
             return result;
         }
@@ -704,7 +708,7 @@ public sealed class TimberbornFixedCadenceFireDispatcher
         {
             if (!_loggedWaitingForCurrentInterval)
             {
-                _logSink.Info(
+                _logSink.StepInfo(
                     $"wildfire_timberborn_dispatch_waiting game_update_id={update.GameUpdateId} accumulated_ms={_accumulatedElapsed.TotalMilliseconds:F0}");
                 _loggedWaitingForCurrentInterval = true;
             }
