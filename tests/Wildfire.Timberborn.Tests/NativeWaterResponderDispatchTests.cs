@@ -109,6 +109,74 @@ public sealed class NativeWaterResponderDispatchTests
         Assert.Equal(1, collections);
     }
 
+    [Fact]
+    public void ChangesDuringWaterCreditTakeEffectOnTheNextPass() =>
+        RunNative(nameof(ChangingCrewCase));
+
+    private static void ChangingCrewCase()
+    {
+        var coordinator = new NativeResourceCoordinator();
+        var calls = new List<string>();
+        var second = new Collector(() => calls.Add("second"));
+        var replacement = new Collector(() => calls.Add("replacement"));
+        var first = new Collector(() =>
+        {
+            calls.Add("first");
+            if (calls.Count != 1) return;
+            coordinator.Unregister(second);
+            coordinator.Register(replacement);
+        });
+        coordinator.Register(first);
+        coordinator.Register(second);
+        coordinator.CollectNaturalWater();
+        Assert.Equal(["first", "second"], calls);
+        coordinator.CollectNaturalWater();
+        Assert.Equal(["first", "second", "first", "replacement"], calls);
+    }
+
+    [Fact]
+    public void IdleResourceChecksDoNotAllocatePerAdult() =>
+        RunNative(nameof(IdleResourceCase));
+
+    private static void IdleResourceCase()
+    {
+        var coordinator = new NativeResourceCoordinator();
+        var simulator = new Simulator();
+        coordinator.Attach(simulator);
+        long Sample()
+        {
+            // Warm up registration snapshots and measure only steady-state polling.
+            void Poll() { coordinator.CollectNaturalWater(); coordinator.Tick(); }
+            for (int i = 0; i < 8; i++) Poll();
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 32; i++) Poll();
+            return GC.GetAllocatedBytesForCurrentThread() - start;
+        }
+
+        long empty = Sample();
+        // All four components decorate AdultSpec. Their idle paths should
+        // return before touching navigation, inventory or Unity state.
+        var type = typeof(NativeResourceCoordinator);
+        var registrations = type.GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+            .Where(method => method.Name == "Register").ToArray();
+        foreach (string component in new[] { "Ash.AshHarvestExecutor", "Fertilizer.FertilizerExecutor",
+            "FireResponse.WardenExecutor", "FireBell.BorrowedDutyExecutor" })
+        {
+            var actor = type.Assembly.GetType("Wildfire.Timberborn." + component, true)!;
+            var constructor = Assert.Single(actor.GetConstructors());
+            var arguments = new object?[constructor.GetParameters().Length];
+            var register = registrations.Single(method => method.GetParameters()[0].ParameterType.IsAssignableFrom(actor));
+            for (int i = 0; i < 128; i++)
+                register.Invoke(coordinator, [constructor.Invoke(arguments)]);
+        }
+
+        long populated = Sample();
+        Assert.Equal(80, simulator.OrdinaryTicks);
+        // Allow fixed runtime noise. Even one extra reference per adult per
+        // pass would cost 32 KiB on a 64-bit runtime.
+        Assert.True(populated <= empty + 8192, $"Idle polls allocated {populated} bytes vs {empty} without workers.");
+    }
+
     private sealed class Collector(Action collect) : INativeWaterApplicationProducer, INativeNaturalWaterCollector
     {
         internal Responder Application { get; } = new(7);

@@ -299,8 +299,14 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         if (Phase != FertilizerJobPhase.Ready || !_manager.IsRunningExecutor<FertilizerExecutor>() ||
             !CurrentJob || !NoReservations || !_satchel.Loaded || !_field.TryObserve(out var observation) ||
             !_target!.Matches(observation) || !AtTarget(_target) || !_field.SafePosition(_target.Standing)) return false;
-        var target = _target;
-        input = new(target.CellIndex, target.Limit);
+        input = new(_target.CellIndex, _target.Limit);
+        PrepareReceipts(_target, out accepted, out rejected);
+        return true;
+    }
+
+    private void PrepareReceipts(FertilizerJobTarget target, out Action<FireSimAshApplicationReceipt> accepted,
+        out Action<FireSimAshApplicationReceipt> rejected)
+    {
         accepted = receipt =>
         {
             RequirePreparedActor(target);
@@ -320,8 +326,8 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
             RequirePreparedActor(target);
             Complete(receipt.Outcome);
         };
-        return true;
     }
+
     private void RequirePreparedActor(FertilizerJobTarget target)
     {
         if (_exited || Phase != FertilizerJobPhase.Ready || !_manager.IsRunningExecutor<FertilizerExecutor>() ||

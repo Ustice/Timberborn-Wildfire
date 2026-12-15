@@ -280,24 +280,25 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             _mortal.Dead || _mortal.ShouldDie || _needs.AnyNeedIsInCriticalState() ||
             !CanSpray(out var target)) return false;
         input = new FireSimChange(_target.CellIndex, AddWater: 3);
-        bool foam = _equipment.Primed;
-        commit = () =>
-        {
-            _equipment.Discharge(foam);
-            _sortie.Applied(foam);
-            (_approaches ??= new()).RecordSpray(_target.CellIndex, _field.Revision);
-            AppliedAt = target;
-            AppliedFoam = foam;
-            SprayNumber++;
-            ResponseReason = WardenResponseReason.Applied;
-            _restoreWalk = true;
-            // Return routing happens on the next native character tick, outside the GPU commit callback.
-            _route = new(_field.Revision, _navigator.CurrentAccessOrPosition(), null);
-            Status = foam ? "Foam applied" : "Water applied";
-            _needsReturnRoute = !foam;
-        };
+        commit = PrepareDischarge(target, _equipment.Primed);
         return true;
     }
+
+    private Action PrepareDischarge(Vector3 target, bool foam) => () =>
+    {
+        _equipment.Discharge(foam);
+        _sortie.Applied(foam);
+        (_approaches ??= new()).RecordSpray(_target.CellIndex, _field.Revision);
+        AppliedAt = target;
+        AppliedFoam = foam;
+        SprayNumber++;
+        ResponseReason = WardenResponseReason.Applied;
+        _restoreWalk = true;
+        // Return routing happens on the next native character tick, outside the GPU commit callback.
+        _route = new(_field.Revision, _navigator.CurrentAccessOrPosition(), null);
+        Status = foam ? "Foam applied" : "Water applied";
+        _needsReturnRoute = !foam;
+    };
 
     private bool _needsReturnRoute;
     private ExecutorStatus Retreat(WardenResponseReason responseReason, string reason)

@@ -6,12 +6,23 @@ namespace Wildfire.Timberborn.Resources;
 /// <summary>Pending jobs remain in native executors. Only one resource conversion enters an owned synchronous GPU step.</summary>
 public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, ITimberbornFireDispatchHost
 {
-    private readonly List<INativeWaterApplicationProducer> _waterResponders = new();
-    private readonly List<FertilizerExecutor> _fertilizers = new();
+    // Native callbacks may register or remove actors. Each pass keeps the
+    // membership it started with, including across a nested registration.
+    private sealed class Participants<T>
+    {
+        private readonly List<T> _members = new();
+        private T[]? _snapshot;
+        public T[] Snapshot => _snapshot ??= _members.ToArray();
+        public void Add(T member) { _members.Add(member); _snapshot = null; }
+        public void Remove(T member) { if (_members.Remove(member)) _snapshot = null; }
+    }
+
+    private readonly Participants<INativeWaterApplicationProducer> _waterResponders = new();
+    private readonly Participants<FertilizerExecutor> _fertilizers = new();
     internal void Register(FertilizerExecutor executor) => _fertilizers.Add(executor);
     internal void Unregister(FertilizerExecutor executor) => _fertilizers.Remove(executor);
     private IFireSimAshCollectionSimulator? _simulator;
-    private readonly List<AshHarvestExecutor> _harvesters = new();
+    private readonly Participants<AshHarvestExecutor> _harvesters = new();
     private readonly NativeResourceStepScheduler _scheduler = new();
     private INativeAshWashoutProducer? _washout;
     internal void Register(INativeAshWashoutProducer producer)
@@ -39,8 +50,8 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
     internal void CollectNaturalWater()
     {
         _transaction.ThrowIfOperationUnsafe();
-        foreach (var collector in _waterResponders.OfType<INativeNaturalWaterCollector>().ToArray())
-            collector.TryCollectPendingWater();
+        foreach (var responder in _waterResponders.Snapshot)
+            if (responder is INativeNaturalWaterCollector collector) collector.TryCollectPendingWater();
     }
 
     public void Attach(IGpuFireSimulator simulator)
@@ -88,38 +99,57 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
         finally { FieldRevision++; }
     }
 
+    // Keep receipt closures behind the successful preparation. Capturing an
+    // out variable in the loop allocates even for each idle beaver.
     private NativeResourceAttempt TryWater(IFireSimAshCollectionSimulator simulator)
     {
-        foreach (var responder in _waterResponders.ToArray())
-        {
-            if (!responder.TryPrepareApplication(out var input, out var commit)) continue;
-            return new(true, _transaction.TryDeliver(simulator, input, () => { commit(); _scheduler.Completed(NativeResourceProducerKind.Water); }));
-        }
-        return default;
-    }
-    private NativeResourceAttempt TryAsh(IFireSimAshCollectionSimulator simulator)
-    {
-        foreach (var harvester in _harvesters.ToArray())
-        {
-            if (!harvester.TryPrepareCollection(out var input, out var commit)) continue;
-            return new(true, _transaction.TryCollectAsh(simulator, input, receipt => { commit(receipt); LastAshReceipt = receipt; _scheduler.Completed(NativeResourceProducerKind.AshCollection); }));
-        }
+        foreach (var responder in _waterResponders.Snapshot)
+            if (responder.TryPrepareApplication(out var input, out var commit))
+                return Deliver(simulator, input, commit);
         return default;
     }
 
+    private NativeResourceAttempt Deliver(IFireSimAshCollectionSimulator simulator, FireSimChange input, Action commit) =>
+        new(true, _transaction.TryDeliver(simulator, input, () =>
+        {
+            commit();
+            _scheduler.Completed(NativeResourceProducerKind.Water);
+        }));
+
+    private NativeResourceAttempt TryAsh(IFireSimAshCollectionSimulator simulator)
+    {
+        foreach (var harvester in _harvesters.Snapshot)
+            if (harvester.TryPrepareCollection(out var input, out var commit))
+                return Collect(simulator, input, commit);
+        return default;
+    }
+
+    private NativeResourceAttempt Collect(IFireSimAshCollectionSimulator simulator, FireSimAshCollectionInput input,
+        Action<FireSimAshCollectionReceipt> commit) =>
+        new(true, _transaction.TryCollectAsh(simulator, input, receipt =>
+        {
+            commit(receipt);
+            LastAshReceipt = receipt;
+            _scheduler.Completed(NativeResourceProducerKind.AshCollection);
+        }));
+
     private NativeResourceAttempt TryFertilizer(IFireSimAshCollectionSimulator simulator)
     {
-        foreach (var executor in _fertilizers.ToArray())
-        {
-            if (!executor.TryPrepareApplication(out var input, out var accepted, out var rejected)) continue;
-            var application = simulator as IFireSimAshApplicationSimulator ??
-                throw new InvalidOperationException("The attached world simulator lacks conditional ash application support.");
-            var result = _transaction.TryApplyCleanAsh(application, input,
-                receipt => { accepted(receipt); _scheduler.Completed(NativeResourceProducerKind.FertilizerApplication); },
-                receipt => { rejected(receipt); _scheduler.Completed(NativeResourceProducerKind.FertilizerApplication); });
-            return new(true, result?.Step);
-        }
+        foreach (var executor in _fertilizers.Snapshot)
+            if (executor.TryPrepareApplication(out var input, out var accepted, out var rejected))
+                return Fertilize(simulator, input, accepted, rejected);
         return default;
+    }
+
+    private NativeResourceAttempt Fertilize(IFireSimAshCollectionSimulator simulator, FireSimAshApplicationInput input,
+        Action<FireSimAshApplicationReceipt> accepted, Action<FireSimAshApplicationReceipt> rejected)
+    {
+        var application = simulator as IFireSimAshApplicationSimulator ??
+            throw new InvalidOperationException("The attached world simulator lacks conditional ash application support.");
+        var result = _transaction.TryApplyCleanAsh(application, input,
+            receipt => { accepted(receipt); _scheduler.Completed(NativeResourceProducerKind.FertilizerApplication); },
+            receipt => { rejected(receipt); _scheduler.Completed(NativeResourceProducerKind.FertilizerApplication); });
+        return new(true, result?.Step);
     }
 
     private NativeResourceAttempt TryScheduledWashout(IFireSimAshCollectionSimulator simulator)

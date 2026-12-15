@@ -119,6 +119,11 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
             AbortWater("source_depleted");
             return;
         }
+        FillBucket(trip);
+    }
+
+    private void FillBucket(BorrowedWaterTrip trip)
+    {
         var delivery = AimFrom(trip, trip.Shore) ?? trip;
         _equipment.TryFillFromNaturalSource(trip.Source, () => RequirePickupOwner(trip), () =>
         {
@@ -214,20 +219,23 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
             NativeExecutionOwned && _field.Ready && ResumeDelivery()) _restored = false;
         if (_waterTrip is not { } trip || !CanApply(trip, out _)) return false;
         input = new FireSimChange(trip.FireCell, AddWater: 3);
-        commit = () =>
-        {
-            if (!CanApply(trip, out var center)) throw new InvalidOperationException("Borrowed water application lost its current ready owner.");
-            _equipment.ConsumeBucket();
-            if (!CurrentWaterActor(trip) || Phase != BorrowedDutyPhase.AwaitingApplication || !AtFire(trip, out _) ||
-                _equipment.Inventory.Stock.Sum(good => good.Amount) != 0)
-                throw new InvalidOperationException("Borrowed water application changed during native consumption.");
-            _progress.Applied();
-            AppliedAt = center;
-            _returnBehavior.Returned(); // Empty equipment no longer needs retained-cargo recovery.
-            _waterRoutePending = true;
-        };
+        commit = PrepareThrow(trip);
         return true;
     }
+
+    private Action PrepareThrow(BorrowedWaterTrip trip) => () =>
+    {
+        if (!CanApply(trip, out var center)) throw new InvalidOperationException("Borrowed water application lost its current ready owner.");
+        _equipment.ConsumeBucket();
+        if (!CurrentWaterActor(trip) || Phase != BorrowedDutyPhase.AwaitingApplication || !AtFire(trip, out _) ||
+            _equipment.Inventory.Stock.Sum(good => good.Amount) != 0)
+            throw new InvalidOperationException("Borrowed water application changed during native consumption.");
+        _progress.Applied();
+        AppliedAt = center;
+        _returnBehavior.Returned(); // Empty equipment no longer needs retained-cargo recovery.
+        _waterRoutePending = true;
+    };
+
     private bool CanApply(BorrowedWaterTrip trip, out Vector3 center)
     {
         center = default;
