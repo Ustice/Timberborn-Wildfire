@@ -58,7 +58,7 @@ public sealed class TimberbornMaterialBaseline
     {
         Grid = capture.Grid;
         _cells = new byte[Grid.CellCount];
-        foreach (int cell in capture.SolidVoxelIndices) _cells[cell] = Solid;
+        capture.WriteSolids(_cells, Solid);
         foreach (var sample in capture.SoilSurfaces) _cells[sample.CellIndex] = Soil;
         foreach (var contact in capture.ReadContacts())
         {

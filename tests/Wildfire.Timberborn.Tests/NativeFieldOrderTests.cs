@@ -5,6 +5,67 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeFieldOrderTests
 {
+    [Theory]
+    [InlineData(1)]
+    [InlineData(31)]
+    [InlineData(32)]
+    [InlineData(33)]
+    [InlineData(65)]
+    public void PackedNativeTerrainMatchesIndependentSolidsAcrossEditsAndCavities(int depth)
+    {
+        var terrain = new FireGrid(7, 5, depth);
+        var world = terrain with { Depth = depth + 1 };
+        var domain = new TimberbornWorldDomain(world, terrain);
+        var random = new Random(depth);
+        var solid = new List<int>();
+        var soil = new List<TimberbornSurfaceSoilSample>();
+        var words = new List<uint>();
+        for (int y = 0; y < terrain.Height; y++)
+        for (int x = 0; x < terrain.Width; x++)
+        {
+            var column = new uint[(depth + 31) / 32];
+            bool supported = false;
+            for (int z = 0; z <= depth; z++)
+            {
+                bool filled = z < depth && random.Next(2) == 0;
+                int cell = world.ToIndex(x, y, z);
+                if (filled)
+                {
+                    solid.Add(cell);
+                    column[z / 32] |= 1u << (z % 32);
+                }
+                else if (supported) soil.Add(new(cell, 0, 0, false, false));
+                supported = filled;
+            }
+            words.AddRange(column);
+        }
+        var packed = TimberbornInitialEnvironmentCapture.FromColumns(domain, words, soil, []);
+        var indexed = TimberbornInitialEnvironmentCapture.ForOwnedDomain(domain, solid, soil, []);
+        var updated = soil.Select((row, i) => row with { Moisture = i + 1, IsMoist = true }).ToList();
+        var wet = packed.RefreshFields(updated, []);
+        Assert.Equal(updated.OrderBy(row => row.CellIndex), wet.SoilSurfaces);
+        Assert.True(wet.SharesSoilGeometry(packed));
+        words[0] ^= 1;
+        var edited = TimberbornInitialEnvironmentCapture.FromColumns(domain, words, [], []);
+        Assert.False(packed.SameMaterialBaseline(edited));
+        words.Clear();
+        Assert.True(TimberbornMaterialBaseline.FromEnvironment(packed).Codes.SequenceEqual(
+            TimberbornMaterialBaseline.FromEnvironment(indexed).Codes));
+        Assert.Equal(solid.Order(), packed.SolidVoxelIndices);
+        Assert.True(indexed.SameReadings(packed));
+        Assert.True(packed.SameMaterialBaseline(indexed));
+    }
+
+    [Fact]
+    public void ColumnReaderRejectsInvalidLengthPaddingAndSoilWithoutSupport()
+    {
+        var domain = new TimberbornWorldDomain(new(1, 1, 34), new(1, 1, 33));
+        Assert.Throws<ArgumentException>(() => TimberbornInitialEnvironmentCapture.FromColumns(domain, [1], [], []));
+        Assert.Throws<ArgumentException>(() => TimberbornInitialEnvironmentCapture.FromColumns(domain, [1, 2], [], []));
+        Assert.Throws<ArgumentException>(() => TimberbornInitialEnvironmentCapture.FromColumns(domain, [1, 0],
+            [new(33, 0, 0, false, false)], []));
+    }
+
     [Fact]
     public void OrderedAndUnorderedAdditionsKeepDuplicatesAndLeaveTheSourceAlone()
     {

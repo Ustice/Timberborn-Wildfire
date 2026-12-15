@@ -36,8 +36,10 @@ internal static class NativeFieldOrder
         return copy;
     }
 
-    internal static TimberbornSurfaceSoilSample[] Soil(FireGrid grid, IEnumerable<TimberbornSurfaceSoilSample> samples)
+    internal static TimberbornSurfaceSoilSample[] Soil(FireGrid grid, IEnumerable<TimberbornSurfaceSoilSample> samples,
+        out int[]? slots)
     {
+        slots = null;
         if (samples is not List<TimberbornSurfaceSoilSample> rows || rows.Count < grid.Depth)
             return samples.OrderBy(sample => sample.CellIndex).ToArray();
 
@@ -57,11 +59,20 @@ internal static class NativeFieldOrder
             sum += count;
         }
         var result = new TimberbornSurfaceSoilSample[rows.Count];
-        foreach (var sample in rows)
-            result[offsets[sample.CellIndex / area]++] = sample;
+        // The scatter already knows where each native surface belongs.
+        // Keep this permutation instead of looking up every row again.
+        slots = new int[rows.Count];
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var sample = rows[i];
+            int slot = offsets[sample.CellIndex / area]++;
+            slots[i] = slot;
+            result[slot] = sample;
+        }
         for (int i = 1; i < result.Length; i++)
             if (result[i - 1].CellIndex > result[i].CellIndex)
             {
+                slots = null;
                 Array.Sort(result, static (a, b) => a.CellIndex.CompareTo(b.CellIndex));
                 break;
             }

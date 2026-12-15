@@ -120,9 +120,8 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         }
         else
         {
-            var cells = TerrainColumnBits.Expand(domain?.TerrainGrid ?? grid, solid);
-            capture = domain is null ? new(grid, cells, soil, water) :
-                TimberbornInitialEnvironmentCapture.ForOwnedDomain(domain, cells, soil, water);
+            capture = domain is null ? new(grid, TerrainColumnBits.Expand(grid, solid), soil, water) :
+                TimberbornInitialEnvironmentCapture.FromColumns(domain, solid, soil, water);
         }
 #if WILDFIRE_VERIFY_PROJECTION
         VerifyEnvironment(capture, soil, water);

@@ -1808,3 +1808,9 @@ At `3bd36486`, ran two fresh held-wind Folktails day 452 copies with `WildfireQu
 | Updates reaching 100 ms out of 48 | 17 | 11 |
 
 Of 48 matched steps, 37 had a shorter update and 44 a shorter dispatch. Median paired savings were 11.09 and 9.07 ms respectively. This is one pair on a Mac with previously used shaders. It measures the combined changes. Detailed stage logging was off. The remaining long updates merit work on native capture and material reconstruction. The measurements do not establish hitch-free play.
+
+### December 15 · Terrain edits during a factory fire
+
+The owned adapter now keeps the native terrain bits through support checks and material mapping. Soil sorting also records the slot for each reading. In the held-wind day 452 replay the five steps that read changed columns (3, 5, 6, 9 and 28) read 4, 4, 8, 4 and 4 columns respectively. Median environment capture fell from 11.91 to 5.21 ms. Median heap growth across the whole capture stage fell from 3,196 to 2,232 KiB. The other 43 steps spent 4.50 and 4.40 ms respectively in environment capture. The earlier run also audited GPU results later in the step. Compare these capture stages only.
+
+The independent projection build checked seven terrain refreshes including saves against native voxel scans. Both that build and the separate timing build matched the seven gameplay checkpoints and ten inventory checks. The timing build still had 14 of 48 step updates reaching 100 ms.

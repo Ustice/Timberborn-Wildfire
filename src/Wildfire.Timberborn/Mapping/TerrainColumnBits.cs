@@ -2,7 +2,7 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Mapping;
 
-/// <summary>Lossless column-major terrain. Expand to fire indices only when geometry changes.</summary>
+/// <summary>Lossless column-major terrain. Expand only for readers that require ordered fire indices.</summary>
 internal static class TerrainColumnBits
 {
     internal const int Width = 32;
@@ -15,7 +15,7 @@ internal static class TerrainColumnBits
         return Solid(ceiling - 1) && (ceiling == terrain.Depth || !Solid(ceiling));
     }
 
-    internal static IEnumerable<int> Expand(FireGrid terrain, List<uint> words)
+    internal static IEnumerable<int> Expand(FireGrid terrain, IReadOnlyList<uint> words)
     {
         int stride = terrain.Width * terrain.Height;
         int perColumn = 1 + (terrain.Depth - 1) / Width;

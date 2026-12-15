@@ -48,7 +48,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
 
             var grid = terrain.Grid;
             int stride = grid.Width * grid.Height;
-            var sorted = NativeFieldOrder.Soil(grid, samples);
+            var sorted = NativeFieldOrder.Soil(grid, samples, out _slots);
             _cells = new int[sorted.Length];
             _values ??= new Reading[sorted.Length];
             for (int i = 0; i < sorted.Length; i++)
@@ -66,7 +66,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
 
             // The native tile walk interleaves heights. Cache its permutation
             // only for repeatable list input. Never re-enumerate a stream.
-            if (rows == null) return;
+            if (rows == null || _slots is not null) return;
             _slots = new int[rows.Count];
             for (int i = 0; i < rows.Count; i++) _slots[i] = Array.BinarySearch(_cells, rows[i].CellIndex);
         }
