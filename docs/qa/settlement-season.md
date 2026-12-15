@@ -1995,3 +1995,16 @@ Replayed the Lakes incident from step 35 with just the f98cd936 Mac package on E
 ### December 15 · How far does the fuel extend?
 
 A separate traversal of the packed Lakes field at step 35 found 126 connected columns including the lit pine. By step 296, 113 columns had lost fuel. Of those, 110 belonged to that original group. This explains why the review now distinguishes immediate neighbors from connected fuel and keeps the firebreak warning. The count measures contact only. Verify the text and dialog height in a new package, including the longer contaminated crop review.
+
+### December 15 · Planning a firebreak on Lakes
+
+Two Folktails runs used the 100d126f Mac ZIP alone on Experimental 1.1.2.9, Normal. Both started in the same new colony, with a shared step 11 save. A 22-tile path followed the natural slope. The player selected the same pine at (98, 138, 3) in both runs.
+
+| Preparation | Review | First spark | Cooled save | Pine deaths |
+| --- | --- | --- | --- | --- |
+| Mark the two adjoining saplings for removal and let the builders finish | 0 adjacent, wind 28% toward upper right | 118 | 313 | 1 |
+| Leave both saplings in place | 2 adjacent, at least 100 linked, wind 17% toward left | 124 | 267 | 131 |
+
+Both reviews fit the English dialog at 1920 × 1080. Before the builders worked, the first review also showed two adjacent and at least 100 linked. Canceling it left the pine intact. After the burns, the count of columns that lost fuel matched the native tree deaths in each run. All 13 settlers remained, heat and smoke were zero, and the heat locator gave way to the cold reading. Wind differed across the reload and six fire steps separated the starts. This demonstrates a playable way to manage exposure. It does not establish a safe clearing width.
+
+The isolated pine showed fertile ash 2/3 and 16/24 fuel. The root had zero fuel and both higher cells retained eight each. That is a useful check for whether a second order or a spontaneous spark can bypass the spent base.
