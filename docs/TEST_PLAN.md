@@ -87,7 +87,7 @@ The [deploy runbook](reference/timberborn-deploy-pipeline.md) describes build, s
 bun scripts/invoke-timberborn-command.ts qa-readiness --wait=6 --require-advanced-tick
 ```
 
-Player packages omit routine per-step diagnostics. For timing traces, use a local development build. The package still reports failures, lifecycle events and ignition results.
+Player packages omit routine per-step diagnostics. The [release validation test](../tests/release-package-validation.test.ts) uses the .NET SDK to verify that playtest flags and the delivery probe stay out of player builds even when QA variables are set in the shell. For timing traces, use a local development build. The package still reports failures, lifecycle events and ignition results.
 
 Local development builds enable QA mutations by default in Debug and Release. Packaged releases default to diagnostics and require the exact process argument `--wildfire-enable-qa-mutations` for forced stimuli, inventory changes, and preset changes. Use a copied/disposable save and confirm `command_access=development` in the fresh bridge startup log. For rejection checks, use `--wildfire-disable-qa-mutations`, or launch a packaged build without arguments: a mutation request must return `message=qa_mutations_disabled`. See [command access and the complete inventory](release/qa-command-access.md) for build defaults, overrides and the file transport boundary.
 

@@ -2,7 +2,7 @@
 
 Local development builds enable QA mutations by default, in both Debug and Release configurations. No launch argument or keyboard shortcut is needed. The command policy uses the compiled build default and exact process-argument overrides when the bridge is constructed; it is not a player setting or saved-world field.
 
-Release and Workshop packagers pass `--release-qa-policy` to the deploy script, which builds with `-p:WildfireDevelopmentQa=false`. Those packages default to diagnostics. Packaging cannot combine that policy with `--skip-build`: it must rebuild rather than accidentally reuse a development DLL. Direct local builds default `WildfireDevelopmentQa` to `true`.
+Release and Workshop packagers pass `--release-qa-policy` to the deploy script. It requires a fresh build with `-p:WildfireDevelopmentQa=false` and `-p:WildfireReleasePackage=true`. Packaged builds default to diagnostics. The package property also excludes private playtest switches and the delivery timing probe. This matters because MSBuild imports environment variables such as `ForestDrill` and `WildfireVerifyProjection` from the calling shell. Direct local builds default `WildfireDevelopmentQa` to `true`.
 
 ## Available commands
 

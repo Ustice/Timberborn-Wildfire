@@ -2,9 +2,11 @@
   <Import Project="../../build/Timberborn.Managed.props" />
 
   <Import Project="../../build/Timberborn.Trace.props" />
-  <PropertyGroup>
+  <!-- MSBuild imports shell variables as properties. Player builds must ignore
+       the entire trial configuration, including any marker directories. -->
+  <PropertyGroup Condition="'$(WildfireReleasePackage)' != 'true'">
     <WildfireDevelopmentQa Condition="'$(WildfireDevelopmentQa)' == ''">true</WildfireDevelopmentQa>
-    <DefineConstants Condition="'$(WildfireLocalTrace)' != '' And Exists('$(WildfireLocalTrace)/local-trace') And Exists('$(WildfireLocalTrace)/local-source') And '$(WildfireReleasePackage)' != 'true'">$(DefineConstants);WILDFIRE_STAGE_TRACE;WILDFIRE_MEMBERSHIP_PROBE</DefineConstants>
+    <DefineConstants Condition="'$(WildfireLocalTrace)' != '' And Exists('$(WildfireLocalTrace)/local-trace') And Exists('$(WildfireLocalTrace)/local-source')">$(DefineConstants);WILDFIRE_STAGE_TRACE;WILDFIRE_MEMBERSHIP_PROBE</DefineConstants>
     <DefineConstants Condition="'$(WildfireWatchTrial)' != '' And Exists('$(WildfireWatchTrial)/watch-members') And Exists('$(WildfireWatchTrial)/baseline')">$(DefineConstants);WILDFIRE_STREAM_PLANTS;WILDFIRE_MEMBERSHIP_PROBE</DefineConstants>
     <_RecorderSlices Condition="'$(WildfireRegistryTrial)' != '' And Exists('$(WildfireRegistryTrial)/slices')">true</_RecorderSlices>
     <_AuditSlices Condition="'$(ForestDrill)' != '' And '$(WildfireVerifyProjection)' == 'true' And '$(WildfireSliceRegistry)' == 'true'">true</_AuditSlices>
@@ -22,14 +24,17 @@
     <DefineConstants Condition="'$(WildfireAuditFieldDeltas)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireVerifyProjection)' != 'true'">$(DefineConstants);WILDFIRE_AUDIT_FIELD_DELTAS</DefineConstants>
     <DefineConstants Condition="'$(WildfireStreamPlants)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireObserveChanges)' != 'true' And ('$(WildfireStageTrace)' == 'true' Or '$(WildfireVerifyProjection)' == 'true' Or '$(WildfireFrameTrace)' == 'true')">$(DefineConstants);WILDFIRE_STREAM_PLANTS</DefineConstants>
     <DefineConstants Condition="'$(WildfireObserveChanges)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireStageTrace)' == 'true'">$(DefineConstants);WILDFIRE_OBSERVE_CHANGES</DefineConstants>
-    <DefineConstants Condition="'$(WildfireDamageWorker)' == 'true' And '$(WildfireReleasePackage)' != 'true' And
+    <DefineConstants Condition="'$(WildfireDamageWorker)' == 'true' And
         (('$(ForestDrill)' != '' And ('$(WildfireStageTrace)' == 'true' Or '$(WildfireVerifyProjection)' == 'true')) Or
          ('$(WildfireLocalTrace)' != '' And Exists('$(WildfireLocalTrace)/local-trace')))">$(DefineConstants);WILDFIRE_DAMAGE_WORKER</DefineConstants>
     <DefineConstants Condition="'$(WildfireVerifyProjection)' == 'true'">$(DefineConstants);WILDFIRE_VERIFY_PROJECTION</DefineConstants>
   </PropertyGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(WildfireReleasePackage)' != 'true'">
     <Compile Include="../../scripts/qa/DeliveryPlanProbe.cs" Condition="'$(ForestDrill)' != '' And (Exists('$(ForestDrill)/crop') Or Exists('$(ForestDrill)/warden-haze'))" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Wildfire.Core\Wildfire.Core.csproj" />
   </ItemGroup>
 

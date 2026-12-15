@@ -1,5 +1,5 @@
 <Project>
-  <PropertyGroup Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/soap')">
+  <PropertyGroup Condition="'$(WildfireReleasePackage)' != 'true' And '$(ForestDrill)' != '' And Exists('$(ForestDrill)/soap')">
     <DefineConstants>$(DefineConstants);WILDFIRE_SOAP_TRACE</DefineConstants>
   </PropertyGroup>
   <!-- The recorder and observer must agree about which dispatch records to expect. -->

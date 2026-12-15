@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -156,3 +157,45 @@ test("the Herbalist accounts for the wash water and keeps pollution out of soap"
     { Id: "WildfireSoap", Amount: 4 }, { Id: "Badwater", Amount: 1 },
   ]);
 });
+
+test("packaging ignores QA markers and switches inherited from a playtest shell", () => {
+  const trial = mkdtempSync(join(tmpdir(), "wildfire-build-markers-"));
+  temporaryDirectories.push(trial);
+  for (const marker of ["soap", "warden-haze", "local-trace", "local-source", "slices",
+    "paired-ticks", "watch-members", "baseline", "season-clock", "prime-layout"]) {
+    writeFileSync(join(trial, marker), "");
+  }
+
+  function evaluate(packaged: boolean) {
+    // Evaluation needs the SDK, but never resolves references to the installed game.
+    const project = resolve(import.meta.dir, "../src/Wildfire.Timberborn/Wildfire.Timberborn.csproj");
+    const output = execFileSync("dotnet", ["msbuild", project, "-nologo", "-p:Configuration=Release",
+      "-p:WildfireDevelopmentQa=false", `-p:WildfireReleasePackage=${packaged}`,
+      "-getProperty:DefineConstants", "-getItem:Compile"], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        ForestDrill: trial,
+        WildfireLocalTrace: trial,
+        WildfireStartupTrial: trial,
+        WildfireWatchTrial: trial,
+        WildfireRegistryTrial: trial,
+        WildfireVerifyProjection: "true",
+        WildfireDamageWorker: "true",
+      },
+    });
+    const { Properties, Items } = JSON.parse(output);
+    return {
+      flags: Properties.DefineConstants.match(/\bWILDFIRE_\w+/g) ?? [],
+      probe: Items.Compile.some(({ Filename }: { Filename: string }) => Filename === "DeliveryPlanProbe"),
+    };
+  }
+
+  const trialBuild = evaluate(false);
+  expect(trialBuild.flags).toContain("WILDFIRE_PAIRED_TICKS");
+  expect(trialBuild.flags).toContain("WILDFIRE_VERIFY_PROJECTION");
+  expect(trialBuild.flags).toContain("WILDFIRE_DAMAGE_WORKER");
+  expect(trialBuild.flags).toContain("WILDFIRE_SOAP_TRACE");
+  expect(trialBuild.probe).toBe(true);
+  expect(evaluate(true)).toEqual({ flags: [], probe: false });
+}, 15000);
