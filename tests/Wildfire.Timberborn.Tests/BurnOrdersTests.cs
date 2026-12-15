@@ -10,6 +10,22 @@ public sealed class BurnOrdersTests
     private readonly BurnSite _oak = new(Guid.NewGuid(), 13);
 
     [Fact]
+    public void WindDescriptionPointsWhereSmokeTravelsInTheCurrentView()
+    {
+        Assert.Equal("Wildfire.Burn.Wind", BurnWind.Label(0, 0));
+        // A tilted camera foreshortens the vertical component.
+        foreach (var (x, y, label, opposite) in new[]
+        {
+            (1f, .2f, "Right", "Left"), (1f, .6f, "UpperRight", "LowerLeft"),
+            (-.1f, .5f, "Up", "Down"), (-1f, .6f, "UpperLeft", "LowerRight")
+        })
+        {
+            Assert.Equal("Wildfire.Burn.Wind" + label, BurnWind.Label(x, y));
+            Assert.Equal("Wildfire.Burn.Wind" + opposite, BurnWind.Label(-x, -y));
+        }
+    }
+
+    [Fact]
     public void ConfirmTwiceSaveReloadAndDispatchOnlyOnce()
     {
         var orders = new BurnOrders();

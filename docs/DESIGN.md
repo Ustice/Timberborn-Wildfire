@@ -109,7 +109,7 @@ Keep basic showers and firefighting useful without industrial ash. Tie effects t
 
 ## Use fire deliberately
 
-A controlled burn uses the same rules as an accident. A player prepares the perimeter, chooses wind and moisture conditions and decides when to ignite. If the wind changes between confirmation and the first spark, the order expires. The player can review again. Once fuel catches, a turn in the wind is a risk the player has to manage. A well-managed burn can clear dead fuel and produce fertilizer. A poorly prepared one can escape. Compare the benefit with harvesting the wood directly.
+A controlled burn uses the same rules as an accident. A player prepares the perimeter, chooses wind and moisture conditions and decides when to ignite. The review shows which way the wind is blowing in the current camera view. Rotating the camera changes the description when you review again. Downwind exposure is always measured on the map. If the wind changes between confirmation and the first spark, the order expires. The player can review again. Once fuel catches, a turn in the wind is a risk the player has to manage. A well-managed burn can clear dead fuel and produce fertilizer. A poorly prepared one can escape. Compare the benefit with harvesting the wood directly.
 
 When selected or adjacent fuel can emit toxic smoke, the review counts living crops and trees within ten horizontal tiles of those sources. Each plant counts once per group. A positive projection along the current wind from any source in range puts it downwind. The search radius keeps the warning local. Pollution can travel farther and wind can change. No plant is guaranteed to survive or die. The dialog checks the current conditions again at confirmation.
 

@@ -80,7 +80,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         if (plan.Wet + plan.Hot + plan.Empty > 0) lines.Add(skipped);
         lines.Add(_loc.T("Wildfire.Burn.Border", plan.BorderTiles, plan.DownwindTiles));
         if (plan.OverheadTiles > 0) lines.Add(_loc.T("Wildfire.Burn.Above", plan.OverheadTiles));
-        lines.Add(_loc.T("Wildfire.Burn.Wind", (int)Math.Round(plan.Wind.Strength * 100)));
+        lines.Add(DescribeWind(plan.Wind));
         if (plan.TaintedFuel) lines.Add(_loc.T("Wildfire.Burn.Tainted"));
         if (plan.Plants != default)
         {
@@ -96,6 +96,18 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         _dialogs.Create().SetMessage(string.Join("\n", lines))
             .SetConfirmButton(() => Confirm(owners, plan), _loc.T("Wildfire.Burn.Light"))
             .SetDefaultCancelButton(_loc.T("Wildfire.Burn.Cancel")).Show();
+    }
+
+    private string DescribeWind(FireSimWind wind)
+    {
+        if (wind.Strength == 0f) return _loc.T("Wildfire.Burn.NoWind");
+        var camera = UnityEngine.Camera.main;
+        // Wind moves along world X/Z. Only its description rotates with the
+        // camera. The downwind counts and saved orders stay in grid space.
+        var view = camera
+            ? camera.transform.InverseTransformDirection(wind.DirectionX, 0f, wind.DirectionY)
+            : default;
+        return _loc.T(BurnWind.Label(view.x, view.y), (int)Math.Round(wind.Strength * 100));
     }
 
     private void Confirm(Guid[] owners, PlannedBurn reviewed)

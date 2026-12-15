@@ -1892,3 +1892,14 @@ With normal scheduling and the worker timing switch off, the farm had 133 rebuil
 The Iron Teeth grove audit compared every material word consulted during the initial inspection, the dialog and confirmation against the GPU at step 596. The ordinary build can now use the completed field for all three. The copied save independently confirmed 48 of 48 nearby crops and 51 of 107 trees downwind. The review counted five eligible oaks, five adjacent fuel tiles and one downwind tile. All five spark sites lit at step 597.
 
 The Warden sprayed five times. The last sampled flame was 57 steps after ignition and 29 ash units remained at dawn. The stored reserve returned to five. The full field checks passed through step 982. An earlier replay targeted another tree first and burned longer, so this trial checks the review and response without establishing a fixed time to extinguish the grove.
+
+### December 15 · Which way is downwind?
+
+Two normal-clock Iron Teeth copies started with the same five contaminated oaks, one staffed Warden station and 83% wind strength. The [paired audit](../../scripts/qa/season/windshift.py) verified that only the wind direction changed in the starting worlds. Both dialogs fit at 1920 × 1080. Both showed five spark sites and the same 48 crops and 107 trees within ten tiles. The camera stayed fixed.
+
+| Direction shown | Adjacent fuel tiles downwind | Crops downwind | Trees downwind | Peak sampled burning cells | Dead crops at +200 | Dead trees at +200 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Right, toward the farm | 1 of 5 | 48 | 51 | 9 | 17 | 27 |
+| Left, toward the forest | 5 of 5 | 0 | 68 | 311 | 0 | 63 |
+
+The preview counts matched an independent census in the first ignition saves. All 155 plants could still be identified 200 steps later. All 17 dead crops had full contamination. Both Wardens made eleven throws over the course of their respective trials. The first fire went out, while the second still had one burning cell at dawn. The observer saw all 460 dispatches per run but missed one rendered sample on the right and three on the left. These two plays illustrate a choice between risks. They do not establish expected losses or a safe wind direction.
