@@ -1923,3 +1923,9 @@ This comparison shows a shorter fire and three fewer water charges in one firefi
 A separate day 216 trial used the new targeting with a working Grease Factory. Ten contaminated ash and one water yielded four foam cartridges and one badwater. The station received all four before the burn at 704. The fire reached 42 burning cells. Each of four foam and five water applications hit live fuel and left the target wet and out. After the third foam shot there was no safe follow-up. The Warden brought the water back, taking station stock from two to three before the next pickup.
 
 The empty station showed the Warden fetching water at 828. With five units back at 855, the panel read “Water is available again.” The fire continued after the refill. The last burning oak spent its final fuel at dawn, step 982, and still showed flame in that save. This run verifies the return, stock and panel, without establishing that one Warden can contain a larger fire. All 460 dispatches completed. Five rendered samples were missing outside the impact checks.
+
+### December 15 · Cooling after the last foam response
+
+The [next-day replay](../../scripts/qa/season/burnout.py) loaded that step 982 save at day 217 dawn. The lone oak still showed flame with zero remaining fuel. It stopped burning on the first dispatch. Maximum heat dropped from 15 to 4, reached 1 at step 987 and was gone at 988. The final smoke reading was at 986. The staffed station stayed at five water and showed “On watch. No active fires.” No more shots or fires followed through day 218 dawn. The ash total fell from 133 to 126.
+
+All 461 dispatches had rendered observations. The independent GPU comparison matched at opening and after every dispatch, including 21 steps that used filtered results. These timings describe the simulation. The observer does not measure the visual fade.

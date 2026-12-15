@@ -11,6 +11,7 @@ const modes = [
   ["start", "original"], ["resume", "quiet"], ["return", "return"], ["reload", "reload"],
   ["primed-standard", "primed"], ["second-standard", "second"],
   ["smoke-standard", "smoke"], ["refill-standard", "refill"], ["relit-standard", "relit"], ["recovery-standard", "recovery"],
+  ["burnout-standard", "burnout"],
   ["fire", "early"], ["dry", "late"], ["station", "station"], ["standard", "station"],
   ["aligned", "station"], ["near", "station"], ["near-standard", "station"],
   ["grove", "grove"], ["grove-standard", "grove"], ["grove-control", "grove"],
@@ -33,6 +34,7 @@ function foamTick() {
 const restarts = {
   return: { tick: "4010", script: "restock.py", check: "audit" },
   reload: { tick: "209", script: "grove.py", check: "reload" },
+  burnout: { tick: "982", script: "burnout.py", check: "audit" },
   recovery: { tick: "982", script: "recovery.py", check: "audit" },
   smoke: { tick: "607", script: "smoke_reload.py", check: "audit" },
   relit: { tick: "637", script: "relit.py", check: "audit" },
@@ -63,7 +65,8 @@ console.log("Trial", path);
 const previous = parent ? join(layout.runs, parent) : undefined;
 if (previous && restart && kind !== "recovery") check(restart.script, "parent", previous);
 else if (previous && !restart) check("iron.py", previous);
-const fromIncident = restart && kind !== "recovery";
+const nextDawn = kind === "recovery" || kind === "burnout";
+const fromIncident = restart && !nextDawn;
 const checkpoint = foamRestart ? kind + ".timber" : fromIncident ? `fire-${restart.tick}.timber` : later ? "end.timber" : "day-215.timber";
 const source = previous ? join(previous, checkpoint)
   : join(layout.saves, "The Rig", "2026-04-21 20h21m, Day 11-18.autosave.timber");
@@ -106,7 +109,7 @@ else if (fire) check("ironfire.py", "prepare", source, copy);
 else copyFileSync(source, copy);
 const copySeal = fire ? checksum(copy) : seal;
 if (checksum(copy) !== copySeal) throw new Error("Copy changed");
-writeFileSync(join(path, "season"), kind === "recovery" ? "218" : later ? "217" : "216");
+writeFileSync(join(path, "season"), nextDawn ? "218" : later ? "217" : "216");
 if (restart) {
   if (foamRestart) writeFileSync(join(path, "foam-reload"), kind);
   writeFileSync(join(path, "district"), "return");
@@ -115,7 +118,7 @@ if (restart) {
 }
 if (kind === "smoke" && previous) check("smoke_reload.py", "prepare", path, previous);
 if (kind === "recovery" && previous) check("recovery.py", "prepare", path, previous);
-if (grove) markFieldAudit(path);
+if (grove || kind === "burnout") markFieldAudit(path);
 stageResponse(path, "season");
 const bundle = "ComputeShaders/wildfire_compute_mac";
 // Only fresh comparison burns can compare a pinned dawn against another shader.
