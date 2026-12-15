@@ -106,6 +106,22 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
         source.Input.Save(saver);
         source.Save(saver);
         WriteWorld(file, saved, carrier.Save());
+        // The component serializer does not include the terrain water map.
+        File.WriteAllBytes(file + ".depth", BitConverter.GetBytes(column.Depth));
+    }
+
+    private static float DepthAt(string file) => BitConverter.ToSingle(File.ReadAllBytes(file + ".depth"), 0);
+
+    private static void ShortColumn()
+    {
+        using var shallow = new WaterBench(Guid.NewGuid(), .125f);
+        shallow.boundary.PostLoad();
+        Require(shallow.source.TryArmNewSource() && shallow.source.Ready, "Cannot arm shallow intake");
+        using var carrier = new WaterCarrier(shallow.resources);
+        shallow.AwaitCredit(carrier);
+        shallow.CompleteDemand();
+        Require(shallow.column.Depth == 0 && shallow.Clean == .125f && !shallow.source.HasCleanBucketCredit &&
+            carrier.Stock == 0, "A partial withdrawal cannot fill a bucket");
     }
 
     private void Load(SerializedEntity saved)
@@ -126,17 +142,16 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
         string first = Path.Combine(directory, "source.json"), second = Path.Combine(directory, "shared.json");
         if (phase == "save")
         {
+            ShortColumn();
             using var original = new WaterBench(Guid.NewGuid(), 1f);
             original.boundary.PostLoad();
             Require(original.source.TryArmNewSource() && original.source.Ready, "Cannot arm original");
             using var empty = new WaterCarrier(original.resources);
             original.AwaitCredit(empty);
             original.CompleteDemand();
-            Require(original.Clean == 1f - .8f && !original.source.HasCleanBucketCredit, "Short receipt rounded to a bucket");
-            original.AwaitCredit(empty);
-            original.CompleteDemand();
-            Require(original.source.HasCleanBucketCredit && original.column.Depth == .6f &&
-                original.Clean == 1f - .6f && empty.Stock == 0, "Expected one full bucket plus change");
+            Require(original.source.HasCleanBucketCredit && original.Clean == 1f - original.column.Depth &&
+                original.Clean >= .2f && original.Clean < .200001f && empty.Stock == 0,
+                "One settled demand must cover one bucket without prefetching a second");
             original.Save(first, empty);
             Debug.Log("BENCH intake credited");
             return;
@@ -150,22 +165,22 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
         }
         var world = ReadWorld(first);
         var saved = world.Entities().Single(e => e.TemplateName == "Intake");
-        using var next = new WaterBench(saved.Id, .6f);
+        using var next = new WaterBench(saved.Id, DepthAt(first));
         next.Load(saved);
         var source = next.source;
         using var carrier = new WaterCarrier(next.resources, world.Entities().Single(e => e.TemplateName == "Warden"));
         Require(carrier.Stock == 0, "Water created on load");
-        Require(source.Ready && source.HasCleanBucketCredit && next.Clean == 1f - .6f, "Lost ownership or changed volume after native save");
+        Require(source.Ready && source.HasCleanBucketCredit && next.Clean == 1f - next.column.Depth, "Lost ownership or changed volume after native save");
         next.column.Publish(.5f);
         Require(carrier.Fill(source) == NaturalWaterFillResult.Unavailable && carrier.Stock == 0 &&
-            carrier.Loads == 0 && next.Clean == 1f - .6f, "Contaminated intake allowed a fill");
+            carrier.Loads == 0 && next.Clean == 1f - next.column.Depth, "Contaminated intake allowed a fill");
         next.column.Publish();
         Require(carrier.Fill(source) == NaturalWaterFillResult.Filled && carrier.Stock == 1 && carrier.Loads == 1 &&
             !source.HasCleanBucketCredit, "Failed to debit one full bucket");
         Require(carrier.Fill(source) == NaturalWaterFillResult.Unavailable && carrier.Stock == 1 && carrier.Loads == 1,
             "Full bucket filled twice");
         Debug.Log("BENCH one restored credit filled one bucket");
-        Require(next.Clean == (1f - .6f) - .2f, "Remainder changed");
+        Require(next.Clean == (1f - next.column.Depth) - .2f, "Remainder changed");
         using var secondCarrier = new WaterCarrier(next.resources);
         next.Save(clean, carrier);
         next.AwaitCredit(secondCarrier);
@@ -184,7 +199,7 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
     {
         var world = ReadWorld(file);
         var saved = world.Entities().Single(e => e.TemplateName == "Intake");
-        using var next = new WaterBench(saved.Id, shared ? .6f - .2f : .6f);
+        using var next = new WaterBench(saved.Id, DepthAt(file));
         next.Load(saved);
         var source = next.source;
         using var loaded = new WaterCarrier(next.resources, world.Entities().Single(e => e.TemplateName == "Warden"));
@@ -196,7 +211,7 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
             Debug.Log("BENCH ambiguous intake still refused after reload");
             return;
         }
-        Require(source.Ready && !source.HasCleanBucketCredit && next.Clean == (1f - .6f) - .2f &&
+        Require(source.Ready && !source.HasCleanBucketCredit && next.Clean == (1f - next.column.Depth) - .2f &&
             next.column.Depth + next.Clean + .2f == 1f, "Clean column, buffer and cargo did not balance");
         using var waiting = new WaterCarrier(next.resources);
         next.AwaitCredit(waiting);

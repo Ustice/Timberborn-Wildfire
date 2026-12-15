@@ -1,5 +1,6 @@
 """Check synthetic native save entries independently of the editor."""
 import json
+import struct
 from pathlib import Path
 import sys
 import os
@@ -34,16 +35,24 @@ def audit(folder):
 
 def audit_water(folder):
     identity=None
-    for name,clean,loaded,tainted in [
-        ('source',0.399999976,False,False),
-        ('bucket',0.199999973,True,False),
-        ('shared',0.399999976,True,True),
-    ]:
+    def single(value):
+        return struct.unpack('<f', struct.pack('<f', value))[0]
+    for name,loaded,tainted in [('source',False,False), ('bucket',True,False), ('shared',True,True)]:
+        depth, = struct.unpack('<f', (folder/(name+'.json.depth')).read_bytes())
         intake,carrier=json.loads((folder/(name+'.json')).read_text())['Entities']
         assert intake['Template']=='Intake' and carrier['Template']=='Warden'
         ids=intake['Id'],carrier['Id']
         assert ids[0]!=ids[1] and identity in (None,ids)
         identity=ids
+        clean = intake['Components']['WaterInput']['CleanWaterAmount']
+        if name == 'source':
+            original_depth = depth
+            assert .2 <= single(clean) < .200001
+        elif name == 'bucket':
+            assert depth == original_depth and 0 <= single(clean) < .000001
+        else:
+            assert depth < original_depth and .2 <= single(clean) < .200001
+        assert single(clean) == single(1 - depth - (single(.2) if loaded else 0))
         assert intake['Components']=={
             'WaterInput':{'CleanWaterAmount':clean,'ContaminatedWaterAmount':0},
             'Wildfire.NaturalWaterOwnership':{'Version':1,'Tainted':tainted,'Owner':ids[0],'X':4,'Y':5,'Z':4},

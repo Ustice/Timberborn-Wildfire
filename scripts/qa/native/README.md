@@ -28,9 +28,9 @@ This isolates stock conservation. A [separate settlement test](../forest/README.
 
 ## How much water makes a bucket?
 
-The first editor arms a synthetic fixed intake over one clean, unpressurized column. A real WardenEquipment pickup requests water. WaterChangeService.Tick and UpdateWaterChangesTask.Run run synchronously, then TickableSingletonService invokes the wrapped native credit service. The column falls from 1 to 0.8. Floating-point subtraction returns 0.199999988, just under one Water good. The bucket stays empty. A second full demand leaves depth 0.6 and saves credit 0.399999976.
+The first editor runs two synthetic clean intakes through the real WardenEquipment pickup, WaterChangeService, UpdateWaterChangesTask and metered credit scheduler. A shallow column gives up its entire 0.125 m and still cannot fund a bucket. On the second column, the intake asks for the shortfall plus one relative float step to account for native depth subtraction. Starting from 1 m, one settled demand supplies about 0.2000001 m. The carrier still has no goods at this point.
 
-The next editor restores both entities. A contaminated map snapshot blocks pickup. A clean snapshot permits exactly one fill. The test saves one Water in the named bucket and 0.199999973 remaining at the intake. The last editor reloads this pair and proves the remainder cannot fund a second fill.
+The harness saves the actual column depth separately because these component saves omit the water map. The next editor restores this depth and both entities. A contaminated map snapshot blocks pickup. A clean snapshot permits exactly one fill. The last editor reloads one Water, checks conservation and confirms the small remainder cannot supply a second bucket. The Python audit also checks each saved depth, inventory and credit at native float precision.
 
 A branch of the same test registers another intake at the coordinate during the next credit. Both native inputs receive the same receipt. Wildfire refuses the ambiguous credit even after the other intake leaves and after a cold reload. This protects the Wildfire pickup path only. It does not repair duplicate credit in other game systems.
 
