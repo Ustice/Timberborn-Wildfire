@@ -83,7 +83,7 @@ public sealed partial class UnityComputeFireSimulatorTests
                     deltas.AppendCounter = 3;
                     deltas.AppendedData = [0, 0, 7, 0, 0, 0, 7, 4, 0, 0, 0, 4, 2, 0, 0];
                 }
-                else if ((changes.UploadedValues[1] & FireSimGpuProtocol.CollectCleanAshMask) != 0)
+                else if ((changes.UploadedValues[1] & FireSimGpuProtocol.CollectAshMask) != 0)
                     changes.UploadedValues[2] |= FireSimGpuProtocol.CollectionReceiptValidMask | (1u << 27);
             }
         };

@@ -46,7 +46,7 @@ public sealed class FireSimMaterialHandoffTests
         uint[] words = FireSimMaterialHandoffProtocol.EncodeRequests(batch);
         Assert.Equal(new uint[] { 0, 1, 11, 2, 21, 1, 0x1209, 0x600705, uint.MaxValue, 0 }, words.Take(10));
         Assert.Equal(new uint[] { 7, 0, 0x01800000, 0 }, FireSimGpuProtocol.EncodeWords([new(7, AddWater: 3)], 1));
-        Assert.Equal(new uint[] { 7, 0x800, 0x06000000, 0 }, FireSimGpuProtocol.EncodeWords([new(7, CollectCleanAsh: 3)], 1));
+        Assert.Equal(new uint[] { 7, 0x800, 0x06000000, 0 }, FireSimGpuProtocol.EncodeWords([new(7, CollectAsh: new(3))], 1));
     }
 
     [Fact]

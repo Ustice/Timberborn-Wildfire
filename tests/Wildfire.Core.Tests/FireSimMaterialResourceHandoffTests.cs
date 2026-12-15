@@ -88,7 +88,7 @@ public sealed partial class FireSimMaterialHandoffCoordinatorTests
     public void UntypedResourceMarkersAndInvalidCellsRejectBeforeMaterialAttempt()
     {
         var step = Coordinator(); var backend = new Backend();
-        Assert.Throws<ArgumentException>(() => step.TryHandoffWithInput(backend, Replace(), new(0, CollectCleanAsh: 1), _ => { }, () => { }));
+        Assert.Throws<ArgumentException>(() => step.TryHandoffWithInput(backend, Replace(), new(0, CollectAsh: new(1)), _ => { }, () => { }));
         Assert.Throws<ArgumentOutOfRangeException>(() => step.TryHandoffWithAshWashout(backend, Replace(), new(2, 1), _ => { }, _ => { }));
         Assert.Equal(0, backend.Uploads);
         Assert.NotNull(step.TryHandoffWithInput(backend, Replace(), new(0, AddWater: 1), _ => { }, () => { }));

@@ -67,7 +67,7 @@ public static partial class FireSimGpuProtocol
     public const uint ApplyCleanAshMask = 1u << 12;
     public const uint ApplicationReceiptMask = CollectionReceiptMask | (3u << 30);
 
-    public const uint CollectCleanAshMask = 1u << 11;
+    public const uint CollectAshMask = 1u << 11;
     public const int CollectionRequestedShift = 25;
     public const int CollectionRemovedShift = 27;
     public const uint CollectionReceiptValidMask = 1u << 29;
@@ -114,7 +114,7 @@ public static partial class FireSimGpuProtocol
 
     private static uint GetSetMask(FireSimChange change)
     {
-        uint mask = change.CollectCleanAsh.HasValue ? CollectCleanAshMask : 0u;
+        uint mask = change.CollectAsh.HasValue ? CollectAshMask : 0u;
         mask |= change.ApplyCleanAshLimit.HasValue ? ApplyCleanAshMask : 0u;
         mask |= change.Ignite ? IgniteMask : 0u;
         mask |= change.WashOutAsh.HasValue ? WashOutAshMask : 0u;
@@ -143,13 +143,14 @@ public static partial class FireSimGpuProtocol
             (Clamp(change.SetSmoke, 7u) << 17) |
             (Clamp(change.SetSmokeContamination, 7u) << 20) |
             (Clamp(change.AddWater, 3u) << 23) |
-            (Clamp(change.CollectCleanAsh, 3u) << CollectionRequestedShift) |
+            (Clamp(change.CollectAsh?.Amount, 3u) << CollectionRequestedShift) |
             (Clamp(change.ApplyCleanAshLimit, 3u) << CollectionRequestedShift) |
             (Clamp(change.WashOutAsh, 3u) << CollectionRequestedShift);
     }
 
     private static uint GetSetValues(FireSimChange change)
     {
+        if (change.CollectAsh is { } request) return request.Contamination;
         return ((uint)(change.SetCell ?? 0) & 0xFFFFu) |
             (Clamp(change.SetWater, 3u) << 16) |
             (Clamp(change.SetFuel, 15u) << 18) |
@@ -161,23 +162,23 @@ public static partial class FireSimGpuProtocol
 
     private static void ValidateCollection(FireSimChange change)
     {
-        if (!change.CollectCleanAsh.HasValue) return;
-        if (change.CollectCleanAsh.Value > 3)
-            throw new ArgumentOutOfRangeException(nameof(change), "Clean ash request must be between zero and three.");
-        if (change with { CollectCleanAsh = null } != new FireSimChange(change.CellIndex))
-            throw new ArgumentException("Clean ash collection cannot share a command with another mutation.", nameof(change));
+        if (change.CollectAsh is not { } request) return;
+        if (request.Amount > 3 || request.Contamination > 7)
+            throw new ArgumentOutOfRangeException(nameof(change), "Ash collection requires amount 0..3 and contamination 0..7.");
+        if (change with { CollectAsh = null } != new FireSimChange(change.CellIndex))
+            throw new ArgumentException("Ash collection cannot share a command with another mutation.", nameof(change));
     }
 
     public static FireSimAshCollectionReceipt DecodeCollectionReceipt(FireSimGpuChange applied, FireSimAshCollectionInput input)
     {
-        var expected = EncodeChange(new FireSimChange(input.CellIndex, CollectCleanAsh: input.Requested));
+        var expected = EncodeChange(input.Change);
         uint removed = (applied.AddFields >> CollectionRemovedShift) & 3u;
         if ((applied.AddFields & CollectionReceiptValidMask) == 0 ||
             applied.CellIndex != expected.CellIndex || applied.SetMask != expected.SetMask ||
             applied.SetValues != expected.SetValues ||
             (applied.AddFields & ~CollectionReceiptMask) != expected.AddFields || removed > input.Requested)
             throw new InvalidOperationException("Missing or invalid GPU ash collection receipt.");
-        return new FireSimAshCollectionReceipt(input.CellIndex, input.Requested, (byte)removed);
+        return new FireSimAshCollectionReceipt(input.CellIndex, input.Requested, (byte)removed, input.Contamination);
     }
 
     private static void ValidateApplication(FireSimChange change)

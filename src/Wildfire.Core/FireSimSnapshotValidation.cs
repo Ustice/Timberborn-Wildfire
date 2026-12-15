@@ -61,7 +61,7 @@ public static class FireSimSnapshotValidation
         ValidateMaterials(copy);
         foreach (var change in copy.PendingChanges)
         {
-            if (change.MaterialHandoff is not null || change.CollectCleanAsh.HasValue || change.ApplyCleanAshLimit.HasValue || change.WashOutAsh.HasValue)
+            if (change.MaterialHandoff is not null || change.CollectAsh.HasValue || change.ApplyCleanAshLimit.HasValue || change.WashOutAsh.HasValue)
                 throw Invalid("Acknowledged inputs cannot be restored as queued ordinary changes.");
             // Out-of-grid ordinary inputs retain the existing queue's ignored-input semantics.
             FireSimGpuProtocol.EncodeChange(change with { CellIndex = 0 });

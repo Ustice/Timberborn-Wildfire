@@ -10,7 +10,7 @@ public sealed class AshApplicationShaderTests
     public void TwoApplicantsAtLimitReceiveOnePositiveReceiptInCommandOrder()
     {
         var capture = Capture(Fixture("ash-apply-competing", 1, 0,
-            [new(0, ApplyCleanAshLimit: 2), new(0, ApplyCleanAshLimit: 2), new(0, CollectCleanAsh: 3)]));
+            [new(0, ApplyCleanAshLimit: 2), new(0, ApplyCleanAshLimit: 2), new(0, CollectAsh: new(3))]));
         Assert.Equal(FireSimAshApplicationOutcome.Applied, Receipt(capture, 0, 2).Outcome);
         Assert.Equal(1, Receipt(capture, 0, 2).Added);
         Assert.Equal(FireSimAshApplicationOutcome.Full, Receipt(capture, 1, 2).Outcome);

@@ -9,7 +9,7 @@ public sealed class AshCollectionShaderTests
     [UnityShaderFact]
     public void CompetingCollectorsReceiveOnlyTheAshAvailableInRegistrationOrder()
     {
-        var changes = new FireSimChange[] { new(0, CollectCleanAsh: 2), new(0, CollectCleanAsh: 2), new(0, CollectCleanAsh: 1) };
+        var changes = new FireSimChange[] { new(0, CollectAsh: new(2)), new(0, CollectAsh: new(2)), new(0, CollectAsh: new(1)) };
         var capture = Capture(Fixture("ash-collection-competing", 3, 0, changes));
         Assert.Equal(2, Receipt(capture, 0, 2).Collected);
         Assert.Equal(1, Receipt(capture, 1, 2).Collected);
@@ -21,7 +21,7 @@ public sealed class AshCollectionShaderTests
     public void ContaminationIntroducedBeforeCollectionPreventsRemoval()
     {
         var capture = Capture(Fixture("ash-collection-contaminated", 3, 0,
-            [new(0, SetAshContamination: 7), new(0, CollectCleanAsh: 3)]));
+            [new(0, SetAshContamination: 7), new(0, CollectAsh: new(3))]));
         Assert.Equal(0, Receipt(capture, 1, 3).Collected);
         Assert.True(FinalAsh(capture) > 0);
         Assert.Equal(7, WildfireTransportFieldState.Unpack(capture.FinalAtmosphericFields![0]).AshContamination);
@@ -31,7 +31,7 @@ public sealed class AshCollectionShaderTests
     public void EarlierRemovalAndLaterAdditionDoNotChangeTheCollectionReceipt()
     {
         var capture = Capture(Fixture("ash-collection-ordered-ash-changes", 3, 0,
-            [new(0, RemoveAsh: 2), new(0, CollectCleanAsh: 3), new(0, SetAsh: 3)]));
+            [new(0, RemoveAsh: 2), new(0, CollectAsh: new(3)), new(0, SetAsh: 3)]));
         Assert.Equal(1, Receipt(capture, 1, 3).Collected);
         Assert.True(FinalAsh(capture) > 0); // Later input replenished ash; a post-step difference cannot be the receipt.
     }
@@ -40,7 +40,7 @@ public sealed class AshCollectionShaderTests
     public void ExplicitZeroReceivesAValidReceiptAndEmptyAshCannotMintGoods()
     {
         var capture = Capture(Fixture("ash-collection-zero-empty", 2, 0,
-            [new(0, CollectCleanAsh: 0), new(0, CollectCleanAsh: 3), new(0, CollectCleanAsh: 3)]));
+            [new(0, CollectAsh: new(0)), new(0, CollectAsh: new(3)), new(0, CollectAsh: new(3))]));
         Assert.Equal(0, Receipt(capture, 0, 0).Collected);
         Assert.Equal(2, Receipt(capture, 1, 3).Collected);
         Assert.Equal(0, Receipt(capture, 2, 3).Collected);
@@ -54,18 +54,34 @@ public sealed class AshCollectionShaderTests
             new ComputeGridDimensions(1, 1, 2), new ShaderSnapshotLayer(0, 0, 1),
             [PackedCell.Pack(0, 0, 0, 0, 1, 0), 0],
             InitialAtmosphericFields: [0, new WildfireTransportFieldState(0, 0, 0, 3, 0, false).Pack()],
-            ExternalChanges: [ShaderSnapshotExternalChanges.Encode(1, new FireSimChange(0, CollectCleanAsh: 3))]);
+            ExternalChanges: [ShaderSnapshotExternalChanges.Encode(1, new FireSimChange(0, CollectAsh: new(3)))]);
         var capture = Capture(fixture);
         Assert.Equal(0, Receipt(capture, 0, 3).Collected);
         Assert.True(FinalAsh(capture) > 0);
     }
 
-    private static FireSimAshCollectionReceipt Receipt(ShaderSnapshotCapture capture, int changeIndex, byte requested)
+    [UnityShaderFact]
+    public void WorkerOnlyReceivesTheReservedGradeAndFinalPickupClearsContamination()
+    {
+        var capture = Capture(Fixture("contaminated-ash-ordered", 3, 5,
+            [new(0, CollectAsh: new(1, 5)), new(0, CollectAsh: new(1)), new(0, SetAshContamination: 4),
+             new(0, CollectAsh: new(1, 5)), new(0, CollectAsh: new(3, 4)), new(0, AddAsh: 1)]));
+
+        Assert.Equal(1, Receipt(capture, 0, 1, 5).Collected);
+        Assert.Equal(0, Receipt(capture, 1, 1).Collected);
+        Assert.Equal(0, Receipt(capture, 3, 1, 5).Collected);
+        Assert.Equal(2, Receipt(capture, 4, 3, 4).Collected);
+        var remaining = WildfireTransportFieldState.Unpack(capture.FinalAtmosphericFields![0]);
+        Assert.Equal(1, remaining.Ash);
+        Assert.Equal(0, remaining.AshContamination);
+    }
+
+    private static FireSimAshCollectionReceipt Receipt(ShaderSnapshotCapture capture, int changeIndex, byte requested, byte grade = 0)
     {
         uint[] words = Assert.Single(capture.Ticks).AppliedChangeWords!;
         Assert.NotNull(words);
         int start = changeIndex * FireSimGpuProtocol.UInt32WordsPerChange;
-        return FireSimGpuProtocol.DecodeCollectionReceipt(new(words[start], words[start + 1], words[start + 2], words[start + 3]), new(0, requested));
+        return FireSimGpuProtocol.DecodeCollectionReceipt(new(words[start], words[start + 1], words[start + 2], words[start + 3]), new(0, requested, grade));
     }
 
     private static int FinalAsh(ShaderSnapshotCapture capture) =>

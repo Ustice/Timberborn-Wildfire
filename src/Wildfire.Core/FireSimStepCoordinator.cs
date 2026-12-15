@@ -77,7 +77,7 @@ public sealed partial class FireSimStepCoordinator
         if (input.CellIndex < 0 || input.CellIndex >= _cellCount)
             throw new ArgumentOutOfRangeException(nameof(input), "Collection must address a cell in this grid.");
         if (commitCollection is null) throw new ArgumentNullException(nameof(commitCollection));
-        var change = new FireSimChange(input.CellIndex, CollectCleanAsh: input.Requested);
+        var change = input.Change;
         FireSimGpuProtocol.EncodeChange(change); // Reject range errors before admission.
         return TryTickWithInputCore(backend, change, () => commitCollection(
             FireSimGpuProtocol.DecodeCollectionReceipt(backend.ReadAppliedChange(LastUploadedChangeCount - 1), input)));
@@ -148,8 +148,8 @@ public sealed partial class FireSimStepCoordinator
             throw new ArgumentException("Material handoff requires acknowledged batch admission.", nameof(change));
         if (change.ApplyCleanAshLimit.HasValue)
             throw new ArgumentException("Clean ash application requires TryApplyCleanAsh and its GPU receipt.", nameof(change));
-        if (change.CollectCleanAsh.HasValue)
-            throw new ArgumentException("Clean ash collection requires TryCollectAsh and its GPU receipt.", nameof(change));
+        if (change.CollectAsh.HasValue)
+            throw new ArgumentException("Ash collection requires TryCollectAsh and its GPU receipt.", nameof(change));
     }
 
     private GpuFireStepResult? TryTickWithInputCore(IFireSimStepBackend backend, FireSimChange input, Action commitInput, Action? prepareInput = null)

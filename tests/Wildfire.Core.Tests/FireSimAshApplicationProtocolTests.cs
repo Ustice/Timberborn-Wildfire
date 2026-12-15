@@ -14,7 +14,7 @@ public sealed class FireSimAshApplicationProtocolTests
         Assert.Equal((uint)limit << 25, command.AddFields);
         Assert.Equal(0u, command.SetValues);
         Assert.Throws<ArgumentException>(() => FireSimGpuProtocol.EncodeChange(new(4, AddAsh: 0, ApplyCleanAshLimit: limit)));
-        Assert.Throws<ArgumentException>(() => FireSimGpuProtocol.EncodeChange(new(4, CollectCleanAsh: 0, ApplyCleanAshLimit: limit)));
+        Assert.Throws<ArgumentException>(() => FireSimGpuProtocol.EncodeChange(new(4, CollectAsh: new(0), ApplyCleanAshLimit: limit)));
     }
 
     [Theory]

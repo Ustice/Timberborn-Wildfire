@@ -95,7 +95,7 @@ public sealed class FireSimSnapshotValidationTests
             value with { MaterialAuthority = a with { Archives = [a.Archives[0] with { Identity = new(2, 21) }] } },
             value with { MaterialAuthority = a with { Archives = [a.Archives[0] with { CaptureToken = 2 }] } },
             value with { MaterialAuthority = a with { Archives = [a.Archives[0] with { SourceCellIndex = 2 }] } },
-            value with { PendingChanges = [new(0, CollectCleanAsh: 1)] },
+            value with { PendingChanges = [new(0, CollectAsh: new(1))] },
             value with { PendingChanges = [new(0, ApplyCleanAshLimit: 2)] },
             value with { Parameters = value.Parameters with { VisualFireBaseIntensity = float.NaN } },
         };

@@ -30,7 +30,7 @@ public interface IFireSimListener
 /// <param name="AddWater">Wetness-band increment, clamped to 0..3. Applied after SetCell,
 /// saturating the resulting water at 3, and before SetWater (which wins if both are supplied).
 /// Null and zero leave water unchanged. This is not a quantity of host inventory water.</param>
-/// <param name="CollectCleanAsh">Exclusive conditional collection request, strictly 0..3.
+/// <param name="CollectAsh">Exclusive conditional collection request, strictly 0..3.
 /// Only TryCollectAsh admits this operation; generic queues reject it. No other fields may be supplied.</param>
 /// <param name="ApplyCleanAshLimit">Exclusive one-unit clean ash application with limit 1..3.
 /// Only TryApplyCleanAsh admits this receipt-bearing operation; generic queues reject it.</param>
@@ -52,7 +52,7 @@ public readonly record struct FireSimChange(
     byte? SetSmoke = null,
     byte? SetSmokeContamination = null,
     byte? AddWater = null,
-    byte? CollectCleanAsh = null,
+    FireSimAshRequest? CollectAsh = null,
     FireSimMaterialHandoffBatch? MaterialHandoff = null,
     byte? ApplyCleanAshLimit = null,
     bool Ignite = false,

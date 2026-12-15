@@ -9,14 +9,14 @@ public sealed class FireSimAshCollectionTests
     [InlineData(3)]
     public void CollectionIsAnExclusiveSixteenByteCommandWithNoUploadedReceipt(byte request)
     {
-        var encoded = FireSimGpuProtocol.EncodeChange(new(4, CollectCleanAsh: request));
+        var encoded = FireSimGpuProtocol.EncodeChange(new(4, CollectAsh: new(request)));
         Assert.Equal(16, FireSimGpuProtocol.ChangeStrideBytes);
-        Assert.Equal(FireSimGpuProtocol.CollectCleanAshMask, encoded.SetMask);
+        Assert.Equal(FireSimGpuProtocol.CollectAshMask, encoded.SetMask);
         Assert.Equal((uint)request << 25, encoded.AddFields);
         Assert.Equal(0u, encoded.SetValues);
         Assert.Equal(0u, FireSimGpuProtocol.EncodeChange(new(4)).SetMask);
-        Assert.Throws<ArgumentException>(() => FireSimGpuProtocol.EncodeChange(new(4, RemoveAsh: 0, CollectCleanAsh: request)));
-        Assert.Throws<ArgumentException>(() => FireSimGpuProtocol.EncodeChange(new(4, SetAsh: 3, CollectCleanAsh: request)));
+        Assert.Throws<ArgumentException>(() => FireSimGpuProtocol.EncodeChange(new(4, RemoveAsh: 0, CollectAsh: new(request))));
+        Assert.Throws<ArgumentException>(() => FireSimGpuProtocol.EncodeChange(new(4, SetAsh: 3, CollectAsh: new(request))));
     }
 
     [Theory]
@@ -36,8 +36,9 @@ public sealed class FireSimAshCollectionTests
         var step = new FireSimStepCoordinator(1, 1);
         var backend = new Backend();
         Assert.Throws<ArgumentOutOfRangeException>(() => step.TryCollectAsh(backend, new(0, 4), _ => { }));
-        Assert.Throws<ArgumentException>(() => step.RegisterChange(new(0, CollectCleanAsh: 0)));
-        Assert.Throws<ArgumentException>(() => step.TryTickWithInput(backend, new(0, CollectCleanAsh: 1), () => { }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => step.TryCollectAsh(backend, new(0, 1, 8), _ => { }));
+        Assert.Throws<ArgumentException>(() => step.RegisterChange(new(0, CollectAsh: new(0))));
+        Assert.Throws<ArgumentException>(() => step.TryTickWithInput(backend, new(0, CollectAsh: new(1)), () => { }));
         Assert.Equal(0, step.PendingChangeCount);
         Assert.Empty(backend.Events);
     }
@@ -69,7 +70,7 @@ public sealed class FireSimAshCollectionTests
         });
         Assert.Equal(["reset", "apply", "simulate", "deltas", "swap", "receipt", "host", "listener"], backend.Events);
         Assert.Equal(new FireSimChange(0, RemoveAsh: 1), backend.Changes[0]);
-        Assert.Equal(new FireSimChange(0, CollectCleanAsh: 3), backend.Changes[1]);
+        Assert.Equal(new FireSimChange(0, CollectAsh: new(3)), backend.Changes[1]);
         Assert.Equal(0, step.PendingChangeCount);
     }
 

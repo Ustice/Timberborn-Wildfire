@@ -16,7 +16,7 @@ public sealed partial class FireSimStepCoordinator
         Action<FireSimMaterialHandoffReceipt> commitMaterial, Action<FireSimAshCollectionReceipt> commitCollection)
         where TBackend : IFireSimMaterialHandoffBackend, IFireSimAshCollectionBackend
     {
-        var change = new FireSimChange(input.CellIndex, CollectCleanAsh: input.Requested);
+        var change = input.Change;
         ValidateResourceInput(change, commitCollection);
         return TryHandoffCore(backend, batch, commitMaterial, change, () => commitCollection(
             FireSimGpuProtocol.DecodeCollectionReceipt(backend.ReadAppliedChange(LastUploadedChangeCount - 1), input)));

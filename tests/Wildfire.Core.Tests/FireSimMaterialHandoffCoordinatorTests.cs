@@ -138,7 +138,7 @@ public sealed partial class FireSimMaterialHandoffCoordinatorTests
         var step = Coordinator(1);
         var backend = new Backend();
         step.RegisterChange(new(0, AddWater: 1));
-        Assert.Throws<ArgumentException>(() => step.RegisterChange(new(0, CollectCleanAsh: 4)));
+        Assert.Throws<ArgumentException>(() => step.RegisterChange(new(0, CollectAsh: new(4))));
         Assert.Throws<ArgumentException>(() => step.RegisterChange(new(0, MaterialHandoff: Replace())));
         var stale = new FireSimMaterialHandoffBatch(1, [FireSimMaterialHandoffRequest.Remove(0, new(1, 12), false)]);
         Assert.Throws<ArgumentException>(() => step.TryHandoffMaterial(backend, stale, _ => { }));
