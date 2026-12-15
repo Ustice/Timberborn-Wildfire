@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 
 from check import Reading, check_archive, digest, require
-from ironfire import applied_ticks, audit_day
+from ironfire import audit_day
 
 
 def charges(path):
@@ -43,7 +43,10 @@ def receipts(log):
 
 def check_trip(log, actor, first, remaining, *, primed):
     sprays = receipts(log)
-    require(len(sprays) == len(remaining) == len(list(applied_ticks(log))), "Wrong discharge count")
+    # In-place follow-up can leave Retargeting before the panel refreshes.
+    # Count the commitments, then check the loaded worker between them.
+    ticks = committed_ticks(log)
+    require(len(sprays) == len(remaining) == len(ticks) == len(set(ticks)), "Wrong discharge count")
     require(sorted(int(s[2]) for s in sprays) == sorted(remaining), "Missed or repeated oak")
     require(all(s[0] == actor for s in sprays), "Worker changed")
     require(int(sprays[0][2]) == first, "First target changed")
@@ -53,10 +56,10 @@ def check_trip(log, actor, first, remaining, *, primed):
     if primed:
         start = log.index('status="Foam applied"')
         between = log[start:log.index('status="Water applied"')]
-        require("phase=Retargeting loaded=True reason=Applied" in between and
-                "phase=AwaitingApplication loaded=True" in between and
-                "phase=Fetching" not in between and "phase=Idle" not in between,
-                "No second shot from the same tank")
+        states = re.findall(r"^WARDEN tick=\d+ .*?phase=(\w+) loaded=(\w+) ", between, re.M)
+        require(any(phase == "AwaitingApplication" for phase, _ in states) and
+                all(full == "True" and phase in ("Retargeting", "Approaching", "Applying", "AwaitingApplication")
+                    for phase, full in states), "No second shot from the same tank")
     return [int(s[2]) for s in sprays]
 
 

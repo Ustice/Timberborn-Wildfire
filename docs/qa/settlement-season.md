@@ -2155,3 +2155,11 @@ We replayed one pine fire with the Mac player assemblies from `acb5bda3` in Unit
 At step 13, two quick follow-ups brought 30 more fires to zero flames. They could not undo the initial spread. Moving the first hit four steps earlier prevented spread on 115 seeds instead of 83, even with just one dose. At step 17 even the quickest three opportunities left 56 fires burning. The first delivery is worth measuring separately from the return trip.
 
 The [response window replay](../../scripts/qa/season/README.md#compare-water-timing-across-random-seeds) varies timing on one terrain and wind pattern. The two longer three-shot schedules borrow intervals from earlier Warden trials, one of which included extra smoke. The replay simulates no workers, gear, inventories or travel. It cannot rank the factions or tell us whether a Warden could actually make those shots on this path.
+
+### December 15 · Two Warden targets from one safe stop
+
+The earlier five-oak run recorded the Warden at (62.5, 16, 55.5) before the foam shot and (63.5, 16, 56.5) before water. Those are physical Unity positions. The second tree stood at (63.5, 16, 54.5), already within range of the first stop. Navigation reported a doorway one tile away from the worker on the second shot.
+
+The [native spray check](../../scripts/qa/native/SprayBench.cs) uses those relative positions. At `ffcf1c34` the extracted Mac player assemblies exercised a foam discharge, preparation for the next shot, and one water discharge without starting a walk. An interrupted executor with its old phase intact had been able to prepare a spray before `cf88ec79`. The same component test now rejects it. The check directly supplies field changes and calls the inventory receipts. It does not simulate the station journey or GPU timing.
+
+For the next paired trial, compare physical positions printed by [primer.py](../../scripts/qa/season/primer.py) at the last sampled step before each of the first two impacts. The samples cannot prove continuous stillness. Confirm two different wet targets, the single station draw and the time between shots. The earlier three-step gap remains a historical observation.

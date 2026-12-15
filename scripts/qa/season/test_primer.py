@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 
 from foam import check_trip
 from grove import SITES
-from primer import paired_arm, schedules, trial
+from primer import paired_arm, schedules, spray_stops, trial
 
 
 class PrimerTest(unittest.TestCase):
@@ -13,6 +13,7 @@ class PrimerTest(unittest.TestCase):
         for n, cell in enumerate(SITES):
             lines.extend([
                 f'wildfire_warden beaver=one phase=Returning cell={cell} status="Water applied"',
+                f"wildfire_timberborn_runtime_dispatched tick={2*n} input=true",
                 f"WARDEN tick={2*n} staff=1 reason=Applied panel=label",
                 f"WARDEN tick={2*n+1} staff=1 reason=None panel=label",
             ])
@@ -20,6 +21,37 @@ class PrimerTest(unittest.TestCase):
         self.assertEqual(check_trip(log, "one", SITES[0], SITES, primed=False), list(SITES))
         with self.assertRaisesRegex(ValueError, "unexpected cartridge"):
             check_trip(log, "one", SITES[0], SITES, primed=True)
+
+    def test_immediate_reaim_needs_a_loaded_worker_and_distinct_commitments(self):
+        log = '\n'.join([
+            'wildfire_warden beaver=one phase=Retargeting cell=1 status="Foam applied"',
+            "wildfire_timberborn_runtime_dispatched tick=612 input=true",
+            "WARDEN tick=612 staff=1 phase=Applying loaded=True reason=None",
+            "WARDEN tick=613 staff=1 phase=AwaitingApplication loaded=True reason=None",
+            'wildfire_warden beaver=one phase=Returning cell=2 status="Water applied"',
+            "wildfire_timberborn_runtime_dispatched tick=614 input=true",
+        ])
+
+        def check(lines):
+            return check_trip(lines, "one", 1, (1, 2), primed=True)
+
+        self.assertEqual(check(log), [1, 2])
+        for invalid in ("Fetching", "Idle", "Returning"):
+            with self.assertRaisesRegex(ValueError, "same tank"):
+                check(log.replace("phase=Applying", "phase=" + invalid))
+        with self.assertRaisesRegex(ValueError, "same tank"):
+            check(log.replace("loaded=True", "loaded=False", 1))
+        with self.assertRaisesRegex(ValueError, "discharge count"):
+            check(log.replace("tick=614", "tick=612"))
+
+    def test_follow_up_compares_physical_stops_at_the_last_pre_spray_step(self):
+        log = ("SPRAY_POSITION tick=611 cell=1 approach=(2, 1, 4) physical=(2, 1, 4) access=(2, 1, 5)\n"
+               "SPRAY_POSITION tick=613 cell=2 approach=(2, 1, 4) physical=(2, 1, 4) access=(2, 1, 3)")
+        self.assertEqual(spray_stops(log, [612, 614], [1, 2]), ["(2, 1, 4)"] * 2)
+        with self.assertRaisesRegex(ValueError, "Missing physical"):
+            spray_stops(log, [612, 615], [1, 2])
+        offset = log.replace("physical=(2", "physical=(2.1", 1)
+        self.assertEqual(spray_stops(offset, [612, 614], [1, 2])[0], "(2.1, 1, 4)")
 
     def test_four_water_control_preserves_the_first_four_plain_trips(self):
         water = list(zip((15, 27, 37, 49, 61), SITES))

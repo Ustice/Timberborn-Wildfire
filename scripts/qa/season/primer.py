@@ -49,6 +49,22 @@ def matched_plan(parent, log):
     return plan
 
 
+def spray_stops(log, ticks, sites):
+    # Navigation access can be a different tile. Match the last physical
+    # observation before each discharge to that target and that step.
+    require(len(ticks) == len(sites) == 2, "Expected foam and one follow-up")
+    samples = {}
+    for step, cell, actual in re.findall(
+            r"^SPRAY_POSITION tick=(\d+) cell=(\d+) approach=\(.+?\) physical=(\(.+?\)) access=", log, re.M):
+        samples[int(step), int(cell)] = actual
+    positions = []
+    for tick, site in zip(ticks, sites):
+        key = tick - 1, site
+        require(key in samples, "Missing physical observation before spray")
+        positions.append(samples[key])
+    return positions
+
+
 def recorded_plan(parent, primed, log, *, matched):
     start = parent / "fire-597.timber"
     require(reserve(start, 5) == 5 and charges(start) == (int(primed), []), "Unexpected initial water or foam")
@@ -60,6 +76,9 @@ def recorded_plan(parent, primed, log, *, matched):
     ticks = committed_ticks(log)
     sites = check_trip(log, actor, target, SITES, primed=primed)
     verify_impacts(parent, log, ticks, sites)
+    if primed:
+        positions = spray_stops(log, ticks[:2], sites[:2])
+        print("Physical positions observed before foam and water", *positions)
     expected = [612, 615, 625, 635, 647] if primed else [612, 624, 634, 646, 658]
     if matched:
         require(START < ticks[0] and ticks[-1] <= START + HORIZON, "Spray outside measured window")
