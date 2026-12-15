@@ -23,13 +23,13 @@ public sealed class TimberbornOwnedRuntimeDependencies
     internal FireGrid Grid => TimberbornNativeWorldDomain.Read(_map).WorldGrid;
 
     public TimberbornOwnedRuntimeDependencies(MapSize map, EntityRegistry entities, EntityService entityService,
-        ITerrainService terrain, MapIndexService indices, IThreadSafeColumnTerrainMap columns,
+        TerrainMap voxels, ITerrainService terrain, MapIndexService indices, IThreadSafeColumnTerrainMap columns,
         ISoilMoistureService moisture, ISoilContaminationService contamination, IThreadSafeWaterMap water,
         ITickableSingletonService ticks, NativeResourceCoordinator resources)
     {
         _map = map; _ticks = ticks; _entities = entities; _entityService = entityService;
         Capture = new(entities, TimberbornInitialEnvironmentCaptureProvider.ForOwnedWorld(
-            map, terrain, indices, columns, moisture, contamination, water, ticks), resources);
+            map, voxels, terrain, indices, columns, moisture, contamination, water, ticks), resources);
     }
 
     internal bool SettleLoadedWorld()

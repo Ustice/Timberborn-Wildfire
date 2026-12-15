@@ -33,7 +33,7 @@ public sealed partial class TimberbornOwnedImportDiagnostics : IUpdatableSinglet
     private bool _attempted;
 
     public TimberbornOwnedImportDiagnostics(TimberbornFireRuntime runtime, MapSize map,
-        EntityRegistry entities, EntityService entityService, ITerrainService terrain, MapIndexService indices,
+        EntityRegistry entities, EntityService entityService, TerrainMap voxels, ITerrainService terrain, MapIndexService indices,
         IThreadSafeColumnTerrainMap columns, ISoilMoistureService moisture,
         ISoilContaminationService contamination, IThreadSafeWaterMap water,
         ITickableSingletonService ticks, NativeResourceCoordinator guard, ISingletonLoader singletonLoader,
@@ -42,7 +42,7 @@ public sealed partial class TimberbornOwnedImportDiagnostics : IUpdatableSinglet
         _singletonLoader = singletonLoader;
         _runtime = runtime; _map = map; _ticks = ticks; _log = new UnityTimberbornFireLogSink();
         _capture = new(entities, TimberbornInitialEnvironmentCaptureProvider.ForOwnedWorld(
-            map, terrain, indices, columns, moisture, contamination, water, ticks), guard);
+            map, voxels, terrain, indices, columns, moisture, contamination, water, ticks), guard);
         _inventory = new(entities);
         _verifySession = domain => TimberbornOwnedSessionDiagnostics.Verify(domain.WorldGrid, _capture, guard, entities, entityService, _log);
         _startSession = () => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log, construction, physics);

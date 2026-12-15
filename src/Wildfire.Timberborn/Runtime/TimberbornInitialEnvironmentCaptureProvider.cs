@@ -26,6 +26,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
     private readonly int _captureThreadId = Environment.CurrentManagedThreadId;
     private readonly MapSize? _ownedMapSize;
     private readonly ITerrainService _terrain;
+    private readonly TerrainMap? _voxels;
     private readonly MapIndexService _indices;
     private readonly IThreadSafeColumnTerrainMap _columns;
     private readonly ISoilMoistureService _moisture;
@@ -36,19 +37,25 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
     public TimberbornInitialEnvironmentCaptureProvider(ITerrainService terrain, MapIndexService indices,
         IThreadSafeColumnTerrainMap columns, ISoilMoistureService moisture, ISoilContaminationService contamination,
         IThreadSafeWaterMap water, ITickableSingletonService ticks)
-        : this(null, terrain, indices, columns, moisture, contamination, water, ticks) { }
+        : this(null, null, terrain, indices, columns, moisture, contamination, water, ticks) { }
 
-    public static TimberbornInitialEnvironmentCaptureProvider ForOwnedWorld(MapSize mapSize, ITerrainService terrain,
+    public static TimberbornInitialEnvironmentCaptureProvider ForOwnedWorld(MapSize mapSize, TerrainMap voxels, ITerrainService terrain,
         MapIndexService indices, IThreadSafeColumnTerrainMap columns, ISoilMoistureService moisture,
         ISoilContaminationService contamination, IThreadSafeWaterMap water, ITickableSingletonService ticks) =>
-        new(mapSize ?? throw new ArgumentNullException(nameof(mapSize)), terrain, indices, columns, moisture, contamination, water, ticks);
+        new(mapSize ?? throw new ArgumentNullException(nameof(mapSize)), voxels, terrain, indices, columns,
+            moisture, contamination, water, ticks);
 
-    private TimberbornInitialEnvironmentCaptureProvider(MapSize? ownedMapSize, ITerrainService terrain, MapIndexService indices,
-        IThreadSafeColumnTerrainMap columns, ISoilMoistureService moisture, ISoilContaminationService contamination,
-        IThreadSafeWaterMap water, ITickableSingletonService ticks)
+    private TimberbornInitialEnvironmentCaptureProvider(MapSize? ownedMapSize, TerrainMap? voxels,
+        ITerrainService terrain, MapIndexService indices, IThreadSafeColumnTerrainMap columns,
+        ISoilMoistureService moisture, ISoilContaminationService contamination, IThreadSafeWaterMap water,
+        ITickableSingletonService ticks)
     {
         _ownedMapSize = ownedMapSize;
         _terrain = terrain ?? throw new ArgumentNullException(nameof(terrain));
+        // Timberborn's stock service forwards each voxel read to its singleton map.
+        // A replacement service may project a different world. Keep its own reader.
+        if (terrain.GetType() == typeof(TerrainMap).Assembly.GetType("Timberborn.TerrainSystem.TerrainService"))
+            _voxels = voxels;
         _indices = indices ?? throw new ArgumentNullException(nameof(indices));
         _columns = columns ?? throw new ArgumentNullException(nameof(columns));
         _moisture = moisture ?? throw new ArgumentNullException(nameof(moisture));
@@ -157,9 +164,19 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         int stride = _indices.VerticalStride;
         int end = Math.Min(depth, start + TerrainColumnBits.Width);
         uint word = 0;
-        for (int z = start; z < end; z++)
-            if (_terrain.UnsafeCellIsTerrain(checked(horizontal + z * stride)))
-                word |= 1u << (z - start);
+        if (_voxels is { } map)
+        {
+            // Keep the concrete getter in the inner loop so Mono can inline it.
+            for (int z = start; z < end; z++)
+                if (map.UnsafeIsTerrainVoxel(checked(horizontal + z * stride)))
+                    word |= 1u << (z - start);
+        }
+        else
+        {
+            for (int z = start; z < end; z++)
+                if (_terrain.UnsafeCellIsTerrain(checked(horizontal + z * stride)))
+                    word |= 1u << (z - start);
+        }
         return word;
     }
 

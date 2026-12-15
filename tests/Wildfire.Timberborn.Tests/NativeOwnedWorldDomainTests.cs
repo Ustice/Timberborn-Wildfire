@@ -24,6 +24,20 @@ public sealed class NativeOwnedWorldDomainTests
         Assert.Equal(6, changed.Grid("TerrainGrid").Depth); Assert.Equal(8, changed.Grid("WorldGrid").Depth);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(5)]
+    public void OwnedAuditStillDetectsSilentVoxelChangesAtEveryHeight(int z)
+    {
+        var f = new NativeOwnedWorldDomainFixture();
+        var capture = f.CaptureRaw(f.Grid("WorldGrid"));
+        f.VerifyCachedTerrain(capture);
+        f.Terrain.SolidVoxels[4 + 9 * z] ^= true;
+        var error = Assert.Throws<TargetInvocationException>(() => f.VerifyCachedTerrain(capture));
+        Assert.IsType<InvalidOperationException>(error.InnerException);
+    }
+
     [Fact]
     public void SolidReadsStayInNativeTerrainWhileTopSoilAndLiquidUseFullWorld()
     {

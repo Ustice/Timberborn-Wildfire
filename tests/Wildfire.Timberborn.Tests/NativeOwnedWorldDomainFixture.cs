@@ -22,7 +22,8 @@ internal sealed class NativeOwnedWorldDomainFixture
         Call(_map, "Initialize", Activator.CreateInstance(T("UnityEngine.Vector2Int"), 1, 1)!);
         _columns = Field(_legacy, "_columns"); Set(_columns, "<MaxColumnCount>k__BackingField", 2); _water = Field(_legacy, "_water");
         _owned = _legacy.GetType().GetMethod("ForOwnedWorld")!.Invoke(null,
-            [_map, Field(_legacy, "_terrain"), Field(_legacy, "_indices"), _columns, Field(_legacy, "_moisture"),
+            [_map, Field(Field(_legacy, "_terrain"), "_terrainMap"), Field(_legacy, "_terrain"),
+             Field(_legacy, "_indices"), _columns, Field(_legacy, "_moisture"),
              Field(_legacy, "_contamination"), _water, Field(_legacy, "_ticks")])!;
     }
     internal object ReadDomain() => Native.LoadMod().GetType("Wildfire.Timberborn.Runtime.TimberbornNativeWorldDomain")!
@@ -33,6 +34,7 @@ internal sealed class NativeOwnedWorldDomainFixture
         return new((int)Get(value, "Width"), (int)Get(value, "Height"), (int)Get(value, "Depth"));
     }
     internal object CaptureRaw(FireGrid grid) => Call(_owned, "Capture", grid)!;
+    internal void VerifyCachedTerrain(object capture) => Call(_owned, "VerifyCachedTerrain", capture);
     internal void RequireUnchanged(object capture) => Call(_owned, "RequireUnchanged", capture);
     internal TimberbornInitialEnvironmentCapture Capture(FireGrid grid)
     {
