@@ -6,16 +6,19 @@ import { layout, launch, newTrial, root } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [mode, trial, ...extra] = Bun.argv.slice(2);
+const local = trial === "local";
 const slices = trial === "slices" || trial === "paired";
 const watch = trial === "watch";
-const startup = slices || watch ? undefined : trial;
+const startup = local || slices || watch ? undefined : trial;
 if ((mode !== "control" && mode !== "wildfire") || extra.length ||
-    (trial !== undefined && (mode !== "wildfire" || !["cold", "prime", "slices", "paired", "watch"].includes(trial))))
-  throw new Error("Expected control, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
+    (trial !== undefined && !local && (mode !== "wildfire" || !["cold", "prime", "slices", "paired", "watch"].includes(trial))))
+  throw new Error("Expected control, control local, wildfire local, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
 const name = newTrial();
 const path = join(layout.runs, name);
-const source = join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
-const seal = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b";
+const source = local ? Bun.env.WILDFIRE_BASELINE_SOURCE : join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
+const seal = local ? Bun.env.WILDFIRE_BASELINE_SHA256 : "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b";
+if (!source?.endsWith(".timber") || !seal || !/^[0-9a-f]{64}$/.test(seal))
+  throw new Error("Set WILDFIRE_BASELINE_SOURCE and WILDFIRE_BASELINE_SHA256 to a pinned private save");
 const manifest = JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8"));
 if (manifest.Id !== "JasonKleinberg.Wildfire" || checksum(source) !== seal) throw new Error("Unexpected mod or input");
 console.log("Trial", path);
@@ -26,6 +29,7 @@ copyFileSync(source, copy);
 if (checksum(copy) !== seal) throw new Error("Copy changed");
 writeFileSync(join(path, "season"), "454");
 writeFileSync(join(path, "baseline"), mode);
+if (local) writeFileSync(join(path, "local-source"), seal);
 if (trial === "paired") writeFileSync(join(path, "paired-ticks"), "1200");
 if (watch) writeFileSync(join(path, "watch-members"), "trial");
 if (slices) writeFileSync(join(path, "slices"), "512");

@@ -24,7 +24,9 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
 {
     private readonly (int Frame, long Time, int Ticks, int Clock, bool Work, int Gc)[] _samples =
         new (int, long, int, int, bool, int)[60000];
+    private readonly bool _local = File.Exists(Path.Combine(GroveDrill.Directory, "local-source"));
     private readonly int _end = File.Exists(Path.Combine(GroveDrill.Directory, "startup")) ? 30 : 1185;
+    private int _origin = 452 * 768 + 351;
     private int _frames, _count, _ticks;
     private bool _done;
 
@@ -37,18 +39,21 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
         {
             if (++_frames < 90) { speed.ChangeSpeed(0); return; }
             var now = Stopwatch.GetTimestamp();
-            int time = (clock.DayNumber - 452) * 768 + (int)Math.Round(clock.DayProgress * 768) - 351;
+            int absolute = checked(clock.DayNumber * 768 + (int)Math.Round(clock.DayProgress * 768));
+            if (_local && _count == 0) _origin = absolute;
+            int time = absolute - _origin;
             if (_count == 0)
             {
                 if (time != 0 || _ticks != 0) throw new InvalidDataException("Unexpected opening tick");
                 Debug.Log($"BASELINE start {Screen.width}x{Screen.height} vsync={QualitySettings.vSyncCount}");
-                speed.ChangeSpeed(3);
+                if (_local) Debug.Log($"BASELINE local origin={_origin} speed=1");
+                speed.ChangeSpeed(_local ? 1 : 3);
                 now = Stopwatch.GetTimestamp();
             }
             if (_count == _samples.Length || now - _samples[0].Time > 720L * Stopwatch.Frequency && _count > 0)
                 throw new TimeoutException("Frame trial stalled");
             _samples[_count++] = (Time.frameCount, now, _ticks, time, hours.AreWorkingHours, GC.CollectionCount(GC.MaxGeneration));
-            if (_ticks < _end) return;
+            if (_ticks < (_local ? 240 : _end)) return;
             _done = true;
             speed.ChangeSpeed(0);
             Write();

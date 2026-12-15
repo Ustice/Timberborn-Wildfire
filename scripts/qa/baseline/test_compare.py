@@ -11,6 +11,41 @@ def trace(points):
 
 
 class FrameTests(unittest.TestCase):
+    def test_local_clock_keeps_the_save_schedule_and_requires_native_progress(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from compare import local_schedule
+
+        # This save begins after work ended. The day 452 schedule would be wrong.
+        sample = (trace([(0, 0), (16, 0), (32, 1)]) + "\n").replace("\t1\t0\n", "\t0\t0\n")
+        with self.assertRaises(ValueError):
+            intervals(sample, end=1)
+        self.assertEqual(intervals(sample, end=1, local=True)[-1].last, 1)
+        with self.assertRaises(ValueError):
+            intervals(sample, end=2, local=True)
+        with TemporaryDirectory() as folder:
+            p = Path(folder)
+            (p / "game.log").write_text("BASELINE local origin=899 speed=1\n")
+            (p / "native.tsv").write_text(sample)
+            self.assertEqual(local_schedule(p), (899, {0: 0, 1: 0}))
+            (p / "native.tsv").write_text(sample.replace("0\t0\t0\t0\t0\t0", "0\t0\t0\t0\t1\t0"))
+            with self.assertRaises(ValueError):
+                local_schedule(p)
+
+    def test_local_comparison_rejects_different_source_hashes_before_accepting_frames(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from compare import compare
+
+        with TemporaryDirectory() as folder:
+            a, b = Path(folder) / "a", Path(folder) / "b"
+            a.mkdir()
+            b.mkdir()
+            (a / "local-source").write_text("1" * 64)
+            (b / "local-source").write_text("2" * 64)
+            with self.assertRaisesRegex(ValueError, "Different local sources"):
+                compare(a, b)
+
     def test_exact_counterfactual_schedule_and_multi_tick_accounting(self):
         rows = intervals(trace([(0, 0), (16, 0), (32, 1), (132, 2), (148, 3), (248, 5)]), end=5)
         self.assertEqual([r.opportunities for r in rows], [0, 0, 1, 0, 2])

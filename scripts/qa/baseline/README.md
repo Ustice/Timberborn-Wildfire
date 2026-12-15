@@ -21,6 +21,18 @@ The fuel report groups intervals containing exactly one fire step by whether the
 
 Treat the difference as the cost of enabling this build in this colony. It includes the game's response to the mod, interactions with frame pacing and normal logging. It does not distinguish GPU work from CPU work or establish active-fire performance.
 
+## Normal speed on a private settlement
+
+Use a pre-Wildfire settlement without other mod dependencies. Set `WILDFIRE_BASELINE_SOURCE` to the original local save path and `WILDFIRE_BASELINE_SHA256` to its SHA-256 for both commands. The recorder only launches a disposable copy. Set the same compute and effect bundle overrides as above for the Wildfire run.
+
+```sh
+bun scripts/qa/baseline/play.ts control local
+bun scripts/qa/baseline/play.ts wildfire local
+python3 -B scripts/qa/baseline/compare.py CONTROL_TRIAL WILDFIRE_TRIAL
+```
+
+The local comparison runs for 240 native ticks at speed 1. It checks identical source hashes, display, game version, opening clock and work status at shared ticks. The recorder captures the actual start of the loaded world, including any native migration. Comparisons use the standard fire cadence. A load failure or missing fire dispatch invalidates the trial. Keep save paths, inputs and raw traces private.
+
 ## First update
 
 Run two short trials to isolate loading from the first scheduled fire step. Each stops at 30 native ticks. The second compiles an extra check into the disposable build. It prepares the layout before publishing a new fire world, rejects any requested material edits and leaves the normal first step responsible for reading the live colony. Neither trial requests an ignition. Check both the added load work and intervals after the first step before considering any change to normal builds.

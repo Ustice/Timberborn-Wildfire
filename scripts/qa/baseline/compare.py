@@ -40,7 +40,7 @@ class Interval:
         return self.step - self.first * 3 // self.period
 
 
-def intervals(trace, end=END, period=5):
+def intervals(trace, end=END, period=5, *, local=False):
     require(period in (5, 6), "Unknown fire cadence")
     header, *lines = trace.splitlines()
     label, rate = header.split("\t")
@@ -51,7 +51,8 @@ def intervals(trace, end=END, period=5):
     result = []
     for frame, stamp, tick, clock, work, gc in frames:
         require(work in (0, 1) and abs(clock - tick) <= 1, "Clock and settled tick disagree")
-        require(work == int((clock + 351) % 768 < SHIFT), "Unexpected native work schedule")
+        if not local:
+            require(work == int((clock + 351) % 768 < SHIFT), "Unexpected native work schedule")
     for previous, current in zip(frames, frames[1:]):
         count, stamp, tick, clock, _, gc = current
         require(count == previous[0] + 1 and stamp > previous[1] and tick >= previous[2]
@@ -113,12 +114,13 @@ def day_profile(rows):
     return [summarize(group) for group in hours]
 
 
-def audit(folder, mode, end=END, period=5):
+def audit(folder, mode, end=END, period=5, *, local_source=None):
     verify = Path(__file__).resolve().parents[1] / "season/verify-archive.ts"
     subprocess.run(["bun", str(verify), str(folder)], check=True)
     require((folder / "baseline").read_text() == mode, "Wrong comparison side")
     source = folder / "copy" / (folder.name + ".timber")
-    require(hashlib.sha256(source.read_bytes()).hexdigest() == SOURCE, "Input changed")
+    require((folder / "local-source").exists() == (local_source is not None), "Mismatched trial type")
+    require(hashlib.sha256(source.read_bytes()).hexdigest() == (local_source or SOURCE), "Input changed")
     probe = folder / "probe"
     assemblies = {p.name for p in (probe / "Scripts").iterdir()}
     if mode == "control":
@@ -137,7 +139,7 @@ def audit(folder, mode, end=END, period=5):
             "Native trial failed")
     display = re.findall(r"^BASELINE start (.+)$", before, re.M)
     require(len(display) == 1, "Missing display settings")
-    rows = intervals((folder / "native.tsv").read_text(), end, period)
+    rows = intervals((folder / "native.tsv").read_text(), end, period, local=local_source is not None)
     require(f"BASELINE complete ticks={rows[-1].last} frames={len(rows)+1}" in log, "Incomplete capture")
     if mode == "control":
         require(not re.search("^wildfire_", log, re.M), "Wildfire ran during control")
@@ -329,7 +331,42 @@ def rebuild_counts(rows, log):
     return result
 
 
+def local_schedule(folder):
+    starts = re.findall(r"^BASELINE local origin=(\d+) speed=1$", (folder / "game.log").read_text(), re.M)
+    require(len(starts) == 1, "Missing local opening clock")
+    schedule = {}
+    for row in (folder / "native.tsv").read_text().splitlines()[1:]:
+        _, _, tick, _, work, _ = map(int, row.split())
+        require(schedule.setdefault(tick, work) == work, "Work status changed between ticks")
+    return int(starts[0]), schedule
+
+
+def compare_local(control, wildfire):
+    seal = (control / "local-source").read_text()
+    require(re.fullmatch("[0-9a-f]{64}", seal) and (wildfire / "local-source").read_text() == seal,
+            "Different local sources")
+    settings, a = audit(control, "control", 240, local_source=seal)
+    other, b = audit(wildfire, "wildfire", 240, local_source=seal)
+    require(settings == other and a[-1].last == b[-1].last == 240, "Unmatched clock, build or display")
+    start, work = local_schedule(control)
+    other_start, other_work = local_schedule(wildfire)
+    require(start == other_start and all(work[t] == other_work[t] for t in work.keys() & other_work.keys()),
+            "Different local clock or work schedule")
+
+    def overview(rows):
+        return dict(all=summarize(rows), ticks=summarize([r for r in rows if r.ticks]))
+
+    fuel = rebuild_counts(b, (wildfire / "game.log").read_text())
+    # The day 452 morning bins have no meaning on another settlement.
+    fuel.pop("morning")
+    fuel["costs"].pop("morning")
+    return dict(display=settings[0], version=settings[1], control=overview(a), wildfire=overview(b),
+                paired=paired_ticks(a, b), fuel=fuel)
+
+
 def compare(control, wildfire):
+    if (control / "local-source").exists() or (wildfire / "local-source").exists():
+        return compare_local(control, wildfire)
     period = 6 if (wildfire / "paired-ticks").exists() else 5
     settings, a = audit(control, "control", period=period)
     other, b = audit(wildfire, "wildfire", period=period)
