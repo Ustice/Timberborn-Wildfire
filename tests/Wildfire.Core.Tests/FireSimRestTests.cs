@@ -45,6 +45,8 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         {
             Assert.False(step.TryBorrowSettledField(reader, tick, out var cells, out var transport));
             Assert.True(cells.IsEmpty && transport.IsEmpty);
+            Assert.True(step.SettledTransport(reader, tick, out var sequence).IsEmpty);
+            Assert.Null(sequence);
         }
         Unavailable(backend, source.Tick);
         step.StageSettledField(backend, 5);
@@ -93,7 +95,19 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     }
 
     [Fact]
-    public void StationarySequenceSurvivesOnlyACompletedRestAndIsVisibleOnlyInsidePlanning()
+    public void SwitchingBackendBeforePlanningCannotInheritThePreviousRest()
+    {
+        var source = Quiet();
+        var step = new FireSimStepCoordinator(source, 2);
+        step.StageSettledField(new Backend(source), 5);
+        var replacement = new Backend(source);
+        Assert.Null(step.PlanSettledField(replacement, _ => step.PlanningSequence));
+        step.Tick(replacement);
+        Assert.Empty(replacement.Rested);
+    }
+
+    [Fact]
+    public void StationarySequenceSurvivesOnlyACompletedRest()
     {
         var source = Quiet();
         var step = new FireSimStepCoordinator(source, 2);
@@ -102,7 +116,11 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         {
             step.StageSettledField(backend, 5);
             Assert.Null(step.PlanningSequence);
+            step.SettledTransport(backend, step.CurrentTick, out var read);
             var key = step.PlanSettledField(backend, _ => step.PlanningSequence);
+            Assert.Same(key, read);
+            step.SettledTransport(backend, step.CurrentTick, out var consumed);
+            Assert.Null(consumed);
             Assert.Null(step.PlanningSequence);
             return Assert.IsType<FireSimStepCoordinator.StationarySequence>(key);
         }

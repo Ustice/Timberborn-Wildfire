@@ -94,7 +94,17 @@ public sealed partial class FireSimStepCoordinator
 
     /// <summary>Synchronous read only, valid until the next simulator operation.</summary>
     public ReadOnlySpan<uint> SettledTransport(IFireSimSnapshotBackend backend, uint tick) =>
-        TryBorrowSettledField(backend, tick, out _, out var transport) ? transport : default;
+        SettledTransport(backend, tick, out _);
+
+    /// <summary>Equal non-null identities prove unchanged transport between reads.
+    /// The span itself expires at the next simulator operation.</summary>
+    public ReadOnlySpan<uint> SettledTransport(IFireSimSnapshotBackend backend, uint tick,
+        out StationarySequence? sequence)
+    {
+        bool current = TryBorrowSettledField(backend, tick, out _, out var transport);
+        sequence = current ? _stationary : null;
+        return transport;
+    }
 
     /// <summary>Borrow both planes from the same completed step without a readback.
     /// Consume synchronously before any subsequent simulator operation.</summary>
@@ -181,7 +191,7 @@ public sealed partial class FireSimStepCoordinator
         if (plan is null) throw new ArgumentNullException(nameof(plan));
         ValidateBackend(backend);
         var snapshot = Ready(backend) ? _settled : null;
-        var stationary = _stationary;
+        var stationary = snapshot is null ? null : _stationary;
         InvalidateSettledField();
         snapshot ??= CaptureForPlanning(backend, _settledWorkspace);
         _snapshotPhase = SnapshotPhase.Planning;
