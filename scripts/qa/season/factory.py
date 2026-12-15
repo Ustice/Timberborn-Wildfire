@@ -1,5 +1,7 @@
 """Trace native factory inventory and atmosphere on a pinned settlement copy."""
+import base64
 from collections import Counter
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -151,6 +153,44 @@ def clock_sample(r, period):
     return elapsed
 
 
+def compare_fire(before, after):
+    """Compare two audited runs on the same clock, including every charged damage identity."""
+    for folder in (before, after):
+        require((folder/"factory").read_text() == "hold", "Expected a fresh held-wind trial")
+        source = folder/"copy"/(folder.name+".timber")
+        # The private fixture ZIP timestamps vary. Pin the actual input world.
+        with zipfile.ZipFile(source) as archive:
+            checksum = hashlib.sha256(archive.read("world.json")).hexdigest()
+        require(checksum == "67a0958ba3366b95908533844f4d8f43a38c69cea7b502dbda5111c147f01aba",
+                "Unexpected held-wind world")
+        audit(folder, source)
+
+    def damage(runtime):
+        # Timberborn generates new entity IDs for seedlings and dropped goods.
+        # Only zero-loss, never-hit records can be compared by family alone.
+        records = Counter()
+        for line in runtime["Snapshot"].splitlines():
+            if line.startswith("BURN\t"):
+                _, encoded, amount, tick = line.split("\t")
+                key = base64.b64decode(encoded, validate=True).decode()
+                if amount == tick == "0":
+                    key = key.split(":", 1)[0]
+                records[key, amount, tick] += 1
+        require(records, "Missing owner records")
+        return records
+
+    for tick in (0, 1, 3, 6, 12, 24, 48):
+        name = f"factory-{tick}.timber" if tick else "opening.timber"
+        a, b = Reading(before/name, 128), Reading(after/name, 128)
+        require(a.tick == b.tick == tick and a.seed == b.seed and clock_sample(a, 5) == clock_sample(b, 5),
+                "Clock or seed changed")
+        x, y = (read_world(r.path)["Singletons"] for r in (a, b))
+        require(x["WindService"] == y["WindService"], "Wind changed")
+        require(a.cells == b.cells and a.air == b.air, f"Fire or atmosphere differed at {tick}")
+        require(damage(x["WildfireRuntime"]) == damage(y["WildfireRuntime"]), f"Damage differed at {tick}")
+        print("Matched fire, atmosphere and damage at", tick)
+
+
 def cadence(normal, paired):
     """Compare equal fire steps. Native work can diverge under the slower clock."""
     for folder, period in ((normal, 5), (paired, 6)):
@@ -178,7 +218,9 @@ def cadence(normal, paired):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "cadence":
+    if sys.argv[1] == "compare-fire":
+        compare_fire(*map(Path, sys.argv[2:]))
+    elif sys.argv[1] == "cadence":
         cadence(*map(Path, sys.argv[2:]))
     elif sys.argv[1] == "hold":
         hold_wind(*map(Path, sys.argv[2:]))

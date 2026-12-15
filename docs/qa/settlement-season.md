@@ -1611,3 +1611,25 @@ One reload attempt failed before the settlement opened when synchronized copies 
 On Mac 1.1.2.9 the [timber observer](../../scripts/qa/season/README.md#standing-timber-in-a-settlement) started with the private day 80 Folktails settlement and current compute bundle `35ff4617`. The original drought opportunity ignited a pine at 16320. The fire spread through many immature trees before it reached mature timber. The first standing log loss came at 16628. By day 81 six eight-log oaks had lost 15 logs. Four had five logs left, one had six and one had seven.
 
 With the runtime in `c2f28090` the next session loaded that dawn. All 567 live Cuttable readings and the full Wildfire runtime matched, including 1,068 damage records. All six named partials matched the native yields. One further log burned at 16807 after fresh damage. Those six trees still held 32 logs at the next dawn. There were no scripted harvests or grants of timber. This covers standing quantity and reload, leaving natural worker pickup of these specific oaks unverified.
+
+### December 14 · Fire steps in a running factory district
+
+On Timberborn 1.1.2.9 for Mac, each fresh copy started with 100 Folktails, normal speed, held wind and compute bundle `35ff4617`. This is a short fire followed by cooling, with 48 scheduled fire steps and ten inventory effects. No timing change to the simulation. The recorder measures elapsed time between Unity updates, so these are not presented frame times. The six updates with QA captures are excluded.
+
+| Build and recorder | Median with step (ms) | p95 (ms) | ≥100 ms out of 48 | Median dispatch (ms) |
+|---|---:|---:|---:|---:|
+| Before, quiet | 100.84 | 150.55 | 29 | 71.08 |
+| Before, stage tracing | 97.33 | 140.74 | 23 | 62.01 |
+| Reused partition, stage tracing | 95.26 | 134.22 | 19 | 62.00 |
+| Reused partition and closure storage, stage tracing | 100.61 | 145.09 | 26 | 67.63 |
+| Reused partition and closure storage, quiet | 99.52 | 134.54 | 23 | 65.87 |
+
+The quiet runs had median intervals without a fire step of 16.67 and 16.66 ms. None of the 240 step intervals across the five runs recorded a collection. The QA saves did. This separates the regular stalls from the collection-associated spikes in longer, uninterrupted replays. The traces do not rule out incremental GC work or quantify what a vanilla game would cost at those exact ticks.
+
+In all three stage traces 17 layouts changed and 31 were reused. On the 25 steps that also reused the native projection, median net heap growth during closure went from 420 to 216 to 96 KiB. Median growth across all measured stages on those same steps went from 1,364 to 1,096 to 984 KiB. These are net heap differences, not counts of allocated bytes. On a rebuild, closure still accounted for 600 KiB in the last trace.
+
+Each fresh backend read still checks every owner against the live authority. While that private authority object remains identical, planning can skip reconstructing the set of all active and archived identities. Independent saves always validate the complete partition. Hot building detection uses the matched owners. Native closure reuses preflight storage but releases all target references after each call, including failures.
+
+The memory improvement did not establish a reduction in hitch duration. In the first stage trace, even without a layout rebuild, median native capture took 16.57 ms, simulation dispatch 12.03 ms and closure 10.56 ms. Rebuilds add work on top. The periodic stall spans several parts of the same update. Further scheduling work should target the synchronous reads and planning while preserving the game tick at which player actions and water affect the fire.
+
+The [held-wind comparison](../../scripts/qa/season/README.md#held-wind-factory-timing) matched all 540,672 packed fire cells and transport values at steps 0, 1, 3, 6, 12, 24 and 48 across all five runs. Every charged damage identity matched. Full saves differed, including IDs for newly spawned trees, crops and dropped goods with zero damage and no hit tick. The comparison checks those untouched records by family and count. The original 46 installed mod files matched their preflight hashes after testing.
