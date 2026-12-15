@@ -148,7 +148,7 @@ else if (grove) {
   check("grove.py", "audit", path, source);
   if (injury) check("injury.py", path);
   if (watchSpeed)
-    check("breathing.py", path, ...(process.env.WildfireFrameTrace === "true" ? [] : ["--worker-only"]));
+    check("breathing.py", path, "--warnings", ...(process.env.WildfireFrameTrace === "true" ? [] : ["--worker-only"]));
   if (mode === "front-standard") {
     check("front.py", path);
     if (process.env.WildfireVerifyProjection === "true")

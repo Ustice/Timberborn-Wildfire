@@ -1,10 +1,24 @@
 import unittest
 from uuid import UUID
 
-from breathing import check_decay, check_recoveries, check_worker
+from breathing import check_decay, check_recoveries, check_warnings, check_worker
 
 
 class WorkerSpeedTests(unittest.TestCase):
+    def test_only_choking_interrupts_a_fresh_fire_and_needs_its_own_binding(self):
+        def event(tick, sent):
+            return ("wildfire_timberborn_player_fire_alert_updated wildfire_timberborn_world_consequence_feedback_updated "
+                    f"tick={tick} classes=beaverdangerdeath source_events=1 notification_sent={sent} "
+                    'presentation_failures=0 focus_cell_index=13 message="smoke warning"')
+        binding = "wildfire_timberborn_player_fire_alert_focus_ready cell_index=13"
+        log = "\n".join([event(600, "false"), binding, event(606, "true")])
+        check_warnings(log, 13)
+        for invalid in (log.replace(binding, ""), log.replace("false", "true"),
+                        log.replace("source_events=1", "source_events=2"), log.replace("cell_index=13", "cell_index=14"),
+                        log + "\n" + event(609, "false"), binding + "\n" + log.replace(binding, "")):
+            with self.subTest(log=invalid), self.assertRaises(ValueError):
+                check_warnings(invalid, 13)
+
     def test_choking_restart_restores_the_bonus_before_the_first_tick(self):
         actor = UUID(int=2)
         def replay(gap):

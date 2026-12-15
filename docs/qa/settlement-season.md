@@ -555,6 +555,10 @@ Another volunteer who left at 25 already had a river bucket at 27 but poured at 
 
 On December 13 the Iron Teeth day 216 tainted burn exposed a failure in the worker response. At step 597 a single adult sampled toxic smoke beside a flame. An unsupported heat decision had discarded the smoke dose. With the fallback the dose was 2, then 4, 6 and 8 at three-step intervals. The [private check](../../scripts/qa/season/breathing.py) read back the native worker multiplier immediately after each write, 0.6, 0.6 and 0.3 against a 1.2 baseline. These readings do not measure sustained productivity. There was one choking cleanup and the same resident had zero dose at dawn. Proximity alone does not establish a burn injury. Five Warden sprays reached the grove. The last sampled flame was at age 63 in both the projection comparison and the separate timing run.
 
+Eight archived runs of this encounter each sent four generic danger notices from steps 597 to 609. Replaying their saved exposure at 597 and 607 with the new Mac player assemblies produced one smoke warning in each case. The replay held the sampled air constant between checkpoints, used the recorded fire locations and simulated successful speed changes. The original fire stayed on screen through the cough at 600. Choking at 606 directed the camera action to the worker’s position. Refreshes at 603 and 609 were silent.
+
+The editor checked camera movement separately with UI Toolkit clicks. The next traced `tainted-standard` settlement run checks the actual game’s warning sequence and focus binding via [breathing.py](../../scripts/qa/season/breathing.py) with `--warnings`. The eight old traces fail that check. Run without this flag to audit historical speed records alone.
+
 The timing run included the revised Mac effects bundle. The Unity GPU probe checked capped exponential rise and decay and equivalent rise over two 60 Hz frames and one 30 Hz frame. We inspected gameplay captures. A still image cannot prove perceptual smoothness.
 
 | Game update | Count | Median interval | Wildfire dispatch | Read and recheck |

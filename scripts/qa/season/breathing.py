@@ -1,6 +1,7 @@
 """Audit one resident through the day 216 tainted burn without exporting identity."""
 import base64
 import argparse
+import math
 from collections import defaultdict
 from itertools import groupby
 from statistics import median
@@ -37,6 +38,31 @@ def check_neighbor(file, actor):
     require(not any(n["Name"] == "Injury" and n["Points"] != 0 for n in needs), "Unexpected native Injury")
     doses = save["Singletons"]["WildfireRuntime"].get("FlameContacts", "")
     require(actor.hex not in doses.split("/")[1::2], "Nearby flame counted as direct contact")
+    x, y, z = (math.floor(resident["Character"]["Position"][axis]) for axis in "XZY")
+    return x + 128 * (y + 128 * z)
+
+
+def check_warnings(log, cell):
+    # This particular worker stays beside the five oaks. The fresh fire
+    # should remain visible through the cough. Choking takes priority.
+    bound = None
+    reactions = []
+    for line in log.splitlines():
+        if line.startswith("wildfire_timberborn_player_fire_alert_focus_ready "):
+            bound = int(line.split("cell_index=")[1].split()[0])
+        if not line.startswith("wildfire_timberborn_player_fire_alert_updated "):
+            continue
+        fields = dict(pair.split("=", 1) for pair in line.partition(' message=')[0].split()[2:])
+        tick = int(fields["tick"])
+        if 597 <= tick <= 609 and fields["classes"] == "beaverdangerdeath":
+            sent = fields["notification_sent"] == "true"
+            require(fields["focus_cell_index"] == str(cell) and fields["source_events"] == "1",
+                    "Expected one new reaction at the worker's position")
+            require(fields["presentation_failures"] == "0" and (not sent or bound == cell),
+                    "Smoke alert missing its native focus action")
+            reactions.append((tick, sent))
+        bound = None
+    require(reactions == [(600, False), (606, True)], "Unexpected smoke warning or repeated slowdown")
 
 
 def report_updates(trial, log):
@@ -154,7 +180,7 @@ def check_decay(before, after, steps):
     require(before[:3] == after[:3] and after[3] == max(0, before[3] - steps), "Incorrect residual smoke decay")
 
 
-def verify(trial, worker_only=False):
+def verify(trial, worker_only=False, warnings=False):
     log = (trial / "game.log").read_text()
     prefix = "wildfire_timberborn_beaver_field_"
     exposures = tick_samples(log, prefix + "exposure_sampled", 522, 982)
@@ -165,8 +191,10 @@ def verify(trial, worker_only=False):
     opening = residents(trial / "fire-597.timber")
     require(list(opening.values()) == [(2, 1, 597, 2, 1, 0)], "Expected one exposed adult")
     actor = next(iter(opening))
-    for tick in (597, 607):
-        check_neighbor(trial / f"fire-{tick}.timber", actor)
+    sites = {check_neighbor(trial / f"fire-{tick}.timber", actor) for tick in (597, 607)}
+    if warnings:
+        require(len(sites) == 1, "Worker moved between the two checkpoints")
+        check_warnings(log, sites.pop())
     require(residents(trial / "fire-607.timber").get(actor) == (2, 4, 606, 8, 1, 0), "Choking record mismatch")
     # The bonus clears immediately. A long exposure can leave a dose at
     # dawn. Check its exact decay over the last 35 clear steps.
@@ -216,5 +244,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("trial", type=Path)
     parser.add_argument("--worker-only", action="store_true", help="Audit native ticks without frame timing")
+    parser.add_argument("--warnings", action="store_true", help="Check warning transitions and native focus binding")
     args = parser.parse_args()
-    verify(args.trial, args.worker_only)
+    verify(args.trial, args.worker_only, args.warnings)
