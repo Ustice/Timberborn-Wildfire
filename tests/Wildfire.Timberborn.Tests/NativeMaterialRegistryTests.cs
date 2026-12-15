@@ -10,6 +10,54 @@ public sealed class NativeMaterialRegistryTests
     private static readonly Guid TreeId = Guid.Parse("00000000-0000-0000-0000-000000000011");
     private static readonly Guid BuildingId = Guid.Parse("00000000-0000-0000-0000-000000000022");
 
+    [Theory]
+    [InlineData(1u)]
+    [InlineData(uint.MaxValue - 1)]
+    public void SparseRestoresKeepHolesAndExactGenerationsWithoutAllocatingToTheCursor(uint target)
+    {
+        var registry = new TimberbornNativeMaterialRegistry(Grid, []);
+        registry.RestoreBindings(new(2, target + 1,
+            [new(TreeId, target, uint.MaxValue,
+                [new(new(0, 0, 0), 3), new(new(0, 0, 0), uint.MaxValue - 1, 1)])]));
+        Assert.True(registry.TryResolveOrigin(target, out var origin));
+        Assert.Equal(TreeId, origin);
+        Assert.False(registry.TryResolveOrigin(target + 1, out _));
+        Assert.False(registry.IsSlotBound(target, 1));
+        Assert.False(registry.IsSlotBound(target, 2));
+        Assert.False(registry.IsSlotBound(target, 4));
+        Assert.Equal(0u, registry.GetMaterialGeneration(target, 3));
+        Assert.Equal(1u, registry.GetMaterialGeneration(target, uint.MaxValue - 1));
+        Assert.Equal(2, registry.CaptureBindings().Version);
+        Assert.Throws<ArgumentException>(() => registry.GetMaterialGeneration(target, uint.MaxValue));
+    }
+
+    [Fact]
+    public void PlantingAcrossPageBoundariesKeepsOldAndHiddenOriginsIndependent()
+    {
+        var original = new TimberbornNativeMaterialRegistry(Grid, []);
+        var tree = TimberbornMaterialPart.Tree("Pine");
+        var plants = Enumerable.Range(1, 260).Select(i =>
+            Project(new Guid(i, 0, 0, new byte[8]), i, tree)).ToArray();
+        original.Reconcile(plants.Take(127), []);
+        var previous = original.CaptureBindings();
+        var next = original.Rebuild(new(Grid, []), plants.Skip(1).ToArray());
+        Assert.Same(previous, original.CaptureBindings());
+        foreach (var (plant, i) in plants.Select((p, i) => (p, i)))
+        {
+            uint target = (uint)i + 1;
+            Assert.Equal(i < 127, original.TryResolveOrigin(target, out _));
+            Assert.True(next.TryResolveOrigin(target, out var id));
+            Assert.Equal(plant.EntityId, id);
+            Assert.Equal(0u, next.GetMaterialGeneration(target, 1));
+            Assert.False(next.IsSlotBound(target, 0));
+            Assert.False(next.IsSlotBound(target, 2));
+        }
+        Assert.False(next.TryResolveOrigin(261, out _));
+        Assert.False(next.TryResolveOrigin(0, out _));
+        Assert.False(next.TryResolveOrigin(uint.MaxValue, out _));
+        Assert.False(next.IsSlotBound(uint.MaxValue, 1));
+    }
+
     [Fact]
     public void RebuildReplacesActiveProjectionsWithoutChangingTheSourceOrItsHiddenSlots()
     {

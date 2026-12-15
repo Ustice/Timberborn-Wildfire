@@ -17,8 +17,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
     private readonly FireGrid _grid;
     private readonly TimberbornMaterialBaseline _baseline;
     private Dictionary<Guid, Entry> _entries = new();
-    private Dictionary<uint, Guid> _origins = new();
-    private Dictionary<FireSimMaterialIdentity, uint> _boundSlots = new();
+    private TargetIndex _targets = TargetIndex.Empty;
     private Dictionary<int, TimberbornResolvedMaterialCell> _cells = new();
     private uint _nextTargetId = 1;
     private TimberbornMaterialBindingSnapshot? _capturedBindings;
@@ -53,7 +52,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
         var baseline = updates.RefreshBaseline ? TimberbornMaterialBaseline.FromEnvironment(environment) : _baseline;
         var next = new TimberbornNativeMaterialRegistry(baseline)
         {
-            _entries = _entries, _cells = _cells, _origins = _origins, _boundSlots = _boundSlots,
+            _entries = _entries, _cells = _cells, _targets = _targets,
             _nextTargetId = _nextTargetId, _capturedBindings = CaptureBindings()
         };
         var affected = ExposedBaselineChanges(baseline);
@@ -107,14 +106,18 @@ public sealed partial class TimberbornNativeMaterialRegistry
     }
 
     /// <summary>Resolve retained origin identity, including hidden/removed projections. Never resolve through the current cell.</summary>
-    public bool TryResolveOrigin(uint targetId, out Guid entityId) => _origins.TryGetValue(targetId, out entityId);
+    public bool TryResolveOrigin(uint targetId, out Guid entityId)
+    {
+        entityId = _targets.Lookup(targetId).EntityId;
+        return entityId != Guid.Empty;
+    }
 
     /// <summary>Retained footprint identity, including hidden and removed slots; independent of current location.</summary>
-    public bool IsSlotBound(uint targetId, uint slotId) => targetId != 0 && slotId != 0 &&
-        _boundSlots.ContainsKey(new FireSimMaterialIdentity(targetId, slotId));
+    public bool IsSlotBound(uint targetId, uint slotId) =>
+        _targets.Lookup(targetId).TryGeneration(slotId, out _);
 
     internal uint GetMaterialGeneration(uint targetId, uint slotId) =>
-        _boundSlots.TryGetValue(new(targetId, slotId), out uint generation) ? generation :
+        _targets.Lookup(targetId).TryGeneration(slotId, out uint generation) ? generation :
             throw new ArgumentException("Material origin has no retained slot binding.");
 
     internal void ValidateOriginCellIndex(int cellIndex) => _grid.FromIndex(cellIndex);
@@ -250,16 +253,14 @@ public sealed partial class TimberbornNativeMaterialRegistry
         // Slots are append-only. Moving or hiding an existing projection does
         // not change its durable identity. Validate overlaps before publication.
         var cells = ResolveCells(staged, previous, affected, incoming, copy);
-        var origins = previous is not null && nextTarget == previous._nextTargetId
-            ? previous._origins : staged.ToDictionary(pair => pair.Value.TargetId, pair => pair.Key);
-        var boundSlots = previous is not null && extended is null ? previous._boundSlots : BoundSlots(staged);
+        var targets = previous is null ? TargetIndex.Build(staged, nextTarget) :
+            extended is null ? previous._targets : previous._targets.Extend(staged, extended, nextTarget);
         var snapshot = previous?._capturedBindings;
         if (snapshot is not null && extended is not null)
             snapshot = MergeBindings(snapshot, staged, extended, nextTarget);
         _copy = null;
         _entries = staged;
-        _boundSlots = boundSlots;
-        _origins = origins;
+        _targets = targets;
         _cells = cells;
         _nextTargetId = nextTarget;
         _capturedBindings = snapshot;
@@ -274,7 +275,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
     // Every published collection is read-only and every element immutable. Only a
     // successful reconciliation or restore changes durable binding authority.
     public TimberbornMaterialBindingSnapshot CaptureBindings() => _capturedBindings ??= new(
-        _boundSlots.Values.Any(generation => generation != 0) ? 2 : 1, _nextTargetId,
+        _targets.HasGenerations ? 2 : 1, _nextTargetId,
         Array.AsReadOnly(_entries.OrderBy(pair => pair.Key).Select(pair => CaptureBinding(pair.Key, pair.Value)).ToArray()));
 
     private static TimberbornMaterialEntityBinding CaptureBinding(Guid id, Entry entry) =>
@@ -329,12 +330,10 @@ public sealed partial class TimberbornNativeMaterialRegistry
             }
             if (!staged.TryAdd(binding.EntityId, entry)) throw new ArgumentException("Duplicate native entity binding.");
         }
-        var origins = staged.ToDictionary(pair => pair.Value.TargetId, pair => pair.Key);
-        var boundSlots = BoundSlots(staged);
+        var targets = TargetIndex.Build(staged, snapshot.NextTargetId);
         _copy = null;
         _entries = staged;
-        _boundSlots = boundSlots;
-        _origins = origins;
+        _targets = targets;
         _nextTargetId = snapshot.NextTargetId;
         _capturedBindings = null;
     }
@@ -388,17 +387,6 @@ public sealed partial class TimberbornNativeMaterialRegistry
             if (!groups.TryGetValue(index, out var group)) groups.Add(index, group = new(1));
             group.Add(contributor);
         }
-    }
-
-    private static Dictionary<FireSimMaterialIdentity, uint> BoundSlots(Dictionary<Guid, Entry> entries)
-    {
-        int count = 0;
-        foreach (var entry in entries.Values) count = checked(count + entry.Slots.Count);
-        var bound = new Dictionary<FireSimMaterialIdentity, uint>(count);
-        foreach (var entry in entries.Values)
-            foreach (var slot in entry.Slots)
-                bound.Add(new(entry.TargetId, slot.Value), slot.Key.Generation);
-        return bound;
     }
 
     private readonly record struct SlotKey(uint Generation, TimberbornCellCoordinates Coordinates);

@@ -1866,3 +1866,11 @@ The separate Folktails day 452 held factory burn checked all 48 dispatches, 34 r
 ### December 15 · Owner indexes during replanting
 
 Matching sorted owners, witnesses and bindings and looking up individual tree remnants removed several temporary dictionaries. On the same settlement, median net heap growth during projection fell from 1,184 to 120 KiB and during consumer staging from 3,676 to 1,748 KiB. These are process-wide differences on 125 and 126 rebuilds with no collection reported during planning. Across all rebuilds, median projection fell from 4.36 to 3.29 ms and consumer staging from 9.76 to 8.57 ms. The scheduled interval was still 185.25 ms.
+
+### December 15 · Material origins after crop replacement
+
+The next trace copied only the changed pages of the target index. Across 132 rebuilds median registry time fell from 6.84 to 4.72 ms, and handoff planning from 11.29 to 9.52 ms. Median net heap change during the registry stage fell from 3,232 to 2,072 KiB. The comparison excludes any single-step interval with a collection, leaving 126 and 127 rebuilds. Across all measured stages of those rebuilds, median net growth fell from 12,888 to 11,504 KiB.
+
+The dense farm still hitches. The scheduled median was 185.12 ms, p95 was 197.05 ms, and 144 tick intervals reached 100 ms. The recorder alone had one such interval. The remaining read and recheck took 65.22 ms on rebuilds, membership and planning another 53.12 ms. The GPU result took 0.016 ms to settle. The next priority is avoiding settlement-wide work after a small change while preserving the exact owner, quantity and placement checks.
+
+A Folktails factory reload opened the previous build's step 3 save with nine burning cells. All 45 remaining dispatches passed native verification, including 32 layout comparisons and eight local patches. The verification build checked the paged index against the retained bindings. At steps 3, 6, 12, 24 and 48, heat, burning cells, wind and transport matched the uninterrupted fire. All ten inventory effects occurred exactly once across the restart. The native clock was again one game tick earlier. The only packed cell difference was the previously observed distant tree at (82, 42, 5) at step 12, which matched again by step 24.
