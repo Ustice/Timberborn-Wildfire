@@ -1074,11 +1074,19 @@ void WriteVisualField(uint index, uint cell, uint atmospheric)
     VisualFields[index] = float4(fireSample.x, smoke, ash, visibility);
 }
 
+// Flame bits sort above every heat band. Take a single maximum across
+// contributing neighbors without loading the field a second time.
+uint HeatAndFlame(uint cell)
+{
+    return cell & ((7u << 13) | (15u << 4));
+}
+
 void AddNeighbor(
     uint3 coordinate,
     int3 offset,
     inout float windWeightedHeatSum,
-    inout float neighborWeightSum)
+    inout float neighborWeightSum,
+    inout uint peakHeatAndFlame)
 {
     uint index = ToIndex(coordinate);
     uint companion = CompanionFields[index];
@@ -1088,6 +1096,7 @@ void AddNeighbor(
     }
 
     uint cell = CurrentCells[index] & 0xFFFFu;
+    peakHeatAndFlame = max(peakHeatAndFlame, HeatAndFlame(cell));
     float distance = length(float3(offset));
     float weight = 1.0f / max(1.0f, distance);
     float horizontalDistance = length(float2(offset.x, offset.y));
@@ -1107,6 +1116,7 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
     uint burningLevel = BurningLevel(cell);
     uint sustainingHeat = FireIgnitionBaseHeat - flammability;
     bool wasIgnitedBeforeNeighborExchange = burningLevel > 0u;
+    uint peakHeatAndFlame = HeatAndFlame(cell);
     float windWeightedNeighborHeatSum = 0.0f;
     float neighborWeightSum = 0.0f;
     int3 current = int3((int)coordinate.x, (int)coordinate.y, (int)coordinate.z);
@@ -1130,7 +1140,8 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
                     continue;
                 }
 
-                AddNeighbor(uint3((uint)neighbor.x, (uint)neighbor.y, (uint)neighbor.z), int3(dx, dy, dz), windWeightedNeighborHeatSum, neighborWeightSum);
+                AddNeighbor(uint3((uint)neighbor.x, (uint)neighbor.y, (uint)neighbor.z), int3(dx, dy, dz),
+                    windWeightedNeighborHeatSum, neighborWeightSum, peakHeatAndFlame);
             }
         }
     }
@@ -1217,6 +1228,13 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
     else
     {
         burningLevel = 0u;
+        // Rounded diffusion can hold a low plateau forever. After giving fuel
+        // its ignition check, shed one unchanged band if the entire local
+        // neighborhood has no flame and at most two heat bands.
+        if (heat > 0u && heat == Heat(cell) && peakHeatAndFlame <= (2u << 4))
+        {
+            heat -= 1u;
+        }
     }
 
     uint cooling = FireCoolingBase;

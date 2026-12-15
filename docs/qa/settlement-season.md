@@ -1544,3 +1544,11 @@ This is one prepared district, seed and wind. It shows a two-step margin for thi
 After the empty-side fire ended at step 364, a separate cooling problem remained. From step 371 through dawn the heat field stopped changing with 3,035 cells still warm, including 38 fuel-bearing sources of smoke. The previous full-heat crossing trials also ended with 38 such sources and 3,300 warm cells. A flame count of zero alone cannot establish that the field has settled.
 
 A restart of the filled copy at step 10 restored all three assignments, the keeper, donors, intakes, inventory, destinations, clocks, packed field and air. The loaded volunteer was still walking toward the pine. The same volunteer spent the bucket at step 13. The two remaining buckets went back into storage at 20 and 21. The [restart audit](../../scripts/qa/season/bell_resume.py) found one paid pour, no second flame, five fuel left and all 421 dispatches through dawn.
+
+### December 14 · Clearing smoke after burnout
+
+Before the cooling change, a 9×9 Unity test held all 81 cells at heat 2 for 12 steps with no flame. Warm, unlit fuel in the middle kept supplying smoke. With the [local cooling rule](../ARCHITECTURE.md#heat-stored-in-burning-fuel) all 81 cells cooled and the atmospheric words cleared without consuming fuel.
+
+Two fresh crossing copies with that rule repeated the early decision. The filled side stopped the pine at step 13, two steps before spread on the empty side. Again the 81 trees killed in the empty copy were alive at dawn in the filled copy. The empty copy peaked at 163 burning cells and accumulated 13,802 burning cell-steps, so later spread did change slightly. The last flame was present at 364. Heat reached zero at 369 and smoke at 370. At dawn neither copy had heat, flame or smoke. The empty side retained 759 ash bands and the filled side three. The step-37 path check again found seven dangerous paths on the empty side and no path flames on either side.
+
+These comparisons used native workers in disposable Folktails colonies on macOS. They do not measure the cost of the additional neighbor maximum on a large map, establish general fire balance or show that every wind and fuel distribution will cool.

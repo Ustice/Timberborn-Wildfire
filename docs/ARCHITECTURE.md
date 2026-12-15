@@ -47,6 +47,8 @@ The [protocol](../src/Wildfire.Core/FireSimGpuProtocol.cs) encodes all supported
 
 This uses existing packed heat. A saved fire continues from its stored temperature without an extra timer. The same snapshot can evolve differently across shader versions. Compare restarts on the same bundle and rebuild the bundle when upgrading the simulation.
 
+A low heat plateau can survive rounding after a fire. The same neighbor pass takes the maximum of the packed flame and heat bits across the current cell and all heat donors. When this shows no flame and no temperature above two bands, a cell that failed to ignite and held the same nonzero heat sheds one band. A spark or a nearby active fire still gets its normal ignition check. The [cooling tests](../tests/Wildfire.Shader.Tests/TerrainCoolingShaderTests.cs) cover both buried rock and unlit fuel surrounded by warm air.
+
 ### Smoke movement
 
 [FireSim.compute](../src/Wildfire.Unity/FireSim.compute) decays each concentration by one band. A single seeded gust rounds the wind displacement per axis for the tick. Each remaining parcel selects one destination from drift, lift, settling or staying in place. The source and every potential receiver use the same function over the previous field. Each receiver checks its own column and, when distinct, the upwind column. Two-tile travel checks an intervening cell. This avoids a second grid or atomic additions. Saturation at seven and decay still dissipate smoke. Fresh emissions enter after movement. Pollutant exchange changes retained concentration without creating smoke. Steam continues to use its separate transport rules.

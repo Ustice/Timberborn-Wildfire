@@ -7,6 +7,26 @@ namespace Wildfire.Shader.Tests;
 public sealed class TerrainCoolingShaderTests
 {
     [UnityShaderFact]
+    public void LowHeatLeftAcrossAirAndUnlitFuelStopsProducingSmoke()
+    {
+        // Uniform residual heat survives averaging and keeps emitting fresh
+        // smoke even when no fuel has burned for many steps.
+        const int width = 9;
+        ushort air = PackedCell.Pack(0, 2, 0, 0, 0, 0);
+        var cells = Enumerable.Repeat(air, width * width).ToArray();
+        int center = cells.Length / 2;
+        cells[center] = PackedCell.Pack(8, 2, 1, 0, 1, 0);
+        var fixture = new ShaderSnapshotFixture(1, "cold-smoke-plateau", 107,
+            new ComputeGridDimensions(width, width, 1), new ShaderSnapshotLayer(0, 0, cells.Length), cells);
+
+        var capture = Capture(fixture, tickCount: 12);
+        Assert.Equal(8, PackedCell.Fuel(capture.FinalPackedCells[center]));
+        Assert.All(capture.FinalPackedCells, cell => Assert.Equal(0, PackedCell.Heat(cell)));
+        Assert.NotNull(capture.FinalAtmosphericFields);
+        Assert.All(capture.FinalAtmosphericFields, word => Assert.Equal(0u, word));
+    }
+
+    [UnityShaderFact]
     public void BuriedRockCoolsAfterTheLastHeatSourceDisappears()
     {
         // One buried cell sees no air. The next sees only a cold cell two layers
