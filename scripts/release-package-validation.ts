@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { releaseManifestIdentity } from "./release-manifest.ts";
 
@@ -187,19 +188,29 @@ const validateBundleManifestText = (artifactDir: string): void => {
     });
 };
 
+// With Bun 1.3.8 on macOS the pipe from a fast unzip process can be
+// empty even on exit 0. Read the complete directory after the process exits.
+function zipDirectory(zipPath: string) {
+  const dir = mkdtempSync(join(tmpdir(), "wildfire-zip-index-"));
+  const index = join(dir, "entries");
+  try {
+    const result = Bun.spawnSync(["unzip", "-Z1", zipPath], {
+      cwd: repoRoot,
+      stdout: Bun.file(index),
+      stderr: "pipe",
+    });
+    if (result.exitCode !== 0) fail(`Could not inspect release zip ${zipPath}: ${result.stderr.toString()}`);
+    const entries = readFileSync(index, "utf8").split(/\r?\n/u).filter(Boolean);
+    if (!entries.length) fail(`Empty release zip listing for ${zipPath}`);
+    return entries;
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+}
+
 const validateZip = (zipPath: string, artifactName: string, artifactFiles: string[]): void => {
   requireFile(zipPath);
-  const result = Bun.spawnSync(["unzip", "-Z1", zipPath], {
-    cwd: repoRoot,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-
-  if (result.exitCode !== 0) {
-    fail(`Could not inspect release zip ${zipPath}: ${result.stderr.toString()}`);
-  }
-
-  const entries = result.stdout.toString().split(/\r?\n/u).filter(Boolean);
+  const entries = zipDirectory(zipPath);
   const blockedEntries = entries.filter((entry) => entry.startsWith("__MACOSX/") || entry.includes("/._"));
   const requiredZipEntries = artifactFiles.map((path) => `${artifactName}/${path.split(/[\\/]/u).join("/")}`);
 
