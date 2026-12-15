@@ -8,7 +8,9 @@ import re
 import sys
 import zipfile
 
-from check import Reading, check_archive, digest, require
+from check import Reading, check_archive, digest, require, tick_samples
+from proximity import positions
+from settled import audit_residents
 
 
 def hold_wind(original, dest):
@@ -101,10 +103,23 @@ def audit(folder, source):
     opening = 48 if follow else 3 if resume else 0
     peak = 0
     ticks = (48, 54, 60, 72, 96) if follow else (0, 1, 3, 6, 12, 24, 48)
+    require("Resident population differs" not in log, "Resident selection mismatch")
+    population = {}
+    if "living_only=true" in log:
+        samples = tick_samples(log, "wildfire_timberborn_beaver_field_exposure_sampled", opening, ticks[-1])
+        require(all(row.get("living_only") == "true" and row["available"] == "true" for row in samples),
+                "Missing living population reading")
+        population = {int(row["tick"]): row for row in samples}
+        if "wildfire_settled_plan_verified" in log:
+            audit_residents(log, opening, ticks[-1])
     for tick in (t for t in ticks if t >= opening):
         file = folder/("opening.timber" if tick == opening else f"factory-{tick}.timber")
         r = Reading(file, 128)
         require(r.tick == tick, "Missed checkpoint")
+        if tick in population:
+            row = population[tick]
+            require(len(list(positions(r.residents, row))) == int(row["sampled_beavers"]),
+                    f"Living population disagrees with the save at {tick}")
         world = read_world(file)
         wind = world["Singletons"]["WindService"]
         held = mode.startswith("hold")

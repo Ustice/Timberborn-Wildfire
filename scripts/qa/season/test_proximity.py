@@ -1,9 +1,16 @@
 import unittest
 
-from proximity import classify
+from proximity import classify, positions
 
 
 class ProximityTests(unittest.TestCase):
+    def test_living_population_excludes_bodies_without_rewriting_legacy_traces(self):
+        residents = [dict(Alive=False, Position=7), dict(Alive=True, Position=8)]
+        self.assertEqual([7, 8], list(positions(residents, {})))
+        self.assertEqual([8], list(positions(residents, {"living_only": "true"})))
+        with self.assertRaises(ValueError):
+            list(positions([dict(Position=7)], {"living_only": "true"}))
+
     def sample(self, *burning):
         cells = [15 << 4] * 27
         for index in burning:

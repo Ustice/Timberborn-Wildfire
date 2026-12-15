@@ -22,7 +22,8 @@ wildfire_settled_observation_verified tick=11"""
         log = "wildfire_resident_projection tick=9 checked=2\nwildfire_resident_projection tick=10 checked=7"
         self.assertEqual(audit_residents(log, 8, 10), dict(steps=2, checks=9, peak=7))
         for invalid in (log.replace("tick=9", "tick=10"), log.replace("checked=2", "checked=0"),
-                        log + "\nResident projection mismatch", log.splitlines()[0]):
+                        log + "\nResident projection mismatch", log + "\nResident population differs",
+                        log.splitlines()[0]):
             with self.assertRaises(ValueError):
                 audit_residents(invalid, 8, 10)
 

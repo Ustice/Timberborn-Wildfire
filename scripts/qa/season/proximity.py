@@ -26,6 +26,18 @@ def classify(cells, size, position):
                    direct=int(feet or head), missed=int(head and not nearby))
 
 
+def positions(residents, row):
+    # Old traces walked the entity registry including bodies awaiting removal.
+    living_only = row.get("living_only", "false")
+    require(living_only in ("true", "false"), "Invalid resident selection")
+    for resident in residents:
+        if living_only == "true":
+            require(type(resident.get("Alive")) is bool, "Missing resident life state")
+            if not resident["Alive"]:
+                continue
+        yield resident.get("Position")
+
+
 def audit(folder, size):
     check_archive(folder)
     log = (folder / "game.log").read_text()
@@ -42,7 +54,7 @@ def audit(folder, size):
         require(row["available"] == "true" and row["skipped_bounded_sampling"] ==
                 row["skipped_no_position_api"] == "0", "Incomplete native reading")
         counts = Counter()
-        for point in state.resident_positions:
+        for point in positions(state.residents, row):
             counts.update(classify(state.cells, size, point))
         require(counts["residents"] > 0 and counts["residents"] == int(row["sampled_beavers"]),
                 "Population mismatch")

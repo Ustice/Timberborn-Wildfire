@@ -300,7 +300,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             $"steam_cells={snapshot.SteamCells} " +
             $"tainted_aftermath_cells={snapshot.TaintedAftermathCells} " +
             $"skipped_no_position_api={snapshot.SkippedNoPositionApi} " +
-            $"skipped_bounded_sampling={snapshot.SkippedBoundedSampling} settled={settled}");
+            $"skipped_bounded_sampling={snapshot.SkippedBoundedSampling} settled={settled} living_only=true");
         if (!_logPerBeaverSamples)
         {
             return;

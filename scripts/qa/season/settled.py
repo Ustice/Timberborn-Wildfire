@@ -25,8 +25,8 @@ def audit(log, opening, closing):
 
 def audit_residents(log, opening, closing):
     require(closing > opening >= 0, "Empty comparison window")
-    require("Resident projection mismatch" not in log and "beaver_field_behavior_dispatch_failed" not in log,
-            "Resident sampling failed")
+    require(not any(error in log for error in ("Resident projection mismatch", "Resident population differs",
+                                               "beaver_field_behavior_dispatch_failed")), "Resident sampling failed")
     rows = tick_samples(log, "wildfire_resident_projection", opening, closing)
     counts = [int(row["checked"]) for row in rows]
     require(min(counts) > 0, "No resident samples")

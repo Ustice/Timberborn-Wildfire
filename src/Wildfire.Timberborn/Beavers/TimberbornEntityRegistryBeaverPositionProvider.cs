@@ -35,20 +35,22 @@ public sealed class TimberbornEntityRegistryBeaverPositionProvider : ITimberborn
             for (int i = 0; i < characters.Count; i++)
             {
                 var character = characters[i];
-                if (!character.TryGetComponent(out Beaver _)) continue;
+                if (!character.Alive || !character.TryGetComponent(out Beaver _)) continue;
                 var entity = character.GetComponent<EntityComponent>();
                 if (!ReferenceEquals(_entityRegistry.GetEntity(entity.EntityId), entity)) continue;
                 if (TryReadPosition(entity, grid) is { } sample) beavers.Add(sample);
             }
 #if WILDFIRE_VERIFY_PROJECTION
+            // A dead beaver may still have a body in the registry for many
+            // ticks. It is no longer a candidate for coughing or heat exposure.
             var registry = _entityRegistry.Entities
-                .Where(static entity => entity.TryGetComponent(out Beaver _))
+                .Where(static entity => entity.TryGetComponent(out Beaver _) && entity.GetComponent<Character>().Alive)
                 .Select(entity => TryReadPosition(entity, grid))
                 .Where(static sample => sample.HasValue)
                 .Select(static sample => sample!.Value)
                 .OrderBy(static sample => sample.BeaverId, StringComparer.Ordinal);
             if (!registry.SequenceEqual(beavers.OrderBy(static sample => sample.BeaverId, StringComparer.Ordinal)))
-                Debug.LogError("Resident population differs from the native registry.");
+                Debug.LogError("Resident population differs from the living native registry.");
             else
                 Debug.Log($"wildfire_population_verified residents={beavers.Count}");
 #endif
