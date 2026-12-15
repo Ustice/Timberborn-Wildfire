@@ -80,6 +80,8 @@ def reserve(save, target):
     require(c.get("Wildfire.WardenStation", {}).get("ReserveTarget", 1) == target, "Wrong reserve target")
     # Empty dedicated inventories can be absent even with an inbound reservation.
     goods = c.get("Inventory:Wildfire.WardenStation", {}).get("Storage", {}).get("Goods", [])
+    if (save.parent / "warden-foam").exists():
+        goods = [g for g in goods if g["Good"] != "WildfireFoam"]
     require(not goods or len(goods) == 1 and goods[0]["Good"] == "Water", "Unexpected stock")
     return goods[0]["Amount"] if goods else 0
 
@@ -109,6 +111,9 @@ def audit_burns(folder, source, orders):
     require(tuple(i for i, cell in enumerate(opening.cells) if cell >> 13) == orders[0][1], "Unexpected first flames")
     sprays = [t - hit for t in applied_ticks(log)]
     receipts = re.findall(r'^wildfire_warden beaver=\S+ phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
+    if (folder / "warden-foam").exists():
+        from foam import audit_fresh
+        receipts = audit_fresh(folder, log)
     require(len(sprays) == len(receipts), "Missed a spray")
     print("Plans", plans, "sprays (age, cell)", list(zip(sprays, receipts)))
     return log, frames, list(zip(sprays, map(int, receipts)))

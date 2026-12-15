@@ -95,9 +95,13 @@ Either base faction can set a Gatherer Flag to **Contaminated ash**. The crew ta
 
 A Shower can hold four bars. When a visitor starts getting wet, one available bar grants **Clean Fur** (+1 wellbeing) and bubbles unless the visitor already has the benefit. A late delivery waits for another visit. **Wet Fur** works with an empty dish. Clean Fur does not treat poisoning.
 
-Planned uses for the other factions follow.
-- **Iron Teeth** turn contaminated ash into fire-retardant foam. Double the effectiveness of firefighting and show bubbles where foam lands. First test two applications per equipped Warden load. Compare distance, water consumed and useful suppression with plain water. Preserve an unused application across saves and avoid crediting extra drinkable water.
-- **Emberpelts** turn contaminated ash into dry shampoo. A chinchilla-like dust bath offers the same Clean Fur benefit. Develop this after the two base factions.
+**Iron Teeth.** A powered Centrifuge can separate ten contaminated ash and one water into four units of firefighting foam and one badwater in two work hours. The player can still choose Extract. The station accepts up to four units of foam in addition to twenty water. Water alone is enough to send a Warden.
+
+When filling a tank at a station, a Warden fits one available foam cartridge. The primed nozzle stays with that worker through interruptions, water returns and saves. It cannot be traded or converted to drinking water. The first accepted shot sprays foam and leaves one real water unit in the tank. Bubbles mark the impact. The Warden looks for another reachable fire from the current position. That shot costs the water. Each needs a safe arrival and a burning target. If no safe target remains, the worker can bring the water home.
+
+This doubles the shots available per tank. The full water cost includes making the foam. The current experiment gives each shot the same wetting effect as a plain spray. Compare how much survives when a long trip to refill is the limiting factor before tuning these amounts.
+
+**Emberpelts** turn contaminated ash into dry shampoo. A chinchilla-like dust bath offers the same Clean Fur benefit. Develop this after the two base factions.
 
 Keep basic showers and firefighting useful without industrial ash. Tie effects to successful consumption. Recheck canceled deliveries, optional supply, depletion, reload and demolition with the new stock.
 

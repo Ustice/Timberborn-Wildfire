@@ -191,6 +191,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             incident?.Sample(Checkpoint, speed);
             if (incident != null) burn.Observe(start + field.Revision, incident.NextPine);
             district.Observe(start + field.Revision);
+            if (watchFoam) district.ObserveFoam(SaveFoam);
             bellWatch?.Observe(bellPanel, start + field.Revision - 16320, clock.DayProgress, speed.CurrentSpeed);
             // A single frame at 3× can cross midnight and finish an extra game tick.
             // Return to ordinary speed for the final few ticks, keeping the exact audit.
@@ -216,6 +217,15 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
 
     private readonly bool captureQuarterDays = File.Exists(Path.Combine(GroveDrill.Directory, "season-views"));
     private readonly BellWatch bellWatch = File.Exists(Path.Combine(GroveDrill.Directory, "bell-watch")) ? new() : null;
+
+    private readonly bool watchFoam = File.Exists(FileAt("warden-foam"));
+
+    private void SaveFoam(string file)
+    {
+        int prior = checked((int)speed.CurrentSpeed);
+        Checkpoint(file);
+        speed.ChangeSpeed(prior);
+    }
 
     private void Checkpoint(string file)
     {

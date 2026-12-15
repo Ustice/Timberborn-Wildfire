@@ -41,6 +41,8 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
 {
     private FireBellStation bell;
     private WardenStation station;
+    private readonly FoamWatch foam = File.Exists(Path.Combine(GroveDrill.Directory, "warden-foam")) ? new() : null;
+    public void ObserveFoam(Action<string> save) => foam?.Observe(station, save);
     private FireBrigadeWorkplace[] donors;
     private string previous;
     private bool initialized;
@@ -225,6 +227,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             station = building.GetComponent<WardenStation>();
             if (!station || station.Inventory.AmountInStock(WardenEquipment.WaterId) != 0)
                 throw new InvalidDataException("Expected an empty Warden station");
+            foam?.Prepare(station, templates);
             if (File.Exists(Path.Combine(GroveDrill.Directory, "reserve")))
             {
                 showReserve = true;
