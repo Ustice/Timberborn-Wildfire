@@ -280,6 +280,17 @@ def profile(observed, start, end):
             print(f"{label} layout on {len(group)} dispatches, median {statistics.median(group):.2f} ms")
 
 
+def check_player(folder, receipt="player-package.json"):
+    files = json.loads((folder / receipt).read_text())
+    probe = folder / "probe"
+    actual = {p.relative_to(probe).as_posix() for p in probe.rglob("*") if p.is_file()}
+    require(actual == set(files) | {"Scripts/SeasonObserver.dll"} and "Scripts/SeasonObserver.dll" not in files
+            and {"manifest.json", "Scripts/Wildfire.Core.dll", "Scripts/Wildfire.Timberborn.dll"} <= files.keys()
+            and all(digest(probe / name) == expected for name, expected in files.items()),
+            "Probe differs from local package")
+    return files
+
+
 def check_archive(folder):
     subprocess.run(["bun", str(Path(__file__).with_name("verify-archive.ts")), str(folder)], check=True)
 

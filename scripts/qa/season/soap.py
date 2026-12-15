@@ -4,7 +4,7 @@ import json
 import re
 import sys
 
-from check import Reading, check_archive, digest, require
+from check import Reading, check_archive, check_player, digest, require
 from deck import at, world
 
 
@@ -178,12 +178,7 @@ def audit_supply(folder, mode, log):
 
 
 def audit_package(folder, log):
-    files = json.loads((folder/"soap-package.json").read_text())
-    probe = folder/"probe"
-    actual = {p.relative_to(probe).as_posix() for p in probe.rglob("*") if p.is_file()}
-    require(actual - files.keys() == {"Scripts/SeasonObserver.dll"} and
-            all(digest(probe/name) == expected for name, expected in files.items()),
-            "Probe differs from local package")
+    check_player(folder, "soap-package.json")
     require(not re.search(r"^SHOWER (enter|exit|restored|wet)", log, re.M), "Private visit trace enabled")
 
 

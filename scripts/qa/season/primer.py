@@ -4,7 +4,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from check import Reading, check_archive, digest, require
+from check import Reading, check_archive, check_player, digest, require
 from containment import hot, hot_frames, prepare, run, summarize
 from delivery import apply_frame
 from district import world
@@ -43,8 +43,13 @@ def paired_arm(parent, log):
     return primed
 
 
+def package(folder):
+    return check_player(folder) if (folder / "player-package.json").exists() else None
+
+
 def matched_plan(parent, log):
     primed = paired_arm(parent, log)
+    package(parent)
     _, plan = recorded_plan(parent, primed, log, matched=True)
     return plan
 
@@ -124,6 +129,7 @@ def trial(primed, plain):
     if matched:
         require(world(primed / "copy" / (primed.name + ".timber")) == world(plain / "copy" / (plain.name + ".timber")),
                 "Different starting settlements")
+        require(package(primed) == package(plain), "Different player packages")
         for file in ("Scripts/Wildfire.Core.dll", "Scripts/Wildfire.Timberborn.dll", "ComputeShaders/wildfire_compute_mac"):
             require(digest(primed / "probe" / file) == digest(plain / "probe" / file), "Different gameplay builds")
     actor, foam = read(primed, True)
