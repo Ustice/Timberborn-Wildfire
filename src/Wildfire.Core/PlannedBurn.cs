@@ -9,6 +9,7 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
     int DownwindTiles, int OverheadTiles, FireSimWind Wind, bool TaintedFuel)
 {
     public const int ConnectedTileLimit = 100;
+    public int OutsideResponseRange { get; init; }
     public int ConnectedTiles { get; init; }
     public BurnPlantExposure Plants { get; init; }
 

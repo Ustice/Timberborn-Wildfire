@@ -11,6 +11,7 @@ using Timberborn.TimeSystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Tools;
+using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Research;
 
@@ -80,7 +81,12 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
             var text = string.Join(" ", dialog.GetPanel().Query<Label>().ToList().Select(label => label.text));
             Debug.Log($"GROVE_REVIEW nearby={plan.Plants.Crops.Nearby} downwind={plan.Plants.Crops.Downwind} trees={plan.Plants.Trees.Nearby} treesDownwind={plan.Plants.Trees.Downwind} tainted={plan.TaintedFuel} " +
                 text.Replace("\n", " | "));
-            if (!text.Contains("Ignition points: 5")) throw new InvalidDataException("Unexpected burn dialog");
+            var stations = entities.Entities.Select(e => e.GetComponent<WardenStation>())
+                .Where(s => s && s.Operational && s.Access.Accesses.Count > 0).ToArray();
+            int outside = sites.Count(p => !stations.Any(s =>
+                Vector3.Distance(new Vector3(p.x + .5f, p.z, p.y + .5f), s.Access.Accesses[0]) <= WardenTargetSelector.ResponseRange));
+            if (!text.Contains("Ignition points: 5") || !text.Contains("Outside response range: " + outside))
+                throw new InvalidDataException("Review disagreed with the Warden entrances");
         }
         else
         {

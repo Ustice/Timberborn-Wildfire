@@ -52,7 +52,7 @@ public sealed class NativeWardenRangeTests
         if (finished)
             stationType.GetProperty("Access")!.SetValue(station,
                 Activator.CreateInstance(f.T("Timberborn.Navigation", "Accessible"), new object?[] { null }));
-        var range = Activator.CreateInstance(f.Range, new object?[] { null, null })!;
+        var range = Activator.CreateInstance(f.Range, new object?[] { null, null, null })!;
         f.Range.GetField("_blockObject", Instance)!.SetValue(range, block);
         f.Range.GetField("_station", Instance)!.SetValue(range, station);
         Assert.Empty(((IEnumerable)f.Range.GetMethod("GetBlocksInRange")!.Invoke(range, null)!).Cast<object>());
@@ -93,7 +93,7 @@ public sealed class NativeWardenRangeTests
         Assert.Single(types, contract.IsAssignableFrom);
         Assert.Contains(f.Range, types);
         Assert.Single(types, t => t == f.T("Timberborn.RangedEffectBuildingUI", "BuildingWithRangePreviewUpdater"));
-        var range = Activator.CreateInstance(f.Range, new object?[] { null, null })!;
+        var range = Activator.CreateInstance(f.Range, new object?[] { null, null, null })!;
         Assert.Empty(((IEnumerable)f.Range.GetMethod("GetObjectsInRange")!.Invoke(range, null)!).Cast<object>());
         Assert.Equal("Wildfire.WardenStation.Response", f.Range.GetProperty("RangeName")!.GetValue(range));
     }

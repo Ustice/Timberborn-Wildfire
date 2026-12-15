@@ -8,6 +8,10 @@ By default the bench builds the project from source. To exercise a trusted extra
 
 The first session checks a finished workshop using native recipe, inventory, worker and pause components. The recipe has no inputs or products, and the worker ignores working hours to isolate fuel and staffing. A separate registry check visits eight workshops and 2,011 plants, then harvests trees and deletes a workshop. These checks cover eligibility and inspection order. They do not simulate production or ignite a live building.
 
+## Burn review
+
+The first session registers both native station ranges. Four proposed sparks straddle the two ranges, including one on their shared boundary and one exactly one level above it. The check pauses a bell, removes and restores a station entrance, retires the station and targets the bell itself. The burn and grove observers separately compare the in-game dialog with entrance distances when those scenarios run.
+
 ## Fire response checks
 
 The first editor session installs a diagonal path using the game’s Walker. A tiny corner crossing must stop the mover before it advances. After the cell clears, the identical path must allow movement. A separate check uses supplied leg distances to rank clean intakes, reject a blocked delivery and measure a shared shoreline once. The workplace check supplies an open, paused and reopened state while the component remains enabled. These isolate the actual movement callback, ranking and pause checks. They do not establish native pathfinding or dispatch for a complete settlement.

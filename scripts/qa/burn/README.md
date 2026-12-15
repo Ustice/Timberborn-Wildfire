@@ -1,8 +1,8 @@
 # Plan a burn
 
 Use the Demolition menu in a normal settlement. Select a tree or drag across
-several objects. Review the wind and nearby fuel, then choose Cancel or Light
-fire. A wet base is skipped. A confirmed spark waits for the next fire step.
+several objects. Review the wind, nearby fuel and how many ignition points
+are outside response range, then choose Cancel or Light fire. A wet base is skipped. A confirmed spark waits for the next fire step.
 The normal fire rules determine what catches and what survives.
 
 ## Reproduce the comparison

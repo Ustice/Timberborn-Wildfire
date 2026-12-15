@@ -10,6 +10,7 @@ using Timberborn.QuickNotificationSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.WorldPersistence;
 using Wildfire.Core;
+using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.Tools;
 
@@ -22,6 +23,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
 
     private readonly TimberbornFireRuntime _runtime;
     private readonly EntityRegistry _entities;
+    private readonly FireResponseCoverage _coverage;
     private readonly ITimberbornWindProvider _wind;
     private readonly DialogBoxShower _dialogs;
     private readonly ILoc _loc;
@@ -30,10 +32,11 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
 
     public PlannedBurnService(TimberbornFireRuntime runtime, EntityRegistry entities,
         ITimberbornWindProvider wind, DialogBoxShower dialogs, ILoc loc, QuickNotificationService notices,
-        ISingletonLoader loader)
+        ISingletonLoader loader, FireResponseCoverage coverage)
     {
         _runtime = runtime;
         _entities = entities;
+        _coverage = coverage;
         _wind = wind;
         _dialogs = dialogs;
         _loc = loc;
@@ -76,7 +79,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
             _notices.SendWarningNotification(_loc.T("Wildfire.Burn.NoSites") + " " + skipped);
             return;
         }
-        var lines = new List<string> { _loc.T("Wildfire.Burn.Sites", plan.Sites.Length) };
+        var lines = new List<string> { _loc.T("Wildfire.Burn.Sites", plan.Sites.Length, plan.OutsideResponseRange) };
         if (plan.Wet + plan.Hot + plan.Empty > 0) lines.Add(skipped);
         lines.Add(_loc.T("Wildfire.Burn.Border", plan.BorderTiles, plan.DownwindTiles));
         if (plan.OverheadTiles > 0) lines.Add(_loc.T("Wildfire.Burn.Above", plan.OverheadTiles));
@@ -131,8 +134,9 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
         var materialAt = review ? _runtime.CreateBurnMaterialReader() : null;
         if (review && materialAt == null) return null;
-        return PlannedBurn.Inspect(grid, field.Cells, _wind.CurrentWind,
+        var plan = PlannedBurn.Inspect(grid, field.Cells, _wind.CurrentWind,
             owners.Select(Footprint), materialAt, LivePlants(grid));
+        return review ? plan with { OutsideResponseRange = _coverage.CountOutside(grid, plan.Sites) } : plan;
 
         IgnitionFootprint Footprint(Guid owner)
         {

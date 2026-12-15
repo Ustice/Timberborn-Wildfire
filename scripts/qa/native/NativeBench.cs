@@ -32,6 +32,7 @@ public static class NativeBench
             PondBench.Run(directory);
             WorkBench.Run();
             IgnitionBench.Run();
+            BurnRangeBench.Run();
             VolunteerBench.Run();
             GearBench.Run();
             SprayBench.Run();

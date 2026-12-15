@@ -43,7 +43,7 @@ public sealed class NativeFireBellRangeTests
         Assert.Single(types, contract.IsAssignableFrom);
         Assert.Contains(f.Range, types);
         Assert.Single(types, t => t == f.T("Timberborn.RangedEffectBuildingUI", "BuildingWithRangePreviewUpdater"));
-        var range = Activator.CreateInstance(f.Range, new object?[] { null, null })!;
+        var range = Activator.CreateInstance(f.Range, new object?[] { null, null, null })!;
         Assert.Empty(((IEnumerable)f.Range.GetMethod("GetObjectsInRange")!.Invoke(range, null)!).Cast<object>());
         Assert.Equal("Wildfire.FireBell.Response", f.Range.GetProperty("RangeName")!.GetValue(range));
     }

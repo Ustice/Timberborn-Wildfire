@@ -8,16 +8,17 @@ using UnityEngine;
 namespace Wildfire.Timberborn.FireResponse;
 
 /// <summary>Potential geometric coverage rendered by the native range UI, independent of route safety.</summary>
-public sealed class WardenStationRange : BaseComponent, IAwakableComponent, IBuildingWithRange
+public sealed class WardenStationRange : BaseComponent, IAwakableComponent, IBuildingWithRange, IFinishedStateListener
 {
     private readonly StackableBlockService _surfaces;
     private readonly MapSize _mapSize;
+    private readonly FireResponseCoverage _coverage;
     private WardenStation _station = null!;
     private BlockObject _blockObject = null!;
     private BuildingAccessible _buildingAccessible = null!;
 
-    public WardenStationRange(StackableBlockService surfaces, MapSize mapSize)
-    { _surfaces = surfaces; _mapSize = mapSize; }
+    public WardenStationRange(StackableBlockService surfaces, MapSize mapSize, FireResponseCoverage coverage)
+    { _surfaces = surfaces; _mapSize = mapSize; _coverage = coverage; }
 
     // Native UI unions the coverage of buildings sharing this name.
     public string RangeName => "Wildfire.WardenStation.Response";
@@ -27,6 +28,9 @@ public sealed class WardenStationRange : BaseComponent, IAwakableComponent, IBui
         _blockObject = GetComponent<BlockObject>();
         _buildingAccessible = GetComponent<BuildingAccessible>();
     }
+
+    public void OnEnterFinishedState() => _coverage.Wardens.Add(_station);
+    public void OnExitFinishedState() => _coverage.Wardens.Remove(_station);
 
     public IEnumerable<Vector3Int> GetBlocksInRange() => TryGetAnchor(out var access)
         ? FireResponseCoverage.Surfaces(_surfaces, _mapSize.TotalSize, access, WardenTargetSelector.ResponseRange)

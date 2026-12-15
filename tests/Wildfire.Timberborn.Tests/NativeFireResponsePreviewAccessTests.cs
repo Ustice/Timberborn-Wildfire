@@ -90,7 +90,7 @@ public sealed class NativeFireResponsePreviewAccessTests
             _state = Blank("Timberborn.BlockSystem", "BlockObjectState");
             Set(_block, "_blockObjectState", _state);
             var mod = _native.LoadMod();
-            _range = Activator.CreateInstance(mod.GetType(fireBell ? "Wildfire.Timberborn.FireBell.FireBellRange" : "Wildfire.Timberborn.FireResponse.WardenStationRange")!, new object?[] { null, null })!;
+            _range = Activator.CreateInstance(mod.GetType(fireBell ? "Wildfire.Timberborn.FireBell.FireBellRange" : "Wildfire.Timberborn.FireResponse.WardenStationRange")!, new object?[] { null, null, null })!;
             _station = RuntimeHelpers.GetUninitializedObject(mod.GetType(fireBell ? "Wildfire.Timberborn.FireBell.FireBellStation" : "Wildfire.Timberborn.FireResponse.WardenStation")!);
             Set(_station, "<Access>k__BackingField", _accessible);
             Set(_range, "_blockObject", _block);

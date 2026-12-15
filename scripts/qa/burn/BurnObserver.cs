@@ -198,7 +198,12 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 dialog = (DialogBox)top.GetType().GetProperty("PanelController").GetValue(top);
                 var message = string.Join(" ", dialog.GetPanel().Query<Label>().ToList().Select(l => l.text));
                 Debug.Log("BURN review " + message.Replace("\n", " | "));
-                if (!message.Contains("Ignition points: 1")) throw new InvalidDataException("Unexpected dialog");
+                var target = new Vector3(at.x + .5f, at.z, at.y + .5f);
+                bool covered = bell.Operational && bell.Access.Accesses.Count > 0 &&
+                    Vector3.Distance(target, bell.Access.Accesses[0]) <= FireBellStation.ResponseRange;
+                if (!message.Contains("Ignition points: 1") ||
+                    !message.Contains("Outside response range: " + (covered ? 0 : 1)))
+                    throw new InvalidDataException("Review disagreed with the bell entrance");
             }
             if (frame == 75) ScreenCapture.CaptureScreenshot(FileAt("review.png"));
             if (frame == 80) dialog.OnUICancelled();
