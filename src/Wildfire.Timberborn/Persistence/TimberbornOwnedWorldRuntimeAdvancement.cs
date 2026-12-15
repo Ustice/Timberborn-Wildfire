@@ -31,7 +31,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         {
             var flood = new List<FireSimChange>();
             var prepared = resources.CaptureDuringDispatch(() => PrepareNativeLifecycle(captureDuringScope, flood));
-            Registry = prepared.Registry; Damage = prepared.Damage; Consumer = prepared.Consumer;
+            Publish(prepared);
             return Consumer.ConsumeRuntimeStep(() =>
             {
                 foreach (var contact in flood) Simulator.RegisterChange(contact);

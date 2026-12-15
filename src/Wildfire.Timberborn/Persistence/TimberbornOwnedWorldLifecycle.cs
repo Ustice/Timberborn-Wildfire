@@ -163,14 +163,22 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         }
         var eligible = observation.Current.CaptureFreshEligibleOwners();
         var registry = updates.Any ? Registry.WithUpdates(updates, observation.Current.CurrentWorld.Environment) : Registry;
-        var consumer = updates.Any
-            ? TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, Damage, _effects, _guard, history)
-            : Consumer;
         if (previous.FreshHarvests.Count != 0)
             eligible = eligible.Union(previous.FreshHarvests).ToArray();
         var batch = _materials.PlanCaptured(registry,
             association.Retention, Simulator, simulation, eligible, previous.DetachedHarvests);
-        return previous with { Registry = registry, Consumer = consumer, Handoff = batch, Association = association };
+        return previous with { Registry = registry, Handoff = batch, Association = association };
+    }
+
+    // Publish together only after the last native recheck (and save validation
+    // when saving). No callback can observe a partially published projection.
+    private void Publish(PreparedWorld prepared)
+    {
+        if (ReferenceEquals(Consumer, prepared.Consumer) && !ReferenceEquals(Registry, prepared.Registry))
+            Consumer.FollowProjection(Registry, prepared.Registry, prepared.Damage);
+        Registry = prepared.Registry;
+        Damage = prepared.Damage;
+        Consumer = prepared.Consumer;
     }
 
     private sealed record NativeLayout(TimberbornOwnedRestoreObservation Observation, PreparedWorld World,

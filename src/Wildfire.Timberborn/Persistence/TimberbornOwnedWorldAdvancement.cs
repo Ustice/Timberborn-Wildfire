@@ -32,7 +32,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             var prepared = _guard.CaptureAtRest(prepare);
             // This publication is synchronous and invokes no native callback. GPU state remains its
             // existing authority until the admitted handoff, including when the queue defers it.
-            Registry = prepared.Registry; Damage = prepared.Damage; Consumer = prepared.Consumer;
+            Publish(prepared);
             return Consumer.ConsumeStep(() =>
             {
                 if (prepared.Handoff is null) return Simulator.Tick();

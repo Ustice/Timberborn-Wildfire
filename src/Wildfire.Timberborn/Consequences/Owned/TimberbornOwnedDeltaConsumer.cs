@@ -36,6 +36,14 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         foreach (var registration in registrations) Register(registration);
     }
 
+    internal void FollowProjection(TimberbornNativeMaterialRegistry current, TimberbornNativeMaterialRegistry next,
+        TimberbornBurnDamageService damage)
+    {
+        if (_consuming || !ReferenceEquals(_damage, damage))
+            throw new InvalidOperationException("Cannot transfer a busy or replaced damage consumer.");
+        _origins.FollowProjection(current, next);
+    }
+
     public bool HasTransientStorageFuelCredit => _storage.HasTransientFuelCredit;
 
     public void Register(TimberbornOwnedBodyRegistration registration)

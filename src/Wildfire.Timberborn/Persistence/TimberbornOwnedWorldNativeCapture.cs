@@ -23,7 +23,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 var snapshot = CaptureDuringScope(ash, beavers, prepared.Registry, prepared.Damage, prepared.Consumer);
                 // Validate the complete saved authority before publishing new membership. The
                 // GPU retains old active/archive cells; the next step replans their handoff.
-                Registry = prepared.Registry; Damage = prepared.Damage; Consumer = prepared.Consumer;
+                Publish(prepared);
                 return snapshot;
             });
         }

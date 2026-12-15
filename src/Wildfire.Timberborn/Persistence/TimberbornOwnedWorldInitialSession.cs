@@ -20,9 +20,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             var prepared = _guard.CaptureAtRest(() => PrepareNativeLifecycle(capture));
             if (prepared.Handoff is not null)
                 throw new InvalidOperationException("Initial layout requested a material change before the first tick.");
-            Registry = prepared.Registry;
-            Damage = prepared.Damage;
-            Consumer = prepared.Consumer;
+            Publish(prepared);
         }
         finally { _operationActive = false; }
     }

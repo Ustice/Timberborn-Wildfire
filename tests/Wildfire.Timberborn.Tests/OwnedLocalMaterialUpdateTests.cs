@@ -56,6 +56,45 @@ public sealed partial class OwnedWorldAdvancementTests
         f.AssertCompleteRestore(f.Save());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LocalStockRefreshRetiresAgainstPublishedRegistryOnly(bool saveFirst)
+    {
+        using var f = new Fixture([Warehouse(2)]);
+        f.LifecycleStep();
+        var old = f.Session.Registry;
+        var consumer = f.Session.Consumer;
+        f.Current = ObserveBodies([Warehouse(1, "Plank")]);
+        if (saveFirst) f.SaveNative();
+        else Assert.NotNull(f.LifecycleStep());
+        Assert.Same(consumer, f.Session.Consumer);
+        Assert.NotSame(old, f.Session.Registry);
+        Assert.Same(old.CaptureBindings(), f.Session.Registry.CaptureBindings());
+        Assert.NotNull(f.Session.Registry.ResolveCell(5).Owner);
+        f.Native.Live.Remove(C);
+        Assert.True(consumer.RetireNativeOwner(C));
+        Assert.Null(f.Session.Registry.ResolveCell(5).Owner);
+        Assert.Equal(C, old.ResolveCell(5).Owner!.Value.EntityId);
+    }
+
+    [Fact]
+    public void RejectedStockRefreshLeavesRetirementBoundToTheLiveRegistry()
+    {
+        using var f = new Fixture([Warehouse(2)]);
+        f.LifecycleStep();
+        var old = f.Session.Registry;
+        var consumer = f.Session.Consumer;
+        f.Current = ObserveBodies([Warehouse(1, "Plank")]);
+        f.AfterCapture = () => f.Current = ObserveBodies([Warehouse(2, "Plank")]);
+        Assert.Throws<ArgumentException>(() => f.LifecycleStep());
+        Assert.Same(old, f.Session.Registry);
+        Assert.Same(consumer, f.Session.Consumer);
+        f.Native.Live.Remove(C);
+        Assert.True(consumer.RetireNativeOwner(C));
+        Assert.Null(old.ResolveCell(5).Owner);
+    }
+
     [Fact]
     public void ChangedStockAndRiverStageTogetherWithoutReactivatingSpentMaterial()
     {

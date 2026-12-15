@@ -12,11 +12,21 @@ internal sealed record TimberbornOwnedBurnBatch(int UnownedCount, int ReplaySupp
 /// <summary>One canonical body identity per Guid; validates an entire delta batch before any family effects.</summary>
 internal sealed class TimberbornOwnedBurnOrigins
 {
-    private readonly TimberbornNativeMaterialRegistry _origins;
+    private TimberbornNativeMaterialRegistry _origins;
     private readonly Dictionary<Guid, Binding> _bindings = new();
     private int _closureCapacity;
     internal TimberbornOwnedBurnOrigins(TimberbornNativeMaterialRegistry origins) =>
         _origins = origins ?? throw new ArgumentNullException(nameof(origins));
+
+    // A local stock or baseline update preserves the exact immutable binding
+    // snapshot. Retirement must edit the newly published projection.
+    internal void FollowProjection(TimberbornNativeMaterialRegistry current, TimberbornNativeMaterialRegistry next)
+    {
+        if (!ReferenceEquals(_origins, current) || current.Grid != next.Grid ||
+            !ReferenceEquals(current.CaptureBindings(), next.CaptureBindings()))
+            throw new InvalidOperationException("Local material refresh changed origin bindings.");
+        _origins = next;
+    }
 
     // The sealed snapshot owns canonical, unique keys derived from each Guid and
     // family. Only live registrations with a caller-supplied key need to rebuild it.
