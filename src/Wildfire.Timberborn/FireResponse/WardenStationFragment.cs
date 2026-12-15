@@ -81,7 +81,8 @@ public sealed class WardenStationFragment : IEntityPanelFragment
             supply is not null, executor?.Phase ?? WardenPhase.Idle,
             executor?.ResponseReason ?? WardenResponseReason.None) {
                 Detouring = executor?.Detouring == true,
-                FetchingFoam = supply == WardenStation.FoamId
+                FetchingFoam = supply == WardenStation.FoamId,
+                WaterAvailable = equipment?.Loaded == true || _station.Inventory.HasUnreservedStock(WardenEquipment.Bucket)
             };
         bool fireInRange = state.Restocking && _station.Access.Accesses.Count > 0 &&
             _targets.FireInRange(_station.Access.Accesses[0]);

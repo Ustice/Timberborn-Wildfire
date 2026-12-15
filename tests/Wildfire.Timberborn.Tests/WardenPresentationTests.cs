@@ -9,6 +9,17 @@ public sealed class WardenPresentationTests
         WardenPhase.Idle, WardenResponseReason.None);
 
     [Fact]
+    public void ACompletedRefillClearsTheLastWaterShortageEvenAfterTheShiftEnds()
+    {
+        var waiting = Ready with { Reason = WardenResponseReason.NoWater };
+        Assert.Equal("Wildfire.Warden.NoWater", WardenStationPresentation.StatusKey(waiting));
+        var supplied = waiting with { WaterAvailable = true };
+        Assert.Equal("Wildfire.Warden.WaterAvailable", WardenStationPresentation.StatusKey(supplied));
+        Assert.Equal("Wildfire.Warden.Restocking", WardenStationPresentation.StatusKey(supplied with { Restocking = true }));
+        Assert.Equal("Wildfire.Warden.Paused", WardenStationPresentation.StatusKey(supplied with { Operational = false }));
+    }
+
+    [Fact]
     public void ASecondFireCanAppearWhileTheWardenIsMakingADelivery()
     {
         var job = Ready with { Restocking = true, Reason = WardenResponseReason.NoFire };
