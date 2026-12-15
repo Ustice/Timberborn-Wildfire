@@ -74,10 +74,10 @@ internal sealed class BubbleCloud
             float t = Mathf.Clamp01((progress - i * .019f) * 1.65f);
             float angle = i * 2.4f;
             float radius = (.08f + .51f * Mathf.Repeat(i * .61f, 1)) * Mathf.Sqrt(t);
-            float rise = .17f + .4f * Mathf.Repeat(i * .27f, 1);
+            float rise = .25f + .55f * Mathf.Repeat(i * .27f, 1);
             bubble.localPosition = new Vector3(Mathf.Sin(angle) * radius, .07f + rise * t, Mathf.Cos(angle) * radius);
             bubble.rotation = facing;
-            float diameter = .13f + .21f * Mathf.Repeat(i * .37f, 1);
+            float diameter = .18f + .24f * Mathf.Repeat(i * .37f, 1);
             bubble.localScale = Vector3.one * diameter * Mathf.Clamp01(Mathf.Min(t, 1 - t) * 6);
         }
     }

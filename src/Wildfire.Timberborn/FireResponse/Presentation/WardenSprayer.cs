@@ -54,7 +54,6 @@ internal sealed class WardenSprayer
             {
                 Reset();
                 _lastSpray = owner.SprayNumber;
-                if (owner.AppliedFoam) _foamTarget = target;
                 Aim(target);
                 // Iron Teeth do not register the Folktails water material in their
                 // timbermesh collection. Load the game's material directly instead.
@@ -62,6 +61,10 @@ internal sealed class WardenSprayer
                 _position = _model.Position;
                 _elapsed = 0;
                 var origin = _wand.TransformPoint(Tip - Barrel.normalized * .022f);
+                // Start foam at the near surface, so most of the impact
+                // does not disappear inside the tree or building.
+                if (owner.AppliedFoam)
+                    _foamTarget = target + Vector3.ClampMagnitude(origin - target, .37f);
                 _spray = ResponseSplash.Sprayer(_model.Model, water, _wand.gameObject.layer, origin, target);
                 audio.Spray(origin);
             }
