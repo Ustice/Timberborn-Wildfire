@@ -14,6 +14,9 @@ public sealed class WardenPresentationTests
         var job = Ready with { Restocking = true, Reason = WardenResponseReason.NoFire };
         Assert.Equal("Wildfire.Warden.Restocking", WardenStationPresentation.StatusKey(job, false));
         Assert.Equal("Wildfire.Warden.RestockingDuringFire", WardenStationPresentation.StatusKey(job, true));
+        var foam = job with { FetchingFoam = true };
+        Assert.Equal("Wildfire.Warden.FetchingFoam", WardenStationPresentation.StatusKey(foam, false));
+        Assert.Equal("Wildfire.Warden.FoamDuringFire", WardenStationPresentation.StatusKey(foam, true));
         Assert.Equal("Wildfire.Warden.NoWorker", WardenStationPresentation.StatusKey(job with { AssignedWorkers = 0 }, true));
         Assert.Equal("Wildfire.Warden.Returning", WardenStationPresentation.StatusKey(job with { Phase = WardenPhase.Returning }, true));
         Assert.Equal("Wildfire.Warden.Approaching", WardenStationPresentation.StatusKey(job with { Phase = WardenPhase.Approaching }, true));

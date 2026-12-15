@@ -75,10 +75,14 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         var worker = workplace.AssignedWorkers.FirstOrDefault();
         var executor = worker?.GetComponent<WardenExecutor>();
         var equipment = worker?.GetComponent<WardenEquipment>();
+        var supply = _station.IncomingSupply;
         var state = new WardenStationViewState(_delivery.IsIndeterminate, _station.Finished,
             _station.Operational, _field.ResponseEnabled, workplace.NumberOfAssignedWorkers,
-            _station.Restocking, executor?.Phase ?? WardenPhase.Idle,
-            executor?.ResponseReason ?? WardenResponseReason.None) { Detouring = executor?.Detouring == true };
+            supply is not null, executor?.Phase ?? WardenPhase.Idle,
+            executor?.ResponseReason ?? WardenResponseReason.None) {
+                Detouring = executor?.Detouring == true,
+                FetchingFoam = supply == WardenStation.FoamId
+            };
         bool fireInRange = state.Restocking && _station.Access.Accesses.Count > 0 &&
             _targets.FireInRange(_station.Access.Accesses[0]);
         _status.text = _loc.T(WardenStationPresentation.StatusKey(state, fireInRange));

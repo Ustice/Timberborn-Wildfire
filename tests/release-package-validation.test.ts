@@ -127,10 +127,10 @@ test("staged ash and wash supplies have loadable colors and sprites in each fact
   }
 });
 
-test("the Iron Teeth Centrifuge separates the pollution before using foam", async () => {
+test("the Iron Teeth Grease Factory separates the pollution before using foam", async () => {
   const { artifact } = stagePackage();
   const blueprint = (path: string) => Bun.file(join(artifact, path + ".blueprint.json")).json();
-  const machine = await blueprint("Buildings/Water/Centrifuge/Centrifuge.IronTeeth");
+  const machine = await blueprint("Buildings/Science/GreaseFactory/GreaseFactory.IronTeeth");
   expect(machine.ManufactorySpec["ProductionRecipeIds#append"]).toContain("WildfireFoam");
   const { RecipeSpec: foam } = await blueprint("Recipes/Recipe.WildfireFoam");
   expect(foam.Ingredients).toEqual([{ Id: "ContaminatedAsh", Amount: 10 }, { Id: "Water", Amount: 1 }]);

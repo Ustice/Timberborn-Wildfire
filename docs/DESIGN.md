@@ -95,7 +95,7 @@ Either base faction can set a Gatherer Flag to **Contaminated ash**. The crew ta
 
 A Shower can hold four bars. When a visitor starts getting wet, one available bar grants **Clean Fur** (+1 wellbeing) and bubbles unless the visitor already has the benefit. A late delivery waits for another visit. **Wet Fur** works with an empty dish. Clean Fur does not treat poisoning.
 
-**Iron Teeth.** A powered Centrifuge can separate ten contaminated ash and one water into four units of firefighting foam and one badwater in two work hours. The player can still choose Extract. The station accepts up to four units of foam in addition to twenty water. Water alone is enough to send a Warden.
+**Iron Teeth.** A powered Grease Factory can separate ten contaminated ash and one water into four units of firefighting foam and one badwater in two work hours. The player can still choose Grease. The station accepts up to four units of foam in addition to twenty water. Water alone is enough to send a Warden. Between fires a Warden can fetch foam once the station has enough water stored or on the way. District haulers can supply either good.
 
 When filling a tank at a station, a Warden fits one available foam cartridge. The primed nozzle stays with that worker through interruptions, water returns and saves. It cannot be traded or converted to drinking water. The first accepted shot sprays foam and leaves one real water unit in the tank. Bubbles mark the impact. The Warden looks for another reachable fire from the current position. That shot costs the water. Each needs a safe arrival and a burning target. If no safe target remains, the worker can bring the water home.
 

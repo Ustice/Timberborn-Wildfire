@@ -30,8 +30,17 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     public bool Finished => _finished;
     // Native hauling owns this trip, including across a save. Other carriers
     // may also reserve space here without taking the Warden off watch.
-    public bool Restocking => Inventory is not null && Workplace.AssignedWorkers.FirstOrDefault()
-        ?.GetComponent<GoodReserver>()?.CapacityReservation.Inventory == Inventory;
+    internal string? IncomingSupply
+    {
+        get
+        {
+            var reserver = Workplace.AssignedWorkers.FirstOrDefault()?.GetComponent<GoodReserver>();
+            if (reserver is null || Inventory is null) return null;
+            var reservation = reserver.CapacityReservation;
+            return reservation.Inventory == Inventory ? reservation.GoodAmount.GoodId : null;
+        }
+    }
+    public bool Restocking => IncomingSupply is not null;
     private static readonly ComponentKey Key = new("Wildfire.WardenStation");
     private static readonly PropertyKey<int> TargetKey = new("ReserveTarget");
     public const int WaterCapacity = 20;
@@ -70,12 +79,18 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
             // and can finish a delivery after the player lowers the target.
             int missing = WardenReserve.Missing(ReserveTarget, Inventory.AmountInStock(WardenEquipment.WaterId),
                 Inventory.ReservedCapacity(WardenEquipment.WaterId));
+            string good = WardenEquipment.WaterId;
+            if (missing == 0 && executor.ResponseReason == WardenResponseReason.NoFire)
+            {
+                good = FoamId;
+                missing = FoamCapacity - Inventory.AmountInStock(good) - Inventory.ReservedCapacity(good);
+            }
             if (missing > 0 &&
                 !agent.GetComponent<GoodCarrier>().IsCarrying &&
                 agent.GetComponent<GoodReserver>().StockReservation.Inventory is null &&
                 agent.GetComponent<GoodReserver>().CapacityReservation.Inventory is null &&
-                agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(WardenEquipment.WaterId, Inventory, missing))
-                Status = "Fetching reserve water";
+                agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(good, Inventory, missing))
+                Status = good == FoamId ? "Fetching foam" : "Fetching reserve water";
             return Decision.ReleaseNow();
         }
         Status = "Responding";

@@ -3,6 +3,7 @@ namespace Wildfire.Timberborn.FireResponse;
 public readonly record struct WardenStationViewState(bool UnsafeResourceState, bool Finished, bool Operational,
     bool ResponseEnabled, int AssignedWorkers, bool Restocking, WardenPhase Phase, WardenResponseReason Reason)
 {
+    internal bool FetchingFoam { get; init; } = false;
     internal bool Detouring { get; init; } = false;
 }
 
@@ -22,7 +23,11 @@ public static class WardenStationPresentation
         if (!state.ResponseEnabled) return "Wildfire.Warden.Disabled";
         if (state.AssignedWorkers == 0) return "Wildfire.Warden.NoWorker";
         if (state.Restocking && state.Phase == WardenPhase.Idle)
+        {
+            if (state.FetchingFoam)
+                return fireInRange ? "Wildfire.Warden.FoamDuringFire" : "Wildfire.Warden.FetchingFoam";
             return fireInRange ? "Wildfire.Warden.RestockingDuringFire" : "Wildfire.Warden.Restocking";
+        }
         return state.Phase switch
         {
             WardenPhase.Retargeting => "Wildfire.Warden.Retargeting",
