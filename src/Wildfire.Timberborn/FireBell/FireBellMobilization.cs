@@ -132,7 +132,8 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                 if (actor is null || _active.ContainsKey(actor) || !actor.PrepareWaterOffer(donor.Workplace)) continue;
                 var origin = actor.ResponseOrigin;
                 if ((origin - anchor).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange) continue;
-                if (!_targets.TryFindTargetInRange(origin, anchor, FireBellStation.ResponseRange, out var target))
+                if (!_targets.TryFindTargetInRange(origin, anchor, FireBellStation.ResponseRange, out var target) ||
+                    !_targets.TryCenter(target.CellIndex, out var center))
                 {
                     if (standby == BellStandby.NoVolunteer) standby = BellStandby.NoApproach;
                     continue;
@@ -143,7 +144,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                     if (standby != BellStandby.NoShore) standby = BellStandby.NoStorage;
                     continue;
                 }
-                foreach (var candidate in _shore.Routes(origin, target.Approach, FireBellStation.ResponseRange, _field, PendingPickups()))
+                foreach (var candidate in _shore.Routes(origin, target.Approach, center, FireBellStation.ResponseRange, _field, PendingPickups()))
                 {
                     if (!_sources.TryGetOrCreate(candidate.Input, candidate.Shore, out var source)) continue;
                     var trip = new BorrowedWaterTrip(_sources, source, candidate.Shore, target.CellIndex, target.Approach,

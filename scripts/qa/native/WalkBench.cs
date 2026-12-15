@@ -3,6 +3,7 @@ using Timberborn.Navigation;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.Compatibility;
 using static Wildfire.Research.NativeBench;
 
@@ -76,9 +77,22 @@ internal static class WalkBench
         }
         var columns = new[] { (Vector3Int.zero, near), (Vector3Int.right, across),
             (Vector3Int.up, blocked), (Vector3Int.forward, across) };
-        var order = Wildfire.Timberborn.FireBell.NaturalWaterSourceShore.Rank(columns, home, fire, Measure).ToArray();
+        var order = NaturalWaterSourceShore.Rank(columns, home, fire, fire + Vector3.right, Measure).ToArray();
         Require(order.Length == 3 && order[0].Input == Vector3Int.right && order[1].Input == Vector3Int.forward &&
             order[2].Shore == near && queries == 6, "Shore ordering or shared approach failed");
+        // Direct bank is five tiles from home. Via the earlier bank the trip
+        // to the fallback is six tiles. Including the needless return leg
+        // in even the straight-line bound would choose the earlier bank.
+        Vector3 bank = new(5, 0, 4), fallback = new(7, 0, 1), flame = new(6, 0, 3);
+        var options = new[] { (Vector3Int.zero, near), (Vector3Int.right, bank) };
+        double? Walk(Vector3 a, Vector3 b) => Vector3.Distance(a, b);
+        var winner = NaturalWaterSourceShore.Rank(options, home, fallback, flame, Walk).First();
+        Require(winner.Shore == bank, "Bank in throwing reach lost to an unnecessary second walk");
+        var elevated = NaturalWaterSourceShore.Rank(options, home, fallback + Vector3.up, flame + 3 * Vector3.up, Walk).First();
+        Require(elevated.Shore == near, "Unreachable height received a bank throw");
+        double? Unsafe(Vector3 a, Vector3 b) => a == bank ? null : Walk(a, b);
+        var safe = NaturalWaterSourceShore.Rank(options, home, fallback, flame, Unsafe).ToArray();
+        Require(safe.Length == 1 && safe[0].Shore == near, "Unsafe fallback was offered");
         Debug.Log("BENCH shorter complete water route won, blocked path skipped, duplicate footing measured once");
     }
 

@@ -7,6 +7,7 @@ using Timberborn.WaterSystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.FireBell;
 
@@ -49,24 +50,29 @@ internal sealed class NaturalWaterSourceShore
     }
 
     internal IEnumerable<(Vector3Int Input, Vector3 Shore)> Routes(Vector3 origin, Vector3 approach,
-        int range, FireSafetyField field, IReadOnlyDictionary<Vector3Int, int> pending) =>
-        Rank(Candidates(origin, range, pending), origin, approach,
+        Vector3 fire, int range, FireSafetyField field, IReadOnlyDictionary<Vector3Int, int> pending) =>
+        Rank(Candidates(origin, range, pending), origin, approach, fire,
             (a, b) => field.SafeDistance(a, b));
 
     internal static IEnumerable<(Vector3Int Input, Vector3 Shore)> Rank(
         IEnumerable<(Vector3Int Input, Vector3 Shore)> candidates, Vector3 origin, Vector3 approach,
-        Func<Vector3, Vector3, double?> distance)
+        Vector3 fire, Func<Vector3, Vector3, double?> distance)
     {
         var start = FireSafetyField.Point(origin);
         var end = FireSafetyField.Point(approach);
         // Volunteer equipment leaves native speed unchanged. Dry land can
         // border more than one intake, so check a given footing only once.
         var distances = new Dictionary<Vector3, double?>();
+        bool FromBank(Vector3 shore) => WardenTargetSelector.InReach(fire, shore);
         double? Measure(Vector3 shore)
         {
             if (distances.TryGetValue(shore, out var cached)) return cached;
             var fetch = distance(origin, shore);
-            var length = fetch.HasValue ? fetch + distance(shore, approach) : null;
+            // Keep a safe fallback walk in case the worker stops short or the
+            // target changes. A throw from the bank needs no second walk.
+            double? length = null;
+            if (fetch.HasValue && distance(shore, approach) is { } walk)
+                length = fetch.Value + (FromBank(shore) ? 0 : walk);
             distances.Add(shore, length);
             return length;
         }
@@ -74,7 +80,7 @@ internal sealed class NaturalWaterSourceShore
             candidate =>
             {
                 var shore = FireSafetyField.Point(candidate.Shore);
-                return start.DistanceTo(shore) + shore.DistanceTo(end);
+                return start.DistanceTo(shore) + (FromBank(candidate.Shore) ? 0 : shore.DistanceTo(end));
             },
             candidate => Measure(candidate.Shore));
     }
