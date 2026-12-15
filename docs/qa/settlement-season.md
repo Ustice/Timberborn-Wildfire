@@ -2023,3 +2023,11 @@ Both sessions loaded the same 84 packaged files and restored the original 46 fil
 The a07b3cd0 tester ZIP loaded an Iron Teeth settlement on Mac Experimental 1.1.2.9 with only Wildfire enabled. The day 218 fixture starts at step 1443 with 41 fertile units across 36 cells. The extracted files matched the package. The original 46 mod files matched their checksums after exit.
 
 The native assembly suite passed 2,697 tests, including survey checks for changed deposits, protected soil and nearest targets. The live check ended after loading. Still check the flag layout, camera destination and counts during collection, then save and reload. A deposit on an upper floor can be close enough to show but unreachable by the crew.
+
+### December 15 · Looking past a blocked ash deposit
+
+The 3a1e3511 Mac package loaded the day 218 Iron Teeth copy with 36 ash cells. The session lost focus before inspecting the panel. The manual save check remains open. After exit the original installation matched all 46 files.
+
+The 58c61d50 ZIP has 84 matching extracted files. In a separate .NET 10 replay, its survey ran on the archived opening, carrying, delivered and next dawn fields. We inferred plant protection from the saved oaks and kohlrabi at these sites. The four flags at x 58 through 61, y 65, z 16 initially counted 1, 2, 3 and 4 loose units. Each locator visited every site once and wrapped to the first. The nearest was always on level 17. At x 59 a second click selected (66, 51, 16). By pickup, a new kohlrabi protected that site. A different crop at (67, 52, 16) had cleared and the saved carrier held its one unit. The second flag then showed one loose unit and 25 protected. This is a changing survey, not a reservation list.
+
+Assembly tests covered checking all direct entrances before a detour, keeping the destination through both bends, direct escape from smoke and rejecting a continuous plume. All 2,704 native assembly tests passed. The ash model agreed with the previous package across 15 archived checkpoints. Still check the locator, a loaded gatherer walking around smoke, interruption and manual reload in the game. Recheck Warden withdrawal with the shared route planner.
