@@ -1,0 +1,43 @@
+Wildfire for Timberborn · Private Mac playtest
+
+This is an experimental build for Folktails and Iron Teeth. We are testing
+on Timberborn 1.1.2.9 for macOS. The Windows build is still to come.
+
+Keep your regular settlement safe. Start a new game or use a separate
+copy of a save. Keep the original somewhere safe. Fire can destroy buildings
+and goods. A save made with Wildfire may need this build to load again.
+
+Install
+
+1. Quit Timberborn. If you have an older local Wildfire folder, move it
+   outside Mods and keep it. Avoid loading two copies, including Workshop
+   versions. For the first test, leave other mods off.
+2. Double-click the ZIP in Finder. In Finder press Shift-Command-G and enter
+   ~/Documents/Timberborn/Mods
+   If Mods is missing, create it inside ~/Documents/Timberborn.
+3. Move the extracted Wildfire folder into Mods. Check that the file is at
+   ~/Documents/Timberborn/Mods/Wildfire/manifest.json
+   The ZIP itself stays outside Mods. Replace the whole folder on updates.
+4. Start the game normally. Select Wildfire in the Mods list, confirm and
+   restart if prompted. Check for Heat view in a test settlement.
+
+Try a small fire
+
+As Folktails, staff a Fire Bell with a path to a clean shoreline. Select
+a nearby staffed workplace and turn on “Allow fire brigade duty”.
+As Iron Teeth, staff a Warden station and wait for clean water to arrive.
+
+Save the test settlement under a new name. Use “Plan a burn” to review
+one isolated tree within coverage. Check the wind and nearby fuel before
+confirming. Watch where the responders go, how much water they use and
+what survives. If you have time, try reloading during a response.
+
+Feedback
+
+Send the ZIP filename, Timberborn and macOS versions, Mac model, faction,
+population and game speed. What did you expect? What happened? A short
+recording or screenshot helps. For pauses, mention whether a fire was
+active. Please keep your saves and logs private.
+
+To return to your regular game, quit Timberborn, move the test folder out
+of Mods, restore your prior mod setup and use the untouched original save.

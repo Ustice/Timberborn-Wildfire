@@ -58,6 +58,9 @@ const blockedRootEntries = new Set([
 const blockedFileExtensions = new Set([
   ".cs",
   ".csproj",
+  ".pdb",
+  ".timber",
+  ".log",
   ".sln",
   ".slnx",
   ".ts",
@@ -133,6 +136,12 @@ const validateRequiredFiles = (artifactDir: string): void => {
     ...requiredBundles.map((name) => join(artifactDir, privateComputeShaderFolderName, name)),
     ...requiredBundleManifests.map((name) => join(artifactDir, privateComputeShaderFolderName, name)),
   ].forEach(requireFile);
+
+  for (const name of requiredAssemblies) {
+    if (readFileSync(join(artifactDir, "Scripts", name)).includes(repoRoot)) {
+      fail(`Release assembly contains a local build path: ${name}`);
+    }
+  }
 };
 
 const validatePlatformLayout = (files: string[]): void => {
@@ -169,7 +178,8 @@ const validateExclusions = (artifactDir: string, files: string[]): void => {
       const segments = path.split(/[\\/]/u);
       const extension = path.slice(path.lastIndexOf("."));
 
-      return segments.some((segment) => blockedRootEntries.has(segment)) || blockedFileExtensions.has(extension);
+      if (segments[0] === "Scripts") return segments.length !== 2 || !requiredAssemblies.includes(segments[1]);
+      return segments.some((segment) => blockedRootEntries.has(segment)) || blockedFileExtensions.has(extension.toLowerCase());
     });
 
   if (blockedEntries.length > 0) {
@@ -220,9 +230,12 @@ const validateZip = (zipPath: string, artifactName: string, artifactFiles: strin
 
   validatePlatformLayout(entries);
 
-  requiredZipEntries
-    .filter((entry) => !entries.includes(entry))
-    .forEach((entry) => fail(`Release zip is missing ${entry}`));
+  const missing = new Set(requiredZipEntries);
+  for (const entry of entries) {
+    if (entry.endsWith("/")) continue;
+    if (!missing.delete(entry)) fail(`Unexpected or duplicate release zip entry: ${entry}`);
+  }
+  for (const entry of missing) fail(`Release zip is missing ${entry}`);
 };
 
 export const validateTimberbornModArtifact = (

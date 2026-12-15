@@ -371,7 +371,7 @@ const createCopyPlan = (options: DeployOptions): CopyPlan[] => {
       to: join(scriptsDir, name),
       required: true,
     })),
-    ...optionalAssemblies.map((name) => ({
+    ...(options.releaseQaPolicy ? [] : optionalAssemblies).map((name) => ({
       from: join(outputDir, name),
       to: join(scriptsDir, name),
       required: false,
@@ -593,7 +593,10 @@ const main = (): void => {
     if (!options.skipBuild && !options.remove) {
       run("dotnet", ["build", "Wildfire.slnx", "--configuration", options.configuration,
         `-p:WildfireDevelopmentQa=${!options.releaseQaPolicy}`,
-        `-p:WildfireReleasePackage=${options.releaseQaPolicy}`]);
+        `-p:WildfireReleasePackage=${options.releaseQaPolicy}`,
+        // Copying just the DLLs still exposes local paths through the debug directory.
+        // Recompile both projects even after a local build with portable symbols.
+        ...(options.releaseQaPolicy ? ["--no-incremental", "-p:DebugType=None", "-p:DebugSymbols=false"] : [])]);
     }
 
     if (!options.remove) {

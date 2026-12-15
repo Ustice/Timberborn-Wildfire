@@ -1,5 +1,22 @@
 # Workshop Release Assets
 
+## Private Mac playtests
+
+From the development checkout on the build Mac, run `bun run release:package`.
+The command builds fresh managed assemblies and Unity bundles and creates
+`release/package/Wildfire-<version>.zip`. It uses local staging and never
+calls Steam. Share the ZIP and [tester instructions](playtest.txt) privately.
+Keep a build identifier in the shared filename when testing multiple builds
+with the same manifest version. Record the commit and ZIP SHA-256 alongside
+your local copy. Avoid distributing a development installation, saves or logs.
+
+The ZIP contains one Wildfire folder. Release builds omit local debug symbols.
+Validation checks the two managed assemblies for the build directory and rejects
+additional scripts, missing files and unexpected ZIP files. Test the extracted
+build in Timberborn before claiming in-game compatibility.
+
+## Workshop staging
+
 Keep `release/` as local Steam Workshop staging output. The durable Workshop thumbnail source and final upload preview live at:
 
 - Source: `release/workshop/wildfire-workshop-thumbnail.png`

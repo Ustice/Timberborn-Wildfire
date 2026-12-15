@@ -37,6 +37,32 @@ test("a complete staged payload includes the source station model", () => {
   expect(validateTimberbornModArtifact(artifact, "Wildfire").files).toContain(stationModel);
 });
 
+test("a player package cannot include debug symbols or extra probe assemblies", () => {
+  const { artifact } = stagePackage();
+  for (const name of ["Wildfire.Core.pdb", "SeasonObserver.dll"]) {
+    const path = join(artifact, "Scripts", name);
+    writeFileSync(path, "private");
+    expect(() => validateTimberbornModArtifact(artifact, "Wildfire")).toThrow(name);
+    rmSync(path);
+  }
+});
+
+test("a DLL cannot leak its local build directory even when its PDB was omitted", () => {
+  const { artifact } = stagePackage();
+  writeFileSync(join(artifact, "Scripts/Wildfire.Core.dll"), resolve(import.meta.dir, "../src/obj/Wildfire.Core.pdb"));
+  expect(() => validateTimberbornModArtifact(artifact, "Wildfire")).toThrow("build path");
+});
+
+test("a ZIP must not carry a stale file absent from the validated directory", () => {
+  const { root, artifact } = stagePackage();
+  const extra = join(artifact, "Scripts/SeasonObserver.dll");
+  writeFileSync(extra, "probe");
+  execFileSync("zip", ["-qr", "stale.zip", "Wildfire"], { cwd: root });
+  rmSync(extra);
+  expect(() => validateTimberbornModArtifact(artifact, "Wildfire", join(root, "stale.zip")))
+    .toThrow("SeasonObserver.dll");
+});
+
 test("a parent data folder cannot hide a missing nested model", () => {
   const { artifact } = stagePackage();
   rmSync(join(artifact, stationModel));
