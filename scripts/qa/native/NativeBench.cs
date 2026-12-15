@@ -35,6 +35,7 @@ public static class NativeBench
             AlertBench.Run();
             BurnRangeBench.Run();
             StockWarningBench.Run();
+            TankBench.Run();
             VolunteerBench.Run();
             GearBench.Run();
             SprayBench.Run();
@@ -105,7 +106,9 @@ public static class NativeBench
         if (field == null) throw new MissingFieldException(holder.GetType().FullName, name);
         field.SetValue(holder, value);
     }
-    internal static void Bind(GameObject host, params object[] parts)
+    internal static void Bind(GameObject host, params object[] parts) => BindWithLookups(host, Array.Empty<Type>(), parts);
+
+    internal static void BindWithLookups(GameObject host, Type[] missing, params object[] parts)
     {
         // Keep Timberborn's real type lookup and Unity object liveness. Only
         // the cached associations normally built by the template factory are
@@ -128,7 +131,7 @@ public static class NativeBench
             typeof(global::Wildfire.Timberborn.FireBell.FireBellStation),
             typeof(global::Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior)
         };
-        foreach (var type in parts.Select(c => c.GetType()).Concat(lookups).Distinct())
+        foreach (var type in parts.Select(c => c.GetType()).Concat(lookups).Concat(missing).Distinct())
             map.GetType().GetMethod("CacheType").MakeGenericMethod(type).Invoke(map, new[] { list });
         Set(cache, "_typeIndexMap", map);
         foreach (var part in parts.OfType<BaseComponent>()) Set(part, "_componentCache", cache);

@@ -44,6 +44,49 @@ public sealed class DeclaredStorageEffectsTests
         Assert.Empty(restored.CaptureCredit([historyOwner]));
     }
 
+    [Theory]
+    [InlineData("CanolaOil", 1)]
+    [InlineData("WildfireSunflowerOil", 1)]
+    [InlineData("Biofuel", 2)]
+    public void AFlareFollowsPaidLossAcrossTankCellsOnlyOncePerStep(string good, int cost)
+    {
+        var tank = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.Stockpile, "Stockpile");
+        var owner = new TimberbornOwnedStorageRegistration(Id, NativeBurnTargetFamily.Stockpile, [tank]) { IsTank = true };
+        var api = new Api { Good = good };
+        api.Stock.Clear();
+        api.Stock[tank] = 2;
+        var flares = new List<OilFlare>();
+        var sink = new TimberbornOwnedStorageBurnSink(api, api, TimberbornResourceFuelCatalog.Default, _ => owner)
+            { Flare = flares.Add };
+        var decision = Decision(cost) with { Family = owner.Family, TargetKey = owner.TargetKey };
+        var later = decision with { Decision = decision.Decision with { CellIndex = 7 } };
+        var result = sink.ApplyOwnedConsequences(1, [later, decision]);
+        Assert.Equal(2, result.Removed);
+        Assert.Equal(0, result.Blasts);
+        Assert.Empty(api.Hazards);
+        Assert.Equal(0, sink.ApplyOwnedConsequences(2, [later]).Removed);
+        Assert.Equal(new OilFlare(0, 2), Assert.Single(flares));
+    }
+
+    [Fact]
+    public void FractionalFuelOrFailedWithdrawalCannotPowerAFlare()
+    {
+        var tank = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.Stockpile, "Stockpile");
+        var owner = new TimberbornOwnedStorageRegistration(Id, NativeBurnTargetFamily.Stockpile, [tank]) { IsTank = true };
+        var api = new Api { Good = "Biofuel" };
+        api.Stock.Clear();
+        api.Stock[tank] = 2;
+        var flares = new List<OilFlare>();
+        var sink = new TimberbornOwnedStorageBurnSink(api, api, TimberbornResourceFuelCatalog.Default, _ => owner)
+            { Flare = flares.Add };
+        var decision = Decision(1) with { Family = owner.Family, TargetKey = owner.TargetKey };
+        Assert.Equal(0, sink.ApplyOwnedConsequences(1, [decision]).Removed);
+        Assert.Empty(api.Calls);
+        api.OwnerGone = true;
+        Assert.Equal(1, sink.ApplyOwnedConsequences(2, [decision]).NotLive);
+        Assert.Empty(flares);
+    }
+
     [Fact]
     public void ConstructionStockRemainsDeclaredWithoutFundingOrdinaryBurnWithdrawals()
     {

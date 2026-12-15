@@ -12,7 +12,10 @@ public interface ITimberbornOwnedBodyLiveness
 
 public sealed record TimberbornOwnedNativeEffects(ITimberbornOwnedBodyLiveness Bodies,
     ITimberbornLiveTreeBurnConsequenceApi Trees, ITimberbornLiveCropBurnConsequenceApi Crops,
-    ITimberbornOwnedStorageInventoryApi Inventory, ITimberbornStoredGoodHazardConsequenceSink StorageHazards);
+    ITimberbornOwnedStorageInventoryApi Inventory, ITimberbornStoredGoodHazardConsequenceSink StorageHazards)
+{
+    internal Action<Wildfire.Core.OilFlare>? Flare { get; init; }
+}
 
 public sealed record TimberbornOwnedBodyRegistration(Guid EntityId, NativeBurnTargetFamily Family);
 

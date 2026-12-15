@@ -1,3 +1,5 @@
+using Wildfire.Core;
+
 namespace Wildfire.Timberborn.Consequences;
 
 internal readonly record struct TimberbornOwnedStorageEffects(int NotLive, int Unavailable, int Removed,
@@ -6,6 +8,7 @@ internal readonly record struct TimberbornOwnedStorageEffects(int NotLive, int U
 /// <summary>Storage effects after shared body damage. Caller owns the runtime resource guard for the whole operation.</summary>
 internal sealed class TimberbornOwnedStorageBurnSink
 {
+    internal Action<OilFlare>? Flare { get; init; }
     private readonly ITimberbornOwnedStorageInventoryApi _inventory;
     private readonly ITimberbornStoredGoodHazardConsequenceSink _hazards;
     private readonly TimberbornResourceFuelCatalog _catalog;
@@ -31,15 +34,29 @@ internal sealed class TimberbornOwnedStorageBurnSink
     {
         // Stable spatial order, retaining emission order within a cell. Each completion spends
         // actual current stock and attributes its hazards to this contribution's originating cell.
-        var results = decisions.OrderBy(item => item.Decision.CellIndex)
-            .Select(item => ApplyOwner(tick, item)).ToArray();
+        var results = new TimberbornOwnedStorageEffects[decisions.Count];
+        int index = 0;
+        Dictionary<Guid, OilFlare>? losses = null;
+        foreach (var item in decisions.OrderBy(item => item.Decision.CellIndex))
+        {
+            results[index++] = ApplyOwner(tick, item, out int oil);
+            if (oil == 0) continue;
+            // Keep the first paid cell even when more of the same tank burns this step.
+            losses ??= new();
+            losses[item.EntityId] = losses.TryGetValue(item.EntityId, out var previous)
+                ? previous with { Units = previous.Units + oil }
+                : new OilFlare(item.Decision.CellIndex, oil);
+        }
+        if (losses != null && Flare != null)
+            foreach (var flare in losses.Values) Flare(flare);
         return new(results.Sum(r => r.NotLive), results.Sum(r => r.Unavailable), results.Sum(r => r.Removed),
             results.Sum(r => r.Hazardous), results.Sum(r => r.Blasts), results.Sum(r => r.Pulses),
             results.Sum(r => r.Unknown), results.Sum(r => r.NonBurnable));
     }
 
-    private TimberbornOwnedStorageEffects ApplyOwner(uint tick, TimberbornOwnedBurnDecision item)
+    private TimberbornOwnedStorageEffects ApplyOwner(uint tick, TimberbornOwnedBurnDecision item, out int oil)
     {
+        oil = 0;
         var consequence = TimberbornStoredGoodBurnConsequence.FromDecision(tick, item.Decision);
         if (!consequence.ShouldBurnStoredGoods) return default;
         var owner = _owner(item);
@@ -63,7 +80,12 @@ internal sealed class TimberbornOwnedStorageBurnSink
                 removal.RemovedAmount < 0 || removal.RemovedAmount > requested.Amount ||
                 (removal.Status != TimberbornOwnedInventoryStatus.Available && removal.RemovedAmount != 0))
                 throw new InvalidOperationException("Native storage returned an inconsistent consumption receipt.");
-            if (removal.RemovedAmount > 0) actual.Add(requested with { Amount = removal.RemovedAmount });
+            if (removal.RemovedAmount > 0)
+            {
+                actual.Add(requested with { Amount = removal.RemovedAmount });
+                if (owner.IsTank && withdrawal.Declaration.Role == TimberbornNativeInventoryRole.Stockpile &&
+                    TankContents.Flares(requested.ResourceId)) oil += removal.RemovedAmount;
+            }
             if (removal.Status == TimberbornOwnedInventoryStatus.NotLive) { notLive++; break; }
             // Original topology is revalidated by Consume. A newly disabled inventory cannot
             // prevent later eligible withdrawals that already own part of this fixed plan.

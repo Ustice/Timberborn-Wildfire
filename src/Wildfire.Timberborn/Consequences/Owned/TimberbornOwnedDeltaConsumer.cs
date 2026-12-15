@@ -32,7 +32,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         _crops = new(damage, effects.Crops ?? throw new ArgumentException("Crop effect adapter is required.", nameof(effects)));
         _storage = new(effects.Inventory ?? throw new ArgumentException("Storage inventory adapter is required.", nameof(effects)),
             effects.StorageHazards ?? throw new ArgumentException("Storage hazard adapter is required.", nameof(effects)),
-            catalog ?? TimberbornResourceFuelCatalog.Default, StorageOwner);
+            catalog ?? TimberbornResourceFuelCatalog.Default, StorageOwner) { Flare = effects.Flare };
         foreach (var registration in registrations) Register(registration);
     }
 
@@ -119,7 +119,10 @@ public sealed partial class TimberbornOwnedDeltaConsumer
     {
         if (_nativeDefinitions?.HasInventoryDeclarations != true) return null;
         var witness = _nativeDefinitions.Get(item.EntityId);
-        var owner = new TimberbornOwnedStorageRegistration(item.EntityId, item.Family, witness.InventoryDeclarations!);
+        var owner = new TimberbornOwnedStorageRegistration(item.EntityId, item.Family, witness.InventoryDeclarations!)
+        {
+            IsTank = item.Family == NativeBurnTargetFamily.Stockpile && TankContents.IsTank(witness.SpecId)
+        };
         if (witness.Family != item.Family || owner.TargetKey != item.TargetKey)
             throw new InvalidOperationException("Original inventory witness differs from canonical body identity.");
         return owner;

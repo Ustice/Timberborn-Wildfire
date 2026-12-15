@@ -35,7 +35,7 @@ public sealed partial class TimberbornFireRuntime
             () => TimberbornExplosiveInfrastructureConsequenceSettings.FromSnapshot(_releaseSettings.GetSnapshot()),
             blasts, heat, contamination);
         var textures = new TimberbornRuntimeBurnedTextureDeriver(_logSink);
-        var native = dependencies.CreateEffects(hazards, _logSink, textures);
+        var native = dependencies.CreateEffects(hazards, _logSink, textures, FlareOil);
         TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? owned = null;
         TimberbornFireSystem? system = null;
         TimberbornGpuIndirectFireRenderer? renderer = null;

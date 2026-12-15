@@ -43,11 +43,11 @@ public sealed class TimberbornOwnedRuntimeDependencies
 
     internal (TimberbornOwnedNativeEffects Effects, TimberbornOwnedPresentationApi Presentation,
         TimberbornOwnedStructureClosureApi Structures) CreateEffects(ITimberbornStoredGoodHazardConsequenceSink hazards,
-        ITimberbornFireLogSink log, TimberbornRuntimeBurnedTextureDeriver textures)
+        ITimberbornFireLogSink log, TimberbornRuntimeBurnedTextureDeriver textures, Action<Wildfire.Core.OilFlare> flare)
     {
         var trees = TimberbornTextureTreeBurnConsequenceApi.CreateOwned(_entities, log, textures);
         var crops = new TimberbornTextureCropBurnConsequenceApi(_entities, _entityService, log, textures);
         return (new(new TimberbornOwnedBodyLiveness(_entities), trees, crops,
-            new TimberbornOwnedStorageInventoryApi(_entities), hazards), new(trees, crops), new(_entities));
+            new TimberbornOwnedStorageInventoryApi(_entities), hazards) { Flare = flare }, new(trees, crops), new(_entities));
     }
 }

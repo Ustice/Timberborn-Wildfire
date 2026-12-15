@@ -204,7 +204,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         }
     }
 
-    internal void FlashCore(int cell)
+    internal void FlashFlame(int cell)
     {
         if (_initialized && _flashKernel >= 0) _flashes.Enqueue(cell);
     }

@@ -4,11 +4,20 @@ namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornFireRuntime
 {
+    // The debit and the pending simulator input share the same guarded dispatch.
+    private void FlareOil(OilFlare flare)
+    {
+        var system = RequireFireSystem();
+        foreach (var change in flare.Heat(system.RequireInitializedGrid()))
+            system.RegisterChange(change, "tank_flare", shouldLog: false);
+        _gpuIndirectRenderer?.FlashFlame(flare.Cell);
+    }
+
     internal void FlashCore(int cell)
     {
         if (!TryAllowExternalChange("unstable_core", 1)) return;
         RequireFireSystem().RegisterChange(ExplosionSmoke.UnstableCore(cell), "unstable_core");
-        _gpuIndirectRenderer?.FlashCore(cell);
+        _gpuIndirectRenderer?.FlashFlame(cell);
     }
 
     public void RegisterChange(FireSimChange change) => RegisterChange(change, "external");

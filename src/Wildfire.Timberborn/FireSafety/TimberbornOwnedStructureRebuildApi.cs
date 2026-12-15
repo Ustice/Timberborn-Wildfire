@@ -32,14 +32,13 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => Family.HaulingPost,
         "SmallWarehouse.Folktails" or "MediumWarehouse.Folktails" or "LargeWarehouse.Folktails" or
         "SmallWarehouse.IronTeeth" or "MediumWarehouse.IronTeeth" or "LargeWarehouse.IronTeeth" or
-        "SmallTank.Folktails" or "MediumTank.Folktails" or "LargeTank.Folktails" or
-        "SmallTank.IronTeeth" or "MediumTank.IronTeeth" or "LargeTank.IronTeeth" or
         "SmallPile.Folktails" or "LargePile.Folktails" or
         "SmallIndustrialPile.IronTeeth" or "LargeIndustrialPile.IronTeeth" => Family.Storage,
         "MiniLodge.Folktails" or "Lodge.Folktails" or "DoubleLodge.Folktails" or "TripleLodge.Folktails" or
         "Barrack.IronTeeth" or "LargeBarrack.IronTeeth" or "Rowhouse.IronTeeth" or "LargeRowhouse.IronTeeth"
             => Family.Housing,
         "Platform.Folktails" or "Platform.IronTeeth" => Family.Platform,
+        _ when TankContents.IsTank(template) => Family.Storage,
         _ => Family.Unsupported,
     };
 

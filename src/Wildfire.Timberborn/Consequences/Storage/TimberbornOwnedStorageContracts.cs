@@ -18,6 +18,7 @@ public sealed record TimberbornOwnedStorageRegistration
         TargetKey = new(TimberbornBurnDamageIdentity.ForEntity(entityId, family));
     }
     public Guid EntityId { get; }
+    internal bool IsTank { get; init; }
     public NativeBurnTargetFamily Family { get; }
     public IReadOnlyList<TimberbornInventoryDeclaration> Declarations { get; }
     public TimberbornBurnDamageTargetKey TargetKey { get; }
