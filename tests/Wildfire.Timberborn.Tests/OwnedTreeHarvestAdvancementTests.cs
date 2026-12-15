@@ -54,6 +54,23 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void PartialLogPickupRefreshesTheReadButTheFinalPickupRequiresNewAdmission()
+    {
+        var original = HarvestObservation(4).CurrentWorld;
+        var partial = HarvestObservation(2).CurrentWorld;
+        var roles = partial.InventoryDeclarations!.Bodies[0];
+        var refreshed = original.RefreshBodies([new(0, partial.Bodies[0], roles)]);
+        Assert.NotNull(refreshed);
+        Assert.True(refreshed.SameReadings(partial));
+        Assert.False(original.SameReadings(refreshed));
+        Assert.True(original.SameReadings(HarvestObservation(4).CurrentWorld));
+        Assert.Null(refreshed.RefreshBodies([new(0, HarvestTree(true, 0), roles)]));
+        Assert.Null(refreshed.RefreshBodies([new(0, HarvestTree(false, 2), roles)]));
+        var standing = ObserveBodies([HarvestTree(false, 2)]).CurrentWorld;
+        Assert.Null(standing.RefreshBodies([new(0, partial.Bodies[0], roles)]));
+    }
+
+    [Fact]
     public void PartialHaulPreservesSpentHarvestFuelButEmptyingDetachesIt()
     {
         using var f = new Fixture([HarvestTree(true, 4)]);

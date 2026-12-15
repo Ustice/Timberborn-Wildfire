@@ -359,7 +359,7 @@ public sealed class TimberbornInitialWorldCapture
         foreach (var change in changes)
         {
             int i = change.Index;
-            if (i <= previous || i >= Bodies.Count || Bodies[i].IsHarvestedTree) return null;
+            if (i <= previous || i >= Bodies.Count) return null;
             var roles = InventoryDeclarations.Bodies[i];
             if (roles.EntityId != change.Roles.EntityId || !roles.Declarations.SequenceEqual(change.Roles.Declarations) ||
                 Bodies[i].CompareLayout(change.Body, exactStock: false) is not (MaterialLayoutChange.None or MaterialLayoutChange.StockContents))

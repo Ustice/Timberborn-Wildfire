@@ -1745,3 +1745,9 @@ Replaying the Iron Teeth Grease Factory trial with the first 100 steps of the bu
 Two separate continuations from a single-cartridge trip at steps 604 and 612 verified five and four wet impacts respectively through step 982. Loading preserved the native clock, gear, station and fields. Only the earlier checkpoint produced a foam shot. Both stations refilled to five water by dawn. A missing rendered sample at 805 in the first continuation came well after the last shot.
 
 The last tree in the factory trial went from packed cell `0x71f1` to `0x71f0` at step 982. It had just consumed its last fuel band, with the flame bits still set. A managed replay of that observation previously dispatched a responder. Now only the first state allows an alarm, Warden target, volunteer throw or alternate approach. Both still block walking. The physical trial exposed the state, without showing a worker actually spending water on it.
+
+### December 15 · Hauling wood from cut trees
+
+In the same factory burn, partial pickups used to force fresh world reads even when material layout stayed the same. The native reader can now refresh an owned stack when its goods and declaration still match. On the six affected steps (8, 11, 14, 17, 43 and 46), median body capture plus recheck fell from 16.97 to 11.24 ms. Median process heap growth during capture fell from 896 to 504 KiB. The last pickups at 18 and 47 still took the full path. The median across all 48 whole updates barely changed, from 84.27 to 84.24 ms.
+
+The independent verification run compared all 34 reused projections to full reads, up from 28. All 48 native audits and ten inventory effects passed. Both runs matched the earlier fire, atmosphere and damage at all seven checkpoints.

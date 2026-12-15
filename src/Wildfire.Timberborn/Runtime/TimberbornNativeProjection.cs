@@ -295,7 +295,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 prefix?.Record(null);
                 continue;
             }
-            if (!allowRefresh || check.UnownedRemnant || prior.Body.IsHarvestedTree ||
+            // An unowned remnant needs the stock admission test again. For an
+            // owned one RefreshBodies distinguishes partial and final pickups.
+            if (!allowRefresh || check.UnownedRemnant ||
                 !ReferenceEquals(block.Blocks, prior.Blocks) || !block.Placement.Equals(prior.Placement)) return null;
             var facts = CaptureBodyFacts(check.Entity, block, projection.World.Grid, out _, specId);
             if (!check.Identity.Matches(_entities) || !MatchesBody(check.Entity, block, facts)) return null;
