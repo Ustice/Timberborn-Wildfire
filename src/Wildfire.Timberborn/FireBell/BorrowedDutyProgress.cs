@@ -44,7 +44,9 @@ public readonly record struct BorrowedDutyEligibility(bool EmployedAtDonor, bool
     bool DuringWorkHours, bool RefusesWork, bool CriticalNeed, bool Mortal, bool CarriesGoods,
     bool HasReservation, bool HoldsResponseWater, bool HasRunningExecutor, bool ResourceStateUnsafe)
 {
-    public bool CanJoin => EmployedAtDonor && SameDistrict && DuringWorkHours && !RefusesWork &&
-        !CriticalNeed && !Mortal && !CarriesGoods && !HasReservation && !HoldsResponseWater &&
-        !HasRunningExecutor && !ResourceStateUnsafe;
+    // Ordinary work may finish before the workplace decides again. A worker
+    // who cannot answer the bell must not hold the workplace's only offer.
+    internal bool CanReceiveOffer => EmployedAtDonor && SameDistrict && DuringWorkHours &&
+        !RefusesWork && !CriticalNeed && !Mortal && !HoldsResponseWater && !ResourceStateUnsafe;
+    public bool CanJoin => CanReceiveOffer && !CarriesGoods && !HasReservation && !HasRunningExecutor;
 }

@@ -82,16 +82,23 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
         _fixture.Register(this);
         _resources.Register((INativeWaterApplicationProducer)this);
     }
-    internal bool TryLaunch(Workplace donor, Vector3 point)
+    private BorrowedDutyEligibility Eligibility(Workplace donor)
     {
-        if (Phase != BorrowedDutyPhase.Idle || !_field.Ready || !ResponseWorkplace.Available(donor) || donor.GetComponent<WardenStation>() is not null) return false;
         var district = donor.GetComponent<DistrictBuilding>();
-        var eligibility = new BorrowedDutyEligibility(_worker.Employed && ReferenceEquals(_worker.Workplace, donor),
+        return new(_worker.Employed && ReferenceEquals(_worker.Workplace, donor),
             district is not null && _citizen.HasAssignedDistrict && ReferenceEquals(_citizen.AssignedDistrict, district.District),
             _hours.AreWorkingHours, _refuser.RefusesWork, _needs.AnyNeedIsInCriticalState(), _mortal.Dead || _mortal.ShouldDie,
-            _carrier.IsCarrying, _reserver.CapacityReservation.Inventory is not null || _reserver.StockReservation.Inventory is not null, _equipment.Loaded,
-            !string.IsNullOrEmpty(_manager.RunningExecutor.Name), _resources.IsIndeterminate);
-        if (!eligibility.CanJoin) return false;
+            _carrier.IsCarrying, HasReservations, _equipment.Loaded, !string.IsNullOrEmpty(_manager.RunningExecutor.Name),
+            _resources.IsIndeterminate);
+    }
+
+    private bool CanBorrow(Workplace donor) =>
+        _field.Ready && ResponseWorkplace.Available(donor) && donor.GetComponent<WardenStation>() is null &&
+        Eligibility(donor).CanJoin;
+
+    internal bool TryLaunch(Workplace donor, Vector3 point)
+    {
+        if (Phase != BorrowedDutyPhase.Idle || !CanBorrow(donor)) return false;
         TimberbornOwnedWalker.Verify();
         _origin = _navigator.CurrentAccessOrPosition();
         if ((point - _origin).sqrMagnitude > 16 * 16 || !_field.SafeRoute(_origin, point)) return false;

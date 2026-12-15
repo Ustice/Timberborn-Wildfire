@@ -27,10 +27,14 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     internal bool ReturnAssigned => _returnBehavior is not null && _returnBehavior.ReturnAssigned;
     internal bool RetainedWater => ReturnAssigned && WaterStock > 0;
 
+    internal bool CanReceiveWaterOffer(Workplace donor) =>
+        _entity && _entity.Initialized && !_entity.Deleted && Phase == BorrowedDutyPhase.Idle &&
+        _worker.Employed && ReferenceEquals(_worker.Workplace, donor) &&
+        _equipment.Inventory.Enabled && _equipment.Inventory.IsEmpty && Eligibility(donor).CanReceiveOffer;
+
     internal bool PrepareWaterOffer(Workplace donor)
     {
-        if (!_entity || !_entity.Initialized || _entity.Deleted || !_worker.Employed ||
-            !ReferenceEquals(_worker.Workplace, donor) || Phase != BorrowedDutyPhase.Idle) return false;
+        if (!CanReceiveWaterOffer(donor)) return false;
         _returnBehavior.PrepareRecovery();
         return true;
     }
@@ -38,9 +42,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     // A busy worker can retain an offer; current native work eligibility is checked only on acceptance.
     internal bool WaterOfferUsable(Workplace donor, BorrowedWaterTrip trip)
     {
-        if (!_entity || !_entity.Initialized || _entity.Deleted || !_worker.Employed || !ReferenceEquals(_worker.Workplace, donor) ||
-            Phase != BorrowedDutyPhase.Idle || !trip.Authorized || !_equipment.Inventory.Enabled ||
-            _equipment.Inventory.Stock.Any(good => good.Amount > 0) || !trip.CanFetch || !trip.TargetUsable(_field) ||
+        if (!CanReceiveWaterOffer(donor) || !trip.Authorized || !trip.CanFetch || !trip.TargetUsable(_field) ||
             !UsableReturnInventory(trip.ReturnInventory, requireCapacity: true)) return false;
         var origin = _navigator.CurrentAccessOrPosition();
         return (trip.Shore - origin).sqrMagnitude <= 16 * 16 && (trip.Approach - origin).sqrMagnitude <= 16 * 16 &&
@@ -69,17 +71,6 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         try { if (Launch(trip.Shore)) return true; }
         catch { FinishWater(); throw; }
         FinishWater(); return false;
-    }
-
-    private bool CanBorrow(Workplace donor)
-    {
-        if (!_field.Ready || !ResponseWorkplace.Available(donor) || donor.GetComponent<WardenStation>() is not null) return false;
-        var district = donor.GetComponent<DistrictBuilding>();
-        return new BorrowedDutyEligibility(_worker.Employed && ReferenceEquals(_worker.Workplace, donor),
-            district is not null && _citizen.HasAssignedDistrict && ReferenceEquals(_citizen.AssignedDistrict, district.District),
-            _hours.AreWorkingHours, _refuser.RefusesWork, _needs.AnyNeedIsInCriticalState(), _mortal.Dead || _mortal.ShouldDie,
-            _carrier.IsCarrying, HasReservations, _equipment.Loaded, !string.IsNullOrEmpty(_manager.RunningExecutor.Name),
-            _resources.IsIndeterminate).CanJoin;
     }
 
     private bool CurrentWaterActor(BorrowedWaterTrip trip) => _entity && _entity.Initialized && !_entity.Deleted &&

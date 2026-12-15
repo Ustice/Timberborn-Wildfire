@@ -25,6 +25,7 @@ public static class NativeBench
             CourseBench.Run(directory);
             PondBench.Run(directory);
             WorkBench.Run();
+            VolunteerBench.Run();
         }
         WaterBench.Run(phase, directory);
         CarryBench.Run(phase, directory);

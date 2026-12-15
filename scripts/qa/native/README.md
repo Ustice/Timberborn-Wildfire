@@ -6,6 +6,8 @@ Run `bun scripts/qa/native/check.ts` on the development Mac with Timberborn and 
 
 The first editor session installs a diagonal path using the game’s Walker. A tiny corner crossing must stop the mover before it advances. After the cell clears, the identical path must allow movement. A separate check uses supplied leg distances to rank clean intakes, reject a blocked delivery and measure a shared shoreline once. The workplace check supplies an open, paused and reopened state while the component remains enabled. These isolate the actual movement callback, ranking and pause checks. They do not establish native pathfinding or dispatch for a complete settlement.
 
+The [volunteer check](VolunteerBench.cs) gives two workers the same employer and district. When the first worker already has a bucket of water, the invitation check skips that worker. A work refusal then makes the second worker unavailable. The stored unit must remain intact, and the first worker becomes eligible again when the fixture empties the bucket. This tests native components in the editor. It does not time workplace decisions or simulate a worker returning the water.
+
 ## Rebuilding empty storage
 
 The first editor process applies 32 combinations of selected good (water, logs, gears or unset), hauler priority and storage mode (Accept, Empty, Obtain or Supply). A second process loads the native save into fresh components and reads each setting back. Python checks the saved fields independently so that compensating errors in the two directions cannot pass. The test supplies a synthetic inventory and an emptying status toggle. It does not simulate building deletion, path access or construction.
