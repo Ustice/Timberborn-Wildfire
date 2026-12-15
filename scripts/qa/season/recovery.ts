@@ -39,7 +39,8 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   const bundle = "ComputeShaders/wildfire_compute_mac";
   // Fresh paired plot runs can use a new, explicitly pinned shader against
   // the same archived dawn. All in-progress restarts retain the parent shader.
-  const comparison = marker === "crop" && (mode === "plots" || mode === "plots-control")
+  const comparison = (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
+    (marker === "soap" && mode === "field")
     ? Bun.env.WILDFIRE_GROVE_SHADER_SHA256 : undefined;
   const expected = comparison ?? checksum(join(previous, "probe", bundle));
   if (expected !== checksum(join(path, "probe", bundle)))

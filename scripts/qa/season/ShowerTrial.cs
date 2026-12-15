@@ -4,6 +4,10 @@ using System.Linq;
 using Bindito.Core;
 using Timberborn.BlueprintSystem;
 using Timberborn.CameraSystem;
+using Timberborn.BlockSystem;
+using Timberborn.Gathering;
+using Timberborn.TemplateSystem;
+using Wildfire.Timberborn.Runtime;
 using Timberborn.Emptying;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
@@ -35,7 +39,8 @@ public sealed class SoapDishModule(SoapDishInitializer initializer) : IProvider<
     }
 }
 
-public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, RecipeSpecService recipes)
+public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, RecipeSpecService recipes,
+    TemplateNameMapper templates, TimberbornFireRuntime runtime)
     : ITickableSingleton, ILateTickable, IUnloadableSingleton
 {
     private ShowerBubbles bubbles;
@@ -43,7 +48,9 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
     private SoapDish dish;
     private ShowerVisit visit;
     private int visits, pictures;
-    private enum Stage { Ingredients, Produced, Carried, Delivered }
+    private FertileAshOutput flag;
+    private const string Ash = "ContaminatedAsh";
+    private enum Stage { Ingredients, Produced, Carried, Delivered, Gathering, Stocked }
     private Stage stage;
 
     public void Unload() => bubbles?.Destroy();
@@ -56,7 +63,7 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
     public void Start(DistrictWatch district, Action<string> checkpoint, SpeedManager speed)
     {
         var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "soap"));
-        if (mode is "visit" or "workshop") district.AddShower();
+        if (mode is "visit" or "workshop" or "field") district.AddShower();
         dish = entities.Entities.Select(e => e.GetComponent<SoapDish>()).Single(d => d);
         visit = dish.GetComponent<ShowerVisit>();
         int expected = mode == "resume" ? 1 : 0;
@@ -66,21 +73,36 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
         else PrepareWorkshop(district, mode);
         camera.RestoreState(new CameraState(new Vector3(20.5f, 3.68f, 22.5f), -6.4f, -58, 18));
         checkpoint("supplied");
+        // A single field deposit on the path. No ash in any starting inventory.
+        if (mode == "field")
+            runtime.RegisterChange(new Wildfire.Core.FireSimChange(new Wildfire.Core.FireGrid(50, 50, 33)
+                .ToIndex(28, 31, 3), SetAsh: 1, SetAshContamination: 5));
         speed.ChangeSpeed(3);
     }
 
     private void PrepareWorkshop(DistrictWatch district, string mode)
     {
-        if (mode == "workshop") district.AddHerbalist();
+        if (mode is "workshop" or "field") district.AddHerbalist();
         workshop = entities.Entities.Select(e => e.GetComponent<Manufactory>())
             .Single(m => m && m.GetComponent<ManufactorySpec>().ProductionRecipeIds.Contains(SoapDish.Id));
+        if (mode == "gathered") { stage = Stage.Stocked; return; }
         if (mode == "resume") { stage = Stage.Delivered; return; }
         if (mode == "transit") { stage = Stage.Carried; return; }
-        if (mode != "workshop") throw new InvalidDataException(mode);
+        if (mode is not ("workshop" or "field")) throw new InvalidDataException(mode);
         workshop.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
         workshop.SetRecipe(recipes.GetRecipe(SoapDish.Id));
         workshop.Inventory.GiveExisting(new GoodAmount("WildfireSunflowerOil", 1));
-        workshop.Inventory.GiveExisting(new GoodAmount("WildfireAsh", 1));
+        if (mode == "workshop")
+        {
+            workshop.Inventory.GiveExisting(new GoodAmount("WildfireAsh", 1));
+            return;
+        }
+
+        flag = entities.Entities.Select(e => e.GetComponent<FertileAshOutput>())
+            .Single(f => f && f.GetComponent<BlockObject>().Coordinates == new Vector3Int(29, 32, 3));
+        var ash = templates.GetTemplate("ContaminatedAshField").Blueprint.Specs.OfType<GatherableSpec>().Single();
+        flag.GetComponent<GatherablePrioritizer>().PrioritizeGatherable(ash);
+        stage = Stage.Gathering;
     }
 
     private bool WatchSupply(Action<string> checkpoint, SpeedManager speed, Action quit)
@@ -94,6 +116,14 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
         }
         switch (stage)
         {
+            case Stage.Gathering when flag.Inventory.AmountInStock(Ash) == 1:
+                checkpoint("gathered");
+                stage = Stage.Stocked;
+                break;
+            case Stage.Stocked when workshop.Inventory.AmountInStock(Ash) == 1:
+                checkpoint("received");
+                stage = Stage.Ingredients;
+                break;
             case Stage.Ingredients when workshop.Inventory.AmountInStock(SoapDish.Id) == 1:
                 checkpoint("made");
                 stage = Stage.Produced;

@@ -1572,4 +1572,14 @@ The two opening native soil and water contamination arrays matched exactly. At t
 
 A continuation from the 14-unit save stopped at 19. I expected a full bin, but the five remaining deposits were all beyond the 16-tile radius. The closest was 16.4 tiles from the flag. A second copy confirmed that exact boundary. At tick 1585 and again at dawn on tick 1904, the flag held 19 units with no outstanding ash job or reservation. The panel now shows the gathering radius alongside the stock split. The observer paused at the idle checkpoint and I resumed the same speed manually. The script now restores speed after that checkpoint.
 
-The native playtest covered Iron Teeth on macOS. Both base factions passed the managed priority checks. Full storage was exercised in managed tests only. The faction recipes and a Folktails cleanup playtest remain outstanding.
+The native playtest covered Iron Teeth on macOS. Both base factions passed the managed priority checks. Full storage was exercised in managed tests only. The field comparison covers one grove and one flood.
+
+### Folktails from Gatherer Flag to Shower
+
+A separate private trial used the same collection code and contaminated good. We placed one band-five ash deposit on a path next to an existing flag in the day 80 settlement. The Herbalist started with one unit of sunflower oil. We supplied no ash to any inventory. The recipe, buildings and Clean Fur need were specific to this experiment. Normal play still has no soap recipe.
+
+The gatherer delivered the unit to the flag at tick 16317. The Herbalist received it by 16353. One bar appeared at 16371. At 16373 a beaver carried it with an exact reservation at the Shower, where it arrived at 16376. A visitor was already washing. The bar remained in the dish until the third visitor received Clean Fur at 16424.
+
+Reloading at 16317 restored the stocked flag and an undecided shower visit. There was no second pickup. Production, carriage and delivery repeated at the same fire ticks. In this run the shower was empty on delivery. The second visitor received Clean Fur at 16381. Both trials finished with no ash, oil or soap in stock or in transit. The original audit assumed a wash would always be in progress at delivery. The [updated check](../../scripts/qa/season/soap.py) verifies the goods and the visit separately.
+
+This tests transfer from the flag, production and optional consumption. Oil production, the fate of the pollutant in processing, natural Folktails fire fallout and recipe balance remain open.

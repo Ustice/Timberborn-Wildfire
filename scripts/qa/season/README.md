@@ -288,6 +288,15 @@ Run `bun scripts/qa/season/soap.ts STANDBY_ID` with the original private compute
 
 The paused observer checks that the Gristmill retains both flours, the Herbalist retains antidote, the two recipes resolve, and the Shower still offers Wet Fur. A mock native effect gives one of 21 residents Clean Fur. Compare the two saves after removing that single need entry. The fire snapshot and entities must match. This proves registration and wellbeing isolation. It does not test production, safe ash processing, actual shower visits, consumption, bubbles, or balance.
 
+To use the real contaminated ash good, set `WILDFIRE_QA_COMPUTE` to the current private Mac compute directory. Pin its expected digest in `WILDFIRE_GROVE_SHADER_SHA256` for the fresh run. Use the resulting trial as the parent of the restart.
+
+```sh
+WildfireStageTrace=true bun scripts/qa/season/soap.ts STANDBY_ID field
+WildfireStageTrace=true bun scripts/qa/season/soap.ts FIELD_TRIAL_ID gathered
+```
+
+The first run supplies the Herbalist with one oil, sets an existing Gatherer Flag to contaminated ash, and places one band-five deposit on the adjacent path through the simulator. The restart reads the saved flag inventory and uses the same shader. It adds no goods. Both runs track the ingredient transfer, soap production, carrier, exact dish reservation, delivery and use. Delivery can fall during a shower or between visits. Older workshop and transit replays still use their private placeholder ingredient. See the [Folktails result](../../../docs/qa/settlement-season.md#folktails-from-gatherer-flag-to-shower).
+
 ### Measure the pauses between game updates
 
 Set `WildfireFrameTrace=true` on the guarded launcher for a short run ending at a day boundary.

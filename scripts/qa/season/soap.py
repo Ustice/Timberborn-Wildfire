@@ -3,8 +3,8 @@ from pathlib import Path
 import re
 import sys
 
-from check import check_archive, digest, require
-from deck import world
+from check import Reading, check_archive, digest, require
+from deck import at, world
 
 
 def audit(folder, source):
@@ -13,7 +13,10 @@ def audit(folder, source):
     log = (folder/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
     mode = (folder/"soap").read_text()
-    if mode in ("workshop", "resume", "transit"):
+    if mode in ("workshop", "resume", "transit", "field", "gathered"):
+        if mode == "gathered":
+            require(soap_stock(world(source)[1]) == soap_stock(world(folder/"opening.timber")[1]),
+                    "Restart changed physical goods")
         audit_supply(folder, mode, log)
         return
     if mode == "visit":
@@ -46,6 +49,9 @@ def dish(entities):
     return shower["Id"], stock
 
 
+SOAP_GOODS = {"WildfireSunflowerOil", "WildfireAsh", "ContaminatedAsh", "WildfireSoap"}
+
+
 def soap_stock(entities):
     """Ignore district statistics and reservations. Count only physical goods."""
     stock = []
@@ -54,10 +60,10 @@ def soap_stock(entities):
         for name, part in components.items():
             if name.startswith("Inventory:"):
                 for good in part.get("Storage", {}).get("Goods", []):
-                    if good["Good"] in ("WildfireSunflowerOil", "WildfireAsh", "WildfireSoap"):
+                    if good["Good"] in SOAP_GOODS:
                         stock.append((key, name, good["Good"], good["Amount"]))
         held = components.get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
-        if held.get("Good") in ("WildfireSunflowerOil", "WildfireAsh", "WildfireSoap"):
+        if held.get("Good") in SOAP_GOODS:
             stock.append((key, "GoodCarrier", held["Good"], held["Amount"]))
     return sorted(stock)
 
@@ -73,6 +79,31 @@ def active_visit(entities, shower, paid):
     return resident
 
 
+def audit_field(folder, mode, log, supplied, herbalist, shower):
+    initial = mode == "field"
+    require(re.findall(r"^wildfire_ash_pickup (.+)$", log, re.M) ==
+            (["cell=9078 units=1 band=5"] if initial else []), "Missing or extra field pickup")
+    oil = (herbalist, "Inventory:Manufactory", "WildfireSunflowerOil", 1)
+    if initial:
+        require(soap_stock(supplied) == [oil], "Expected just oil at the workshop")
+        gathered = world(folder/"gathered.timber")[1]
+    else:
+        opening = world(folder/"opening.timber")[1]
+        require("SHOWER restored decided=False paid=False" in log and
+                soap_stock(supplied) == soap_stock(opening), "Lost stock or undecided visit")
+        gathered = supplied
+    flag = at(gathered, "GathererFlag.Folktails", 29, 32, 3)
+    stock = (flag["Id"], "Inventory:Wildfire.FertileAshOutput", "ContaminatedAsh", 1)
+    require(soap_stock(gathered) == sorted([oil, stock]), "Gatherer stock mismatch")
+    for name in ("supplied", "gathered" if initial else "opening"):
+        require(not Reading(folder/(name+".timber")).air[9078] & 0x7e00, "Unexpected field residue")
+    # Check the first visitor independently of who happens to be there at delivery.
+    first = gathered[shower]["Components"]["Wildfire.ShowerVisit"]
+    received = world(folder/"received.timber")[1]
+    require(not first["Paid"] and first["Resident"] in fur(received, "WetFur") and
+            not fur(received, "WildfireCleanFur"), "Unexpected first wash")
+
+
 def audit_supply(folder, mode, log):
     def save(name):
         return world(folder/(name + ".timber"))[1]
@@ -81,9 +112,15 @@ def audit_supply(folder, mode, log):
     herbalist, = [key for key, e in supplied.items() if e["Template"] == "Herbalist.Folktails"]
     require(supplied[herbalist]["Components"]["Manufactory"]["CurrentRecipe"] == "WildfireSoap",
             "Soap recipe lost")
-    if mode == "workshop":
-        require(soap_stock(supplied) == [(herbalist, "Inventory:Manufactory", good, 1)
-                                        for good in ("WildfireAsh", "WildfireSunflowerOil")], "Unexpected ingredients")
+    if mode in ("workshop", "field", "gathered"):
+        ingredients = supplied
+        ash = "WildfireAsh"
+        if mode != "workshop":
+            ash = "ContaminatedAsh"
+            audit_field(folder, mode, log, supplied, herbalist, shower)
+            ingredients = save("received")
+        require(soap_stock(ingredients) == [(herbalist, "Inventory:Manufactory", good, 1)
+                                          for good in (ash, "WildfireSunflowerOil")], "Unexpected ingredients")
         require(soap_stock(save("made")) == [(herbalist, "Inventory:Manufactory", "WildfireSoap", 1)],
                 "Inputs did not become exactly one bar")
     else:
@@ -92,15 +129,26 @@ def audit_supply(folder, mode, log):
     delivered = supplied if mode == "resume" else save("delivered")
     require(soap_stock(delivered) == [(shower, "Inventory:Wildfire.SoapDish", "WildfireSoap", 1)],
             "Missing or extra bar on delivery")
-    first = active_visit(delivered, shower, False)
+    # Native schedules may leave the shower empty for the delivery after a reload.
+    occupied = "Wildfire.ShowerVisit" in delivered[shower]["Components"]
+    if occupied:
+        first = active_visit(delivered, shower, False)
+    else:
+        require(mode in ("field", "gathered") and not fur(delivered, "WildfireCleanFur"),
+                "Expected a wash in progress")
+        first, = fur(delivered, "WetFur")
     if mode != "resume":
-        carried = save("carried") if mode == "workshop" else supplied
+        carried = supplied if mode == "transit" else save("carried")
         (carrier, kind, good, amount), = soap_stock(carried)
         require((kind, good, amount) == ("GoodCarrier", "WildfireSoap", 1), "Unexpected cargo")
         reservation = carried[carrier]["Components"]["GoodReserver"]["CapacityReservation"]
         require(reservation["Inventory"] == shower + ":Wildfire.SoapDish" and
                 reservation["GoodAmount"] == {"Good": good, "Amount": amount}, "Wrong destination")
-        require(active_visit(carried, shower, False) == first, "First visitor changed during delivery")
+        if occupied:
+            require(active_visit(carried, shower, False) == first, "Visitor changed during delivery")
+        else:
+            require("Wildfire.ShowerVisit" not in carried[shower]["Components"] and
+                    not fur(carried, "WildfireCleanFur"), "Unobserved visit during delivery")
     used = save("used")
     (second, points), = fur(used, "WildfireCleanFur").items()
     require(not soap_stock(used) and second != first and points == 1 and
@@ -119,7 +167,8 @@ def audit_supply(folder, mode, log):
                 second not in fur(delivered, "WetFur") and
                 (int(pos["X"]), int(pos["Z"]), int(pos["Y"])) == (tile["X"], tile["Y"], tile["Z"]),
                 "Paid visitor missing without evidence of immediate exit")
-    print(f"{mode} verified. One late delivery, first visitor wet, next visitor clean, no stock left.")
+    print(mode, "verified. Delivered", "during a wash." if occupied else "between visits.",
+          "Next visitor clean, no stock left.")
 
 
 def audit_visits(folder, log):
