@@ -12,7 +12,7 @@ The [volunteer check](VolunteerBench.cs) gives two workers the same employer and
 
 The [gear check](GearBench.cs) uses Timberborn’s behavior manager to exercise every active Warden phase. After an interruption the old phase must stop granting protection. An active tank return restores it, but a regular bucket, idle tank or dead worker cannot. There is no renderer or camera in the check.
 
-The [spray check](SprayBench.cs) puts a loaded Warden at a verified stop. Interrupting the executor leaves the old phase intact. The coordinator must receive no spray from that stale intent, and a callback with a lost owner must fail before consuming any water. After the first target runs out of fuel, the working Warden can aim again from the same stop without resetting the deadline. The fixture supplies the field and invokes the receipt directly. It checks native inventory and actor transitions, separate from GPU input admission.
+The [spray check](SprayBench.cs) puts a loaded Warden at a verified stop. Interrupting the executor leaves the old phase intact. The coordinator must receive no spray from that stale intent, and a callback with a lost owner must fail before consuming any water. After the first target runs out of fuel, the working Warden can aim again from the same stop without resetting the deadline. A second worker fires foam and then water at the relative offsets of two oaks in the day 216 grove. The Walker must start no path between shots. The Warden must still prepare the second spray and spend the one remaining water. The fixture supplies the field and invokes the receipt directly. It checks native inventory and actor transitions, separate from GPU input admission.
 
 ## Rebuilding empty storage
 

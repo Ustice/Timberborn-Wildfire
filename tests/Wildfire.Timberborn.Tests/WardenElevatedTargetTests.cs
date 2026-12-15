@@ -183,6 +183,19 @@ public sealed class WardenElevatedTargetTests
     }
 
     [Fact]
+    public void FoamFollowUpLooksForADifferentFlameBeforeResortingToOrdinaryDispatch()
+    {
+        // The first oak is closer and already burning again.
+        var fixture = new Fixture(1, blockPaths: true, secondFire: (4, 3, 1));
+        Assert.Equal(new FireGrid(9, 9, 5).ToIndex(4, 3, 1),
+            fixture.WardenReplacement(2, 4, actualX: 2.5f));
+        Assert.Equal(-1, new Fixture(1).WardenReplacement(2, 4, actualX: 2.5f));
+        Assert.Equal(-1, new Fixture(1, unsafeGround: true, secondFire: (4, 3, 1))
+            .WardenReplacement(2, 4, actualX: 2.5f));
+        Assert.Equal(0, fixture.PathQueries);
+    }
+
+    [Fact]
     public void LoadedVolunteerFindsTheNearestSafeAlternateForTheSameUpperFire()
     {
         var fixture = new Fixture(3);
@@ -330,8 +343,9 @@ public sealed class WardenElevatedTargetTests
         {
             var station = distantStation ? Vector(30, 1, 1) : Vector(6.5f, 1, 6.5f);
             var approach = Vector(x + .5f, 1, y + .5f);
+            var previous = New("FireResponse.WardenTarget", FireIndex, approach);
             return (int)_selector.GetType().GetMethod("ReplacementAtApproach", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .Invoke(_selector, [station, approach, actualX.HasValue ? Vector(actualX.Value, 1, y + .5f) : null])!;
+                .Invoke(_selector, [station, previous, actualX.HasValue ? Vector(actualX.Value, 1, y + .5f) : null])!;
         }
 
         internal bool KeepApproach(bool authorized = true, bool alreadyRerouted = false,

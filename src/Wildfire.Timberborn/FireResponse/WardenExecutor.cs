@@ -258,7 +258,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         if (_sortie.Phase == WardenPhase.Fetching || !_equipment.Loaded ||
             _station is null || _station.Access.Accesses.Count == 0) return false;
         Vector3? standing = _sortie.Phase == WardenPhase.Approaching ? null : Transform.position;
-        int next = _targets.ReplacementAtApproach(_station.Access.Accesses[0], _target.Approach, standing);
+        int next = _targets.ReplacementAtApproach(_station.Access.Accesses[0], _target, standing);
         if (next < 0) return false;
         _target = _target with { CellIndex = next };
         return true;
@@ -270,6 +270,16 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     {
         if (!_equipment.Loaded || _equipment.Primed || _station is null || _station.Access.Accesses.Count == 0)
             return Retreat(WardenResponseReason.Interrupted, "Cannot continue with water");
+        // The first stop may already cover a second flame. Keep the normal
+        // wind-up and receipt, but do not send the worker on a needless walk.
+        if (KeepLoadedApproach())
+        {
+            _sortie.Begin(alreadyLoaded: true);
+            _sortie.Arrived(physicallyAtApproach: true);
+            ResponseReason = WardenResponseReason.None;
+            Status = "Preparing spray";
+            return ExecutorStatus.Running;
+        }
         var reason = _targets.FindTarget(_navigator.CurrentAccessOrPosition(), _station.Access.Accesses[0],
             WardenTargetSelector.ResponseRange, out var next, _approaches);
         if (reason != WardenResponseReason.None)

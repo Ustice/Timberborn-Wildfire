@@ -125,15 +125,16 @@ public sealed class WardenTargetSelector
 
     // While travelling, plan from the destination. After arrival require
     // actual footing and reach as well, just as for a volunteer's throw.
-    internal int ReplacementAtApproach(Vector3 station, Vector3 approach, Vector3? standing)
+    internal int ReplacementAtApproach(Vector3 station, WardenTarget previous, Vector3? standing)
     {
+        var approach = previous.Approach;
         if (standing is { } position && !_field.AtSafeEndpoint(position, approach)) return -1;
         if (!_field.SafePosition(approach) || !_field.TryObserve(out var field)) return -1;
-        return ClosestFlame(field, station, ResponseRange, approach, standing ?? approach);
+        return ClosestFlame(field, station, ResponseRange, approach, standing ?? approach, previous.CellIndex);
     }
 
     internal static int ClosestFlame(FireFieldObservation observation, Vector3 station, float range,
-        Vector3 footing, Vector3 actual)
+        Vector3 footing, Vector3 actual, int exclude = -1)
     {
         var grid = new FireGrid(observation.Width, observation.Height, observation.Depth);
         float best = float.PositiveInfinity;
@@ -146,7 +147,7 @@ public sealed class WardenTargetSelector
         for (int x = Math.Max(0, sx - radius); x <= Math.Min(grid.Width - 1, sx + radius); x++)
         {
             int index = grid.ToIndex(x, y, z);
-            if (!observation.CanSuppress(index)) continue;
+            if (index == exclude || !observation.CanSuppress(index)) continue;
             var center = new Vector3(x + .5f, z, y + .5f);
             float distance = (center - actual).sqrMagnitude;
             if (distance >= best || (center - station).sqrMagnitude > range * range ||

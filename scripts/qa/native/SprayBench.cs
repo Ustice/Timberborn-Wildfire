@@ -7,6 +7,7 @@ using Timberborn.MortalSystem;
 using Timberborn.Navigation;
 using Timberborn.NeedSystem;
 using Timberborn.WorkSystem;
+using Timberborn.WalkingSystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireResponse;
@@ -25,6 +26,7 @@ internal sealed class SprayBench : IDisposable
 {
     private readonly GameObject host = new("Spray worker");
     private readonly GameObject building = new("Spray station");
+    private readonly TimberbornFireWalk movement;
     private readonly WardenSortie trip = new();
     private readonly BehaviorManager manager = Empty<BehaviorManager>();
     private readonly WardenExecutor actor;
@@ -59,7 +61,11 @@ internal sealed class SprayBench : IDisposable
         var needs = Empty<NeedManager>();
         var list = Empty<Needs>();
         gear = new WardenEquipment(resources);
-        Bind(host, actor, worker, body, mortal, manager, tank, gear, new Inventories(), needs);
+        var rig = new WalkRig(host, actor, worker, body, mortal, manager, tank, gear, new Inventories(), needs,
+            Empty<WalkToPositionExecutor>());
+        rig.Walker.StartedNewPath += (_, _) => throw new InvalidOperationException("Stationary spray started a walk");
+        movement = TimberbornFireWalk.Create(actor, field, () => FireWalkMode.Ignore);
+        Set(actor, "_movement", movement);
         Set(worker, "<Workplace>k__BackingField", workplace);
         worker.EnableComponent();
         Set(body, "<Alive>k__BackingField", true);
@@ -87,6 +93,8 @@ internal sealed class SprayBench : IDisposable
     {
         using var test = new SprayBench();
         test.Check();
+        using var primed = new SprayBench();
+        primed.CheckFollowUp();
     }
 
     private void Check()
@@ -117,8 +125,33 @@ internal sealed class SprayBench : IDisposable
         Debug.Log("BENCH Warden ownership, in-place retarget and single discharge");
     }
 
+    private void CheckFollowUp()
+    {
+        Set(gear, "<Primed>k__BackingField", true);
+        Require(actor.TryPrepareApplication(out var foam, out var first) && foam.CellIndex == original,
+            "Warden changed aim before spraying foam");
+        board.Cells[original] = 0;
+        first();
+        Require(gear.Loaded && !gear.Primed && actor.AppliedFoam && actor.SprayNumber == 1 &&
+            trip.Phase == WardenPhase.Retargeting, "Foam spent the water or failed to consume the cartridge");
+        Require(actor.Tick(.01f) == ExecutorStatus.Running && trip.Phase == WardenPhase.Applying &&
+            !actor.TryPrepareApplication(out _, out _), "Second spray skipped aim or started a new walk");
+        actor.Tick(.04f);
+        Require(!actor.TryPrepareApplication(out _, out _), "Second spray skipped the normal preparation time");
+        actor.Tick(.02f);
+        Require(actor.TryPrepareApplication(out var water, out var second) && water.CellIndex == neighbor &&
+            water.AddWater == 3, "Warden could not reach the next oak from the first stop");
+        board.Cells[neighbor] = 0;
+        second();
+        Require(host.transform.position == approach && !gear.Loaded && !actor.AppliedFoam &&
+            actor.SprayNumber == 2 && trip.Phase == WardenPhase.Returning &&
+            !actor.TryPrepareApplication(out _, out _), "Two shots must spend exactly one primed tank in place");
+        Debug.Log("BENCH Warden followed foam with water from the same stop");
+    }
+
     public void Dispose()
     {
+        movement.Dispose();
         UnityEngine.Object.DestroyImmediate(host);
         UnityEngine.Object.DestroyImmediate(building);
     }
