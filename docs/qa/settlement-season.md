@@ -1552,3 +1552,24 @@ Before the cooling change, a 9×9 Unity test held all 81 cells at heat 2 for 12 
 Two fresh crossing copies with that rule repeated the early decision. The filled side stopped the pine at step 13, two steps before spread on the empty side. Again the 81 trees killed in the empty copy were alive at dawn in the filled copy. The empty copy peaked at 163 burning cells and accumulated 13,802 burning cell-steps, so later spread did change slightly. The last flame was present at 364. Heat reached zero at 369 and smoke at 370. At dawn neither copy had heat, flame or smoke. The empty side retained 759 ash bands and the filled side three. The step-37 path check again found seven dangerous paths on the empty side and no path flames on either side.
 
 These comparisons used native workers in disposable Folktails colonies on macOS. They do not measure the cost of the additional neighbor maximum on a large map, establish general fire balance or show that every wind and fuel distribution will cool.
+
+### Cleanup before the water returns
+
+An Iron Teeth colony started with five planned oak ignitions. The private setup set the oaks' contamination band to seven and held the wind steady. The simulation supplied the smoke and ash. The Warden made five throws, with the last visible flame at fire age 66. The station held five water again by dawn. The cooled field held 30 units at 25 sites, one clean unit and 29 contaminated.
+
+Two copies of the same dawn used the existing Gatherer Flag with its original worker and paths. Only the priority changed. The worker took the first contaminated unit from a two-unit deposit at tick 998. The save held one band-seven job, one carried ContaminatedAsh and one capacity reservation at the flag. Both the original run and a separate reload delivered one unit at tick 1008. A second job could reserve the same site in the delivery update. Reload caused no second debit.
+
+The [comparison](../../scripts/qa/season/README.md) tracks water and worker receipts separately. Both can remove ash during a single trip. The first attempt to measure cleanup by subtracting the two dawn fields incorrectly charged the worker for a clean unit that washed away.
+
+| Flag priority on day 217 | Delivered | Washed away | Left in the field | Water contamination volume added |
+| --- | ---: | ---: | ---: | ---: |
+| Contaminated ash | 14 | 6 | 10 | 0.10 |
+| Fertile ash | 0 | 6 | 24 | 0.10 |
+
+Each copy ran 461 consecutive fire updates. In both, returning water removed five contaminated units and the clean unit over ticks 1071–1076. The clean route had been rejected as unsafe. No contaminated cargo was substituted. Cleanup reduced the remaining pollution on land but missed the flooded sites, so it did not lower the dose to the river here.
+
+The two opening native soil and water contamination arrays matched exactly. At the next dawn, 57 soil entries had lower contamination with cleanup. Of those, 47 were zero. None were higher. The saved water contamination arrays were identical. Soil levels are native terrain column readings. This comparison does not establish a crop yield change or a long-term water benefit.
+
+A continuation from the 14-unit save stopped at 19. I expected a full bin, but the five remaining deposits were all beyond the 16-tile radius. The closest was 16.4 tiles from the flag. A second copy confirmed that exact boundary. At tick 1585 and again at dawn on tick 1904, the flag held 19 units with no outstanding ash job or reservation. The panel now shows the gathering radius alongside the stock split. The observer paused at the idle checkpoint and I resumed the same speed manually. The script now restores speed after that checkpoint.
+
+The native playtest covered Iron Teeth on macOS. Both base factions passed the managed priority checks. Full storage was exercised in managed tests only. The faction recipes and a Folktails cleanup playtest remain outstanding.

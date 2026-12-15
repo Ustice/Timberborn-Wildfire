@@ -53,19 +53,26 @@ public sealed class NativeDisabledReservationTests
         fixture.Disable();
         var cargo = fixture.CreateAshCargo();
         Assert.Equal(true, fixture.Get(cargo, "HasAnyReservation"));
-        Assert.Throws<TargetInvocationException>(() => fixture.Call(cargo, "Validate"));
+        AssertReservationRejected(fixture, cargo);
     }
 
-    [Fact]
-    public void ContaminatedPickupRequiresItsOwnCapacityEvenWithCleanSpaceReserved()
+    [Theory]
+    [InlineData("FertileAsh", 0, 5)]
+    [InlineData("ContaminatedAsh", 5, 0)]
+    public void PickupOnlyAcceptsCapacityForItsOwnGrade(string good, int expected, int other)
     {
-        using var fixture = new NativeReservationFixture("FertileAsh");
+        using var fixture = new NativeReservationFixture(good);
         fixture.Reserve(capacity: true);
-        var clean = fixture.CreateAshCargo();
-        var tainted = fixture.CreateAshCargo(5);
         // This fixture has no live Unity object. Validate ownership on the raw reservation.
-        fixture.Call(clean, "Validate");
-        Assert.Throws<TargetInvocationException>(() => fixture.Call(tainted, "Validate"));
+        fixture.Call(fixture.CreateAshCargo(expected), "Validate");
+        AssertReservationRejected(fixture, fixture.CreateAshCargo(other));
+        Assert.Same(fixture.Inventory, fixture.ReservedInventory(capacity: true));
+    }
+
+    private static void AssertReservationRejected(NativeReservationFixture fixture, object cargo)
+    {
+        var error = Assert.Throws<TargetInvocationException>(() => fixture.Call(cargo, "Validate"));
+        Assert.IsType<InvalidOperationException>(error.InnerException);
     }
 
     [Fact]

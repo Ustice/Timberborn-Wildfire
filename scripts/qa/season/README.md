@@ -187,6 +187,17 @@ Stocked runs select the station and set the live panel slider to five before the
 
 Pair `stocked-standard` and `tainted-standard` against the same day 216 parent. The second copy sets the imported contamination band on the three occupied layers of each oak to seven. Native soil, water, smoke and ash are untouched at the start. To compare a rebuilt shader on this pinned start, supply both `WILDFIRE_QA_COMPUTE` and `WILDFIRE_GROVE_SHADER_SHA256` with the expected Mac bundle digest. Only fresh five-charge burn comparisons allow an override. A mid-fire reload still requires the original bundle.
 
+For the [cleanup comparison](../../../docs/qa/settlement-season.md#cleanup-before-the-water-returns), use a completed five-charge tainted oak trial with mixed ash at dawn. Keep the same compute bundle throughout. The last two runs use the first cleanup trial as their parent.
+
+```sh
+WildfireStageTrace=true bun scripts/qa/season/ash.ts TAINTED_TRIAL_ID cleanup
+WildfireStageTrace=true bun scripts/qa/season/ash.ts TAINTED_TRIAL_ID cleanup-control
+WildfireStageTrace=true bun scripts/qa/season/ash.ts CLEANUP_TRIAL_ID cleanup-return
+WildfireStageTrace=true bun scripts/qa/season/ash.ts CLEANUP_TRIAL_ID cleanup-range
+```
+
+Run the paired audit with `python3 -B scripts/qa/season/cleanup.py compare CLEANUP_FOLDER CONTROL_FOLDER`. It compares native soil and water contamination from identical opening saves. The first two day-long runs change only the existing flag priority. The audit reconciles the opening ash against worker receipts, actual water doses and the final saved field. The reload checks the carrier, reservation, grade and flag stock across the first delivery. The range run continues from the first day's closing save with the same priority. It checks the exact sites remaining outside the 16-tile radius even with room in the bin. Stage tracing records positive transactions only for the ash balance. Omit it from performance comparisons.
+
 Run `python3 -B scripts/qa/season/plume.py CLEAN_FOLDER POLLUTED_FOLDER START_FOLDER/end.timber`. This verifies the exact material changes, both dispatch histories and the matching shader. Compare saved field amounts separately from contamination. Pay attention to the first change in the Warden’s route or timing. Subsequent differences can include choices made by workers in response to hazards. Native field differences count array entries, which can include multiple layers.
 
 ### Reversing the wind in the burn dialog

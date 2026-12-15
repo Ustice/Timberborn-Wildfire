@@ -57,7 +57,10 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
             {
                 _status.text = _loc.T("Wildfire.Ash.Stored", (fertile + tainted).ToString(),
                     FertileAshOutput.Capacity.ToString()) + "\n" +
-                    _loc.T("Wildfire.Ash.Grades", fertile.ToString(), tainted.ToString());
+                    _loc.T("Wildfire.Ash.Grades", fertile.ToString(), tainted.ToString()) + "\n" +
+                    _loc.T("Wildfire.Ash.Range", TimberbornGathererPostFertileAshCollectionAdapter.MaxCollectionRangeCells.ToString());
+                if (fertile + tainted >= FertileAshOutput.Capacity)
+                    _status.text += "\n" + _loc.T("Wildfire.Ash.Full");
                 _shown = (fertile, tainted);
             }
             return;
