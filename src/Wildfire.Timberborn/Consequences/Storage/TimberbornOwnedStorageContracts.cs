@@ -17,6 +17,12 @@ public sealed record TimberbornOwnedStorageRegistration
         EntityId = entityId; Family = family; Declarations = original.Declarations;
         TargetKey = new(TimberbornBurnDamageIdentity.ForEntity(entityId, family));
     }
+    internal static TimberbornOwnedStorageRegistration FromWitness(OwnedNativeDefinitionWitness witness) =>
+        new(witness.EntityId, witness.Family, witness.InventoryDeclarations!)
+        {
+            IsTank = witness.Family == NativeBurnTargetFamily.Stockpile && TankContents.IsTankBody(witness.SpecId)
+        };
+
     public Guid EntityId { get; }
     internal bool IsTank { get; init; }
     public NativeBurnTargetFamily Family { get; }

@@ -23,7 +23,7 @@ public sealed record TimberbornMaterialPart
     public static TimberbornMaterialPart Building(string specId)
     {
         var part = From("structure", new TimberbornBuildingAdapter().CreateBuildingSource(0, 0, 0, specId));
-        if (TankContents.IsTank(specId)) return part with { IsTank = true };
+        if (TankContents.IsTankBody(specId)) return part with { IsTank = true };
         return (specId is "Path" or "Path(Clone)") && part.InitialFuel == 0 && part.Flammability == 0
             ? part with { IsInertPath = true } : part;
     }

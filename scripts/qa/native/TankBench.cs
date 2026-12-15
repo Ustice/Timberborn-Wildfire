@@ -7,6 +7,7 @@ using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Consequences;
 using Wildfire.Timberborn.Mapping;
+using Wildfire.Timberborn.Persistence;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Runtime;
 using static Wildfire.Research.NativeBench;
@@ -51,8 +52,11 @@ internal static class TankBench
             ConfigureStorage(inventory, Goods(good), StorableGood.CreateGiveableAndTakeable(good), "Stockpile", 30);
             registry.AddEntity(entity);
             var declaration = TimberbornNativeInventoryRoles.Capture(entity).Single().Declaration;
-            var owner = new TimberbornOwnedStorageRegistration(entity.EntityId, NativeBurnTargetFamily.Stockpile,
-                new[] { declaration }) { IsTank = TankContents.IsTank(template) };
+            string instance = template + "(Clone)";
+            var witness = new OwnedNativeDefinitionWitness(entity.EntityId, instance, TimberbornInitialBodyShape.Stockpile,
+                TimberbornBurnableCatalog.Default.Lookup(instance), [new(0, 0, 0)], [], [], [declaration]);
+            var owner = TimberbornOwnedStorageRegistration.FromWitness(witness);
+            Require(owner.IsTank, "Saved tank instance was not recognized");
             var flares = new List<OilFlare>();
             var sink = new TimberbornOwnedStorageBurnSink(new TimberbornOwnedStorageInventoryApi(registry),
                 NullTimberbornStoredGoodHazardConsequenceSink.Instance, TimberbornResourceFuelCatalog.Default,

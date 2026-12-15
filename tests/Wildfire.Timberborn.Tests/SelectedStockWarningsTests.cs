@@ -40,6 +40,10 @@ public sealed class SelectedStockWarningsTests
         var cell = TimberbornMaterialResolver.Resolve(0, FireSimBaselineDefinition.Empty, [new(owner, parts)]);
         Assert.Equal(warning, cell.ReviewBurnMaterial(0, (_, _) => true).OilTank);
         Assert.False(cell.ReviewBurnMaterial(0, (_, _) => false).OilTank);
+        parts[0] = TimberbornMaterialPart.Building(building + "(Clone)");
+        var instance = TimberbornMaterialResolver.Resolve(0, FireSimBaselineDefinition.Empty, [new(owner, parts)]);
+        Assert.Equal(warning, instance.ReviewBurnMaterial(0, (_, _) => true).OilTank);
+        Assert.False(TankContents.IsTankBody(building + "(Clone)(Clone)"));
         var key = SelectedStockWarnings.WarningKey(TimberbornResourceFuelCatalog.Default.Lookup(good), TankContents.IsTank(building));
         Assert.Equal(warning, key == "Wildfire.Stock.OilTank");
     }

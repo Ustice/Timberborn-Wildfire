@@ -119,10 +119,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
     {
         if (_nativeDefinitions?.HasInventoryDeclarations != true) return null;
         var witness = _nativeDefinitions.Get(item.EntityId);
-        var owner = new TimberbornOwnedStorageRegistration(item.EntityId, item.Family, witness.InventoryDeclarations!)
-        {
-            IsTank = item.Family == NativeBurnTargetFamily.Stockpile && TankContents.IsTank(witness.SpecId)
-        };
+        var owner = TimberbornOwnedStorageRegistration.FromWitness(witness);
         if (witness.Family != item.Family || owner.TargetKey != item.TargetKey)
             throw new InvalidOperationException("Original inventory witness differs from canonical body identity.");
         return owner;
