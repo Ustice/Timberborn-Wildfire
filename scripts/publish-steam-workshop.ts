@@ -1,3 +1,4 @@
+import { workshopDraft } from "./workshop-draft";
 import { existsSync, statSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
@@ -10,7 +11,7 @@ import {
 type Options = {
   dryRun: boolean;
   skipPreview: boolean;
-  publishedFileId: string;
+  publishedFileId?: string;
   user?: string;
   vdfPath: string;
   sourceImagePath: string;
@@ -25,14 +26,14 @@ const usage = `Usage: bun scripts/publish-steam-workshop.ts [options]
 Options:
   --user <account>       Steam account name. Defaults to STEAM_USER.
   --published-file-id <id>
-                         Workshop item id. Default: STEAM_WORKSHOP_PUBLISHED_FILE_ID or 3730392791.
+                         Check the reviewed item id or set the draft id. Defaults to STEAM_WORKSHOP_PUBLISHED_FILE_ID.
   --vdf <path>           Workshop item VDF. Default: release/workshop/wildfire-workshop-item.vdf
   --content-folder <path>
                          Workshop content folder. Default: release/workshop/content.
   --source <path>        Tracked thumbnail source image. Default: release/workshop/wildfire-workshop-thumbnail.png
   --preview <path>       Generated preview image. Default: release/workshop/wildfire-workshop-thumbnail.jpg
   --skip-preview         Do not regenerate the preview image.
-  --dry-run              Validate and print the SteamCMD command without publishing.
+  --dry-run              Validate locally. Draft a private listing when no VDF exists. No account needed.
   --help                 Show this help.
 
 STEAM_PASSWORD is optional. If omitted, SteamCMD prompts for the password and Steam Guard code.`;
@@ -41,7 +42,7 @@ function parseArgs(argv: string[]): Options {
   const options: Options = {
     dryRun: false,
     skipPreview: false,
-    publishedFileId: process.env.STEAM_WORKSHOP_PUBLISHED_FILE_ID ?? "3730392791",
+    publishedFileId: process.env.STEAM_WORKSHOP_PUBLISHED_FILE_ID,
     user: process.env.STEAM_USER,
     vdfPath: "release/workshop/wildfire-workshop-item.vdf",
     contentFolderPath: "release/workshop/content",
@@ -114,13 +115,7 @@ function requireDirectory(path: string, label: string): void {
   }
 }
 
-function runCommand(command: string, args: string[], dryRun: boolean): void {
-  console.log([command, ...args.map((arg) => (arg.includes(" ") ? `"${arg}"` : arg))].join(" "));
-
-  if (dryRun) {
-    return;
-  }
-
+function runCommand(command: string, args: string[]): void {
   const result = spawnSync(command, args, {
     cwd: root,
     stdio: "inherit",
@@ -137,7 +132,9 @@ function runCommand(command: string, args: string[], dryRun: boolean): void {
 }
 
 function parseVdfValue(vdf: string, key: string): string | undefined {
-  return new RegExp(`"${key}"\\s+"([^"]*)"`).exec(vdf)?.[1];
+  const matches = [...vdf.matchAll(new RegExp(`"${key}"\\s+"([^"]*)"`, "gi"))];
+  if (matches.length > 1) throw new Error("Repeated VDF key " + key);
+  return matches[0]?.[1];
 }
 
 async function main(): Promise<void> {
@@ -146,11 +143,13 @@ async function main(): Promise<void> {
   const contentFolderPath = absolutePath(options.contentFolderPath);
   const sourceImagePath = absolutePath(options.sourceImagePath);
   const previewImagePath = absolutePath(options.previewImagePath);
-  const steamUser = options.user;
+  const reviewed = existsSync(vdfPath);
+  if (!reviewed && !options.dryRun)
+    throw new Error("Missing reviewed Workshop VDF. Use --dry-run to generate a draft first.");
 
   requireFile(sourceImagePath, "Cover source image");
 
-  if (!options.skipPreview) {
+  if (!options.skipPreview && !options.dryRun) {
     await mkdir(dirname(previewImagePath), { recursive: true });
     runCommand(
       "magick",
@@ -167,7 +166,6 @@ async function main(): Promise<void> {
         "82",
         previewImagePath,
       ],
-      options.dryRun,
     );
   }
 
@@ -181,61 +179,44 @@ async function main(): Promise<void> {
     );
   }
 
-  const vdf = existsSync(vdfPath)
+  const vdf = reviewed
     ? await readFile(vdfPath, "utf8")
-    : createDefaultVdf(options.publishedFileId, contentFolderPath, previewImagePath);
+    : workshopDraft(await readFile(resolve(root, "docs/release/workshop-listing.md"), "utf8"),
+      options.publishedFileId ?? "0", contentFolderPath, previewImagePath);
   const contentFolder = parseVdfValue(vdf, "contentfolder");
   const publishedFileId = parseVdfValue(vdf, "publishedfileid");
 
-  if (!contentFolder || !publishedFileId) {
+  if (!/^[0-3]$/.test(parseVdfValue(vdf, "visibility") ?? "")) throw new Error("Missing or invalid Workshop visibility.");
+  if (parseVdfValue(vdf, "appid") !== "1062090") throw new Error("Expected a Timberborn Workshop VDF.");
+  if (options.publishedFileId && options.publishedFileId !== publishedFileId)
+    throw new Error("Workshop item id conflicts with the reviewed VDF.");
+  if (!contentFolder || !publishedFileId || !/^\d+$/.test(publishedFileId) || !parseVdfValue(vdf, "previewfile")) {
     throw new Error("Workshop VDF must include contentfolder, previewfile, and publishedfileid.");
   }
 
   requireDirectory(contentFolder, "VDF contentfolder");
   validateTimberbornModArtifact(resolve(contentFolder, workshopVersionFolderName), workshopVersionFolderName);
 
-  if (!steamUser) {
-    throw new Error("Missing Steam account. Pass --user <account> or set STEAM_USER.");
-  }
-
   const generatedVdfPath = resolve(root, "release/workshop/wildfire-workshop-item.generated.vdf");
-  const generatedVdf = vdf.replace(/"previewfile"\s+"[^"]*"/, `"previewfile"\t\t"${previewImagePath}"`);
+  if (generatedVdfPath === vdfPath) throw new Error("Keep the reviewed VDF separate from generated output.");
+  const generatedVdf = vdf.replace(/"previewfile"\s+"[^"]*"/i, () => `"previewfile"\t\t"${previewImagePath}"`);
   await writeFile(generatedVdfPath, generatedVdf);
 
-  const steamCmdArgs = [
-    "+login",
-    steamUser,
-    ...(process.env.STEAM_PASSWORD ? [process.env.STEAM_PASSWORD] : []),
-    "+workshop_build_item",
-    generatedVdfPath,
-    "+quit",
-  ];
-
-  await writeFile(
-    resolve(root, "release/workshop/last-publish-command.txt"),
-    [`steamcmd ${steamCmdArgs.map((arg) => (arg === process.env.STEAM_PASSWORD ? "<STEAM_PASSWORD>" : arg)).join(" ")}`, ""].join("\n"),
-  );
-
-  console.log(`Publishing Steam Workshop item ${publishedFileId} from ${contentFolder}`);
-  runCommand("steamcmd", steamCmdArgs, options.dryRun);
+  // Never echo login arguments, including on a dry run.
+  const build = ["+workshop_build_item", generatedVdfPath, "+quit"];
+  const display = ["+login", "<account>", ...build];
+  await writeFile(resolve(root, "release/workshop/last-publish-command.txt"), "steamcmd " + display.join(" ") + "\n");
+  if (!reviewed) console.log("Private draft only. Review the target, visibility and copy before use.");
+  console.log(`${options.dryRun ? "Checking" : "Publishing"} Workshop item ${publishedFileId} from ${contentFolder}`);
+  console.log("steamcmd " + display.join(" "));
+  if (options.dryRun) return;
+  if (!options.user) throw new Error("Missing Steam account. Pass --user or set STEAM_USER.");
+  const password = process.env.STEAM_PASSWORD;
+  const args = ["+login", options.user, ...(password ? [password] : []), ...build];
+  runCommand("steamcmd", args);
 }
 
 main().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
+  process.exitCode = 1;
 });
-
-function createDefaultVdf(publishedFileId: string, contentFolder: string, previewFile: string): string {
-  return `"workshopitem"
-{
-\t"appid"\t\t"1062090"
-\t"publishedfileid"\t\t"${publishedFileId}"
-\t"contentfolder"\t\t"${contentFolder}"
-\t"previewfile"\t\t"${previewFile}"
-\t"visibility"\t\t"0"
-\t"title"\t\t"[ModContest1] Wildfire"
-\t"description"\t\t"Wildfire brings fire to Timberborn as a living world system, not just a visual effect. Fires can spread through forests and settlements, leave burned terrain behind, generate smoke and steam, and begin tying into consequences for the colony around them."
-\t"changenote"\t\t"Automated Workshop update from the steam branch."
-}
-`;
-}

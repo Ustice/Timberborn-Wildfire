@@ -47,7 +47,7 @@ This Mac playtest adds autonomous firefighting for both factions, heat and air q
 - Suggested search terms include gameplay, water management, automation, fire, Folktails and Iron Teeth. Select only matching tags offered by the Workshop editor.
 - Use the [existing cover illustration](../../release/workshop/wildfire-workshop-thumbnail.jpg) for the thumbnail. Its [provenance](../../release/workshop/thumbnail-provenance.md) describes the generated artwork. Keep it separate from the gameplay gallery.
 - Use the gallery order below. Shots 1, 3, 4 and 8 are close views. The others show the full game interface. The first seven show separate staged development trials. The final image shows the private Mac package running with only Wildfire enabled. The gallery does not represent typical fire frequency.
-- Before publication, recheck the planned burn dialog and the sensor panel in the installed candidate. Replace the playtest paragraph with confirmed release compatibility and update the change note. The publishing helper still has the old contest defaults. Review the title, copy, target item and visibility before any upload.
+- Before publication, recheck the planned burn dialog and the sensor panel in the installed candidate. Replace the playtest paragraph with confirmed release compatibility and update the change note. The local dry run can prepare a private draft from this text. Review the title, copy, target item and visibility before any upload.
 
 ## Gallery order and captions
 

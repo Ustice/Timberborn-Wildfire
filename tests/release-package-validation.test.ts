@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { releaseManifestIdentity } from "../scripts/release-manifest.ts";
@@ -225,3 +225,37 @@ test("packaging ignores QA markers and switches inherited from a playtest shell"
   expect(trialBuild.probe).toBe(true);
   expect(evaluate(true)).toEqual({ flags: [], probe: false });
 }, 15000);
+
+test("Workshop preflight uses private draft copy and keeps login details out of output", () => {
+  const { root, artifact } = stagePackage();
+  const workshop = join(root, "release/workshop");
+  const script = join(root, "scripts/publish-steam-workshop.ts");
+  mkdirSync(join(workshop, "content"), { recursive: true });
+  renameSync(artifact, join(workshop, "content/version-1.0"));
+  const repo = resolve(import.meta.dir, "..");
+  for (const path of ["scripts/publish-steam-workshop.ts", "scripts/workshop-draft.ts",
+    "scripts/release-package-validation.ts", "scripts/release-manifest.ts",
+    "docs/release/workshop-listing.md", "src/Wildfire.Timberborn/Data"]) {
+    cpSync(join(repo, path), join(root, path), { recursive: true });
+  }
+  for (const suffix of ["jpg", "png"]) writeFileSync(join(workshop, "wildfire-workshop-thumbnail." + suffix), "fixture");
+
+  // Only our temporary checkout is visible to the command lookup.
+  function run(...args: string[]) {
+    return Bun.spawnSync([process.execPath, script, "--skip-preview", ...args], {
+      cwd: root, env: { PATH: root, HOME: root, TMPDIR: root, STEAM_USER: "fixture-user", STEAM_PASSWORD: "fixture-secret" },
+    }).exitCode;
+  }
+  expect(run()).toBe(1);
+  expect(run("--dry-run")).toBe(0);
+  const draft = readFileSync(join(workshop, "wildfire-workshop-item.generated.vdf"), "utf8");
+  expect(draft).toMatch(/"visibility"\s+"2"/);
+  expect(draft).toMatch(/"publishedfileid"\s+"0"/);
+  expect(draft).toContain("Experimental Mode");
+  expect(draft).not.toContain("Listing notes");
+  expect(draft).not.toContain("ModContest");
+  expect(readFileSync(join(workshop, "last-publish-command.txt"), "utf8")).not.toContain("fixture-");
+  writeFileSync(join(workshop, "wildfire-workshop-item.vdf"), draft);
+  expect(run("--dry-run", "--published-file-id", "12")).toBe(1);
+  expect(run("--dry-run")).toBe(0);
+});
