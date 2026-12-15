@@ -3,7 +3,7 @@ namespace Wildfire.Timberborn.Mapping;
 // Sampled afresh under the native guard. Only the immutable observation
 // wrapper can be shared across reads, never the decision to read these fields.
 internal readonly record struct NativePlantState(TimberbornInitialCaptureExclusion? Exclusion, bool? IsDead,
-    bool Tree, float? Growth, bool Crop, bool Empty, bool Harvested)
+    bool Tree, float? Growth, bool FieldPlant, bool Empty, bool Harvested)
 {
     internal TimberbornRetainedBodyObservation Observe(TimberbornBodyInventoryDeclarations declarations,
         TimberbornRetainedBodyObservation? previous)
@@ -11,10 +11,10 @@ internal readonly record struct NativePlantState(TimberbornInitialCaptureExclusi
         if (previous is not null && ReferenceEquals(previous.Inventories, declarations.Declarations) &&
             previous.EntityId == declarations.EntityId && previous.InitialGrowthProgress == Growth &&
             previous.IsDead == IsDead && previous.Exclusion == Exclusion &&
-            previous.SupportsRetainedTreeMaterial == Tree && previous.SupportsRetainedCropMaterial == Crop &&
+            previous.SupportsRetainedTreeMaterial == Tree && previous.SupportsRetainedFieldPlantMaterial == FieldPlant &&
             previous.SupportsEmptyTreeRemnant == Empty && previous.SupportsHarvestedTreeStock == Harvested)
             return previous;
-        return new(declarations, Exclusion, IsDead, Tree, Growth, Crop, Empty, Harvested);
+        return new(declarations, Exclusion, IsDead, Tree, Growth, FieldPlant, Empty, Harvested);
     }
 }
 
@@ -22,22 +22,22 @@ internal readonly record struct NativePlantState(TimberbornInitialCaptureExclusi
 internal sealed class TimberbornRetainedBodyObservation
 {
     internal TimberbornRetainedBodyObservation(Guid entityId, TimberbornInitialCaptureExclusion? exclusion,
-        bool? isDead, bool supportsRetainedTreeMaterial, IEnumerable<TimberbornInventoryDeclaration> inventories, float? initialGrowthProgress = null, bool supportsRetainedCropMaterial = false,
+        bool? isDead, bool supportsRetainedTreeMaterial, IEnumerable<TimberbornInventoryDeclaration> inventories, float? initialGrowthProgress = null, bool supportsRetainedFieldPlantMaterial = false,
         bool supportsEmptyTreeRemnant = false, bool supportsHarvestedTreeStock = false)
         : this(new TimberbornBodyInventoryDeclarations(entityId, inventories), exclusion, isDead,
-            supportsRetainedTreeMaterial, initialGrowthProgress, supportsRetainedCropMaterial,
+            supportsRetainedTreeMaterial, initialGrowthProgress, supportsRetainedFieldPlantMaterial,
             supportsEmptyTreeRemnant, supportsHarvestedTreeStock) { }
 
     internal TimberbornRetainedBodyObservation(TimberbornBodyInventoryDeclarations declarations,
         TimberbornInitialCaptureExclusion? exclusion, bool? isDead, bool supportsRetainedTreeMaterial,
-        float? initialGrowthProgress, bool supportsRetainedCropMaterial, bool supportsEmptyTreeRemnant, bool supportsHarvestedTreeStock)
+        float? initialGrowthProgress, bool supportsRetainedFieldPlantMaterial, bool supportsEmptyTreeRemnant, bool supportsHarvestedTreeStock)
     {
         if (exclusion is { } reason && !Enum.IsDefined(typeof(TimberbornInitialCaptureExclusion), reason))
             throw new ArgumentException("Retained observation requires an exact native identity and known state.");
         if (initialGrowthProgress is { } progress && (float.IsNaN(progress) || float.IsInfinity(progress) || progress < 0 || progress > 1))
             throw new ArgumentException("Native initial growth must be a finite fraction.");
         InitialGrowthProgress = initialGrowthProgress;
-        SupportsRetainedCropMaterial = supportsRetainedCropMaterial;
+        SupportsRetainedFieldPlantMaterial = supportsRetainedFieldPlantMaterial;
         SupportsEmptyTreeRemnant = supportsEmptyTreeRemnant;
         SupportsHarvestedTreeStock = supportsHarvestedTreeStock;
         EntityId = declarations.EntityId;
@@ -51,7 +51,7 @@ internal sealed class TimberbornRetainedBodyObservation
     internal bool? IsDead { get; }
     internal float? InitialGrowthProgress { get; }
     internal bool SupportsRetainedTreeMaterial { get; }
-    internal bool SupportsRetainedCropMaterial { get; }
+    internal bool SupportsRetainedFieldPlantMaterial { get; }
     internal bool SupportsEmptyTreeRemnant { get; }
     internal bool SupportsHarvestedTreeStock { get; }
     internal IReadOnlyList<TimberbornInventoryDeclaration> Inventories { get; }
@@ -60,7 +60,7 @@ internal sealed class TimberbornRetainedBodyObservation
     // independently checks the new evidence, and fresh eligibility is recomputed.
     internal bool SameLayout(TimberbornRetainedBodyObservation other, TimberbornInitialBodyShape shape) =>
         ReferenceEquals(this, other) || SameMaterialReadings(other) ||
-        (shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Tree &&
+        (shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation or TimberbornInitialBodyShape.Tree &&
          EntityId == other.EntityId && IsDead == false && other.IsDead == true &&
          Exclusion is null && other.Exclusion is null &&
          !SupportsEmptyTreeRemnant && !other.SupportsEmptyTreeRemnant &&
@@ -72,7 +72,7 @@ internal sealed class TimberbornRetainedBodyObservation
 
     internal bool SameMaterialReadings(TimberbornRetainedBodyObservation other) => EntityId == other.EntityId &&
         Exclusion == other.Exclusion && IsDead == other.IsDead &&
-        SupportsRetainedTreeMaterial == other.SupportsRetainedTreeMaterial && SupportsRetainedCropMaterial == other.SupportsRetainedCropMaterial &&
+        SupportsRetainedTreeMaterial == other.SupportsRetainedTreeMaterial && SupportsRetainedFieldPlantMaterial == other.SupportsRetainedFieldPlantMaterial &&
         SupportsEmptyTreeRemnant == other.SupportsEmptyTreeRemnant && SupportsHarvestedTreeStock == other.SupportsHarvestedTreeStock &&
         SameInventories(other);
 }
@@ -206,8 +206,9 @@ internal sealed class TimberbornOwnedRestoreObservation
                 state.IsDead == false && body.BodyProfile.Known &&
                 body.YieldFacts.Classified)
                 continue; // A living physical plant survives unavailable harvest. Preserve saved material; never reconstruct its quantity.
-            if (body.Shape == TimberbornInitialBodyShape.Crop && state.IsDead == true && state.SupportsRetainedCropMaterial)
-                continue; // Native Crop disables its yielder on death; exact saved body material remains until explicit removal.
+            if (body.Shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation &&
+                state.IsDead == true && state.SupportsRetainedFieldPlantMaterial)
+                continue; // Standing plant. Retain exact saved material until removal, even if harvest is disabled.
             // Disabled inventories still contain physical Stock; logistics eligibility belongs to
             // the mutation sink. Disabled Yielder publicly reports zero and needs separate evidence.
             if ((state.IsDead == true || !body.YieldFacts.Enabled) &&

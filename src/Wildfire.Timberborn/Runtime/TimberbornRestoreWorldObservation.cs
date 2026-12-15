@@ -121,7 +121,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         return new(declarations, exclusion, ReadDeathState(entity, body.Shape),
             _plants.SupportsTree(entity, body), ReadInitialGrowth(entity, body.Shape),
-            _plants.SupportsCrop(entity, body), _plants.ObserveEmpty(entity, body),
+            _plants.SupportsCrop(entity, body) || TimberbornPlantEvidence.SupportsBush(entity, body), _plants.ObserveEmpty(entity, body),
             _plants.ObserveHarvest(entity, body));
     }
 

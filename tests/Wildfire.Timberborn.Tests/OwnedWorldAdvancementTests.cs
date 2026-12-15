@@ -327,21 +327,24 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    public void VerifiedDeadCropRetainsSpentMaterialAndAccountingThroughAdvanceAndRestore(byte fuel)
+    [InlineData(false, 0, false)]
+    [InlineData(false, 1, false)]
+    [InlineData(true, 0, true)]
+    [InlineData(true, 1, false)]
+    public void StandingDeadPlantRetainsOnlySavedMaterialThroughAdvanceAndRestore(bool bush, byte fuel, bool enabledOnDeath)
     {
         using var f = new Fixture();
-        var crop = new TimberbornInitialMaterialBody(C, "Canola", TimberbornInitialBodyShape.Crop,
-            [new(new(0, 0, 0), 5)], [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "CanolaSeeds", 3, "CanolaSeeds", 3, true, true)], [], null);
-        f.Native.Live.Add(C); f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), crop]); f.LifecycleStep();
+        var role = bush ? TimberbornCapturedYieldRole.Gatherable : TimberbornCapturedYieldRole.Cuttable;
+        var good = bush ? "Berries" : "CanolaSeeds";
+        TimberbornInitialMaterialBody Plant(bool enabled) => new(C, bush ? "BlueberryBush" : "Canola",
+            bush ? TimberbornInitialBodyShape.Vegetation : TimberbornInitialBodyShape.Crop,
+            [new(new(0, 0, 0), 5)], [new(role, role.ToString(), good, enabled ? 3 : 0, good, 3, !bush, enabled)], [], null);
+        f.Native.Live.Add(C); f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Plant(true)]); f.LifecycleStep();
         f.Session.Simulator.RegisterChange(new(5, SetFuel: fuel)); f.LifecycleStep();
         var before = f.Save();
-        var deadCrop = new TimberbornInitialMaterialBody(C, "Canola", TimberbornInitialBodyShape.Crop, crop.Footprint,
-            [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "CanolaSeeds", 0, "CanolaSeeds", 3, true, false)], [], null);
-        var current = ObserveBodies([Tree(A, 3), Tree(B, 4), deadCrop]);
+        var current = ObserveBodies([Tree(A, 3), Tree(B, 4), Plant(enabledOnDeath)]);
         f.Current = new(current.CurrentWorld, current.RetainedBodies, current.States.Select(state =>
-            state.EntityId == C ? new TimberbornRetainedBodyObservation(C, null, true, false, [], supportsRetainedCropMaterial: true) : state));
+            state.EntityId == C ? new TimberbornRetainedBodyObservation(C, null, true, false, [], supportsRetainedFieldPlantMaterial: true) : state));
         Assert.DoesNotContain(C, f.Current.CaptureFreshEligibleOwners([A, B, C]));
         var registry = f.Session.Registry;
         Assert.NotNull(f.LifecycleStep());

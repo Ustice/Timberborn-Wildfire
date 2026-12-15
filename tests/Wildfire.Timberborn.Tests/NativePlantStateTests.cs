@@ -19,7 +19,7 @@ public sealed class NativePlantStateTests
             state with { Exclusion = TimberbornInitialCaptureExclusion.TreeLeftover },
             state with { IsDead = true }, state with { IsDead = null },
             state with { Tree = false }, state with { Growth = 0.51f }, state with { Growth = null },
-            state with { Crop = true }, state with { Empty = true }, state with { Harvested = true }
+            state with { FieldPlant = true }, state with { Empty = true }, state with { Harvested = true }
         ];
         foreach (var change in changes)
         {

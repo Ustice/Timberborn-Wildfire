@@ -1,6 +1,7 @@
 using Timberborn.Cutting;
 using Timberborn.EntitySystem;
 using Timberborn.Fields;
+using Timberborn.Gathering;
 using Timberborn.Forestry;
 using Timberborn.GoodStackSystem;
 using Timberborn.Yielding;
@@ -35,6 +36,15 @@ internal sealed class TimberbornPlantEvidence
             return null;
         return yielder;
     }
+
+    // The capture has already matched every named yield to its native role and owner.
+    // A standing bush can die with berries still enabled, unlike a cuttable crop.
+    internal static bool SupportsBush(EntityComponent entity, TimberbornInitialMaterialBody body) =>
+        body.Shape == TimberbornInitialBodyShape.Vegetation && body.BodyProfile is { Known: true, Type: "bush" } &&
+        body.Yields.Count == 1 && body.Yields[0] is { Role: TimberbornCapturedYieldRole.Gatherable, RemoveOnCut: false } &&
+        entity.TryGetComponent<Gatherable>(out var gather) && ReferenceEquals(gather.GetComponent<EntityComponent>(), entity) &&
+        ReferenceEquals(gather.YielderSpec, gather.Yielder.YielderSpec) &&
+        !TimberbornNativeYieldRemovalPolicy.HasDeathRemoval(entity);
 
     internal bool SupportsCrop(EntityComponent entity, TimberbornInitialMaterialBody body) =>
         CropYielder(entity, body) is { } yielder && !TimberbornNativeYieldRemovalPolicy.HasDeathRemoval(entity) &&
