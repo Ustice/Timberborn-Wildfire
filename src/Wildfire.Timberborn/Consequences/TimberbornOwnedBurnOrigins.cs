@@ -14,6 +14,7 @@ internal sealed class TimberbornOwnedBurnOrigins
 {
     private readonly TimberbornNativeMaterialRegistry _origins;
     private readonly Dictionary<Guid, Binding> _bindings = new();
+    private int _closureCapacity;
     internal TimberbornOwnedBurnOrigins(TimberbornNativeMaterialRegistry origins) =>
         _origins = origins ?? throw new ArgumentNullException(nameof(origins));
 
@@ -72,7 +73,9 @@ internal sealed class TimberbornOwnedBurnOrigins
         TimberbornBurnDamageService damage, ITimberbornOwnedBodyLiveness bodies,
         bool witnessed, HashSet<uint> dangerous)
     {
-        var result = new List<TimberbornOwnedStructureClosure>();
+        // The read may escape to an adapter. Reuse only its size estimate.
+        var result = new List<TimberbornOwnedStructureClosure>(_closureCapacity);
+        bool ordered = true;
         foreach (var pair in _bindings)
         {
             var id = pair.Key;
@@ -90,9 +93,11 @@ internal sealed class TimberbornOwnedBurnOrigins
                 continue;
             if (!damage.TryGetState(binding.Key, out var state))
                 throw new InvalidOperationException("Retained structure lost its canonical damage state.");
+            if (ordered && result.Count > 0 && result[^1].EntityId.CompareTo(id) > 0) ordered = false;
             result.Add(new(id, state.DamageTaken > 0, dangerous.Contains(_origins.TargetIdFor(id))));
         }
-        result.Sort((a, b) => a.EntityId.CompareTo(b.EntityId));
+        _closureCapacity = result.Count;
+        if (!ordered) result.Sort(static (a, b) => a.EntityId.CompareTo(b.EntityId));
         return result;
     }
 

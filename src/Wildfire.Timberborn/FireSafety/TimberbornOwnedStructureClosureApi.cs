@@ -9,6 +9,9 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
 {
     private readonly EntityRegistry _entities;
     private readonly Dictionary<Guid, Binding> _bindings = new();
+    private readonly HashSet<Guid> _seen = new();
+    private readonly List<(TimberbornOwnedStructureClosure Request, Target? Target)> _resolved = new();
+    private bool _synchronizing;
 
     public TimberbornOwnedStructureClosureApi(EntityRegistry entities) =>
         _entities = entities ?? throw new ArgumentNullException(nameof(entities));
@@ -27,19 +30,37 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
 
     public TimberbornOwnedStructureClosureResult Synchronize(IReadOnlyList<TimberbornOwnedStructureClosure> structures)
     {
-        // Resolve the entire request before allowing the first native callback.
-        var resolved = new (TimberbornOwnedStructureClosure Request, Target? Target)[structures.Count];
-        var seen = new HashSet<Guid>(structures.Count);
-        for (int i = 0; i < resolved.Length; i++)
+        if (_synchronizing) throw new InvalidOperationException("Cannot reenter structure closure during a native callback.");
+        _synchronizing = true;
+        try
         {
-            var request = structures[i];
-            if (request.EntityId == Guid.Empty || !seen.Add(request.EntityId))
-                throw new ArgumentException("Structure closure requires unique native owners.", nameof(structures));
-            resolved[i] = (request, ResolveTarget(request.EntityId));
+            // Resolve the entire request before allowing the first native callback.
+            int count = structures.Count;
+            _seen.EnsureCapacity(count);
+            if (_resolved.Capacity < count) _resolved.Capacity = count;
+            for (int i = 0; i < count; i++)
+            {
+                var request = structures[i];
+                if (request.EntityId == Guid.Empty || !_seen.Add(request.EntityId))
+                    throw new ArgumentException("Structure closure requires unique native owners.", nameof(structures));
+                _resolved.Add((request, ResolveTarget(request.EntityId)));
+            }
+            return ApplyResolved();
         }
+        finally
+        {
+            // Keep the storage, never the native references or the previous membership.
+            _resolved.Clear();
+            _seen.Clear();
+            _synchronizing = false;
+        }
+    }
+
+    private TimberbornOwnedStructureClosureResult ApplyResolved()
+    {
         int closed = 0, open = 0, unavailable = 0;
         bool callbacksPossible = false;
-        foreach (var (request, target) in resolved)
+        foreach (var (request, target) in _resolved)
         {
             if (target is not { } current) { unavailable++; continue; }
             // No native writes on a quiet pass. From the first write onwards a
