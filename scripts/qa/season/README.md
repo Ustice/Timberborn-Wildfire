@@ -151,6 +151,19 @@ On the same standby checkpoint, prefix separate `volunteers` runs with `WILDFIRE
 
 At the lower bank (32,27,2) use `empty` and `filled`, or `stairs-empty` and `stairs` for a finished staircase on both copies. The staircase skips construction. Compare matching terrain only. The audit checks excavation, depth, stair placement, the two early saved shore assignments and which intake each worker used. A trial without a usable route can pass the audit. Check the number of fills and committed applications. Moisture can change local fire behavior before a bucket arrives, and later wind can diverge.
 
+### Compare water timing across random seeds
+
+On an idle Mac with licensed Unity, use an extracted player package and completed private trials. The script runs the package DLLs and compute bundle in the editor without installing the mod or starting Timberborn.
+
+```sh
+python3 -B scripts/qa/season/containment.py /path/to/Wildfire pine WET_CROSSING EMPTY_CROSSING
+python3 -B scripts/qa/season/containment.py /path/to/Wildfire oaks NEIGHBOUR_REPLAY
+```
+
+For the pine, use the prepared day 80 pair with a paid throw at step 13 on the filled side and no pours through 60 on the empty side. Both must have the same fire, air, wind and seed at ignition. For the oaks, use the step 637 restart where the Warden sprays a neighbour at 654 and makes five applications through 716. The validation seed must reproduce the two pine hot fields through step 60 or the oak counts, peak heat and three saved hot fields through step 140. Hot fields include the complete packed cells wherever heat or flame is present.
+
+The other 128 seeds repeat each delivery schedule against the same starting snapshot and held wind. A scheduled hit requires a burning cell with fuel. The editor does not run workers or update terrain, plants or weather. Keep the printed temporary directory private because it contains a saved field. The [measured outcomes](../../../docs/qa/settlement-season.md#december-15--timing-a-bucket-and-replaying-five-warden-shots) describe suppression once water reaches a target.
+
 ### The next working day
 
 Use `bun scripts/qa/season/play.ts aftermath QA-Wildfire-<completed-volunteers-id>` on a default-speed district trial. Keep the same compute bundle. The launcher checks the parent trial and copies its first dawn. The observer reloads that copy and waits for the next dawn without changing participation or fire time. The audit compares the loaded field, transport, damage records, dead resource identities, colony counts and each Fire Bell intake’s location and ownership record with the parent save. It checks every dispatch and reports subsequent changes separately. Tree deaths need both a native fire receipt and a corresponding change in the save. A dead tree may still have wood.

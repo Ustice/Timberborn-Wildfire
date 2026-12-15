@@ -1,0 +1,96 @@
+using System.Globalization;
+using UnityEngine;
+using Wildfire.Core;
+using Wildfire.Timberborn.Persistence;
+using Wildfire.Timberborn.Runtime;
+using Wildfire.Timberborn.Simulation;
+
+namespace Wildfire.Research;
+
+// Batch editor only. Branch at ignition with fresh buffers for every case.
+// Only observed wind and explicit water pulses are fed back into the field.
+public static class NativeBench
+{
+    private sealed class Wind(FireSimWind value) : ITimberbornWindProvider
+    {
+        public FireSimWind CurrentWind => value;
+    }
+
+    public static void Run()
+    {
+        var path = Environment.GetEnvironmentVariable("NATIVE_OUTPUT");
+        string FileAt(string name) => Path.Combine(path, name);
+        var snapshot = TimberbornWildfirePersistenceCodec.Decode(File.ReadAllText(FileAt("field")))
+            .OwnedMaterial.CaptureSimulation();
+        var direction = File.ReadAllText(FileAt("wind")).Split(' ').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+        var wind = new Wind(new FireSimWind(direction[0], -direction[1], direction[2]).Normalized());
+        var bundle = AssetBundle.LoadFromFile(Environment.GetEnvironmentVariable("COMPUTE_BUNDLE"));
+        if (!bundle) throw new InvalidDataException("Cannot open compute bundle.");
+        try
+        {
+            var shader = bundle.LoadAllAssets<ComputeShader>().Single(s => s.name == "FireSim");
+            using var output = new StreamWriter(new FileStream(FileAt("results.csv"), FileMode.CreateNew));
+            output.WriteLine("seed,case,applied,firstSpread,peak,lastFlame,flameSteps,remaining,spent,reached");
+            foreach (var row in File.ReadLines(FileAt("plan")))
+            {
+                var fields = row.Split(' ');
+                uint seed = uint.Parse(fields[0]);
+                string name = fields[1];
+                int last = int.Parse(fields[2]);
+                var hits = fields.Skip(3).Select(item => item.Split(':'))
+                    .ToDictionary(hit => int.Parse(hit[0]), hit => int.Parse(hit[1]));
+                using var trace = seed == snapshot.Seed
+                    ? new StreamWriter(new FileStream(FileAt($"hot-{name}.txt"), FileMode.CreateNew)) : null;
+                Replay(snapshot with { Seed = seed }, shader, wind, hits, last, out string result, trace);
+                output.WriteLine($"{seed},{name},{result}");
+                output.Flush();
+            }
+            Debug.Log("CONTAINMENT complete");
+        }
+        finally { bundle.Unload(true); }
+    }
+
+    private static void Replay(FireSimSnapshot source, ComputeShader shader, Wind wind, Dictionary<int, int> hits,
+        int last, out string result, TextWriter trace)
+    {
+        var clone = UnityEngine.Object.Instantiate(shader);
+        try
+        {
+            using var sim = TimberbornComputeFireSimulator.CreateFromSnapshot(source, clone,
+                NullTimberbornFireLogSink.Instance, wind);
+            int applied = 0, peak = 0, firstSpread = 0, lastFlame = 0, flameSteps = 0, remaining = 0;
+            var reached = new HashSet<int>();
+            IReadOnlyList<ushort> cells = source.Cells;
+            for (int age = 1; age <= last; age++)
+            {
+                bool hit = hits.TryGetValue(age, out int target) &&
+                    PackedCell.BurningLevel(cells[target]) > 0 && PackedCell.Fuel(cells[target]) > 0;
+                int before = applied;
+                var step = hit ? sim.TryTickWithInput(new FireSimChange(target, AddWater: 3), () => applied++) : sim.Tick();
+                if (step?.Tick != source.Tick + age || applied != before + (hit ? 1 : 0))
+                    throw new InvalidDataException("Missing step or dose.");
+                cells = sim.ReadFireCells();
+                remaining = 0;
+                trace?.Write(age);
+                for (int i = 0; i < cells.Count; i++)
+                {
+                    var word = cells[i];
+                    if ((word & 0xe0f0) == 0) continue;
+                    trace?.Write($" {i}:{word}");
+                    if (PackedCell.BurningLevel(word) == 0) continue;
+                    if (firstSpread == 0 && PackedCell.BurningLevel(source.Cells[i]) == 0) firstSpread = age;
+                    reached.Add(i);
+                    remaining++;
+                }
+                trace?.WriteLine();
+                flameSteps += remaining;
+                if (remaining > 0) lastFlame = age;
+                peak = Math.Max(peak, remaining);
+            }
+            int spent = 0;
+            for (int i = 0; i < cells.Count; i++) spent += PackedCell.Fuel(source.Cells[i]) - PackedCell.Fuel(cells[i]);
+            result = $"{applied},{firstSpread},{peak},{lastFlame},{flameSteps},{remaining},{spent},{reached.Count}";
+        }
+        finally { UnityEngine.Object.DestroyImmediate(clone); }
+    }
+}

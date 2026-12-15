@@ -2045,3 +2045,33 @@ In a separate .NET 10 in-memory settings comparison, 41970de5 reduced a switch l
 A search replay placed 156 deposits in a 13 × 12 rectangle within the flag radius. The nearest 155 paths failed and the last succeeded. With three fire revisions per five decisions, c28b7b21 reached only 102 distinct sites in 1,000 decisions. The first failures expired before the search finished, so the worker repeatedly started over without offering ordinary work.
 
 In 33134242 the extracted player DLL reached site 156 and offered ordinary gathering 77 times at each of five simulated cadences. The replay assumes no food job accepts an offer. A second test follows the search back to the oldest failed route when even the last site is blocked. Arrival restores distance priority for expired failures. Both build modes passed 2,709 tests and the 15 saved ash checkpoints and 16 flag readings still matched. These are search and field checks. Actual berry pickup alongside ash still needs a live flag.
+
+### December 15 · Timing a bucket and replaying five Warden shots
+
+We [replayed the two delivered responses](../../scripts/qa/season/README.md#compare-water-timing-across-random-seeds) on Metal, using the 3fc67b47 player package. For each incident the original seed was a separate check. We then varied the fire seed 128 times per schedule. Each comparison held the initial field, weather and water targets fixed. These runs measure what the water accomplished once it arrived. They cannot estimate how often a volunteer or Warden will reach the fire.
+
+**Folktails.** In the [day 80 crossing](#december-14--a-bucket-before-the-second-flame), the two archived settlements had identical fire and air fields at ignition. With the original seed, the complete packed values of every hot or burning cell matched both live traces for all 60 steps. The prepared crew's first throw was at step 13.
+
+| Step of the only bucket | No second burning cell through step 60 | Fire out at step 60 |
+| --- | ---: | ---: |
+| No bucket | 0/128 | 0/128 |
+| 9 | 115/128 | 115/128 |
+| 11 | 103/128 | 103/128 |
+| 13 | 83/128 | 83/128 |
+| 15 | 64/128 | 64/128 |
+| 17 | 34/128 | 34/128 |
+
+All scheduled buckets landed. At step 13, 34 fires had already spread and 11 more spread on the same step as the throw. In all five schedules a single bucket stopped every fire that would first have spread on a later step. This makes the route to the bank worth considering before increasing the dose. It leaves open what a second volunteer can do after spread.
+
+**Iron Teeth.** Start from the [four oaks at step 637](#december-15--when-the-same-oak-keeps-reigniting). With the recorded seed, five water shots reproduced 140 live flame counts and peak heat readings. Every hot or burning cell matched at the three saved checkpoints. The last flame was at 715. Without the shots, three cells were still burning at 777.
+
+| Schedule over the following 140 steps | Fire out | Median burning cell-steps | Median fuel bands lost |
+| --- | ---: | ---: | ---: |
+| Withhold the five shots | 3/128 | 493.5 | 39 |
+| Five shots at the recorded cells and times | 128/128 | 213 | 16 |
+
+All five shots landed in every replay. The Warden reduced total burning cell-steps and fuel loss in every pair. Neither branch ever reached a fifth burning cell. This is a test of extinguishing persistent flames in an already damaged stand. It cannot predict plant survival, control of a growing front, or relative faction strength.
+
+We excluded the larger nine-hit foam incident. Its isolated hot field first diverged from the live fire at 713, before the first discharge at 725. Only seven of the nine targets were still eligible on schedule. The native refill trial remains evidence of nine real hits. We cannot attribute avoided damage to those hits from this isolated comparison.
+
+The subsequent bank selection change at 6b305ea8 credits a direct throw when comparing travel distances. Both the straight-line estimate and the measured route omit the extra walk when the target is in reach. The fallback walk must still be safe. The native editor checks chose a five-tile bank over a six-tile trip and rejected the shortcut for excessive height or an unsafe fallback. Check the effect on actual arrival times in a fresh colony trial.
