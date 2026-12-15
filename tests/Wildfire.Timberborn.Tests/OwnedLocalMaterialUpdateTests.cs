@@ -39,8 +39,8 @@ public sealed partial class OwnedWorldAdvancementTests
         f.LifecycleStep();
         Assert.NotSame(original, f.Session.Registry);
         Assert.Same(original.Baseline, f.Session.Registry.Baseline);
-        Assert.Contains("layout_change=Membership ", f.Session.LastLifecycleProfile);
-        Assert.Contains("baseline_reused=True", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("layout_change=Membership ", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("baseline_reused=True", f.Session.LastLifecycleProfile);
 
         f.Native.Live.Remove(C);
         var updated = ObserveBodies([Tree(A, 3), Tree(B, 4)]);
@@ -48,8 +48,8 @@ public sealed partial class OwnedWorldAdvancementTests
             [new(3, 0, 0, false, false), new(4, 0, 0, false, false)], [new(2, 0, 1, 2, .1f, .5f, 0)]);
         f.Current = new(updated.CurrentWorld.WithEnvironment(river), updated.RetainedBodies, updated.States);
         f.LifecycleStep();
-        Assert.Contains("layout_change=Membership ", f.Session.LastLifecycleProfile);
-        Assert.Contains("baseline_reused=False", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("layout_change=Membership ", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("baseline_reused=False", f.Session.LastLifecycleProfile);
         Assert.NotSame(original.Baseline, f.Session.Registry.Baseline);
         Assert.Equal(FireSimBaselineDefinition.Badwater, f.Session.Registry.GetBaselineDefinition(5));
         Assert.Equal(FireSimBaselineDefinition.OpenSoil, original.GetBaselineDefinition(5));
@@ -108,7 +108,7 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Current = new(updated.CurrentWorld.WithEnvironment(river), updated.RetainedBodies, updated.States);
         var waiting = f.SaveNative();
         var staged = f.Session.Registry;
-        Assert.Contains("refreshed_buildings=1 refreshed_baseline=True", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("refreshed_buildings=1 refreshed_baseline=True", f.Session.LastLifecycleProfile);
         Assert.Same(old.CaptureBindings(), staged.CaptureBindings());
         Assert.Same(old.ResolveCell(3), staged.ResolveCell(3));
         Assert.Equal(FireSimBaselineDefinition.OpenSoil, old.GetBaselineDefinition(4));
@@ -150,7 +150,7 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Native.Live.Add(B);
         f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Warehouse(0)]);
         f.LifecycleStep();
-        Assert.Contains("layout_change=Membership refreshed_buildings=0", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("layout_change=Membership refreshed_buildings=0", f.Session.LastLifecycleProfile);
         Assert.Equal(B, f.Session.Registry.ResolveCell(4).Owner!.Value.EntityId);
         Assert.False(f.Session.Registry.ResolveCell(5).HasSameEntityStorageComposite);
         f.AssertCompleteRestore(f.Save());

@@ -156,10 +156,18 @@ Packaging and publication have their own [versioning](release/versioning.md) and
 
 ### Mac package trial
 
-On the QA Mac, verify the ZIP checksum and extract it into a fresh directory outside Mods. Start with a completed disposable trial whose checkpoint can run without any other mods. With Steam running and the game and editor closed, run the following from the development checkout, substituting the extracted folder and trial ID.
+On the QA Mac, verify the ZIP checksum and extract it into a fresh directory outside Mods. Use only a trusted local build. The assembly test executes managed code from the package. From the matching checkout, run the regular development tests first, then check the extracted files.
 
 ```sh
 export WILDFIRE_QA_PACKAGE="/path/to/extracted/Wildfire"
+bun scripts/qa/packaged/assemblies.ts
+```
+
+The script builds the test harness with player defaults in a temporary output folder, replaces both Wildfire DLLs with the extracted copies, prints their SHA-256 hashes and runs the assembly suite. This needs local Timberborn assemblies and leaves the installed mod alone. Check the test count against the development run.
+
+For the in-game trial, keep the same environment variable set. Start with a completed disposable trial whose checkpoint can run without any other mods. With Steam running and the game and editor closed, substitute the trial ID below.
+
+```sh
 bun scripts/qa/packaged/play.ts "$trial" primed.timber
 ```
 

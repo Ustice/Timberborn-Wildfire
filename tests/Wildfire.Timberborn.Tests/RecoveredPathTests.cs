@@ -30,7 +30,7 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.NotNull(f.LifecycleStep());
         Assert.Same(registry, f.Session.Registry);
         Assert.Same(damage, f.Session.Damage);
-        Assert.Contains("layout_reused=True", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("layout_reused=True", f.Session.LastLifecycleProfile);
         f.AssertCompleteRestore(f.Save());
     }
 
@@ -47,7 +47,7 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Current = ObserveBodies([ScrapOnly(A)]);
         Assert.NotNull(f.LifecycleStep());
         Assert.Same(damage, f.Session.Damage);
-        Assert.Contains("refreshed_piles=1 ", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("refreshed_piles=1 ", f.Session.LastLifecycleProfile);
         var cleared = f.Save();
         Assert.Equal(0, PackedCell.Fuel(cleared.OwnedMaterial!.CaptureSimulation().Cells[5]));
         Assert.Null(f.Session.Registry.ResolveCell(5).Owner);

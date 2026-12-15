@@ -22,7 +22,9 @@ public sealed class FertilizerNormalRuntimeTests
         Assert.Equal(1L, resources.GetType().GetProperty("FieldRevision")!.GetValue(resources));
         Assert.Equal(false, resources.GetType().GetProperty("IsIndeterminate")!.GetValue(resources));
         var messages = (List<string>)fixtureType.GetField("Messages", flags)!.GetValue(fixture)!;
-        Assert.Single(messages, message => message.StartsWith("wildfire_timberborn_runtime_dispatched"));
+        Assert.Equal(1, fixtureType.GetField("PositionReads", flags)!.GetValue(fixture));
+        Assert.Equal(TimberbornStepLog.Enabled ? 1 : 0,
+            messages.Count(message => message.StartsWith("wildfire_timberborn_runtime_dispatched")));
         var save = Assert.Throws<TargetInvocationException>(() => fixtureType.GetMethod("SaveAdmission", flags)!.Invoke(fixture, null));
         Assert.IsType<ArgumentNullException>(save.GetBaseException()); // Guard admitted; fixture has no real saver.
         Assert.Null(executorType.GetProperty("LastOutcome")!.GetValue(executor));

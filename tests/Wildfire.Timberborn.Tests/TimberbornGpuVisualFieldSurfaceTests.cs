@@ -9,7 +9,8 @@ public sealed class TimberbornGpuVisualFieldSurfaceTests
     {
         var surface = new TimberbornGpuVisualFieldSurface(new ThrowingPublicationLog());
         var lifecycle = new TimberbornGpuVisualFieldSurfaceBindingLifecycle(surface, new object(), new FireGrid(1, 1, 1), 16);
-        Assert.Throws<ApplicationException>(lifecycle.Bind);
+        if (TimberbornStepLog.Enabled) Assert.Throws<ApplicationException>(lifecycle.Bind);
+        else lifecycle.Bind();
         Assert.True(surface.State.IsBound);
         Assert.Throws<ApplicationException>(lifecycle.Unbind);
         Assert.False(surface.State.IsBound);
@@ -102,12 +103,16 @@ public sealed class TimberbornGpuVisualFieldSurfaceTests
         Assert.Equal(telemetry, surface.State.SmokeHeightTelemetry);
         Assert.True(surface.TryGetBinding(out TimberbornGpuVisualFieldSurfaceBinding binding));
         Assert.Same(visualFieldsBuffer, binding.VisualFieldsBuffer);
-        Assert.Contains(
-            "wildfire_timberborn_gpu_visual_field_surface_bound width=4 height=3 depth=2 cell_count=24 stride_bytes=16 channels=fire,smoke,ash,visibility",
-            logSink.InfoMessages);
-        Assert.Contains(
-            "wildfire_timberborn_gpu_visual_field_surface_updated tick=17 cell_count=24 channels=fire,smoke,ash,visibility",
-            logSink.InfoMessages);
+        if (TimberbornStepLog.Enabled)
+        {
+            Assert.Contains(
+                "wildfire_timberborn_gpu_visual_field_surface_bound width=4 height=3 depth=2 cell_count=24 stride_bytes=16 channels=fire,smoke,ash,visibility",
+                logSink.InfoMessages);
+            Assert.Contains(
+                "wildfire_timberborn_gpu_visual_field_surface_updated tick=17 cell_count=24 channels=fire,smoke,ash,visibility",
+                logSink.InfoMessages);
+        }
+        else Assert.Single(logSink.InfoMessages); // The explicit height sample remains observable.
         Assert.Contains(
             "wildfire_timberborn_smoke_height_sampled tick=17 smoke_cells=12 ground_contact_smoke_cells=4 absolute_ground_smoke_cells=1 near_bottom_smoke_cells=3 lowest_smoke_z=1 highest_smoke_z=4 peak_smoke=6 smoke_cells_at_lowest_z=2 contaminated_smoke_cells=5 source_smoke_cells=3 non_source_smoke_cells=9 non_source_ground_contact_smoke_cells=2 max_non_source_smoke_distance_from_source=6",
             logSink.InfoMessages);

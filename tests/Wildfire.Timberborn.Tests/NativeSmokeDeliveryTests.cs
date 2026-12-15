@@ -83,8 +83,12 @@ public sealed class NativeSmokeDeliveryTests
     {
         var f = new NativeSmokeDeliveryFixture(); f.Add(A);
         var cause = new IOException("final summary"); f.OnLog = _ => throw cause;
-        var error = Assert.Throws<TargetInvocationException>(() => f.Dispatch(1, true, A));
-        Assert.Same(cause, error.InnerException);
+        if (TimberbornStepLog.Enabled)
+        {
+            var error = Assert.Throws<TargetInvocationException>(() => f.Dispatch(1, true, A));
+            Assert.Same(cause, error.InnerException);
+        }
+        else f.Dispatch(1, true, A);
         Assert.True(f.Active(A)); Assert.Equal(A, Get(Assert.Single(f.History()), "BeaverId"));
     }
 }

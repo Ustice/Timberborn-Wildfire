@@ -33,7 +33,7 @@ public sealed partial class OwnedWorldAdvancementTests
         {
             f.Current = ObserveBodies(At(stock));
             f.LifecycleStep();
-            Assert.Contains("refreshed_plants=1", f.Session.LastLifecycleProfile);
+            AssertLifecycleProfile("refreshed_plants=1", f.Session.LastLifecycleProfile);
             Assert.Same(first.CaptureBindings(), f.Session.Registry.CaptureBindings());
             Assert.Same(first.ResolveCell(4), f.Session.Registry.ResolveCell(4));
             var saved = f.Save();
@@ -55,7 +55,7 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Current = new(dormant, (body, roles) => new(roles, null, false, true, null, false, false, false));
         f.LifecycleStep();
         Assert.Same(bound, f.Session.Registry.CaptureBindings());
-        Assert.Contains("refreshed_plants=1", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("refreshed_plants=1", f.Session.LastLifecycleProfile);
         f.AssertCompleteRestore(f.Save());
         f.Current = ObserveBodies([Tree(A, 3)]);
         Assert.Throws<ArgumentException>(() => f.LifecycleStep());

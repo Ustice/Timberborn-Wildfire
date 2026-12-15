@@ -109,14 +109,18 @@ public sealed class TimberbornFireDeltaConsumerTests
         Assert.True(recordingSinks.DebugVisualStates.Single(static state => state.CellIndex == 3).IsSpentFuel);
         Assert.Equal(recordingSinks.DebugVisualStates[2], consumer.DebugVisualCells[3]);
 
-        string logToken = Assert.Single(logSink.InfoMessages);
-        Assert.Contains("wildfire_timberborn_delta_consumer_completed", logToken);
-        Assert.Contains("debug_visual_updated_cells=3", logToken);
-        Assert.Contains("visual_effect_events=3", logToken);
-        Assert.Contains("visual_effect_failures=0", logToken);
-        Assert.Contains("gameplay_consequences=2", logToken);
-        Assert.Contains("building_burnout_considered_deltas=0", logToken);
-        Assert.Contains("alerts=2", logToken);
+        if (!TimberbornStepLog.Enabled) Assert.Empty(logSink.InfoMessages);
+        else
+        {
+            string logToken = Assert.Single(logSink.InfoMessages);
+            Assert.Contains("wildfire_timberborn_delta_consumer_completed", logToken);
+            Assert.Contains("debug_visual_updated_cells=3", logToken);
+            Assert.Contains("visual_effect_events=3", logToken);
+            Assert.Contains("visual_effect_failures=0", logToken);
+            Assert.Contains("gameplay_consequences=2", logToken);
+            Assert.Contains("building_burnout_considered_deltas=0", logToken);
+            Assert.Contains("alerts=2", logToken);
+        }
     }
 
     [Fact]
@@ -146,13 +150,17 @@ public sealed class TimberbornFireDeltaConsumerTests
         Assert.Contains(
             logSink.WarningMessages,
             message => message.Contains("wildfire_timberborn_visual_effect_sink_failed tick=27 stage=update"));
-        Assert.Contains(
-            logSink.InfoMessages,
-            message => message.Contains(
-                "wildfire_timberborn_delta_consumer_completed tick=27") &&
-                message.Contains("visual_effect_failures=1") &&
-                message.Contains("gameplay_consequences=1") &&
-                message.Contains("alerts=1"));
+        if (!TimberbornStepLog.Enabled) Assert.Empty(logSink.InfoMessages);
+        else
+        {
+            Assert.Contains(
+                logSink.InfoMessages,
+                message => message.Contains(
+                    "wildfire_timberborn_delta_consumer_completed tick=27") &&
+                    message.Contains("visual_effect_failures=1") &&
+                    message.Contains("gameplay_consequences=1") &&
+                    message.Contains("alerts=1"));
+        }
     }
 
     [Fact]
@@ -184,10 +192,14 @@ public sealed class TimberbornFireDeltaConsumerTests
         Assert.True(consequenceApi.Consequences[1].ShouldApplyBurnout);
         Assert.False(consequenceApi.Consequences[2].ShouldApplyBurnout);
 
-        string logToken = Assert.Single(logSink.InfoMessages);
-        Assert.Contains("building_burnout_considered_deltas=3", logToken);
-        Assert.Contains("building_burnout_matched_cells=2", logToken);
-        Assert.Contains("building_burnout_applied_consequences=1", logToken);
+        if (!TimberbornStepLog.Enabled) Assert.Empty(logSink.InfoMessages);
+        else
+        {
+            string logToken = Assert.Single(logSink.InfoMessages);
+            Assert.Contains("building_burnout_considered_deltas=3", logToken);
+            Assert.Contains("building_burnout_matched_cells=2", logToken);
+            Assert.Contains("building_burnout_applied_consequences=1", logToken);
+        }
     }
 
     [Fact]

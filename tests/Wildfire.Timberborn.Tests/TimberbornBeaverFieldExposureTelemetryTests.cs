@@ -123,7 +123,8 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
         Assert.False(snapshot.IsAvailable);
         Assert.Equal("position_missing", snapshot.UnavailableReason);
         Assert.Equal(1, snapshot.SkippedNoPositionApi);
-        Assert.Contains("available=false", logSink.InfoMessages.Single());
+        if (TimberbornStepLog.Enabled) Assert.Contains("available=false", logSink.InfoMessages.Single());
+        else Assert.Empty(logSink.InfoMessages);
     }
 
     [Fact]
@@ -152,11 +153,15 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
         Assert.Equal(1, snapshot.BurnExposureCells);
         Assert.Equal(1, snapshot.TaintedAftermathCells);
         Assert.Equal(9, surface.LastInspectedCellIndices.Count);
-        string aggregateLog = logSink.InfoMessages.Single(static message =>
-            message.StartsWith(
-                "wildfire_timberborn_beaver_field_exposure_sampled ",
-                StringComparison.Ordinal));
-        Assert.Contains("steam_cells=0", aggregateLog);
+        if (!TimberbornStepLog.Enabled) Assert.Empty(logSink.InfoMessages);
+        else
+        {
+            string aggregateLog = logSink.InfoMessages.Single(static message =>
+                message.StartsWith(
+                    "wildfire_timberborn_beaver_field_exposure_sampled ",
+                    StringComparison.Ordinal));
+            Assert.Contains("steam_cells=0", aggregateLog);
+        }
         Assert.DoesNotContain(logSink.InfoMessages, static message =>
             message.StartsWith(
                 "wildfire_timberborn_beaver_field_exposure_beaver_sampled ",

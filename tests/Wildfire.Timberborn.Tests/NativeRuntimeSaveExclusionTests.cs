@@ -30,15 +30,17 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             f.PrepareRepeatedInput();
             f.Simulator.OnRegisterChange = Probe;
         }
-        f.OnLog = message =>
-        {
-            if (boundary == "followup" && message.StartsWith("wildfire_timberborn_beaver_field_exposure") ||
-                boundary == "final_log" && message.StartsWith("wildfire_timberborn_runtime_dispatched ")) Probe();
-        };
+        if (boundary == "followup") f.OnPositions = Probe;
+        if (boundary == "final_log") f.OnFinalLog = Probe;
 
         f.Dispatch();
 
-        Assert.NotEmpty(saves);
+        if (boundary == "final_log" && !TimberbornStepLog.Enabled)
+        {
+            Assert.Empty(saves);
+            Assert.Equal(1, f.PositionReads);
+        }
+        else Assert.NotEmpty(saves);
         Assert.All(saves, failure => Assert.IsType<InvalidOperationException>(failure));
         Assert.All(captures, failure => Assert.IsType<InvalidOperationException>(failure));
         Assert.Equal(0, captureReads);
@@ -55,12 +57,12 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         var f = new Fixture(synchronizationAlreadyComplete: true);
         Exception? nested = null;
         bool attempted = false;
-        f.OnLog = message =>
+        f.DuringDispatch(() =>
         {
-            if (attempted || !message.StartsWith("wildfire_timberborn_runtime_dispatched ")) return;
+            if (attempted) return;
             attempted = true;
             nested = InnerFailure(f.Dispatch);
-        };
+        });
         f.Dispatch();
         Assert.True(attempted);
         Assert.IsType<InvalidOperationException>(nested);
@@ -75,16 +77,12 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         var f = new Fixture(synchronizationAlreadyComplete: true);
         int writes = 0;
         Exception? nested = null, save = null;
-        f.OnLog = message =>
+        f.DuringDispatch(() => f.Transfer(() =>
         {
-            if (!message.StartsWith("wildfire_timberborn_runtime_dispatched ")) return;
-            f.Transfer(() =>
-            {
-                writes++;
-                nested = InnerFailure(() => f.Transfer(() => writes++));
-                save = InnerFailure(f.SaveAdmission);
-            });
-        };
+            writes++;
+            nested = InnerFailure(() => f.Transfer(() => writes++));
+            save = InnerFailure(f.SaveAdmission);
+        }));
         f.Dispatch();
         Assert.Equal(1, writes);
         Assert.IsType<InvalidOperationException>(nested);
@@ -99,11 +97,7 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
     {
         var f = new Fixture(synchronizationAlreadyComplete: true);
         Exception? failure = null;
-        f.OnLog = message =>
-        {
-            if (message.StartsWith("wildfire_timberborn_runtime_dispatched "))
-                failure = InnerFailure(reset ? f.Reset : f.Attach);
-        };
+        f.DuringDispatch(() => failure = InnerFailure(reset ? f.Reset : f.Attach));
         f.Dispatch();
         Assert.IsType<InvalidOperationException>(failure);
         Assert.False(f.Poisoned);
@@ -113,10 +107,7 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
     public void CaughtLifecycleInvalidationAfterFollowupsCannotReturnSuccessfulDispatch()
     {
         var f = new Fixture(synchronizationAlreadyComplete: true);
-        f.OnLog = message =>
-        {
-            if (message.StartsWith("wildfire_timberborn_runtime_dispatched ")) f.Invalidate();
-        };
+        f.DuringDispatch(f.Invalidate);
         Assert.IsType<InvalidOperationException>(InnerFailure(f.Dispatch));
         Assert.True(f.Poisoned);
         Assert.IsType<InvalidOperationException>(InnerFailure(f.SaveAdmission));

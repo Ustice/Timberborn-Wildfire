@@ -241,9 +241,8 @@ public sealed class TimberbornPlayerFireAlertTests
         Assert.Equal(2, sink.Counters.AshAftermathEventCount);
         Assert.False(sink.Counters.LastNotificationSent);
         Assert.True(sink.Counters.LastNotificationSuppressed);
-        Assert.Contains(
-            logSink.InfoMessages,
-            message => message.Contains("wildfire_timberborn_world_consequence_feedback_suppressed tick=32"));
+        Assert.Equal(TimberbornStepLog.Enabled, logSink.InfoMessages.Any(
+            message => message.Contains("wildfire_timberborn_world_consequence_feedback_suppressed tick=32")));
     }
 
     [Fact]

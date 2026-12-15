@@ -92,7 +92,15 @@ public sealed partial class TimberbornQaCommandBridgeTests(Xunit.Abstractions.IT
     [Fact]
     public void NoArgumentsUseTheCompiledBuildDefault()
     {
-        Assert.Equal(TimberbornQaCommandPolicy.BuildDefault, TimberbornQaCommandPolicy.FromProcessArguments([]));
+        // Optional arguments and constants are baked into the test caller.
+        // Also inspect the loaded DLL when running against an extracted ZIP.
+        var field = typeof(TimberbornQaCommandPolicy).GetField(nameof(TimberbornQaCommandPolicy.BuildDefault))!;
+        var actual = (TimberbornQaCommandAccess)(int)field.GetRawConstantValue()!;
+        Assert.Equal(actual, TimberbornQaCommandPolicy.FromProcessArguments([]));
+#if WILDFIRE_TEST_PLAYER
+        Assert.Equal(TimberbornQaCommandAccess.Diagnostics, actual);
+        Assert.False(TimberbornStepLog.Enabled);
+#endif
     }
 
     [Theory]

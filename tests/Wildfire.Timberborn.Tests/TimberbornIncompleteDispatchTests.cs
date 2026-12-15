@@ -65,10 +65,19 @@ public sealed class TimberbornIncompleteDispatchTests
     {
         using var f = new Fixture();
         f.Log.FailPrefix = "wildfire_timberborn_dispatch_completed";
-        Assert.Throws<IOException>(f.Dispatch);
+        if (TimberbornStepLog.Enabled)
+        {
+            Assert.Throws<IOException>(f.Dispatch);
+            Assert.Equal(0, f.RuntimeFollowups);
+            f.AssertSaveAndContinuationBlocked();
+        }
+        else
+        {
+            f.Dispatch();
+            Assert.Equal(1, f.RuntimeFollowups);
+            f.Guard.ThrowIfSaveUnsafe();
+        }
         Assert.Equal(1, f.NativeCalls);
-        Assert.Equal(0, f.RuntimeFollowups);
-        f.AssertSaveAndContinuationBlocked();
     }
 
     [Fact]
@@ -149,8 +158,9 @@ public sealed class TimberbornIncompleteDispatchTests
     {
         using var f = new Fixture();
         f.Log.FailPrefix = "wildfire_timberborn_dispatch_started";
-        Assert.Throws<IOException>(f.Dispatch);
-        Assert.Equal(0, f.Simulator.Swaps);
+        if (TimberbornStepLog.Enabled) Assert.Throws<IOException>(f.Dispatch);
+        else f.Dispatch();
+        Assert.Equal(TimberbornStepLog.Enabled ? 0 : 1, f.Simulator.Swaps);
         f.Guard.ThrowIfSaveUnsafe();
     }
 

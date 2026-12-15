@@ -13,7 +13,8 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         Assert.Equal(1u, f.LastTick);
         Assert.Equal(1, f.Simulator.Swaps);
         Assert.False(f.Poisoned);
-        Assert.Contains(f.Messages, message => message.StartsWith("wildfire_timberborn_beaver_field_exposure"));
+        Assert.Equal(1, f.PositionReads);
+        Assert.Equal(TimberbornStepLog.Enabled, f.Messages.Any(message => message.StartsWith("wildfire_timberborn_beaver_field_exposure")));
         var save = Assert.Throws<TargetInvocationException>(f.SaveAdmission);
         Assert.IsType<ArgumentNullException>(save.InnerException);
     }
@@ -54,12 +55,17 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
     {
         var f = new Fixture(synchronizationAlreadyComplete: true);
         f.FailFinalRuntimeLog = true;
-        var error = Assert.Throws<TargetInvocationException>(f.Dispatch);
-        Assert.IsType<IOException>(error.InnerException);
+        if (TimberbornStepLog.Enabled)
+        {
+            var error = Assert.Throws<TargetInvocationException>(f.Dispatch);
+            Assert.IsType<IOException>(error.InnerException);
+        }
+        else f.Dispatch();
         Assert.Equal(1, f.Simulator.Swaps);
         Assert.False(f.Poisoned);
         Assert.DoesNotContain(f.Warnings, message => !message.StartsWith("wildfire_timberborn_runtime_dispatch_failed"));
-        Assert.Contains(f.Messages, message => message.StartsWith("wildfire_timberborn_beaver_field_exposure"));
+        Assert.Equal(1, f.PositionReads);
+        Assert.Equal(TimberbornStepLog.Enabled, f.Messages.Any(message => message.StartsWith("wildfire_timberborn_beaver_field_exposure")));
         var save = Assert.Throws<TargetInvocationException>(f.SaveAdmission);
         Assert.IsType<ArgumentNullException>(save.InnerException); // Guard admitted save; this fixture supplies no actual saver.
     }
@@ -74,7 +80,17 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         private long _update;
         internal bool FailFinalRuntimeLog;
         internal bool FailWarnings;
-        internal Action<string>? OnLog;
+        internal int PositionReads;
+        internal Action? OnPositions;
+        internal Action? OnFinalLog;
+
+        // The player build ends immediately after the followups. Probe a real
+        // provider in that build so save guards are exercised in both modes.
+        internal void DuringDispatch(Action probe)
+        {
+            if (TimberbornStepLog.Enabled) OnFinalLog = probe;
+            else OnPositions = probe;
+        }
         internal List<string> Messages = new();
         internal List<string> Warnings = new();
         internal bool Poisoned => (bool)_resources.GetType().GetProperty("IsIndeterminate")!.GetValue(_resources)!;
@@ -94,7 +110,7 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             var log = Proxy("Runtime.ITimberbornFireLogSink", (method, args) =>
             {
                 string message = (string)args[0]!;
-                OnLog?.Invoke(message);
+                if (message.StartsWith("wildfire_timberborn_runtime_dispatched ")) OnFinalLog?.Invoke();
                 if (method.Name == "Warning")
                 {
                     Warnings.Add(message);
@@ -121,7 +137,11 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             Set(_runtime, "_taintedAshSoilPoisoningService", New("Ash.TimberbornTaintedAshSoilPoisoningService", null, log));
             Set(_runtime, "_fertileAshCollectionService", New("Ash.TimberbornFertileAshCollectionService", null, log));
             var positions = Proxy("Beavers.ITimberbornBeaverPositionProvider", (_, _) =>
-                M("Beavers.TimberbornBeaverPositionSnapshot").GetMethod("Unavailable")!.Invoke(null, ["fixture-no-native-positions"]));
+            {
+                PositionReads++;
+                OnPositions?.Invoke();
+                return M("Beavers.TimberbornBeaverPositionSnapshot").GetMethod("Unavailable")!.Invoke(null, ["fixture-no-native-positions"]);
+            });
             var visual = Proxy("Visuals.ITimberbornGpuVisualFieldSurface", (method, _) => throw new InvalidOperationException(method.Name));
             Set(_runtime, "_beaverFieldExposureTelemetry", New("Beavers.TimberbornBeaverFieldExposureTelemetry", positions, visual, log, false));
             var actuator = Proxy("Beavers.ITimberbornBeaverFieldBehaviorActuator", (method, _) => throw new InvalidOperationException(method.Name));

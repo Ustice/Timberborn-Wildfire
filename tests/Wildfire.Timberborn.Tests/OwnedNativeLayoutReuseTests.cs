@@ -6,6 +6,12 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed partial class OwnedWorldAdvancementTests
 {
+    private static void AssertLifecycleProfile(string expected, string profile)
+    {
+        if (TimberbornStepLog.Enabled) Assert.Contains(expected, profile);
+        else Assert.Equal("planning=unmeasured", profile);
+    }
+
     [Fact]
     public void OnlyVerifiedLiveIdsCanSkipTheSecondRegistryLookup()
     {
@@ -224,13 +230,13 @@ public sealed partial class OwnedWorldAdvancementTests
     {
         using var f = new Fixture();
         f.LifecycleStep();
-        Assert.Contains("layout_change=FirstRead ", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("layout_change=FirstRead ", f.Session.LastLifecycleProfile);
         var registry = f.Session.Registry; var consumer = f.Session.Consumer;
         f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4)], new Dictionary<Guid, float> { [A] = .5f });
         f.Session.Simulator.RegisterChange(new(3, SetFuel: 5));
         Assert.Equal(2u, f.LifecycleStep()!.Value.Step.Tick);
-        Assert.Contains("history_reused=True ", f.Session.LastLifecycleProfile);
-        Assert.Contains("layout_change=None ", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("history_reused=True ", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("layout_change=None ", f.Session.LastLifecycleProfile);
         Assert.Same(registry, f.Session.Registry); Assert.Same(consumer, f.Session.Consumer);
         var saved = f.Save();
         Assert.Equal(5, PackedCell.Fuel(saved.OwnedMaterial!.CaptureSimulation().Cells[3]));
@@ -238,7 +244,7 @@ public sealed partial class OwnedWorldAdvancementTests
         f.AssertCompleteRestore(saved);
         f.Native.Live.Add(C); f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
         f.LifecycleStep(); Assert.NotSame(registry, f.Session.Registry);
-        Assert.Contains("layout_change=Membership ", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile("layout_change=Membership ", f.Session.LastLifecycleProfile);
         Assert.Equal(2, PackedCell.Fuel(f.Save().OwnedMaterial!.CaptureSimulation().Cells[5]));
     }
 
@@ -352,8 +358,8 @@ public sealed partial class OwnedWorldAdvancementTests
         f.LifecycleStep();
         Assert.Equal(reuse, ReferenceEquals(registry, f.Session.Registry));
         bool refreshed = !reuse && enabled;
-        Assert.Contains(enabled ? "layout_change=None " : "layout_change=Inventory ", f.Session.LastLifecycleProfile);
-        Assert.Contains($"refreshed_buildings={(refreshed ? 1 : 0)} ", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile(enabled ? "layout_change=None " : "layout_change=Inventory ", f.Session.LastLifecycleProfile);
+        AssertLifecycleProfile($"refreshed_buildings={(refreshed ? 1 : 0)} ", f.Session.LastLifecycleProfile);
         if (refreshed)
         {
             Assert.Same(registry.CaptureBindings(), f.Session.Registry.CaptureBindings());
