@@ -30,7 +30,9 @@ Irrigation helps dry roots regain moisture, but a tree can still burn higher up.
 Dry dead plants and active workshops can start fires. You can also plan a burn. Check the wind, nearby fuel and crops downwind before you light it. A planned fire can cross your boundary. Smoke can block a rescue route, and sustained contact with flames can injure a beaver.
 
 [b]After the fire[/b]
-Salvage surviving timber, rebuild damaged structures and mark crops for fertilizer made from fertile ash. Contaminated ash can pollute soil and water. Folktails can turn it into soap for a Clean Fur bonus at the shower. Iron Teeth can turn it into firefighting foam.
+Salvage surviving timber and mark crops for fertilizer made from fertile ash. After a fire, select a damaged building to see if you can rebuild it. [b]Rebuild from scratch[/b] replaces an empty building at full cost. A scorched platform still holds up the workshop above it. Clear everything it supports before replacing it.
+
+Contaminated ash can pollute soil and water. Folktails can turn it into soap for a Clean Fur bonus at the shower. Iron Teeth can turn it into firefighting foam.
 
 [b]Mac playtest[/b]
 Tested with both factions on Timberborn 1.1.2.9 in Experimental Mode on macOS. Compatibility with the stable branch is unverified. English text. No other mods required. Start a fresh Experimental settlement or use a copy of an Experimental save. Keep the original. Saves made with Wildfire may require the same build to reopen.
@@ -47,7 +49,7 @@ This Mac playtest adds autonomous firefighting for both factions, heat and air q
 - Suggested search terms include gameplay, water management, automation, fire, Folktails and Iron Teeth. Select only matching tags offered by the Workshop editor.
 - Use the [existing cover illustration](../../release/workshop/wildfire-workshop-thumbnail.jpg) for the thumbnail. Its [provenance](../../release/workshop/thumbnail-provenance.md) describes the generated artwork. Keep it separate from the gameplay gallery.
 - Use the gallery order below. Shots 1, 3, 4 and 8 are close views. The others show the full game interface. Shots 6 through 8 show private Mac packages running with only Wildfire enabled. The burn review uses a test grove with deliberately contaminated oaks. The first five shots come from staged development trials. The gallery does not represent typical fire frequency.
-- Before publication, recheck the sensor panel in the installed candidate. Replace the playtest paragraph with confirmed release compatibility and update the change note. The local dry run can prepare a private draft from this text. Review the title, copy, target item and visibility before any upload.
+- Before publication, recheck the sensor panel and the full-cost rebuild offer on a damaged home in the installed candidate. Replace the playtest paragraph with confirmed release compatibility and update the change note. The local dry run can prepare a private draft from this text. Review the title, copy, target item and visibility before any upload.
 
 ## Gallery order and captions
 
