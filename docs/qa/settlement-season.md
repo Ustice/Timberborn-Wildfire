@@ -2017,3 +2017,9 @@ The previous spark search chose the lowest cell with fuel, which could move a sp
 - **Iron Teeth.** Loaded the staged 128 × 128 grove at 522 with only Wildfire enabled. The review skipped one wet target, offered five sparks and identified 62 other connected tiles. Of the plants near contaminated fuel, 48 of 49 crops and 51 of 107 trees were downwind. Both dialog buttons fit at 1920 × 1080. Cancel left no order, heat, smoke or flame in the step 526 autosave. The original fixture included other development mods and deliberately contaminated oaks.
 
 Both sessions loaded the same 84 packaged files and restored the original 46 files after exit. The checks cover Mac Experimental 1.1.2.9 in English.
+
+### December 15 · Ash at a Gatherer Flag
+
+The a07b3cd0 tester ZIP loaded an Iron Teeth settlement on Mac Experimental 1.1.2.9 with only Wildfire enabled. The day 218 fixture starts at step 1443 with 41 fertile units across 36 cells. The extracted files matched the package. The original 46 mod files matched their checksums after exit.
+
+The native assembly suite passed 2,697 tests, including survey checks for changed deposits, protected soil and nearest targets. The live check ended after loading. Still check the flag layout, camera destination and counts during collection, then save and reload. A deposit on an upper floor can be close enough to show but unreachable by the crew.
