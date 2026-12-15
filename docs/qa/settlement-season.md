@@ -1943,3 +1943,11 @@ On the same dense Iron Teeth farm the material planner now tracks permissions by
 The median net managed heap increase during indexing on collection-free rebuilds fell from 2,072 to 1,208 KiB. This measures process heap changes, including overlapping work. Every run sampled 104,954 beaver positions without skips or ignition. Each still had six collection intervals and all 144 scheduled intervals exceeded 100 ms. The recorder alone had a scheduled median of 33.39 ms. The difference in wall time is larger than the measured planning savings and includes frame pacing. The final capture and recheck still took 57.70 ms.
 
 The Folktails factory burn passed 48 native audits with 34 reused layouts and 11 patches. Fire, air and damage matched the previous build at all seven saves and the same ten inventory effects occurred.
+
+### December 15 · Replacement trees after burnout
+
+The same Iron Teeth dawn ran again with the revised damage lookup and full native projection checks. In both runs all 168 trees had the same cutting yields immediately after loading as in the source save. The complete saved Wildfire state matched too. The one partially burned tree with five standing logs kept them through the day.
+
+By the next dawn two new oaks stood where two trees had spent their fuel. The old damage entries had retired. Each new identity had zero damage and no last-hit tick. Each root already had 15 fuel and zero harvestable logs. This is a balance concern for replanting firebreaks. The test distinguishes a fresh tree from refuelling the original.
+
+Packed cells and air agreed between runs at opening, steps 992, 1022, 1082, 1182, 1332 and dawn at 1443. The 163 tree damage records common to the two final saves matched. Total stored water differed by one unit at step 1082 and dawn. The native audit covered all 461 scheduled steps and one during shutdown. It missed 22 rendered samples after cooling.
