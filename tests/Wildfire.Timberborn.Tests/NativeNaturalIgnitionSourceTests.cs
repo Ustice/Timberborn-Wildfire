@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Collections;
 using System.Runtime.CompilerServices;
+using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -16,24 +17,40 @@ public sealed class NativeNaturalIgnitionSourceTests
     {
         var native = NativeManagedTestContext.ProxyContracts;
         var ignition = native.LoadMod().GetType("Wildfire.Timberborn.Ignition.TimberbornNaturalIgnition")!;
-        var read = ignition.GetMethod("ReadMoisture", BindingFlags.Static | BindingFlags.NonPublic)!;
-        var types = read.GetParameters();
-        var columns = NativePersistenceProxy.Create(types[0].ParameterType, (method, args) =>
+        var read = ignition.GetMethod("ReadFuel", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var indices = RuntimeHelpers.GetUninitializedObject(NativeSoilFixture.T("MapIndexSystem.MapIndexService"));
+        NativeSoilFixture.Set(indices, "<Stride>k__BackingField", 7); // width 5, padded on both sides
+        var grid = new FireGrid(5, 3, 18);
+        int anchor = grid.ToIndex(3, 2, height);
+        int first = grid.ToIndex(1, 1, height);
+        int spent = grid.ToIndex(0, 1, height);
+        var footprint = new IgnitionFootprint(Guid.NewGuid(), height, [anchor, spent, first]);
+        ushort[] cells = new ushort[grid.CellCount];
+        cells[anchor] = cells[first] = PackedCell.Pack(4, 0, 1, 0, 1, 0);
+        cells[spent] = PackedCell.SetFuel(cells[first], 0);
+        int reads = 0;
+        var columns = NativePersistenceProxy.Create(NativeSoilFixture.T("TerrainSystem.IThreadSafeColumnTerrainMap"), (method, args) =>
         {
             Assert.Equal("TryGetIndexAtCeiling", method.Name);
-            Assert.Equal(6, args[0]);
+            Assert.Equal(16, args[0]); // (1,1) in native padded coordinates, not the anchor or spent corner
             Assert.Equal(height, args[1]);
-            args[2] = height == 4 ? 6 : 21;
+            args[2] = height == 4 ? 16 : 51;
+            reads++;
             return height is 4 or 16;
         });
-        var moisture = NativePersistenceProxy.Create(types[1].ParameterType, (method, args) =>
+        var moisture = NativePersistenceProxy.Create(NativeSoilFixture.T("SoilMoistureSystem.ISoilMoistureService"), (method, args) =>
         {
             Assert.Equal("SoilMoisture", method.Name);
             Assert.NotEqual(17, height);
-            return args[0] switch { 6 => 16f, 21 => 0f, _ => throw new InvalidOperationException() };
+            return args[0] switch { 16 => 16f, 51 => 0f, _ => throw new InvalidOperationException() };
         });
-        var source = Enum.Parse(types[4].ParameterType, kind);
-        Assert.Equal(expected, read.Invoke(null, [columns, moisture, 6, height, source]));
+        var observer = Activator.CreateInstance(ignition, null, null, moisture, indices, columns, null, null, null);
+        var source = Enum.Parse<NaturalIgnitionKind>(kind);
+        object? Observe() => read.Invoke(observer, [footprint, grid, cells, source]);
+        Assert.Equal((first, expected), Observe());
+        Array.Clear(cells);
+        Assert.Null(Observe());
+        Assert.Equal(1, reads);
     }
 
     [Fact]

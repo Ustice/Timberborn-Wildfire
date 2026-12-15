@@ -99,21 +99,23 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
         var root = source.Block.Coordinates;
         if (!TimberbornEntityComponentCells.IsInsideGrid(root, grid)) return null;
         var footprint = _runtime.ReadIgnitionFootprint(source.Id, source.Block, grid);
-        if (footprint.FirstFueledBase(grid, field.Cells) is not { } first) return null;
-        int horizontal = _indices.CellToIndex(new Vector2Int(root.x, root.y));
-        float moisture = ReadMoisture(_columns, _moisture, horizontal, root.z, source.Kind);
-        return new(first, source.Kind, field.Cells[first], moisture, source.Active);
+        if (ReadFuel(footprint, grid, field.Cells, source.Kind) is not { } fuel) return null;
+        return new(fuel.Cell, source.Kind, field.Cells[fuel.Cell], fuel.Moisture, source.Active);
     }
 
-    // A horizontal index identifies only the lowest soil layer. A factory on
-    // a platform has no soil contact. Water at the ignition cell still vetoes it.
-    // A tree without a resolved root surface cannot prove it is dry.
-    internal static float ReadMoisture(IThreadSafeColumnTerrainMap columns, ISoilMoistureService moisture,
-        int horizontal, int height, NaturalIgnitionKind kind)
+    // The placement anchor can be several tiles from the first fueled cell
+    // after rotation or partial burnout. Sample water and soil at the same spot.
+    internal (int Cell, float Moisture)? ReadFuel(IgnitionFootprint footprint, FireGrid grid,
+        IReadOnlyList<ushort> field, NaturalIgnitionKind kind)
     {
-        if (columns.TryGetIndexAtCeiling(horizontal, height, out int column))
-            return moisture.SoilMoisture(column);
-        return kind == NaturalIgnitionKind.FireUsingBuilding ? 0f : float.NaN;
+        if (footprint.FirstFueledBase(grid, field) is not { } first) return null;
+        var (x, y, z) = grid.FromIndex(first);
+        int horizontal = _indices.CellToIndex(new Vector2Int(x, y));
+        if (_columns.TryGetIndexAtCeiling(horizontal, z, out int column))
+            return (first, _moisture.SoilMoisture(column));
+        // A raised workshop can operate without soil, but an unmapped
+        // plant root cannot prove it is dry.
+        return (first, kind == NaturalIgnitionKind.FireUsingBuilding ? 0f : float.NaN);
     }
 
     private void Complete(GpuFireStepResult step)

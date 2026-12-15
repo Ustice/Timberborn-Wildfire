@@ -95,6 +95,12 @@ To separate inspections from accident rates we gave only workshops dry, active f
 
 The [Unity fixture](../../scripts/qa/native/IgnitionBench.cs) also reproduced a null recipe exception in the native fuel getter. A finished workshop without a recipe can now be inspected safely. The fixture checks an unfueled recipe, an empty fuel supply, a partially used charge, pause and worker removal. Confirm industrial accidents, irrigation and the changed Iron Teeth sample in a running settlement before drawing balance conclusions.
 
+### December 15 · Where a spark starts
+
+Across 42 archived runs that recorded a successful vegetation spark, the camera bound the same tile twice. The ordinary flame warning came first. The cause message then replaced it during the completed-step callback. The new [alert tests](../../tests/Wildfire.Timberborn.Tests/TimberbornPlayerFireAlertTests.cs) pass real deltas through the consumer and check that a confirmed origin gets one message, nearby spread stays quiet and a different structure in danger keeps camera priority. The Unity fixture checks name substitution in the installed localization service. A live retest of the new warning is still pending.
+
+In the day 452 Folktails opening, five of eight fueled workshop footprints started somewhere other than the placement anchor. The Grill at (66, 42, 5) had moisture 15 at the anchor and 14 at the first fueled cell (65, 41, 5). Both were damp. This example establishes a coordinate mismatch without changing that workshop’s eligibility. The [native index test](../../tests/Wildfire.Timberborn.Tests/NativeNaturalIgnitionSourceTests.cs) checks a spent corner, reversed cell order, stacked soil and raised floors. A future in-game check should irrigate just one side of a rotated workshop and compare the spark hint with the first fueled cell.
+
 ## Local material changes
 
 Field study 106 uses the earlier direct terrain build as its timing reference. On the first diagnostic launch, the end checkpoint fell one native tick beyond midnight (fire tick 711 plus 0.6). The observer correctly rejected it. Within the dispatch window, 100 first differences were changes to yield availability, compared with three changes to the amount. We used that run for diagnosis only. The observer now switches from 3× to 1× for the final 1% of each day. The original exact phase and deadline checks still apply.
