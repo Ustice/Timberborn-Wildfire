@@ -16,7 +16,7 @@ Start with consistent fire behavior across difficulties. Measure how much season
 
 **Where a fire can start.** Select a dead plant, Grill, Bakery or Smelter to see what can start a fire there. A dry dead plant with fuel can start one even at zero heat. Clear it or irrigate the root layer. A fueled workshop needs staff and room to work before it can throw sparks. Pause production or wet its floor. Nearby fires can still spread to an idle building. These hints describe local conditions. The settlement gets a single rare chance at an accident, with greater odds in drought.
 
-**Heat view.** Players can toggle current heat beside the water and stockpile controls without building an instrument. Each map tile shows the highest exposed reading up to the visible level. Hover to see the value and height. Lower the level to inspect a road beneath a hot plume. Zero is clear, amber is warm and the hottest areas fade from red to cream. A cold stand of dry trees can still ignite. Treat ignition risk and current heat as separate questions.
+**Heat view.** Players can toggle current heat beside the water and stockpile controls without building an instrument. Each map tile shows the highest exposed reading up to the visible level. Hover to see the value and height. Select **Find peak heat** to center the camera on the hottest visible tile, even while paused. The button disappears when the visible levels are cold. Lower the level to inspect a road beneath a hot plume. Zero is clear, amber is warm and the hottest areas fade from red to cream. A cold stand of dry trees can still ignite. Treat ignition risk and current heat as separate questions.
 
 ## Automate the waterworks
 
@@ -27,6 +27,8 @@ An Air Quality Sensor displays both peak smoke density and peak airborne contami
 ## Notice and respond
 
 Smoke should reveal a distant fire and show where the wind is taking it. Close to the ground, flames should fit Timberborn’s existing effects. Players need to see threatened structures, available water and why a response has stalled.
+
+Click a fire warning to jump to the incident. After a warning, new flames within 12 tiles on both horizontal axes share a 30-step reminder interval. This keeps a single burning grove from announcing every tree. New fires farther away and urgent threats to residents and buildings can still break through.
 
 - **Folktails** mobilize volunteers from participating workplaces through a Fire Bell. The bell lists how many district workplaces allow brigade duty. When that count is zero during a fire, the panel tells players where to enable duty. A staffed bell sounds for a fire in range even when smoke blocks the keeper’s door. Volunteers need safe paths from their own starting points. If none can approach, the panel explains why the crew is waiting. The cost is interrupted production. Compare runners with bucket relays at equal staffing, including startup time and the water actually delivered before damage.
 - **Iron Teeth** invest in staffed stations, equipment and prepared water. A smaller team should sustain a stronger response while supplies last.

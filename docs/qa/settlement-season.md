@@ -1982,3 +1982,12 @@ The 8abfab08 playtest ZIP still rejects the first official map shown to Folktail
 ### December 15 · Click the visible fire warning
 
 Replayed the same Lakes save from step 35 with the native label handling clicks. In the packaged game the old empty region at y=89 no longer moved the camera. Clicking the text at y=136 focused cell 232800. Clicking a later wrapped warning at y=135 focused cell 299613 (93, 146, 4). Each matched its current notification. The manual save at step 72 contained 112 burning cells. Both the label and the new camera location were visible. This checks the installed English UI at 1920 × 1080. Other scales and translations remain untested.
+
+### December 15 · One warning per grove and peak heat navigation
+
+Replayed the Lakes incident from step 35 with just the f98cd936 Mac package on Experimental 1.1.2.9. Two issues surfaced during testing. The active runtime had skipped grid initialization for warning distances. Centering the camera on a hot treetop also left the painted tile away from the center of the screen. Both fixes are included here.
+
+- Through step 148 the game sent five notifications, down from 34 in the earlier replay. The first arrived at step 36 in both runs. Fire reminders arrived at 66, 96 and 128, with one separate plant loss at 126. These are successful sends. The packaged build omits suppressed updates from the log.
+- At step 72 the previous click test and this replay each had 112 burning cells, total smoke 1,110 and steam 273. The saved air fields matched. The native clock differed by one tick, the fire phases differed and 12 packed cells differed alongside changes to native trees. This checks comparable incidents without claiming identical simulation state.
+- While paused, **Find peak heat** centered a reading of 15/15 on level 3 and later 15/15 on level 5. The hover reading and fire warning fit together at 1920 × 1080. At fast speed the displayed peak can move while the camera travels.
+- The unattended burn was still spreading at step 296, with 20 burning cells, 113 tree deaths and all 13 settlers present. The initial review reported two adjacent fuel tiles. That local count gives little indication of how much connected woodland can burn. Test a firebreak and improve the review before judging Normal difficulty.
