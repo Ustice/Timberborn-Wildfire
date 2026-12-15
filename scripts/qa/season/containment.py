@@ -245,7 +245,7 @@ def summarize(folder, case, trial):
     elif case == "primer":
         for name, rows in groups.items():
             print(name, "all scheduled shots landed", sum(r["applied"] == len(plans[name]) for r in rows))
-        for reference in ("water", "four"):
+        for reference in ("water", "four", "omit"):
             print("Foam compared with", reference)
             compare_outcomes(groups["foam"], groups[reference])
     else:

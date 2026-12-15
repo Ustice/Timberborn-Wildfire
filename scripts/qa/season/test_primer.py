@@ -24,6 +24,7 @@ class PrimerTest(unittest.TestCase):
         foam = list(zip((15, 18, 28, 38, 50), (SITES[0], *reversed(SITES[1:]))))
         plans = schedules(foam, water)
         self.assertEqual(plans["four"], water[:-1])
+        self.assertEqual(plans["omit"], [foam[0], *foam[2:]])
         self.assertEqual(plans["water"][-1], (61, SITES[-1]))
         with self.assertRaisesRegex(ValueError, "opening spray"):
             schedules([(14, SITES[0]), *foam[1:]], water)

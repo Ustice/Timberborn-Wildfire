@@ -1,4 +1,4 @@
-"""Compare one primed Warden tank with two plain-water budgets on the same five oaks."""
+"""Compare one primed Warden tank with plain water on the same five oaks."""
 import argparse
 import re
 import tempfile
@@ -36,6 +36,10 @@ def recorded_plan(parent, primed):
     require(reserve(start, 5) == 5 and charges(start) == (int(primed), []), "Unexpected initial water or foam")
     actor, target = active(parent / "fire-607.timber", primed)
     log = (parent / "game.log").read_text()
+    # The plain trial added smoke to a private safety reader for eight steps.
+    # This affects routing, not the simulator. Never treat it as a clean travel control.
+    haze = re.findall(r"^WARDEN_HAZE revision=(\d+) cell=(\d+) target=(\d+)", log, re.M)
+    require(haze == ([] if primed else [("83", "286272", "269248")]), "Unexpected safety observation")
     ticks = committed_ticks(log)
     sites = check_trip(log, actor, target, SITES, primed=primed)
     verify_impacts(parent, log, ticks, sites)
@@ -53,7 +57,9 @@ def schedules(foam, water):
     require(all(sorted(site for _, site in plan) == sorted(SITES) for plan in (foam, water)),
             "Different oak targets")
     # Withhold only the fifth plain tank. No change to previous targets or timing.
-    return {"foam": foam, "water": water, "four": water[:4]}
+    # For an equal-water comparison independent of travel, remove just the
+    # follow-up. The first impact applies the same water input with either nozzle.
+    return {"foam": foam, "water": water, "four": water[:4], "omit": foam[:1] + foam[2:]}
 
 
 def trial(primed, plain):
@@ -73,6 +79,10 @@ def trial(primed, plain):
         require(all(wind(parent / f"fire-{t}.timber") == weather for t in (597, 607, 637, 697)),
                 "Wind changed during the comparison")
         require(living_oaks(first) == trees == living_oaks(parent / "end.timber"), "Oak identity or survival changed")
+    before = [Reading(parent / "fire-607.timber", 128) for parent in (primed, plain)]
+    require(before[0].air == before[1].air and before[0].cells == before[1].cells,
+            "Safety test changed the simulated field before the opening spray")
+    print("Plain trip used a temporary smoke detour. Compare fixed impacts only.")
     return source, start.seed, HORIZON, schedules(foam, water)
 
 
@@ -101,7 +111,9 @@ def verify_controls(folder, primed, plain, plans):
     foam = compare_live(folder, "foam", primed)
     water = compare_live(folder, "water", plain)
     four = dict(hot_frames(folder / "hot-four.txt", HORIZON))
-    for a, b, change in [(foam, water, plans["foam"][1]), (water, four, plans["water"][-1])]:
+    omit = dict(hot_frames(folder / "hot-omit.txt", HORIZON))
+    for a, b, change in [(foam, water, plans["foam"][1]), (water, four, plans["water"][-1]),
+                         (foam, omit, plans["foam"][1])]:
         age, cell = change
         require(all(a[i] == b[i] for i in range(1, age)), "Diverged before the extra shot")
         require(b[age][cell] >> 13 and not a[age].get(cell, 0) >> 13, "Expected the extra shot to quench its oak")
