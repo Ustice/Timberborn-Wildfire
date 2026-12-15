@@ -1,8 +1,10 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from foam import check_trip
 from grove import SITES
-from primer import schedules
+from primer import paired_arm, schedules, trial
 
 
 class PrimerTest(unittest.TestCase):
@@ -30,3 +32,25 @@ class PrimerTest(unittest.TestCase):
             schedules([(14, SITES[0]), *foam[1:]], water)
         with self.assertRaisesRegex(ValueError, "oak targets"):
             schedules([*foam[:-1], foam[0]], water)
+
+    def test_matched_trips_exclude_haze_and_extra_nozzle_checkpoints(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            marker = folder / "warden-pair"
+            marker.write_text("plain")
+            self.assertFalse(paired_arm(folder, ""))
+            with self.assertRaisesRegex(ValueError, "intervention"):
+                paired_arm(folder, "WARDEN_HAZE revision=83")
+            with self.assertRaisesRegex(ValueError, "Mixed historical"):
+                trial(folder, folder / "other")
+            marker.write_text("primed")
+            with self.assertRaisesRegex(ValueError, "supply"):
+                paired_arm(folder, "")
+            (folder / "warden-foam").write_text("1")
+            supplied = "FOAM supplied=1"
+            self.assertTrue(paired_arm(folder, supplied))
+            for name in ("warden-haze", "primed.timber", "second.timber", "foam-batch"):
+                (folder / name).touch()
+                with self.assertRaisesRegex(ValueError, "intervention"):
+                    paired_arm(folder, supplied)
+                (folder / name).unlink()

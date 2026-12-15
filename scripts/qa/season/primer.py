@@ -4,7 +4,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from check import Reading, check_archive, require
+from check import Reading, check_archive, digest, require
 from containment import hot, hot_frames, prepare, run, summarize
 from delivery import apply_frame
 from district import world
@@ -30,21 +30,41 @@ def living_oaks(path):
     return result
 
 
-def recorded_plan(parent, primed):
-    check_archive(parent)
+def paired_arm(parent, log):
+    arm = (parent / "warden-pair").read_text()
+    require(arm in ("plain", "primed"), "Unknown comparison arm")
+    primed = arm == "primed"
+    require((parent / "warden-foam").exists() == primed and log.count("FOAM supplied=1") == int(primed),
+            "Unmatched cartridge supply")
+    require(not any((parent / name).exists() for name in (
+        "warden-haze", "foam-batch", "primed.timber", "second.timber", "foam.png", "tainted-oaks",
+        "reverse-wind", "injure-warden", "repeat-grove", "season-clock")) and "WARDEN_HAZE" not in log,
+        "Unexpected intervention during the comparison")
+    return primed
+
+
+def matched_plan(parent, log):
+    primed = paired_arm(parent, log)
+    _, plan = recorded_plan(parent, primed, log, matched=True)
+    return plan
+
+
+def recorded_plan(parent, primed, log, *, matched):
     start = parent / "fire-597.timber"
     require(reserve(start, 5) == 5 and charges(start) == (int(primed), []), "Unexpected initial water or foam")
     actor, target = active(parent / "fire-607.timber", primed)
-    log = (parent / "game.log").read_text()
-    # The plain trial added smoke to a private safety reader for eight steps.
+    # The historical plain trial added smoke to a private safety reader for eight steps.
     # This affects routing, not the simulator. Never treat it as a clean travel control.
     haze = re.findall(r"^WARDEN_HAZE revision=(\d+) cell=(\d+) target=(\d+)", log, re.M)
-    require(haze == ([] if primed else [("83", "286272", "269248")]), "Unexpected safety observation")
+    require(haze == ([] if primed or matched else [("83", "286272", "269248")]), "Unexpected safety observation")
     ticks = committed_ticks(log)
     sites = check_trip(log, actor, target, SITES, primed=primed)
     verify_impacts(parent, log, ticks, sites)
     expected = [612, 615, 625, 635, 647] if primed else [612, 624, 634, 646, 658]
-    require(ticks == expected, "Changed Warden schedule")
+    if matched:
+        require(START < ticks[0] and ticks[-1] <= START + HORIZON, "Spray outside measured window")
+    else:
+        require(ticks == expected, "Changed Warden schedule")
     rows = re.findall(r"^WARDEN tick=(\d+) staff=1 stock=(\d+) fetching=False phase=Returning loaded=False reason=Applied ", log, re.M)
     spent = ticks[1:] if primed else ticks
     require([(int(t), int(stock)) for t, stock in rows] == list(zip(spent, range(4, -1, -1))),
@@ -62,9 +82,33 @@ def schedules(foam, water):
     return {"foam": foam, "water": water, "four": water[:4], "omit": foam[:1] + foam[2:]}
 
 
+def approach(path, actor):
+    components, = [e["Components"] for e in world(path)["Entities"] if e["Id"] == actor]
+    trip = components["Wildfire.WardenExecutor"]
+    # Each copy creates a station with a new ID. Match the actual walk and
+    # the time spent on it, including any intermediate detour destination.
+    return (components["Character"]["Position"], components["Walker"],
+            trip["Hours"], trip["Phase"], trip["Approach"], trip["Destination"])
+
+
 def trial(primed, plain):
-    actor, foam = recorded_plan(primed, True)
-    other_actor, water = recorded_plan(plain, False)
+    matched = (primed / "warden-pair").exists()
+    require(matched == (plain / "warden-pair").exists(), "Mixed historical and matched trials")
+
+    def read(parent, expect_foam):
+        check_archive(parent)
+        log = (parent / "game.log").read_text()
+        if matched:
+            require(paired_arm(parent, log) == expect_foam, "Reversed comparison arms")
+        return recorded_plan(parent, expect_foam, log, matched=matched)
+
+    if matched:
+        require(world(primed / "copy" / (primed.name + ".timber")) == world(plain / "copy" / (plain.name + ".timber")),
+                "Different starting settlements")
+        for file in ("Scripts/Wildfire.Core.dll", "Scripts/Wildfire.Timberborn.dll", "ComputeShaders/wildfire_compute_mac"):
+            require(digest(primed / "probe" / file) == digest(plain / "probe" / file), "Different gameplay builds")
+    actor, foam = read(primed, True)
+    other_actor, water = read(plain, False)
     require(actor == other_actor, "Changed Warden")
     source = plain / "fire-597.timber"
     start = Reading(source, 128)
@@ -82,8 +126,15 @@ def trial(primed, plain):
     before = [Reading(parent / "fire-607.timber", 128) for parent in (primed, plain)]
     require(before[0].air == before[1].air and before[0].cells == before[1].cells,
             "Safety test changed the simulated field before the opening spray")
-    print("Plain trip used a temporary smoke detour. Compare fixed impacts only.")
-    return source, start.seed, HORIZON, schedules(foam, water)
+    plans = schedules(foam, water)
+    if matched:
+        require(approach(primed / "fire-607.timber", actor) == approach(plain / "fire-607.timber", actor),
+                "Changed loaded approach at step 607")
+        for name in ("foam", "water"):
+            print(name, "observed shot ages", [age for age, _ in plans[name]])
+    else:
+        print("Plain trip used a temporary smoke detour. Compare fixed impacts only.")
+    return source, start.seed, HORIZON, plans
 
 
 def compare_live(folder, name, parent):

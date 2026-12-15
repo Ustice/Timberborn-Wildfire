@@ -228,7 +228,9 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     private readonly bool captureQuarterDays = File.Exists(Path.Combine(GroveDrill.Directory, "season-views"));
     private readonly BellWatch bellWatch = File.Exists(Path.Combine(GroveDrill.Directory, "bell-watch")) ? new() : null;
 
-    private readonly bool watchFoam = File.Exists(FileAt("warden-foam"));
+    // The matched pair still supplies one cartridge in the primed arm.
+    // Skip the foam-only saves, tick flushes and screenshot on that trip.
+    private readonly bool watchFoam = File.Exists(FileAt("warden-foam")) && !File.Exists(FileAt("warden-pair"));
 
     private void SaveFoam(string file)
     {

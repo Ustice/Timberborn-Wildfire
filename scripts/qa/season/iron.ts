@@ -92,7 +92,14 @@ if (mode === "reversed-standard") writeFileSync(join(path, "reverse-wind"), "1")
 if (pair) writeFileSync(join(path, "repeat-grove"), "40");
 if (reserve) writeFileSync(join(path, "reserve"), mode === "two-standard" ? "2" : "5");
 if (station) writeFileSync(join(path, "district"), "station");
-const foam = Bun.env.WILDFIRE_WARDEN_FOAM;
+const arm = Bun.env.WILDFIRE_WARDEN_PAIR;
+if (arm !== undefined) {
+  if (mode !== "stocked-standard" || !["plain", "primed"].includes(arm)
+      || Bun.env.WILDFIRE_WARDEN_FOAM !== undefined || Bun.env.WILDFIRE_WARDEN_HAZE !== undefined)
+    throw new Error("Use plain or primed with stocked-standard and no foam or haze overrides");
+  writeFileSync(join(path, "warden-pair"), arm);
+}
+const foam = arm === "primed" ? "1" : Bun.env.WILDFIRE_WARDEN_FOAM;
 if (foam === "1" || foam === "batch") {
   if (mode !== "stocked-standard" || Bun.env.WILDFIRE_WARDEN_HAZE === "1")
     throw new Error("Foam needs a fresh stocked-standard trial without artificial smoke");

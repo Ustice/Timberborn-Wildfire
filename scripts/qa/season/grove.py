@@ -117,6 +117,10 @@ def audit_burns(folder, source, orders):
         from foam import audit_batch, committed_ticks
         receipts = audit_batch(folder, log, hit)
         sprays = [t - hit for t in committed_ticks(log)]
+    elif (folder / "warden-pair").exists():
+        from primer import matched_plan
+        plan = matched_plan(folder, log)
+        sprays, receipts = zip(*plan)
     elif (folder / "warden-foam").exists():
         from foam import audit_fresh
         receipts = audit_fresh(folder, log)
