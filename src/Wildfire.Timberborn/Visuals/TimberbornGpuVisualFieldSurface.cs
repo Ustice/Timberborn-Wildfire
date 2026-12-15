@@ -311,7 +311,7 @@ public class TimberbornGpuVisualFieldSurface : ITimberbornGpuVisualFieldSurface
             Channels: binding.Channels,
             LastUpdatedTick: null,
             SmokeHeightTelemetry: null);
-        _logSink.Info(
+        _logSink.StepInfo(
             "wildfire_timberborn_gpu_visual_field_surface_bound " +
             $"width={binding.Width} " +
             $"height={binding.Height} " +

@@ -4,6 +4,9 @@
   </PropertyGroup>
   <!-- The recorder and observer must agree about which dispatch records to expect. -->
   <Choose>
+    <!-- Player packages omit routine tick strings and the private frame recorder.
+         The normal event, warning and failure sinks remain active. -->
+    <When Condition="'$(WildfireReleasePackage)' == 'true'" />
     <When Condition="'$(WildfireQuietTrace)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireFrameTrace)' == 'true' And '$(WildfireStageTrace)' != 'true' And '$(WildfireVerifyProjection)' != 'true'">
       <PropertyGroup>
         <DefineConstants>$(DefineConstants);WILDFIRE_QUIET_TRACE</DefineConstants>

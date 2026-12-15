@@ -239,15 +239,16 @@ public sealed class TimberbornAshFieldService
             PersistenceSaveCount: _persistenceSaveCount,
             PersistenceLoadCount: _persistenceLoadCount);
 
-        if (LastSummary.SourceEventCount > 0 ||
+        if (LastSummary.GrowthFailedConsequenceCount > 0)
+            _logSink.Warning(LastSummary.ToLogToken());
+        else if (LastSummary.SourceEventCount > 0 ||
             LastSummary.FertileAshCellCount > 0 ||
             LastSummary.SpentAshCellCount > 0 ||
             LastSummary.TaintedAshCellCount > 0 ||
             LastSummary.DecayedAshCellCount > 0 ||
-            LastSummary.GrowthFailedConsequenceCount > 0 ||
             LastSummary.GrowthAppliedGrowableCount > 0)
         {
-            _logSink.Info(LastSummary.ToLogToken());
+            _logSink.StepInfo(LastSummary.ToLogToken());
         }
 
         return LastSummary;

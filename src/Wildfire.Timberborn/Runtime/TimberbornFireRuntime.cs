@@ -281,7 +281,7 @@ public sealed partial class TimberbornFireRuntime :
                 awaitingFollowups = false;
 #if WILDFIRE_QUIET_TRACE
                 QuietDispatchTrace.Complete(result.Step?.Tick, update.GameUpdateId);
-#else
+#elif WILDFIRE_STEP_MESSAGES
                 _logSink.Info(
                     $"wildfire_timberborn_runtime_dispatched game_update_id={update.GameUpdateId} tick={result.Step?.Tick} delta_count={result.Step?.Deltas.Count}");
 #endif

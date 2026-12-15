@@ -149,7 +149,7 @@ public sealed class TimberbornFertileAshCollectionService
             LastSummary.CandidateCellCount > 0 ||
             LastSummary.CollectedGoodCount > 0)
         {
-            _logSink.Info(LastSummary.ToLogToken(tick));
+            _logSink.StepInfo(LastSummary.ToLogToken(tick));
         }
 
         return LastSummary;

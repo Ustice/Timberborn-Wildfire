@@ -592,7 +592,8 @@ const main = (): void => {
 
     if (!options.skipBuild && !options.remove) {
       run("dotnet", ["build", "Wildfire.slnx", "--configuration", options.configuration,
-        `-p:WildfireDevelopmentQa=${!options.releaseQaPolicy}`]);
+        `-p:WildfireDevelopmentQa=${!options.releaseQaPolicy}`,
+        `-p:WildfireReleasePackage=${options.releaseQaPolicy}`]);
     }
 
     if (!options.remove) {

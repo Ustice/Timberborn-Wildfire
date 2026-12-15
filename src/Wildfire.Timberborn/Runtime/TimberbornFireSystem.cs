@@ -424,7 +424,7 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
                 $"wildfire_timberborn_step_profile tick={result.Tick} prepare_ms={(preparedAt - profileStart) * profileScale:F3} dispatch_ms={stopwatch.Elapsed.TotalMilliseconds:F3} delivery_ms={(Stopwatch.GetTimestamp() - preparedAt) * profileScale - stopwatch.Elapsed.TotalMilliseconds:F3}"));
 #if WILDFIRE_QUIET_TRACE
             QuietDispatchTrace.Measure(result.Tick, stopwatch.Elapsed.TotalMilliseconds);
-#else
+#elif WILDFIRE_STEP_MESSAGES
             _logSink.Info(
                 $"wildfire_timberborn_dispatch_completed tick={result.Tick} delta_count={result.Deltas.Count} elapsed_ms={stopwatch.Elapsed.TotalMilliseconds:F3}");
 #endif
