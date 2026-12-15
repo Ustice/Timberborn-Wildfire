@@ -6,6 +6,8 @@ public readonly record struct BurnSite(Guid Owner, int Cell);
 public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, int BorderTiles,
     int DownwindTiles, int OverheadTiles, FireSimWind Wind, bool TaintedFuel)
 {
+    public const int ConnectedTileLimit = 100;
+    public int ConnectedTiles { get; init; }
     public BurnPlantExposure Plants { get; init; }
 
     public static PlannedBurn Inspect(FireGrid grid, IReadOnlyList<ushort> field, FireSimWind wind,
@@ -54,6 +56,7 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
         }
         return new(sites.OrderBy(s => s.Cell).ToArray(), wet, hot, empty, border.Count, downwind.Count, above.Count, wind, sources.Count != 0)
         {
+            ConnectedTiles = CountConnectedTiles(grid, field, footprint),
             Plants = sources.Count > 0 && livePlants != null
                 ? BurnPlantExposure.Measure(grid, wind, sources, livePlants)
                 : default
@@ -72,7 +75,41 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
             var (x, y, _) = grid.FromIndex(i);
             sources.Add((x, y));
         }
+    }
 
-        static bool HasFuel(ushort cell) => PackedCell.Terrain(cell) == 1 && PackedCell.Fuel(cell) > 0;
+    private static bool HasFuel(ushort cell) => PackedCell.Terrain(cell) == 1 && PackedCell.Fuel(cell) > 0;
+
+    // Follow touching fuel, including vertical paths through crowns and floors.
+    // Stop at the displayed lower bound even on a fully planted map.
+    private static int CountConnectedTiles(FireGrid grid, IReadOnlyList<ushort> field, HashSet<int> footprint)
+    {
+        if (footprint.Count == 0) return 0;
+        int layer = grid.Width * grid.Height;
+        var seen = new HashSet<int>(footprint);
+        var pending = new Stack<int>(footprint);
+        var columns = new HashSet<int>(footprint.Select(i => i % layer));
+        int selected = columns.Count;
+        while (pending.Count > 0)
+        {
+            int i = pending.Pop();
+            var (x, y, z) = grid.FromIndex(i);
+            if (z > 0) Visit(i - layer);
+            if (z + 1 < grid.Depth) Visit(i + layer);
+            for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                if ((uint)(x + dx) >= grid.Width || (uint)(y + dy) >= grid.Height) continue;
+                Visit(i + dx + dy * grid.Width);
+            }
+            if (columns.Count - selected >= ConnectedTileLimit) return ConnectedTileLimit;
+        }
+        return columns.Count - selected;
+
+        void Visit(int i)
+        {
+            if (!HasFuel(field[i]) || !seen.Add(i)) return;
+            columns.Add(i % layer);
+            pending.Push(i);
+        }
     }
 }

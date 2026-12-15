@@ -80,6 +80,9 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         if (plan.Wet + plan.Hot + plan.Empty > 0) lines.Add(skipped);
         lines.Add(_loc.T("Wildfire.Burn.Border", plan.BorderTiles, plan.DownwindTiles));
         if (plan.OverheadTiles > 0) lines.Add(_loc.T("Wildfire.Burn.Above", plan.OverheadTiles));
+        if (plan.ConnectedTiles > plan.BorderTiles)
+            lines.Add(_loc.T(plan.ConnectedTiles == PlannedBurn.ConnectedTileLimit
+                ? "Wildfire.Burn.ConnectedLimit" : "Wildfire.Burn.Connected", plan.ConnectedTiles));
         lines.Add(DescribeWind(plan.Wind));
         if (plan.TaintedFuel) lines.Add(_loc.T("Wildfire.Burn.Tainted"));
         if (plan.Plants != default)

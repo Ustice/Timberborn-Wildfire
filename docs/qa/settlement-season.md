@@ -1991,3 +1991,7 @@ Replayed the Lakes incident from step 35 with just the f98cd936 Mac package on E
 - At step 72 the previous click test and this replay each had 112 burning cells, total smoke 1,110 and steam 273. The saved air fields matched. The native clock differed by one tick, the fire phases differed and 12 packed cells differed alongside changes to native trees. This checks comparable incidents without claiming identical simulation state.
 - While paused, **Find peak heat** centered a reading of 15/15 on level 3 and later 15/15 on level 5. The hover reading and fire warning fit together at 1920 × 1080. At fast speed the displayed peak can move while the camera travels.
 - The unattended burn was still spreading at step 296, with 20 burning cells, 113 tree deaths and all 13 settlers present. The initial review reported two adjacent fuel tiles. That local count gives little indication of how much connected woodland can burn. Test a firebreak and improve the review before judging Normal difficulty.
+
+### December 15 · How far does the fuel extend?
+
+A separate traversal of the packed Lakes field at step 35 found 126 connected columns including the lit pine. By step 296, 113 columns had lost fuel. Of those, 110 belonged to that original group. This explains why the review now distinguishes immediate neighbors from connected fuel and keeps the firebreak warning. The count measures contact only. Verify the text and dialog height in a new package, including the longer contaminated crop review.

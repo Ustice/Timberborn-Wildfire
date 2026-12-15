@@ -66,6 +66,26 @@ public sealed class PlannedBurnTests
         var plan = PlannedBurn.Inspect(new(4, 2, 1), field, default, [(Pine, [4]), (Guid.NewGuid(), [4])]);
         Assert.Single(plan.Sites);
         Assert.Equal(0, plan.BorderTiles);
+        Assert.Equal(0, plan.ConnectedTiles);
+    }
+
+    [Fact]
+    public void ConnectedFuelCrossesCrownsAndStopsAtAGap()
+    {
+        ushort[] field = [Dry, Dry, 0, Dry, Dry, 0, Dry,  Dry, Dry, Dry, Dry, 0, 0, Dry];
+        var plan = PlannedBurn.Inspect(new(7, 1, 2), field, default, [(Pine, [0, 7])]);
+        Assert.Equal(1, plan.BorderTiles);
+        Assert.Equal(4, plan.ConnectedTiles);
+        Assert.NotEqual(plan, plan with { ConnectedTiles = 1 });
+    }
+
+    [Fact]
+    public void MultipleSelectionsShareTheSameBoundedFuelCount()
+    {
+        var field = Enumerable.Repeat(Dry, 256).ToArray();
+        var plan = PlannedBurn.Inspect(new(256, 1, 1), field, default,
+            [(Pine, [0]), (Guid.NewGuid(), [255])]);
+        Assert.Equal(PlannedBurn.ConnectedTileLimit, plan.ConnectedTiles);
     }
 
     private static BurnPlant Crop(int cell) => new(cell, BurnPlantKind.Crop);
