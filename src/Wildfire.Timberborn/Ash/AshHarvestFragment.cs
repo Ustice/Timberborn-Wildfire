@@ -29,6 +29,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
     private Vector3Int? _center;
     private float _next;
     private FlagReading? _shown;
+    private NearbyAsh? _previous;
     private string? _workerKey;
 
     private readonly record struct FlagReading(int Fertile, int Tainted, WildfireAshQuality Priority, AshSurvey? Ground);
@@ -75,6 +76,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         _output = null;
         _priority = null;
         _center = null;
+        _previous = null;
         _shown = null;
         _workerKey = null;
         _next = 0;
@@ -113,7 +115,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
             .GetSpec<TemplateSpec>().TemplateName) : WildfireAshQuality.None;
         var reading = new FlagReading(inventory.AmountInStock(TimberbornAshFieldService.FertileAshGoodId),
             inventory.AmountInStock(AshHarvestGoods.Contaminated), priority,
-            _center is { } center ? _runtime.SurveyAsh(center) : null);
+            _center is { } center ? _runtime.SurveyAsh(center, _previous) : null);
         if (_shown == reading) return;
         _shown = reading;
 
@@ -127,8 +129,8 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         _status.text = _loc.T("Wildfire.Ash.Stored", stock, FertileAshOutput.Capacity) + "\n" +
             _loc.T("Wildfire.Ash.Grades", reading.Fertile, reading.Tainted);
         if (stock >= FertileAshOutput.Capacity) _status.text += "\n" + _loc.T("Wildfire.Ash.Full");
-        ShowDeposit(_clean, "Wildfire.Ash.FindFertile", ground.Fertile);
-        ShowDeposit(_tainted, "Wildfire.Ash.FindTainted", ground.Tainted);
+        ShowDeposit(_clean, ground.MoreFertile ? "Wildfire.Ash.NextFertile" : "Wildfire.Ash.FindFertile", ground.Fertile);
+        ShowDeposit(_tainted, ground.MoreTainted ? "Wildfire.Ash.NextTainted" : "Wildfire.Ash.FindTainted", ground.Tainted);
         _info.style.display = DisplayStyle.Flex;
         _info.text = !reading.Ground.HasValue ? _loc.T("Wildfire.Ash.Unavailable")
             : _loc.T(nearby ? "Wildfire.Ash.Range" : "Wildfire.Ash.Empty", AshGatheringArea.Radius);
@@ -148,8 +150,8 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         if (!_output || _center is null || _runtime.InitializedGrid is not { } grid) return;
         UpdateFlag();
         if (_shown?.Ground is not { } survey) return;
-        var nearest = grade == WildfireAshQuality.Fertile ? survey.NearestFertile : survey.NearestTainted;
-        if (nearest is not { } deposit) return;
+        if (survey.Locate(grade) is not { } deposit) return;
+        _previous = deposit;
         var (x, y, z) = grid.FromIndex(deposit.Index);
         _camera.MoveTargetTo(new Vector3(x + .5f, z, y + .5f));
     }

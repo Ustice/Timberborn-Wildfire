@@ -13,10 +13,10 @@ public sealed partial class TimberbornFireRuntime
         return new(grid, center.x, center.y, center.z, field.TransportFields);
     }
 
-    internal AshSurvey? SurveyAsh(Vector3Int center)
+    internal AshSurvey? SurveyAsh(Vector3Int center, NearbyAsh? previous)
     {
         if (!IsWildfireEnabled() || GatheringArea(center) is not { } area) return null;
-        AshSurvey survey = default;
+        var survey = new AshSurvey(previous);
         foreach (var entry in _ashFieldService.Entries.Values)
         {
             if (area.Read(entry) is not { } deposit) continue;

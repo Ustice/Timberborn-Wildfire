@@ -47,4 +47,33 @@ public sealed class AshGatheringAreaTests
         Assert.Equal(3, survey.NearestFertile?.Index);
         Assert.Equal(9, survey.NearestTainted?.Index);
     }
+
+    [Fact]
+    public void ConsecutiveClicksFindFartherSitesEvenAfterWashoutAndWrapAtTheLast()
+    {
+        var close = new NearbyAsh(1, 2, 3, 0);
+        var equalDistance = new NearbyAsh(7, 2, 1, 0);
+        var far = new NearbyAsh(3, 9, 2, 0);
+        var tainted = new NearbyAsh(2, 4, 2, 5);
+        AshSurvey Read(NearbyAsh? previous, bool washedOut = false)
+        {
+            var survey = new AshSurvey(previous);
+            survey.Include(far, false);
+            survey.Include(tainted, true);
+            survey.Include(new(5, 2, 3, 0), true);
+            if (!washedOut) survey.Include(equalDistance, false);
+            survey.Include(close, false);
+            return survey;
+        }
+        var first = Read(null).Locate(WildfireAshQuality.Fertile);
+        Assert.Equal(close, first);
+        Assert.Equal(equalDistance, Read(first).Locate(WildfireAshQuality.Fertile));
+        Assert.Equal(far, Read(equalDistance, washedOut: true).Locate(WildfireAshQuality.Fertile));
+        Assert.Equal(close, Read(far).Locate(WildfireAshQuality.Fertile));
+        Assert.Equal(tainted, Read(first).Locate(WildfireAshQuality.Tainted));
+        Assert.Equal(close, Read(tainted).Locate(WildfireAshQuality.Fertile));
+        Assert.Equal(6, Read(first).Fertile);
+        Assert.True(Read(first).MoreFertile);
+        Assert.False(Read(tainted).MoreTainted);
+    }
 }

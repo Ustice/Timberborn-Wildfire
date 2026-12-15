@@ -34,20 +34,46 @@ internal readonly record struct AshGatheringArea(FireGrid Grid, int X, int Y, in
 
 internal record struct AshSurvey
 {
+    private readonly NearbyAsh? _previous;
+    internal AshSurvey(NearbyAsh? previous) : this() => _previous = previous;
+
     internal int Fertile { get; private set; }
     internal int Tainted { get; private set; }
     internal int Protected { get; private set; }
     internal NearbyAsh? NearestFertile { get; private set; }
     internal NearbyAsh? NearestTainted { get; private set; }
 
+    private NearbyAsh? _following;
+
+    internal bool MoreFertile => _previous is { Contamination: 0 } && Fertile > NearestFertile?.Strength;
+    internal bool MoreTainted => _previous is { Contamination: > 0 } && Tainted > NearestTainted?.Strength;
+
+    internal NearbyAsh? Locate(WildfireAshQuality grade)
+    {
+        if (grade is not (WildfireAshQuality.Fertile or WildfireAshQuality.Tainted)) return null;
+        bool tainted = grade == WildfireAshQuality.Tainted;
+        if (_following is { } next && (next.Contamination > 0) == tainted) return next;
+        return tainted ? NearestTainted : NearestFertile;
+    }
+
     internal void Include(NearbyAsh deposit, bool livingPlant)
     {
+        if (livingPlant && deposit.Contamination == 0)
+        {
+            Protected += deposit.Strength;
+            return;
+        }
+
+        // Find the next site in distance and cell order while counting.
+        // The previous site can disappear between clicks. No list survives.
+        if (_previous is { } prior && (prior.Contamination > 0) == (deposit.Contamination > 0) &&
+            prior.NearerThan(deposit) && deposit.NearerThan(_following)) _following = deposit;
+
         if (deposit.Contamination > 0)
         {
             Tainted += deposit.Strength;
             if (deposit.NearerThan(NearestTainted)) NearestTainted = deposit;
         }
-        else if (livingPlant) Protected += deposit.Strength;
         else
         {
             Fertile += deposit.Strength;
