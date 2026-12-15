@@ -1781,3 +1781,9 @@ On 24 of 48 factory steps, the new kernel returned 2,035 changed records includi
 A separate [audit](../../scripts/qa/season/README.md#checking-filtered-gpu-results) compared all five CPU planes against independent GPU reads at opening and after every one of the 48 steps. All matched. Both the audit and timing run retained the earlier seven gameplay checkpoints, ten inventory results and 3,718 fire deltas. Air-only records did not add fire events.
 
 On the same 24 steps the median time to assemble the settled field and identify hot targets fell from 5.72 ms with the cold group optimization alone to 0.23 ms. Median update duration on those steps fell from 75.46 to 67.58 ms. Across all 48 updates the median fell from 84.03 to 79.99 ms but 16 reached 100 ms, up from 12. First readback on the new bundle took 330.00 ms in the audit and 2.79 ms on repeat. Check the first run of a newly compiled shader separately from sustained performance.
+
+### December 15 · Material changes in an active fire
+
+An isolated material transfer can now use its own GPU receipt as the starting point for the simulation changes. A fresh planning read after saving can also supply a new starting point. This raised eligible steps from 24 to 30 in the same Folktails factory trial, including steps 10, 18, 34 and 38 with rebuilt layouts. The 30 steps returned 2,597 records including 314 air-only changes. The previous seven gameplay checkpoints and all ten inventory effects matched. The independent audit checked all five planes 49 times, including opening.
+
+On the first trial with a newly built Mac bundle, world setup spent 390.08 ms submitting empty groups and waiting for the GPU. There were no emitted changes. First live readback took 2.63 ms. Only the timing build waits explicitly during initialization. This shifts pipeline creation earlier and does not establish a faster load.

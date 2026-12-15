@@ -1606,6 +1606,11 @@ bool NeedsSimulation(uint3 group, uint lane)
 [numthreads(THREAD_GROUP_SIZE_X, THREAD_GROUP_SIZE_Y, THREAD_GROUP_SIZE_Z)]
 void GRID_KERNEL(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
 {
+#ifdef REPORT_TRANSPORT
+    // Uniform across the whole group. World setup can create the GPU
+    // pipeline without sampling a cell or touching either output buffer.
+    if (CellCount == 0u) return;
+#endif
 #ifndef WILDFIRE_REFERENCE_GRID
     bool activeGroup = NeedsSimulation(group, lane);
 #endif

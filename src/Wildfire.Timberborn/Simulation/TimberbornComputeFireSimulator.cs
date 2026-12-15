@@ -614,6 +614,7 @@ public sealed partial class TimberbornComputeFireSimulator :
             _writeCells = _nextCells;
             _readTransportFields = _currentTransportFields;
             _writeTransportFields = _nextTransportFields;
+            if (_simulationKernelName == ChangedFieldsKernel) WarmKernels();
             if (TimberbornAutoDispatchPolicy.IsAllowedCellCount(grid.CellCount))
             {
                 _visualFieldBindingLifecycle = new TimberbornGpuVisualFieldSurfaceBindingLifecycle(
@@ -987,6 +988,30 @@ public sealed partial class TimberbornComputeFireSimulator :
         stopwatch.Stop();
         _logSink.StepInfo(
             $"wildfire_timberborn_gpu_dispatch_kernel_completed kernel={kernelName} tick={tick} elapsed_ms={stopwatch.Elapsed.TotalMilliseconds:F3}");
+    }
+
+    // A newly installed Metal shader can spend hundreds of milliseconds
+    // creating its first pipeline. Submit one empty group during world setup.
+    // Every real dispatch binds the full cell count again. No tick or swap.
+    private void WarmKernels()
+    {
+#if WILDFIRE_STAGE_TRACE
+        var timer = Stopwatch.StartNew();
+#endif
+        _deltas.SetCounterValue(0);
+        BindKernel(_applyExternalChangesKernel, _step.CurrentTick, 0);
+        _shader.Dispatch(_applyExternalChangesKernel, 1, 1, 1);
+        BindKernel(_fullGridKernel, _step.CurrentTick, 0);
+        _shader.SetInt("CellCount", 0);
+        _shader.Dispatch(_fullGridKernel, 1, 1, 1);
+#if WILDFIRE_STAGE_TRACE
+        // Only a private timing build waits for compilation here.
+        uint[] count = new uint[1];
+        ComputeBuffer.CopyCount(_deltas, _deltaCounter, 0);
+        _deltaCounter.GetData(count);
+        if (count[0] != 0) throw new InvalidOperationException("Empty dispatch emitted changes.");
+        _logSink.Info($"wildfire_kernel_warmup tick={_step.CurrentTick} elapsed_ms={timer.Elapsed.TotalMilliseconds:F3}");
+#endif
     }
 
     private void BindKernel(int kernel, uint tick, uint changeCount)

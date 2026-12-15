@@ -47,7 +47,9 @@ The compute shader checks each 8×8×4 group together with the cells that can af
 
 On bundles with `SimulateChangedFields`, the simulation packs old and new atmosphere into the upper halves of the two cell words. Each cell emits at most one simulation record even when both planes change. The [native reader](../src/Wildfire.Timberborn/Simulation/TimberbornComputeFireSimulator.Deltas.cs) strips atmospheric bits and filters air-only records before delivering fire deltas. The original kernel remains available for older bundles and portable fixtures.
 
-When a completed plan for the same backend is followed by a step without external inputs, the [coordinator](../src/Wildfire.Core/FireSimStepCoordinator.Settled.cs) can update its private copy using those records. It matches each prior fire and transport word, target and slot before applying the change. Only a successful buffer swap can publish the result. Material edits, pending commands, independent inspection and paid inputs take the ordinary path. A save reads the full GPU state independently.
+The [coordinator](../src/Wildfire.Core/FireSimStepCoordinator.Settled.cs) updates a completed plan for the same backend when a step has no inputs or just a material transfer. For an isolated transfer, it reads the GPU receipt once, checks the outgoing material, applies the incoming material and then checks the simulation changes against the new owner. Each record must match the prior fire and transport word, target and slot. Authority and host callbacks commit after the buffer swap. Queued commands, paired inputs and independent inspection require fresh reads. A save always reads the full GPU state independently.
+
+With the changed-field kernel, world initialization submits one group with no commands and one with zero cells. This gives the graphics driver an opportunity to compile the pipelines before gameplay. Neither operation advances time or swaps a buffer. A private stage trace waits for completion and checks the empty delta counter. Normal play omits that extra wait.
 
 ### Heat stored in burning fuel
 
