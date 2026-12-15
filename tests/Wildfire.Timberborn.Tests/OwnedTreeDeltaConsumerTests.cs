@@ -172,6 +172,37 @@ public sealed class OwnedTreeDeltaConsumerTests
     }
 
     [Fact]
+    public void CommittedLogIsProtectedEvenAfterReleaseAndFurtherDamage()
+    {
+        var native = new StandingTimber { Reserved = true };
+        var f = new Fixture(native: native);
+        int cost = f.Damage.States[Key(A)].FuelValue;
+        Assert.InRange(cost, 2, 15);
+        int Hit(uint tick, int units) => f.Consumer.Consume(tick, [Delta(f.Token(A), 0, 15, 15 - units)]).Trees.YieldLost;
+        Assert.Equal(0, Hit(20, cost));
+        native.Reserved = false;
+        Assert.Equal(0, Hit(21, 1));
+        Assert.Equal(1, Hit(22, cost - 1));
+        Assert.Equal(new[] { 1, 1 }, native.Losses);
+        Assert.DoesNotContain(native.Calls, c => c.Kind == TimberbornTreeBurnConsequenceKind.ReduceYield);
+    }
+
+    [Fact]
+    public void DestructionCannotTakeTimberAgainThroughThePartialLossAction()
+    {
+        var native = new StandingTimber();
+        var f = new Fixture(native: native);
+        for (uint tick = 1; !f.Damage.States[Key(A)].IsFullyDamaged && tick < 12; tick++)
+        {
+            int before = native.Losses.Count;
+            f.Consumer.Consume(tick, [Delta(f.Token(A), 0, 15, 0)]);
+            if (f.Damage.States[Key(A)].IsFullyDamaged) Assert.Equal(before, native.Losses.Count);
+        }
+        Assert.NotEmpty(native.Losses);
+        Assert.Single(native.Calls, c => c.Kind == TimberbornTreeBurnConsequenceKind.MarkBurnedLeftover);
+    }
+
+    [Fact]
     public void UnavailableYieldNeverAdvancesGoodsLedgerOrUsesVisualCompletionAsReceipt()
     {
         var fixture = new Fixture();
@@ -221,10 +252,11 @@ public sealed class OwnedTreeDeltaConsumerTests
             [new("Tree.Pine", TimberbornBurnDamageTargetKind.Tree, TimberbornBurnMaterialKind.Wood,
                 resourceYields: [new("Log", 10)],
                 burnableProfile: new("Tree.Pine", "tree", 15, 4, 3, false, false, true))]));
-        internal readonly RecordingNative Native = new();
+        internal readonly RecordingNative Native;
         internal readonly TimberbornOwnedTreeDeltaConsumer Consumer;
-        internal Fixture(bool registerB = true)
+        internal Fixture(bool registerB = true, RecordingNative? native = null)
         {
+            Native = native ?? new();
             Registry.Reconcile([Projection(A), Projection(B)], []);
             Damage.RegisterTargets(Grid, [new(Key(A), "Tree.Pine", [new(0, 0, 0), new(1, 0, 0)], 20),
                 new(Key(B), "Tree.Pine", [new(0, 0, 0)], 10)]);
@@ -233,7 +265,19 @@ public sealed class OwnedTreeDeltaConsumerTests
         internal uint Token(Guid id) => Registry.CaptureBindings().Entities.Single(binding => binding.EntityId == id).TargetId;
     }
 
-    private sealed class RecordingNative : ITimberbornLiveTreeBurnConsequenceApi
+    private sealed class StandingTimber : RecordingNative, IStandingTimberLoss
+    {
+        internal bool Reserved;
+        internal readonly List<int> Losses = [];
+        public TimberbornTreeBurnConsequenceResult LoseStandingLogs(TimberbornTreeBurnConsequence request)
+        {
+            Losses.Add(request.YieldLost);
+            return Reserved ? new(TimberbornTreeBurnConsequenceStatus.Unavailable)
+                : new(TimberbornTreeBurnConsequenceStatus.Applied, request.YieldLost);
+        }
+    }
+
+    private class RecordingNative : ITimberbornLiveTreeBurnConsequenceApi
     {
         internal readonly HashSet<Guid> Live = [A, B];
         internal readonly List<TimberbornTreeBurnConsequence> Calls = [];

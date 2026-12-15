@@ -96,21 +96,5 @@ public sealed class NativeTreeOriginTests
         // Actual installed Die/InternalDie/get_IsDead and callback invocation; no Unity object exists.
     }
 
-    [Fact]
-    public void NativeYieldPathIsExplicitlyUnavailableWithoutCallingCutOrChangingGoods()
-    {
-        using var native = new NativeManagedTestContext();
-        var mod = native.LoadMod();
-        var type = mod.GetType("Wildfire.Timberborn.Visuals.TimberbornTextureTreeBurnConsequenceApi")!;
-        var api = RuntimeHelpers.GetUninitializedObject(type);
-        Field(type, "_logSink").SetValue(api, mod.GetType("Wildfire.Timberborn.Runtime.NullTimberbornFireLogSink")!
-            .GetField("Instance")!.GetValue(null));
-        var consequence = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Consequences.TimberbornTreeBurnConsequence")!)!;
-        var result = type.GetMethod("ApplyYieldLoss", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(api, [consequence])!;
-        Assert.Equal("Unavailable", result.GetType().GetProperty("Status")!.GetValue(result)!.ToString());
-        Assert.Equal(false, result.GetType().GetProperty("Applied")!.GetValue(result));
-        Assert.Equal(false, result.GetType().GetProperty("Satisfied")!.GetValue(result));
-    }
-
     private static FieldInfo Field(Type type, string name) => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!;
 }

@@ -5,6 +5,7 @@ using Timberborn.EntitySystem;
 using Timberborn.Gathering;
 using Timberborn.GoodStackSystem;
 using Timberborn.Goods;
+using Timberborn.Growing;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.NaturalResourcesModelSystem;
 using Timberborn.Yielding;
@@ -12,7 +13,7 @@ using UnityEngine;
 
 namespace Wildfire.Timberborn.Visuals;
 
-public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbornLiveTreeBurnConsequenceApi
+public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbornLiveTreeBurnConsequenceApi, IStandingTimberLoss
 {
     private static readonly string[] BurnedTexturePropertyNames = { "_MainTex", "_BaseMap" };
     private static readonly string[] TintPropertyNames = { "_Color", "_BaseColor" };
@@ -69,7 +70,7 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
             return new TimberbornTreeBurnConsequenceResult(TimberbornTreeBurnConsequenceStatus.NotLive);
         return consequence.Kind switch
         {
-            TimberbornTreeBurnConsequenceKind.ReduceYield => ApplyYieldLoss(consequence),
+            TimberbornTreeBurnConsequenceKind.ReduceYield => new(TimberbornTreeBurnConsequenceStatus.Unavailable),
             TimberbornTreeBurnConsequenceKind.KillTree => ApplyKillTree(consequence, blockObject),
             TimberbornTreeBurnConsequenceKind.MarkBurnedVisual => ApplyBurnedVisual(consequence, blockObject),
             TimberbornTreeBurnConsequenceKind.MarkBurnedLeftover => ApplyBurnedLeftover(consequence, blockObject),
@@ -80,30 +81,34 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
         };
     }
 
-    // Deliberately unwired: generation-aware request lifetime and save authority must precede activation.
+    TimberbornTreeBurnConsequenceResult IStandingTimberLoss.LoseStandingLogs(TimberbornTreeBurnConsequence request)
+    {
+        var loss = ApplyPositivePartialYieldLoss(request);
+        if (loss.Status == TimberbornPartialYieldLossStatus.NotLive)
+            return new(TimberbornTreeBurnConsequenceStatus.NotLive);
+        if (loss.Status != TimberbornPartialYieldLossStatus.Applied)
+            return new(TimberbornTreeBurnConsequenceStatus.Unavailable);
+        _logSink.StepInfo($"wildfire_standing_timber tick={request.Tick} entity={request.EntityId:D} lost={loss.Removed}");
+        return new(TimberbornTreeBurnConsequenceStatus.Applied, loss.Removed);
+    }
+
     internal TimberbornPartialYieldLossResult ApplyPositivePartialYieldLoss(TimberbornTreeBurnConsequence consequence)
     {
         if (consequence.Kind != TimberbornTreeBurnConsequenceKind.ReduceYield || consequence.EntityId == Guid.Empty ||
             consequence.TargetKey.StableId != TimberbornBurnDamageIdentity.ForEntity(consequence.EntityId, NativeBurnTargetFamily.Tree))
             throw new InvalidOperationException("Partial tree yield loss requires an exact Guid resource action.");
         if (!TryResolveTree(consequence.EntityId, out var tree)) return new(TimberbornPartialYieldLossStatus.NotLive);
-        if (!tree.TryGetComponent(out Cuttable cuttable)) return new(TimberbornPartialYieldLossStatus.Unavailable);
+        if (consequence.YieldResourceId != "Log" || consequence.RemainingYield <= 0 ||
+            !tree.TryGetComponent(out Growable growth) || !growth.IsGrown ||
+            !tree.TryGetComponent(out Cuttable cuttable) || cuttable.RemoveOnCut ||
+            cuttable.YielderSpec.Yield.Id != "Log" || !ReferenceEquals(cuttable.YielderSpec, cuttable.Yielder.YielderSpec) ||
+            cuttable.Yielder.IsYieldRemoved)
+            return new(TimberbornPartialYieldLossStatus.Unavailable);
         string name = cuttable.YielderSpec.YielderComponentName;
         var yielder = TimberbornPartialYieldLoss.SelectNamed(tree.AllComponents.OfType<Yielder>(), name);
         if (!ReferenceEquals(cuttable.Yielder, yielder))
             throw new InvalidOperationException("Native cuttable points at another named yielder.");
         return TimberbornPartialYieldLoss.Apply(yielder, name, consequence.YieldResourceId, consequence.YieldLost);
-    }
-
-    private TimberbornTreeBurnConsequenceResult ApplyYieldLoss(TimberbornTreeBurnConsequence consequence)
-    {
-        _logSink.Info(
-            "wildfire_timberborn_tree_yield_reduce_skipped " +
-            "reason=native_cuttable_yield_decrease_triggers_cut " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(consequence.TargetKey.StableId)} " +
-            $"spec_id={TimberbornQaCommandBridge.FormatToken(consequence.SpecId)} " +
-            $"requested_yield_loss={consequence.YieldLost} remaining_yield={consequence.RemainingYield}");
-        return new TimberbornTreeBurnConsequenceResult(TimberbornTreeBurnConsequenceStatus.Unavailable);
     }
 
     private TimberbornTreeBurnConsequenceResult ApplyKillTree(TimberbornTreeBurnConsequence consequence, BlockObject blockObject)

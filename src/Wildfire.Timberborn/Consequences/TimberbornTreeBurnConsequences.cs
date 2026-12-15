@@ -1,5 +1,12 @@
 namespace Wildfire.Timberborn.Consequences;
 
+// Only the owned resource transaction can authorize a change to standing timber.
+// An ordinary ReduceYield request may include old debt from a different harvest.
+internal interface IStandingTimberLoss
+{
+    TimberbornTreeBurnConsequenceResult LoseStandingLogs(TimberbornTreeBurnConsequence request);
+}
+
 public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeBurnConsequenceSink
 {
     private readonly TimberbornBurnDamageService _burnDamageService;
@@ -157,7 +164,7 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
             state.DamageTaken >= _burnDamageService.GetDestructionThreshold(state.TargetKey));
         int displayedTargetYieldLost = shouldMarkBurnedLeftover ? initialYield : targetYieldLost;
         TimberbornTreeBurnTargetOutcome yieldOutcome = incrementalYieldLoss > 0
-            ? ApplyYieldLoss(tick, state, incrementalYieldLoss, initialYield, targetYieldLost)
+            ? ApplyYieldLoss(tick, state, incrementalYieldLoss, initialYield - targetYieldLost, ownedBodyAccounting)
             : TimberbornTreeBurnTargetOutcome.BurnableNoChange;
         TimberbornTreeBurnTargetOutcome deathOutcome =
             shouldKillTree
@@ -183,15 +190,27 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
         uint tick,
         TimberbornBurnDamageTargetState state,
         int incrementalYieldLoss,
-        int initialYield,
-        int targetYieldLost)
+        int remainingYield,
+        bool ownedBodyAccounting)
     {
-        TimberbornTreeBurnConsequenceResult result = _consequenceApi.ApplyConsequence(CreateConsequence(
-            tick,
-            state,
-            TimberbornTreeBurnConsequenceKind.ReduceYield,
-            incrementalYieldLoss,
-            Math.Max(0, initialYield - targetYieldLost)));
+        var timber = ownedBodyAccounting ? _consequenceApi as IStandingTimberLoss : null;
+        if (timber is not null)
+        {
+            // Settle only thresholds crossed by this delivery. Reserved, dormant and
+            // pre-upgrade losses expire here. Exhaustion goes through the stump action.
+            if (state.IsFullyDamaged || state.FuelValue == 0 ||
+                state.AccountedResourceIds.Count != 1 || state.AccountedResourceIds[0] != "Log" ||
+                !_burnDamageService.LastAppliedEventsByTargetKey.TryGetValue(state.TargetKey, out var damage) ||
+                damage.Tick != tick || damage.DamageTaken != state.DamageTaken)
+                return TimberbornTreeBurnTargetOutcome.BurnableNoChange;
+            int before = damage.DamageTaken - damage.DamageApplied;
+            int crossed = damage.DamageTaken / state.FuelValue - before / state.FuelValue;
+            incrementalYieldLoss = Math.Min(incrementalYieldLoss, crossed);
+            if (incrementalYieldLoss <= 0) return TimberbornTreeBurnTargetOutcome.BurnableNoChange;
+        }
+        var request = CreateConsequence(tick, state, TimberbornTreeBurnConsequenceKind.ReduceYield,
+            incrementalYieldLoss, Math.Max(0, remainingYield));
+        var result = timber is null ? _consequenceApi.ApplyConsequence(request) : timber.LoseStandingLogs(request);
 
         if (!result.Applied)
         {
