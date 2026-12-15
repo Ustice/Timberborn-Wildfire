@@ -38,7 +38,7 @@ public static class NativeBench
                 string name = fields[1];
                 int last = int.Parse(fields[2]);
                 var hits = fields.Skip(3).Select(item => item.Split(':'))
-                    .ToDictionary(hit => int.Parse(hit[0]), hit => int.Parse(hit[1]));
+                    .ToDictionary(hit => int.Parse(hit[0]), hit => new Throw(hit[1]));
                 using var trace = seed == snapshot.Seed
                     ? new StreamWriter(new FileStream(FileAt($"hot-{name}.txt"), FileMode.CreateNew)) : null;
                 Replay(snapshot with { Seed = seed }, shader, wind, hits, last, out string result, trace);
@@ -50,7 +50,7 @@ public static class NativeBench
         finally { bundle.Unload(true); }
     }
 
-    private static void Replay(FireSimSnapshot source, ComputeShader shader, Wind wind, Dictionary<int, int> hits,
+    private static void Replay(FireSimSnapshot source, ComputeShader shader, Wind wind, Dictionary<int, Throw> hits,
         int last, out string result, TextWriter trace)
     {
         var clone = UnityEngine.Object.Instantiate(shader);
@@ -63,8 +63,8 @@ public static class NativeBench
             IReadOnlyList<ushort> cells = source.Cells;
             for (int age = 1; age <= last; age++)
             {
-                bool hit = hits.TryGetValue(age, out int target) &&
-                    PackedCell.BurningLevel(cells[target]) > 0 && PackedCell.Fuel(cells[target]) > 0;
+                int target = hits.TryGetValue(age, out var dose) ? dose.Target(sim, cells) : -1;
+                bool hit = target >= 0;
                 int before = applied;
                 var step = hit ? sim.TryTickWithInput(new FireSimChange(target, AddWater: 3), () => applied++) : sim.Tick();
                 if (step?.Tick != source.Tick + age || applied != before + (hit ? 1 : 0))

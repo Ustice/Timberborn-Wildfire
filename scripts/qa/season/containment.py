@@ -37,6 +37,22 @@ def pine(wet, dry):
     return source, a.seed, 60, plans
 
 
+def follow_up(wet, trial):
+    source, seed, horizon, fixed = trial
+    entities = world(wet / "fire-16330.timber")["Entities"]
+    paths = [e["Components"]["BlockObject"]["Coordinates"] for e in entities if e["Template"] == "Path"]
+    require({"X": 36, "Y": 23, "Z": 4} in paths, "Missing crossing path")
+    duties = [e["Components"]["Wildfire.BorrowedDutyExecutor"] for e in entities
+              if "Wildfire.BorrowedDutyExecutor" in e["Components"]]
+    require(len(duties) == 3 and all(d["Approach"] == {"X": 36.5, "Y": 4, "Z": 23.5} and
+                                     d["FireCell"] == PINE for d in duties), "Changed volunteer approach")
+    plans = {name: fixed[name] for name in ("0", "13")}
+    for times in [(14,), (16,), (20,), (24,), (14, 16), (16, 20)]:
+        name = "+".join(map(str, (13, *times)))
+        plans[name] = [*fixed["13"], *((age, "path@11186") for age in times)]
+    return source, seed, horizon, plans
+
+
 def oaks(folder):
     check_archive(folder)
     source = folder / "fire-637.timber"
@@ -167,6 +183,25 @@ def compare_timing(age, controls, buckets):
     return {name: f"{contained}/{total}" for name, (contained, total) in bins.items() if total}
 
 
+def compare_follow_up(previous, current, age):
+    """Measure one extra opportunity against the same schedule without its last throw."""
+    require(len(previous) == len(current), "Missing follow-up comparison")
+    applied = rescued = lost = 0
+    for old, new in zip(previous, current):
+        require(old["seed"] == new["seed"], "Unpaired follow-up")
+        if 0 < old["firstSpread"] < age:
+            require(old["firstSpread"] == new["firstSpread"], "Spread changed before follow-up")
+        if old["applied"] == new["applied"]:
+            require(old == new, "Unused bucket changed the field outcome")
+            continue
+        require(new["applied"] == old["applied"] + 1, "Invalid extra dose count")
+        require(old["lastFlame"] >= age - 1, "Throw after extinction")
+        applied += 1
+        rescued += old["remaining"] > 0 and new["remaining"] == 0
+        lost += old["remaining"] == 0 and new["remaining"] > 0
+    return applied, rescued, lost
+
+
 def summarize(folder, case, trial):
     _, original, horizon, plans = trial
     with (folder / "results.csv").open() as stream:
@@ -182,7 +217,7 @@ def summarize(folder, case, trial):
         r = {key: int(value) for key, value in row.items()}
         require(0 <= r["applied"] <= len(plans[name]) and 0 <= r["lastFlame"] <= horizon and
                 (r["remaining"] > 0) == (r["lastFlame"] == horizon), "Invalid delivery or final flame count")
-        if case == "pine" and r["applied"] != len(plans[name]):
+        if case == "pine" and r["applied"] < sum(isinstance(cell, int) for _, cell in plans[name]):
             raise ValueError("Cannot score a missed bucket as a delivered dose")
         if r["seed"] == original:
             if case == "oaks" or name in ("0", "13"):
@@ -197,7 +232,11 @@ def summarize(folder, case, trial):
               "median fuel bands spent", median(r["spent"] for r in rows))
     if case == "pine":
         for name, rows in groups.items():
-            if name != "0":
+            if "+" in name:
+                prior, age = name.rsplit("+", 1)
+                stats = compare_follow_up(groups[prior], rows, int(age))
+                print(name, "compared with", prior, "additional throws, extra fires out, extra fires still burning", stats)
+            elif name != "0":
                 print(name, "contained by timing of untreated spread", compare_timing(int(name), groups["0"], rows))
     else:
         for metric in ("flameSteps", "spent", "remaining"):
@@ -213,9 +252,12 @@ def main():
     wet = modes.add_parser("pine")
     wet.add_argument("wet", type=Path)
     wet.add_argument("dry", type=Path)
+    wet.add_argument("--follow-up", action="store_true", help="Test more loaded volunteers on the same path")
     modes.add_parser("oaks").add_argument("replay", type=Path)
     args = parser.parse_args()
     trial = pine(args.wet, args.dry) if args.case == "pine" else oaks(args.replay)
+    if args.case == "pine" and args.follow_up:
+        trial = follow_up(args.wet, trial)
     folder = Path(tempfile.mkdtemp(prefix=f"wildfire-{args.case}-"))
     print("Private working directory", folder, flush=True)
     prepare(folder, args.case, trial)

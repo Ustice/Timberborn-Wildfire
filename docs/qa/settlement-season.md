@@ -2075,3 +2075,21 @@ All five shots landed in every replay. The Warden reduced total burning cell-ste
 We excluded the larger nine-hit foam incident. Its isolated hot field first diverged from the live fire at 713, before the first discharge at 725. Only seven of the nine targets were still eligible on schedule. The native refill trial remains evidence of nine real hits. We cannot attribute avoided damage to those hits from this isolated comparison.
 
 The subsequent bank selection change at 6b305ea8 credits a direct throw when comparing travel distances. Both the straight-line estimate and the measured route omit the extra walk when the target is in reach. The fallback walk must still be safe. The native editor checks chose a five-tile bank over a six-tile trip and rejected the shortcut for excessive height or an unsafe fallback. Check the effect on actual arrival times in a fresh colony trial.
+
+### December 15 · Can the next bucket catch a spreading fire?
+
+In the crossing save at step 10, all three volunteers had the path at (36, 23, 4) as their approach to the pine. They filled at steps 10, 11 and 13 in the live colony. The first throw put out the only flame. The other two volunteers returned their water.
+
+We replayed the same 128 seeds with the Mac package at 0baf29fd. The dry and one-bucket controls reproduced all 258 earlier rows including the recorded seed. On the extra opportunities below we assumed a loaded volunteer had reached that path tile. Each used water only if the footing was safe and there was a burning cell with fuel within reach. The nearest eligible target won. The [comparison](../../scripts/qa/season/README.md#compare-water-timing-across-random-seeds) keeps all earlier throws when measuring the last one.
+
+| Steps when water could arrive | Last throw used | Extra fires out from the last throw | Total out at step 60 |
+| --- | ---: | ---: | ---: |
+| 13 | 128 | 83 | 83/128 |
+| 13, 14 | 37 | 19 | 102/128 |
+| 13, 16 | 42 | 22 | 105/128 |
+| 13, 20 | 39 | 21 | 104/128 |
+| 13, 24 | 33 | 16 | 99/128 |
+| 13, 14, 16 | 24 | 11 | 113/128 |
+| 13, 16, 20 | 20 | 8 | 113/128 |
+
+All schedules prevented spread in the same 83 cases. The extra water at steps 16 and 20 put out 30 of the 45 that had spread. Even three opportunities left 15 fires burning. A first throw at step 9 alone had put out 115. For this layout, shortening the trip to first water is still valuable. The later throws show why it also helps to keep a usable approach when the first target disappears. These times assume arrival and do not establish a reason to delay a ready volunteer.

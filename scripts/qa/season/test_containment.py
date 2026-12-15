@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from containment import compare_timing, hot_frames, summarize
+from containment import compare_follow_up, compare_timing, hot_frames, summarize
 
 
 class ContainmentTests(unittest.TestCase):
@@ -33,6 +33,17 @@ class ContainmentTests(unittest.TestCase):
         for bad in (wet[:-1], list(reversed(wet)), cases(0, 13, 0, 20, 0)):
             with self.assertRaises(ValueError):
                 compare_timing(13, dry, bad)
+
+    def test_follow_up_only_credits_extra_water_against_the_matching_shorter_schedule(self):
+        first = dict(seed=1, applied=1, firstSpread=11, remaining=3, lastFlame=60)
+        extra = dict(first, applied=2, remaining=0, lastFlame=15)
+        unused = dict(seed=2, applied=1, firstSpread=0, remaining=0, lastFlame=12)
+        self.assertEqual(compare_follow_up([first, unused], [extra, unused], 16), (1, 1, 0))
+        for change in (dict(applied=1), dict(applied=3), dict(seed=2), dict(firstSpread=13)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                compare_follow_up([first], [dict(extra, **change)], 16)
+        with self.assertRaisesRegex(ValueError, "extinction"):
+            compare_follow_up([unused], [dict(unused, applied=2)], 16)
 
     def test_do_not_count_reference_seed_or_drop_missing_doses(self):
         header = "seed,case,applied,firstSpread,peak,lastFlame,flameSteps,remaining,spent,reached\n"
