@@ -3,7 +3,18 @@ using Wildfire.Core;
 namespace Wildfire.Timberborn.Consequences;
 
 internal readonly record struct TimberbornOwnedStorageEffects(int NotLive, int Unavailable, int Removed,
-    int Hazardous, int Blasts, int Pulses, int Unknown, int NonBurnable);
+    int Hazardous, int Blasts, int Pulses, int Unknown, int NonBurnable)
+{
+    internal TimberbornOwnedStorageEffects Include(TimberbornOwnedStorageEffects other)
+    {
+        checked
+        {
+            return new(NotLive + other.NotLive, Unavailable + other.Unavailable, Removed + other.Removed,
+                Hazardous + other.Hazardous, Blasts + other.Blasts, Pulses + other.Pulses,
+                Unknown + other.Unknown, NonBurnable + other.NonBurnable);
+        }
+    }
+}
 
 /// <summary>Storage effects after shared body damage. Caller owns the runtime resource guard for the whole operation.</summary>
 internal sealed class TimberbornOwnedStorageBurnSink
@@ -34,12 +45,11 @@ internal sealed class TimberbornOwnedStorageBurnSink
     {
         // Stable spatial order, retaining emission order within a cell. Each completion spends
         // actual current stock and attributes its hazards to this contribution's originating cell.
-        var results = new TimberbornOwnedStorageEffects[decisions.Count];
-        int index = 0;
+        TimberbornOwnedStorageEffects total = default;
         Dictionary<Guid, OilFlare>? losses = null;
         foreach (var item in decisions.OrderBy(item => item.Decision.CellIndex))
         {
-            results[index++] = ApplyOwner(tick, item, out int oil);
+            total = total.Include(ApplyOwner(tick, item, out int oil));
             if (oil == 0) continue;
             // Keep the first paid cell even when more of the same tank burns this step.
             losses ??= new();
@@ -49,9 +59,7 @@ internal sealed class TimberbornOwnedStorageBurnSink
         }
         if (losses != null && Flare != null)
             foreach (var flare in losses.Values) Flare(flare);
-        return new(results.Sum(r => r.NotLive), results.Sum(r => r.Unavailable), results.Sum(r => r.Removed),
-            results.Sum(r => r.Hazardous), results.Sum(r => r.Blasts), results.Sum(r => r.Pulses),
-            results.Sum(r => r.Unknown), results.Sum(r => r.NonBurnable));
+        return total;
     }
 
     private TimberbornOwnedStorageEffects ApplyOwner(uint tick, TimberbornOwnedBurnDecision item, out int oil)
