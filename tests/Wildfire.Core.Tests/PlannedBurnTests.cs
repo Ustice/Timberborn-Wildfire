@@ -159,6 +159,19 @@ public sealed class PlannedBurnTests
     }
 
     [Fact]
+    public void ContaminatedStockCanPolluteACleanSiteAndInvalidateAnEarlierReview()
+    {
+        PlannedBurn Inspect(bool stocked) => PlannedBurn.Inspect(new(3, 1, 1), [Dry, Dry, 0], new(1, 0, 1),
+            [new(Pine, 0, [0])], i => new(0x00500f05, false, i == 1 && stocked), [Crop(2)]);
+        var before = Inspect(false);
+        var after = Inspect(true);
+        Assert.False(before.TaintedFuel);
+        Assert.True(after.TaintedFuel);
+        Assert.Equal(new BurnExposure(1, 1), after.Plants.Crops);
+        Assert.NotEqual(before, after with { Sites = before.Sites });
+    }
+
+    [Fact]
     public void CleanOrRejectedSelectionsSkipTheNativeCropScan()
     {
         ushort[] field = [Dry, PackedCell.SetWater(Dry, 1)];

@@ -102,18 +102,26 @@ public sealed record TimberbornResolvedMaterialCell(int CellIndex, TimberbornMat
     IReadOnlyList<TimberbornMaterialContributor> Contributors)
 {
     // A hidden pile cannot contribute a hazard to the fuel above it.
-    internal FireSimMaterialIdentity? ExplosiveStockOwner()
+    internal BurnMaterial ReviewBurnMaterial(uint packedState, Func<int, FireSimMaterialIdentity, bool> ownsSettled)
     {
-        if (Owner is not { } owner) return null;
+        var field = new BurnMaterial(packedState, false);
+        if (Owner is not { } owner) return field;
         for (int i = 0; i < Contributors.Count; i++)
         {
             var contributor = Contributors[i];
             if (contributor.Owner != owner) continue;
             var parts = contributor.Parts;
+            bool explosive = false, contaminated = false;
             for (int j = 0; j < parts.Count; j++)
-                if (parts[j].ExplosiveStock) return new(owner.TargetId, owner.SlotId);
+            {
+                explosive |= parts[j].ExplosiveStock;
+                contaminated |= parts[j].ContaminatedStock;
+            }
+            if ((explosive || contaminated) && ownsSettled(CellIndex, new(owner.TargetId, owner.SlotId)))
+                return new(packedState, explosive, contaminated);
+            break;
         }
-        return null;
+        return field;
     }
 
     // Overlapping occupants can stay bound without owning the visible fuel.

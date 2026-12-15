@@ -21,9 +21,10 @@ public sealed partial class TimberbornFireRuntime
         if (_ownedSession is not { } session || !ReferenceEquals(session.Simulator, _fireSystem?.Simulator))
             return null;
         var read = session.Simulator.CreateBurnMaterialReader();
-        return index => new(read(index),
-            session.Registry.DesiredCells.TryGetValue(index, out var material) &&
-            material.ExplosiveStockOwner() is { } owner && session.Simulator.OwnsSettledCell(index, owner));
+        Func<int, FireSimMaterialIdentity, bool> settled = session.Simulator.OwnsSettledCell;
+        return index => session.Registry.DesiredCells.TryGetValue(index, out var material)
+            ? material.ReviewBurnMaterial(read(index), settled)
+            : new BurnMaterial(read(index), false);
     }
 
     // Occupancy alone cannot authorize ignition. A replacement can be standing

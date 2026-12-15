@@ -34,13 +34,18 @@ public sealed class SelectedStockWarningsTests
         var pile = new TimberbornMaterialOwner(Guid.NewGuid(), 3, 7);
         var recovered = new TimberbornMaterialContributor(pile,
             [TimberbornMaterialPart.RecoveredStock(), TimberbornMaterialPart.StoredGood("Fireworks")]);
-        TimberbornResolvedMaterialCell Resolve(string good) => TimberbornMaterialResolver.Resolve(3,
+        TimberbornResolvedMaterialCell Resolve(params string[] goods) => TimberbornMaterialResolver.Resolve(3,
             FireSimBaselineDefinition.Empty, [recovered, new(building,
-                [TimberbornMaterialPart.Building("LargeWarehouse.Folktails"), TimberbornMaterialPart.StoredGood(good)])]);
+                [TimberbornMaterialPart.Building("LargeWarehouse.Folktails"), .. goods.Select(TimberbornMaterialPart.StoredGood)])]);
 
-        Assert.Null(Resolve("Log").ExplosiveStockOwner());
-        Assert.Equal(new FireSimMaterialIdentity(2, 5), Resolve("WheatFlour").ExplosiveStockOwner());
+        static bool Building(int cell, FireSimMaterialIdentity owner) => cell == 3 && owner == new FireSimMaterialIdentity(2, 5);
+        const uint clean = 0x00500f05;
+        Assert.Equal(new BurnMaterial(clean, false), Resolve("Log").ReviewBurnMaterial(clean, Building));
+        var mixed = Resolve("WheatFlour", "ContaminatedAsh");
+        Assert.Equal(new BurnMaterial(clean, true, true), mixed.ReviewBurnMaterial(clean, Building));
+        Assert.Equal(new BurnMaterial(clean, false), mixed.ReviewBurnMaterial(clean, (_, _) => false));
         var exposed = TimberbornMaterialResolver.Resolve(3, FireSimBaselineDefinition.Empty, [recovered]);
-        Assert.Equal(new FireSimMaterialIdentity(3, 7), exposed.ExplosiveStockOwner());
+        Assert.Equal(new BurnMaterial(clean, true), exposed.ReviewBurnMaterial(clean,
+            (cell, owner) => cell == 3 && owner == new FireSimMaterialIdentity(3, 7)));
     }
 }
