@@ -2039,3 +2039,9 @@ In Timberborn 1.1.2.9 the worker tries another job immediately only on `ReleaseN
 The Mac ZIP from c28b7b21 had 84 matching extracted files and SHA-256 `bdb8652d7a82454beda42920969245bcc9d34d2d561f39c80283ff3dd3920d39`. The first run against the player DLLs exposed 36 tests relying on development diagnostics or their callbacks. The [package check](../TEST_PLAN.md#mac-package-trial) now verifies quiet operation and uses a beaver position read to exercise reentrant calls when step logging is off. Both development and extracted player assemblies passed 2,707 tests with zero skips. Replaying the new DLLs matched the previous ash results at 15 saved checkpoints and all 16 flag readings.
 
 In a separate .NET 10 in-memory settings comparison, 41970de5 reduced a switch lookup from 12 reads and 448 allocated bytes to one read and zero measured bytes for both present and missing settings. Frame timing in the game remains unmeasured for this change.
+
+### December 15 · When the nearest hillside is blocked
+
+A search replay placed 156 deposits in a 13 × 12 rectangle within the flag radius. The nearest 155 paths failed and the last succeeded. With three fire revisions per five decisions, c28b7b21 reached only 102 distinct sites in 1,000 decisions. The first failures expired before the search finished, so the worker repeatedly started over without offering ordinary work.
+
+In 33134242 the extracted player DLL reached site 156 and offered ordinary gathering 77 times at each of five simulated cadences. The replay assumes no food job accepts an offer. A second test follows the search back to the oldest failed route when even the last site is blocked. Arrival restores distance priority for expired failures. Both build modes passed 2,709 tests and the 15 saved ash checkpoints and 16 flag readings still matched. These are search and field checks. Actual berry pickup alongside ash still needs a live flag.
