@@ -94,17 +94,8 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
     {
         var root = source.Block.Coordinates;
         if (!TimberbornEntityComponentCells.IsInsideGrid(root, grid)) return null;
-        // The smallest grid index is the first material in z, y, x order.
-        // A wet base still wins over dry fuel above it. One chance per owner.
-        int first = grid.CellCount;
-        foreach (var cell in TimberbornEntityComponentCells.OccupiedCoordinates(source.Block))
-        {
-            if (!TimberbornEntityComponentCells.IsInsideGrid(cell, grid)) continue;
-            int index = grid.ToIndex(cell.x, cell.y, cell.z);
-            if (index < first && PackedCell.Fuel(field.Cells[index]) > 0 &&
-                _runtime.SettledMaterial(source.Id, index) is not null) first = index;
-        }
-        if (first == grid.CellCount) return null;
+        var footprint = _runtime.ReadIgnitionFootprint(source.Id, source.Block, grid);
+        if (footprint.FirstFueledBase(grid, field.Cells) is not { } first) return null;
         int horizontal = _indices.CellToIndex(new Vector2Int(root.x, root.y));
         float moisture = ReadMoisture(_columns, _moisture, horizontal, root.z, source.Kind);
         return new(first, source.Kind, field.Cells[first], moisture, source.Active);

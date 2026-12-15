@@ -1,3 +1,5 @@
+using static Wildfire.Core.IgnitionFootprint;
+
 namespace Wildfire.Core;
 
 /// <summary>One occupied shape per selected object. A spark never skips a wet foot to light the crown.</summary>
@@ -11,7 +13,7 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
     public BurnPlantExposure Plants { get; init; }
 
     public static PlannedBurn Inspect(FireGrid grid, IReadOnlyList<ushort> field, FireSimWind wind,
-        IEnumerable<(Guid Owner, IEnumerable<int> Cells)> objects, Func<int, uint>? materialAt = null,
+        IEnumerable<IgnitionFootprint> objects, Func<int, uint>? materialAt = null,
         IEnumerable<BurnPlant>? livePlants = null)
     {
         if (grid.CellCount != field.Count) throw new ArgumentException("Incomplete fire field.", nameof(field));
@@ -20,16 +22,15 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
         var footprint = new HashSet<int>();
         var roots = new HashSet<int>();
         int wet = 0, hot = 0, empty = 0;
-        foreach (var (owner, shape) in objects)
+        foreach (var shape in objects)
         {
-            var material = shape.Where(i => HasFuel(field[i])).OrderBy(i => i).ToArray();
-            if (material.Length == 0) { empty++; continue; }
-            if (material.Any(i => PackedCell.Heat(field[i]) != 0 || PackedCell.BurningLevel(field[i]) != 0))
+            if (shape.FirstFueledBase(grid, field) is not { } root) { empty++; continue; }
+            if (shape.Cells.Any(i => PackedCell.Heat(field[i]) != 0 || PackedCell.BurningLevel(field[i]) != 0))
             { hot++; continue; }
-            int root = material[0];
             if (PackedCell.Water(field[root]) != 0) { wet++; continue; }
-            if (roots.Add(root)) sites.Add(new(owner, root));
-            footprint.UnionWith(material);
+            if (roots.Add(root)) sites.Add(new(shape.Owner, root));
+            foreach (int i in shape.Cells)
+                if (HasFuel(field[i])) footprint.Add(i);
         }
 
         // Inspect all heights. Count a neighbouring tile once regardless of canopy height
@@ -76,8 +77,6 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
             sources.Add((x, y));
         }
     }
-
-    private static bool HasFuel(ushort cell) => PackedCell.Terrain(cell) == 1 && PackedCell.Fuel(cell) > 0;
 
     // Follow touching fuel, including vertical paths through crowns and floors.
     // Stop at the displayed lower bound even on a fully planted map.

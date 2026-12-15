@@ -10,10 +10,39 @@ public sealed class PlannedBurnTests
     {
         ushort[] field = [Dry, PackedCell.SetWater(Dry, 1), Dry, 0, Dry, Dry, PackedCell.SetHeat(Dry, 1), 0];
         var plan = PlannedBurn.Inspect(new(4, 1, 2), field, default,
-            [(Pine, [4, 0]), (Guid.NewGuid(), [1, 5]), (Guid.NewGuid(), [2, 6]), (Guid.NewGuid(), [3])]);
+            [new(Pine, 0, [4, 0]), new(Guid.NewGuid(), 0, [1, 5]), new(Guid.NewGuid(), 0, [2, 6]), new(Guid.NewGuid(), 0, [3])]);
         Assert.Equal(new BurnSite(Pine, 0), Assert.Single(plan.Sites));
         Assert.Equal((1, 1, 1), (plan.Wet, plan.Hot, plan.Empty));
         Assert.Equal((1, 0, 0), (plan.BorderTiles, plan.DownwindTiles, plan.OverheadTiles));
+    }
+
+    [Fact]
+    public void SpentOrUnsettledBaseCannotMoveASparkIntoTheCrown()
+    {
+        var grid = new FireGrid(1, 1, 4);
+        ushort[] field = [Dry, PackedCell.SetFuel(Dry, 0), Dry, Dry];
+        IgnitionFootprint spent = new(Pine, 1, [3, 2, 1]);
+        IgnitionFootprint missing = new(Guid.NewGuid(), 1, [2, 3]);
+        Assert.Null(spent.FirstFueledBase(grid, field));
+        Assert.Null(missing.FirstFueledBase(grid, field));
+        var review = PlannedBurn.Inspect(grid, field, default, [spent, missing]);
+        Assert.Empty(review.Sites);
+        Assert.Equal(2, review.Empty);
+        field[1] = Dry;
+        Assert.Equal(1, spent.FirstFueledBase(grid, field));
+    }
+
+    [Fact]
+    public void AnotherBaseTileCanStillIgniteButResidualHeatStopsAPlannedBurn()
+    {
+        var grid = new FireGrid(2, 1, 2);
+        ushort[] field = [PackedCell.SetFuel(Dry, 0), Dry, Dry, Dry];
+        IgnitionFootprint building = new(Guid.NewGuid(), 0, [2, 3, 1, 0]);
+        Assert.Equal(1, building.FirstFueledBase(grid, field));
+        field[0] = PackedCell.SetHeat(field[0], 1);
+        var review = PlannedBurn.Inspect(grid, field, default, [building]);
+        Assert.Empty(review.Sites);
+        Assert.Equal(1, review.Hot);
     }
 
     [Fact]
@@ -23,7 +52,7 @@ public sealed class PlannedBurnTests
         ushort[] field = new ushort[36];
         foreach (int i in new[] { 4,5,6,7,16,17,18,19,13,30 }) field[i] = Dry;
         PlannedBurn WithWind(FireSimWind wind) => PlannedBurn.Inspect(new(4, 3, 3), field, wind,
-            [(Pine, [5,17]), (Guid.NewGuid(), [6,18])]);
+            [new(Pine, 0, [5,17]), new(Guid.NewGuid(), 0, [6,18])]);
         var south = WithWind(new(0, -2, 1));
         Assert.Equal(2, south.Sites.Length);
         Assert.Equal((3, 1, 1), (south.BorderTiles, south.DownwindTiles, south.OverheadTiles));
@@ -42,7 +71,7 @@ public sealed class PlannedBurnTests
     {
         ushort[] field = new ushort[24];
         foreach (int i in new[] { 0, 2, 8, 13, 16 }) field[i] = Dry;
-        var plan = PlannedBurn.Inspect(new(4, 2, 3), field, default, [(Pine, [0, 8])],
+        var plan = PlannedBurn.Inspect(new(4, 2, 3), field, default, [new(Pine, 0, [0, 8])],
             i => i == contaminated ? 0x0e500c04u : 0x00500c04u);
         Assert.Equal(expected, plan.TaintedFuel);
     }
@@ -63,7 +92,7 @@ public sealed class PlannedBurnTests
     public void EdgesDoNotWrapAndSharedBasesReceiveOnlyOneSpark()
     {
         ushort[] field = [0, 0, 0, Dry, Dry, 0, 0, 0];
-        var plan = PlannedBurn.Inspect(new(4, 2, 1), field, default, [(Pine, [4]), (Guid.NewGuid(), [4])]);
+        var plan = PlannedBurn.Inspect(new(4, 2, 1), field, default, [new(Pine, 0, [4]), new(Guid.NewGuid(), 0, [4])]);
         Assert.Single(plan.Sites);
         Assert.Equal(0, plan.BorderTiles);
         Assert.Equal(0, plan.ConnectedTiles);
@@ -73,7 +102,7 @@ public sealed class PlannedBurnTests
     public void ConnectedFuelCrossesCrownsAndStopsAtAGap()
     {
         ushort[] field = [Dry, Dry, 0, Dry, Dry, 0, Dry,  Dry, Dry, Dry, Dry, 0, 0, Dry];
-        var plan = PlannedBurn.Inspect(new(7, 1, 2), field, default, [(Pine, [0, 7])]);
+        var plan = PlannedBurn.Inspect(new(7, 1, 2), field, default, [new(Pine, 0, [0, 7])]);
         Assert.Equal(1, plan.BorderTiles);
         Assert.Equal(4, plan.ConnectedTiles);
         Assert.NotEqual(plan, plan with { ConnectedTiles = 1 });
@@ -84,7 +113,7 @@ public sealed class PlannedBurnTests
     {
         var field = Enumerable.Repeat(Dry, 256).ToArray();
         var plan = PlannedBurn.Inspect(new(256, 1, 1), field, default,
-            [(Pine, [0]), (Guid.NewGuid(), [255])]);
+            [new(Pine, 0, [0]), new(Guid.NewGuid(), 0, [255])]);
         Assert.Equal(PlannedBurn.ConnectedTileLimit, plan.ConnectedTiles);
     }
 
@@ -100,7 +129,7 @@ public sealed class PlannedBurnTests
         field[root] = field[crown] = Dry;
         int east = grid.ToIndex(21, 3, 0);
         int south = grid.ToIndex(11, 1, 0);
-        PlannedBurn Check(FireSimWind wind) => PlannedBurn.Inspect(grid, field, wind, [(Pine, [root, crown])],
+        PlannedBurn Check(FireSimWind wind) => PlannedBurn.Inspect(grid, field, wind, [new(Pine, 0, [root, crown])],
             i => i == crown ? 0x0e500c04u : 0u, [Crop(east), Crop(east), Crop(east + 1), Crop(south), Crop(root - 10), Crop(root + 1),
                 new(root - 2, BurnPlantKind.Tree)]);
 
@@ -121,7 +150,7 @@ public sealed class PlannedBurnTests
         var grid = new FireGrid(40, 3, 1);
         ushort[] field = new ushort[grid.CellCount];
         field[0] = field[1] = field[40] = Dry;
-        var plan = PlannedBurn.Inspect(grid, field, new(1, 1, 1), [(Pine, [0])],
+        var plan = PlannedBurn.Inspect(grid, field, new(1, 1, 1), [new(Pine, 0, [0])],
             i => i == 0 ? 0u : 0x0e500c04u, [Crop(11), Crop(41), Crop(39), Crop(51)]);
         Assert.True(plan.TaintedFuel);
         Assert.Equal(new BurnExposure(2, 2), plan.Plants.Crops);
@@ -133,7 +162,7 @@ public sealed class PlannedBurnTests
         ushort[] field = [Dry, PackedCell.SetWater(Dry, 1)];
         foreach (int selected in new[] { 0, 1 })
         {
-            var plan = PlannedBurn.Inspect(new(2, 1, 1), field, default, [(Pine, [selected])],
+            var plan = PlannedBurn.Inspect(new(2, 1, 1), field, default, [new(Pine, 0, [selected])],
                 _ => 0u, Enumerable.Range(0, 1).Select<int, BurnPlant>(_ => throw new InvalidOperationException()));
             Assert.Equal(default, plan.Plants.Crops);
         }

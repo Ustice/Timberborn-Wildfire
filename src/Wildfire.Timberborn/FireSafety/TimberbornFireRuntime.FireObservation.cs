@@ -30,6 +30,18 @@ public sealed partial class TimberbornFireRuntime
         return material;
     }
 
+    internal IgnitionFootprint ReadIgnitionFootprint(Guid owner, BlockObject block, FireGrid grid)
+    {
+        var cells = new List<int>();
+        foreach (var p in TimberbornEntityComponentCells.OccupiedCoordinates(block))
+        {
+            if (!TimberbornEntityComponentCells.IsInsideGrid(p, grid)) continue;
+            int index = grid.ToIndex(p.x, p.y, p.z);
+            if (SettledMaterial(owner, index) is not null) cells.Add(index);
+        }
+        return new(owner, block.Coordinates.z, cells);
+    }
+
     internal SelectedFireCondition ReadSelectedFireCondition(Guid entity, BlockObject block)
     {
         if (_ownedSession is null || !TryObserveFireField(out var field)) return default;

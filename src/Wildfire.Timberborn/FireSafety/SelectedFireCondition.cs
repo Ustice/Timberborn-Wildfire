@@ -7,7 +7,7 @@ internal struct SelectedFireCondition
 {
     public int Fuel { get; private set; }
     public int Capacity { get; private set; }
-    private bool _water, _wetBase, _hot, _burningBase, _burningAbove, _upperMaterial, _upperFuel;
+    private bool _water, _wetBase, _hot, _burningBase, _burningAbove, _baseFuel, _upperMaterial, _upperFuel;
 
     public void Include(ushort cell, ushort definition, bool above)
     {
@@ -28,6 +28,7 @@ internal struct SelectedFireCondition
         }
         else
         {
+            _baseFuel |= fuel > 0;
             _wetBase |= wet;
             _burningBase |= burning;
         }
@@ -55,6 +56,7 @@ internal struct SelectedFireCondition
         if (_burningAbove) return _wetBase ? "Wildfire.Condition.AboveWet" : "Wildfire.Condition.Above";
         if (_hot) return "Wildfire.Condition.Hot";
         if (Fuel == 0) return "Wildfire.Condition.Spent";
+        if (!_baseFuel && _upperFuel) return "Wildfire.Condition.BaseSpent";
         if (_upperMaterial && !_upperFuel)
             return _wetBase ? "Wildfire.Condition.WetRemains" : "Wildfire.Condition.Remains";
         if (_wetBase) return "Wildfire.Condition.Wet";

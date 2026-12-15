@@ -132,19 +132,15 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         var materialAt = review ? _runtime.CreateBurnMaterialReader() : null;
         if (review && materialAt == null) return null;
         return PlannedBurn.Inspect(grid, field.Cells, _wind.CurrentWind,
-            owners.Select(owner => (owner, Cells(owner))), materialAt, LivePlants(grid));
+            owners.Select(Footprint), materialAt, LivePlants(grid));
 
-        IEnumerable<int> Cells(Guid owner)
+        IgnitionFootprint Footprint(Guid owner)
         {
             var entity = _entities.GetEntity(owner);
             if (!entity || entity.Deleted || !entity.TryGetComponent(out BlockObject block) ||
-                !block.Positioned || block.IsPreview || !block.AddedToService) yield break;
-            foreach (var p in TimberbornEntityComponentCells.OccupiedCoordinates(block))
-            {
-                if (!TimberbornEntityComponentCells.IsInsideGrid(p, grid)) continue;
-                int index = grid.ToIndex(p.x, p.y, p.z);
-                if (_runtime.SettledMaterial(owner, index) is not null) yield return index;
-            }
+                !block.Positioned || block.IsPreview || !block.AddedToService)
+                return new(owner, 0, Array.Empty<int>());
+            return _runtime.ReadIgnitionFootprint(owner, block, grid);
         }
     }
 

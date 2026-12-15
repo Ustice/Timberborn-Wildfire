@@ -34,6 +34,19 @@ public sealed class SelectedFireConditionTests
     }
 
     [Fact]
+    public void AnIsolatedPineCanLoseOnlyItsBase()
+    {
+        var reading = new SelectedFireCondition();
+        reading.Include(PackedCell.SetFuel(Pine, 0), Pine, false);
+        reading.Include(Pine, Pine, true);
+        reading.Include(Pine, Pine, true);
+        Assert.Equal((16, 24), (reading.Fuel, reading.Capacity));
+        Assert.Equal("Wildfire.Condition.BaseSpent", reading.StatusKey(true));
+        reading.Include(Pine, Pine, false);
+        Assert.Equal("Wildfire.Condition.Scorched", reading.StatusKey(true));
+    }
+
+    [Fact]
     public void SparkAdviceIsIndependentOfTheFuelGaugeAndSpecificToTheCause()
     {
         var reading = new SelectedFireCondition();
