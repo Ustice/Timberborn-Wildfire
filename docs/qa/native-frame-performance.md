@@ -123,4 +123,6 @@ Measured the extracted Mac player assemblies on .NET 10 arm64 with a 256 × 256 
 
 A separate 1,000-step comparison on changing fields produced identical summaries, ordered entries and decay requests across the two packages, including clears and restores. The coordinator test checks the sparse path against a full scan through rest, decay, restore, clearance and washout. All 524 Core and 2,698 native assembly tests passed.
 
+For context, the older city166 recording had 496 completed rests with adjacent settled ash reads in 711 steps. The warden166 recording had 288 in 461. The old model took a median 0.367 ms and 0.350 ms on those rests respectively. This limits how much of the observed stutter this change could explain.
+
 These numbers isolate the model update. Unity frame times and the frequency of consecutive rests in a working settlement still need live measurement. The new Mac ZIP extracted to 84 matching files. Its Gatherer Flag and save checks are pending.

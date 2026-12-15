@@ -36,6 +36,17 @@ grove alight. Click a fire warning to move the camera to the incident.
 Watch where responders go, how much water they use and what survives.
 If you have time, try reloading during a response.
 
+After the smoke clears
+
+Select a nearby Gatherer Flag. If you see “Find fertile ash”, click it
+to locate the nearest loose deposit. Set the gathering priority to
+“Fertile ash” and watch the trip back to the flag. A deposit on a ledge
+can be close but out of reach. Living plants keep their own fertilizer.
+
+Once you have fertile ash in storage, choose “Fertilize with ash” and
+mark a growing crop within a farmhouse’s work area. Can you tell when
+the farmer delivers it? Try saving and reloading during the delivery.
+
 Feedback
 
 Send the ZIP filename, Timberborn and macOS versions, Mac model, faction,
