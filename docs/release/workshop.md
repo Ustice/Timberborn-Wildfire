@@ -15,6 +15,10 @@ Validation checks the two managed assemblies for the build directory and rejects
 additional scripts, missing files and unexpected ZIP files. Test the extracted
 build in Timberborn before claiming in-game compatibility.
 
+## Listing and screenshots
+
+Use the [draft copy and gallery order](workshop-listing.md) for the two-faction playtest. It is separate from the publishing helper's contest-era defaults. Keep screenshots, cover art and copy outside the installable mod folder.
+
 ## Workshop staging
 
 Keep `release/` as local Steam Workshop staging output. The durable Workshop thumbnail source and final upload preview live at:

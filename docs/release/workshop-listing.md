@@ -1,0 +1,61 @@
+# Wildfire Workshop draft
+
+For review against the macOS playtest. The short description also works as an invitation to testers.
+
+## Title
+
+Wildfire
+
+## Short description
+
+Plan for fire as you plan for drought. Give Folktails a short route to water, equip Iron Teeth Wardens, or wire a heat sensor to a floodgate and let the river do the work.
+
+## Workshop description
+
+```text
+A pine catches fire above your lumber district. The river is full. Can anyone reach it, fill a bucket and get back before the next tree catches?
+
+Wildfire brings fire, smoke and ash to Timberborn. You decide where to store water, which workplaces can spare volunteers and how to protect a hillside. The beavers handle the emergency.
+
+[b]Two factions, two ways to fight fire[/b]
+[list]
+[*][b]Folktails[/b] — Staff a Fire Bell and allow brigade duty at nearby workplaces. Volunteers leave their jobs to carry buckets from a clean shoreline. Every trip costs time away from production.
+[*][b]Iron Teeth[/b] — Staff a Warden station and keep it supplied with clean water. Add firefighting foam from the Grease Factory so a Warden can tackle a second fire on the same trip.
+[/list]
+
+[b]Connect a floodgate to a Heat Sensor[/b]
+Irrigation helps dry roots regain moisture, but a tree can still burn higher up. Use Heat view to see where the fire is hottest. Let a Heat Sensor open a floodgate above the fire. Add a water depth sensor and a relay to protect your reserve. An Air Quality Sensor can signal on smoke or airborne contamination.
+
+[b]Choose what burns[/b]
+Dry dead plants and active workshops can start fires. You can also plan a burn. Check the wind, nearby fuel and crops downwind before you light it. A planned fire can cross your boundary. Smoke can block a rescue route, and sustained contact with flames can injure a beaver.
+
+[b]After the fire[/b]
+Salvage surviving timber, rebuild damaged structures and mark crops for fertilizer made from fertile ash. Contaminated ash can pollute soil and water. Folktails can turn it into soap for a Clean Fur bonus at the shower. Iron Teeth can turn it into firefighting foam.
+
+[b]Mac playtest[/b]
+Tested during development on Timberborn 1.1.2.9 for macOS with Folktails and Iron Teeth. English text. No other mods required. Start a fresh settlement or use a separate copy of a save. Keep the original. Saves made with Wildfire may require the same build to reopen.
+
+Very dense settlements can pause during fire updates, even when nothing is burning. Fire frequency and response times are still being tuned. If you report a problem, include your game and mod versions, Mac model, faction, population, game speed and what was happening just before it occurred.
+```
+
+## Change note
+
+This Mac playtest adds autonomous firefighting for both factions, heat and air quality sensors, planned burns, and recovery through salvage and ash collection. Plant roots now gradually regain moisture when irrigation returns after a drought.
+
+## Listing notes
+
+- Suggested search terms include gameplay, water management, automation, fire, Folktails and Iron Teeth. Select only matching tags offered by the Workshop editor.
+- Use the [existing cover illustration](../../release/workshop/wildfire-workshop-thumbnail.jpg) for the thumbnail. Its [provenance](../../release/workshop/thumbnail-provenance.md) describes the generated artwork. Keep it separate from the gameplay gallery.
+- Use the gallery order below. The first, third and fourth shots are closer views captured from the game framebuffer. The others show the full game interface. These development captures come from separate staged incidents. They do not show a single continuous fire or its usual frequency.
+- Before publication, recheck the planned burn dialog, the sensor panel and the shower label in the installed candidate. Replace the playtest paragraph with confirmed release compatibility and update the change note. The publishing helper still has the old contest defaults. Review the title, copy, target item and visibility before any upload.
+
+## Gallery order and captions
+
+1. **Warden at work** An Iron Teeth Warden cools a pine with water carried from the station.
+2. **Across the treetops** Smoke rolls over the workshop district as the grove burns. A path can be clear of flames and still be too smoky for a responder.
+3. **Who can leave work?** The Fire Bell calls volunteers from participating workplaces. Decide which workshops can spare a pair of paws when the bell rings.
+4. **Every trip counts** A Folktails volunteer throws a bucket of water. A short path to a clean shoreline can buy time for a second trip.
+5. **Watch the air** This Air Quality Sensor reads smoke at 3 and contamination at 0. Choose which reading drives its signal.
+6. **Look below the smoke** The heat view shows the hottest exposed cell in each column. Lower the visible level to check beneath a roof or platform.
+7. **Before you light it** All 48 nearby crops are downwind of five ignition points. Would you light the grove or wait for the wind to turn?
+8. **From ash to soap** A Folktails beaver washes with soap made from contaminated ash and sunflower oil. The shower now gives Clean Fur as well as Wet Fur.
