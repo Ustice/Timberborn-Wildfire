@@ -143,15 +143,19 @@ class FrameTests(unittest.TestCase):
             rebuild_counts(rows, log.replace("tick=1", "tick=2"))
 
     def test_stage_medians_cover_exactly_the_accepted_steps(self):
-        rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 0)]
+        rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 1)]
         log = "\n".join(
             f"wildfire_owned_runtime_profile tick={t} layout_reused=False "
             f"capture_ms=8 reread_ms=1 membership_ms=1 plan_ms=3\n"
             f"wildfire_timberborn_delta_consumer_completed tick={t} started_burning=0\n"
-            f"wildfire_stage_cost tick={t} project_us={t * 1000} registry_us=123 registry_heap=-10"
+            f"wildfire_stage_cost tick={t} project_us={t * 1000} registry_us=123 registry_heap=-1024 project_heap={2048 * t}"
             for t in (1, 2, 3))
         self.assertEqual(rebuild_counts(rows, log)["stageMedianMs"],
                          {"rebuild": {"project": 1.5, "registry": 0.123}})
+        heap = rebuild_counts(rows, log)["medianNetHeapKiB"]["rebuild"]
+        self.assertEqual(heap, {"n": 1, "total": 1, "stages": {"project": 2, "registry": -1}})
+        with self.assertRaisesRegex(ValueError, "heap"):
+            rebuild_counts(rows, log.replace("registry_heap=-1024", "", 1))
         for bad in ("", "registry_us=-1"):
             with self.assertRaisesRegex(ValueError, "stage"):
                 rebuild_counts(rows, log.replace("registry_us=123", bad, 1))

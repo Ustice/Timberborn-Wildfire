@@ -294,6 +294,27 @@ def membership(plans):
     return dict(stats, closing=before)
 
 
+def stage_report(rows, plans, samples):
+    """Timing includes all steps. Heap estimates need a single step and no collection in the full interval."""
+    clean = {r.step for r in rows if r.opportunities == 1 and r.collections == 0}
+    times, heap = {}, {}
+    for reused, label in [("True", "reuse"), ("False", "rebuild")]:
+        group = [sample for plan, sample in zip(plans, samples) if plan["layout_reused"] == reused]
+        if not group:
+            continue
+        keys = sorted(k[:-3] for k in group[0] if k.endswith("_us"))
+        require(keys and all(sorted(k[:-3] for k in row if k.endswith("_us")) == keys for row in group) and
+                all(int(row[k + "_us"]) >= 0 for row in group for k in keys), "Incomplete stage timing")
+        times[label] = {k: statistics.median(int(row[k + "_us"]) for row in group) / 1000 for k in keys}
+        require(all(sorted(k[:-5] for k in row if k.endswith("_heap")) == keys for row in group),
+                "Incomplete stage heap samples")
+        net = [{k: int(row[k + "_heap"]) / 1024 for k in keys} for row in group if int(row["tick"]) in clean]
+        if net:
+            heap[label] = dict(n=len(net), total=statistics.median(sum(r.values()) for r in net),
+                               stages={k: statistics.median(r[k] for r in net) for k in keys})
+    return dict(stageMedianMs=times, medianNetHeapKiB=heap)
+
+
 def rebuild_counts(rows, log):
     """Join accepted plans only when a single step can explain the interval."""
     end = rows[-1].step
@@ -332,16 +353,7 @@ def rebuild_counts(rows, log):
         result["membership"] = membership(plans)
     if "wildfire_stage_cost " in log:
         samples = events("wildfire_stage_cost")
-        stages = {}
-        for reused, label in [("True", "reuse"), ("False", "rebuild")]:
-            group = [sample for plan, sample in zip(plans, samples) if plan["layout_reused"] == reused]
-            if not group:
-                continue
-            keys = {k for k in group[0] if k.endswith("_us")}
-            require(keys and all({k for k in row if k.endswith("_us")} == keys for row in group) and
-                    all(int(row[k]) >= 0 for row in group for k in keys), "Incomplete stage timing")
-            stages[label] = {k[:-3]: statistics.median(int(row[k]) for row in group) / 1000 for k in sorted(keys)}
-        result["stageMedianMs"] = stages
+        result.update(stage_report(rows, plans, samples))
     slices = preparation(plans)
     if slices is not None:
         result["preparation"] = slices
@@ -382,6 +394,9 @@ def compare_local(control, wildfire):
         return dict(all=summarize(rows), ticks=summarize([r for r in rows if r.ticks]))
 
     fuel = rebuild_counts(b, (wildfire / "game.log").read_text())
+    if (wildfire / "local-trace").exists():
+        require("stageMedianMs" in fuel and "families" in fuel.get("membership", {}),
+                "Local trace missing stage or membership evidence")
     # The day 452 morning bins have no meaning on another settlement.
     fuel.pop("morning")
     fuel["costs"].pop("morning")

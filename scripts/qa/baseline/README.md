@@ -33,7 +33,7 @@ python3 -B scripts/qa/baseline/compare.py CONTROL_TRIAL WILDFIRE_TRIAL
 
 The local comparison runs for 240 native ticks at speed 1. It checks identical source hashes, display, game version, opening clock and work status at shared ticks. The recorder captures the actual start of the loaded world, including any native migration. Comparisons use the standard fire cadence. A load failure or missing fire dispatch invalidates the trial. Keep save paths, inputs and raw traces private.
 
-For a separate diagnostic run, use `bun scripts/qa/baseline/play.ts wildfire local-trace`. This records stage times, net heap changes, and the families entering or leaving the observed set. It compares native create and delete notifications to the two settled observations. It leaves plant streaming disabled. Keep these measurements separate from normal runs because tracing adds work.
+For a separate diagnostic run, use `bun scripts/qa/baseline/play.ts wildfire local-trace`. This records stage times, net heap changes, and the families entering or leaving the observed set. It compares native create and delete notifications to the two settled observations. It leaves plant streaming disabled. The report includes median stage times for all steps and net managed heap changes for single-step intervals without a reported collection. The heap estimate is process-wide, can be negative, and does not count allocations. Keep these measurements separate from normal runs because tracing adds work.
 
 ## First update
 
