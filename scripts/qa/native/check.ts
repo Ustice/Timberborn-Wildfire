@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { validateTimberbornModArtifact } from "../../release-package-validation";
 
 const root = resolve(import.meta.dir, "../../..");
 const project = join(root, "src/Wildfire.Unity/UnityBatchmodeProject");
@@ -25,13 +26,27 @@ function run(command: string[], env: Record<string, string> = {}) {
 
 if (process.platform !== "darwin") throw new Error("The local QA session check requires macOS");
 requireIdle();
+const source = Bun.env.WILDFIRE_QA_PACKAGE;
+if (source !== undefined && !source.trim()) throw new Error("Expected an extracted Wildfire folder");
+const player = source ? resolve(source) : "";
+if (player) {
+  const artifact = validateTimberbornModArtifact(player, "Wildfire");
+  console.log(`Testing Wildfire ${artifact.manifest.Version} from ${player}`);
+}
 const base = join(root, "artifacts/grove");
 mkdirSync(base, { recursive: true });
 const output = mkdtempSync(join(base, "native-"));
 console.log("Native bench", output);
 const build = join(output, "build");
 run(["dotnet", "build", join(import.meta.dir, "NativeBench.csproj"), "--nologo", "-o", build,
-  "-p:TimberbornManagedPath=" + managed]);
+  "-p:TimberbornManagedPath=" + managed, "-p:PlayerPackage=" + player]);
+if (player) {
+  for (const dll of ["Wildfire.Core.dll", "Wildfire.Timberborn.dll"]) {
+    const original = readFileSync(join(player, "Scripts", dll));
+    if (!original.equals(readFileSync(join(build, dll)))) throw new Error("Assembly mismatch for " + dll);
+    console.log(dll, new Bun.CryptoHasher("sha256").update(original).digest("hex"));
+  }
+}
 for (const phase of ["save", "load", "verify"]) {
   requireIdle();
   const log = join(output, phase + ".log");

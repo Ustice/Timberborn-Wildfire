@@ -2,6 +2,8 @@
 
 Run `bun scripts/qa/native/check.ts` on the development Mac with Timberborn and Unity closed. The check needs a licensed Unity editor and the installed Timberborn 1.1.2.9 managed assemblies. Optional paths are `WILDFIRE_UNITY_EXECUTABLE` and `TIMBERBORN_MANAGED`. Each run writes a new directory under `artifacts/grove/native-*`. It never launches the game, deploys a mod or opens a settlement.
 
+By default the bench builds the project from source. To exercise a trusted extracted player build instead, set `WILDFIRE_QA_PACKAGE` to the folder containing `manifest.json`. The bench validates the folder, compiles against both supplied DLLs and checks the build copies byte for byte before opening Unity. Each editor process checks where both assemblies actually loaded. Unset the variable to return to source builds.
+
 ## Fire response checks
 
 The first editor session installs a diagonal path using the game’s Walker. A tiny corner crossing must stop the mover before it advances. After the cell clears, the identical path must allow movement. A separate check uses supplied leg distances to rank clean intakes, reject a blocked delivery and measure a shared shoreline once. The workplace check supplies an open, paused and reopened state while the component remains enabled. These isolate the actual movement callback, ranking and pause checks. They do not establish native pathfinding or dispatch for a complete settlement.

@@ -15,6 +15,12 @@ public static class NativeBench
 {
     public static void Run()
     {
+        // Each phase starts in a fresh editor. Reject an unexpected preloaded
+        // assembly even if the files copied beside the harness are correct.
+        string build = Path.GetDirectoryName(typeof(NativeBench).Assembly.Location);
+        foreach (var assembly in new[] { typeof(Core.PackedCell).Assembly, typeof(Timberborn.FireBell.BorrowedDutyExecutor).Assembly })
+            Require(assembly.Location == Path.Combine(build, assembly.GetName().Name + ".dll"),
+                "Unexpected assembly source for " + assembly.GetName().Name);
         string phase = Environment.GetEnvironmentVariable("NATIVE_PHASE");
         string directory = Environment.GetEnvironmentVariable("NATIVE_OUTPUT");
         StorageBench.Run(phase, directory);
