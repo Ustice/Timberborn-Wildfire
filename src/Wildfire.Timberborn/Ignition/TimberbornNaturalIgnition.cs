@@ -62,11 +62,12 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
         var candidates = new List<NaturalIgnitionCandidate>();
         var owners = new Dictionary<int, string>();
-        int sampled = 0, noMaterial = 0;
+        int sampled = 0, sampledWorkshops = 0, noMaterial = 0;
         foreach (var source in _registry.Observe(hazardTick / parameters.IntervalTicks))
         {
             if (!source || !source.Block || !source.Block.Positioned) continue;
             sampled++;
+            if (source.Kind == NaturalIgnitionKind.FireUsingBuilding) sampledWorkshops++;
             if (Observe(source, field, grid) is not { } candidate) { noMaterial++; continue; }
             candidates.Add(candidate);
             owners.TryAdd(candidate.CellIndex, source.TemplateName);
@@ -75,6 +76,7 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
         var decision = NaturalIgnition.Evaluate(candidates.ToArray(), hazardTick, backend.SnapshotSeed, drought, parameters);
         _log.Info($"wildfire_natural_ignition_opportunity tick={tick} seed={backend.SnapshotSeed} " +
             $"registered={_registry.Count} sampled={sampled} no_material={noMaterial} observed={candidates.Count} buildings={decision.Buildings} dead_vegetation={decision.Vegetation} " +
+            $"registered_workshops={_registry.WorkshopCount} sampled_workshops={sampledWorkshops} " +
             $"inactive={decision.Inactive} wet={decision.Wet} spent_or_hot={decision.SpentOrHot} " +
             $"drought={drought.ToString().ToLowerInvariant()} drought_multiplier={(drought ? 4 : 1)} " +
             $"interval={parameters.IntervalTicks} roll={decision.Roll} chance={decision.Chance}/64 selected={decision.CellIndex?.ToString() ?? "none"}");

@@ -78,6 +78,23 @@ Opening and first dawn agreed across all 540,672 packed cells and transport word
 
 All three material differences were in one vertical column, at layers 5 through 7. The native save at that location had a dead pine with zero log yield in the first run and a pine with 0.0255 growth progress in the second. The corresponding fire field went from zero fuel in the first run to eight units in each occupied layer in the second. This localizes the discrepancy to a genuine difference in native tree state. It does not explain why the settlement diverged.
 
+## Workshop inspections
+
+On December 15 we replayed 100 inspection opportunities against each of four fixed owner lists from the earlier trials. We used the entity IDs and source kinds, registered in reverse order. The earlier build sampled one mixed list. A tree or blueberry bush occupied a place even when alive. Whole industrial districts often went unchecked.
+
+| Fixed list | Workshops | Checks including any workshop before → after | Checks to visit every owner before → after |
+|---|---:|---:|---:|
+| Folktails day 453, 2,019 owners | 8 | 23 → 100 | 32 → 36 |
+| Same day, second run | 8 | 22 → 100 | 32 → 36 |
+| Iron Teeth, 212 owners | 1 | 30 → 100 | 4 → 4 |
+| Folktails pine, 799 owners | 0 | 0 → 0 | 13 → 13 |
+
+The eight workshops were three Grills, three Bakeries and two Smelters. Eight reserved places cover this district while leaving at least 56 for vegetation when available. Unused places go to the other group. The drought pine still appears in check 34 of the small forest. Mixed settlements can see different future fires after upgrading. In the Iron Teeth list, check 25 still includes the oak but no longer includes the nearby pine. A saved ignition already in the queue is unaffected.
+
+To separate inspections from accident rates we gave only workshops dry, active fuel and held the weather at drought for all 100 checks with seed 2041634612. Four rolls passed before and after. In these mixed lists the old sample missed workshops on all four. The new sample selected one each time. Wetting all workshops prevented all four. This artificial control says nothing about how many workshops were actually operating, how often this weather occurs or whether a spark would spread.
+
+The [Unity fixture](../../scripts/qa/native/IgnitionBench.cs) also reproduced a null recipe exception in the native fuel getter. A finished workshop without a recipe can now be inspected safely. The fixture checks an unfueled recipe, an empty fuel supply, a partially used charge, pause and worker removal. Confirm industrial accidents, irrigation and the changed Iron Teeth sample in a running settlement before drawing balance conclusions.
+
 ## Local material changes
 
 Field study 106 uses the earlier direct terrain build as its timing reference. On the first diagnostic launch, the end checkpoint fell one native tick beyond midnight (fire tick 711 plus 0.6). The observer correctly rejected it. Within the dispatch window, 100 first differences were changes to yield availability, compared with three changes to the amount. We used that run for diagnosis only. The observer now switches from 3× to 1× for the final 1% of each day. The original exact phase and deadline checks still apply.

@@ -49,10 +49,17 @@ public sealed class NaturalIgnitionSource : BaseComponent, IPostInitializableEnt
     internal bool Paused => _workplace is not null && _workplace.GetComponent<PausableBuilding>() is { Paused: true };
 
     internal bool Active => this && _block && _block.Positioned && _block.IsFinished &&
-        (Kind == NaturalIgnitionKind.DeadVegetation ? _living is not null && _living.IsDead :
-            _factory is not null && _factory.HasFuel && _factory.IsReadyToProduce &&
-            _workplace is not null && _workplace.Enabled && !Paused && _workplace.AssignedWorkers.Any(worker =>
-                worker.Employed && worker.GetComponent<WorkerWorkingHours>().AreWorkingHours));
+        (Kind == NaturalIgnitionKind.DeadVegetation ? _living is { IsDead: true } : WorkshopActive());
+
+    private bool WorkshopActive()
+    {
+        // Native HasFuel dereferences the recipe and also accepts recipes needing no fuel.
+        // IsReadyToProduce includes the actual stock and remaining-fuel check.
+        if (_factory?.CurrentRecipe is not { ConsumesFuel: true } || _workplace is not { Enabled: true } || Paused)
+            return false;
+        return _factory.IsReadyToProduce && _workplace.AssignedWorkers.Any(worker =>
+            worker.Employed && worker.GetComponent<WorkerWorkingHours>().AreWorkingHours);
+    }
 
     // Exact native templates with fuel-burning production; ordinary buildings are excluded.
     internal static bool IsFireUsingTemplate(string name) => name is
