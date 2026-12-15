@@ -45,7 +45,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var dangerous = Simulator is IFireSimSnapshotInspector inspector
             ? inspector.CaptureHotTargets(minimumHeat)
             : FireSimSnapshotInspection.HotTargets(Simulator.CaptureSnapshot(), minimumHeat);
+        MarkStage("settle");
         var closures = Consumer.CaptureClosures(dangerous);
+        MarkStage("owners");
 #if WILDFIRE_VERIFY_PROJECTION
         var history = Consumer.CopyHistoryDuringCapture();
         var bindings = Registry.CaptureBindings().Entities.ToDictionary(binding => binding.EntityId);

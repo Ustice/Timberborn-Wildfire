@@ -181,6 +181,12 @@ class IntervalTests(unittest.TestCase):
                                                 other_dispatch=10, outside_dispatch=31)))
         self.assertEqual(groups["rebuilt"][0], 1)
         self.assertEqual(groups["rebuilt"][1]["prepare"], 11)
+        split = dict(rebuilt, settle_us=4000, owners_us=2000, closure_us=1000)
+        plan = dict(layout_reused="False")
+        self.assertEqual(update_breakdown([row], [plan], [split])["rebuilt"], groups["rebuilt"])
+        for missing in ("settle_us", "owners_us"):
+            with self.assertRaises(ValueError):
+                stages([row], [plan], [{k: v for k, v in split.items() if k != missing}])
         self.assertEqual(sum(groups["rebuilt"][1].values()), 100)
         with self.assertRaises(ValueError):
             update_breakdown([row], [dict(layout_reused="unknown")], [sample])

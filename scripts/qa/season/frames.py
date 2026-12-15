@@ -322,6 +322,9 @@ def stage_intervals(rows, plans, samples, *, include_collections=False):
             if "handoff_us" in sample:
                 keys.append("handoff")
         keys.extend(["plan", "reread", "verify", "dispatch", "closure"])
+        # Earlier traces include field readback and owner checks in closure.
+        if "settle_us" in sample:
+            keys.extend(["settle", "owners"])
         values = {key[:-3]: int(value) for key, value in sample.items() if key.endswith("_us")}
         require(set(keys) == values.keys() and min(values.values()) >= 0 and
                 sum(values.values()) <= row.dispatch_ms * 1000 + 1, "Inconsistent stage timings")
@@ -380,7 +383,7 @@ def update_breakdown(rows, plans, samples, flames=()):
     for row, plan, rebuilt, values in stage_intervals(rows, plans, samples):
         measured = sum(values.values())
         read = values["capture"] + values["reread"]
-        delivery = values["dispatch"] + values["closure"]
+        delivery = values["dispatch"] + values["closure"] + values.get("settle", 0) + values.get("owners", 0)
         costs = {"read": read / 1000}
         if split:
             bodies = float(plan.get("native_bodies_ms", "nan"))

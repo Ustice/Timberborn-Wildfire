@@ -1714,3 +1714,20 @@ The dead oak offered irrigation or clearance. The living pine, dead carrot with 
 A private .NET 10 Release comparison created a snapshot 33 cells deep with one active owner every 43 cells. Both paths used Core at `db9b4540` to isolate the adapter change. We compared the old conversion sequence with the new upload preparation using the median of five warmed thread allocation counts. At 128 × 128, allocated bytes fell from 48,384,800 to 13,388,064. At 224 × 224 they fell from 149,126,528 to 41,972,896. These figures exclude GPU buffers, visual reconstruction and the rest of the game. They measure allocation during loading only.
 
 A Mac restart of the earlier day 452 factory save passed all 45 full native checks from fire step 4 through 48. Fire and air matched at all five samples. The one-tick native clock offset and the temporary difference in the dead oak at (82,42,5) at step 12 reproduced exactly as in the previous build. The fresh uninterrupted run matched the old fire, air and damage at all seven checkpoints. Both trials accounted for ten inventory effects and restored all 46 original mod files. The 48 scheduled intervals in the fresh quiet run still had a median of 97.77 ms and p95 of 133.98 ms. No claim of improved in-play cadence follows from the allocation result.
+
+### December 15 · Separating readback from closing a building
+
+The [stage trace](../../scripts/qa/season/README.md) now separates the second field read, owner checks and native closure delivery. In the same held-wind Folktails incident the seven checkpoints matched the quiet control for fire, transport and damage. The first step took 250.79 ms. Excluding that opening step left 47 single-step updates with no recorded collection. Medians in milliseconds follow. Individual medians do not add to the median total.
+
+| Work | 31 reused layouts | 16 rebuilt layouts |
+| --- | ---: | ---: |
+| Whole update | 76.31 | 107.02 |
+| Native capture and recheck | 17.69 | 26.22 |
+| Other preparation including material changes | 6.44 | 22.43 |
+| Dispatch including delta readback | 10.90 | 13.51 |
+| Settled field and hot targets | 5.59 | 7.21 |
+| Owner checks and closure requests | 2.17 | 1.96 |
+| Native closure and pending blasts | 0.94 | 1.05 |
+| Outside timed dispatch | 26.59 | 32.94 |
+
+The delta readback timer inside dispatch includes waits for previous GPU work. Its median was 10.20 ms on the 29 reused steps with a recorded readback and 11.43 ms on all 16 rebuilt steps. The additional field and owner checks explain most of the old combined closure interval. Optimizing native status writes alone has little headroom. The largest difference between the two groups is the extra preparation on a rebuild. Compare localized material changes with full reconstruction on the same steps next. The original installation matched all 46 files after exit.
