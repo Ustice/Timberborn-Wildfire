@@ -83,7 +83,8 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         {
             var actor = pair.Key;
             if (!actor || !ReferenceEquals(pair.Value, bell)) continue;
-            activity = activity.Include(actor.Phase, actor.Phase == BorrowedDutyPhase.Returning && actor.RetainedWater);
+            activity = activity.Include(actor.Phase, actor.Phase == BorrowedDutyPhase.Returning && actor.RetainedWater,
+                actor.TakingBypass);
         }
         // A pour can put out the last flame before the next search for volunteers.
         bool burning = activity.Returning == FireBellStation.BrigadeLimit &&
@@ -95,11 +96,18 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
     {
         var activity = report.Crew;
         var key = activity.Message(report.Standby, report.Pending, report.Burning);
+        if (key is "Wildfire.FireBell.Crew" or "Wildfire.FireBell.CrewWithWater")
+        {
+            object delivering = activity.Detouring > 0
+                ? loc.T("Wildfire.FireBell.CrewDetour", activity.Delivering, activity.Detouring)
+                : activity.Delivering;
+            object returning = activity.WithWater > 0
+                ? loc.T("Wildfire.FireBell.CrewWithWater", activity.Returning, activity.WithWater)
+                : activity.Returning;
+            return loc.T("Wildfire.FireBell.Crew", activity.Fetching, delivering, returning);
+        }
         return key switch
         {
-            "Wildfire.FireBell.Crew" => loc.T(key, activity.Fetching, activity.Delivering, activity.Returning),
-            "Wildfire.FireBell.CrewWithWater" => loc.T("Wildfire.FireBell.Crew", activity.Fetching,
-                activity.Delivering, loc.T(key, activity.Returning, activity.WithWater)),
             "Wildfire.FireBell.AllReturning" => loc.T(key, activity.Returning),
             "Wildfire.FireBell.AllReturningWithWater" => loc.T(key, activity.Returning, activity.WithWater),
             _ => loc.T(key)

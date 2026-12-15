@@ -6,12 +6,17 @@ internal enum BellStandby { NoKeeper, Unavailable, Error, Watching, StorageFull,
 // can end before a volunteer has finished walking back to work.
 internal readonly record struct BrigadeReport(BrigadeActivity Crew, BellStandby Standby, int Pending, bool Burning);
 
-internal readonly record struct BrigadeActivity(int Fetching, int Delivering, int Returning, int WithWater = 0)
+internal readonly record struct BrigadeActivity(int Fetching, int Delivering, int Returning, int WithWater = 0, int Detouring = 0)
 {
-    internal BrigadeActivity Include(BorrowedDutyPhase phase, bool hasWater = false) => phase switch
+    internal BrigadeActivity Include(BorrowedDutyPhase phase, bool hasWater = false, bool detouring = false) => phase switch
     {
         BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit => this with { Fetching = Fetching + 1 },
-        BorrowedDutyPhase.ApproachingFire or BorrowedDutyPhase.AwaitingApplication => this with { Delivering = Delivering + 1 },
+        BorrowedDutyPhase.ApproachingFire => this with
+        {
+            Delivering = Delivering + 1,
+            Detouring = Detouring + (detouring ? 1 : 0)
+        },
+        BorrowedDutyPhase.AwaitingApplication => this with { Delivering = Delivering + 1 },
         BorrowedDutyPhase.Returning => this with { Returning = Returning + 1, WithWater = WithWater + (hasWater ? 1 : 0) },
         _ => this
     };
@@ -27,6 +32,7 @@ internal readonly record struct BrigadeActivity(int Fetching, int Delivering, in
             return WithWater > 0 ? "Wildfire.FireBell.AllReturningWithWater" : "Wildfire.FireBell.AllReturning";
         if (total > 1) return WithWater > 0 ? "Wildfire.FireBell.CrewWithWater" : "Wildfire.FireBell.Crew";
         if (Returning > 0) return WithWater > 0 ? "Wildfire.FireBell.ReturningWithWater" : "Wildfire.FireBell.Returning";
+        if (Detouring > 0) return "Wildfire.FireBell.Detour";
         return Fetching > 0 ? "Wildfire.FireBell.Fetching" : "Wildfire.FireBell.Delivering";
     }
 }

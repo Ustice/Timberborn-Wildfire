@@ -12,6 +12,7 @@ using Timberborn.EnterableSystem;
 using Timberborn.EntitySystem;
 using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
+using Timberborn.Localization;
 using Timberborn.MortalSystem;
 using Timberborn.Navigation;
 using Timberborn.NeedSystem;
@@ -204,6 +205,24 @@ internal sealed class BucketWalkBench : IDisposable
             board.Air[ResponseBoard.Grid.ToIndex(x, 2, 2)] = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
     }
 
+    private void CheckPanel()
+    {
+        var loc = (ILoc)Activator.CreateInstance(typeof(ILoc).Assembly.GetType("Timberborn.Localization.Loc", true), true);
+        loc.Initialize(new Dictionary<string, string>
+        {
+            ["Wildfire.FireBell.Detour"] = "Bypassing",
+            ["Wildfire.FireBell.Crew"] = "{0} / {1} / {2}",
+            ["Wildfire.FireBell.CrewDetour"] = "{0} ({1} bypass)",
+            ["Wildfire.FireBell.CrewWithWater"] = "{0} ({1} full)"
+        });
+        var report = bell.Mobilization.Observe(bell);
+        Require(FireBellMobilization.Describe(report, loc) == "Bypassing", "Saved detour missing from panel");
+        var mixed = report.Crew.Include(BorrowedDutyPhase.AwaitingApplication)
+            .Include(BorrowedDutyPhase.Returning, hasWater: true);
+        Require(FireBellMobilization.Describe(report with { Crew = mixed }, loc) == "0 / 2 (1 bypass) / 1 (1 full)",
+            "Bell double-counted a detour or lost the full bucket on its way home");
+    }
+
     private void Save(string path)
     {
         var worker = new SerializedEntity(owner.EntityId, "Bucket");
@@ -236,6 +255,7 @@ internal sealed class BucketWalkBench : IDisposable
         if (phase == "load")
         {
             using var resumed = new BucketWalkBench(ReadWorld(first));
+            resumed.CheckPanel();
             resumed.Save(again);
             resumed.Walk(2);
             return;
@@ -278,6 +298,7 @@ internal sealed class BucketWalkBench : IDisposable
         for (int i = 0; i < 120 && actor.Phase == BorrowedDutyPhase.ApproachingFire; i++) Step();
         Require(legs == expected && actor.Phase == BorrowedDutyPhase.AwaitingApplication &&
             field.AtSafeEndpoint(host.transform.position, approach), $"Expected final stop. Legs={legs} position={host.transform.position}");
+        Require(!actor.TakingBypass, "Stale bypass at the fire");
         Require(actor.TryPrepareWaterApplication(out var application, out var commit) &&
             application.CellIndex == fire && application.AddWater == 3, "No final bucket");
         commit();

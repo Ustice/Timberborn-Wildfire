@@ -18,6 +18,8 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     internal bool CarriesTank => _returnOnly && _returnBehavior.ReturningTank;
     internal bool CarriesBucket => _waterIntent || (_returnOnly && _returnBehavior.ReturnAssigned && !CarriesTank);
     internal bool WaterIntent => _waterIntent;
+    internal bool TakingBypass => Phase == BorrowedDutyPhase.ApproachingFire &&
+        (_waterTrip?.Bypass is not null || _deliveryOnLoad?.Bypass is not null);
     internal string? WaterAbortReason { get; private set; }
     internal float? WaterAbortHours { get; private set; }
     internal int? WaterStock => _equipment?.Inventory?.AmountInStock(WardenEquipment.WaterId);
