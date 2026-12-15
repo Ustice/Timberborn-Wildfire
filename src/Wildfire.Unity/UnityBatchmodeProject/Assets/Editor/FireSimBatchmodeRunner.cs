@@ -110,8 +110,13 @@ namespace Wildfire.UnityBatchmode
                 companionFields.SetData(CellArrayOrZeros(fixture.companionFields, cellCount, "companionFields"));
                 LogPhase("buffer", "ok", "allocated=current,next,external,deltas,visual,atmospheric,companion");
 
-                int kernel = shader.FindKernel("SimulateFullGrid");
-                int applyKernel = shader.FindKernel("ApplyExternalChanges");
+                bool audit = Environment.GetEnvironmentVariable("WILDFIRE_AUDIT_CHANGED_FIELDS") == "1";
+                int kernel = shader.FindKernel(audit ? "SimulateChangedFields" : "SimulateFullGrid");
+                int applyKernel = shader.FindKernel(audit ? "ApplyChangedFields" : "ApplyExternalChanges");
+                if (audit && (!shader.HasKernel("ApplyChangedFields") || !shader.HasKernel("SimulateChangedFields") ||
+                              !shader.IsSupported(kernel) || !shader.IsSupported(applyKernel)))
+                    throw new InvalidOperationException("Changed-field replay requires both filtered compute kernels.");
+                var replay = audit ? new ChangedFieldReplay(currentCells, currentAtmosphericFields, companionFields, material) : null;
                 fixture.ValidateExternalChanges(cellCount, tickCount);
                 TickSnapshot[] ticks = new TickSnapshot[tickCount];
                 for (int tick = 1; tick <= tickCount; tick += 1)
@@ -167,7 +172,10 @@ namespace Wildfire.UnityBatchmode
                     LogPhase("dispatch", "ok", "tick=" + tick);
 
                     LogPhase("readback", "start", "tick=" + tick);
-                    DeltaSnapshot[] tickDeltas = ReadDeltas(deltas, deltaCounter, deltas.count);
+                    var records = ReadDeltas(deltas, deltaCounter, deltas.count);
+                    replay?.Verify(tick, records, materialHeader, materialReceipts,
+                        nextCells, nextAtmosphericFields, companionFields, material);
+                    var tickDeltas = FireDeltas(records, audit);
                     ticks[tick - 1] = new TickSnapshot(tick, tickDeltas, appliedWords, materialHeader, materialReceipts);
                     LogPhase("readback", "ok", "tick=" + tick + " deltas=" + tickDeltas.Length);
                     Swap(ref currentCells, ref nextCells);
@@ -284,7 +292,7 @@ namespace Wildfire.UnityBatchmode
             return values;
         }
 
-        private static DeltaSnapshot[] ReadDeltas(ComputeBuffer deltas, ComputeBuffer deltaCounter, int capacity)
+        private static CellDeltaGpu[] ReadDeltas(ComputeBuffer deltas, ComputeBuffer deltaCounter, int capacity)
         {
             uint[] counter = new uint[1];
             ComputeBuffer.CopyCount(deltas, deltaCounter, 0);
@@ -297,21 +305,25 @@ namespace Wildfire.UnityBatchmode
             int deltaCount = checked((int)counter[0]);
             if (deltaCount == 0)
             {
-                return new DeltaSnapshot[0];
+                return Array.Empty<CellDeltaGpu>();
             }
 
             CellDeltaGpu[] raw = new CellDeltaGpu[deltaCount];
             deltas.GetData(raw, 0, 0, deltaCount);
-            DeltaSnapshot[] snapshots = new DeltaSnapshot[deltaCount];
-            for (int index = 0; index < deltaCount; index += 1)
-            {
-                snapshots[index] = new DeltaSnapshot(
-                    checked((int)raw[index].Index),
-                    (ushort)(raw[index].OldCell & 0xFFFFu),
-                    (ushort)(raw[index].NewCell & 0xFFFFu), raw[index].TargetId, raw[index].SlotId);
-            }
+            return raw;
+        }
 
-            return snapshots;
+        private static DeltaSnapshot[] FireDeltas(CellDeltaGpu[] raw, bool audit)
+        {
+            var snapshots = new System.Collections.Generic.List<DeltaSnapshot>(raw.Length);
+            foreach (var record in raw)
+            {
+                if (audit && ((record.OldCell ^ record.NewCell) & 0xffffu) == 0) continue;
+                snapshots.Add(new DeltaSnapshot(checked((int)record.Index),
+                    (ushort)(record.OldCell & 0xffffu), (ushort)(record.NewCell & 0xffffu),
+                    record.TargetId, record.SlotId));
+            }
+            return snapshots.ToArray();
         }
 
         private static string VisualChecksum(float[] samples)

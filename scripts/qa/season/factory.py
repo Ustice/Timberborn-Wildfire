@@ -124,6 +124,43 @@ def audit_contacts(folder, log, resume):
     print("Matched three direct contacts. Dry injury at 4, Wet Fur at 5.")
 
 
+def audit_fields(log, opening, end):
+    """The CPU replay must match the entire GPU field even on steps with no fire events."""
+    tick_samples(log, "wildfire_field_updates_verified", opening - 1, end)
+    dispatched = tick_samples(log, "wildfire_timberborn_runtime_dispatched", opening, end)
+    events = {}
+    for line in log.splitlines():
+        event, _, text = line.partition(" ")
+        if event not in ("wildfire_field_updates", "wildfire_field_rest", "wildfire_timberborn_gpu_dispatch_kernel_completed"):
+            continue
+        row = dict(item.split("=", 1) for item in text.split())
+        tick = int(row["tick"])
+        if opening < tick <= end:
+            key = row.get("kernel", event)
+            seen = events.setdefault(tick, {})
+            require(key not in seen, f"Duplicate {key} at {tick}")
+            seen[key] = row
+    patched = 0
+    for step in dispatched:
+        tick = int(step["tick"])
+        observed = events.get(tick, {})
+        changes = observed.get("wildfire_field_updates")
+        if "wildfire_field_rest" in observed:
+            require(len(observed) == 1 and int(step["delta_count"]) == 0, "Rest dispatched a kernel or published deltas")
+            continue
+        require(changes and changes["patched"] in ("True", "False"), f"Missing changed fields at {tick}")
+        require(0 <= int(changes["fire"]) == int(step["delta_count"]) <= int(changes["records"]),
+                f"Incorrect number of fire events at {tick}")
+        carried = changes["patched"] == "True"
+        if carried:
+            require("SimulateChangedFields" in observed, "Replay without simulation records")
+            patched += 1
+        if "ApplyChangedFields" in observed and "SimulateChangedFields" in observed:
+            require(carried, f"Lost ordered input replay at {tick}")
+    require(patched, "No filtered fields exercised")
+    return patched
+
+
 def audit(folder, source):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
@@ -138,6 +175,8 @@ def audit(folder, source):
     opening = 48 if follow else 3 if resume else 0
     peak = 0
     ticks = (48, 54, 60, 72, 96) if follow else (0, 1, 3, 6, 12, 24, 48)
+    if (folder/"audit-fields").exists():
+        print("Verified filtered simulation steps", audit_fields(log, opening, ticks[-1]))
     require("Resident population differs" not in log, "Resident selection mismatch")
     population = {}
     if "living_only=true" in log:

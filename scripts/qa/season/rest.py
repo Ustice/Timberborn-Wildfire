@@ -76,8 +76,8 @@ def audit(log, opening, closing, verify=False):
         tick = int(row["tick"])
         if tick not in ticks:
             continue
-        if event == KERNEL and row["kernel"] != "SimulateFullGrid":
-            if row["kernel"] == "ApplyExternalChanges":
+        if event == KERNEL and row["kernel"] not in ("SimulateFullGrid", "SimulateChangedFields"):
+            if row["kernel"] in ("ApplyExternalChanges", "ApplyChangedFields"):
                 require(tick not in applied, "Duplicate input kernel")
                 applied.add(tick)
             continue

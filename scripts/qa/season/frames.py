@@ -417,7 +417,7 @@ def flame_readbacks(log, rows, plans, samples, flames):
             continue
         fields = dict(item.split("=", 1) for item in line.split()[1:])
         tick = int(fields["tick"])
-        if tick not in ticks or (target is issue and fields["kernel"] != "SimulateFullGrid"):
+        if tick not in ticks or (target is issue and fields["kernel"] not in ("SimulateFullGrid", "SimulateChangedFields")):
             continue
         value = float(fields["elapsed_ms"])
         require(tick not in target and math.isfinite(value) and value >= 0, "Invalid GPU timing")

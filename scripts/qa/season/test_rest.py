@@ -142,6 +142,8 @@ class TestRest(unittest.TestCase):
             if verify:
                 trial += "\n" + full
             result = audit(trial, 0, 2, verify)
+            changed = trial.replace("SimulateFullGrid", "SimulateChangedFields").replace("ApplyExternalChanges", "ApplyChangedFields")
+            self.assertEqual(audit(changed, 0, 2, verify), result)
             self.assertEqual(result["verified_wetness" if verify else "wetness"], 1)
             self.assertEqual(result["wetness_deltas"], 1)
             for invalid in (trial.replace(apply, ""), trial.replace("count=1", "count=0"),

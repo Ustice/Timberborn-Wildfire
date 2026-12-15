@@ -222,6 +222,8 @@ class IntervalTests(unittest.TestCase):
         log = "\n".join([issue.replace("SimulateFullGrid", "ApplyExternalChanges"), issue, read])
         args = rows, plans, [sample, {}], {1, 2}
         self.assertEqual(flame_readbacks(log, *args), [(.02, 15.8)])
+        changed = log.replace("SimulateFullGrid", "SimulateChangedFields").replace("ApplyExternalChanges", "ApplyChangedFields")
+        self.assertEqual(flame_readbacks(changed, *args), [(.02, 15.8)])
         self.assertEqual(flame_readbacks("", *args), [])
         for bad in (issue, log + "\n" + read, log.replace("15.8", "16.1"), log.replace("15.8", "nan")):
             with self.assertRaises(ValueError):

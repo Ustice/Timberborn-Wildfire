@@ -421,7 +421,7 @@ The grove audit requires a direct plan, a detour away from the new obstruction a
 
 ### Checking filtered GPU results
 
-Use the held-wind factory trial below with `WildfireAuditFieldDeltas=true WildfireStageTrace=true` and a compute bundle containing `SimulateChangedFields`. The private observer compares the five settled planes with fresh GPU reads at opening and after every step. Check for one `wildfire_field_updates_verified` at each tick 0–48 and at least one `wildfire_field_updates` with `patched=True`. A mismatch fails the trial. Compare all seven checkpoints to the previous bundle. For timing, repeat without `WildfireAuditFieldDeltas` to remove the independent reads.
+Use the held-wind factory trial below with `WildfireAuditFieldDeltas=true WildfireStageTrace=true` and a compute bundle containing `SimulateChangedFields`. The private observer compares the five settled planes with fresh GPU reads at opening and after every step. The factory controller records the audit request. Its checker requires one `wildfire_field_updates_verified` at each tick 0–48, at least one replay, and agreement between fire records and published deltas. With `ApplyChangedFields`, steps running both input and simulation kernels must also replay successfully. A cold material edit uses its own receipt and can report `patched=False`. Compare all seven checkpoints to the previous bundle. For timing, repeat without `WildfireAuditFieldDeltas` to remove the independent reads.
 
 ### Held-wind factory timing
 

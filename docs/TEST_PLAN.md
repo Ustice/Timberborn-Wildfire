@@ -51,6 +51,8 @@ WILDFIRE_UNITY_EXECUTABLE=/path/to/Unity \
 dotnet test tests/Wildfire.Shader.Tests/Wildfire.Shader.Tests.csproj
 ```
 
+Set `WILDFIRE_AUDIT_CHANGED_FIELDS=1` on the same command to exercise the filtered input and simulation kernels. For each fixture the [replay checker](../src/Wildfire.Unity/UnityBatchmodeProject/Assets/Editor/ChangedFieldReplay.cs) starts from the uploaded buffers, consumes the ordered changes and material receipts, then checks every word of all five planes against fresh GPU reads after every tick. Existing fixture assertions still run on the fire deltas and final state. Omit this variable for the original kernels.
+
 The shader project has no Timberborn assembly dependency. Disabled cases report skipped with an opt-in reason; enabled cases must execute Unity and assert the capture. Check compile, buffer, dispatch, and readback results, and retain fixture/capture output. The runner checks `ComputeShader.IsSupported` for both required kernels before reporting compilation success. Unity can otherwise exit successfully with an invalid kernel and unchanged output. A deliberately invalid shader must fail before writing a capture; a valid shader must still dispatch and produce the expected deltas. Snapshot changes need a behavioral explanation, not automatic acceptance of newly generated values.
 
 Fixture execution serializes the current Core simulation parameters instead of maintaining separate runner tuning. A fixture may supply a complete `parameters` override. Older files without that object receive Core defaults when loaded and serialized; CLI fixture exports include the parameters required by the direct Unity runner.

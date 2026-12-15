@@ -1,6 +1,6 @@
 import unittest
 
-from factory import firework_blasts, verify_fireworks
+from factory import audit_fields, firework_blasts, verify_fireworks
 
 
 class FireworkTests(unittest.TestCase):
@@ -40,3 +40,28 @@ class FireworkTests(unittest.TestCase):
         verify_fireworks(world, 72, [(61, 5), (73, 3)])
         with self.assertRaisesRegex(ValueError, "Missing or duplicated"):
             verify_fireworks(world, 96, [(61, 5), (73, 3)])
+
+
+class FieldReplayTests(unittest.TestCase):
+    def test_air_changes_and_cold_material_marker_are_private(self):
+        log = """wildfire_field_updates_verified tick=3
+wildfire_timberborn_gpu_dispatch_kernel_completed kernel=ApplyChangedFields tick=4
+wildfire_timberborn_gpu_dispatch_kernel_completed kernel=SimulateChangedFields tick=4
+wildfire_field_updates tick=4 records=22 fire=1 patched=True
+wildfire_field_updates_verified tick=4
+wildfire_timberborn_runtime_dispatched tick=4 delta_count=1
+wildfire_timberborn_gpu_dispatch_kernel_completed kernel=ApplyChangedFields tick=5
+wildfire_field_updates tick=5 records=1 fire=0 patched=False
+wildfire_field_updates_verified tick=5
+wildfire_timberborn_runtime_dispatched tick=5 delta_count=0
+wildfire_field_rest tick=6
+wildfire_field_updates_verified tick=6
+wildfire_timberborn_runtime_dispatched tick=6 delta_count=0"""
+        self.assertEqual(audit_fields(log, 3, 6), 1)
+        for invalid in (log.replace("verified tick=3", "verified tick=4"),
+                        log.replace("records=22", "records=0"),
+                        log.replace("patched=True", "patched=False"),
+                        log.replace("delta_count=1", "delta_count=22"),
+                        log.replace("tick=6 delta_count=0", "tick=6 delta_count=1")):
+            with self.assertRaises(ValueError):
+                audit_fields(invalid, 3, 6)
