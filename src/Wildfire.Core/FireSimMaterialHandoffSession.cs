@@ -51,8 +51,41 @@ internal sealed class FireSimMaterialHandoffSession
     // Sorting is only needed after a handoff. The coordinator may borrow these arrays
     // for inspection, but clones them before returning any mutable snapshot.
     private FireSimMaterialAuthoritySnapshot? _orderedAuthority;
+    private FireSimMaterialIdentity[]? _orderedKnown;
+    private readonly List<FireSimMaterialIdentity> _additions = new();
+
+    // Harvest, relocation and archival never remove a known identity. Sort
+    // only newly admitted slots, even across several edits between snapshots.
+    // An earlier planning read may still have a reference to the old array.
+    private FireSimMaterialIdentity[] OrderedKnown()
+    {
+        if (_orderedKnown is null)
+        {
+            var initial = _known.ToArray();
+            Array.Sort(initial, CompareSlots);
+            return _orderedKnown = initial;
+        }
+        if (_additions.Count == 0) return _orderedKnown;
+
+        _additions.Sort(CompareSlots);
+        var merged = new FireSimMaterialIdentity[_known.Count];
+        int next = 0, old = 0;
+        foreach (var slot in _additions)
+        {
+            while (old < _orderedKnown.Length && CompareSlots(_orderedKnown[old], slot) < 0)
+                merged[next++] = _orderedKnown[old++];
+            merged[next++] = slot;
+        }
+        Array.Copy(_orderedKnown, old, merged, next, _orderedKnown.Length - old);
+        _additions.Clear();
+        return _orderedKnown = merged;
+    }
+
+    private static int CompareSlots(FireSimMaterialIdentity a, FireSimMaterialIdentity b) =>
+        a.TargetId == b.TargetId ? a.SlotId.CompareTo(b.SlotId) : a.TargetId.CompareTo(b.TargetId);
+
     internal FireSimMaterialAuthoritySnapshot BorrowAuthority() => _orderedAuthority ??= new(_lastAttemptToken,
-        _known.OrderBy(static id => id.TargetId).ThenBy(static id => id.SlotId).ToArray(),
+        OrderedKnown(),
         _archives.Values.OrderBy(static entry => entry.Identity.TargetId).ThenBy(static entry => entry.Identity.SlotId)
             .Select(static entry => new FireSimMaterialArchiveSnapshot(entry.Identity, entry.CaptureToken,
                 entry.SourceCellIndex, entry.PackedCell, entry.Companion)).ToArray());
@@ -137,7 +170,11 @@ internal sealed class FireSimMaterialHandoffSession
             if (request.Expected == request.Incoming) continue;
             if (request.Incoming.IsOwned) _active[request.CellIndex] = request.Incoming;
             else _active.Remove(request.CellIndex);
-            if (request.Mode == FireSimMaterialHandoffMode.Fresh) _known.Add(request.Incoming);
+            if (request.Mode == FireSimMaterialHandoffMode.Fresh)
+            {
+                if (!_known.Add(request.Incoming)) throw new InvalidOperationException("New slot was already known.");
+                if (_orderedKnown is not null) _additions.Add(request.Incoming);
+            }
             if (request.Archive is { } archive) _archives.Remove(archive.Identity);
         }
         // The receipt excludes owners moved elsewhere in the same transaction.

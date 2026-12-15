@@ -10,6 +10,38 @@ public sealed partial class FireSimMaterialHandoffCoordinatorTests
     private static FireSimStepCoordinator Coordinator(int changeCapacity = 2) => new(2, changeCapacity, [A, default]);
 
     [Fact]
+    public void FreshSlotsMergeInCanonicalOrderAcrossSeveralChangesBetweenSnapshots()
+    {
+        var step = Coordinator();
+        var backend = new Backend();
+        var first = step.CaptureSnapshot(backend).MaterialAuthority;
+        first.KnownSlots[0] = B; // Published arrays are not the coordinator's cache.
+        uint token = 0;
+        void ReplaceOwner(FireSimMaterialIdentity next)
+        {
+            var prior = backend.Active;
+            var material = Material(9);
+            backend.Words = [0, prior.TargetId, prior.SlotId, 0, 0,
+                next.TargetId, next.SlotId, material.PackedMaterial, material.CompanionMaterial, 1];
+            var batch = new FireSimMaterialHandoffBatch(++token,
+                [FireSimMaterialHandoffRequest.Fresh(0, prior, next, material)]);
+            Assert.NotNull(step.TryHandoffMaterial(backend, batch, _ => { }));
+            backend.Active = next;
+        }
+
+        ReplaceOwner(B);
+        var middle = step.CaptureSnapshot(backend).MaterialAuthority;
+        ReplaceOwner(new(2, 20));
+        ReplaceOwner(new(1, 9));
+        ReplaceOwner(new(1, 12));
+        var final = step.CaptureSnapshot(backend).MaterialAuthority;
+        Assert.Equal([new(1, 9), A, new(1, 12), new(2, 20), B], final.KnownSlots);
+        Assert.Equal([A, B], middle.KnownSlots);
+        Assert.Equal([new(1, 9), A, new(2, 20), B], final.Archives.Select(a => a.Identity));
+        Assert.Equal(new(1, 12), backend.Active);
+    }
+
+    [Fact]
     public void MovingOneOwnerOverAnotherArchivesOnlyTheDisplacedSlot()
     {
         var step = new FireSimStepCoordinator(2, 2, [A, B]);
