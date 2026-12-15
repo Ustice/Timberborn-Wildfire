@@ -36,19 +36,51 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
             Array.Empty<TimberbornInitialWaterSource>(), world.Environment, inventories);
         var compiled = TimberbornInitialBodyCompiler.Compile(initial, added.Select(TimberbornNativeInitialAccounting.Select));
         var newDamage = compiled.CreateDamage(world.Grid);
-        var owners = previous.Owners.Select((owner, index) => owner.Retention == OwnedBodyRetention.RetainedBody &&
-                observation.PresenceAt(index, owner.EntityId) == TimberbornOwnedBodyPresence.Absent
-                    ? new OwnedConsequenceOwner(owner.EntityId, owner.Family, OwnedBodyRetention.RetiredNativeOwner, null) : owner)
-            .Concat(added.Select(body => new OwnedConsequenceOwner(body.EntityId, body.Family!.Value, OwnedBodyRetention.RetainedBody,
-                newDamage.CaptureOwnedProfile(new(TimberbornBurnDamageIdentity.ForEntity(body.EntityId, body.Family.Value)))))).ToArray();
+        var retired = new HashSet<string>(StringComparer.Ordinal);
+        var owners = new OwnedConsequenceOwner[previous.Owners.Count + added.Length];
+        for (int i = 0; i < previous.Owners.Count; i++)
+        {
+            var owner = previous.Owners[i];
+            if (owner.Retention == OwnedBodyRetention.RetainedBody &&
+                observation.PresenceAt(i, owner.EntityId) == TimberbornOwnedBodyPresence.Absent)
+            {
+                retired.Add(owner.TargetKey.StableId);
+                owner = new(owner.EntityId, owner.Family, OwnedBodyRetention.RetiredNativeOwner, null);
+            }
+            owners[i] = owner;
+        }
+        for (int i = 0; i < added.Length; i++)
+        {
+            var body = added[i];
+            var family = body.Family!.Value;
+            var profile = newDamage.CaptureOwnedProfile(new(TimberbornBurnDamageIdentity.ForEntity(body.EntityId, family)));
+            owners[previous.Owners.Count + i] = new(body.EntityId, family, OwnedBodyRetention.RetainedBody, profile);
+        }
         var natural = previous.Natural.Concat(added.Where(body => body.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)
             .Select(body => new OwnedNaturalProgress(body.EntityId, 0, false, false, false, OwnedCharredPresentation.None)));
         var witnesses = added.Length == 0 ? definitions : OwnedNativeDefinitionSet.WithInventoryDeclarations(definitions.Definitions.Concat(added.Select(body =>
             OwnedNativeDefinitionWitness.Capture(body, inventories.Get(body.EntityId)))));
         var history = new TimberbornOwnedConsequenceSnapshot(owners, natural, previous.StorageCredits, witnesses);
-        var retainedKeys = owners.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody).Select(owner => owner.TargetKey.StableId).ToHashSet();
-        var damage = new TimberbornConsequencePersistenceSnapshot(previousDamage.BurnDamageStates.Where(entry => retainedKeys.Contains(entry.TargetKey))
-            .Concat(TimberbornWildfirePersistenceCodec.CaptureConsequences(newDamage).BurnDamageStates).OrderBy(entry => entry.TargetKey, StringComparer.Ordinal).ToArray());
+        var damage = UpdateDamage(previousDamage, newDamage, retired);
         return new(history, damage, eligible);
+    }
+
+    private static TimberbornConsequencePersistenceSnapshot UpdateDamage(
+        TimberbornConsequencePersistenceSnapshot previousDamage, TimberbornBurnDamageService newDamage,
+        HashSet<string> retired)
+    {
+        // Association already verified exact damage membership. Only retirements
+        // lose their rows. Staging looks up keys and the save codec orders them.
+        var prior = previousDamage.BurnDamageStates;
+        var fresh = TimberbornWildfirePersistenceCodec.CaptureConsequences(newDamage).BurnDamageStates;
+        var rows = new List<TimberbornBurnDamagePersistenceEntry>(prior.Count + fresh.Count);
+        if (retired.Count == 0) rows.AddRange(prior);
+        else
+            foreach (var entry in prior)
+                if (!retired.Contains(entry.TargetKey)) rows.Add(entry);
+        if (rows.Count != prior.Count - retired.Count)
+            throw new ArgumentException("Each retiring native owner requires its damage record.");
+        rows.AddRange(fresh);
+        return new(rows.AsReadOnly());
     }
 }

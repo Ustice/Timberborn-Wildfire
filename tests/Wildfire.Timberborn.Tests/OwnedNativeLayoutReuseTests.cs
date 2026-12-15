@@ -100,6 +100,31 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void MembershipCarriesDamageByIdentityAcrossInterleavedRetirementsAndArrivals()
+    {
+        var d = new Guid("00000000-0000-0000-0000-000000000004");
+        using var f = new Fixture([Tree(A, 3), Tree(B, 4), Tree(d, 5)]);
+        var saved = f.Save();
+        var history = saved.OwnedMaterial!.History!;
+        var rows = saved.Consequences.BurnDamageStates.ToDictionary(row => row.TargetKey);
+        string Key(Guid id) => history.Owners.Single(o => o.EntityId == id).TargetKey.StableId;
+        var damaged = rows[Key(d)] with { DamageTaken = 1, LastDamagedTick = 7 };
+        f.Native.Live.Remove(B);
+        f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(C, 4), Tree(d, 5)]);
+        var current = f.CaptureLifecycle(Grid, [A, B, d]);
+        var plan = TimberbornOwnedMembershipPlan.Build(history, new([damaged, rows[Key(B)], rows[Key(A)]]), current);
+        var next = plan.Consequences.BurnDamageStates.ToDictionary(row => row.TargetKey);
+        Assert.Equal(3, next.Count);
+        Assert.Equal(damaged, next[Key(d)]);
+        Assert.Equal(rows[Key(A)], next[Key(A)]);
+        Assert.False(next.ContainsKey(Key(B)));
+        Assert.Equal(0, next[plan.History.Owners.Single(o => o.EntityId == C).TargetKey.StableId].DamageTaken);
+        Assert.Throws<ArgumentException>(() => TimberbornOwnedMembershipPlan.Build(history,
+            new([damaged, rows[Key(A)]]), current));
+    }
+
+    [Fact]
     public void MembershipKeepsOriginalHistoryOnlyForTheSameIdentities()
     {
         using var f = new Fixture();
