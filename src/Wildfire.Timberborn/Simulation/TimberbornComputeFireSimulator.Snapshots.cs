@@ -134,11 +134,9 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     public static TimberbornComputeFireSimulator CreateFromSnapshot(FireSimSnapshot snapshot, ComputeShader shader,
         ITimberbornFireLogSink logSink, ITimberbornWindProvider? windProvider = null)
     {
-        var validated = FireSimSnapshotValidation.ValidateAndClone(snapshot);
-        var materials = validated.TargetIds.Select((target, cell) => new WildfireMaterialField(target,
-            WildfireMaterialFieldState.Unpack(validated.CompanionFields[cell]))).ToArray();
-        return new(validated.Grid, validated.Cells, shader, logSink, NullTimberbornGpuVisualFieldSurface.Instance,
-            validated.Parameters, materials, windProvider ?? NullTimberbornWindProvider.Instance, validated);
+        var upload = TimberbornFireUpload.Restore(snapshot);
+        return new(snapshot.Grid, upload, shader, logSink, NullTimberbornGpuVisualFieldSurface.Instance,
+            snapshot.Parameters, windProvider ?? NullTimberbornWindProvider.Instance);
     }
 
     internal bool OwnsSettledCell(int index, FireSimMaterialIdentity identity) => _step.OwnsSettledCell(index, identity);

@@ -567,47 +567,23 @@ public sealed partial class TimberbornComputeFireSimulator :
         FireSimParameters parameters,
         ReadOnlySpan<WildfireMaterialField> materialFields,
         ITimberbornWindProvider windProvider)
-        : this(grid, initialCells, shader, logSink, visualFieldSurface, parameters, materialFields, windProvider, null)
+        : this(grid, TimberbornFireUpload.Fresh(grid, initialCells, materialFields), shader, logSink,
+            visualFieldSurface, parameters, windProvider)
     {
     }
 
     private TimberbornComputeFireSimulator(
-        FireGrid grid, ReadOnlySpan<ushort> initialCells, ComputeShader shader, ITimberbornFireLogSink logSink,
-        ITimberbornGpuVisualFieldSurface visualFieldSurface, FireSimParameters parameters,
-        ReadOnlySpan<WildfireMaterialField> materialFields, ITimberbornWindProvider windProvider, FireSimSnapshot? restored)
+        FireGrid grid, TimberbornFireUpload upload, ComputeShader shader, ITimberbornFireLogSink logSink,
+        ITimberbornGpuVisualFieldSurface visualFieldSurface, FireSimParameters parameters, ITimberbornWindProvider windProvider)
     {
-        if (grid.CellCount <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(grid), grid, "Fire grid dimensions must produce at least one cell.");
-        }
-
-        if (initialCells.Length != grid.CellCount)
-        {
-            throw new ArgumentException(
-                $"Initial cell count {initialCells.Length} must match grid cell count {grid.CellCount}.",
-                nameof(initialCells));
-        }
-
-        if (!materialFields.IsEmpty && materialFields.Length != grid.CellCount)
-        {
-            throw new ArgumentException(
-                $"Material field count {materialFields.Length} must match grid cell count {grid.CellCount}.",
-                nameof(materialFields));
-        }
-
         _shader = shader ?? throw new ArgumentNullException(nameof(shader));
         _logSink = logSink ?? throw new ArgumentNullException(nameof(logSink));
         _visualFieldSurface = visualFieldSurface ?? throw new ArgumentNullException(nameof(visualFieldSurface));
         _parameters = parameters;
         _windProvider = windProvider ?? throw new ArgumentNullException(nameof(windProvider));
         Grid = grid;
-        WildfireMaterialField[] materialValues = materialFields.IsEmpty
-            ? Enumerable.Repeat(WildfireMaterialField.Empty, grid.CellCount).ToArray()
-            : materialFields.ToArray();
-        FireSimMaterialIdentity[] initialMaterial = materialValues.Select((field, cell) =>
-            new FireSimMaterialIdentity(field.TargetId, restored?.SlotIds[cell] ?? (field.TargetId == 0 ? 0u : checked((uint)cell + 1)))).ToArray();
-        _step = restored is null ? new FireSimStepCoordinator(grid.CellCount, grid.CellCount, initialMaterial) : new FireSimStepCoordinator(restored, grid.CellCount);
-        _seed = restored?.Seed ?? 0;
+        _step = upload.Step;
+        _seed = upload.Seed;
         _applyExternalChangesKernel = _shader.FindKernel(ApplyExternalChangesKernelName);
         _fullGridKernel = _shader.FindKernel(FullGridKernelName);
 
@@ -624,15 +600,15 @@ public sealed partial class TimberbornComputeFireSimulator :
             _materialFields = CreateBuffer(grid.CellCount, MaterialFieldStrideBytes, ComputeBufferType.Structured);
             _deltaCounter = CreateBuffer(1, sizeof(uint), ComputeBufferType.Raw);
 
-            uint[] packedCells = initialCells.ToArray().Select(static cell => (uint)cell).ToArray();
-            _materialHandoff = new TimberbornMaterialHandoffBuffers(initialMaterial);
-            _currentCells.SetData(packedCells);
-            _nextCells.SetData(packedCells);
-            _currentTransportFields.SetData(restored?.TransportFields ?? new uint[grid.CellCount]);
-            _nextTransportFields.SetData(restored?.TransportFields ?? new uint[grid.CellCount]);
-            _materialTargetIds.SetData(materialValues.Select(static field => field.TargetId).ToArray());
-            _materialFields.SetData(materialValues.Select(static field => field.State.Pack()).ToArray());
-            if (restored is not null) _visualFields.SetData(CreateRestoredVisualFields(packedCells, restored.TransportFields, parameters));
+            _materialHandoff = new TimberbornMaterialHandoffBuffers(upload.Slots);
+            _currentCells.SetData(upload.Cells);
+            _nextCells.SetData(upload.Cells);
+            _currentTransportFields.SetData(upload.Transport);
+            _nextTransportFields.SetData(upload.Transport);
+            _materialTargetIds.SetData(upload.Targets);
+            _materialFields.SetData(upload.Companions);
+            if (upload.Restored)
+                _visualFields.SetData(CreateRestoredVisualFields(upload.Cells, upload.Transport, parameters));
             _readCells = _currentCells;
             _writeCells = _nextCells;
             _readTransportFields = _currentTransportFields;

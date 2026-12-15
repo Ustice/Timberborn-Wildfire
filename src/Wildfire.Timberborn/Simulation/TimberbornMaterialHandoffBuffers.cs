@@ -6,13 +6,13 @@ namespace Wildfire.Timberborn.Simulation;
 internal sealed class TimberbornMaterialHandoffBuffers : IDisposable
 {
     private readonly int _maximum;
-    public TimberbornMaterialHandoffBuffers(IReadOnlyList<FireSimMaterialIdentity> initial)
+    public TimberbornMaterialHandoffBuffers(uint[] slots)
     {
-        _maximum = initial.Count;
+        _maximum = slots.Length;
         try
         {
-            Slots = new ComputeBuffer(initial.Count, sizeof(uint), ComputeBufferType.Structured);
-            Slots.SetData(initial.Select(static identity => identity.SlotId).ToArray());
+            Slots = new ComputeBuffer(_maximum, sizeof(uint), ComputeBufferType.Structured);
+            Slots.SetData(slots);
             Resize(1);
         }
         catch { Dispose(); throw; }
