@@ -146,14 +146,15 @@ def summarize_updates(owners):
     # including local changes on a step that also refreshed its environment.
     reused = [row for row in owners if row["layout_reused"] == "True"]
     patched = [row for row in owners if int(row["refreshed_buildings"]) or
-               int(row.get("refreshed_plants", 0)) or row["refreshed_baseline"] == "True"]
+               int(row.get("refreshed_plants", 0)) or int(row.get("refreshed_piles", 0)) or row["refreshed_baseline"] == "True"]
     require(all(row["layout_reused"] == "True" for row in patched), "Patch reported during complete rebuild")
     buildings = sum(int(row["refreshed_buildings"]) for row in patched)
     plants = sum(int(row.get("refreshed_plants", 0)) for row in patched)
+    piles = sum(int(row.get("refreshed_piles", 0)) for row in patched)
     water = sum(row["refreshed_baseline"] == "True" for row in patched)
     compared = [row for row in owners if row.get("layout_compared") == "True"]
     require(not compared or compared == reused, "Incomplete independent layout verification")
-    print(f"Local changes on {len(patched)} steps, {buildings} building updates, {plants} plant updates, {water} terrain refreshes, "
+    print(f"Local changes on {len(patched)} steps, {buildings} building updates, {plants} plant updates, {piles} pile updates, {water} terrain refreshes, "
           f"{len(compared)} layout comparisons")
     for group, label in [(patched, "Local changes"), (reused, "All reused layouts")]:
         if group:

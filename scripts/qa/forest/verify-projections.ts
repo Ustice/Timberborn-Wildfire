@@ -33,7 +33,9 @@ export function verifyProjections(log: string) {
     if (!buildings || !/^\d+$/.test(buildings)) throw new Error("Missing building refresh count");
     const plants = fields.get("refreshed_plants") ?? "0"; // Older recordings predate plant updates.
     if (!/^\d+$/.test(plants)) throw new Error("Invalid plant refresh count");
-    const patched = flag("refreshed_baseline") || Number(buildings) > 0 || Number(plants) > 0;
+    const piles = fields.get("refreshed_piles") ?? "0";
+    if (!/^\d+$/.test(piles)) throw new Error("Invalid pile refresh count");
+    const patched = flag("refreshed_baseline") || Number(buildings) > 0 || Number(plants) > 0 || Number(piles) > 0;
     if (patched && !reused) throw new Error("Partial update during rebuild at tick " + tick);
     if (!tick) continue; // A deferred handoff has no completed step.
     if (fields.has("checked_component_lists") || fields.has("checked_entity_lists")) {

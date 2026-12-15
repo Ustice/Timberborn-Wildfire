@@ -14,12 +14,14 @@ internal sealed class MaterialLayoutUpdates
 {
     internal List<TimberbornInitialMaterialBody> StockChanges { get; } = new();
     internal int Plants { get; private set; }
-    internal int Buildings => StockChanges.Count - Plants;
+    internal int Piles { get; private set; }
+    internal int Buildings => StockChanges.Count - Plants - Piles;
 
     internal void RefreshStock(TimberbornInitialMaterialBody body)
     {
         StockChanges.Add(body);
         if (body.Shape is TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop) Plants++;
+        else if (body.Shape == TimberbornInitialBodyShape.RecoveredGoodStack) Piles++;
     }
 
     internal bool RefreshBaseline { get; set; }

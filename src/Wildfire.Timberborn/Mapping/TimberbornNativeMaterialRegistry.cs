@@ -73,7 +73,8 @@ public sealed partial class TimberbornNativeMaterialRegistry
             var replacement = body.Material;
             var entry = _entries[body.EntityId];
             if (body.IsHarvestedTree || body.Shape is not (TimberbornInitialBodyShape.Structure or
-                TimberbornInitialBodyShape.Stockpile or TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop) ||
+                TimberbornInitialBodyShape.Stockpile or TimberbornInitialBodyShape.RecoveredGoodStack or
+                TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop) ||
                 entry.Projection is not { } old || old.MaterialGeneration != replacement.MaterialGeneration ||
                 !old.Footprint.SequenceEqual(replacement.Footprint))
                 throw new InvalidOperationException("Stock changes require the same body and slot bindings.");

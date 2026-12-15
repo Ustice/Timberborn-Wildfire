@@ -25,13 +25,15 @@ test("every completed dispatch must have exactly one matching profile", () => {
   expect(() => verifyProjections("")).toThrow();
 });
 
-test("a plant-only refresh needs the same independent comparison as a building", () => {
-  const plants = trial.replaceAll("refreshed_buildings=2 refreshed_baseline=True",
-    "refreshed_buildings=0 refreshed_baseline=False refreshed_plants=3");
-  expect(verifyProjections(plants).patches).toBe(1);
-  expect(() => verifyProjections(plants.replace("plants=3", "plants=-1"))).toThrow("plant refresh");
-  expect(() => verifyProjections(plants.replace("layout_reused=True layout_compared=True",
-    "layout_reused=False layout_compared=False"))).toThrow("Partial update");
+test("plant and pile refreshes need the same independent comparison as a building", () => {
+  for (const kind of ["plant", "pile"]) {
+    const change = trial.replaceAll("refreshed_buildings=2 refreshed_baseline=True",
+      `refreshed_buildings=0 refreshed_baseline=False refreshed_${kind}s=3`);
+    expect(verifyProjections(change).patches).toBe(1);
+    expect(() => verifyProjections(change.replace("s=3", "s=-1"))).toThrow(kind + " refresh");
+    expect(() => verifyProjections(change.replace("layout_reused=True layout_compared=True",
+      "layout_reused=False layout_compared=False"))).toThrow("Partial update");
+  }
 });
 
 test("only completed steps count independently verified native list hits", () => {

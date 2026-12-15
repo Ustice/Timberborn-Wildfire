@@ -15,6 +15,26 @@ public sealed partial class OwnedWorldAdvancementTests
         [new(new(TimberbornNativeInventoryRole.RecoveredGoodStack, "GoodStack"), true, [new("ScrapMetal", 13)])], null);
 
     [Fact]
+    public void PartialPilePickupKeepsThePlanButStillChangesTheExactNativeReading()
+    {
+        var original = DroppedLogs(A);
+        var partial = new TimberbornInitialMaterialBody(A, original.SpecId, original.Shape,
+            original.Footprint, [], [new(original.Inventories[0].Declaration, true,
+                [new("Log", 1), new("ScrapMetal", 17)])], null);
+        Assert.False(original.SameReadings(partial));
+        using var f = new Fixture([original]);
+        Assert.NotNull(f.LifecycleStep());
+        var registry = f.Session.Registry;
+        var damage = f.Session.Damage;
+        f.Current = ObserveBodies([partial]);
+        Assert.NotNull(f.LifecycleStep());
+        Assert.Same(registry, f.Session.Registry);
+        Assert.Same(damage, f.Session.Damage);
+        Assert.Contains("layout_reused=True", f.Session.LastLifecycleProfile);
+        f.AssertCompleteRestore(f.Save());
+    }
+
+    [Fact]
     public void HaulingTheLastLogOnBareGroundArchivesRemainingFuelWithoutRefillingOnReturn()
     {
         var pile = DroppedLogs(A);
@@ -23,8 +43,11 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.NotNull(f.LifecycleStep());
         Assert.Equal(1, PackedCell.Fuel(f.Save().OwnedMaterial!.CaptureSimulation().Cells[5]));
 
+        var damage = f.Session.Damage;
         f.Current = ObserveBodies([ScrapOnly(A)]);
         Assert.NotNull(f.LifecycleStep());
+        Assert.Same(damage, f.Session.Damage);
+        Assert.Contains("refreshed_piles=1 ", f.Session.LastLifecycleProfile);
         var cleared = f.Save();
         Assert.Equal(0, PackedCell.Fuel(cleared.OwnedMaterial!.CaptureSimulation().Cells[5]));
         Assert.Null(f.Session.Registry.ResolveCell(5).Owner);

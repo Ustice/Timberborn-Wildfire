@@ -225,14 +225,15 @@ public sealed class TimberbornInitialMaterialBody
             return same ? MaterialLayoutChange.None : MaterialLayoutChange.StockContents;
         }
         if (Inventories.Count != other.Inventories.Count) return MaterialLayoutChange.Inventory;
-        bool building = !exactStock && Shape is TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile;
+        bool compareGoods = !exactStock && Shape is TimberbornInitialBodyShape.Structure or
+            TimberbornInitialBodyShape.Stockpile or TimberbornInitialBodyShape.RecoveredGoodStack;
         var difference = MaterialLayoutChange.None;
         for (int i = 0; i < Inventories.Count; i++)
         {
             var a = Inventories[i];
             var b = other.Inventories[i];
             if (a.Declaration != b.Declaration || a.Enabled != b.Enabled) return MaterialLayoutChange.Inventory;
-            if (!building)
+            if (!compareGoods)
             {
                 // A partial pickup leaves the same harvested ground generation.
                 // Removing its last good must still stage the detachment.
@@ -241,8 +242,8 @@ public sealed class TimberbornInitialMaterialBody
                 if (!a.Stock.SequenceEqual(b.Stock)) return MaterialLayoutChange.Inventory;
                 continue;
             }
-            // Building material contains one part per present good. Collect a changed
-            // building only after checking every role, including any later declaration.
+            // Buildings and recovered piles project one part per present good.
+            // Exact reads still compare quantities, even for an unchanged projection.
             if (!a.SameGoods(b)) difference = MaterialLayoutChange.StockContents;
         }
         return difference;
