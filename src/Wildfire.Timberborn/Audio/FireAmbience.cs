@@ -30,6 +30,7 @@ internal sealed class FireAmbience
 
     internal FireScene Listen(FireGrid grid, float x, float y, float z)
     {
+        if (_levels.Count == 0) return new(-1, 0);
         const float limit = Range * Range;
         float nearest = limit, strength = 0;
         int cell = -1;

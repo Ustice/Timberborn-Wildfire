@@ -20,7 +20,7 @@ internal static class AudioBench
 
     private static void Check(string name, float[] samples, float range, bool loop)
     {
-        var source = FireAudio.Create(null, name, samples, range, loop);
+        var source = FireVoices.Create(null, name, samples, range, loop);
         try
         {
             var clip = source.clip;
