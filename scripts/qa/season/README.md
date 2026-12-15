@@ -159,6 +159,7 @@ On an idle Mac with licensed Unity, use an extracted player package and complete
 python3 -B scripts/qa/season/containment.py /path/to/Wildfire pine WET_CROSSING EMPTY_CROSSING
 python3 -B scripts/qa/season/containment.py /path/to/Wildfire pine WET_CROSSING EMPTY_CROSSING --follow-up
 python3 -B scripts/qa/season/containment.py /path/to/Wildfire oaks NEIGHBOUR_REPLAY
+python3 -B scripts/qa/season/primer.py /path/to/Wildfire PRIMED_TRIAL PLAIN_TRIAL
 ```
 
 For the pine, use the prepared day 80 pair with a paid throw at step 13 on the filled side and no pours through 60 on the empty side. Both must have the same fire, air, wind and seed at ignition. For the oaks, use the step 637 restart where the Warden sprays a neighbour at 654 and makes five applications through 716. The validation seed must reproduce the two pine hot fields through step 60 or the oak counts, peak heat and three saved hot fields through step 140. Hot fields include the complete packed cells wherever heat or flame is present.
@@ -166,6 +167,8 @@ For the pine, use the prepared day 80 pair with a paid throw at step 13 on the f
 The other 128 seeds repeat each delivery schedule against the same starting snapshot and held wind. A scheduled hit requires a burning cell with fuel. The editor does not run workers or update terrain, plants or weather. Keep the printed temporary directory private because it contains a saved field. The [measured outcomes](../../../docs/qa/settlement-season.md#december-15--timing-a-bucket-and-replaying-five-warden-shots) describe suppression once water reaches a target.
 
 With `--follow-up`, verify all three approaches in the step 10 save and keep the step 13 throw. Model extra volunteers already standing on the same path at specific times. Use a bucket only when the footing is safe and there is still a burning cell with fuel in reach. Compare every opportunity against the matching shorter schedule. An unused opportunity must leave all outcome metrics unchanged. The throw times are assumptions. The editor cannot establish when the beavers arrive.
+
+For the [one-cartridge comparison](../../../docs/qa/settlement-season.md#december-15--what-does-one-foam-cartridge-buy), use the day 216 grove pair that ignites five oaks at 597. Supply the run with one cartridge first, then the run with plain water. Match the Warden, field, weather, first target and oak identities. Check the water draw and wet impacts before replay. Each hot field must match through step 697 wherever sampled. The only permitted gap is step 638. A third schedule drops the fifth plain trip. On the recorded seed its field must first differ when that trip would have hit.
 
 ### The next working day
 

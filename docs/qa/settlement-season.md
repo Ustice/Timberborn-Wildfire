@@ -2103,3 +2103,19 @@ Two older Iron Teeth saves at step 797 show a Warden carrying one water toward (
 One destination at (63, 55, 16) was one tile from the second oak. The other at (65, 57, 16) was more than three tiles away. The foot and head cells at both destinations had zero heat and flame at steps 797 through 799. Smoke was absent there at 797. The trace lacks local smoke at 799.
 
 The native selector test reproduces the relative positions and spent flame. Only the first approach finds a replacement. The changed executor checks an already loaded Warden’s existing destination before retreat. Verify actual arrival, route safety, retained water and a possible second target in disposable copies. Neither trace proves another shot would have landed.
+
+### December 15 · What does one foam cartridge buy?
+
+Two recorded Iron Teeth runs began with five burning oaks, five water at the station, the same Warden, matching fire and air fields, seed, clock and wind. One station also had a finished cartridge. In both runs the Warden reached the same oak 15 steps after ignition. With foam the next oak got water three steps later, while the plain trip needed another twelve steps. The Warden covered the same five oaks in different orders. The last flame went out at age 50 with one water left at the station and age 61 with none left. All five trees survived to dawn in both runs. This counts station water only. Producing the foam also consumes water and contaminated ash.
+
+The [paired replay](../../scripts/qa/season/primer.py) used the extracted Mac player assemblies and compute bundle from `a784b05a` in Unity. On the recorded seed the hot cells matched both runs on all 99 observed steps through age 100. Neither trace sampled age 41. The fields agreed through age 17, then differed at the second spray. The two schedules accumulated 169 and 209 burning cell-steps respectively and both spent 16 fuel bands.
+
+Held wind, same starting field, 128 additional seeds per schedule. Every scheduled shot hit burning fuel.
+
+| Schedule | Shots at ages | Out by 100 | Median burning cell-steps | Median fuel bands spent |
+| --- | --- | ---: | ---: | ---: |
+| One cartridge and four water | 15, 18, 28, 38, 50 | 127/128 | 173 | 14 |
+| Five water | 15, 27, 37, 49, 61 | 127/128 | 213 | 17 |
+| First four plain trips only | 15, 27, 37, 49 | 1/128 | 253 | 20 |
+
+Against five water the primed schedule reduced burning cell-steps in 127 pairs and increased them in one. It spent less fuel in 121, the same in six and more in one. Both missed containment on the same seed. The third row withholds the last plain delivery to isolate its value. An actual station short of water could restock or send a different response. These are fixed timings and targets from earlier worker builds. The experiment measures suppression after delivery and cannot predict current routing, fire frequency or overall faction balance.

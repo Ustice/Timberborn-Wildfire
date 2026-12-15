@@ -224,7 +224,7 @@ def summarize(folder, case, trial):
         if case == "pine" and r["applied"] < sum(isinstance(cell, int) for _, cell in plans[name]):
             raise ValueError("Cannot score a missed bucket as a delivered dose")
         if r["seed"] == original:
-            if case == "oaks" or name in ("0", "13"):
+            if case != "pine" or name in ("0", "13"):
                 require(r["applied"] == len(plans[name]), "Lost recorded deliveries")
                 print("Recorded seed", name, r)
         else:
@@ -242,11 +242,21 @@ def summarize(folder, case, trial):
                 print(name, "compared with", prior, "additional throws, extra fires out, extra fires still burning", stats)
             elif name != "0":
                 print(name, "contained by timing of untreated spread", compare_timing(int(name), groups["0"], rows))
+    elif case == "primer":
+        for name, rows in groups.items():
+            print(name, "all scheduled shots landed", sum(r["applied"] == len(plans[name]) for r in rows))
+        for reference in ("water", "four"):
+            print("Foam compared with", reference)
+            compare_outcomes(groups["foam"], groups[reference])
     else:
-        for metric in ("flameSteps", "spent", "remaining"):
-            delta = [b[metric] - a[metric] for a, b in zip(groups["full"], groups["none"])]
-            print(metric, "lower", sum(d > 0 for d in delta), "same", delta.count(0),
-                  "higher", sum(d < 0 for d in delta), "median reduction", median(delta))
+        compare_outcomes(groups["full"], groups["none"])
+
+
+def compare_outcomes(treated, baseline):
+    for metric in ("flameSteps", "spent", "remaining"):
+        delta = [b[metric] - a[metric] for a, b in zip(treated, baseline)]
+        print(metric, "lower", sum(d > 0 for d in delta), "same", delta.count(0),
+              "higher", sum(d < 0 for d in delta), "median reduction", median(delta))
 
 
 def main():

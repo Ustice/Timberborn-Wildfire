@@ -41,16 +41,16 @@ def receipts(log):
     return re.findall(r'^wildfire_warden beaver=(\S+) phase=(Returning|Retargeting) cell=(\d+) status="(Foam|Water) applied"$', log, re.M)
 
 
-def check_trip(log, actor, first, remaining):
+def check_trip(log, actor, first, remaining, *, primed):
     sprays = receipts(log)
     require(len(sprays) == len(remaining) == len(list(applied_ticks(log))), "Wrong discharge count")
     require(sorted(int(s[2]) for s in sprays) == sorted(remaining), "Missed or repeated oak")
     require(all(s[0] == actor for s in sprays), "Worker changed")
     require(int(sprays[0][2]) == first, "First target changed")
     for n, (_, phase, _, kind) in enumerate(sprays):
-        expected = ("Retargeting", "Foam") if n == 0 and len(remaining) == 5 else ("Returning", "Water")
+        expected = ("Retargeting", "Foam") if n == 0 and primed else ("Returning", "Water")
         require((phase, kind) == expected, "Wrong spray or unexpected cartridge")
-    if len(remaining) == 5:
+    if primed:
         start = log.index('status="Foam applied"')
         between = log[start:log.index('status="Water applied"')]
         require("phase=Retargeting loaded=True reason=Applied" in between and
@@ -75,7 +75,7 @@ def audit_fresh(folder, log):
     actor, target = active(first, True)
     next_actor, next_target = active(second, False)
     require(actor == next_actor and reserve(first, 5) == reserve(second, 5) == 4, "Equipment changed")
-    sites = check_trip(log, actor, target, SITES)
+    sites = check_trip(log, actor, target, SITES, primed=True)
     verify_impacts(folder, log, committed_ticks(log), sites)
     require(sites[1] == next_target, "Follow-up target changed")
     before, after = Reading(first, 128), Reading(second, 128)
@@ -237,7 +237,7 @@ def reload(folder, previous):
             "Repeated preparation or unfinished burn")
     remaining = [i for i in SITES if before.cells[i] >> 13]
     require(len(remaining) == (5 if stage == "primed" else 4), "Unexpected fires at load")
-    sites = check_trip(log, actor, target, remaining)
+    sites = check_trip(log, actor, target, remaining, primed=stage == "primed")
     verify_impacts(folder, log, committed_ticks(log), sites)
     print("Reloaded", stage, "native tick offset", after.time-before.time, "verified wet impacts", sites)
     complete(folder)
