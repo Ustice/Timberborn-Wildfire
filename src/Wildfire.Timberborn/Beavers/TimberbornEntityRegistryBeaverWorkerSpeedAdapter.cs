@@ -1,6 +1,7 @@
 using Timberborn.BonusSystem;
 using Timberborn.Localization;
 using Timberborn.Beavers;
+using Timberborn.Characters;
 using Timberborn.EntitySystem;
 using Timberborn.StatusSystem;
 using Timberborn.WorkSystem;
@@ -28,9 +29,7 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
     {
         foreach (var entry in reactions)
         {
-            if (!Guid.TryParse(entry.BeaverId, out var id)) continue;
-            var entity = _entityRegistry.GetEntity(id);
-            if (entity is null || entity.Deleted || !entity.TryGetComponent(out Beaver _)) continue;
+            if (LivingBeaver(entry.BeaverId) is null) continue;
             ApplySmokeReaction(entry.BeaverId, entry.LastAction,
                 TimberbornWorkerSpeedBeaverFieldBehaviorActuator.SmokeReactionWorkingSpeedMultiplier(entry.LastAction));
         }
@@ -158,20 +157,15 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
         _statusTogglesByBeaverId.Clear();
     }
 
-    private EntityComponent GetEntityOrThrow(string beaverId)
+    private EntityComponent GetEntityOrThrow(string beaverId) =>
+        LivingBeaver(beaverId) ?? throw new InvalidOperationException($"No living beaver for {beaverId}.");
+
+    private EntityComponent? LivingBeaver(string beaverId)
     {
-        if (!Guid.TryParse(beaverId, out Guid entityId))
-        {
-            throw new InvalidOperationException($"Invalid beaver id: {beaverId}.");
-        }
-
-        EntityComponent entity = _entityRegistry.GetEntity(entityId);
-        if (!entity.TryGetComponent(out Beaver _))
-        {
-            throw new InvalidOperationException($"Entity {beaverId} is not a beaver.");
-        }
-
-        return entity;
+        if (!Guid.TryParse(beaverId, out var id)) return null;
+        var entity = _entityRegistry.GetEntity(id);
+        return entity is not null && !entity.Deleted && entity.TryGetComponent(out Beaver _) &&
+            entity.TryGetComponent(out Character character) && character.Alive ? entity : null;
     }
 
     private sealed class TimberbornBeaverSmokeStatusToggles

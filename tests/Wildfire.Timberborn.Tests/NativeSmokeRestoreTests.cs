@@ -52,6 +52,24 @@ public sealed class NativeSmokeRestoreTests
     }
 
     [Fact]
+    public void BodyAwaitingRemovalNeverReacquiresSmokeEffectsOnLoad()
+    {
+        var before = new NativeSmokeDeliveryFixture();
+        before.Add(A); before.Add(B);
+        before.Dispatch(1, true, A, B);
+        var after = new NativeSmokeDeliveryFixture();
+        after.Add(A, worker: true); after.Add(B, worker: true);
+        Set(after.Characters[A], "<Alive>k__BackingField", false);
+        after.OnToggle(A, () => throw new Exception("Touched a dead resident's status"));
+        Reload(before, after);
+        Assert.False(after.Active(A));
+        Assert.Equal(1f, after.Speed(A));
+        Assert.True(after.Active(B));
+        Assert.Equal(.5f, after.Speed(B));
+        Assert.Equal(before.History(), after.History());
+    }
+
+    [Fact]
     public void FailedRestorationReleasesPriorBonusesOnTeardown()
     {
         var before = new NativeSmokeDeliveryFixture();

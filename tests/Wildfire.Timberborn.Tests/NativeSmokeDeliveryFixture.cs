@@ -13,6 +13,7 @@ internal sealed class NativeSmokeDeliveryFixture
     internal readonly object Registry, Adapter, Actuator, Dispatcher;
     internal readonly Dictionary<string, object> Coughs = new();
     internal readonly Dictionary<string, object> Workers = new();
+    internal readonly Dictionary<string, object> Characters = new();
     internal Action<string>? OnLog;
     internal const string A = "00000000-0000-0000-0000-000000000001";
     internal const string B = "00000000-0000-0000-0000-000000000002";
@@ -32,7 +33,10 @@ internal sealed class NativeSmokeDeliveryFixture
     {
         var entity = Blank(T("Timberborn.EntitySystem", "EntityComponent"));
         Set(entity, "<EntityId>k__BackingField", Guid.Parse(id));
-        List<object> components = [entity, Blank(T("Timberborn.Beavers", "Beaver"))];
+        var character = Blank(T("Timberborn.Characters", "Character"));
+        Set(character, "<Alive>k__BackingField", true);
+        Characters.Add(id, character);
+        List<object> components = [entity, Blank(T("Timberborn.Beavers", "Beaver")), character];
         if (worker)
         {
             var nativeWorker = Blank(T("Timberborn.WorkSystem", "Worker"));
@@ -108,7 +112,8 @@ internal sealed class NativeSmokeDeliveryFixture
         var cache = Blank(T("Timberborn.BaseComponentSystem", "ComponentCache")); Set(cache, "_components", components);
         var index = Activator.CreateInstance(T("Timberborn.BaseComponentSystem", "TypeIndexMap"))!;
         var list = Activator.CreateInstance(T("Timberborn.Common", "ReadOnlyList`1").MakeGenericType(typeof(object)), Flags, null, [components], null)!;
-        foreach (Type type in new[] { T("Timberborn.Beavers", "Beaver"), T("Timberborn.WorkSystem", "Worker"), T("Timberborn.BonusSystem", "BonusManager"), T("Timberborn.StatusSystem", "StatusSubject") })
+        foreach (Type type in new[] { T("Timberborn.Beavers", "Beaver"), T("Timberborn.Characters", "Character"),
+            T("Timberborn.WorkSystem", "Worker"), T("Timberborn.BonusSystem", "BonusManager"), T("Timberborn.StatusSystem", "StatusSubject") })
             index.GetType().GetMethod("CacheType")!.MakeGenericMethod(type).Invoke(index, [list]);
         Set(cache, "_typeIndexMap", index);
         foreach (object component in components) T("Timberborn.BaseComponentSystem", "BaseComponent").GetField("_componentCache", Flags)!.SetValue(component, cache);
