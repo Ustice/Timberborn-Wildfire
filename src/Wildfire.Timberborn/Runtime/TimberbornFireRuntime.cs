@@ -45,6 +45,7 @@ public sealed partial class TimberbornFireRuntime :
     private readonly TimberbornPlayerFireAlertCameraFocus _playerFireAlertCameraFocus;
     private readonly TimberbornBeaverFieldExposureTelemetry _beaverFieldExposureTelemetry;
     private readonly TimberbornBeaverFieldBehaviorDispatcher _beaverFieldBehaviorDispatcher;
+    private readonly ILoc _loc;
     private readonly TimberbornEntityRegistryBeaverWorkerSpeedAdapter _smokeReactions;
     private readonly TimberbornSelectedTreeTargetProvider _selectedTreeTargetProvider;
     private readonly TimberbornSelectedCropTargetProvider _selectedCropTargetProvider;
@@ -124,6 +125,7 @@ public sealed partial class TimberbornFireRuntime :
             new TimberbornEntityRegistryBeaverPositionProvider(_entityRegistry, population),
             visualFieldSurface,
             _logSink);
+        _loc = loc;
         _smokeReactions = new TimberbornEntityRegistryBeaverWorkerSpeedAdapter(_entityRegistry, loc);
         _beaverFieldBehaviorDispatcher = new TimberbornBeaverFieldBehaviorDispatcher(
             new TimberbornWorkerSpeedBeaverFieldBehaviorActuator(_smokeReactions), _logSink);

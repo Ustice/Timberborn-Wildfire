@@ -6,6 +6,7 @@ using Timberborn.WeatherSystem;
 using Timberborn.TerrainSystem;
 using UnityEngine;
 using Wildfire.Core;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Runtime;
 using Wildfire.Timberborn.Simulation;
 
@@ -66,25 +67,9 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
         {
             if (!source || !source.Block || !source.Block.Positioned) continue;
             sampled++;
-            var root = source.Block.Coordinates;
-            if (!TimberbornEntityComponentCells.IsInsideGrid(root, grid)) continue;
-            int horizontal = _indices.CellToIndex(new Vector2Int(root.x, root.y));
-            float moisture = ReadMoisture(_columns, _moisture, horizontal, root.z, source.Kind);
-            // One root/lowest material cell per owner; tall entities receive no extra lottery tickets.
-            var occupied = TimberbornEntityComponentCells.OccupiedCoordinates(source.Block)
-                .Where(cell => TimberbornEntityComponentCells.IsInsideGrid(cell, grid))
-                .OrderBy(cell => cell.z).ThenBy(cell => cell.y).ThenBy(cell => cell.x);
-            bool foundMaterial = false;
-            foreach (var cell in occupied)
-            {
-                int index = grid.ToIndex(cell.x, cell.y, cell.z);
-                if (PackedCell.Fuel(field.Cells[index]) == 0) continue;
-                candidates.Add(new(index, source.Kind, field.Cells[index], moisture, source.Active));
-                owners.TryAdd(index, source.TemplateName);
-                foundMaterial = true;
-                break;
-            }
-            if (!foundMaterial) noMaterial++;
+            if (Observe(source, field, grid) is not { } candidate) { noMaterial++; continue; }
+            candidates.Add(candidate);
+            owners.TryAdd(candidate.CellIndex, source.TemplateName);
         }
         bool drought = _weather.IsHazardousWeather && _hazard.CurrentCycleHazardousWeather is DroughtWeather;
         var decision = NaturalIgnition.Evaluate(candidates.ToArray(), hazardTick, backend.SnapshotSeed, drought, parameters);
@@ -96,6 +81,32 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
         if (decision.CellIndex is not { } selected) return;
         system.RegisterChange(new FireSimChange(selected, Ignite: true), "natural_ignition");
         _pending = new(tick, selected, decision.Kind, owners[selected]);
+    }
+
+    internal NaturalIgnitionCandidate? ReadSelectedSource(NaturalIgnitionSource source)
+    {
+        if (!source || source.Id == Guid.Empty || !source.Block || !source.Block.Positioned ||
+            !source.Block.IsFinished || !_runtime.TryObserveFireField(out var field)) return null;
+        return Observe(source, field, new(field.Width, field.Height, field.Depth));
+    }
+
+    private NaturalIgnitionCandidate? Observe(NaturalIgnitionSource source, FireFieldObservation field, FireGrid grid)
+    {
+        var root = source.Block.Coordinates;
+        if (!TimberbornEntityComponentCells.IsInsideGrid(root, grid)) return null;
+        // The smallest grid index is the first material in z, y, x order.
+        // A wet base still wins over dry fuel above it. One chance per owner.
+        int first = grid.CellCount;
+        foreach (var cell in TimberbornEntityComponentCells.OccupiedCoordinates(source.Block))
+        {
+            if (!TimberbornEntityComponentCells.IsInsideGrid(cell, grid)) continue;
+            int index = grid.ToIndex(cell.x, cell.y, cell.z);
+            if (index < first && PackedCell.Fuel(field.Cells[index]) > 0) first = index;
+        }
+        if (first == grid.CellCount) return null;
+        int horizontal = _indices.CellToIndex(new Vector2Int(root.x, root.y));
+        float moisture = ReadMoisture(_columns, _moisture, horizontal, root.z, source.Kind);
+        return new(first, source.Kind, field.Cells[first], moisture, source.Active);
     }
 
     // A horizontal index identifies only the lowest soil layer. A factory on

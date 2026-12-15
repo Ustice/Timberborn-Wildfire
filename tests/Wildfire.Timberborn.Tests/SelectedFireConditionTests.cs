@@ -34,6 +34,39 @@ public sealed class SelectedFireConditionTests
     }
 
     [Fact]
+    public void SparkAdviceIsIndependentOfTheFuelGaugeAndSpecificToTheCause()
+    {
+        var reading = new SelectedFireCondition();
+        var workshop = new NaturalIgnitionCandidate(7, NaturalIgnitionKind.FireUsingBuilding, Pine, 0, true);
+        Assert.Null(reading.StatusKey(false));
+        Assert.Equal("Wildfire.Spark.Workshop", reading.SparkKey(workshop));
+        Assert.Equal("Wildfire.Spark.Idle", reading.SparkKey(workshop with { Active = false }));
+        Assert.Null(reading.SparkKey(null));
+
+        var plant = workshop with { Kind = NaturalIgnitionKind.DeadVegetation };
+        reading.Include(Pine, Pine, false);
+        Assert.Equal("Wildfire.Spark.Dead", reading.SparkKey(plant));
+        Assert.Null(reading.SparkKey(plant with { Active = false }));
+        Assert.Null(reading.SparkKey(plant with { SoilMoisture = float.NaN }));
+        Assert.Equal("Wildfire.Spark.Irrigated", reading.SparkKey(plant with { SoilMoisture = .1f }));
+        Assert.Equal("Wildfire.Spark.Wet", reading.SparkKey(plant with { Cell = PackedCell.SetWater(Pine, 1) }));
+    }
+
+    [Fact]
+    public void FireAboveOrInSharedMaterialTakesPriorityOverPrevention()
+    {
+        var reading = new SelectedFireCondition();
+        var wet = PackedCell.SetWater(Pine, 1);
+        var fire = PackedCell.Pack(4, 8, 3, 1, 1, 1);
+        var workshop = new NaturalIgnitionCandidate(7, NaturalIgnitionKind.FireUsingBuilding, fire, 0, false);
+        Assert.Null(reading.SparkKey(workshop));
+        reading.Include(wet, Pine, false);
+        reading.Include(fire, Pine, true);
+        Assert.Null(reading.SparkKey(workshop with { Cell = wet, Active = true }));
+        Assert.Equal("Wildfire.Condition.AboveWet", reading.StatusKey(false));
+    }
+
+    [Fact]
     public void DryUndamagedBuildingsDoNotGetAPermanentRow()
     {
         var reading = new SelectedFireCondition();

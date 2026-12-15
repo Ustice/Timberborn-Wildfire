@@ -1,5 +1,6 @@
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
+using Timberborn.Buildings;
 using Timberborn.EntitySystem;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.Workshops;
@@ -44,10 +45,13 @@ public sealed class NaturalIgnitionSource : BaseComponent, IPostInitializableEnt
         _registry.Add(this);
     }
 
+    // Workplace.Enabled may remain true after the player pauses a workshop.
+    internal bool Paused => _workplace is not null && _workplace.GetComponent<PausableBuilding>() is { Paused: true };
+
     internal bool Active => this && _block && _block.Positioned && _block.IsFinished &&
         (Kind == NaturalIgnitionKind.DeadVegetation ? _living is not null && _living.IsDead :
             _factory is not null && _factory.HasFuel && _factory.IsReadyToProduce &&
-            _workplace is not null && _workplace.Enabled && _workplace.AssignedWorkers.Any(worker =>
+            _workplace is not null && _workplace.Enabled && !Paused && _workplace.AssignedWorkers.Any(worker =>
                 worker.Employed && worker.GetComponent<WorkerWorkingHours>().AreWorkingHours));
 
     // Exact native templates with fuel-burning production; ordinary buildings are excluded.

@@ -33,6 +33,21 @@ internal struct SelectedFireCondition
         }
     }
 
+    public string? SparkKey(NaturalIgnitionCandidate? source)
+    {
+        if (_hot || _burningAbove || _burningBase || source is not { } candidate ||
+            PackedCell.Heat(candidate.Cell) > 0 || PackedCell.BurningLevel(candidate.Cell) > 0) return null;
+        bool workshop = candidate.Kind == NaturalIgnitionKind.FireUsingBuilding;
+        return candidate.Condition switch
+        {
+            SparkCondition.Eligible => workshop ? "Wildfire.Spark.Workshop" : "Wildfire.Spark.Dead",
+            SparkCondition.Inactive when workshop => "Wildfire.Spark.Idle",
+            SparkCondition.MoistGround => "Wildfire.Spark.Irrigated",
+            SparkCondition.WetFuel => "Wildfire.Spark.Wet",
+            _ => null
+        };
+    }
+
     public string? StatusKey(bool plant)
     {
         if (Capacity == 0 || Fuel > Capacity) return null;
