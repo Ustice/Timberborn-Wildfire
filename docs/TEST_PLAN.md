@@ -4,7 +4,7 @@ Choose validation that reaches the changed behavior. Portable contract tests, ac
 
 ## Portable checks
 
-Install Bun dependencies and use .NET 10. From the repository root:
+Use Bun, .NET 10 and Python 3. Run these commands from the repository root.
 
 ```bash
 bun install --frozen-lockfile
@@ -12,10 +12,13 @@ bun run typecheck
 bun run blueprints:check
 bun run test:portable
 bun run test:scripts
+python3 -B -m unittest discover -s scripts/qa/baseline
+python3 -B -m unittest discover -s scripts/qa/burn
+python3 -B -m unittest discover -s scripts/qa/season
 dotnet run --project src/Wildfire.Cli -- --scenario=single-ignition --layer=0
 ```
 
-[Hosted CI](../.github/workflows/ci.yml) runs typechecking, blueprint generation checks, the checked-in portable .NET suite, script behavior tests, and a deploy plan. `typecheck` generates the Prisma client before TypeScript checking. [Wildfire.Portable.slnx](../Wildfire.Portable.slnx) includes Core/CLI/compute-contract tests and shader test discovery, with no native Timberborn dependency. The portable command explicitly disables Unity execution so unavailable shader checks are visible as skipped.
+[Hosted CI](../.github/workflows/ci.yml) runs the portable checks on Linux, including the Python analysis tests and a deploy plan. These tests use synthetic data and require no colony saves. The game and Unity still need separate validation on each supported platform. `typecheck` generates the Prisma client before TypeScript checking. [Wildfire.Portable.slnx](../Wildfire.Portable.slnx) includes Core/CLI/compute-contract tests and shader test discovery, with no native Timberborn dependency. The portable command explicitly disables Unity execution so unavailable shader checks are visible as skipped.
 
 Run relevant `bun test` files in [tests/](../tests/) for focused script behavior checks, or `bun run test:scripts` for all of them. Typechecking and executing tests are separate checks. For a deployment-plan change, the hosted-safe command is:
 
