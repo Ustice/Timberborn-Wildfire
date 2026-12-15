@@ -70,19 +70,29 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         runtime.ConfigureSmoke(smoke, true, A);
         if (playerAlert) runtime.ThrowPlayerAlert(cause);
         runtime.Dispatch();
+        if (playerAlert)
+            Assert.Equal(("Wildfire.Smoke.Coughing", 0), Assert.Single(runtime.Alerts));
         Assert.False(runtime.Poisoned); Assert.True(smoke.Active(A)); Assert.Single(smoke.History());
         Assert.IsType<ArgumentNullException>(Assert.Throws<TargetInvocationException>(runtime.SaveAdmission).InnerException);
     }
 
     private sealed partial class Fixture
     {
+        internal readonly List<(string, int)> Alerts = new();
+
         internal void ThrowPlayerAlert(Exception cause) => Set(_runtime, "_playerFireAlerts",
             New("Alerts.TimberbornPlayerFireAlertSink",
-                Proxy("Alerts.ITimberbornPlayerNotificationSink", (_, _) => null),
+                Proxy("Alerts.ITimberbornPlayerNotificationSink", (_, args) =>
+                {
+                    var alert = args[0]!;
+                    Alerts.Add(((string)Get(alert, "Message")!, (int)Get(alert, "FocusCellIndex")!));
+                    throw cause;
+                }),
                 Proxy("Runtime.ITimberbornFireLogSink", (_, _) => throw cause), 1u));
 
         internal void ConfigureSmoke(NativeSmokeDeliveryFixture smoke, bool exposed, params string[] ids)
         {
+            Set(_runtime, "_loc", NativePersistenceProxy.Create(T("Timberborn.Localization", "ILoc"), (_, args) => args[0]));
             Set(_runtime, "_beaverFieldBehaviorDispatcher", smoke.Dispatcher);
             Array positions = Array.CreateInstance(M("Beavers.TimberbornBeaverPositionSample"), ids.Length);
             for (int i = 0; i < ids.Length; i++) positions.SetValue(Record("Beavers.TimberbornBeaverPositionSample",

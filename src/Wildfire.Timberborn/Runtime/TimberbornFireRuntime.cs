@@ -324,13 +324,14 @@ public sealed partial class TimberbornFireRuntime :
 
         try
         {
+            var grid = new FireGrid(fireSystem.Width!.Value, fireSystem.Height!.Value, fireSystem.Depth!.Value);
             TimberbornBeaverFieldExposureSnapshot beaverExposure = _beaverFieldExposureTelemetry.Sample(
-                new FireGrid(fireSystem.Width!.Value, fireSystem.Height!.Value, fireSystem.Depth!.Value),
-                tick, fireSystem.Simulator as TimberbornComputeFireSimulator, out var residents);
+                grid, tick, fireSystem.Simulator as TimberbornComputeFireSimulator, out var residents);
             _beaverFieldBehaviorDispatcher.Dispatch(beaverExposure, tick);
             if (fireSystem.Simulator is TimberbornComputeFireSimulator simulator)
                 _flameInjuries.Observe(_entityRegistry, simulator, tick, residents);
-            _playerFireAlerts.PublishBeaverBehavior(tick, _beaverFieldBehaviorDispatcher.Counters);
+            if (_beaverFieldBehaviorDispatcher.NewSmokeReactions is { Count: > 0 } warning)
+                _playerFireAlerts.PublishSmokeWarning(tick, grid, warning, _loc.T(warning.MessageKey));
             if (Cough is { } cough && beaverExposure.ExposedBeavers != 0)
                 foreach (var resident in beaverExposure.Classifications)
                     if (_beaverFieldBehaviorDispatcher.AppliedSlowdown(resident.BeaverId, tick))

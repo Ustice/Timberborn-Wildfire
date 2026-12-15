@@ -9,3 +9,8 @@ ProjectSettings/*
 Temp/
 UserSettings/
 obj/
+# Unity creates this default theme on the first UI Toolkit panel in batch mode.
+Assets/UI Toolkit.meta
+Assets/UI Toolkit/UnityThemes.meta
+Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss
+Assets/UI Toolkit/UnityThemes/UnityDefaultRuntimeTheme.tss.meta

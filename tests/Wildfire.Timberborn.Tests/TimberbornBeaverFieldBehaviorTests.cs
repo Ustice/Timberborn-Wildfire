@@ -209,6 +209,54 @@ public sealed partial class TimberbornBeaverFieldBehaviorTests
     }
 
     [Fact]
+    public void SmokeWarningsFollowNewSlowdownsAndEscalationAcrossReload()
+    {
+        TimberbornBeaverFieldBehaviorDispatcher Create() => new(
+            new RecordingActuator(TimberbornBeaverFieldBehaviorActuatorStatus.Applied), new RecordingFireLogSink(),
+            new(DecisionCooldownTicks: 1, SmokeCoughingThresholdSamples: 1, SmokeChokingThresholdSamples: 4));
+        var first = Create();
+        var mild = Classification("one", respiratory: 1);
+        var toxic = Classification("two", respiratory: 1, contaminatedSmoke: 1) with { X = 5, Z = 3 };
+        first.Dispatch(Snapshot([mild, toxic]), 1);
+        Assert.Equal(new SmokeWarning(5, 2, 3, false, true, 2), first.NewSmokeReactions);
+        var loaded = Create();
+        loaded.RestoreState(first.CaptureState());
+        Assert.Equal(default, loaded.NewSmokeReactions);
+        loaded.Dispatch(Snapshot([mild, toxic with { Y = 4 }]), 2);
+        Assert.Equal(new SmokeWarning(5, 4, 3, true, true, 1), loaded.NewSmokeReactions);
+        loaded.Dispatch(Snapshot([mild, toxic]), 3);
+        Assert.Equal(default, loaded.NewSmokeReactions);
+        loaded.Dispatch(Snapshot([mild, toxic]), 4);
+        Assert.Equal(new SmokeWarning(1, 2, 0, true, false, 1), loaded.NewSmokeReactions);
+        loaded.Dispatch(Snapshot([Classification("one"), Classification("two")]), 5);
+        Assert.Equal(default, loaded.NewSmokeReactions);
+        loaded.Dispatch(Snapshot([mild]), 6);
+        Assert.Equal(1, loaded.NewSmokeReactions.Count);
+        loaded.Clear();
+        Assert.Equal(default, loaded.NewSmokeReactions);
+    }
+
+    [Fact]
+    public void UnsupportedOrDeferredWorkCannotTriggerSmokeWarnings()
+    {
+        var a = Classification("a", respiratory: 1);
+        var b = Classification("b", respiratory: 1, contaminatedSmoke: 2) with { X = 4 };
+        TimberbornBeaverFieldBehaviorDispatcher Create(TimberbornBeaverFieldBehaviorActuatorStatus status) =>
+            new(new RecordingActuator(status), new RecordingFireLogSink(),
+                new(MaxDecisionsPerDispatch: 1, SmokeCoughingThresholdSamples: 1));
+        var rejected = Create(TimberbornBeaverFieldBehaviorActuatorStatus.Unsupported);
+        rejected.Dispatch(Snapshot([a, b]), 1);
+        Assert.Equal(default, rejected.NewSmokeReactions);
+        var admitted = Create(TimberbornBeaverFieldBehaviorActuatorStatus.Applied);
+        admitted.Dispatch(Snapshot([a, b]), 1);
+        Assert.Equal(new SmokeWarning(1, 2, 0, false, false, 1), admitted.NewSmokeReactions);
+        admitted.Dispatch(Snapshot([a, b]), 2);
+        Assert.Equal(new SmokeWarning(4, 2, 0, false, true, 1), admitted.NewSmokeReactions);
+        admitted.Dispatch(Snapshot([a, b]), 3);
+        Assert.Equal(default, admitted.NewSmokeReactions);
+    }
+
+    [Fact]
     public void DispatcherAppliesChokingDebuff()
     {
         RecordingActuator actuator = new(TimberbornBeaverFieldBehaviorActuatorStatus.Applied);

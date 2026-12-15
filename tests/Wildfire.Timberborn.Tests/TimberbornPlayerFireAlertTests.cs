@@ -82,8 +82,10 @@ public sealed class TimberbornPlayerFireAlertTests
         sink.BeginAlertDispatch(32);
         sink.PublishConsequences(new(32, [Event(TimberbornWorldConsequenceFeedbackClass.StructureOnFire, 1, 1, 8)]));
         sink.CompleteAlertDispatch(32);
-        sink.PublishBeaverBehavior(33, BeaverCounters(tracked: 2, coughingSlowdowns: 1, chokingSlowdowns: 0));
-        Assert.Equal([pine, remote, crown, 8, null], notifications.FocusCellIndices);
+        sink.PublishSmokeWarning(33, grid, new(14, 0, 0, false, false, 1), "Coughing");
+        Assert.Equal([pine, remote, crown, 8], notifications.FocusCellIndices);
+        sink.PublishSmokeWarning(33, grid, new(14, 0, 0, true, false, 1), "Choking");
+        Assert.Equal([pine, remote, crown, 8, 14], notifications.FocusCellIndices);
         sink.Clear();
         sink.ConfigureGrid(grid);
         Ignite(34, pine);
@@ -346,18 +348,21 @@ public sealed class TimberbornPlayerFireAlertTests
     }
 
     [Fact]
-    public void BeaverDangerFeedbackUsesHighestPriorityClass()
+    public void ChokingCanReplaceARecentCoughAndMovesFocusToTheNewExposure()
     {
         RecordingPlayerNotificationSink notificationSink = new();
         RecordingFireLogSink logSink = new();
         TimberbornPlayerFireAlertSink sink = new(notificationSink, logSink);
 
-        sink.PublishBeaverBehavior(40, BeaverCounters(tracked: 2, coughingSlowdowns: 1, chokingSlowdowns: 1));
+        FireGrid grid = new(12, 12, 3);
+        sink.PublishSmokeWarning(40, grid, new(1, 4, 1, false, false, 2), "Coughing");
+        sink.PublishSmokeWarning(41, grid, new(2, 4, 1, false, false, 1), "Another cough");
+        sink.PublishSmokeWarning(42, grid, new(5, 2, 2, true, true, 1), "Choking on contaminated smoke");
 
-        string message = Assert.Single(notificationSink.WarningMessages);
-        Assert.Contains("Wildfire: beavers in danger", message);
-        Assert.Equal(2, sink.Counters.BeaverDangerDeathEventCount);
-        Assert.Equal(1, sink.Counters.BeaverDangerDeathNotificationCount);
+        Assert.Equal(["Coughing", "Choking on contaminated smoke"], notificationSink.WarningMessages);
+        Assert.Equal([grid.ToIndex(1, 4, 1), grid.ToIndex(5, 2, 2)], notificationSink.FocusCellIndices);
+        Assert.Equal(4, sink.Counters.BeaverDangerDeathEventCount);
+        Assert.Equal(2, sink.Counters.BeaverDangerDeathNotificationCount);
         Assert.Equal(TimberbornWorldConsequenceFeedbackClass.BeaverDangerDeath, sink.Counters.LastPrimaryClass);
     }
 
@@ -375,44 +380,6 @@ public sealed class TimberbornPlayerFireAlertTests
             AffectedCellCount: affectedCells,
             FocusCellIndex: focusCellIndex,
             Detail: detail ?? eventClass.ToString());
-    }
-
-    private static TimberbornBeaverFieldBehaviorCounters BeaverCounters(
-        int tracked,
-        int coughingSlowdowns,
-        int chokingSlowdowns)
-    {
-        return new TimberbornBeaverFieldBehaviorCounters(
-            DispatcherEnabled: true,
-            TrackedBeaverCount: tracked,
-            DecisionsEvaluated: tracked,
-            SmokeDecisionsApplied: 0,
-            ToxicSmokeDecisionsApplied: 0,
-            FireHeatDecisionsApplied: 0,
-            NoOpDecisionsApplied: 0,
-            DecisionsSkippedCooldown: 0,
-            DecisionsSkippedBatch: 0,
-            FailedDecisions: 0,
-            UnsupportedDecisions: 0,
-            RecoveryActions: 0,
-            SmokeExposedSamples: 0,
-            SmokeExposureAccumulatedSamples: 0,
-            SmokeCoughingEntered: 0,
-            SmokeCoughingRecovered: 0,
-            SmokeCoughingSlowdownsApplied: coughingSlowdowns,
-            SmokeCoughingSlowdownsRecovered: 0,
-            SmokeRecoveryDecays: 0,
-            SmokeChokingSlowdownsApplied: chokingSlowdowns,
-            SmokeChokingSlowdownsRecovered: 0,
-            ToxicSmokeExposedBeavers: 0,
-            ToxicSmokeExposureAccumulatedSamples: 0,
-            ToxicSmokeRecoveryDecays: 0,
-            FireHeatExposedBeavers: 0,
-            FireHeatActiveFlameContacts: 0,
-            FireHeatRecoveryDecays: 0,
-            PersistenceSaveCount: 0,
-            PersistenceLoadCount: 0,
-            LastDecisionTick: null);
     }
 
     private sealed class RecordingPlayerNotificationSink : ITimberbornPlayerNotificationSink

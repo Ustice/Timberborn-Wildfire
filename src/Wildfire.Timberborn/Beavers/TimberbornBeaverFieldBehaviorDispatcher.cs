@@ -46,6 +46,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
     }
 
     public TimberbornBeaverFieldBehaviorOptions Options { get; }
+    internal SmokeWarning NewSmokeReactions { get; private set; }
 
     internal IEnumerable<TimberbornBeaverFieldBehaviorStateEntry> ActiveSmokeReactions =>
         _statesByBeaverId.Values.Where(entry => entry.IsExposed && entry.ConsecutiveExposedSamples > 0 &&
@@ -95,6 +96,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
             throw new ArgumentNullException(nameof(exposure));
         }
 
+        NewSmokeReactions = default;
         if (!exposure.IsAvailable)
         {
             LogState(tick, "exposure_unavailable");
@@ -154,6 +156,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
     public void RestoreState(TimberbornBeaverFieldBehaviorSnapshot? snapshot)
     {
         _persistenceLoadCount++;
+        NewSmokeReactions = default;
         _statesByBeaverId.Clear();
         if (snapshot is null ||
             snapshot.PersistenceVersion != TimberbornBeaverFieldBehaviorSnapshot.CurrentPersistenceVersion)
@@ -173,6 +176,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
 
     public void Clear()
     {
+        NewSmokeReactions = default;
         _statesByBeaverId.Clear();
         _decisionsEvaluated = 0;
         _smokeDecisionsApplied = 0;
@@ -271,6 +275,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
                 fireHeatExposedSamples,
                 IsExposed: true);
             _lastDecisionTick = tick;
+            NewSmokeReactions = NewSmokeReactions.Include(progressedDecision, previous);
             CountAppliedVariant(progressedDecision);
             CountSmokeProgression(progressedDecision, previousExposedSamples, exposedSamples);
         }

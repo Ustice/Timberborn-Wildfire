@@ -540,10 +540,6 @@ public sealed class TimberbornFireDeltaConsumerTests
         {
             WorldConsequenceFeedback.Add(input);
         }
-
-        public void PublishBeaverBehavior(uint tick, TimberbornBeaverFieldBehaviorCounters counters)
-        {
-        }
     }
 
     private sealed class RecordingFireLogSink : ITimberbornFireLogSink

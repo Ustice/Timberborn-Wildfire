@@ -20,7 +20,6 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     private int _lastNotificationPriority;
     private const uint RoutineUpdateInterval = 120;
     private const uint UrgentUpdateInterval = 12;
-    private TimberbornBeaverFieldBehaviorCounters? _lastBeaverCounters;
 
     public TimberbornPlayerFireAlertSink(
         ITimberbornPlayerNotificationSink notificationSink,
@@ -90,21 +89,19 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         _currentEvents.AddRange(input.Events.Where(static feedbackEvent => feedbackEvent.SourceEventCount > 0));
     }
 
-    public void PublishBeaverBehavior(uint tick, TimberbornBeaverFieldBehaviorCounters counters)
+    internal void PublishSmokeWarning(uint tick, FireGrid grid, SmokeWarning warning, string message)
     {
-        TimberbornWorldConsequenceFeedbackEvent? feedbackEvent = CreateBeaverFeedbackEvent(tick, counters);
-        _lastBeaverCounters = counters;
-        if (feedbackEvent is null)
-        {
-            return;
-        }
-
+        if (warning.Count == 0) return;
         BeginAlertDispatch(tick);
-        _currentEvents.Add(feedbackEvent.Value);
-        CompleteAlertDispatch(tick);
+        int cell = grid.ToIndex(warning.X, warning.Y, warning.Z);
+        _currentEvents.Add(new(TimberbornWorldConsequenceFeedbackClass.BeaverDangerDeath,
+            tick, warning.Count, 1, cell, message));
+        Complete(tick, coughing: !warning.Choking);
     }
 
-    public void CompleteAlertDispatch(uint tick)
+    public void CompleteAlertDispatch(uint tick) => Complete(tick, false);
+
+    private void Complete(uint tick, bool coughing)
     {
         var spark = _spark;
         _spark = null;
@@ -125,6 +122,9 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         // A cell losing fuel is routine progress. Only new combustion warrants an alarm.
         int urgency = events.Max(e => e.EventClass == TimberbornWorldConsequenceFeedbackClass.ActiveFire &&
             _currentFireStartedCount == 0 ? Priority(TimberbornWorldConsequenceFeedbackClass.AshAftermath) : Priority(e.EventClass));
+        // An ordinary cough must leave fresh fire warnings visible.
+        // Choking retains the full priority of a beaver in danger.
+        if (coughing) urgency = Priority(TimberbornWorldConsequenceFeedbackClass.ActiveFire) - 1;
         bool suppressedByThrottle = ShouldSuppressByThrottle(tick, urgency);
         bool notificationSent = false;
         bool presentationFailed = false;
@@ -207,7 +207,6 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         _currentEvents.Clear();
         _lastNotificationTick = null;
         _lastNotificationPriority = 0;
-        _lastBeaverCounters = null;
         Counters = TimberbornPlayerFireAlertCounters.Empty;
     }
 
@@ -236,59 +235,6 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
                 FocusCellIndex: _fires.Target,
                 Detail: fireStartedCount == 0 ? "some fuel has burned away" :
                     _fires.Unreported ? "fire has started" : "fire is active");
-    }
-
-    private TimberbornWorldConsequenceFeedbackEvent? CreateBeaverFeedbackEvent(
-        uint tick,
-        TimberbornBeaverFieldBehaviorCounters counters)
-    {
-        TimberbornBeaverFieldBehaviorCounters previous = _lastBeaverCounters ??
-            new TimberbornBeaverFieldBehaviorCounters(
-                DispatcherEnabled: counters.DispatcherEnabled,
-                TrackedBeaverCount: counters.TrackedBeaverCount,
-                DecisionsEvaluated: 0,
-                SmokeDecisionsApplied: 0,
-                ToxicSmokeDecisionsApplied: 0,
-                FireHeatDecisionsApplied: 0,
-                NoOpDecisionsApplied: 0,
-                DecisionsSkippedCooldown: 0,
-                DecisionsSkippedBatch: 0,
-                FailedDecisions: 0,
-                UnsupportedDecisions: 0,
-                RecoveryActions: 0,
-                SmokeExposedSamples: 0,
-                SmokeExposureAccumulatedSamples: 0,
-                SmokeCoughingEntered: 0,
-                SmokeCoughingRecovered: 0,
-                SmokeCoughingSlowdownsApplied: 0,
-                SmokeCoughingSlowdownsRecovered: 0,
-                SmokeRecoveryDecays: 0,
-                SmokeChokingSlowdownsApplied: 0,
-                SmokeChokingSlowdownsRecovered: 0,
-                ToxicSmokeExposedBeavers: 0,
-                ToxicSmokeExposureAccumulatedSamples: 0,
-                ToxicSmokeRecoveryDecays: 0,
-                FireHeatExposedBeavers: 0,
-                FireHeatActiveFlameContacts: 0,
-                FireHeatRecoveryDecays: 0,
-                PersistenceSaveCount: 0,
-                PersistenceLoadCount: 0,
-                LastDecisionTick: null);
-        int dangerEvents =
-            PositiveDelta(counters.SmokeCoughingEntered, previous.SmokeCoughingEntered) +
-            PositiveDelta(counters.SmokeCoughingSlowdownsApplied, previous.SmokeCoughingSlowdownsApplied) +
-            PositiveDelta(counters.SmokeChokingSlowdownsApplied, previous.SmokeChokingSlowdownsApplied);
-        int eventCount = dangerEvents;
-
-        return eventCount == 0
-            ? null
-            : new TimberbornWorldConsequenceFeedbackEvent(
-                TimberbornWorldConsequenceFeedbackClass.BeaverDangerDeath,
-                tick,
-                SourceEventCount: eventCount,
-                AffectedCellCount: Math.Max(1, counters.TrackedBeaverCount),
-                FocusCellIndex: null,
-                Detail: FormatCount(dangerEvents, "beaver danger", "beaver dangers"));
     }
 
     private bool ShouldSuppressByThrottle(uint tick, int urgency)
@@ -330,6 +276,8 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
 
     private string FormatMessage(IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> events)
     {
+        if (events.Count == 1 && events[0].EventClass == TimberbornWorldConsequenceFeedbackClass.BeaverDangerDeath)
+            return events[0].Detail;
         // Source counts describe simulation events, not distinct trees, buildings or incidents.
         // Keep those counts in diagnostics; player feedback describes what happened.
         var relevant = events.Where(e => e.EventClass != TimberbornWorldConsequenceFeedbackClass.AshAftermath &&
@@ -383,18 +331,6 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
             TimberbornWorldConsequenceFeedbackClass.AshAftermath => 10,
             _ => 0,
         };
-    }
-
-    private static int PositiveDelta(int current, int previous)
-    {
-        return Math.Max(0, current - previous);
-    }
-
-    private static string FormatCount(int count, string singular, string plural)
-    {
-        return count == 0
-            ? string.Empty
-            : $"{count} {(count == 1 ? singular : plural)}";
     }
 
     private static string EscapeLogValue(string value)
@@ -458,6 +394,4 @@ public readonly record struct TimberbornWorldConsequenceFeedbackEvent(
 public interface ITimberbornWorldConsequenceFeedbackSink : ITimberbornFireAlertDispatchSink
 {
     void PublishConsequences(TimberbornWorldConsequenceFeedbackInput input);
-
-    void PublishBeaverBehavior(uint tick, TimberbornBeaverFieldBehaviorCounters counters);
 }
