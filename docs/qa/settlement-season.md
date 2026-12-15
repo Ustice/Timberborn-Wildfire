@@ -2218,3 +2218,11 @@ For the [new crossing trial](../../scripts/qa/season/bell_spread.py), change jus
 | Pine at 13, local throw from the path at 16 | 0 | 3 |
 
 This seed was chosen for the opportunity to redirect a second bucket. The field replay assumes the workers arrive. The packaged native settlement still needs to demonstrate their travel, custody of each unit, and actual throws.
+
+### December 15 · A loaded volunteer walks around smoke
+
+In the [native editor check](../../scripts/qa/native/BucketWalkBench.cs), a volunteer starts with one water. A patch of dense smoke at head height blocks all direct approaches. Timberborn’s walker reaches two bends, then the original throwing spot. The executor permits one throw there. The field, flat navigation geometry, employment and initial load are supplied.
+
+The first implementation searched again after loading at the first bend. It sent the volunteer another tile out of the way, delaying the final leg from 0.32 to 0.34 hours of duty. Saving and rechecking the remaining stops restored the original 0.32 timing, including a second save before the worker’s next tick. With clear air the resumed walk took one direct leg. With a wider plume or a recall the worker retained one water and the return assignment. Actual arrival back at storage is outside this check.
+
+A separate replay used the saved fields and 1,003 nearby adult positions from 92 Folktails checkpoints. Each position ran a target search and a volunteer redirect with two supplied navigation responses, straight paths and universal rejection. Checking shared stops once reduced path queries from 68,673 to 55,133. All 4,012 results agreed on success, target cell and approach. Most savings were in the blocked case. These are repeated snapshots of a small set of layouts. The exercise counts requests and cannot establish frame times or settlement outcomes.

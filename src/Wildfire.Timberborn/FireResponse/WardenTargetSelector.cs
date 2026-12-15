@@ -14,6 +14,9 @@ public sealed class WardenTargetSelector
     internal const int ThrowRadius = 2;
     private const float StoppingTolerance = .25f;
     private readonly FireSafetyField _field;
+    // Several fire cells can use the same throwing position. Keep the
+    // navigation result only for this one worker's synchronous search.
+    private readonly Dictionary<Vector3, double?> _approachDistances = new();
     private IReadOnlyList<ushort>? _observedCells;
     private readonly List<(int Index, Vector3 Position)> _burning = new();
     public WardenTargetSelector(FireSafetyField field) => _field = field;
@@ -33,6 +36,7 @@ public sealed class WardenTargetSelector
         if (!_field.TryObserve(out var field)) return WardenResponseReason.Unavailable;
         RefreshFireTargets(field);
         if (_burning.Count == 0) return WardenResponseReason.NoFire;
+        _approachDistances.Clear();
         var reason = WardenResponseReason.OutOfRange;
         Vector3? fallback = null;
         foreach (var fire in Nearby(start, station, range))
@@ -60,12 +64,22 @@ public sealed class WardenTargetSelector
         return fallback.HasValue ? WardenResponseReason.None : reason;
     }
 
+    private double? ApproachDistance(Vector3 from, Vector3 approach)
+    {
+        if (!_approachDistances.TryGetValue(approach, out var distance))
+        {
+            distance = _field.SafeDistance(from, approach);
+            _approachDistances[approach] = distance;
+        }
+        return distance;
+    }
+
     private Vector3? SafeApproach(Vector3 start, Vector3 fire, WardenApproaches? history)
     {
         foreach (var approach in WorkingPositions(fire))
         {
             if (history?.Avoid(approach, _field.Revision) == true) continue;
-            if (_field.SafeRoute(start, approach)) return approach;
+            if (ApproachDistance(start, approach).HasValue) return approach;
         }
         return null;
     }
@@ -77,13 +91,14 @@ public sealed class WardenTargetSelector
         target = default;
         if (!_field.TryObserve(out var field)) return false;
         RefreshFireTargets(field);
+        _approachDistances.Clear();
         double shortest = double.PositiveInfinity;
         foreach (var fire in Nearby(from, station, range))
         foreach (var approach in WorkingPositions(fire.Position))
         {
             if ((approach - origin).sqrMagnitude > range * range ||
                 (approach - from).sqrMagnitude >= shortest * shortest) continue;
-            if (_field.SafeDistance(from, approach) is not double distance || distance >= shortest) continue;
+            if (ApproachDistance(from, approach) is not double distance || distance >= shortest) continue;
             shortest = distance;
             target = new WardenTarget(fire.Index, approach);
         }

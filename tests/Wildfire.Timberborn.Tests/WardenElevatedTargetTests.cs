@@ -22,6 +22,20 @@ public sealed class WardenElevatedTargetTests
     }
 
     [Fact]
+    public void OverlappingFlamesCheckEachThrowingPositionOncePerSearch()
+    {
+        // Four directions at three valid heights. The two flames share
+        // eight candidate stops. The next search has to ask again.
+        var f = new Fixture(1, blockPaths: true, secondFire: (4, 4, 2));
+        Assert.False(f.Find(out _));
+        Assert.Equal(12, f.PathQueries);
+        Assert.False(f.Redirect(out _));
+        Assert.Equal(24, f.PathQueries);
+        Assert.False(f.Find(out _));
+        Assert.Equal(36, f.PathQueries);
+    }
+
+    [Fact]
     public void WardenTriesAnAdjacentFlameWhenTheLastTargetReignites()
     {
         var fixture = new Fixture(1, secondFire: (5, 4, 1));
