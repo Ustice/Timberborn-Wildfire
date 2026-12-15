@@ -16,8 +16,15 @@ public sealed partial class TimberbornFireRuntime
     internal long FireObservationRevision => _resources.FieldRevision;
     internal bool FireResponseEnabled => IsAutoDispatchEnabled() && !_resources.IsIndeterminate;
 
-    internal Func<int, uint>? CreateBurnMaterialReader() =>
-        (_fireSystem?.Simulator as TimberbornComputeFireSimulator)?.CreateBurnMaterialReader();
+    internal Func<int, BurnMaterial>? CreateBurnMaterialReader()
+    {
+        if (_ownedSession is not { } session || !ReferenceEquals(session.Simulator, _fireSystem?.Simulator))
+            return null;
+        var read = session.Simulator.CreateBurnMaterialReader();
+        return index => new(read(index),
+            session.Registry.DesiredCells.TryGetValue(index, out var material) &&
+            material.ExplosiveStockOwner() is { } owner && session.Simulator.OwnsSettledCell(index, owner));
+    }
 
     // Occupancy alone cannot authorize ignition. A replacement can be standing
     // over fuel that still belongs to its predecessor until the next handoff.

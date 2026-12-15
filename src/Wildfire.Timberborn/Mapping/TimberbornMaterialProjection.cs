@@ -14,6 +14,7 @@ public sealed record TimberbornMaterialPart
     public WildfireMaterialClass MaterialClass { get; }
     internal bool IsInertPath { get; private init; }
     internal bool IsRecoveredPile => Key == "recovered-stock";
+    internal bool ExplosiveStock { get; private init; }
     internal bool ContaminatedStock { get; private init; }
     public bool IsStorage => MaterialClass == WildfireMaterialClass.Storage;
 
@@ -33,6 +34,7 @@ public sealed record TimberbornMaterialPart
         return new("stored:" + goodId, 2, profile.FuelValue, profile.Flammability,
             profile.Known ? WildfireMaterialClass.Storage : WildfireMaterialClass.Unknown)
         {
+            ExplosiveStock = profile.CanExplode,
             ContaminatedStock = profile.Contaminated
         };
     }
@@ -99,6 +101,21 @@ public sealed record TimberbornResolvedMaterialCell(int CellIndex, TimberbornMat
     ushort PackedDefinition, WildfireMaterialFieldProfile Profile, bool HasSameEntityStorageComposite,
     IReadOnlyList<TimberbornMaterialContributor> Contributors)
 {
+    // A hidden pile cannot contribute a hazard to the fuel above it.
+    internal FireSimMaterialIdentity? ExplosiveStockOwner()
+    {
+        if (Owner is not { } owner) return null;
+        for (int i = 0; i < Contributors.Count; i++)
+        {
+            var contributor = Contributors[i];
+            if (contributor.Owner != owner) continue;
+            var parts = contributor.Parts;
+            for (int j = 0; j < parts.Count; j++)
+                if (parts[j].ExplosiveStock) return new(owner.TargetId, owner.SlotId);
+        }
+        return null;
+    }
+
     // Overlapping occupants can stay bound without owning the visible fuel.
     internal FireSimMaterialIdentity? IdentityFor(Guid entity) =>
         Owner is { } owner && owner.EntityId == entity ? new(owner.TargetId, owner.SlotId) : null;

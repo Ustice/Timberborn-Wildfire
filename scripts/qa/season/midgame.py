@@ -26,7 +26,10 @@ def audit(folder):
         checks = [("resin", "1"), ("badwater", "1"), ("mixed", "2"), ("water", "0")]
         require(re.findall(r"^STOCK_REVIEW (\w+) lines=(\d+)$", observed, re.M) == checks,
                 "Missing or repeated storage review")
-        for name, _ in checks:
+        burns = [("edge", "True"), ("interior", "False")]
+        require(re.findall(r"^STOCK_BURN (\w+) warning=(True|False)$", observed, re.M) == burns,
+                "Expected an explosive stock warning only beside the flour warehouse")
+        for name, _ in checks + burns:
             with (folder / f"stock-{name}.png").open("rb") as image:
                 require(image.read(8) == b"\x89PNG\r\n\x1a\n", "Expected a stock review image")
     states = []

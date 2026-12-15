@@ -174,6 +174,7 @@ Wildfire.Burn.WindLeft,Wind blows toward the left of this view at {0}% strength.
 Wildfire.Burn.WindLowerLeft,Wind blows toward the lower left of this view at {0}% strength.,
 Wildfire.Burn.WindDown,Wind blows toward the bottom of this view at {0}% strength.,
 Wildfire.Burn.WindLowerRight,Wind blows toward the lower right of this view at {0}% strength.,
+Wildfire.Burn.Explosive,Goods here or nearby can explode in a fire. Move them before lighting.,
 Wildfire.Burn.Tainted,Contaminated fuel here or nearby can produce toxic smoke. Ash can pollute soil and water.,
 Wildfire.Ash.Runoff,Ash contaminated the water here. Check downstream pumps and irrigation.,
 Wildfire.Burn.Nearby,Living plants within {0} tiles of contaminated fuel,

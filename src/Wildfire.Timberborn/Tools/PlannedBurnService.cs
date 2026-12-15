@@ -87,6 +87,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
             lines.Add(_loc.T(plan.ConnectedTiles == PlannedBurn.ConnectedTileLimit
                 ? "Wildfire.Burn.ConnectedLimit" : "Wildfire.Burn.Connected", plan.ConnectedTiles));
         lines.Add(DescribeWind(plan.Wind));
+        if (plan.ExplosiveStock) lines.Add(_loc.T("Wildfire.Burn.Explosive"));
         if (plan.TaintedFuel) lines.Add(_loc.T("Wildfire.Burn.Tainted"));
         if (plan.Plants != default)
         {

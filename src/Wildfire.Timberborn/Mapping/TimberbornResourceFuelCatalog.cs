@@ -10,7 +10,10 @@ public readonly record struct TimberbornResourceFuelProfile(
     byte Flammability,
     bool Explosive,
     bool Contaminated,
-    bool Known);
+    bool Known)
+{
+    internal bool CanExplode => Known && Explosive && FuelValue > 0;
+}
 
 public readonly record struct TimberbornBurnableProfile(
     string SpecId,

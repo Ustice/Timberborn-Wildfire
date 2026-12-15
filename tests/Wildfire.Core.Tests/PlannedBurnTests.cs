@@ -67,12 +67,13 @@ public sealed class PlannedBurnTests
     [InlineData(16, true)] // directly overhead
     [InlineData(1, false)] // empty
     [InlineData(2, false)] // beyond the perimeter
-    public void ReviewChecksOnlyExposedFuel(int contaminated, bool expected)
+    public void ReviewChecksOnlyExposedFuel(int hazard, bool expected)
     {
         ushort[] field = new ushort[24];
         foreach (int i in new[] { 0, 2, 8, 13, 16 }) field[i] = Dry;
         var plan = PlannedBurn.Inspect(new(4, 2, 3), field, default, [new(Pine, 0, [0, 8])],
-            i => i == contaminated ? 0x0e500c04u : 0x00500c04u);
+            i => i == hazard ? new(0x0e500c04u, true) : new(0x00500c04u, false));
+        Assert.Equal(expected, plan.ExplosiveStock);
         Assert.Equal(expected, plan.TaintedFuel);
     }
 
@@ -130,7 +131,7 @@ public sealed class PlannedBurnTests
         int east = grid.ToIndex(21, 3, 0);
         int south = grid.ToIndex(11, 1, 0);
         PlannedBurn Check(FireSimWind wind) => PlannedBurn.Inspect(grid, field, wind, [new(Pine, 0, [root, crown])],
-            i => i == crown ? 0x0e500c04u : 0u, [Crop(east), Crop(east), Crop(east + 1), Crop(south), Crop(root - 10), Crop(root + 1),
+            i => new(i == crown ? 0x0e500c04u : 0u, false), [Crop(east), Crop(east), Crop(east + 1), Crop(south), Crop(root - 10), Crop(root + 1),
                 new(root - 2, BurnPlantKind.Tree)]);
 
         var original = Check(new(1, 0, 1));
@@ -151,8 +152,9 @@ public sealed class PlannedBurnTests
         ushort[] field = new ushort[grid.CellCount];
         field[0] = field[1] = field[40] = Dry;
         var plan = PlannedBurn.Inspect(grid, field, new(1, 1, 1), [new(Pine, 0, [0])],
-            i => i == 0 ? 0u : 0x0e500c04u, [Crop(11), Crop(41), Crop(39), Crop(51)]);
+            i => new(i == 0 ? 0u : 0x0e500c04u, false), [Crop(11), Crop(41), Crop(39), Crop(51)]);
         Assert.True(plan.TaintedFuel);
+        Assert.False(plan.ExplosiveStock);
         Assert.Equal(new BurnExposure(2, 2), plan.Plants.Crops);
     }
 
@@ -163,7 +165,9 @@ public sealed class PlannedBurnTests
         foreach (int selected in new[] { 0, 1 })
         {
             var plan = PlannedBurn.Inspect(new(2, 1, 1), field, default, [new(Pine, 0, [selected])],
-                _ => 0u, Enumerable.Range(0, 1).Select<int, BurnPlant>(_ => throw new InvalidOperationException()));
+                _ => new(0u, true), Enumerable.Range(0, 1).Select<int, BurnPlant>(_ => throw new InvalidOperationException()));
+            Assert.Equal(selected == 0, plan.ExplosiveStock);
+            Assert.False(plan.TaintedFuel);
             Assert.Equal(default, plan.Plants.Crops);
         }
     }

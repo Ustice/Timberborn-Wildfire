@@ -5,6 +5,7 @@ using System.Reflection;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.CameraSystem;
+using Timberborn.CoreUI;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
 using Timberborn.Localization;
@@ -56,7 +57,9 @@ public sealed class SparkWatch(EntityRegistry entities, EntitySelectionService s
     private bool stock = File.Exists(Path.Combine(GroveDrill.Directory, "stock-watch"));
     private int stockFrame;
 
-    public bool InspectStock()
+    private DialogBox review;
+
+    public bool InspectStock(GroveBurn burn)
     {
         if (!stock) return false;
         switch (++stockFrame)
@@ -71,7 +74,17 @@ public sealed class SparkWatch(EntityRegistry entities, EntitySelectionService s
                 break;
             case 46: Select("LargeTank.Folktails", 80, 59); break;
             case 58: CheckStock("water"); break;
-            case 61:
+            // Two equally dry wheat plants. Only the first touches the flour warehouse.
+            case 61: Select("Wheat", 46, 47); break;
+            case 64: review = burn.OpenReview(selected); break;
+            case 76: CheckReview("edge", true); break;
+            case 79: review.OnUICancelled(); break;
+            case 82: Select("Wheat", 46, 48); break;
+            case 85: review = burn.OpenReview(selected); break;
+            case 97: CheckReview("interior", false); break;
+            case 100: review.OnUICancelled(); break;
+            case 103:
+                review = null;
                 selection.Unselect();
                 stock = false;
                 return false;
@@ -80,6 +93,17 @@ public sealed class SparkWatch(EntityRegistry entities, EntitySelectionService s
 
         string Line(string risk, int count, string id) =>
             loc.T("Wildfire.Stock." + risk, count, loc.T($"Good.{id}.PluralDisplayName"));
+    }
+
+    private void CheckReview(string name, bool expected)
+    {
+        var text = string.Join("\n", review.GetPanel().Query<Label>().ToList().Select(label => label.text));
+        var warning = loc.T("Wildfire.Burn.Explosive");
+        if (!text.Contains(loc.T("Wildfire.Burn.Sites", 1, 1)) || text.Contains("Wildfire.Burn.") ||
+            text.Contains(warning) != expected)
+            throw new InvalidDataException("Wrong burn review at " + name);
+        Debug.Log($"STOCK_BURN {name} warning={expected}");
+        FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"stock-{name}.png"));
     }
 
     private void CheckStock(string name, params string[] lines)

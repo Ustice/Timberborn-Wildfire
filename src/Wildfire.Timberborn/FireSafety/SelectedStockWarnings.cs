@@ -54,7 +54,7 @@ internal sealed class SelectedStockWarnings
     internal static string? WarningKey(TimberbornResourceFuelProfile good) => good switch
     {
         { Known: false } => null,
-        { Explosive: true, FuelValue: > 0 } => "Wildfire.Stock.Explosive",
+        { CanExplode: true } => "Wildfire.Stock.Explosive",
         { Contaminated: true } => "Wildfire.Stock.Contaminated",
         { Flammability: 3, FuelValue: > 0 } => "Wildfire.Stock.Flammable",
         _ => null

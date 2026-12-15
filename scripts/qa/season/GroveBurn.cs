@@ -75,9 +75,7 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
         {
             speed.ChangeSpeed(0);
             var blocks = trees.Select(id => entities.GetEntity(id).GetComponent<BlockObject>()).ToArray();
-            Method("Review").Invoke(orders, new object[] { blocks });
-            var top = typeof(PanelStack).GetProperty("TopPanel", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(panels);
-            dialog = (DialogBox)top.GetType().GetProperty("PanelController").GetValue(top);
+            dialog = OpenReview(blocks);
             var text = string.Join(" ", dialog.GetPanel().Query<Label>().ToList().Select(label => label.text));
             Debug.Log($"GROVE_REVIEW nearby={plan.Plants.Crops.Nearby} downwind={plan.Plants.Crops.Downwind} trees={plan.Plants.Trees.Nearby} treesDownwind={plan.Plants.Trees.Downwind} tainted={plan.TaintedFuel} " +
                 text.Replace("\n", " | "));
@@ -95,6 +93,13 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
             first = false;
         }
         Debug.Log($"GROVE tick={tick} sites={string.Join(",", plan.Sites.Select(s => s.Cell))} exposed={plan.BorderTiles} downwind={plan.DownwindTiles} overhead={plan.OverheadTiles}");
+    }
+
+    internal DialogBox OpenReview(params BlockObject[] blocks)
+    {
+        Method("Review").Invoke(orders, new object[] { blocks });
+        var top = typeof(PanelStack).GetProperty("TopPanel", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(panels);
+        return (DialogBox)top.GetType().GetProperty("PanelController").GetValue(top);
     }
 
     private static MethodInfo Method(string name) =>

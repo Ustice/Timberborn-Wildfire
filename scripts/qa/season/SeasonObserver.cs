@@ -76,7 +76,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 if (frame < 600 && day == 0) return;
                 throw new InvalidDataException("Fire field unavailable");
             }
-            if (day == 0 && sparks.InspectStock()) return;
+            if (day == 0 && sparks.InspectStock(burn)) return;
             FrameWatch.Observe(field.Revision);
             if (day == 0)
             {
