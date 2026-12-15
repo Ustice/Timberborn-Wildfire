@@ -1669,3 +1669,34 @@ At 704 the same planned grove burn spread beyond the five oaks. The sampled peak
 One rendered frame skipped the visible retargeting phase at 744. The auditor now matches each commitment to its actual dispatch, checks the equipment and reserve, and reads the field on both sides of the hit. It rejects a missing refund on an interrupted follow-up. The delayed warning about missing water after restocking was addressed separately at `32e86be2` with managed panel tests. That last text change has yet to be checked in game.
 
 Two earlier exits with blocked workplaces hit an exception after the final save. Releasing the fire block during scene teardown triggered a native status marker update after renderers had gone away. Scene unload now drops those references without invoking the callbacks. Live resets still release the block. The final trial reached both shutdown markers without an exception or a compute buffer disposal warning. The original installation matched all 46 preflight hashes.
+
+### December 14 · Reading a live population during the factory fire
+
+The first comparison rejected 47 of 48 resident samples. Timberborn's registry kept 100 beavers. The native character population fell from 100 to 99 at step 2 and 98 at step 4. The saves at steps 3 and 6 respectively showed one and two characters with `Alive=false`. Counting those bodies as smoke or heat candidates was wrong. The factory inventory audit passed even though the two population readings disagreed. It now rejects the mismatch.
+
+At `c4211099` the population agreed with a separate scan of living beavers on all 48 steps, covering 4,708 positions. The paired GPU comparison checked 24,676 neighborhood cells. The [factory comparison](../../scripts/qa/season/README.md#held-wind-factory-timing) matched the previous quiet build's fire, air and damage at all seven checkpoints, including all ten inventory effects. A later managed test at `097158e8` also checked a saved reaction on two workers. The living worker regained the smoke penalty on load. The dead worker received neither a bonus change nor an alert.
+
+The same verification build checked the native terrain and soil reads independently. The ordinary backend now fills the planning arrays directly and merges fresh material identities into the sorted list. Removing the duplicate five-plane staging set saves 18 bytes of persistent array payload per cell, about 9.28 MiB on this 128 × 128 × 33 field. That is a storage calculation, not measured process memory. Independent comparisons still require a separate read.
+
+### December 14 · Remaining pauses in an ordinary settlement
+
+The [recorder](../../scripts/qa/baseline/README.md) observed 1,185 native ticks on the same Mac at speed 3. These are Unity update intervals in milliseconds. The earlier runs used the previous compute bundle. The latest run also includes intervening gameplay and planning changes. No fire ignited. The two Wildfire runs each rebuilt 90 layouts over 711 fire steps.
+
+| Measurement | Recorder alone | Earlier Wildfire at 12bea201 | Wildfire at c4211099 |
+|---|---:|---:|---:|
+| All intervals, p95 | 17.03 | 33.38 | 22.36 |
+| All intervals, p99 | 17.71 | 76.37 | 67.76 |
+| Scheduled interval, median | — | 67.54 | 67.24 |
+| Scheduled interval, p95 | — | 93.75 | 84.26 |
+| Resident processing, median | — | 0.865 | 0.437 |
+| Intervals at least 100 ms | 0 | 30 | 7 |
+| Intervals at least 200 ms | 0 | 5 | 5 |
+| Longest interval | 74.90 | 243.93 | 363.63 |
+
+The newer run sampled 69,828 living positions with no reported skips. Four of five pauses over 200 ms coincided with collections. The fifth was the opening step. The longest pause included 0.378 ms of resident processing. A separate 197.5 ms interval with a collection included 138 ms there. Timing alone cannot attribute a collection to the code it interrupted. The median fire step still visibly interrupts the colony. One replay cannot establish a repeatable reduction in the worst pauses.
+
+### December 14 · Factory restart during spread
+
+A new session at `734be65d` opened a private quiet-build save at step 3, with nine burning cells and smoke at level six. The native clock reopened one game tick earlier. Fire time, transport and burning cells matched at steps 3, 6, 12, 24 and 48. The ten inventory effects passed the restart audit. The complete packed cell field differed once at step 12. At (82, 42, 5) the original had 0x1902 and the restart had 0x0800. Both snapshots showed the same dead oak with no remaining log yield. Neither value contained heat or flame. The discrepancy was gone by step 24. Its cause is unresolved.
+
+Both uninterrupted quiet replays matched the earlier quiet build at all seven checkpoints. Across the 48 step intervals the medians were 100.41 and 88.48 ms, p95 was 134.31 and 126.45 ms, and 25 and 19 intervals reached 100 ms. The previous quiet run had 84.20 ms, 135.03 ms and 18 respectively. No step interval recorded a collection. There is no demonstrated improvement to the regular factory pause. The next comparison should separate native layout changes from readback and closure on identical steps. The original installation matched all 46 file hashes after each run.
