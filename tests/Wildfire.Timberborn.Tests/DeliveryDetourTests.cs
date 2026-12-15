@@ -92,7 +92,82 @@ public sealed class DeliveryDetourTests
         Assert.Equal(3, _searches);
     }
 
+    [Fact]
+    public void ReservedReturnChecksEveryDirectEntranceBeforeTakingABend()
+    {
+        Smoke(6, 6);
+        var route = ReturnRoute((11.5f, 6.5f), (1.5f, 9.5f));
+        Assert.NotNull(route);
+        Assert.Equal(2, _searches);
+        Assert.Null(Property(route, "Via"));
+        var end = Property(route, "End")!;
+        Assert.Equal(9.5f, end.GetType().GetField("z")!.GetValue(end));
+    }
+
+    [Fact]
+    public void ReservedReturnKeepsTheActualGoalAcrossBothBends()
+    {
+        Smoke(6, 6, 1, 1);
+        var route = ReturnRoute((11.5f, 6.5f));
+        Assert.NotNull(route);
+        Assert.InRange(_searches, 2, 19);
+        var end = Property(route, "End");
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.NotEqual(end, Property(route, "Current"));
+            route = route.GetType().GetMethod("Next", Private)!.Invoke(route, null)!;
+            Assert.Equal(end, Property(route, "End"));
+        }
+        Assert.Null(Property(route, "Via"));
+        Assert.Equal(end, Property(route, "Current"));
+    }
+
+    [Fact]
+    public void AnExposedCarrierCanEscapeDirectlyButCannotResetExposureAtABend()
+    {
+        Smoke(1, 6);
+        Smoke(6, 6);
+        Assert.Null(ReturnRoute((11.5f, 6.5f)));
+        Assert.Equal(1, _searches);
+        Assert.NotNull(ReturnRoute((3.5f, 6.5f)));
+        Assert.Equal(2, _searches);
+    }
+
+    [Fact]
+    public void BlockedReturnCannotSubstituteALocalRetreatForStorage()
+    {
+        for (int y = 0; y < _grid.Height; y++) Smoke(6, y);
+        Assert.Null(ReturnRoute((11.5f, 6.5f), (11.5f, 7.5f)));
+        Assert.InRange(_searches, 2, 20);
+        Assert.Null(ReturnRoute());
+    }
+
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private static object? Property(object obj, string name) =>
+        obj.GetType().GetProperty(name, Private | BindingFlags.Public)!.GetValue(obj);
+
+    private object? ReturnRoute(params (float X, float Y)[] ends)
+    {
+        var (safety, field, vector) = Fixture();
+        object Position(float x, float y) => Activator.CreateInstance(vector, x, 1f, y)!;
+        var accesses = Array.CreateInstance(vector, ends.Length);
+        for (int i = 0; i < ends.Length; i++) accesses.SetValue(Position(ends[i].X, ends[i].Y), i);
+        return safety.GetType().GetMethod("PlanReturn", Private)!
+            .Invoke(safety, [field, Position(1.5f, 6.5f), accesses, 4L]);
+    }
+
     private bool Plan(out object? via, float x = 1.5f, float y = 6.5f, float goalX = 11.5f, float goalY = 6.5f)
+    {
+        var (safety, field, vector) = Fixture();
+        object?[] args = [field, Activator.CreateInstance(vector, x, 1f, y),
+            Activator.CreateInstance(vector, goalX, 1f, goalY), null];
+        bool ok = (bool)safety.GetType().GetMethod("PlanDelivery", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(safety, args)!;
+        via = args[3];
+        return ok;
+    }
+
+    private (object Safety, object Field, Type Vector) Fixture()
     {
         var mod = _native.LoadMod();
         Type Safety(string name) => mod.GetType("Wildfire.Timberborn.FireSafety." + name)!;
@@ -111,11 +186,6 @@ public sealed class DeliveryDetourTests
         var safety = Activator.CreateInstance(Safety("FireSafetyField"), null, nav)!;
         var field = Activator.CreateInstance(Safety("FireFieldObservation"), _grid.Width, _grid.Height,
             _grid.Depth, new ushort[_grid.CellCount], _gas);
-        object?[] args = [field, Activator.CreateInstance(vector, x, 1f, y),
-            Activator.CreateInstance(vector, goalX, 1f, goalY), null];
-        bool ok = (bool)safety.GetType().GetMethod("PlanDelivery", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(safety, args)!;
-        via = args[3];
-        return ok;
+        return (safety, field!, vector);
     }
 }

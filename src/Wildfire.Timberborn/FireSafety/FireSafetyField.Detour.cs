@@ -38,22 +38,40 @@ public sealed partial class FireSafetyField
         return found;
     }
 
-    // Prefer a direct escape. Try one bounded bypass back to the station
-    // from a safe tile before handing off to local retreat.
-    internal bool TryWardenReturn(Vector3 start, IEnumerable<Vector3> accesses, out DeliveryRoute route)
+    // Only the already chosen destination gets a bypass. A safe retreat
+    // elsewhere cannot stand in for reaching a reserved inventory.
+    internal bool TryPlanReturn(Vector3 start, IEnumerable<Vector3> accesses, out DeliveryRoute route)
     {
-        Vector3? first = null;
+        route = default;
+        long revision = Revision;
+        if (!TryObserve(out var field)) return false;
+        var plan = PlanReturn(field, start, accesses, revision);
+        if (!plan.HasValue || Revision != revision) return false;
+        route = plan.Value;
+        return true;
+    }
+
+    private DeliveryRoute? PlanReturn(FireFieldObservation field, Vector3 start,
+        IEnumerable<Vector3> accesses, long revision)
+    {
+        var hazards = Hazards(field);
+        (Vector3 End, Blockage Hit)? blocked = null;
         foreach (var access in accesses)
         {
-            if (SafeRoute(start, access, escaping: true))
-            {
-                route = new(Revision, access, null);
-                return true;
-            }
-            first ??= access;
+            if (Distance(hazards, start, access, true, out var hit).HasValue)
+                return new(revision, access, null);
+            if (hit.HasValue) blocked ??= (access, hit.Value);
         }
-        if (first is { } station && SafePosition(start) && TryPlanDelivery(start, station, out route))
-            return true;
+        if (blocked is not { } first || hazards.Risk(Point(start)) is < 0 or >= 2) return null;
+        StartPlan();
+        bool found = PlanBypass(hazards, start, first.End, first.Hit, out var via);
+        EndPlan(found, via);
+        return found ? new(revision, first.End, via) : null;
+    }
+
+    internal bool TryWardenReturn(Vector3 start, IEnumerable<Vector3> accesses, out DeliveryRoute route)
+    {
+        if (TryPlanReturn(start, accesses, out route)) return true;
         bool found = TryRetreat(start, Array.Empty<Vector3>(), out var safe);
         route = new(Revision, safe, null);
         return found;
@@ -63,9 +81,14 @@ public sealed partial class FireSafetyField
     {
         detour = null;
         var hazards = Hazards(field);
-        bool Usable(Vector3 p) => hazards.Risk(Point(p)) is >= 0 and < 2 && _navigation.IsOnNavMesh(p);
         if (Distance(hazards, start, end, false, out var blocked).HasValue) return true;
-        if (blocked is not { } hit) return false;
+        return blocked is { } hit && PlanBypass(hazards, start, end, hit, out detour);
+    }
+
+    private bool PlanBypass(WalkHazards hazards, Vector3 start, Vector3 end, Blockage hit, out DeliveryDetour? detour)
+    {
+        detour = null;
+        bool Usable(Vector3 p) => hazards.Risk(Point(p)) is >= 0 and < 2 && _navigation.IsOnNavMesh(p);
 
         // A loaded worker can already be beside the dangerous cell after a
         // reload. Try continuing down the same side before searching both sides.
