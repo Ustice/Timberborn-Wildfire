@@ -7,6 +7,11 @@ public sealed partial class FireSimStepCoordinator
         ? FireSimSnapshotCapability.CompleteMaterialHistory : FireSimSnapshotCapability.LegacyMaterialHistoryUnavailable;
     /// <summary>Restore only into a new unpublished coordinator, never independently over live GPU state.</summary>
     public FireSimStepCoordinator(FireSimSnapshot snapshot, int changeCapacity)
+        : this(snapshot, changeCapacity, out _) { }
+
+    /// <summary>Transfer the five validated copies to the backend for initial upload.
+    /// Neither the input snapshot nor the coordinator shares mutable arrays with the caller.</summary>
+    public FireSimStepCoordinator(FireSimSnapshot snapshot, int changeCapacity, out FireSimSnapshotBuffers upload)
     {
         var validated = FireSimSnapshotValidation.ValidateAndClone(snapshot);
         if (changeCapacity <= 0) throw new ArgumentOutOfRangeException(nameof(changeCapacity));
@@ -16,6 +21,8 @@ public sealed partial class FireSimStepCoordinator
         CurrentTick = validated.Tick;
         _hasStarted = true;
         foreach (var change in validated.PendingChanges) _changes.Add(change);
+        upload = new(validated.Cells, validated.TransportFields, validated.CompanionFields,
+            validated.TargetIds, validated.SlotIds);
     }
 
     public FireSimSnapshot CaptureSnapshot(IFireSimSnapshotBackend backend) => CaptureValidatedSnapshot(backend).Take();

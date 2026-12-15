@@ -3,6 +3,40 @@ namespace Wildfire.Core.Tests;
 public sealed partial class FireSimSnapshotCoordinatorTests
 {
     [Fact]
+    public void RestoreTransfersValidatedUploadPlanesWithoutAliasingSaveOrMaterialAuthority()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2, out var planes);
+        Assert.Equal(source.Cells, planes.Cells);
+        Assert.Equal(source.TransportFields, planes.TransportFields);
+        Assert.Equal(source.CompanionFields, planes.CompanionFields);
+        Assert.Equal(source.TargetIds, planes.TargetIds);
+        Assert.Equal(source.SlotIds, planes.SlotIds);
+        planes.Cells[0] = 1;
+        planes.TransportFields[0] = 1;
+        planes.CompanionFields[0] = 1;
+        planes.TargetIds[0] = 99;
+        planes.SlotIds[0] = 999;
+        Assert.True(step.OwnsSettledCell(0, new(2, 21)));
+        Assert.True(step.TryGetMaterialArchive(new(1, 11), out _));
+        FireSimSnapshotInspection.RequireUnchanged(FireSimSnapshotValidationTests.Valid(),
+            step.CaptureSnapshot(new Backend(source)));
+        source.SlotIds[0] = 0;
+        Assert.Throws<ArgumentException>(() => new FireSimStepCoordinator(source, 2, out _));
+    }
+
+    [Fact]
+    public void InitialOwnersAreSparseAndCannotShareASlot()
+    {
+        FireSimMaterialIdentity first = new(7, 8), second = new(7, 9);
+        var step = new FireSimStepCoordinator(5, 5, [first, default, default, default, second]);
+        Assert.True(step.OwnsSettledCell(4, second));
+        Assert.False(step.OwnsSettledCell(1, first));
+        Assert.Throws<ArgumentException>(() => new FireSimStepCoordinator(3, 3, [first, default, first]));
+        Assert.Throws<ArgumentException>(() => new FireSimStepCoordinator(3, 3, [first, second]));
+    }
+
+    [Fact]
     public void CellInspectionRequiresTheActiveSlotOnASettledField()
     {
         var snapshot = FireSimSnapshotValidationTests.Valid();

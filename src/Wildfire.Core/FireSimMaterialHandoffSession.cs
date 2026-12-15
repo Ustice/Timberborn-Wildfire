@@ -21,7 +21,7 @@ public interface IFireSimMaterialHandoffBackend : IFireSimStepBackend
 internal sealed class FireSimMaterialHandoffSession
 {
     private readonly int _cellCount;
-    private readonly Dictionary<int, FireSimMaterialIdentity> _active;
+    private readonly Dictionary<int, FireSimMaterialIdentity> _active = new();
     private readonly HashSet<FireSimMaterialIdentity> _known;
     private readonly Dictionary<FireSimMaterialIdentity, FireSimMaterialArchive> _archives = new();
     private uint _lastAttemptToken;
@@ -30,17 +30,28 @@ internal sealed class FireSimMaterialHandoffSession
     {
         _cellCount = cellCount;
         if (initial is not null && initial.Count != cellCount) throw new ArgumentException("Initial material identities must match the grid.");
-        _active = (initial ?? Enumerable.Repeat(default(FireSimMaterialIdentity), cellCount).ToArray())
-            .Select((identity, cell) => (identity, cell)).Where(static pair => pair.identity.IsOwned)
-            .ToDictionary(static pair => pair.cell, static pair => pair.identity);
+        if (initial is not null)
+        {
+            for (int cell = 0; cell < cellCount; cell++)
+            {
+                var identity = initial[cell];
+                if (identity.IsOwned) _active.Add(cell, identity);
+            }
+        }
         _known = new(_active.Values);
         if (_known.Count != _active.Count) throw new ArgumentException("Initial material slots must be unique.");
     }
 
+    // Only called with a validated snapshot. Validation already checked every
+    // target/slot pair and the exact partition of active and archived slots.
     internal FireSimMaterialHandoffSession(FireSimSnapshot snapshot)
-        : this(snapshot.Cells.Length, snapshot.TargetIds.Select((target, cell) =>
-            new FireSimMaterialIdentity(target, snapshot.SlotIds[cell])).ToArray())
     {
+        _cellCount = snapshot.Cells.Length;
+        for (int cell = 0; cell < _cellCount; cell++)
+        {
+            uint target = snapshot.TargetIds[cell];
+            if (target != 0) _active.Add(cell, new(target, snapshot.SlotIds[cell]));
+        }
         _known = new(snapshot.MaterialAuthority.KnownSlots);
         _lastAttemptToken = snapshot.MaterialAuthority.LastAttemptToken;
         _archives = snapshot.MaterialAuthority.Archives.ToDictionary(static entry => entry.Identity,
