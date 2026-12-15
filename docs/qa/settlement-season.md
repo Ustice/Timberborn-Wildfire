@@ -1787,3 +1787,24 @@ On the same 24 steps the median time to assemble the settled field and identify 
 An isolated material transfer can now use its own GPU receipt as the starting point for the simulation changes. A fresh planning read after saving can also supply a new starting point. This raised eligible steps from 24 to 30 in the same Folktails factory trial, including steps 10, 18, 34 and 38 with rebuilt layouts. The 30 steps returned 2,597 records including 314 air-only changes. The previous seven gameplay checkpoints and all ten inventory effects matched. The independent audit checked all five planes 49 times, including opening.
 
 On the first trial with a newly built Mac bundle, world setup spent 390.08 ms submitting empty groups and waiting for the GPU. There were no emitted changes. First live readback took 2.63 ms. Only the timing build waits explicitly during initialization. This shifts pipeline creation earlier and does not establish a faster load.
+
+### December 15 · Filtered results in the Iron Teeth grove
+
+Replayed the day 216 tainted grove with the new Mac bundle and stage timing. Of 460 simulation steps, 158 read delta records. Sixty of those used the changed fields, including 47 of the 58 single-step updates with visible flames. The earlier run had 59 such flame updates. The respective medians before and after were 14.81 and 2.59 ms waiting for deltas, 5.81 and 0.38 ms for the settled field and hot targets, and 72.41 and 50.73 ms for the whole update. Three earlier flame updates reached 100 ms. None did in the new run. Without visible flames the median step interval rose from 45.80 to 49.79 ms. Intervening frames stayed at 16.66 ms.
+
+Both peaked at nine burning cells. The Warden made five paid throws, saved the same amount of oak fuel and refilled to five water. Worker and bonus matched across all 600 native observations, including 95 choking ticks and 495 at full speed. The first and last throws came three steps earlier this time. Dawn ash was 29 instead of 30. Treat these as two comparable plays, with different worker timing. The factory comparison below holds more of the world constant.
+
+### December 15 · Quiet comparison with the original compute bundle
+
+At `3bd36486`, ran two fresh held-wind Folktails day 452 copies with `WildfireQuietTrace=true WildfireFrameTrace=true`, first with the previous Mac compute bundle (`35ff4617`) and then the optimized bundle (`e506d501`). Same adapter source, effects bundle, 48 steps and settlement input. Both passed ten inventory checks. Clock, wind, fire, atmosphere and damage matched at all seven checkpoints. Neither run recorded a collection on a step interval. Save frames are separate.
+
+| Time in milliseconds unless specified | Previous | Optimized |
+| --- | ---: | ---: |
+| Median between steps | 16.66 | 16.66 |
+| Median update with a fire step | 84.63 | 68.28 |
+| Median timed dispatch | 52.80 | 44.68 |
+| 95th percentile step update | 128.59 | 118.21 |
+| Longest step update | 250.22 | 232.66 |
+| Updates reaching 100 ms out of 48 | 17 | 11 |
+
+Of 48 matched steps, 37 had a shorter update and 44 a shorter dispatch. Median paired savings were 11.09 and 9.07 ms respectively. This is one pair on a Mac with previously used shaders. It measures the combined changes. Detailed stage logging was off. The remaining long updates merit work on native capture and material reconstruction. The measurements do not establish hitch-free play.
