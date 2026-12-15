@@ -1,0 +1,21 @@
+# Reporting a Wildfire problem
+
+For a private playtest, reply to the person who sent you the build. For a public report, [search existing issues](https://github.com/Ustice/Timberborn-Wildfire/issues) first. Use the [gameplay report](../../.github/ISSUE_TEMPLATE/bug.md) for problems during play or the [compatibility report](../../.github/ISSUE_TEMPLATE/compatibility.md) for installation and mod conflicts.
+
+**Keep saves and logs private.** Crop screenshots to the game and check for personal details. A shot of the selected building and nearby paths often explains more than a close-up of the fire. For a pause, include the game speed, population, what was burning and how often it happened.
+
+## Identify the build
+
+Include the Timberborn version and branch. For a manual install, copy the ZIP filename exactly. Two test builds can share a version number. If you received a SHA256.txt file, you can check the download in Terminal on Mac. Type `shasum -a 256` followed by a space, drag the ZIP into Terminal and press Return. Compare the first 64 characters with the supplied checksum. If they differ, keep the ZIP out of Mods and tell the sender.
+
+## Check the Mac log
+
+Before starting Timberborn again, press Shift-Command-G in Finder and open `~/Library/Logs/Mechanistry/Timberborn/Player.log` in a text editor.
+
+1. Look for `Wildfire (v` in the mod list to check which version loaded.
+2. Search for `wildfire_timberborn_compatibility_probe_result` and check for a failed probe. If the game stopped, look for the first error near that point.
+3. Report the probe name or exception type and summarize what failed. Omit paths, usernames, identifiers and save names. If there is no log, describe the last screen you reached.
+
+## Test a conflict safely
+
+Keep the original save and its required mods together. Try to reproduce the problem in a fresh settlement with Wildfire alone. If it works, add the suspected mod and its dependencies to a fresh test and repeat the same steps. Include both results and the enabled mod order. If a problem starts only after reloading, describe what the beavers were doing when you saved.

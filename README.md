@@ -2,6 +2,8 @@
 
 [Wildfire](https://steamcommunity.com/sharedfiles/filedetails/?id=3730392791) brings fire into Timberborn’s water management, settlement planning and recovery.
 
+[Report a gameplay or compatibility problem](docs/release/support.md). Keep your saves and logs private.
+
 Development happens on `codex/wildfire-next`. Read the [gameplay design](docs/DESIGN.md) for intent and the [architecture](docs/ARCHITECTURE.md) for the existing implementation. The [Forest Watch playtest](scripts/qa/forest/README.md#play-forest-watch) follows an autonomous water delivery in a disposable settlement on the development Mac. [Explore the recorded trials](https://ustice.github.io/Timberborn-Wildfire/).
 
 Use [GitHub milestones](https://github.com/Ustice/Timberborn-Wildfire/milestones) in numbered order. Pick an open issue in the earliest unfinished milestone. When pausing substantial work, leave the tested commit, outcome and next unresolved question on that issue. Older issue templates and dated notes provide context only.
