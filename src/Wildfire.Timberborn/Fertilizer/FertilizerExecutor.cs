@@ -65,8 +65,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private Vector3 _destination;
     // Intermediate native destinations are disposable. On load the satchel
     // and order are rechecked and the new trip sees the current smoke field.
-    private Queue<Vector3>? _remaining;
-    private long _plannedRevision = -1;
+    private DeliveryRoute _route;
     private bool _launchApproach, _restored, _exited, _disposed;
     private float _elapsedHours;
     internal FertilizerJobPhase Phase { get; private set; }
@@ -218,8 +217,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool BeginApproach()
     {
         _launchApproach = false;
-        _remaining = null;
-        _plannedRevision = _field.Revision;
+        _route = default;
         _destination = _target!.Standing;
         if (_target.TreeApproach is { } native)
         {
@@ -229,20 +227,13 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         }
 
         var start = _navigator.CurrentAccessOrPosition();
-        if (!_field.TryDelivery(start, _destination, out var detour))
+        if (!_field.TryPlanDelivery(start, _destination, out _route))
         {
             _order?.Report(FertilizerProgress.Blocked);
             return false;
         }
-        if (detour is { } via)
-        {
-            _remaining = new Queue<Vector3>(2);
-            if (via.Second is { } second) _remaining.Enqueue(second);
-            _remaining.Enqueue(_destination);
-            _destination = via.First;
-        }
-        if (!_walk.Launch(_destination)) return false;
-        _order?.Report(detour.HasValue ? FertilizerProgress.Detour : FertilizerProgress.Delivering);
+        if (!_walk.Launch(_route.Current)) return false;
+        _order?.Report(_route.Via.HasValue ? FertilizerProgress.Detour : FertilizerProgress.Delivering);
         return true;
     }
 
@@ -251,7 +242,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private ExecutorStatus RerouteOrFinish()
     {
         if (Phase != FertilizerJobPhase.Approaching || _target?.TreeApproach is not null ||
-            _field.Revision == _plannedRevision || !CurrentJob || !NoReservations ||
+            _field.Revision == _route.Revision || !CurrentJob || !NoReservations ||
             !_satchel.AvailableForOrder) return Finish();
         _walk.Stop();
         return BeginApproach() ? ExecutorStatus.Running : Finish();
@@ -259,14 +250,13 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
 
     private ExecutorStatus ContinueApproach()
     {
-        if (!At(_destination)) return Finish();
-        _destination = _remaining!.Dequeue();
-        if (_remaining.Count == 0) _remaining = null;
+        if (!At(_route.Current)) return Finish();
+        _route = _route.Next();
         // A native arrival may stop short. Recheck from where the worker
         // actually stands, including changes to the field during this leg.
-        if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), _destination)) return RerouteOrFinish();
+        if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), _route.Current)) return RerouteOrFinish();
         _walk.Stop();
-        return _walk.Launch(_destination) ? ExecutorStatus.Running : Finish();
+        return _walk.Launch(_route.Current) ? ExecutorStatus.Running : Finish();
     }
 
     public ExecutorStatus Tick(float hours)
@@ -286,7 +276,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         var status = _walk.Tick(hours);
         if (status == ExecutorStatus.Running) return status;
         if (status == ExecutorStatus.Failure || !_field.SafePosition(_navigator.CurrentAccessOrPosition())) return Finish();
-        if (_remaining is not null) return ContinueApproach();
+        if (_route.Via.HasValue) return ContinueApproach();
         if (!(Phase == FertilizerJobPhase.Approaching ? AtTarget(_target!) : At(_destination))) return Finish();
         _walk.Stop();
         if (Phase == FertilizerJobPhase.Fetching)
@@ -356,7 +346,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
             _order?.Dispose();
             _order = null;
             _target = null;
-            _remaining = null;
+            _route = default;
             _source = null;
             _restored = false;
             _savedOrderCell = null;

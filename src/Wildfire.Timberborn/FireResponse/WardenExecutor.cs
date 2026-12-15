@@ -50,6 +50,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     private WardenStation? _station;
     private WardenTarget _target;
     private Vector3 _destination;
+    private DeliveryRoute _approach;
     private bool _restoreWalk;
     private Guid _entityId;
     public WardenPhase Phase => _sortie.Phase;
@@ -194,10 +195,21 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             return ExecutorStatus.Running;
         }
         // Regenerate on field changes, then inspect the path Walker actually installed (including its prefix).
-        if (!_movement.RefreshIfNeeded()) return Retreat(WardenResponseReason.UnsafeRoute, "Installed route became unsafe");
+        if (!_movement.RefreshIfNeeded()) return RerouteOrRetreat();
         var walkStatus = _movement.Tick(deltaTimeInHours);
         if (walkStatus == ExecutorStatus.Running) return ExecutorStatus.Running;
         bool approaching = _sortie.Phase == WardenPhase.Approaching;
+        if (approaching && _approach.Via.HasValue)
+        {
+            if (walkStatus == ExecutorStatus.Failure || !_field.AtSafeEndpoint(Transform.position, _approach.Current))
+                return Retreat(WardenResponseReason.Interrupted, "Did not reach safe waypoint");
+            _movement.Stop();
+            _approach = _approach.Next();
+            if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), _approach.Current))
+                return RerouteOrRetreat();
+            return _movement.Launch(_approach.Current) ? ExecutorStatus.Running :
+                Retreat(WardenResponseReason.UnsafeRoute, "Approach interrupted");
+        }
         bool arrived = approaching ? _field.AtSafeEndpoint(Transform.position, _target.Approach) : At(_destination);
         if (walkStatus == ExecutorStatus.Failure || !arrived)
         {
@@ -284,8 +296,27 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             if (LaunchWalk(access)) return true;
         return false;
     }
+    // One new search per changed observation. A bend cannot reset the
+    // sortie timeout, spend the load or satisfy arrival at the spray site.
+    private ExecutorStatus RerouteOrRetreat()
+    {
+        if (_sortie.Phase == WardenPhase.Approaching && _equipment.Loaded && _field.Revision != _approach.Revision)
+        {
+            _movement.Stop();
+            if (LaunchWalk(_target.Approach)) return ExecutorStatus.Running;
+        }
+        return Retreat(WardenResponseReason.UnsafeRoute, "Installed route became unsafe");
+    }
+
     private bool LaunchWalk(Vector3 destination)
     {
+        if (_sortie.Phase == WardenPhase.Approaching)
+        {
+            _destination = _target.Approach;
+            return _equipment.Loaded &&
+                _field.TryPlanDelivery(_navigator.CurrentAccessOrPosition(), _destination, out _approach) &&
+                _movement.Launch(_approach.Current);
+        }
         if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), destination, _sortie.Phase == WardenPhase.Returning)) return false;
         _destination = destination;
         return _movement.Launch(destination);

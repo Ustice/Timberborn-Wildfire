@@ -5,6 +5,16 @@ namespace Wildfire.Timberborn.FireSafety;
 
 internal readonly record struct DeliveryDetour(Vector3 First, Vector3? Second);
 
+// A loaded worker keeps the final job destination. Bends belong to this
+// walk only, so restoring an order never assumes yesterday's air is safe.
+internal readonly record struct DeliveryRoute(long Revision, Vector3 End, DeliveryDetour? Via)
+{
+    internal Vector3 Current => Via?.First ?? End;
+    internal DeliveryRoute Next() => Via is { } bend
+        ? this with { Via = bend.Second is { } next ? new DeliveryDetour(next, null) : null }
+        : throw new InvalidOperationException("Already on the final approach.");
+}
+
 public sealed partial class FireSafetyField
 {
     private readonly record struct Blockage(WalkPoint Center, Vector3 Direction);
@@ -13,6 +23,14 @@ public sealed partial class FireSafetyField
     partial void StartPlan();
     partial void CountPathQuery();
     partial void EndPlan(bool found, DeliveryDetour? detour);
+
+    internal bool TryPlanDelivery(Vector3 start, Vector3 end, out DeliveryRoute route)
+    {
+        long revision = Revision;
+        bool found = TryDelivery(start, end, out var via);
+        route = new(revision, end, via);
+        return found && Revision == revision;
+    }
 
     // Only an accepted delivery gets this extra search. Never run it for every
     // possible job, retreat, water source or responder target in the district.
