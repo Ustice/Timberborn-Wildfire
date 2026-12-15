@@ -2,6 +2,8 @@
 
 [Wildfire](https://steamcommunity.com/sharedfiles/filedetails/?id=3730392791) brings fire into Timberborn’s water management, settlement planning and recovery.
 
+For the development build, start with the [private Mac playtest instructions](docs/release/playtest.txt) and [firefighting guide for both factions](docs/firefighting.md).
+
 [Report a gameplay or compatibility problem](docs/release/support.md). Keep your saves and logs private.
 
 Development happens on `codex/wildfire-next`. Read the [gameplay design](docs/DESIGN.md) for intent and the [architecture](docs/ARCHITECTURE.md) for the existing implementation. The [Forest Watch playtest](scripts/qa/forest/README.md#play-forest-watch) follows an autonomous water delivery in a disposable settlement on the development Mac. [Explore the recorded trials](https://ustice.github.io/Timberborn-Wildfire/).

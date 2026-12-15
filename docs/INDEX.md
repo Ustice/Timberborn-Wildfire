@@ -4,6 +4,7 @@ Use the entry point that matches the work. Source and fresh validation establish
 
 ## Current guides
 
+- [Firefighting for both factions](firefighting.md) covers station placement, stalled responses and measured outcomes.
 - [Visible effect performance](qa/visible-effect-compaction-live.md): GPU compaction, populated-map counterfactual and active forest verification.
 - [Player settings](player-settings.md): master switch, visual intensity and verified recovery limits.
 - [Gameplay design](DESIGN.md) describes the intended player experience.

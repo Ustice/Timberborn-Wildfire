@@ -1,0 +1,36 @@
+# How well can my settlement fight a fire?
+
+In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Teeth can bring the water to the fire district before anything catches.** Both can save trees. Select a Fire Bell or Warden station to see what the crew is doing. The highlighted area shows where it can respond if a safe route exists.
+
+| | Folktails | Iron Teeth |
+| --- | --- | --- |
+| Coverage | 16 tiles from a Fire Bell | 20 tiles from a Warden station |
+| Staffing | One keeper can call up to three volunteers from the district | One dedicated Warden per station |
+| Water | Volunteers fill buckets at a clean shore | The station holds up to 20 units of clean water |
+| Main cost | Volunteers leave their regular jobs | The district supplies the station and can also make foam |
+
+## Folktails
+
+Walk the route in your head from a workplace to a clean bank, then from the bank to the trees. A bell beside the forest can still leave a volunteer with a long walk. Try opening a path to a nearer stretch of river that will stay deep enough through drought.
+
+- **The bell is quiet.** Check that the keeper has arrived and is on shift. Select nearby staffed workplaces in the same district and enable **Allow fire brigade duty** at the ones that can spare workers.
+- **The alarm sounds but nobody leaves.** Check for available workers and room in a reachable water tank. A volunteer needs somewhere to put an unused bucket if another beaver gets there first.
+- **Volunteers cannot fill a bucket.** Check the path to the bank and keep a little over 0.2 m of clean water in the pickup tile.
+
+In [one settlement with two copies of the same crossing](qa/settlement-season.md#december-14--clearing-smoke-after-burnout), the nearby basin made the difference between losing 81 trees and losing none. One volunteer put out the pine two fire steps before it would have spread. The others returned their water.
+
+The margin was narrow. In [128 replays with different fire seeds](qa/settlement-season.md#december-15--timing-a-bucket-and-replaying-five-warden-shots), one bucket at the recorded time put out 83 fires by step 60. Four steps earlier it put out 115. Four steps later it put out 34. Those replays assumed the bucket arrived on time.
+
+## Iron Teeth
+
+Put a station near the stand you want to protect. **Stock up to** starts at one unit of water. Try five for a grove and check how much has actually arrived. If the Warden spends the emergency fetching supplies, shorten the trip from storage or increase the reserve ahead of time.
+
+A Grease Factory can turn contaminated ash and water into **Firefighting foam**. The first shot spends the cartridge. If another safe target is available, the Warden can spend the water on a second shot before heading home. Each hit wets the target as much as a plain spray. Consider foam where the trip back to the station is long.
+
+In [two trials with five burning oaks](qa/settlement-season.md#december-15--what-does-one-foam-cartridge-buy), all five trees survived to dawn both times. One Warden drew five units of water from the station. The other used four and a cartridge. Producing the cartridge costs water too. The plain trial included a smoke detour, so the difference in travel time cannot tell us how much faster foam makes the crew.
+
+## When the fire keeps spreading
+
+Open **Heat view** and look along the route, including the approach to the fire. Heat, dense smoke and contaminated smoke can cut off access. Keep a second approach open and watch where the next flame starts. The pine and oak trials used different terrain and fires, so their results cannot rank the factions.
+
+For a small comparison of your own, follow the [private playtest instructions](release/playtest.txt) on a separate save. Change one thing at a time and count surviving trees at dawn.
