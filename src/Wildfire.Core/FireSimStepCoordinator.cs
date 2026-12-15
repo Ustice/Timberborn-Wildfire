@@ -42,15 +42,18 @@ public sealed partial class FireSimStepCoordinator
 
     public void RegisterChange(FireSimChange change)
     {
-        // Native flood and drying observations arrive after planning. Retain
-        // only the candidate for this tick, never a published or staged read.
+        // Flood observations can arrive after planning. Damage listeners can
+        // queue the next fire after a successful swap. Neither edits the GPU.
+        // Invalidate all published views even when the private replay survives.
         var candidate = change.SetWater.HasValue ? _restPlan : null;
         var active = _activePlan?.Backend.ReportsInputs == true ? _activePlan : null;
+        var completed = _activeResult;
         InvalidateSettledField();
         RejectUnacknowledgedInput(change);
         _changes.Add(change);
         _restPlan = candidate;
         _activePlan = active;
+        _activeResult = completed;
     }
 
     public void RestoreTick(uint tick)
@@ -237,8 +240,7 @@ public sealed partial class FireSimStepCoordinator
                     active.ReadChanges(dispatchTick, transfer?.Receipt);
                 backend.SwapBuffers(dispatchTick);
                 if (active is not null && _changes.Count == 0)
-                    _activeResult = active with { Snapshot = active.Snapshot with
-                        { Tick = dispatchTick, PendingChanges = Array.Empty<FireSimChange>() } };
+                    _activeResult = active with { Snapshot = active.Snapshot with { Tick = dispatchTick } };
             }
             else
             {

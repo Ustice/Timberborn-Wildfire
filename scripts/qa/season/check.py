@@ -186,6 +186,9 @@ def audit_fields(log, opening, end):
     """The CPU replay must match the entire GPU field even on steps with no fire events."""
     tick_samples(log, "wildfire_field_updates_verified", opening - 1, end)
     dispatched = tick_samples(log, "wildfire_timberborn_runtime_dispatched", opening, end)
+    # Earlier archives only recorded the decoder. On new trials a replay
+    # must also reach publication before the independent GPU comparison.
+    publications = tick_samples(log, "wildfire_field_published", opening, end) if "wildfire_field_published " in log else []
     events = {}
     for line in log.splitlines():
         event, _, text = line.partition(" ")
@@ -212,6 +215,9 @@ def audit_fields(log, opening, end):
         carried = changes["patched"] == "True"
         if carried:
             require("SimulateChangedFields" in observed, "Replay without simulation records")
+            if publications:
+                require(publications[tick - opening - 1]["full_reads"] == "0",
+                        f"Publication re-read the replayed GPU field at {tick}")
             patched += 1
         if "ApplyChangedFields" in observed and "SimulateChangedFields" in observed:
             require(carried, f"Lost ordered input replay at {tick}")

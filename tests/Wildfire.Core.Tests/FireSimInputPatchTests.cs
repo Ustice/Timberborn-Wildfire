@@ -63,6 +63,65 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         });
     }
 
+    private sealed class OrderListener(Action notify) : IFireSimListener
+    {
+        public void OnFireSimDeltas(ReadOnlySpan<CellDelta> deltas)
+        {
+            Assert.Equal(1, deltas.Length);
+            notify();
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NextOrdersDoNotEditTheCompletedFireOrPublishItEarly(bool invalidate)
+    {
+        var source = ActiveSource();
+        var step = new FireSimStepCoordinator(source, 1);
+        var backend = new ChangedFields(source);
+        step.PlanSettledField(backend, field => field.Tick);
+        FireSimChange[] orders = [new(0, SetSmoke: 2), new(-1, AddHeat: 7), new(0, SetWater: 3)];
+        using var subscription = step.Subscribe(new OrderListener(() =>
+        {
+            step.RegisterChange(orders[0]);
+            step.RegisterChange(orders[1]);
+        }));
+        step.Tick(backend);
+        step.RegisterChange(orders[2]);
+        Assert.False(step.TryObserveSettledField(backend, out _, out _));
+        Assert.False(step.TryBorrowSettledField(backend, step.CurrentTick, out _, out _));
+        if (invalidate) step.InvalidateSettledField();
+        Assert.Equal(2u, Assert.Single(step.StageSettledField(backend, 5)));
+        Assert.Equal(invalidate ? 2 : 1, backend.Captures);
+        step.PlanSettledField(backend, field =>
+        {
+            Assert.Equal(orders, field.PendingChanges);
+            Assert.Equal(5u, field.TransportFields[0]);
+            Assert.Equal(0, PackedCell.Water(field.Cells[0]));
+            Assert.Null(step.PlanningSequence);
+            return true;
+        });
+        Assert.Equal(orders, step.CaptureSnapshot(backend).PendingChanges);
+        Assert.Equal(invalidate ? 3 : 2, backend.Captures);
+    }
+
+    [Fact]
+    public void AQueuedInvalidIgnitionRejectsPublicationEvenWhenTheReplaySucceeded()
+    {
+        var source = ActiveSource();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new ChangedFields(source);
+        step.PlanSettledField(backend, field => field.Tick);
+        using var subscription = step.Subscribe(new OrderListener(() =>
+            step.RegisterChange(new(0, SetWater: 1, Ignite: true))));
+        step.Tick(backend);
+        Assert.Throws<ArgumentException>(() => step.StageSettledField(backend, 1));
+        Assert.Equal(1, backend.Captures);
+        Assert.False(step.TryObserveSettledField(backend, out _, out _));
+        Assert.Throws<ArgumentException>(() => step.CaptureSnapshot(backend));
+    }
+
     [Theory]
     [InlineData(-1, 1, 0)]
     [InlineData(1, 0, 1)]

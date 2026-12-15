@@ -62,14 +62,19 @@ public static class FireSimSnapshotValidation
         ValidateParameters(copy.Parameters);
         ValidatePackedFields(copy.CompanionFields, copy.TransportFields);
         if (!ReferenceEquals(authority, checkedAuthority)) ValidatePartition(copy);
-        foreach (var change in copy.PendingChanges)
+        ValidatePending(copy.PendingChanges);
+        return copy;
+    }
+
+    internal static void ValidatePending(ReadOnlySpan<FireSimChange> changes)
+    {
+        foreach (var change in changes)
         {
             if (change.MaterialHandoff is not null || change.CollectAsh.HasValue || change.ApplyCleanAshLimit.HasValue || change.WashOutAsh.HasValue)
                 throw Invalid("Acknowledged inputs cannot be restored as queued ordinary changes.");
             // Out-of-grid ordinary inputs retain the existing queue's ignored-input semantics.
             FireSimGpuProtocol.EncodeChange(change with { CellIndex = 0 });
         }
-        return copy;
     }
 
     private static void ValidatePackedFields(uint[] companions, uint[] transport)

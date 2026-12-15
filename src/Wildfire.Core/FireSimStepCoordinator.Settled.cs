@@ -70,7 +70,7 @@ public sealed partial class FireSimStepCoordinator
         else
         {
             snapshot = updated is not null && ReferenceEquals(backend, updated.Backend) && updated.Snapshot.Tick == CurrentTick
-                ? updated.Snapshot with { MaterialAuthority = _material.BorrowAuthority() }
+                ? CompleteReplay(updated.Snapshot)
                 : CaptureForPlanning(backend, _settledWorkspace);
             if (backend is IFireSimRestBackend && FireSimRest.IsStationary(snapshot))
                 _stationary = new StationarySequence();
@@ -80,6 +80,16 @@ public sealed partial class FireSimStepCoordinator
         _settledBackend = backend;
         _settled = snapshot;
         return hot;
+    }
+
+    private FireSimSnapshot CompleteReplay(FireSimSnapshot field)
+    {
+        // The old plan's commands have been consumed. Only orders queued
+        // since the swap belong in this publication. Use the same validation
+        // as a fresh read before a planner can observe them.
+        var pending = _changes.CapturePending();
+        FireSimSnapshotValidation.ValidatePending(pending);
+        return field with { MaterialAuthority = _material.BorrowAuthority(), PendingChanges = pending };
     }
 
     /// <summary>Synchronous read only, valid until the next simulator operation.</summary>

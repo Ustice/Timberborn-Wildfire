@@ -59,7 +59,11 @@ wildfire_field_rest tick=6
 wildfire_field_updates_verified tick=6
 wildfire_timberborn_runtime_dispatched tick=6 delta_count=0"""
         self.assertEqual(audit_fields(log, 3, 6), 1)
-        for invalid in (log.replace("verified tick=3", "verified tick=4"),
+        published = log + "".join(f"\nwildfire_field_published tick={t} full_reads=0 queued=1" for t in range(4, 7))
+        self.assertEqual(audit_fields(published, 3, 6), 1)
+        for invalid in (published.replace("tick=4 full_reads=0", "tick=4 full_reads=1"),
+                        published.replace("tick=5 full_reads=0", "tick=4 full_reads=0"),
+                        log.replace("verified tick=3", "verified tick=4"),
                         log.replace("records=22", "records=0"),
                         log.replace("patched=True", "patched=False"),
                         log.replace("delta_count=1", "delta_count=22"),
