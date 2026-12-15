@@ -156,6 +156,18 @@ public sealed class WardenElevatedTargetTests
     }
 
     [Fact]
+    public void ASpentOakLeavesOneWardenApproachInReachOfTheSecondTree()
+    {
+        // At step 798 the last fuel band vanishes while the old target still shows flame.
+        var fixture = new Fixture(1, blockPaths: true, secondFire: (2, 3, 1), spentFirst: true);
+        Assert.Equal(new FireGrid(9, 9, 5).ToIndex(2, 3, 1), fixture.WardenReplacement(2, 4));
+        Assert.Equal(-1, fixture.WardenReplacement(4, 6));
+        Assert.Equal(-1, fixture.WardenReplacement(2, 4, distantStation: true));
+        Assert.Equal(-1, new Fixture(1, unsafeGround: true).WardenReplacement(2, 4));
+        Assert.Equal(0, fixture.PathQueries);
+    }
+
+    [Fact]
     public void LoadedVolunteerFindsTheNearestSafeAlternateForTheSameUpperFire()
     {
         var fixture = new Fixture(3);
@@ -221,7 +233,7 @@ public sealed class WardenElevatedTargetTests
         internal readonly int FireIndex;
         internal int PathQueries;
         internal Fixture(int? height, bool blockPaths = false, bool unsafeGround = false, bool partialPath = false,
-            bool cornerFire = false, ushort? fireCell = null, (int X, int Y, int Z)? secondFire = null)
+            bool cornerFire = false, ushort? fireCell = null, (int X, int Y, int Z)? secondFire = null, bool spentFirst = false)
         {
             _mod = _native.LoadMod();
             var grid = new FireGrid(9, 9, 5);
@@ -230,6 +242,7 @@ public sealed class WardenElevatedTargetTests
             if (height.HasValue) cells[FireIndex] = fireCell ?? PackedCell.Pack(8, 10, 3, 0, 1, 4);
             if (cornerFire) cells[grid.ToIndex(2, 1, 1)] = cells[FireIndex];
             if (secondFire is { } other) cells[grid.ToIndex(other.X, other.Y, other.Z)] = cells[FireIndex];
+            if (spentFirst) cells[FireIndex] = PackedCell.Pack(0, 10, 3, 0, 1, 3);
             if (unsafeGround)
                 foreach (var (x, y) in new[] { (2, 4), (6, 4), (4, 2), (4, 6) })
                     cells[grid.ToIndex(x, y, 1)] = PackedCell.Pack(1, 3, 0, 0, 1, 0);
@@ -296,6 +309,14 @@ public sealed class WardenElevatedTargetTests
             Assert.Equal(bank, type.GetProperty("Shore")!.GetValue(chosen));
             Assert.Equal(alreadyRerouted, rerouted.GetValue(chosen));
             return true;
+        }
+
+        internal int WardenReplacement(int x, int y, bool distantStation = false)
+        {
+            var station = distantStation ? Vector(30, 1, 1) : Vector(6.5f, 1, 6.5f);
+            var approach = Vector(x + .5f, 1, y + .5f);
+            return (int)_selector.GetType().GetMethod("ReplacementAtApproach", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(_selector, [station, approach])!;
         }
 
         internal bool KeepApproach(bool authorized = true, bool alreadyRerouted = false,

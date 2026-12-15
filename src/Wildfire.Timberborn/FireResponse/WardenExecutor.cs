@@ -177,7 +177,8 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
              !_worker.Employed || _worker.Workplace != _station.Workplace || _needs.AnyNeedIsInCriticalState()))
             return Retreat(WardenResponseReason.Interrupted, "Response interrupted");
         if (_sortie.Phase is WardenPhase.Fetching or WardenPhase.Approaching &&
-            !_field.CanSuppress(_target.CellIndex)) return Retreat(WardenResponseReason.TargetGone, "Fire no longer burning");
+            !_field.CanSuppress(_target.CellIndex) && !KeepLoadedApproach())
+            return Retreat(WardenResponseReason.TargetGone, "Fire no longer burning");
         _sortie.Advance(deltaTimeInHours);
         if (_sortie.HoursInPhase > 2) return Finish(WardenResponseReason.TimedOut, "Response timed out; water retained");
         if (_needsReturnRoute) { _needsReturnRoute = false; return Retreat(ResponseReason, "Replanning return route"); }
@@ -239,6 +240,16 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         if (_station is not null && _station && _route.IsFinalAccess(_station.Access.Accesses))
             _equipment.TryReturn(_station.Inventory);
         return Finish(_equipment.Loaded ? WardenResponseReason.WaterRetained : WardenResponseReason.Complete, _equipment.Loaded ? "Water retained for next response" : "Response complete");
+    }
+
+    private bool KeepLoadedApproach()
+    {
+        if (_sortie.Phase != WardenPhase.Approaching || !_equipment.Loaded ||
+            _station is null || _station.Access.Accesses.Count == 0) return false;
+        int next = _targets.ReplacementAtApproach(_station.Access.Accesses[0], _target.Approach);
+        if (next < 0) return false;
+        _target = _target with { CellIndex = next };
+        return true;
     }
 
     // Only search after the new field is available, never inside the

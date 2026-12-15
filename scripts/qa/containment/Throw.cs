@@ -1,6 +1,7 @@
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireBell;
+using Wildfire.Timberborn.FireResponse;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Simulation;
 
@@ -44,6 +45,6 @@ internal readonly struct Throw
         // Use the bell tile as the range origin. Its whole approach is well inside coverage.
         var point = grid.FromIndex(station);
         var center = new Vector3(point.X + .5f, point.Z, point.Y + .5f);
-        return BorrowedWaterTrip.ClosestFlame(field, center, position, position);
+        return WardenTargetSelector.ClosestFlame(field, center, FireBellStation.ResponseRange, position, position);
     }
 }

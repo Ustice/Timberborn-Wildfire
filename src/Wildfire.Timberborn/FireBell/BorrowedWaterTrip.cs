@@ -53,33 +53,8 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
         const float range = FireBellStation.ResponseRange;
         if ((footing - origin).sqrMagnitude > range * range || !field.SafePosition(footing) ||
             !field.TryObserve(out var observation)) return null;
-        int chosen = ClosestFlame(observation, station, footing, actual);
+        int chosen = WardenTargetSelector.ClosestFlame(observation, station, range, footing, actual);
         return chosen < 0 ? null : this with { FireCell = chosen, Approach = footing };
-    }
-
-    internal static int ClosestFlame(FireFieldObservation observation, Vector3 station, Vector3 footing, Vector3 actual)
-    {
-        const float range = FireBellStation.ResponseRange;
-        var grid = new FireGrid(observation.Width, observation.Height, observation.Depth);
-        float best = float.PositiveInfinity;
-        int chosen = -1;
-        // The local throw volume contains at most 75 cells.
-        const int radius = WardenTargetSelector.ThrowRadius;
-        int sx = (int)footing.x, sy = (int)footing.z, sz = (int)footing.y;
-        for (int z = sz; z <= Math.Min(grid.Depth - 1, sz + WardenTargetSelector.VerticalReach); z++)
-        for (int y = Math.Max(0, sy - radius); y <= Math.Min(grid.Height - 1, sy + radius); y++)
-        for (int x = Math.Max(0, sx - radius); x <= Math.Min(grid.Width - 1, sx + radius); x++)
-        {
-            int index = grid.ToIndex(x, y, z);
-            if (!observation.CanSuppress(index)) continue;
-            var center = new Vector3(x + .5f, z, y + .5f);
-            float distance = (center - actual).sqrMagnitude;
-            if (distance >= best || (center - station).sqrMagnitude > range * range ||
-                !WardenTargetSelector.InReach(center, footing) || !WardenTargetSelector.InReach(center, actual)) continue;
-            best = distance;
-            chosen = index;
-        }
-        return chosen;
     }
 
     // A route admitted before collection may be buried in smoke by pickup.

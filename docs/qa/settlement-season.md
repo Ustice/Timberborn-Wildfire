@@ -2093,3 +2093,13 @@ We replayed the same 128 seeds with the Mac package at 0baf29fd. The dry and one
 | 13, 16, 20 | 20 | 8 | 113/128 |
 
 All schedules prevented spread in the same 83 cases. The extra water at steps 16 and 20 put out 30 of the 45 that had spread. Even three opportunities left 15 fires burning. A first throw at step 9 alone had put out 115. For this layout, shortening the trip to first water is still valuable. The later throws show why it also helps to keep a usable approach when the first target disappears. These times assume arrival and do not establish a reason to delay a ready volunteer.
+
+The package from b7ec9058 repeated all 1,032 results with the player’s local aiming code in place of the independent search. That checks target choice from the path. A live trial still needs to measure whether the new rule keeps volunteers on their walk after another worker puts out the original target.
+
+### December 15 · Two approaches to the last oak
+
+Two older Iron Teeth saves at step 797 show a Warden carrying one water toward (65, 55, 16). The cell traces match both saves at that step. The oak used its last fuel band at 798 and lost its flame at 799. Another oak at (63, 54, 16) was still burning with six fuel bands. Both Wardens withdrew with their water at 799.
+
+One destination at (63, 55, 16) was one tile from the second oak. The other at (65, 57, 16) was more than three tiles away. The foot and head cells at both destinations had zero heat and flame at steps 797 through 799. Smoke was absent there at 797. The trace lacks local smoke at 799.
+
+The native selector test reproduces the relative positions and spent flame. Only the first approach finds a replacement. The changed executor checks an already loaded Warden’s existing destination before retreat. Verify actual arrival, route safety, retained water and a possible second target in disposable copies. Neither trace proves another shot would have landed.

@@ -123,6 +123,39 @@ public sealed class WardenTargetSelector
         return true;
     }
 
+    // Keep the same walk when a Warden's target burns out before arrival.
+    // The worker must still complete the route and pass CanSpray in person.
+    internal int ReplacementAtApproach(Vector3 station, Vector3 approach)
+    {
+        if (!_field.SafePosition(approach) || !_field.TryObserve(out var field)) return -1;
+        return ClosestFlame(field, station, ResponseRange, approach, approach);
+    }
+
+    internal static int ClosestFlame(FireFieldObservation observation, Vector3 station, float range,
+        Vector3 footing, Vector3 actual)
+    {
+        var grid = new FireGrid(observation.Width, observation.Height, observation.Depth);
+        float best = float.PositiveInfinity;
+        int chosen = -1;
+        // The local throw volume contains at most 75 cells.
+        const int radius = ThrowRadius;
+        int sx = (int)footing.x, sy = (int)footing.z, sz = (int)footing.y;
+        for (int z = sz; z <= Math.Min(grid.Depth - 1, sz + VerticalReach); z++)
+        for (int y = Math.Max(0, sy - radius); y <= Math.Min(grid.Height - 1, sy + radius); y++)
+        for (int x = Math.Max(0, sx - radius); x <= Math.Min(grid.Width - 1, sx + radius); x++)
+        {
+            int index = grid.ToIndex(x, y, z);
+            if (!observation.CanSuppress(index)) continue;
+            var center = new Vector3(x + .5f, z, y + .5f);
+            float distance = (center - actual).sqrMagnitude;
+            if (distance >= best || (center - station).sqrMagnitude > range * range ||
+                !InReach(center, footing) || !InReach(center, actual)) continue;
+            best = distance;
+            chosen = index;
+        }
+        return chosen;
+    }
+
     internal static bool InReach(Vector3 target, Vector3 position)
     {
         var difference = target - position;
