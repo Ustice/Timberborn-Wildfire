@@ -10,14 +10,13 @@ public sealed class NativeAshFieldWashoutTests
     {
         private readonly Fixture _fixture = new();
         private readonly object _service, _producer;
-        private readonly System.Reflection.MethodInfo _prepare;
-        private readonly object?[] _args = [null, null];
+        private delegate bool TryPrepare(out FireSimAshWashoutInput input, out Action<FireSimAshWashoutReceipt> commit);
+        private readonly TryPrepare _prepare;
 
         internal Washout(object water, object? index = null, object? saved = null)
         {
-            var ticks = NativePersistenceProxy.Create(NativeManagedTestContext.ProxyContracts.LoadNative("Timberborn.TickSystem")
-                .GetType("Timberborn.TickSystem.ITickableSingletonService")!, (method, _) =>
-                method.Name == "get_ParalleTicklIsFinished");
+            var ticks = New("TickSystem.TickableSingletonService", null, null, null, null, null);
+            Set(ticks, "<ParalleTicklIsFinished>k__BackingField", true);
             _service = _fixture.New("Ash.TimberbornAshFieldService", new object?[] { null });
             Fixture.Set(_fixture.Runtime, "_ashFieldService", _service);
             Fixture.Set(_fixture.Field("_fireSystem")!, "_grid", new FireGrid(64, 64, 1));
@@ -26,7 +25,7 @@ public sealed class NativeAshFieldWashoutTests
             _producer = _fixture.New("Ash.TimberbornNativeAshWashout", _fixture.Runtime, water, index, ticks,
                 _fixture.Resources, null, loader);
             if (saved is not null) Call(_producer, "Load");
-            _prepare = Contract.GetMethod("TryPrepareWashout")!;
+            _prepare = Contract.GetMethod("TryPrepareWashout")!.CreateDelegate<TryPrepare>(_producer);
         }
 
         private Type Contract => _fixture.M("Resources.INativeAshWashoutProducer");
@@ -36,9 +35,9 @@ public sealed class NativeAshFieldWashoutTests
 
         internal Action<FireSimAshWashoutReceipt> Prepare(int cell, byte requested)
         {
-            Assert.True((bool)_prepare.Invoke(_producer, _args)!);
-            Assert.Equal(new FireSimAshWashoutInput(cell, requested), _args[0]);
-            return (Action<FireSimAshWashoutReceipt>)_args[1]!;
+            Assert.True(_prepare(out var input, out var commit));
+            Assert.Equal(new FireSimAshWashoutInput(cell, requested), input);
+            return commit;
         }
 
         internal object Save()
@@ -50,7 +49,7 @@ public sealed class NativeAshFieldWashoutTests
 
         internal void Poll()
         {
-            if ((bool)_prepare.Invoke(_producer, _args)!) throw new InvalidOperationException("Dry ash washed away");
+            if (_prepare(out _, out _)) throw new InvalidOperationException("Dry ash washed away");
         }
     }
 
@@ -126,29 +125,21 @@ public sealed class NativeAshFieldWashoutTests
         var map = NativeUniformWaterMap.Create(NativeManagedTestContext.ProxyContracts, 64, 64, 0, 0, 0);
         var scan = new Washout(map);
 
-        const int warmup = 8, polls = 32, batchCount = 3, deposits = 4096;
+        const int warmup = 8, polls = 32, deposits = 4096;
         long Measure(int count)
         {
             uint ashWord = new WildfireTransportFieldState(0, 0, 0, 2, 7, false).Pack();
             scan.Sync(Enumerable.Repeat(ashWord, count).ToArray());
             for (int i = 0; i < warmup; i++) scan.Poll();
 
-            // A one-off allocation on the test thread can exceed the whole margin.
-            // Compare steady-state batches while keeping the same per-batch ceiling.
-            Span<long> batches = stackalloc long[batchCount];
-            for (int batch = 0; batch < batches.Length; batch++)
-            {
-                long start = GC.GetAllocatedBytesForCurrentThread();
-                for (int i = 0; i < polls; i++) scan.Poll();
-                batches[batch] = GC.GetAllocatedBytesForCurrentThread() - start;
-            }
-            batches.Sort();
-            return batches[batchCount / 2];
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < polls; i++) scan.Poll();
+            return GC.GetAllocatedBytesForCurrentThread() - start;
         }
 
         var empty = Measure(0);
         var burned = Measure(deposits);
-        Assert.Contains($"candidate_checks={deposits * (warmup + batchCount * polls)}", scan.State);
+        Assert.Contains($"candidate_checks={deposits * (warmup + polls)}", scan.State);
         Assert.True(burned <= empty + 4096, $"{polls} dry scans allocated {burned} bytes vs {empty} with no ash");
     }
 }

@@ -155,6 +155,8 @@ These are extracted Mac player assemblies b6c341b8 and a784b05a on Apple silicon
 
 Both runs checked 6,241,536 candidate positions and removed zero ash. The timing excludes ash synchronization and Unity frame rendering. An independent wet test supplies native mutable columns and simulated ash receipts. Removing two of three contaminated units raised contamination to 8% at 0.5 m depth. The native singleton save resumed at the next deposit. Clean ash, a zero removal and receding water produced no second dose. This exercises the actual column update and map publication. The [colony test](native-ash-water-pairing.md) covers fluid movement and gameplay reload on an earlier build.
 
+The current allocation test uses a bound delegate, a real tick service and cached settings responses. The earlier reflection fixture could allocate extra memory during a garbage collection even on an empty map. In a separate .NET 10 check, 32 polls now allocated 1,024 bytes with either zero or 4,096 deposits, including when forcing a full collection before every poll. This change affects test overhead only. The older timings above used the original fixture.
+
 ### December 15 · Finding burning fuel for both factions
 
 The Fire Bell and Warden station share the same target list. On a changed cell plane, the old search called through the read-only collection for each voxel. The new search rules out four cells per word and checks each possible target for both flame and fuel. The immutable plane stays private. A verified stationary copy can skip the search entirely.

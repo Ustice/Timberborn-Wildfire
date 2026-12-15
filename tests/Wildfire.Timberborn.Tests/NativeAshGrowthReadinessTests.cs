@@ -223,13 +223,18 @@ public sealed class NativeAshGrowthReadinessTests
             Set(Runtime, "<Initialization>k__BackingField", Initialization);
             Call(Initialization, "Load");
             Call(Initialization, "Update", (Func<FireGrid>)(() => new(1, 1, 1)), (Func<bool>)(() => true), (Action<FireGrid>)(_ => { }));
+            // Resolve immutable results once. A dry washout poll should not load
+            // the mod assembly and invoke the settings factory by reflection.
+            var result = M("Settings.WildfireReleaseSettingReadResult");
+            var valid = result.GetMethod("Valid")!;
+            var enabled = valid.Invoke(null, [1, null]);
+            var disabled = valid.Invoke(null, [0, null]);
+            var missing = result.GetMethod("Missing")!.Invoke(null, null);
             var store = Proxy("Settings.IWildfireReleaseSettingsStore", (m, a) =>
             {
                 if (m.Name == "get_SourceName") return "native readiness fixture";
-                var result = M("Settings.WildfireReleaseSettingReadResult");
-                return (string)a[0]! == "JasonKleinberg.Wildfire.release.wildfire_enabled"
-                    ? result.GetMethod("Valid")!.Invoke(null, [Enabled ? 1 : 0, null])
-                    : result.GetMethod("Missing")!.Invoke(null, null);
+                if ((string)a[0]! != "JasonKleinberg.Wildfire.release.wildfire_enabled") return missing;
+                return Enabled ? enabled : disabled;
             });
             Set(Runtime, "_releaseSettings", New("Settings.WildfireReleaseSettings", store));
             ReplaceSystem(); ReplaceReaders();
