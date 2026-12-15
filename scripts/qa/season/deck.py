@@ -1,19 +1,10 @@
 """Check the native six-plank order, its paid replacement and load-bearing refusal."""
-import json
 import re
 import sys
-import zipfile
 from pathlib import Path
 
 from check import Reading, check_archive, digest, require
-
-
-def world(file):
-    with zipfile.ZipFile(file) as archive:
-        data = json.loads(archive.read("world.json"))
-    entities = {e["Id"]: e for e in data["Entities"]}
-    require(len(entities) == len(data["Entities"]), "Duplicate entity")
-    return data["Singletons"]["WildfireRuntime"], entities
+from rebuild import check_order, check_paused, world
 
 
 def deck(entities, x=66, y=53):
@@ -108,17 +99,11 @@ def audit(folder, source):
         return check_refusal(folder, log, initial)
     if mode == "start":
         order = folder / "ordered.timber"
-        _, changed = world(order)
-        pending = deck(changed)
+        after = world(order)
+        pending = check_order((state, entities), after, log)
+        require(pending == deck(after[1]), "Wrong platform replaced")
         check_deck(pending, False)
-        old, new = initial["Id"], pending["Id"]
-        require(f"wildfire_owned_player_rebuild original={old} replacement={new} full_cost=True" in log,
-                "Wrong native replacement")
-        require(entities.keys() - changed.keys() == {old} and changed.keys() - entities.keys() == {new}
-                and all(entities[k] == changed[k] for k in entities.keys() & changed.keys()), "Unrelated mutation or refund")
-        paused = Reading(order, 128)
-        require((prior.tick, prior.phase, prior.time, prior.cells, prior.air) ==
-                (paused.tick, paused.phase, paused.time, paused.cells, paused.air), "Paused field changed")
+        check_paused(prior, Reading(order, 128))
     else:
         pending = initial
         require("PLATFORM mill resumed" in log and "wildfire_owned_player_rebuild original=" not in log,

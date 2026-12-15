@@ -20,6 +20,12 @@ The native assembly checks exercised adult assignment, child assignment and phys
 
 For a live trial, use a disposable day 81 Folktails dawn with a damaged Lodge at (39, 13, 4). Check three beds and the 12-log price. Make a paused save immediately before and after ordering replacement. Check identity, orientation, pause state, empty construction stock, other entities and the fire fields, then reload before advancing time. Check construction and reassignment after delivery. Repeat with an occupied or load-bearing refusal and an Iron Teeth Rowhouse. The earlier live Barrack result below predates the occupancy checks.
 
+Run the paused comparison locally with two saves from the same load. The final argument is the width of a square map. Use 50 for the Lodge trial and 128 for the earlier platform. The check requires the original damage to retire, the replacement to be empty and unpaid, and the other entities and fire fields to stay unchanged. It also checks orientation, pause setting and the native receipt. Check the actual panel and resupply separately.
+
+```sh
+python3 -B scripts/qa/season/rebuild.py before.timber ordered.timber game.log 50
+```
+
 ## Normal player control and paused save
 
 On `6b475480`, all 2,160 native tests pass, including empty/full construction backing, safe refusals and uncertain mutation handling. Focused paid-replacement tests also verify immediate paused save/restore for partial and total damage. All 45 installed files match (`owned-player-rebuild-backing-parity.json` under `qa-evidence/owned-native-staging-2026-09-11/`).
