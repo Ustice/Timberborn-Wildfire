@@ -146,9 +146,12 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
             return AimFrom(trip, trip.Approach);
         // The field can advance between filling a bucket and starting the
         // walk. A restored loaded trip no longer has a verified pickup site.
-        if (Phase == BorrowedDutyPhase.ApproachingFire && _waterRoutePending && trip.Source is not null)
-            return AimFrom(trip, trip.Shore);
-        return null;
+        if (Phase != BorrowedDutyPhase.ApproachingFire) return null;
+        if (_waterRoutePending && trip.Source is not null && AimFrom(trip, trip.Shore) is { } direct)
+            return direct;
+        return trip.Bell is { } bell && bell && bell.Access.Accesses.Count > 0
+            ? trip.KeepApproach(_field, _origin, bell.Access.Accesses[0])
+            : null;
     }
 
     private ExecutorStatus TickWater(float hours)

@@ -203,10 +203,11 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         if (_active.TryGetValue(actor, out var prior)
             ? !ReferenceEquals(prior, bell)
             : ActiveCount(bell) >= FireBellStation.BrigadeLimit) return null;
-        // A teammate may have quenched this target before the next worker
-        // tick. An empty bucket can redirect on the way to its original shore.
+        // The save may fall between a teammate's throw and our worker tick.
+        // Validate the saved geometry here. As in uninterrupted play, TickWater
+        // must recheck the target and CanApply must verify it before spending.
         if (_failed || !Authorized(bell, donor) || bell.Access.Accesses.Count == 0 ||
-            !_targets.TryCenter(saved.Cell, out var center) || (saved.Pickup is null && !_field.CanSuppress(saved.Cell)) ||
+            !_targets.TryCenter(saved.Cell, out var center) ||
             !WardenTargetSelector.InReach(center, saved.Approach) ||
             (center - bell.Access.Accesses[0]).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange)
             return null;

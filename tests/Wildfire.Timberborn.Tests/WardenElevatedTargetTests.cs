@@ -140,6 +140,22 @@ public sealed class WardenElevatedTargetTests
     }
 
     [Fact]
+    public void ALoadedVolunteerCanKeepTheSameSafeWalkAfterLosingTheTarget()
+    {
+        var fixture = new Fixture(3, blockPaths: true);
+        Assert.True(fixture.KeepApproach());
+        Assert.True(fixture.KeepApproach(alreadyRerouted: true));
+        Assert.False(fixture.KeepApproach(authorized: false));
+        Assert.False(fixture.KeepApproach(distantBell: true));
+        Assert.False(fixture.KeepApproach(distantOrigin: true));
+        Assert.False(new Fixture(1, unsafeGround: true).KeepApproach());
+        Assert.False(new Fixture(4).KeepApproach());
+        Assert.False(new Fixture(null).KeepApproach());
+        Assert.False(new Fixture(1, fireCell: PackedCell.Pack(0, 10, 3, 0, 1, 4)).KeepApproach());
+        Assert.Equal(0, fixture.PathQueries);
+    }
+
+    [Fact]
     public void LoadedVolunteerFindsTheNearestSafeAlternateForTheSameUpperFire()
     {
         var fixture = new Fixture(3);
@@ -279,6 +295,26 @@ public sealed class WardenElevatedTargetTests
             Assert.Equal(footing, type.GetProperty("Approach")!.GetValue(chosen));
             Assert.Equal(bank, type.GetProperty("Shore")!.GetValue(chosen));
             Assert.Equal(alreadyRerouted, rerouted.GetValue(chosen));
+            return true;
+        }
+
+        internal bool KeepApproach(bool authorized = true, bool alreadyRerouted = false,
+            bool distantBell = false, bool distantOrigin = false)
+        {
+            var approach = Vector(2.5f, 1, 4.5f);
+            var origin = Vector(.5f, 1, .5f);
+            var far = Vector(30, 1, 1);
+            var trip = New("FireBell.BorrowedWaterTrip", null!, null!, origin, 0,
+                approach, null!, (Func<bool>)(() => authorized));
+            var type = trip.GetType();
+            var rerouted = type.GetProperty("Rerouted", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            rerouted.SetValue(trip, alreadyRerouted);
+            var next = type.GetMethod("KeepApproach", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(trip, [_safety, distantOrigin ? far : origin, distantBell ? far : origin]);
+            if (next is null) return false;
+            Assert.Equal(FireIndex, type.GetProperty("FireCell")!.GetValue(next));
+            Assert.Equal(approach, type.GetProperty("Approach")!.GetValue(next));
+            Assert.Equal(alreadyRerouted, rerouted.GetValue(next));
             return true;
         }
 

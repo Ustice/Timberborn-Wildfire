@@ -42,14 +42,18 @@ def follow_up(wet, trial):
     entities = world(wet / "fire-16330.timber")["Entities"]
     paths = [e["Components"]["BlockObject"]["Coordinates"] for e in entities if e["Template"] == "Path"]
     require({"X": 36, "Y": 23, "Z": 4} in paths, "Missing crossing path")
+    bell, = [e for e in entities if e["Template"] == "Wildfire.FireBell.Folktails"]
+    require(bell["Components"]["BlockObject"]["Coordinates"] == {"X": 38, "Y": 15, "Z": 4}, "Changed bell position")
     duties = [e["Components"]["Wildfire.BorrowedDutyExecutor"] for e in entities
               if "Wildfire.BorrowedDutyExecutor" in e["Components"]]
     require(len(duties) == 3 and all(d["Approach"] == {"X": 36.5, "Y": 4, "Z": 23.5} and
                                      d["FireCell"] == PINE for d in duties), "Changed volunteer approach")
+    approach = 36 + 50 * 23 + 2500 * 4
+    station = 38 + 50 * 15 + 2500 * 4
     plans = {name: fixed[name] for name in ("0", "13")}
     for times in [(14,), (16,), (20,), (24,), (14, 16), (16, 20)]:
         name = "+".join(map(str, (13, *times)))
-        plans[name] = [*fixed["13"], *((age, "path@11186") for age in times)]
+        plans[name] = fixed["13"] + [(age, f"path@{approach},{station}") for age in times]
     return source, seed, horizon, plans
 
 

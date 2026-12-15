@@ -40,12 +40,26 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
     // can aim at a different flame without moving, including when a teammate
     // has already put out the original target. Never grant a second journey.
     internal BorrowedWaterTrip? AimFrom(FireSafetyField field, Vector3 origin, Vector3 station,
-        Vector3 footing, Vector3 actual)
+        Vector3 footing, Vector3 actual) =>
+        field.AtSafeEndpoint(actual, footing) ? Aim(field, origin, station, footing, actual) : null;
+
+    // Planning only. Keep the active walk, including the single reroute limit.
+    // The executor still checks arrival and actual reach before spending water.
+    internal BorrowedWaterTrip? KeepApproach(FireSafetyField field, Vector3 origin, Vector3 station) =>
+        Authorization is not null && Authorized ? Aim(field, origin, station, Approach, Approach) : null;
+
+    private BorrowedWaterTrip? Aim(FireSafetyField field, Vector3 origin, Vector3 station, Vector3 footing, Vector3 actual)
     {
         const float range = FireBellStation.ResponseRange;
-        if (!field.AtSafeEndpoint(actual, footing) || !field.SafePosition(footing) ||
-            (footing - origin).sqrMagnitude > range * range || !field.TryObserve(out var observation)) return null;
+        if ((footing - origin).sqrMagnitude > range * range || !field.SafePosition(footing) ||
+            !field.TryObserve(out var observation)) return null;
+        int chosen = ClosestFlame(observation, station, footing, actual);
+        return chosen < 0 ? null : this with { FireCell = chosen, Approach = footing };
+    }
 
+    internal static int ClosestFlame(FireFieldObservation observation, Vector3 station, Vector3 footing, Vector3 actual)
+    {
+        const float range = FireBellStation.ResponseRange;
         var grid = new FireGrid(observation.Width, observation.Height, observation.Depth);
         float best = float.PositiveInfinity;
         int chosen = -1;
@@ -65,7 +79,7 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
             best = distance;
             chosen = index;
         }
-        return chosen < 0 ? null : this with { FireCell = chosen, Approach = footing };
+        return chosen;
     }
 
     // A route admitted before collection may be buried in smoke by pickup.
