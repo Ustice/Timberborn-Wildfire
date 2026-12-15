@@ -154,3 +154,17 @@ These are extracted Mac player assemblies b6c341b8 and a784b05a on Apple silicon
 | 4,096 | 197.20 | 46.46 | 263,774 | 872 |
 
 Both runs checked 6,241,536 candidate positions and removed zero ash. The timing excludes ash synchronization and Unity frame rendering. An independent wet test supplies native mutable columns and simulated ash receipts. Removing two of three contaminated units raised contamination to 8% at 0.5 m depth. The native singleton save resumed at the next deposit. Clean ash, a zero removal and receding water produced no second dose. This exercises the actual column update and map publication. The [colony test](native-ash-water-pairing.md) covers fluid movement and gameplay reload on an earlier build.
+
+### December 15 · Finding burning fuel for both factions
+
+The Fire Bell and Warden station share the same target list. On a changed cell plane, the old search called through the read-only collection for each voxel. The new search rules out four cells per word and checks each possible target for both flame and fuel. The immutable plane stays private. A verified stationary copy can skip the search entirely.
+
+In the Unity 6000.3.6f1 batch editor on the Mac, we timed only the target list refresh from extracted player DLLs at a784b05a and 268478ee. The two runs replayed the same packed cell changes from the day 80 pine crossing and the day 216 oak incidents through age 100. Each changed frame used a fresh read-only view. Both versions matched an independent scalar scan of every target index and world position in order. Eight observations of spent flames across the two oak traces were correctly excluded.
+
+| Changed fields | Samples | Old median | New median | New p90 |
+| --- | ---: | ---: | ---: | ---: |
+| Pine crossing, 50×50×33 | 98 | 851 µs | 15 µs | 15 µs |
+| Primed Warden, 128×128×33 | 56 | 5,616 µs | 92 µs | 96 µs |
+| Plain Warden, 128×128×33 | 65 | 5,595 µs | 92 µs | 103 µs |
+
+A synthetic 256×256×33 field with 285 eligible flames took 22.60 ms before and 0.41 ms after, median of 29 forced refreshes after three warmups. The same cell plane reused across queries already avoids a refresh. Neither measurement includes observation publication, pathfinding, other game work or the cost of drawing a frame. Check an active settlement before attributing a visible frame improvement to the change.
