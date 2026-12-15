@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from containment import hot_frames, summarize
+from containment import compare_timing, hot_frames, summarize
 
 
 class ContainmentTests(unittest.TestCase):
@@ -23,16 +23,28 @@ class ContainmentTests(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 list(hot_frames(path, 2))
 
+    def test_a_hit_on_the_spread_step_is_distinct_from_an_earlier_or_later_hit(self):
+        def cases(*times):
+            return [dict(seed=i, firstSpread=t) for i, t in enumerate(times)]
+        dry = cases(12, 13, 15, 17, 0)
+        wet = cases(12, 13, 0, 20, 0)
+        self.assertEqual(compare_timing(13, dry, wet),
+                         {"before": "0/1", "same": "0/1", "later": "1/2", "never": "1/1"})
+        for bad in (wet[:-1], list(reversed(wet)), cases(0, 13, 0, 20, 0)):
+            with self.assertRaises(ValueError):
+                compare_timing(13, dry, bad)
+
     def test_do_not_count_reference_seed_or_drop_missing_doses(self):
         header = "seed,case,applied,firstSpread,peak,lastFlame,flameSteps,remaining,spent,reached\n"
-        row = "13,1,0,1,12,12,0,5,1\n"
-        trial = (None, 42, 60, {"13": [(13, 11184)]})
+        def pair(seed):
+            return f"{seed},0,0,15,4,60,90,3,11,5\n{seed},13,1,0,1,12,12,0,5,1\n"
+        trial = (None, 42, 60, {"0": [], "13": [(13, 11184)]})
         path = self.root / "results.csv"
         with patch("containment.seeds", return_value=[7]), patch("containment.COUNT", 1), redirect_stdout(StringIO()) as log:
-            path.write_text(header + "42," + row + "7," + row)
+            path.write_text(header + pair(42) + pair(7))
             summarize(self.root, "pine", trial)
             self.assertIn("13 of 1 no spread 1 out 1", log.getvalue())
-            for bad in ("", "42," + row, "7," + row.replace("13,1,", "13,0,")):
-                path.write_text(header + "42," + row + bad)
+            for bad in ("", pair(42), pair(7).replace("13,1,", "13,0,")):
+                path.write_text(header + pair(42) + bad)
                 with self.subTest(bad=bad), self.assertRaises(ValueError):
                     summarize(self.root, "pine", trial)

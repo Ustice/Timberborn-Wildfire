@@ -145,6 +145,28 @@ def verify_oaks(folder, parent):
             require(saved.tick == tick and replay == hot(saved.cells), f"Oak hot field diverged at {tick}")
 
 
+def compare_timing(age, controls, buckets):
+    """Group by the first untreated spread, including the simultaneous update."""
+    bins = {name: [0, 0] for name in ("before", "same", "later", "never")}
+    require(len(controls) == len(buckets), "Missing bucket comparison")
+    for control, bucket in zip(controls, buckets):
+        require(control["seed"] == bucket["seed"], "Unpaired fire rolls")
+        spread = control["firstSpread"]
+        if 0 < spread < age:
+            require(bucket["firstSpread"] == spread, "Spread changed before the scheduled bucket")
+        if not spread:
+            when = "never"
+        elif spread < age:
+            when = "before"
+        elif spread == age:
+            when = "same"
+        else:
+            when = "later"
+        bins[when][0] += not bucket["firstSpread"]
+        bins[when][1] += 1
+    return {name: f"{contained}/{total}" for name, (contained, total) in bins.items() if total}
+
+
 def summarize(folder, case, trial):
     _, original, horizon, plans = trial
     with (folder / "results.csv").open() as stream:
@@ -173,7 +195,11 @@ def summarize(folder, case, trial):
               "out", sum(not r["remaining"] for r in rows), "median doses", median(r["applied"] for r in rows),
               "median burning cell-steps", median(r["flameSteps"] for r in rows),
               "median fuel bands spent", median(r["spent"] for r in rows))
-    if case == "oaks":
+    if case == "pine":
+        for name, rows in groups.items():
+            if name != "0":
+                print(name, "contained by timing of untreated spread", compare_timing(int(name), groups["0"], rows))
+    else:
         for metric in ("flameSteps", "spent", "remaining"):
             delta = [b[metric] - a[metric] for a, b in zip(groups["full"], groups["none"])]
             print(metric, "lower", sum(d > 0 for d in delta), "same", delta.count(0),
