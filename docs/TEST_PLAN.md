@@ -136,6 +136,7 @@ Use `python3 -B scripts/qa/season/soap.py <trial-directory> <source-save>` to au
 
 ## Focused regression boundaries
 
+- Check [heat buildup and exhaustion](../tests/Wildfire.Shader.Tests/FuelReactionWindowShaderTests.cs) on licensed Unity. Compare [filled and empty crossings](qa/settlement-season.md#december-14--throwing-from-the-bank) on the same bundle. Track first spread, paid deliveries, reignition and surviving trees through dawn. Record any case where earlier suppression increases losses.
 - GPU protocol changes: encoding of every supported override, ordered/capacity-bounded batches, failure-stage queue consumption, delta capacity, and actual shader captures.
 - Runtime initialization: wait/retry, reject oversized worlds before import, fail once, reset on load/unload, and dispose an unpublished candidate if setup fails, and preserve original save encoding until readiness. Corrupt/unsupported saved state must fail initialization without silently replacing the payload.
 - Stimulus scheduling: user-tool and QA input timing, unrelated-change priority, reset, and successful-tick proof accounting. `sustained_ignition_dispatch_ticks` reports duration (default 12, slow preset 96), not fire simulation cadence.

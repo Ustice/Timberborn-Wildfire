@@ -16,13 +16,16 @@ def read(stream, codec):
 def apply_frame(stream, cells, tick):
     require(read(stream, TICK) == tick, "Cell trace skipped or repeated a step")
     last = -1
+    heat_changed = False
     while True:
         index = read(stream, INDEX)
         if index == -1:
-            return
+            return heat_changed
         require(last < index < len(cells), "Unexpected cell index")
         word = read(stream, CELL)
         require(cells[index] != word, "Redundant cell change")
+        if (cells[index] ^ word) & 0xf0:
+            heat_changed = True
         cells[index] = word
         last = index
 
@@ -41,11 +44,13 @@ def trace(folder, spread, points):
     events = {point: [] for point in points}
     indices = {point: coordinates(point) for point in points}
     cells = [0] * CELLS
+    last_heat_change = None
     with (folder/"fire-cells.bin").open("rb") as stream:
         end = max(saved)
         require(max(spread) in (end-1, end), "Unexpected last rendered step")
         for step in range(max(spread)+1):
-            apply_frame(stream, cells, PINE.hit + step)
+            if apply_frame(stream, cells, PINE.hit + step):
+                last_heat_change = step
             if step in saved:
                 require(tuple(cells) == saved[step], "Recorded cells differ from checkpoint")
             require(sum(1 for word in cells if word >= 8192) == spread.get(step), "Live flame count disagrees")
@@ -58,6 +63,12 @@ def trace(folder, spread, points):
         print("terminal state from dawn save", end)
         for point, index in indices.items():
             events[point].append(saved[end][index])
+    # Compare the full heat field. Its peak can be constant while it spreads.
+    if end not in spread and any((a ^ b) & 0xf0 for a, b in zip(cells, saved[end])):
+        last_heat_change = end
+    warm = [word for word in saved[end] if word & 0xf0]
+    sources = sum(bool(word & 0x1000 and word & 15) for word in warm)
+    print("heat last changed", last_heat_change, "warm at dawn", len(warm), "smoke sources", sources)
     return events
 
 

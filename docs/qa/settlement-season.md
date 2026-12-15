@@ -1523,3 +1523,24 @@ After reserving the original crew's places during entity initialization, the ope
 | 0–3 | 5 | None | 1 | 1 | 0 |
 
 Both schedules gave the same spread step, peak and footprint in each row. With base and weight pairs (4,2), (3,3) and (2,2) only the original pine burned. Lowering the bonus alone lost spread before it bought time for a bucket in this stand. The next comparison lets a burning cell build up heat over successive rolls while keeping the regular clock.
+
+### December 14 · A bucket before the second flame
+
+Two more pairs used the same crossing preparations, default parameters and ordinary clock. Both changed how burning cells store heat. The fire tick and wind were set as in the previous comparison. The clock ran at normal game speed through step 100. The observers supplied no water during the incident, selected no targets and assigned no volunteers.
+
+| Heat per successful roll | Basin | First spread | First pour | Peak cells | Burning cell-steps | Trees killed |
+|---|---|---|---|---|---|---|
+| One sixth rounded up | Empty | 12 | 84 | 186 | 12,618 | 82 |
+| One sixth rounded up | Filled | 12 | 13 | 192 | 14,873 | 96 |
+| One eighth with seeded rounding | Empty | 15 | 92 | 165 | 13,713 | 81 |
+| One eighth with seeded rounding | Filled | None | 13 | 1 | 13 | 0 |
+
+The first variant is a caution against measuring success by arrival time alone. Volunteers hit two trees at steps 13 and 15, but both reignited and the filled copy lost 14 more trees. Fire had already spread at step 12. Timing changes which cells encounter the next successful burn rolls.
+
+With eighths, all packed cells matched until step 13. The first difference was the original pine. On the filled side a volunteer spent one bucket and the pine went from heat 9 to 1 with two wet bands left. Five of its eight fuel bands remained at dawn. The other two volunteers deposited their unused water at steps 20 and 21. Heat cleared by step 19. On the empty side the pine reached heat 10 at step 13 and a neighbor caught at 15. The 71 oaks and 10 birches killed on that side were all alive on the filled side at dawn. The pine itself was already dead at ignition. Seven paths in the empty copy were dangerous at step 37. Neither copy had a burning path cell.
+
+This is one prepared district, seed and wind. It shows a two-step margin for this crew and stand. It does not establish how often containment will succeed elsewhere.
+
+After the empty-side fire ended at step 364, a separate cooling problem remained. From step 371 through dawn the heat field stopped changing with 3,035 cells still warm, including 38 fuel-bearing sources of smoke. The previous full-heat crossing trials also ended with 38 such sources and 3,300 warm cells. A flame count of zero alone cannot establish that the field has settled.
+
+A restart of the filled copy at step 10 restored all three assignments, the keeper, donors, intakes, inventory, destinations, clocks, packed field and air. The loaded volunteer was still walking toward the pine. The same volunteer spent the bucket at step 13. The two remaining buckets went back into storage at 20 and 21. The [restart audit](../../scripts/qa/season/bell_resume.py) found one paid pour, no second flame, five fuel left and all 421 dispatches through dawn.
