@@ -25,11 +25,12 @@ public sealed class InitialNativeMaterialCaptureTests
         inventories[0] = new(inventory.Declaration, false, []); costs[0] = new("Log", 8);
         Assert.Equal(0, body.Footprint.Single().CellIndex);
         Assert.Equal(2, body.Inventories.Single().Stock.Single().Amount);
-        Assert.Equal(3, body.ConstructionResources!.Single().Amount);
+        var resources = Assert.IsAssignableFrom<IList<TimberbornBurnDamageResourceStack>>(body.ConstructionResources);
+        Assert.Equal(3, resources.Single().Amount);
         Assert.Throws<NotSupportedException>(() => ((IList<TimberbornMaterialFootprintSlot>)body.Footprint).Clear());
         Assert.Throws<NotSupportedException>(() => ((IList<TimberbornInventoryMaterial>)body.Inventories).Clear());
         Assert.Throws<NotSupportedException>(() => ((IList<TimberbornStoredGoodStack>)body.Inventories[0].Stock).Clear());
-        Assert.Throws<NotSupportedException>(() => ((IList<TimberbornBurnDamageResourceStack>)body.ConstructionResources).Clear());
+        Assert.Throws<NotSupportedException>(resources.Clear);
         var changed = new TimberbornInitialMaterialBody(Id, body.SpecId, body.Shape, footprint, [], inventories, costs);
         Assert.False(body.SameReadings(changed));
     }

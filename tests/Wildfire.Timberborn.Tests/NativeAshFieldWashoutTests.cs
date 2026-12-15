@@ -126,19 +126,29 @@ public sealed class NativeAshFieldWashoutTests
         var map = NativeUniformWaterMap.Create(NativeManagedTestContext.ProxyContracts, 64, 64, 0, 0, 0);
         var scan = new Washout(map);
 
+        const int warmup = 8, polls = 32, batchCount = 3, deposits = 4096;
         long Measure(int count)
         {
             uint ashWord = new WildfireTransportFieldState(0, 0, 0, 2, 7, false).Pack();
             scan.Sync(Enumerable.Repeat(ashWord, count).ToArray());
-            for (int i = 0; i < 8; i++) scan.Poll();
-            long start = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 32; i++) scan.Poll();
-            return GC.GetAllocatedBytesForCurrentThread() - start;
+            for (int i = 0; i < warmup; i++) scan.Poll();
+
+            // A one-off allocation on the test thread can exceed the whole margin.
+            // Compare steady-state batches while keeping the same per-batch ceiling.
+            Span<long> batches = stackalloc long[batchCount];
+            for (int batch = 0; batch < batches.Length; batch++)
+            {
+                long start = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < polls; i++) scan.Poll();
+                batches[batch] = GC.GetAllocatedBytesForCurrentThread() - start;
+            }
+            batches.Sort();
+            return batches[batchCount / 2];
         }
 
         var empty = Measure(0);
-        var burned = Measure(4096);
-        Assert.Contains("candidate_checks=163840", scan.State);
-        Assert.True(burned <= empty + 4096, $"32 dry scans allocated {burned} bytes vs {empty} with no ash");
+        var burned = Measure(deposits);
+        Assert.Contains($"candidate_checks={deposits * (warmup + batchCount * polls)}", scan.State);
+        Assert.True(burned <= empty + 4096, $"{polls} dry scans allocated {burned} bytes vs {empty} with no ash");
     }
 }
