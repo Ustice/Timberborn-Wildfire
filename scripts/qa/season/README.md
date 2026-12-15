@@ -429,6 +429,12 @@ For a separate panel check set `WILDFIRE_SPARK_WATCH=1` on a fresh `hold` run. A
 
 Run `python3 scripts/qa/season/factory.py compare-fire BEFORE_DIRECTORY AFTER_DIRECTORY` for two held-wind trials at the ordinary cadence. It verifies the input world independently of ZIP timestamps, reruns the inventory and smoke audit and compares the clock, wind, packed fire and transport planes and damage at seven checkpoints. Only records with both damage and hit tick zero are grouped by family, so native spawns can receive fresh IDs. This is a gameplay comparison, not a byte-for-byte save comparison.
 
+### Wet Fur and direct contact
+
+Set `WILDFIRE_CONTACT_WATCH=1 WildfireStageTrace=true` for the held factory trial and again for `hold-resume` from that trial. The observer selects two healthy adults with different native Wet Fur readings. On steps 3 through 5 it substitutes the same burning cell for both sampled positions. It leaves real positions, needs, assignments and the simulation untouched. The dry resident should incur Injury at step 4 and the wet one at 5. The observer independently reads the actual packed field, so exclude these runs from performance comparisons.
+
+The audit checks the interrupted doses at step 3, native save contents after injury, and no second injury during continued contact. The step 3 restart must reproduce the same two outcomes. The unmodified factory trial is a separate control for ordinary movement.
+
 ### Two sprays from one Warden tank
 
 Set `WILDFIRE_WARDEN_FOAM=1` on a fresh `iron.ts stocked-standard PARENT_ID` with the pinned shader and no artificial smoke. The private observer checks that the Grease Factory still offers Grease and adds one finished cartridge to the empty station. Normal jobs deliver the water. The auditor checks the first wet cell, the equipment and station before and between shots, a bubble capture, the distinct applications and the refill at dawn. The instant between shots can be brief. Finishing a native tick to save can move the worker from retargeting to the next approach.

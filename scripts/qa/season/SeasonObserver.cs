@@ -104,6 +104,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                     else if (factoryOffset == 0)
                         camera.RestoreState(new CameraState(new Vector3(34f, 9f, 24f), -2.8f, 10, 52));
 #endif
+                    if (File.Exists(FileAt("contacts"))) ContactWatch.Install(runtime, FileAt("contacts"));
                     if (factoryOffset == 0)
                         runtime.RegisterChange(new Wildfire.Core.FireSimChange(new Wildfire.Core.FireGrid(128, 128, 33)
                             .ToIndex(34, 24, 9), Ignite: true));

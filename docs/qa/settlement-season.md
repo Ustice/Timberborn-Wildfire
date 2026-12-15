@@ -1751,3 +1751,9 @@ The last tree in the factory trial went from packed cell `0x71f1` to `0x71f0` at
 In the same factory burn, partial pickups used to force fresh world reads even when material layout stayed the same. The native reader can now refresh an owned stack when its goods and declaration still match. On the six affected steps (8, 11, 14, 17, 43 and 46), median body capture plus recheck fell from 16.97 to 11.24 ms. Median process heap growth during capture fell from 896 to 504 KiB. The last pickups at 18 and 47 still took the full path. The median across all 48 whole updates barely changed, from 84.27 to 84.24 ms.
 
 The independent verification run compared all 34 reused projections to full reads, up from 28. All 48 native audits and ten inventory effects passed. Both runs matched the earlier fire, atmosphere and damage at all seven checkpoints.
+
+### December 15 · Direct flame and Wet Fur
+
+The ordinary factory fire produced no sustained direct contact in 48 steps. In a [controlled replay](../../scripts/qa/season/README.md#wet-fur-and-direct-contact), two healthy adults kept their actual positions and native needs. Only their sampled coordinates changed. Both readings came from the same live flame at each of steps 3, 4 and 5. After the first contact the native save had two unfinished doses and no Injury for either resident. The dry adult incurred a 0.25 Injury at step 4. The adult with Wet Fur incurred the same Injury at 5. At step 6 the save held both native injuries and neither pending dose.
+
+A new game session loaded step 3 one native tick earlier with the same exposure state. It reproduced both injury times without repeating the dry resident’s injury. Fire and air matched through step 48. One distant material cell differed at step 12. All ten inventory effects passed. This tests actual need delivery and save continuity. Natural paths and injury frequency still need playtesting.

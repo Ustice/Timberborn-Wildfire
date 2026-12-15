@@ -89,6 +89,41 @@ def verify_fireworks(world, tick, blasts):
         require(not factories and counts["RecoveredGoodStack"] > 0, "Expected recovered Fireworks")
 
 
+def audit_contacts(folder, log, resume):
+    dry, wet = (folder / "contacts").read_text().splitlines()
+    require(dry != wet, "The contact pair must be distinct")
+    probes = [(int(t), int(cell), int(word)) for t, cell, word in
+              re.findall(r"^CONTACT tick=(\d+) cell=(\d+) packed=(\d+)$", log, re.M)]
+    require([t for t, _, _ in probes] == ([4, 5] if resume else [3, 4, 5]) and
+            all(word >> 13 and word & 15 for _, _, word in probes), "Missing live flame")
+    observations = re.findall(r"^wildfire_flame_contact tick=(\d+) id=(\S+) wet=(True|False)$", log, re.M)
+    expected = [(str(t), wet, "True") for t, _, _ in probes]
+    expected += [(str(t), dry, "False") for t, _, _ in probes if t < 5]
+    require(sorted(observations) == sorted(expected), "Wrong contact, Wet Fur or repeat injury")
+    injuries = re.findall(r"^wildfire_flame_injury tick=(\d+) id=(\S+) points=(\S+)$", log, re.M)
+    require(injuries == [("4", dry, "-0.25"), ("5", wet, "-0.25")], "Unexpected native Injury")
+
+    pending = "3" + "".join(f"/{key.replace('-', '')}/{value}" for key, value in sorted([(dry, 3), (wet, 2)]))
+    for tick in ([3, 6, 48] if resume else [0, 3, 6, 48]):
+        path = folder / ("opening.timber" if tick == (3 if resume else 0) else f"factory-{tick}.timber")
+        world = read_world(path)
+        require(world["Singletons"]["WildfireRuntime"].get("FlameContacts") == (pending if tick == 3 else None),
+                "Pending contact did not survive exactly one checkpoint")
+        actors = {e["Id"]: e["Components"]["NeedManager"]["Needs"] for e in world["Entities"]
+                  if e["Id"] in (dry, wet)}
+
+        def points(actor, need):
+            return next((n["Points"] for n in actors[actor] if n["Name"] == need), 0)
+        if tick == 3:
+            require(points(dry, "WetFur") == 0 < points(wet, "WetFur"), "Wrong pair in save")
+            if not resume:
+                require(Reading(path, 128).cells[probes[0][1]] == probes[0][2], "Probe differs from saved flame")
+        for actor in (dry, wet):
+            value = points(actor, "Injury")
+            require(value == 0 if tick <= 3 else -.25 <= value < 0, "Unexpected saved injury")
+    print("Matched three direct contacts. Dry injury at 4, Wet Fur at 5.")
+
+
 def audit(folder, source):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
@@ -151,6 +186,8 @@ def audit(folder, source):
     if follow:
         print("Confirmed secondary fire in Fireworks", len(blasts), "events,", sum(n for _, n in blasts), "goods")
         return
+    if (folder / "contacts").exists():
+        audit_contacts(folder, log, resume)
     require(peak >= 6, "No dense plume observed")
     registrations = log.count("source=stored_explosives ")
     if resume:
