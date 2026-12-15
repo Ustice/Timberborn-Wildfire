@@ -126,3 +126,16 @@ A separate 1,000-step comparison on changing fields produced identical summaries
 For context, the older city166 recording had 496 completed rests with adjacent settled ash reads in 711 steps. The warden166 recording had 288 in 461. The old model took a median 0.367 ms and 0.350 ms on those rests respectively. This limits how much of the observed stutter this change could explain.
 
 These numbers isolate the model update. Unity frame times and the frequency of consecutive rests in a working settlement still need live measurement. The new Mac ZIP extracted to 84 matching files. Its Gatherer Flag and save checks are pending.
+
+### December 15 · Idle resource polling
+
+Every adult has an ash gatherer, fertilizer carrier, Fire Bell volunteer and Warden executor. Checking for work allocated an array per pass and closures for each idle adult. The coordinator now keeps a stable list for the duration of a pass, refreshes it after membership changes and creates receipt callbacks only after a worker has a job ready. A registration change inside a collection callback becomes visible on the next pass.
+
+For each extracted Mac build, one measurement paired a natural water collection pass with a resource tick. The harness used all four real executor types for each of 1,000 idle adults, the local game assemblies and a simulator stub. Each row gives the median of three 500-pair runs after warmup, with thread allocation per pair. The .NET 10 run used Apple silicon with tiered compilation disabled. Standalone Mono 6.12 ran as x64 on the same Mac.
+
+| Runtime | 0a9fe39c time | 70ecd985 time | Bytes before | Bytes after | New, zero adults |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| .NET 10 | 93.85 µs | 22.37 µs | 320,400 | 216 | 216 |
+| Mono 6.12 | 171.60 µs | 42.59 µs | 329,240 | 344 | 344 |
+
+The [allocation regression](../../tests/Wildfire.Timberborn.Tests/NativeWaterResponderDispatchTests.cs) failed on the previous player build with 1,319,424 bytes for 32 passes at 128 adults. The empty case used 4,352 bytes. The new player build and development build each passed all 2,715 tests. This removes allocation growth during idle checks. It does not measure Unity frame times, active water or ash trips, or the cost of updating dense farms.
