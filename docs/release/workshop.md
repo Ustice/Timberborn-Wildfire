@@ -17,7 +17,7 @@ build in Timberborn before claiming in-game compatibility. The [Mac package tria
 
 ## Listing and screenshots
 
-Use the [draft copy and gallery order](workshop-listing.md) for the two-faction playtest. The local dry run uses its title, description and change note when there is no reviewed VDF. Keep screenshots, cover art and copy outside the installable mod folder.
+Review the [asset sources and pending attribution checks](asset-sources.md) before publishing. Use the [draft copy and gallery order](workshop-listing.md) for the two-faction playtest. The local dry run uses its title, description and change note when there is no reviewed VDF. Keep screenshots, cover art and copy outside the installable mod folder.
 
 ## Workshop staging
 
