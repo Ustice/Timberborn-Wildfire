@@ -59,6 +59,12 @@ public sealed class NativeHousingRebuildTests
         var members = component.GetType().GetField(occupants, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component)!;
         var member = RuntimeHelpers.GetUninitializedObject(members.GetType().GetGenericArguments()[0]);
         members.GetType().GetMethod("Add")!.Invoke(members, [member]);
+        if (occupants == "_enterersInside")
+        {
+            using var water = new NativeShorelineWaterFixture(native);
+            var blocker = policy.GetMethod("StorageBlocker", BindingFlags.NonPublic | BindingFlags.Static)!;
+            Assert.Equal("Inside", blocker.Invoke(null, [water.Bucket(), entrance]));
+        }
         var refusal = Assert.Throws<TargetInvocationException>(Prepare).InnerException!;
         Assert.Equal("Wildfire.Recovery.Occupied", refusal.GetType()
             .GetProperty("LocalizationKey", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(refusal));

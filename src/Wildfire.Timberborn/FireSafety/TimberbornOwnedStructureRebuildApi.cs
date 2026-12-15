@@ -6,6 +6,7 @@ using Timberborn.EnterableSystem;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
 using Timberborn.RecoverableGoodSystem;
+using Timberborn.Stockpiles;
 using Timberborn.TerrainPhysics;
 using Timberborn.TemplateSystem;
 using UnityEngine;
@@ -24,12 +25,17 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         ConstructionFactory construction, ITerrainPhysicsService physics)
     { _entities = entities; _service = service; _construction = construction; _physics = physics; }
 
-    private enum Family { Unsupported, HaulingPost, Warehouse, Housing, Platform }
+    private enum Family { Unsupported, HaulingPost, Storage, Housing, Platform }
 
     private static Family Classify(string template) => template switch
     {
         "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => Family.HaulingPost,
-        "SmallWarehouse.Folktails" or "SmallWarehouse.IronTeeth" => Family.Warehouse,
+        "SmallWarehouse.Folktails" or "MediumWarehouse.Folktails" or "LargeWarehouse.Folktails" or
+        "SmallWarehouse.IronTeeth" or "MediumWarehouse.IronTeeth" or "LargeWarehouse.IronTeeth" or
+        "SmallTank.Folktails" or "MediumTank.Folktails" or "LargeTank.Folktails" or
+        "SmallTank.IronTeeth" or "MediumTank.IronTeeth" or "LargeTank.IronTeeth" or
+        "SmallPile.Folktails" or "LargePile.Folktails" or
+        "SmallIndustrialPile.IronTeeth" or "LargeIndustrialPile.IronTeeth" => Family.Storage,
         "MiniLodge.Folktails" or "Lodge.Folktails" or "DoubleLodge.Folktails" or "TripleLodge.Folktails" or
         "Barrack.IronTeeth" or "LargeBarrack.IronTeeth" or "Rowhouse.IronTeeth" or "LargeRowhouse.IronTeeth"
             => Family.Housing,
@@ -38,6 +44,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
     };
 
     internal static bool Supports(string template) => Classify(template) != Family.Unsupported;
+    internal static bool IsStorage(string template) => Classify(template) == Family.Storage;
     internal static bool IsHousing(string template) => Classify(template) == Family.Housing;
     internal static bool IsSinglePlatform(string template) => Classify(template) == Family.Platform;
 
@@ -77,7 +84,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
     private static Action<BlockObject> CaptureSettings(BlockObject source) => Classify(source.GetComponent<TemplateSpec>().TemplateName) switch
     {
         Family.HaulingPost => TimberbornRebuildWorkplaceSettings.Capture(source).ApplyTo,
-        Family.Warehouse => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
+        Family.Storage => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
         Family.Housing => CaptureHousingPause(source),
         // A single deck has no workplace, inventory policy or pause setting to restore.
         Family.Platform => static _ => { },
@@ -106,7 +113,15 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
 
     private void RequireEmptyStandalone(BlockObject block)
     {
-        if (IsHousing(block.GetComponent<TemplateSpec>().TemplateName))
+        var family = Classify(block.GetComponent<TemplateSpec>().TemplateName);
+        if (family == Family.Storage)
+        {
+            var stock = block.GetComponent<Stockpile>()?.Inventory;
+            var reason = StorageBlocker(stock, block.GetComponent<Enterable>());
+            if (reason is not null)
+                throw new TimberbornStructureRebuildRefusal(reason, "Storage cannot be replaced while in use.");
+        }
+        if (family == Family.Housing)
         {
             if (!block.TryGetComponent(out Dwelling dwelling) || !block.TryGetComponent(out Enterable entrance) ||
                 !block.TryGetComponent(out PausableBuilding _))
@@ -128,11 +143,25 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
             throw new TimberbornStructureRebuildRefusal("Dependents", "Owned reconstruction of structural dependents requires separate accounting.");
     }
 
+    // An empty tank can still own the destination of a hauler's trip.
+    // Do not retire its native identity until both goods and claims are gone.
+    internal static string? StorageBlocker(Inventory? stock, Enterable? entrance)
+    {
+        if (stock is null) return "Unsupported";
+        if (!stock.IsEmpty) return "StoredGoods";
+        if (stock.ReservedCapacity().Count > 0) return "Incoming";
+        if (entrance is { NumberOfEnterersInside: > 0 }) return "Inside";
+        return null;
+    }
+
     // Fire closure usually releases assignments first. A beaver can still
     // be physically inside, so recheck both facts before disabling recovery.
+    internal static bool Vacant(Dwelling dwelling, Enterable entrance) =>
+        dwelling.IsEmpty && entrance.NumberOfEnterersInside == 0;
+
     internal static void RequireVacant(Dwelling dwelling, Enterable entrance)
     {
-        if (!dwelling.IsEmpty || entrance.NumberOfEnterersInside != 0)
+        if (!Vacant(dwelling, entrance))
             throw new TimberbornStructureRebuildRefusal("Occupied", "Housing still has residents or occupants.");
     }
 

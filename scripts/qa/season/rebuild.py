@@ -9,6 +9,32 @@ from pathlib import Path
 from check import Reading, require
 
 
+STORAGE = {
+    f"{size}{kind}.{faction}"
+    for faction in ("Folktails", "IronTeeth")
+    for kind in ("Tank", "Warehouse")
+    for size in ("Small", "Medium", "Large")
+} | {"SmallPile.Folktails", "LargePile.Folktails", "SmallIndustrialPile.IronTeeth", "LargeIndustrialPile.IronTeeth"}
+
+
+def check_empty(components, *, original):
+    for key, inventory in components.items():
+        if not key.startswith("Inventory:") or (original and key == "Inventory:ConstructionSite"):
+            continue
+        require(not inventory.get("Storage", {}).get("Goods"),
+                "Original still had stock" if original else "Replacement received stock")
+
+
+def storage_preferences(components):
+    return tuple(components.get(key, {}).get(field, default) for key, field, default in (
+        ("SingleGoodAllower", "AllowedGood", None),
+        ("HaulPrioritizable", "Prioritized", False),
+        ("Emptiable", "IsMarkedForEmptying", False),
+        ("GoodObtainer", "IsObtaining", False),
+        ("GoodSupplier", "IsSupplying", False),
+    ))
+
+
 def world(file):
     with zipfile.ZipFile(file) as archive:
         data = json.loads(archive.read("world.json"))
@@ -34,10 +60,12 @@ def check_order(before, after, log):
             "Original already under construction")
     require(not site["BlockObjectState"]["Finished"] and site["ConstructionSite"]["BuildTimeProgressInHours"] == 0,
             "Replacement must start unfinished at zero progress")
-    for key, inventory in site.items():
-        if key.startswith("Inventory:"):
-            require(not inventory.get("Storage", {}).get("Goods"), "Replacement received stock")
-    target = base64.b64encode(f"structure:entity:{old}".encode()).decode()
+    check_empty(prior, original=True)
+    check_empty(site, original=False)
+    family = "stockpile" if current[old]["Template"] in STORAGE else "structure"
+    if family == "stockpile":
+        require(storage_preferences(prior) == storage_preferences(site), "Storage preferences changed")
+    target = base64.b64encode(f"{family}:entity:{old}".encode()).decode()
     records = original["Snapshot"].splitlines()[2:]
     hits = [line for line in records if line.startswith(f"BURN\t{target}\t")]
     require(len(hits) == 1 and int(hits[0].split("\t")[2]) > 0, "Missing original structure damage")

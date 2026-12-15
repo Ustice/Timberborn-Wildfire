@@ -46,6 +46,43 @@ class RebuildTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, reason):
                     check_order(self.before, after, self.receipt)
 
+    def storage(self, template="SmallTank.IronTeeth"):
+        self.before[1]["old"]["Template"] = self.after[1]["new"]["Template"] = template
+        self.before[0]["Snapshot"] = self.before[0]["Snapshot"].replace(
+            base64.b64encode(b"structure:entity:old").decode(), base64.b64encode(b"stockpile:entity:old").decode())
+        prior = self.before[1]["old"]["Components"]
+        prior["Inventory:ConstructionSite"] = {"Storage": {"Goods": [{"Good": "Log", "Amount": 15}]}}
+        return prior
+
+    def test_empty_storage_retires_the_stockpile_and_keeps_its_settings(self):
+        prior = self.storage()
+        prior["SingleGoodAllower"] = {"AllowedGood": "Badwater"}
+        prior["HaulPrioritizable"] = {"Prioritized": True}
+        prior["GoodSupplier"] = {"IsSupplying": True}
+        for key in ("SingleGoodAllower", "HaulPrioritizable", "GoodSupplier"):
+            self.order[key] = prior[key]
+        check_order(self.before, self.after, self.receipt)
+        for key in ("SingleGoodAllower", "HaulPrioritizable", "GoodSupplier", "Emptiable", "GoodObtainer"):
+            with self.subTest(key=key):
+                after = copy.deepcopy(self.after)
+                site = after[1]["new"]["Components"]
+                if key in site:
+                    del site[key]
+                else:
+                    site[key] = {"IsMarkedForEmptying" if key == "Emptiable" else "IsObtaining": True}
+                with self.assertRaisesRegex(ValueError, "preferences"):
+                    check_order(self.before, after, self.receipt)
+
+    def test_storage_cannot_drop_goods_or_substitute_structure_damage(self):
+        wrong = copy.deepcopy(self.before[0])
+        prior = self.storage("LargePile.Folktails")
+        check_order(self.before, self.after, self.receipt)
+        with self.assertRaisesRegex(ValueError, "damage"):
+            check_order((wrong, self.before[1]), self.after, self.receipt)
+        prior["Inventory:Stockpile"] = {"Storage": {"Goods": [{"Good": "Log", "Amount": 1}]}}
+        with self.assertRaisesRegex(ValueError, "Original still had stock"):
+            check_order(self.before, self.after, self.receipt)
+
     def test_pause_covers_smoke_and_clock_phase(self):
         prior = SimpleNamespace(tick=7, phase=1, time=10, seed=11, cells=(0,), air=(1,))
         for key in ("phase", "air"):

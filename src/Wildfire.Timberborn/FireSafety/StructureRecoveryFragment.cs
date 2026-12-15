@@ -2,9 +2,11 @@ using Timberborn.WaterBuildings;
 using Timberborn.BaseComponentSystem;
 using Timberborn.Buildings;
 using Timberborn.DwellingSystem;
+using Timberborn.EnterableSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Localization;
+using Timberborn.Stockpiles;
 using Timberborn.TemplateSystem;
 using UnityEngine.UIElements;
 
@@ -22,6 +24,10 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     private EntityComponent? _entity;
     private OwnedStructureFireStatus? _status;
     private bool _supported;
+    private Stockpile? _storage;
+    private Dwelling? _home;
+    private Enterable? _entrance;
+    private string? _blocker;
 
     public StructureRecoveryFragment(ILoc loc, TimberbornFireRuntime runtime, TimberbornOwnedStructureRebuildApi rebuild)
     { _loc = loc; _runtime = runtime; _rebuild = rebuild; }
@@ -42,31 +48,40 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         _entity = entity.GetComponent<EntityComponent>();
         _status = entity.GetComponent<OwnedStructureFireStatus>();
         var template = _status is null ? string.Empty : entity.GetComponent<TemplateSpec>().TemplateName;
-        _supported = TimberbornOwnedStructureRebuildApi.Supports(template);
+        bool storage = TimberbornOwnedStructureRebuildApi.IsStorage(template);
+        bool housing = TimberbornOwnedStructureRebuildApi.IsHousing(template);
+        _storage = storage ? entity.GetComponent<Stockpile>() : null;
+        _home = housing ? entity.GetComponent<Dwelling>() : null;
+        _entrance = storage || housing ? entity.GetComponent<Enterable>() : null;
+        _supported = TimberbornOwnedStructureRebuildApi.Supports(template) &&
+            (!storage || _storage is not null) && (!housing || (_home is not null && _entrance is not null));
+        _blocker = null;
         _result.text = "";
-        if (_supported)
-        {
-            var cost = TimberbornConstructionMaterials.Read(entity.GetComponent<Building>().Spec);
-            var text = string.Join(", ", cost.Select(item => $"{item.Amount} {_loc.T($"Good.{item.ResourceId}.PluralDisplayName")}"));
-            if (TimberbornOwnedStructureRebuildApi.IsHousing(template))
-            {
-                _supported = entity.TryGetComponent(out Dwelling dwelling);
-                _description.text = _supported ? _loc.T("Wildfire.Recovery.Housing", text, dwelling.MaxBeavers)
-                    : _loc.T("Wildfire.Recovery.Unsupported");
-            }
-            else
-            {
-                bool deck = TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template);
-                _description.text = _loc.T(deck ? "Wildfire.Recovery.Platform" : "Wildfire.Recovery.FullCost", text);
-            }
-        }
-        else _description.text = _loc.T(entity.GetComponent<Floodgate>()
-            ? "Wildfire.Recovery.Gate" : "Wildfire.Recovery.Unsupported");
+        _description.text = _supported
+            ? DescribeCost(entity.GetComponent<Building>(), template)
+            : _loc.T(entity.GetComponent<Floodgate>() ? "Wildfire.Recovery.Gate" : "Wildfire.Recovery.Unsupported");
         UpdateFragment();
     }
 
+    private string DescribeCost(Building building, string template)
+    {
+        var cost = TimberbornConstructionMaterials.Read(building.Spec);
+        var text = string.Join(", ", cost.Select(item => $"{item.Amount} {_loc.T($"Good.{item.ResourceId}.PluralDisplayName")}"));
+        if (_storage is not null) return _loc.T("Wildfire.Recovery.Storage", text);
+        if (_home is not null) return _loc.T("Wildfire.Recovery.Housing", text, _home.MaxBeavers);
+        return _loc.T(TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template)
+            ? "Wildfire.Recovery.Platform" : "Wildfire.Recovery.FullCost", text);
+    }
+
     public void ClearFragment()
-    { _entity = null; _status = null; _root.style.display = DisplayStyle.None; }
+    {
+        _entity = null;
+        _status = null;
+        _storage = null;
+        _home = null;
+        _entrance = null;
+        _root.style.display = DisplayStyle.None;
+    }
 
     public void UpdateFragment()
     {
@@ -76,9 +91,26 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         if (!_status.Damaged) { _root.style.display = DisplayStyle.None; return; }
         _root.style.display = DisplayStyle.Flex;
         _button.style.display = _supported ? DisplayStyle.Flex : DisplayStyle.None;
-        bool enabled = _supported && !_status.Dangerous && _runtime.CanRebuildOwnedStructure;
+        var blocker = CurrentBlocker();
+        if (_blocker != blocker)
+        {
+            _blocker = blocker;
+            _result.text = blocker is null ? "" : _loc.T("Wildfire.Recovery." + blocker);
+        }
+        bool enabled = _supported && blocker is null && !_status.Dangerous && _runtime.CanRebuildOwnedStructure;
         _button.SetEnabled(enabled);
         _button.style.opacity = enabled ? 1f : .45f;
+    }
+
+    // Observe the selection only. The support stack and full fire field are
+    // checked under the native transaction guard when the player confirms.
+    private string? CurrentBlocker()
+    {
+        if (_storage is not null)
+            return TimberbornOwnedStructureRebuildApi.StorageBlocker(_storage.Inventory, _entrance);
+        if (_home is not null && _entrance is not null && !TimberbornOwnedStructureRebuildApi.Vacant(_home, _entrance))
+            return "Occupied";
+        return null;
     }
 
     private void Rebuild()
