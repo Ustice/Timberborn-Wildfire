@@ -167,6 +167,7 @@ def verify_impacts(folder, log, ticks, sites):
             if t in steps:
                 require(previous == t - 1, "Missing pre-spray frame")
                 require(0 <= steps[t] < len(cells) and cells[steps[t]] >> 13, "No flame before spray")
+                require(cells[steps[t]] & 15, "Spent target before spray")
             apply_frame(trace, cells, t)
             previous = t
             if t in steps:

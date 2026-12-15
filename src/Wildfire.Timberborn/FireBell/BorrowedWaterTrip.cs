@@ -24,7 +24,7 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
     private bool TryBurningCenter(FireSafetyField field, out Vector3 center)
     {
         center = default;
-        if (!field.Ready || !field.TryObserve(out var observation) || !field.IsBurning(FireCell)) return false;
+        if (!field.Ready || !field.TryObserve(out var observation) || !observation.CanSuppress(FireCell)) return false;
         var coordinate = new FireGrid(observation.Width, observation.Height, observation.Depth).FromIndex(FireCell);
         center = new Vector3(coordinate.X + .5f, coordinate.Z, coordinate.Y + .5f);
         return true;
@@ -57,7 +57,7 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
         for (int x = Math.Max(0, sx - radius); x <= Math.Min(grid.Width - 1, sx + radius); x++)
         {
             int index = grid.ToIndex(x, y, z);
-            if (PackedCell.BurningLevel(observation.Cells[index]) == 0) continue;
+            if (!observation.CanSuppress(index)) continue;
             var center = new Vector3(x + .5f, z, y + .5f);
             float distance = (center - actual).sqrMagnitude;
             if (distance >= best || (center - station).sqrMagnitude > range * range ||

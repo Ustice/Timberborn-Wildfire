@@ -6,7 +6,17 @@ using Wildfire.Timberborn.Runtime;
 namespace Wildfire.Timberborn.FireSafety;
 
 public sealed record FireFieldObservation(int Width, int Height, int Depth,
-    IReadOnlyList<ushort> Cells, IReadOnlyList<uint> TransportFields);
+    IReadOnlyList<ushort> Cells, IReadOnlyList<uint> TransportFields)
+{
+    // A burn roll can consume the last fuel band and still report flame for
+    // that step. The cell stays dangerous but has nothing left to extinguish.
+    internal bool CanSuppress(int index)
+    {
+        if (index < 0 || index >= Cells.Count) return false;
+        ushort cell = Cells[index];
+        return PackedCell.BurningLevel(cell) > 0 && PackedCell.Fuel(cell) > 0;
+    }
+}
 
 /// <summary>Shared field observation and movement safety. The simulator remains authoritative.</summary>
 public sealed partial class FireSafetyField
@@ -25,6 +35,8 @@ public sealed partial class FireSafetyField
     public bool Ready => _runtime.FireResponseEnabled && ObservationAvailable;
     public bool ObservationAvailable => TryObserve(out _);
     internal bool TryObserve(out FireFieldObservation field) => _runtime.TryObserveFireField(out field);
+
+    internal bool CanSuppress(int cellIndex) => TryObserve(out var field) && field.CanSuppress(cellIndex);
 
     public bool IsBurning(int cellIndex) => TryObserve(out var field) &&
         cellIndex >= 0 && cellIndex < field.Cells.Count && PackedCell.BurningLevel(field.Cells[cellIndex]) > 0;

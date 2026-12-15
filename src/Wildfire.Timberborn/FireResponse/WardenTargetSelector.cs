@@ -124,7 +124,7 @@ public sealed class WardenTargetSelector
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
         for (var index = 0; index < field.Cells.Count; index++)
         {
-            if (PackedCell.BurningLevel(field.Cells[index]) == 0) continue;
+            if (!field.CanSuppress(index)) continue;
             var coordinates = grid.FromIndex(index);
             _burning.Add((index, new Vector3(coordinates.X + .5f, coordinates.Z, coordinates.Y + .5f)));
         }

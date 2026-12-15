@@ -88,6 +88,21 @@ public sealed class WardenElevatedTargetTests
         Assert.True(fixture.RouteTo(3.3f, 3.34f));
     }
 
+    [Theory]
+    [InlineData(0x71f0, false)]
+    [InlineData(0x71f1, true)]
+    public void TheLastFuelRollEndsSuppressionEvenWhileTheCellIsHot(int word, bool target)
+    {
+        // Consecutive fuel states observed at the last burning oak at dawn.
+        var fixture = new Fixture(1, fireCell: (ushort)word);
+        Assert.Equal(target, fixture.Find(out _));
+        Assert.Equal(target, fixture.Alarm(4.5f, 16) >= 0);
+        Assert.Equal(target, fixture.StationaryThrow());
+        Assert.Equal(target, fixture.Reroute() is not null);
+        if (!target) Assert.Equal(0, fixture.PathQueries);
+        Assert.False(fixture.RouteTo(4.5f, 4.5f));
+    }
+
     [Fact]
     public void AVolunteerCanAimFromTheVerifiedBankOrArrivalWithoutAnotherWalk()
     {
@@ -168,13 +183,14 @@ public sealed class WardenElevatedTargetTests
         private readonly object _safety;
         internal readonly int FireIndex;
         internal int PathQueries;
-        internal Fixture(int? height, bool blockPaths = false, bool unsafeGround = false, bool partialPath = false, bool cornerFire = false)
+        internal Fixture(int? height, bool blockPaths = false, bool unsafeGround = false, bool partialPath = false,
+            bool cornerFire = false, ushort? fireCell = null)
         {
             _mod = _native.LoadMod();
             var grid = new FireGrid(9, 9, 5);
             var cells = new ushort[grid.CellCount];
             FireIndex = grid.ToIndex(4, 4, height ?? 1);
-            if (height.HasValue) cells[FireIndex] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+            if (height.HasValue) cells[FireIndex] = fireCell ?? PackedCell.Pack(8, 10, 3, 0, 1, 4);
             if (cornerFire) cells[grid.ToIndex(2, 1, 1)] = cells[FireIndex];
             if (unsafeGround)
                 foreach (var (x, y) in new[] { (2, 4), (6, 4), (4, 2), (4, 6) })

@@ -177,7 +177,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
              !_worker.Employed || _worker.Workplace != _station.Workplace || _needs.AnyNeedIsInCriticalState()))
             return Retreat(WardenResponseReason.Interrupted, "Response interrupted");
         if (_sortie.Phase is WardenPhase.Fetching or WardenPhase.Approaching &&
-            !_field.IsBurning(_target.CellIndex)) return Retreat(WardenResponseReason.TargetGone, "Fire no longer burning");
+            !_field.CanSuppress(_target.CellIndex)) return Retreat(WardenResponseReason.TargetGone, "Fire no longer burning");
         _sortie.Advance(deltaTimeInHours);
         if (_sortie.HoursInPhase > 2) return Finish(WardenResponseReason.TimedOut, "Response timed out; water retained");
         if (_needsReturnRoute) { _needsReturnRoute = false; return Retreat(ResponseReason, "Replanning return route"); }
@@ -264,7 +264,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         var position = Transform.position;
         return _targets.TryCenter(_target.CellIndex, out target) && _equipment.Loaded &&
             _field.AtSafeEndpoint(position, _target.Approach) && WardenTargetSelector.InReach(target, position) &&
-            _field.IsBurning(_target.CellIndex);
+            _field.CanSuppress(_target.CellIndex);
     }
 
     bool INativeWaterApplicationProducer.TryPrepareApplication(out FireSimChange input, out Action commit) =>

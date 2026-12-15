@@ -1737,3 +1737,11 @@ The same 100-beaver factory burn needed 17 full layouts in 48 steps before the r
 At `1ccdc345` the same 11 local updates kept their damage consumer. Median membership and planning went from 9.62 to 9.33 ms. Median managed heap growth within planning went from 740 to 528 KiB. These are process-wide estimates with no collection in those steps. Whole update medians for the three runs were 85.89, 84.05 and 84.27 ms, with 20, 16 and 17 intervals of at least 100 ms. These local savings do not resolve the recurring pause.
 
 Both changes also ran with full verification. Each run checked all 48 native reads and compared all 34 reused layouts against reconstruction, including the 11 local changes. Fire, atmosphere and damage matched the quiet control at all seven checkpoints through step 48. All ten inventory effects were accounted for. The original installation matched all 46 files on exit.
+
+### December 15 · When to conserve the last bucket
+
+Replaying the Iron Teeth Grease Factory trial with the first 100 steps of the burn at normal speed gave adjacent field readings for all four foam and six water shots. Each target was burning with fuel left, then wet and out. The first eight shots alternated foam and water. Native hauling refilled the empty station at step 826. The panel went straight to collecting water, so this run did not exercise the idle message after restocking. One tree was still giving off flame at dawn. The peak was 40 burning cells. This run had different worker timing from the previous one.
+
+Two separate continuations from a single-cartridge trip at steps 604 and 612 verified five and four wet impacts respectively through step 982. Loading preserved the native clock, gear, station and fields. Only the earlier checkpoint produced a foam shot. Both stations refilled to five water by dawn. A missing rendered sample at 805 in the first continuation came well after the last shot.
+
+The last tree in the factory trial went from packed cell `0x71f1` to `0x71f0` at step 982. It had just consumed its last fuel band, with the flame bits still set. A managed replay of that observation previously dispatched a responder. Now only the first state allows an alarm, Warden target, volunteer throw or alternate approach. Both still block walking. The physical trial exposed the state, without showing a worker actually spending water on it.

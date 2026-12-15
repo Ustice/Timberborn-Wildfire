@@ -87,7 +87,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         }
         // A pour can put out the last flame before the next search for volunteers.
         bool burning = activity.Returning == FireBellStation.BrigadeLimit &&
-            bell.AlarmCell >= 0 && _field.Ready && _field.IsBurning(bell.AlarmCell);
+            bell.AlarmCell >= 0 && _field.Ready && _field.CanSuppress(bell.AlarmCell);
         return new(activity, bell.Standby, PendingCount(bell), burning);
     }
 
@@ -205,7 +205,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         // A teammate may have quenched this target before the next worker
         // tick. An empty bucket can redirect on the way to its original shore.
         if (_failed || !Authorized(bell, donor) || bell.Access.Accesses.Count == 0 ||
-            !_targets.TryCenter(saved.Cell, out var center) || (saved.Pickup is null && !_field.IsBurning(saved.Cell)) ||
+            !_targets.TryCenter(saved.Cell, out var center) || (saved.Pickup is null && !_field.CanSuppress(saved.Cell)) ||
             !WardenTargetSelector.InReach(center, saved.Approach) ||
             (center - bell.Access.Accesses[0]).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange)
             return null;

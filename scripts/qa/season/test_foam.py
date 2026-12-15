@@ -54,7 +54,7 @@ class TankTest(unittest.TestCase):
 
 
 class ImpactTest(unittest.TestCase):
-    def check(self, previous=8, before=1 << 13, after=1 << 10, tick=9):
+    def check(self, previous=8, before=(1 << 13) | 1, after=1 << 10, tick=9):
         with TemporaryDirectory() as name:
             folder = Path(name)
             log = f"INCIDENT tick={previous} flames=1\nINCIDENT tick=9 flames=0"
@@ -66,6 +66,8 @@ class ImpactTest(unittest.TestCase):
         self.check()
         with self.assertRaisesRegex(ValueError, "No flame"):
             self.check(before=15)
+        with self.assertRaisesRegex(ValueError, "Spent target"):
+            self.check(before=0x71f0)
         with self.assertRaisesRegex(ValueError, "No wet impact"):
             self.check(after=15)
         with self.assertRaisesRegex(ValueError, "No wet impact"):
