@@ -25,7 +25,8 @@ public sealed partial class TimberbornNativeMaterialRegistry
     internal FireGrid Grid => _grid;
     internal TimberbornMaterialBaseline Baseline => _baseline;
     internal ReadOnlySpan<byte> BaselineCodes => _baseline.Codes;
-    internal uint TargetIdFor(Guid id) => _entries[id].TargetId;
+    internal uint TargetIdFor(Guid id) => _entries.TryGetValue(id, out var entry) ? entry.TargetId :
+        throw new ArgumentException("Expected a bound native owner.", nameof(id));
     internal bool HasEntityBinding(Guid id) => _entries.ContainsKey(id);
     // Reconcile publishes a new dictionary; the returned read view remains stable for a guarded plan.
     internal IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> DesiredCells => _cells;

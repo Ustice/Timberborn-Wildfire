@@ -1,0 +1,86 @@
+using Wildfire.Timberborn.Persistence;
+
+namespace Wildfire.Timberborn.Mapping;
+
+// Permissions belong to one plan. The registry already assigns a distinct
+// nonzero target to every Guid, including hidden and retired material.
+internal sealed class MaterialPlanOwners
+{
+    [Flags]
+    private enum State : byte { None = 0, Retired = 1, Retained = 2, Fresh = 4, Detached = 8, Seen = 16 }
+
+    private State[] _rows = Array.Empty<State>();
+    private Dictionary<uint, State>? _overflow;
+    private int _missing;
+
+    internal void Prepare(TimberbornNativeMaterialRegistry registry, IReadOnlyList<TimberbornMaterialEntityBinding> bindings,
+        IEnumerable<KeyValuePair<Guid, OwnedBodyRetention>> owners,
+        IReadOnlyCollection<Guid> eligible, IReadOnlyCollection<Guid> detached)
+    {
+        int count = bindings.Count;
+        // Sparse legacy IDs can approach uint.MaxValue even for a single body.
+        if (_rows.Length <= count) _rows = new State[Math.Max(count + 1, 2 * _rows.Length)];
+        int bound = 0;
+        foreach (var (id, retention) in owners)
+        {
+            // Histories and published bindings share Guid order. Independent
+            // callers can supply another order, so verify every identity.
+            uint target = bound < count && bindings[bound].EntityId == id
+                ? bindings[bound].TargetId : registry.TargetIdFor(id);
+            if (Get(target) != State.None || retention is not (OwnedBodyRetention.RetainedBody or OwnedBodyRetention.RetiredNativeOwner))
+                throw new ArgumentException("Invalid or duplicate canonical owner retention.");
+            bool retained = retention == OwnedBodyRetention.RetainedBody;
+            Set(target, retained ? State.Retained : State.Retired);
+            if (retained) _missing++;
+            bound++;
+        }
+        if (bound != count) throw new ArgumentException("A native binding is missing canonical owner retention.");
+
+        foreach (var id in eligible) Mark(registry.TargetIdFor(id), State.Fresh);
+        foreach (var id in detached)
+        {
+            Mark(registry.TargetIdFor(id), State.Detached);
+            _missing--;
+        }
+    }
+
+    private void Mark(uint target, State permission)
+    {
+        if (Get(target) != State.Retained)
+            throw new ArgumentException("Fresh and detached owners must be unique, retained and disjoint.");
+        Set(target, State.Retained | permission);
+    }
+
+    // Count each owner once, even when several slots or hidden contributors
+    // refer to it. No detached owner may appear in the desired projection.
+    internal bool Contribute(uint target)
+    {
+        var row = Get(target);
+        if ((row & (State.Retained | State.Detached)) != State.Retained) return false;
+        if ((row & State.Seen) == 0)
+        {
+            Set(target, row | State.Seen);
+            _missing--;
+        }
+        return true;
+    }
+
+    internal bool Complete => _missing == 0;
+    internal bool CanActivate(uint target) => (Get(target) & State.Fresh) != 0;
+
+    private State Get(uint target) => target < _rows.Length ? _rows[target] :
+        _overflow is not null && _overflow.TryGetValue(target, out var state) ? state : State.None;
+
+    private void Set(uint target, State state)
+    {
+        if (target < _rows.Length) _rows[target] = state;
+        else (_overflow ??= new())[target] = state;
+    }
+
+    internal void Clear()
+    {
+        Array.Clear(_rows, 0, _rows.Length);
+        _overflow?.Clear();
+        _missing = 0;
+    }
+}

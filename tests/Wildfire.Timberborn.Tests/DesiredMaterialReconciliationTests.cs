@@ -63,6 +63,30 @@ public sealed class DesiredMaterialReconciliationTests
     }
 
     [Fact]
+    public void SparseAndDenseTargetsKeepDistinctPermissionsAcrossRejectedPlans()
+    {
+        const uint sparse = uint.MaxValue - 1;
+        var registry = Registry(2);
+        registry.RestoreBindings(new(1, uint.MaxValue, [
+            new(A, sparse, 2, [new(new(0, 0, 0), 1)]),
+            new(B, 1, 2, [new(new(0, 0, 0), 1)])
+        ]));
+        registry.Reconcile([Projection(A, 0), Projection(B, 1)], []);
+        var simulator = Sim(2, [0, 5], [0, Tree], [0, 1], [0, 1], [new(1, 1)]);
+        var snapshot = simulator.CaptureSnapshot();
+        var planner = new Planner();
+        var owners = Owners(B, A);
+        Assert.Throws<ArgumentException>(() =>
+            planner.PlanCaptured(registry, owners, simulator, snapshot, [A], [A]));
+        Assert.Throws<NotSupportedException>(() =>
+            planner.PlanCaptured(registry, owners, simulator, snapshot, [B], []));
+        var plan = planner.PlanCaptured(registry, owners, simulator, snapshot, [A], [])!;
+        Assert.Equal(0, Assert.Single(plan.Requests).CellIndex);
+        Apply(simulator, plan);
+        Assert.Equal(new uint[] { sparse, 1 }, simulator.CaptureSnapshot().TargetIds);
+    }
+
+    [Fact]
     public void SurvivingOwnerMovementNeedsOneCoherentPlan()
     {
         var registry = Registry(2); registry.Reconcile([Projection(A, 0)], []);

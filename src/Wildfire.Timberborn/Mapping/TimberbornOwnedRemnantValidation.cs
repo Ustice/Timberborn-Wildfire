@@ -56,29 +56,30 @@ internal static class TimberbornOwnedRemnantValidation
         // Most remnants were cut. Only a completed burn can need damage
         // evidence. Share one index if more than one such tree is present.
         Dictionary<string, int>? damage = null;
-        return CaptureDetachedHarvests(observation, history, key =>
+        return CaptureDetachedHarvests(observation, history, ownerIndex =>
         {
             damage ??= consequences.BurnDamageStates.ToDictionary(e => e.TargetKey, e => e.DamageTaken, StringComparer.Ordinal);
-            return damage.TryGetValue(key, out int amount) ? amount : null;
+            return damage.TryGetValue(history.Owners[ownerIndex].TargetKey.StableId, out int amount) ? amount : null;
         });
     }
 
     internal static HashSet<Guid> CaptureDetachedHarvests(TimberbornOwnedRestoreObservation observation,
-        TimberbornOwnedConsequenceSnapshot history, Func<string, int?> damage)
+        TimberbornOwnedConsequenceSnapshot history, Func<int, int?> damageAt)
     {
         var detached = new HashSet<Guid>();
         for (int index = 0; index < observation.States.Count; index++)
         {
             var remnant = observation.States[index];
             if (remnant.Exclusion != TimberbornInitialCaptureExclusion.TreeLeftover) continue;
-            var owner = NativeFieldOrder.Find(history.Owners, remnant.EntityId, static o => o.EntityId);
+            int ownerIndex = NativeFieldOrder.IndexOf(history.Owners, remnant.EntityId, static o => o.EntityId);
+            var owner = ownerIndex >= 0 ? history.Owners[ownerIndex] : null;
             var progress = NativeFieldOrder.Find(history.Natural, remnant.EntityId, static p => p.EntityId);
             if (owner is not { Family: NativeBurnTargetFamily.Tree, Retention: OwnedBodyRetention.RetainedBody,
                     Profile: { } profile } || progress is null)
                 throw new NotSupportedException("Native tree remnant requires its original retained tree accounting.");
             bool completedBurn = profile.Capacity > 0 && progress.DeathRequestSatisfied && progress.LeftoverRequestSatisfied &&
                 progress.DesiredPresentation == OwnedCharredPresentation.BurnedLeftover &&
-                damage(owner.TargetKey.StableId) == profile.Capacity;
+                damageAt(ownerIndex) == profile.Capacity;
             var body = observation.RetainedBodies[index];
             if (completedBurn)
             {

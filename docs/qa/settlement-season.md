@@ -1929,3 +1929,17 @@ The empty station showed the Warden fetching water at 828. With five units back 
 The [next-day replay](../../scripts/qa/season/burnout.py) loaded that step 982 save at day 217 dawn. The lone oak still showed flame with zero remaining fuel. It stopped burning on the first dispatch. Maximum heat dropped from 15 to 4, reached 1 at step 987 and was gone at 988. The final smoke reading was at 986. The staffed station stayed at five water and showed “On watch. No active fires.” No more shots or fires followed through day 218 dawn. The ash total fell from 133 to 126.
 
 All 461 dispatches had rendered observations. The independent GPU comparison matched at opening and after every dispatch, including 21 steps that used filtered results. These timings describe the simulation. The observer does not measure the visual fade.
+
+### December 15 · Owner checks during replanting
+
+On the same dense Iron Teeth farm the material planner now tracks permissions by native target ID. Damage validation compares keys in registration order and keeps a lookup only for skipped owners. The following medians are from three local traces at normal speed.
+
+| Build | Rebuilds | History index (ms) | Material handoff (ms) | Membership plus planning (ms) | Scheduled interval (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Prior worker build | 133 | 7.71 | 9.58 | 43.43 | 168.49 |
+| Target permissions prototype | 132 | 7.28 | 7.58 | 40.88 | 151.34 |
+| Target permissions and ordered damage checks | 133 | 6.81 | 7.52 | 39.75 | 151.68 |
+
+The median net managed heap increase during indexing on collection-free rebuilds fell from 2,072 to 1,208 KiB. This measures process heap changes, including overlapping work. Every run sampled 104,954 beaver positions without skips or ignition. Each still had six collection intervals and all 144 scheduled intervals exceeded 100 ms. The recorder alone had a scheduled median of 33.39 ms. The difference in wall time is larger than the measured planning savings and includes frame pacing. The final capture and recheck still took 57.70 ms.
+
+The Folktails factory burn passed 48 native audits with 34 reused layouts and 11 patches. Fire, air and damage matched the previous build at all seven saves and the same ten inventory effects occurred.

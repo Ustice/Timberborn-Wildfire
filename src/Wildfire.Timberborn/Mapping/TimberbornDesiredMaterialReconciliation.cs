@@ -12,8 +12,7 @@ internal sealed class TimberbornDesiredMaterialReconciliation
 {
     // One planner per guarded owned session. Only value-type index storage
     // survives a call. No archive, snapshot, live object or permission does.
-    private readonly HashSet<Guid> _freshEligible = new();
-    private readonly HashSet<Guid> _contributingOwners = new();
+    private readonly MaterialPlanOwners _owners = new();
     private readonly HashSet<FireSimMaterialIdentity> _known = new();
     private readonly HashSet<FireSimMaterialIdentity> _seen = new();
     private bool _planning;
@@ -27,14 +26,14 @@ internal sealed class TimberbornDesiredMaterialReconciliation
     internal static FireSimMaterialHandoffBatch? Plan(TimberbornNativeMaterialRegistry registry,
         IReadOnlyDictionary<Guid, OwnedBodyRetention> canonicalOwners, IFireSimSnapshotSimulator simulator,
         IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners) =>
-        new TimberbornDesiredMaterialReconciliation().PlanCore(registry, canonicalOwners.ToDictionary(pair => pair.Key, pair => pair.Value),
+        new TimberbornDesiredMaterialReconciliation().PlanCore(registry, canonicalOwners,
             simulator, freshEligibleOwners, detachedHarvestOwners,
             () => FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
 
     // Caller owns the guarded operation and has already copied/validated this complete
     // checkpoint and owner map. Final simulator revalidation remains mandatory before publication.
     internal FireSimMaterialHandoffBatch? PlanCaptured(TimberbornNativeMaterialRegistry registry,
-        IReadOnlyDictionary<Guid, OwnedBodyRetention> canonicalOwners, IFireSimSnapshotSimulator simulator,
+        IEnumerable<KeyValuePair<Guid, OwnedBodyRetention>> canonicalOwners, IFireSimSnapshotSimulator simulator,
         FireSimSnapshot snapshot, IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners)
     {
         if (_planning) throw new InvalidOperationException("Material planning cannot reenter the same session.");
@@ -45,8 +44,7 @@ internal sealed class TimberbornDesiredMaterialReconciliation
         }
         finally
         {
-            _freshEligible.Clear();
-            _contributingOwners.Clear();
+            _owners.Clear();
             _known.Clear();
             _seen.Clear();
             _planning = false;
@@ -54,7 +52,7 @@ internal sealed class TimberbornDesiredMaterialReconciliation
     }
 
     private FireSimMaterialHandoffBatch? PlanCore(TimberbornNativeMaterialRegistry registry,
-        IReadOnlyDictionary<Guid, OwnedBodyRetention> canonicalOwners, IFireSimSnapshotSimulator simulator,
+        IEnumerable<KeyValuePair<Guid, OwnedBodyRetention>> canonicalOwners, IFireSimSnapshotSimulator simulator,
         IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners, Func<FireSimSnapshot> capture)
     {
         if (registry is null) throw new ArgumentNullException(nameof(registry));
@@ -63,33 +61,20 @@ internal sealed class TimberbornDesiredMaterialReconciliation
         if (simulator is not IFireSimMaterialHandoffSimulator handoff)
             throw new NotSupportedException("Desired material planning requires handoff capability on the same snapshot simulator.");
         if (freshEligibleOwners is null) throw new ArgumentNullException(nameof(freshEligibleOwners));
-        var owners = canonicalOwners;
-        _freshEligible.EnsureCapacity(freshEligibleOwners.Count);
-        foreach (var id in freshEligibleOwners)
-            if (id == Guid.Empty || !_freshEligible.Add(id) ||
-                !owners.TryGetValue(id, out var retention) || retention != OwnedBodyRetention.RetainedBody)
-                throw new ArgumentException("Fresh eligibility must be an explicit unique subset of current retained owners.");
         if (detachedHarvestOwners is null) throw new ArgumentNullException(nameof(detachedHarvestOwners));
-        var detachedHarvests = detachedHarvestOwners.ToHashSet();
-        if (detachedHarvests.Count != detachedHarvestOwners.Count || detachedHarvests.Any(id =>
-            !owners.TryGetValue(id, out var retention) || retention != OwnedBodyRetention.RetainedBody || _freshEligible.Contains(id)))
-            throw new ArgumentException("Detached harvest requires unique retained owners without first-activation permission.");
+        var bindings = registry.CaptureBindings();
+        _owners.Prepare(registry, bindings.Entities, canonicalOwners, freshEligibleOwners, detachedHarvestOwners);
         if (simulator.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
             throw new NotSupportedException("Desired material planning requires complete GPU history.");
         var snapshot = capture();
         if (registry.Grid != snapshot.Grid || snapshot.Grid != new FireGrid(handoff.Width, handoff.Height, handoff.Depth))
             throw new ArgumentException("Desired native and actual simulator grids must have identical dimensions.");
-        var bindings = registry.CaptureBindings();
+        if (!ReferenceEquals(bindings, registry.CaptureBindings()))
+            throw new InvalidOperationException("Material bindings changed during capture.");
         // Registry already validated its immutable published bindings. Check the association without
         // constructing another registry and cloning/revalidating every cell a third time.
         if (snapshot.MaterialAuthority.KnownSlots.Any(identity => !registry.IsSlotBound(identity.TargetId, identity.SlotId)))
             throw new ArgumentException("Every simulator material identity requires an exact retained native Guid/local-slot binding.");
-        // Registry binding IDs are unique and nonempty by construction. Checking every
-        // key and the count proves the sets match without building a second set.
-        if (owners.Count != bindings.Entities.Count || bindings.Entities.Any(entity =>
-            !owners.TryGetValue(entity.EntityId, out var value) ||
-            value is not (OwnedBodyRetention.RetainedBody or OwnedBodyRetention.RetiredNativeOwner)))
-            throw new ArgumentException("Every retained native binding requires one explicit canonical owner retention.");
 
         // This exact snapshot came from the coordinator that excludes writes
         // throughout this call. Query it directly for the few changing slots.
@@ -114,7 +99,7 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             archives is null ? handoff.TryGetMaterialArchive(slot, out value) : archives.TryGetValue(slot, out value!);
 
         var desired = registry.DesiredCells;
-        ValidateDesired(desired.Values, owners, registry, detachedHarvests);
+        ValidateDesired(desired.Values, registry);
 
         var scan = (simulator as TimberbornComputeFireSimulator)?.BaselineScan;
         var changes = ChangedCells(snapshot, registry, scan);
@@ -142,7 +127,7 @@ internal sealed class TimberbornDesiredMaterialReconciliation
                 throw new InvalidOperationException("A captured source cannot remain active at its previous cell.");
             if (!IsKnown(incoming))
             {
-                if (!_freshEligible.Contains(owner.EntityId))
+                if (!_owners.CanActivate(owner.TargetId))
                     throw new NotSupportedException("Never-activated native material lacks current first-activation evidence.");
                 requests.Add(cell, registry.CreateFirstActivationRequest(cell, expected, handoff));
             }
@@ -192,11 +177,9 @@ internal sealed class TimberbornDesiredMaterialReconciliation
         return changes;
     }
 
-    private void ValidateDesired(IEnumerable<TimberbornResolvedMaterialCell> cells,
-        IReadOnlyDictionary<Guid, OwnedBodyRetention> owners, TimberbornNativeMaterialRegistry registry, HashSet<Guid> detachedHarvests)
+    private void ValidateDesired(IEnumerable<TimberbornResolvedMaterialCell> cells, TimberbornNativeMaterialRegistry registry)
     {
         _seen.EnsureCapacity(registry.DesiredCells.Count);
-        _contributingOwners.EnsureCapacity(owners.Count);
         foreach (var cell in cells)
         {
             // Avoid boxing a collection enumerator for every occupied cell.
@@ -204,8 +187,7 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             for (int i = 0; i < contributors.Count; i++)
             {
                 var owner = contributors[i].Owner;
-                _contributingOwners.Add(owner.EntityId);
-                if (!owners.TryGetValue(owner.EntityId, out var retention) || retention != OwnedBodyRetention.RetainedBody ||
+                if (!_owners.Contribute(owner.TargetId) ||
                     !registry.TryResolveOrigin(owner.TargetId, out var entity) || entity != owner.EntityId ||
                     !registry.IsSlotBound(owner.TargetId, owner.SlotId))
                     throw new InvalidOperationException("Every desired contributor requires its exact retained canonical native binding.");
@@ -213,7 +195,7 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             if (cell.Owner is { } selected && !_seen.Add(new(selected.TargetId, selected.SlotId)))
                 throw new InvalidOperationException("A desired material slot cannot occupy two cells.");
         }
-        if (!_contributingOwners.SetEquals(owners.Where(pair => pair.Value == OwnedBodyRetention.RetainedBody && !detachedHarvests.Contains(pair.Key)).Select(pair => pair.Key)))
+        if (!_owners.Complete)
             throw new InvalidOperationException("Every retained native owner requires a desired projection, including wholly hidden owners; absence cannot imply suspension.");
     }
 

@@ -13,10 +13,11 @@ internal sealed class OwnedHistoryAssociation
     private readonly TimberbornMaterialBindingSnapshot _bindings;
     private readonly HashSet<uint> _unownedTargets;
     private readonly List<FireSimMaterialIdentity> _creditSlots = new();
-    private readonly Dictionary<string, int> _retained;
+    private readonly int _retainedCount;
     private readonly int[] _damage;
     internal IReadOnlyList<Guid> Ids { get; }
-    internal IReadOnlyDictionary<Guid, OwnedBodyRetention> Retention { get; }
+    internal IEnumerable<KeyValuePair<Guid, OwnedBodyRetention>> Retention =>
+        _history.Owners.Select(static owner => new KeyValuePair<Guid, OwnedBodyRetention>(owner.EntityId, owner.Retention));
 
     internal bool Matches(TimberbornOwnedConsequenceSnapshot history, TimberbornMaterialBindingSnapshot bindings) =>
         ReferenceEquals(_history, history) && ReferenceEquals(_bindings, bindings);
@@ -28,8 +29,6 @@ internal sealed class OwnedHistoryAssociation
         var definitions = history.NativeDefinitions;
         var entities = OrderedBindings(bindings.Entities);
         var ids = new Guid[history.Owners.Count];
-        var retention = new Dictionary<Guid, OwnedBodyRetention>(ids.Length);
-        _retained = new(ids.Length, StringComparer.Ordinal);
         _damage = new int[ids.Length];
         _unownedTargets = new();
 
@@ -47,9 +46,8 @@ internal sealed class OwnedHistoryAssociation
                 continue;
             }
             ids[index] = owner.EntityId;
-            retention.Add(owner.EntityId, owner.Retention);
             if (owner.Retention == OwnedBodyRetention.RetainedBody)
-                _retained.Add(owner.TargetKey.StableId, index);
+                _retainedCount++;
             index++;
 
             if (definitions is not null && witnessIndex < definitions.Definitions.Count &&
@@ -72,7 +70,6 @@ internal sealed class OwnedHistoryAssociation
         if (index != ids.Length || witnessIndex != (definitions?.Definitions.Count ?? 0))
             throw new ArgumentException("History has no retained native binding.");
         Ids = Array.AsReadOnly(ids);
-        Retention = retention;
         foreach (var credit in history.StorageCredits)
         {
             var owner = NativeFieldOrder.Find(history.Owners, credit.EntityId, static o => o.EntityId);
@@ -123,7 +120,7 @@ internal sealed class OwnedHistoryAssociation
     // Refill the damage table even when the immutable owner and progress rows match.
     internal HashSet<Guid> DetachedHarvests(TimberbornOwnedRestoreObservation observation) =>
         TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observation, _history,
-            key => _retained.TryGetValue(key, out int i) ? _damage[i] : null);
+            index => _damage[index]);
 
     internal void Validate(FireSimSnapshot simulation, TimberbornConsequencePersistenceSnapshot damage)
     {
@@ -136,15 +133,36 @@ internal sealed class OwnedHistoryAssociation
         // Every valid damage amount is nonnegative. A second occurrence
         // cannot replace the first and a failed validation can be retried.
         Array.Fill(_damage, -1);
-        int count = 0;
-        foreach (var entry in damage.BurnDamageStates)
+        var rows = damage.BurnDamageStates;
+        if (rows.Count != _retainedCount)
+            throw new ArgumentException("Complete body history requires exactly one damage record per retained owner.");
+        int next = 0;
+        Dictionary<string, int>? skipped = null;
+        for (int row = 0; row < rows.Count; row++)
         {
-            if (!_retained.TryGetValue(entry.TargetKey, out int i) || _damage[i] >= 0 || entry.DamageTaken < 0 ||
+            var entry = rows[row];
+            int i = FindOwner(entry.TargetKey);
+            if (i < 0 || _damage[i] >= 0 || entry.DamageTaken < 0 ||
                 entry.DamageTaken > _history.Owners[i].Profile!.Capacity || entry.LastDamagedTick > simulation.Tick)
                 throw new ArgumentException("Complete body history has duplicate, extra, out-of-range, or future damage.");
             _damage[i] = entry.DamageTaken;
-            count++;
         }
-        if (count != _retained.Count) throw new ArgumentException("Complete body history is missing a retained owner's damage.");
+
+        // Native registrations follow owner order. A membership change appends
+        // new damage records at the end. Index only the owners skipped on the
+        // way to a match. Independent saves can still arrive in any order.
+        int FindOwner(string key)
+        {
+            if (skipped is not null && skipped.TryGetValue(key, out int earlier)) return earlier;
+            while (next < _history.Owners.Count)
+            {
+                int index = next++;
+                var owner = _history.Owners[index];
+                if (owner.Retention != OwnedBodyRetention.RetainedBody) continue;
+                if (owner.TargetKey.StableId == key) return index;
+                (skipped ??= new(StringComparer.Ordinal)).Add(owner.TargetKey.StableId, index);
+            }
+            return -1;
+        }
     }
 }

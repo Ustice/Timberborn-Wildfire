@@ -12,17 +12,23 @@ internal static class NativeFieldOrder
     // Owner, progress and lifecycle snapshots guarantee unique Guid order.
     internal static T? Find<T>(IReadOnlyList<T> rows, Guid id, Func<T, Guid> key) where T : class
     {
+        int index = IndexOf(rows, id, key);
+        return index >= 0 ? rows[index] : null;
+    }
+
+    internal static int IndexOf<T>(IReadOnlyList<T> rows, Guid id, Func<T, Guid> key) where T : class
+    {
         int low = 0, high = rows.Count - 1;
         while (low <= high)
         {
             int middle = low + (high - low) / 2;
             var row = rows[middle];
             int order = key(row).CompareTo(id);
-            if (order == 0) return row;
+            if (order == 0) return middle;
             if (order < 0) low = middle + 1;
             else high = middle - 1;
         }
-        return null;
+        return -1;
     }
 
     // Capture already sorts the bindings once. The model still owns a private

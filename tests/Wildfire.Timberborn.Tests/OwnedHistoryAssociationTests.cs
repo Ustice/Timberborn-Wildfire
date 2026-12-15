@@ -1,0 +1,102 @@
+using Wildfire.Core;
+using Wildfire.Timberborn.Mapping;
+using Wildfire.Timberborn.Persistence;
+
+namespace Wildfire.Timberborn.Tests;
+
+public sealed partial class OwnedWorldAdvancementTests
+{
+    [Fact]
+    public void OwnerIndexHandlesUnsortedAndExtraBindingsWithoutLosingWitnesses()
+    {
+        using var f = new Fixture();
+        var save = f.Save();
+        var material = save.OwnedMaterial!;
+        var bindings = material.Bindings;
+        var a = bindings.Entities.Single(b => b.EntityId == A);
+        var b = bindings.Entities.Single(b => b.EntityId == B);
+        var spare = a with { EntityId = C, TargetId = bindings.NextTargetId };
+        OwnedHistoryAssociation Read(params TimberbornMaterialEntityBinding[] entries) =>
+            new(material.History!, bindings with { Entities = entries, NextTargetId = bindings.NextTargetId + 1 });
+        var simulation = material.CaptureSimulation();
+        var reversed = Read(spare, b, a);
+        Assert.Equal([A, B], reversed.Ids);
+        reversed.Validate(simulation, save.Consequences);
+        Assert.Throws<ArgumentException>(() => Read(a, spare));
+        Assert.Throws<ArgumentException>(() => Read(a, b, a));
+        Assert.Throws<ArgumentException>(() => Read(spare, b, spare, a));
+        Assert.Throws<ArgumentException>(() => Read(b with { Slots = [] }, a));
+        var damage = save.Consequences.BurnDamageStates;
+        Assert.Throws<ArgumentException>(() => reversed.Validate(simulation, new([damage[0], damage[0]])));
+        reversed.Validate(simulation, new([damage[1], damage[0]]));
+        var authority = simulation.MaterialAuthority;
+        Assert.Throws<ArgumentException>(() => reversed.Validate(simulation with
+        {
+            MaterialAuthority = authority with { KnownSlots = [.. authority.KnownSlots, new(spare.TargetId, 1)] }
+        }, save.Consequences));
+    }
+
+    [Fact]
+    public void OutOfOrderDamageStillRequiresEveryOwnerExactlyOnceAfterARetry()
+    {
+        using var f = new Fixture();
+        f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
+        f.LifecycleStep();
+        var saved = f.Save();
+        var material = saved.OwnedMaterial!;
+        var simulation = material.CaptureSimulation();
+        var history = material.History!;
+        var index = new OwnedHistoryAssociation(history, material.Bindings);
+        var rows = history.Owners.Select(o => saved.Consequences.BurnDamageStates
+            .Single(row => row.TargetKey == o.TargetKey.StableId)).ToArray();
+
+        // The last row first forces the other two through the skipped-key lookup.
+        Assert.Throws<ArgumentException>(() => index.Validate(simulation, new([rows[2], rows[0], rows[0]])));
+        Assert.Throws<ArgumentException>(() => index.Validate(simulation, new([rows[2], rows[1]])));
+        Assert.Throws<ArgumentException>(() => index.Validate(simulation,
+            new([rows[2], rows[1], rows[0] with { LastDamagedTick = simulation.Tick + 1 }])));
+        index.Validate(simulation, new([rows[2], rows[1], rows[0]]));
+        index.Validate(simulation, new(rows));
+    }
+
+    [Fact]
+    public void ReusedRemnantIndexRequiresCurrentDamageEvenWithTheSameBurnReceipts()
+    {
+        using var f = new Fixture([ThreeCellTree()]);
+        for (int cell = 3; cell <= 5; cell++) f.Session.Simulator.RegisterChange(new(cell, SetFuel: 0));
+        f.LifecycleStep();
+        var saved = f.Save();
+        var material = saved.OwnedMaterial!;
+        var simulation = material.CaptureSimulation();
+        var index = new OwnedHistoryAssociation(material.History!, material.Bindings);
+        var remnant = ObserveTreeRemnant();
+        var burned = Assert.Single(saved.Consequences.BurnDamageStates);
+        Assert.True(burned.DamageTaken > 0);
+        index.Validate(simulation, saved.Consequences);
+        Assert.Empty(index.DetachedHarvests(remnant));
+
+        index.Validate(simulation, new([burned with { DamageTaken = burned.DamageTaken - 1 }]));
+        Assert.Throws<NotSupportedException>(() => index.DetachedHarvests(remnant));
+        Assert.Equal(A, Assert.Single(index.DetachedHarvests(ObserveTreeRemnant(emptyHarvest: true))));
+        Assert.Throws<ArgumentException>(() => index.Validate(simulation, new([burned, burned])));
+        index.Validate(simulation, saved.Consequences);
+        Assert.Empty(index.DetachedHarvests(remnant));
+    }
+
+    [Fact]
+    public void NewOwnerIndexIsReadyOnTheNextStepButDoesNotProveStationarity()
+    {
+        using var f = new Fixture();
+        f.LifecycleStep();
+        f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
+        f.LifecycleStep();
+        Assert.Contains("layout_change=Membership ", f.Session.LastLifecycleProfile);
+
+        Assert.Equal(3u, f.LifecycleStep()!.Value.Step.Tick);
+        Assert.Contains("history_reused=True ", f.Session.LastLifecycleProfile);
+        Assert.Contains("stationary_reconciled=False ", f.Session.LastLifecycleProfile);
+        f.AssertCompleteRestore(f.Save());
+    }
+}
