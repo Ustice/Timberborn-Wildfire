@@ -38,7 +38,18 @@ public interface IFireSimSnapshotSimulator
 }
 
 public sealed record FireSimSnapshotBuffers(
-    ushort[] Cells, uint[] TransportFields, uint[] CompanionFields, uint[] TargetIds, uint[] SlotIds);
+    ushort[] Cells, uint[] TransportFields, uint[] CompanionFields, uint[] TargetIds, uint[] SlotIds)
+{
+    public static FireSimSnapshotBuffers Allocate(int count) =>
+        new(new ushort[count], new uint[count], new uint[count], new uint[count], new uint[count]);
+}
+
+/// <summary>Fill all five planes synchronously. Never retain the destination.
+/// Throw on an incomplete read. The coordinator validates before use.</summary>
+public interface IFireSimSnapshotWriter : IFireSimSnapshotBackend
+{
+    void ReadInto(FireSimSnapshotBuffers destination);
+}
 
 public interface IFireSimSnapshotBackend : IFireSimStepBackend
 {

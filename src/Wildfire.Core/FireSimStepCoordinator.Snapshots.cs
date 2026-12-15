@@ -41,7 +41,7 @@ public sealed partial class FireSimStepCoordinator
         if (plan is null) throw new ArgumentNullException(nameof(plan));
         if (workspace is null) throw new ArgumentNullException(nameof(workspace));
         if (!_completeMaterialHistory) throw new InvalidOperationException("Complete material history is unavailable after legacy restore.");
-        return ReadSnapshot(backend, source =>
+        return ReadSnapshot(backend, workspace, source =>
         {
             var snapshot = workspace.CopyFromMatchedBackend(source);
             _snapshotPhase = SnapshotPhase.Planning;
@@ -56,7 +56,7 @@ public sealed partial class FireSimStepCoordinator
     }
 
     private ValidatedFireSimSnapshot CaptureSnapshotCore(IFireSimSnapshotBackend backend) =>
-        ReadSnapshot(backend, ValidatedFireSimSnapshot.Create);
+        ReadSnapshot(backend, _settledWorkspace, ValidatedFireSimSnapshot.Create);
 
     // No public visitor. Only these fixed queries may view backend-owned buffers.
     public void RequireUnchanged(IFireSimSnapshotBackend backend, FireSimSnapshot expected) =>
@@ -72,14 +72,17 @@ public sealed partial class FireSimStepCoordinator
     private T Inspect<T>(IFireSimSnapshotBackend backend, Func<FireSimSnapshot, T> query)
     {
         if (!_completeMaterialHistory) throw new InvalidOperationException("Complete material history is unavailable after legacy restore.");
-        return ReadSnapshot(backend, snapshot =>
+        // An independent comparison may be checking the last plan itself.
+        // Never overwrite that evidence with the values we are checking.
+        return ReadSnapshot(backend, null, snapshot =>
         {
             FireSimSnapshotValidation.ValidateBorrowed(snapshot);
             return query(snapshot);
         });
     }
 
-    private T ReadSnapshot<T>(IFireSimSnapshotBackend backend, Func<FireSimSnapshot, T> consume)
+    private T ReadSnapshot<T>(IFireSimSnapshotBackend backend, FireSimSnapshotWorkspace? workspace,
+        Func<FireSimSnapshot, T> consume)
     {
         ValidateBackend(backend);
         // An independent inspection supersedes any earlier staged read, even
@@ -91,7 +94,7 @@ public sealed partial class FireSimStepCoordinator
             var grid = backend.SnapshotGrid;
             var parameters = backend.SnapshotParameters;
             var seed = backend.SnapshotSeed;
-            FireSimSnapshotBuffers buffers = backend.ReadSnapshotBuffers();
+            var buffers = workspace?.Read(backend, _cellCount) ?? backend.ReadSnapshotBuffers();
             if (!_material.MatchesActive(buffers.TargetIds, buffers.SlotIds))
             {
                 _stateUncertain = true;

@@ -2,6 +2,79 @@ namespace Wildfire.Core.Tests;
 
 public sealed partial class FireSimSnapshotCoordinatorTests
 {
+    private sealed class DirectBackend(FireSimSnapshot source) : Backend(source), IFireSimSnapshotWriter
+    {
+        internal readonly List<ushort[]> Writes = [];
+        internal bool FailAfterCells;
+
+        public void ReadInto(FireSimSnapshotBuffers destination)
+        {
+            var current = ReadSnapshotBuffers();
+            Writes.Add(destination.Cells);
+            current.Cells.CopyTo(destination.Cells, 0);
+            if (FailAfterCells) throw new IOException("interrupted read");
+            current.CompanionFields.CopyTo(destination.CompanionFields, 0);
+            current.TransportFields.CopyTo(destination.TransportFields, 0);
+            current.TargetIds.CopyTo(destination.TargetIds, 0);
+            current.SlotIds.CopyTo(destination.SlotIds, 0);
+        }
+    }
+
+    [Fact]
+    public void DirectReadReusesAllPlanesWithoutOverwritingTheSaveOrItsIndependentComparison()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new DirectBackend(source);
+        var saved = step.CaptureSnapshot(backend);
+        step.StageSettledField(backend, 5);
+        var plan = step.PlanSettledField(backend, current => current);
+        Assert.Equal(2, backend.Writes.Count);
+        Assert.Same(backend.Writes[0], backend.Writes[1]);
+        Assert.Same(backend.Writes[1], plan.Cells);
+        Assert.NotSame(plan.Cells, saved.Cells);
+        FireSimSnapshotInspection.RequireUnchanged(saved, plan);
+        source.Cells[1] ^= 1;
+        Assert.Throws<ArgumentException>(() => step.RequireUnchanged(backend, plan));
+        FireSimSnapshotInspection.RequireUnchanged(saved, plan);
+        step.StageSettledField(backend, 5);
+        FireSimSnapshotInspection.RequireUnchanged(FireSimSnapshotValidationTests.Valid(), saved);
+        step.PlanSettledField(backend, current =>
+        {
+            FireSimSnapshotInspection.RequireUnchanged(source, current);
+            Assert.Same(plan.TransportFields, current.TransportFields);
+            Assert.Same(plan.CompanionFields, current.CompanionFields);
+            Assert.Same(plan.TargetIds, current.TargetIds);
+            Assert.Same(plan.SlotIds, current.SlotIds);
+            return true;
+        });
+    }
+
+    [Fact]
+    public void PartialOrInvalidDirectReadsCannotPublishAStaleOrMixedField()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new DirectBackend(source);
+        step.StageSettledField(backend, 5);
+        backend.FailAfterCells = true;
+        source.Cells[1] ^= 1;
+        Assert.Throws<IOException>(() => step.StageSettledField(backend, 5));
+        Assert.False(step.TryObserveSettledField(backend, out _, out _));
+        backend.FailAfterCells = false;
+        source.TransportFields[0] = 0x10000;
+        Assert.Throws<ArgumentException>(() => step.StageSettledField(backend, 5));
+        Assert.False(step.TryObserveSettledField(backend, out _, out _));
+        source.TransportFields[0] = 6;
+        step.StageSettledField(backend, 5);
+        Assert.True(step.TryObserveSettledField(backend, out var cells, out var air));
+        Assert.Equal(source.Cells, cells);
+        Assert.Equal(source.TransportFields, air);
+        backend.Targets[0] ^= 1;
+        Assert.Throws<InvalidOperationException>(() => step.StageSettledField(backend, 5));
+        Assert.False(step.TryObserveSettledField(backend, out _, out _));
+    }
+
     [Fact]
     public void FrameChecksAreValidOnlyForOneExactSettledReadEvenAtTheSameTick()
     {

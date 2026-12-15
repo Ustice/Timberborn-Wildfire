@@ -9,9 +9,12 @@ internal interface IPlanningSnapshotSource
 }
 
 public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator,
-    IFireSimColdEditBackend, IFireSimSnapshotInspector, IPlanningSnapshotSource
+    IFireSimColdEditBackend, IFireSimSnapshotInspector, IFireSimSnapshotWriter, IPlanningSnapshotSource
 {
-    private SnapshotReadback? _snapshotReadback;
+    private uint[]? _cellWords;
+#if WILDFIRE_VERIFY_PROJECTION
+    private FireSimSnapshotBuffers? _auditReadback;
+#endif
     internal TimberbornBaselineScan BaselineScan { get; } = new();
     internal FireSimStepCoordinator.StationarySequence? PlanningSequence => _step.PlanningSequence;
 
@@ -224,28 +227,28 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     uint IFireSimSnapshotBackend.SnapshotSeed => _seed;
     FireSimSnapshotBuffers IFireSimSnapshotBackend.ReadSnapshotBuffers()
     {
-        // The coordinator copies and validates these borrowed arrays before publishing a
-        // snapshot. Reuse only the private GPU staging buffers, never returned snapshots.
-        var readback = _snapshotReadback ??= new SnapshotReadback(Grid.CellCount);
-        var buffers = readback.Buffers;
-        _readCells.GetData(readback.CellWords);
+        // Independent inspections need their own destination. Only the paired
+        // development build repeats that full comparison on every fire step.
+#if WILDFIRE_VERIFY_PROJECTION
+        var buffers = _auditReadback ??= FireSimSnapshotBuffers.Allocate(Grid.CellCount);
+#else
+        var buffers = FireSimSnapshotBuffers.Allocate(Grid.CellCount);
+#endif
+        ReadInto(buffers);
+        return buffers;
+    }
+
+    void IFireSimSnapshotWriter.ReadInto(FireSimSnapshotBuffers destination) => ReadInto(destination);
+
+    private void ReadInto(FireSimSnapshotBuffers buffers)
+    {
+        var words = _cellWords ??= new uint[Grid.CellCount];
+        _readCells.GetData(words);
         for (int cell = 0; cell < buffers.Cells.Length; cell++)
-            buffers.Cells[cell] = checked((ushort)readback.CellWords[cell]);
+            buffers.Cells[cell] = checked((ushort)words[cell]);
         _readTransportFields.GetData(buffers.TransportFields);
         _materialFields.GetData(buffers.CompanionFields);
         _materialTargetIds.GetData(buffers.TargetIds);
         _materialHandoff!.Slots.GetData(buffers.SlotIds);
-        return buffers;
-    }
-
-    private sealed class SnapshotReadback
-    {
-        internal readonly uint[] CellWords;
-        internal readonly FireSimSnapshotBuffers Buffers;
-        internal SnapshotReadback(int count)
-        {
-            CellWords = new uint[count];
-            Buffers = new(new ushort[count], new uint[count], new uint[count], new uint[count], new uint[count]);
-        }
     }
 }

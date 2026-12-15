@@ -45,7 +45,8 @@ public static class FireSimSnapshotValidation
                 throw Invalid("Complete snapshot array is missing or has incorrect length.");
             if (!clone) return values;
             if (destination is null || destination.Length != values.Length) return (T[])values.Clone();
-            Array.Copy(values, destination, values.Length);
+            // A synchronous writer can already have filled this exact plane.
+            if (!ReferenceEquals(values, destination)) Array.Copy(values, destination, values.Length);
             return destination;
         }
         var copy = snapshot with

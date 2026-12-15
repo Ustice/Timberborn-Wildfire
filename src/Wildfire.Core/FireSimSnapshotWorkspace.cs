@@ -15,6 +15,15 @@ public sealed class FireSimSnapshotWorkspace
     // Never key this on the mutable copy handed out to the planner.
     private FireSimMaterialAuthoritySnapshot? _checkedAuthority;
 
+    internal FireSimSnapshotBuffers Read(IFireSimSnapshotBackend backend, int count)
+    {
+        if (backend is not IFireSimSnapshotWriter writer) return backend.ReadSnapshotBuffers();
+        if (_planes is null || _planes.Cells.Length != count)
+            _planes = FireSimSnapshotBuffers.Allocate(count);
+        writer.ReadInto(_planes);
+        return _planes;
+    }
+
     internal FireSimSnapshot CopyFromMatchedBackend(FireSimSnapshot source)
     {
         var copy = FireSimSnapshotValidation.CopyForPlanning(source, _planes, _checkedAuthority);
