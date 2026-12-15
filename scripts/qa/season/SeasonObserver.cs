@@ -50,6 +50,8 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     private float nextFactoryFrame;
     private int factoryFrame;
 #endif
+    private readonly bool timber = File.Exists(FileAt("timber"));
+    private int timberSample;
     private readonly bool recoveryDay = File.Exists(FileAt("follow-warden"));
     private readonly bool orchardTrial = File.Exists(FileAt("season-clock")) ||
         (File.Exists(FileAt("district")) && File.ReadAllText(FileAt("district")) == "station");
@@ -171,6 +173,12 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 }
                 return;
             }
+            if (timber && timberSample < 4 && field.Revision >= 70 + timberSample * 40)
+            {
+                Checkpoint($"wood-{++timberSample}");
+                speed.ChangeSpeed(3);
+                return;
+            }
             if (demolition.Active) { demolition.Observe(Checkpoint, Quit); return; }
             if (hillside.Active) { hillside.Observe(Checkpoint, Quit); return; }
             if (heat.Active) { heat.Observe(Checkpoint, Quit); return; }
@@ -218,7 +226,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
         approachingDawn = false;
         using var stream = new FileStream(FileAt(file + ".timber"), FileMode.CreateNew);
         saver.SaveWithoutFinishingTick(stream);
-        if (file is "opening" or "end" && (File.Exists(FileAt("district")) || File.Exists(FileAt("aftermath"))))
+        if (timber || file is "opening" or "end" && (File.Exists(FileAt("district")) || File.Exists(FileAt("aftermath"))))
             district.ObserveTimber(FileAt($"timber-{file}.csv"));
         Report(file);
     }

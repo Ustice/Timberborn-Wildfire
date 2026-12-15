@@ -1605,3 +1605,9 @@ The unthinned stand sometimes burned through the district, closing the shower. T
 In two dawn-to-dawn copies, the previous player package wrote 3,234 profile, delta summary and dispatch completion lines. The quieter package wrote zero in those categories and retained ignition results. The fires differed. These counts measure logging volume only. Repeated skipped tree-yield messages still dominated the larger incident.
 
 One reload attempt failed before the settlement opened when synchronized copies of the old DLLs appeared beside the trial. Recovery preserved all duplicates, verified the original installation, and rejected the changed trial. Only the subsequent clean retry counts above.
+
+### December 14 · Standing oak timber over two days
+
+On Mac 1.1.2.9 the [timber observer](../../scripts/qa/season/README.md#standing-timber-in-a-settlement) started with the private day 80 Folktails settlement and current compute bundle `35ff4617`. The original drought opportunity ignited a pine at 16320. The fire spread through many immature trees before it reached mature timber. The first standing log loss came at 16628. By day 81 six eight-log oaks had lost 15 logs. Four had five logs left, one had six and one had seven.
+
+With the runtime in `c2f28090` the next session loaded that dawn. All 567 live Cuttable readings and the full Wildfire runtime matched, including 1,068 damage records. All six named partials matched the native yields. One further log burned at 16807 after fresh damage. Those six trees still held 32 logs at the next dawn. There were no scripted harvests or grants of timber. This covers standing quantity and reload, leaving natural worker pickup of these specific oaks unverified.

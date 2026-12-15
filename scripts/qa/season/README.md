@@ -282,6 +282,17 @@ Use the same day 219 source for `delivery`, `light`, `drift`, `sweep` and `barri
 
 Run `python3 -B scripts/qa/season/smoke_route.py CLEAR DRIFT DRIFT_RESUME LIGHT SWEEP` with the five matching archives. Verify the same build, carrier, application step and plant growth. Check the colony clock separately since the fire step can span more than one settlement tick. The planner counter covers native path searches during route selection only. It is compiled exclusively for private crop trials. The barrier audit runs with the trial and verifies cargo and the pending order during the closure. Inspect the numbered order screenshots for the selected plant’s feedback.
 
+### Standing timber in a settlement
+
+Use the same pinned standby ID and compute and effects overrides as for the soap chain. Pin `WILDFIRE_GROVE_SHADER_SHA256` for the first run and leave verbose step records enabled. The observer adds no buildings, goods, forced ignition, weather or worker orders.
+
+```sh
+bun scripts/qa/season/timber.ts STANDBY_ID
+bun scripts/qa/season/timber.ts BURN_ID end
+```
+
+Use `wood-1` through `wood-4` instead of `end` to reload an earlier checkpoint with partial wood. The audit compares the source and opening runtime, checks live log counts against the save and tracks losses by tree and damage tick. A fire that misses mature trees cannot establish the effect. The named remainder check targets Timberborn 1.1.2.9.
+
 ### Folktails soap and Clean Fur
 
 Use the pinned private day 80 standby copy. For the full loop, first build a fresh private Mac package with `bun scripts/package-release.ts`. Set `WILDFIRE_QA_PACKAGE` to the unpacked Wildfire directory and `WILDFIRE_GROVE_SHADER_SHA256` to the pinned SHA-256 of its `ComputeShaders/wildfire_compute_mac`. The private launcher also needs local shader sources for staging. Point `WILDFIRE_QA_COMPUTE` and `WILDFIRE_QA_EFFECTS` to that ComputeShaders directory.
@@ -401,3 +412,7 @@ Repeat with `WildfireVerifyProjection=true` and pass `--verify` to the audit. Th
 Run `bun scripts/qa/season/play.ts demolition` on the pinned Folktails copy. This creates two adjacent finished charges and a nearby air quality sensor through the native construction factory. Timberborn triggers the second charge. The observer takes ten checkpoints. Use `WildfireIncidentFilm=true` for pictures. The audit checks every cell for heat, flames, ash and contamination and verifies that the sensor detects the smoke and clears.
 
 Use `bun scripts/qa/season/play.ts demolition-resume QA-Wildfire-<completed-trial-id>` to load a copy of the first smoky checkpoint with one charge still pending. The audit compares the fire field, transported material, remaining charge count and instrument reading with the uninterrupted run through the last shared step. The native save, observations and game log stay in the private trial directory.
+
+### Held-wind factory timing
+
+For a fresh comparison with the same archived settlement, set `WILDFIRE_GROVE_SHADER_SHA256` to the exact expected compute bundle hash for `bun scripts/qa/season/factory.ts PARENT_ID hold`. Restarts always require the parent shader. Use `WildfireFrameTrace=true` with either `WildfireQuietTrace=true` or `WildfireStageTrace=true` in separate runs. Run `python3 scripts/qa/season/frames.py TRIAL_DIRECTORY 0 48` to separate capture requests, ordinary intervals and updates containing fire work. These are Unity update intervals, not display frame times.

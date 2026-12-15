@@ -1,6 +1,10 @@
-# Native positive-partial yield prototype
+# Native partial yield and standing timber
 
-The compatibility helper and exact native adapter entry are implemented but **not activated**. Public tree/crop ReduceYield still returns Unavailable until durable request lifetime, yield-generation and save authority are integrated. The live quantity belongs to the native yielder. The current build needs a save supplement for positive partials.
+## Standing timber in normal settlements
+
+Each newly crossed log threshold can consume standing wood during the owned fire step. The native adapter requires a mature tree, a single accounted good (Log), matching Cuttable and Yielder components, a positive remainder and no reservation. It records only the amount actually removed. A skipped threshold expires with that step. Further damage can cross a new threshold, but loading a save, waiting for a reservation to expire or growing a sapling cannot spend an earlier one. Full burnout uses the existing stump action. Ordinary tree and crop ReduceYield requests remain unavailable in the live adapter.
+
+The [season trial](../../scripts/qa/season/README.md#standing-timber-in-a-settlement) checks the actual native cutting yields against the named save supplement and the fire damage records across two game sessions.
 
 `TimberbornPartialYieldLoss` writes only the installed native `Yielder._yield` GoodAmount after checking its named component/resource, positive request, native reservation and Enabled state. It preserves `_initialYield`, native grower state, GoodStack and reservations. No YieldDecreased/Gathered/WasCut event is fabricated. The exact tree/crop internal entry resolves the current original Guid/family, selects the component by the native Cuttable/Gatherable yielder name and resource, and rejects a mismatched or ambiguous reference. Annual crops such as installed Carrot use Cuttable; repeat-yield plants can use Gatherable. The crop entry supports either exact native form. The caller must hold the existing shared outer resource guard.
 
@@ -30,12 +34,10 @@ These results predate the plant persistence change. See the current tests above 
 - A deliberate caller failure after the real field write poisons the same NativeResourceTransaction and blocks save/replay. The test does not claim a native quantity callback, because this helper intentionally emits none.
 - Partial fake receipt requests [1,2,1] with actual [0,1,1], proving only the remaining deficit is retried. Terminal/visual results do not invent yield.
 
-## Activation dependencies
+## Remaining work for repeat harvests
 
 A native owner Guid survives harvest/regrowth. Cumulative damage/applied-loss state alone cannot identify a new named yield generation or retire old unavailable requests. Native YieldAdded follows ResetYield, but earlier observers can throw after the native value changes and before a later Wildfire listener. Activation therefore depends on the shared durable lifecycle/history design; resetting a Guid ledger to zero or relying on an unverified event-order assumption is insufficient.
 
 The actual Yielder-only saver/loader fixture does **not** prove final whole-crop quantity after every native component loads. GatherableYieldGrower saves ripe progress1; its Load → FastForwardGrowth(1) → TimeTrigger.Finish can invoke Yielder.ResetYield. The actual native template factory puts the named Yielder before GatherableYieldGrower: a managed reproduction confirms saved3 becomes5 after ripe grower loading. The separate native PreInitialize correction rereads the same original native loader before model/reservation initialization; see [load correction evidence](native-gatherable-yield-load.md). Load-time YieldAdded must not be mistaken for a new gameplay generation.
 
 Zero depletion also needs explicit native growth behavior. Changing quantity to zero alone can leave a finished crop timer stalled until reload. Raising Gathered as a substitute falsely reports harvest and runs unrelated consumers. The next audit must prove a narrow native grower restart/depletion operation, its exact reserved/disabled/dead eligibility, and its callback/save boundaries before wiring it into production.
-
-No Core/GPU behavior, generation protocol, game, Unity or deployment changed in this slice.

@@ -37,9 +37,11 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   stageResponse(path, "season");
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";
-  // Fresh paired plot runs can use a new, explicitly pinned shader against
+  // Fresh comparison runs can use a new, explicitly pinned shader against
   // the same archived dawn. All in-progress restarts retain the parent shader.
   const comparison = (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
+    (marker === "timber" && mode === "burn") ||
+    (marker === "factory" && mode === "hold") ||
     (marker === "soap" && ["field", "batch", "mill", "chain"].includes(mode))
     ? Bun.env.WILDFIRE_GROVE_SHADER_SHA256 : undefined;
   const expected = comparison ?? checksum(join(previous, "probe", bundle));
