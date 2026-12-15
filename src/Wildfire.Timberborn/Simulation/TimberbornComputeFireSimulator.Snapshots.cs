@@ -12,7 +12,7 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     IFireSimColdEditBackend, IFireSimSnapshotInspector, IFireSimSnapshotWriter, IPlanningSnapshotSource
 {
     private uint[]? _cellWords;
-#if WILDFIRE_VERIFY_PROJECTION
+#if WILDFIRE_VERIFY_PROJECTION || WILDFIRE_AUDIT_FIELD_DELTAS
     private FireSimSnapshotBuffers? _auditReadback;
 #endif
     internal TimberbornBaselineScan BaselineScan { get; } = new();
@@ -205,7 +205,18 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     HashSet<uint> IFireSimSnapshotInspector.CaptureHotTargets(int minimumHeat)
     {
         ThrowIfDisposed();
-        return _step.StageSettledField(this, minimumHeat);
+        var hot = _step.StageSettledField(this, minimumHeat);
+#if WILDFIRE_AUDIT_FIELD_DELTAS
+        var gpu = _auditReadback ??= FireSimSnapshotBuffers.Allocate(Grid.CellCount);
+        ReadInto(gpu);
+        if (_step.PeekSettledMaterial(this, out var cells, out var materials, out var targets, out var slots) is null ||
+            !cells.SequenceEqual(gpu.Cells) || !materials.SequenceEqual(gpu.CompanionFields) ||
+            !targets.SequenceEqual(gpu.TargetIds) || !slots.SequenceEqual(gpu.SlotIds) ||
+            !_step.SettledTransport(this, _step.CurrentTick).SequenceEqual(gpu.TransportFields))
+            throw new InvalidOperationException("Settled step differs from the five GPU planes.");
+        _logSink.Info($"wildfire_field_updates_verified tick={_step.CurrentTick}");
+#endif
+        return hot;
     }
 
     internal ReadOnlySpan<uint> SettledTransport(uint tick) => _step.SettledTransport(this, tick);

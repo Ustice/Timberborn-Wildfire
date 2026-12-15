@@ -1,5 +1,6 @@
 #pragma kernel ApplyExternalChanges
 #pragma kernel SimulateFullGrid MATERIAL_IDENTITY_READ_ONLY
+#pragma kernel SimulateChangedFields MATERIAL_IDENTITY_READ_ONLY REPORT_TRANSPORT
 
 #define THREAD_GROUP_SIZE_X 8
 #define THREAD_GROUP_SIZE_Y 8
@@ -1596,8 +1597,14 @@ bool NeedsSimulation(uint3 group, uint lane)
         abs(WindDirectionX) > 1.0f || abs(WindDirectionY) > 1.0f;
 }
 
+#ifdef REPORT_TRANSPORT
+#define GRID_KERNEL SimulateChangedFields
+#else
+#define GRID_KERNEL SimulateFullGrid
+#endif
+
 [numthreads(THREAD_GROUP_SIZE_X, THREAD_GROUP_SIZE_Y, THREAD_GROUP_SIZE_Z)]
-void SimulateFullGrid(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
+void GRID_KERNEL(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
 {
 #ifndef WILDFIRE_REFERENCE_GRID
     bool activeGroup = NeedsSimulation(group, lane);
@@ -1632,5 +1639,11 @@ void SimulateFullGrid(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, 
     NextCells[index] = newCell;
     NextAtmosphericFields[index] = atmospheric;
     WriteVisualField(index, newCell, atmospheric);
+#ifdef REPORT_TRANSPORT
+    // One append per changed cell, even when both planes changed. The
+    // upper halves were unused. Fire listeners still see only the low bits.
+    AppendDelta(index, oldCell | (oldAtmospheric << 16), newCell | (atmospheric << 16));
+#else
     AppendDelta(index, oldCell, newCell);
+#endif
 }

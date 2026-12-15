@@ -198,6 +198,8 @@ public sealed partial class FireSimStepCoordinator
     {
         var rest = _restPlan is { } candidate && ReferenceEquals(candidate.Backend, backend) &&
             changes.Length == 0 && _changes.Count == 0 && commitInput is null && prepareInput is null ? candidate : null;
+        var active = _activePlan is { } prior && ReferenceEquals(prior.Backend, backend) &&
+            changes.Length == 0 && _changes.Count == 0 && commitInput is null && prepareInput is null ? prior : null;
         InvalidateSettledField();
         _isTicking = true;
         _hasStarted = true;
@@ -231,8 +233,12 @@ public sealed partial class FireSimStepCoordinator
             else if (rest is null)
             {
                 backend.Simulate(dispatchTick);
-                deltas = backend.ReadDeltas(dispatchTick);
+                deltas = active is null
+                    ? backend.ReadDeltas(dispatchTick)
+                    : active.Backend.ReadDeltas(dispatchTick, new FireSimFieldPatch(active.Snapshot));
                 backend.SwapBuffers(dispatchTick);
+                if (active is not null && _changes.Count == 0)
+                    _activeResult = active with { Snapshot = active.Snapshot with { Tick = dispatchTick } };
             }
             else
             {
@@ -252,6 +258,7 @@ public sealed partial class FireSimStepCoordinator
         catch (Exception exception)
         {
             _restResult = null;
+            _activeResult = null;
             if (outcome == FireSimStepInputOutcome.Indeterminate) _stateUncertain = true;
             throw new FireSimStepInputException(outcome, exception);
         }

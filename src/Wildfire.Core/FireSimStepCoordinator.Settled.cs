@@ -20,6 +20,9 @@ public sealed partial class FireSimStepCoordinator
     public StationarySequence? PlanningSequence { get; private set; }
 
     private sealed record RestingField(IFireSimRestBackend Backend, FireSimSnapshot Snapshot, StationarySequence Sequence);
+    private sealed record ActiveField(IFireSimFieldDeltaBackend Backend, FireSimSnapshot Snapshot);
+    private ActiveField? _activePlan;
+    private ActiveField? _activeResult;
     private RestingField? _restPlan;
     private RestingField? _restResult;
     private StationarySequence? _stationary;
@@ -32,6 +35,7 @@ public sealed partial class FireSimStepCoordinator
         ThrowIfSnapshotInProgress();
         _materialRead = null;
         _restPlan = _restResult = null;
+        _activePlan = _activeResult = null;
         _stationary = null;
         _settled = null;
         _settledBackend = null;
@@ -42,6 +46,7 @@ public sealed partial class FireSimStepCoordinator
     {
         ValidateBackend(backend);
         var carried = _restResult;
+        var updated = _activeResult;
         InvalidateSettledField();
         FireSimSnapshot snapshot;
         if (carried is not null && ReferenceEquals(backend, carried.Backend) && carried.Snapshot.Tick == CurrentTick)
@@ -51,7 +56,9 @@ public sealed partial class FireSimStepCoordinator
         }
         else
         {
-            snapshot = CaptureForPlanning(backend, _settledWorkspace);
+            snapshot = updated is not null && ReferenceEquals(backend, updated.Backend) && updated.Snapshot.Tick == CurrentTick
+                ? updated.Snapshot
+                : CaptureForPlanning(backend, _settledWorkspace);
             if (backend is IFireSimRestBackend && FireSimRest.IsStationary(snapshot))
                 _stationary = new StationarySequence();
         }
@@ -162,6 +169,9 @@ public sealed partial class FireSimStepCoordinator
             var result = plan(snapshot);
             if (stationary is not null && backend is IFireSimRestBackend resting)
                 _restPlan = new(resting, snapshot, stationary);
+            else if (backend is IFireSimFieldDeltaBackend { ReportsTransport: true } active &&
+                     snapshot.PendingChanges.Length == 0)
+                _activePlan = new(active, snapshot);
             return result;
         }
         finally

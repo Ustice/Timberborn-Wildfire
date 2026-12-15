@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Text;
 using UnityEngine;
 using Wildfire.Core;
@@ -502,6 +501,7 @@ public sealed partial class TimberbornComputeFireSimulator :
     private readonly ITimberbornWindProvider _windProvider;
     private readonly int _applyExternalChangesKernel;
     private readonly int _fullGridKernel;
+    private readonly string _simulationKernelName;
     private TimberbornGpuVisualFieldSurfaceBindingLifecycle? _visualFieldBindingLifecycle;
     private ComputeBuffer _readCells;
     private ComputeBuffer _writeCells;
@@ -585,7 +585,8 @@ public sealed partial class TimberbornComputeFireSimulator :
         _step = upload.Step;
         _seed = upload.Seed;
         _applyExternalChangesKernel = _shader.FindKernel(ApplyExternalChangesKernelName);
-        _fullGridKernel = _shader.FindKernel(FullGridKernelName);
+        _simulationKernelName = shader.HasKernel(ChangedFieldsKernel) ? ChangedFieldsKernel : FullGridKernelName;
+        _fullGridKernel = _shader.FindKernel(_simulationKernelName);
 
         try
         {
@@ -925,18 +926,7 @@ public sealed partial class TimberbornComputeFireSimulator :
         int groupsX = GetThreadGroups(Width, ThreadGroupSizeX);
         int groupsY = GetThreadGroups(Height, ThreadGroupSizeY);
         int groupsZ = GetThreadGroups(Depth, ThreadGroupSizeZ);
-        DispatchKernel(_fullGridKernel, FullGridKernelName, dispatchTick, 0, groupsX, groupsY, groupsZ);
-    }
-
-    CellDelta[] IFireSimStepBackend.ReadDeltas(uint dispatchTick)
-    {
-        _logSink.StepInfo($"wildfire_timberborn_gpu_readback_started tick={dispatchTick}");
-        Stopwatch readbackStopwatch = Stopwatch.StartNew();
-        CellDelta[] deltas = ReadDeltas();
-        readbackStopwatch.Stop();
-        _logSink.StepInfo(
-            $"wildfire_timberborn_gpu_readback_completed tick={dispatchTick} delta_count={deltas.Length} elapsed_ms={readbackStopwatch.Elapsed.TotalMilliseconds:F3}");
-        return deltas;
+        DispatchKernel(_fullGridKernel, _simulationKernelName, dispatchTick, 0, groupsX, groupsY, groupsZ);
     }
 
     void IFireSimStepBackend.SwapBuffers(uint dispatchTick)
@@ -1052,36 +1042,6 @@ public sealed partial class TimberbornComputeFireSimulator :
         _shader.SetInt("FireFuelBurnDownRollSeed", unchecked((int)_parameters.FireFuelBurnDownRollSeed));
     }
 
-    private CellDelta[] ReadDeltas()
-    {
-        uint[] counter = new uint[1];
-        ComputeBuffer.CopyCount(_deltas, _deltaCounter, 0);
-        _deltaCounter.GetData(counter);
-        uint rawDeltaCount = counter[0];
-
-        if (rawDeltaCount > _deltas.count)
-        {
-            throw new InvalidOperationException(
-                $"GPU delta counter returned {rawDeltaCount}, but buffer capacity is {_deltas.count}.");
-        }
-
-        int deltaCount = checked((int)rawDeltaCount);
-        _logSink.StepInfo($"wildfire_timberborn_gpu_readback_counter tick={_step.CurrentTick} delta_count={deltaCount}");
-        if (deltaCount == 0)
-        {
-            return Array.Empty<CellDelta>();
-        }
-
-        GpuCellDelta[] rawDeltas = new GpuCellDelta[deltaCount];
-        _deltas.GetData(rawDeltas, 0, 0, deltaCount);
-        return rawDeltas
-            .Select(static delta => new CellDelta(
-                checked((int)delta.Index),
-                checked((ushort)(delta.OldCell & 0xFFFFu)),
-                checked((ushort)(delta.NewCell & 0xFFFFu)), delta.TargetId, delta.SlotId))
-            .ToArray();
-    }
-
     private void SwapCellBuffers()
     {
         (_readCells, _writeCells) = (_writeCells, _readCells);
@@ -1105,15 +1065,4 @@ public sealed partial class TimberbornComputeFireSimulator :
             throw new ObjectDisposedException(nameof(TimberbornComputeFireSimulator));
         }
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct GpuCellDelta
-    {
-        public uint Index;
-        public uint OldCell;
-        public uint NewCell;
-        public uint TargetId;
-        public uint SlotId;
-    }
-
 }

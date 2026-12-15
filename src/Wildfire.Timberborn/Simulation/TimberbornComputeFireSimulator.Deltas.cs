@@ -1,0 +1,75 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using UnityEngine;
+using Wildfire.Core;
+
+namespace Wildfire.Timberborn.Simulation;
+
+public sealed partial class TimberbornComputeFireSimulator : IFireSimFieldDeltaBackend
+{
+    private const string ChangedFieldsKernel = "SimulateChangedFields";
+    bool IFireSimFieldDeltaBackend.ReportsTransport => _simulationKernelName == ChangedFieldsKernel;
+
+    CellDelta[] IFireSimStepBackend.ReadDeltas(uint tick) => ReadChanges(tick, default);
+    CellDelta[] IFireSimFieldDeltaBackend.ReadDeltas(uint tick, FireSimFieldPatch patch) => ReadChanges(tick, patch);
+
+    private CellDelta[] ReadChanges(uint tick, FireSimFieldPatch patch)
+    {
+        _logSink.StepInfo($"wildfire_timberborn_gpu_readback_started tick={tick}");
+        var timer = Stopwatch.StartNew();
+        var raw = ReadDeltaWords();
+        int count = 0;
+        foreach (var delta in raw)
+        {
+            if (patch.Enabled)
+                patch.Apply(checked((int)delta.Index), delta.OldCell, delta.NewCell, delta.TargetId, delta.SlotId);
+            if (delta.ChangesFire) count++;
+        }
+        // Smoke alone must not cause damage, alarms or fire listener events.
+        var result = count == 0 ? Array.Empty<CellDelta>() : new CellDelta[count];
+        int next = 0;
+        foreach (var delta in raw)
+            if (delta.ChangesFire)
+                result[next++] = new(checked((int)delta.Index), (ushort)(delta.OldCell & 0xffffu),
+                    (ushort)(delta.NewCell & 0xffffu), delta.TargetId, delta.SlotId);
+        timer.Stop();
+        _logSink.StepInfo($"wildfire_timberborn_gpu_readback_completed tick={tick} delta_count={count} elapsed_ms={timer.Elapsed.TotalMilliseconds:F3}");
+#if WILDFIRE_STAGE_TRACE
+        _logSink.Info($"wildfire_field_updates tick={tick} records={raw.Length} fire={count} patched={patch.Enabled}");
+#endif
+        return result;
+    }
+
+    private GpuCellDelta[] ReadDeltaWords()
+    {
+        uint[] counter = new uint[1];
+        ComputeBuffer.CopyCount(_deltas, _deltaCounter, 0);
+        _deltaCounter.GetData(counter);
+        uint rawDeltaCount = counter[0];
+
+        if (rawDeltaCount > _deltas.count)
+        {
+            throw new InvalidOperationException(
+                $"GPU delta counter returned {rawDeltaCount}, but buffer capacity is {_deltas.count}.");
+        }
+
+        int deltaCount = checked((int)rawDeltaCount);
+        _logSink.StepInfo($"wildfire_timberborn_gpu_readback_counter tick={_step.CurrentTick} delta_count={deltaCount}");
+        if (deltaCount == 0) return Array.Empty<GpuCellDelta>();
+        var words = new GpuCellDelta[deltaCount];
+        _deltas.GetData(words, 0, 0, deltaCount);
+        return words;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GpuCellDelta
+    {
+        public uint Index;
+        public uint OldCell;
+        public uint NewCell;
+        public uint TargetId;
+        public uint SlotId;
+
+        public readonly bool ChangesFire => ((OldCell ^ NewCell) & 0xffffu) != 0;
+    }
+}

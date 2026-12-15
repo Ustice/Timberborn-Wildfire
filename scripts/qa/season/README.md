@@ -419,6 +419,10 @@ Use the archived day 216 stock dawn with `WILDFIRE_WARDEN_HAZE=1 bun scripts/qa/
 
 The grove audit requires a direct plan, a detour away from the new obstruction and a second detour on the way back. It checks the first water debit and receipt and traces the same beaver to the station against both the preceding and current hazards. The worker’s departure time and target can vary. An ordinary trip that misses the obstruction does not demonstrate a detour. Keep this opt-in probe separate from balance measurements.
 
+### Checking filtered GPU results
+
+Use the held-wind factory trial below with `WildfireAuditFieldDeltas=true WildfireStageTrace=true` and a compute bundle containing `SimulateChangedFields`. The private observer compares the five settled planes with fresh GPU reads at opening and after every step. Check for one `wildfire_field_updates_verified` at each tick 0–48 and at least one `wildfire_field_updates` with `patched=True`. A mismatch fails the trial. Compare all seven checkpoints to the previous bundle. For timing, repeat without `WildfireAuditFieldDeltas` to remove the independent reads.
+
 ### Held-wind factory timing
 
 For a fresh comparison with the same archived settlement, set `WILDFIRE_GROVE_SHADER_SHA256` to the exact expected compute bundle hash for `bun scripts/qa/season/factory.ts PARENT_ID hold`. Restarts always require the parent shader. Use `WildfireFrameTrace=true` with either `WildfireQuietTrace=true` or `WildfireStageTrace=true` in separate runs. Run `python3 scripts/qa/season/frames.py TRIAL_DIRECTORY 0 48` to separate capture requests, ordinary intervals and updates containing fire work. These are Unity update intervals, not display frame times.

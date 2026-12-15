@@ -41,6 +41,14 @@ The [protocol](../src/Wildfire.Core/FireSimGpuProtocol.cs) encodes all supported
 
 [TimberbornComputeFireSimulator](../src/Wildfire.Timberborn/Simulation/TimberbornComputeFireSimulator.cs) implements the native backend. [ComputeBufferGrid](../src/Wildfire.Unity/ComputeBufferGrid.cs) supports the portable Unity backend. Changes to bindings also need the [batchmode runner](../src/Wildfire.Unity/UnityBatchmodeProject/Assets/Editor/FireSimBatchmodeRunner.cs) checked against the shared format.
 
+### Filtering simulation results
+
+The compute shader checks each 8×8×4 group together with the cells that can affect it. Heat reaches two tiles. Ash can fall from the cell above after that cell exchanges heat, extending the upper boundary to three. All lanes participate before partial edge groups discard out-of-bounds threads. If the region has no heat, fire, spark, steam, smoke or ash and the thresholds are safe, the shader copies the cold cells and clears the outgoing air and visual planes. It still propagates local edits through both buffers.
+
+On bundles with `SimulateChangedFields`, the simulation packs old and new atmosphere into the upper halves of the two cell words. Each cell emits at most one simulation record even when both planes change. The [native reader](../src/Wildfire.Timberborn/Simulation/TimberbornComputeFireSimulator.Deltas.cs) strips atmospheric bits and filters air-only records before delivering fire deltas. The original kernel remains available for older bundles and portable fixtures.
+
+When a completed plan for the same backend is followed by a step without external inputs, the [coordinator](../src/Wildfire.Core/FireSimStepCoordinator.Settled.cs) can update its private copy using those records. It matches each prior fire and transport word, target and slot before applying the change. Only a successful buffer swap can publish the result. Material edits, pending commands, independent inspection and paid inputs take the ordinary path. A save reads the full GPU state independently.
+
 ### Heat stored in burning fuel
 
 [StepCell](../src/Wildfire.Unity/FireSim.compute) tests ignition and burn pressure after neighbor exchange and evaporation. Fuel that entered the step burning and dry and still qualifies for combustion keeps at least its previous heat. Even the last incoming water band breaks that retention. A successful burn roll adds the base, flammability and fuel contributions in eighths of a heat band. Bits 4–6 of the existing hash round the fraction stochastically. Bits 0–3 still decide combustion and the separate fuel roll still decides consumption.
