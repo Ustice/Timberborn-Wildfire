@@ -124,6 +124,22 @@ def audit_contacts(folder, log, resume):
     print("Matched three direct contacts. Dry injury at 4, Wet Fur at 5.")
 
 
+def uninterrupted_peak(folder, log):
+    require(not (folder / "opening.timber").exists() and
+            {f.name for f in folder.glob("factory-*.timber")} == {"factory-48.timber"},
+            "Unexpected save during uninterrupted trial")
+    if (folder / "dispatch.tsv").exists():
+        rows = (folder / "dispatch.tsv").read_text().splitlines()[1:]
+        require([int(row.split()[0]) for row in rows] == list(range(1, 49)), "Missing quiet dispatch")
+    else:
+        tick_samples(log, "wildfire_timberborn_runtime_dispatched", 0, 48)
+    samples = re.findall(r"^FACTORY district tick=(\d+) flames=(\d+) peak=(\d+)$", log, re.M)
+    require([int(t) for t, _, _ in samples] == [6, 12] and all(int(n) > 0 for _, n, _ in samples),
+            "Missing burning district sample")
+    print("Live district (step, flames, peak smoke)", samples)
+    return max(int(v) for _, _, v in samples)
+
+
 def audit(folder, source):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
@@ -138,6 +154,9 @@ def audit(folder, source):
     opening = 48 if follow else 3 if resume else 0
     peak = 0
     ticks = (48, 54, 60, 72, 96) if follow else (0, 1, 3, 6, 12, 24, 48)
+    if mode == "hold-live":
+        ticks = (48,)
+        peak = uninterrupted_peak(folder, log)
     if (folder/"audit-fields").exists():
         print("Verified filtered simulation steps", audit_fields(log, opening, ticks[-1]))
     require("Resident population differs" not in log, "Resident selection mismatch")
@@ -210,7 +229,7 @@ def clock_sample(r, period):
 def compare_fire(before, after):
     """Compare two audited runs on the same clock, including every charged damage identity."""
     for folder in (before, after):
-        require((folder/"factory").read_text() == "hold", "Expected a fresh held-wind trial")
+        require((folder/"factory").read_text() in ("hold", "hold-live"), "Expected a fresh held-wind trial")
         source = folder/"copy"/(folder.name+".timber")
         # The private fixture ZIP timestamps vary. Pin the actual input world.
         with zipfile.ZipFile(source) as archive:
@@ -233,7 +252,8 @@ def compare_fire(before, after):
         require(records, "Missing owner records")
         return records
 
-    for tick in (0, 1, 3, 6, 12, 24, 48):
+    continuous = any((folder/"factory").read_text() == "hold-live" for folder in (before, after))
+    for tick in ((48,) if continuous else (0, 1, 3, 6, 12, 24, 48)):
         name = f"factory-{tick}.timber" if tick else "opening.timber"
         a, b = Reading(before/name, 128), Reading(after/name, 128)
         require(a.tick == b.tick == tick and a.seed == b.seed and clock_sample(a, 5) == clock_sample(b, 5),

@@ -423,6 +423,12 @@ The grove audit requires a direct plan, a detour away from the new obstruction a
 
 Use the held-wind factory trial below with `WildfireAuditFieldDeltas=true WildfireStageTrace=true` and a compute bundle containing `SimulateChangedFields`. The private observer compares the five settled planes with fresh GPU reads at opening and after every step. The factory and Iron Teeth grove controllers record the audit request. Run the same check with `iron.ts tainted-standard` to include the Warden’s paid throws and the return to cold fields. The checker requires one `wildfire_field_updates_verified` at each tick (0–48 in the factory and 522–982 in the standard grove), at least one replay, and agreement between fire records and published deltas. With `ApplyChangedFields`, steps running both input and simulation kernels must also replay successfully. A cold material edit uses its own receipt and can report `patched=False`. Compare all seven checkpoints to the previous bundle. For timing, repeat without `WildfireAuditFieldDeltas` to remove the independent reads.
 
+### Uninterrupted factory timing
+
+Use `hold-live` in place of `hold` with the same parent and bundle settings. The colony runs at normal speed without creating the opening or intermediate saves. The existing safety observation supplies flame counts and peak smoke at steps 6 and 12 in a 13×13×8 region around the factories. The controller checks all 48 dispatches, the ten inventory effects and the final save. Use `factory.py compare-fire` with a held trial to compare the final clock, wind, field and damage. Neither intermediate fields nor individual worker timing are compared.
+
+With stage timing enabled, `wildfire_field_published` counts full GPU reads inside publication and the commands waiting for the next step. This excludes reads during planning, independent verification and saves. The decoder’s `patched` flag only says a replay was attempted.
+
 ### Held-wind factory timing
 
 For a fresh comparison with the same archived settlement, set `WILDFIRE_GROVE_SHADER_SHA256` to the exact expected compute bundle hash for `bun scripts/qa/season/factory.ts PARENT_ID hold`. Restarts always require the parent shader. Use `WildfireFrameTrace=true` with either `WildfireQuietTrace=true` or `WildfireStageTrace=true` in separate runs. Run `python3 scripts/qa/season/frames.py TRIAL_DIRECTORY 0 48` to separate capture requests, ordinary intervals and updates containing fire work. These are Unity update intervals, not display frame times.

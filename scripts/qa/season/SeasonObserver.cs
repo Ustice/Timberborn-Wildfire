@@ -46,6 +46,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
     private readonly bool factory = File.Exists(FileAt("factory"));
+    private readonly bool continuous = File.Exists(FileAt("factory")) && File.ReadAllText(FileAt("factory")) == "hold-live";
     private int factoryOffset;
 #if WILDFIRE_INCIDENT_FILM
     private float nextFactoryFrame;
@@ -89,7 +90,8 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                     Quit();
                     return;
                 }
-                Checkpoint("opening");
+                if (continuous) day = clock.DayNumber;
+                else Checkpoint("opening");
                 if (factory)
                 {
                     factoryOffset = File.ReadAllText(FileAt("factory")) switch
@@ -164,6 +166,11 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 if (field.Revision == lastRevision) return;
                 lastRevision = field.Revision;
                 var tick = lastRevision + factoryOffset;
+                if (continuous && tick < 48)
+                {
+                    if (tick is 6 or 12) ObserveFactory(tick);
+                    return;
+                }
                 if (tick is 1 or 3 or 6 or 12 or 24 or 48 or 54 or 60 or 72 or 96)
                 {
 #if WILDFIRE_INCIDENT_FILM
@@ -228,6 +235,23 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
         int prior = checked((int)speed.CurrentSpeed);
         Checkpoint(file);
         speed.ChangeSpeed(prior);
+    }
+
+    // Sample the occupied district from the existing safety observation.
+    // No pause, tick flush, save or read of the GPU buffers.
+    private void ObserveFactory(long tick)
+    {
+        var observed = IncidentWatch.ReadField(field);
+        int peak = 0, flames = 0;
+        for (int z = 7; z <= 14; z++)
+        for (int y = 18; y <= 30; y++)
+        for (int x = 28; x <= 40; x++)
+        {
+            int index = x + observed.Width * (y + observed.Height * z);
+            if ((observed.Cells[index] >> 13) != 0) flames++;
+            peak = Math.Max(peak, (int)(observed.TransportFields[index] >> 3 & 7));
+        }
+        Debug.Log($"FACTORY district tick={tick} flames={flames} peak={peak}");
     }
 
     private void Checkpoint(string file)

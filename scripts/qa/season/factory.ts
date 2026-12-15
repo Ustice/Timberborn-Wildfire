@@ -6,8 +6,8 @@ import { markFieldAudit, watchRecovery, withPrivateFixture } from "./recovery";
 
 const [parent, mode = "start", ...extra] = Bun.argv.slice(2);
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length ||
-    !["start", "resume", "hold", "hold-resume", "follow"].includes(mode))
-  throw new Error("Expected a private midgame trial and start, resume, hold, hold-resume or follow");
+    !["start", "resume", "hold", "hold-live", "hold-resume", "follow"].includes(mode))
+  throw new Error("Expected a private midgame trial and start, resume, hold, hold-live, hold-resume or follow");
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 const seal = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b";
@@ -37,7 +37,7 @@ if (mode === "follow") {
   if (process.env.WildfireStageTrace !== "true" || process.env.WildfireVerifyProjection === "true")
     throw new Error("The secondary inventory audit needs WildfireStageTrace=true without projection verification");
   await run(join(previous, "factory-48.timber"));
-} else if (mode === "hold") {
+} else if (mode === "hold" || mode === "hold-live") {
   await withPrivateFixture("factory.py", "hold", copy, run);
 } else {
   await run(resume ? join(previous, "factory-3.timber") : copy);

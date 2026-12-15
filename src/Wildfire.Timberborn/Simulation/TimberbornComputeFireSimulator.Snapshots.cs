@@ -12,6 +12,9 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     IFireSimColdEditBackend, IFireSimSnapshotInspector, IFireSimSnapshotWriter, IPlanningSnapshotSource
 {
     private uint[]? _cellWords;
+#if WILDFIRE_STAGE_TRACE
+    private int _planeReads;
+#endif
 #if WILDFIRE_VERIFY_PROJECTION || WILDFIRE_AUDIT_FIELD_DELTAS
     private FireSimSnapshotBuffers? _auditReadback;
 #endif
@@ -205,7 +208,14 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     HashSet<uint> IFireSimSnapshotInspector.CaptureHotTargets(int minimumHeat)
     {
         ThrowIfDisposed();
+#if WILDFIRE_STAGE_TRACE
+        int before = _planeReads;
+#endif
         var hot = _step.StageSettledField(this, minimumHeat);
+#if WILDFIRE_STAGE_TRACE
+        // Count the read inside publication only. Independent audits run below.
+        _logSink.Info($"wildfire_field_published tick={_step.CurrentTick} full_reads={_planeReads - before} queued={_step.PendingChangeCount}");
+#endif
 #if WILDFIRE_AUDIT_FIELD_DELTAS
         var gpu = _auditReadback ??= FireSimSnapshotBuffers.Allocate(Grid.CellCount);
         ReadInto(gpu);
@@ -251,6 +261,9 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
 
     private void ReadInto(FireSimSnapshotBuffers buffers)
     {
+#if WILDFIRE_STAGE_TRACE
+        _planeReads++;
+#endif
         var words = _cellWords ??= new uint[Grid.CellCount];
         _readCells.GetData(words);
         for (int cell = 0; cell < buffers.Cells.Length; cell++)

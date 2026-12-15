@@ -48,7 +48,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   // the same archived dawn. All in-progress restarts retain the parent shader.
   const comparison = (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
     (marker === "timber" && mode === "burn") ||
-    (marker === "factory" && mode === "hold") ||
+    (marker === "factory" && (mode === "hold" || mode === "hold-live")) ||
     (marker === "soap" && ["field", "batch", "mill", "chain"].includes(mode))
     ? Bun.env.WILDFIRE_GROVE_SHADER_SHA256 : undefined;
   const expected = comparison ?? checksum(join(previous, "probe", bundle));

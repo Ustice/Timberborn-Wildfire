@@ -1,7 +1,7 @@
 import unittest
 
 from check import audit_fields
-from factory import firework_blasts, verify_fireworks
+from factory import firework_blasts, uninterrupted_peak, verify_fireworks
 
 
 class FireworkTests(unittest.TestCase):
@@ -66,3 +66,27 @@ wildfire_timberborn_runtime_dispatched tick=6 delta_count=0"""
                         log.replace("tick=6 delta_count=0", "tick=6 delta_count=1")):
             with self.assertRaises(ValueError):
                 audit_fields(invalid, 3, 6)
+
+
+class ContinuousFactoryTests(unittest.TestCase):
+    def test_requires_an_unbroken_run_and_two_local_samples(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        log = "FACTORY district tick=6 flames=9 peak=6\nFACTORY district tick=12 flames=2 peak=5\n"
+        steps = "".join(f"wildfire_timberborn_runtime_dispatched tick={t}\n" for t in range(1, 49))
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "factory-48.timber").touch()
+            self.assertEqual(uninterrupted_peak(folder, steps + log), 6)
+            for invalid in (log, steps + log.replace("tick=12", "tick=6"),
+                            steps + log.replace("flames=9", "flames=0")):
+                with self.assertRaises(ValueError):
+                    uninterrupted_peak(folder, invalid)
+            quiet = folder / "dispatch.tsv"
+            quiet.write_text("tick\tupdate\telapsed_ms\n" +
+                             "".join(f"{t}\t{2*t}\t30.1\n" for t in range(1, 49)))
+            self.assertEqual(uninterrupted_peak(folder, log), 6)
+            (folder / "factory-3.timber").touch()
+            with self.assertRaises(ValueError):
+                uninterrupted_peak(folder, log)
