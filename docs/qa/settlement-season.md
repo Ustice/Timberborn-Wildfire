@@ -1969,3 +1969,12 @@ Ran the [package trial](../TEST_PLAN.md#mac-package-trial) three times with the 
 - Started a fresh process from a copy of that manual save. Saved again while paused at step 730. The complete Wildfire runtime record, packed cells, air, Warden cargo and foam state matched. The initial fixtures came from development trials. Only this last load started from a save written with Wildfire alone.
 
 These checks cover existing colonies and a live incident. They leave fresh settlement creation and the stable game branch unverified for this ZIP.
+
+### December 15 · Official Lakes from New Game
+
+The 8abfab08 playtest ZIP still rejects the first official map shown to Folktails. Its 2,000,000-cell ceiling misses Lakes by 162,688 cells. A new Mac package raised the ceiling to 256 × 256 × 33, keeping the overflow-safe rejection above it. The following results apply to the new package only.
+
+- In Experimental 1.1.2.9 with only Wildfire enabled, Folktails / Lakes / Normal reached the naming prompt with a finished district center. The runtime imported 5,060 owners at step zero. Nine adults and four children appeared. The game reported 15 seconds to load.
+- Under Demolish, **Plan a burn** on a single pine showed two neighboring fuel tiles, one downwind and 77% wind toward the lower left. Confirming started a fire at step 4. At step 35 two cells burned. The game saved in 1.71 seconds.
+- A new process loaded the resulting save in 13.84 seconds. Saving before unpausing reproduced the entire Wildfire record, beaver identities and inventories. The native clock read 954 instead of 955. By step 148 the incident had killed 56 trees and six cells were still burning. All 13 beavers remained. This was an unattended planned burn, not an accident rate or late-game performance test.
+- At 1920 × 1080 the visible warning at y=140 did not focus the fire. Clicking empty space at y=89 moved the camera. The old transparent click target ended above the notification.

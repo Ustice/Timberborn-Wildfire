@@ -40,3 +40,15 @@ test("a successful exit autosave cannot mask an incomplete or stale manual save"
   expect(() => check(success.replace("Saved game in", "Waiting") + autosave)).toThrow("manual save");
   expect(() => check(success.replace("original=false", "original=true") + autosave)).toThrow("manual save");
 });
+
+test("New Game must start at zero, use the reserved name and never load a checkpoint", () => {
+  const name = "QA-Wildfire-" + "a".repeat(32);
+  const log = success.replace("Opening file: " + copy, "Starting new game at 00:00")
+    .replace(ready, "wildfire_owned_runtime_initialized origin=new_world tick=0 width=256\n" + ready)
+    .replace("Saving game to QA-disposable", "Initialized SettlementReference to " + name + "\nSaving game to " + name);
+  const fresh = (text: string) => checkPackageSession(text, artifact, name);
+  expect(fresh(log)).toBe(ready);
+  expect(() => fresh(log.replace("tick=0", "tick=1"))).toThrow("fresh disposable");
+  expect(() => fresh(log.replace(name, name + "1"))).toThrow("fresh disposable");
+  expect(() => fresh(log + "Opening file: " + copy)).toThrow("single New Game");
+});

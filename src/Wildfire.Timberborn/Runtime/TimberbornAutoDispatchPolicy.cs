@@ -2,7 +2,8 @@ namespace Wildfire.Timberborn.Runtime;
 
 public static class TimberbornAutoDispatchPolicy
 {
-    public const int CellLimit = 2_000_000;
+    // Official Lakes includes all 33 vertical layers. Keep the dense GPU buffers bounded.
+    public const int CellLimit = 256 * 256 * 33;
 
     public static bool IsAllowedCellCount(int cellCount)
     {

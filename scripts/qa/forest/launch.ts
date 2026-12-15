@@ -2,7 +2,7 @@ import { copyFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { verifyProjections } from "./verify-projections";
-import { install, requireStaged, restore } from "./session";
+import { install, requireStaged, restore, type TrialStart } from "./session";
 
 export const root = resolve(import.meta.dir, "../../..");
 const home = homedir();
@@ -36,13 +36,13 @@ export function newTrial() {
   return "QA-Wildfire-" + crypto.randomUUID().replaceAll("-", "");
 }
 
-export async function launch(name: string, instructions: string, setup?: () => () => void) {
+export async function launch(name: string, instructions: string, setup?: () => () => void, start: TrialStart = "copy") {
   const path = join(layout.runs, name);
   requireIdle();
   const waitForExit = () => console.warn("Quit Timberborn to finish restoring the original mod.");
   process.on("SIGINT", waitForExit);
   process.on("SIGTERM", waitForExit);
-  install(layout, name);
+  install(layout, name, start);
   let undo: (() => void) | undefined;
   try {
     // Give Documents synchronization a chance to surface conflicts before

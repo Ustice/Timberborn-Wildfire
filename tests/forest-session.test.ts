@@ -182,3 +182,20 @@ for (const drift of ["original copies", "foreign DLL", "foreign symbols", "chang
     }
   });
 }
+
+test("New Game reserves an unused name and archives only the newly created settlement", () => {
+  const { layout, run, before } = setup();
+  expect(() => install(layout, name, "new")).toThrow();
+  rmSync(join(run, "copy"), { recursive: true });
+  const settlement = join(layout.saves, name);
+  mkdirSync(settlement);
+  expect(() => install(layout, name, "new")).toThrow();
+  rmSync(settlement, { recursive: true });
+  install(layout, name, "new");
+  expect(existsSync(settlement)).toBe(false);
+  mkdirSync(settlement);
+  writeFileSync(join(settlement, "package.timber"), "created by the game");
+  restore(layout, name);
+  expect(inventory(layout.mod)).toBe(before);
+  expect(readFileSync(join(run, "copy", "package.timber"), "utf8")).toBe("created by the game");
+});

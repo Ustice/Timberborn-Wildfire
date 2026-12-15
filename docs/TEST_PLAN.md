@@ -165,4 +165,6 @@ bun scripts/qa/packaged/play.ts "$trial" primed.timber
 
 The launcher uses the shared lock, stages the extracted files unchanged, and temporarily disables Hats, Camera Bookmarks and Wildfire Asset Preview. Check that only Wildfire is enabled. In Experimental Mode choose **Load game** and check the printed settlement ID. Inspect the scene, save as **package** and quit to desktop. Wait for the original installation and optional settings to be restored.
 
+For a clean start use `bun scripts/qa/packaged/play.ts --new` instead. Choose **New game** and enter the complete printed trial ID as the settlement name. The launcher leaves that path absent for the game to create. Verify the district center and starting population, save as **package** and exit as above.
+
 The audit checks the active mod, copied path, runtime, asset bundles, tools and manual save including its mod list. It does not assert gameplay outcomes. To check persistence, use the new trial ID and `copy/package.timber` as the next input. Save again before advancing time and compare the two private saves. Keep both trials local.

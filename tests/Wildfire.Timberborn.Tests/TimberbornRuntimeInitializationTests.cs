@@ -60,8 +60,21 @@ public sealed class TimberbornRuntimeInitializationTests
         Assert.Equal(1, imports);
     }
 
+    [Fact]
+    public void OfficialLakesGridCanInitializeAndDispatch()
+    {
+        FireGrid lakes = new(256, 256, 33);
+        TimberbornRuntimeInitialization lifecycle = new();
+        lifecycle.Load();
+        lifecycle.Update(() => lakes, () => true, actual => Assert.Equal(lakes, actual));
+
+        Assert.Equal(TimberbornRuntimeInitializationState.Ready, lifecycle.State);
+        Assert.True(TimberbornAutoDispatchPolicy.IsAllowedCellCount(lakes.CellCount));
+    }
+
     [Theory]
-    [InlineData(2000001, 1, 1)]
+    [InlineData(256 * 256 * 33 + 1, 1, 1)]
+    [InlineData(256, 256, 34)]
     [InlineData(1024, 1024, 23)]
     [InlineData(65536, 65536, 23)]
     [InlineData(int.MaxValue, int.MaxValue, int.MaxValue)]

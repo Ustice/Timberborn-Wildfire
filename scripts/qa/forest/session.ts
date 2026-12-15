@@ -92,13 +92,17 @@ function move(from: string, to: string) {
 
 // All writes after acquiring the lock are same-volume renames. A partially
 // staged game can use the same restore path as a completed one.
-export function install(layout: Layout, name: string) {
+export type TrialStart = "copy" | "new";
+
+export function install(layout: Layout, name: string, start: TrialStart = "copy") {
   const p = locations(layout, name);
   const journal = {
     task: "forest-drill", pid: process.pid, name,
     original: inventory(layout.mod), staged: inventory(p.stage),
   };
-  if (existsSync(p.settlement) || existsSync(p.backup) || !existsSync(join(p.copy, name + ".timber"))) {
+  // New Game creates its own directory only after the naming prompt.
+  const preparedSave = start === "new" ? !existsSync(p.copy) : existsSync(join(p.copy, name + ".timber"));
+  if (existsSync(p.settlement) || existsSync(p.backup) || !preparedSave) {
     throw new Error("Expected one fresh disposable copy");
   }
   const prepared = join(p.dir, "lock.json");
@@ -107,7 +111,7 @@ export function install(layout: Layout, name: string) {
   mkdirSync(layout.lock);
   try {
     move(prepared, p.record);
-    move(p.copy, p.settlement);
+    if (start === "copy") move(p.copy, p.settlement);
     move(layout.mod, p.backup);
     move(p.stage, layout.mod);
     if (inventory(layout.mod) !== journal.staged) throw new Error("Staged probe differs");
