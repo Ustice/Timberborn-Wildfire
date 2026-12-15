@@ -19,7 +19,7 @@ Wildfire brings fire, smoke and ash to Timberborn. You decide where to store wat
 
 [b]Two factions, two ways to fight fire[/b]
 [list]
-[*][b]Folktails[/b] — Staff a Fire Bell and allow brigade duty at nearby workplaces. Volunteers leave their jobs to carry buckets from a clean shoreline. Every trip costs time away from production.
+[*][b]Folktails[/b] — Staff a Fire Bell and allow brigade duty at nearby workplaces. Volunteers leave their jobs to carry buckets from a clean shoreline. Leave room in a water tank for unused buckets or the brigade may have to stay home.
 [*][b]Iron Teeth[/b] — Staff a Warden station and keep it supplied with clean water. Add firefighting foam from the Grease Factory so a Warden can tackle a second fire on the same trip.
 [/list]
 

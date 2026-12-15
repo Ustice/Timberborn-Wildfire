@@ -25,16 +25,28 @@ Install
 
 Try a small fire
 
-As Folktails, staff a Fire Bell with a path to a clean shoreline. Select
-a nearby staffed workplace and turn on “Allow fire brigade duty”.
-As Iron Teeth, staff a Warden station and wait for clean water to arrive.
+As Folktails, staff a Fire Bell. Select a nearby staffed workplace and
+turn on “Allow fire brigade duty”. Give volunteers a short path to a
+clean shore with a little over 0.2 m of water. Keep space in a reachable
+water tank so they can return unused buckets. A full tank can stop a
+brigade from leaving.
+
+As Iron Teeth, staff a Warden station. Try setting “Stock up to” to five
+water and wait for the station to fill. The Warden can fight fires with
+plain water. Firefighting foam from a Grease Factory is optional.
 
 Save the test settlement under a new name. Open the demolition menu and
 choose “Plan a burn” to review one isolated tree within coverage. Check
 the wind and nearby fuel before confirming. A single pine can set a whole
 grove alight. Click a fire warning to move the camera to the incident.
 Watch where responders go, how much water they use and what survives.
-If you have time, try reloading during a response.
+If a response stalls, select the bell or station. Can you tell why?
+Try reloading during a response. Did the worker keep the same load?
+
+For a second test, change one thing before the burn. Give volunteers a
+shorter path to the shore, or stock foam at the station. If several trees
+catch, watch whether the Warden sprays a second tree before going home.
+Compare the time to the second hit and how many trees survive.
 
 After the smoke clears
 
