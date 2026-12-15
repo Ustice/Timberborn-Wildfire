@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { layout } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
 import { watchRecovery, withPrivateFixture } from "./recovery";
@@ -17,7 +17,10 @@ if (resume && readFileSync(join(previous, "factory"), "utf8") !== (mode === "res
   throw new Error("Expected the matching uninterrupted factory trial");
 if (mode !== "hold-resume" && checksum(copy) !== seal) throw new Error("Unexpected original settlement");
 async function run(source: string) {
-  await watchRecovery(previous, source, checksum(source), "factory", mode, 454, "factory.py");
+  await watchRecovery(previous, source, checksum(source), "factory", mode, 454, "factory.py", probe => {
+    if (mode === "hold" && Bun.env.WILDFIRE_SPARK_WATCH === "1")
+      writeFileSync(join(dirname(probe), "spark-watch"), "1");
+  });
 }
 if (mode === "follow") {
   if (readFileSync(join(previous, "factory"), "utf8") !== "start")

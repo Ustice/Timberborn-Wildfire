@@ -32,6 +32,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<CropWatch>().AsSingleton();
         Bind<AshWatch>().AsSingleton();
         Bind<PlatformWatch>().AsSingleton();
+        Bind<SparkWatch>().AsSingleton();
         Bind<SeasonObserver>().AsSingleton();
     }
 }
@@ -39,7 +40,7 @@ public sealed class SeasonConfiguration : Configurator
 // The optional planned burn is confined to explicitly marked private copies.
 public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparationFragment bellPanel, GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
-    PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
+    SparkWatch sparks, PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
     ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
@@ -151,6 +152,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             if (factory)
             {
                 if (Time.realtimeSinceStartup > deadline) throw new TimeoutException("Factory watch stalled");
+                if (field.Revision >= 3 && sparks.Observe(speed)) return;
 #if WILDFIRE_INCIDENT_FILM
                 if (factoryOffset == 48 && Time.realtimeSinceStartup >= nextFactoryFrame)
                 {
