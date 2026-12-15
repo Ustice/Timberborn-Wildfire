@@ -1,6 +1,6 @@
 using Timberborn.Gathering;
 using Timberborn.TemplateSystem;
-using Wildfire.Timberborn.Runtime;
+using Wildfire.Core;
 using Timberborn.BaseComponentSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
@@ -18,7 +18,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
     private AshHarvestExecutor? _executor;
     private FertileAshOutput? _output;
     private GatherablePrioritizer? _priority;
-    private int _shown = -1;
+    private (int Fertile, int Tainted) _shown;
     public AshHarvestFragment(ILoc loc, NativeResourceCoordinator resources) { _loc = loc; _resources = resources; }
     public VisualElement InitializeFragment()
     {
@@ -32,7 +32,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         _executor = entity.GetComponent<AshHarvestExecutor>();
         _output = entity.GetComponent<FertileAshOutput>();
         _priority = _output ? entity.GetComponent<GatherablePrioritizer>() : null;
-        _shown = -1;
+        _shown = (-1, -1);
         UpdateFragment();
     }
 
@@ -48,14 +48,17 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
     {
         if (_output && _output!.Inventory is { Enabled: true } inventory)
         {
-            int stock = inventory.AmountInStock("FertileAsh");
-            bool selected = _priority && _priority!.PrioritizedGatherable?.GetSpec<TemplateSpec>().TemplateName
-                == TimberbornFireRuntime.FertileAshFieldGatherableTemplateName;
-            _status.style.display = selected || stock > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            if (_shown != stock)
+            int fertile = inventory.AmountInStock(TimberbornAshFieldService.FertileAshGoodId);
+            int tainted = inventory.AmountInStock(AshHarvestGoods.Contaminated);
+            bool selected = _priority && AshHarvestGoods.Priority(_priority!.PrioritizedGatherable?
+                .GetSpec<TemplateSpec>().TemplateName) != WildfireAshQuality.None;
+            _status.style.display = selected || fertile + tainted > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_shown != (fertile, tainted))
             {
-                _status.text = _loc.T("Wildfire.Ash.Stored", stock.ToString(), FertileAshOutput.Capacity.ToString());
-                _shown = stock;
+                _status.text = _loc.T("Wildfire.Ash.Stored", (fertile + tainted).ToString(),
+                    FertileAshOutput.Capacity.ToString()) + "\n" +
+                    _loc.T("Wildfire.Ash.Grades", fertile.ToString(), tainted.ToString());
+                _shown = (fertile, tainted);
             }
             return;
         }

@@ -1,0 +1,29 @@
+{
+  "TemplateSpec": {
+    "TemplateName": "ContaminatedAshField",
+    "BackwardCompatibleTemplateNames": [],
+    "RequiredFeatureToggle": "",
+    "DisablingFeatureToggle": ""
+  },
+  "NaturalResourceSpec": {
+    "Order": 100
+  },
+  "GatherableSpec": {
+    "YieldGrowthTimeInDays": 0.0,
+    "Yielder": {
+      "YielderComponentName": "Gatherable",
+      "Yield": {
+        "Id": "ContaminatedAsh",
+        "Amount": 1
+      },
+      "RemovalTimeInHours": 0.1,
+      "ResourceGroup": "Gatherable"
+    }
+  },
+  "LabeledEntitySpec": {
+    "DisplayNameLocKey": "NaturalResource.ContaminatedAshField.DisplayName",
+    "DescriptionLocKey": "",
+    "FlavorDescriptionLocKey": "",
+    "Icon": "Sprites/Goods/ContaminatedAshIcon"
+  }
+}

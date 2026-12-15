@@ -2,7 +2,8 @@
   "GoodCollectionSpec": {
     "CollectionId": "Folktails",
     "Goods#append": [
-      "FertileAsh"
+      "FertileAsh",
+      "ContaminatedAsh"
     ]
   }
 }

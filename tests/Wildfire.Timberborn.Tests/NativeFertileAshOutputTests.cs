@@ -14,6 +14,9 @@ public sealed class NativeFertileAshOutputTests
 
         f.Call(output, "OnEnterFinishedState");
         Assert.Equal(0, Available(inventory));
+        f.Call(inventory, "GiveExistingIgnoringCapacity", f.Amount("ContaminatedAsh"));
+        Assert.Equal(0, Available(inventory));
+        Assert.Equal(19, f.Call(inventory, "UnreservedCapacity", "FertileAsh"));
         f.Give(inventory, 2);
         Assert.Equal(2, Available(inventory));
         f.Call(inventory, "ReserveStock", f.Amount());

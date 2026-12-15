@@ -22,8 +22,6 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Ash;
 
-public readonly record struct TimberbornFertileAshFieldHarvestTarget(int CellIndex, Vector3 WalkPosition);
-
 public readonly record struct TimberbornFertileAshCollectionAdapterResult(
     int GathererPostCount,
     int CandidateCellCount,

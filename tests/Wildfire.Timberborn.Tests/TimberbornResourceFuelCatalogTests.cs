@@ -21,7 +21,7 @@ public sealed class TimberbornResourceFuelCatalogTests
     {
         TimberbornResourceFuelCatalog catalog = TimberbornResourceFuelCatalog.Default;
 
-        Assert.Equal(64, catalog.KnownResourceIds.Count);
+        Assert.Contains("ContaminatedAsh", catalog.KnownResourceIds);
         Assert.Contains("Log", catalog.KnownResourceIds);
         Assert.Contains("Water", catalog.KnownResourceIds);
         Assert.Contains("Antidote", catalog.KnownResourceIds);
@@ -151,7 +151,9 @@ public sealed class TimberbornResourceFuelCatalogTests
         TimberbornResourceFuelCatalog fuelCatalog = TimberbornResourceFuelCatalog.FromBlueprintRoot(unavailableRoot);
         TimberbornBurnableCatalog burnableCatalog = TimberbornBurnableCatalog.FromBlueprintRoot(unavailableRoot);
 
-        Assert.Equal(64, fuelCatalog.KnownResourceIds.Count);
+        Assert.Equal(TimberbornResourceFuelCatalog.Default.KnownResourceIds.Order(), fuelCatalog.KnownResourceIds.Order());
+        Assert.True(fuelCatalog.Lookup("ContaminatedAsh").Contaminated);
+        Assert.Equal(0, fuelCatalog.Lookup("ContaminatedAsh").FuelValue);
         Assert.Equal(2, fuelCatalog.Lookup("Log").FuelValue);
         Assert.Equal(0, fuelCatalog.Lookup("FertileAsh").FuelValue);
         Assert.Equal(8, burnableCatalog.Lookup("Pine").FuelValue);

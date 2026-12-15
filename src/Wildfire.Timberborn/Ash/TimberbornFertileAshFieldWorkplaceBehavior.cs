@@ -7,6 +7,7 @@ using Timberborn.TemplateSystem;
 using Timberborn.WorkSystem;
 using Timberborn.EntitySystem;
 using UnityEngine;
+using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Ash;
 
@@ -29,17 +30,17 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
     public void Update() => TimberbornWorkplaceBehaviors.PrioritizeRoutine(_workplace, this);
     public override Decision Decide(BehaviorAgent agent)
     {
-        if (_prioritizer.PrioritizedGatherable?.GetSpec<TemplateSpec>().TemplateName != TimberbornFireRuntime.FertileAshFieldGatherableTemplateName)
-            return Decision.ReleaseNow();
+        var quality = AshHarvestGoods.Priority(_prioritizer.PrioritizedGatherable?.GetSpec<TemplateSpec>().TemplateName);
+        if (quality == WildfireAshQuality.None) return Decision.ReleaseNow();
         if (!_workplace.Enabled) return Wait("workplace_disabled");
         if (!_inventory.Enabled) return Wait("inventory_disabled");
-        if (!_inventory.HasUnreservedCapacity(AshHarvestCargo.Unit)) return Wait("no_ash_capacity");
+        if (!_inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(quality))) return Wait("no_ash_capacity");
         var occupied = _block.PositionedBlocks?.GetOccupiedCoordinates().ToArray();
         if (occupied is null || occupied.Length == 0) return Wait("no_occupied_blocks");
         Vector3Int center = occupied.OrderBy(position => position.x).ThenBy(position => position.y).ThenBy(position => position.z).ElementAt(occupied.Length / 2);
         var executor = agent.GetComponent<AshHarvestExecutor>();
-        if (!_runtime.TryFindFertileAshFieldHarvestTarget(center, executor.FailedRoutes, out var target))
-            return Wait("no_clean_ash_target");
+        if (!_runtime.TryFindAshHarvestTarget(center, quality, executor.FailedRoutes, out var target))
+            return Wait(quality == WildfireAshQuality.Fertile ? "no_clean_ash_target" : "no_contaminated_ash_target");
         return executor.TryLaunch(_workplace, _inventory, target)
             ? agent.GetComponent<AshHarvestBehavior>().Own(executor)
             : Wait(executor.AdmissionStatus);

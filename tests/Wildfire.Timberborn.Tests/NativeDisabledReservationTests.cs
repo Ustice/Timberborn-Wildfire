@@ -34,8 +34,9 @@ public sealed class NativeDisabledReservationTests
         using var fixture = new NativeReservationFixture("FertileAsh");
         fixture.Reserve(capacity: true);
         fixture.Disable();
-        Assert.Equal(true, fixture.Get(fixture.Cargo, "HasAnyReservation"));
-        fixture.Transfer(() => fixture.Call(fixture.Cargo, "ReleaseReservation"));
+        var cargo = fixture.CreateAshCargo();
+        Assert.Equal(true, fixture.Get(cargo, "HasAnyReservation"));
+        fixture.Transfer(() => fixture.Call(cargo, "ReleaseReservation"));
         Assert.Null(fixture.ReservedInventory(capacity: true));
         fixture.Call(fixture.Resources, "ThrowIfSaveUnsafe");
         // The fixture has no live GameObject: this exercises native stale-reference cleanup.
@@ -50,8 +51,21 @@ public sealed class NativeDisabledReservationTests
         using var fixture = new NativeReservationFixture("Water");
         fixture.Reserve(capacity);
         fixture.Disable();
-        Assert.Equal(true, fixture.Get(fixture.Cargo, "HasAnyReservation"));
-        Assert.Throws<TargetInvocationException>(() => fixture.Call(fixture.Cargo, "Validate", fixture.Cycle));
+        var cargo = fixture.CreateAshCargo();
+        Assert.Equal(true, fixture.Get(cargo, "HasAnyReservation"));
+        Assert.Throws<TargetInvocationException>(() => fixture.Call(cargo, "Validate"));
+    }
+
+    [Fact]
+    public void ContaminatedPickupRequiresItsOwnCapacityEvenWithCleanSpaceReserved()
+    {
+        using var fixture = new NativeReservationFixture("FertileAsh");
+        fixture.Reserve(capacity: true);
+        var clean = fixture.CreateAshCargo();
+        var tainted = fixture.CreateAshCargo(5);
+        // This fixture has no live Unity object. Validate ownership on the raw reservation.
+        fixture.Call(clean, "Validate");
+        Assert.Throws<TargetInvocationException>(() => fixture.Call(tainted, "Validate"));
     }
 
     [Fact]
@@ -129,15 +143,12 @@ internal sealed class NativeReservationFixture : IDisposable
     internal object Inventory { get; }
     internal object Reserver { get; }
     internal object Resources { get; }
-    internal object Cargo { get; }
-    internal object Cycle { get; }
     internal object Amount { get; }
     internal NativeReservationFixture(string goodId)
     {
         _mod = _native.LoadMod();
         var inventories = _native.LoadNative("Timberborn.InventorySystem");
         var goods = _native.LoadNative("Timberborn.Goods");
-        var carrying = _native.LoadNative("Timberborn.Carrying");
         var components = _native.LoadNative("Timberborn.BaseComponentSystem");
         _baseType = components.GetType("Timberborn.BaseComponentSystem.BaseComponent")!;
         Inventory = Make(inventories.GetType("Timberborn.InventorySystem.Inventory")!);
@@ -160,9 +171,15 @@ internal sealed class NativeReservationFixture : IDisposable
         _baseType.GetField("_componentCache", Flags)!.SetValue(Inventory, cache);
         Amount = Activator.CreateInstance(goods.GetType("Timberborn.Goods.GoodAmount")!, goodId, 1)!;
         Resources = Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
-        Cycle = Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Ash.AshHarvestCycle")!)!;
-        Cargo = Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Ash.AshHarvestCargo")!, Flags, null,
-            new[] { Make(carrying.GetType("Timberborn.Carrying.GoodCarrier")!), Reserver, Resources }, null)!;
+    }
+
+    internal object CreateAshCargo(int contamination = 0)
+    {
+        var carrying = _native.LoadNative("Timberborn.Carrying");
+        var cycle = Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Ash.AshHarvestCycle")!)!;
+        Call(cycle, "SelectGrade", contamination);
+        return Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Ash.AshHarvestCargo")!, Flags, null,
+            new[] { Make(carrying.GetType("Timberborn.Carrying.GoodCarrier")!), Reserver, Resources, cycle }, null)!;
     }
     internal void Reserve(bool capacity)
     {

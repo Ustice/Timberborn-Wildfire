@@ -330,6 +330,7 @@ CattailRoot,good,Goods/Good.CattailRoot.blueprint.json,1,,2,FALSE,FALSE
 Chestnut,good,Goods/Good.Chestnut.blueprint.json,0,,1,FALSE,FALSE
 Coffee,good,Goods/Good.Coffee.blueprint.json,0,,2,FALSE,FALSE,,CoffeeBean:1;Water:1
 CoffeeBean,good,Goods/Good.CoffeeBean.blueprint.json,0,,2,FALSE,FALSE
+ContaminatedAsh,good,Goods/Good.ContaminatedAsh.blueprint.json,0,,0,FALSE,TRUE
 Corn,good,Goods/Good.Corn.blueprint.json,1,,2,FALSE,FALSE
 CornRation,good,Goods/Good.CornRation.blueprint.json,2,,2,FALSE,FALSE,,Corn:1
 Dandelion,good,Goods/Good.Dandelion.blueprint.json,0,,2,FALSE,FALSE

@@ -7,6 +7,13 @@ public sealed class AshHarvestCycle
 {
     public AshHarvestPhase Phase { get; private set; }
     public float Hours { get; private set; }
+    // The saved job owns the grade. A later flag priority cannot change its cargo.
+    internal byte Contamination { get; private set; }
+    internal void SelectGrade(int band)
+    {
+        if ((uint)band > 7) throw new InvalidOperationException("Invalid ash contamination band.");
+        Contamination = (byte)band;
+    }
     public bool HasCargo => Phase is AshHarvestPhase.Returning or AshHarvestPhase.HoldingForDeposit;
     public void Begin() => Set(AshHarvestPhase.Approaching);
     public void Arrived(bool physicallyPresent)

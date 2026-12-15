@@ -137,6 +137,10 @@ public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoa
                 _runtime.RecordAshWashout(_warning.Record(receipt, candidates.Length, volume));
                 _removed += receipt.Removed;
                 _taintVolume += volume;
+#if WILDFIRE_STAGE_TRACE
+                if (receipt.Removed > 0)
+                    UnityEngine.Debug.Log(FormattableString.Invariant($"wildfire_ash_washout cell={receipt.CellIndex} units={receipt.Removed} band={receipt.Contamination} volume={volume:R}"));
+#endif
             };
             return true;
         }

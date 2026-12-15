@@ -1,0 +1,25 @@
+{
+  "GoodSpec": {
+    "Id": "ContaminatedAsh",
+    "BackwardCompatibleIds": [],
+    "ConsumptionEffects": [],
+    "GoodType": "Box",
+    "StockpileVisualization": "Box",
+    "VisibleContainer": "Box",
+    "ContainerColor": {
+      "r": 0.2901961,
+      "g": 0.1803922,
+      "b": 0.3921569,
+      "a": 1.0
+    },
+    "ContainerMaterial": "",
+    "CarryingAnimation": "CarryInHands",
+    "Weight": 1,
+    "GoodGroupId": "Materials",
+    "GoodOrder": 8064,
+    "Icon": "Sprites/Goods/ContaminatedAshIcon",
+    "ForceImport": true,
+    "DisplayNameLocKey": "Good.ContaminatedAsh.DisplayName",
+    "PluralDisplayNameLocKey": "Good.ContaminatedAsh.PluralDisplayName"
+  }
+}

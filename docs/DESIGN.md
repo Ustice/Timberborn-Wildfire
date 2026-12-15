@@ -87,7 +87,9 @@ Contaminated ash grants no growth bonus. It can poison soil or wash into water. 
 
 ### Products from contaminated ash
 
-The faction uses below are design decisions. Collection currently handles clean ash. Keep both grades separate from deposit through delivery. A designated cleanup crew should remove contaminated ash, haul it to processing and account for the pollutant through the waste stream. Washing it into a river remains a consequence of flooding. Processed goods are fictional. Untreated ash must never go directly onto fur or crops.
+Either base faction can set a Gatherer Flag to **Contaminated ash**. The crew takes only polluted deposits and leaves fertile ash in place. Both kinds share 20 spaces at the flag. The worker checks the exact pollution level at pickup and keeps it through the trip. Storage groups all polluted ash into one separate good. Floodwater can wash deposits away before the crew arrives.
+
+Processing and the faction uses below are planned. Haul the contaminated stock to processing and account for the pollutant through the waste stream. Untreated ash must never go directly onto fur or crops.
 
 - **Folktails** combine processed contaminated ash with sunflower oil to make soap. Their existing sunflower seeds provide the oil input. A Shower uses optional soap for a **Clean Fur** wellbeing bonus and shows bubbles during a soapy wash. Without soap it still provides **Wet Fur**. Clean Fur does not cure badwater poisoning or replace the Herbalist.
 - **Iron Teeth** turn contaminated ash into fire-retardant foam. Double the effectiveness of firefighting and show bubbles where foam lands. First test two applications per equipped Warden load. Compare distance, water consumed and useful suppression with plain water. Preserve an unused application across saves and avoid crediting extra drinkable water.

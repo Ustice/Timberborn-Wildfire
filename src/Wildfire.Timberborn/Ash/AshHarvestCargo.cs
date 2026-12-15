@@ -1,4 +1,5 @@
 using Timberborn.Carrying;
+using Wildfire.Core;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
 using Wildfire.Timberborn.Resources;
@@ -8,20 +9,22 @@ namespace Wildfire.Timberborn.Ash;
 /// <summary>Exact one-unit native ownership. No speculative refund follows a native event failure.</summary>
 internal sealed class AshHarvestCargo
 {
-    internal static readonly GoodAmount Unit = new(TimberbornAshFieldService.FertileAshGoodId, 1);
+    private readonly AshHarvestCycle _cycle;
+    internal GoodAmount Unit => AshHarvestGoods.Unit(
+        _cycle.Contamination == 0 ? WildfireAshQuality.Fertile : WildfireAshQuality.Tainted);
     private readonly GoodCarrier _carrier;
     private readonly GoodReserver _reserver;
     private readonly NativeResourceCoordinator _resources;
-    internal AshHarvestCargo(GoodCarrier carrier, GoodReserver reserver, NativeResourceCoordinator resources)
-    { _carrier = carrier; _reserver = reserver; _resources = resources; }
+    internal AshHarvestCargo(GoodCarrier carrier, GoodReserver reserver, NativeResourceCoordinator resources, AshHarvestCycle cycle)
+    { _carrier = carrier; _reserver = reserver; _resources = resources; _cycle = cycle; }
     internal Inventory? Destination => _reserver.HasReservedCapacity ? _reserver.CapacityReservation.Inventory : null;
     internal bool Empty => !_carrier.IsCarrying;
     internal bool HasAnyReservation => _reserver.CapacityReservation.Inventory is not null || _reserver.StockReservation.Inventory is not null;
     internal bool HasExactReservation => _reserver.HasReservedCapacity && IsUnit(_reserver.CapacityReservation.GoodAmount);
     internal bool IsOwnedUnit => _carrier.IsCarrying && _carrier.CarriedGood.Type == CarriedGoodType.Uncountable && IsUnit(_carrier.CarriedGood.GoodAmount);
-    internal void Validate(AshHarvestCycle cycle)
+    internal void Validate()
     {
-        cycle.ValidateCargo(_carrier.IsCarrying, IsOwnedUnit, _carrier.CarriedGood.GoodAmount.Amount);
+        _cycle.ValidateCargo(_carrier.IsCarrying, IsOwnedUnit, _carrier.CarriedGood.GoodAmount.Amount);
         if (_reserver.StockReservation.Inventory is not null ||
             (_reserver.CapacityReservation.Inventory is not null && !IsUnit(_reserver.CapacityReservation.GoodAmount)))
             throw new InvalidOperationException("Ash harvest has an unrelated native reservation.");
@@ -48,16 +51,16 @@ internal sealed class AshHarvestCargo
         _reserver.UnreserveCapacity();
     }
     // Already inside the shared simulator resource transaction; phase transition is part of the callback.
-    internal void Receive(byte collected, AshHarvestCycle cycle)
+    internal void Receive(byte collected)
     {
         if (!Empty || !HasExactReservation) throw new InvalidOperationException("Ash receipt lost its empty hands or exact capacity reservation.");
         if (collected == 1) TimberbornInventoryMutations.CarryHarvest(_carrier, Unit);
         else if (collected == 0) ReleaseReservation();
-        cycle.Received(collected);
+        _cycle.Received(collected);
     }
-    internal void Deposit(AshHarvestCycle cycle)
+    internal void Deposit()
     {
-        Validate(cycle);
+        Validate();
         var destination = Destination;
         if (!IsOwnedUnit || !HasExactReservation || destination is null || !destination || !destination.Enabled)
             throw new InvalidOperationException("Ash deposit requires live exact native ownership.");
@@ -67,8 +70,8 @@ internal sealed class AshHarvestCargo
             _reserver.UnreserveCapacity();
             TimberbornInventoryMutations.DepositHarvest(destination, goods);
             _carrier.EmptyHands();
-            cycle.Finish();
+            _cycle.Finish();
         });
     }
-    private static bool IsUnit(GoodAmount amount) => amount.GoodId == Unit.GoodId && amount.Amount == 1;
+    private bool IsUnit(GoodAmount amount) => amount.GoodId == Unit.GoodId && amount.Amount == 1;
 }

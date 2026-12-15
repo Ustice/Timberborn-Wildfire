@@ -3,8 +3,30 @@ using Timberborn.BlockSystem;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
 using Timberborn.TemplateInstantiation;
+using Wildfire.Core;
+using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Timberborn.Ash;
+
+internal static class AshHarvestGoods
+{
+    internal const string Contaminated = "ContaminatedAsh";
+    internal const string ContaminatedTemplate = "ContaminatedAshField";
+
+    internal static WildfireAshQuality Priority(string? template) => template switch
+    {
+        TimberbornFireRuntime.FertileAshFieldGatherableTemplateName => WildfireAshQuality.Fertile,
+        ContaminatedTemplate => WildfireAshQuality.Tainted,
+        _ => WildfireAshQuality.None
+    };
+
+    internal static GoodAmount Unit(WildfireAshQuality quality) => quality switch
+    {
+        WildfireAshQuality.Fertile => new(TimberbornAshFieldService.FertileAshGoodId, 1),
+        WildfireAshQuality.Tainted => new(Contaminated, 1),
+        _ => throw new ArgumentOutOfRangeException(nameof(quality))
+    };
+}
 
 /// <summary>Finite output for simulated ash, whose availability has no native plant-yielder entity.</summary>
 public sealed class FertileAshOutput : BaseComponent, IFinishedStateListener
@@ -30,6 +52,8 @@ public sealed class FertileAshOutputInitializer : IDedicatedDecoratorInitializer
         var initializer = _factory.Create(inventory, FertileAshOutput.Capacity, FertileAshOutput.InventoryName);
         initializer.AddAllowedGood(new StorableGoodAmount(
             StorableGood.CreateAsTakeable(TimberbornAshFieldService.FertileAshGoodId), FertileAshOutput.Capacity));
+        initializer.AddAllowedGood(new StorableGoodAmount(
+            StorableGood.CreateAsTakeable(AshHarvestGoods.Contaminated), FertileAshOutput.Capacity));
         initializer.HasPublicOutput();
         initializer.Initialize();
         output.InitializeInventory(inventory);

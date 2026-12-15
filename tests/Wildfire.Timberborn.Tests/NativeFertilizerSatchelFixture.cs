@@ -36,7 +36,7 @@ internal sealed class NativeFertilizerSatchelFixture : IDisposable
         var goodType = T("Timberborn.Goods", "GoodSpec");
         _goods = RuntimeHelpers.GetUninitializedObject(T("Timberborn.Goods", "GoodService"));
         var map = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(string), goodType))!;
-        foreach (string id in new[] { Good, "Water" })
+        foreach (string id in new[] { Good, "ContaminatedAsh", "Water" })
         {
             var good = Activator.CreateInstance(goodType)!;
             goodType.GetProperty("Id")!.SetValue(good, id);

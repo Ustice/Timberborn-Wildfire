@@ -27,6 +27,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private static readonly PropertyKey<int> PhaseKey = new("Phase");
     private static readonly PropertyKey<float> HoursKey = new("Hours");
     private static readonly PropertyKey<Workplace> WorkplaceKey = new("Workplace");
+    private static readonly PropertyKey<int> GradeKey = new("AshContamination");
     private static readonly PropertyKey<int> CellKey = new("Cell");
     private static readonly PropertyKey<Vector3> TargetKey = new("Target");
     private readonly TimberbornFireRuntime _runtime;
@@ -71,11 +72,11 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         _worker = GetComponent<Worker>();
         _needs = GetComponent<NeedManager>();
         _mortal = GetComponent<Mortal>();
-        _cargo = new AshHarvestCargo(GetComponent<GoodCarrier>(), GetComponent<GoodReserver>(), _resources);
+        _cargo = new AshHarvestCargo(GetComponent<GoodCarrier>(), GetComponent<GoodReserver>(), _resources, _cycle);
         _resources.Register(this);
     }
 
-    public bool TryLaunch(Workplace workplace, Inventory inventory, TimberbornFertileAshFieldHarvestTarget target)
+    public bool TryLaunch(Workplace workplace, Inventory inventory, AshHarvestTarget target)
     {
         if (Phase != AshHarvestPhase.Idle) return Refuse("already_active");
         if (!_field.Ready) return Refuse("field_not_ready");
@@ -89,6 +90,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
             return Refuse("unsafe_route");
         }
         _workplace = workplace;
+        _cycle.SelectGrade(target.Contamination);
         _cell = target.CellIndex;
         _target = target.WalkPosition;
         if (!_cargo.TryReserve(inventory, _cycle.Begin)) return Refuse("capacity_reservation_failed");
@@ -122,11 +124,11 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (_restored)
         {
             _restored = false;
-            _cargo.Validate(_cycle);
+            _cargo.Validate();
             _ownedWalk.Stop();
             _replan = true;
         }
-        if (!_cycle.HasCargo && (!JobActive || !_field.Ready || !LiveDestination || !_runtime.IsCleanAshAvailable(_cell)))
+        if (!_cycle.HasCargo && (!JobActive || !_field.Ready || !LiveDestination || !_runtime.IsAshAvailable(_cell, _cycle.Contamination)))
             return CancelBeforeReceipt();
         if (!_field.ObservationAvailable)
             return _cycle.HasCargo ? Hold("Wildfire.Ash.NoObservation") : CancelBeforeReceipt();
@@ -166,13 +168,18 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         input = default; commit = null!;
         if (Phase != AshHarvestPhase.ReadyToCollect || !_behavior.IsRunningExecutor<AshHarvestExecutor>() ||
             !JobActive || !_field.Ready || !_cargo.Empty || !_cargo.HasExactReservation || !LiveDestination ||
-            !At(_target) || !_field.SafePosition(_target) || !_runtime.IsCleanAshAvailable(_cell)) return false;
-        input = new FireSimAshCollectionInput(_cell, 1);
+            !At(_target) || !_field.SafePosition(_target) || !_runtime.IsAshAvailable(_cell, _cycle.Contamination)) return false;
+        input = new FireSimAshCollectionInput(_cell, 1, _cycle.Contamination);
         commit = receipt =>
         {
-            if (receipt.CellIndex != _cell || receipt.Requested != 1 || receipt.Collected > 1)
+            if (receipt.CellIndex != _cell || receipt.Requested != 1 || receipt.Collected > 1 ||
+                receipt.RequiredContamination != _cycle.Contamination)
                 throw new InvalidOperationException("Unexpected ash receipt identity.");
-            _cargo.Receive(receipt.Collected, _cycle);
+            _cargo.Receive(receipt.Collected);
+#if WILDFIRE_STAGE_TRACE
+            if (receipt.Collected > 0)
+                UnityEngine.Debug.Log($"wildfire_ash_pickup cell={receipt.CellIndex} units={receipt.Collected} band={receipt.RequiredContamination}");
+#endif
             _replan = receipt.Collected == 1;
             if (receipt.Collected == 0) _ownedWalk.ReleasePause();
         };
@@ -194,7 +201,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (TryReserveAndWalk(candidate)) return true;
         if (!_citizen.HasAssignedDistrict) return false;
         var picker = _citizen.AssignedDistrict.GetComponent<DistrictInventoryPicker>();
-        candidate = picker.ClosestInventoryWithCapacity(_navigator.CurrentAccessOrPosition(), AshHarvestCargo.Unit, out _);
+        candidate = picker.ClosestInventoryWithCapacity(_navigator.CurrentAccessOrPosition(), _cargo.Unit, out _);
         if (TryReserveAndWalk(candidate)) return true;
         return TryOtherDistrictInventories(candidate);
     }
@@ -207,14 +214,14 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         // Snapshot membership before reservation callbacks. Native capacity, validity and blocking
         // are rechecked for each attempt; an unsafe nearest inventory must not hide another route.
         var candidates = new List<Inventory>();
-        foreach (var inventory in registry.ActiveInventoriesWithCapacity(AshHarvestCargo.Unit.GoodId))
+        foreach (var inventory in registry.ActiveInventoriesWithCapacity(_cargo.Unit.GoodId))
             if (inventory && inventory != rejected) candidates.Add(inventory);
         var alternatives = candidates.OrderBy(inventory => Vector3.Distance(start, inventory.Transform.position)).ToArray();
         foreach (var inventory in alternatives)
         {
             if (!_citizen.HasAssignedDistrict || !ReferenceEquals(_citizen.AssignedDistrict, district)) return false;
-            if (!inventory || !inventory.Enabled || !inventory.HasUnreservedCapacity(AshHarvestCargo.Unit) ||
-                !registry.ActiveInventoriesWithCapacity(AshHarvestCargo.Unit.GoodId).Contains(inventory) ||
+            if (!inventory || !inventory.Enabled || !inventory.HasUnreservedCapacity(_cargo.Unit) ||
+                !registry.ActiveInventoriesWithCapacity(_cargo.Unit.GoodId).Contains(inventory) ||
                 !inventory.GetComponent<IInventoryValidator>().ValidInventory ||
                 !inventory.GetComponent<BlockableObject>().IsUnblocked) continue;
             var access = inventory.GetEnabledComponent<Accessible>();
@@ -225,7 +232,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     }
     private bool TryReserveAndWalk(Inventory? inventory)
     {
-        if (inventory is null || !inventory || !inventory.Enabled || !inventory.HasUnreservedCapacity(AshHarvestCargo.Unit)) return false;
+        if (inventory is null || !inventory || !inventory.Enabled || !inventory.HasUnreservedCapacity(_cargo.Unit)) return false;
         if (!TrySafeAccess(inventory, out var position) || !_cargo.TryReserve(inventory)) return false;
         if (LaunchWalk(position)) return true;
         _resources.TransferInventory(_cargo.ReleaseReservation);
@@ -251,7 +258,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (!LiveDestination || !Accesses(_cargo.Destination!).Any(At) || !_field.SafePosition(_navigator.CurrentAccessOrPosition()))
             return Hold("Wildfire.Ash.Holding");
         _ownedWalk.Stop();
-        _cargo.Deposit(_cycle);
+        _cargo.Deposit();
         _ownedWalk.ReleasePause();
         StatusKey = "Wildfire.Ash.Ready";
         return ExecutorStatus.Success;
@@ -295,10 +302,11 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     public void Save(IEntitySaver saver)
     {
         _resources.ThrowIfSaveUnsafe();
-        _cargo.Validate(_cycle);
+        _cargo.Validate();
         var state = saver.GetComponent(Key);
         state.Set(PhaseKey, (int)Phase); state.Set(HoursKey, _cycle.Hours);
         if (_workplace is not null && _workplace) state.Set(WorkplaceKey, _workplace, _references.Of<Workplace>());
+        if (_cycle.Contamination != 0) state.Set(GradeKey, (int)_cycle.Contamination);
         state.Set(CellKey, _cell); state.Set(TargetKey, _target);
     }
     public void Load(IEntityLoader loader)
@@ -306,6 +314,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         var state = loader.GetComponent(Key);
         _cycle.Restore(state.Get(PhaseKey), state.Get(HoursKey));
         if (state.Has(WorkplaceKey)) state.GetObsoletable(WorkplaceKey, _references.Of<Workplace>(), out _workplace);
+        _cycle.SelectGrade(state.Has(GradeKey) ? state.Get(GradeKey) : 0);
         _cell = state.Get(CellKey); _target = state.Get(TargetKey);
         _restored = Phase != AshHarvestPhase.Idle;
         // Carrier/reservation entities may load later. Validate and touch movement only on the first owned Tick.

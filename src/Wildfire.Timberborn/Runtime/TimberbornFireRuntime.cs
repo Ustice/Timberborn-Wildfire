@@ -537,74 +537,6 @@ public sealed partial class TimberbornFireRuntime :
         RequireFireSystem().RegisterHeat(cellIndex, heat);
     }
 
-    internal bool TryFindFertileAshFieldHarvestTarget(
-        Vector3Int gathererCenter, AshRouteFailures? failedRoutes,
-        out TimberbornFertileAshFieldHarvestTarget target)
-    {
-        target = default;
-        FireGrid? grid = CurrentGrid();
-        if (!grid.HasValue)
-        {
-            return false;
-        }
-
-        long revision = FireObservationRevision;
-        (int X, int Y, int Z) gridCenter = ToFireGridCoordinates(gathererCenter);
-        TimberbornAshFieldEntry? entry = _ashFieldService.Entries.Values
-            .Where(static candidate => candidate.Quality == WildfireAshQuality.Fertile && candidate.Strength > 0)
-            .Where(candidate => failedRoutes?.Deferred(candidate.CellIndex, revision) != true)
-            .Select(candidate => new
-            {
-                Entry = candidate,
-                Coordinates = grid.Value.FromIndex(candidate.CellIndex),
-            })
-            .Where(candidate => TimberbornBoundedCellRange.IsWithinRange(
-                gridCenter.X,
-                gridCenter.Y,
-                gridCenter.Z,
-                candidate.Coordinates.X,
-                candidate.Coordinates.Y,
-                candidate.Coordinates.Z,
-                grid.Value,
-                TimberbornGathererPostFertileAshCollectionAdapter.MaxCollectionRangeCells))
-            .Where(candidate => !TimberbornAshHarvestPlantProtection.IsProtected(_blocks,
-                new Vector3Int(candidate.Coordinates.X, candidate.Coordinates.Y, candidate.Coordinates.Z)))
-            .OrderBy(candidate => TimberbornBoundedCellRange.DistanceSquared(
-                gridCenter.X,
-                gridCenter.Y,
-                gridCenter.Z,
-                candidate.Coordinates.X,
-                candidate.Coordinates.Y,
-                candidate.Coordinates.Z))
-            .ThenBy(candidate => candidate.Entry.CellIndex)
-            .Select(candidate => (TimberbornAshFieldEntry?)candidate.Entry)
-            .FirstOrDefault();
-
-        if (!entry.HasValue)
-        {
-            return false;
-        }
-
-        (int X, int Y, int Z) coordinates = grid.Value.FromIndex(entry.Value.CellIndex);
-        target = new TimberbornFertileAshFieldHarvestTarget(entry.Value.CellIndex,
-            new Vector3(coordinates.X + 0.5f, coordinates.Z, coordinates.Y + 0.5f));
-        return true;
-    }
-
-    internal bool IsCleanAshAvailable(int cellIndex)
-    {
-        if (!TryObserveFireField(out var field) || cellIndex < 0 || cellIndex >= field.TransportFields.Count) return false;
-        var state = WildfireTransportFieldState.Unpack(field.TransportFields[cellIndex]);
-        if (state.Ash == 0 || state.AshContamination != 0) return false;
-        var (x,y,z) = new FireGrid(field.Width, field.Height, field.Depth).FromIndex(cellIndex);
-        return !TimberbornAshHarvestPlantProtection.IsProtected(_blocks, new Vector3Int(x,y,z));
-    }
-
-    private static (int X, int Y, int Z) ToFireGridCoordinates(Vector3Int timberbornCoordinates)
-    {
-        return (timberbornCoordinates.x, timberbornCoordinates.y, timberbornCoordinates.z);
-    }
-
     public TimberbornQaDeltaStimulusResult QueueDeltaStimulus(string targetSelector)
     {
         string normalizedSelector = TimberbornQaFieldTargetSelectors.Normalize(targetSelector);
@@ -1206,7 +1138,7 @@ public sealed partial class TimberbornFireRuntime :
             FertileAshGathererPosts: fertileAshCollectionSummary.GathererPostCount,
             FertileAshCollectionCandidateCells: fertileAshCollectionSummary.CandidateCellCount,
             FertileAshCollectionReachableCells: fertileAshCollectionSummary.ReachableCellCount,
-            FertileAshCollectedGoods: _resources.LastAshReceipt?.Collected ?? 0,
+            FertileAshCollectedGoods: _resources.LastAshReceipt is { RequiredContamination: 0 } clean ? clean.Collected : 0,
             FertileAshCollectionDepletedCells: null, // The receipt reports units removed, not a post-simulation depletion cause.
             FertileAshCollectionSkippedTaintedOrSpentCells: fertileAshCollectionSummary.SkippedTaintedOrSpentCellCount,
             LastDeltaConsumerAlertCount: deltaConsumerSummary.AlertCount,

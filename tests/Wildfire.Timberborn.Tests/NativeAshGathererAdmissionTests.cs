@@ -11,14 +11,15 @@ public sealed class NativeAshGathererAdmissionTests
     [Theory]
     [InlineData("Folktails")]
     [InlineData("IronTeeth")]
-    public void NativeGathererListsSelectsAndAllowsFertileAshOutput(string faction)
+    public void NativeGathererCanSwitchBetweenBothAshGrades(string faction)
     {
         var f = new Fixture(faction);
         var allowed = f.Call(f.Remover, "GetAllowedGoods");
         Assert.Contains("FertileAsh", ((IEnumerable)allowed!).Cast<string>());
         f.Call(f.Flag, "InitializeEntity");
         Assert.True((bool)f.Call(f.Flag, "CanGather", "FertileAshField")!);
-        Assert.Equal(2, ((IEnumerable)f.Property(f.Flag, "AllowedGatherables")!).Cast<object>().Count());
+        Assert.True((bool)f.Call(f.Flag, "CanGather", "ContaminatedAshField")!);
+        Assert.Contains("ContaminatedAsh", ((IEnumerable)allowed!).Cast<string>());
 
         var dropdown = f.Dropdown();
         f.Call(dropdown, "InitializeEntity");
@@ -32,6 +33,12 @@ public sealed class NativeAshGathererAdmissionTests
         Assert.Equal(1, changes);
         Assert.Equal("Fertile ash", f.Call(dropdown, "GetValue"));
         Assert.Same(f.Ash, f.Call(f.Prioritizer, "GetGatherable", "FertileAshField")); // Native saved-name lookup.
+
+        f.Call(dropdown, "SetValue", "Contaminated ash");
+        Assert.Equal(2, changes);
+        Assert.Equal("Contaminated ash", f.Call(dropdown, "GetValue"));
+        Assert.Same(f.Tainted, f.Property(f.Prioritizer, "PrioritizedGatherable"));
+        Assert.Same(f.Tainted, f.Call(f.Prioritizer, "GetGatherable", "ContaminatedAshField"));
 
         // Execute the native declaration policy; final Inventory.Initialize needs its engine lifecycle.
         var initializer = f.New("Timberborn.InventorySystem", "InventoryInitializer", f.Goods, null, int.MaxValue, "Inventory:SimpleOutputInventory");
@@ -67,6 +74,7 @@ public sealed class NativeAshGathererAdmissionTests
         internal object Flag { get; }
         internal object Prioritizer { get; }
         internal object Ash { get; }
+        internal object Tainted { get; }
         internal object Goods { get; }
         internal IDictionary GoodMap { get; }
         internal int Capacity { get; }
@@ -77,25 +85,37 @@ public sealed class NativeAshGathererAdmissionTests
             string group = gatherer.RootElement.GetProperty("YieldRemovingBuildingSpec").GetProperty("ResourceGroup").GetString()!;
             Capacity = gatherer.RootElement.GetProperty("SimpleOutputInventorySpec").GetProperty("Capacity").GetInt32();
             using var collection = JsonDocument.Parse(File.ReadAllText(Source($"GoodCollections/GoodCollection.{faction}.blueprint.json")));
-            Assert.Contains("FertileAsh", collection.RootElement.GetProperty("GoodCollectionSpec").GetProperty("Goods#append").EnumerateArray().Select(v => v.GetString()));
             using var common = JsonDocument.Parse(File.ReadAllText(Source("TemplateCollections/TemplateCollection.NaturalResources.Common.blueprint.json")));
-            Assert.Contains("NaturalResources/FertileAshField/FertileAshField.blueprint", common.RootElement.GetProperty("TemplateCollectionSpec").GetProperty("Blueprints#append").EnumerateArray().Select(v => v.GetString()));
+            var names = collection.RootElement.GetProperty("GoodCollectionSpec").GetProperty("Goods#append").EnumerateArray().Select(v => v.GetString());
+            var files = common.RootElement.GetProperty("TemplateCollectionSpec").GetProperty("Blueprints#append").EnumerateArray().Select(v => v.GetString());
+            object AshBlueprint(string id, out object gatherable)
+            {
+                string path = $"NaturalResources/{id}Field/{id}Field.blueprint";
+                Assert.Contains(id, names);
+                Assert.Contains(path, files);
+                using var definition = JsonDocument.Parse(File.ReadAllText(Source(path + ".json")));
+                return Blueprint(definition.RootElement, out gatherable);
+            }
             using var commonGoods = Read(zip, "GoodCollections/GoodCollection.Common.blueprint.json");
             Assert.Contains("Berries", commonGoods.RootElement.GetProperty("GoodCollectionSpec").GetProperty("Goods").EnumerateArray().Select(v => v.GetString()));
-            using var ashDefinition = JsonDocument.Parse(File.ReadAllText(Source("NaturalResources/FertileAshField/FertileAshField.blueprint.json")));
             using var berriesDefinition = Read(zip, "NaturalResources/Bushes/Blueberry/BlueberryBush.blueprint.json");
-            var ashBlueprint = Blueprint(ashDefinition.RootElement, out var ash);
+            var ashBlueprint = AshBlueprint("FertileAsh", out var ash);
+            var taintedBlueprint = AshBlueprint("ContaminatedAsh", out var tainted);
+            Tainted = tainted;
             Ash = ash;
             var berriesBlueprint = Blueprint(berriesDefinition.RootElement, out _);
             var collectionService = RuntimeHelpers.GetUninitializedObject(T("Timberborn.TemplateCollectionSystem", "TemplateCollectionService"));
-            SetProperty(collectionService, "AllTemplates", Immutable(ashBlueprint.GetType(), ashBlueprint, berriesBlueprint));
+            SetProperty(collectionService, "AllTemplates", Immutable(ashBlueprint.GetType(), ashBlueprint, taintedBlueprint, berriesBlueprint));
             var templates = New("Timberborn.TemplateSystem", "TemplateService", collectionService);
             Goods = RuntimeHelpers.GetUninitializedObject(T("Timberborn.Goods", "GoodService"));
             GoodMap = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(string), T("Timberborn.Goods", "GoodSpec")))!;
-            string ashLabel = File.ReadLines(Source("Localizations/enUS.csv"))
-                .Single(line => line.StartsWith("Good.FertileAsh.PluralDisplayName,", StringComparison.Ordinal))
-                .Split(',')[1];
-            GoodMap.Add("FertileAsh", Good("FertileAsh", ashLabel));
+            foreach (string id in new[] { "FertileAsh", "ContaminatedAsh" })
+            {
+                string label = File.ReadLines(Source("Localizations/enUS.csv"))
+                    .Single(line => line.StartsWith($"Good.{id}.PluralDisplayName,", StringComparison.Ordinal))
+                    .Split(',')[1];
+                GoodMap.Add(id, Good(id, label));
+            }
             GoodMap.Add("Berries", Good("Berries", "Berries"));
             Set(Goods, "_goodSpecsById", GoodMap);
             Remover = New("Timberborn.Yielding", "YieldRemovingBuilding", templates, Goods);
