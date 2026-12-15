@@ -45,7 +45,7 @@ The fan and bell parts merge in the static preview. The gameplay models use sepa
 
 - A [Folktails volunteer](../../docs/research/grove/bucket-gear.html) carries a stave bucket. The removable water surface follows the actual charge. A committed throw tips the bucket and sends a water arc to the target. Hand contact can drift on turns.
 - An [Iron Teeth Warden](../../docs/research/grove/warden.html) wears the helmet on the head attachment. The backpack carries the tank, hose and wand. The wand aims at the burning height, and the hose flexes during the spray. All four pieces hide off duty.
-- The [presentation code](../../src/Wildfire.Timberborn/FireResponse/Presentation) connects these parts to the animated character. The [equipment folder](../../src/Wildfire.Timberborn/Data/Equipment/FireResponse) also contains exported prototypes. The coat has no active attachment.
+- The [presentation code](../../src/Wildfire.Timberborn/FireResponse/Presentation) connects these parts to the animated character. The [equipment folder](../../src/Wildfire.Timberborn/Data/Equipment/FireResponse) contains only the six active attachments. The original [one-piece Iron Teeth sprayer](attachments/WardenSprayer.IronTeeth.timbermesh) and [coat](game-mod/Buildings/WildfirePreview/WardenCoat.timbermesh) remain available for comparison. The [hinged garment study](attachments/README.md#warden-skirt-study) has its own private fitting trial.
 
 To recreate the gameplay parts, [export the bucket](../../scripts/art/export_bucket.py) from the preview and [split the sprayer](../../scripts/art/split_warden_sprayer.py) before [exporting Warden attachments](../../scripts/art/export_warden_attachments.py). Both exporters use the official Blender plugin.
 

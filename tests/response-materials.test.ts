@@ -25,3 +25,16 @@ for (const folder of ["Buildings", "Equipment"]) {
     });
   }
 }
+
+test("the player carries one equipment model per adult response attachment", () => {
+  const adult = new URL("Characters/Beaver/BeaverAdult.blueprint.json", data);
+  const { TemplateAttachmentsSpec } = JSON.parse(readFileSync(adult, "utf8"));
+  const prefix = "Wildfire/Characters/Attachments/";
+  const attachments: { Prefab: string }[] = TemplateAttachmentsSpec["Attachments#append"];
+  const required = attachments.filter(({ Prefab }) => Prefab.startsWith(prefix))
+    .map(({ Prefab }) => Prefab.slice(prefix.length) + ".timbermesh");
+  const models = readdirSync(new URL("Equipment/FireResponse/", data))
+    .filter(name => name.endsWith(".timbermesh"));
+  expect(required.length).toBeGreaterThan(0);
+  expect(models.sort()).toEqual(required.sort());
+});

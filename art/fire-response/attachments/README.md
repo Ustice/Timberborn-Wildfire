@@ -1,8 +1,8 @@
 # Warden attachment source parts
 
 `WardenTank.glb`, `WardenWand.glb` and `WardenHose.glb` partition the original
-`../WardenSprayer.glb`. The original GLB, Blender scene, coat, helmet and all
-shipping timbermesh copies are unchanged. These are source assets, not player
+`../WardenSprayer.glb`. The original GLB, Blender scene and [one-piece Iron Teeth
+sprayer](WardenSprayer.IronTeeth.timbermesh) are retained for comparison. These are source assets, not player
 payload or completed wearables.
 
 Regenerate from the repo root with:
