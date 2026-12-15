@@ -21,7 +21,7 @@ public sealed partial class FireSimStepCoordinator
     // DecodeReceipt already checked the material masks, transfer sources,
     // transaction status and identities. Its prior values must now match
     // the settled planes including any wetness edits earlier in this batch.
-    private static void ApplyMaterial(FireSimSnapshot field, FireSimMaterialHandoffReceipt receipt, bool stationary)
+    internal static void ApplyMaterial(FireSimSnapshot field, FireSimMaterialHandoffReceipt receipt, bool stationary)
     {
         foreach (var cell in receipt.Cells)
         {

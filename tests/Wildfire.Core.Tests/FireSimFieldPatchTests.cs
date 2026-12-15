@@ -10,7 +10,8 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         public int Patches;
         public string? Fault;
 
-        public CellDelta[] ReadDeltas(uint tick, FireSimFieldPatch patch)
+        public bool ReportsInputs => false;
+        public CellDelta[] ReadDeltas(uint tick, ref FireSimFieldPatch patch)
         {
             Patches++;
             ushort fire = PackedCell.SetHeat(0, 6);
@@ -39,7 +40,8 @@ public sealed partial class FireSimSnapshotCoordinatorTests
             return [0, 2, 21, _prior, 0, 0, 0, _incoming, FireSimBaselineDefinition.Water.CompanionMaterial, 1];
         }
 
-        public CellDelta[] ReadDeltas(uint tick, FireSimFieldPatch patch)
+        public bool ReportsInputs => false;
+        public CellDelta[] ReadDeltas(uint tick, ref FireSimFieldPatch patch)
         {
             Assert.Equal(1, Receipts);
             patch.Apply(0, _incoming, _incoming | (2u << 16), StaleOwner ? 2u : 0u, StaleOwner ? 21u : 0u);

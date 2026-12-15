@@ -2,19 +2,42 @@ namespace Wildfire.Core;
 
 /// <summary>Opt in only when simulation emits every fire or atmospheric
 /// change with its prior value and never edits material or identity planes.
-/// The coordinator applies any isolated material receipt before decoding simulation changes.</summary>
+/// ReportsInputs additionally guarantees ordered edits with a marker at
+/// each material transfer, followed by the simulation changes.</summary>
 public interface IFireSimFieldDeltaBackend : IFireSimSnapshotBackend
 {
     bool ReportsTransport { get; }
-    CellDelta[] ReadDeltas(uint tick, FireSimFieldPatch patch);
+    bool ReportsInputs { get; }
+    CellDelta[] ReadDeltas(uint tick, ref FireSimFieldPatch patch);
 }
 
 /// <summary>Synchronous access to one previously validated planning field.
 /// A backend can report changes but cannot retain the field or edit ownership.</summary>
-public readonly ref struct FireSimFieldPatch
+public ref struct FireSimFieldPatch
 {
     private readonly FireSimSnapshot? _before;
-    internal FireSimFieldPatch(FireSimSnapshot before) => _before = before;
+    private FireSimMaterialHandoffReceipt? _pending;
+
+    internal FireSimFieldPatch(FireSimSnapshot before, FireSimMaterialHandoffReceipt? pending)
+    {
+        _before = before;
+        _pending = pending;
+    }
+
+    public void Transfer(uint token)
+    {
+        if (_pending is null || _pending.Token != token)
+            throw new InvalidOperationException("Unexpected material transfer in changed fields.");
+        FireSimStepCoordinator.ApplyMaterial(_before!, _pending, stationary: false);
+        _pending = null;
+    }
+
+    internal void RequireComplete()
+    {
+        if (_pending is not null)
+            throw new InvalidOperationException("Missing material transfer in changed fields.");
+    }
+
     public bool Enabled => _before is not null;
 
     public void Apply(int index, uint oldWord, uint newWord, uint target, uint slot)

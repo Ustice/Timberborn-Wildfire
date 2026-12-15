@@ -22,8 +22,14 @@ public sealed class AshWashoutShaderTests
     [UnityShaderFact]
     public void ReceiptUsesEarlierTaintAndSurvivesLaterFreshAsh()
     {
-        var capture = Capture(Fixture("ash-washout-taint-before-fresh-after", 2, 0, false,
-            [new(0, SetAshContamination: 5), new(0, WashOutAsh: 3), new(0, SetAsh: 2)]));
+        uint history = new WildfireMaterialFieldState(WildfireMaterialClass.Tree, 7, 2, 3,
+            WildfireAshQuality.Fertile, WildfireContaminationBehavior.None, 6).Pack();
+        var fixture = Fixture("ash-washout-taint-before-fresh-after", 2, 0, false,
+            [new(0, SetAshContamination: 5), new(0, WashOutAsh: 3), new(0, SetAsh: 2)]) with
+            { CompanionFields = [history, 0, 0] };
+        var capture = Capture(fixture);
+        Assert.Equal(fixture.CompanionFields, capture.FinalCompanionFields);
+        Assert.Empty(Assert.Single(capture.Ticks).Deltas);
         Assert.Equal(new(0, 3, 2, 5), Receipt(capture, 1, 3));
         var final = WildfireTransportFieldState.Unpack(capture.FinalAtmosphericFields![0]);
         Assert.True(final.Ash > 0);

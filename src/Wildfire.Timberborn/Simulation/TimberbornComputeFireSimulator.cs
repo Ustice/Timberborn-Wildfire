@@ -500,6 +500,7 @@ public sealed partial class TimberbornComputeFireSimulator :
     private FireSimParameters _parameters;
     private readonly ITimberbornWindProvider _windProvider;
     private readonly int _applyExternalChangesKernel;
+    private readonly string _inputKernelName;
     private readonly int _fullGridKernel;
     private readonly string _simulationKernelName;
     private TimberbornGpuVisualFieldSurfaceBindingLifecycle? _visualFieldBindingLifecycle;
@@ -584,7 +585,8 @@ public sealed partial class TimberbornComputeFireSimulator :
         Grid = grid;
         _step = upload.Step;
         _seed = upload.Seed;
-        _applyExternalChangesKernel = _shader.FindKernel(ApplyExternalChangesKernelName);
+        _inputKernelName = shader.HasKernel(ChangedInputsKernel) ? ChangedInputsKernel : ApplyExternalChangesKernelName;
+        _applyExternalChangesKernel = _shader.FindKernel(_inputKernelName);
         _simulationKernelName = shader.HasKernel(ChangedFieldsKernel) ? ChangedFieldsKernel : FullGridKernelName;
         _fullGridKernel = _shader.FindKernel(_simulationKernelName);
 
@@ -917,7 +919,7 @@ public sealed partial class TimberbornComputeFireSimulator :
         _step.InvalidateSettledField();
         _externalChanges.SetData(FireSimGpuProtocol.EncodeChanges(changes), 0, 0, changes.Length);
         BindKernel(_applyExternalChangesKernel, dispatchTick, checked((uint)changes.Length));
-        DispatchKernel(_applyExternalChangesKernel, ApplyExternalChangesKernelName, dispatchTick, changes.Length, 1, 1, 1);
+        DispatchKernel(_applyExternalChangesKernel, _inputKernelName, dispatchTick, changes.Length, 1, 1, 1);
     }
 
     void IFireSimStepBackend.Simulate(uint dispatchTick)

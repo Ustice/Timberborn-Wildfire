@@ -1,4 +1,5 @@
 #pragma kernel ApplyExternalChanges
+#pragma kernel ApplyChangedFields REPORT_INPUTS
 #pragma kernel SimulateFullGrid MATERIAL_IDENTITY_READ_ONLY
 #pragma kernel SimulateChangedFields MATERIAL_IDENTITY_READ_ONLY REPORT_TRANSPORT
 
@@ -1410,8 +1411,14 @@ void ApplyMaterialBatch(uint changeIndex, FireSimChangeGpu marker)
 
 // Baseline apply is intentionally single-threaded so repeated changes to one cell
 // remain in registration order until a later ordered parallel apply pass exists.
+#ifdef REPORT_INPUTS
+#define INPUT_KERNEL ApplyChangedFields
+#else
+#define INPUT_KERNEL ApplyExternalChanges
+#endif
+
 [numthreads(1, 1, 1)]
-void ApplyExternalChanges(uint3 id : SV_DispatchThreadID)
+void INPUT_KERNEL(uint3 id : SV_DispatchThreadID)
 {
     if (id.x != 0u || id.y != 0u || id.z != 0u)
     {
@@ -1425,6 +1432,18 @@ void ApplyExternalChanges(uint3 id : SV_DispatchThreadID)
         if ((change.SetMask & MATERIAL_BATCH) != 0u)
         {
             ApplyMaterialBatch(changeIndex, change);
+#ifdef REPORT_INPUTS
+            // This command owns one append slot, just like a cell edit.
+            // Splice its separate receipts between older edits and any
+            // paid input or simulation changes to the incoming occupant.
+            CellDeltaGpu boundary;
+            boundary.Index = 0xffffffffu;
+            boundary.OldCell = 0u;
+            boundary.NewCell = 0u;
+            boundary.TargetId = change.SetValues;
+            boundary.SlotId = 0u;
+            Deltas.Append(boundary);
+#endif
             continue;
         }
         if (change.CellIndex >= CellCount)
@@ -1441,6 +1460,10 @@ void ApplyExternalChanges(uint3 id : SV_DispatchThreadID)
             continue;
         }
 
+        uint oldCell = CurrentCells[change.CellIndex] & 0xFFFFu;
+        uint oldAtmospheric = CurrentAtmosphericFields[change.CellIndex] & 0xFFFFu;
+        uint cell = oldCell;
+        uint nextAtmospheric = oldAtmospheric;
         if ((change.SetMask & (CHANGE_COLLECT_ASH | CHANGE_WASH_OUT_ASH)) != 0u)
         {
             // Collection reserves a specific grade. An earlier command may
@@ -1453,24 +1476,22 @@ void ApplyExternalChanges(uint3 id : SV_DispatchThreadID)
             change.AddFields &= ~COLLECTION_RECEIPT_MASK;
             if (validRequest)
             {
-                uint atmospheric = CurrentAtmosphericFields[change.CellIndex];
+                uint atmospheric = oldAtmospheric;
                 uint ash = AtmosphericAsh(atmospheric);
                 uint contamination = AtmosphericAshContamination(atmospheric);
                 bool source = (atmospheric & 0x8000u) != 0u;
                 bool eligible = washout ? !source : contamination == change.SetValues;
                 uint removed = eligible ? min(requested, ash) : 0u;
                 uint remainingContamination = removed > 0u && ash == removed ? 0u : contamination;
-                CurrentAtmosphericFields[change.CellIndex] = PackAtmospheric(
+                nextAtmospheric = PackAtmospheric(
                     AtmosphericSteam(atmospheric), AtmosphericSmoke(atmospheric), AtmosphericSmokeContamination(atmospheric),
                     ash - removed, remainingContamination, source);
                 change.AddFields |= (removed << 27) | COLLECTION_RECEIPT_VALID;
                 if (washout) change.SetValues = contamination;
             }
             ExternalChanges[changeIndex] = change;
-            continue;
         }
-
-        if ((change.SetMask & CHANGE_APPLY_CLEAN_ASH) != 0u)
+        else if ((change.SetMask & CHANGE_APPLY_CLEAN_ASH) != 0u)
         {
             uint limit = (change.AddFields >> 25) & 3u;
             bool validRequest = change.SetMask == CHANGE_APPLY_CLEAN_ASH && limit > 0u &&
@@ -1480,24 +1501,20 @@ void ApplyExternalChanges(uint3 id : SV_DispatchThreadID)
             {
                 uint index = change.CellIndex;
                 uint3 coordinate = uint3(index % Width, (index / Width) % Height, index / (Width * Height));
-                uint atmospheric = CurrentAtmosphericFields[index];
+                uint atmospheric = oldAtmospheric;
                 uint ash = AtmosphericAsh(atmospheric);
                 // Deterministic precedence: invalid landing surface, tainted ash, then full.
                 uint outcome = !IsAshLandingSurfaceForCell(CurrentCells[index], CompanionFields[index], coordinate) ? 3u :
                     AtmosphericAshContamination(atmospheric) != 0u ? 2u : ash >= limit ? 1u : 0u;
                 uint added = outcome == 0u ? 1u : 0u;
                 if (added != 0u)
-                    CurrentAtmosphericFields[index] = (atmospheric & ~(7u << 9)) | ((ash + 1u) << 9);
+                    nextAtmospheric = (atmospheric & ~(7u << 9)) | ((ash + 1u) << 9);
                 change.AddFields |= (added << 27) | COLLECTION_RECEIPT_VALID | (outcome << 30);
             }
             ExternalChanges[changeIndex] = change;
         }
         else
         {
-
-            uint oldCell = CurrentCells[change.CellIndex] & 0xFFFFu;
-            uint cell = oldCell;
-            uint oldAtmospheric = CurrentAtmosphericFields[change.CellIndex] & 0xFFFFu;
 
             if ((change.SetMask & CHANGE_SET_CELL) != 0u)
             {
@@ -1555,9 +1572,14 @@ void ApplyExternalChanges(uint3 id : SV_DispatchThreadID)
             }
 
             CurrentCells[change.CellIndex] = cell;
-            CurrentAtmosphericFields[change.CellIndex] = ApplyAshChange(oldAtmospheric, change);
-            AppendDelta(change.CellIndex, oldCell, cell);
+            nextAtmospheric = ApplyAshChange(oldAtmospheric, change);
         }
+        CurrentAtmosphericFields[change.CellIndex] = nextAtmospheric;
+#ifdef REPORT_INPUTS
+        AppendDelta(change.CellIndex, oldCell | (oldAtmospheric << 16), cell | (nextAtmospheric << 16));
+#else
+        AppendDelta(change.CellIndex, oldCell, cell);
+#endif
     }
 }
 

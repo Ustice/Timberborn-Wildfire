@@ -7,13 +7,21 @@ namespace Wildfire.Timberborn.Simulation;
 
 public sealed partial class TimberbornComputeFireSimulator : IFireSimFieldDeltaBackend
 {
+    private const string ChangedInputsKernel = "ApplyChangedFields";
+    bool IFireSimFieldDeltaBackend.ReportsInputs => _inputKernelName == ChangedInputsKernel;
     private const string ChangedFieldsKernel = "SimulateChangedFields";
     bool IFireSimFieldDeltaBackend.ReportsTransport => _simulationKernelName == ChangedFieldsKernel;
 
-    CellDelta[] IFireSimStepBackend.ReadDeltas(uint tick) => ReadChanges(tick, default);
-    CellDelta[] IFireSimFieldDeltaBackend.ReadDeltas(uint tick, FireSimFieldPatch patch) => ReadChanges(tick, patch);
+    CellDelta[] IFireSimStepBackend.ReadDeltas(uint tick)
+    {
+        FireSimFieldPatch unused = default;
+        return ReadChanges(tick, ref unused);
+    }
 
-    private CellDelta[] ReadChanges(uint tick, FireSimFieldPatch patch)
+    CellDelta[] IFireSimFieldDeltaBackend.ReadDeltas(uint tick, ref FireSimFieldPatch patch) =>
+        ReadChanges(tick, ref patch);
+
+    private CellDelta[] ReadChanges(uint tick, ref FireSimFieldPatch patch)
     {
         _logSink.StepInfo($"wildfire_timberborn_gpu_readback_started tick={tick}");
         var timer = Stopwatch.StartNew();
@@ -21,6 +29,13 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimFieldDeltaB
         int count = 0;
         foreach (var delta in raw)
         {
+            if (delta.Index == uint.MaxValue)
+            {
+                if (_inputKernelName != ChangedInputsKernel || delta.OldCell != 0 || delta.NewCell != 0 || delta.SlotId != 0)
+                    throw new InvalidOperationException("Malformed material transfer marker.");
+                if (patch.Enabled) patch.Transfer(delta.TargetId);
+                continue;
+            }
             if (patch.Enabled)
                 patch.Apply(checked((int)delta.Index), delta.OldCell, delta.NewCell, delta.TargetId, delta.SlotId);
             if (delta.ChangesFire) count++;

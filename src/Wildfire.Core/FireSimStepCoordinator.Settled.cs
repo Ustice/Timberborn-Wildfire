@@ -20,7 +20,20 @@ public sealed partial class FireSimStepCoordinator
     public StationarySequence? PlanningSequence { get; private set; }
 
     private sealed record RestingField(IFireSimRestBackend Backend, FireSimSnapshot Snapshot, StationarySequence Sequence);
-    private sealed record ActiveField(IFireSimFieldDeltaBackend Backend, FireSimSnapshot Snapshot);
+    private sealed record ActiveField(IFireSimFieldDeltaBackend Backend, FireSimSnapshot Snapshot)
+    {
+        internal CellDelta[] ReadChanges(uint tick, FireSimMaterialHandoffReceipt? receipt)
+        {
+            var patch = new FireSimFieldPatch(Snapshot, receipt);
+            // The previous shader only supports isolated transfers. They
+            // always precede its first simulation record.
+            if (!Backend.ReportsInputs && receipt is not null) patch.Transfer(receipt.Token);
+            var deltas = Backend.ReadDeltas(tick, ref patch);
+            patch.RequireComplete();
+            return deltas;
+        }
+    }
+
     private ActiveField? _activePlan;
     private ActiveField? _activeResult;
     private RestingField? _restPlan;
@@ -168,8 +181,8 @@ public sealed partial class FireSimStepCoordinator
             var result = plan(snapshot);
             if (stationary is not null && backend is IFireSimRestBackend resting)
                 _restPlan = new(resting, snapshot, stationary);
-            else if (backend is IFireSimFieldDeltaBackend { ReportsTransport: true } active &&
-                     snapshot.PendingChanges.Length == 0)
+            if (backend is IFireSimFieldDeltaBackend { ReportsTransport: true } active &&
+                (active.ReportsInputs || stationary is null && snapshot.PendingChanges.Length == 0))
                 _activePlan = new(active, snapshot);
             return result;
         }

@@ -45,10 +45,12 @@ public sealed partial class FireSimStepCoordinator
         // Native flood and drying observations arrive after planning. Retain
         // only the candidate for this tick, never a published or staged read.
         var candidate = change.SetWater.HasValue ? _restPlan : null;
+        var active = _activePlan?.Backend.ReportsInputs == true ? _activePlan : null;
         InvalidateSettledField();
         RejectUnacknowledgedInput(change);
         _changes.Add(change);
         _restPlan = candidate;
+        _activePlan = active;
     }
 
     public void RestoreTick(uint tick)
@@ -195,7 +197,9 @@ public sealed partial class FireSimStepCoordinator
         bool unedited = changes.Length == 0 && _changes.Count == 0 && commitInput is null;
         bool materialOnly = transfer is not null && changes.Length == 1 && _changes.Count == 0;
         var rest = unedited && ReferenceEquals(_restPlan?.Backend, backend) ? _restPlan : null;
-        var active = (unedited || materialOnly) && ReferenceEquals(_activePlan?.Backend, backend) ? _activePlan : null;
+        var active = _activePlan is { } plan && ReferenceEquals(plan.Backend, backend) &&
+            (unedited || materialOnly || plan.Backend.ReportsInputs && batch.Changes.Length == _changes.Count)
+            ? plan : null;
         InvalidateSettledField();
         _isTicking = true;
         _hasStarted = true;
@@ -229,16 +233,12 @@ public sealed partial class FireSimStepCoordinator
             else if (rest is null)
             {
                 backend.Simulate(dispatchTick);
-                // The GPU applied the transfer before simulation. Replay that exact
-                // receipt first, then check each change against the incoming owner.
-                if (active is not null && transfer is not null)
-                    ApplyMaterial(active.Snapshot, transfer.Receipt, stationary: false);
-                deltas = active is null
-                    ? backend.ReadDeltas(dispatchTick)
-                    : active.Backend.ReadDeltas(dispatchTick, new FireSimFieldPatch(active.Snapshot));
+                deltas = active is null ? backend.ReadDeltas(dispatchTick) :
+                    active.ReadChanges(dispatchTick, transfer?.Receipt);
                 backend.SwapBuffers(dispatchTick);
                 if (active is not null && _changes.Count == 0)
-                    _activeResult = active with { Snapshot = active.Snapshot with { Tick = dispatchTick } };
+                    _activeResult = active with { Snapshot = active.Snapshot with
+                        { Tick = dispatchTick, PendingChanges = Array.Empty<FireSimChange>() } };
             }
             else
             {

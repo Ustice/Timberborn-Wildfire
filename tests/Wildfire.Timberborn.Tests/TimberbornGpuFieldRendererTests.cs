@@ -294,7 +294,6 @@ public sealed class TimberbornGpuFieldRendererTests
         Assert.Contains("if (CompanionMaterialClass(companion) == 1u)", source, StringComparison.Ordinal);
         Assert.Contains("return CompanionMaterialClass(belowCompanion) != CompanionMaterialClass(companion);", source, StringComparison.Ordinal);
         Assert.Contains("return Terrain(cell) == 1u || IsAshLandingSurface(companion, coordinate);", source, StringComparison.Ordinal);
-        Assert.Contains("CurrentAtmosphericFields[change.CellIndex] = ApplyAshChange(oldAtmospheric, change);", source, StringComparison.Ordinal);
         Assert.DoesNotContain("CompanionFields[index] = companion;", source, StringComparison.Ordinal);
         Assert.DoesNotContain("uint companion = UpdateCompanionAsh(CompanionFields[index], id, oldCell, newCell, atmospheric);", source, StringComparison.Ordinal);
     }
