@@ -3,6 +3,58 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornPlayerFireAlertTests
 {
     [Fact]
+    public void ConfirmedSparkExplainsOneFireAndKeepsTheCameraOnTheSource()
+    {
+        var player = new RecordingPlayerNotificationSink();
+        var log = new RecordingFireLogSink();
+        var sink = new TimberbornPlayerFireAlertSink(player, log);
+        sink.ConfigureGrid(new(64, 1, 1));
+        var dispatch = new TimberbornFireDeltaConsumer(log, new(alertSink: sink));
+        ushort cold = PackedCell.Pack(5, 0, 2, 0, 1, 0);
+        ushort flame = PackedCell.Pack(5, 2, 2, 0, 1, 1);
+        sink.ExpectNaturalIgnition(480, 51, "Bakery started a fire.");
+        dispatch.Consume(480, [new(50, cold, flame), new(51, cold, flame), new(52, cold, flame)]);
+        dispatch.Consume(485, [new(53, cold, flame)]);
+        Assert.Equal(["Bakery started a fire."], player.WarningMessages);
+        Assert.Equal([51], player.FocusCellIndices);
+        Assert.Equal(4, sink.Counters.ActiveFireEventCount);
+        dispatch.Consume(486, [new(2, cold, flame)]);
+        Assert.Equal("Wildfire: fire has started.", player.WarningMessages.Last());
+        Assert.Equal(2, player.FocusCellIndices.Last());
+    }
+
+    [Fact]
+    public void RejectedSparkCannotNameAnUnrelatedOrLaterFire()
+    {
+        var player = new RecordingPlayerNotificationSink();
+        var sink = new TimberbornPlayerFireAlertSink(player, new RecordingFireLogSink());
+        sink.ExpectNaturalIgnition(1, 7, "Pine caught fire.");
+        sink.BeginAlertDispatch(1);
+        sink.PublishAlert(new(7, 1, TimberbornFireAlertKind.FuelSpent, 0));
+        sink.PublishAlert(new(19, 1, TimberbornFireAlertKind.FireStarted, 8));
+        sink.CompleteAlertDispatch(1);
+        sink.BeginAlertDispatch(10);
+        sink.PublishAlert(new(7, 10, TimberbornFireAlertKind.FireStarted, 6));
+        sink.CompleteAlertDispatch(10);
+        Assert.Equal([19, 7], player.FocusCellIndices);
+        Assert.All(player.WarningMessages, text => Assert.DoesNotContain("Pine", text));
+    }
+
+    [Fact]
+    public void KnownOriginCannotDisplaceAnotherStructureInDanger()
+    {
+        var player = new RecordingPlayerNotificationSink();
+        var sink = new TimberbornPlayerFireAlertSink(player, new RecordingFireLogSink());
+        sink.ExpectNaturalIgnition(12, 1, "Pine caught fire.");
+        sink.BeginAlertDispatch(12);
+        sink.PublishAlert(new(1, 12, TimberbornFireAlertKind.FireStarted, 8));
+        sink.PublishConsequences(new(12, [Event(TimberbornWorldConsequenceFeedbackClass.StructureOnFire, 1, 1, 4, "Lodge is burning")]));
+        sink.CompleteAlertDispatch(12);
+        Assert.Equal([4], player.FocusCellIndices);
+        Assert.Contains("Lodge", Assert.Single(player.WarningMessages));
+    }
+
+    [Fact]
     public void NearbySpreadStaysQuietWithoutMaskingAnotherGroveOrHigherDanger()
     {
         FireGrid grid = new(64, 16, 8);

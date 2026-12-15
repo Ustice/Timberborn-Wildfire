@@ -14,6 +14,8 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     private int _currentFuelSpentCount;
     private int _currentMaxHeat;
     private readonly FireWarningHistory _fires = new();
+    private Spark? _spark;
+    private sealed record Spark(uint Tick, int Cell, string Message);
     private uint? _lastNotificationTick;
     private int _lastNotificationPriority;
     private const uint RoutineUpdateInterval = 120;
@@ -44,7 +46,13 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     internal void SendLocationWarning(int cell, string message) =>
         _notificationSink.SendWarning(new TimberbornPlayerFireNotification(message, cell));
 
-    internal void ConfigureGrid(FireGrid grid) => _fires.Reset(grid);
+    internal void ExpectNaturalIgnition(uint tick, int cell, string message) => _spark = new(tick, cell, message);
+
+    internal void ConfigureGrid(FireGrid grid)
+    {
+        _spark = null;
+        _fires.Reset(grid);
+    }
 
     public void BeginAlertDispatch(uint tick)
     {
@@ -60,7 +68,8 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         if (alertEvent.Kind == TimberbornFireAlertKind.FireStarted)
         {
             _currentFireStartedCount++;
-            _fires.Consider(alertEvent.CellIndex, alertEvent.Tick);
+            bool origin = _spark is { } spark && spark.Tick == alertEvent.Tick && spark.Cell == alertEvent.CellIndex;
+            _fires.Consider(alertEvent.CellIndex, alertEvent.Tick, origin);
         }
 
         if (alertEvent.Kind == TimberbornFireAlertKind.FuelSpent)
@@ -97,6 +106,8 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
 
     public void CompleteAlertDispatch(uint tick)
     {
+        var spark = _spark;
+        _spark = null;
         IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> events = BuildCurrentEvents(tick);
         int sourceEventCount = events.Sum(static feedbackEvent => feedbackEvent.SourceEventCount);
         if (sourceEventCount == 0)
@@ -105,8 +116,12 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         }
 
         TimberbornWorldConsequenceFeedbackClass primaryClass = SelectPrimaryClass(events);
-        string message = FormatMessage(events);
         int? focus = SelectFocusCell(events);
+        // Only a FireStarted delta can set Target. A queued spark can fail, or
+        // a more important warning may need the camera somewhere else.
+        string message = spark != null && spark.Tick == tick && spark.Cell == _fires.Target && focus == spark.Cell &&
+            primaryClass is TimberbornWorldConsequenceFeedbackClass.ActiveFire or TimberbornWorldConsequenceFeedbackClass.StructureOnFire
+            ? spark.Message : FormatMessage(events);
         // A cell losing fuel is routine progress. Only new combustion warrants an alarm.
         int urgency = events.Max(e => e.EventClass == TimberbornWorldConsequenceFeedbackClass.ActiveFire &&
             _currentFireStartedCount == 0 ? Priority(TimberbornWorldConsequenceFeedbackClass.AshAftermath) : Priority(e.EventClass));
@@ -187,6 +202,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         _currentFireStartedCount = 0;
         _currentFuelSpentCount = 0;
         _currentMaxHeat = 0;
+        _spark = null;
         _fires.Reset(null);
         _currentEvents.Clear();
         _lastNotificationTick = null;

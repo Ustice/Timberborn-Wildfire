@@ -61,7 +61,7 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
         }
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
         var candidates = new List<NaturalIgnitionCandidate>();
-        var owners = new Dictionary<int, string>();
+        var owners = new Dictionary<int, NaturalIgnitionSource>();
         int sampled = 0, sampledWorkshops = 0, noMaterial = 0;
         foreach (var source in _registry.Observe(hazardTick / parameters.IntervalTicks))
         {
@@ -70,7 +70,7 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
             if (source.Kind == NaturalIgnitionKind.FireUsingBuilding) sampledWorkshops++;
             if (Observe(source, field, grid) is not { } candidate) { noMaterial++; continue; }
             candidates.Add(candidate);
-            owners.TryAdd(candidate.CellIndex, source.TemplateName);
+            owners.TryAdd(candidate.CellIndex, source);
         }
         bool drought = _weather.IsHazardousWeather && _hazard.CurrentCycleHazardousWeather is DroughtWeather;
         var decision = NaturalIgnition.Evaluate(candidates.ToArray(), hazardTick, backend.SnapshotSeed, drought, parameters);
@@ -82,7 +82,9 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
             $"interval={parameters.IntervalTicks} roll={decision.Roll} chance={decision.Chance}/64 selected={decision.CellIndex?.ToString() ?? "none"}");
         if (decision.CellIndex is not { } selected) return;
         system.RegisterChange(new FireSimChange(selected, Ignite: true), "natural_ignition");
-        _pending = new(tick, selected, decision.Kind, owners[selected]);
+        var origin = owners[selected];
+        _pending = new(tick, selected, decision.Kind, origin.TemplateName);
+        _runtime.ExpectNaturalIgnition(tick, selected, origin);
     }
 
     internal NaturalIgnitionCandidate? ReadSelectedSource(NaturalIgnitionSource source)
@@ -122,7 +124,6 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
             PackedCell.BurningLevel(delta.OldCell) == 0 && PackedCell.BurningLevel(delta.NewCell) > 0);
         _log.Info($"wildfire_natural_ignition_result tick={step.Tick} cell={pending.Cell} kind={pending.Kind} " +
             $"template={pending.Template} started={started.ToString().ToLowerInvariant()}");
-        if (started) _runtime.PublishNaturalIgnition(pending.Cell, pending.Kind);
     }
 
     private sealed record Pending(uint Tick, int Cell, NaturalIgnitionKind Kind, string Template);

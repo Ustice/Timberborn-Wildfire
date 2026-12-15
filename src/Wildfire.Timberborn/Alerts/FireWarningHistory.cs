@@ -31,10 +31,11 @@ internal sealed class FireWarningHistory
             _sent.RemoveAt(0);
     }
 
-    internal void Consider(int cell, uint tick)
+    internal void Consider(int cell, uint tick, bool knownOrigin)
     {
-        // Prefer the first previously unreported location in a mixed dispatch.
-        if (Unreported) return;
+        // A known origin breaks ties. A second grove still takes precedence
+        // over the site of a recent warning.
+        if (Unreported && !knownOrigin) return;
         uint age = uint.MaxValue;
         for (int i = _sent.Count - 1; i >= 0; i--)
         {
@@ -42,7 +43,7 @@ internal sealed class FireWarningHistory
             age = tick - _sent[i].Tick;
             break;
         }
-        if (Target.HasValue && age <= _age) return;
+        if (Target.HasValue && (age < _age || age == _age && !knownOrigin)) return;
         Target = cell;
         _age = age;
     }

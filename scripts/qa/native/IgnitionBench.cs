@@ -4,11 +4,13 @@ using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
+using Timberborn.Localization;
 using Timberborn.Workshops;
 using Timberborn.WorkSystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Ignition;
+using Wildfire.Timberborn.Runtime;
 using static Wildfire.Research.NativeBench;
 
 namespace Wildfire.Research;
@@ -19,6 +21,24 @@ internal static class IgnitionBench
     {
         WorkshopActivity();
         SourceRotation();
+        SourceAlerts();
+    }
+
+    private static void SourceAlerts()
+    {
+        var loc = (ILoc)Activator.CreateInstance(typeof(ILoc).Assembly.GetType("Timberborn.Localization.Loc", true), true);
+        loc.Initialize(new Dictionary<string, string>
+        {
+            ["Workshop"] = "Bakery", ["Tree"] = "Pine",
+            ["Wildfire.Spark.NamedWorkshopAlert"] = "Sparks from {0}",
+            ["Wildfire.Spark.NamedDeadAlert"] = "Dry {0}",
+            ["Wildfire.Spark.DeadAlert"] = "Dead plants"
+        });
+        string Alert(NaturalIgnitionKind kind, string key) => TimberbornFireRuntime.DescribeSpark(loc, kind, key);
+        Require(Alert(NaturalIgnitionKind.FireUsingBuilding, "Workshop") == "Sparks from Bakery" &&
+            Alert(NaturalIgnitionKind.DeadVegetation, "Tree") == "Dry Pine" &&
+            Alert(NaturalIgnitionKind.DeadVegetation, null) == "Dead plants", "Wrong natural ignition label");
+        Debug.Log("BENCH named workshop and dead plant warnings with fallback");
     }
 
     private static void SourceRotation()
