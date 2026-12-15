@@ -269,6 +269,30 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
         });
     }
 
+    [Fact]
+    public void ASecondReadingCannotInheritOrOverwriteThePreviousNeighborhood()
+    {
+        var residents = new[] { new TimberbornBeaverPositionSample("adult", 0, 0, 0) };
+        var samples = new Dictionary<int, TimberbornGpuVisualFieldSample> { [0] = Sample(0, 1, 1, 0) };
+        var surface = new RecordingVisualFieldSurface(true, samples);
+        var telemetry = new TimberbornBeaverFieldExposureTelemetry(
+            new StaticPositionProvider(residents), surface, new RecordingFireLogSink());
+        var grid = new FireGrid(5, 1, 1);
+        var first = telemetry.Sample(grid, 1);
+        samples.Clear();
+        var clear = telemetry.Sample(grid, 2);
+        residents[0] = residents[0] with { X = 4 };
+        var moved = telemetry.Sample(grid, 3);
+
+        Assert.Equal(0, Assert.Single(clear.Classifications).SampledCellCount);
+        Assert.Equal(0, clear.ExposedBeavers);
+        Assert.Equal([3, 4], surface.LastInspectedCellIndices.Order());
+        Assert.Equal([3, 4], Assert.Single(moved.Classifications).CellIndices);
+        var original = Assert.Single(first.Classifications);
+        Assert.Equal([0, 1], original.CellIndices);
+        Assert.Equal(1, original.BurnExposureCells);
+    }
+
     private static TimberbornGpuVisualFieldSample Sample(
         int cellIndex,
         float fire,

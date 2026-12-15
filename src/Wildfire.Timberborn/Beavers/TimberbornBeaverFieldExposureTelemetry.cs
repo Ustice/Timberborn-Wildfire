@@ -15,6 +15,13 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
     private readonly ITimberbornGpuVisualFieldSurface _visualFieldSurface;
     private readonly ITimberbornFireLogSink _logSink;
     private readonly bool _logPerBeaverSamples;
+    private Neighborhood? _spare;
+
+    private sealed class Neighborhood
+    {
+        internal readonly HashSet<int> Indices = new();
+        internal readonly Dictionary<int, TimberbornGpuVisualFieldSample> Samples = new();
+    }
     private TimberbornBeaverFieldExposureSnapshot _lastSnapshot =
         TimberbornBeaverFieldExposureSnapshot.Unavailable("not_sampled");
 
@@ -55,13 +62,20 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
         }
 
         TimberbornBeaverFieldExposureCandidate[] candidates = CreateCandidates(grid, positions.Beavers);
-        var sampleByCell = InspectNeighborhoods(candidates, grid, tick, simulator, out bool settled);
+        // No scratch storage escapes in a snapshot. A surface callback can
+        // reenter sampling, so take this workspace out of circulation first.
+        var scratch = _spare ?? new Neighborhood();
+        _spare = null;
+        var sampleByCell = InspectNeighborhoods(candidates, grid, tick, simulator, scratch, out bool settled);
         var classifications = new TimberbornBeaverFieldExposureClassification[candidates.Length];
         for (int i = 0; i < candidates.Length; i++)
         {
             var candidate = candidates[i];
-            classifications[i] = Classify(candidate.Beaver, candidate.CellIndices, sampleByCell);
+            classifications[i] = ClassifyOwned(candidate.Beaver, candidate.CellIndices, sampleByCell);
         }
+        scratch.Indices.Clear();
+        scratch.Samples.Clear();
+        _spare = scratch;
         _lastSnapshot = TimberbornBeaverFieldExposureSnapshot.FromClassifications(
             sampledBeavers: classifications.Length,
             skippedNoPositionApi: positions.SkippedNoPositionApiCount,
@@ -141,6 +155,12 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
     public static TimberbornBeaverFieldExposureClassification Classify(
         TimberbornBeaverPositionSample beaver,
         IReadOnlyList<int> candidateCellIndices,
+        IReadOnlyDictionary<int, TimberbornGpuVisualFieldSample> sampleByCell) =>
+        ClassifyOwned(beaver, candidateCellIndices.ToArray(), sampleByCell);
+
+    private static TimberbornBeaverFieldExposureClassification ClassifyOwned(
+        TimberbornBeaverPositionSample beaver,
+        IReadOnlyList<int> candidateCellIndices,
         IReadOnlyDictionary<int, TimberbornGpuVisualFieldSample> sampleByCell)
     {
         int sampled = 0, respiratoryCells = 0, burnCells = 0, contaminatedSmokeCells = 0;
@@ -183,7 +203,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             toxicCells,
             steamCells,
             taintedAftermathCells,
-            candidateCellIndices.ToArray(),
+            candidateCellIndices,
             sampled,
             fire,
             smoke,
@@ -210,17 +230,18 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
 
     private Dictionary<int, TimberbornGpuVisualFieldSample> InspectNeighborhoods(
         TimberbornBeaverFieldExposureCandidate[] candidates, FireGrid grid, uint? tick,
-        TimberbornComputeFireSimulator? simulator, out bool settled)
+        TimberbornComputeFireSimulator? simulator, Neighborhood scratch, out bool settled)
     {
         settled = false;
-        var distinct = new HashSet<int>();
+        var distinct = scratch.Indices;
         foreach (var candidate in candidates)
         {
             var indices = candidate.CellIndices;
             for (int i = 0; i < indices.Count; i++) distinct.Add(indices[i]);
         }
 
-        var samples = new Dictionary<int, TimberbornGpuVisualFieldSample>(distinct.Count);
+        var samples = scratch.Samples;
+        samples.EnsureCapacity(distinct.Count);
         if (tick is not uint current || simulator is null ||
             !simulator.TrySampleSettledCells(grid, current, distinct, samples))
             return InspectSurface(distinct, samples);
