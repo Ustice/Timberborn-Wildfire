@@ -441,8 +441,10 @@ public sealed class WardenElevatedTargetTests
             var start = Vector(4.5f, 1, .5f);
             trip ??= New("FireBell.BorrowedWaterTrip", null!, null!, start, FireIndex,
                 Vector(4.5f, 1, 6.5f), null!, (Func<bool>)(() => true));
-            return trip.GetType().GetMethod(resume ? "PlanBypass" : "Reroute", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .Invoke(trip, resume ? [_safety, start, start, true] : [_safety, start, start]);
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            var bend = trip.GetType().GetProperty("Bypass", hidden)!.GetValue(trip);
+            return trip.GetType().GetMethod(resume ? "ResumeBypass" : "Reroute", hidden)!
+                .Invoke(trip, resume ? [_safety, start, start, bend] : [_safety, start, start]);
         }
 
         internal object? Reroute(bool authorized = true, bool extinguished = false, bool outOfRange = false)

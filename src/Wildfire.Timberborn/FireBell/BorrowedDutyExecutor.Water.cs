@@ -148,7 +148,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     private ExecutorStatus TickWater(float hours)
     {
         if (_resources.IsIndeterminate) { _movement.RejectRoute(); return ExecutorStatus.Running; }
-        bool resumeBypass = _restored && _deliveryOnLoad is { Bypassing: true };
+        var savedBypass = _deliveryOnLoad?.Bypass;
         if (_restored)
         {
             _restored = false;
@@ -176,9 +176,9 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         else if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return AbortWater("bucket_unavailable");
         if (Phase == BorrowedDutyPhase.AwaitingApplication)
             return AtFire(trip, out _) ? ExecutorStatus.Running : AbortWater("fire_arrival_lost");
-        if (resumeBypass)
+        if (savedBypass is { } bend)
         {
-            if (trip.PlanBypass(_field, _origin, _navigator.CurrentAccessOrPosition(), resuming: true) is not { } resumed)
+            if (trip.ResumeBypass(_field, _origin, Transform.position, bend) is not { } resumed)
                 return AbortWater("bypass_closed");
             _waterTrip = trip = resumed;
         }

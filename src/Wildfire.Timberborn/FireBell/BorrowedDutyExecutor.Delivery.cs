@@ -1,13 +1,14 @@
 using Timberborn.Persistence;
 using Timberborn.WorldPersistence;
 using UnityEngine;
+using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.FireBell;
 
 internal sealed record SavedPickup(TimberbornNaturalWaterSource Source, Vector3 Shore);
 internal sealed record SavedWaterTrip(FireBellStation Bell, int Cell, Vector3 Approach, bool Rerouted, SavedPickup? Pickup)
 {
-    internal bool Bypassing { get; init; }
+    internal DeliveryDetour? Bypass { get; init; }
 }
 
 public sealed partial class BorrowedDutyExecutor
@@ -16,7 +17,8 @@ public sealed partial class BorrowedDutyExecutor
     private static readonly PropertyKey<int> FireKey = new("FireCell");
     private static readonly PropertyKey<Vector3> ApproachKey = new("Approach");
     private static readonly PropertyKey<bool> ReroutedKey = new("Rerouted");
-    private static readonly PropertyKey<bool> BypassingKey = new("Bypassing");
+    private static readonly PropertyKey<Vector3> FirstBendKey = new("FirstBend");
+    private static readonly PropertyKey<Vector3> SecondBendKey = new("SecondBend");
     private static readonly PropertyKey<TimberbornNaturalWaterSource> IntakeKey = new("Intake");
     private static readonly PropertyKey<Vector3> ShoreKey = new("Shore");
     private SavedWaterTrip? _deliveryOnLoad;
@@ -32,7 +34,7 @@ public sealed partial class BorrowedDutyExecutor
         if (_waterTrip is { Bell: { } bell } trip)
         {
             var pickup = BeforePickup && trip.Source is { } source ? new SavedPickup(source, trip.Shore) : null;
-            plan = new(bell, trip.FireCell, trip.Approach, trip.Rerouted, pickup) { Bypassing = trip.Bypass.HasValue };
+            plan = new(bell, trip.FireCell, trip.Approach, trip.Rerouted, pickup) { Bypass = trip.Bypass };
         }
         if (plan is null || !plan.Bell) return;
         if (BeforePickup)
@@ -45,7 +47,9 @@ public sealed partial class BorrowedDutyExecutor
         state.Set(FireKey, plan.Cell);
         state.Set(ApproachKey, plan.Approach);
         state.Set(ReroutedKey, plan.Rerouted);
-        if (plan.Bypassing) state.Set(BypassingKey, true);
+        if (plan.Bypass is not { } bend) return;
+        state.Set(FirstBendKey, bend.First);
+        if (bend.Second is { } second) state.Set(SecondBendKey, second);
     }
 
     private void LoadDelivery(IObjectLoader state)
@@ -62,10 +66,13 @@ public sealed partial class BorrowedDutyExecutor
             if (source is null) return;
             pickup = new(source, state.Get(ShoreKey));
         }
-        _deliveryOnLoad = new(bell, state.Get(FireKey), state.Get(ApproachKey), state.Get(ReroutedKey), pickup)
+        var plan = new SavedWaterTrip(bell, state.Get(FireKey), state.Get(ApproachKey), state.Get(ReroutedKey), pickup);
+        if (Phase == BorrowedDutyPhase.ApproachingFire && plan.Rerouted && state.Has(FirstBendKey))
         {
-            Bypassing = Phase == BorrowedDutyPhase.ApproachingFire && state.Has(BypassingKey) && state.Get(BypassingKey)
-        };
+            Vector3? second = state.Has(SecondBendKey) ? state.Get(SecondBendKey) : null;
+            plan = plan with { Bypass = new DeliveryDetour(state.Get(FirstBendKey), second) };
+        }
+        _deliveryOnLoad = plan;
     }
 
     // The bell can offer vacant slots before all three native executors

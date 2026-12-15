@@ -66,19 +66,26 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
         if (Rerouted || Authorization is null || !Authorized) return null;
         if (AlternateApproach(field, origin, current) is { } direct) return direct;
         if (Redirect(origin, current) is { } edge) return edge with { Rerouted = true };
-        return PlanBypass(field, origin, current, resuming: false);
+        if (!CanBypass(field, origin) || !field.TryPlanDelivery(current, Approach, out var route) ||
+            !route.Via.HasValue) return null;
+        return this with { Rerouted = true, Bypass = route.Via };
     }
 
-    // The two-hour clock and the original firing position survive each
-    // bend. Only an interrupted bypass can resume on a newly clear path.
-    internal BorrowedWaterTrip? PlanBypass(FireSafetyField field, Vector3 origin, Vector3 current, bool resuming)
+    private bool CanBypass(FireSafetyField field, Vector3 origin) =>
+        (Approach - origin).sqrMagnitude <= FireBellStation.ResponseRange * FireBellStation.ResponseRange &&
+        TargetUsable(field);
+
+    // Recheck the remaining legs instead of adding new bends on reload.
+    // A clear direct path can take the worker to the original stop.
+    internal BorrowedWaterTrip? ResumeBypass(FireSafetyField field, Vector3 origin, Vector3 current, DeliveryDetour saved)
     {
-        const float range = FireBellStation.ResponseRange;
-        if (Rerouted != resuming || Authorization is null || !Authorized ||
-            (Approach - origin).sqrMagnitude > range * range || !TargetUsable(field) ||
-            !field.TryPlanDelivery(current, Approach, out var route) ||
-            (!resuming && !route.Via.HasValue)) return null;
-        return this with { Rerouted = true, Bypass = route.Via };
+        if (!Rerouted || Authorization is null || !Authorized || !CanBypass(field, origin)) return null;
+        if (field.SafeRoute(current, Approach)) return this with { Bypass = null };
+        var remaining = field.AtSafeEndpoint(current, saved.First) ? saved.Next : saved;
+        if (remaining is not { } bend || !field.SafeRoute(current, bend.First) ||
+            (bend.Second is { } second && !field.SafeRoute(bend.First, second)) ||
+            !field.SafeRoute(bend.Second ?? bend.First, Approach)) return null;
+        return this with { Bypass = bend };
     }
 
     internal BorrowedWaterTrip AfterBend() => Bypass is { } bend

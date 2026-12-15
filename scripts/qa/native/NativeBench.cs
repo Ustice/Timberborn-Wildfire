@@ -36,12 +36,12 @@ public static class NativeBench
             BurnRangeBench.Run();
             StockWarningBench.Run();
             VolunteerBench.Run();
-            BucketWalkBench.Run();
             GearBench.Run();
             SprayBench.Run();
             AudioBench.Run();
             if (Environment.GetEnvironmentVariable("WILDFIRE_QA_SKIRT") is string sample) SkirtBench.Run(sample);
         }
+        BucketWalkBench.Run(phase, directory);
         WaterBench.Run(phase, directory);
         CarryBench.Run(phase, directory);
         if (phase != "save") RelayBench.Run(phase, directory);
@@ -125,6 +125,7 @@ public static class NativeBench
             typeof(global::Timberborn.CharacterMovementSystem.IMovementSpeedAffector),
             typeof(global::Timberborn.WalkingSystem.WalkerSpeedManager),
             typeof(global::Timberborn.WalkingSystem.IWaterPenaltyModifier),
+            typeof(global::Wildfire.Timberborn.FireBell.FireBellStation),
             typeof(global::Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior)
         };
         foreach (var type in parts.Select(c => c.GetType()).Concat(lookups).Distinct())

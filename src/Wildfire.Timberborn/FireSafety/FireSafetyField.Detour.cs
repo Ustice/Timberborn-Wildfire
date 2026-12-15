@@ -8,8 +8,8 @@ internal readonly record struct DeliveryDetour(Vector3 First, Vector3? Second)
     internal DeliveryDetour? Next => Second is { } next ? new DeliveryDetour(next, null) : null;
 }
 
-// A loaded worker keeps the final job destination. Bends belong to this
-// walk only, so restoring an order never assumes yesterday's air is safe.
+// Keep intermediate stops separate from the actual job destination.
+// A saved bend must pass today's route checks before the worker uses it.
 internal readonly record struct DeliveryRoute(long Revision, Vector3 End, DeliveryDetour? Via)
 {
     internal Vector3 Current => Via?.First ?? End;
