@@ -1959,3 +1959,13 @@ Repeated the [burnout continuation](../../scripts/qa/season/burnout.py) with soi
 At step 1022, 15 roots were wetter than in the earlier run. At 1082 there were 95. At 1182 there were 170. At each checkpoint we matched each changed cell to its owner's native coordinates, excluded liquid overlap and checked the soil band at that elevation against the saved terrain and moisture layers. An empty layer below suspended terrain occupies the first native column slot. The pine at (47,58,16) stayed dry with moisture 16 below and only 3.172 at its own roots. The pine at (48,50,16) went from dry to one band at 1082 and two at 1182.
 
 At the next dawn all 170 eligible roots matched their soil bands, including 119 oaks, 21 pines, four birches and 26 blueberry bushes. No crowns or buildings gained water. The Warden made no throws. The audit observed 461 dispatches and verified 21 filtered steps. One rendered sample was missing at 1333. This measures moisture recovery during a quiet day. It leaves open how much of a subsequent fire the irrigation would stop.
+
+### December 15 · Private Mac package with Wildfire alone
+
+Ran the [package trial](../TEST_PLAN.md#mac-package-trial) three times with the same 84 files extracted from the 8abfab08 tester ZIP. Timberborn 1.1.2.9 was in Experimental Mode on macOS. Each run loaded all four bundles and installed the tools. The manual saves listed Wildfire 0.1.0.0 alone. The original 46 installed files matched their checksums after each exit.
+
+- Folktails, 50×50. A shower visitor resumed washing with visible bubbles. From step 16492 to 16494 the shower kept its three remaining bars and one beaver retained Clean Fur. The paid visit did not debit another bar.
+- Iron Teeth, 128×128. From step 719 to 730 the Warden's loaded foam charge cleared. Station stock stayed at three. Nine cells were burning at the manual save.
+- Started a fresh process from a copy of that manual save. Saved again while paused at step 730. The complete Wildfire runtime record, packed cells, air, Warden cargo and foam state matched. The initial fixtures came from development trials. Only this last load started from a save written with Wildfire alone.
+
+These checks cover existing colonies and a live incident. They leave fresh settlement creation and the stable game branch unverified for this ZIP.

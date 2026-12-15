@@ -33,7 +33,7 @@ Dry dead plants and active workshops can start fires. You can also plan a burn. 
 Salvage surviving timber, rebuild damaged structures and mark crops for fertilizer made from fertile ash. Contaminated ash can pollute soil and water. Folktails can turn it into soap for a Clean Fur bonus at the shower. Iron Teeth can turn it into firefighting foam.
 
 [b]Mac playtest[/b]
-Tested during development on Timberborn 1.1.2.9 for macOS with Folktails and Iron Teeth. English text. No other mods required. Start a fresh settlement or use a separate copy of a save. Keep the original. Saves made with Wildfire may require the same build to reopen.
+Tested with both factions on Timberborn 1.1.2.9 in Experimental Mode on macOS. Compatibility with the stable branch is unverified. English text. No other mods required. Start a fresh Experimental settlement or use a copy of an Experimental save. Keep the original. Saves made with Wildfire may require the same build to reopen.
 
 Very dense settlements can pause during fire updates, even when nothing is burning. Fire frequency and response times are still being tuned. If you report a problem, include your game and mod versions, Mac model, faction, population, game speed and what was happening just before it occurred.
 ```
@@ -46,8 +46,8 @@ This Mac playtest adds autonomous firefighting for both factions, heat and air q
 
 - Suggested search terms include gameplay, water management, automation, fire, Folktails and Iron Teeth. Select only matching tags offered by the Workshop editor.
 - Use the [existing cover illustration](../../release/workshop/wildfire-workshop-thumbnail.jpg) for the thumbnail. Its [provenance](../../release/workshop/thumbnail-provenance.md) describes the generated artwork. Keep it separate from the gameplay gallery.
-- Use the gallery order below. The first, third and fourth shots are closer views captured from the game framebuffer. The others show the full game interface. These development captures come from separate staged incidents. They do not show a single continuous fire or its usual frequency.
-- Before publication, recheck the planned burn dialog, the sensor panel and the shower label in the installed candidate. Replace the playtest paragraph with confirmed release compatibility and update the change note. The publishing helper still has the old contest defaults. Review the title, copy, target item and visibility before any upload.
+- Use the gallery order below. Shots 1, 3, 4 and 8 are close views. The others show the full game interface. The first seven show separate staged development trials. The final image shows the private Mac package running with only Wildfire enabled. The gallery does not represent typical fire frequency.
+- Before publication, recheck the planned burn dialog and the sensor panel in the installed candidate. Replace the playtest paragraph with confirmed release compatibility and update the change note. The publishing helper still has the old contest defaults. Review the title, copy, target item and visibility before any upload.
 
 ## Gallery order and captions
 

@@ -153,3 +153,16 @@ Use `python3 -B scripts/qa/season/soap.py <trial-directory> <source-save>` to au
 ## Release validation
 
 Packaging and publication have their own [versioning](release/versioning.md) and [Workshop](release/workshop.md) runbooks. Validate the packaged artifact in the target game environment; package contents alone do not establish platform support. An authenticated upload is a separate action from generating or inspecting a package.
+
+### Mac package trial
+
+On the QA Mac, verify the ZIP checksum and extract it into a fresh directory outside Mods. Start with a completed disposable trial whose checkpoint can run without any other mods. With Steam running and the game and editor closed, run the following from the development checkout, substituting the extracted folder and trial ID.
+
+```sh
+export WILDFIRE_QA_PACKAGE="/path/to/extracted/Wildfire"
+bun scripts/qa/packaged/play.ts "$trial" primed.timber
+```
+
+The launcher uses the shared lock, stages the extracted files unchanged, and temporarily disables Hats, Camera Bookmarks and Wildfire Asset Preview. Check that only Wildfire is enabled. In Experimental Mode choose **Load game** and check the printed settlement ID. Inspect the scene, save as **package** and quit to desktop. Wait for the original installation and optional settings to be restored.
+
+The audit checks the active mod, copied path, runtime, asset bundles, tools and manual save including its mod list. It does not assert gameplay outcomes. To check persistence, use the new trial ID and `copy/package.timber` as the next input. Save again before advancing time and compare the two private saves. Keep both trials local.
