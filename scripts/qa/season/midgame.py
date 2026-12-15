@@ -22,6 +22,13 @@ def audit(folder):
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
     observed, marker, _ = log.partition("SEASON finished day=454")
     require(marker and "wildfire_owned_runtime_initialized origin=new_world tick=0 " in observed, "Watch incomplete")
+    if (folder / "stock-watch").exists():
+        checks = [("resin", "1"), ("badwater", "1"), ("mixed", "2"), ("water", "0")]
+        require(re.findall(r"^STOCK_REVIEW (\w+) lines=(\d+)$", observed, re.M) == checks,
+                "Missing or repeated storage review")
+        for name, _ in checks:
+            with (folder / f"stock-{name}.png").open("rb") as image:
+                require(image.read(8) == b"\x89PNG\r\n\x1a\n", "Expected a stock review image")
     states = []
     for day, tag in [(452, "opening"), (453, "day-453"), (454, "end")]:
         record = Reading(folder / (tag + ".timber"), 128)

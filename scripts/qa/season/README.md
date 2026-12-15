@@ -52,6 +52,8 @@ The game may tick during shutdown. The audit stops at the observer's final save,
 
 ## Broader checks
 
+Set `WILDFIRE_STOCK_WATCH=1` on the midgame run to inspect four buildings while paused before the first checkpoint. The observer checks resin in storage, a badwater tank, two risks in one factory and a clean water tank in order. It compares localized quantities and saves four private screenshots. The check never moves goods. Review wrapping and available space in each image.
+
 To test the extracted build, set `WILDFIRE_QA_PACKAGE` to its Wildfire folder and run the ordinary `midgame` watch. The pinned settlement has eight fuel workshops. The audit requires all eight in the 64-owner check, even if none are operating. It still expects the normal badtide roll.
 
 The player omits per-step log messages. The private season observer subscribes to completed fire steps and records their native update numbers in `player-dispatch.tsv` at the last checkpoint. The midgame and Iron Teeth audits compare these pairs to the saved clock and check the player files against their hashes. This route cannot report development-only step timings.

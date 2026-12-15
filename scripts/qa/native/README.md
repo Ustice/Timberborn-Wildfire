@@ -4,6 +4,10 @@ Run `bun scripts/qa/native/check.ts` on the development Mac with Timberborn and 
 
 By default the bench builds the project from source. To exercise a trusted extracted player build instead, set `WILDFIRE_QA_PACKAGE` to the folder containing `manifest.json`. The bench validates the folder, compiles against both supplied DLLs and checks the build copies byte for byte before opening Unity. Each editor process checks where both assemblies actually loaded. Unset the variable to return to source builds.
 
+## Selected stock
+
+The storage fixture starts with a paid construction inventory and two empty goods inventories. It delivers sunflower oil, reserves it, fills a second inventory and removes both units. It also checks that selecting another object releases the subscription. No fire step is needed.
+
 ## Workshop sparks
 
 The first session checks a finished workshop using native recipe, inventory, worker and pause components. The recipe has no inputs or products, and the worker ignores working hours to isolate fuel and staffing. A separate registry check visits eight workshops and 2,011 plants, then harvests trees and deletes a workshop. These checks cover eligibility and inspection order. They do not simulate production or ignite a live building.

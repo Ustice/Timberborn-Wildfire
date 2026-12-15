@@ -33,6 +33,7 @@ public static class NativeBench
             WorkBench.Run();
             IgnitionBench.Run();
             BurnRangeBench.Run();
+            StockWarningBench.Run();
             VolunteerBench.Run();
             GearBench.Run();
             SprayBench.Run();

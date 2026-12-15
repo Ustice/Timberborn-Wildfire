@@ -5,6 +5,7 @@ using Timberborn.EntityPanelSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Localization;
 using Timberborn.NaturalResourcesLifecycle;
+using Timberborn.RecoveredGoodSystem;
 using Wildfire.Timberborn.Ignition;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -18,6 +19,9 @@ public sealed class FireConditionFragment : IEntityPanelFragment
     private readonly TimberbornNaturalIgnition _ignition;
     private NaturalIgnitionSource? _source;
     private bool _paused;
+    private readonly SelectedStockWarnings _stock = new();
+    private Label _warning = null!;
+    private bool _hasCondition;
     private VisualElement _panel = null!, _fill = null!, _gauge = null!;
     private Label _fuel = null!, _label = null!, _spark = null!;
     private readonly ILoc _loc;
@@ -34,6 +38,8 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         _panel = FirePanel.Section("WildfireFireCondition");
         _label = FirePanel.Text();
         _spark = FirePanel.Text();
+        _warning = FirePanel.Text();
+        _warning.style.color = (Color)new Color32(255, 188, 108, 255);
         _fuel = FirePanel.Text();
         _fuel.style.color = (Color)new Color32(239, 190, 106, 255);
         var track = new VisualElement();
@@ -50,6 +56,7 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         _panel.Add(_gauge);
         _panel.Add(_label);
         _panel.Add(_spark);
+        _panel.Add(_warning);
         ClearFragment();
         return _panel;
     }
@@ -58,15 +65,20 @@ public sealed class FireConditionFragment : IEntityPanelFragment
     {
         ClearFragment();
         _plant = entity.GetComponent<LivingNaturalResource>();
-        if (!_plant && !entity.GetComponent<Building>()) return;
+        if (!_plant && !entity.GetComponent<Building>() && !entity.GetComponent<RecoveredGoodStack>()) return;
         _entity = entity.GetComponent<EntityComponent>();
         _block = entity.GetComponent<BlockObject>();
+        if (!_plant && _entity) _stock.Watch(_entity);
         _source = entity.GetComponent<NaturalIgnitionSource>();
         UpdateFragment();
     }
 
     public void ClearFragment()
     {
+        _stock.Clear();
+        _hasCondition = false;
+        _warning.text = string.Empty;
+        _warning.style.display = DisplayStyle.None;
         _source = null;
         _block = null;
         _entity = null;
@@ -86,17 +98,26 @@ public sealed class FireConditionFragment : IEntityPanelFragment
             return;
         }
         bool paused = _source?.Paused == true;
-        if (_revision == _runtime.FireObservationRevision && _paused == paused) return;
+        bool fieldChanged = _revision != _runtime.FireObservationRevision || _paused != paused;
+        if (!fieldChanged && !_stock.Dirty) return;
+        if (_stock.Dirty)
+        {
+            var warnings = _stock.Read();
+            _warning.style.display = warnings.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            _warning.text = string.Join("\n", warnings.Select(Describe));
+        }
+        if (fieldChanged) UpdateCondition(_entity, _block, paused);
+        _panel.style.display = _hasCondition || _warning.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+
+    private void UpdateCondition(EntityComponent entity, BlockObject block, bool paused)
+    {
         _paused = paused;
         _revision = _runtime.FireObservationRevision;
-        var reading = _runtime.ReadSelectedFireCondition(_entity.EntityId, _block);
+        var reading = _runtime.ReadSelectedFireCondition(entity.EntityId, block);
         string? status = reading.StatusKey(_plant);
         string? spark = reading.SparkKey(_source is null ? null : _ignition.ReadSelectedSource(_source));
-        if (status is null && spark is null)
-        {
-            _panel.style.display = DisplayStyle.None;
-            return;
-        }
+        _hasCondition = status is not null || spark is not null;
         // Stored goods can share the workshop's cell. The spark check is still
         // meaningful when we cannot attribute a fuel amount to the building.
         _gauge.style.display = status is null ? DisplayStyle.None : DisplayStyle.Flex;
@@ -109,7 +130,12 @@ public sealed class FireConditionFragment : IEntityPanelFragment
             status == "Wildfire.Condition.Wet" && spark == "Wildfire.Spark.Wet";
         ShowLine(_label, redundant ? null : status);
         ShowLine(_spark, spark);
-        _panel.style.display = DisplayStyle.Flex;
+    }
+
+    private string Describe(StockWarning warning)
+    {
+        string name = warning.Amount == 1 ? "DisplayName" : "PluralDisplayName";
+        return _loc.T(warning.Key, warning.Amount, _loc.T($"Good.{warning.GoodId}.{name}"));
     }
 
     private void ShowLine(Label label, string? key)

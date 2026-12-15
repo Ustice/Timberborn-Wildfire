@@ -16,6 +16,8 @@ Start with consistent fire behavior across difficulties. Measure how much season
 
 **Where a fire can start.** Select a dead plant, Grill, Bakery or Smelter to see what can start a fire there. A dry dead plant with fuel can start one even at zero heat. Clear it or irrigate the root layer. A fueled workshop needs staff and room to work before it can throw sparks. Pause production or wet its floor. Nearby fires can still spread to an idle building. These hints describe local conditions. The settlement gets a single rare chance at an accident, with greater odds in drought.
 
+**What is in storage?** Select a building or a pile recovered from demolition to see what could make a fire worse. The panel shows amounts for highly flammable goods, goods that can explode and goods that can spread contamination. A reservation still leaves the goods in the building until a hauler picks them up. An empty tank or a filter alone gives no warning. These are risks if a fire arrives. They do not cause extra ignition rolls.
+
 **Heat view.** Players can toggle current heat beside the water and stockpile controls without building an instrument. Each map tile shows the highest exposed reading up to the visible level. Hover to see the value and height. Select **Find peak heat** to center the camera on the hottest visible tile, even while paused. The button disappears when the visible levels are cold. Lower the level to inspect a road beneath a hot plume. Zero is clear, amber is warm and the hottest areas fade from red to cream. A cold stand of dry trees can still ignite. Treat ignition risk and current heat as separate questions.
 
 ## Automate the waterworks

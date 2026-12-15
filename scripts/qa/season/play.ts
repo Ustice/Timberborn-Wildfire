@@ -10,6 +10,8 @@ const aftermath = mode === "aftermath";
 const demolition = mode === "demolition" || mode === "demolition-resume";
 const paced = mode === "midgame-paced";
 const midgame = mode === "midgame" || paced;
+const stockWatch = Bun.env.WILDFIRE_STOCK_WATCH === "1";
+if (stockWatch && mode !== "midgame") throw new Error("Stock review needs the pinned midgame opening");
 if (Bun.env.WildfireTripTiming?.toLowerCase() === "true")
   throw new Error("Trip timing needs a district replay. Use midgame-paced for an unmodded colony.");
 const restart = mode === "resume" || aftermath || mode === "demolition-resume";
@@ -45,6 +47,7 @@ copyFileSync(source, copy);
 if (checksum(copy) !== seal) throw new Error("Copy changed");
 writeFileSync(join(path, "season"), baseline && !aftermath && !demolition ? "81" : midgame ? "454" : "82");
 if (demolition) writeFileSync(join(path, "demolition"), baseline ? "resume" : "start");
+if (stockWatch) writeFileSync(join(path, "stock-watch"), "1");
 if (paced) writeFileSync(join(path, "season-clock"), "3");
 if (aftermath) writeFileSync(join(path, "aftermath"), "1");
 if (Bun.env.WILDFIRE_QA_PACKAGE !== undefined) {

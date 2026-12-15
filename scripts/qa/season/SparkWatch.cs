@@ -52,6 +52,48 @@ public sealed class SparkWatch(EntityRegistry entities, EntitySelectionService s
         FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"spark-{tag}.png"));
     }
 
+    // This path uses the unedited midgame opening. No inventory or settings change.
+    private bool stock = File.Exists(Path.Combine(GroveDrill.Directory, "stock-watch"));
+    private int stockFrame;
+
+    public bool InspectStock()
+    {
+        if (!stock) return false;
+        switch (++stockFrame)
+        {
+            case 1: Select("MediumWarehouse.Folktails", 67, 73); break;
+            case 13: CheckStock("resin", Line("Flammable", 200, "PineResin")); break;
+            case 16: Select("LargeTank.Folktails", 24, 27); break;
+            case 28: CheckStock("badwater", Line("Contaminated", 1200, "Badwater")); break;
+            case 31: Select("ExplosivesFactory.Folktails", 34, 24); break;
+            case 43:
+                CheckStock("mixed", Line("Contaminated", 25, "Badwater"), Line("Explosive", 5, "Explosives"));
+                break;
+            case 46: Select("LargeTank.Folktails", 80, 59); break;
+            case 58: CheckStock("water"); break;
+            case 61:
+                selection.Unselect();
+                stock = false;
+                return false;
+        }
+        return true;
+
+        string Line(string risk, int count, string id) =>
+            loc.T("Wildfire.Stock." + risk, count, loc.T($"Good.{id}.PluralDisplayName"));
+    }
+
+    private void CheckStock(string name, params string[] lines)
+    {
+        var label = Read<Label>("_warning");
+        bool visible = Read<VisualElement>("_panel").resolvedStyle.display == DisplayStyle.Flex &&
+            label.resolvedStyle.display == DisplayStyle.Flex;
+        if (Read<BlockObject>("_block") != selected || visible != (lines.Length > 0) ||
+            label.text != string.Join("\n", lines) || label.text.Contains("Wildfire.Stock.") || label.text.Contains("Good."))
+            throw new InvalidDataException("Wrong stock warning at " + name);
+        Debug.Log($"STOCK_REVIEW {name} lines={lines.Length}");
+        FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"stock-{name}.png"));
+    }
+
     // Temporarily make space for one batch in two full output inventories.
     // Restore before the next simulation tick, without touching any source file.
     private void Output(string good, int amount)
