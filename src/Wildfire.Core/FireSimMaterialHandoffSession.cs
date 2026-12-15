@@ -73,6 +73,17 @@ internal sealed class FireSimMaterialHandoffSession
         return matched == _active.Count;
     }
 
+    // Only after an exact ownership match or a confirmed stationary step.
+    // Most cells are unowned. Visit the owners directly for closure.
+    internal HashSet<uint> HotTargets(ushort[] cells, int minimumHeat)
+    {
+        var hot = new HashSet<uint>();
+        foreach (var pair in _active)
+            if (FireSimSnapshotInspection.IsHot(cells[pair.Key], minimumHeat))
+                hot.Add(pair.Value.TargetId);
+        return hot;
+    }
+
     public bool OwnsCell(int index, FireSimMaterialIdentity identity) =>
         _active.TryGetValue(index, out var owner) && owner == identity;
 

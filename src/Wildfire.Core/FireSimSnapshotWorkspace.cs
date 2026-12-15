@@ -9,9 +9,16 @@ public sealed class FireSimSnapshotWorkspace
 {
     private FireSimSnapshotBuffers? _planes;
 
-    internal FireSimSnapshot CopyFrom(FireSimSnapshot source)
+    // Only ReadSnapshot supplies this source. It has already matched every
+    // target and slot against the coordinator. An ownership edit replaces the
+    // private authority object, even when the number of owners stays the same.
+    // Never key this on the mutable copy handed out to the planner.
+    private FireSimMaterialAuthoritySnapshot? _checkedAuthority;
+
+    internal FireSimSnapshot CopyFromMatchedBackend(FireSimSnapshot source)
     {
-        var copy = FireSimSnapshotValidation.CopyForPlanning(source, _planes);
+        var copy = FireSimSnapshotValidation.CopyForPlanning(source, _planes, _checkedAuthority);
+        _checkedAuthority = source.MaterialAuthority;
         if (_planes?.Cells != copy.Cells)
             _planes = new(copy.Cells, copy.TransportFields, copy.CompanionFields, copy.TargetIds, copy.SlotIds);
         return copy;

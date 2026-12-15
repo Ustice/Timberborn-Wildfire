@@ -43,7 +43,7 @@ public sealed partial class FireSimStepCoordinator
         if (!_completeMaterialHistory) throw new InvalidOperationException("Complete material history is unavailable after legacy restore.");
         return ReadSnapshot(backend, source =>
         {
-            var snapshot = workspace.CopyFrom(source);
+            var snapshot = workspace.CopyFromMatchedBackend(source);
             _snapshotPhase = SnapshotPhase.Planning;
             return plan(snapshot);
         });

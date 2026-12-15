@@ -9,12 +9,14 @@ public interface IFireSimSnapshotInspector : IFireSimSnapshotSimulator
 
 public static class FireSimSnapshotInspection
 {
+    internal static bool IsHot(ushort cell, int minimumHeat) =>
+        PackedCell.BurningLevel(cell) > 0 || PackedCell.Heat(cell) >= minimumHeat;
+
     public static HashSet<uint> HotTargets(FireSimSnapshot simulation, int minimumHeat)
     {
         var hot = new HashSet<uint>();
         for (int index = 0; index < simulation.Cells.Length; index++)
-            if (simulation.TargetIds[index] != 0 &&
-                (PackedCell.BurningLevel(simulation.Cells[index]) > 0 || PackedCell.Heat(simulation.Cells[index]) >= minimumHeat))
+            if (simulation.TargetIds[index] != 0 && IsHot(simulation.Cells[index], minimumHeat))
                 hot.Add(simulation.TargetIds[index]);
         return hot;
     }

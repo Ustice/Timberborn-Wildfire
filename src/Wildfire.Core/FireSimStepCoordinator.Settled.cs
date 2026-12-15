@@ -56,7 +56,7 @@ public sealed partial class FireSimStepCoordinator
                 _stationary = new StationarySequence();
         }
         var hot = _stationary is not null && minimumHeat > 0 ? new HashSet<uint>() :
-            FireSimSnapshotInspection.HotTargets(snapshot, minimumHeat);
+            _material.HotTargets(snapshot.Cells, minimumHeat);
         _settledBackend = backend;
         _settled = snapshot;
         return hot;

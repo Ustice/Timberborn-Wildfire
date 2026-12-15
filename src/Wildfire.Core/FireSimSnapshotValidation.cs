@@ -25,10 +25,11 @@ public static class FireSimSnapshotValidation
     // Only the coordinator can borrow a backend's buffers, under its synchronous capture guard.
     internal static void ValidateBorrowed(FireSimSnapshot snapshot) => Validate(snapshot, false);
 
-    internal static FireSimSnapshot CopyForPlanning(FireSimSnapshot snapshot, FireSimSnapshotBuffers? planes) =>
-        Validate(snapshot, true, planes);
+    internal static FireSimSnapshot CopyForPlanning(FireSimSnapshot snapshot, FireSimSnapshotBuffers? planes,
+        FireSimMaterialAuthoritySnapshot? checkedAuthority) => Validate(snapshot, true, planes, checkedAuthority);
 
-    private static FireSimSnapshot Validate(FireSimSnapshot snapshot, bool clone, FireSimSnapshotBuffers? planes = null)
+    private static FireSimSnapshot Validate(FireSimSnapshot snapshot, bool clone, FireSimSnapshotBuffers? planes = null,
+        FireSimMaterialAuthoritySnapshot? checkedAuthority = null)
     {
         if (snapshot is null) throw Invalid("Snapshot is missing.");
         if (snapshot.Version != FireSimSnapshot.CurrentVersion) throw Invalid("Unsupported complete snapshot version.");
@@ -58,7 +59,8 @@ public static class FireSimSnapshotValidation
             MaterialAuthority = authority with { KnownSlots = Read(authority.KnownSlots), Archives = Read(authority.Archives) },
         };
         ValidateParameters(copy.Parameters);
-        ValidateMaterials(copy);
+        ValidatePackedFields(copy.CompanionFields, copy.TransportFields);
+        if (!ReferenceEquals(authority, checkedAuthority)) ValidatePartition(copy);
         foreach (var change in copy.PendingChanges)
         {
             if (change.MaterialHandoff is not null || change.CollectAsh.HasValue || change.ApplyCleanAshLimit.HasValue || change.WashOutAsh.HasValue)
@@ -69,19 +71,13 @@ public static class FireSimSnapshotValidation
         return copy;
     }
 
-    private static void ValidateMaterials(FireSimSnapshot snapshot)
+    private static void ValidatePackedFields(uint[] companions, uint[] transport)
     {
-        var authority = snapshot.MaterialAuthority;
-        var companions = snapshot.CompanionFields;
-        var transport = snapshot.TransportFields;
-        var targets = snapshot.TargetIds;
-        var slots = snapshot.SlotIds;
-        var count = companions.Length;
-        var partition = new HashSet<FireSimMaterialIdentity>(authority.KnownSlots.Length);
+        uint usedTransportBits = 0;
         // Long contiguous runs of air, terrain and water share the same packed value.
         // Compare the entire word, so even one changed reserved bit forces validation.
         uint previous = 0;
-        for (int cell = 0; cell < count; cell++)
+        for (int cell = 0; cell < companions.Length; cell++)
         {
             uint companion = companions[cell];
             if (cell == 0 || companion != previous)
@@ -89,7 +85,20 @@ public static class FireSimSnapshotValidation
                 ValidateCompanion(companion);
                 previous = companion;
             }
-            if ((transport[cell] & 0xffff0000u) != 0) throw Invalid("Transport field exceeds packed bits.");
+            usedTransportBits |= transport[cell];
+        }
+        if ((usedTransportBits & 0xffff0000u) != 0) throw Invalid("Transport field exceeds packed bits.");
+    }
+
+    private static void ValidatePartition(FireSimSnapshot snapshot)
+    {
+        var authority = snapshot.MaterialAuthority;
+        var targets = snapshot.TargetIds;
+        var slots = snapshot.SlotIds;
+        var count = targets.Length;
+        var partition = new HashSet<FireSimMaterialIdentity>(authority.KnownSlots.Length);
+        for (int cell = 0; cell < count; cell++)
+        {
             if ((targets[cell] | slots[cell]) == 0) continue;
             if (!partition.Add(Identity(targets[cell], slots[cell]))) throw Invalid("A material slot is active at multiple cells.");
         }

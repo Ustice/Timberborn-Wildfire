@@ -68,6 +68,33 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     }
 
     [Fact]
+    public void SparseClosureFollowsLiveHeatAndRejectsCorruptionWithUnchangedAuthority()
+    {
+        var source = FireSimSnapshotValidationTests.Valid() with
+        {
+            Grid = new(5, 1, 1), TargetIds = [2, 2, 0, 3, 4], SlotIds = [21, 22, 0, 31, 41],
+            MaterialAuthority = new(0, [new(2, 21), new(2, 22), new(3, 31), new(4, 41)], []),
+            Cells = [PackedCell.SetHeat(0, 5), ushort.MaxValue, ushort.MaxValue, 0, PackedCell.SetBurningLevel(0, 1)],
+            CompanionFields = new uint[5], TransportFields = new uint[5]
+        };
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        Assert.True(step.StageSettledField(backend, 5).SetEquals([2u, 4u]));
+        source.Cells[0] = source.Cells[1] = 0;
+        source.Cells[3] = PackedCell.SetHeat(0, 6);
+        Assert.True(step.StageSettledField(backend, 5).SetEquals([3u, 4u]));
+        Assert.True(step.StageSettledField(backend, 0).SetEquals([2u, 3u, 4u]));
+
+        source.CompanionFields[^1] = 0x80000000;
+        Assert.Throws<ArgumentException>(() => step.StageSettledField(backend, 5));
+        Assert.False(step.TryObserveSettledField(backend, out _, out _));
+        source.CompanionFields[^1] = 0;
+        Assert.True(step.StageSettledField(backend, 5).SetEquals([3u, 4u]));
+        (source.SlotIds[0], source.SlotIds[1]) = (source.SlotIds[1], source.SlotIds[0]);
+        Assert.Throws<InvalidOperationException>(() => step.StageSettledField(backend, 5));
+    }
+
+    [Fact]
     public void UnchangedPlanesShareImmutableViewsAndLateChangesNeverOverwriteAnOlderObservation()
     {
         var source = FireSimSnapshotValidationTests.Valid();
