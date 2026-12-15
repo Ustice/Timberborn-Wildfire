@@ -39,7 +39,11 @@ public sealed class SmokeSpeedWatch(EntityRegistry entities) : ITickableSingleto
 
     public void Tick()
     {
-        if (watch is null || elapsed >= 192) return;
+        // A late Warden can leave the first resident choking beyond 192 ticks.
+        // Follow the fresh burn through most of the day. Keep the separate
+        // checkpoint test focused on the initial worker updates after load.
+        int limit = watch == "1" ? 600 : 192;
+        if (watch is null || elapsed >= limit) return;
         try
         {
             subject ??= FindWorker();
@@ -51,7 +55,7 @@ public sealed class SmokeSpeedWatch(EntityRegistry entities) : ITickableSingleto
         }
         catch (Exception e)
         {
-            elapsed = 192;
+            elapsed = limit;
             Debug.LogError("SEASON failed reading worker speed " + e);
         }
     }

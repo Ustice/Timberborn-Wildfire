@@ -1,7 +1,7 @@
 import unittest
 from uuid import UUID
 
-from breathing import check_worker
+from breathing import check_decay, check_recoveries, check_worker
 
 
 class WorkerSpeedTests(unittest.TestCase):
@@ -39,8 +39,32 @@ class WorkerSpeedTests(unittest.TestCase):
             lines.append(f"SMOKE_TICK id={actor} elapsed={i} worker={worker} bonus={bonus}")
         log = "\n".join(lines)
         self.assertEqual(check_worker(log, actor), [(1.2, 1), (.6, 10), (.3, 77), (1.2, 3), (.3, 5), (1.2, 96)])
+        unrelated = f"wildfire_smoke_speed action=Recovered id={UUID(int=2)}"
+        extra = log.replace("action=ChokingWorkSlowdown", "action=ChokingWorkSlowdown\n" + unrelated)
+        self.assertEqual(check_worker(extra, actor), check_worker(log, actor))
         for broken in (log.replace("action=Recovered", "action=ChokingWorkSlowdown", 1),
                        log.replace("worker=0.6", "worker=1.2"), log.replace("bonus=1.2", "bonus=0.3"),
                        log.replace(str(actor), str(UUID(int=2)), 1), log.replace("elapsed=6 ", "elapsed=5 ")):
             with self.assertRaises(ValueError):
                 check_worker(broken, actor)
+
+
+    def test_overlapping_smoke_recoveries_are_personal(self):
+        first, other = UUID(int=1), UUID(int=2)
+        events = [(first, "CoughingWorkSlowdown"), (first, "ChokingWorkSlowdown"),
+                  (other, "CoughingWorkSlowdown"), (other, "Recovered"), (first, "Recovered")]
+        log = "\n".join(f"wildfire_smoke_speed action={action} id={actor}" for actor, action in events)
+        final = {"smoke_coughing_slowdowns_recovered": "1", "smoke_choking_slowdowns_recovered": "1"}
+        check_recoveries(log, final)
+        with self.assertRaisesRegex(ValueError, "Unmatched"):
+            check_recoveries(log + f"\nwildfire_smoke_speed action=Recovered id={other}", final)
+        with self.assertRaisesRegex(ValueError, "still active"):
+            check_recoveries(log.rsplit("\n", 1)[0], final)
+
+    def test_dose_can_outlast_the_speed_penalty_but_must_decay(self):
+        prior = (2, 4, 828, 39, 0, 0)
+        check_decay(prior, (2, 4, 828, 4, 0, 0), 35)
+        check_decay(prior, (2, 4, 828, 0, 0, 0), 40)
+        for bad in [(2, 4, 828, 5, 0, 0), (2, 4, 828, 4, 1, 0), (2, 4, 829, 4, 0, 0)]:
+            with self.assertRaises(ValueError):
+                check_decay(prior, bad, 35)

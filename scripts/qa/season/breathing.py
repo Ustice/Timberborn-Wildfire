@@ -7,7 +7,8 @@ from statistics import median
 from pathlib import Path
 from uuid import UUID
 
-from check import require, tick_samples
+from check import Reading, require, tick_samples
+from proximity import classify
 from frames import intervals
 from windshift import world
 
@@ -25,6 +26,17 @@ def residents(file):
         if key in adults:
             records[key] = tuple(map(int, fields[:6]))
     return records
+
+
+def check_neighbor(file, actor):
+    save = world(file)
+    resident, = (e["Components"] for e in save["Entities"] if UUID(e["Id"]) == actor)
+    counts = classify(Reading(file, 128).cells, 128, resident["Character"]["Position"])
+    require(counts["nearby_only"] == 1, "Expected a neighboring flame outside the occupied cells")
+    needs = resident["NeedManager"]["Needs"]
+    require(not any(n["Name"] == "Injury" and n["Points"] != 0 for n in needs), "Unexpected native Injury")
+    doses = save["Singletons"]["WildfireRuntime"].get("FlameContacts", "")
+    require(actor.hex not in doses.split("/")[1::2], "Nearby flame counted as direct contact")
 
 
 def report_updates(trial, log):
@@ -56,7 +68,7 @@ def report_updates(trial, log):
               [round(median(values), 2) for values in zip(*samples)])
 
 
-def worker_rows(log, resumed):
+def worker_rows(log, resumed, actor):
     rows = []
     target = .3 if resumed else None
     applied = recovered = 0
@@ -73,7 +85,10 @@ def worker_rows(log, resumed):
                 target = .3 if counts[0] > applied else 1.2
                 applied, recovered = counts
         elif not resumed and line.startswith("wildfire_smoke_speed "):
-            action = dict(pair.split("=") for pair in line.split()[1:])["action"]
+            fields = dict(pair.split("=") for pair in line.split()[1:])
+            if "id" in fields and UUID(fields["id"]) != actor:
+                continue
+            action = fields["action"]
             target = {"CoughingWorkSlowdown": .6, "ChokingWorkSlowdown": .3, "Recovered": 1.2}[action]
         elif line.startswith("SMOKE_TICK "):
             row = dict(pair.split("=", 1) for pair in line.split()[1:])
@@ -82,9 +97,9 @@ def worker_rows(log, resumed):
     return rows
 
 
-def check_worker(log, actor, resumed=False):
-    rows = worker_rows(log, resumed)
-    require([int(r["elapsed"]) for r in rows] == list(range(192)), "Incomplete worker trace")
+def check_worker(log, actor, resumed=False, length=192):
+    rows = worker_rows(log, resumed, actor)
+    require([int(r["elapsed"]) for r in rows] == list(range(length)), "Incomplete worker trace")
     require(all(UUID(r["id"]) == actor for r in rows), "Different worker")
 
     def sequence(key):
@@ -112,6 +127,33 @@ def check_worker(log, actor, resumed=False):
     return worker
 
 
+def check_recoveries(log, final):
+    # Each bonus belongs to one worker. Other residents may enter the plume
+    # while the original subject is still choking.
+    active = {}
+    recovered = {"ChokingWorkSlowdown": 0, "CoughingWorkSlowdown": 0}
+    for line in log.splitlines():
+        if not line.startswith("wildfire_smoke_speed "):
+            continue
+        fields = dict(pair.split("=") for pair in line.split()[1:])
+        key, action = UUID(fields["id"]), fields["action"]
+        if action == "Recovered":
+            require(key in active, "Unmatched smoke recovery")
+            recovered[active.pop(key)] += 1
+        else:
+            require(action in recovered, "Unexpected bonus")
+            active[key] = action
+    require(not active, "Smoke penalties still active at dawn")
+    for stage in ("Choking", "Coughing"):
+        require(recovered[stage + "WorkSlowdown"] == int(final[f"smoke_{stage.lower()}_slowdowns_recovered"]),
+                "Recovery count mismatch")
+
+
+def check_decay(before, after, steps):
+    require(before and after and before[4:] == after[4:] == (0, 0), "Resident still exposed")
+    require(before[:3] == after[:3] and after[3] == max(0, before[3] - steps), "Incorrect residual smoke decay")
+
+
 def verify(trial, worker_only=False):
     log = (trial / "game.log").read_text()
     prefix = "wildfire_timberborn_beaver_field_"
@@ -123,8 +165,13 @@ def verify(trial, worker_only=False):
     opening = residents(trial / "fire-597.timber")
     require(list(opening.values()) == [(2, 1, 597, 2, 1, 0)], "Expected one exposed adult")
     actor = next(iter(opening))
+    for tick in (597, 607):
+        check_neighbor(trial / f"fire-{tick}.timber", actor)
     require(residents(trial / "fire-607.timber").get(actor) == (2, 4, 606, 8, 1, 0), "Choking record mismatch")
-    require(residents(trial / "end.timber").get(actor, ())[3:] == (0, 0, 0), "Exposure did not clear")
+    # The bonus clears immediately. A long exposure can leave a dose at
+    # dawn. Check its exact decay over the last 35 clear steps.
+    dawn = residents(trial / "end.timber").get(actor)
+    check_decay(residents(trial / "fire-947.timber").get(actor), dawn, 982 - 947)
 
     writes = []
     tick = None
@@ -146,17 +193,23 @@ def verify(trial, worker_only=False):
                 "Unexpected initial dose or worker count")
     final = behavior[-1]
     require(all(final[k] == "0" for k in ("unsupported_decisions", "failed_decisions", "fire_heat_decisions_applied")),
-            "Unexpected injury or missing response")
+            "Unexpected visual heat action or missing smoke response")
     watched = (trial / "watch-smoke-speed").exists()
     require(watched or not worker_only, "Missing independent worker trace")
-    recoveries = 1
-    if watched:
-        sequence = check_worker(log, actor)
-        recoveries = sum(speed == 1.2 for speed, _ in sequence[1:])
-    require(int(final["smoke_choking_slowdowns_recovered"]) == recoveries, "Choking recovery count mismatch")
+    tagged = any(line.startswith("wildfire_smoke_speed ") and " id=" in line for line in log.splitlines())
+    if tagged:
+        check_recoveries(log, final)
+        if watched:
+            check_worker(log, actor, length=600)
+    else:
+        recoveries = 1
+        if watched:
+            sequence = check_worker(log, actor)
+            recoveries = sum(speed == 1.2 for speed, _ in sequence[1:])
+        require(int(final["smoke_choking_slowdowns_recovered"]) == recoveries, "Choking recovery count mismatch")
     if not worker_only:
         report_updates(trial, log)
-    print("One adult, native speed readings", writes, "exposure cleared by dawn")
+    print("First adult, native speed readings", writes, "penalty cleared, residual dose", dawn[3])
 
 
 if __name__ == "__main__":

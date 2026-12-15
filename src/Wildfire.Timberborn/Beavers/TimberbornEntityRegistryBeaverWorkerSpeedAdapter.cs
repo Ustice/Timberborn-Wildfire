@@ -79,7 +79,7 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
             {
                 penalty.Release();
 #if WILDFIRE_STAGE_TRACE
-                TraceSpeed("Recovered", speed!.Value, penalty.Baseline);
+                TraceSpeed(beaverId, "Recovered", speed!.Value, penalty.Baseline);
 #endif
             }
             return TimberbornBeaverWorkerSpeedResult.Applied;
@@ -112,7 +112,7 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
             speed.Manager.AddBonus(WorkingSpeed, difference);
         }
 #if WILDFIRE_STAGE_TRACE
-        TraceSpeed(action.ToString(), speed, baseline);
+        TraceSpeed(id, action.ToString(), speed, baseline);
 #endif
     }
 
@@ -139,9 +139,9 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
     }
 
 #if WILDFIRE_STAGE_TRACE
-    private static void TraceSpeed(string action, WorkerSpeed speed, float baseline) =>
+    private static void TraceSpeed(string id, string action, WorkerSpeed speed, float baseline) =>
         UnityEngine.Debug.Log(FormattableString.Invariant(
-            $"wildfire_smoke_speed action={action} baseline={baseline:R} actual={speed.Manager.Multiplier(WorkingSpeed):R} worker={speed.PreviousTick:R}"));
+            $"wildfire_smoke_speed action={action} baseline={baseline:R} actual={speed.Manager.Multiplier(WorkingSpeed):R} worker={speed.PreviousTick:R} id={id}"));
 #endif
 
     public void Clear()
