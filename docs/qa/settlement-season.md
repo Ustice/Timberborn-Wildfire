@@ -2008,3 +2008,12 @@ Two Folktails runs used the 100d126f Mac ZIP alone on Experimental 1.1.2.9, Norm
 Both reviews fit the English dialog at 1920 × 1080. Before the builders worked, the first review also showed two adjacent and at least 100 linked. Canceling it left the pine intact. After the burns, the count of columns that lost fuel matched the native tree deaths in each run. All 13 settlers remained, heat and smoke were zero, and the heat locator gave way to the cold reading. Wind differed across the reload and six fire steps separated the starts. This demonstrates a playable way to manage exposure. It does not establish a safe clearing width.
 
 The isolated pine showed fertile ash 2/3 and 16/24 fuel. The root had zero fuel and both higher cells retained eight each. That is a useful check for whether a second order or a spontaneous spark can bypass the spent base.
+
+### December 15 · Spent bases and a contaminated grove
+
+The previous spark search chose the lowest cell with fuel, which could move a spark up a burned trunk. The a95bf474 package checks the actual base level for planned and spontaneous ignition. The shared selection tests cover a missing or spent foot, a raised structure, residual heat and another fueled tile on the same floor.
+
+- **Folktails.** Loaded the cleared Lakes save at 117. The pine caught at 118 and died at 151. Inspection showed the burned-out base, 16/24 fuel above and fertile ash 2/3. A second burn order on the same pine produced a warning about missing base fuel. By step 210 the saved layers still held 0, 8 and 8 fuel with no heat, smoke or fire. No spontaneous ignition roll was due.
+- **Iron Teeth.** Loaded the staged 128 × 128 grove at 522 with only Wildfire enabled. The review skipped one wet target, offered five sparks and identified 62 other connected tiles. Of the plants near contaminated fuel, 48 of 49 crops and 51 of 107 trees were downwind. Both dialog buttons fit at 1920 × 1080. Cancel left no order, heat, smoke or flame in the step 526 autosave. The original fixture included other development mods and deliberately contaminated oaks.
+
+Both sessions loaded the same 84 packaged files and restored the original 46 files after exit. The checks cover Mac Experimental 1.1.2.9 in English.

@@ -46,8 +46,8 @@ This Mac playtest adds autonomous firefighting for both factions, heat and air q
 
 - Suggested search terms include gameplay, water management, automation, fire, Folktails and Iron Teeth. Select only matching tags offered by the Workshop editor.
 - Use the [existing cover illustration](../../release/workshop/wildfire-workshop-thumbnail.jpg) for the thumbnail. Its [provenance](../../release/workshop/thumbnail-provenance.md) describes the generated artwork. Keep it separate from the gameplay gallery.
-- Use the gallery order below. Shots 1, 3, 4 and 8 are close views. The others show the full game interface. Shots 6 and 8 show private Mac builds running with only Wildfire enabled. The rest come from staged development trials. The gallery does not represent typical fire frequency.
-- Before publication, recheck the planned burn dialog and the sensor panel in the installed candidate. Replace the playtest paragraph with confirmed release compatibility and update the change note. The local dry run can prepare a private draft from this text. Review the title, copy, target item and visibility before any upload.
+- Use the gallery order below. Shots 1, 3, 4 and 8 are close views. The others show the full game interface. Shots 6 through 8 show private Mac packages running with only Wildfire enabled. The burn review uses a test grove with deliberately contaminated oaks. The first five shots come from staged development trials. The gallery does not represent typical fire frequency.
+- Before publication, recheck the sensor panel in the installed candidate. Replace the playtest paragraph with confirmed release compatibility and update the change note. The local dry run can prepare a private draft from this text. Review the title, copy, target item and visibility before any upload.
 
 ## Gallery order and captions
 
@@ -57,5 +57,5 @@ This Mac playtest adds autonomous firefighting for both factions, heat and air q
 4. **Every trip counts** A Folktails volunteer throws a bucket of water. A short path to a clean shoreline can buy time for a second trip.
 5. **Watch the air** This Air Quality Sensor reads smoke at 3 and contamination at 0. Choose which reading drives its signal.
 6. **Look below the smoke** Select Find peak heat to jump to the hottest visible tile. Here the fire has reached the treetops at level 5, with a reading of 15 out of 15.
-7. **Before you light it** All 48 nearby crops are downwind of five ignition points. Would you light the grove or wait for the wind to turn?
+7. **Before you light it** Five oaks are ready to burn. Fuel connects them to 62 more tiles, and 48 of 49 nearby crops lie downwind of toxic smoke. Would you wait?
 8. **From ash to soap** A Folktails beaver washes with soap made from contaminated ash and sunflower oil. The shower now gives Clean Fur as well as Wet Fur.
