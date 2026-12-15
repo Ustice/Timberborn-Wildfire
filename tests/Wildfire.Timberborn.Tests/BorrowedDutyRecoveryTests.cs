@@ -134,7 +134,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[5])!;
         Set(executor, "_manager", f.Roots.Manager);
         Set(f.Roots.Manager, "_runningExecutor", f.Wait);
-        Assert.False((bool)f.Call(executor, "TryLaunchReturn", new object?[] { null })!);
+        Assert.False((bool)f.Call(executor, "TryLaunchReturn", new object?[] { null, null })!);
         Assert.False((bool)f.Call(executor, "TryRecoverWater")!);
         Assert.Same(f.Wait, Get(f.Roots.Manager, "_runningExecutor"));
     }

@@ -119,13 +119,13 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
             AbortWater("source_depleted");
             return;
         }
-        FillBucket(trip);
+        FillBucket(trip, trip.Source);
     }
 
-    private void FillBucket(BorrowedWaterTrip trip)
+    private void FillBucket(BorrowedWaterTrip trip, TimberbornNaturalWaterSource source)
     {
         var delivery = AimFrom(trip, trip.Shore) ?? trip;
-        _equipment.TryFillFromNaturalSource(trip.Source, () => RequirePickupOwner(trip), () =>
+        _equipment.TryFillFromNaturalSource(source, () => RequirePickupOwner(trip), () =>
         {
             RequirePickupOwner(trip);
             if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory))

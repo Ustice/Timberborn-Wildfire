@@ -6,6 +6,7 @@ using Timberborn.Navigation;
 using Timberborn.TemplateSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireResponse;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Compatibility;
 
 namespace Wildfire.Timberborn.FireBell;
@@ -15,6 +16,7 @@ public sealed partial class BorrowedDutyExecutor
     private BorrowedDutyBehavior _returnBehavior = null!;
     private Inventory? _returnInventory;
     private bool _returnOnly;
+    private DeliveryRoute _returnRoute;
     private bool ReturnEligible => _returnBehavior.RecoveryReady && !_resources.IsIndeterminate &&
         !_mortal.Dead && !_mortal.ShouldDie && !_needs.AnyNeedIsInCriticalState() &&
         _citizen.HasAssignedDistrict && !_carrier.IsCarrying && BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory) && _field.ObservationAvailable;
@@ -25,52 +27,78 @@ public sealed partial class BorrowedDutyExecutor
     {
         if (!string.IsNullOrEmpty(_manager.RunningExecutor.Name) || !ReturnEligible || HasReservations) return false;
         var previous = _returnBehavior.ReturnDestination;
-        if (previous is not null && TryLaunchReturn(previous)) return true;
-        // A missing/full/unsafe old tank must not strand a cancelled bucket forever.
-        // Search current district storage; this never restores the abandoned fire intent.
-        var replacement = FindReturnInventory(ResponseOrigin, escaping: true);
-        return replacement is not null && !ReferenceEquals(replacement, previous) &&
-            _returnBehavior.TryReplaceReturnDestination(previous, replacement) && TryLaunchReturn(replacement);
+        var origin = ResponseOrigin;
+        // A retired Warden may have no tank assigned. Check direct entrances
+        // first, then allow one smoke bypass across the whole district search.
+        var owners = new Dictionary<Vector3, Inventory>();
+        IEnumerable<Vector3> Entrances()
+        {
+            foreach (var (store, point) in WaterStores(origin, previous))
+                if (owners.TryAdd(point, store)) yield return point;
+        }
+
+        if (!_field.TryPlanReturn(origin, Entrances(), out var route)) return false;
+        var inventory = owners[route.End];
+        if (!ReferenceEquals(inventory, previous) && !_returnBehavior.TryReplaceReturnDestination(previous, inventory))
+            return false;
+        return TryLaunchReturn(inventory, route);
     }
 
-    internal Inventory? FindReturnInventory(Vector3 origin, bool escaping = false)
+    // A prospective volunteer has no cargo. Keep this frequent admission
+    // check direct-only and reserve the bypass search for actual returns.
+    internal Inventory? FindReturnInventory(Vector3 origin)
     {
         if (!_citizen.HasAssignedDistrict) return null;
-        var inventories = new List<Inventory>();
-        foreach (var inventory in _citizen.AssignedDistrict.GetComponent<DistrictInventoryRegistry>()
-            .ActiveInventoriesWithCapacity(WardenEquipment.WaterId)) inventories.Add(inventory);
-        return inventories
-            .Where(inventory => UsableReturnInventory(inventory, requireCapacity: true))
-            .SelectMany(inventory => ReturnAccesses(inventory).Select(point => (Inventory: inventory, Point: point)))
-            .OrderBy(candidate => (candidate.Point - origin).sqrMagnitude)
-            .Where(candidate => _field.SafeRoute(origin, candidate.Point, escaping))
-            .Select(candidate => candidate.Inventory).FirstOrDefault();
+        foreach (var (store, point) in WaterStores(origin, null))
+            if (_field.SafeRoute(origin, point)) return store;
+        return null;
     }
 
-    internal bool TryLaunchReturn(Inventory? inventory)
+    private IEnumerable<(Inventory Store, Vector3 Point)> WaterStores(Vector3 origin, Inventory? previous)
     {
-        if (!string.IsNullOrEmpty(_manager.RunningExecutor.Name) || !ReturnEligible || inventory is null ||
-            !ReferenceEquals(inventory, _returnBehavior.ReturnDestination)) return false;
-        TimberbornOwnedWalker.Verify();
-        if (HasReservations || !UsableReturnInventory(inventory, requireCapacity: true)) return false;
-        _returnInventory = inventory;
-        foreach (var point in ReturnAccesses(inventory))
-        {
-            if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), point, escaping: true)) continue;
-            if (!ReturnEligible || HasReservations || !ReferenceEquals(inventory, _returnBehavior.ReturnDestination) ||
-                !string.IsNullOrEmpty(_manager.RunningExecutor.Name) || !UsableReturnInventory(inventory, requireCapacity: true)) return false;
-            _progress.Begin();
-            _progress.Return();
-            _returnOnly = true;
-            _restored = false;
-            _donor = null;
-            try { if (Launch(point)) return true; }
-            catch { FinishReturn(); throw; }
-            FinishReturn();
+        if (previous is not null && UsableReturnInventory(previous, requireCapacity: true))
+            foreach (var point in ReturnAccesses(previous)) yield return (previous, point);
+
+        var registry = _citizen.AssignedDistrict.GetComponent<DistrictInventoryRegistry>();
+        var alternatives = new List<Inventory>();
+        foreach (var store in registry.ActiveInventoriesWithCapacity(WardenEquipment.WaterId))
+            if (!ReferenceEquals(store, previous)) alternatives.Add(store);
+        foreach (var candidate in alternatives
+            .Where(store => UsableReturnInventory(store, requireCapacity: true))
+            .SelectMany(store => ReturnAccesses(store).Select(point => (Store: store, Point: point)))
+            .OrderBy(item => (item.Point - origin).sqrMagnitude))
+            yield return candidate;
+    }
+
+    private bool TryLaunchReturn(Inventory inventory, DeliveryRoute route)
+    {
+        if (!string.IsNullOrEmpty(_manager.RunningExecutor.Name) || !ReturnEligible || HasReservations ||
+            !ReferenceEquals(inventory, _returnBehavior.ReturnDestination) ||
+            !UsableReturnInventory(inventory, requireCapacity: true) || !ReturnAccesses(inventory).Contains(route.End))
             return false;
-        }
+        TimberbornOwnedWalker.Verify();
+        _returnInventory = inventory;
+        _returnRoute = route;
+        _destination = route.End;
+        _progress.Begin();
+        _progress.Return();
+        _returnOnly = true;
+        _restored = false;
+        _donor = null;
+        try { if (LaunchReturnLeg(escaping: !_returnRoute.Via.HasValue)) return true; }
+        catch { FinishReturn(); throw; }
+        FinishReturn();
         return false;
     }
+
+    // Only the final entrance belongs in the save. A bend is transient and
+    // must never count as a deposit, even beside an adjacent tank.
+    private bool LaunchReturnLeg(bool escaping) =>
+        _field.SafeRoute(ResponseOrigin, _returnRoute.Current, escaping) && _movement.Launch(_returnRoute.Current);
+
+    private bool AtReturnStorage(Inventory inventory) =>
+        _returnRoute.IsFinalAccess(ReturnAccesses(inventory)) && AtWaterPoint(_returnRoute.End);
+
     private bool UsableReturnInventory(Inventory inventory, bool requireCapacity)
     {
         if (!inventory || !inventory.Enabled || ReferenceEquals(inventory, _equipment.Inventory) ||
@@ -119,8 +147,16 @@ public sealed partial class BorrowedDutyExecutor
             !UsableReturnInventory(_returnInventory, requireCapacity: false) || !_movement.RefreshIfNeeded()) return FinishReturn();
         var status = _movement.Tick(hours);
         if (status == ExecutorStatus.Running) return status;
-        if (status == ExecutorStatus.Failure || !At(_destination) || !ReturnAccesses(_returnInventory).Any(At) ||
-            !_field.SafePosition(_navigator.CurrentAccessOrPosition())) return FinishReturn();
+        if (status == ExecutorStatus.Failure) return FinishReturn();
+        if (_returnRoute.Via.HasValue)
+        {
+            if (!AtWaterPoint(_returnRoute.Current) || !UsableReturnInventory(_returnInventory, requireCapacity: true) ||
+                !ReturnAccesses(_returnInventory).Contains(_returnRoute.End)) return FinishReturn();
+            _movement.Stop();
+            _returnRoute = _returnRoute.Next();
+            return LaunchReturnLeg(escaping: false) ? ExecutorStatus.Running : FinishReturn();
+        }
+        if (!AtReturnStorage(_returnInventory)) return FinishReturn();
         _movement.Stop();
         TryDepositAtArrival(_returnInventory);
         return FinishReturn();
@@ -167,7 +203,7 @@ public sealed partial class BorrowedDutyExecutor
             !_returnBehavior.ReturnAssigned || !ReferenceEquals(_returnBehavior.ReturnDestination, expected) ||
             !ReferenceEquals(_returnInventory, expected) || _mortal.Dead || _mortal.ShouldDie ||
             !_citizen.HasAssignedDistrict || !UsableReturnInventory(expected, requireCapacity: false) ||
-            !At(_destination) || !ReturnAccesses(expected).Any(At) || !_field.SafePosition(_navigator.CurrentAccessOrPosition()))
+            !AtReturnStorage(expected))
             throw new InvalidOperationException("Borrowed return lost its native execution or destination.");
     }
     private ExecutorStatus FinishReturn(bool dying = false)
@@ -186,6 +222,7 @@ public sealed partial class BorrowedDutyExecutor
         _progress.Finish();
         _returnOnly = false;
         _returnInventory = null;
+        _returnRoute = default;
         _returnBehavior.Defer();
     }
 }

@@ -123,6 +123,30 @@ public sealed class DeliveryDetourTests
     }
 
     [Fact]
+    public void WaterCanOnlyBeDepositedAtTheStillOpenFinalEntrance()
+    {
+        Smoke(6, 6, 1, 1);
+        var route = ReturnRoute((11.5f, 6.5f))!;
+        var end = Property(route, "End")!;
+        var bend = Property(route, "Current")!;
+        bool FinalAccess(params object[] points)
+        {
+            var entrances = Array.CreateInstance(end.GetType(), points.Length);
+            for (int i = 0; i < points.Length; i++) entrances.SetValue(points[i], i);
+            return (bool)route.GetType().GetMethod("IsFinalAccess", Private)!.Invoke(route, [entrances])!;
+        }
+
+        while (Property(route, "Via") is not null)
+        {
+            Assert.False(FinalAccess(Property(route, "Current")!, end));
+            route = route.GetType().GetMethod("Next", Private)!.Invoke(route, null)!;
+        }
+        Assert.False(FinalAccess());
+        Assert.False(FinalAccess(bend));
+        Assert.True(FinalAccess(bend, end));
+    }
+
+    [Fact]
     public void AnExposedCarrierCanEscapeDirectlyButCannotResetExposureAtABend()
     {
         Smoke(1, 6);

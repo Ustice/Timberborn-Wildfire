@@ -10,6 +10,7 @@ internal readonly record struct DeliveryDetour(Vector3 First, Vector3? Second);
 internal readonly record struct DeliveryRoute(long Revision, Vector3 End, DeliveryDetour? Via)
 {
     internal Vector3 Current => Via?.First ?? End;
+    internal bool IsFinalAccess(IEnumerable<Vector3> entrances) => !Via.HasValue && entrances.Contains(End);
     internal DeliveryRoute Next() => Via is { } bend
         ? this with { Via = bend.Second is { } next ? new DeliveryDetour(next, null) : null }
         : throw new InvalidOperationException("Already on the final approach.");

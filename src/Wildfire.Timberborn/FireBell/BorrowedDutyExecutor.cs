@@ -180,6 +180,7 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
         _waterIntent = version >= 3 && state.Get(WaterIntentKey);
         _waterTrip = null; _waterRoutePending = false;
         _returnInventory = null;
+        _returnRoute = default;
         if (_returnOnly && state.Has(ReturnInventoryKey))
             state.GetObsoletable(ReturnInventoryKey, _references.Of<Inventory>(), out _returnInventory);
         _progress.Restore(state.Get(PhaseKey), state.Get(HoursKey), state.Get(CancelKey));
