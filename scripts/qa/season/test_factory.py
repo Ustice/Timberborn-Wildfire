@@ -1,6 +1,7 @@
 import unittest
 
-from factory import audit_fields, firework_blasts, verify_fireworks
+from check import audit_fields
+from factory import firework_blasts, verify_fireworks
 
 
 class FireworkTests(unittest.TestCase):

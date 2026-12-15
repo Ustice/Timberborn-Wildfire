@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stageResponse } from "../field/response";
+import { markFieldAudit } from "./recovery";
 import { layout, launch, newTrial } from "../forest/launch";
 import { checksum } from "../forest/session";
 
@@ -113,6 +114,7 @@ if (restart) {
 }
 if (kind === "smoke" && previous) check("smoke_reload.py", "prepare", path, previous);
 if (kind === "recovery" && previous) check("recovery.py", "prepare", path, previous);
+if (grove) markFieldAudit(path);
 stageResponse(path, "season");
 const bundle = "ComputeShaders/wildfire_compute_mac";
 // Only fresh comparison burns can compare a pinned dawn against another shader.

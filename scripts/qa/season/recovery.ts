@@ -5,6 +5,13 @@ import { stageResponse } from "../field/response";
 import { layout, launch, newTrial } from "../forest/launch";
 import { checksum } from "../forest/session";
 
+export function markFieldAudit(path: string) {
+  if (Bun.env.WildfireAuditFieldDeltas?.toLowerCase() !== "true") return;
+  if (Bun.env.WildfireStageTrace !== "true" || Bun.env.WildfireVerifyProjection?.toLowerCase() === "true")
+    throw new Error("Filtered field audits require stage timing without projection verification");
+  writeFileSync(join(path, "audit-fields"), "1");
+}
+
 // Only a freshly created temporary copy may be transformed. watchRecovery
 // archives its own sealed input and verifies it again after shutdown.
 export async function withPrivateFixture(script: string, mode: string, input: string, run: (file: string) => Promise<void>) {

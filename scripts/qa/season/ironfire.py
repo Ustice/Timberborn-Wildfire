@@ -3,7 +3,7 @@ import re
 import sys
 from pathlib import Path
 
-from check import Reading, check_archive, digest, require
+from check import Reading, audit_fields, check_archive, digest, require
 from incident import advance_tick, verify_advanced, write_advanced, totals
 
 DAWN = "84da560e195ba5ac714e543fb835f8af1461dd6641025d15ba5cdafea6d3a37a"
@@ -90,6 +90,8 @@ def audit_day(folder, source, day, rate, start, hit):
     updates = (day + 1) * 768 - prior.time
     require(0 < updates <= 768, "Unexpected day")
     end = start + (updates * rate + phase) // 5
+    if (folder / "audit-fields").exists():
+        print("Verified filtered simulation steps", audit_fields(observed, start, end))
     require(dispatches == [(((t - start)*5 - phase + rate - 1)//rate, t) for t in range(start + 1, end + 1)], "Dispatch gap")
     expected = range(start, start + ((updates - 1) * rate + phase) // 5 + 1)
     missing = [t for t in expected if t not in frames]

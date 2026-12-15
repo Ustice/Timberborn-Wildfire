@@ -182,6 +182,43 @@ def tick_samples(observed, event, start, end):
     return window
 
 
+def audit_fields(log, opening, end):
+    """The CPU replay must match the entire GPU field even on steps with no fire events."""
+    tick_samples(log, "wildfire_field_updates_verified", opening - 1, end)
+    dispatched = tick_samples(log, "wildfire_timberborn_runtime_dispatched", opening, end)
+    events = {}
+    for line in log.splitlines():
+        event, _, text = line.partition(" ")
+        if event not in ("wildfire_field_updates", "wildfire_field_rest", "wildfire_timberborn_gpu_dispatch_kernel_completed"):
+            continue
+        row = dict(item.split("=", 1) for item in text.split())
+        tick = int(row["tick"])
+        if opening < tick <= end:
+            key = row.get("kernel", event)
+            seen = events.setdefault(tick, {})
+            require(key not in seen, f"Duplicate {key} at {tick}")
+            seen[key] = row
+    patched = 0
+    for step in dispatched:
+        tick = int(step["tick"])
+        observed = events.get(tick, {})
+        changes = observed.get("wildfire_field_updates")
+        if "wildfire_field_rest" in observed:
+            require(len(observed) == 1 and int(step["delta_count"]) == 0, "Rest dispatched a kernel or published deltas")
+            continue
+        require(changes and changes["patched"] in ("True", "False"), f"Missing changed fields at {tick}")
+        require(0 <= int(changes["fire"]) == int(step["delta_count"]) <= int(changes["records"]),
+                f"Incorrect number of fire events at {tick}")
+        carried = changes["patched"] == "True"
+        if carried:
+            require("SimulateChangedFields" in observed, "Replay without simulation records")
+            patched += 1
+        if "ApplyChangedFields" in observed and "SimulateChangedFields" in observed:
+            require(carried, f"Lost ordered input replay at {tick}")
+    require(patched, "No filtered fields exercised")
+    return patched
+
+
 def profile(observed, start, end):
     def samples(event):
         return tick_samples(observed, event, start, end)

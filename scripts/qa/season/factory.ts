@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { layout } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
-import { watchRecovery, withPrivateFixture } from "./recovery";
+import { markFieldAudit, watchRecovery, withPrivateFixture } from "./recovery";
 
 const [parent, mode = "start", ...extra] = Bun.argv.slice(2);
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length ||
@@ -16,9 +16,6 @@ const resume = mode.endsWith("resume");
 if (resume && readFileSync(join(previous, "factory"), "utf8") !== (mode === "resume" ? "start" : "hold"))
   throw new Error("Expected the matching uninterrupted factory trial");
 if (mode !== "hold-resume" && checksum(copy) !== seal) throw new Error("Unexpected original settlement");
-const fieldAudit = Bun.env.WildfireAuditFieldDeltas?.toLowerCase() === "true";
-if (fieldAudit && (Bun.env.WildfireStageTrace !== "true" || Bun.env.WildfireVerifyProjection?.toLowerCase() === "true"))
-  throw new Error("Filtered field audits require stage timing without projection verification");
 const contactWatch = Bun.env.WILDFIRE_CONTACT_WATCH === "1";
 if (resume && existsSync(join(previous, "contacts")) !== contactWatch)
   throw new Error("Use the same contact observation on restart");
@@ -26,7 +23,7 @@ if (contactWatch && (!["hold", "hold-resume"].includes(mode) || Bun.env.Wildfire
   throw new Error("Contact trials require a held factory and stage trace");
 async function run(source: string) {
   await watchRecovery(previous, source, checksum(source), "factory", mode, 454, "factory.py", probe => {
-    if (fieldAudit) writeFileSync(join(dirname(probe), "audit-fields"), "1");
+    markFieldAudit(dirname(probe));
     if (contactWatch) {
       writeFileSync(join(dirname(probe), "contacts"), resume ? readFileSync(join(previous, "contacts")) : "start");
     }
