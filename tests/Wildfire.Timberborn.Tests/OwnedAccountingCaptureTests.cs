@@ -83,7 +83,13 @@ public sealed class OwnedAccountingCaptureTests
         Assert.Equal(0, Assert.Single(injured.States[key].OwnedCellIndices));
         Assert.Equal(4, next.States[key].DamageTaken);
         Assert.Throws<ArgumentException>(() => Stage(OwnedNativeRestoreFixture.Facts(5, declared: 6), 4, injured));
+        Assert.True(injured.HasRestoredAccounting(history.Owners));
+        Assert.False(injured.HasRestoredAccounting(history.Owners.ToArray()));
+        Assert.Throws<NotSupportedException>(() =>
+            ((IDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>)injured.States).Clear());
         Assert.True(injured.SuspendTarget(key));
+        Assert.False(injured.HasRestoredAccounting(history.Owners));
+        Assert.True(clean.HasRestoredAccounting(history.Owners));
         Assert.Empty(injured.TargetKeyByCellIndex);
         Assert.Equal(key, clean.TargetKeyByCellIndex[0]);
         var active = Stage(body, 4, injured);

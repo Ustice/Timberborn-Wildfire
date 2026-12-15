@@ -4,6 +4,12 @@ namespace Wildfire.Timberborn.Consequences;
 
 public sealed partial class TimberbornBurnDamageService
 {
+    // Only a complete rebuild can prove this association. Updating damage
+    // and last-hit ticks preserves the profile. Registration replaces the map.
+    private IReadOnlyList<OwnedConsequenceOwner>? _restoredOwners;
+    internal bool HasRestoredAccounting(IReadOnlyList<OwnedConsequenceOwner> owners) =>
+        ReferenceEquals(owners, _restoredOwners);
+
     private readonly ConditionalWeakTable<RegisteredTarget, OwnedBodyAccountingProfile> _ownedProfiles = new();
 
     internal OwnedBodyAccountingProfile CaptureOwnedProfile(TimberbornBurnDamageTargetKey key)
@@ -64,6 +70,7 @@ public sealed partial class TimberbornBurnDamageService
             previous?._grid == grid && previous._registrations.Count == facts.Count ? null : new(facts.Count);
         var states = new Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>(facts.Count);
         var templates = new Dictionary<string, OwnedDamageTemplate>(StringComparer.Ordinal);
+        bool exactProfiles = true;
         foreach (var owner in history.Owners)
         {
             if (owner.Retention != OwnedBodyRetention.RetainedBody) continue;
@@ -100,6 +107,7 @@ public sealed partial class TimberbornBurnDamageService
             {
                 // Only the private, immutable zero-damage state is shared. Apply the
                 // new ledger below even when the previous service is already damaged.
+                exactProfiles &= MatchesVerifiedState(profile, verified.Undamaged);
                 states.Add(key, verified.Undamaged);
                 targets?.Add(key, prior);
             }
@@ -114,6 +122,7 @@ public sealed partial class TimberbornBurnDamageService
                     targets = new(facts.Count);
                     foreach (var existing in states.Keys) targets.Add(existing, previous!._registrations[existing]);
                 }
+                exactProfiles &= MatchesVerifiedState(profile, state);
                 states.Add(key, state);
                 targets.Add(key, new(0, true, false, 0, template.Descriptor, mortality,
                     new(profile, state, body, witness, declarations)));
@@ -128,6 +137,7 @@ public sealed partial class TimberbornBurnDamageService
         else
             restored.PublishRegistration(grid, targets, states, Array.Empty<TimberbornBurnDamageTargetKey>(), reset: true);
         restored.RestoreOwnedBodyHistory(damage);
+        if (exactProfiles) restored._restoredOwners = history.Owners;
         return restored;
 
         static ArgumentException MissingFact() => new("Restore requires exactly one current fact record for each retained native owner.");
@@ -163,7 +173,7 @@ public sealed partial class TimberbornBurnDamageService
         _registrations = previous._registrations;
         _targetKeyByCellIndex = previous._targetKeyByCellIndex;
         LastRegistrationSummary = previous.LastRegistrationSummary;
-        _states = states;
+        ReplaceStates(states);
     }
 
     private static bool SamePlacement(TimberbornInitialMaterialBody previous, TimberbornInitialMaterialBody body)

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Consequences;
@@ -33,7 +34,15 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
 
     public TimberbornBurnDamageApplySummary LastApplySummary { get; private set; }
 
-    public IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> States => _states;
+    private ReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>? _view;
+    public IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> States => _view ??= new(_states);
+
+    private void ReplaceStates(Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> states)
+    {
+        _states = states;
+        _view = null;
+        _restoredOwners = null;
+    }
 
     public IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageAppliedEvent> LastAppliedEventsByTargetKey =>
         _lastAppliedEventsByTargetKey;
@@ -249,7 +258,7 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
 
         _grid = grid;
         _registrations = targets;
-        _states = states;
+        ReplaceStates(states);
         _targetKeyByCellIndex = new System.Collections.ObjectModel.ReadOnlyDictionary<int, TimberbornBurnDamageTargetKey>(owners);
         _lastAppliedEventsByTargetKey = events;
         LastRegistrationSummary = summary;

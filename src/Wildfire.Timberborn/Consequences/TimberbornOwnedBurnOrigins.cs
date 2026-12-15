@@ -14,6 +14,7 @@ internal sealed class TimberbornOwnedBurnOrigins
 {
     private TimberbornNativeMaterialRegistry _origins;
     private readonly Dictionary<Guid, Binding> _bindings = new();
+    private IReadOnlyList<OwnedConsequenceOwner>? _restoredOwners;
     private int _closureCapacity;
     internal TimberbornOwnedBurnOrigins(TimberbornNativeMaterialRegistry origins) =>
         _origins = origins ?? throw new ArgumentNullException(nameof(origins));
@@ -41,6 +42,7 @@ internal sealed class TimberbornOwnedBurnOrigins
                 throw new ArgumentException("A retired saved owner cannot authorize a remaining native registry entry.");
             _bindings.Add(owner.EntityId, new(owner.TargetKey, owner.Family, owner.Retention));
         }
+        _restoredOwners = history.Owners;
     }
 
     internal void Register(Guid entityId, NativeBurnTargetFamily family, TimberbornBurnDamageTargetKey key)
@@ -50,6 +52,7 @@ internal sealed class TimberbornOwnedBurnOrigins
         var next = new Binding(key, family, OwnedBodyRetention.RetainedBody);
         if (_bindings.TryGetValue(entityId, out var previous) && previous != next)
             throw new ArgumentException("One native owner cannot change its canonical family or resurrect a retired body.", nameof(entityId));
+        _restoredOwners = null;
         _bindings[entityId] = next; // Kept when an entity dies: old origins must never select replacement owners.
     }
 
@@ -63,6 +66,19 @@ internal sealed class TimberbornOwnedBurnOrigins
     // Damage totals are captured separately every step. Recheck the actual accounting
     // inputs here because external registrations may change without a fire delivery.
     internal bool MatchesAccounting(IReadOnlyList<OwnedConsequenceOwner> owners, TimberbornBurnDamageService damage)
+    {
+        if (ReferenceEquals(owners, _restoredOwners) && damage.HasRestoredAccounting(owners))
+        {
+#if WILDFIRE_VERIFY_PROJECTION
+            if (!CheckAccounting(owners, damage))
+                throw new InvalidOperationException("Restored accounting disagrees with live registrations.");
+#endif
+            return true;
+        }
+        return CheckAccounting(owners, damage);
+    }
+
+    private bool CheckAccounting(IReadOnlyList<OwnedConsequenceOwner> owners, TimberbornBurnDamageService damage)
     {
         if (owners.Count != _bindings.Count) return false;
         foreach (var owner in owners)
@@ -126,6 +142,7 @@ internal sealed class TimberbornOwnedBurnOrigins
         var binding = _bindings[entityId];
         _origins.Reconcile(Array.Empty<TimberbornMaterialProjection>(), new[] { entityId });
         if (!damage.RemoveTarget(binding.Key)) throw new InvalidOperationException("Retiring body state disappeared after preflight.");
+        _restoredOwners = null;
         _bindings[entityId] = binding with { Retention = OwnedBodyRetention.RetiredNativeOwner };
         ValidateBodyState(_bindings[entityId], damage); // RemoveTarget observers may have reinserted a body.
     }

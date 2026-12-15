@@ -1854,3 +1854,7 @@ At `64f274c1` staging carried damage forward by key, dropped retired rows and le
 A separate [local trace](../../scripts/qa/baseline/README.md#normal-speed-on-a-private-settlement) started with 12,497 owners. Of 418 additions and removals, 409 were crops, four were trees and five were recovered stock. The 143 intervals had 130 membership changes. Native creation and deletion events covered every addition and removal in this run. Events alone do not prove membership, since some entities never enter the material set and construction can finish later.
 
 On the 131 rebuilds the traced median dispatch stage took 4.16 ms and settling the GPU result took 0.016 ms. In contrast the initial world read took 57.46 ms, material handoff planning 16.32 ms, and checking history before reading the world and checking the staged consumer afterward took 5.46 and 9.74 ms respectively. This population is large enough for routine crop replacement to cause visible pauses even without fire.
+
+### December 15 · Restored accounting on dense farms
+
+The next local trace paired the damage service and burn origins with the immutable owner list used to restore both. Across 132 rebuilds the median initial history check fell to 0.004 ms and the final consumer check including native presence fell to 4.68 ms. Compiling damage cost 10.85 ms, up from 9.85 ms. The median scheduled interval remained 201.71 ms. There were 411 crop additions and removals in this run and no ignition. The time saved inside planning has yet to make the dense colony playable.
