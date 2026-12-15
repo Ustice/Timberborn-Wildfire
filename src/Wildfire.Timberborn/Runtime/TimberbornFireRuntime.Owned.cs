@@ -91,7 +91,7 @@ public sealed partial class TimberbornFireRuntime
             factory.PublishOwned(session.Simulator);
             _observedCellsReader = session.Simulator;
             _observedTransportReader = session.Simulator;
-            _playerFireAlertCameraFocus.ConfigureGrid(grid);
+            ConfigureAlertGrid(grid);
             _gpuFieldRenderer.CompleteVisualEffectDispatch(system.LastTick ?? 0);
             _bindings = bindings; _ownedSession = session; _ownedDependencies = dependencies; _ownedStructures = native.Structures;
             _fireSystem = system; _gpuIndirectRenderer = renderer; _dispatcher = dispatcher;

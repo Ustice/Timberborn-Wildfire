@@ -442,8 +442,7 @@ public sealed partial class TimberbornFireRuntime :
                 throw new InvalidOperationException("Warden response requires native smoke observations.");
             _resources.Attach(fireSystem.Simulator!);
             fireSystem.HostDispatch = _resources;
-            _playerFireAlerts.ConfigureGrid(grid);
-            _playerFireAlertCameraFocus.ConfigureGrid(grid);
+            ConfigureAlertGrid(grid);
             _gpuFieldRenderer.CompleteVisualEffectDispatch(fireSystem.LastTick ?? 0);
             TimberbornFixedCadenceFireDispatcher dispatcher = new(
                 fireSystem, cadence ?? TimberbornFireCadence.Default, _logSink, IsAutoDispatchEnabled);
@@ -1534,6 +1533,12 @@ public sealed partial class TimberbornFireRuntime :
             $"ash_entries={snapshot.AshField.Entries.Count} " +
             $"beaver_behavior_entries={snapshot.BeaverBehavior.Entries.Count} " +
             $"consequence_burn_damage_entries={snapshot.Consequences.BurnDamageStates.Count}");
+    }
+
+    private void ConfigureAlertGrid(FireGrid grid)
+    {
+        _playerFireAlerts.ConfigureGrid(grid);
+        _playerFireAlertCameraFocus.ConfigureGrid(grid);
     }
 
     private TimberbornFireDeltaConsumerSinks CreateDeltaConsumerSinks(

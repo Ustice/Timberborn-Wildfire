@@ -39,17 +39,23 @@ internal sealed class HeatTiles : VisualElement
         return heat <= 9 ? Color.Lerp(low, hot, (heat - 1) / 8f) : Color.Lerp(hot, white, (heat - 9) / 6f);
     }
 
-    internal int? PeakCellIndex => _columns.PeakCellIndex;
+    internal Vector3? PeakCenter { get; private set; }
 
     internal int Sample(FireFieldObservation field, int top)
     {
-        _columns.Sample(new FireGrid(field.Width, field.Height, field.Depth), field.Cells, top, _buried);
+        var grid = new FireGrid(field.Width, field.Height, field.Depth);
+        _columns.Sample(grid, field.Cells, top, _buried);
+        PeakCenter = null;
         _tiles.Clear();
         foreach (var cell in _columns.Readings)
         {
             int x = cell.X, y = cell.Y;
             float floor = _terrain.GetTerrainHeightBelow(new Vector3Int(x, y, cell.Z));
-            _tiles.Add(new Tile(cell, new Vector4(x + .5f, floor + .05f, y + .5f, 1),
+            var center = new Vector4(x + .5f, floor + .05f, y + .5f, 1);
+            // The camera should land on the painted tile. A high plume can
+            // otherwise put the peak several columns from the screen center.
+            if (grid.ToIndex(x, y, cell.Z) == _columns.PeakCellIndex) PeakCenter = (Vector3)center;
+            _tiles.Add(new Tile(cell, center,
                 Edge(x, y + 1), Edge(x + 1, y + 1), Edge(x + 1, y), Edge(x, y), Tint(cell.Heat)));
         }
         MarkDirtyRepaint();

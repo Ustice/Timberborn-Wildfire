@@ -1,3 +1,4 @@
+using Timberborn.CameraSystem;
 using Timberborn.AssetSystem;
 using Timberborn.CoreUI;
 using Timberborn.LevelVisibilitySystem;
@@ -20,7 +21,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private readonly ITooltipRegistrar _tips;
     private readonly IAssetLoader _assets;
     private readonly ILoc _loc;
-    private readonly TimberbornPlayerFireAlertCameraFocus _camera;
+    private readonly CameraService _camera;
     private Button _findPeak = null!;
     private readonly ILevelVisibilityService _levels;
     private readonly ITerrainService _terrain;
@@ -40,7 +41,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
 
     public HeatView(UILayout layout, VisualElementLoader views, ITooltipRegistrar tips, IAssetLoader assets,
         ILoc loc, ILevelVisibilityService levels, EventBus events, TimberbornFireRuntime runtime, ITerrainService terrain,
-        InputService input, TimberbornPlayerFireAlertCameraFocus camera)
+        InputService input, CameraService camera)
     {
         _layout = layout;
         _views = views;
@@ -75,7 +76,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         _tiles = new HeatTiles(_terrain);
         _legend = FirePanel.Section("WildfireHeatLegend");
         _legend.style.position = Position.Absolute;
-        _legend.style.top = 32;
+        _legend.style.top = 18;
         _legend.style.left = Length.Percent(50);
         _legend.style.translate = new Translate(Length.Percent(-50), 0, 0);
         _legend.style.minWidth = 184;
@@ -138,7 +139,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         // on demand if either the field or the cutaway has changed.
         if (!_shown || !_toggle.value || !_runtime.IsWildfireEnabled()) return;
         Refresh(_levels.MaxVisibleLevel);
-        if (_revision >= 0 && _tiles.PeakCellIndex is { } cell) _camera.FocusCell(cell);
+        if (_revision >= 0 && _tiles.PeakCenter is { } center) _camera.MoveTargetTo(center);
     }
 
     private void ReadPointer(Vector2 position)
