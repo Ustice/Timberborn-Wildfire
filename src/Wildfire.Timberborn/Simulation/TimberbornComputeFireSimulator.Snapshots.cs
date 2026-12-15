@@ -178,6 +178,10 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
         return _step.CaptureValidatedSnapshot(this);
     }
 
+    private FireSimSnapshot? _planningSnapshot;
+    internal bool IsPlanningSnapshot(FireSimSnapshot snapshot) =>
+        _planningSnapshot is not null && ReferenceEquals(snapshot, _planningSnapshot);
+
     T IPlanningSnapshotSource.WithPlanningSnapshot<T>(Func<FireSimSnapshot, T> plan)
     {
         ThrowIfDisposed();
@@ -189,14 +193,20 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
         var result = _step.PlanSettledField(this, snapshot =>
         {
             expected = snapshot;
-            return plan(snapshot);
+            return Run(snapshot);
         });
         _step.RequireUnchanged(this, expected!);
         _logSink.Info($"wildfire_settled_plan_verified tick={_step.CurrentTick} reused={reused}");
         return result;
 #else
-        return _step.PlanSettledField(this, plan);
+        return _step.PlanSettledField(this, Run);
 #endif
+        T Run(FireSimSnapshot snapshot)
+        {
+            _planningSnapshot = snapshot;
+            try { return plan(snapshot); }
+            finally { _planningSnapshot = null; }
+        }
     }
 
     void IFireSimSnapshotInspector.RequireUnchanged(FireSimSnapshot expected)

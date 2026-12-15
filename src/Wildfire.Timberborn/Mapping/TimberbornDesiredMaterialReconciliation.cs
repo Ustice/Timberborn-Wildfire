@@ -91,9 +91,28 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             value is not (OwnedBodyRetention.RetainedBody or OwnedBodyRetention.RetiredNativeOwner)))
             throw new ArgumentException("Every retained native binding requires one explicit canonical owner retention.");
 
-        _known.EnsureCapacity(snapshot.MaterialAuthority.KnownSlots.Length);
-        foreach (var slot in snapshot.MaterialAuthority.KnownSlots) _known.Add(slot);
-        var archives = ReadAgreedArchives(bindings, snapshot, handoff, _known);
+        // This exact snapshot came from the coordinator that excludes writes
+        // throughout this call. Query it directly for the few changing slots.
+        // Independent snapshots still need to agree on every bound identity.
+        bool borrowed = simulator is TimberbornComputeFireSimulator compute && compute.IsPlanningSnapshot(snapshot);
+        Dictionary<FireSimMaterialIdentity, FireSimMaterialArchive>? archives = null;
+        if (!borrowed)
+            archives = CheckAuthority();
+#if WILDFIRE_VERIFY_PROJECTION
+        else
+            CheckAuthority();
+#endif
+        Dictionary<FireSimMaterialIdentity, FireSimMaterialArchive> CheckAuthority()
+        {
+            _known.EnsureCapacity(snapshot.MaterialAuthority.KnownSlots.Length);
+            foreach (var slot in snapshot.MaterialAuthority.KnownSlots) _known.Add(slot);
+            return ReadAgreedArchives(bindings, snapshot, handoff, _known);
+        }
+        bool IsKnown(FireSimMaterialIdentity slot) =>
+            borrowed ? handoff.IsSlotKnown(slot) : _known.Contains(slot);
+        bool TryArchive(FireSimMaterialIdentity slot, out FireSimMaterialArchive value) =>
+            archives is null ? handoff.TryGetMaterialArchive(slot, out value) : archives.TryGetValue(slot, out value!);
+
         var desired = registry.DesiredCells;
         ValidateDesired(desired.Values, owners, registry, detachedHarvests);
 
@@ -121,13 +140,13 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             var incoming = new FireSimMaterialIdentity(owner.TargetId, owner.SlotId);
             if (incoming == expected)
                 throw new InvalidOperationException("A captured source cannot remain active at its previous cell.");
-            if (!_known.Contains(incoming))
+            if (!IsKnown(incoming))
             {
                 if (!_freshEligible.Contains(owner.EntityId))
                     throw new NotSupportedException("Never-activated native material lacks current first-activation evidence.");
                 requests.Add(cell, registry.CreateFirstActivationRequest(cell, expected, handoff));
             }
-            else if (archives.TryGetValue(incoming, out var archive))
+            else if (TryArchive(incoming, out var archive))
                 requests.Add(cell, FireSimMaterialHandoffRequest.RestoreArchived(cell, expected, archive));
             else if ((active ??= IndexActive(snapshot)).TryGetValue(incoming, out int source))
             {

@@ -1858,3 +1858,7 @@ On the 131 rebuilds the traced median dispatch stage took 4.16 ms and settling t
 ### December 15 · Restored accounting on dense farms
 
 The next local trace paired the damage service and burn origins with the immutable owner list used to restore both. Across 132 rebuilds the median initial history check fell to 0.004 ms and the final consumer check including native presence fell to 4.68 ms. Compiling damage cost 10.85 ms, up from 9.85 ms. The median scheduled interval remained 201.71 ms. There were 411 crop additions and removals in this run and no ignition. The time saved inside planning has yet to make the dense colony playable.
+
+During a guarded plan, querying only incoming material identities in the coordinator reduced the median handoff stage from 16.63 to 11.11 ms across 131 rebuilds on another dense trace. The median interval at scheduled steps fell to 185.16 ms with 145 native tick intervals still reaching 100 ms. VSync and the other stages vary, so the full interval change cannot be attributed to handoff alone.
+
+The separate Folktails day 452 held factory burn checked all 48 dispatches, 34 reused layouts and 11 local updates against independent observations. Fire, atmosphere and damage matched the earlier reference at all seven checkpoints, including the nine burning cells at step 3. The ten inventory checks passed. This trial exercised both the accounting change and the scoped archive lookup.
