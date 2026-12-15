@@ -554,6 +554,20 @@ On the accelerated farm, reusing plant component identities while rereading vari
 
 On the Iron Teeth day 216 replay, five contaminated oaks triggered one nearby fire loop. The Environment mixer received ten cough starts and five spray starts, one for each discharge. The fire loop stopped and the tracked adult cleared exposure by dawn. These traces verify scheduling, not audibility or mix. At the median, the game interval was 16.67 ms between steps, 111.89 ms with one step without flames, and 117.53 ms with one step with flames. Six of 456 intervals containing steps took at least 200 ms. No local test suite overlapped the playtest. The observer and diagnostic checks still cost time. The recurring hitch remains open.
 
+## Layered fire sound
+
+On December 15 we used the extracted Mac kit `32869995e07c` to replay 1,322 recorded fields from three earlier trials. The [listener](../../src/Wildfire.Timberborn/Audio/FireAmbience.cs) updates a sparse list of fuel that is still burning. At each observed step its nearest cell and combined strength agreed with rebuilding from the whole field, allowing for float rounding. All 18 saved checkpoints matched the recorded cells. The grove trace omitted steps 524, 638 and 698. Only 638 fell during the fire. The offline preview held the previous observation there.
+
+| Recorded fire | Observations with nearby flames | Wind | Peak roar gain |
+| --- | ---: | ---: | ---: |
+| Protected pine | 13 | 0.28 | 0 |
+| Five oaks with a Warden | 49 | 0.83 | 0.32 |
+| Unprotected pine spreading into forest | 364 | 0.28 | 0.76 |
+
+The listener stayed beside the first flames. Each offline mix rose from silence once and returned to silence once. We used the recorded wind at ignition and added the five spray sounds at their recorded commitment steps in the oak review. Playback speed varied between scenarios. A warmed .NET pass through all three traces 50 times allocated zero bytes on the measuring thread for updates and listening. This excludes reading the archive, clip generation and Unity. The editor [audio bench](../../scripts/qa/native/AudioBench.cs) verified all five clip buffers across a wrap, distance settings and silent startup.
+
+Still listen in Timberborn with normal colony sounds. Follow a single tree into a larger fire and back during suppression. Check that camera movement, a pause and speed changes preserve the loops, the Environment slider affects all five sources, and zooming out or leaving the area silences them. Check simultaneous spray and coughing for clipping. The earlier live trial used the single loop.
+
 ## When the field is stationary
 
 On December 14 we tested the [stationary field check](../../src/Wildfire.Core/FireSimRest.cs) on the Mac. A zero delta count is insufficient evidence. Ash may still fall and smoke may still move. A separate diagnostic run at `11b9c6f5` forced the actual shader for all 460 steps in the five-oak trial. All 295 stationary predictions agreed with the five resulting planes, material history, pending changes, tick and empty deltas. All 359 shorter native checks in this run also passed independent revalidation. This run preceded the optimization that retains a previous empty material decision. Use the diagnostic run for correctness only.
