@@ -34,6 +34,7 @@ public static class NativeBench
             VolunteerBench.Run();
             GearBench.Run();
             SprayBench.Run();
+            AudioBench.Run();
         }
         WaterBench.Run(phase, directory);
         CarryBench.Run(phase, directory);
