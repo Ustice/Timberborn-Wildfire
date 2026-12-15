@@ -37,7 +37,7 @@ def pine(wet, dry):
     return source, a.seed, 60, plans
 
 
-def follow_up(wet, trial):
+def follow_up(wet, trial, *, window=False):
     source, seed, horizon, fixed = trial
     entities = world(wet / "fire-16330.timber")["Entities"]
     paths = [e["Components"]["BlockObject"]["Coordinates"] for e in entities if e["Template"] == "Path"]
@@ -50,11 +50,26 @@ def follow_up(wet, trial):
                                      d["FireCell"] == PINE for d in duties), "Changed volunteer approach")
     approach = 36 + 50 * 23 + 2500 * 4
     station = 38 + 50 * 15 + 2500 * 4
-    plans = {name: fixed[name] for name in ("0", "13")}
-    for times in [(14,), (16,), (20,), (24,), (14, 16), (16, 20)]:
-        name = "+".join(map(str, (13, *times)))
-        plans[name] = fixed["13"] + [(age, f"path@{approach},{station}") for age in times]
+    plans = response_plans(fixed, f"path@{approach},{station}", window=window)
     return source, seed, horizon, plans
+
+
+def response_plans(fixed, footing, *, window):
+    # Vary only delivery opportunities. A short opening burst, a return
+    # trip and a second shot followed by a refill can share this same path.
+    plans = {"0": fixed["0"]}
+    if window:
+        starts = AGES[1:]
+        offsets = ((), (3,), (3, 7), (12,), (12, 22), (3, 13))
+    else:
+        starts = (13,)
+        offsets = ((), (1,), (3,), (7,), (11,), (1, 3), (3, 7))
+    for first in starts:
+        for gaps in offsets:
+            times = [first + delay for delay in gaps]
+            name = "+".join(map(str, (first, *times)))
+            plans[name] = fixed[str(first)] + [(age, footing) for age in times]
+    return plans
 
 
 def oaks(folder):
@@ -266,12 +281,14 @@ def main():
     wet = modes.add_parser("pine")
     wet.add_argument("wet", type=Path)
     wet.add_argument("dry", type=Path)
-    wet.add_argument("--follow-up", action="store_true", help="Test more loaded volunteers on the same path")
+    options = wet.add_mutually_exclusive_group()
+    options.add_argument("--response-window", action="store_true", help="Compare the same follow-up gaps after earlier and later arrivals")
+    options.add_argument("--follow-up", action="store_true", help="Test more loaded volunteers on the same path")
     modes.add_parser("oaks").add_argument("replay", type=Path)
     args = parser.parse_args()
     trial = pine(args.wet, args.dry) if args.case == "pine" else oaks(args.replay)
-    if args.case == "pine" and args.follow_up:
-        trial = follow_up(args.wet, trial)
+    if args.case == "pine" and (args.follow_up or args.response_window):
+        trial = follow_up(args.wet, trial, window=args.response_window)
     folder = Path(tempfile.mkdtemp(prefix=f"wildfire-{args.case}-"))
     print("Private working directory", folder, flush=True)
     prepare(folder, args.case, trial)

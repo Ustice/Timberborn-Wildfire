@@ -2126,3 +2126,32 @@ Against five water the primed schedule reduced burning cell-steps in 127 pairs a
 The fourth schedule isolates the second shot by replacing the opening foam hit with an equivalent water hit and omitting the follow-up at age 18. It keeps all later targets and arrival times fixed. In all 128 pairs the extra spray reduced both burning cell-steps and fuel use. The median paired reductions were 83 cell-steps and six fuel bands.
 
 The recorded schedules came from earlier worker builds. The experiment measures suppression after delivery and cannot predict current routing, fire frequency or overall faction balance.
+
+### December 15 · How often was a responder standing in fire?
+
+We screened 127 archived district runs with held wind, a season marker, a completed lock and a dawn save. For each incident checkpoint with an owned field in format 1, we looked for living residents whose native behavior manager named a Warden or borrowed duty executor with matching saved work. There were 249 checkpoints with such workers. Rechecking their saved positions independently with the [proximity classifier](../../scripts/qa/season/proximity.py) gave the same contact count, even including flames on spent fuel.
+
+| Running executor | Runs with observations | Worker observations | Flame at feet or head | Smoke at feet or head |
+| --- | ---: | ---: | ---: | ---: |
+| Warden | 76 | 170 | 0 | 13 |
+| Borrowed duty, including returns | 47 | 188 | 0 | 2 |
+
+The checkpoints sample a few moments in repeated scenarios across several builds. They can miss an entire burn between saves. These are neither injury rates nor a comparison of similarly exposed populations. In particular, the recovery tests that deliberately applied a native Injury did not establish direct flame exposure.
+
+The Mac playtest at `acb5bda3` gives Warden gear the same one-step grace as Wet Fur. The two share a single protection tier. The [native component check](../../scripts/qa/native/GearBench.cs) verified ownership through active response phases, interruption, tank return and death with the extracted player assemblies. [Exposure checks](../../tests/Wildfire.Core.Tests/FlameExposureTests.cs) cover mixed protection, gaps and reload. The rule changes injury timing only. No new in-game escape or containment benefit has been demonstrated. The [skirt study](../../art/fire-response/attachments/README.md#warden-skirt-study) is separate from this rule.
+
+### December 15 · Can a quick follow-up compensate for late arrival?
+
+We replayed one pine fire with the Mac player assemblies from `acb5bda3` in Unity. Each number counts fires with **no flames at step 60** out of the same 128 seeds. The recorded seed was checked separately. All untreated fires were still burning. The opening hit always lands on the pine. Later opportunities require safe footing on the same path and a burning target with fuel in reach. Offsets are fire steps after the first hit.
+
+| First hit | One hit only | +3 | +12 | +3 and +7 | +3 and +13 | +12 and +22 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 9 | 115 | 127 | 122 | 128 | 128 | 124 |
+| 11 | 103 | 113 | 112 | 119 | 115 | 112 |
+| 13 | 83 | 105 | 95 | 113 | 107 | 95 |
+| 15 | 64 | 77 | 70 | 87 | 81 | 71 |
+| 17 | 34 | 56 | 47 | 72 | 60 | 50 |
+
+At step 13, two quick follow-ups brought 30 more fires to zero flames. They could not undo the initial spread. Moving the first hit four steps earlier prevented spread on 115 seeds instead of 83, even with just one dose. At step 17 even the quickest three opportunities left 56 fires burning. The first delivery is worth measuring separately from the return trip.
+
+The [response window replay](../../scripts/qa/season/README.md#compare-water-timing-across-random-seeds) varies timing on one terrain and wind pattern. The two longer three-shot schedules borrow intervals from earlier Warden trials, one of which included extra smoke. The replay simulates no workers, gear, inventories or travel. It cannot rank the factions or tell us whether a Warden could actually make those shots on this path.

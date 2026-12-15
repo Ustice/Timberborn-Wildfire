@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from containment import compare_follow_up, compare_timing, hot_frames, summarize
+from containment import AGES, PINE, compare_follow_up, compare_timing, hot_frames, response_plans, summarize
 
 
 class ContainmentTests(unittest.TestCase):
@@ -44,6 +44,27 @@ class ContainmentTests(unittest.TestCase):
                 compare_follow_up([first], [dict(extra, **change)], 16)
         with self.assertRaisesRegex(ValueError, "extinction"):
             compare_follow_up([unused], [dict(unused, applied=2)], 16)
+
+    def test_response_window_keeps_the_same_path_and_a_control_for_each_extra_delivery(self):
+        fixed = {str(t): [(t, PINE)] if t else [] for t in AGES}
+        path = "path@11186,10788"
+        original = response_plans(fixed, path, window=False)
+        plans = response_plans(fixed, path, window=True)
+        self.assertEqual(list(original), ["0", "13", "13+14", "13+16", "13+20", "13+24", "13+14+16", "13+16+20"])
+        self.assertEqual(plans["0"], [])
+        self.assertEqual(plans["13+16+20"], original["13+16+20"])
+        self.assertEqual(len(plans), 1 + (len(AGES) - 1) * 6)
+        for name, hits in plans.items():
+            if len(hits) <= 1:
+                self.assertEqual(hits, fixed[name])
+                continue
+            prior, last = name.rsplit("+", 1)
+            self.assertEqual(hits, plans[prior] + [(int(last), path)])
+            self.assertLess(hits[-2][0], int(last))
+        for first in AGES[1:]:
+            gaps = {tuple(t - first for t, _ in hits[1:]) for hits in plans.values()
+                    if hits and hits[0] == (first, PINE)}
+            self.assertEqual(gaps, {(), (3,), (12,), (3, 7), (3, 13), (12, 22)})
 
     def test_do_not_count_reference_seed_or_drop_missing_doses(self):
         header = "seed,case,applied,firstSpread,peak,lastFlame,flameSteps,remaining,spent,reached\n"
