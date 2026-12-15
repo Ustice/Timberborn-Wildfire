@@ -1172,14 +1172,22 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
 
     if (canBurn && heat >= ignitionThreshold)
     {
-        uint roll = Hash(index, Tick, Seed) & 15u;
         uint burnPressure = heat + (flammability * FireFlammabilityBurnPressure);
         uint waterPenalty = water * FireWaterBurnPressurePenalty;
         burnPressure = burnPressure > waterPenalty ? burnPressure - waterPenalty : 0u;
         uint burnChance = min(15u, burnPressure);
         burningLevel = max(1u, min(7u, ((burnChance * 7u) + 14u) / 15u));
 
-        if (roll < burnChance)
+        // Dry fuel stores heat only while it keeps burning. Check the incoming
+        // water band even when it just evaporated. Stored heat cannot undo
+        // suppression or increase this step's burn pressure.
+        if (wasIgnitedBeforeNeighborExchange && Water(cell) == 0u)
+        {
+            heat = max(heat, Heat(cell));
+        }
+
+        uint burnHash = Hash(index, Tick, Seed);
+        if ((burnHash & 15u) < burnChance)
         {
             uint fuelBurnDownChance = min(
                 15u,
@@ -1199,7 +1207,11 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
             lockedFuel = min(fuel, water * FireWaterFuelLock);
             effectiveFuel = fuel - lockedFuel;
             uint fuelHeat = ((effectiveFuel * FireFuelHeatWeight) + 14u) / 15u;
-            heat = min(15u, heat + FireBurnHeatBase + flammability + fuelHeat);
+            // Release heat in eighths of a band. Round with separate bits of
+            // the same roll so small differences in fuel still affect spread.
+            uint released = FireBurnHeatBase + flammability + fuelHeat;
+            uint rounding = (burnHash >> 4u) & 7u;
+            heat = min(15u, heat + (released + rounding) / 8u);
         }
     }
     else

@@ -41,6 +41,12 @@ The [protocol](../src/Wildfire.Core/FireSimGpuProtocol.cs) encodes all supported
 
 [TimberbornComputeFireSimulator](../src/Wildfire.Timberborn/Simulation/TimberbornComputeFireSimulator.cs) implements the native backend. [ComputeBufferGrid](../src/Wildfire.Unity/ComputeBufferGrid.cs) supports the portable Unity backend. Changes to bindings also need the [batchmode runner](../src/Wildfire.Unity/UnityBatchmodeProject/Assets/Editor/FireSimBatchmodeRunner.cs) checked against the shared format.
 
+### Heat stored in burning fuel
+
+[StepCell](../src/Wildfire.Unity/FireSim.compute) tests ignition and burn pressure after neighbor exchange and evaporation. Fuel that entered the step burning and dry and still qualifies for combustion keeps at least its previous heat. Even the last incoming water band breaks that retention. A successful burn roll adds the base, flammability and fuel contributions in eighths of a heat band. Bits 4–6 of the existing hash round the fraction stochastically. Bits 0–3 still decide combustion and the separate fuel roll still decides consumption.
+
+This uses existing packed heat. A saved fire continues from its stored temperature without an extra timer. The same snapshot can evolve differently across shader versions. Compare restarts on the same bundle and rebuild the bundle when upgrading the simulation.
+
 ### Smoke movement
 
 [FireSim.compute](../src/Wildfire.Unity/FireSim.compute) decays each concentration by one band. A single seeded gust rounds the wind displacement per axis for the tick. Each remaining parcel selects one destination from drift, lift, settling or staying in place. The source and every potential receiver use the same function over the previous field. Each receiver checks its own column and, when distinct, the upwind column. Two-tile travel checks an intervening cell. This avoids a second grid or atomic additions. Saturation at seven and decay still dissipate smoke. Fresh emissions enter after movement. Pollutant exchange changes retained concentration without creating smoke. Steam continues to use its separate transport rules.
