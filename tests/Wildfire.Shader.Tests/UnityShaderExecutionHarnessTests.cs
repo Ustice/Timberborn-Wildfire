@@ -56,10 +56,10 @@ public sealed class UnityShaderExecutionHarnessTests
         // Four-bit heat can round adjacent downwind and crosswind samples to
         // the same value. Test the field's directional bias and lateral balance.
         int downwindMoment = capture.FinalPackedCells
-            .Select((cell, index) => (index % 9 - 4) * ShaderCellFields.Create(cell).Heat)
+            .Select((cell, index) => (index % 9 - 4) * PackedCell.Heat(cell))
             .Sum();
         int crosswindMoment = capture.FinalPackedCells
-            .Select((cell, index) => (index / 9 - 4) * ShaderCellFields.Create(cell).Heat)
+            .Select((cell, index) => (index / 9 - 4) * PackedCell.Heat(cell))
             .Sum();
         Assert.True(downwindMoment > 0, $"Expected positive downwind heat moment, got {downwindMoment}.");
         Assert.Equal(0, crosswindMoment);
@@ -84,7 +84,7 @@ public sealed class UnityShaderExecutionHarnessTests
 
         ShaderSnapshotCapture capture = Capture(fixture, tickCount: 3);
         int[] burningCounts = PackedCellsByTick(fixture, capture)
-            .Select(cellsByTick => cellsByTick.Count(static cell => ShaderCellFields.Create(cell).IsBurning))
+            .Select(cellsByTick => cellsByTick.Count(static cell => PackedCell.BurningLevel(cell) > 0))
             .ToArray();
 
         Assert.InRange(burningCounts[0], 2, width * height - 1);
@@ -109,8 +109,8 @@ public sealed class UnityShaderExecutionHarnessTests
             height,
             cells,
             wind: FireSimWind.None));
-        Assert.True(ShaderCellFields.Create(capture.FinalPackedCells[ToIndex(5, 2, width)]).IsBurning);
-        Assert.False(ShaderCellFields.Create(capture.FinalPackedCells[ToIndex(3, 2, width)]).IsBurning);
+        Assert.True(PackedCell.BurningLevel(capture.FinalPackedCells[ToIndex(5, 2, width)]) > 0);
+        Assert.Equal(0, PackedCell.BurningLevel(capture.FinalPackedCells[ToIndex(3, 2, width)]));
         Assert.True(HeatAt(capture, 3, 2) > 0);
     }
 
@@ -678,7 +678,7 @@ public sealed class UnityShaderExecutionHarnessTests
 
     private static int HeatAt(ShaderSnapshotCapture capture, int x, int y)
     {
-        return ShaderCellFields.Create(capture.FinalPackedCells[ToIndex(x, y, capture.Grid.Width)]).Heat;
+        return PackedCell.Heat(capture.FinalPackedCells[ToIndex(x, y, capture.Grid.Width)]);
     }
 
     private static WildfireTransportFieldState AtmosphereAt(ShaderSnapshotCapture capture, int x, int y)
@@ -737,19 +737,4 @@ public sealed class UnityShaderExecutionHarnessTests
         string FixtureFile);
 
     private sealed record FuelBurnDownResult(string Name, int[] FuelTotals, int DepletedTick);
-
-    private sealed record ShaderCellFields(int Fuel, int Heat, int Flammability, int Water, int Terrain)
-    {
-        public bool IsBurning => Terrain == 1 && Fuel > 0 && Heat >= 11 - Flammability + (Water * 2);
-
-        public static ShaderCellFields Create(ushort cell)
-        {
-            return new ShaderCellFields(
-                Fuel: cell & 0xF,
-                Heat: (cell >> 4) & 0xF,
-                Flammability: (cell >> 8) & 0x3,
-                Water: (cell >> 10) & 0x3,
-                Terrain: (cell >> 12) & 0x1);
-        }
-    }
 }
