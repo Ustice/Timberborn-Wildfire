@@ -85,3 +85,21 @@ as `AttachmentDefinition.Prefab`.
 The next acceptance step is one helmet: native creation, employment/duty
 show-hide, ordinary carrying, character hiding/death, save/reload and movement.
 Then tank/wand/hose. Clothing direction remains a separate pending decision.
+
+## Warden skirt study
+
+![Front and rear of the Warden skirt study](warden-skirt.jpg)
+
+The [review model](WardenSkirt.glb) has thirteen separate panels attached to the belt. Alternating panels flare farther out so the edges can slide past each other. The back leaves three panel positions open for the tail. The orange stripes carry the helmet and tank colors down the silhouette.
+
+From the repository root, use Blender 5.1 in background mode to regenerate the model and two views under `artifacts/warden-tailoring`. The optional motion study renders 96 frames for a four-second loop.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python scripts/art/warden_skirt.py -- --render-study
+cd artifacts/warden-tailoring
+ffmpeg -framerate 24 -i frames/%03d.png -frames:v 96 -pix_fmt yuv420p -c:v libx264 -crf 17 -movflags +faststart warden-turntable.mp4
+```
+
+The generator reloads the exported GLB and checks each panel against its stud, belt, immediate neighbours and the floor at every sampled pose. A simple damped hinge responds to a synthetic walking sway. Omit `-- --render-study` to keep the checks and skip the movie frames.
+
+This is a standalone clothing study. The game still uses the helmet and sprayer. Before attaching a coat, check clearance against the actual paws, feet, tail, tank and deployed hose during walking, climbing, spraying and returning. Tune the flare and reduce the number of moving parts if needed. The game determines burn protection from the active job independently of rendering.
