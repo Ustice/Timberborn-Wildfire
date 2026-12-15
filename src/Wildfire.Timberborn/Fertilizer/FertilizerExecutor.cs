@@ -250,7 +250,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
 
     private ExecutorStatus ContinueApproach()
     {
-        if (!At(_route.Current)) return Finish();
+        if (!_field.AtSafeEndpoint(Transform.position, _route.Current)) return Finish();
         _route = _route.Next();
         // A native arrival may stop short. Recheck from where the worker
         // actually stands, including changes to the field during this leg.
@@ -275,8 +275,9 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         if (!_walk.RefreshIfNeeded()) return RerouteOrFinish();
         var status = _walk.Tick(hours);
         if (status == ExecutorStatus.Running) return status;
-        if (status == ExecutorStatus.Failure || !_field.SafePosition(_navigator.CurrentAccessOrPosition())) return Finish();
+        if (status == ExecutorStatus.Failure) return Finish();
         if (_route.Via.HasValue) return ContinueApproach();
+        if (!_field.SafePosition(_navigator.CurrentAccessOrPosition())) return Finish();
         if (!(Phase == FertilizerJobPhase.Approaching ? AtTarget(_target!) : At(_destination))) return Finish();
         _walk.Stop();
         if (Phase == FertilizerJobPhase.Fetching)

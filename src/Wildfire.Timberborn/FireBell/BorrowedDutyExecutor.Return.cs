@@ -96,8 +96,10 @@ public sealed partial class BorrowedDutyExecutor
     private bool LaunchReturnLeg(bool escaping) =>
         _field.SafeRoute(ResponseOrigin, _returnRoute.Current, escaping) && _movement.Launch(_returnRoute.Current);
 
+    // Native storage is reached at the building access. A worker inside the
+    // building can have a different physical position from that entrance.
     private bool AtReturnStorage(Inventory inventory) =>
-        _returnRoute.IsFinalAccess(ReturnAccesses(inventory)) && AtWaterPoint(_returnRoute.End);
+        _returnRoute.IsFinalAccess(ReturnAccesses(inventory)) && _field.AtSafeEndpoint(ResponseOrigin, _returnRoute.End);
 
     private bool UsableReturnInventory(Inventory inventory, bool requireCapacity)
     {

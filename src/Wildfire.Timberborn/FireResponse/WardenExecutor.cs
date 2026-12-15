@@ -226,7 +226,9 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         }
         if (_sortie.Phase == WardenPhase.Fetching)
         {
-            if (_station is null || !_equipment.TryFill(_station.Inventory, _reserver)) return Retreat(WardenResponseReason.NoWater, "Reserved water unavailable");
+            if (_station is null || !_route.IsFinalAccess(_station.Access.Accesses))
+                return Retreat(WardenResponseReason.NoAccess, "Station entrance changed");
+            if (!_equipment.TryFill(_station.Inventory, _reserver)) return Retreat(WardenResponseReason.NoWater, "Reserved water unavailable");
             _sortie.Filled();
             if (!LaunchWalk(_target.Approach)) return Retreat(WardenResponseReason.UnsafeRoute, "Fire approach became unsafe");
             Status = "Carrying water to fire";
@@ -234,7 +236,8 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         }
         if (approaching)
         { _sortie.Arrived(arrived); return ExecutorStatus.Running; }
-        if (_station is not null && _station && AtStation()) _equipment.TryReturn(_station.Inventory);
+        if (_station is not null && _station && _route.IsFinalAccess(_station.Access.Accesses))
+            _equipment.TryReturn(_station.Inventory);
         return Finish(_equipment.Loaded ? WardenResponseReason.WaterRetained : WardenResponseReason.Complete, _equipment.Loaded ? "Water retained for next response" : "Response complete");
     }
 
@@ -348,7 +351,6 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             _movement.Launch(_route.Current);
     }
     private bool At(Vector3 destination) => _navigation.InStoppingProximity(_navigator.CurrentAccessOrPosition(), destination);
-    private bool AtStation() => _station is not null && _station.Access.Accesses.Any(At);
     private bool Refuse(WardenResponseReason responseReason, string reason) { ResponseReason = responseReason; Status = reason; return false; }
     private ExecutorStatus Finish(WardenResponseReason responseReason, string reason)
     {

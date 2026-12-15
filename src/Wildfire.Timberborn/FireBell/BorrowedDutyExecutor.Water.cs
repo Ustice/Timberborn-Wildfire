@@ -91,11 +91,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         _donor.GetComponent<DistrictBuilding>() is { } district && ReferenceEquals(district.District, _citizen.AssignedDistrict) &&
         _returnBehavior.RecoveryReady && ReferenceEquals(_returnBehavior.ReturnDestination, trip.ReturnInventory);
 
-    private bool AtWaterPoint(Vector3 point)
-    {
-        var actual = Transform.position;
-        return _navigation.InStoppingProximity(actual, point) && _field.SafePosition(actual);
-    }
+    private bool AtWaterPoint(Vector3 point) => _field.AtSafeEndpoint(Transform.position, point);
     private bool CanCollect(BorrowedWaterTrip trip) => Phase == BorrowedDutyPhase.AwaitingCredit && CurrentWaterActor(trip) &&
         trip.SourceUsable && trip.TargetUsable(_field) && AtWaterPoint(trip.Shore);
     private void RequirePickupOwner(BorrowedWaterTrip trip)

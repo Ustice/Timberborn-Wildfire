@@ -152,16 +152,17 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         }
         if (Phase is AshHarvestPhase.Harvesting or AshHarvestPhase.ReadyToCollect)
         {
-            if (!At(_target) || !_field.SafePosition(_navigator.CurrentAccessOrPosition()) || !_cargo.HasExactReservation)
+            if (!AtAsh() || !_cargo.HasExactReservation)
                 return CancelBeforeReceipt();
             StatusKey = Phase == AshHarvestPhase.ReadyToCollect ? "Wildfire.Ash.WaitingReceipt" : "Wildfire.Ash.Harvesting";
             return ExecutorStatus.Running;
         }
-        if (_cycle.Hours > 4 || !AdvanceWalk(hours, out var status))
-        { DeferRoute(_cell); return CancelBeforeReceipt(); }
+        var status = AdvanceWalk(hours);
         if (status == ExecutorStatus.Running) return status;
         _ownedWalk.Stop();
-        _cycle.Arrived(At(_target));
+        bool arrived = status != ExecutorStatus.Failure && AtAsh();
+        if (!arrived) { DeferRoute(_cell); return CancelBeforeReceipt(); }
+        _cycle.Arrived(arrived);
         _failedRoutes?.Arrived(_field.Revision);
         return ExecutorStatus.Running;
     }
@@ -171,7 +172,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         input = default; commit = null!;
         if (Phase != AshHarvestPhase.ReadyToCollect || !_behavior.IsRunningExecutor<AshHarvestExecutor>() ||
             !JobActive || !_field.Ready || !_cargo.Empty || !_cargo.HasExactReservation || !LiveDestination ||
-            !At(_target) || !_field.SafePosition(_target) || !_runtime.IsAshAvailable(_cell, _cycle.Contamination)) return false;
+            !AtAsh() || !_runtime.IsAshAvailable(_cell, _cycle.Contamination)) return false;
         input = new FireSimAshCollectionInput(_cell, 1, _cycle.Contamination);
         commit = receipt =>
         {
@@ -265,10 +266,12 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     }
     private ExecutorStatus WalkAndDeposit(float hours)
     {
-        if (_cycle.Hours > 4 || !AdvanceWalk(hours, out var status)) return Hold("Wildfire.Ash.Holding");
+        var status = AdvanceWalk(hours);
+        if (status == ExecutorStatus.Failure) return Hold("Wildfire.Ash.Holding");
         if (status == ExecutorStatus.Running) return status;
         if (_route.Via.HasValue) return ContinueReturn();
-        if (!LiveDestination || !Accesses(_cargo.Destination!).Any(At) || !_field.SafePosition(_navigator.CurrentAccessOrPosition()))
+        if (!LiveDestination || !_route.IsFinalAccess(Accesses(_cargo.Destination!)) ||
+            !_field.AtSafeEndpoint(_navigator.CurrentAccessOrPosition(), _route.End))
             return Hold("Wildfire.Ash.Holding");
         _ownedWalk.Stop();
         _cargo.Deposit();
@@ -290,19 +293,21 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         return ExecutorStatus.Running;
     }
 
-    private bool AdvanceWalk(float hours, out ExecutorStatus status)
-    {
-        if (!_ownedWalk.RefreshIfNeeded()) { _ownedWalk.Stop(); status = ExecutorStatus.Failure; return false; }
-        status = _ownedWalk.Tick(hours);
-        return status != ExecutorStatus.Failure && (status == ExecutorStatus.Running || At(_route.Current));
-    }
+    // A building can report its entrance while the worker stands on a
+    // different tile. Only the final storage leg uses the native access.
+    private ExecutorStatus AdvanceWalk(float hours) =>
+        _cycle.Hours > 4 || !_ownedWalk.RefreshIfNeeded() ? ExecutorStatus.Failure : _ownedWalk.Tick(hours);
     private bool LaunchWalk(Vector3 destination)
     {
         if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), destination, _cycle.HasCargo)) return false;
         _route = new(_field.Revision, destination, null);
         return _ownedWalk.Launch(destination);
     }
-    private bool At(Vector3 position) => _navigation.InStoppingProximity(_navigator.CurrentAccessOrPosition(), position);
+    private bool AtAsh()
+    {
+        var actual = Transform.position;
+        return _navigation.InStoppingProximity(actual, _target) && _field.SafePosition(actual) && _field.SafePosition(_target);
+    }
     private ExecutorStatus CancelBeforeReceipt()
     {
         if (_cycle.HasCargo) throw new InvalidOperationException("Receipted ash must be deposited before release.");
