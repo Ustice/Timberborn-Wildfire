@@ -30,6 +30,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
     private readonly MapIndexService _indices;
     private readonly IThreadSafeColumnTerrainMap _columns;
     private readonly ISoilMoistureService _moisture;
+    private readonly bool _indexedSoil;
     private readonly ISoilContaminationService _contamination;
     private readonly IThreadSafeWaterMap _water;
     private readonly ITickableSingletonService _ticks;
@@ -60,6 +61,8 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         _columns = columns ?? throw new ArgumentNullException(nameof(columns));
         _moisture = moisture ?? throw new ArgumentNullException(nameof(moisture));
         _contamination = contamination ?? throw new ArgumentNullException(nameof(contamination));
+        _indexedSoil = moisture.GetType() == typeof(ISoilMoistureService).Assembly.GetType("Timberborn.SoilMoistureSystem.SoilMoistureService")
+            && contamination.GetType() == typeof(ISoilContaminationService).Assembly.GetType("Timberborn.SoilContaminationSystem.SoilContaminationService");
         _water = water ?? throw new ArgumentNullException(nameof(water));
         _ticks = ticks ?? throw new ArgumentNullException(nameof(ticks));
     }
@@ -255,7 +258,13 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
                 continue;
             }
             var surface = new Vector3Int(xy.x, xy.y, ceiling);
-            soil(ReadSurface(domain.WorldGrid.ToIndex(xy.x, xy.y, ceiling), horizontal, surface));
+            int cell = domain.WorldGrid.ToIndex(xy.x, xy.y, ceiling);
+            var sample = ReadResolvedSurface(cell, index, surface);
+#if WILDFIRE_VERIFY_PROJECTION
+            if (sample != ReadSurface(cell, horizontal, surface))
+                throw new InvalidOperationException("Indexed soil differs from the native coordinate queries.");
+#endif
+            soil(sample);
         }
     }
 
@@ -325,6 +334,17 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
             throw new InvalidOperationException("Native soil surface has no settled terrain-column index.");
         return new(cell, _moisture.SoilMoisture(columnIndex), _contamination.Contamination(columnIndex),
             _moisture.SoilIsMoist(surface), _contamination.SoilIsContaminated(surface));
+    }
+
+    // ReadOwnedSurfaces has already verified that this ceiling resolves to this
+    // exact column. Both stock predicates resolve it again and compare against zero.
+    private TimberbornSurfaceSoilSample ReadResolvedSurface(int cell, int index, Vector3Int surface)
+    {
+        float moisture = _moisture.SoilMoisture(index);
+        float contamination = _contamination.Contamination(index);
+        return _indexedSoil
+            ? new(cell, moisture, contamination, moisture > 0, contamination > 0)
+            : new(cell, moisture, contamination, _moisture.SoilIsMoist(surface), _contamination.SoilIsContaminated(surface));
     }
 
     internal void RequireSettled(FireGrid grid) => ReadSettledDomain(grid);

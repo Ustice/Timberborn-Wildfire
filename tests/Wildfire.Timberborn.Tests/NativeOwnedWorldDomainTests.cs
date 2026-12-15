@@ -56,6 +56,20 @@ public sealed class NativeOwnedWorldDomainTests
     }
 
     [Fact]
+    public void SoilFlagsFollowEachVerifiedCeilingWhenOnlyTheMoistureMoves()
+    {
+        var f = new NativeOwnedWorldDomainFixture();
+        var grid = f.Grid("WorldGrid");
+        f.Terrain.Moisture[4] = 0;
+        var first = f.Capture(grid);
+        Assert.Equal([(false, false), (true, true)], first.SoilSurfaces.Select(s => (s.IsMoist, s.IsContaminated)));
+        f.Terrain.Moisture[4] = .001f;
+        f.Terrain.Moisture[13] = 0;
+        var next = f.Capture(grid);
+        Assert.Equal([(true, false), (false, true)], next.SoilSurfaces.Select(s => (s.IsMoist, s.IsContaminated)));
+    }
+
+    [Fact]
     public void HollowNativeColumnsPreserveSeparateSoilSamplesAndRejectMalformedStorage()
     {
         var f = new NativeOwnedWorldDomainFixture();
