@@ -122,10 +122,14 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         IEnumerable<int> Cells(Guid owner)
         {
             var entity = _entities.GetEntity(owner);
-            if (!entity || entity.Deleted || !entity.TryGetComponent(out BlockObject block) || !block.Positioned)
-                yield break;
+            if (!entity || entity.Deleted || !entity.TryGetComponent(out BlockObject block) ||
+                !block.Positioned || block.IsPreview || !block.AddedToService) yield break;
             foreach (var p in TimberbornEntityComponentCells.OccupiedCoordinates(block))
-                if (TimberbornEntityComponentCells.IsInsideGrid(p, grid)) yield return grid.ToIndex(p.x, p.y, p.z);
+            {
+                if (!TimberbornEntityComponentCells.IsInsideGrid(p, grid)) continue;
+                int index = grid.ToIndex(p.x, p.y, p.z);
+                if (_runtime.SettledMaterial(owner, index) is not null) yield return index;
+            }
         }
     }
 

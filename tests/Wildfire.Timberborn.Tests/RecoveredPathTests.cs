@@ -77,6 +77,8 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.NotNull(f.LifecycleStep());
         var cell = f.Session.Registry.ResolveCell(5);
         Assert.Equal(pileId, cell.Owner!.Value.EntityId);
+        Assert.Null(cell.IdentityFor(pathId));
+        var pileSlot = Assert.IsType<FireSimMaterialIdentity>(cell.IdentityFor(pileId));
         Assert.False(cell.HasSameEntityStorageComposite);
         Assert.Equal(2, cell.Contributors.Count);
         var before = f.Save();
@@ -88,8 +90,14 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Current = ObserveBodies([path, scrap]);
         Assert.NotNull(f.LifecycleStep());
         var cleared = f.Save();
-        Assert.Equal(pathId, f.Session.Registry.ResolveCell(5).Owner!.Value.EntityId);
-        Assert.Equal(2, f.Session.Registry.ResolveCell(5).Contributors.Count);
+        var revealed = f.Session.Registry.ResolveCell(5);
+        Assert.Equal(pathId, revealed.Owner!.Value.EntityId);
+        Assert.Null(revealed.IdentityFor(pileId));
+        var pathSlot = Assert.IsType<FireSimMaterialIdentity>(revealed.IdentityFor(pathId));
+        var step = new FireSimStepCoordinator(cleared.OwnedMaterial!.CaptureSimulation(), 1);
+        Assert.True(step.OwnsSettledCell(5, pathSlot));
+        Assert.False(step.OwnsSettledCell(5, pileSlot));
+        Assert.Equal(2, revealed.Contributors.Count);
         Assert.Equal(0, PackedCell.Fuel(cleared.OwnedMaterial!.CaptureSimulation().Cells[5]));
         f.AssertCompleteRestore(cleared);
 

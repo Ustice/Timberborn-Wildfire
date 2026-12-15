@@ -97,4 +97,9 @@ public sealed record TimberbornMaterialContributor(TimberbornMaterialOwner Owner
 /// <summary>One coherent desired material, plus every hidden contributor. Not a GPU receipt or current fuel state.</summary>
 public sealed record TimberbornResolvedMaterialCell(int CellIndex, TimberbornMaterialOwner? Owner,
     ushort PackedDefinition, WildfireMaterialFieldProfile Profile, bool HasSameEntityStorageComposite,
-    IReadOnlyList<TimberbornMaterialContributor> Contributors);
+    IReadOnlyList<TimberbornMaterialContributor> Contributors)
+{
+    // Overlapping occupants can stay bound without owning the visible fuel.
+    internal FireSimMaterialIdentity? IdentityFor(Guid entity) =>
+        Owner is { } owner && owner.EntityId == entity ? new(owner.TargetId, owner.SlotId) : null;
+}

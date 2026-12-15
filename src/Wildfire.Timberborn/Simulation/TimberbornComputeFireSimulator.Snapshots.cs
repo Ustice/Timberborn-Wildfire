@@ -146,9 +146,34 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
 
     public FireSimSnapshotCapability SnapshotCapability => _step.SnapshotCapability;
 
-    // One synchronous selection review. Read only pages touching fuel and discard them
-    // before the dialog opens. Confirmation must sample the current GPU buffer again.
+    // Each review and confirmation gets a separate, synchronous reader. Keep
+    // only the identity between lookups, never an array owned by the solver.
     internal Func<int, uint> CreateBurnMaterialReader()
+    {
+        ThrowIfDisposed();
+        var source = _step.PeekSettledMaterial(this, out _, out _, out _);
+        if (source is null) return CreatePagedMaterialReader();
+#if WILDFIRE_VERIFY_PROJECTION || WILDFIRE_AUDIT_FIELD_DELTAS
+        var independent = CreatePagedMaterialReader();
+        bool reported = false;
+#endif
+        return cell =>
+        {
+            if (!ReferenceEquals(source, _step.PeekSettledMaterial(this, out _, out var materials, out _)))
+                throw new InvalidOperationException("Fire field changed during burn review.");
+            uint word = materials[cell];
+#if WILDFIRE_VERIFY_PROJECTION || WILDFIRE_AUDIT_FIELD_DELTAS
+            if (independent(cell) != word)
+                throw new InvalidOperationException("Burn review disagrees with GPU material.");
+            if (!reported) _logSink.Info($"wildfire_burn_material_verified tick={_step.CurrentTick}");
+            reported = true;
+#endif
+            return word;
+        };
+    }
+
+    // Before the first completed step there may be no settled material yet.
+    private Func<int, uint> CreatePagedMaterialReader()
     {
         const int pageSize = 2048;
         var pages = new Dictionary<int, uint[]>();

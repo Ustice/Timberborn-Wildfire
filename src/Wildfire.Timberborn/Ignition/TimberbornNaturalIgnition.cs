@@ -101,7 +101,8 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
         {
             if (!TimberbornEntityComponentCells.IsInsideGrid(cell, grid)) continue;
             int index = grid.ToIndex(cell.x, cell.y, cell.z);
-            if (index < first && PackedCell.Fuel(field.Cells[index]) > 0) first = index;
+            if (index < first && PackedCell.Fuel(field.Cells[index]) > 0 &&
+                _runtime.SettledMaterial(source.Id, index) is not null) first = index;
         }
         if (first == grid.CellCount) return null;
         int horizontal = _indices.CellToIndex(new Vector2Int(root.x, root.y));

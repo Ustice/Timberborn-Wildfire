@@ -1886,3 +1886,9 @@ A worker rebuilt the damage registrations while the game thread prepared project
 The Folktails factory verification run forced the same path on a smaller settlement. All 14 rebuilds ran the job and the other 34 steps reused their layouts. Independent reads passed on all 48 steps. The fire, atmosphere, clock and damage matched at all seven checkpoints and ten inventory effects applied exactly once.
 
 With normal scheduling and the worker timing switch off, the farm had 133 rebuilds. Median planning took 30.79 ms. The scheduled median was 168.49 ms, p95 was 188.96 ms, and all 144 scheduled intervals reached 100 ms. The recorder alone measured 33.39 ms at the same ticks. No fire started. This still leaves a serious pause on a settlement with around 12,500 material owners. The 8,192-body cutoff is a conservative choice between the two colonies tested. We have not measured a crossover population.
+
+### December 15 · Reviewing a contaminated burn
+
+The Iron Teeth grove audit compared every material word consulted during the initial inspection, the dialog and confirmation against the GPU at step 596. The ordinary build can now use the completed field for all three. The copied save independently confirmed 48 of 48 nearby crops and 51 of 107 trees downwind. The review counted five eligible oaks, five adjacent fuel tiles and one downwind tile. All five spark sites lit at step 597.
+
+The Warden sprayed five times. The last sampled flame was 57 steps after ignition and 29 ash units remained at dawn. The stored reserve returned to five. The full field checks passed through step 982. An earlier replay targeted another tree first and burned longer, so this trial checks the review and response without establishing a fixed time to extinguish the grove.

@@ -19,10 +19,20 @@ public sealed partial class TimberbornFireRuntime
     internal Func<int, uint>? CreateBurnMaterialReader() =>
         (_fireSystem?.Simulator as TimberbornComputeFireSimulator)?.CreateBurnMaterialReader();
 
-    internal SelectedFireCondition ReadSelectedFireCondition(Guid entity, BlockObject block)
+    // Occupancy alone cannot authorize ignition. A replacement can be standing
+    // over fuel that still belongs to its predecessor until the next handoff.
+    internal TimberbornResolvedMaterialCell? SettledMaterial(Guid entity, int index)
     {
         var session = _ownedSession;
-        if (session is null || !TryObserveFireField(out var field)) return default;
+        if (session is null || !session.Registry.DesiredCells.TryGetValue(index, out var material) ||
+            material.IdentityFor(entity) is not { } identity ||
+            !session.Simulator.OwnsSettledCell(index, identity)) return null;
+        return material;
+    }
+
+    internal SelectedFireCondition ReadSelectedFireCondition(Guid entity, BlockObject block)
+    {
+        if (_ownedSession is null || !TryObserveFireField(out var field)) return default;
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
         var condition = new SelectedFireCondition();
         foreach (var p in TimberbornEntityComponentCells.OccupiedCoordinates(block))
@@ -31,9 +41,7 @@ public sealed partial class TimberbornFireRuntime
             int i = grid.ToIndex(p.x, p.y, p.z);
             // A stack and its building can share one cell. A combined reading
             // would attribute stored goods to the building, so omit it.
-            if (!session.Registry.DesiredCells.TryGetValue(i, out var material) ||
-                material.HasSameEntityStorageComposite || material.Owner is not { } owner ||
-                owner.EntityId != entity || !session.Simulator.OwnsSettledCell(i, new(owner.TargetId, owner.SlotId)))
+            if (SettledMaterial(entity, i) is not { HasSameEntityStorageComposite: false } material)
                 return default;
             condition.Include(field.Cells[i], material.PackedDefinition, p.z > block.Coordinates.z);
         }
