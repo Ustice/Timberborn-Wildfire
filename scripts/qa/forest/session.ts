@@ -41,8 +41,14 @@ function digestTree(folder: string, backup?: string) {
       const path = join(folder, key);
       const entry = lstatSync(path);
       if (backup && entry.isFile() && originalCopy(backup, relative, name, names, path)) continue;
-      if (backup && entry.isDirectory() && name.endsWith(" 2") &&
-          names.includes(name.slice(0, -2)) && mirrorsDirectoriesOnly(path, path.slice(0, -2))) continue;
+      if (backup && entry.isDirectory() && name.endsWith(" 2") && names.includes(name.slice(0, -2))) {
+        if (mirrorsDirectoriesOnly(path, path.slice(0, -2))) continue;
+        // Documents can resurrect a complete directory of the old installation.
+        // Compare exact relative paths and bytes, with no nested exceptions.
+        const original = join(backup, relative, name.slice(0, -2));
+        if (lstatSync(original, { throwIfNoEntry: false })?.isDirectory() &&
+            inventory(path) === inventory(original)) continue;
+      }
       digest.update(key + "\0");
       if (entry.isFile()) digest.update(checksum(path));
       else if (entry.isDirectory()) visit(key);

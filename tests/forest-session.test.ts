@@ -115,6 +115,27 @@ test("recovery retains a duplicate directory tree containing only empty matching
   expect(existsSync(layout.lock)).toBe(false);
 });
 
+test("recover a complete synchronized original folder but reject altered content and trial evidence", () => {
+  const { layout, run } = setup();
+  for (const dir of [layout.mod, join(run, "probe")]) {
+    mkdirSync(join(dir, "Sprites", "Goods"), { recursive: true });
+    writeFileSync(join(dir, "Sprites", "Goods", "ash.png"), dir === layout.mod ? "old" : "new");
+  }
+  const original = inventory(layout.mod);
+  install(layout, name);
+  const copy = join(layout.mod, "Sprites", "Goods 2");
+  mkdirSync(copy);
+  writeFileSync(join(copy, "ash.png"), "alien");
+  expect(() => restore(layout, name)).toThrow("Another mod");
+  writeFileSync(join(copy, "ash.png"), "old");
+  expect(() => requireStaged(layout, name)).toThrow();
+  const observed = inventory(layout.mod);
+  restore(layout, name);
+  expect(inventory(layout.mod)).toBe(original);
+  expect(inventory(join(run, "probe"))).toBe(observed);
+  expect(() => requireArchivedProbe(run)).toThrow("Archived probe differs");
+});
+
 for (const changed of ["new directory", "nested file"]) {
   test("nested folder recovery rejects a " + changed, () => {
     const { layout, run } = setup();
