@@ -142,6 +142,20 @@ class FrameTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rebuild_counts(rows, log.replace("tick=1", "tick=2"))
 
+    def test_stage_medians_cover_exactly_the_accepted_steps(self):
+        rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 0)]
+        log = "\n".join(
+            f"wildfire_owned_runtime_profile tick={t} layout_reused=False "
+            f"capture_ms=8 reread_ms=1 membership_ms=1 plan_ms=3\n"
+            f"wildfire_timberborn_delta_consumer_completed tick={t} started_burning=0\n"
+            f"wildfire_stage_cost tick={t} project_us={t * 1000} registry_us=123 registry_heap=-10"
+            for t in (1, 2, 3))
+        self.assertEqual(rebuild_counts(rows, log)["stageMedianMs"],
+                         {"rebuild": {"project": 1.5, "registry": 0.123}})
+        for bad in ("", "registry_us=-1"):
+            with self.assertRaisesRegex(ValueError, "stage"):
+                rebuild_counts(rows, log.replace("registry_us=123", bad, 1))
+
     def test_inner_read_timers_are_subsets_and_must_cover_both_kinds_of_step(self):
         rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 0)]
         log = "\n".join(

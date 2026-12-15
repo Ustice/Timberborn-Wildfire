@@ -33,6 +33,8 @@ python3 -B scripts/qa/baseline/compare.py CONTROL_TRIAL WILDFIRE_TRIAL
 
 The local comparison runs for 240 native ticks at speed 1. It checks identical source hashes, display, game version, opening clock and work status at shared ticks. The recorder captures the actual start of the loaded world, including any native migration. Comparisons use the standard fire cadence. A load failure or missing fire dispatch invalidates the trial. Keep save paths, inputs and raw traces private.
 
+For a separate diagnostic run, use `bun scripts/qa/baseline/play.ts wildfire local-trace`. This records stage times, net heap changes, and the families entering or leaving the observed set. It compares native create and delete notifications to the two settled observations. It leaves plant streaming disabled. Keep these measurements separate from normal runs because tracing adds work.
+
 ## First update
 
 Run two short trials to isolate loading from the first scheduled fire step. Each stops at 30 native ticks. The second compiles an extra check into the disposable build. It prepares the layout before publishing a new fire world, rejects any requested material edits and leaves the normal first step responsible for reading the live colony. Neither trial requests an ignition. Check both the added load work and intervals after the first step before considering any change to normal builds.

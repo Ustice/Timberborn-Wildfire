@@ -246,14 +246,25 @@ def preparation(plans):
 def membership(plans):
     """Distinguish native lifetime events from changes in admitted fire owners."""
     stats = defaultdict(int)
+    families = defaultdict(int)
+    grouped = any("member_changes" in p for p in plans)
+    streaming = any("rechecked_streamed_plants" in p for p in plans)
     before = None
     for p in plans:
         seed = before is None
         require(p.get("member_seed") == str(seed), "Expected one opening membership sample")
-        count, created, deleted, added, removed, missed_a, missed_r, hits, checked = (
+        hits = int(p.get("rechecked_streamed_plants", "-1")) if streaming else 0
+        count, created, deleted, added, removed, missed_a, missed_r, checked = (
             int(p.get(key, "-1")) for key in (
                 "member_count", "member_created", "member_deleted", "member_added", "member_removed",
-                "missed_added", "missed_removed", "rechecked_streamed_plants", "native_rechecked_bodies"))
+                "missed_added", "missed_removed", "native_rechecked_bodies"))
+        if grouped:
+            changes = [] if p.get("member_changes") == "none" else p.get("member_changes", "").split(",")
+            require(all(re.fullmatch(r"[+-][A-Za-z]+", c) for c in changes) and
+                    len(changes) == added + removed and sum(c.startswith("+") for c in changes) == added,
+                    "Inconsistent membership families")
+            for change in changes:
+                families[change] += 1
         require(count >= 0 and 0 <= missed_a <= added and 0 <= missed_r <= removed and
                 created >= added - missed_a and deleted >= removed - missed_r,
                 "Inconsistent native membership events")
@@ -278,6 +289,8 @@ def membership(plans):
                 stats[key] += n
         before = count
     require(before is not None, "No membership readings")
+    if grouped:
+        stats["families"] = dict(families)
     return dict(stats, closing=before)
 
 
@@ -317,6 +330,18 @@ def rebuild_counts(rows, log):
             peak=times[-1], over50=sum(t >= 50 for t in times))
     if any("member_seed" in p for p in plans):
         result["membership"] = membership(plans)
+    if "wildfire_stage_cost " in log:
+        samples = events("wildfire_stage_cost")
+        stages = {}
+        for reused, label in [("True", "reuse"), ("False", "rebuild")]:
+            group = [sample for plan, sample in zip(plans, samples) if plan["layout_reused"] == reused]
+            if not group:
+                continue
+            keys = {k for k in group[0] if k.endswith("_us")}
+            require(keys and all({k for k in row if k.endswith("_us")} == keys for row in group) and
+                    all(int(row[k]) >= 0 for row in group for k in keys), "Incomplete stage timing")
+            stages[label] = {k[:-3]: statistics.median(int(row[k]) for row in group) / 1000 for k in sorted(keys)}
+        result["stageMedianMs"] = stages
     slices = preparation(plans)
     if slices is not None:
         result["preparation"] = slices

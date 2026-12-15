@@ -21,6 +21,17 @@ class MembershipTests(unittest.TestCase):
         self.assertEqual((result["eventOnly"], result["missedAdds"], result["missedRemovals"]), (1, 1, 0))
         self.assertEqual((result["membershipRebuilds"], result["fallbackSteps"], result["fallbackHits"]), (1, 1, 3))
 
+    def test_family_changes_balance_without_plant_streaming(self):
+        opening = dict(FIRST, member_changes="none")
+        change = dict(NEXT, member_changes="-Crop,+Tree", member_added=1, member_removed=1,
+                      member_created=1, member_deleted=1, native_projection_reused="False")
+        for row in (opening, change):
+            del row["rechecked_streamed_plants"]
+        self.assertEqual(membership([opening, change])["families"], {"-Crop": 1, "+Tree": 1})
+        for wrong in ["none", "+Tree,+Tree", "Crop,-Tree", "-Tree"]:
+            with self.assertRaisesRegex(ValueError, "families"):
+                membership([opening, dict(change, member_changes=wrong)])
+
     def test_changes_can_all_be_silent(self):
         result = membership([FIRST, dict(NEXT, member_removed=2, missed_removed=2, member_count=6,
                                           native_projection_reused="False")])

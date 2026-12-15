@@ -6,13 +6,14 @@ import { layout, launch, newTrial, root } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [mode, trial, ...extra] = Bun.argv.slice(2);
-const local = trial === "local";
+const trace = mode === "wildfire" && trial === "local-trace";
+const local = trial === "local" || trace;
 const slices = trial === "slices" || trial === "paired";
 const watch = trial === "watch";
 const startup = local || slices || watch ? undefined : trial;
 if ((mode !== "control" && mode !== "wildfire") || extra.length ||
     (trial !== undefined && !local && (mode !== "wildfire" || !["cold", "prime", "slices", "paired", "watch"].includes(trial))))
-  throw new Error("Expected control, control local, wildfire local, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
+  throw new Error("Expected control, control local, wildfire local, wildfire local-trace, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
 const name = newTrial();
 const path = join(layout.runs, name);
 const source = local ? Bun.env.WILDFIRE_BASELINE_SOURCE : join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
@@ -31,6 +32,7 @@ writeFileSync(join(path, "season"), "454");
 writeFileSync(join(path, "baseline"), mode);
 if (local) writeFileSync(join(path, "local-source"), seal);
 if (trial === "paired") writeFileSync(join(path, "paired-ticks"), "1200");
+if (trace) writeFileSync(join(path, "local-trace"), "trial");
 if (watch) writeFileSync(join(path, "watch-members"), "trial");
 if (slices) writeFileSync(join(path, "slices"), "512");
 if (startup) writeFileSync(join(path, "startup"), startup);
@@ -50,6 +52,7 @@ if (mode === "control") {
 } else {
   build(join(root, "src/Wildfire.Timberborn/Wildfire.Timberborn.csproj"),
     "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=", "-p:WildfireVerifyProjection=false",
+    "-p:WildfireLocalTrace=" + (trace ? path : ""),
     "-p:WildfireWatchTrial=" + (watch ? path : ""),
     "-p:WildfireRegistryTrial=" + (slices ? path : ""),
     "-p:WildfireStartupTrial=" + (startup === "prime" ? path : ""));

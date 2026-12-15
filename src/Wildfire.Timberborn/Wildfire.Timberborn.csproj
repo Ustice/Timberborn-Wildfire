@@ -4,6 +4,7 @@
   <Import Project="../../build/Timberborn.Trace.props" />
   <PropertyGroup>
     <WildfireDevelopmentQa Condition="'$(WildfireDevelopmentQa)' == ''">true</WildfireDevelopmentQa>
+    <DefineConstants Condition="'$(WildfireLocalTrace)' != '' And Exists('$(WildfireLocalTrace)/local-trace') And Exists('$(WildfireLocalTrace)/local-source') And '$(WildfireReleasePackage)' != 'true'">$(DefineConstants);WILDFIRE_STAGE_TRACE;WILDFIRE_MEMBERSHIP_PROBE</DefineConstants>
     <DefineConstants Condition="'$(WildfireWatchTrial)' != '' And Exists('$(WildfireWatchTrial)/watch-members') And Exists('$(WildfireWatchTrial)/baseline')">$(DefineConstants);WILDFIRE_STREAM_PLANTS;WILDFIRE_MEMBERSHIP_PROBE</DefineConstants>
     <_RecorderSlices Condition="'$(WildfireRegistryTrial)' != '' And Exists('$(WildfireRegistryTrial)/slices')">true</_RecorderSlices>
     <_AuditSlices Condition="'$(ForestDrill)' != '' And '$(WildfireVerifyProjection)' == 'true' And '$(WildfireSliceRegistry)' == 'true'">true</_AuditSlices>

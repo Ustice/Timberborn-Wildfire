@@ -50,6 +50,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             lock (_created)
             {
                 int added = 0, removed = 0, missedAdds = 0, missedRemovals = 0;
+                var changes = new List<string>();
                 if (_before is { } before && !ReferenceEquals(before, bodies))
                 {
                     int a = 0, b = 0;
@@ -61,11 +62,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                         if (order < 0 || rebound)
                         {
                             removed++;
+                            changes.Add("-" + before[a].Facts.Body.Family);
                             if (!_deleted.Contains(before[a].Entity)) missedRemovals++;
                         }
                         if (order > 0 || rebound)
                         {
                             added++;
+                            changes.Add("+" + bodies[b].Facts.Body.Family);
                             if (!_created.Contains(bodies[b].Entity)) missedAdds++;
                         }
                         if (order <= 0) a++;
@@ -73,6 +76,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     }
                 }
                 var result = $" member_seed={_before is null} member_count={bodies.Length} member_created={_created.Count} member_deleted={_deleted.Count} member_added={added} member_removed={removed} missed_added={missedAdds} missed_removed={missedRemovals}";
+                result += " member_changes=" + (changes.Count == 0 ? "none" : string.Join(",", changes));
                 _before = bodies;
                 _created.Clear();
                 _deleted.Clear();
