@@ -3,8 +3,6 @@ using Timberborn.WorldSerialization;
 using Timberborn.Characters;
 using Timberborn.Carrying;
 using Timberborn.WalkingSystem;
-using Timberborn.BonusSystem;
-using System.Collections.Immutable;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
@@ -44,17 +42,8 @@ internal sealed class WaterCarrier : IDisposable
         Set(character, "<Alive>k__BackingField", true);
         var mortal = Empty<Mortal>();
         Set(mortal, "_character", character);
-        var perks = Empty<BonusTypeSpecService>();
-        Set(perks, "_specs", ImmutableArray.Create(new BonusTypeSpec { Id = "MovementSpeed", MinimumValue = .1f, MaximumValue = 2 }));
-        var bonus = new BonusManager(perks);
-        speed = new WalkerSpeedManager(BenchColumn.DryLane(), perks);
-        var spec = Activator.CreateInstance(typeof(WalkerSpeedManager).Assembly.GetType("Timberborn.WalkingSystem.WalkerSpeedManagerSpec", true));
-        Set(spec, "<BaseWalkingSpeed>k__BackingField", 2.7f);
-        Set(spec, "<BaseSlowedSpeed>k__BackingField", 1.35f);
-        rig = new WalkRig(host, owner, Bucket, new Inventories(), mortal, character, Equipment,
-            Reserver, Hands, bonus, speed, spec);
-        bonus.Awake();
-        speed.Awake();
+        rig = WalkRig.Dry(host, out speed, owner, Bucket, new Inventories(), mortal, character, Equipment,
+            Reserver, Hands);
         ConfigureStorage(Bucket, goods, "Water", "Wildfire.WardenEquipment");
         Equipment.InitializeInventory(Bucket);
         Equipment.Awake();

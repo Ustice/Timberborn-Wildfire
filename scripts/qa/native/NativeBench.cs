@@ -36,6 +36,7 @@ public static class NativeBench
             BurnRangeBench.Run();
             StockWarningBench.Run();
             VolunteerBench.Run();
+            BucketWalkBench.Run();
             GearBench.Run();
             SprayBench.Run();
             AudioBench.Run();

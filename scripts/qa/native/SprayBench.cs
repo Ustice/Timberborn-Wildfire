@@ -1,4 +1,3 @@
-using System.Runtime.Serialization;
 using Timberborn.BehaviorSystem;
 using Timberborn.Buildings;
 using Timberborn.Characters;
@@ -13,9 +12,6 @@ using Wildfire.Core;
 using Wildfire.Timberborn.FireResponse;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Resources;
-using Wildfire.Timberborn.Runtime;
-using Wildfire.Timberborn.Settings;
-using Wildfire.Timberborn.Simulation;
 using static Wildfire.Research.NativeBench;
 
 namespace Wildfire.Research;
@@ -32,10 +28,10 @@ internal sealed class SprayBench : IDisposable
     private readonly WardenExecutor actor;
     private readonly Inventory tank = Empty<Inventory>();
     private readonly WardenEquipment gear;
-    private readonly Board board = new();
+    private readonly ResponseBoard board = new();
     private readonly Vector3 approach = new(2.5f, 1, 4.5f);
-    private readonly int original = Board.Grid.ToIndex(4, 4, 1);
-    private readonly int neighbor = Board.Grid.ToIndex(3, 3, 1);
+    private readonly int original = ResponseBoard.Grid.ToIndex(4, 4, 1);
+    private readonly int neighbor = ResponseBoard.Grid.ToIndex(3, 3, 1);
 
     private SprayBench()
     {
@@ -154,38 +150,5 @@ internal sealed class SprayBench : IDisposable
         movement.Dispose();
         UnityEngine.Object.DestroyImmediate(host);
         UnityEngine.Object.DestroyImmediate(building);
-    }
-
-    private sealed class Board : IGpuFireSimulator, ITimberbornCellFieldReader, ITimberbornTransportFieldReader, IWildfireReleaseSettingsStore
-    {
-        internal static readonly FireGrid Grid = new(9, 9, 5);
-        internal readonly ushort[] Cells = new ushort[Grid.CellCount];
-        public int Width => Grid.Width;
-        public int Height => Grid.Height;
-        public int Depth => Grid.Depth;
-        public IReadOnlyList<ushort> ReadFireCells() => Cells;
-        public IReadOnlyList<uint> ReadTransportFields() => new uint[Grid.CellCount];
-        public string SourceName => "bench";
-        public WildfireReleaseSettingReadResult ReadInt32(string key) => WildfireReleaseSettingReadResult.Missing();
-        public void RegisterChange(FireSimChange change) => throw new NotSupportedException();
-        public GpuFireStepResult Tick() => throw new NotSupportedException();
-        public IDisposable Subscribe(IFireSimListener listener) => throw new NotSupportedException();
-
-        internal FireSafetyField Field(NativeResourceCoordinator resources)
-        {
-            var runtime = Empty<TimberbornFireRuntime>();
-            var init = new TimberbornRuntimeInitialization();
-            init.Load();
-            init.Update(() => Grid, () => true, _ => { });
-            Set(runtime, "<Initialization>k__BackingField", init);
-            Set(runtime, "_releaseSettings", new WildfireReleaseSettings(this));
-            Set(runtime, "_resources", resources);
-            Set(runtime, "_fireSystem", new TimberbornFireSystem(this));
-            Set(runtime, "_observedCellsReader", this);
-            Set(runtime, "_observedTransportReader", this);
-            var navigation = (INavigationService)FormatterServices.GetUninitializedObject(typeof(INavigationService).Assembly
-                .GetType("Timberborn.Navigation.NavigationService", true));
-            return new FireSafetyField(runtime, navigation);
-        }
     }
 }

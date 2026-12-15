@@ -1,3 +1,5 @@
+using Timberborn.BonusSystem;
+using System.Collections.Immutable;
 using Timberborn.TimbermeshAnimations;
 using Timberborn.TickSystem;
 using System.Runtime.Serialization;
@@ -46,6 +48,21 @@ internal sealed class WalkRig
             corners.Add(new PathCorner(new Vector3(x, start.y, start.z), 1, 1));
             return true;
         }
+    }
+
+    internal static WalkRig Dry(GameObject host, out WalkerSpeedManager speed, params object[] parts)
+    {
+        var perks = Empty<BonusTypeSpecService>();
+        Set(perks, "_specs", ImmutableArray.Create(new BonusTypeSpec { Id = "MovementSpeed", MinimumValue = .1f, MaximumValue = 2 }));
+        var bonus = new BonusManager(perks);
+        speed = new WalkerSpeedManager(BenchColumn.DryLane(), perks);
+        var spec = Activator.CreateInstance(typeof(WalkerSpeedManager).Assembly.GetType("Timberborn.WalkingSystem.WalkerSpeedManagerSpec", true));
+        Set(spec, "<BaseWalkingSpeed>k__BackingField", 2.7f);
+        Set(spec, "<BaseSlowedSpeed>k__BackingField", 1.35f);
+        var rig = new WalkRig(host, parts.Concat(new object[] { bonus, speed, spec }).ToArray());
+        bonus.Awake();
+        speed.Awake();
+        return rig;
     }
 
     internal WalkRig(GameObject host, params object[] parts)
