@@ -6,6 +6,10 @@ Run `bun scripts/qa/native/check.ts` on the development Mac with Timberborn and 
 
 The first editor session installs a diagonal path using the game’s Walker. A tiny corner crossing must stop the mover before it advances. After the cell clears, the identical path must allow movement. A separate check uses supplied leg distances to rank clean intakes, reject a blocked delivery and measure a shared shoreline once. The workplace check supplies an open, paused and reopened state while the component remains enabled. These isolate the actual movement callback, ranking and pause checks. They do not establish native pathfinding or dispatch for a complete settlement.
 
+## Rebuilding empty storage
+
+The first editor process applies 32 combinations of selected good (water, logs, gears or unset), hauler priority and storage mode (Accept, Empty, Obtain or Supply). A second process loads the native save into fresh components and reads each setting back. Python checks the saved fields independently so that compensating errors in the two directions cannot pass. The test supplies a synthetic inventory and an emptying status toggle. It does not simulate building deletion, path access or construction.
+
 ## Standing timber after a fire
 
 A real worker should still need to cut a burned tree. Calling DecreaseYield for fire damage triggers Cuttable's harvest callback immediately. The [alternative trial](../salvage/README.md) used that behavior to drop a log and attracted workers into a burning stand. Here a mature two-log pine loses one log silently on exhaustion. Previously reserved work keeps its original offer for this experiment. An immature pine supplies nothing.

@@ -17,6 +17,7 @@ public static class NativeBench
     {
         string phase = Environment.GetEnvironmentVariable("NATIVE_PHASE");
         string directory = Environment.GetEnvironmentVariable("NATIVE_OUTPUT");
+        StorageBench.Run(phase, directory);
         PlantBench.Run(phase, directory);
         if (phase == "save")
         {
@@ -39,7 +40,10 @@ public static class NativeBench
         return goods;
     }
 
-    internal static void ConfigureStorage(Inventory bucket, IGoodService goods, string good, string name, int capacity = 1)
+    internal static void ConfigureStorage(Inventory bucket, IGoodService goods, string good, string name, int capacity = 1) =>
+        ConfigureStorage(bucket, goods, StorableGood.CreateAsGivable(good), name, capacity);
+
+    internal static void ConfigureStorage(Inventory bucket, IGoodService goods, StorableGood good, string name, int capacity = 1)
     {
         var serializer = new GoodAmountSerializer(new SerializedGoodValueSerializer(goods));
         foreach (string field in new[] { "_storage", "_reservedStock", "_reservedCapacity" })
@@ -47,7 +51,7 @@ public static class NativeBench
         Set(bucket, "_allowedGoods", new StorableGoodRegistry());
         Set(bucket, "_goodRegistryValueSerializer", new GoodRegistryValueSerializer(serializer));
         var initializer = new InventoryInitializerFactory(goods).Create(bucket, capacity, name);
-        initializer.AddAllowedGood(new StorableGoodAmount(StorableGood.CreateAsGivable(good), capacity));
+        initializer.AddAllowedGood(new StorableGoodAmount(good, capacity));
         initializer.Initialize();
         bucket.Enable();
     }

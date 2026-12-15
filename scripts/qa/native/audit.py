@@ -129,6 +129,29 @@ def audit_brigade(folder):
     return traces
 
 
+def audit_storage(folder):
+    modes = {
+        'Accept': {},
+        'Empty': {'Emptiable': {'IsMarkedForEmptying': True, 'StatusIsActive': True}},
+        'Obtain': {'GoodObtainer': {'IsObtaining': True}},
+        'Supply': {'GoodSupplier': {'IsSupplying': True}},
+    }
+    rows = json.loads((folder / 'storage.json').read_text())['Entities']
+    actual = {row['Template']: row['Components'] for row in rows}
+    assert len(actual) == len(rows) == 32
+    for good in ('Water', 'Log', 'Gear', 'unset'):
+        for priority in (False, True):
+            for mode, settings in modes.items():
+                name = f'Storage-{good}-{priority}-{mode}'
+                expected = settings.copy()
+                if good != 'unset':
+                    expected['SingleGoodAllower'] = {'AllowedGood': good}
+                if priority:
+                    expected['HaulPrioritizable'] = {'Prioritized': True}
+                assert actual[name] == expected, name
+    print('All 32 storage preferences matched the native save fields.')
+
+
 def verify_speed():
     assets=Path(os.environ['TIMBERBORN_MANAGED']).parent/'StreamingAssets/Modding/Blueprints.zip'
     with ZipFile(assets) as files:
@@ -141,6 +164,7 @@ if __name__=='__main__':
         raise RuntimeError('Run with assertions enabled')
     audit(Path(sys.argv[1]))
     audit_water(Path(sys.argv[1]))
+    audit_storage(Path(sys.argv[1]))
     from course import audit_courses
     audit_courses(Path(sys.argv[1]))
     verify_speed()
