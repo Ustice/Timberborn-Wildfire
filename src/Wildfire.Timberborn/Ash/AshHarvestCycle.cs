@@ -32,6 +32,9 @@ public sealed class AshHarvestCycle
         if (Phase != AshHarvestPhase.ReadyToCollect || collected > 1) throw new InvalidOperationException("Unexpected one-unit ash receipt.");
         Set(collected == 0 ? AshHarvestPhase.Idle : AshHarvestPhase.Returning);
     }
+    // Wait briefly between capacity searches. Game time advances even if
+    // the fire simulator is disabled while a worker is carrying ash.
+    internal bool WaitingForStorage => Phase == AshHarvestPhase.HoldingForDeposit && Hours < .125f;
     public void Hold() => Set(AshHarvestPhase.HoldingForDeposit);
     public void Return() => Set(AshHarvestPhase.Returning);
     public void Finish() => Set(AshHarvestPhase.Idle);

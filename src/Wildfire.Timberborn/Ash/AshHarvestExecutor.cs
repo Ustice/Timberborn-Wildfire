@@ -47,7 +47,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private Workplace? _workplace;
     private int _cell;
     private Vector3 _target;
-    private Vector3 _destination;
+    private DeliveryRoute _route;
     private bool _replan;
     private bool _restored;
     public AshHarvestPhase Phase => _cycle.Phase;
@@ -135,6 +135,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         _cycle.Advance(hours);
         if (_cycle.HasCargo)
         {
+            if (!_replan && _cycle.WaitingForStorage) return ExecutorStatus.Running;
             if (Phase == AshHarvestPhase.HoldingForDeposit || _replan || !LiveDestination)
             {
                 _replan = false;
@@ -238,7 +239,16 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         _resources.TransferInventory(_cargo.ReleaseReservation);
         return false;
     }
-    private bool TryWalkToInventory(Inventory inventory) => TrySafeAccess(inventory, out var position) && LaunchWalk(position);
+    // Only the inventory with an existing reservation gets a detour.
+    // Alternatives in the district still use the cheaper direct test.
+    private bool TryWalkToInventory(Inventory inventory)
+    {
+        if (!_field.TryPlanReturn(_navigator.CurrentAccessOrPosition(), Accesses(inventory), out _route) ||
+            !LiveDestination || _cargo.Destination != inventory) return false;
+        if (!_ownedWalk.Launch(_route.Current)) return false;
+        if (_route.Via.HasValue) StatusKey = "Wildfire.Ash.Detour";
+        return true;
+    }
     private bool TrySafeAccess(Inventory inventory, out Vector3 position)
     {
         foreach (var access in Accesses(inventory))
@@ -255,6 +265,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     {
         if (_cycle.Hours > 4 || !AdvanceWalk(hours, out var status)) return Hold("Wildfire.Ash.Holding");
         if (status == ExecutorStatus.Running) return status;
+        if (_route.Via.HasValue) return ContinueReturn();
         if (!LiveDestination || !Accesses(_cargo.Destination!).Any(At) || !_field.SafePosition(_navigator.CurrentAccessOrPosition()))
             return Hold("Wildfire.Ash.Holding");
         _ownedWalk.Stop();
@@ -263,16 +274,30 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         StatusKey = "Wildfire.Ash.Ready";
         return ExecutorStatus.Success;
     }
+    private ExecutorStatus ContinueReturn()
+    {
+        // A stopped native walk can report success. Check the actual worker
+        // at each bend and the latest smoke before starting the next leg.
+        if (!LiveDestination || !_field.AtSafeEndpoint(Transform.position, _route.Current))
+            return Hold("Wildfire.Ash.Holding");
+        _ownedWalk.Stop();
+        _route = _route.Next();
+        if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), _route.Current) ||
+            !_ownedWalk.Launch(_route.Current)) return Hold("Wildfire.Ash.Holding");
+        if (!_route.Via.HasValue) StatusKey = "Wildfire.Ash.Returning";
+        return ExecutorStatus.Running;
+    }
+
     private bool AdvanceWalk(float hours, out ExecutorStatus status)
     {
         if (!_ownedWalk.RefreshIfNeeded()) { _ownedWalk.Stop(); status = ExecutorStatus.Failure; return false; }
         status = _ownedWalk.Tick(hours);
-        return status != ExecutorStatus.Failure && (status == ExecutorStatus.Running || At(_destination));
+        return status != ExecutorStatus.Failure && (status == ExecutorStatus.Running || At(_route.Current));
     }
     private bool LaunchWalk(Vector3 destination)
     {
         if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), destination, _cycle.HasCargo)) return false;
-        _destination = destination;
+        _route = new(_field.Revision, destination, null);
         return _ownedWalk.Launch(destination);
     }
     private bool At(Vector3 position) => _navigation.InStoppingProximity(_navigator.CurrentAccessOrPosition(), position);

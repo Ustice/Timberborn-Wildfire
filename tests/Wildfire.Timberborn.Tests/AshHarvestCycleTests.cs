@@ -38,6 +38,26 @@ public sealed class AshHarvestCycleTests
         }
     }
     [Fact]
+    public void WaitingForStorageDelaysTheNextSearchWithoutChangingCargo()
+    {
+        var cycle = Ready();
+        cycle.Received(1);
+        Assert.False(cycle.WaitingForStorage);
+        cycle.Hold();
+        cycle.Advance(.0625f);
+        Assert.True(cycle.WaitingForStorage);
+        var restored = new AshHarvestCycle();
+        restored.Restore((int)cycle.Phase, cycle.Hours);
+        Assert.True(restored.WaitingForStorage);
+        restored.Advance(.0625f);
+        Assert.False(restored.WaitingForStorage);
+        restored.ValidateCargo(true, true, 1);
+        restored.Return();
+        Assert.Equal(0, restored.Hours);
+        Assert.False(restored.WaitingForStorage);
+    }
+
+    [Fact]
     public void MultipleOrUnexpectedReceiptCannotMintAnExtraUnit()
     {
         var cycle = Ready();
