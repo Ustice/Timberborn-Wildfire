@@ -1,6 +1,6 @@
 # Owned paid reconstruction
 
-The original owned reconstruction slice is explicit development QA for a fully destroyed, cold Hauling Post or Small Warehouse. The normal owned runtime now also exposes **Rebuild from scratch** in the selected damaged building's panel. That player action accepts partial damage and explicitly discards the surviving structure for its full original construction cost. Supported families are Hauling Posts, Small Warehouses and single wooden Platforms for both factions, plus the Iron Teeth Barrack. See the [Iron Teeth platform test](settlement-season.md#replacing-a-burned-platform). Proportional repair remains separate work.
+The original owned reconstruction slice is explicit development QA for a fully destroyed, cold Hauling Post or Small Warehouse. The normal owned runtime now also exposes **Rebuild from scratch** in the selected damaged building's panel. That player action accepts partial damage and explicitly discards the surviving structure for its full original construction cost. The panel covers both factions’ Hauling Posts, Small Warehouses, single wooden Platforms and dwellings. Breeding Pods have separate stock and progress and are excluded. See the [Iron Teeth platform test](settlement-season.md#replacing-a-burned-platform). Proportional repair remains separate work.
 
 Both routes require empty non-construction inventories and no structural dependents. Unsupported families, surviving usable stock, and dangerous cells reject before native mutation. Original construction backing may be empty for an imported finished body, or exactly its fully paid native cost. Partial, excess or foreign backing rejects. Neither accepted form is salvaged, credited or transferred to the replacement.
 
@@ -11,6 +11,14 @@ The native replacement has a distinct Guid, starts unfinished with empty invento
 Preparation is read-only under the shared resource guard. Native mutation and identity receipt run under its mutation scope. Failure after deletion or creation prevents replay and saving. The development command is `qa-owned-rebuild <owned-cell-index>`; advance once afterward to reconcile the native lifecycle. The command does not pass arguments to the game launcher.
 
 The player action resolves the exact selected Guid, settles native parallel work, and rechecks retained damage and every owned cell's heat before mutation. Normal paused saving admits the new native membership without advancing the GPU; the next step archives the retired material. This allows immediate save/reload after clicking rebuild. Housing retains player pause through native setters. The panel displays the exact native resource cost and gives specific refusal reasons for stock and structural dependents.
+
+## December 15 · Housing recovery
+
+The installed 1.1.2.9 blueprints have four Folktails dwellings and four Iron Teeth dwellings. The panel reads housing capacity from the selected home and cost from its building specification. Native blocking releases resident assignments. Before replacing a home, check that no adults or kits are assigned and nobody is still inside. Repeat both checks before disabling good recovery. The game assigns residents again once construction is complete and the home is available.
+
+The native assembly checks exercised adult assignment, child assignment and physical presence separately. Each blocked replacement until cleared. An offline review of 318 archived end saves found 2,295 finished housing observations across four templates with matching construction stock and structure identities. All 63 with positive damage were Folktails Lodges without assigned residents. These observations include repeated copies of the same colony. They cannot establish physical vacancy or a successful replacement.
+
+For a live trial, use a disposable day 81 Folktails dawn with a damaged Lodge at (39, 13, 4). Check three beds and the 12-log price. Make a paused save immediately before and after ordering replacement. Check identity, orientation, pause state, empty construction stock, other entities and the fire fields, then reload before advancing time. Check construction and reassignment after delivery. Repeat with an occupied or load-bearing refusal and an Iron Teeth Rowhouse. The earlier live Barrack result below predates the occupancy checks.
 
 ## Normal player control and paused save
 

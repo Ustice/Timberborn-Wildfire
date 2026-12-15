@@ -81,7 +81,7 @@ Bot flares are an open question. Try an overheating warning and a short flare fi
 
 ## Recover
 
-Treat fire damage as lost construction investment. Builders restore the district through familiar work and priorities. Preserve settings where possible. Test native support removal on a stacked building before choosing collapse behavior.
+Treat fire damage as lost construction investment. Builders restore the district through familiar work and priorities. Preserve settings where possible. After the fire cools, both factions can replace damaged housing, Hauling Posts, Small Warehouses and single wooden Platforms for the full construction cost. A home must have no assigned residents or beavers inside. Rebuilding preserves the pause setting. Stock or anything supported above a building prevents replacement. A damaged platform continues to carry its load.
 
 **Burned appearances before release.** A player looking across a cooled district should be able to distinguish salvage, damage awaiting repair and ordinary construction with the alerts hidden. Keep a recognizable building silhouette and its faction colors on surviving parts. Try soot under roof edges, charred beams and pale exposed grain on broken timber. Reserve scaffolds for actual construction. Tie the appearance to the same damage record as the repair job and clear it on completion.
 

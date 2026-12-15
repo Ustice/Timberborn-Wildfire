@@ -1,6 +1,8 @@
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.ConstructionSites;
+using Timberborn.DwellingSystem;
+using Timberborn.EnterableSystem;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
 using Timberborn.RecoverableGoodSystem;
@@ -22,18 +24,21 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         ConstructionFactory construction, ITerrainPhysicsService physics)
     { _entities = entities; _service = service; _construction = construction; _physics = physics; }
 
-    private enum Family { Unsupported, HaulingPost, Warehouse, Barrack, Platform }
+    private enum Family { Unsupported, HaulingPost, Warehouse, Housing, Platform }
 
     private static Family Classify(string template) => template switch
     {
         "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => Family.HaulingPost,
         "SmallWarehouse.Folktails" or "SmallWarehouse.IronTeeth" => Family.Warehouse,
-        "Barrack.IronTeeth" => Family.Barrack,
+        "MiniLodge.Folktails" or "Lodge.Folktails" or "DoubleLodge.Folktails" or "TripleLodge.Folktails" or
+        "Barrack.IronTeeth" or "LargeBarrack.IronTeeth" or "Rowhouse.IronTeeth" or "LargeRowhouse.IronTeeth"
+            => Family.Housing,
         "Platform.Folktails" or "Platform.IronTeeth" => Family.Platform,
         _ => Family.Unsupported,
     };
 
     internal static bool Supports(string template) => Classify(template) != Family.Unsupported;
+    internal static bool IsHousing(string template) => Classify(template) == Family.Housing;
     internal static bool IsSinglePlatform(string template) => Classify(template) == Family.Platform;
 
     public Func<Guid> Prepare(TimberbornOwnedStructureRebuildRequest request)
@@ -73,7 +78,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
     {
         Family.HaulingPost => TimberbornRebuildWorkplaceSettings.Capture(source).ApplyTo,
         Family.Warehouse => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
-        Family.Barrack => CaptureHousingPause(source),
+        Family.Housing => CaptureHousingPause(source),
         // A single deck has no workplace, inventory policy or pause setting to restore.
         Family.Platform => static _ => { },
         _ => throw new TimberbornStructureRebuildRefusal("Unsupported", "Owned full-cost reconstruction does not yet support this building's state."),
@@ -101,6 +106,13 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
 
     private void RequireEmptyStandalone(BlockObject block)
     {
+        if (IsHousing(block.GetComponent<TemplateSpec>().TemplateName))
+        {
+            if (!block.TryGetComponent(out Dwelling dwelling) || !block.TryGetComponent(out Enterable entrance) ||
+                !block.TryGetComponent(out PausableBuilding _))
+                throw new TimberbornStructureRebuildRefusal("Unsupported", "Incomplete native housing components.");
+            RequireVacant(dwelling, entrance);
+        }
         var construction = block.GetComponent<ConstructionSite>();
         if (!block.IsFinished || construction is null || block.AllComponents.OfType<Inventory>()
                 .Any(inventory => !ReferenceEquals(inventory, construction.Inventory) && !inventory.IsEmpty))
@@ -114,6 +126,14 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         _physics.GetTerrainAndBlockObjectStack(new[] { block }, terrain, supported);
         if (terrain.Count != 0 || supported.Any(item => !ReferenceEquals(item, block)))
             throw new TimberbornStructureRebuildRefusal("Dependents", "Owned reconstruction of structural dependents requires separate accounting.");
+    }
+
+    // Fire closure usually releases assignments first. A beaver can still
+    // be physically inside, so recheck both facts before disabling recovery.
+    internal static void RequireVacant(Dwelling dwelling, Enterable entrance)
+    {
+        if (!dwelling.IsEmpty || entrance.NumberOfEnterersInside != 0)
+            throw new TimberbornStructureRebuildRefusal("Occupied", "Housing still has residents or occupants.");
     }
 
     internal static void RequireDiscardableBacking(IReadOnlyList<TimberbornBurnDamageResourceStack> backing,

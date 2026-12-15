@@ -1,6 +1,7 @@
 using Timberborn.WaterBuildings;
 using Timberborn.BaseComponentSystem;
 using Timberborn.Buildings;
+using Timberborn.DwellingSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Localization;
@@ -47,8 +48,17 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         {
             var cost = TimberbornConstructionMaterials.Read(entity.GetComponent<Building>().Spec);
             var text = string.Join(", ", cost.Select(item => $"{item.Amount} {_loc.T($"Good.{item.ResourceId}.PluralDisplayName")}"));
-            bool deck = TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template);
-            _description.text = _loc.T(deck ? "Wildfire.Recovery.Platform" : "Wildfire.Recovery.FullCost", text);
+            if (TimberbornOwnedStructureRebuildApi.IsHousing(template))
+            {
+                _supported = entity.TryGetComponent(out Dwelling dwelling);
+                _description.text = _supported ? _loc.T("Wildfire.Recovery.Housing", text, dwelling.MaxBeavers)
+                    : _loc.T("Wildfire.Recovery.Unsupported");
+            }
+            else
+            {
+                bool deck = TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template);
+                _description.text = _loc.T(deck ? "Wildfire.Recovery.Platform" : "Wildfire.Recovery.FullCost", text);
+            }
         }
         else _description.text = _loc.T(entity.GetComponent<Floodgate>()
             ? "Wildfire.Recovery.Gate" : "Wildfire.Recovery.Unsupported");
