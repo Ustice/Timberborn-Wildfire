@@ -4,5 +4,5 @@ namespace Wildfire.Timberborn.Beavers;
 internal sealed class TimberbornBeaverFieldDeliveryException : InvalidOperationException
 {
     internal TimberbornBeaverFieldDeliveryException(string beaverId, Exception cause)
-        : base($"Smoke behavior delivery is incomplete for {beaverId}.", cause) { }
+        : base($"Resident exposure delivery is incomplete for {beaverId}.", cause) { }
 }

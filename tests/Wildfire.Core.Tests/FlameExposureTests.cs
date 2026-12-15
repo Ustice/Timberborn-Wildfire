@@ -47,6 +47,19 @@ public sealed class FlameExposureTests
         Assert.Null(exposure.Encode());
     }
 
+    [Fact]
+    public void RejectedInputsCannotEraseOrDuplicateAValidContact()
+    {
+        var exposure = new FlameExposure();
+        Assert.Empty(exposure.Advance(9, [new(A, false)]));
+        Assert.Throws<ArgumentException>(() => exposure.Advance(10, [new(A, false), new(A, false)]));
+        Assert.Throws<FormatException>(() => exposure.Restore("bad"));
+        Assert.Equal([A], exposure.Advance(10, [new(A, false)]));
+        Assert.Empty(exposure.Advance(10, [new(A, false)]));
+        exposure.Clear();
+        Assert.Empty(exposure.Advance(11, [new(A, false)]));
+    }
+
     [Theory]
     [InlineData("1/00000000000000000000000000000001/6")]
     [InlineData("1/00000000000000000000000000000001/3/00000000000000000000000000000001/3")]

@@ -39,12 +39,12 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
 
     public TimberbornBeaverFieldExposureSnapshot LastSnapshot => _lastSnapshot;
 
-    public TimberbornBeaverFieldExposureSnapshot Sample(FireGrid grid, uint? tick) => Sample(grid, tick, null);
+    public TimberbornBeaverFieldExposureSnapshot Sample(FireGrid grid, uint? tick) => Sample(grid, tick, null, out _);
 
     internal TimberbornBeaverFieldExposureSnapshot Sample(FireGrid grid, uint? tick,
-        TimberbornComputeFireSimulator? simulator)
+        TimberbornComputeFireSimulator? simulator, out TimberbornBeaverPositionSnapshot positions)
     {
-        TimberbornBeaverPositionSnapshot positions = _positionProvider.GetPositions(grid);
+        positions = _positionProvider.GetPositions(grid);
         if (!positions.IsAvailable)
         {
             _lastSnapshot = TimberbornBeaverFieldExposureSnapshot.Unavailable(positions.UnavailableReason);

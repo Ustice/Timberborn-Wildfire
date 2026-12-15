@@ -31,7 +31,7 @@ Smoke should reveal a distant fire and show where the wind is taking it. Close t
 
 Both factions need safe access, finite water, sensible retreat and a way to return unused supplies and resume work. A successful trip matters if it changes what survives.
 
-**Wet Fur.** Give beavers with the native Wet Fur benefit a little protection against heat. Compare dry and wet residents at the same exposure once heat affects residents. Keep retreat decisions, smoke and contamination unchanged. A regular shower should help just as much as a soapy one.
+**Burns and Wet Fur.** A beaver in direct contact with a fueled flame for two consecutive fire steps suffers a native Injury. Wet Fur buys one extra step under continuous exposure. A regular shower helps just as much as a soapy one. Leaving the flame breaks the sequence. Both the foot and head cells count. Nearby heat can close a route without causing a burn. Smoke, contamination and retreat rules still apply. Test these timings against different colony layouts before release.
 
 **Iron Teeth hoses (exploratory).** Try a hydrant on a player-built pressurized water supply fed by a pump or elevated reservoir. Let Wardens connect and operate it on their own. Limit each nozzle’s flow and withdraw only while spraying. Compare a trapped pocket with a replenished main, then open two hoses at once. Measure actual withdrawals and sustained flow before deciding how to translate native pressure into reach or throughput.
 

@@ -427,6 +427,7 @@ public static class TimberbornWildfirePersistenceKeys
 {
     public static readonly SingletonKey Singleton = new("WildfireRuntime");
 
+    public static readonly PropertyKey<string> FlameContacts = new("FlameContacts");
     public static readonly PropertyKey<int> FirePhaseTicks = new("FirePhaseTicks");
     public static readonly PropertyKey<string> Snapshot = new("Snapshot");
 }

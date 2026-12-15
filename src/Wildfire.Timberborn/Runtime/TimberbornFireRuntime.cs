@@ -43,6 +43,7 @@ public sealed partial class TimberbornFireRuntime :
     private readonly TimberbornGpuFieldRendererSink _gpuFieldRenderer;
     private readonly TimberbornPlayerFireAlertSink _playerFireAlerts;
     private readonly TimberbornPlayerFireAlertCameraFocus _playerFireAlertCameraFocus;
+    private readonly BeaverFlameInjuries _flameInjuries = new();
     private readonly TimberbornBeaverFieldExposureTelemetry _beaverFieldExposureTelemetry;
     private readonly TimberbornBeaverFieldBehaviorDispatcher _beaverFieldBehaviorDispatcher;
     private readonly ILoc _loc;
@@ -181,6 +182,7 @@ public sealed partial class TimberbornFireRuntime :
 
     private void ResetRuntimeSession()
     {
+        _flameInjuries.Clear();
         _vacatedTreeCells.Clear();
         _changedNativeEntities.Clear();
         // On scene teardown native markers can already be destroyed. Unblocking
@@ -237,6 +239,8 @@ public sealed partial class TimberbornFireRuntime :
 
         var state = singletonSaver.GetSingleton(TimberbornWildfirePersistenceKeys.Singleton);
         state.Set(TimberbornWildfirePersistenceKeys.Snapshot, encoded);
+        if (_flameInjuries.Encode() is { } contacts)
+            state.Set(TimberbornWildfirePersistenceKeys.FlameContacts, contacts);
         int? phase = _ownedSession is null ? _savedFirePhase : checked((int)_dispatcher!.Remainder.Ticks);
         if (phase.HasValue) state.Set(TimberbornWildfirePersistenceKeys.FirePhaseTicks, phase.Value);
         _logSink.Info(
@@ -324,8 +328,10 @@ public sealed partial class TimberbornFireRuntime :
         {
             TimberbornBeaverFieldExposureSnapshot beaverExposure = _beaverFieldExposureTelemetry.Sample(
                 new FireGrid(fireSystem.Width!.Value, fireSystem.Height!.Value, fireSystem.Depth!.Value),
-                tick, fireSystem.Simulator as TimberbornComputeFireSimulator);
+                tick, fireSystem.Simulator as TimberbornComputeFireSimulator, out var residents);
             _beaverFieldBehaviorDispatcher.Dispatch(beaverExposure, tick);
+            if (fireSystem.Simulator is TimberbornComputeFireSimulator simulator)
+                _flameInjuries.Observe(_entityRegistry, simulator, tick, residents);
             _playerFireAlerts.PublishBeaverBehavior(tick, _beaverFieldBehaviorDispatcher.Counters);
             if (Cough is { } cough && beaverExposure.ExposedBeavers != 0)
                 foreach (var resident in beaverExposure.Classifications)
@@ -1472,6 +1478,8 @@ public sealed partial class TimberbornFireRuntime :
         {
             if (!_singletonLoader.TryGetSingleton(TimberbornWildfirePersistenceKeys.Singleton, out var loader) ||
                 !loader.Has(TimberbornWildfirePersistenceKeys.Snapshot)) return null;
+            if (loader.Has(TimberbornWildfirePersistenceKeys.FlameContacts))
+                _flameInjuries.Restore(loader.Get(TimberbornWildfirePersistenceKeys.FlameContacts));
             if (loader.Has(TimberbornWildfirePersistenceKeys.FirePhaseTicks))
                 _savedFirePhase = loader.Get(TimberbornWildfirePersistenceKeys.FirePhaseTicks);
             return loader.Get(TimberbornWildfirePersistenceKeys.Snapshot);
