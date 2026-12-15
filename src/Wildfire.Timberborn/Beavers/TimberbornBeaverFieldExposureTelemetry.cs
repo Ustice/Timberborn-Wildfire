@@ -1,5 +1,3 @@
-using Timberborn.Beavers;
-using Timberborn.EntitySystem;
 using UnityEngine;
 using Wildfire.Core;
 
@@ -341,89 +339,6 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
     private readonly record struct TimberbornBeaverFieldExposureCandidate(
         TimberbornBeaverPositionSample Beaver,
         IReadOnlyList<int> CellIndices);
-}
-
-public interface ITimberbornBeaverPositionProvider
-{
-    TimberbornBeaverPositionSnapshot GetPositions(FireGrid grid);
-}
-
-public sealed class TimberbornEntityRegistryBeaverPositionProvider : ITimberbornBeaverPositionProvider
-{
-    private readonly EntityRegistry _entityRegistry;
-
-    public TimberbornEntityRegistryBeaverPositionProvider(EntityRegistry entityRegistry)
-    {
-        _entityRegistry = entityRegistry ?? throw new ArgumentNullException(nameof(entityRegistry));
-    }
-
-    public TimberbornBeaverPositionSnapshot GetPositions(FireGrid grid)
-    {
-        try
-        {
-            TimberbornBeaverPositionSample[] beavers = _entityRegistry.Entities
-                .Where(static entity => entity.TryGetComponent(out Beaver _))
-                .Select(entity => TryReadPosition(entity, grid))
-                .Where(static sample => sample is not null)
-                .Select(static sample => sample!.Value)
-                .ToArray();
-
-            return TimberbornBeaverPositionSnapshot.Available(beavers);
-        }
-        catch (Exception exception)
-        {
-            return TimberbornBeaverPositionSnapshot.Unavailable(
-                "position_api_exception:" + exception.GetType().Name);
-        }
-    }
-
-    private static TimberbornBeaverPositionSample? TryReadPosition(EntityComponent entity, FireGrid grid)
-    {
-        Vector3 position = entity.Transform.position;
-        Vector3Int? coordinates = WorldToFireGridCoordinates(position, grid);
-        if (coordinates is null)
-        {
-            return null;
-        }
-
-        return new TimberbornBeaverPositionSample(
-            TimberbornQaCommandBridge.FormatToken(entity.EntityId.ToString()),
-            coordinates.Value.x,
-            coordinates.Value.y,
-            coordinates.Value.z,
-            position.x,
-            position.y,
-            position.z);
-    }
-
-    public static Vector3Int? WorldToFireGridCoordinates(Vector3 position, FireGrid grid)
-    {
-        TimberbornBeaverFireGridCoordinates? coordinates = WorldToFireGridCoordinates(
-            position.x,
-            position.y,
-            position.z,
-            grid);
-        return coordinates is null
-            ? null
-            : new Vector3Int(coordinates.Value.X, coordinates.Value.Y, coordinates.Value.Z);
-    }
-
-    public static TimberbornBeaverFireGridCoordinates? WorldToFireGridCoordinates(
-        float worldX,
-        float worldY,
-        float worldZ,
-        FireGrid grid)
-    {
-        int x = Mathf.FloorToInt(worldX);
-        int y = Mathf.FloorToInt(worldZ);
-        int z = Mathf.FloorToInt(worldY);
-        if (x < 0 || y < 0 || z < 0 || x >= grid.Width || y >= grid.Height || z >= grid.Depth)
-        {
-            return null;
-        }
-
-        return new TimberbornBeaverFireGridCoordinates(x, y, z);
-    }
 }
 
 public readonly record struct TimberbornBeaverFireGridCoordinates(int X, int Y, int Z);

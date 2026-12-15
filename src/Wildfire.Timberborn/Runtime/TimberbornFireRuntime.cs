@@ -4,6 +4,7 @@ using Timberborn.SingletonSystem;
 using Timberborn.Localization;
 using Timberborn.QuickNotificationSystem;
 using Timberborn.BlockSystem;
+using Timberborn.Characters;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
 using Timberborn.SelectionSystem;
@@ -77,6 +78,7 @@ public sealed partial class TimberbornFireRuntime :
     public TimberbornFireRuntime(
         ITimberbornGpuVisualFieldSurface visualFieldSurface,
         EntityRegistry entityRegistry,
+        CharacterPopulation population,
         EntitySelectionService entitySelectionService,
         QuickNotificationService quickNotificationService,
         TimberbornPlayerFireAlertCameraFocus playerFireAlertCameraFocus,
@@ -119,7 +121,7 @@ public sealed partial class TimberbornFireRuntime :
             new TimberbornQuickNotificationSink(quickNotificationService, _playerFireAlertCameraFocus),
             _logSink);
         _beaverFieldExposureTelemetry = new TimberbornBeaverFieldExposureTelemetry(
-            new TimberbornEntityRegistryBeaverPositionProvider(_entityRegistry),
+            new TimberbornEntityRegistryBeaverPositionProvider(_entityRegistry, population),
             visualFieldSurface,
             _logSink);
         _smokeReactions = new TimberbornEntityRegistryBeaverWorkerSpeedAdapter(_entityRegistry, loc);
