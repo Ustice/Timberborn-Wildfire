@@ -252,6 +252,64 @@ public sealed class WardenElevatedTargetTests
         Assert.True(fixture.PathQueries > 0);
     }
 
+    [Fact]
+    public void LoadedBucketTakesOneBypassButOnlyTheLastStopIsTheThrowingPosition()
+    {
+        var f = new Fixture(3);
+        f.CoverRoad(2);
+        var trip = f.RouteBucket();
+        Assert.NotNull(trip);
+        var flags = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public;
+        var type = trip.GetType();
+        object? Read(string property) => type.GetProperty(property, flags)!.GetValue(trip);
+        var aim = Read("Approach");
+        Assert.True((bool)Read("Rerouted")!);
+        Assert.InRange(f.PathQueries, 2, 31);
+        int searches = f.PathQueries;
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.NotNull(Read("Bypass"));
+            Assert.NotEqual(aim, Read("NextStop"));
+            Assert.Equal(f.FireIndex, Read("FireCell"));
+            Assert.Null(f.RouteBucket(trip));
+            trip = type.GetMethod("AfterBend", flags)!.Invoke(trip, null)!;
+        }
+        Assert.Null(Read("Bypass"));
+        Assert.Equal(aim, Read("NextStop"));
+        Assert.Null(f.RouteBucket(trip));
+        Assert.Equal(searches, f.PathQueries);
+    }
+
+    [Fact]
+    public void ResumedBucketUsesCurrentAirAndKeepsTheSameTarget()
+    {
+        var f = new Fixture(3);
+        f.CoverRoad(2);
+        var original = f.RouteBucket();
+        Assert.NotNull(original);
+        var via = original.GetType().GetProperty("Bypass", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Assert.NotNull(via.GetValue(original));
+        f.CoverRoad(4);
+        Assert.Null(f.RouteBucket(original, resume: true));
+        f.CoverRoad(-1);
+        var restored = f.RouteBucket(original, resume: true);
+        Assert.NotNull(restored);
+        Assert.Null(via.GetValue(restored));
+        Assert.Null(f.RouteBucket(restored));
+    }
+
+    [Fact]
+    public void BucketCannotBypassAClosedCrossingOrAFinishedFire()
+    {
+        var f = new Fixture(3);
+        f.CoverRoad(4);
+        Assert.Null(f.RouteBucket());
+        var spent = new Fixture(3, spentFirst: true);
+        spent.CoverRoad(2);
+        Assert.Null(spent.RouteBucket());
+        Assert.Equal(0, spent.PathQueries);
+    }
+
     private sealed class Fixture
     {
         private readonly NativeManagedTestContext _native = NativeManagedTestContext.ProxyContracts;
@@ -260,6 +318,7 @@ public sealed class WardenElevatedTargetTests
         private readonly object _safety;
         internal readonly int FireIndex;
         internal int PathQueries;
+        private readonly uint[] _air = new uint[9 * 9 * 5];
         internal Fixture(int? height, bool blockPaths = false, bool unsafeGround = false, bool partialPath = false,
             bool cornerFire = false, ushort? fireCell = null, (int X, int Y, int Z)? secondFire = null, bool spentFirst = false)
         {
@@ -276,6 +335,7 @@ public sealed class WardenElevatedTargetTests
                     cells[grid.ToIndex(x, y, 1)] = PackedCell.Pack(1, 3, 0, 0, 1, 0);
             var navigation = NativePersistenceProxy.Create(T("Timberborn.Navigation", "INavigationService"), (method, args) =>
             {
+                if (method.Name == "IsOnNavMesh") return Coordinate(args[0]!, "y") == 1;
                 if (method.Name == "InStoppingProximity")
                     return new[] { "x", "y", "z" }.All(axis => Math.Abs(Coordinate(args[0]!, axis) - Coordinate(args[1]!, axis)) < .25f);
                 if (method.Name != "FindPath") throw new NotSupportedException(method.Name);
@@ -302,7 +362,7 @@ public sealed class WardenElevatedTargetTests
             });
             Set(runtime, "_fireSystem", New("Runtime.TimberbornFireSystem", simulator));
             Set(runtime, "_observedCellsReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornCellFieldReader"), (_, _) => cells));
-            Set(runtime, "_observedTransportReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornTransportFieldReader"), (_, _) => new uint[grid.CellCount]));
+            Set(runtime, "_observedTransportReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornTransportFieldReader"), (_, _) => _air));
             _safety = New("FireSafety.FireSafetyField", runtime, navigation);
             _selector = New("FireResponse.WardenTargetSelector", _safety);
         }
@@ -366,6 +426,23 @@ public sealed class WardenElevatedTargetTests
             Assert.Equal(approach, type.GetProperty("Approach")!.GetValue(next));
             Assert.Equal(alreadyRerouted, rerouted.GetValue(next));
             return true;
+        }
+
+        internal void CoverRoad(int radius)
+        {
+            Array.Clear(_air);
+            var grid = new FireGrid(9, 9, 5);
+            for (int x = 4 - radius; x <= 4 + radius; x++)
+                _air[grid.ToIndex(x, 2, 2)] = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
+        }
+
+        internal object? RouteBucket(object? trip = null, bool resume = false)
+        {
+            var start = Vector(4.5f, 1, .5f);
+            trip ??= New("FireBell.BorrowedWaterTrip", null!, null!, start, FireIndex,
+                Vector(4.5f, 1, 6.5f), null!, (Func<bool>)(() => true));
+            return trip.GetType().GetMethod(resume ? "PlanBypass" : "Reroute", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(trip, resume ? [_safety, start, start, true] : [_safety, start, start]);
         }
 
         internal object? Reroute(bool authorized = true, bool extinguished = false, bool outOfRange = false)

@@ -3,7 +3,10 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.FireSafety;
 
-internal readonly record struct DeliveryDetour(Vector3 First, Vector3? Second);
+internal readonly record struct DeliveryDetour(Vector3 First, Vector3? Second)
+{
+    internal DeliveryDetour? Next => Second is { } next ? new DeliveryDetour(next, null) : null;
+}
 
 // A loaded worker keeps the final job destination. Bends belong to this
 // walk only, so restoring an order never assumes yesterday's air is safe.
@@ -12,7 +15,7 @@ internal readonly record struct DeliveryRoute(long Revision, Vector3 End, Delive
     internal Vector3 Current => Via?.First ?? End;
     internal bool IsFinalAccess(IEnumerable<Vector3> entrances) => !Via.HasValue && entrances.Contains(End);
     internal DeliveryRoute Next() => Via is { } bend
-        ? this with { Via = bend.Second is { } next ? new DeliveryDetour(next, null) : null }
+        ? this with { Via = bend.Next }
         : throw new InvalidOperationException("Already on the final approach.");
 }
 

@@ -148,6 +148,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     private ExecutorStatus TickWater(float hours)
     {
         if (_resources.IsIndeterminate) { _movement.RejectRoute(); return ExecutorStatus.Running; }
+        bool resumeBypass = _restored && _deliveryOnLoad is { Bypassing: true };
         if (_restored)
         {
             _restored = false;
@@ -175,7 +176,13 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         else if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return AbortWater("bucket_unavailable");
         if (Phase == BorrowedDutyPhase.AwaitingApplication)
             return AtFire(trip, out _) ? ExecutorStatus.Running : AbortWater("fire_arrival_lost");
-        var expected = BeforePickup ? trip.Shore : trip.Approach;
+        if (resumeBypass)
+        {
+            if (trip.PlanBypass(_field, _origin, _navigator.CurrentAccessOrPosition(), resuming: true) is not { } resumed)
+                return AbortWater("bypass_closed");
+            _waterTrip = trip = resumed;
+        }
+        var expected = BeforePickup ? trip.Shore : trip.NextStop;
         if (_waterRoutePending)
         {
             _waterRoutePending = false;
@@ -193,6 +200,12 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         if (status == ExecutorStatus.Failure) return AbortWater("movement_failed");
         if (!AtWaterPoint(expected)) return AbortWater("arrival_failed");
         _movement.Stop();
+        if (trip.Bypass.HasValue)
+        {
+            _waterTrip = trip.AfterBend();
+            _waterRoutePending = true;
+            return ExecutorStatus.Running;
+        }
         if (Phase == BorrowedDutyPhase.FetchingWater) _progress.ArriveSource(true);
         else _progress.ArriveFire(true);
         return ExecutorStatus.Running;
@@ -234,7 +247,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     }
 
     private bool AtFire(BorrowedWaterTrip trip, out Vector3 center) =>
-        trip.TargetUsable(_field, out center) && AtWaterPoint(trip.Approach) &&
+        trip.TargetUsable(_field, out center) && !trip.Bypass.HasValue && AtWaterPoint(trip.Approach) &&
         WardenTargetSelector.InReach(center, Transform.position);
 
     private ExecutorStatus RerouteOrReturn(BorrowedWaterTrip trip, string reason)
@@ -244,14 +257,12 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         if (Phase != BorrowedDutyPhase.ApproachingFire || !CurrentWaterActor(trip) ||
             !BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return AbortWater(reason);
         var current = _navigator.CurrentAccessOrPosition();
-        var alternate = trip.AlternateApproach(_field, _origin, current);
-        if (alternate is null && !trip.Rerouted && trip.Redirect(_origin, current) is { } edge)
-            alternate = edge with { Rerouted = true };
+        var alternate = trip.Reroute(_field, _origin, current);
         if (alternate is null) return AbortWater(reason);
         _movement.Stop();
         _waterRoutePending = false;
         _waterTrip = alternate;
-        return Launch(alternate.Approach) ? ExecutorStatus.Running : AbortWater(reason);
+        return Launch(alternate.NextStop) ? ExecutorStatus.Running : AbortWater(reason);
     }
 
     private ExecutorStatus AbortWater(string reason)

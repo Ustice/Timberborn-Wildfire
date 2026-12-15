@@ -12,6 +12,8 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
 {
     internal FireBellStation? Bell { get; init; }
     internal bool Rerouted { get; init; }
+    internal DeliveryDetour? Bypass { get; private init; }
+    internal Vector3 NextStop => Bypass?.First ?? Approach;
     internal bool Authorized => Authorization?.Invoke() ?? true; // Explicit QA trips have their separate admission gate.
     // Waiting actors may use credited water after the river column drains; pickup enforces actual availability.
     internal bool SourceUsable => Source is not null && Sources.IsAccessible(Source, Shore);
@@ -56,6 +58,32 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
         int chosen = WardenTargetSelector.ClosestFlame(observation, station, range, footing, actual);
         return chosen < 0 ? null : this with { FireCell = chosen, Approach = footing };
     }
+
+    // Only a filled bucket gets this search. Prefer an accessible throwing
+    // position to spending the rest of the duty walking around smoke.
+    internal BorrowedWaterTrip? Reroute(FireSafetyField field, Vector3 origin, Vector3 current)
+    {
+        if (Rerouted || Authorization is null || !Authorized) return null;
+        if (AlternateApproach(field, origin, current) is { } direct) return direct;
+        if (Redirect(origin, current) is { } edge) return edge with { Rerouted = true };
+        return PlanBypass(field, origin, current, resuming: false);
+    }
+
+    // The two-hour clock and the original firing position survive each
+    // bend. Only an interrupted bypass can resume on a newly clear path.
+    internal BorrowedWaterTrip? PlanBypass(FireSafetyField field, Vector3 origin, Vector3 current, bool resuming)
+    {
+        const float range = FireBellStation.ResponseRange;
+        if (Rerouted != resuming || Authorization is null || !Authorized ||
+            (Approach - origin).sqrMagnitude > range * range || !TargetUsable(field) ||
+            !field.TryPlanDelivery(current, Approach, out var route) ||
+            (!resuming && !route.Via.HasValue)) return null;
+        return this with { Rerouted = true, Bypass = route.Via };
+    }
+
+    internal BorrowedWaterTrip AfterBend() => Bypass is { } bend
+        ? this with { Bypass = bend.Next }
+        : throw new InvalidOperationException("Already on the final approach.");
 
     // A route admitted before collection may be buried in smoke by pickup.
     // Keep the same fire, district, source, return binding and duty deadline.
