@@ -114,8 +114,9 @@ def audit_burns(folder, source, orders):
     sprays = [t - hit for t in applied_ticks(log)]
     receipts = re.findall(r'^wildfire_warden beaver=\S+ phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
     if (folder / "foam-batch").exists():
-        from foam import audit_batch
+        from foam import audit_batch, committed_ticks
         receipts = audit_batch(folder, log, hit)
+        sprays = [t - hit for t in committed_ticks(log)]
     elif (folder / "warden-foam").exists():
         from foam import audit_fresh
         receipts = audit_fresh(folder, log)

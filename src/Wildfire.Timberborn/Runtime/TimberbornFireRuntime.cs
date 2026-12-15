@@ -150,6 +150,7 @@ public sealed partial class TimberbornFireRuntime :
     {
         _resources.ResetForWorldLoad();
         Initialization.Unload();
+        if (_ownedStructures is { } structures) _resources.TransferInventory(structures.Release);
         ResetRuntimeSession();
         Initialization.Load();
         _isLoaded = true;
@@ -178,7 +179,9 @@ public sealed partial class TimberbornFireRuntime :
     {
         _vacatedTreeCells.Clear();
         _changedNativeEntities.Clear();
-        if (_ownedStructures is { } structures) _resources.TransferInventory(structures.Release);
+        // On scene teardown native markers can already be destroyed. Unblocking
+        // a workplace here would notify them and interrupt GPU disposal. Native
+        // tokens die with their scene. Only a live reset needs to remove them.
         _ownedStructures = null;
         _ownedDependencies?.Capture.TrackTerrain(false);
         _ownedSession?.Dispose(); _ownedSession = null; _ownedDependencies = null;

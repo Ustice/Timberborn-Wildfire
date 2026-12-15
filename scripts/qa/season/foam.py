@@ -103,16 +103,75 @@ def batch_stock(path):
         held = e["Components"].get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
         if held:
             total[held["Good"]] += held["Amount"]
-    return workshop, total
+    return workshop, total, machine["Manufactory"]
+
+
+def committed_ticks(log):
+    # Retargeting can finish in the very same rendered frame. Use the
+    # completed dispatch containing the commitment, independent of panel updates.
+    ticks = []
+    pending = False
+    for line in log.splitlines():
+        if line.startswith("wildfire_warden beaver=") and line.endswith(' applied"'):
+            require(not pending, "Two commitments in one Warden step")
+            pending = True
+        if pending and line.startswith("wildfire_timberborn_runtime_dispatched "):
+            ticks.append(int(re.search(r" tick=(\d+) ", line)[1]))
+            pending = False
+    require(not pending, "Orphaned discharge")
+    return ticks
+
+
+def verify_tanks(log, shots, ticks):
+    # Through depletion the station starts with five water, plus four
+    # cartridges. Every fitted cartridge must lead to exactly one foam shot.
+    # A worker can return the remaining water if a second target disappears.
+    require(len(shots) == len(ticks) and len({s[0] for s in shots}) == 1, "Unmatched worker or shot")
+    rows = re.findall(r"^WARDEN tick=(\d+) staff=1 stock=(\d+) fetching=False phase=(\w+) "
+                      r"loaded=(\w+) reason=(\w+) ", log, re.M)
+    foam = water = 0
+    needs_water = False
+    for i, (tick, (_, phase, _, kind)) in enumerate(zip(ticks, shots)):
+        if kind == "Foam":
+            require(phase == "Retargeting" and foam < 4 and water < 5, "Invalid foam commitment")
+            if needs_water:
+                between = [(int(stock), state, full, reason) for step, stock, state, full, reason in rows
+                           if ticks[i-1] <= int(step) < tick]
+                retreat = next((j for j, (stock, state, full, reason) in enumerate(between)
+                                if stock == 4-water and state == "Returning" and full == "True" and
+                                reason in ("TargetUnavailable", "TargetGone", "NoSafeFire", "NoFire")), None)
+                require(retreat is not None and any(stock == 5-water and state == "Fetching" and full == "False"
+                        for stock, state, full, _ in between[retreat+1:]), "No verified return between foam trips")
+            foam += 1
+            needs_water = True
+        else:
+            require(phase == "Returning" and (needs_water or foam == 4), "Unexpected plain spray")
+            water += 1
+            needs_water = False
+        if water <= 5:
+            require(any(int(t) == tick and int(stock) == 5-water-int(needs_water) and full == str(needs_water)
+                        for t, stock, _, full, _ in rows), "Unexpected station or equipment balance")
+    require(foam == 4 and water >= 5 and not needs_water, "Did not exercise depletion")
 
 
 def audit_batch(folder, log, hit):
     from delivery import apply_frame
     require("FOAM supplied=" not in log and log.count("FOAM ash=10") == 1, "Unexpected starter goods")
-    received, total = batch_stock(folder / "received.timber")
-    require(total["ContaminatedAsh"] == received["ContaminatedAsh"] == 10 and
-            total["WildfireFoam"] == 0, "Missing delivery to Grease Factory")
-    made, total = batch_stock(folder / "separated.timber")
+    stopped = (folder / "game.log").read_text().partition("SEASON finished day=217")[2]
+    require("wildfire_timberborn_runtime_unloaded" in stopped and "GarbageCollector disposing of ComputeBuffer" not in stopped
+            and "First uncaught exception" not in stopped, "Incomplete runtime teardown")
+    received, total, machine = batch_stock(folder / "received.timber")
+    # Finishing the native tick can start the recipe before the ZIP is written.
+    # Require the actual stock reading before that tick in either case.
+    delivery = re.search(r"^FOAM_WORK flag=0 ash=10 water=(\d+) workers=\d+ made=0 badwater=0 stored=0$",
+                         log.partition("SEASON received ")[0], re.M)
+    require(delivery and total["WildfireFoam"] == 0, "Missing delivery to Grease Factory")
+    if machine["IngredientsConsumed"]:
+        require(total["ContaminatedAsh"] == 0 and machine["ProductionProgress"] > 0 and
+                int(delivery[1]) == received["Water"] + 1, "Unaccounted ingredients")
+    else:
+        require(total["ContaminatedAsh"] == received["ContaminatedAsh"] == 10, "Missing stored ingredients")
+    made, total, _ = batch_stock(folder / "separated.timber")
     require(total["WildfireFoam"] == made["WildfireFoam"] == 4 and total["ContaminatedAsh"] == 0 and
             made["Badwater"] == 1, "Incorrect production")
     require(charges(folder / "stocked.timber")[0] > 0, "No foam delivered")
@@ -121,11 +180,10 @@ def audit_batch(folder, log, hit):
     shots = receipts(log)
     # Additional targets, including reignited cells, can be legitimate.
     # Require each discharge to strike current flame and leave a wet cell.
-    kinds = [s[3] for s in shots]
-    require(kinds[:8] == ["Foam", "Water"] * 4 and "Foam" not in kinds[8:], "Wrong cartridge use")
-    require(all(shots[i][0] == shots[i+1][0] for i in range(0, 8, 2)), "Warden changed mid-tank")
+    ticks = committed_ticks(log)
+    verify_tanks(log, shots, ticks)
     sites = [int(s[2]) for s in shots]
-    steps = dict(zip(applied_ticks(log), sites))
+    steps = dict(zip(ticks, sites))
     require(len(steps) == len(sites), "Unobserved discharge")
     cells = [0] * (128*128*33)
     with (folder / "fire-cells.bin").open("rb") as trace:
@@ -137,7 +195,7 @@ def audit_batch(folder, log, hit):
                 cell = cells[steps.pop(t)]
                 require(not cell >> 13 and (cell >> 10 & 3), "No wet impact")
     require(not steps, "Missing spray frame")
-    _, final = batch_stock(folder / "end.timber")
+    _, final, _ = batch_stock(folder / "end.timber")
     require(charges(folder / "end.timber") == (0, []) and final["WildfireFoam"] == 0 and
             final["ContaminatedAsh"] == 0, "Incorrect cartridge balance at dawn")
     print("One batch, four foam applications and", len(sites)-4, "water applications")
