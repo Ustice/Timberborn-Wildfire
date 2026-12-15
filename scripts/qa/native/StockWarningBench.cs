@@ -1,6 +1,7 @@
 using Timberborn.ConstructionSites;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
+using Timberborn.TemplateSystem;
 using Timberborn.InventorySystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireSafety;
@@ -22,7 +23,7 @@ internal static class StockWarningBench
             var contents = Empty<Inventory>();
             var extra = Empty<Inventory>();
             var site = Empty<ConstructionSite>();
-            Bind(host, entity, paid, contents, extra, site, new Inventories());
+            Bind(host, entity, new TemplateSpec { TemplateName = "Gristmill.Folktails" }, paid, contents, extra, site, new Inventories());
             Set(site, "<Inventory>k__BackingField", paid);
             const string good = "WildfireSunflowerOil";
             var goods = Goods(good);

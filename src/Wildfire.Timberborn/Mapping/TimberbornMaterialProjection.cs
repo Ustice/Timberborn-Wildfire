@@ -16,11 +16,14 @@ public sealed record TimberbornMaterialPart
     internal bool IsRecoveredPile => Key == "recovered-stock";
     internal bool ExplosiveStock { get; private init; }
     internal bool ContaminatedStock { get; private init; }
+    internal bool IsTank { get; private init; }
+    internal bool Oil { get; private init; }
     public bool IsStorage => MaterialClass == WildfireMaterialClass.Storage;
 
     public static TimberbornMaterialPart Building(string specId)
     {
         var part = From("structure", new TimberbornBuildingAdapter().CreateBuildingSource(0, 0, 0, specId));
+        if (TankContents.IsTank(specId)) return part with { IsTank = true };
         return (specId is "Path" or "Path(Clone)") && part.InitialFuel == 0 && part.Flammability == 0
             ? part with { IsInertPath = true } : part;
     }
@@ -35,6 +38,7 @@ public sealed record TimberbornMaterialPart
             profile.Known ? WildfireMaterialClass.Storage : WildfireMaterialClass.Unknown)
         {
             ExplosiveStock = profile.CanExplode,
+            Oil = TankContents.Flares(goodId),
             ContaminatedStock = profile.Contaminated
         };
     }
@@ -111,14 +115,16 @@ public sealed record TimberbornResolvedMaterialCell(int CellIndex, TimberbornMat
             var contributor = Contributors[i];
             if (contributor.Owner != owner) continue;
             var parts = contributor.Parts;
-            bool explosive = false, contaminated = false;
+            bool explosive = false, contaminated = false, tank = false, oil = false;
             for (int j = 0; j < parts.Count; j++)
             {
                 explosive |= parts[j].ExplosiveStock;
                 contaminated |= parts[j].ContaminatedStock;
+                tank |= parts[j].IsTank;
+                oil |= parts[j].Oil;
             }
-            if ((explosive || contaminated) && ownsSettled(CellIndex, new(owner.TargetId, owner.SlotId)))
-                return new(packedState, explosive, contaminated);
+            if ((explosive || contaminated || (tank && oil)) && ownsSettled(CellIndex, new(owner.TargetId, owner.SlotId)))
+                return new(packedState, explosive, contaminated) { OilTank = tank && oil };
             break;
         }
         return field;

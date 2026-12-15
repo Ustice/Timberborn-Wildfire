@@ -1,6 +1,7 @@
 using Timberborn.BaseComponentSystem;
 using Timberborn.ConstructionSites;
 using Timberborn.InventorySystem;
+using Timberborn.TemplateSystem;
 using Wildfire.Timberborn.Mapping;
 
 namespace Wildfire.Timberborn.FireSafety;
@@ -10,11 +11,13 @@ namespace Wildfire.Timberborn.FireSafety;
 internal sealed class SelectedStockWarnings
 {
     private readonly List<Inventory> _inventories = new();
+    private bool _tank;
     internal bool Dirty { get; private set; }
 
     internal void Watch(BaseComponent entity)
     {
         Clear();
+        _tank = entity.GetComponent<TemplateSpec>() is { } template && TankContents.IsTank(template.TemplateName);
         var materials = entity.GetComponent<ConstructionSite>()?.Inventory;
         foreach (var inventory in entity.GetComponentsAllocating<Inventory>())
         {
@@ -43,7 +46,7 @@ internal sealed class SelectedStockWarnings
         {
             if (item.Amount <= 0) continue;
             var id = item.GoodId;
-            if (WarningKey(TimberbornResourceFuelCatalog.Default.Lookup(id)) is not { } key) continue;
+            if (WarningKey(TimberbornResourceFuelCatalog.Default.Lookup(id), _tank) is not { } key) continue;
             warnings ??= new(StringComparer.Ordinal);
             warnings.TryGetValue(id, out var previous);
             warnings[id] = new(id, previous.Amount + item.Amount, key);
@@ -51,11 +54,12 @@ internal sealed class SelectedStockWarnings
         return warnings?.Values.OrderBy(w => w.GoodId, StringComparer.Ordinal).ToArray() ?? Array.Empty<StockWarning>();
     }
 
-    internal static string? WarningKey(TimberbornResourceFuelProfile good) => good switch
+    internal static string? WarningKey(TimberbornResourceFuelProfile good, bool tank = false) => good switch
     {
         { Known: false } => null,
         { CanExplode: true } => "Wildfire.Stock.Explosive",
         { Contaminated: true } => "Wildfire.Stock.Contaminated",
+        _ when tank && TankContents.Flares(good.ResourceId) => "Wildfire.Stock.OilTank",
         { Flammability: 3, FuelValue: > 0 } => "Wildfire.Stock.Flammable",
         _ => null
     };

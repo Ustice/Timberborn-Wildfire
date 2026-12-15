@@ -27,6 +27,23 @@ public sealed class SelectedStockWarningsTests
         Assert.Equal(expected == "Wildfire.Stock.Explosive", TimberbornMaterialPart.StoredGood(good).ExplosiveStock);
     }
 
+    [Theory]
+    [InlineData("SmallTank.IronTeeth", "CanolaOil", true)]
+    [InlineData("LargeTank.Folktails", "WildfireSunflowerOil", true)]
+    [InlineData("MediumTank.Folktails", "Biofuel", true)]
+    [InlineData("SmallTank.Folktails", "Water", false)]
+    [InlineData("Gristmill.Folktails", "WildfireSunflowerOil", false)]
+    public void OilMustShareTheExposedTankBody(string building, string good, bool warning)
+    {
+        var owner = new TimberbornMaterialOwner(Guid.NewGuid(), 1, 1);
+        var parts = new[] { TimberbornMaterialPart.Building(building), TimberbornMaterialPart.StoredGood(good) };
+        var cell = TimberbornMaterialResolver.Resolve(0, FireSimBaselineDefinition.Empty, [new(owner, parts)]);
+        Assert.Equal(warning, cell.ReviewBurnMaterial(0, (_, _) => true).OilTank);
+        Assert.False(cell.ReviewBurnMaterial(0, (_, _) => false).OilTank);
+        var key = SelectedStockWarnings.WarningKey(TimberbornResourceFuelCatalog.Default.Lookup(good), TankContents.IsTank(building));
+        Assert.Equal(warning, key == "Wildfire.Stock.OilTank");
+    }
+
     [Fact]
     public void BurnReviewFollowsTheExposedOwnerWhenAStockpileOverlapsDemolitionGoods()
     {

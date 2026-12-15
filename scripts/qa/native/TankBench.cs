@@ -7,6 +7,7 @@ using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Consequences;
 using Wildfire.Timberborn.Mapping;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Runtime;
 using static Wildfire.Research.NativeBench;
 
@@ -36,6 +37,7 @@ internal static class TankBench
     private static void Check(string template, string good, int cost)
     {
         var host = new GameObject(template);
+        var warning = new SelectedStockWarnings();
         try
         {
             var registry = new EntityRegistry();
@@ -56,8 +58,13 @@ internal static class TankBench
                 NullTimberbornStoredGoodHazardConsequenceSink.Instance, TimberbornResourceFuelCatalog.Default,
                 _ => owner) { Flare = flares.Add };
             var one = new GoodAmount(good, 1);
+            warning.Watch(entity);
+            Require(warning.Read().Length == 0, "Empty tank warned");
             inventory.GiveExisting(one);
+            Require(warning.Dirty, "Missed a tank delivery");
             inventory.ReserveStock(one);
+            Require(cost == 0 ? warning.Read().Length == 0 : warning.Read().Single().Key == "Wildfire.Stock.OilTank",
+                "Wrong tank warning for reserved stock");
             Burn(4, 2, 0);
             Require(flares.Count == 0 && inventory.AmountInStock(good) == 1, "Burned reserved cargo");
             inventory.UnreserveStock(one);
@@ -70,6 +77,7 @@ internal static class TankBench
             Burn(7, 4, 0);
             Require(inventory.AmountInStock(good) == (cost == 0 ? 1 : 0), "Wrong remaining tank contents");
             Require(cost == 0 ? flares.Count == 0 : flares.Single() == new OilFlare(3, 1), "Wrong flare origin");
+            Require((cost == 0 || warning.Dirty) && warning.Read().Length == 0, "Stale oil warning");
             Debug.Log($"BENCH tank {template} {good} paid flares={flares.Count}");
 
             void Burn(uint tick, int cell, int expected)
@@ -82,6 +90,10 @@ internal static class TankBench
                     $"Wrong tank loss for {good} at {tick}: {effects}");
             }
         }
-        finally { UnityEngine.Object.DestroyImmediate(host); }
+        finally
+        {
+            warning.Clear();
+            UnityEngine.Object.DestroyImmediate(host);
+        }
     }
 }

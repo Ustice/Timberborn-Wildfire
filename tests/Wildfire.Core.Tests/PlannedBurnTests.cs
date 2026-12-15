@@ -72,9 +72,10 @@ public sealed class PlannedBurnTests
         ushort[] field = new ushort[24];
         foreach (int i in new[] { 0, 2, 8, 13, 16 }) field[i] = Dry;
         var plan = PlannedBurn.Inspect(new(4, 2, 3), field, default, [new(Pine, 0, [0, 8])],
-            i => i == hazard ? new(0x0e500c04u, true) : new(0x00500c04u, false));
+            i => i == hazard ? new(0x0e500c04u, true) { OilTank = true } : new(0x00500c04u, false));
         Assert.Equal(expected, plan.ExplosiveStock);
         Assert.Equal(expected, plan.TaintedFuel);
+        Assert.Equal(expected, plan.OilTank);
     }
 
     [Fact]

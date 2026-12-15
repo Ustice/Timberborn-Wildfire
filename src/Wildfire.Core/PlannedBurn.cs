@@ -5,13 +5,15 @@ namespace Wildfire.Core;
 /// <summary>One occupied shape per selected object. A spark never skips a wet foot to light the crown.</summary>
 public readonly record struct BurnSite(Guid Owner, int Cell);
 
-public readonly record struct BurnMaterial(uint PackedState, bool ExplosiveStock, bool ContaminatedStock = false);
+public readonly record struct BurnMaterial(uint PackedState, bool ExplosiveStock, bool ContaminatedStock = false,
+    bool OilTank = false);
 
 public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, int BorderTiles,
     int DownwindTiles, int OverheadTiles, FireSimWind Wind, bool TaintedFuel)
 {
     public const int ConnectedTileLimit = 100;
     public bool ExplosiveStock { get; init; }
+    public bool OilTank { get; init; }
     public int OutsideResponseRange { get; init; }
     public int ConnectedTiles { get; init; }
     public BurnPlantExposure Plants { get; init; }
@@ -43,7 +45,7 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
         var border = new HashSet<int>();
         var downwind = new HashSet<int>();
         var above = new HashSet<int>();
-        bool explosiveStock = false;
+        bool explosiveStock = false, oilTank = false;
         var sources = new HashSet<(int X, int Y)>();
         foreach (int i in footprint)
         {
@@ -63,6 +65,7 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
         return new(sites.OrderBy(s => s.Cell).ToArray(), wet, hot, empty, border.Count, downwind.Count, above.Count, wind, sources.Count != 0)
         {
             ExplosiveStock = explosiveStock,
+            OilTank = oilTank,
             ConnectedTiles = CountConnectedTiles(grid, field, footprint),
             Plants = sources.Count > 0 && livePlants != null
                 ? BurnPlantExposure.Measure(grid, wind, sources, livePlants)
@@ -81,6 +84,7 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
             if (materialAt == null) return;
             var material = materialAt(i);
             explosiveStock |= material.ExplosiveStock;
+            oilTank |= material.OilTank;
             if (!material.ContaminatedStock && !WildfireMaterialFieldState.Unpack(material.PackedState).EmitsTaintedSmoke) return;
             var (x, y, _) = grid.FromIndex(i);
             sources.Add((x, y));
