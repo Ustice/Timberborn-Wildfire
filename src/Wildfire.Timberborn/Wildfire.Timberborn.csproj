@@ -198,6 +198,10 @@
       <HintPath>$(TimberbornManagedPath)/Timberborn.Goods.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Timberborn.GoodConsumingBuildingSystem">
+      <HintPath>$(TimberbornManagedPath)/Timberborn.GoodConsumingBuildingSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Timberborn.GoodStackSystem">
       <HintPath>$(TimberbornManagedPath)/Timberborn.GoodStackSystem.dll</HintPath>
       <Private>false</Private>

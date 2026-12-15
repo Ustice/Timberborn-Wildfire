@@ -68,6 +68,25 @@ public sealed class NativeInventoryDiscoveryTests
     }
 
     [Fact]
+    public void EngineFuelBelongsToTheNativeConsumerAndStaysSeparateFromConstruction()
+    {
+        using var f = new Fixture();
+        const string name = "GoodConsumingBuilding";
+        f.Native.InitializeNamedInventory(name);
+        var engine = RuntimeHelpers.GetUninitializedObject(f.Native.T("Timberborn.GoodConsumingBuildingSystem", name));
+        f.Native.Call(engine, "InitializeInventory", f.Inventory);
+        var site = f.InventoryNamed("ConstructionSite");
+        var result = f.Validate([f.Inventory, site],
+            [("ConstructionSite", site), (name, f.Native.Property(engine, "Inventory"))]);
+        Assert.Equal(new[] { "ConstructionSite", name }, f.Names(result));
+        var fuel = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.GoodConsumingBuilding, name);
+        Assert.Equal(10, (int)fuel.Role);
+        Assert.False(fuel.IsConstructionStock);
+        TimberbornInventoryDeclarationCapture.RequireMaterialSupport(TimberbornInitialBodyShape.Structure,
+            [new(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite"), fuel]);
+    }
+
+    [Fact]
     public void GathererFruitAndSimulatedAshHaveSeparateDeclaredOutputs()
     {
         using var f = new Fixture();

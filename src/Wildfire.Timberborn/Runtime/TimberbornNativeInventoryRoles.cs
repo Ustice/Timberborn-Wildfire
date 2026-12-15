@@ -1,6 +1,7 @@
 using Timberborn.BaseComponentSystem;
 using Timberborn.ConstructionSites;
 using Timberborn.EntitySystem;
+using Timberborn.GoodConsumingBuildingSystem;
 using Timberborn.GoodStackSystem;
 using Timberborn.InventorySystem;
 using Timberborn.RecoveredGoodSystem;
@@ -31,6 +32,7 @@ internal static partial class TimberbornNativeInventoryRoles
         Add<SimpleOutputInventory>(TimberbornNativeInventoryRole.SimpleOutput, role => role.Inventory);
         Add<GoodStack>(TimberbornNativeInventoryRole.GoodStack, role => role.Inventory);
         Add<BreedingPod>(TimberbornNativeInventoryRole.BreedingPod, role => role.Inventory);
+        Add<GoodConsumingBuilding>(TimberbornNativeInventoryRole.GoodConsumingBuilding, role => role.Inventory);
         Add<Manufactory>(TimberbornNativeInventoryRole.Manufactory, role => role.Inventory);
         Add<RecoveredGoodStack>(TimberbornNativeInventoryRole.RecoveredGoodStack, role => role.Inventory);
         Add<WardenStation>(TimberbornNativeInventoryRole.WardenStation, role => role.Inventory);
@@ -93,7 +95,11 @@ internal static partial class TimberbornNativeInventoryRoles
             }
             result[index] = new(identity, inventory);
         }
-        if (result.Length != inventories.Count) throw new InvalidOperationException("Native body has an inventory with no supported owning role.");
+        if (result.Length != inventories.Count)
+        {
+            var missing = inventories.First(item => !result.Any(binding => ReferenceEquals(binding.Inventory, item)));
+            throw new InvalidOperationException($"Native inventory '{missing.ComponentName}' has no supported owning role.");
+        }
         Array.Sort(result, (a, b) => a.Declaration.Role.CompareTo(b.Declaration.Role));
         return Array.AsReadOnly(result);
     }
