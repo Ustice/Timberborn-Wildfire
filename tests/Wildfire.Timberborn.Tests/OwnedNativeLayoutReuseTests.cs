@@ -243,6 +243,36 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void OwnerIndexHandlesUnsortedAndExtraBindingsWithoutLosingWitnesses()
+    {
+        using var f = new Fixture();
+        var save = f.Save();
+        var material = save.OwnedMaterial!;
+        var bindings = material.Bindings;
+        var a = bindings.Entities.Single(b => b.EntityId == A);
+        var b = bindings.Entities.Single(b => b.EntityId == B);
+        var spare = a with { EntityId = C, TargetId = bindings.NextTargetId };
+        OwnedHistoryAssociation Read(params TimberbornMaterialEntityBinding[] entries) =>
+            new(material.History!, bindings with { Entities = entries, NextTargetId = bindings.NextTargetId + 1 });
+        var simulation = material.CaptureSimulation();
+        var reversed = Read(spare, b, a);
+        Assert.Equal([A, B], reversed.Ids);
+        reversed.Validate(simulation, save.Consequences);
+        Assert.Throws<ArgumentException>(() => Read(a, spare));
+        Assert.Throws<ArgumentException>(() => Read(a, b, a));
+        Assert.Throws<ArgumentException>(() => Read(spare, b, spare, a));
+        Assert.Throws<ArgumentException>(() => Read(b with { Slots = [] }, a));
+        var damage = save.Consequences.BurnDamageStates;
+        Assert.Throws<ArgumentException>(() => reversed.Validate(simulation, new([damage[0], damage[0]])));
+        reversed.Validate(simulation, new([damage[1], damage[0]]));
+        var authority = simulation.MaterialAuthority;
+        Assert.Throws<ArgumentException>(() => reversed.Validate(simulation with
+        {
+            MaterialAuthority = authority with { KnownSlots = [.. authority.KnownSlots, new(spare.TargetId, 1)] }
+        }, save.Consequences));
+    }
+
+    [Fact]
     public void ReusedRemnantIndexRequiresCurrentDamageEvenWithTheSameBurnReceipts()
     {
         using var f = new Fixture([ThreeCellTree()]);

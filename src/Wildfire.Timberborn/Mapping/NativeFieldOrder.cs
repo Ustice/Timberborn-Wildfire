@@ -9,6 +9,22 @@ namespace Wildfire.Timberborn.Mapping;
 /// </summary>
 internal static class NativeFieldOrder
 {
+    // Owner, progress and lifecycle snapshots guarantee unique Guid order.
+    internal static T? Find<T>(IReadOnlyList<T> rows, Guid id, Func<T, Guid> key) where T : class
+    {
+        int low = 0, high = rows.Count - 1;
+        while (low <= high)
+        {
+            int middle = low + (high - low) / 2;
+            var row = rows[middle];
+            int order = key(row).CompareTo(id);
+            if (order == 0) return row;
+            if (order < 0) low = middle + 1;
+            else high = middle - 1;
+        }
+        return null;
+    }
+
     // Capture already sorts the bindings once. The model still owns a private
     // copy and accepts unordered data from independent callers.
     internal static T[] ByIdentity<T>(IEnumerable<T> source, Func<T, Guid> id)

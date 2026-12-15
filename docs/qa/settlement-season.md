@@ -1862,3 +1862,7 @@ The next local trace paired the damage service and burn origins with the immutab
 During a guarded plan, querying only incoming material identities in the coordinator reduced the median handoff stage from 16.63 to 11.11 ms across 131 rebuilds on another dense trace. The median interval at scheduled steps fell to 185.16 ms with 145 native tick intervals still reaching 100 ms. VSync and the other stages vary, so the full interval change cannot be attributed to handoff alone.
 
 The separate Folktails day 452 held factory burn checked all 48 dispatches, 34 reused layouts and 11 local updates against independent observations. Fire, atmosphere and damage matched the earlier reference at all seven checkpoints, including the nine burning cells at step 3. The ten inventory checks passed. This trial exercised both the accounting change and the scoped archive lookup.
+
+### December 15 · Owner indexes during replanting
+
+Matching sorted owners, witnesses and bindings and looking up individual tree remnants removed several temporary dictionaries. On the same settlement, median net heap growth during projection fell from 1,184 to 120 KiB and during consumer staging from 3,676 to 1,748 KiB. These are process-wide differences on 125 and 126 rebuilds with no collection reported during planning. Across all rebuilds, median projection fell from 4.36 to 3.29 ms and consumer staging from 9.76 to 8.57 ms. The scheduled interval was still 185.25 ms.

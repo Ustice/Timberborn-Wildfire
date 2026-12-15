@@ -13,10 +13,8 @@ internal sealed class OwnedHistoryAssociation
     private readonly TimberbornMaterialBindingSnapshot _bindings;
     private readonly HashSet<uint> _unownedTargets;
     private readonly List<FireSimMaterialIdentity> _creditSlots = new();
-    private readonly Dictionary<string, OwnedConsequenceOwner> _retained;
-    private readonly Dictionary<string, int> _damage = new(StringComparer.Ordinal);
-    private readonly IReadOnlyDictionary<Guid, OwnedConsequenceOwner> _owners;
-    private Dictionary<Guid, OwnedNaturalProgress>? _natural;
+    private readonly Dictionary<string, int> _retained;
+    private readonly int[] _damage;
     internal IReadOnlyList<Guid> Ids { get; }
     internal IReadOnlyDictionary<Guid, OwnedBodyRetention> Retention { get; }
 
@@ -28,31 +26,41 @@ internal sealed class OwnedHistoryAssociation
         _history = history;
         _bindings = bindings;
         var definitions = history.NativeDefinitions;
-        var entities = bindings.Entities.ToDictionary(item => item.EntityId);
+        var entities = OrderedBindings(bindings.Entities);
         var ids = new Guid[history.Owners.Count];
-        var owners = new Dictionary<Guid, OwnedConsequenceOwner>(ids.Length);
         var retention = new Dictionary<Guid, OwnedBodyRetention>(ids.Length);
         _retained = new(ids.Length, StringComparer.Ordinal);
-        for (int i = 0; i < ids.Length; i++)
+        _damage = new int[ids.Length];
+        _unownedTargets = new();
+
+        // Published bindings, history and witnesses have the same Guid order.
+        // Legacy saves may also have unowned bindings or only retained witnesses.
+        int index = 0, witnessIndex = 0;
+        foreach (var binding in entities)
         {
-            var owner = history.Owners[i];
-            if (!entities.ContainsKey(owner.EntityId))
-                throw new ArgumentException("History has no retained native binding.");
-            ids[i] = owner.EntityId;
-            owners.Add(owner.EntityId, owner);
+            var owner = index < ids.Length ? history.Owners[index] : null;
+            if (owner is null || binding.EntityId != owner.EntityId)
+            {
+                if (HasNewGeneration(binding.Slots))
+                    throw new ArgumentException("An unowned binding cannot contain harvested stock.");
+                _unownedTargets.Add(binding.TargetId);
+                continue;
+            }
+            ids[index] = owner.EntityId;
             retention.Add(owner.EntityId, owner.Retention);
             if (owner.Retention == OwnedBodyRetention.RetainedBody)
-                _retained.Add(owner.TargetKey.StableId, owner);
-        }
-        Ids = Array.AsReadOnly(ids);
-        Retention = retention;
-        _owners = owners;
-        _unownedTargets = new();
-        foreach (var binding in bindings.Entities)
-        {
-            if (!owners.ContainsKey(binding.EntityId)) _unownedTargets.Add(binding.TargetId);
+                _retained.Add(owner.TargetKey.StableId, index);
+            index++;
+
+            if (definitions is not null && witnessIndex < definitions.Definitions.Count &&
+                definitions.Definitions[witnessIndex].EntityId == binding.EntityId)
+            {
+                var witness = definitions.Definitions[witnessIndex++];
+                if (!SameFootprint(binding.Slots, witness.LocalFootprint))
+                    throw new ArgumentException("Native definition footprint differs from its durable local slot bindings.");
+            }
             if (!HasNewGeneration(binding.Slots)) continue;
-            if (!owners.TryGetValue(binding.EntityId, out var owner) || owner.Family != NativeBurnTargetFamily.Tree ||
+            if (owner.Family != NativeBurnTargetFamily.Tree ||
                 definitions?.HasInventoryDeclarations != true ||
                 definitions.Get(binding.EntityId).InventoryDeclarations is not { Count: 1 } declarations ||
                 declarations[0].Role != TimberbornNativeInventoryRole.GoodStack ||
@@ -61,19 +69,33 @@ internal sealed class OwnedHistoryAssociation
                     (slot.MaterialGeneration != TimberbornOwnedRemnantValidation.HarvestedStockGeneration || slot.LocalCoordinates.Z != 0)))
                 throw new ArgumentException("Noninitial material generation requires exact harvested-tree ground-stock history.");
         }
+        if (index != ids.Length || witnessIndex != (definitions?.Definitions.Count ?? 0))
+            throw new ArgumentException("History has no retained native binding.");
+        Ids = Array.AsReadOnly(ids);
+        Retention = retention;
         foreach (var credit in history.StorageCredits)
         {
-            if (owners[credit.EntityId].Family != NativeBurnTargetFamily.Tree) continue;
-            if (!entities.TryGetValue(credit.EntityId, out var tree) ||
+            var owner = NativeFieldOrder.Find(history.Owners, credit.EntityId, static o => o.EntityId);
+            if (owner?.Family != NativeBurnTargetFamily.Tree) continue;
+            if (NativeFieldOrder.Find(entities, credit.EntityId, static b => b.EntityId) is not { } tree ||
                 tree.Slots.SingleOrDefault(slot => slot.MaterialGeneration == TimberbornOwnedRemnantValidation.HarvestedStockGeneration) is not { } slot)
                 throw new ArgumentException("Harvest stock credit requires a previously activated stock generation.");
             _creditSlots.Add(new(tree.TargetId, slot.SlotId));
         }
-        if (definitions is not null)
-            foreach (var witness in definitions.Definitions)
-                if (!entities.TryGetValue(witness.EntityId, out var binding) ||
-                    !SameFootprint(binding.Slots, witness.LocalFootprint))
-                    throw new ArgumentException("Native definition footprint differs from its durable local slot bindings.");
+    }
+
+    private static IReadOnlyList<TimberbornMaterialEntityBinding> OrderedBindings(IReadOnlyList<TimberbornMaterialEntityBinding> rows)
+    {
+        for (int i = 1; i < rows.Count; i++)
+        {
+            if (rows[i - 1].EntityId.CompareTo(rows[i].EntityId) < 0) continue;
+            var ordered = NativeFieldOrder.ByIdentity(rows, static b => b.EntityId);
+            for (int j = 1; j < ordered.Length; j++)
+                if (ordered[j - 1].EntityId == ordered[j].EntityId)
+                    throw new ArgumentException("Duplicate material binding identity.");
+            return ordered;
+        }
+        return rows;
     }
 
     private static bool HasNewGeneration(IReadOnlyList<TimberbornMaterialSlotBinding> slots)
@@ -100,8 +122,8 @@ internal sealed class OwnedHistoryAssociation
     // The caller consumes this index synchronously, before the next validation.
     // Refill the damage table even when the immutable owner and progress rows match.
     internal HashSet<Guid> DetachedHarvests(TimberbornOwnedRestoreObservation observation) =>
-        TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observation, _owners,
-            _natural ??= _history.Natural.ToDictionary(item => item.EntityId), _damage);
+        TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observation, _history,
+            key => _retained.TryGetValue(key, out int i) ? _damage[i] : null);
 
     internal void Validate(FireSimSnapshot simulation, TimberbornConsequencePersistenceSnapshot damage)
     {
@@ -111,11 +133,18 @@ internal sealed class OwnedHistoryAssociation
                 throw new ArgumentException("Harvest stock credit requires a previously activated stock generation.");
         if (_unownedTargets.Count != 0 && known.Any(slot => _unownedTargets.Contains(slot.TargetId)))
             throw new ArgumentException("Known material origin has no canonical consequence history.");
-        _damage.Clear();
+        // Every valid damage amount is nonnegative. A second occurrence
+        // cannot replace the first and a failed validation can be retried.
+        Array.Fill(_damage, -1);
+        int count = 0;
         foreach (var entry in damage.BurnDamageStates)
-            if (!_damage.TryAdd(entry.TargetKey, entry.DamageTaken) || !_retained.TryGetValue(entry.TargetKey, out var owner) || entry.DamageTaken < 0 ||
-                entry.DamageTaken > owner.Profile!.Capacity || entry.LastDamagedTick > simulation.Tick)
+        {
+            if (!_retained.TryGetValue(entry.TargetKey, out int i) || _damage[i] >= 0 || entry.DamageTaken < 0 ||
+                entry.DamageTaken > _history.Owners[i].Profile!.Capacity || entry.LastDamagedTick > simulation.Tick)
                 throw new ArgumentException("Complete body history has duplicate, extra, out-of-range, or future damage.");
-        if (_damage.Count != _retained.Count) throw new ArgumentException("Complete body history is missing a retained owner's damage.");
+            _damage[i] = entry.DamageTaken;
+            count++;
+        }
+        if (count != _retained.Count) throw new ArgumentException("Complete body history is missing a retained owner's damage.");
     }
 }
