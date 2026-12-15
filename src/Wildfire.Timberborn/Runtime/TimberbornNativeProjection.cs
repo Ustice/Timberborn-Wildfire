@@ -70,7 +70,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
         return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
-            current.Bodies, mixed, reused ? prefix?.Pairing : null);
+            current.Bodies, mixed, mixed ? prefix : null, reused ? prefix?.Pairing : null);
 
         void Finish(bool pure)
         {
@@ -84,7 +84,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             _environment.ReleaseRead(environment);
             long environmentVerifiedAt = Stopwatch.GetTimestamp();
             int confirmed = 0;
-            if (pure && !(mixed ? VerifyMixedCapture(current, out confirmed) : SameMembers(current)))
+            if (pure && !(mixed ? VerifyMixedCapture(current, prefix, out confirmed) : SameMembers(current)))
                 throw new InvalidOperationException("Native membership or body facts changed during material planning.");
             if (audit && ValidateProjection(current, allowRefresh: false, out _) is null)
                 throw new InvalidOperationException("Full native audit failed after material planning.");
@@ -113,7 +113,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     }
 
     private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged, Action? FinishMatched,
-        BodyCheck[] Bodies, bool Mixed, PlantReadToken? Pairing);
+        BodyCheck[] Bodies, bool Mixed, CheckedBodies? Walk, PlantReadToken? Pairing);
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, NativeListSnapshot<EntityComponent> Entities,
         NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable);
@@ -155,22 +155,22 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal TimberbornInitialCaptureExclusion? Reason => Identity.Reason;
     }
 
-    private bool VerifyMixedCapture(NativeProjection current, out int confirmed)
+    private bool VerifyMixedCapture(NativeProjection current, CheckedBodies? walk, out int confirmed)
     {
         confirmed = 0;
         if (!SameMembers(current)) return false;
         foreach (var check in current.Checks)
             if (!check()) return false;
-        // As on a wholly matched walk, the sealed planner can only read the
-        // captured facts. Confirm each live binding in native order. New bodies,
-        // intakes and tree remnants still take the full classification path.
+        // The sealed planner only reads the captured facts. As on a wholly
+        // matched walk, an unchanged member list preserves the bindings resolved
+        // in this scope. A facts-only cache hit still needs the registry check.
         foreach (int index in current.ReadOrder)
         {
             var body = current.Bodies[index];
             var identity = body.Identity;
             if (body.MatchedAtCapture && identity.Ordinary)
             {
-                if (!identity.StillBound(_entities.GetEntity(identity.Id))) return false;
+                if (walk?.Resolved(body) != true && !identity.StillBound(_entities.GetEntity(identity.Id))) return false;
                 confirmed++;
                 continue;
             }
@@ -189,6 +189,16 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private readonly TimberbornInventoryDeclarationCapture _declarations;
         private BodyCheck[] _bodies;
         private int _count;
+        private bool[]? _resolved;
+
+        // Native indexes survive the sort into Guid order. This evidence is
+        // local to one synchronous fallback and never enters the next projection.
+        internal bool Resolved(BodyCheck check)
+        {
+            int index = check.NativeIndex;
+            return _resolved is not null && (uint)index < (uint)_resolved.Length && _resolved[index] &&
+                ReferenceEquals(_bodies[_order[index]].Entity, check.Entity);
+        }
         internal int Retained { get; private set; }
         internal int Rechecked { get; private set; }
         internal int PairedPlants { get; private set; }
@@ -247,6 +257,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     !provider.MatchesRetainedBody(prior, _order[index], specId, rechecking: true)) return null;
                 Rechecked++;
             }
+            (_resolved ??= new bool[_order.Length])[index] = true;
             return prior.MatchedAtCapture ? prior : prior with { MatchedAtCapture = true };
         }
     }

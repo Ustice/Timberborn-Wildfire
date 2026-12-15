@@ -75,9 +75,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var check = validated!.Bodies[slot];
             if (!ReferenceEquals(check.Facts.Body, body))
                 throw new InvalidOperationException("Native body checks are out of order.");
-            // A mixed capture walked the entity list directly. ValidateProjection
-            // already resolved this exact live mapping on an unchanged list.
-            if (validated.Mixed && !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
+            // A shifted or newly admitted body can match cached facts without
+            // a registry lookup. Resolve it before recording live presence.
+            if (validated.Mixed && validated.Walk?.Resolved(check) != true &&
+                !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
                 throw new InvalidOperationException("Body identity differs from the native registry.");
             if (check.Facts.Plant is { } plant && (!validated.Mixed || check.MatchedAtCapture))
                 return validated.Pairing is { } token ? plant.PairedState(token) :
