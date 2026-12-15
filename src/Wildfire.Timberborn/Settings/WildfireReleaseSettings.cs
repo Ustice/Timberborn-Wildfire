@@ -67,8 +67,11 @@ public sealed class WildfireReleaseSettings
     }
 
     public bool IsWildfireEnabled => ReadWildfireEnabled().Value;
-    public float VisualIntensityScale => ReadBoundedIntSetting(VisualIntensityPercentKey,
-        DefaultVisualIntensityPercent, MinimumVisualIntensityPercent, MaximumVisualIntensityPercent).Value / 100f;
+    internal int VisualIntensityPercent => ReadVisualIntensity().Value;
+    public float VisualIntensityScale => VisualIntensityPercent / 100f;
+
+    private WildfireReleaseSettingsIntValue ReadVisualIntensity() => ReadBoundedIntSetting(VisualIntensityPercentKey,
+        DefaultVisualIntensityPercent, MinimumVisualIntensityPercent, MaximumVisualIntensityPercent);
 
     public WildfireReleaseSettingsSnapshot GetSnapshot()
     {
@@ -109,11 +112,7 @@ public sealed class WildfireReleaseSettings
             TunnelTerrainDestructionEnabledKey,
             DefaultTunnelTerrainDestructionEnabled,
             invalidDefault: false);
-        WildfireReleaseSettingsIntValue visualIntensityPercent = ReadBoundedIntSetting(
-            VisualIntensityPercentKey,
-            DefaultVisualIntensityPercent,
-            MinimumVisualIntensityPercent,
-            MaximumVisualIntensityPercent);
+        var visualIntensityPercent = ReadVisualIntensity();
         WildfireReleaseSettingsEnumValue<WildfireReleaseVisualDebugVisibility> visualDebugVisibility =
             ReadEnumSetting(
                 VisualDebugVisibilityKey,
@@ -545,7 +544,7 @@ public sealed record WildfireReleaseSettingInvalidValue(
     }
 }
 
-internal sealed record WildfireReleaseSettingsIntValue(
+internal readonly record struct WildfireReleaseSettingsIntValue(
     int Value,
     IReadOnlyList<WildfireReleaseSettingInvalidValue> InvalidValues)
 {
@@ -572,7 +571,7 @@ internal sealed record WildfireReleaseSettingsIntValue(
     }
 }
 
-internal sealed record WildfireReleaseSettingsBoolValue(
+internal readonly record struct WildfireReleaseSettingsBoolValue(
     bool Value,
     IReadOnlyList<WildfireReleaseSettingInvalidValue> InvalidValues)
 {

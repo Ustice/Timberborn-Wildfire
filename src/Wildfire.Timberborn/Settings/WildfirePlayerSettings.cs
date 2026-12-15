@@ -14,7 +14,7 @@ public sealed class WildfirePlayerSettings
     }
 
     public bool Enabled => _settings.IsWildfireEnabled;
-    public int VisualIntensityPercent => _settings.GetSnapshot().VisualIntensityPercent;
+    public int VisualIntensityPercent => _settings.VisualIntensityPercent;
     public void SetEnabled(bool enabled) =>
         _store.SetInt(WildfireReleaseSettings.WildfireEnabledKey, enabled ? 1 : 0);
     public void SetVisualIntensity(int percent) =>

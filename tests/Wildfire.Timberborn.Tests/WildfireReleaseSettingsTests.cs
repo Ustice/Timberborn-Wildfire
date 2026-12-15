@@ -16,6 +16,7 @@ public sealed class WildfireReleaseSettingsTests
         controls.SetEnabled(false);
         controls.SetVisualIntensity(73);
         Assert.False(Read().IsWildfireEnabled);
+        Assert.Equal(73, controls.VisualIntensityPercent);
         Assert.Equal(73, Read().GetSnapshot().VisualIntensityPercent);
         controls.SetEnabled(true);
         Assert.True(Read().IsWildfireEnabled);

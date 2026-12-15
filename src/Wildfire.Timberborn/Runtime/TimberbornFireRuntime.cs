@@ -1591,10 +1591,7 @@ public sealed partial class TimberbornFireRuntime :
         return _soilContaminationService.SoilIsContaminated(new Vector3Int(x, y, z));
     }
 
-    internal bool IsWildfireEnabled()
-    {
-        return _releaseSettings.GetSnapshot().IsWildfireEnabled;
-    }
+    internal bool IsWildfireEnabled() => _releaseSettings.IsWildfireEnabled;
 
     private bool IsAutoDispatchEnabled()
     {
