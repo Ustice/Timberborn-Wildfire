@@ -2,12 +2,15 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Mapping;
 
-// Only the dense, read-only part of material reconciliation can be done early.
-// Native eligibility, changes in stock, sparse owners, water and all handoff
-// decisions still use the current guarded read on the actual fire tick.
+// Check the last desired material against the completed field in bounded slices.
+// No native reads or handoff decisions here. The guarded tick must still prove
+// the layout is current before using a result, even when all cells matched.
 internal sealed class TimberbornBaselineScan
 {
     private const int CellsPerUpdate = 65536;
+    private const int OwnersPerUpdate = 1024;
+    private IEnumerator<KeyValuePair<int, TimberbornResolvedMaterialCell>>? _owners;
+    private bool _ownersMatch;
     private FireSimStepCoordinator.SettledMaterialRead? _read;
     private TimberbornNativeMaterialRegistry? _registry;
     private IReadOnlyDictionary<int, TimberbornResolvedMaterialCell>? _desired;
@@ -16,15 +19,28 @@ internal sealed class TimberbornBaselineScan
 
     internal void Advance(FireSimStepCoordinator.SettledMaterialRead read,
         TimberbornNativeMaterialRegistry registry, ReadOnlySpan<ushort> cells,
-        ReadOnlySpan<uint> companion, ReadOnlySpan<uint> targets)
+        ReadOnlySpan<uint> companion, ReadOnlySpan<uint> targets, ReadOnlySpan<uint> slots)
     {
         if (!ReferenceEquals(read, _read) || !SameLayout(registry))
         {
             _read = read;
             _registry = registry;
             _desired = registry.DesiredCells;
+            _owners?.Dispose();
+            _owners = _desired.GetEnumerator();
+            _ownersMatch = false;
             _through = 0;
             _stopped = false;
+        }
+        if (_owners is { } pending)
+        {
+            bool? matched = CheckOwners(pending, targets, slots);
+            if (matched.HasValue)
+            {
+                _ownersMatch = matched.Value;
+                pending.Dispose();
+                _owners = null;
+            }
         }
         if (_stopped) return;
         int end = _through + Math.Min(CellsPerUpdate, cells.Length - _through);
@@ -37,6 +53,24 @@ internal sealed class TimberbornBaselineScan
         }
         _stopped = _through == cells.Length;
     }
+
+    // The dense pass detects old owners that should disappear. This pass
+    // also catches missing owners and swaps between slots of the same body.
+    private static bool? CheckOwners(IEnumerator<KeyValuePair<int, TimberbornResolvedMaterialCell>> owners,
+        ReadOnlySpan<uint> targets, ReadOnlySpan<uint> slots)
+    {
+        for (int i = 0; i < OwnersPerUpdate; i++)
+        {
+            if (!owners.MoveNext()) return true;
+            var pair = owners.Current;
+            if (pair.Value.Owner is { } owner &&
+                (targets[pair.Key] != owner.TargetId || slots[pair.Key] != owner.SlotId)) return false;
+        }
+        return null; // Resume on the next rendered frame.
+    }
+
+    internal bool FullyMatched(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry) =>
+        _ownersMatch && CheckedPrefix(snapshot, registry) == snapshot.Cells.Length;
 
     private bool SameLayout(TimberbornNativeMaterialRegistry registry) =>
         ReferenceEquals(registry, _registry) && ReferenceEquals(registry.DesiredCells, _desired);

@@ -80,12 +80,18 @@ public sealed partial class FireSimStepCoordinator
     /// <summary>Borrow read-only material planes for one synchronous slice. Never starts a readback.
     /// Keep only the identity between slices. A new capture at the same tick is a different read.</summary>
     public SettledMaterialRead? PeekSettledMaterial(IFireSimSnapshotBackend backend,
-        out ReadOnlySpan<ushort> cells, out ReadOnlySpan<uint> companion, out ReadOnlySpan<uint> targets)
+        out ReadOnlySpan<ushort> cells, out ReadOnlySpan<uint> companion, out ReadOnlySpan<uint> targets) =>
+        PeekSettledMaterial(backend, out cells, out companion, out targets, out _);
+
+    public SettledMaterialRead? PeekSettledMaterial(IFireSimSnapshotBackend backend,
+        out ReadOnlySpan<ushort> cells, out ReadOnlySpan<uint> companion, out ReadOnlySpan<uint> targets,
+        out ReadOnlySpan<uint> slots)
     {
         var current = Ready(backend) ? _settled : null;
         cells = current?.Cells;
         companion = current?.CompanionFields;
         targets = current?.TargetIds;
+        slots = current?.SlotIds;
         return current is null ? null : _materialRead ??= new(current);
     }
 

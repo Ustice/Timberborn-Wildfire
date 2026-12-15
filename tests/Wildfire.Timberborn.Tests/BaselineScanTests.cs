@@ -20,12 +20,13 @@ public sealed class BaselineScanTests
         coordinator.StageSettledField(source, 5);
         for (int i = 0; i <= extraSlices; i++)
         {
-            var key = coordinator.PeekSettledMaterial(source, out var cells, out var companion, out var targets);
-            scan.Advance(key!, registry, cells, companion, targets);
+            var key = coordinator.PeekSettledMaterial(source, out var cells, out var companion, out var targets, out var slots);
+            scan.Advance(key!, registry, cells, companion, targets, slots);
         }
         coordinator.PlanSettledField(source, snapshot =>
         {
             Assert.Equal(expected, scan.CheckedPrefix(snapshot, registry));
+            Assert.Equal(expected == grid.CellCount, scan.FullyMatched(snapshot, registry));
             Assert.Equal(0, scan.CheckedPrefix(snapshot with { }, registry));
             Assert.Equal(0, scan.CheckedPrefix(snapshot, new(grid, [])));
             registry.Reconcile([], []);
@@ -66,8 +67,8 @@ public sealed class BaselineScanTests
         coordinator.StageSettledField(source, 5);
         for (int i = 0; i < slices; i++)
         {
-            var read = coordinator.PeekSettledMaterial(source, out var cells, out var companion, out var targets);
-            scan.Advance(read!, before, cells, companion, targets);
+            var read = coordinator.PeekSettledMaterial(source, out var cells, out var companion, out var targets, out var slots);
+            scan.Advance(read!, before, cells, companion, targets, slots);
         }
         coordinator.PlanSettledField(source, snapshot =>
         {
@@ -84,6 +85,47 @@ public sealed class BaselineScanTests
             Assert.Equal(0, scan.AppendPrefixChanges(snapshot, after, []));
             return true;
         });
+    }
+
+    [Fact]
+    public void OwnerSlicesRequireEverySlotOfTheSameSettledReadAndLayout()
+    {
+        const int count = 1025;
+        var grid = new FireGrid(count, 1, 1);
+        var registry = new TimberbornNativeMaterialRegistry(grid, []);
+        var tree = new TimberbornMaterialProjection(Guid.NewGuid(),
+            Enumerable.Range(0, count).Select(i => new TimberbornMaterialFootprintSlot(new(i, 0, 0), i)),
+            [TimberbornMaterialPart.Tree("Pine")]);
+        registry.Reconcile([tree], []);
+        var initial = Enumerable.Range(1, count).Select(i => new FireSimMaterialIdentity(1, (uint)i)).ToArray();
+        var scan = new TimberbornBaselineScan();
+        void Check(int slices, bool expected)
+        {
+            var backend = new Backend(grid, initial);
+            var coordinator = new FireSimStepCoordinator(count, 1, initial);
+            coordinator.StageSettledField(backend, 5);
+            for (int i = 0; i < slices; i++)
+            {
+                var read = coordinator.PeekSettledMaterial(backend, out var cells, out var companion, out var targets, out var slots);
+                scan.Advance(read!, registry, cells, companion, targets, slots);
+            }
+            coordinator.PlanSettledField(backend, snapshot =>
+            {
+                Assert.Equal(expected, scan.FullyMatched(snapshot, registry));
+                Assert.False(scan.FullyMatched(snapshot with { }, registry));
+                if (slices > 1)
+                    Assert.Equal(expected, TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, registry, null).Count == 0);
+                return true;
+            });
+        }
+        Check(1, false);
+        Check(2, true);
+        Check(1, false);
+        (initial[^1], initial[^2]) = (initial[^2], initial[^1]);
+        Check(3, false);
+        (initial[^1], initial[^2]) = (initial[^2], initial[^1]);
+        initial[^1] = default;
+        Check(3, false);
     }
 
     private sealed class Backend(FireGrid grid, FireSimMaterialIdentity[]? owners = null) : IFireSimSnapshotBackend

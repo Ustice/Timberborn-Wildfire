@@ -113,8 +113,8 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
 
     internal void PrepareBaseline(TimberbornNativeMaterialRegistry registry)
     {
-        if (_step.PeekSettledMaterial(this, out var cells, out var companion, out var targets) is { } read)
-            BaselineScan.Advance(read, registry, cells, companion, targets);
+        if (_step.PeekSettledMaterial(this, out var cells, out var companion, out var targets, out var slots) is { } read)
+            BaselineScan.Advance(read, registry, cells, companion, targets, slots);
 #if WILDFIRE_SLICE_REGISTRY
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         if (registry.PrepareCopy(512) != 0)

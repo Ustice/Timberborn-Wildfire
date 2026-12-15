@@ -84,14 +84,17 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         MarkStage("membership");
         long membershipAt = Stopwatch.GetTimestamp();
         var sequence = (Simulator as TimberbornComputeFireSimulator)?.PlanningSequence;
-        bool unchanged = reuse && !updates.Any && sequence is not null &&
-            _nativeLayout!.StillReconciled(sequence, association);
+        bool sameLayout = reuse && !updates.Any && _nativeLayout!.Matches(association);
+        bool unchanged = sameLayout && sequence is not null && _nativeLayout!.StillReconciled(sequence);
+        bool scanned = !unchanged && sameLayout && guarded && Simulator is TimberbornComputeFireSimulator compute &&
+            _nativeLayout!.ExpectedToken == simulation.MaterialAuthority.LastAttemptToken &&
+            compute.BaselineScan.FullyMatched(simulation, Registry);
         var finishMatched = guarded && Simulator is TimberbornComputeFireSimulator &&
             _effects.Bodies is TimberbornOwnedBodyLiveness ? read.FinishPurePlan : null;
 #if WILDFIRE_DAMAGE_WORKER
         _damageDuration = _damageOverlap = 0;
 #endif
-        var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates, association, unchanged) :
+        var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates, association, unchanged || scanned) :
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
                 observation.Current, membership.FreshEligibleOwners, requireExistingBindings: false, checkStagedHistory: finishMatched is not null);
         bool compared = false;
@@ -124,11 +127,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             TimberbornFloodContact.Append(flood, observation.Current.CurrentWorld.Environment, simulation, prepared.Handoff);
         MarkStage("verify");
         // A new layout has not yet seen a stationary step with its new bindings.
-        _nativeLayout = new(observation.Current, prepared, reuse ? sequence : null, prepared.Registry.DesiredCells);
+        _nativeLayout = new(observation.Current, prepared, reuse ? sequence : null, prepared.Registry.DesiredCells,
+            prepared.Handoff?.Token ?? simulation.MaterialAuthority.LastAttemptToken);
         if (TimberbornStepLog.Enabled)
         {
             double ms = 1000d / Stopwatch.Frequency;
-            LastLifecycleProfile = FormattableString.Invariant($"history_reused={reusedHistory} stationary_reconciled={unchanged} layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} refreshed_plants={(reuse ? updates.Plants : 0)} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3} baseline_reused={ReferenceEquals(Registry.Baseline, prepared.Registry.Baseline)} damage_map_reused={ReferenceEquals(Damage.TargetKeyByCellIndex, prepared.Damage.TargetKeyByCellIndex)}");
+            LastLifecycleProfile = FormattableString.Invariant($"history_reused={reusedHistory} stationary_reconciled={unchanged} scanned_reconciled={scanned} layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} refreshed_plants={(reuse ? updates.Plants : 0)} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3} baseline_reused={ReferenceEquals(Registry.Baseline, prepared.Registry.Baseline)} damage_map_reused={ReferenceEquals(Damage.TargetKeyByCellIndex, prepared.Damage.TargetKeyByCellIndex)}");
 #if WILDFIRE_STAGE_TRACE || WILDFIRE_VERIFY_PROJECTION
             LastLifecycleProfile += MaterialProfile(simulation, prepared.Handoff, unchanged);
 #endif
@@ -149,13 +153,13 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     {
         observation.RequireSameMembership(history);
         var previous = _nativeLayout!.World;
-        // The prior plan found no changed cells. Neither the desired layout nor
-        // any material plane has changed. Eligibility cannot introduce a request
-        // without a changed cell, but current native support must still be checked.
+        // Either the field rested or both passes of the exact scan matched.
+        // A prior handoff may now have completed. Never submit it twice.
+        // Eligibility cannot introduce a request without a changed cell.
         if (unchanged)
         {
             observation.Current.RequireSupportedCurrentWorld();
-            return previous;
+            return previous.Handoff is null ? previous : previous with { Handoff = null };
         }
         var eligible = observation.Current.CaptureFreshEligibleOwners();
         var registry = updates.Any ? Registry.WithUpdates(updates, observation.Current.CurrentWorld.Environment) : Registry;
@@ -171,10 +175,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 
     private sealed record NativeLayout(TimberbornOwnedRestoreObservation Observation, PreparedWorld World,
         FireSimStepCoordinator.StationarySequence? Sequence,
-        IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> Desired)
+        IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> Desired, uint ExpectedToken)
     {
-        internal bool StillReconciled(FireSimStepCoordinator.StationarySequence sequence, OwnedHistoryAssociation association) =>
-            World.Handoff is null && ReferenceEquals(Sequence, sequence) && ReferenceEquals(World.Association, association) &&
-            ReferenceEquals(Desired, World.Registry.DesiredCells);
+        internal bool Matches(OwnedHistoryAssociation association) =>
+            ReferenceEquals(World.Association, association) && ReferenceEquals(Desired, World.Registry.DesiredCells);
+
+        internal bool StillReconciled(FireSimStepCoordinator.StationarySequence sequence) =>
+            World.Handoff is null && ReferenceEquals(Sequence, sequence);
     }
 }
