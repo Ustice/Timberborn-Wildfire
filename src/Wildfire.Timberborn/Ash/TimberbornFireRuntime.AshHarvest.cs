@@ -7,39 +7,49 @@ public readonly record struct AshHarvestTarget(int CellIndex, Vector3 WalkPositi
 
 public sealed partial class TimberbornFireRuntime
 {
+    private AshGatheringArea? GatheringArea(Vector3Int center)
+    {
+        if (CurrentGrid() is not { } grid || !TryObserveFireField(out var field)) return null;
+        return new(grid, center.x, center.y, center.z, field.TransportFields);
+    }
+
+    internal AshSurvey? SurveyAsh(Vector3Int center)
+    {
+        if (!IsWildfireEnabled() || GatheringArea(center) is not { } area) return null;
+        AshSurvey survey = default;
+        foreach (var entry in _ashFieldService.Entries.Values)
+        {
+            if (area.Read(entry) is not { } deposit) continue;
+            var (x, y, z) = area.Grid.FromIndex(deposit.Index);
+            survey.Include(deposit, ProtectedFertilizer(x, y, z, deposit.Contamination));
+        }
+        return survey;
+    }
+
     internal bool TryFindAshHarvestTarget(Vector3Int center, WildfireAshQuality quality,
         AshRouteFailures? failedRoutes, out AshHarvestTarget target)
     {
         target = default;
-        if (CurrentGrid() is not { } grid || !TryObserveFireField(out var field)) return false;
-        int best = int.MaxValue;
+        if (GatheringArea(center) is not { } area) return false;
+        NearbyAsh? nearest = null;
         long revision = FireObservationRevision;
         foreach (var candidate in _ashFieldService.Entries.Values)
         {
-            int index = candidate.CellIndex;
-            if (candidate.Quality != quality || candidate.Strength <= 0 ||
-                failedRoutes?.Deferred(index, revision) == true || (uint)index >= field.TransportFields.Count) continue;
-            var (x, y, z) = grid.FromIndex(index);
-            if (!TimberbornBoundedCellRange.IsWithinRange(center.x, center.y, center.z, x, y, z, grid,
-                    TimberbornGathererPostFertileAshCollectionAdapter.MaxCollectionRangeCells)) continue;
-            int distance = TimberbornBoundedCellRange.DistanceSquared(center.x, center.y, center.z, x, y, z);
-            if (distance > best || distance == best && index >= target.CellIndex) continue;
-            var state = WildfireTransportFieldState.Unpack(field.TransportFields[index]);
-            if (state.Ash == 0 || state.Source || (state.AshContamination != 0) != (quality == WildfireAshQuality.Tainted))
-                continue;
-            if (ProtectedFertilizer(x, y, z, state.AshContamination)) continue;
-
-            best = distance;
-            target = new AshHarvestTarget(index, new Vector3(x + .5f, z, y + .5f), state.AshContamination);
+            if (candidate.Quality != quality || failedRoutes?.Deferred(candidate.CellIndex, revision) == true ||
+                area.Read(candidate) is not { } deposit || !deposit.NearerThan(nearest)) continue;
+            var (x, y, z) = area.Grid.FromIndex(deposit.Index);
+            if (ProtectedFertilizer(x, y, z, deposit.Contamination)) continue;
+            nearest = deposit;
+            target = new AshHarvestTarget(deposit.Index, new Vector3(x + .5f, z, y + .5f), deposit.Contamination);
         }
-        return best != int.MaxValue;
+        return nearest.HasValue;
     }
 
     internal bool IsAshAvailable(int cellIndex, byte contamination)
     {
         if (!TryObserveFireField(out var field) || (uint)cellIndex >= field.TransportFields.Count) return false;
         var state = WildfireTransportFieldState.Unpack(field.TransportFields[cellIndex]);
-        if (state.Ash == 0 || state.Source || state.AshContamination != contamination) return false;
+        if (state.Ash is 0 or > TimberbornAshFieldService.MaxStrength || state.Source || state.AshContamination != contamination) return false;
         var (x, y, z) = new FireGrid(field.Width, field.Height, field.Depth).FromIndex(cellIndex);
         return !ProtectedFertilizer(x, y, z, contamination);
     }

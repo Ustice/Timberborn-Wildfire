@@ -1,0 +1,57 @@
+using Wildfire.Core;
+
+namespace Wildfire.Timberborn.Ash;
+
+// A geometric survey can point out deposits. Only a worker can prove a route,
+// reserve storage and request a receipt for an actual pickup.
+internal readonly record struct NearbyAsh(int Index, int DistanceSquared, byte Strength, byte Contamination)
+{
+    internal bool NearerThan(NearbyAsh? other) => other is not { } p ||
+        DistanceSquared < p.DistanceSquared || DistanceSquared == p.DistanceSquared && Index < p.Index;
+}
+
+internal readonly record struct AshGatheringArea(FireGrid Grid, int X, int Y, int Z, IReadOnlyList<uint> Transport)
+{
+    internal const int Radius = TimberbornGathererPostFertileAshCollectionAdapter.MaxCollectionRangeCells;
+
+    internal NearbyAsh? Read(TimberbornAshFieldEntry entry)
+    {
+        int index = entry.CellIndex;
+        if (entry.Strength <= 0 || entry.Quality is not (WildfireAshQuality.Fertile or WildfireAshQuality.Tainted) ||
+            (uint)index >= Grid.CellCount || (uint)index >= Transport.Count) return null;
+        var (x, y, z) = Grid.FromIndex(index);
+        if (!TimberbornBoundedCellRange.IsWithinRange(X, Y, Z, x, y, z, Grid, Radius)) return null;
+
+        // The sparse index locates candidates. A change of grade, washout or
+        // active source in the settled field takes precedence.
+        var state = WildfireTransportFieldState.Unpack(Transport[index]);
+        if (state.Ash is 0 or > TimberbornAshFieldService.MaxStrength || state.Source ||
+            (state.AshContamination != 0) != (entry.Quality == WildfireAshQuality.Tainted)) return null;
+        return new(index, TimberbornBoundedCellRange.DistanceSquared(X, Y, Z, x, y, z),
+            state.Ash, state.AshContamination);
+    }
+}
+
+internal record struct AshSurvey
+{
+    internal int Fertile { get; private set; }
+    internal int Tainted { get; private set; }
+    internal int Protected { get; private set; }
+    internal NearbyAsh? NearestFertile { get; private set; }
+    internal NearbyAsh? NearestTainted { get; private set; }
+
+    internal void Include(NearbyAsh deposit, bool livingPlant)
+    {
+        if (deposit.Contamination > 0)
+        {
+            Tainted += deposit.Strength;
+            if (deposit.NearerThan(NearestTainted)) NearestTainted = deposit;
+        }
+        else if (livingPlant) Protected += deposit.Strength;
+        else
+        {
+            Fertile += deposit.Strength;
+            if (deposit.NearerThan(NearestFertile)) NearestFertile = deposit;
+        }
+    }
+}

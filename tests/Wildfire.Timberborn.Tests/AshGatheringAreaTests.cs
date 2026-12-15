@@ -1,0 +1,50 @@
+using Wildfire.Core;
+using Wildfire.Timberborn.Ash;
+
+namespace Wildfire.Timberborn.Tests;
+
+public sealed class AshGatheringAreaTests
+{
+    private static TimberbornAshFieldEntry Candidate(int cell, WildfireAshQuality quality = WildfireAshQuality.Fertile) =>
+        new(cell, quality, 1, TimberbornAshSourceKind.Tree, 1, 1, TimberbornAshFieldEntry.CurrentPersistenceVersion);
+
+    [Fact]
+    public void MeasureFromTheFlagInThreeDimensionsIncludingTheOuterEdge()
+    {
+        var grid = new FireGrid(19, 3, 2);
+        uint clean = (WildfireTransportFieldState.Empty with { Ash = 3 }).Pack();
+        var area = new AshGatheringArea(grid, 1, 1, 0, Enumerable.Repeat(clean, grid.CellCount).ToArray());
+        int edge = grid.ToIndex(17, 1, 0);
+        Assert.Equal(new NearbyAsh(edge, 256, 3, 0), area.Read(Candidate(edge)));
+        Assert.Null(area.Read(Candidate(grid.ToIndex(17, 1, 1))));
+        Assert.Null(area.Read(Candidate(edge + 1)));
+        Assert.Null(area.Read(Candidate(-1)));
+    }
+
+    [Fact]
+    public void StaleCandidatesCannotPointAtWashedOutActiveOrRegradedDeposits()
+    {
+        var state = WildfireTransportFieldState.Empty with { Ash = 2, AshContamination = 4 };
+        uint[] transport = [0, state.Pack(), (state with { Source = true }).Pack(), 7u << 9];
+        var area = new AshGatheringArea(new(4, 1, 1), 0, 0, 0, transport);
+        Assert.Null(area.Read(Candidate(0)));
+        Assert.Null(area.Read(Candidate(1)));
+        Assert.Null(area.Read(Candidate(2, WildfireAshQuality.Tainted)));
+        Assert.Null(area.Read(Candidate(3)));
+        Assert.Equal(new NearbyAsh(1, 1, 2, 4), area.Read(Candidate(1, WildfireAshQuality.Tainted)));
+    }
+
+    [Fact]
+    public void CountUnitsAndLocateEachGradeWithoutTakingFertilizerFromLivingPlants()
+    {
+        AshSurvey survey = default;
+        survey.Include(new(2, 1, 3, 0), true);
+        survey.Include(new(7, 4, 2, 0), false);
+        survey.Include(new(3, 4, 1, 0), false);
+        survey.Include(new(8, 9, 2, 3), true);
+        survey.Include(new(9, 6, 2, 7), false);
+        Assert.Equal((3, 4, 3), (survey.Fertile, survey.Tainted, survey.Protected));
+        Assert.Equal(3, survey.NearestFertile?.Index);
+        Assert.Equal(9, survey.NearestTainted?.Index);
+    }
+}

@@ -28,6 +28,15 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         _block = GetComponent<BlockObject>();
     }
     public void Update() => TimberbornWorkplaceBehaviors.PrioritizeRoutine(_workplace, this);
+    internal static Vector3Int? Center(BlockObject block)
+    {
+        if (!block || !block.Positioned) return null;
+        var occupied = block.PositionedBlocks?.GetOccupiedCoordinates().ToArray();
+        if (occupied is null || occupied.Length == 0) return null;
+        if (occupied.Length == 1) return occupied[0];
+        return occupied.OrderBy(p => p.x).ThenBy(p => p.y).ThenBy(p => p.z).ElementAt(occupied.Length / 2);
+    }
+
     public override Decision Decide(BehaviorAgent agent)
     {
         var quality = AshHarvestGoods.Priority(_prioritizer.PrioritizedGatherable?.GetSpec<TemplateSpec>().TemplateName);
@@ -35,9 +44,7 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         if (!_workplace.Enabled) return Wait("workplace_disabled");
         if (!_inventory.Enabled) return Wait("inventory_disabled");
         if (!_inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(quality))) return Wait("no_ash_capacity");
-        var occupied = _block.PositionedBlocks?.GetOccupiedCoordinates().ToArray();
-        if (occupied is null || occupied.Length == 0) return Wait("no_occupied_blocks");
-        Vector3Int center = occupied.OrderBy(position => position.x).ThenBy(position => position.y).ThenBy(position => position.z).ElementAt(occupied.Length / 2);
+        if (Center(_block) is not { } center) return Wait("no_occupied_blocks");
         var executor = agent.GetComponent<AshHarvestExecutor>();
         if (!_runtime.TryFindAshHarvestTarget(center, quality, executor.FailedRoutes, out var target))
             return Wait(quality == WildfireAshQuality.Fertile ? "no_clean_ash_target" : "no_contaminated_ash_target");
