@@ -1,12 +1,13 @@
 using UnityEngine;
 
-namespace Wildfire.Timberborn.Soap;
+namespace Wildfire.Timberborn.Visuals;
 
 // One shared sprite, reused throughout the wash. Advance with Wet Fur so
 // pausing or changing game speed keeps the suds in step with the shower.
-internal sealed class ShowerBubbles
+internal sealed class BubbleCloud
 {
-    private readonly GameObject root = new("Wildfire soap bubbles") { hideFlags = HideFlags.DontSave };
+    private readonly GameObject root;
+    private readonly Sprite? ownedSprite;
     private readonly Transform[] bubbles = new Transform[21];
     internal static Sprite CreateSprite()
     {
@@ -31,8 +32,10 @@ internal sealed class ShowerBubbles
         return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(.5f, .5f), size);
     }
 
-    internal ShowerBubbles(Sprite sprite)
+    internal BubbleCloud(string name, Sprite? sprite = null)
     {
+        root = new GameObject(name) { hideFlags = HideFlags.DontSave };
+        if (sprite is null) sprite = ownedSprite = CreateSprite();
         for (int i = 0; i < bubbles.Length; i++)
         {
             var bubble = new GameObject("Bubble") { hideFlags = HideFlags.DontSave };
@@ -59,10 +62,35 @@ internal sealed class ShowerBubbles
         }
     }
 
+    // Stagger the shells across the impact. Each drifts out and pops at
+    // its own height while the spray continues to land in the same place.
+    internal void Impact(Vector3 position, float progress, Quaternion facing)
+    {
+        root.SetActive(true);
+        root.transform.position = position;
+        for (int i = 0; i < bubbles.Length; i++)
+        {
+            var bubble = bubbles[i];
+            float t = Mathf.Clamp01((progress - i * .019f) * 1.65f);
+            float angle = i * 2.4f;
+            float radius = (.08f + .51f * Mathf.Repeat(i * .61f, 1)) * Mathf.Sqrt(t);
+            float rise = .17f + .4f * Mathf.Repeat(i * .27f, 1);
+            bubble.localPosition = new Vector3(Mathf.Sin(angle) * radius, .07f + rise * t, Mathf.Cos(angle) * radius);
+            bubble.rotation = facing;
+            float diameter = .13f + .21f * Mathf.Repeat(i * .37f, 1);
+            bubble.localScale = Vector3.one * diameter * Mathf.Clamp01(Mathf.Min(t, 1 - t) * 6);
+        }
+    }
+
     public void Hide() => root.SetActive(false);
 
     public void Destroy()
     {
         UnityEngine.Object.Destroy(root);
+        if (ownedSprite)
+        {
+            UnityEngine.Object.Destroy(ownedSprite!.texture);
+            UnityEngine.Object.Destroy(ownedSprite);
+        }
     }
 }

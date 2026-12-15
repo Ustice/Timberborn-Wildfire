@@ -111,7 +111,7 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
     private void HideForExit()
     {
         _exited = true;
-        _sprayer?.Reset();
+        _sprayer?.Release();
         _visibility?.Observe(false, WardenPhase.Idle, false);
     }
 

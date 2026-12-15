@@ -2,6 +2,7 @@ using Timberborn.AssetSystem;
 using Timberborn.Carrying;
 using Timberborn.CharacterModelSystem;
 using UnityEngine;
+using Wildfire.Timberborn.Visuals;
 
 namespace Wildfire.Timberborn.FireResponse.Presentation;
 
@@ -25,7 +26,10 @@ internal sealed class WardenSprayer
     private ResponseSplash? _spray;
     private float _elapsed;
     private Vector3 _position;
-    private bool _deployed, _failed, _spent;
+    private bool _deployed, _failed;
+    private uint _lastSpray;
+    private Vector3? _foamTarget;
+    private BubbleCloud? _bubbles;
 
     internal WardenSprayer(CharacterModel model, CharacterAnimator animator, GoodCarrier carrier,
         IAssetLoader assets, Transform hose, Transform wand)
@@ -46,19 +50,11 @@ internal sealed class WardenSprayer
         if (_failed) return;
         try
         {
-            if (_spent && owner.AppliedAt is null)
+            if (owner.AppliedAt is { } target && owner.SprayNumber != _lastSpray)
             {
                 Reset();
-                _spent = false;
-            }
-            if (owner.AimPoint is { } point)
-            {
-                Aim(point);
-                return;
-            }
-            if (!_spent && owner.AppliedAt is { } target && owner.Phase == WardenPhase.Returning)
-            {
-                _spent = true;
+                _lastSpray = owner.SprayNumber;
+                if (owner.AppliedFoam) _foamTarget = target;
                 Aim(target);
                 // Iron Teeth do not register the Folktails water material in their
                 // timbermesh collection. Load the game's material directly instead.
@@ -69,12 +65,23 @@ internal sealed class WardenSprayer
                 _spray = ResponseSplash.Sprayer(_model.Model, water, _wand.gameObject.layer, origin, target);
                 audio.Spray(origin);
             }
-            if (_spray is null) { Stow(); return; }
+            if (_spray is null)
+            {
+                if (owner.AimPoint is { } point) Aim(point);
+                else Stow();
+                return;
+            }
             _elapsed = WaterPulse.Advance(_elapsed, Time.deltaTime, speed);
             if (_elapsed >= WaterPulse.Sprayer.Duration) { Reset(); return; }
             if (_elapsed > WaterPulse.Sprayer.Release || (_position - _model.Position).sqrMagnitude > .01f)
                 Stow();
             _spray.Draw(_elapsed);
+            if (_foamTarget is { } impact && _elapsed >= WaterPulse.Sprayer.Impact && Camera.main is { } camera)
+            {
+                var pulse = WaterPulse.Sprayer;
+                float t = (_elapsed - pulse.Impact) / (pulse.Duration - pulse.Impact);
+                (_bubbles ??= new BubbleCloud("Wildfire.WardenFoam")).Impact(impact, t, camera.transform.rotation);
+            }
         }
         catch (Exception error)
         {
@@ -119,8 +126,17 @@ internal sealed class WardenSprayer
         if (_carrier && !_carrier.IsCarrying) _animator.SetBool("CarryInHands", false);
     }
 
+    internal void Release()
+    {
+        Reset();
+        _bubbles?.Destroy();
+        _bubbles = null;
+    }
+
     internal void Reset()
     {
+        _foamTarget = null;
+        _bubbles?.Hide();
         _spray?.Dispose();
         _spray = null;
         Stow();

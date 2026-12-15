@@ -1,3 +1,4 @@
+using Wildfire.Timberborn.Visuals;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
 using UnityEngine;
@@ -8,7 +9,7 @@ namespace Wildfire.Timberborn.Soap;
 public sealed class ShowerService : ITickableSingleton, ILateTickable, IUpdatableSingleton, IUnloadableSingleton
 {
     private readonly List<ShowerVisit> _active = new();
-    private readonly List<ShowerBubbles> _effects = new();
+    private readonly List<BubbleCloud> _effects = new();
     private Sprite? _sprite;
     private int _visible;
     private bool _failed;
@@ -48,7 +49,7 @@ public sealed class ShowerService : ITickableSingleton, ILateTickable, IUpdatabl
                 camera ??= Camera.main;
                 if (!camera) break;
                 if (_effects.Count == count)
-                    _effects.Add(new ShowerBubbles(_sprite ??= ShowerBubbles.CreateSprite()));
+                    _effects.Add(new BubbleCloud("Wildfire soap bubbles", _sprite ??= BubbleCloud.CreateSprite()));
                 _effects[count++].Show(visit.Position, visit.Progress, camera.transform.rotation);
             }
             for (int i = count; i < _visible; i++) _effects[i].Hide();
