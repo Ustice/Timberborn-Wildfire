@@ -17,6 +17,10 @@ public sealed partial class TimberbornInitialEnvironmentCapture
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
+    // Match the exact 3D surface. Roots on a second terrace can have a
+    // different moisture from both the ground below and the crown above.
+    internal float SoilMoistureAt(int cell) => _soil.MoistureAt(cell);
+
     private sealed class SoilField : Field<TimberbornSurfaceSoilSample>
     {
         private readonly record struct Reading(float Moisture, float Contamination);
@@ -77,6 +81,12 @@ public sealed partial class TimberbornInitialEnvironmentCapture
                 row.IsMoist != (row.Moisture > 0) || row.IsContaminated != (row.Contamination > 0))
                 throw new ArgumentException($"Invalid surface reading {row}.");
             return new(row.Moisture, row.Contamination);
+        }
+
+        internal float MoistureAt(int cell)
+        {
+            int slot = Array.BinarySearch(_cells, cell);
+            return slot < 0 ? 0 : _values[slot].Moisture;
         }
 
         internal bool SharesGeometry(SoilField other) => ReferenceEquals(_cells, other._cells);

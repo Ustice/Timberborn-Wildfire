@@ -1,9 +1,9 @@
 namespace Wildfire.Core;
 
-/// <summary>Weathering of cold damp fuel between fires. The ordinary solver handles heat evaporation.</summary>
+/// <summary>Moisture exchange in cold fuel between fires. The ordinary solver handles heat evaporation.</summary>
 public static class PassiveDrying
 {
-    // At stock cadence, each site loses at most one wetness band per 48 game seconds.
+    // At stock cadence, each site gains or loses at most one wetness band per 48 game seconds.
     // Distribute checks across ticks and resume from the existing saved fire clock.
     public const int Interval = 48;
     public static int FirstCell(uint completedTick) => FirstCell(completedTick, 1);
@@ -17,12 +17,21 @@ public static class PassiveDrying
         return (int)(completedTick % (Interval / secondsPerStep)) * secondsPerStep;
     }
 
-    public static FireSimChange? DryFuel(int index, ushort cell, byte ambient)
+    public static FireSimChange? DryFuel(int index, ushort cell, byte ambient) =>
+        Exchange(index, cell, ambient, WildfireMaterialClass.Empty);
+
+    // The soil band is local to this cell. It limits drying for all fuel,
+    // but only plant material in contact with soil can gain a band from it.
+    public static FireSimChange? Exchange(int index, ushort cell, byte soil, WildfireMaterialClass material)
     {
         int water = PackedCell.Water(cell);
-        if (water <= ambient || PackedCell.Fuel(cell) == 0 || PackedCell.Terrain(cell) == 0 ||
+        if (water == soil || PackedCell.Fuel(cell) == 0 || PackedCell.Terrain(cell) == 0 ||
             PackedCell.Heat(cell) > 0 || PackedCell.BurningLevel(cell) > 0)
             return null;
-        return new FireSimChange(index, SetWater: (byte)(water - 1));
+        if (water > soil) return new FireSimChange(index, SetWater: (byte)(water - 1));
+        if (water == FloodContact.Saturated || material is not
+            (WildfireMaterialClass.Vegetation or WildfireMaterialClass.Crop or WildfireMaterialClass.Tree))
+            return null;
+        return new FireSimChange(index, SetWater: (byte)(water + 1));
     }
 }

@@ -1951,3 +1951,11 @@ The same Iron Teeth dawn ran again with the revised damage lookup and full nativ
 By the next dawn two new oaks stood where two trees had spent their fuel. The old damage entries had retired. Each new identity had zero damage and no last-hit tick. Each root already had 15 fuel and zero harvestable logs. This is a balance concern for replanting firebreaks. The test distinguishes a fresh tree from refuelling the original.
 
 Packed cells and air agreed between runs at opening, steps 992, 1022, 1082, 1182, 1332 and dawn at 1443. The 163 tree damage records common to the two final saves matched. Total stored water differed by one unit at step 1082 and dawn. The native audit covered all 461 scheduled steps and one during shutdown. It missed 22 rendered samples after cooling.
+
+### December 15 · Soil moisture after the drought
+
+Repeated the [burnout continuation](../../scripts/qa/season/burnout.py) with soil uptake enabled, using the same day 217 dawn, shader and normal cadence as the earlier field audit. In both copies the last flame disappeared immediately. All seven checkpoints through dawn at step 1443 agreed on air and every packed cell bit except wetness.
+
+At step 1022, 15 roots were wetter than in the earlier run. At 1082 there were 95. At 1182 there were 170. At each checkpoint we matched each changed cell to its owner's native coordinates, excluded liquid overlap and checked the soil band at that elevation against the saved terrain and moisture layers. An empty layer below suspended terrain occupies the first native column slot. The pine at (47,58,16) stayed dry with moisture 16 below and only 3.172 at its own roots. The pine at (48,50,16) went from dry to one band at 1082 and two at 1182.
+
+At the next dawn all 170 eligible roots matched their soil bands, including 119 oaks, 21 pines, four birches and 26 blueberry bushes. No crowns or buildings gained water. The Warden made no throws. The audit observed 461 dispatches and verified 21 filtered steps. One rendered sample was missing at 1333. This measures moisture recovery during a quiet day. It leaves open how much of a subsequent fire the irrigation would stop.

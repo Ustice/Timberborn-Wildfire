@@ -62,6 +62,55 @@ public sealed class FloodContactTests
     }
 
     [Fact]
+    public void IrrigationReachesOnlyRootHeightAndFollowsTheLiveSoilBand()
+    {
+        // Stacked terraces. Both trees start dry. Only the upper soil is irrigated.
+        var grid = new FireGrid(1, 1, 6);
+        TimberbornInitialEnvironmentCapture Soil(float moisture) => new(grid, [0, 3],
+            [new(1, 0, 0, false, false), new(4, moisture, 0, moisture > 0, false)], []);
+        var sim = Snapshot(grid, [0, Fuel, Fuel, 0, Fuel, Fuel], [0, 1, 1, 0, 2, 2]);
+        Array.Fill(sim.CompanionFields, (uint)WildfireMaterialClass.Tree);
+        List<FireSimChange> changes = [];
+        uint tick = 99;
+        void Cycle(float moisture, int expected)
+        {
+            var soil = Soil(moisture);
+            changes.Clear();
+            for (int i = 0; i < PassiveDrying.Interval; i++)
+                TimberbornFloodContact.Append(changes, soil, sim with { Tick = tick++ }, null);
+            if (expected == PackedCell.Water(sim.Cells[4])) Assert.Empty(changes);
+            else Assert.Equal(new FireSimChange(4, SetWater: (byte)expected), Assert.Single(changes));
+            sim.Cells[4] = PackedCell.SetWater(sim.Cells[4], expected);
+        }
+        Cycle(0, 0);
+        Cycle(9, 1);
+        Cycle(9, 2);
+        Cycle(9, 2);
+        Cycle(0, 1);
+        Cycle(0, 0);
+    }
+
+    [Fact]
+    public void IrrigationDefersToFloodsPendingChangesAndNewMaterial()
+    {
+        var grid = new FireGrid(4, 1, 2);
+        var capture = new TimberbornInitialEnvironmentCapture(grid, [0, 1, 2, 3],
+            Enumerable.Range(4, 4).Select(i => new TimberbornSurfaceSoilSample(i, 13, 0, true, false)),
+            [new(0, 0, 1, 2, .1f, 0, 0)]);
+        var sim = Snapshot(grid, [0, 0, 0, 0, Fuel, Fuel, Fuel, Fuel], [0, 0, 0, 0, 1, 2, 3, 4])
+            with { PendingChanges = [new(5, AddWater: 1)] };
+        Array.Fill(sim.CompanionFields, (uint)WildfireMaterialClass.Crop);
+        var handoff = new FireSimMaterialHandoffBatch(1, [FireSimMaterialHandoffRequest.Remove(6, new(3, 1), false)]);
+        List<FireSimChange> changes = [];
+        for (uint tick = 1; tick <= 2; tick++)
+        {
+            TimberbornFloodContact.Append(changes, capture, sim with { Tick = tick }, handoff, dryingSeconds: 3);
+            sim.Cells[4] = PackedCell.SetWater(Fuel, 3);
+        }
+        Assert.Equal(new FireSimChange[] { new(4, SetWater: 3), new(7, SetWater: 1) }, changes);
+    }
+
+    [Fact]
     public void GroupedDryingVisitsTheSameCellsAsThreeSingleStepsIncludingAtRestart()
     {
         var capture = new TimberbornInitialEnvironmentCapture(new(99, 1, 1), [], [], []);

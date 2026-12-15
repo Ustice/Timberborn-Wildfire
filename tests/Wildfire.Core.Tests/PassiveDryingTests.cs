@@ -24,6 +24,22 @@ public sealed class PassiveDryingTests
     }
 
     [Fact]
+    public void OnlyColdPlantFuelTakesUpSoilMoisture()
+    {
+        ushort dry = PackedCell.Pack(5, 0, 3, 0, 1, 0);
+        foreach (var kind in Enum.GetValues<WildfireMaterialClass>())
+        {
+            var change = PassiveDrying.Exchange(3, dry, 3, kind);
+            if (kind is WildfireMaterialClass.Tree or WildfireMaterialClass.Crop or WildfireMaterialClass.Vegetation)
+                Assert.Equal(new FireSimChange(3, SetWater: 1), change);
+            else Assert.Null(change);
+        }
+        foreach (var excluded in new[] { PackedCell.SetHeat(dry, 1), PackedCell.SetBurningLevel(dry, 1),
+                     PackedCell.SetFuel(dry, 0), PackedCell.SetTerrain(dry, 0), PackedCell.SetWater(dry, 3) })
+            Assert.Null(PassiveDrying.Exchange(3, excluded, 3, WildfireMaterialClass.Tree));
+    }
+
+    [Fact]
     public void ColdFuelApproachesAmbientWithoutAddingWaterOrRestoringFuel()
     {
         ushort cell = PackedCell.Pack(5, 0, 3, 3, 1, 0);
