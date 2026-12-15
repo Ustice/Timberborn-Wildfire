@@ -4,7 +4,28 @@ public enum NaturalIgnitionKind { FireUsingBuilding, DeadVegetation }
 
 /// <summary>Host observations, not permission to overwrite simulator material or water.</summary>
 public readonly record struct NaturalIgnitionCandidate(int CellIndex, NaturalIgnitionKind Kind,
-    ushort Cell, float SoilMoisture, bool Active);
+    ushort Cell, float SoilMoisture, bool Active)
+{
+    // A local condition is useful for planning even when no roll is due.
+    // Never draw a second roll or advance the settlement's sample window.
+    public SparkCondition Condition
+    {
+        get
+        {
+            if (!Active) return SparkCondition.Inactive;
+            if (!float.IsFinite(SoilMoisture) || SoilMoisture < 0) return SparkCondition.UnknownSoil;
+            if (PackedCell.Water(Cell) > 0) return SparkCondition.WetFuel;
+            if (SoilMoisture > 0) return SparkCondition.MoistGround;
+            if (CellIndex < 0 || PackedCell.Fuel(Cell) == 0 || PackedCell.Terrain(Cell) == 0 ||
+                PackedCell.Heat(Cell) > 0 || PackedCell.BurningLevel(Cell) > 0)
+                return SparkCondition.SpentOrHot;
+            return Kind is NaturalIgnitionKind.FireUsingBuilding or NaturalIgnitionKind.DeadVegetation
+                ? SparkCondition.Eligible : SparkCondition.Inactive;
+        }
+    }
+}
+
+public enum SparkCondition { Inactive, UnknownSoil, WetFuel, MoistGround, SpentOrHot, Eligible }
 
 public readonly record struct NaturalIgnitionParameters(uint IntervalTicks, uint ChanceOutOf64)
 {
@@ -34,15 +55,18 @@ public static class NaturalIgnition
         uint chance = Math.Min(64u, parameters.ChanceOutOf64 * (drought ? 4u : 1u));
         foreach (var candidate in candidates)
         {
-            if (!candidate.Active) { inactive++; continue; }
-            if (!float.IsFinite(candidate.SoilMoisture) || candidate.SoilMoisture != 0 || PackedCell.Water(candidate.Cell) > 0)
-            { wet++; continue; }
-            if (candidate.CellIndex < 0 || PackedCell.Fuel(candidate.Cell) == 0 || PackedCell.Terrain(candidate.Cell) == 0 ||
-                PackedCell.Heat(candidate.Cell) > 0 || PackedCell.BurningLevel(candidate.Cell) > 0)
-            { spentOrHot++; continue; }
+            switch (candidate.Condition)
+            {
+                case SparkCondition.Inactive: inactive++; continue;
+                case SparkCondition.UnknownSoil:
+                case SparkCondition.WetFuel:
+                case SparkCondition.MoistGround: wet++; continue;
+                case SparkCondition.SpentOrHot: spentOrHot++; continue;
+                case SparkCondition.Eligible: break;
+                default: throw new InvalidOperationException("Unknown spark condition.");
+            }
             if (candidate.Kind == NaturalIgnitionKind.FireUsingBuilding) buildings++;
-            else if (candidate.Kind == NaturalIgnitionKind.DeadVegetation) vegetation++;
-            else { inactive++; continue; }
+            else vegetation++;
             uint candidateRank = Hash((uint)candidate.CellIndex, tick ^ seed, season);
             if (selected is null || candidateRank < rank || candidateRank == rank && candidate.CellIndex < selected)
             { selected = candidate.CellIndex; kind = candidate.Kind; rank = candidateRank; }

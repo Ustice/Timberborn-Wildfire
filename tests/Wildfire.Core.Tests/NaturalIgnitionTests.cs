@@ -5,6 +5,27 @@ public sealed class NaturalIgnitionTests
     private static NaturalIgnitionCandidate Dry(int cell) => new(cell, NaturalIgnitionKind.DeadVegetation,
         PackedCell.Pack(8, 0, 3, 0, 1, 0), 0, true);
 
+    [Theory]
+    [InlineData(false, 0, 0, 0, SparkCondition.Inactive)]
+    [InlineData(true, 0, float.NaN, 0, SparkCondition.UnknownSoil)]
+    [InlineData(true, 0, -1, 0, SparkCondition.UnknownSoil)]
+    [InlineData(true, 2, 1, 0, SparkCondition.WetFuel)]
+    [InlineData(true, 0, .001f, 0, SparkCondition.MoistGround)]
+    [InlineData(true, 0, 0, 1, SparkCondition.SpentOrHot)]
+    [InlineData(true, 0, 0, 0, SparkCondition.Eligible)]
+    public void LocalSparkConditionAndForcedSettlementOpportunityAgree(bool active, int water, float soil,
+        int heat, SparkCondition expected)
+    {
+        foreach (var kind in new[] { NaturalIgnitionKind.FireUsingBuilding, NaturalIgnitionKind.DeadVegetation })
+        {
+            var source = new NaturalIgnitionCandidate(7, kind, PackedCell.Pack(8, heat, 3, water, 1, 0), soil, active);
+            Assert.Equal(expected, source.Condition);
+            var opportunity = NaturalIgnition.Evaluate([source], 8, 0, false, NaturalIgnitionParameters.Test);
+            Assert.Equal(expected == SparkCondition.Eligible, opportunity.CellIndex.HasValue);
+            Assert.Null(NaturalIgnition.Evaluate([source], 7, 0, false, NaturalIgnitionParameters.Test).CellIndex);
+        }
+    }
+
     [Fact]
     public void ExistingZeroSeedSavesKeepTheirTemperateSchedule()
     {
