@@ -1,7 +1,10 @@
 namespace Wildfire.Timberborn.FireResponse;
 
 public readonly record struct WardenStationViewState(bool UnsafeResourceState, bool Finished, bool Operational,
-    bool ResponseEnabled, int AssignedWorkers, bool Restocking, WardenPhase Phase, WardenResponseReason Reason);
+    bool ResponseEnabled, int AssignedWorkers, bool Restocking, WardenPhase Phase, WardenResponseReason Reason)
+{
+    internal bool Detouring { get; init; } = false;
+}
 
 public static class WardenStationPresentation
 {
@@ -13,7 +16,8 @@ public static class WardenStationPresentation
         if (state.UnsafeResourceState) return "Wildfire.Resources.Recovery";
         if (!state.Finished) return "Wildfire.Warden.Construction";
         // Returning remains useful information even after pausing the station or disabling fire.
-        if (state.Phase == WardenPhase.Returning) return "Wildfire.Warden.Returning";
+        if (state.Phase == WardenPhase.Returning)
+            return state.Detouring ? "Wildfire.Warden.ReturnDetour" : "Wildfire.Warden.Returning";
         if (!state.Operational) return "Wildfire.Warden.Paused";
         if (!state.ResponseEnabled) return "Wildfire.Warden.Disabled";
         if (state.AssignedWorkers == 0) return "Wildfire.Warden.NoWorker";
@@ -22,6 +26,7 @@ public static class WardenStationPresentation
         return state.Phase switch
         {
             WardenPhase.Fetching => "Wildfire.Warden.Fetching",
+            WardenPhase.Approaching when state.Detouring => "Wildfire.Warden.ApproachDetour",
             WardenPhase.Approaching => "Wildfire.Warden.Approaching",
             WardenPhase.Applying => "Wildfire.Warden.Preparing",
             WardenPhase.AwaitingApplication => "Wildfire.Warden.Applying",

@@ -53,6 +53,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     private bool _restoreWalk;
     private Guid _entityId;
     public WardenPhase Phase => _sortie.Phase;
+    internal bool Detouring => _route.Via.HasValue;
     // Only this trip's successful inventory commit can launch a visual stream.
     // A saved return has no pending water application to replay.
     internal Vector3? AppliedAt { get; private set; }

@@ -34,6 +34,10 @@ public sealed class WardenPresentationTests
     {
         Assert.Equal("Wildfire.Warden.Returning", WardenStationPresentation.StatusKey(
             Ready with { Operational = false, ResponseEnabled = false, Phase = WardenPhase.Returning }));
+        Assert.Equal("Wildfire.Warden.ReturnDetour", WardenStationPresentation.StatusKey(
+            Ready with { Operational = false, ResponseEnabled = false, Phase = WardenPhase.Returning, Detouring = true }));
+        Assert.Equal("Wildfire.Warden.ApproachDetour", WardenStationPresentation.StatusKey(
+            Ready with { Phase = WardenPhase.Approaching, Detouring = true }));
         Assert.Equal("Wildfire.Warden.Disabled", WardenStationPresentation.StatusKey(
             Ready with { ResponseEnabled = false }));
     }
