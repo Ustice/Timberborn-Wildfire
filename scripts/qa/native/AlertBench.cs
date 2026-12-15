@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Core;
 using Wildfire.Timberborn.Alerts;
+using Wildfire.Timberborn.Beavers;
 using Wildfire.Timberborn.Runtime;
 using static Wildfire.Research.NativeBench;
 
@@ -57,10 +58,10 @@ internal static class AlertBench
         {
             focus.ConfigureGrid(grid);
             sink.ConfigureGrid(grid);
-            sink.PublishSmokeWarning(40, grid, new(1, 4, 1, false, false, 2), "Coughing");
-            sink.PublishSmokeWarning(41, grid, new(2, 4, 1, false, false, 1), "Another cough");
+            sink.PublishSmokeWarning(40, grid, new(1, 4, 1, false, RespiratoryHazard.Smoke, 2), "Coughing");
+            sink.PublishSmokeWarning(41, grid, new(2, 4, 1, false, RespiratoryHazard.Smoke, 1), "Another cough");
             CheckTarget("Coughing", new(1, 4, 1));
-            sink.PublishSmokeWarning(42, grid, new(5, 2, 2, true, true, 1), "Choking");
+            sink.PublishSmokeWarning(42, grid, new(5, 2, 2, true, RespiratoryHazard.ContaminatedSmoke, 1), "Choking");
             CheckTarget("Choking", new(5, 2, 2));
             notifications.SendWarningNotification("Choking");
             Require(label.pickingMode == PickingMode.Ignore, "Replacement retained stale focus");

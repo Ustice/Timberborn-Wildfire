@@ -82,9 +82,9 @@ public sealed class TimberbornPlayerFireAlertTests
         sink.BeginAlertDispatch(32);
         sink.PublishConsequences(new(32, [Event(TimberbornWorldConsequenceFeedbackClass.StructureOnFire, 1, 1, 8)]));
         sink.CompleteAlertDispatch(32);
-        sink.PublishSmokeWarning(33, grid, new(14, 0, 0, false, false, 1), "Coughing");
+        sink.PublishSmokeWarning(33, grid, new(14, 0, 0, false, RespiratoryHazard.Smoke, 1), "Coughing");
         Assert.Equal([pine, remote, crown, 8], notifications.FocusCellIndices);
-        sink.PublishSmokeWarning(33, grid, new(14, 0, 0, true, false, 1), "Choking");
+        sink.PublishSmokeWarning(33, grid, new(14, 0, 0, true, RespiratoryHazard.Smoke, 1), "Choking");
         Assert.Equal([pine, remote, crown, 8, 14], notifications.FocusCellIndices);
         sink.Clear();
         sink.ConfigureGrid(grid);
@@ -355,9 +355,9 @@ public sealed class TimberbornPlayerFireAlertTests
         TimberbornPlayerFireAlertSink sink = new(notificationSink, logSink);
 
         FireGrid grid = new(12, 12, 3);
-        sink.PublishSmokeWarning(40, grid, new(1, 4, 1, false, false, 2), "Coughing");
-        sink.PublishSmokeWarning(41, grid, new(2, 4, 1, false, false, 1), "Another cough");
-        sink.PublishSmokeWarning(42, grid, new(5, 2, 2, true, true, 1), "Choking on contaminated smoke");
+        sink.PublishSmokeWarning(40, grid, new(1, 4, 1, false, RespiratoryHazard.Smoke, 2), "Coughing");
+        sink.PublishSmokeWarning(41, grid, new(2, 4, 1, false, RespiratoryHazard.Smoke, 1), "Another cough");
+        sink.PublishSmokeWarning(42, grid, new(5, 2, 2, true, RespiratoryHazard.ContaminatedSmoke, 1), "Choking on contaminated smoke");
 
         Assert.Equal(["Coughing", "Choking on contaminated smoke"], notificationSink.WarningMessages);
         Assert.Equal([grid.ToIndex(1, 4, 1), grid.ToIndex(5, 2, 2)], notificationSink.FocusCellIndices);

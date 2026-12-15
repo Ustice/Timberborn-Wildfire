@@ -218,22 +218,39 @@ public sealed partial class TimberbornBeaverFieldBehaviorTests
         var mild = Classification("one", respiratory: 1);
         var toxic = Classification("two", respiratory: 1, contaminatedSmoke: 1) with { X = 5, Z = 3 };
         first.Dispatch(Snapshot([mild, toxic]), 1);
-        Assert.Equal(new SmokeWarning(5, 2, 3, false, true, 2), first.NewSmokeReactions);
+        Assert.Equal(new SmokeWarning(5, 2, 3, false, RespiratoryHazard.ContaminatedSmoke, 2), first.NewSmokeReactions);
         var loaded = Create();
         loaded.RestoreState(first.CaptureState());
         Assert.Equal(default, loaded.NewSmokeReactions);
         loaded.Dispatch(Snapshot([mild, toxic with { Y = 4 }]), 2);
-        Assert.Equal(new SmokeWarning(5, 4, 3, true, true, 1), loaded.NewSmokeReactions);
+        Assert.Equal(new SmokeWarning(5, 4, 3, true, RespiratoryHazard.ContaminatedSmoke, 1), loaded.NewSmokeReactions);
         loaded.Dispatch(Snapshot([mild, toxic]), 3);
         Assert.Equal(default, loaded.NewSmokeReactions);
         loaded.Dispatch(Snapshot([mild, toxic]), 4);
-        Assert.Equal(new SmokeWarning(1, 2, 0, true, false, 1), loaded.NewSmokeReactions);
+        Assert.Equal(new SmokeWarning(1, 2, 0, true, RespiratoryHazard.Smoke, 1), loaded.NewSmokeReactions);
         loaded.Dispatch(Snapshot([Classification("one"), Classification("two")]), 5);
         Assert.Equal(default, loaded.NewSmokeReactions);
         loaded.Dispatch(Snapshot([mild]), 6);
         Assert.Equal(1, loaded.NewSmokeReactions.Count);
         loaded.Clear();
         Assert.Equal(default, loaded.NewSmokeReactions);
+    }
+
+    [Theory]
+    [InlineData(1, 1, 0, 0, "Coughing")]
+    [InlineData(0, 0, 0, 1, "CoughingSteam")]
+    [InlineData(0, 1, 0, 0, "CoughingContaminated")]
+    [InlineData(1, 1, 1, 1, "CoughingContaminated")]
+    public void WarningsDistinguishDenseSmokeFromContaminationAndSteam(
+        int smoke, int toxic, int contaminated, int steam, string key)
+    {
+        TimberbornBeaverFieldBehaviorDispatcher dispatcher = new(
+            new RecordingActuator(TimberbornBeaverFieldBehaviorActuatorStatus.Applied),
+            new RecordingFireLogSink(), new(SmokeCoughingThresholdSamples: 1, SmokeChokingThresholdSamples: 4));
+        dispatcher.Dispatch(Snapshot([Classification("one", respiratory: smoke, toxic: toxic,
+            contaminatedSmoke: contaminated, steam: steam)]), 1);
+        Assert.Equal(1, dispatcher.NewSmokeReactions.Count);
+        Assert.Equal("Wildfire.Smoke." + key, dispatcher.NewSmokeReactions.MessageKey);
     }
 
     [Fact]
@@ -249,9 +266,9 @@ public sealed partial class TimberbornBeaverFieldBehaviorTests
         Assert.Equal(default, rejected.NewSmokeReactions);
         var admitted = Create(TimberbornBeaverFieldBehaviorActuatorStatus.Applied);
         admitted.Dispatch(Snapshot([a, b]), 1);
-        Assert.Equal(new SmokeWarning(1, 2, 0, false, false, 1), admitted.NewSmokeReactions);
+        Assert.Equal(new SmokeWarning(1, 2, 0, false, RespiratoryHazard.Smoke, 1), admitted.NewSmokeReactions);
         admitted.Dispatch(Snapshot([a, b]), 2);
-        Assert.Equal(new SmokeWarning(4, 2, 0, false, true, 1), admitted.NewSmokeReactions);
+        Assert.Equal(new SmokeWarning(4, 2, 0, false, RespiratoryHazard.ContaminatedSmoke, 1), admitted.NewSmokeReactions);
         admitted.Dispatch(Snapshot([a, b]), 3);
         Assert.Equal(default, admitted.NewSmokeReactions);
     }
