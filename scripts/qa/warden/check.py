@@ -6,6 +6,9 @@ import sys
 import zipfile
 from pathlib import Path
 
+sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
+from player_receipt import check_archive, check_package
+
 
 def require(ok, message):
     if not ok:
@@ -132,6 +135,36 @@ def check_salvage(folder, log, pine, beaver):
     print("After recall the dead pine fell from two potential logs at 126 to zero at", step)
 
 
+def fitting_run(folder, worn):
+    require((folder / "warden").read_text() == "observe" and not (folder / "film").exists()
+            and not (folder / "gauge").exists(), "Use the ordinary Warden camera for both fittings")
+    require((folder / "skirt.timbermesh").is_file() == worn, "Expected plain gear first, then a fitted coat")
+    check(folder)
+    check_archive(folder)
+    files = check_package(folder, "WardenObserver")
+    for frame in (65, 77, 89):
+        with (folder / f"gear-{frame:04d}-Applying.png").open("rb") as view:
+            require(view.read(8) == b"\x89PNG\r\n\x1a\n", f"Missing paused view at frame {frame}")
+    log = (folder / "game.log").read_text()
+    hits = re.findall(r"^WARDEN step=(\d+) .* Water applied$", log, re.M)
+    require(len(hits) == 2 and hits[0] == "1", "Expected two recorded applications")
+    return files, hits
+
+
+def compare_fitting(control, fitted):
+    control_files, control_hits = fitting_run(control, False)
+    fitted_files, fitted_hits = fitting_run(fitted, True)
+    require(control_files == fitted_files, "Different player builds")
+    require(control_hits == fitted_hits, "Water application timing changed during fitting")
+    inputs = [(folder / "copy" / (folder.name + ".timber")).read_bytes() for folder in (control, fitted)]
+    require(inputs[0] == inputs[1], "Different starting settlements")
+    for checkpoint in ("after.timber", "outcome.timber"):
+        require(snapshot(read_world(control / checkpoint)) == snapshot(read_world(fitted / checkpoint)),
+                f"Wildfire state differs at {checkpoint}")
+    print("Matching applications at", *(84 + int(t) for t in control_hits),
+          "and matching saved fire state at 91 and 126. Inspect both sets of front, side and rear views.")
+
+
 def compare(ordinary, recall):
     mode = (recall / "warden").read_text()
     require((ordinary / "warden").read_text() == "observe" and mode in ("recall", "empty"),
@@ -153,7 +186,11 @@ def compare(ordinary, recall):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3:
+    if len(sys.argv) == 4 and sys.argv[1] == "--fitting":
+        compare_fitting(Path(sys.argv[2]), Path(sys.argv[3]))
+    elif len(sys.argv) == 3:
         compare(Path(sys.argv[1]), Path(sys.argv[2]))
-    else:
+    elif len(sys.argv) == 2:
         check(Path(sys.argv[1]))
+    else:
+        sys.exit("Expected a Warden run, an observe and recall pair, or --fitting CONTROL FITTED")

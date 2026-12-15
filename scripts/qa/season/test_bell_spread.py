@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 
 from bell_spread import PINE, SEED, SPREAD_SEED, check_bucket, loaded_at_handoff, reseed
 from check import check_player, digest
+from player_receipt import check_package
 
 
 class SpreadTest(unittest.TestCase):
@@ -59,6 +60,13 @@ class PlayerProbeTest(unittest.TestCase):
             (folder / "player-package.json").write_text(json.dumps(files))
             (probe / "Scripts/SeasonObserver.dll").touch()
             self.assertEqual(check_player(folder), files)
+            warden = probe / "Scripts/WardenObserver.dll"
+            season = probe / "Scripts/SeasonObserver.dll"
+            season.rename(warden)
+            with self.assertRaisesRegex(ValueError, "differs"):
+                check_player(folder)
+            self.assertEqual(check_package(folder, "WardenObserver"), files)
+            warden.rename(season)
             extra = probe / "Scripts/Other.dll"
             extra.touch()
             with self.assertRaisesRegex(ValueError, "differs"):

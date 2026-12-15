@@ -106,3 +106,5 @@ WILDFIRE_QA_SKIRT="$sample" bun scripts/qa/warden/play.ts observe
 ```
 
 Both trials compile the observer against the extracted player. The sample stays outside the mod directory and the observer imports it once when the Warden is paused. Check the stationary front, side and rear views, the deployed hose and both trips back to the station. Check tail and paw clearance and the hem at ground level. Compare with the control at ordinary camera distance. The log records the attachment offset, extents in character coordinates, visibility and peak deflection. Check stairs separately before selecting the final fit.
+
+Compare the two private archives with `python3 -B scripts/qa/warden/check.py --fitting CONTROL_FOLDER FITTED_FOLDER`. This checks both archived installations against their launch records and the same player files. It requires the same starting save, both water applications at matching fire steps, unchanged Wildfire snapshots at steps 91 and 126, and the three paused views in each run. Compare frames 65, 77 and 89 side by side for clipping. Matching simulation results alone cannot verify the fit.

@@ -1,16 +1,17 @@
 """Measure a private, unedited Diorama settlement across the dry day and the following morning."""
 import base64
-import hashlib
 import json
 import math
 import re
 import statistics
 import struct
-import subprocess
 import sys
 import zipfile
 from collections import Counter
 from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
+from player_receipt import check_archive, check_package, digest
 
 SOURCE = "0f8744f0b6de9559a7e5df422975e11f1c6044f4a1d1fdb198e020809dcdc86d"
 CELLS = 50 * 50 * 33
@@ -21,10 +22,6 @@ ROLLS = {0: 11, 2530023401: 57}
 def require(ok, why):
     if not ok:
         raise ValueError(why)
-
-
-def digest(file):
-    return hashlib.sha256(file.read_bytes()).hexdigest()
 
 
 class Reading:
@@ -281,14 +278,7 @@ def profile(observed, start, end):
 
 
 def check_player(folder, receipt="player-package.json"):
-    files = json.loads((folder / receipt).read_text())
-    probe = folder / "probe"
-    actual = {p.relative_to(probe).as_posix() for p in probe.rglob("*") if p.is_file()}
-    require(actual == set(files) | {"Scripts/SeasonObserver.dll"} and "Scripts/SeasonObserver.dll" not in files
-            and {"manifest.json", "Scripts/Wildfire.Core.dll", "Scripts/Wildfire.Timberborn.dll"} <= files.keys()
-            and all(digest(probe / name) == expected for name, expected in files.items()),
-            "Probe differs from local package")
-    return files
+    return check_package(folder, "SeasonObserver", receipt)
 
 
 def observed_steps(folder, log):
@@ -301,10 +291,6 @@ def observed_steps(folder, log):
     rows = (folder / "player-dispatch.tsv").read_text().splitlines()
     require(rows and all(re.fullmatch(r"\d+\t\d+", row) for row in rows), "Invalid player clock")
     return [tuple(map(int, row.split("\t"))) for row in rows]
-
-
-def check_archive(folder):
-    subprocess.run(["bun", str(Path(__file__).with_name("verify-archive.ts")), str(folder)], check=True)
 
 
 def audit(folder, baseline=None):
