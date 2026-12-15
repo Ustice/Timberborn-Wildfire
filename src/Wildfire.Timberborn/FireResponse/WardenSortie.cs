@@ -1,6 +1,6 @@
 namespace Wildfire.Timberborn.FireResponse;
 
-public enum WardenPhase { Idle, Fetching, Approaching, Applying, AwaitingApplication, Returning }
+public enum WardenPhase { Idle, Fetching, Approaching, Applying, AwaitingApplication, Returning, Retargeting }
 
 /// <summary>Explicit arrival and delivery states prevent a stopped native walk from becoming a spray.</summary>
 public sealed class WardenSortie
@@ -25,10 +25,10 @@ public sealed class WardenSortie
         // A changed route is still the same return trip.
         if (Phase != WardenPhase.Returning) Set(WardenPhase.Returning);
     }
-    public void Applied()
+    public void Applied(bool foam = false)
     {
         if (Phase != WardenPhase.AwaitingApplication) throw new InvalidOperationException("Warden has no pending application.");
-        Set(WardenPhase.Returning);
+        Set(foam ? WardenPhase.Retargeting : WardenPhase.Returning);
     }
     public void Finish() => Set(WardenPhase.Idle);
     public void Restore(int phase, float hours)

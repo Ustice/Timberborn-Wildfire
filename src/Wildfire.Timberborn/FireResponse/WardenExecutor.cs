@@ -57,6 +57,8 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     // Only this trip's successful inventory commit can launch a visual stream.
     // A saved return has no pending water application to replay.
     internal Vector3? AppliedAt { get; private set; }
+    internal bool AppliedFoam { get; private set; }
+    internal uint SprayNumber { get; private set; }
     internal Vector3? AimPoint => Phase is WardenPhase.Applying or WardenPhase.AwaitingApplication &&
         _equipment.Loaded && _targets.TryCenter(_target.CellIndex, out var point) ? point : null;
     public WardenResponseReason ResponseReason { get; private set; }
@@ -188,6 +190,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             if (_sortie.Phase is WardenPhase.Fetching or WardenPhase.Approaching or WardenPhase.Returning)
                 if (!LaunchWalk(_route.End)) return Retreat(WardenResponseReason.UnsafeRoute, "Saved route no longer safe");
         }
+        if (_sortie.Phase == WardenPhase.Retargeting) return ContinueAfterFoam();
         if (_sortie.Phase is WardenPhase.Applying or WardenPhase.AwaitingApplication)
         {
             if (!CanSpray(out _)) return Retreat(WardenResponseReason.TargetUnavailable, "Target no longer eligible");
@@ -235,6 +238,25 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         return Finish(_equipment.Loaded ? WardenResponseReason.WaterRetained : WardenResponseReason.Complete, _equipment.Loaded ? "Water retained for next response" : "Response complete");
     }
 
+    // Only search after the new field is available, never inside the
+    // resource commit. The next approach has the same checks as a fresh trip.
+    private ExecutorStatus ContinueAfterFoam()
+    {
+        if (!_equipment.Loaded || _equipment.Primed || _station is null || _station.Access.Accesses.Count == 0)
+            return Retreat(WardenResponseReason.Interrupted, "Cannot continue with water");
+        var reason = _targets.FindTarget(_navigator.CurrentAccessOrPosition(), _station.Access.Accesses[0],
+            WardenTargetSelector.ResponseRange, out var next, _failedApproaches);
+        if (reason != WardenResponseReason.None)
+            return Retreat(reason, "No eligible follow-up target");
+        _target = next;
+        _sortie.Begin(alreadyLoaded: true);
+        if (!LaunchWalk(_target.Approach))
+            return Retreat(WardenResponseReason.UnsafeRoute, "Follow-up approach unsafe");
+        ResponseReason = WardenResponseReason.None;
+        Status = "Carrying remaining water to fire";
+        return ExecutorStatus.Running;
+    }
+
     // A worker standing on a flag can have a navigation access one tile away.
     // Spray from the worker's position. Keep access coordinates for station visits.
     private bool CanSpray(out Vector3 target)
@@ -258,17 +280,20 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             _mortal.Dead || _mortal.ShouldDie || _needs.AnyNeedIsInCriticalState() ||
             !CanSpray(out var target)) return false;
         input = new FireSimChange(_target.CellIndex, AddWater: 3);
+        bool foam = _equipment.Primed;
         commit = () =>
         {
-            _equipment.ConsumeBucket();
-            _sortie.Applied();
+            _equipment.Discharge(foam);
+            _sortie.Applied(foam);
             AppliedAt = target;
+            AppliedFoam = foam;
+            SprayNumber++;
             ResponseReason = WardenResponseReason.Applied;
             _restoreWalk = true;
             // Return routing happens on the next native character tick, outside the GPU commit callback.
             _route = new(_field.Revision, _navigator.CurrentAccessOrPosition(), null);
-            Status = "Water applied";
-            _needsReturnRoute = true;
+            Status = foam ? "Foam applied" : "Water applied";
+            _needsReturnRoute = !foam;
         };
         return true;
     }

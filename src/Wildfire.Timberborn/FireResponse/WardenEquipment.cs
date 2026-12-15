@@ -44,6 +44,7 @@ public sealed partial class WardenEquipment : BaseComponent, IAwakableComponent,
             if (!Inventory.Enabled || !Inventory.HasUnreservedCapacity(Bucket))
                 throw new InvalidOperationException("Warden equipment changed after native water pickup.");
             Inventory.GiveExisting(Bucket);
+            PrimeSprayer(source);
             filled = true;
         });
         return filled;

@@ -15,7 +15,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     private readonly FireSafetyField _field;
     private readonly WardenTargetSelector _targets;
     private VisualElement _root = null!;
-    private Label _status = null!, _reason = null!, _reserve = null!, _worker = null!, _payload = null!;
+    private Label _status = null!, _reason = null!, _reserve = null!, _worker = null!, _payload = null!, _foam = null!;
     private WardenStation? _station;
     private readonly VisualElementLoader _views;
     private PreciseSlider _target = null!;
@@ -51,6 +51,8 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         AddLabel(_loc.T("Wildfire.Warden.TargetHelp"));
         _worker = AddLabel("");
         _payload = AddLabel("");
+        _foam = AddLabel("");
+        _foam.name = "WildfireWardenFoam";
         AddLabel(_loc.T("Wildfire.Warden.Coverage", WardenTargetSelector.ResponseRange));
         ClearFragment();
         return _root;
@@ -90,6 +92,8 @@ public sealed class WardenStationFragment : IEntityPanelFragment
             : _loc.T("Wildfire.Warden.Reserve", stock, WardenStation.WaterCapacity);
         RefreshTarget();
         _worker.text = _loc.T("Wildfire.Warden.Worker", workplace.NumberOfAssignedWorkers, workplace.MaxWorkers);
+        _foam.text = _loc.T(equipment?.Primed == true ? "Wildfire.Warden.Primed" : "Wildfire.Warden.Foam",
+            _station.Inventory.AmountInStock(WardenStation.FoamId), WardenStation.FoamCapacity);
         _payload.text = _loc.T("Wildfire.Warden.Payload", equipment?.Inventory.AmountInStock(WardenEquipment.WaterId) ?? 0);
     }
 

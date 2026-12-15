@@ -31,9 +31,13 @@ public sealed class NativeWardenPublicInventoryTests
         Assert.False(f.IsTaking(inventory));
         f.Call(f.Blockable!, "Unblock", blocker);
         Assert.True(f.IsTaking(inventory));
+        Assert.Contains(inventory, f.Capacity("WildfireFoam"));
         f.Call(inventory, "ReserveCapacity", f.Amount(20));
         Assert.False(f.IsTaking(inventory));
         Assert.Empty(f.Capacity());
+        Assert.Contains(inventory, f.Capacity("WildfireFoam"));
+        f.Call(inventory, "ReserveCapacity", f.Amount(4, "WildfireFoam"));
+        Assert.Empty(f.Capacity("WildfireFoam"));
         Assert.Equal(0, f.Call(inventory, "AmountInStock", "Water"));
     }
 
@@ -71,12 +75,12 @@ public sealed class NativeWardenPublicInventoryTests
             _factory = Activator.CreateInstance(T("Timberborn.InventorySystem", "InventoryInitializerFactory"), new object?[] { null })!;
             District = RuntimeHelpers.GetUninitializedObject(T("Timberborn.InventorySystem", "DistrictInventoryRegistry"));
             var registry = Activator.CreateInstance(T("Timberborn.InventorySystem", "InventoryRegistry"),
-                ReadOnly(typeof(string), new List<string> { "Water" }))!;
+                ReadOnly(typeof(string), new List<string> { "Water", "WildfireFoam" }))!;
             Set(District, "_publicInventoryRegistry", registry);
         }
         internal Type T(string assembly, string name) => _native.LoadNative(assembly).GetType(assembly + "." + name)!;
         private Type Mod(string name) => _mod.GetType(name)!;
-        internal object Amount(int amount) => Activator.CreateInstance(T("Timberborn.Goods", "GoodAmount"), "Water", amount)!;
+        internal object Amount(int amount, string good = "Water") => Activator.CreateInstance(T("Timberborn.Goods", "GoodAmount"), good, amount)!;
         internal object Inventory(bool station, bool includeValidator)
         {
             var inventory = RuntimeHelpers.GetUninitializedObject(T("Timberborn.InventorySystem", "Inventory"));
@@ -133,9 +137,9 @@ public sealed class NativeWardenPublicInventoryTests
             Assert.Same(_emptying[0], _emptying[2].GetType().GetField("_emptyInventoriesWorkplaceBehavior", Flags)!.GetValue(_emptying[2]));
             Assert.Same(_emptying[1], _emptying[3].GetType().GetField("_removeUnwantedStockWorkplaceBehavior", Flags)!.GetValue(_emptying[3]));
         }
-        internal object[] Capacity()
+        internal object[] Capacity(string good = "Water")
         {
-            var values = Call(District, "ActiveInventoriesWithCapacity", "Water")!;
+            var values = Call(District, "ActiveInventoriesWithCapacity", good)!;
             var iterator = Call(values, "GetEnumerator")!;
             var result = new List<object>();
             while ((bool)Call(iterator, "MoveNext")!) result.Add(Get(iterator, "Current")!);

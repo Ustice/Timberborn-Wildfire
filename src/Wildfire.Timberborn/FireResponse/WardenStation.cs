@@ -35,6 +35,8 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     private static readonly ComponentKey Key = new("Wildfire.WardenStation");
     private static readonly PropertyKey<int> TargetKey = new("ReserveTarget");
     public const int WaterCapacity = 20;
+    public const int FoamCapacity = 4;
+    public const string FoamId = "WildfireFoam";
     public int ReserveTarget { get; private set; } = 1;
 
     public void SetReserveTarget(int units) => ReserveTarget = WardenReserve.Target(units);
@@ -95,8 +97,9 @@ public sealed class WardenStationInventoryInitializer : IDedicatedDecoratorIniti
     public WardenStationInventoryInitializer(InventoryInitializerFactory factory) => _factory = factory;
     public void Initialize(WardenStation station, Inventory inventory)
     {
-        var initializer = _factory.Create(inventory, WardenStation.WaterCapacity, "Wildfire.WardenStation");
+        var initializer = _factory.Create(inventory, WardenStation.WaterCapacity + WardenStation.FoamCapacity, "Wildfire.WardenStation");
         initializer.AddAllowedGood(new StorableGoodAmount(StorableGood.CreateAsGivable(WardenEquipment.WaterId), WardenStation.WaterCapacity));
+        initializer.AddAllowedGood(new StorableGoodAmount(StorableGood.CreateAsGivable(WardenStation.FoamId), WardenStation.FoamCapacity));
         initializer.HasPublicInput();
         initializer.Initialize();
         station.InitializeInventory(inventory);

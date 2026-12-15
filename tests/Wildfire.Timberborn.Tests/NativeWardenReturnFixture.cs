@@ -23,7 +23,7 @@ internal sealed class NativeWardenReturnFixture : IDisposable
         Equipment = Activator.CreateInstance(Mod("FireResponse.WardenEquipment"), Resources)!;
         _goods = RuntimeHelpers.GetUninitializedObject(T("Timberborn.Goods.GoodService"));
         var specs = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(string), T("Timberborn.Goods.GoodSpec")))!;
-        foreach (var id in new[] { "Water", "FertileAsh" })
+        foreach (var id in new[] { "Water", "FertileAsh", "WildfireFoam" })
         {
             var spec = New("Timberborn.Goods.GoodSpec");
             spec.GetType().GetProperty("Id")!.SetValue(spec, id); specs.Add(id, spec);

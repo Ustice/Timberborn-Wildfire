@@ -22,7 +22,7 @@ internal sealed class WardenGearVisibility
     {
         if (_failed) return;
         bool visible = ownsExecutor && alive && phase is WardenPhase.Fetching or WardenPhase.Approaching or
-            WardenPhase.Applying or WardenPhase.AwaitingApplication or WardenPhase.Returning;
+            WardenPhase.Applying or WardenPhase.AwaitingApplication or WardenPhase.Retargeting or WardenPhase.Returning;
         if (visible == _visible) return;
         try
         {

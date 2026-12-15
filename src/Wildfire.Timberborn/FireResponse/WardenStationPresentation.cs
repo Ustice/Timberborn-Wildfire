@@ -25,6 +25,7 @@ public static class WardenStationPresentation
             return fireInRange ? "Wildfire.Warden.RestockingDuringFire" : "Wildfire.Warden.Restocking";
         return state.Phase switch
         {
+            WardenPhase.Retargeting => "Wildfire.Warden.Retargeting",
             WardenPhase.Fetching => "Wildfire.Warden.Fetching",
             WardenPhase.Approaching when state.Detouring => "Wildfire.Warden.ApproachDetour",
             WardenPhase.Approaching => "Wildfire.Warden.Approaching",
