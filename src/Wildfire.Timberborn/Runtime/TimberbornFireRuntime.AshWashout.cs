@@ -6,13 +6,10 @@ public sealed partial class TimberbornFireRuntime
 {
     private readonly TimberbornNativeBoundaryFireUpdates _nativeBoundaryUpdates = new();
 
-    internal IEnumerable<FireSimAshWashoutInput> ReadAshWashoutCandidates()
-    {
-        if (InitializationState != TimberbornRuntimeInitializationState.Ready || !IsWildfireEnabled()) yield break;
-        foreach (var entry in _ashFieldService.Entries.Values)
-            if (entry.Strength > 0 && !entry.IsActiveSource)
-                yield return new(entry.CellIndex, StrengthToAshUnits(entry.Strength));
-    }
+    internal IReadOnlyList<FireSimAshWashoutInput> ReadAshWashoutCandidates() =>
+        InitializationState == TimberbornRuntimeInitializationState.Ready && IsWildfireEnabled()
+            ? _ashFieldService.WashoutCandidates
+            : Array.Empty<FireSimAshWashoutInput>();
 
     internal void RecordAshWashout(TimberbornAshWaterWashoutSummary summary) => _ashWaterWashoutSummary = summary;
 

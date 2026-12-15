@@ -1378,7 +1378,7 @@ public sealed partial class TimberbornFireRuntime :
 
     private void QueueDecayedAshRemoval(TimberbornAshFieldCollectionRemoval removal)
     {
-        byte ashAmount = StrengthToAshUnits(removal.StrengthRemoved);
+        byte ashAmount = TimberbornAshFieldService.StrengthToAshUnits(removal.StrengthRemoved);
         if (ashAmount == 0)
         {
             return;
@@ -1389,20 +1389,6 @@ public sealed partial class TimberbornFireRuntime :
                 CellIndex: removal.CellIndex,
                 RemoveAsh: ashAmount),
             "ash_day_decay");
-    }
-
-    private static byte StrengthToAshUnits(int strength)
-    {
-        if (strength <= 0)
-        {
-            return 0;
-        }
-
-        return checked((byte)Math.Clamp(
-            (strength + TimberbornFertileAshCollectionService.StrengthPerGood - 1) /
-                TimberbornFertileAshCollectionService.StrengthPerGood,
-            1,
-            3));
     }
 
     private int CurrentDayNumber()

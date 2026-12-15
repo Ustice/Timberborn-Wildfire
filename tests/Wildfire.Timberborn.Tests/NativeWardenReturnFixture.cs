@@ -60,6 +60,7 @@ internal sealed class NativeWardenReturnFixture : IDisposable
         Call(initializer, "AddAllowedGood", New("Timberborn.Goods.StorableGoodAmount", good, capacity));
         Call(initializer, "Initialize"); Call(inventory, "Enable"); return inventory;
     }
+    internal NativeManagedTestContext Context => _native;
     internal Type Mod(string name) => _native.LoadMod().GetType("Wildfire.Timberborn." + name)!;
     internal Type T(string name) => _native.LoadNative(name[..name.LastIndexOf('.')]).GetType(name)!;
     internal object New(string name, params object?[] args) => Activator.CreateInstance(T(name), Flags, null, args, null)!;

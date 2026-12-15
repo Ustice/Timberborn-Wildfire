@@ -5,7 +5,7 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Tests;
 
-public sealed class NativeAshGrowthReadinessTests
+public sealed partial class NativeAshGrowthReadinessTests
 {
     [Fact]
     public void AutomaticWashoutRetainsCandidatesAcrossDisableAndExcludesActiveSources()

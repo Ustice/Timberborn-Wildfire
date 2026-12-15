@@ -198,24 +198,7 @@ public sealed class NativeWardenNaturalFillTests
         }
         internal void AttachNativeMap(float depth, float contamination = 0)
         {
-            var size = Native.New("Timberborn.MapStateSystem.MapSize", null, null);
-            NativeWardenReturnFixture.Set(size, "<TerrainSize>k__BackingField", Native.New("UnityEngine.Vector3Int", 4, 4, 8));
-            var index = Native.New("Timberborn.MapIndexSystem.MapIndexService", size);
-            Native.Call(index, "Load");
-            var terrain = Native.New("Timberborn.TerrainSystem.TerrainService", size, null, null, index);
-            var retriever = Native.New("Timberborn.WaterSystem.WaterColumnRetriever");
-            var map = Native.New("Timberborn.WaterSystem.ThreadSafeWaterMap", index, terrain, retriever, null, null);
-            var column = Native.New("Timberborn.WaterSystem.ReadOnlyWaterColumn");
-            NativeWardenReturnFixture.Set(column, "<Floor>k__BackingField", (byte)3);
-            NativeWardenReturnFixture.Set(column, "<Ceiling>k__BackingField", byte.MaxValue);
-            NativeWardenReturnFixture.Set(column, "<WaterDepth>k__BackingField", depth);
-            NativeWardenReturnFixture.Set(column, "<Contamination>k__BackingField", contamination);
-            int count = (int)Native.Get(index, "VerticalStride")!;
-            var columns = Array.CreateInstance(column.GetType(), count);
-            for (int i = 0; i < count; i++) columns.SetValue(column, i);
-            NativeWardenReturnFixture.Set(map, "_verticalStride", count);
-            NativeWardenReturnFixture.Set(map, "_threadSafeColumnCounts", Enumerable.Repeat((byte)1, count).ToArray());
-            NativeWardenReturnFixture.Set(map, "_threadSafeWaterColumns", columns);
+            var map = NativeUniformWaterMap.Create(Native.Context, 4, 4, 3, depth, contamination);
             NativeWardenReturnFixture.Set(Input, "_threadSafeWaterMap", map);
         }
         // Explicit already-credited precondition for this arithmetic seam; no fake receipt dictionary or fluid-production claim.

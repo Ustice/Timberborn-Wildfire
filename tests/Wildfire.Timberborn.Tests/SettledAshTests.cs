@@ -9,6 +9,22 @@ public sealed class SettledAshTests
         new WildfireTransportFieldState(0, 0, 0, 2, contamination, false).Pack();
 
     [Fact]
+    public void RestoredWashoutOrderUsesTheLastValidVersionOfEachDeposit()
+    {
+        var service = new TimberbornAshFieldService();
+        var entry = new TimberbornAshFieldEntry(7, WildfireAshQuality.Tainted, 1,
+            TimberbornAshSourceKind.Tree, 1, 1, 2);
+        service.RestoreSnapshot(10, new(2, [
+            entry, entry with { CellIndex = 2, Strength = 3 },
+            entry with { CellIndex = 3, IsActiveSource = true },
+            entry with { Strength = 2 }, entry with { PersistenceVersion = 99 }
+        ]));
+        Assert.Equal([new FireSimAshWashoutInput(2, 3), new(7, 2)], service.WashoutCandidates);
+        service.Clear();
+        Assert.Empty(service.WashoutCandidates);
+    }
+
+    [Fact]
     public void RestAndRecoveryMatchFullSyncIncludingAgesAndWashout()
     {
         var backend = new LandedAsh([Ash(3), 0, Ash()]);
@@ -26,6 +42,7 @@ public sealed class SettledAshTests
             Assert.Equal(reference.SyncFromTransportFields(tick, backend.Words, day),
                 model.SyncSettledTransport(tick, transport, day, sequence));
             Assert.Same(published, model.Entries);
+            Assert.Equal(reference.WashoutCandidates, model.WashoutCandidates);
             Assert.Equal(reference.Entries.ToArray(), published.ToArray());
             step.PlanSettledField(backend, snapshot => snapshot.Tick);
             step.Tick(backend);

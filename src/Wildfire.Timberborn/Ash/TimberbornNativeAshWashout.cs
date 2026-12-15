@@ -41,9 +41,10 @@ public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoa
         get
         {
             if (_ticks.ParalleTicklIsFinished || _runtime.InitializedGrid is not { } grid) return false;
-            foreach (var candidate in _runtime.ReadAshWashoutCandidates())
+            var candidates = _runtime.ReadAshWashoutCandidates();
+            for (int i = 0; i < candidates.Count; i++)
             {
-                var (x, y, z) = grid.FromIndex(candidate.CellIndex);
+                var (x, y, z) = grid.FromIndex(candidates[i].CellIndex);
                 if (_water.CellIsUnderwater(new Vector3Int(x, y, z))) return true;
             }
             return false;
@@ -119,9 +120,13 @@ public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoa
             return false;
         }
         if (_runtime.InitializedGrid is not { } grid) return false;
-        var candidates = _runtime.ReadAshWashoutCandidates().OrderBy(candidate => candidate.CellIndex).ToArray();
-        foreach (var candidate in candidates.Where(c => c.CellIndex > _lastCell).Concat(candidates.Where(c => c.CellIndex <= _lastCell)))
+        var candidates = _runtime.ReadAshWashoutCandidates();
+        int count = candidates.Count;
+        int index = FirstAfter(candidates, _lastCell);
+        for (int checkedCells = 0; checkedCells < count; checkedCells++)
         {
+            if (index == count) index = 0;
+            var candidate = candidates[index++];
             _candidateChecks++;
             var (x, y, z) = grid.FromIndex(candidate.CellIndex);
             var coordinates = new Vector3Int(x, y, z);
@@ -130,20 +135,37 @@ public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoa
                 ContaminationVolumePerAshUnit, candidate.Requested);
             input = candidate;
             _prepared++;
-            commit = receipt =>
-            {
-                float volume = prepared(receipt.Contamination == 0 ? (byte)0 : receipt.Removed);
-                _lastCell = candidate.CellIndex;
-                _runtime.RecordAshWashout(_warning.Record(receipt, candidates.Length, volume));
-                _removed += receipt.Removed;
-                _taintVolume += volume;
-#if WILDFIRE_STAGE_TRACE
-                if (receipt.Removed > 0)
-                    UnityEngine.Debug.Log(FormattableString.Invariant($"wildfire_ash_washout cell={receipt.CellIndex} units={receipt.Removed} band={receipt.Contamination} volume={volume:R}"));
-#endif
-            };
+            commit = CommitWashout(candidate.CellIndex, count, prepared);
             return true;
         }
         return false;
     }
+
+    // Upper bound also handles a cursor whose deposit was removed since the last receipt.
+    private static int FirstAfter(IReadOnlyList<FireSimAshWashoutInput> candidates, int cell)
+    {
+        int left = 0, right = candidates.Count;
+        while (left < right)
+        {
+            int mid = left + (right - left) / 2;
+            if (candidates[mid].CellIndex <= cell) left = mid + 1;
+            else right = mid;
+        }
+        return left;
+    }
+
+    // Only the wet candidate needs a callback. Do not retain a view into a later field.
+    private Action<FireSimAshWashoutReceipt> CommitWashout(int cell, int count, Func<byte, float> prepared) =>
+        receipt =>
+        {
+            float volume = prepared(receipt.Contamination == 0 ? (byte)0 : receipt.Removed);
+            _lastCell = cell;
+            _runtime.RecordAshWashout(_warning.Record(receipt, count, volume));
+            _removed += receipt.Removed;
+            _taintVolume += volume;
+#if WILDFIRE_STAGE_TRACE
+            if (receipt.Removed > 0)
+                UnityEngine.Debug.Log(FormattableString.Invariant($"wildfire_ash_washout cell={receipt.CellIndex} units={receipt.Removed} band={receipt.Contamination} volume={volume:R}"));
+#endif
+        };
 }
