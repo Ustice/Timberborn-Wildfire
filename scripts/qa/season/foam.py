@@ -76,6 +76,7 @@ def audit_fresh(folder, log):
     next_actor, next_target = active(second, False)
     require(actor == next_actor and reserve(first, 5) == reserve(second, 5) == 4, "Equipment changed")
     sites = check_trip(log, actor, target, SITES)
+    verify_impacts(folder, log, committed_ticks(log), sites)
     require(sites[1] == next_target, "Follow-up target changed")
     before, after = Reading(first, 128), Reading(second, 128)
     require(before.cells[target] >> 13 and not after.cells[target] >> 13 and
@@ -154,8 +155,27 @@ def verify_tanks(log, shots, ticks):
     require(foam == 4 and water >= 5 and not needs_water, "Did not exercise depletion")
 
 
-def audit_batch(folder, log, hit):
+def verify_impacts(folder, log, ticks, sites):
     from delivery import apply_frame
+    require(len(ticks) == len(sites) > 0, "Unmatched discharge")
+    previous = None
+    steps = dict(zip(ticks, sites))
+    require(len(steps) == len(sites), "Unobserved discharge")
+    cells = [0] * (128*128*33)
+    with (folder / "fire-cells.bin").open("rb") as trace:
+        for t in map(int, re.findall(r"^INCIDENT tick=(\d+) ", log, re.M)):
+            if t in steps:
+                require(previous == t - 1, "Missing pre-spray frame")
+                require(0 <= steps[t] < len(cells) and cells[steps[t]] >> 13, "No flame before spray")
+            apply_frame(trace, cells, t)
+            previous = t
+            if t in steps:
+                cell = cells[steps.pop(t)]
+                require(not cell >> 13 and (cell >> 10 & 3), "No wet impact")
+    require(not steps, "Missing spray frame")
+
+
+def audit_batch(folder, log, hit):
     require("FOAM supplied=" not in log and log.count("FOAM ash=10") == 1, "Unexpected starter goods")
     stopped = (folder / "game.log").read_text().partition("SEASON finished day=217")[2]
     require("wildfire_timberborn_runtime_unloaded" in stopped and "GarbageCollector disposing of ComputeBuffer" not in stopped
@@ -183,18 +203,7 @@ def audit_batch(folder, log, hit):
     ticks = committed_ticks(log)
     verify_tanks(log, shots, ticks)
     sites = [int(s[2]) for s in shots]
-    steps = dict(zip(ticks, sites))
-    require(len(steps) == len(sites), "Unobserved discharge")
-    cells = [0] * (128*128*33)
-    with (folder / "fire-cells.bin").open("rb") as trace:
-        for t in map(int, re.findall(r"^INCIDENT tick=(\d+) ", log, re.M)):
-            if t in steps:
-                require(cells[steps[t]] >> 13, "No flame before spray")
-            apply_frame(trace, cells, t)
-            if t in steps:
-                cell = cells[steps.pop(t)]
-                require(not cell >> 13 and (cell >> 10 & 3), "No wet impact")
-    require(not steps, "Missing spray frame")
+    verify_impacts(folder, log, ticks, sites)
     _, final, _ = batch_stock(folder / "end.timber")
     require(charges(folder / "end.timber") == (0, []) and final["WildfireFoam"] == 0 and
             final["ContaminatedAsh"] == 0, "Incorrect cartridge balance at dawn")
@@ -227,8 +236,9 @@ def reload(folder, previous):
             "Repeated preparation or unfinished burn")
     remaining = [i for i in SITES if before.cells[i] >> 13]
     require(len(remaining) == (5 if stage == "primed" else 4), "Unexpected fires at load")
-    print("Reloaded", stage, "native tick offset", after.time-before.time, "treated",
-          check_trip(log, actor, target, remaining))
+    sites = check_trip(log, actor, target, remaining)
+    verify_impacts(folder, log, committed_ticks(log), sites)
+    print("Reloaded", stage, "native tick offset", after.time-before.time, "verified wet impacts", sites)
     complete(folder)
 
 

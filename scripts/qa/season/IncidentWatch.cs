@@ -15,7 +15,9 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         BindingFlags.Instance | BindingFlags.NonPublic);
     // Keep the full trace private. A comparison can then follow any cell a
     // volunteer actually reached, including the same cell in the control.
+    // A resumed Warden trip needs the impact trace without changing its wind.
     private readonly string trace = File.Exists(Path.Combine(GroveDrill.Directory, "hold-wind"))
+        || File.Exists(Path.Combine(GroveDrill.Directory, "foam-reload"))
         ? Path.Combine(GroveDrill.Directory, "fire-cells.bin") : null;
     private ushort[] previous;
     private long seen = -1;
@@ -27,6 +29,9 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
     private readonly bool groveBurn = File.Exists(Path.Combine(GroveDrill.Directory, "grove-burn"));
     private readonly bool watch = File.Exists(Path.Combine(GroveDrill.Directory, "bell-watch"));
     private readonly bool paired = File.Exists(Path.Combine(GroveDrill.Directory, "repeat-grove"));
+    // At 3x a single rendered frame can hide the field just before a spray.
+    private readonly bool foam = File.Exists(Path.Combine(GroveDrill.Directory, "warden-foam"))
+        || File.Exists(Path.Combine(GroveDrill.Directory, "foam-reload"));
 
     internal static FireFieldObservation ReadField(FireSafetyField field)
     {
@@ -84,13 +89,14 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         if ((groveBurn || watch) && speed.CurrentSpeed == 3 &&
             age is >= 36 and < 40 or >= 96 and < 100 or >= 196 and < 200 or >= 346 and < 350)
             speed.ChangeSpeed(1);
+        int normalSpeedSteps = paired || watch || foam ? 100 : 20;
         bool checkpoint = age is 0 or 10 or 40 or 100 or 200 or 350;
         if (checkpoint)
         {
             save($"fire-{tick}");
-            speed.ChangeSpeed(age < (paired || watch ? 100 : 20) ? 1 : 3);
+            speed.ChangeSpeed(age < normalSpeedSteps ? 1 : 3);
         }
-        if (!paired && !watch && age == 20) speed.ChangeSpeed(3);
+        else if (age == normalSpeedSteps) speed.ChangeSpeed(3);
         // Saves and simulation traces always have the same sampling policy.
         // Dense stills are only needed for visual review.
         bool capture = checkpoint;

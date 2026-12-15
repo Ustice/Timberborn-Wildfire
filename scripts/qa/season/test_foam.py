@@ -1,6 +1,9 @@
+import struct
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from foam import committed_ticks, receipts, verify_tanks
+from foam import committed_ticks, receipts, verify_impacts, verify_tanks
 
 
 def trial(cancel=False):
@@ -48,3 +51,28 @@ class TankTest(unittest.TestCase):
     def test_no_water_returned_by_foam_application(self):
         with self.assertRaisesRegex(ValueError, "equipment balance"):
             self.check(trial().replace("tick=0 staff=1 stock=4", "tick=0 staff=1 stock=5"))
+
+
+class ImpactTest(unittest.TestCase):
+    def check(self, previous=8, before=1 << 13, after=1 << 10, tick=9):
+        with TemporaryDirectory() as name:
+            folder = Path(name)
+            log = f"INCIDENT tick={previous} flames=1\nINCIDENT tick=9 flames=0"
+            (folder / "fire-cells.bin").write_bytes(
+                struct.pack("<qiHi", previous, 7, before, -1) + struct.pack("<qiHi", 9, 7, after, -1))
+            verify_impacts(folder, log, [tick], [7])
+
+    def test_spray_quenches_and_wets_its_target(self):
+        self.check()
+        with self.assertRaisesRegex(ValueError, "No flame"):
+            self.check(before=15)
+        with self.assertRaisesRegex(ValueError, "No wet impact"):
+            self.check(after=15)
+        with self.assertRaisesRegex(ValueError, "No wet impact"):
+            self.check(after=(1 << 13) | (1 << 10))
+
+    def test_both_sides_of_the_commit_must_be_observed(self):
+        with self.assertRaisesRegex(ValueError, "pre-spray"):
+            self.check(previous=7)
+        with self.assertRaisesRegex(ValueError, "Missing spray"):
+            self.check(tick=10)
