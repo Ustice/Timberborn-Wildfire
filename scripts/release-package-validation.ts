@@ -98,7 +98,8 @@ const walkFiles = (root: string): string[] =>
       return walkFiles(path);
     }
 
-    return entry.isFile() ? [path] : [];
+    if (!entry.isFile()) fail(`Unsupported release entry: ${path}`);
+    return [path];
   });
 
 export const validateManifest = (artifactDir: string): ValidatedReleaseManifest => {
@@ -156,19 +157,30 @@ const validatePlatformLayout = (files: string[]): void => {
   }
 };
 
-const validateModData = (artifactDir: string): void => {
+const validateModData = (artifactDir: string, files: string[]): void => {
   const sourceDataDir = join(repoRoot, "src", "Wildfire.Timberborn", "Data");
   if (!existsSync(sourceDataDir)) {
     return;
   }
 
+  const expected = new Set([
+    "manifest.json",
+    ...requiredAssemblies.map((name) => join("Scripts", name)),
+    ...[...requiredBundles, ...requiredBundleManifests].map((name) => join(privateComputeShaderFolderName, name)),
+  ]);
   for (const sourcePath of walkFiles(sourceDataDir)) {
-    const packagedPath = join(artifactDir, relative(sourceDataDir, sourcePath));
+    const name = relative(sourceDataDir, sourcePath);
+    expected.add(name);
+    const packagedPath = join(artifactDir, name);
     requireFile(packagedPath);
     if (!readFileSync(sourcePath).equals(readFileSync(packagedPath))) {
       fail(`Packaged Timberborn data differs from source: ${packagedPath}`);
     }
   }
+
+  // A local screenshot, report or save extract can have a perfectly ordinary data extension.
+  const extra = files.filter((path) => !expected.has(path));
+  if (extra.length) fail(`Unexpected player files: ${extra.join(", ")}`);
 };
 
 const validateExclusions = (artifactDir: string, files: string[]): void => {
@@ -250,12 +262,12 @@ export const validateTimberbornModArtifact = (
   requireDirectory(artifactDir);
   const manifest = validateManifest(artifactDir);
   validateRequiredFiles(artifactDir);
-  validateModData(artifactDir);
   validateBundleManifestText(artifactDir);
 
   const files = walkFiles(artifactDir).map((path) => relative(artifactDir, path)).sort();
   validateExclusions(artifactDir, files.map((path) => join(artifactDir, path)));
   validatePlatformLayout(files);
+  validateModData(artifactDir, files);
 
   if (zipPath) {
     validateZip(zipPath, artifactDir, artifactName, files);

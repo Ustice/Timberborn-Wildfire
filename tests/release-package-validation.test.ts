@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { preparePlaytest } from "../scripts/package-playtest.ts";
 import { releaseManifestIdentity } from "../scripts/release-manifest.ts";
 import { validateTimberbornModArtifact } from "../scripts/release-package-validation.ts";
 
@@ -35,6 +36,43 @@ function stagePackage() {
 test("a complete staged payload includes the source station model", () => {
   const { artifact } = stagePackage();
   expect(validateTimberbornModArtifact(artifact, "Wildfire").files).toContain(stationModel);
+});
+
+test("private playtest keeps the exact tested ZIP and identifies it independently of manifest version", () => {
+  const { root, artifact } = stagePackage();
+  const kits = join(root, "testers");
+  const zip = join(root, `Wildfire-${releaseManifestIdentity.Version}.zip`);
+  const pack = () => execFileSync("zip", ["-qr", zip, "Wildfire"], { cwd: root });
+  pack();
+  const original = readFileSync(zip);
+  const kit = preparePlaytest(root, kits);
+  expect(preparePlaytest(root, kits)).toEqual(kit);
+  expect(readFileSync(join(kit.directory, kit.filename)).equals(original)).toBe(true);
+  const hash = new Bun.CryptoHasher("sha256").update(original).digest("hex");
+  expect(kit.filename).toContain(hash.slice(0, 12));
+  expect(readFileSync(join(kit.directory, "SHA256.txt"), "utf8")).toBe(`${hash}  ${kit.filename}\n`);
+  expect(readFileSync(join(kit.directory, "playtest.txt"), "utf8")).toContain("Fire Bell");
+  const notes = join(kit.directory, "personal.txt");
+  writeFileSync(notes, "private");
+  expect(() => preparePlaytest(root, kits)).toThrow("Preserved");
+  expect(readFileSync(notes, "utf8")).toBe("private");
+
+  writeFileSync(join(artifact, "Scripts/Wildfire.Core.dll"), "second build");
+  expect(() => preparePlaytest(root, kits)).toThrow("Wildfire.Core.dll");
+  expect(readdirSync(kits)).toHaveLength(1);
+  pack();
+  expect(preparePlaytest(root, kits).filename).not.toBe(kit.filename);
+  expect(readFileSync(join(kit.directory, kit.filename)).equals(original)).toBe(true);
+});
+
+test("unlisted data files and symlinks cannot accompany the mod", () => {
+  const { artifact } = stagePackage();
+  const extra = join(artifact, "Buildings", "trial.png");
+  writeFileSync(extra, "fixture");
+  expect(() => validateTimberbornModArtifact(artifact, "Wildfire")).toThrow("trial.png");
+  rmSync(extra);
+  symlinkSync(join(artifact, "manifest.json"), extra);
+  expect(() => validateTimberbornModArtifact(artifact, "Wildfire")).toThrow("trial.png");
 });
 
 test("a player package cannot include debug symbols or extra probe assemblies", () => {
@@ -207,9 +245,11 @@ test("packaging ignores QA markers and switches inherited from a playtest shell"
   function evaluate(packaged: boolean) {
     // Evaluation needs the SDK, but never resolves references to the installed game.
     const project = resolve(import.meta.dir, "../src/Wildfire.Timberborn/Wildfire.Timberborn.csproj");
-    const output = execFileSync("dotnet", ["msbuild", project, "-nologo", "-p:Configuration=Release",
+    // The full compile item list is hundreds of KB. Keep it out of the test runner’s output pipe.
+    const result = join(trial, `evaluation-${packaged}.json`);
+    execFileSync("dotnet", ["msbuild", project, "-nologo", "-p:Configuration=Release",
       "-p:WildfireDevelopmentQa=false", `-p:WildfireReleasePackage=${packaged}`,
-      "-getProperty:DefineConstants", "-getItem:Compile"], {
+      "-getProperty:DefineConstants", "-getItem:Compile", `-getResultOutputFile:${result}`], {
       encoding: "utf8",
       env: {
         ...process.env,
@@ -222,7 +262,7 @@ test("packaging ignores QA markers and switches inherited from a playtest shell"
         WildfireDamageWorker: "true",
       },
     });
-    const { Properties, Items } = JSON.parse(output);
+    const { Properties, Items } = JSON.parse(readFileSync(result, "utf8"));
     return {
       flags: Properties.DefineConstants.match(/\bWILDFIRE_\w+/g) ?? [],
       probe: Items.Compile.some(({ Filename }: { Filename: string }) => Filename === "DeliveryPlanProbe"),

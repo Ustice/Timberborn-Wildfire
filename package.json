@@ -10,6 +10,7 @@
     "qa:log-tool-run": "bun scripts/qa-log-tool-run.ts",
     "qa:tool-report": "bun scripts/qa-tool-report.ts",
     "release:package": "bun scripts/package-release.ts",
+    "release:playtest": "bun run release:package && bun scripts/package-playtest.ts",
     "workshop:package": "bun scripts/package-steam-workshop.ts",
     "workshop:publish": "bun scripts/publish-steam-workshop.ts",
     "typecheck": "bun run qa:db:generate && tsc --noEmit",

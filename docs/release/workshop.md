@@ -2,13 +2,11 @@
 
 ## Private Mac playtests
 
-From the development checkout on the build Mac, run `bun run release:package`.
-The command builds fresh managed assemblies and Unity bundles and creates
-`release/package/Wildfire-<version>.zip`. It uses local staging and never
-calls Steam. Share the ZIP and [tester instructions](playtest.txt) privately.
-Keep a build identifier in the shared filename when testing multiple builds
-with the same manifest version. Record the commit and ZIP SHA-256 alongside
-your local copy. Avoid distributing a development installation, saves or logs.
+Run `bun run release:playtest` from the development checkout on the build Mac. This builds the managed assemblies and Unity bundles, validates the ZIP and prepares a local folder under `release/testers/`. No Steam account or upload is involved.
+
+To use an existing tested ZIP without rebuilding, run `bun scripts/package-playtest.ts /path/to/package`. Point it at the directory containing both `Wildfire/` and `Wildfire-<version>.zip`. The default is `release/package`, the output of `bun run release:package`.
+
+The command prints the folder to share privately after testing. It contains just the ZIP, [tester instructions](playtest.txt) and `SHA256.txt`. The folder and ZIP filename use the first twelve characters of the ZIP’s SHA-256 so testers can identify their exact download even when two builds share a manifest version. The ZIP bytes remain unchanged. Repeating the command reuses an identical kit and leaves a modified folder alone. Keep the commit and test results separately. Keep saves and logs private.
 
 The ZIP contains one Wildfire folder. Release builds omit local debug symbols.
 Validation checks the two managed assemblies for the build directory and rejects
