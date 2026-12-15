@@ -121,6 +121,15 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     }
 
     // Face the mill and the wheel away from one another so their power ports meet.
+    // A cleared ring around the original ignition site in the pinned day-80 stand.
+    // The native lottery still runs and can select a different tree.
+    public void ThinPineStand()
+    {
+        ClearPlot("Pine", 34, 22, 1, 1, 4);
+        ClearPlot("Pine", 34, 24, 1, 1, 4);
+        ClearPlot("Pine", 35, 22, 1, 3, 4);
+    }
+
     public void AddOilMill()
     {
         ClearPlot("Carrot", 25, 24, 3, 5, 3);

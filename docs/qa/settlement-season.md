@@ -1576,10 +1576,32 @@ The native playtest covered Iron Teeth on macOS. Both base factions passed the m
 
 ### Folktails from Gatherer Flag to Shower
 
-A separate private trial used the same collection code and contaminated good. We placed one band-five ash deposit on a path next to an existing flag in the day 80 settlement. The Herbalist started with one unit of sunflower oil. We supplied no ash to any inventory. The recipe, buildings and Clean Fur need were specific to this experiment. Normal play still has no soap recipe.
+A separate private trial used the same collection code and contaminated good. We placed one band-five ash deposit on a path next to an existing flag in the day 80 settlement. The Herbalist started with one unit of sunflower oil. We supplied no ash to any inventory. The recipe, buildings and Clean Fur need were specific to this experiment. The later packaged trial below supersedes this single-bar recipe.
 
 The gatherer delivered the unit to the flag at tick 16317. The Herbalist received it by 16353. One bar appeared at 16371. At 16373 a beaver carried it with an exact reservation at the Shower, where it arrived at 16376. A visitor was already washing. The bar remained in the dish until the third visitor received Clean Fur at 16424.
 
 Reloading at 16317 restored the stocked flag and an undecided shower visit. There was no second pickup. Production, carriage and delivery repeated at the same fire ticks. In this run the shower was empty on delivery. The second visitor received Clean Fur at 16381. Both trials finished with no ash, oil or soap in stock or in transit. The original audit assumed a wash would always be in progress at delivery. The [updated check](../../scripts/qa/season/soap.py) verifies the goods and the visit separately.
 
-This tests transfer from the flag, production and optional consumption. Oil production, the fate of the pollutant in processing, natural Folktails fire fallout and recipe balance remain open.
+This first test covered transfer from the flag, production and optional consumption.
+
+### Folktails soap during a drought fire
+
+The [full trial](../../scripts/qa/season/README.md#folktails-soap-and-clean-fur) ran on Timberborn 1.1.2.9 for Mac with a locally packaged Wildfire build. Every package file matched its recorded digest. The only additional file was the season observer. The test gave the district finished buildings and paths, one seed, a filled crossing basin, a Fire Bell and ten band-five ash units on four path cells. It cleared five nearby pines before play. The original pine still ignited at 16320. Three volunteers responded and the bell returned to watch.
+
+| Fire tick | Native result |
+| --- | --- |
+| 16318 | First contaminated ash at the flag, nine units still on the path |
+| 16337 | One sunflower oil at the powered Gristmill |
+| 16415 | Ten contaminated ash at the Herbalist, all four deposits cleared |
+| 16451 | Four bars and one badwater at the Herbalist |
+| 16456 | Four bars delivered during a wash that remained unpaid |
+| 16492 | A different visitor had Wet Fur and Clean Fur, three bars remained |
+| 16501 | The visitor had left, Clean Fur was 0.9921876 and the dish still held three bars |
+
+Reloading the paid visit with the same package reproduced the last row, including the same visitor and the unit of badwater still at the Herbalist. This visitor entered with 0.956 Wet Fur. Waiting for an absolute 0.38 gain had caused the observer to follow a second customer. The observer now captures the first paid frame.
+
+The unthinned stand sometimes burned through the district, closing the shower. That playtest exposed a crash when a blueberry bush died with an enabled gatherable yield. A known standing bush now retains its existing fuel and damage through native death without qualifying for new fuel. A replay ran to dawn and saved. The thinning trial demonstrates a workable layout in one settlement. Wind and worker schedules varied, so the result cannot isolate the effect of thinning. The source ash was staged. Natural contaminated fallout, recipe balance, blocked waste storage and demolition with outstanding deliveries still need coverage.
+
+In two dawn-to-dawn copies, the previous player package wrote 3,234 profile, delta summary and dispatch completion lines. The quieter package wrote zero in those categories and retained ignition results. The fires differed. These counts measure logging volume only. Repeated skipped tree-yield messages still dominated the larger incident.
+
+One reload attempt failed before the settlement opened when synchronized copies of the old DLLs appeared beside the trial. Recovery preserved all duplicates, verified the original installation, and rejected the changed trial. Only the subsequent clean retry counts above.

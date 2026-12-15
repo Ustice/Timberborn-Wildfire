@@ -42,7 +42,11 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
         chain = mode == "chain";
         batch = chain || mode is "batch" or "paid" or "mill";
         reload = mode == "paid";
-        if (chain) district.Prepare("prepared");
+        if (chain)
+        {
+            district.ThinPineStand();
+            district.Prepare("prepared");
+        }
         if (batch && !reload || mode is "visit" or "workshop" or "field") district.AddShower();
         dish = entities.Entities.Select(e => e.GetComponent<SoapDish>()).Single(d => d);
         visit = dish.GetComponent<ShowerVisit>();

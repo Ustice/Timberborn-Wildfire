@@ -282,13 +282,22 @@ Use the same day 219 source for `delivery`, `light`, `drift`, `sweep` and `barri
 
 Run `python3 -B scripts/qa/season/smoke_route.py CLEAR DRIFT DRIFT_RESUME LIGHT SWEEP` with the five matching archives. Verify the same build, carrier, application step and plant growth. Check the colony clock separately since the fire step can span more than one settlement tick. The planner counter covers native path searches during route selection only. It is compiled exclusively for private crop trials. The barrier audit runs with the trial and verifies cargo and the pending order during the closure. Inspect the numbered order screenshots for the selected plant’s feedback.
 
-### Private Clean Fur experiment
+### Folktails soap and Clean Fur
 
-Run `bun scripts/qa/season/soap.ts STANDBY_ID` with the original private compute bundle and pinned day 80 standby copy. The staged probe alone appends temporary Folktails goods, two provisional recipes and a need. Placeholder icons, production ratios and the one-point reward exist only for this trial. The release data is unchanged.
+Use the pinned private day 80 standby copy. For the full loop, first build a fresh private Mac package with `bun scripts/package-release.ts`. Set `WILDFIRE_QA_PACKAGE` to the unpacked Wildfire directory and `WILDFIRE_GROVE_SHADER_SHA256` to the pinned SHA-256 of its `ComputeShaders/wildfire_compute_mac`. The private launcher also needs local shader sources for staging. Point `WILDFIRE_QA_COMPUTE` and `WILDFIRE_QA_EFFECTS` to that ComputeShaders directory.
+
+```sh
+bun scripts/qa/season/soap.ts STANDBY_ID chain
+bun scripts/qa/season/soap.ts CHAIN_ID paid
+```
+
+The fixture clears five pines around the earlier ignition site and leaves the native drought roll enabled. The chain starts with a private crossing basin, a high-priority Fire Bell and 13 participating workplaces. It adds finished workshops, wheel, paths, a shower and one sunflower seed. It places ten band-five ash units on four road cells at the flag. Native workers have to collect the ash, press the oil, haul the goods and run the Herbalist while responding to the drought fire. Check inventories, in-transit goods, field amounts, workshop waste, visitor identity and both needs. Inspect `suds.png` locally. The second trial reloads the first paid visit. Use exactly the same package. The probe contains the package files plus SeasonObserver.dll. Neither trial publishes the artifact.
+
+For shorter instrumented checks use `mill` to start with gathered ash, `batch` to start with ash and pressed oil, or `paid` on either result. Run `bun scripts/qa/season/soap.ts STANDBY_ID` with the original standby shader for the paused registration check.
 
 The paused observer checks that the Gristmill retains both flours, the Herbalist retains antidote, the two recipes resolve, and the Shower still offers Wet Fur. A mock native effect gives one of 21 residents Clean Fur. Compare the two saves after removing that single need entry. The fire snapshot and entities must match. This proves registration and wellbeing isolation. It does not test production, safe ash processing, actual shower visits, consumption, bubbles, or balance.
 
-To use the real contaminated ash good, set `WILDFIRE_QA_COMPUTE` to the current private Mac compute directory. Pin its expected digest in `WILDFIRE_GROVE_SHADER_SHA256` for the fresh run. Use the resulting trial as the parent of the restart.
+For the historical single-bar experiment only, the private probe replaces the recipe with one oil and one ash. Set `WILDFIRE_QA_COMPUTE` to the current private Mac compute directory. Pin its expected digest in `WILDFIRE_GROVE_SHADER_SHA256` for the fresh run. Use the resulting trial as the parent of the restart.
 
 ```sh
 WildfireStageTrace=true bun scripts/qa/season/soap.ts STANDBY_ID field
