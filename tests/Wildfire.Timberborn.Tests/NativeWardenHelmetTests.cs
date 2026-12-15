@@ -76,26 +76,23 @@ public sealed class NativeWardenHelmetTests
     }
 
     [Fact]
-    public void NativeToggleIsLazyAndTracksOwnedPhaseInsteadOfWaterOrSimulationTime()
+    public void NativeToggleIsLazyAndOnlyReactsToChangesInGearUse()
     {
         using var f = new Fixture();
-        f.Observe(false, "Fetching", true);
-        f.Observe(true, "Idle", true);
-        f.Observe(true, "Approaching", false);
+        f.Observe(false);
         Assert.Equal(0, f.Created);
-        foreach (var phase in new[] { "Fetching", "Approaching", "Applying", "AwaitingApplication", "Returning" })
-            f.Observe(true, phase, true);
+        f.Observe(true);
+        f.Observe(true);
         Assert.Equal(1, f.Created);
         Assert.True(f.Visible);
         Assert.Equal(1, f.Events);
-        f.Observe(false, "Returning", true); // Native manager replaced executor; old phase never finishes.
+        f.Observe(false);
         Assert.False(f.Visible);
-        f.Observe(true, "Approaching", true); // Also represents paused, fully loaded ownership, with no elapsed-time input.
+        f.Observe(true);
         Assert.True(f.Visible);
         Assert.Equal(1, f.Created);
-        f.Observe(true, "Returning", false); // Death hides even if phase and executor are stale.
-        Assert.False(f.Visible);
-        f.Observe(false, "Idle", false); // Repeated death/delete cleanup is idempotent.
+        f.Observe(false);
+        f.Observe(false);
         Assert.Equal(4, f.Events);
     }
 
@@ -104,9 +101,9 @@ public sealed class NativeWardenHelmetTests
     {
         using var f = new Fixture();
         f.CreationFailure = new InvalidOperationException("Missing #Head");
-        f.Observe(true, "Approaching", true);
-        f.Observe(true, "Applying", true);
-        f.Observe(false, "Idle", false);
+        f.Observe(true);
+        f.Observe(true);
+        f.Observe(false);
         Assert.Equal(1, f.Created);
         Assert.Same(f.CreationFailure, Assert.Single(f.Errors));
     }
@@ -116,11 +113,11 @@ public sealed class NativeWardenHelmetTests
     {
         using var f = new Fixture();
         f.ThrowOnShow = true;
-        f.Observe(true, "Applying", true);
+        f.Observe(true);
         Assert.False(f.Visible); // Show assigned true before its subscriber threw; cleanup uses actual Hide.
         Assert.Single(f.Errors);
         int events = f.Events;
-        f.Observe(true, "Returning", true);
+        f.Observe(true);
         Assert.Equal(events, f.Events);
         Assert.Equal(1, f.Created);
     }
@@ -161,7 +158,7 @@ public sealed class NativeWardenHelmetTests
         var presentation = f.Presentation();
         presentation.GetType().GetMethod("PostInitializeEntity")!.Invoke(presentation, null);
         Assert.Equal(0, f.Created);
-        f.Observe(true, "Returning", true);
+        f.Observe(true);
         presentation.GetType().GetMethod("OnDied", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(presentation, new object[] { presentation, EventArgs.Empty });
         Assert.False(f.Visible);
@@ -183,7 +180,6 @@ public sealed class NativeWardenHelmetTests
         private readonly NativeManagedTestContext _native = new();
         private readonly Type _toggleType;
         private readonly object _state;
-        private readonly Type _phase;
         private object? _toggle;
         internal int Created;
         internal int Events;
@@ -196,7 +192,6 @@ public sealed class NativeWardenHelmetTests
         {
             _toggleType = _native.LoadNative("Timberborn.TemplateAttachmentSystem").GetType("Timberborn.TemplateAttachmentSystem.TemplateAttachmentVisibilityToggle")!;
             var mod = _native.LoadMod();
-            _phase = mod.GetType("Wildfire.Timberborn.FireResponse.WardenPhase")!;
             var stateType = mod.GetType("Wildfire.Timberborn.FireResponse.Presentation.WardenGearVisibility")!;
             var factory = Expression.Lambda(typeof(Func<>).MakeGenericType(_toggleType.MakeArrayType()),
                 Expression.NewArrayInit(_toggleType,
@@ -226,9 +221,9 @@ public sealed class NativeWardenHelmetTests
             return component;
         }
 
-        internal void Observe(bool owner, string phase, bool alive) =>
+        internal void Observe(bool visible) =>
             _state.GetType().GetMethod("Observe", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .Invoke(_state, new[] { (object)owner, Enum.Parse(_phase, phase), alive });
+                .Invoke(_state, [visible]);
         public void Dispose() => _native.Dispose();
     }
 }

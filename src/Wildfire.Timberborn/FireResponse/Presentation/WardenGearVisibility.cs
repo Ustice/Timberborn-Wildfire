@@ -18,12 +18,9 @@ internal sealed class WardenGearVisibility
         _reportFailure = reportFailure;
     }
 
-    internal void Observe(bool ownsExecutor, WardenPhase phase, bool alive)
+    internal void Observe(bool visible)
     {
-        if (_failed) return;
-        bool visible = ownsExecutor && alive && phase is WardenPhase.Fetching or WardenPhase.Approaching or
-            WardenPhase.Applying or WardenPhase.AwaitingApplication or WardenPhase.Retargeting or WardenPhase.Returning;
-        if (visible == _visible) return;
+        if (_failed || visible == _visible) return;
         try
         {
             _toggles ??= _create();

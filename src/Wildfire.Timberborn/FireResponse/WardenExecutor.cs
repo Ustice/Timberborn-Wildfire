@@ -53,6 +53,13 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     private bool _restoreWalk;
     private Guid _entityId;
     public WardenPhase Phase => _sortie.Phase;
+
+    // The native executor owns the gear. An interrupted trip can leave
+    // both an old phase and a full tank on an off-duty worker.
+    internal bool WearingGear => _mortal && !_mortal.Dead && !_mortal.ShouldDie &&
+        ((Phase != WardenPhase.Idle && _behaviorManager && _behaviorManager.IsRunningExecutor<WardenExecutor>()) ||
+         (_returnBehavior && _returnBehavior.WearingTank));
+
     internal bool Detouring => _route.Via.HasValue;
     // Only this trip's successful inventory commit can launch a visual stream.
     // A saved return has no pending water application to replay.

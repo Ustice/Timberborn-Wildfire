@@ -25,6 +25,8 @@ The margin was narrow. In [128 replays with different fire seeds](qa/settlement-
 
 Put a station near the stand you want to protect. **Stock up to** starts at one unit of water. Try five for a grove and check how much has actually arrived. If the Warden spends the emergency fetching supplies, shorten the trip from storage or increase the reserve ahead of time.
 
+Warden gear buys one extra fire step before a burn injury, the same protection Wet Fur gives a volunteer. The two benefits do not stack. A Warden still needs a safe route through the smoke.
+
 A Grease Factory can turn contaminated ash and water into **Firefighting foam**. The first shot spends the cartridge. If another safe target is available, the Warden can spend the water on a second shot before heading home. Each hit wets the target as much as a plain spray. Consider foam where the trip back to the station is long.
 
 In [two trials with five burning oaks](qa/settlement-season.md#december-15--what-does-one-foam-cartridge-buy), all five trees survived to dawn both times. One Warden drew five units of water from the station. The other used four and a cartridge. Producing the cartridge costs water too. The plain trial included a smoke detour, so the difference in travel time cannot tell us how much faster foam makes the crew.

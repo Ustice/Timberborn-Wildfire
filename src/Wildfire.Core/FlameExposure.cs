@@ -2,7 +2,10 @@ using System.Globalization;
 
 namespace Wildfire.Core;
 
-public readonly record struct FlameContact(Guid Resident, bool Wet);
+public readonly record struct FlameContact(Guid Resident, bool Wet)
+{
+    public bool Insulated { get; init; } = false;
+}
 
 /// <summary>One contact per resident per completed step. Only consecutive contacts accumulate.</summary>
 public sealed class FlameExposure
@@ -32,7 +35,9 @@ public sealed class FlameExposure
         for (int i = 0; i < contacts.Count; i++)
         {
             var contact = contacts[i];
-            int dose = contact.Wet ? 2 : 3;
+            // A single protection tier keeps consecutive mixed contacts and
+            // old unfinished doses on the same six-point scale.
+            int dose = contact.Wet || contact.Insulated ? 2 : 3;
             if (consecutive && _doses.TryGetValue(contact.Resident, out int previous)) dose += previous;
             if (contact.Resident == Guid.Empty || !_next.TryAdd(contact.Resident, dose))
                 throw new ArgumentException("Each flame contact needs a distinct resident.", nameof(contacts));

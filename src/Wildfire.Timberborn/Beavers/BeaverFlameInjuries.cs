@@ -4,6 +4,7 @@ using Timberborn.Effects;
 using Timberborn.EntitySystem;
 using Timberborn.NeedSystem;
 using Wildfire.Core;
+using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.Beavers;
 
@@ -29,9 +30,11 @@ internal sealed class BeaverFlameInjuries
         {
             if (Eligible(registry, id) is not { } needs) continue;
             bool wet = needs.HasNeed("WetFur") && needs.GetNeedWellbeing("WetFur") > 0;
-            _contacts.Add(new(id, wet));
+            bool insulated = needs.TryGetComponent(out WardenExecutor warden) && warden.WearingGear;
+            _contacts.Add(new(id, wet) { Insulated = insulated });
 #if WILDFIRE_STAGE_TRACE
-            UnityEngine.Debug.Log($"wildfire_flame_contact tick={tick} id={id} wet={wet}");
+            UnityEngine.Debug.Log($"wildfire_flame_contact tick={tick} id={id} wet={wet}" +
+                (insulated ? " insulated=True" : ""));
 #endif
         }
 

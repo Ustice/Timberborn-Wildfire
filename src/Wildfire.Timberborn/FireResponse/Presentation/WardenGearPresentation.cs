@@ -1,15 +1,12 @@
 using Timberborn.BaseComponentSystem;
-using Timberborn.BehaviorSystem;
 using Timberborn.CharacterModelSystem;
 using Timberborn.Characters;
 using Timberborn.EntitySystem;
-using Timberborn.MortalSystem;
 using Timberborn.TemplateAttachmentSystem;
 using Timberborn.AssetSystem;
 using Timberborn.TimeSystem;
 using Timberborn.Carrying;
 using UnityEngine;
-using Wildfire.Timberborn.FireBell;
 
 namespace Wildfire.Timberborn.FireResponse.Presentation;
 
@@ -20,10 +17,7 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
     private WardenGearVisibility? _visibility;
     private TemplateAttachments _attachments = null!;
     private CharacterModel _model = null!;
-    private BehaviorManager _manager = null!;
     private WardenExecutor _warden = null!;
-    private BorrowedDutyExecutor _duty = null!;
-    private Mortal _mortal = null!;
     private Character? _character;
     private Guid _entityId;
     private bool _settled;
@@ -50,12 +44,9 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
             _entityId = GetComponent<EntityComponent>().EntityId;
             _attachments = GetComponent<TemplateAttachments>();
             _model = GetComponent<CharacterModel>();
-            _manager = GetComponent<BehaviorManager>();
             _warden = GetComponent<WardenExecutor>();
-            _duty = GetComponent<BorrowedDutyExecutor>();
-            _mortal = GetComponent<Mortal>();
             _character = GetComponent<Character>();
-            if (!_attachments || !_model || !_manager || !_warden || !_mortal || !_character)
+            if (!_attachments || !_model || !_warden || !_character)
                 throw new InvalidOperationException("Required native adult presentation components are absent.");
             _visibility = new WardenGearVisibility(CreateGear, ReportFailure);
             _character.Died += OnDied;
@@ -72,11 +63,7 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
         // not Tick or call Finish again, so phase alone cannot keep equipment visible.
         try
         {
-            bool alive = _manager && _warden && _mortal && !_mortal.Dead && !_mortal.ShouldDie;
-            bool carryingTank = alive && _duty.CarriesTank && _duty.NativeExecutionOwned;
-            bool onDuty = alive && _manager.IsRunningExecutor<WardenExecutor>();
-            var phase = carryingTank ? WardenPhase.Returning : onDuty ? _warden.Phase : WardenPhase.Idle;
-            _visibility?.Observe(onDuty || carryingTank, phase, alive);
+            _visibility?.Observe(_warden && _warden.WearingGear);
             if (_visibility?.Visible == true) _sprayer?.Update(_warden, _speed.CurrentSpeed, _audio);
             else _sprayer?.Reset();
         }
@@ -112,7 +99,7 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
     {
         _exited = true;
         _sprayer?.Release();
-        _visibility?.Observe(false, WardenPhase.Idle, false);
+        _visibility?.Observe(false);
     }
 
     private void ReportFailure(Exception error)

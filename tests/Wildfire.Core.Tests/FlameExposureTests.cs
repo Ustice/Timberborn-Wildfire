@@ -35,6 +35,36 @@ public sealed class FlameExposureTests
     }
 
     [Fact]
+    public void InsulationGivesDryResidentsTheWetFurWindowWithoutStackingOrResettingOnReload()
+    {
+        var exposure = new FlameExposure();
+        FlameContact[] contacts = [new(A, false) { Insulated = true }, new(B, true) { Insulated = true }];
+        Assert.Empty(exposure.Advance(1, contacts));
+        Assert.Empty(exposure.Advance(2, contacts));
+        var resumed = new FlameExposure();
+        resumed.Restore(exposure.Encode()!);
+        Assert.Empty(resumed.Advance(2, contacts));
+        Assert.Equal([A, B], resumed.Advance(3, contacts));
+        Assert.Null(resumed.Encode());
+    }
+
+    [Fact]
+    public void ChangingGearDuringContactPreservesAccumulatedHeat()
+    {
+        var exposure = new FlameExposure();
+        FlameContact dry = new(A, false);
+        var suited = dry with { Insulated = true };
+        Assert.Empty(exposure.Advance(5, [dry]));
+        Assert.Empty(exposure.Advance(6, [suited]));
+        Assert.Equal($"6/{A:N}/5", exposure.Encode());
+        Assert.Equal([A], exposure.Advance(7, [dry]));
+        Assert.Empty(exposure.Advance(8, [suited]));
+        Assert.Empty(exposure.Advance(9, []));
+        Assert.Empty(exposure.Advance(10, [dry]));
+        Assert.Equal([A], exposure.Advance(11, [dry]));
+    }
+
+    [Fact]
     public void LeavingTheFlameOrMissingASampleBreaksContact()
     {
         var exposure = new FlameExposure();

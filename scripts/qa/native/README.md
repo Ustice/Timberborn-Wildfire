@@ -10,6 +10,8 @@ The first editor session installs a diagonal path using the game’s Walker. A t
 
 The [volunteer check](VolunteerBench.cs) gives two workers the same employer and district. When the first worker already has a bucket of water, the invitation check skips that worker. A work refusal then makes the second worker unavailable. The stored unit must remain intact, and the first worker becomes eligible again when the fixture empties the bucket. This tests native components in the editor. It does not time workplace decisions or simulate a worker returning the water.
 
+The [gear check](GearBench.cs) uses Timberborn’s behavior manager to exercise every active Warden phase. After an interruption the old phase must stop granting protection. An active tank return restores it, but a regular bucket, idle tank or dead worker cannot. There is no renderer or camera in the check.
+
 ## Rebuilding empty storage
 
 The first editor process applies 32 combinations of selected good (water, logs, gears or unset), hauler priority and storage mode (Accept, Empty, Obtain or Supply). A second process loads the native save into fresh components and reads each setting back. Python checks the saved fields independently so that compensating errors in the two directions cannot pass. The test supplies a synthetic inventory and an emptying status toggle. It does not simulate building deletion, path access or construction.
