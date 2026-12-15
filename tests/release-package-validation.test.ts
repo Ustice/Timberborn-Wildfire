@@ -278,6 +278,7 @@ test("packaging ignores QA markers and switches inherited from a playtest shell"
   expect(evaluate(true)).toEqual({ flags: [], probe: false });
 }, 15000);
 
+// Four isolated Bun processes run against copies of the full data directory.
 test("Workshop preflight uses private draft copy and keeps login details out of output", () => {
   const { root, artifact } = stagePackage();
   const workshop = join(root, "release/workshop");
@@ -294,9 +295,12 @@ test("Workshop preflight uses private draft copy and keeps login details out of 
 
   // Only our temporary checkout is visible to the command lookup.
   function run(...args: string[]) {
-    return Bun.spawnSync([process.execPath, script, "--skip-preview", ...args], {
+    const result = Bun.spawnSync([process.execPath, script, "--skip-preview", ...args], {
       cwd: root, env: { PATH: root, HOME: root, TMPDIR: root, STEAM_USER: "fixture-user", STEAM_PASSWORD: "fixture-secret" },
-    }).exitCode;
+    });
+    if (result.exitCode === null) throw new Error(`Workshop preflight interrupted by ${result.signalCode}`);
+    expect(result.stdout.toString() + result.stderr.toString()).not.toMatch(/fixture-(user|secret)/);
+    return result.exitCode;
   }
   expect(run()).toBe(1);
   expect(run("--dry-run")).toBe(0);
@@ -310,4 +314,4 @@ test("Workshop preflight uses private draft copy and keeps login details out of 
   writeFileSync(join(workshop, "wildfire-workshop-item.vdf"), draft);
   expect(run("--dry-run", "--published-file-id", "12")).toBe(1);
   expect(run("--dry-run")).toBe(0);
-});
+}, 15000);
