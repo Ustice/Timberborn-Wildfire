@@ -2,7 +2,6 @@ using Wildfire.Timberborn.Resources;
 using Wildfire.Timberborn.FireResponse;
 using Timberborn.SingletonSystem;
 using Timberborn.Localization;
-using Timberborn.QuickNotificationSystem;
 using Timberborn.BlockSystem;
 using Timberborn.Characters;
 using Timberborn.EntitySystem;
@@ -82,7 +81,6 @@ public sealed partial class TimberbornFireRuntime :
         EntityRegistry entityRegistry,
         CharacterPopulation population,
         EntitySelectionService entitySelectionService,
-        QuickNotificationService quickNotificationService,
         TimberbornPlayerFireAlertCameraFocus playerFireAlertCameraFocus,
         WildfireReleaseSettings releaseSettings,
         TimberbornFireSimParameterPresetState fireSimParameterPresetState,
@@ -120,7 +118,7 @@ public sealed partial class TimberbornFireRuntime :
             _logSink,
             visualSettings.ToGpuFieldRendererOptions());
         _playerFireAlerts = new TimberbornPlayerFireAlertSink(
-            new TimberbornQuickNotificationSink(quickNotificationService, _playerFireAlertCameraFocus),
+            _playerFireAlertCameraFocus,
             _logSink);
         _beaverFieldExposureTelemetry = new TimberbornBeaverFieldExposureTelemetry(
             new TimberbornEntityRegistryBeaverPositionProvider(_entityRegistry, population),
@@ -574,8 +572,7 @@ public sealed partial class TimberbornFireRuntime :
                 beaverExposureTarget);
         if (normalizedSelector == TimberbornQaFieldTargetSelectors.ContaminatedTree)
         {
-            _playerFireAlertCameraFocus.SetLatestFocusCell(result.CellIndex);
-            _playerFireAlertCameraFocus.FocusLatestFireCell();
+            _playerFireAlertCameraFocus.FocusCell(result.CellIndex);
         }
 
         _logSink.Info(

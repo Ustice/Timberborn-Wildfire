@@ -29,10 +29,12 @@ As Folktails, staff a Fire Bell with a path to a clean shoreline. Select
 a nearby staffed workplace and turn on “Allow fire brigade duty”.
 As Iron Teeth, staff a Warden station and wait for clean water to arrive.
 
-Save the test settlement under a new name. Use “Plan a burn” to review
-one isolated tree within coverage. Check the wind and nearby fuel before
-confirming. Watch where the responders go, how much water they use and
-what survives. If you have time, try reloading during a response.
+Save the test settlement under a new name. Open the demolition menu and
+choose “Plan a burn” to review one isolated tree within coverage. Check
+the wind and nearby fuel before confirming. A single pine can set a whole
+grove alight. Click a fire warning to move the camera to the incident.
+Watch where responders go, how much water they use and what survives.
+If you have time, try reloading during a response.
 
 Feedback
 

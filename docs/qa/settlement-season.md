@@ -1978,3 +1978,7 @@ The 8abfab08 playtest ZIP still rejects the first official map shown to Folktail
 - Under Demolish, **Plan a burn** on a single pine showed two neighboring fuel tiles, one downwind and 77% wind toward the lower left. Confirming started a fire at step 4. At step 35 two cells burned. The game saved in 1.71 seconds.
 - A new process loaded the resulting save in 13.84 seconds. Saving before unpausing reproduced the entire Wildfire record, beaver identities and inventories. The native clock read 954 instead of 955. By step 148 the incident had killed 56 trees and six cells were still burning. All 13 beavers remained. This was an unattended planned burn, not an accident rate or late-game performance test.
 - At 1920 × 1080 the visible warning at y=140 did not focus the fire. Clicking empty space at y=89 moved the camera. The old transparent click target ended above the notification.
+
+### December 15 · Click the visible fire warning
+
+Replayed the same Lakes save from step 35 with the native label handling clicks. In the packaged game the old empty region at y=89 no longer moved the camera. Clicking the text at y=136 focused cell 232800. Clicking a later wrapped warning at y=135 focused cell 299613 (93, 146, 4). Each matched its current notification. The manual save at step 72 contained 112 burning cells. Both the label and the new camera location were visible. This checks the installed English UI at 1920 × 1080. Other scales and translations remain untested.
