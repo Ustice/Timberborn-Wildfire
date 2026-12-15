@@ -34,7 +34,7 @@ public sealed class SoapWatch(EntityRegistry entities, TemplateNameMapper templa
         foreach (var id in new[] { "WildfireSunflowerOil", "WildfireSoap" })
         {
             var recipe = recipes.GetRecipe(id);
-            if (recipe.Products.Single().Id != id || !goods.HasGood(id) ||
+            if (recipe.Products.Count(product => product.Id == id) != 1 || !goods.HasGood(id) ||
                 recipe.Ingredients.Any(input => !goods.HasGood(input.Id))) throw new InvalidDataException(id);
             Debug.Log($"SOAP {id} inputs=" + string.Join(",", recipe.Ingredients.Select(i => i.Id)));
         }

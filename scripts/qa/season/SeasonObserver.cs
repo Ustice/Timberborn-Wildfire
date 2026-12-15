@@ -5,7 +5,6 @@ using Timberborn.CameraSystem;
 using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
-using Timberborn.TemplateInstantiation;
 using Timberborn.TimeSystem;
 using Timberborn.WeatherSystem;
 using UnityEngine;
@@ -29,10 +28,6 @@ public sealed class SeasonConfiguration : Configurator
         Bind<HeatSensorWatch>().AsSingleton();
         Bind<HeatViewWatch>().AsSingleton();
         Bind<ShowerTrial>().AsSingleton();
-        Bind<ShowerVisit>().AsTransient();
-        Bind<SoapDish>().AsTransient();
-        Bind<SoapDishInitializer>().AsSingleton();
-        MultiBind<TemplateModule>().ToProvider<SoapDishModule>().AsSingleton();
         Bind<SoapWatch>().AsSingleton();
         Bind<CropWatch>().AsSingleton();
         Bind<AshWatch>().AsSingleton();

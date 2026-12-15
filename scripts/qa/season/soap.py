@@ -1,5 +1,6 @@
 """Distinguish the paused need check from autonomous visits to the same shower."""
 from pathlib import Path
+import json
 import re
 import sys
 
@@ -13,6 +14,8 @@ def audit(folder, source):
     log = (folder/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
     mode = (folder/"soap").read_text()
+    if mode in ("batch", "mill", "chain", "paid"):
+        return audit_batch(folder, source, log, mode)
     if mode in ("workshop", "resume", "transit", "field", "gathered"):
         if mode == "gathered":
             require(soap_stock(world(source)[1]) == soap_stock(world(folder/"opening.timber")[1]),
@@ -22,9 +25,12 @@ def audit(folder, source):
     if mode == "visit":
         audit_visits(folder, log)
         return
+    recipe = json.loads((folder/"probe/Recipes/Recipe.WildfireSoap.blueprint.json").read_text())["RecipeSpec"]
+    legacy = any(item["Id"] == "WildfireAsh" for item in recipe["Ingredients"])
     require(re.findall(r"^SOAP (.+)$", log, re.M) == [
         "WildfireSunflowerOil inputs=SunflowerSeeds",
-        "WildfireSoap inputs=WildfireSunflowerOil,WildfireAsh",
+        "WildfireSoap inputs=WildfireSunflowerOil,WildfireAsh" if legacy else
+        "WildfireSoap inputs=ContaminatedAsh,WildfireSunflowerOil,Water",
         "residents=21 clean=1 wet=unchanged"], "Incomplete recipe or resident check")
     before, residents = world(folder/"opening.timber")
     after, washed = world(folder/"washed.timber")
@@ -169,6 +175,113 @@ def audit_supply(folder, mode, log):
                 "Paid visitor missing without evidence of immediate exit")
     print(mode, "verified. Delivered", "during a wash." if occupied else "between visits.",
           "Next visitor clean, no stock left.")
+
+
+def audit_package(folder, log):
+    files = json.loads((folder/"soap-package.json").read_text())
+    probe = folder/"probe"
+    actual = {p.relative_to(probe).as_posix() for p in probe.rglob("*") if p.is_file()}
+    require(actual - files.keys() == {"Scripts/SeasonObserver.dll"} and
+            all(digest(probe/name) == expected for name, expected in files.items()),
+            "Probe differs from local package")
+    require(not re.search(r"^SHOWER (enter|exit|restored|wet)", log, re.M), "Private visit trace enabled")
+
+
+def audit_collection(folder, flag):
+    for name in ("gathered", "milled", "received"):
+        file = folder/(name+".timber")
+        air = Reading(file).air
+        remaining = 0
+        for i, maximum in ((8978, 1), (9028, 3), (9078, 3), (9128, 3)):
+            units, band = (air[i] >> 9) & 7, (air[i] >> 12) & 7
+            require(units <= maximum and band == (5 if units else 0), "Contamination changed at " + name)
+            remaining += units
+        stock = soap_stock(world(file)[1])
+        require(remaining + sum(n for _, _, good, n in stock if good == "ContaminatedAsh") == 10,
+                "Lost or duplicated field material at " + name)
+        if name == "gathered":
+            require(remaining == 9 and (flag, "Inventory:Wildfire.FertileAshOutput", "ContaminatedAsh", 1)
+                    in stock, "Expected first pickup at gatherer")
+
+
+def audit_batch(folder, source, log, mode):
+    from collections import Counter
+
+    def read(name):
+        return world(folder/(name+".timber"))[1]
+
+    supplied = read("supplied")
+    shower, _ = dish(supplied)
+    herbalist, = [key for key, e in supplied.items() if e["Template"] == "Herbalist.Folktails"]
+    bar = "WildfireSoap"
+    def balance(rows, bars):
+        require(soap_stock(rows) == [(shower, "Inventory:Wildfire.SoapDish", bar, bars)], "Unexpected soap stock")
+        require(workshop(rows)["Badwater"] == 1, "Pollutant not retained in workshop")
+
+    def workshop(rows):
+        building = rows[herbalist]["Components"]
+        require(building["Manufactory"]["CurrentRecipe"] == bar, "Recipe changed")
+        return Counter({g["Good"]: g["Amount"] for g in
+                        building.get("Inventory:Manufactory", {}).get("Storage", {}).get("Goods", [])})
+
+    packaged = mode == "chain" or (folder/"soap-package.json").exists()
+    if packaged:
+        audit_package(folder, log)
+    if mode in ("batch", "mill", "chain"):
+        flag = at(supplied, "GathererFlag.Folktails", 29, 32, 3)
+        oil = (herbalist, "Inventory:Manufactory", "WildfireSunflowerOil", 1)
+        starting = [(flag["Id"], "Inventory:Wildfire.FertileAshOutput", "ContaminatedAsh", 10)]
+        if mode == "chain":
+            starting = []
+            audit_collection(folder, flag["Id"])
+        if mode in ("mill", "chain"):
+            mill, = [key for key, e in supplied.items() if e["Template"] == "Gristmill.Folktails"]
+            def seeds(rows):
+                return rows[mill]["Components"].get("Inventory:Manufactory", {}).get("Storage", {}).get("Goods", [])
+            milled = read("milled")
+            require(seeds(supplied) == [{"Good": "SunflowerSeeds", "Amount": 1}] and
+                    seeds(milled) == [{"Good": "WildfireSunflowerOil", "Amount": 1}], "Expected one pressing")
+        else:
+            starting.append(oil)
+        require(soap_stock(supplied) == sorted(starting), "Unexpected starting supplies")
+        require(workshop(supplied)["Water"] == workshop(supplied)["Badwater"] == 0, "Unexpected workshop liquid")
+        received = read("received")
+        require(workshop(received)["ContaminatedAsh"] == 10, "Missing ash delivery")
+        if mode == "batch":
+            require(oil in soap_stock(received), "Lost supplied oil")
+        made = read("made")
+        require(soap_stock(made) == [(herbalist, "Inventory:Manufactory", bar, 4)] and
+                workshop(made)["Badwater"] == 1, "Unexpected batch or missing effluent")
+        delivered = read("delivered")
+        balance(delivered, 4)
+        require(not fur(delivered, "WildfireCleanFur"), "Premature effect")
+        paid = read("paid")
+        if not packaged:
+            require(log.count("washes=1") == 1, "Unexpected number of purchases")
+    else:
+        paid = supplied
+        for rows in (world(source)[1], read("opening")):
+            balance(rows, 3)
+            for need in ("WetFur", "WildfireCleanFur"):
+                require(fur(rows, need) == fur(supplied, need), "Need changed on restart")
+            for which in ("Wildfire.ShowerVisit", "Inventory:Wildfire.SoapDish"):
+                require(rows[shower]["Components"][which] == paid[shower]["Components"][which], "Changed " + which)
+        if not packaged:
+            require("SHOWER restored decided=True paid=True" in log and "washes=1" not in log,
+                    "Paid wash charged again or failed to resume")
+    balance(paid, 3)
+    visitor = active_visit(paid, shower, True)
+    after = read("after")
+    balance(after, 3)
+    # Work from the loaded native clock. Reconstructing DayProgress can truncate one tick.
+    start = folder/("supplied.timber" if mode == "paid" else "paid.timber")
+    elapsed = Reading(folder/"after.timber").time - Reading(start).time
+    clean = fur(after, "WildfireCleanFur")
+    require(list(clean) == [visitor] and abs(clean[visitor] - (1 - elapsed * .4 / 768)) < .00001 and
+            visitor in fur(after, "WetFur") and
+            "Wildfire.ShowerVisit" not in after[shower]["Components"] and "SHOWER batch complete" in log and
+            (folder/"suds.png").is_file(), "Wash did not finish")
+    print(mode, "verified. Three bars remain, one unit of badwater, one Clean Fur visitor.")
 
 
 def audit_visits(folder, log):

@@ -100,3 +100,48 @@ for (const faction of ["Folktails", "IronTeeth"]) {
     hasLabel("Wildfire.HeatSensor.Offline");
   });
 }
+
+// A missing alpha channel crashes native blueprint loading before the menu opens.
+test("staged ash and wash supplies have loadable colors and sprites in each faction", async () => {
+  const { artifact } = stagePackage();
+  const data = (path: string) => Bun.file(join(artifact, path));
+  for (const faction of ["Folktails", "IronTeeth"]) {
+    const { GoodCollectionSpec } = await data(`GoodCollections/GoodCollection.${faction}.blueprint.json`).json();
+    const names: string[] = GoodCollectionSpec["Goods#append"];
+    expect(names).toContain("FertileAsh");
+    expect(names).toContain("ContaminatedAsh");
+    for (const good of ["WildfireSoap", "WildfireSunflowerOil"])
+      expect(names.includes(good)).toBe(faction === "Folktails");
+
+    for (const name of names) {
+      const { GoodSpec } = await data(`Goods/Good.${name}.blueprint.json`).json();
+      expect(GoodSpec.Id).toBe(name);
+      for (const channel of ["r", "g", "b", "a"]) {
+        expect(GoodSpec.ContainerColor[channel]).toBeGreaterThanOrEqual(0);
+        expect(GoodSpec.ContainerColor[channel]).toBeLessThanOrEqual(1);
+      }
+      expect(await data(GoodSpec.Icon + ".png").exists()).toBe(true);
+      expect(await data(GoodSpec.Icon + ".png.meta.json").json()).toMatchObject({ isSprite: true });
+    }
+  }
+});
+
+test("the Herbalist accounts for the wash water and keeps pollution out of soap", async () => {
+  const { artifact } = stagePackage();
+  const blueprint = (path: string) => Bun.file(join(artifact, path + ".blueprint.json")).json();
+  const herbalist = await blueprint("Buildings/Wellbeing/Herbalist/Herbalist.Folktails");
+  const mill = await blueprint("Buildings/Food/Gristmill/Gristmill.Folktails");
+  expect(herbalist.ManufactorySpec["ProductionRecipeIds#append"]).toContain("WildfireSoap");
+  expect(mill.ManufactorySpec["ProductionRecipeIds#append"]).toContain("WildfireSunflowerOil");
+  const { RecipeSpec: soap } = await blueprint("Recipes/Recipe.WildfireSoap");
+  const { RecipeSpec: oil } = await blueprint("Recipes/Recipe.WildfireSunflowerOil");
+  expect(oil.Ingredients).toEqual([{ Id: "SunflowerSeeds", Amount: 1 }]);
+  expect(oil.Products).toEqual([{ Id: "WildfireSunflowerOil", Amount: 1 }]);
+  // The washout model converts 0.02 column volume per ash, or one pumped unit per ten.
+  expect(soap.Ingredients).toEqual([
+    { Id: "ContaminatedAsh", Amount: 10 }, { Id: oil.Id, Amount: 1 }, { Id: "Water", Amount: 1 },
+  ]);
+  expect(soap.Products).toEqual([
+    { Id: "WildfireSoap", Amount: 4 }, { Id: "Badwater", Amount: 1 },
+  ]);
+});

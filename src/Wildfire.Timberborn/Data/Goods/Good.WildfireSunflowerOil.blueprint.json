@@ -1,0 +1,25 @@
+{
+  "GoodSpec": {
+    "Id": "WildfireSunflowerOil",
+    "BackwardCompatibleIds": [],
+    "ConsumptionEffects": [],
+    "GoodType": "Liquid",
+    "StockpileVisualization": "Liquid",
+    "VisibleContainer": "Barrel",
+    "ContainerColor": {
+      "r": 0.97,
+      "g": 0.66,
+      "b": 0.06,
+      "a": 1.0
+    },
+    "ContainerMaterial": "Materials/Goods/CanolaOil",
+    "CarryingAnimation": "CarryInHands",
+    "Weight": 1,
+    "GoodGroupId": "Ingredients",
+    "GoodOrder": 8061,
+    "Icon": "Sprites/Goods/WildfireSunflowerOilIcon",
+    "ForceImport": true,
+    "DisplayNameLocKey": "Good.WildfireSunflowerOil.DisplayName",
+    "PluralDisplayNameLocKey": "Good.WildfireSunflowerOil.PluralDisplayName"
+  }
+}

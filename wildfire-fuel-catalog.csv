@@ -371,7 +371,7 @@ Water,good,Goods/Good.Water.blueprint.json,0,,0,FALSE,FALSE
 Wheat,good,Goods/Good.Wheat.blueprint.json,0.25,,2,FALSE,FALSE
 WheatFlour,good,Goods/Good.WheatFlour.blueprint.json,0.5,,3,TRUE,FALSE,,Wheat:1
 WildfireAsh,good,Goods/Good.WildfireAsh.blueprint.json,0,,0,FALSE,TRUE
-WildfireSoap,good,Goods/Good.WildfireSoap.blueprint.json,0,,0,FALSE,FALSE,,WildfireSunflowerOil:1;WildfireAsh:1
+WildfireSoap,good,Goods/Good.WildfireSoap.blueprint.json,0,,0,FALSE,FALSE,,ContaminatedAsh:10;WildfireSunflowerOil:1;Water:1
 WildfireSunflowerOil,good,Goods/Good.WildfireSunflowerOil.blueprint.json,1,,3,FALSE,FALSE,,SunflowerSeeds:1
 Birch,tree,NaturalResources/Trees/Birch/Birch.blueprint.json,2,1,1,FALSE,FALSE
 ChestnutTree,tree,NaturalResources/Trees/ChestnutTree/ChestnutTree.blueprint.json,9,7,1,FALSE,FALSE

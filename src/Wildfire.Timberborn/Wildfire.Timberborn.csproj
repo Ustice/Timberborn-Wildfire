@@ -251,6 +251,7 @@
       <HintPath>$(TimberbornManagedPath)/Timberborn.WorkSystem.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Timberborn.Effects"><HintPath>$(TimberbornManagedPath)/Timberborn.Effects.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.EnterableSystem">
       <HintPath>$(TimberbornManagedPath)/Timberborn.EnterableSystem.dll</HintPath>
       <Private>false</Private>

@@ -1,8 +1,29 @@
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { layout } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
 import { watchRecovery } from "./recovery";
+import { validateTimberbornModArtifact } from "../../release-package-validation";
+
+// Run an uninstrumented local package plus the season observer in a disposable probe.
+function stagePackage(probe: string) {
+  if (mode === "chain") writeFileSync(join(dirname(probe), "pond"), "crossing");
+  const dir = Bun.env.WILDFIRE_QA_PACKAGE;
+  if (!dir) throw new Error("Use a freshly built private package for chain");
+  const { files } = validateTimberbornModArtifact(dir, "Wildfire");
+  const receipt: Record<string, string> = {};
+  for (const file of files) {
+    if (file.startsWith("Scripts/") && !/^Scripts\/Wildfire\.(Core|Timberborn)\.(dll|pdb)$/.test(file))
+      throw new Error("Unexpected script in package");
+    const input = join(dir, file);
+    receipt[file] = checksum(input);
+    if (mode === "paid" && checksum(join(previous, "probe", file)) !== receipt[file])
+      throw new Error("Restart with the same package");
+    copyFileSync(input, join(probe, file));
+    if (checksum(join(probe, file)) !== receipt[file]) throw new Error("Package copy changed");
+  }
+  writeFileSync(join(dirname(probe), "soap-package.json"), JSON.stringify(receipt));
+}
 
 function stageSoap(probe: string) {
   function blueprint(name: string, value: object) {
@@ -10,56 +31,46 @@ function stageSoap(probe: string) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(value, null, 2));
   }
-  if (mode !== "check") blueprint("Buildings/Wellbeing/Shower/Shower.Folktails", { WildfireSoapDishSpec: {} });
-  // Legacy checkpoints reference a temporary good that predates gatherer cleanup.
-  const names = { ...(fromField ? {} : { WildfireAsh: "Contaminated ash" }), WildfireSunflowerOil: "Sunflower oil", WildfireSoap: "Soap" };
-  const collection = "GoodCollections/GoodCollection.Folktails";
-  const file = join(probe, collection + ".blueprint.json");
-  const stock = JSON.parse(readFileSync(file, "utf8"));
-  stock.GoodCollectionSpec["Goods#append"].push(...Object.keys(names));
-  blueprint(collection, stock);
-  const locales = join(probe, "Localizations/enUS.csv");
-  const base = JSON.parse(readFileSync(join(probe, "Goods/Good.FertileAsh.blueprint.json"), "utf8")).GoodSpec;
-  let order = 8061;
-  for (const [id, label] of Object.entries(names)) {
-    const oil = id === "WildfireSunflowerOil";
-    const icon = oil ? "Sprites/Goods/SunflowerSeedsIcon" : base.Icon;
-    blueprint("Goods/Good." + id, { GoodSpec: { ...base, Id: id, GoodOrder: order++, Icon: icon,
-      ...(oil && { GoodType: "Liquid", VisibleContainer: "Barrel", StockpileVisualization: "Liquid",
-        GoodGroupId: "Ingredients", ContainerMaterial: "Materials/Goods/CanolaOil" }),
-      DisplayNameLocKey: "Good." + id + ".DisplayName", PluralDisplayNameLocKey: "Good." + id + ".PluralDisplayName" } });
-    appendFileSync(locales, `Good.${id}.DisplayName,${label},\nGood.${id}.PluralDisplayName,${label},\n`);
-    if (id === "WildfireAsh") continue;
-    const ingredients = oil ? ["SunflowerSeeds"] : ["WildfireSunflowerOil", fromField ? "ContaminatedAsh" : "WildfireAsh"];
-    blueprint("Recipes/Recipe." + id, { RecipeSpec: {
-      Id: id, BackwardCompatibleIds: [], DisplayLocKey: "Good." + id + ".DisplayName", CycleDurationInHours: 1,
-      Ingredients: ingredients.map(Id => ({Id, Amount: 1})), Products: [{Id: id, Amount: 1}],
-      ProducedSciencePoints: 0, Fuel: "", CyclesFuelLasts: 0, FuelCapacity: 0, CyclesCapacity: 5, Icon: icon } });
-    const [group, name] = oil ? ["Food", "Gristmill"] : ["Wellbeing", "Herbalist"];
-    blueprint(`Buildings/${group}/${name}/${name}.Folktails`, { ManufactorySpec: { "ProductionRecipeIds#append": [id] } });
+  // Old trials predate the water input and effluent. Never replace content for normal batch runs.
+  if (mode === "check" || mode === "visit") return;
+  if (!fromField) {
+    const collection = "GoodCollections/GoodCollection.Folktails";
+    const stock = JSON.parse(readFileSync(join(probe, collection + ".blueprint.json"), "utf8"));
+    stock.GoodCollectionSpec["Goods#append"].push("WildfireAsh");
+    blueprint(collection, stock);
+    const base = JSON.parse(readFileSync(join(probe, "Goods/Good.FertileAsh.blueprint.json"), "utf8")).GoodSpec;
+    blueprint("Goods/Good.WildfireAsh", { GoodSpec: { ...base, Id: "WildfireAsh", GoodOrder: 8063,
+      DisplayNameLocKey: "Good.ContaminatedAsh.DisplayName", PluralDisplayNameLocKey: "Good.ContaminatedAsh.PluralDisplayName" } });
   }
-  blueprint("NeedCollections/NeedCollection.Folktails", { NeedCollectionSpec: {
-    CollectionId: "Folktails", "Needs#append": ["WildfireCleanFur"] } });
-  blueprint("Needs/Need.Beaver.WildfireCleanFur", { NeedSpec: {
-    Id: "WildfireCleanFur", BackwardCompatibleIds: [], Order: 51, NeedGroupId: "BasicNeeds", CharacterType: "Beaver",
-    StartingValue: 0, MinimumValue: 0, MaximumValue: 1, DailyDelta: -.4, ImportanceMultiplier: 1,
-    Effectiveness: 1, Wastable: true, HoursWarningThreshold: 0, DisplayNameLocKey: "Wildfire.CleanFur",
-    FavorableWellbeing: 1, UnfavorableWellbeing: 0 } });
-  appendFileSync(locales, "Wildfire.CleanFur,Clean fur,\n");
+  const path = "Recipes/Recipe.WildfireSoap";
+  const recipe = JSON.parse(readFileSync(join(probe, path + ".blueprint.json"), "utf8"));
+  Object.assign(recipe.RecipeSpec, {
+    CycleDurationInHours: 1, CyclesCapacity: 5,
+    Ingredients: ["WildfireSunflowerOil", fromField ? "ContaminatedAsh" : "WildfireAsh"].map(Id => ({ Id, Amount: 1 })),
+    Products: [{ Id: "WildfireSoap", Amount: 1 }],
+  });
+  blueprint(path, recipe);
 }
 
 const parent = Bun.argv[2];
 const mode = Bun.argv[3] ?? "check";
 const fromField = mode === "field" || mode === "gathered";
-if (!fromField && !["visit", "check", "workshop", "resume", "transit"].includes(mode))
-  throw new Error("Expected check, visit, workshop, field, gathered, transit or resume");
+const batch = ["batch", "paid", "mill", "chain"].includes(mode);
+if (!batch && !fromField && !["visit", "check", "workshop", "resume", "transit"].includes(mode))
+  throw new Error("Expected chain, mill, batch, paid, check, visit, workshop, field, gathered, transit or resume");
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "")) throw new Error("Expected the archived standby trial");
+if (mode === "chain" && !/^[0-9a-f]{64}$/.test(Bun.env.WILDFIRE_GROVE_SHADER_SHA256 ?? ""))
+  throw new Error("Pin the packaged compute bundle");
 if (fromField && (Bun.env.WildfireStageTrace !== "true" || Bun.env.WildfireVerifyProjection === "true" ||
     (mode === "field" && !/^[0-9a-f]{64}$/.test(Bun.env.WILDFIRE_GROVE_SHADER_SHA256 ?? ""))))
   throw new Error("Field collection needs a pinned shader and WildfireStageTrace=true without projection verification");
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 function startingSave() {
+  if (mode === "paid") {
+    if (!["batch", "mill", "chain"].includes(readFileSync(join(previous, "soap"), "utf8"))) throw new Error("Restart from a paid wash");
+    return ["paid.timber", checksum(join(previous, "paid.timber"))] as const;
+  }
   if (mode === "gathered") {
     if (readFileSync(join(previous, "soap"), "utf8") !== "field") throw new Error("Restart from a field trial");
     return ["gathered.timber", checksum(join(previous, "gathered.timber"))] as const;
@@ -69,4 +80,6 @@ function startingSave() {
   return ["opening.timber", "8ca7fb47544175f1838c11c927b41e27dc777aa78eb5224828ae623589fa78ea"] as const;
 }
 const [file, seal] = startingSave();
-await watchRecovery(previous, join(previous, file), seal, "soap", mode, 81, "soap.py", stageSoap);
+const packaged = mode === "chain" || (mode === "paid" && readFileSync(join(previous, "soap"), "utf8") === "chain");
+await watchRecovery(previous, join(previous, file), seal, "soap", mode, 81, "soap.py",
+  packaged ? stagePackage : batch ? undefined : stageSoap);

@@ -89,9 +89,11 @@ Contaminated ash grants no growth bonus. It can poison soil or wash into water. 
 
 Either base faction can set a Gatherer Flag to **Contaminated ash**. The crew takes only polluted deposits and leaves fertile ash in place. Both kinds share 20 spaces at the flag. The worker checks the exact pollution level at pickup and keeps it through the trip. Storage groups all polluted ash into one separate good. Floodwater can wash deposits away before the crew arrives.
 
-Processing and the faction uses below are planned. Haul the contaminated stock to processing and account for the pollutant through the waste stream. Untreated ash must never go directly onto fur or crops.
+**Folktails.** Choose Sunflower oil at a powered Gristmill. One seed yields one oil. At the Herbalist, select Soap. One two-hour batch uses ten contaminated ash, one oil and one water. It produces four bars and one badwater. The badwater occupies ordinary output storage and needs somewhere to go. This provisional ratio accounts for the pollution in the ash at the same scale as runoff. Untreated ash never goes onto fur or crops.
 
-- **Folktails** combine processed contaminated ash with sunflower oil to make soap. Their existing sunflower seeds provide the oil input. A Shower uses optional soap for a **Clean Fur** wellbeing bonus and shows bubbles during a soapy wash. Without soap it still provides **Wet Fur**. Clean Fur does not cure badwater poisoning or replace the Herbalist.
+A Shower can hold four bars. When a visitor starts getting wet, one available bar grants **Clean Fur** (+1 wellbeing) and bubbles unless the visitor already has the benefit. A late delivery waits for another visit. **Wet Fur** works with an empty dish. Clean Fur does not treat poisoning.
+
+Planned uses for the other factions follow.
 - **Iron Teeth** turn contaminated ash into fire-retardant foam. Double the effectiveness of firefighting and show bubbles where foam lands. First test two applications per equipped Warden load. Compare distance, water consumed and useful suppression with plain water. Preserve an unused application across saves and avoid crediting extra drinkable water.
 - **Emberpelts** turn contaminated ash into dry shampoo. A chinchilla-like dust bath offers the same Clean Fur benefit. Develop this after the two base factions.
 

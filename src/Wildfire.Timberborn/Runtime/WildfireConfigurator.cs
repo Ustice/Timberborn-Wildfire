@@ -1,4 +1,5 @@
 using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.Soap;
 using Wildfire.Timberborn.Beavers.Emergency;
 using Wildfire.Timberborn.Resources;
 using Bindito.Core;
@@ -52,6 +53,12 @@ public sealed class WildfireConfigurator : Configurator
         Bind<TimberbornFertilizeForestryToolButton>().AsSingleton();
         Bind<TimberbornDeferredToolButtonInstaller>().AsSingleton();
         Bind<TimberbornFertileAshFieldWorkplaceBehavior>().AsTransient();
+        Bind<ShowerVisit>().AsTransient();
+        Bind<SoapDish>().AsTransient();
+        Bind<SoapDishInitializer>().AsSingleton();
+        MultiBind<TemplateModule>().ToProvider<SoapDishModule>().AsSingleton();
+        Bind<ShowerService>().AsSingleton();
+        Bind<SoapDishFragment>().AsSingleton();
         Bind<AshHarvestExecutor>().AsTransient();
         Bind<FertileAshOutput>().AsTransient();
         Bind<FertileAshOutputInitializer>().AsSingleton();
@@ -64,7 +71,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<TimberbornQaCommandFileBridge>().AsSingleton();
         Bind<WardenStationFragment>().AsSingleton();
         Bind<NativeResourceRecoveryNotification>().AsSingleton();
-        MultiBind<EntityPanelModule>().ToProvider<WardenPanelModuleProvider>().AsSingleton();
+        MultiBind<EntityPanelModule>().ToProvider<SupplyPanelModuleProvider>().AsSingleton();
         Bind<CarryEmergencyFragment>().AsSingleton();
         MultiBind<EntityPanelModule>().ToProvider<CarryEmergencyPanelModuleProvider>().AsSingleton();
         Bind<CarryEmergencySession>().AsSingleton();
@@ -113,16 +120,19 @@ public sealed class WildfireConfigurator : Configurator
         }
     }
 
-    private sealed class WardenPanelModuleProvider : IProvider<EntityPanelModule>
+    private sealed class SupplyPanelModuleProvider : IProvider<EntityPanelModule>
     {
         private readonly WardenStationFragment _fragment;
         private readonly AshHarvestFragment _ash;
-        public WardenPanelModuleProvider(WardenStationFragment fragment, AshHarvestFragment ash) { _fragment = fragment; _ash = ash; }
+        private readonly SoapDishFragment _soap;
+        public SupplyPanelModuleProvider(WardenStationFragment fragment, AshHarvestFragment ash, SoapDishFragment soap) =>
+            (_fragment, _ash, _soap) = (fragment, ash, soap);
         public EntityPanelModule Get()
         {
             EntityPanelModule.Builder builder = new();
             builder.AddMiddleFragment(_fragment, 0);
             builder.AddMiddleFragment(_ash, 0);
+            builder.AddMiddleFragment(_soap, 0);
             return builder.Build();
         }
     }

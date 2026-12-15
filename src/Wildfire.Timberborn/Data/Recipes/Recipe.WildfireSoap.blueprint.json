@@ -1,0 +1,38 @@
+{
+  "RecipeSpec": {
+    "Id": "WildfireSoap",
+    "BackwardCompatibleIds": [],
+    "DisplayLocKey": "Good.WildfireSoap.DisplayName",
+    "CycleDurationInHours": 2,
+    "Ingredients": [
+      {
+        "Id": "ContaminatedAsh",
+        "Amount": 10
+      },
+      {
+        "Id": "WildfireSunflowerOil",
+        "Amount": 1
+      },
+      {
+        "Id": "Water",
+        "Amount": 1
+      }
+    ],
+    "Products": [
+      {
+        "Id": "WildfireSoap",
+        "Amount": 4
+      },
+      {
+        "Id": "Badwater",
+        "Amount": 1
+      }
+    ],
+    "ProducedSciencePoints": 0,
+    "Fuel": "",
+    "CyclesFuelLasts": 0,
+    "FuelCapacity": 0,
+    "CyclesCapacity": 2,
+    "Icon": "Sprites/Goods/WildfireSoapIcon"
+  }
+}

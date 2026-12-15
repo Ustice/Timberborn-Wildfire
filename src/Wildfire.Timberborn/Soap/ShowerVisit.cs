@@ -12,12 +12,19 @@ using UnityEngine;
 using Wildfire.Timberborn.Ash;
 using Wildfire.Timberborn.Resources;
 
-namespace Wildfire.Research;
+namespace Wildfire.Timberborn.Soap;
 
 // The native Shower has a single place. Decide once when Wet Fur first
 // increases. A bar delivered later belongs to the next visitor, even on reload.
-public sealed class ShowerVisit(NativeResourceCoordinator resources) : BaseComponent, IAwakableComponent, IPersistentEntity
+public sealed class ShowerVisit : BaseComponent, IAwakableComponent, IPersistentEntity
 {
+    private readonly NativeResourceCoordinator _resources;
+    private readonly ShowerService _showers;
+    private readonly WildfireReleaseSettings _settings;
+
+    public ShowerVisit(NativeResourceCoordinator resources, ShowerService showers, WildfireReleaseSettings settings) =>
+        (_resources, _showers, _settings) = (resources, showers, settings);
+
     private static readonly ComponentKey Key = new("Wildfire.ShowerVisit");
     private static readonly PropertyKey<string> Resident = new("Resident");
     private static readonly PropertyKey<float> InitialWet = new("InitialWet");
@@ -25,17 +32,21 @@ public sealed class ShowerVisit(NativeResourceCoordinator resources) : BaseCompo
     private static readonly PropertyKey<bool> Paid = new("Paid");
     private const string Clean = "WildfireCleanFur";
     private const string Wet = "WetFur";
-    private NeedManager visitor;
+    private NeedManager? visitor;
     private float wet;
     private bool observed;
     private record Visit(Guid Resident, float Wet, bool Decided, bool Paid);
-    private Visit pending;
+    private Visit? pending;
 
+#if WILDFIRE_SOAP_TRACE
     public int Showers { get; private set; }
     public int Washes { get; private set; }
+#endif
     public bool Soapy { get; private set; }
-    public Vector3 Position => visitor.Transform.position;
-    public float Progress => visitor ? visitor.GetNeedPoints(Wet) - wet : 0;
+    internal Vector3 Position => visitor!.Transform.position;
+    public float Progress => visitor ? visitor!.GetNeedPoints(Wet) - wet : 0;
+    internal bool Active => pending != null || visitor;
+    internal bool Tracked { get; set; }
 
     public void Awake()
     {
@@ -44,23 +55,29 @@ public sealed class ShowerVisit(NativeResourceCoordinator resources) : BaseCompo
         {
             visitor = e.Enterer.GetComponent<NeedManager>();
             if (!visitor || !visitor.HasNeed(Wet)) { visitor = null; return; }
+            _showers.Track(this);
             wet = visitor.GetNeedPoints(Wet);
             observed = Soapy = false;
+#if WILDFIRE_SOAP_TRACE
             Debug.Log($"SHOWER enter wet={wet:R}");
+#endif
         };
         door.EntererRemoved += (_, e) =>
         {
             Soapy = false;
+#if WILDFIRE_SOAP_TRACE
             Debug.Log("SHOWER exit");
+#endif
             visitor = null;
         };
     }
 
     public void Save(IEntitySaver saver)
     {
+        _resources.ThrowIfSaveUnsafe();
         var current = pending;
         if (current == null && visitor)
-            current = new Visit(visitor.GetComponent<EntityComponent>().EntityId, wet, observed, Soapy);
+            current = new Visit(visitor!.GetComponent<EntityComponent>().EntityId, wet, observed, Soapy);
         if (current == null) return;
         var state = saver.GetComponent(Key);
         state.Set(Resident, current.Resident.ToString());
@@ -71,14 +88,15 @@ public sealed class ShowerVisit(NativeResourceCoordinator resources) : BaseCompo
 
     public void Load(IEntityLoader loader)
     {
-        if (loader.TryGetComponent(Key, out var state))
-            pending = new Visit(Guid.Parse(state.Get(Resident)), state.Get(InitialWet), state.Get(Decided), state.Get(Paid));
+        if (!loader.TryGetComponent(Key, out var state)) return;
+        _showers.Track(this);
+        pending = new Visit(Guid.Parse(state.Get(Resident)), state.Get(InitialWet), state.Get(Decided), state.Get(Paid));
     }
 
     // Wait for Timberborn to restore occupancy, regardless of entity load order.
     private void Resume()
     {
-        var saved = pending;
+        var saved = pending!;
         pending = null;
         var occupant = GetComponent<Enterable>().EnterersInside
             .SingleOrDefault(e => e.GetComponent<EntityComponent>().EntityId == saved.Resident);
@@ -87,28 +105,38 @@ public sealed class ShowerVisit(NativeResourceCoordinator resources) : BaseCompo
         wet = saved.Wet;
         observed = saved.Decided;
         Soapy = saved.Paid;
+#if WILDFIRE_SOAP_TRACE
         Debug.Log($"SHOWER restored decided={observed} paid={Soapy}");
+#endif
     }
 
-    public void Check()
+    internal void Check()
     {
         if (pending != null) Resume();
-        if (!visitor || observed || Progress <= 0) return;
+        if (visitor is null || !visitor || observed || Progress <= 0) return;
         observed = true;
+#if WILDFIRE_SOAP_TRACE
         Showers++;
+#endif
+        var resident = visitor;
         var bar = new GoodAmount(SoapDish.Id, 1);
         var inventory = GetComponent<SoapDish>().Inventory;
-        if (inventory.Enabled && inventory.HasUnreservedStock(bar) && visitor.HasNeed(Clean) &&
-            !visitor.NeedIsFavorable(Clean))
+        if (!_resources.IsIndeterminate && _settings.IsWildfireEnabled &&
+            inventory.Enabled && inventory.HasUnreservedStock(bar) && resident.HasNeed(Clean) &&
+            !resident.NeedIsFavorable(Clean))
         {
-            resources.TransferInventory(() =>
+            _resources.TransferInventory(() =>
             {
                 inventory.TakeExisting(bar);
-                visitor.ApplyEffect(new InstantEffect(Clean, 1f, 1));
+                resident.ApplyEffect(new InstantEffect(Clean, 1f, 1));
             });
             Soapy = true;
+#if WILDFIRE_SOAP_TRACE
             Washes++;
+#endif
         }
+#if WILDFIRE_SOAP_TRACE
         Debug.Log($"SHOWER wet={visitor.GetNeedPoints(Wet):R} clean={visitor.GetNeedPoints(Clean):R} stock={inventory.AmountInStock(SoapDish.Id)} visits={Showers} washes={Washes}");
+#endif
     }
 }

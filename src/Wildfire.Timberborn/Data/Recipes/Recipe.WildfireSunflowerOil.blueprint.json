@@ -1,0 +1,26 @@
+{
+  "RecipeSpec": {
+    "Id": "WildfireSunflowerOil",
+    "BackwardCompatibleIds": [],
+    "DisplayLocKey": "Good.WildfireSunflowerOil.DisplayName",
+    "CycleDurationInHours": 1.25,
+    "Ingredients": [
+      {
+        "Id": "SunflowerSeeds",
+        "Amount": 1
+      }
+    ],
+    "Products": [
+      {
+        "Id": "WildfireSunflowerOil",
+        "Amount": 1
+      }
+    ],
+    "ProducedSciencePoints": 0,
+    "Fuel": "",
+    "CyclesFuelLasts": 0,
+    "FuelCapacity": 0,
+    "CyclesCapacity": 5,
+    "Icon": "Sprites/Goods/WildfireSunflowerOilIcon"
+  }
+}

@@ -1,4 +1,7 @@
 <Project>
+  <PropertyGroup Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/soap')">
+    <DefineConstants>$(DefineConstants);WILDFIRE_SOAP_TRACE</DefineConstants>
+  </PropertyGroup>
   <!-- The recorder and observer must agree about which dispatch records to expect. -->
   <Choose>
     <When Condition="'$(WildfireQuietTrace)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireFrameTrace)' == 'true' And '$(WildfireStageTrace)' != 'true' And '$(WildfireVerifyProjection)' != 'true'">

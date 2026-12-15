@@ -1,0 +1,20 @@
+{
+  "NeedSpec": {
+    "Id": "WildfireCleanFur",
+    "BackwardCompatibleIds": [],
+    "Order": 51,
+    "NeedGroupId": "BasicNeeds",
+    "CharacterType": "Beaver",
+    "StartingValue": 0,
+    "MinimumValue": 0,
+    "MaximumValue": 1,
+    "DailyDelta": -0.4,
+    "ImportanceMultiplier": 1,
+    "Effectiveness": 1,
+    "Wastable": true,
+    "HoursWarningThreshold": 0,
+    "DisplayNameLocKey": "Wildfire.CleanFur",
+    "FavorableWellbeing": 1,
+    "UnfavorableWellbeing": 0
+  }
+}

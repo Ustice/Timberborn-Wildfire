@@ -1,79 +1,67 @@
 using System;
 using System.IO;
 using System.Linq;
-using Bindito.Core;
-using Timberborn.BlueprintSystem;
+using Wildfire.Timberborn.Soap;
 using Timberborn.CameraSystem;
+using Timberborn.SelectionSystem;
 using Timberborn.BlockSystem;
 using Timberborn.Gathering;
 using Timberborn.TemplateSystem;
 using Wildfire.Timberborn.Runtime;
-using Timberborn.Emptying;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
-using Timberborn.InventorySystem;
-using Timberborn.TemplateInstantiation;
 using Timberborn.TimeSystem;
 using Timberborn.WorkSystem;
 using Timberborn.Workshops;
 using Timberborn.PrioritySystem;
-using Timberborn.TickSystem;
-using Timberborn.SingletonSystem;
 using UnityEngine;
 using Wildfire.Timberborn.Ash;
 
 namespace Wildfire.Research;
 
-public sealed record WildfireSoapDishSpec : ComponentSpec;
-
-public sealed class SoapDishModule(SoapDishInitializer initializer) : IProvider<TemplateModule>
-{
-    public TemplateModule Get()
-    {
-        TemplateModule.Builder b = new();
-        b.AddDecorator<WildfireSoapDishSpec, SoapDish>();
-        b.AddDedicatedDecorator<SoapDish, Inventory>(initializer);
-        b.AddDecorator<SoapDish, Emptiable>();
-        b.AddDecorator<SoapDish, ShowerVisit>();
-        return b.Build();
-    }
-}
-
 public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, RecipeSpecService recipes,
-    TemplateNameMapper templates, TimberbornFireRuntime runtime)
-    : ITickableSingleton, ILateTickable, IUnloadableSingleton
+    TemplateNameMapper templates, TimberbornFireRuntime runtime, EntitySelectionService selection)
 {
-    private ShowerBubbles bubbles;
     private Manufactory workshop;
     private SoapDish dish;
     private ShowerVisit visit;
+#if WILDFIRE_SOAP_TRACE
     private int visits, pictures;
+#endif
+    private bool batch, reload, paid, photographed, chain;
+    private Manufactory mill;
+    private bool milled, gathered;
     private FertileAshOutput flag;
     private const string Ash = "ContaminatedAsh";
     private enum Stage { Ingredients, Produced, Carried, Delivered, Gathering, Stocked }
     private Stage stage;
 
-    public void Unload() => bubbles?.Destroy();
-
-    public void Tick()
-    {
-        if (visit) visit.Check();
-    }
-
     public void Start(DistrictWatch district, Action<string> checkpoint, SpeedManager speed)
     {
         var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "soap"));
-        if (mode is "visit" or "workshop" or "field") district.AddShower();
+        chain = mode == "chain";
+        batch = chain || mode is "batch" or "paid" or "mill";
+        reload = mode == "paid";
+        if (chain) district.Prepare("prepared");
+        if (batch && !reload || mode is "visit" or "workshop" or "field") district.AddShower();
         dish = entities.Entities.Select(e => e.GetComponent<SoapDish>()).Single(d => d);
         visit = dish.GetComponent<ShowerVisit>();
         int expected = mode == "resume" ? 1 : 0;
-        if (!dish.Inventory.Enabled || dish.Inventory.AmountInStock(SoapDish.Id) != expected)
+        if (!dish.Inventory.Enabled || (!reload && dish.Inventory.AmountInStock(SoapDish.Id) != expected))
             throw new InvalidDataException("Unexpected dish state");
         if (mode == "visit") dish.Inventory.GiveExisting(new GoodAmount(SoapDish.Id, 1));
         else PrepareWorkshop(district, mode);
         camera.RestoreState(new CameraState(new Vector3(20.5f, 3.68f, 22.5f), -6.4f, -58, 18));
+        if (batch) selection.Select(dish.GetComponent<BlockObject>());
         checkpoint("supplied");
-        // A single field deposit on the path. No ash in any starting inventory.
+        if (chain)
+        {
+            // Ten units on the path below the flag. Neither inventory receives any ash here.
+            var grid = new Wildfire.Core.FireGrid(50, 50, 33);
+            for (int y = 29; y <= 32; y++)
+                runtime.RegisterChange(new Wildfire.Core.FireSimChange(grid.ToIndex(28, y, 3),
+                    SetAsh: (byte)(y == 29 ? 1 : 3), SetAshContamination: 5));
+        }
         if (mode == "field")
             runtime.RegisterChange(new Wildfire.Core.FireSimChange(new Wildfire.Core.FireGrid(50, 50, 33)
                 .ToIndex(28, 31, 3), SetAsh: 1, SetAshContamination: 5));
@@ -82,16 +70,30 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
 
     private void PrepareWorkshop(DistrictWatch district, string mode)
     {
-        if (mode is "workshop" or "field") district.AddHerbalist();
+        if (batch && !reload || mode is "workshop" or "field") district.AddHerbalist();
         workshop = entities.Entities.Select(e => e.GetComponent<Manufactory>())
             .Single(m => m && m.GetComponent<ManufactorySpec>().ProductionRecipeIds.Contains(SoapDish.Id));
+        if (reload) return;
         if (mode == "gathered") { stage = Stage.Stocked; return; }
         if (mode == "resume") { stage = Stage.Delivered; return; }
         if (mode == "transit") { stage = Stage.Carried; return; }
-        if (mode is not ("workshop" or "field")) throw new InvalidDataException(mode);
+        if (!batch && mode is not ("workshop" or "field")) throw new InvalidDataException(mode);
         workshop.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
         workshop.SetRecipe(recipes.GetRecipe(SoapDish.Id));
-        workshop.Inventory.GiveExisting(new GoodAmount("WildfireSunflowerOil", 1));
+        if (mode == "mill" || chain)
+        {
+            district.AddOilMill();
+            var wheel = entities.Entities.Select(e => e.GetComponent<BlockObject>())
+                .Single(b => b && b.Positioned && !b.IsPreview &&
+                    b.GetComponent<TemplateSpec>().TemplateName == "PowerWheel.Folktails");
+            wheel.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
+            mill = entities.Entities.Select(e => e.GetComponent<Manufactory>())
+                .Single(m => m && m.GetComponent<ManufactorySpec>().ProductionRecipeIds.Contains("WildfireSunflowerOil"));
+            mill.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
+            mill.SetRecipe(recipes.GetRecipe("WildfireSunflowerOil"));
+            mill.Inventory.GiveExisting(new GoodAmount("SunflowerSeeds", 1));
+        }
+        else workshop.Inventory.GiveExisting(new GoodAmount("WildfireSunflowerOil", 1));
         if (mode == "workshop")
         {
             workshop.Inventory.GiveExisting(new GoodAmount("WildfireAsh", 1));
@@ -100,11 +102,65 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
 
         flag = entities.Entities.Select(e => e.GetComponent<FertileAshOutput>())
             .Single(f => f && f.GetComponent<BlockObject>().Coordinates == new Vector3Int(29, 32, 3));
+        if (batch && !chain)
+        {
+            flag.Inventory.GiveExisting(new GoodAmount(Ash, 10));
+            stage = Stage.Stocked;
+            return;
+        }
         var ash = templates.GetTemplate("ContaminatedAshField").Blueprint.Specs.OfType<GatherableSpec>().Single();
         flag.GetComponent<GatherablePrioritizer>().PrioritizeGatherable(ash);
-        stage = Stage.Gathering;
+        stage = chain ? Stage.Stocked : Stage.Gathering;
     }
 
+    private bool ObserveBatch(Action<string> checkpoint, SpeedManager speed, Action quit)
+    {
+        if (!reload)
+        {
+            if (mill && !milled && mill.Inventory.AmountInStock("WildfireSunflowerOil") > 0)
+            { checkpoint("milled"); milled = true; }
+            if (chain && flag.Inventory.AmountInStock(Ash) > 0 && !gathered)
+            { checkpoint("gathered"); gathered = true; }
+            int stock = workshop.Inventory.AmountInStock(SoapDish.Id);
+            if (stage == Stage.Stocked && workshop.Inventory.AmountInStock(Ash) == 10)
+            { checkpoint("received"); stage = Stage.Ingredients; }
+            else if (stage == Stage.Ingredients && stock > 0)
+            { checkpoint("made"); stage = Stage.Produced; }
+            else if (stage == Stage.Produced && dish.Inventory.AmountInStock(SoapDish.Id) > 0)
+            { checkpoint("delivered"); stage = Stage.Delivered; }
+            else if (!paid && visit.Soapy)
+            { checkpoint("paid"); paid = true; }
+        }
+        // A visitor who enters nearly wet may finish in two ticks. Capture the
+        // first paid frame so a later visitor cannot be mistaken for this one.
+        if (visit.Soapy && !photographed)
+        {
+            photographed = true;
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "suds.png"));
+        }
+        if (photographed && !visit.Soapy)
+        {
+            checkpoint("after");
+            Debug.Log("SHOWER batch complete");
+            quit();
+            return true;
+        }
+        if (speed.CurrentSpeed == 0) speed.ChangeSpeed(3);
+        return false;
+    }
+
+    public bool Observe(Action<string> checkpoint, SpeedManager speed, Action quit)
+    {
+        if (!dish) return false;
+        if (batch) return ObserveBatch(checkpoint, speed, quit);
+#if WILDFIRE_SOAP_TRACE
+        return ObserveLegacy(checkpoint, speed, quit);
+#else
+        throw new InvalidDataException("Legacy shower trials require a traced observer");
+#endif
+    }
+
+#if WILDFIRE_SOAP_TRACE
     private bool WatchSupply(Action<string> checkpoint, SpeedManager speed, Action quit)
     {
         if (visit.Washes > 0)
@@ -142,11 +198,9 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
         return false;
     }
 
-    public bool Observe(Action<string> checkpoint, SpeedManager speed, Action quit)
+    // The original single-bar trials depend on counters compiled only for the observer build.
+    private bool ObserveLegacy(Action<string> checkpoint, SpeedManager speed, Action quit)
     {
-        if (!dish) return false;
-        if (visit.Soapy) (bubbles ??= new()).Show(visit.Position, visit.Progress);
-        else bubbles?.Hide();
         if (workshop) return WatchSupply(checkpoint, speed, quit);
         if (visits != visit.Showers)
         {
@@ -169,4 +223,5 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
         if (visits == 1 && visit.Progress == 0 && speed.CurrentSpeed == 1) speed.ChangeSpeed(3);
         return false;
     }
+#endif
 }

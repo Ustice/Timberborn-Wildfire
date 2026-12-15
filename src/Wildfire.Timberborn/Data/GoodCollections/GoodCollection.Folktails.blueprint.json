@@ -3,7 +3,9 @@
     "CollectionId": "Folktails",
     "Goods#append": [
       "FertileAsh",
-      "ContaminatedAsh"
+      "ContaminatedAsh",
+      "WildfireSunflowerOil",
+      "WildfireSoap"
     ]
   }
 }

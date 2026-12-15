@@ -120,6 +120,19 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         for (var y = 58; y >= 56; y--) AddBlock("Path", new Vector3Int(67, y, 16));
     }
 
+    // Face the mill and the wheel away from one another so their power ports meet.
+    public void AddOilMill()
+    {
+        ClearPlot("Carrot", 25, 24, 3, 5, 3);
+        for (int x = 25; x <= 27; x++)
+        {
+            AddBlock("Path", new Vector3Int(x, 24, 3));
+            AddBlock("Path", new Vector3Int(x, 28, 3));
+        }
+        AddBlock("PowerWheel.Folktails", new Vector3Int(25, 25, 3));
+        AddBlock("Gristmill.Folktails", new Vector3Int(27, 27, 3), Orientation.Cw180);
+    }
+
     public void AddHerbalist()
     {
         ClearPlot("Carrot", 22, 18, 2, 2, 3);

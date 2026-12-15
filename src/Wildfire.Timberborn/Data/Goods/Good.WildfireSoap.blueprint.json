@@ -1,0 +1,25 @@
+{
+  "GoodSpec": {
+    "Id": "WildfireSoap",
+    "BackwardCompatibleIds": [],
+    "ConsumptionEffects": [],
+    "GoodType": "Box",
+    "StockpileVisualization": "Box",
+    "VisibleContainer": "Box",
+    "ContainerColor": {
+      "r": 0.71,
+      "g": 0.92,
+      "b": 0.95,
+      "a": 1.0
+    },
+    "ContainerMaterial": "",
+    "CarryingAnimation": "CarryInHands",
+    "Weight": 1,
+    "GoodGroupId": "Materials",
+    "GoodOrder": 8062,
+    "Icon": "Sprites/Goods/WildfireSoapIcon",
+    "ForceImport": true,
+    "DisplayNameLocKey": "Good.WildfireSoap.DisplayName",
+    "PluralDisplayNameLocKey": "Good.WildfireSoap.PluralDisplayName"
+  }
+}
