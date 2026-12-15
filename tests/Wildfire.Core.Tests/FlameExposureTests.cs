@@ -1,0 +1,61 @@
+namespace Wildfire.Core.Tests;
+
+public sealed class FlameExposureTests
+{
+    private static readonly Guid A = Guid.Parse("00000000-0000-0000-0000-000000000001");
+    private static readonly Guid B = Guid.Parse("00000000-0000-0000-0000-000000000002");
+
+    [Fact]
+    public void OnlyAnOccupiedFlameCountsEvenAtTheTopOfTheMap()
+    {
+        var grid = new FireGrid(2, 2, 3);
+        var cells = new ushort[grid.CellCount];
+        cells[grid.ToIndex(0, 0, 2)] = 0x71f1;
+        cells[grid.ToIndex(0, 0, 0)] = 0x11ff; // Hot, without flame.
+        cells[grid.ToIndex(1, 0, 0)] = 0x71f0; // Exhausted.
+        Assert.False(FlameExposure.Touching(grid, cells, 0, 0, 0));
+        Assert.False(FlameExposure.Touching(grid, cells, 1, 0, 0));
+        Assert.True(FlameExposure.Touching(grid, cells, 0, 0, 1));
+        Assert.True(FlameExposure.Touching(grid, cells, 0, 0, 2));
+        Assert.False(FlameExposure.Touching(grid, cells, 1, 0, 2));
+    }
+
+    [Fact]
+    public void WetFurBuysOneMoreStepAndReloadDoesNotRepeatAnInjury()
+    {
+        var exposure = new FlameExposure();
+        Assert.Empty(exposure.Advance(17, [new(A, false), new(B, true)]));
+        var resumed = new FlameExposure();
+        resumed.Restore(exposure.Encode()!);
+        Assert.Empty(resumed.Advance(17, [new(A, false), new(B, true)]));
+        Assert.Equal([A], resumed.Advance(18, [new(A, false), new(B, true)]));
+        exposure.Restore(resumed.Encode()!);
+        Assert.Equal([B], exposure.Advance(19, [new(B, true)]));
+        Assert.Null(exposure.Encode());
+    }
+
+    [Fact]
+    public void LeavingTheFlameOrMissingASampleBreaksContact()
+    {
+        var exposure = new FlameExposure();
+        Assert.Empty(exposure.Advance(1, [new(A, false)]));
+        Assert.Empty(exposure.Advance(2, [new(B, false)]));
+        Assert.Empty(exposure.Advance(3, [new(A, false)]));
+        Assert.Empty(exposure.Advance(5, [new(A, false)]));
+        Assert.Empty(exposure.Advance(6, [new(A, true)]));
+        Assert.Empty(exposure.Advance(7, []));
+        Assert.Null(exposure.Encode());
+    }
+
+    [Theory]
+    [InlineData("1/00000000000000000000000000000001/6")]
+    [InlineData("1/00000000000000000000000000000001/3/00000000000000000000000000000001/3")]
+    [InlineData("1/00000000000000000000000000000000/2")]
+    [InlineData("1/invalid")]
+    public void RejectInvalidExposure(string encoded)
+    {
+        var exposure = new FlameExposure();
+        Assert.Throws<FormatException>(() => exposure.Restore(encoded));
+        Assert.Null(exposure.Encode());
+    }
+}
