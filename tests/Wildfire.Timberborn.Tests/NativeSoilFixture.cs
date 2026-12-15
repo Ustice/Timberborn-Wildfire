@@ -16,4 +16,10 @@ internal static class NativeSoilFixture
     internal static object Call(object owner, string name, params object[] args) => owner.GetType().GetMethods(Flags).Single(m =>
         m.Name == name && !m.IsGenericMethodDefinition && m.GetParameters().Length == args.Length).Invoke(owner, args)!;
     internal static object Field(object owner, string name) => owner.GetType().GetField(name, Flags)!.GetValue(owner)!;
+
+    internal static object EmptyWorld()
+    {
+        var version = T("Versioning.Version").GetMethod("Create")!.Invoke(null, ["1.1.2.9-2ca4f6e-xsm"]);
+        return New("WorldSerialization.SerializedWorld", version);
+    }
 }

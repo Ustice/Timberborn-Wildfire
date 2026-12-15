@@ -5,7 +5,7 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Tests;
 
-public sealed partial class NativeAshGrowthReadinessTests
+public sealed class NativeAshGrowthReadinessTests
 {
     [Fact]
     public void AutomaticWashoutRetainsCandidatesAcrossDisableAndExcludesActiveSources()
@@ -205,7 +205,7 @@ public sealed partial class NativeAshGrowthReadinessTests
         f.Call(f.Resources, "ThrowIfSaveUnsafe");
     }
 
-    private sealed class Fixture
+    internal sealed class Fixture
     {
         private readonly NativeManagedTestContext _native = NativeManagedTestContext.ProxyContracts;
         internal readonly object Runtime, Resources, Initialization;

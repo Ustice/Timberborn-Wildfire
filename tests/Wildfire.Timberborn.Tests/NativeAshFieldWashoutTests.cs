@@ -1,8 +1,10 @@
 using Wildfire.Core;
+using static Wildfire.Timberborn.Tests.NativeSoilFixture;
+using Fixture = Wildfire.Timberborn.Tests.NativeAshGrowthReadinessTests.Fixture;
 
 namespace Wildfire.Timberborn.Tests;
 
-public sealed partial class NativeAshGrowthReadinessTests
+public sealed class NativeAshFieldWashoutTests
 {
     private sealed class Washout
     {
@@ -11,7 +13,7 @@ public sealed partial class NativeAshGrowthReadinessTests
         private readonly System.Reflection.MethodInfo _prepare;
         private readonly object?[] _args = [null, null];
 
-        internal Washout(object water)
+        internal Washout(object water, object? index = null, object? saved = null)
         {
             var ticks = NativePersistenceProxy.Create(NativeManagedTestContext.ProxyContracts.LoadNative("Timberborn.TickSystem")
                 .GetType("Timberborn.TickSystem.ITickableSingletonService")!, (method, _) =>
@@ -19,8 +21,11 @@ public sealed partial class NativeAshGrowthReadinessTests
             _service = _fixture.New("Ash.TimberbornAshFieldService", new object?[] { null });
             Fixture.Set(_fixture.Runtime, "_ashFieldService", _service);
             Fixture.Set(_fixture.Field("_fireSystem")!, "_grid", new FireGrid(64, 64, 1));
-            _producer = _fixture.New("Ash.TimberbornNativeAshWashout", _fixture.Runtime, water, null, ticks,
-                _fixture.Resources, null, null);
+            var loader = saved is null ? null : New("WorldPersistence.WorldSingletonLoader",
+                Proxy("WorldPersistence.ISerializedWorldSupplier", _ => saved));
+            _producer = _fixture.New("Ash.TimberbornNativeAshWashout", _fixture.Runtime, water, index, ticks,
+                _fixture.Resources, null, loader);
+            if (saved is not null) Call(_producer, "Load");
             _prepare = Contract.GetMethod("TryPrepareWashout")!;
         }
 
@@ -29,10 +34,55 @@ public sealed partial class NativeAshGrowthReadinessTests
         internal void Cursor(int cell) => Fixture.Set(_producer, "_lastCell", cell);
         internal void Sync(uint[] fields) => _fixture.Call(_service, "SyncFromTransportFields", 1u, fields, 0);
 
+        internal Action<FireSimAshWashoutReceipt> Prepare(int cell, byte requested)
+        {
+            Assert.True((bool)_prepare.Invoke(_producer, _args)!);
+            Assert.Equal(new FireSimAshWashoutInput(cell, requested), _args[0]);
+            return (Action<FireSimAshWashoutReceipt>)_args[1]!;
+        }
+
+        internal object Save()
+        {
+            var world = EmptyWorld();
+            Call(_producer, "Save", New("WorldPersistence.SingletonSaver", world));
+            return world;
+        }
+
         internal void Poll()
         {
             if ((bool)_prepare.Invoke(_producer, _args)!) throw new InvalidOperationException("Dry ash washed away");
         }
+    }
+
+    [Fact]
+    public void IncomingWaterWashesTheNextDepositAndChargesOnlyRemovedTaintedUnits()
+    {
+        var pond = new NativeWashoutPond();
+        var scan = new Washout(pond.Map, pond.Index);
+        uint clean = new WildfireTransportFieldState(0, 0, 0, 1, 0, false).Pack();
+        uint dirty = new WildfireTransportFieldState(0, 0, 0, 3, 7, false).Pack();
+        scan.Sync([0, dirty, 0, clean]);
+        scan.Poll();
+        pond.SetDepth(1, .5f);
+        pond.SetDepth(3, 1);
+        var first = scan.Prepare(1, 3);
+        Assert.Equal(0, pond.Read(1, "Contamination"));
+        first(new(1, 3, 2, 7));
+        Assert.Equal(.08f, pond.Read(1, "Contamination"), 5);
+        Assert.Equal(.5f, pond.Read(1, "WaterDepth"));
+        Assert.Throws<InvalidOperationException>(() => first(new(1, 3, 2, 7)));
+
+        // Native singleton reload with one contaminated unit still on the first tile.
+        uint remaining = new WildfireTransportFieldState(0, 0, 0, 1, 7, false).Pack();
+        scan = new Washout(pond.Map, pond.Index, scan.Save());
+        scan.Sync([0, remaining, 0, clean]);
+        scan.Prepare(3, 1)(new(3, 1, 1, 0));
+        Assert.Equal(0, pond.Read(3, "Contamination"));
+        scan.Sync([0, remaining]);
+        scan.Prepare(1, 1)(new(1, 1, 0, 0));
+        Assert.Equal(.08f, pond.Read(1, "Contamination"), 5);
+        pond.SetDepth(1, 0);
+        scan.Poll();
     }
 
     [Fact]

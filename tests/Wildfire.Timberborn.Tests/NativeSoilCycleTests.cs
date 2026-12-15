@@ -100,7 +100,7 @@ internal sealed class SoilPatch
             _ when method.Name.StartsWith("add_", StringComparison.Ordinal) => null,
             _ => throw new NotSupportedException(method.Name)
         });
-        var world = saved ?? World();
+        var world = saved ?? EmptyWorld();
         var loader = New("WorldPersistence.WorldSingletonLoader", Proxy("WorldPersistence.ISerializedWorldSupplier", _ => world));
         var terrainService = New("TerrainSystem.TerrainService", size, null, null, indices);
         _simulator = New(Soil + "Simulator", loader, indices, specs, New("PackedListSystem.FloatPackedListSerializer"),
@@ -158,15 +158,9 @@ internal sealed class SoilPatch
         };
     }
 
-    private static object World()
-    {
-        var version = T("Versioning.Version").GetMethod("Create")!.Invoke(null, ["1.1.2.9-2ca4f6e-xsm"]);
-        return New("WorldSerialization.SerializedWorld", version);
-    }
-
     internal object Save()
     {
-        var world = World();
+        var world = EmptyWorld();
         Call(_simulator, "Save", New("WorldPersistence.SingletonSaver", world));
         return world;
     }

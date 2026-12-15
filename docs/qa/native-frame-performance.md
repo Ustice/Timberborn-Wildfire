@@ -139,3 +139,18 @@ For each extracted Mac build, one measurement paired a natural water collection 
 | Mono 6.12 | 171.60 µs | 42.59 µs | 329,240 | 344 | 344 |
 
 The [allocation regression](../../tests/Wildfire.Timberborn.Tests/NativeWaterResponderDispatchTests.cs) failed on the previous player build with 1,319,424 bytes for 32 passes at 128 adults. The empty case used 4,352 bytes. The new player build and development build each passed all 2,715 tests. This removes allocation growth during idle checks. It does not measure Unity frame times, active water or ash trips, or the cost of updating dense farms.
+
+### December 15 · Dry ash after a fire
+
+A water check used to copy and sort the ash deposits and allocate a callback context for every dry tile. The ash service now keeps a compact list in cell order. The worker checks the current native water and creates a receipt callback only on contact. The list retains capacity for the largest deposit count seen in this world.
+
+These are extracted Mac player assemblies b6c341b8 and a784b05a on Apple silicon under .NET 10 with tiered compilation off. The [fixture](../../tests/Wildfire.Timberborn.Tests/NativeAshFieldWashoutTests.cs) uses an installed 1.1.2.9 thread-safe water map with 64 × 64 dry cells. Each row reports the median of five batches of 256 scans following 64 warmups. Allocation includes the test harness.
+
+| Deposits | Earlier µs | New µs | Earlier bytes | New bytes |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 2.45 | 2.19 | 1,184 | 872 |
+| 36 | 4.22 | 2.68 | 3,928 | 872 |
+| 512 | 25.12 | 7.97 | 34,392 | 872 |
+| 4,096 | 197.20 | 46.46 | 263,774 | 872 |
+
+Both runs checked 6,241,536 candidate positions and removed zero ash. The timing excludes ash synchronization and Unity frame rendering. An independent wet test supplies native mutable columns and simulated ash receipts. Removing two of three contaminated units raised contamination to 8% at 0.5 m depth. The native singleton save resumed at the next deposit. Clean ash, a zero removal and receding water produced no second dose. This exercises the actual column update and map publication. The [colony test](native-ash-water-pairing.md) covers fluid movement and gameplay reload on an earlier build.
