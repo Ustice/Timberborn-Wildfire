@@ -1840,3 +1840,13 @@ When damage listeners queued the next orders, steps 2–6, 8 and 27 each read al
 The separate audit compared five planes at opening and after each of 48 steps. All 45 simulated steps replayed without a full publication read. The two timing runs and the audit sampled nine local flames and peak smoke six at step 6, then two flames and peak smoke five at step 12. All ten inventory events and the final clock, wind, fire, air and damage matched the earlier checkpointed trial. Only the final state was compared across all cells.
 
 With stage timing on, the median update containing a fire step moved from 77.03 to 65.78 ms. Twelve updates reached 100 ms before and five after. The first still took 265 ms and a collection coincided with a 232 ms update at step 9. These runs isolate the removed reads more clearly than the overall frame cost. The first fire was requested immediately on load.
+
+### December 15 · Dense Iron Teeth settlement at normal speed
+
+Timberborn 1.1.2.9 migrated disposable copies of the same 0.7.10.2 colony. The 50 × 50 map had 1,176 trees in the source, with up to five rooted at the same horizontal position. The first Wildfire load exposed an unrecognized goods consumer inventory on steam engines. Exclude that run. After binding the native consumer and checking its identity again at admission, both mod runs completed 144 steps and sampled 104,954 beaver positions without skips or ignition.
+
+At 1920 × 1080 with VSync the recorder alone took 143.49 seconds for 240 game ticks. Adding Wildfire took 143.98 seconds. Elapsed time hid severe pauses. One control tick interval reached 100 ms versus 145 with Wildfire. Median intervals at scheduled steps rose from 33.39 to 201.28 ms (Wildfire p95 495.13 ms). Between steps the medians were 33.40 and 33.34 ms.
+
+Membership changes forced 130 rebuilds after the opening read. Across 131 rebuilds median capture plus recheck took 64.65 ms and membership plus planning took 77.16 ms. The environment read accounted for just 1.10 ms inside capture. A prototype reused the previous ordering of unchanged identities. Body capture went from 43.41 to 42.68 ms while scheduled intervals stayed at 201.31 ms. Discarded the prototype.
+
+Next measure the cost of carrying damage forward by key and dropping retired rows without sorting all owners' damage each step. Save encoding already orders the records. The dense measurements above predate that change.
