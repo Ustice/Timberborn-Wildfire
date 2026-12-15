@@ -62,6 +62,35 @@ def audit_water(folder):
     print('Same intake and carrier. One bucket debited, ambiguous credit refused.')
 
 
+def audit_bypass(folder):
+    def checkpoint(name):
+        return json.loads((folder / f'bucket-{name}.json').read_text())['Entities']
+
+    moving, bend = checkpoint('moving'), checkpoint('bend')
+    assert bend == checkpoint('again'), 'An immediate second save changed the trip'
+    assert [e['Id'] for e in moving] == [e['Id'] for e in bend]
+    carrier, workplace, bell = moving
+    assert len({carrier['Id'], workplace['Id'], bell['Id']}) == 3
+
+    def loaded(entities):
+        c = entities[0]['Components']
+        duty = c['Wildfire.BorrowedDutyExecutor']
+        assert duty['Bell'] == bell['Id'] and duty['Donor'] == workplace['Id']
+        assert duty['Rerouted'] and duty['Hours'] == c['Bench']['Hours']
+        assert 'Intake' not in duty and 'Shore' not in duty
+        assert c['Inventory:Wildfire.WardenEquipment']['Storage']['Goods'] == [{'Good':'Water','Amount':1}]
+        assignment = c['Wildfire.BorrowedReturn']
+        assert assignment['Assigned'] and assignment['Destination'] == workplace['Id'] + ':Depot'
+        return duty
+
+    before, after = loaded(moving), loaded(bend)
+    assert before['Hours'] < after['Hours'] < carrier['Components']['Bench']['ControlArrival']
+    assert before['FireCell'] == after['FireCell'] and before['Approach'] == after['Approach']
+    assert before['FirstBend'] != before['SecondBend'] == after['FirstBend']
+    assert 'SecondBend' not in after
+    print('One loaded volunteer preserved custody, target and remaining turns across both saves.')
+
+
 def audit_delivery(folder, source, destination):
     held,depot=json.loads((folder/source).read_text())['Entities']
     done,stock=json.loads((folder/destination).read_text())['Entities']
@@ -164,6 +193,7 @@ if __name__=='__main__':
         raise RuntimeError('Run with assertions enabled')
     audit(Path(sys.argv[1]))
     audit_water(Path(sys.argv[1]))
+    audit_bypass(Path(sys.argv[1]))
     audit_storage(Path(sys.argv[1]))
     from course import audit_courses
     audit_courses(Path(sys.argv[1]))

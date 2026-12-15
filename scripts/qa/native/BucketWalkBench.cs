@@ -52,6 +52,8 @@ internal sealed class BucketWalkBench : IDisposable
     private readonly ReferenceSerializer references;
     private readonly NativeResourceCoordinator resources = new();
     private int legs;
+    private float uninterrupted;
+    private static readonly PropertyKey<float> Arrival = new("ControlArrival");
 
     private static readonly ComponentKey Spot = new("Bench");
     private static readonly PropertyKey<Vector3> Position = new("Position");
@@ -72,6 +74,81 @@ internal sealed class BucketWalkBench : IDisposable
         site = Entity(Record("Workplace"));
         station = Entity(Record("Bell"));
         var district = Empty<DistrictCenter>();
+        StaffDistrict(registry, district, workplace, depot);
+
+        var manager = Empty<BehaviorManager>();
+        var equipment = new WardenEquipment(resources);
+        var worker = Empty<Worker>();
+        var hours = Empty<WorkerWorkingHours>();
+        var character = Empty<Character>();
+        var mortal = Empty<Mortal>();
+        var needs = Empty<NeedManager>();
+        var list = Empty<Needs>();
+        var navigator = Empty<Navigator>();
+        var walk = new WalkToPositionExecutor(new PositionDestinationFactory(navigation, null));
+        actor = new BorrowedDutyExecutor(new BorrowedDutyFixture(), field, resources, references, navigation);
+        recovery = new BorrowedDutyBehavior(resources, references, null);
+        host.transform.position = new Vector3(4.5f, 1, .5f);
+        rig = WalkRig.Dry(host, out speed, owner, actor, recovery, manager, bucket, equipment, new Inventories(),
+            worker, character, mortal, needs, hours, navigator, walk, Empty<GoodCarrier>(), Empty<GoodReserver>(),
+            Empty<WorkRefuser>());
+        Set(actor.GetComponent<Citizen>(), "<AssignedDistrict>k__BackingField", district);
+        Set(worker, "<Workplace>k__BackingField", workplace);
+        Set(hours, "_ignoreWorkingHours", true);
+        Set(character, "<Alive>k__BackingField", true);
+        Set(mortal, "_character", character);
+        Set(list, "_needArray", Array.Empty<Need>());
+        Set(needs, "_needs", list);
+        worker.EnableComponent();
+        ConfigureStorage(bucket, Goods("Water"), "Water", "Wildfire.WardenEquipment");
+        equipment.InitializeInventory(bucket);
+        equipment.Awake();
+        BindFlatTerrain(navigator);
+        walk.Awake();
+        actor.Awake();
+        recovery.Awake();
+        Set(manager, "_rootBehaviors", AdultRoots());
+        recovery.PostInitializeEntity();
+        recovery.PrepareRecovery();
+        Require(recovery.RecoveryPrepared, recovery.UnsupportedReason ?? "Missing recovery");
+        if (saved == null)
+        {
+            recovery.BindReturn(depot);
+            Set(actor, "_donor", workplace);
+            var progress = new BorrowedDutyProgress();
+            progress.Restore((int)BorrowedDutyPhase.ApproachingFire, .25f, false);
+            Set(actor, "_progress", progress);
+            Set(actor, "_waterIntent", true);
+            Set(actor, "_waterRoutePending", true);
+            Set(actor, "_origin", host.transform.position);
+            Set(actor, "_waterTrip", new BorrowedWaterTrip(null, null, default, fire, approach, depot, () => true) { Bell = bell });
+            bucket.GiveProduced(WardenEquipment.Bucket);
+        }
+        else
+        {
+            var loader = new EntityLoader(Record("Bucket"));
+            var spot = loader.GetComponent(Spot);
+            host.transform.position = spot.Get(Position);
+            uninterrupted = spot.Get(Arrival);
+            bucket.Load(loader);
+            recovery.Load(loader);
+            actor.Load(loader);
+            Require(actor.ElapsedHours == spot.Get(Hours) && actor.Rejoining && recovery.ReturnDestination == depot &&
+                bucket.AmountInStock("Water") == 1, "Lost time, trip, return depot or cargo");
+            actor.PostInitializeEntity();
+        }
+        Set(manager, "_runningExecutor", actor);
+        board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        Cover(2);
+        rig.Walker.StartedNewPath += (_, _) =>
+        {
+            legs++;
+            Debug.Log($"BENCH bypass {legs} heading to {rig.Walker.PathCorners[rig.Walker.PathCorners.Count - 1].Position} hours={actor.ElapsedHours:F2}");
+        };
+    }
+
+    private void StaffDistrict(EntityRegistry registry, DistrictCenter district, Workplace workplace, Inventory depot)
+    {
         var service = Empty<DistrictBuilding>();
         var donor = new FireBrigadeWorkplace(null);
         Bind(building, site, new TemplateSpec { TemplateName = "Workshop.Folktails" }, workplace, Empty<PausableBuilding>(),
@@ -105,80 +182,16 @@ internal sealed class BucketWalkBench : IDisposable
         registry.AddEntity(site);
         ConfigureStorage(depot, Goods("Water"), "Water", "Depot");
         workplace.EnableComponent();
+    }
 
-        var manager = Empty<BehaviorManager>();
-        var equipment = new WardenEquipment(resources);
-        var worker = Empty<Worker>();
-        var hours = Empty<WorkerWorkingHours>();
-        var character = Empty<Character>();
-        var mortal = Empty<Mortal>();
-        var needs = Empty<NeedManager>();
-        var list = Empty<Needs>();
-        var navigator = Empty<Navigator>();
-        var walk = new WalkToPositionExecutor(new PositionDestinationFactory(navigation, null));
-        actor = new BorrowedDutyExecutor(new BorrowedDutyFixture(), field, resources, references, navigation);
-        recovery = new BorrowedDutyBehavior(resources, references, null);
-        host.transform.position = new Vector3(4.5f, 1, .5f);
-        rig = WalkRig.Dry(host, out speed, owner, actor, recovery, manager, bucket, equipment, new Inventories(),
-            worker, character, mortal, needs, hours, navigator, walk, Empty<GoodCarrier>(), Empty<GoodReserver>(),
-            Empty<WorkRefuser>());
-        Set(actor.GetComponent<Citizen>(), "<AssignedDistrict>k__BackingField", district);
-        Set(worker, "<Workplace>k__BackingField", workplace);
-        Set(hours, "_ignoreWorkingHours", true);
-        Set(character, "<Alive>k__BackingField", true);
-        Set(mortal, "_character", character);
-        Set(list, "_needArray", Array.Empty<Need>());
-        Set(needs, "_needs", list);
-        worker.EnableComponent();
-        ConfigureStorage(bucket, Goods("Water"), "Water", "Wildfire.WardenEquipment");
-        equipment.InitializeInventory(bucket);
-        equipment.Awake();
+    private static void BindFlatTerrain(Navigator navigator)
+    {
         var blocks = FormatterServices.GetUninitializedObject(typeof(IBlockService).Assembly.GetType("Timberborn.BlockSystem.BlockService", true));
         var array = blocks.GetType().GetField("_blocks", BindingFlags.NonPublic | BindingFlags.Instance).FieldType;
         var provider = typeof(BucketWalkBench).GetMethod(nameof(Defaults), BindingFlags.Static | BindingFlags.NonPublic)
             .MakeGenericMethod(array.GenericTypeArguments[0]).Invoke(null, null);
         Set(blocks, "_blocks", Activator.CreateInstance(array, new Vector3Int(9, 9, 5), provider));
         Set(navigator, "_blockService", blocks);
-        walk.Awake();
-        actor.Awake();
-        recovery.Awake();
-        Set(manager, "_rootBehaviors", AdultRoots());
-        recovery.PostInitializeEntity();
-        recovery.PrepareRecovery();
-        Require(recovery.RecoveryPrepared, recovery.UnsupportedReason ?? "Missing recovery");
-        if (saved == null)
-        {
-            recovery.BindReturn(depot);
-            Set(actor, "_donor", workplace);
-            var progress = new BorrowedDutyProgress();
-            progress.Restore((int)BorrowedDutyPhase.ApproachingFire, .25f, false);
-            Set(actor, "_progress", progress);
-            Set(actor, "_waterIntent", true);
-            Set(actor, "_waterRoutePending", true);
-            Set(actor, "_origin", host.transform.position);
-            Set(actor, "_waterTrip", new BorrowedWaterTrip(null, null, default, fire, approach, depot, () => true) { Bell = bell });
-            bucket.GiveProduced(WardenEquipment.Bucket);
-        }
-        else
-        {
-            var loader = new EntityLoader(Record("Bucket"));
-            var spot = loader.GetComponent(Spot);
-            host.transform.position = spot.Get(Position);
-            bucket.Load(loader);
-            recovery.Load(loader);
-            actor.Load(loader);
-            Require(actor.ElapsedHours == spot.Get(Hours) && actor.Rejoining && recovery.ReturnDestination == depot &&
-                bucket.AmountInStock("Water") == 1, "Lost time, trip, return depot or cargo");
-            actor.PostInitializeEntity();
-        }
-        Set(manager, "_runningExecutor", actor);
-        board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
-        Cover(2);
-        rig.Walker.StartedNewPath += (_, _) =>
-        {
-            legs++;
-            Debug.Log($"BENCH bypass {legs} heading to {rig.Walker.PathCorners[rig.Walker.PathCorners.Count - 1].Position} hours={actor.ElapsedHours:F2}");
-        };
     }
 
     private static Func<T> Defaults<T>() => () => default;
@@ -230,6 +243,7 @@ internal sealed class BucketWalkBench : IDisposable
         var spot = saver.GetComponent(Spot);
         spot.Set(Position, host.transform.position);
         spot.Set(Hours, actor.ElapsedHours);
+        spot.Set(Arrival, uninterrupted);
         bucket.Save(saver);
         recovery.Save(saver);
         actor.Save(saver);
@@ -238,14 +252,19 @@ internal sealed class BucketWalkBench : IDisposable
 
     internal static void Run(string phase, string directory)
     {
+        string moving = Path.Combine(directory, "bucket-moving.json");
         string first = Path.Combine(directory, "bucket-bend.json");
         string again = Path.Combine(directory, "bucket-again.json");
         if (phase == "save")
         {
             using var control = new BucketWalkBench();
             control.Walk(3);
-            using var runner = new BucketWalkBench();
-            do { runner.Step(); } while (!runner.rig.Walker.Stopped() && runner.actor.ElapsedHours < 1);
+            using var runner = new BucketWalkBench { uninterrupted = control.actor.ElapsedHours };
+            runner.Step();
+            Require(runner.actor.TakingBypass && !runner.rig.Walker.Stopped() && runner.host.transform.position.x is > 4.5f and < 7.4f,
+                "Expected a moving carrier with both turns still ahead");
+            runner.Save(moving);
+            while (!runner.rig.Walker.Stopped() && runner.actor.ElapsedHours < 1) runner.Step();
             Require(runner.legs == 1 && runner.actor.Phase == BorrowedDutyPhase.ApproachingFire,
                 "Missing first bend");
             runner.Save(first);
@@ -254,6 +273,9 @@ internal sealed class BucketWalkBench : IDisposable
         }
         if (phase == "load")
         {
+            using var midway = new BucketWalkBench(ReadWorld(moving));
+            midway.CheckPanel();
+            midway.Walk(3);
             using var resumed = new BucketWalkBench(ReadWorld(first));
             resumed.CheckPanel();
             resumed.Save(again);
@@ -299,6 +321,9 @@ internal sealed class BucketWalkBench : IDisposable
         Require(legs == expected && actor.Phase == BorrowedDutyPhase.AwaitingApplication &&
             field.AtSafeEndpoint(host.transform.position, approach), $"Expected final stop. Legs={legs} position={host.transform.position}");
         Require(!actor.TakingBypass, "Stale bypass at the fire");
+        if (uninterrupted > 0)
+            Require(expected == 1 ? actor.ElapsedHours < uninterrupted : Mathf.Approximately(actor.ElapsedHours, uninterrupted),
+                $"Wrong arrival time after reload: {actor.ElapsedHours:R}, control {uninterrupted:R}");
         Require(actor.TryPrepareWaterApplication(out var application, out var commit) &&
             application.CellIndex == fire && application.AddWater == 3, "No final bucket");
         commit();
