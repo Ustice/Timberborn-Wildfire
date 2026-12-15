@@ -7,6 +7,7 @@ public sealed class TimberbornResourceFuelCatalogTests
     [Theory]
     [InlineData("WildfireAsh", 0, true)]
     [InlineData("WildfireSoap", 0, false)]
+    [InlineData("WildfireFoam", 0, false)]
     [InlineData("WildfireSunflowerOil", 1, false)]
     public void SoapIngredientsKeepDistinctFuelAndTaint(string id, int fuel, bool contaminated)
     {

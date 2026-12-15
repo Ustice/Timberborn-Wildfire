@@ -12,6 +12,8 @@ Wildfire.Recovery.Dependents,"Remove any paths, buildings or terrain this struct
 Wildfire.Recovery.Backing,This building has unsupported construction materials. Rebuilding made no changes.,
 Good.WildfireSunflowerOil.DisplayName,Sunflower oil,
 Good.WildfireSunflowerOil.PluralDisplayName,Sunflower oil,
+Good.WildfireFoam.DisplayName,Firefighting foam,
+Good.WildfireFoam.PluralDisplayName,Firefighting foam,
 Good.WildfireSoap.DisplayName,Soap,
 Good.WildfireSoap.PluralDisplayName,Soap,
 Wildfire.CleanFur,Clean fur,

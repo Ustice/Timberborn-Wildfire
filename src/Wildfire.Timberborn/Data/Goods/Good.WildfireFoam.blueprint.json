@@ -1,0 +1,25 @@
+{
+  "GoodSpec": {
+    "Id": "WildfireFoam",
+    "BackwardCompatibleIds": [],
+    "ConsumptionEffects": [],
+    "GoodType": "Box",
+    "StockpileVisualization": "Box",
+    "VisibleContainer": "Box",
+    "ContainerColor": {
+      "r": 0.93,
+      "g": 0.77,
+      "b": 0.45,
+      "a": 1.0
+    },
+    "ContainerMaterial": "",
+    "CarryingAnimation": "CarryInHands",
+    "Weight": 1,
+    "GoodGroupId": "Materials",
+    "GoodOrder": 8063,
+    "Icon": "Sprites/Goods/WildfireFoamIcon",
+    "ForceImport": true,
+    "DisplayNameLocKey": "Good.WildfireFoam.DisplayName",
+    "PluralDisplayNameLocKey": "Good.WildfireFoam.PluralDisplayName"
+  }
+}

@@ -110,6 +110,7 @@ test("staged ash and wash supplies have loadable colors and sprites in each fact
     const names: string[] = GoodCollectionSpec["Goods#append"];
     expect(names).toContain("FertileAsh");
     expect(names).toContain("ContaminatedAsh");
+    expect(names.includes("WildfireFoam")).toBe(faction === "IronTeeth");
     for (const good of ["WildfireSoap", "WildfireSunflowerOil"])
       expect(names.includes(good)).toBe(faction === "Folktails");
 
@@ -124,6 +125,16 @@ test("staged ash and wash supplies have loadable colors and sprites in each fact
       expect(await data(GoodSpec.Icon + ".png.meta.json").json()).toMatchObject({ isSprite: true });
     }
   }
+});
+
+test("the Iron Teeth Centrifuge separates the pollution before using foam", async () => {
+  const { artifact } = stagePackage();
+  const blueprint = (path: string) => Bun.file(join(artifact, path + ".blueprint.json")).json();
+  const machine = await blueprint("Buildings/Water/Centrifuge/Centrifuge.IronTeeth");
+  expect(machine.ManufactorySpec["ProductionRecipeIds#append"]).toContain("WildfireFoam");
+  const { RecipeSpec: foam } = await blueprint("Recipes/Recipe.WildfireFoam");
+  expect(foam.Ingredients).toEqual([{ Id: "ContaminatedAsh", Amount: 10 }, { Id: "Water", Amount: 1 }]);
+  expect(foam.Products).toEqual([{ Id: "WildfireFoam", Amount: 4 }, { Id: "Badwater", Amount: 1 }]);
 });
 
 test("the Herbalist accounts for the wash water and keeps pollution out of soap", async () => {

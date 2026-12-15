@@ -3,7 +3,8 @@
     "CollectionId": "IronTeeth",
     "Goods#append": [
       "FertileAsh",
-      "ContaminatedAsh"
+      "ContaminatedAsh",
+      "WildfireFoam"
     ]
   }
 }
