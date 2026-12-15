@@ -206,6 +206,8 @@ Use the separate day 216 dawn pinned as `STOCK_DAWN` in `grove.py`. It comes fro
 
 Run `python3 -B scripts/qa/season/windshift.py FARM_FOLDER FOREST_FOLDER DAWN_FOLDER/end.timber`. The audit checks the dialog text, reconstructs the ten-tile census independently from the ignition save and follows those same plants at +40, +100 and +200. These species, positions and checkpoint times belong to this fixture. Keep the saves and logs private.
 
+To replay a Warden stuck spraying one oak, use a tainted grove with two consecutive hits on the last oak and a third trip underway at step 637. Run `WildfireStageTrace=true bun scripts/qa/season/iron.ts relit-standard PARENT_ID` with the original compute bundle and no digest override. For paired builds, run `python3 -B scripts/qa/season/relit.py compare CONTROL_FOLDER REPLAY_FOLDER PARENT_FOLDER`. This checks the identical starting copy, matching early observations, the first spray, re-ignition, a decision to try the adjacent oak and the next paid spray. A control that never repeats the shot cannot verify this case.
+
 For the Warden regression, compare the original farm-facing trial with a fresh `tainted-standard` run on the same dawn and shader. Use `python3 -B scripts/qa/season/approach.py ORIGINAL_FOLDER REPLAY_FOLDER DAWN_FOLDER/end.timber`. The observer records physical position, requested approach and navigation access during preparation. The check requires a water receipt for both entrance offsets observed in the original. This is a fixture-specific replay and needs both old interruptions to reproduce the comparison.
 
 ### Two fires in one workday

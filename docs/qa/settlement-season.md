@@ -1664,7 +1664,7 @@ The full trial with the runtime change at `9d50996c` installed a Large Power Whe
 
 At 704 the same planned grove burn spread beyond the five oaks. The sampled peak reached 43 burning cells. Foam landed at 729, 744, 757 and 771. Water landed at 732, 746, 773, 791 and 804. The third follow-up target became unavailable. The Warden returned with the loaded tank and the station went from two water back to three before the next pickup. All nine cells were wet and out at impact. Eight had confirmed flame one step earlier. A later audit found that step 745 was missing, so for the water shot at 746 the most recent confirmed flame was at 744. Several cells reignited. The station had five water again at dawn but two cells were still burning. Response timing, prevention and treatment of repeat ignitions remain balance questions.
 
-One rendered frame skipped the visible retargeting phase at 744. The auditor now matches each commitment to its actual dispatch, checks the equipment and reserve, and requires adjacent field samples on both sides of the hit. It rejects a missing refund on an interrupted follow-up. The delayed warning about missing water after restocking was addressed separately at `32e86be2` with managed panel tests. That last text change has yet to be checked in game.
+One rendered frame skipped the visible retargeting phase at 744. The auditor now matches each commitment to its actual dispatch, checks the equipment and reserve, and requires adjacent field samples on both sides of the hit. It rejects a missing refund on an interrupted follow-up. The delayed warning about missing water after restocking was addressed separately at `32e86be2` with managed panel tests. The December 15 [refill after a foam response](#december-15--refill-after-a-foam-response) verified the new text in game.
 
 Two earlier exits with blocked workplaces hit an exception after the final save. Releasing the fire block during scene teardown triggered a native status marker update after renderers had gone away. Scene unload now drops those references without invoking the callbacks. Live resets still release the block. The final trial reached both shutdown markers without an exception or a compute buffer disposal warning. The original installation matched all 46 preflight hashes.
 
@@ -1903,3 +1903,23 @@ Two normal-clock Iron Teeth copies started with the same five contaminated oaks,
 | Left, toward the forest | 5 of 5 | 0 | 68 | 311 | 0 | 63 |
 
 The preview counts matched an independent census in the first ignition saves. All 155 plants could still be identified 200 steps later. All 17 dead crops had full contamination. Both Wardens made eleven throws over the course of their respective trials. The first fire went out, while the second still had one burning cell at dawn. The observer saw all 460 dispatches per run but missed one rendered sample on the right and three on the left. These two plays illustrate a choice between risks. They do not establish expected losses or a safe wind direction.
+
+### December 15 · When the same oak keeps reigniting
+
+In the farm-facing trial the Warden sprayed one oak eight times in a row. The [paired replay](../../scripts/qa/season/relit.py) starts at step 637 during the third trip to that oak. Four oaks are burning. The station has one unit of water left and the worker is carrying another. All three copies resumed the saved trip, sprayed at 641 and saw the oak reignite at 644. At 647 the saved fire and air fields still matched exactly, and both candidate trees were burning.
+
+| Targeting after reload | Second spray | Water sprays through dawn | Last sampled flame | Remaining fuel across the five oaks |
+| --- | --- | ---: | ---: | ---: |
+| Previous selector | Same oak at 652 | 8 | 771 | 36 |
+| Try a reachable neighbour, prototype | Adjacent oak at 654 | 5 | 703 | 50 |
+| Try a reachable neighbour, final build | Adjacent oak at 654 | 5 | 715 | 46 |
+
+Both new builds chose the neighbour at 645, then came back for the original oak at 682 and 694 respectively. Each station refilled to five. All runs completed all 345 dispatches. The prototype missed one rendered observation at 838, well after the fire went out. An earlier control with extra synchronized folders in the trial installation was excluded.
+
+This comparison shows a shorter fire and three fewer water charges in one firefight. It did not save the farm. All 155 nearby plants could be followed to step 837. The same counts of 17 crops and 27 trees already contaminated at reload were dead in each run. A fresh run from dawn can also end in five sprays without triggering this preference, depending on the first target.
+
+### December 15 · Refill after a foam response
+
+A separate day 216 trial used the new targeting with a working Grease Factory. Ten contaminated ash and one water yielded four foam cartridges and one badwater. The station received all four before the burn at 704. The fire reached 42 burning cells. Each of four foam and five water applications hit live fuel and left the target wet and out. After the third foam shot there was no safe follow-up. The Warden brought the water back, taking station stock from two to three before the next pickup.
+
+The empty station showed the Warden fetching water at 828. With five units back at 855, the panel read “Water is available again.” The fire continued after the refill. The last burning oak spent its final fuel at dawn, step 982, and still showed flame in that save. This run verifies the return, stock and panel, without establishing that one Warden can contain a larger fire. All 460 dispatches completed. Five rendered samples were missing outside the impact checks.

@@ -27,25 +27,47 @@ public sealed class WardenTargetSelector
     // Explain the same bounded search that chooses a target. No second scan or
     // route request is needed to draw the station panel.
     internal WardenResponseReason FindTarget(Vector3 start, Vector3 station, int range, out WardenTarget target,
-        WardenApproaches? recentFailures = null)
+        WardenApproaches? history = null)
     {
         target = default;
         if (!_field.TryObserve(out var field)) return WardenResponseReason.Unavailable;
         RefreshFireTargets(field);
         if (_burning.Count == 0) return WardenResponseReason.NoFire;
         var reason = WardenResponseReason.OutOfRange;
+        Vector3? fallback = null;
         foreach (var fire in Nearby(start, station, range))
         {
+            // Cell centers are spaced one unit apart. Squared distance up to
+            // three includes cells sharing a face, edge or corner.
+            if (fallback is { } previous && (fire.Position - previous).sqrMagnitude > 3f) continue;
             reason = WardenResponseReason.NoSafeFire;
-            foreach (var approach in WorkingPositions(fire.Position))
+            if (SafeApproach(start, fire.Position, history) is not { } approach) continue;
+
+            target = new WardenTarget(fire.Index, approach);
+            if (history?.JustSprayed(fire.Index, _field.Revision) == true)
             {
-                if (recentFailures?.Avoid(approach, _field.Revision) == true) continue;
-                if (!_field.SafeRoute(start, approach)) continue;
-                target = new WardenTarget(fire.Index, approach);
-                return WardenResponseReason.None;
+                // A neighbour may be reheating this cell. Keep its verified
+                // approach in case none of the touching flames is reachable.
+                fallback = fire.Position;
+                continue;
             }
+#if WILDFIRE_STAGE_TRACE
+            if (fallback.HasValue)
+                Debug.Log($"wildfire_warden_neighbour revision={_field.Revision} cell={fire.Index}");
+#endif
+            return WardenResponseReason.None;
         }
-        return reason;
+        return fallback.HasValue ? WardenResponseReason.None : reason;
+    }
+
+    private Vector3? SafeApproach(Vector3 start, Vector3 fire, WardenApproaches? history)
+    {
+        foreach (var approach in WorkingPositions(fire))
+        {
+            if (history?.Avoid(approach, _field.Revision) == true) continue;
+            if (_field.SafeRoute(start, approach)) return approach;
+        }
+        return null;
     }
 
     // A volunteer can still defend the edge of a moving incident. Check the bell’s
@@ -136,14 +158,20 @@ public sealed class WardenTargetSelector
     };
 }
 
-// A native route can pass the preview but end short of its destination. Let this
-// worker try other positions for a few updates, without reserving a fire or
-// changing the shared hazard field. These are transient hints, never trip state.
+// One worker remembers interrupted approaches and the last successful discharge.
+// These transient hints never reserve a fire or change the shared field.
 internal sealed class WardenApproaches
 {
     private const int RetryAfter = 16;
     private readonly Queue<(Vector3 Position, long Until)> _failed = new();
+    private (int Cell, long Until)? _lastSpray;
 
+    public void RecordSpray(int cell, long revision) => _lastSpray = (cell, revision + RetryAfter);
+
+    public bool JustSprayed(int cell, long revision) =>
+        _lastSpray is { } last && cell == last.Cell && revision < last.Until;
+
+    // A native route can pass the preview but end short of its destination.
     public void Reject(Vector3 position, long revision)
     {
         Expire(revision);

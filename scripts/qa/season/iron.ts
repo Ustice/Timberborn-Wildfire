@@ -10,7 +10,7 @@ const [mode, parent, ...extra] = Bun.argv.slice(2);
 const modes = [
   ["start", "original"], ["resume", "quiet"], ["return", "return"], ["reload", "reload"],
   ["primed-standard", "primed"], ["second-standard", "second"],
-  ["smoke-standard", "smoke"], ["refill-standard", "refill"], ["recovery-standard", "recovery"],
+  ["smoke-standard", "smoke"], ["refill-standard", "refill"], ["relit-standard", "relit"], ["recovery-standard", "recovery"],
   ["fire", "early"], ["dry", "late"], ["station", "station"], ["standard", "station"],
   ["aligned", "station"], ["near", "station"], ["near-standard", "station"],
   ["grove", "grove"], ["grove-standard", "grove"], ["grove-control", "grove"],
@@ -35,6 +35,7 @@ const restarts = {
   reload: { tick: "209", script: "grove.py", check: "reload" },
   recovery: { tick: "982", script: "recovery.py", check: "audit" },
   smoke: { tick: "607", script: "smoke_reload.py", check: "audit" },
+  relit: { tick: "637", script: "relit.py", check: "audit" },
   refill: { tick: "637", script: "repeat.py", check: "reload" },
 } as const;
 const restart = foamRestart ? { tick: foamTick(), script: "foam.py", check: "reload" } : Object.entries(restarts).find(([key]) => key === kind)?.[1];

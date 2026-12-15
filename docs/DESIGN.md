@@ -37,6 +37,8 @@ Both factions need safe access, finite water, sensible retreat and a way to retu
 
 **Smoke and access.** Wildfire jobs check Timberborn’s proposed path at foot and head height. Dense smoke (3 or higher) and any tainted smoke can close the route. A worker already inside danger has a short allowance to get out. A farmer carrying ash to a crop and an Iron Teeth Warden carrying water to an accepted fire can try a short bypass around a blocked path. Other jobs can still reject a trip even when another path exists. Ordinary commuters use the base game’s routing.
 
+When the same tree catches again just after a spray, a Warden will try a neighbouring flame that could be heating it. The Warden can still spray the tree again if there is no safe alternative.
+
 A Warden with a full tank can change course as smoke moves. The station panel shows when the worker takes a detour. Only the final spray position permits a discharge. On the way back, a Warden in a safe spot can try a detour to the station before retreating locally. A worker already in danger prioritizes escape. The two-hour limit for each phase continues across route changes. Saving preserves the destination and load. The worker checks the route again after loading.
 
 After pickup a farmer can replace a rejected crop route as the smoke moves. Keep the current detour while it remains safe. Limit replacement searches to one per changed field and preserve the original job timeout. When no local path is safe, release the claim while retaining the marked crop and unspent ash. The plant panel shows delivery, detour or the last failed routing attempt. This feedback is transient. Reload restores the order and cargo and checks the route again.

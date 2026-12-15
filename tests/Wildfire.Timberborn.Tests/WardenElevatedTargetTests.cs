@@ -21,6 +21,27 @@ public sealed class WardenElevatedTargetTests
         Assert.False(fixture.StillBlocked(failures, initial!, 16));
     }
 
+    [Fact]
+    public void WardenTriesAnAdjacentFlameWhenTheLastTargetReignites()
+    {
+        var fixture = new Fixture(1, secondFire: (5, 4, 1));
+        Assert.Equal(fixture.FireIndex, fixture.ChosenCell());
+        Assert.Equal(fixture.FireIndex + 1, fixture.ChosenCell(fixture.Sprayed(age: 15)));
+        Assert.Equal(fixture.FireIndex, fixture.ChosenCell()); // Another Warden.
+        Assert.Equal(fixture.FireIndex, fixture.ChosenCell(fixture.Sprayed(age: 16)));
+    }
+
+    [Fact]
+    public void ARelitTreeStillGetsWaterWithoutAReachableNeighbour()
+    {
+        Check(new Fixture(1));
+        Check(new Fixture(1, secondFire: (6, 4, 1))); // Two tiles away.
+        Check(new Fixture(3, secondFire: (4, 4, 4))); // Touching but above throw height.
+
+        static void Check(Fixture fixture) =>
+            Assert.Equal(fixture.FireIndex, fixture.ChosenCell(fixture.Sprayed()));
+    }
+
     [Theory]
     [InlineData(null, 1.5f, false, "NoFire", false)]
     [InlineData(1, 24.51f, false, "OutOfRange", false)]
@@ -184,7 +205,7 @@ public sealed class WardenElevatedTargetTests
         internal readonly int FireIndex;
         internal int PathQueries;
         internal Fixture(int? height, bool blockPaths = false, bool unsafeGround = false, bool partialPath = false,
-            bool cornerFire = false, ushort? fireCell = null)
+            bool cornerFire = false, ushort? fireCell = null, (int X, int Y, int Z)? secondFire = null)
         {
             _mod = _native.LoadMod();
             var grid = new FireGrid(9, 9, 5);
@@ -192,6 +213,7 @@ public sealed class WardenElevatedTargetTests
             FireIndex = grid.ToIndex(4, 4, height ?? 1);
             if (height.HasValue) cells[FireIndex] = fireCell ?? PackedCell.Pack(8, 10, 3, 0, 1, 4);
             if (cornerFire) cells[grid.ToIndex(2, 1, 1)] = cells[FireIndex];
+            if (secondFire is { } other) cells[grid.ToIndex(other.X, other.Y, other.Z)] = cells[FireIndex];
             if (unsafeGround)
                 foreach (var (x, y) in new[] { (2, 4), (6, 4), (4, 2), (4, 6) })
                     cells[grid.ToIndex(x, y, 1)] = PackedCell.Pack(1, 3, 0, 0, 1, 0);
@@ -275,6 +297,20 @@ public sealed class WardenElevatedTargetTests
 
         internal bool RouteTo(float x, float z) => (bool)_safety.GetType().GetMethod("SafeRoute")!
             .Invoke(_safety, [Vector(1.5f, 1, 1.5f), Vector(x, 1, z), false])!;
+
+        internal int ChosenCell(object? history = null)
+        {
+            Assert.Equal("None", Reason(1.5f, history, out var target));
+            return (int)target!.GetType().GetProperty("CellIndex")!.GetValue(target)!;
+        }
+
+        internal object Sprayed(long age = 1)
+        {
+            var history = New("FireResponse.WardenApproaches");
+            history.GetType().GetMethod("RecordSpray")!.Invoke(history, [FireIndex, -age]);
+            return history;
+        }
+
         internal object FailedApproach(object target)
         {
             var history = New("FireResponse.WardenApproaches");

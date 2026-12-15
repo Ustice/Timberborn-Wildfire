@@ -36,7 +36,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     private readonly ReferenceSerializer _references;
     private readonly INavigationService _navigation;
     private readonly WardenSortie _sortie = new();
-    private WardenApproaches? _failedApproaches;
+    private WardenApproaches? _approaches;
     private BehaviorManager _behaviorManager = null!;
     private TimberbornFireWalk _movement = null!;
     private Navigator _navigator = null!;
@@ -123,7 +123,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             return Refuse(WardenResponseReason.OtherWork, "Finishing previous work");
         if (station.Access.Accesses.Count == 0) return Refuse(WardenResponseReason.NoAccess, "Station has no access");
         var start = _navigator.CurrentAccessOrPosition();
-        var reason = _targets.FindTarget(start, station.Access.Accesses[0], WardenTargetSelector.ResponseRange, out _target, _failedApproaches);
+        var reason = _targets.FindTarget(start, station.Access.Accesses[0], WardenTargetSelector.ResponseRange, out _target, _approaches);
         if (reason != WardenResponseReason.None)
             return Refuse(reason, reason.ToString());
         if (!_equipment.Loaded && !station.Inventory.HasUnreservedStock(WardenEquipment.Bucket))
@@ -218,7 +218,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         {
             if (approaching)
             {
-                (_failedApproaches ??= new()).Reject(_route.End, _field.Revision);
+                (_approaches ??= new()).Reject(_route.End, _field.Revision);
                 Debug.Log($"wildfire_warden_approach_interrupted cell={_target.CellIndex} status={walkStatus} " +
                     $"destination={_route.End} position={Transform.position} access={_navigator.CurrentAccessOrPosition()}");
             }
@@ -245,7 +245,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         if (!_equipment.Loaded || _equipment.Primed || _station is null || _station.Access.Accesses.Count == 0)
             return Retreat(WardenResponseReason.Interrupted, "Cannot continue with water");
         var reason = _targets.FindTarget(_navigator.CurrentAccessOrPosition(), _station.Access.Accesses[0],
-            WardenTargetSelector.ResponseRange, out var next, _failedApproaches);
+            WardenTargetSelector.ResponseRange, out var next, _approaches);
         if (reason != WardenResponseReason.None)
             return Retreat(reason, "No eligible follow-up target");
         _target = next;
@@ -285,6 +285,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         {
             _equipment.Discharge(foam);
             _sortie.Applied(foam);
+            (_approaches ??= new()).RecordSpray(_target.CellIndex, _field.Revision);
             AppliedAt = target;
             AppliedFoam = foam;
             SprayNumber++;
@@ -384,6 +385,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     {
         var state = loader.GetComponent(Key);
         AppliedAt = null;
+        _approaches = null;
         _sortie.Restore(state.Get(PhaseKey), state.Get(HoursKey));
         _restoreWalk = false;
         _needsReturnRoute = false;
