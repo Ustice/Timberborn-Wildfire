@@ -40,25 +40,38 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
     public override Decision Decide(BehaviorAgent agent)
     {
         var quality = AshHarvestGoods.Priority(_prioritizer.PrioritizedGatherable?.GetSpec<TemplateSpec>().TemplateName);
-        if (quality == WildfireAshQuality.None) return Decision.ReleaseNow();
-        if (!_workplace.Enabled) return Wait("workplace_disabled");
-        if (!_inventory.Enabled) return Wait("inventory_disabled");
-        if (!_inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(quality))) return Wait("no_ash_capacity");
-        if (Center(_block) is not { } center) return Wait("no_occupied_blocks");
+        if (quality == WildfireAshQuality.None || !_runtime.IsWildfireEnabled()) return Decision.ReleaseNow();
+        if (!_workplace.Enabled) return YieldToGathering("workplace_disabled");
+        if (!_inventory.Enabled) return YieldToGathering("inventory_disabled");
+        if (!_inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(quality))) return YieldToGathering("no_ash_capacity");
+        if (Center(_block) is not { } center) return YieldToGathering("no_occupied_blocks");
         var executor = agent.GetComponent<AshHarvestExecutor>();
         if (!_runtime.TryFindAshHarvestTarget(center, quality, executor.FailedRoutes, out var target))
-            return Wait(quality == WildfireAshQuality.Fertile ? "no_clean_ash_target" : "no_contaminated_ash_target");
-        return executor.TryLaunch(_workplace, _inventory, target)
-            ? agent.GetComponent<AshHarvestBehavior>().Own(executor)
-            : Wait(executor.AdmissionStatus);
-    }
-    private Decision Wait(string reason)
-    {
-        if (_lastWait != reason)
+            return YieldToGathering(quality == WildfireAshQuality.Fertile ? "no_clean_ash_target" : "no_contaminated_ash_target");
+        if (executor.TryLaunch(_workplace, _inventory, target))
+            return agent.GetComponent<AshHarvestBehavior>().Own(executor);
+
+        // Give this worker a chance to try the next site after rejecting a
+        // path. Once no sites remain, let native gathering look for food.
+        if (executor.FailedRoutes?.Deferred(target.CellIndex, _runtime.FireObservationRevision) == true)
         {
-            _lastWait = reason;
-            Debug.Log($"wildfire_ash_harvest_wait workplace={GetComponent<EntityComponent>().EntityId:D} reason={reason}");
+            ReportWait(executor.AdmissionStatus);
+            return Decision.ReleaseNextTick();
         }
-        return Decision.ReleaseNextTick();
+        return YieldToGathering(executor.AdmissionStatus);
+    }
+
+    private Decision YieldToGathering(string reason)
+    {
+        ReportWait(reason);
+        return Decision.ReleaseNow();
+    }
+
+    [System.Diagnostics.Conditional("WILDFIRE_STEP_MESSAGES")]
+    private void ReportWait(string reason)
+    {
+        if (_lastWait == reason) return;
+        _lastWait = reason;
+        Debug.Log($"wildfire_ash_harvest_wait workplace={GetComponent<EntityComponent>().EntityId:D} reason={reason}");
     }
 }

@@ -144,15 +144,16 @@ public sealed class NativeDisabledReservationTests
 /// <summary>Installed native inventory/reserver methods, no Unity entity, navigation or live world.</summary>
 internal sealed class NativeReservationFixture : IDisposable
 {
-    private readonly NativeManagedTestContext _native = new();
+    private readonly NativeManagedTestContext _native;
     private readonly Assembly _mod;
     private readonly Type _baseType;
     internal object Inventory { get; }
     internal object Reserver { get; }
     internal object Resources { get; }
     internal object Amount { get; }
-    internal NativeReservationFixture(string goodId)
+    internal NativeReservationFixture(string goodId, NativeManagedTestContext? native = null)
     {
+        _native = native ?? new();
         _mod = _native.LoadMod();
         var inventories = _native.LoadNative("Timberborn.InventorySystem");
         var goods = _native.LoadNative("Timberborn.Goods");

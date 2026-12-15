@@ -66,6 +66,47 @@ public sealed class NativeAshGathererAdmissionTests
         Assert.Null(f.Call(f.Prioritizer, "GetGatherable", "FertileAshField"));
     }
 
+    [Theory]
+    [InlineData("Folktails", "Fertile ash", "FertileAsh")]
+    [InlineData("IronTeeth", "Contaminated ash", "ContaminatedAsh")]
+    public void DisabledOrFullAshWorkYieldsWithoutClearingPriority(string faction, string label, string good)
+    {
+        var f = new Fixture(faction);
+        f.Call(f.Remover, "GetAllowedGoods");
+        f.Call(f.Flag, "InitializeEntity");
+        var dropdown = f.Dropdown();
+        f.Call(dropdown, "InitializeEntity");
+        f.Call(dropdown, "SetValue", label);
+
+        int enabled = 0;
+        var runtime = NativeRuntimeSettingsTests.CreateRuntime(_ => enabled);
+        var type = runtime.GetType().Assembly.GetType("Wildfire.Timberborn.Ash.TimberbornFertileAshFieldWorkplaceBehavior")!;
+        var behavior = Activator.CreateInstance(type, runtime)!;
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        void Set(string key, object value) => type.GetField(key, flags)!.SetValue(behavior, value);
+        void CheckFallback()
+        {
+            var decision = f.Call(behavior, "Decide", (object?)null)!;
+            Assert.True((bool)f.Property(decision, "ShouldReleaseNow")!);
+            Assert.Equal(label, f.Call(dropdown, "GetValue"));
+        }
+
+        Set("_prioritizer", f.Prioritizer);
+        CheckFallback(); // Disabled. No worker, workplace or inventory should be required.
+
+        enabled = 1;
+        using var stock = new NativeReservationFixture(good, NativeManagedTestContext.ProxyContracts);
+        stock.Reserve(capacity: true);
+        var workplace = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "Workplace"));
+        f.T("Timberborn.BaseComponentSystem", "BaseComponent").GetField("<Enabled>k__BackingField", flags)!
+            .SetValue(workplace, true);
+        Set("_workplace", workplace);
+        Set("_inventory", stock.Inventory);
+        Set("_lastWait", "no_ash_capacity"); // Suppress duplicate Unity diagnostics outside the game.
+        CheckFallback();
+        Assert.False((bool)stock.Call(stock.Inventory, "HasUnreservedCapacity", stock.Amount)!);
+    }
+
     private sealed class Fixture
     {
         // Shared context is required by native DispatchProxy contracts, but fixture services are independent.

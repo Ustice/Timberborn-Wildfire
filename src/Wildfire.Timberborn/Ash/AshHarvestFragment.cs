@@ -132,8 +132,13 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         ShowDeposit(_clean, ground.MoreFertile ? "Wildfire.Ash.NextFertile" : "Wildfire.Ash.FindFertile", ground.Fertile);
         ShowDeposit(_tainted, ground.MoreTainted ? "Wildfire.Ash.NextTainted" : "Wildfire.Ash.FindTainted", ground.Tainted);
         _info.style.display = DisplayStyle.Flex;
-        _info.text = !reading.Ground.HasValue ? _loc.T("Wildfire.Ash.Unavailable")
-            : _loc.T(nearby ? "Wildfire.Ash.Range" : "Wildfire.Ash.Empty", AshGatheringArea.Radius);
+        string rangeKey = priority switch
+        {
+            WildfireAshQuality.Fertile when ground.Fertile == 0 => "Wildfire.Ash.NoFertile",
+            WildfireAshQuality.Tainted when ground.Tainted == 0 => "Wildfire.Ash.NoTainted",
+            _ => nearby ? "Wildfire.Ash.Range" : "Wildfire.Ash.Empty",
+        };
+        _info.text = reading.Ground.HasValue ? _loc.T(rangeKey, AshGatheringArea.Radius) : _loc.T("Wildfire.Ash.Unavailable");
         if (ground.Protected > 0) _info.text += "\n" + _loc.T("Wildfire.Ash.Protected", ground.Protected);
         if (nearby && !selected) _info.text += "\n" + _loc.T("Wildfire.Ash.Choose");
     }
