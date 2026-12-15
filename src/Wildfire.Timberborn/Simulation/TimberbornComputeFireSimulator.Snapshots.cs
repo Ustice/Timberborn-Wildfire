@@ -264,7 +264,8 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
         return hot;
     }
 
-    internal ReadOnlySpan<uint> SettledTransport(uint tick) => _step.SettledTransport(this, tick);
+    internal ReadOnlySpan<uint> SettledTransport(uint tick, out FireSimStepCoordinator.StationarySequence? sequence) =>
+        _step.SettledTransport(this, tick, out sequence);
     internal bool TryObserveSettledField(out IReadOnlyList<ushort> cells, out IReadOnlyList<uint> transport)
     {
         if (!_step.TryObserveSettledField(this, out cells, out transport)) return false;

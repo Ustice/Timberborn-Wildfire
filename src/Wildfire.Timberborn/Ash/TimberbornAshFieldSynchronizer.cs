@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Ash;
 
@@ -26,8 +27,9 @@ public sealed class TimberbornAshFieldSynchronizer
         }
 
         long started = Stopwatch.GetTimestamp();
+        FireSimStepCoordinator.StationarySequence? sequence = null;
         var settled = fireSystem?.Simulator is TimberbornComputeFireSimulator compute
-            ? compute.SettledTransport(tick) : default;
+            ? compute.SettledTransport(tick, out sequence) : default;
 #if WILDFIRE_VERIFY_PROJECTION
         if (!settled.IsEmpty && !settled.SequenceEqual(fireSystem!.ReadTransportFields()!.ToArray()))
             throw new InvalidOperationException("Settled ash field differs from current GPU transport.");
@@ -37,7 +39,7 @@ public sealed class TimberbornAshFieldSynchronizer
 
         long readAt = Stopwatch.GetTimestamp();
         if (settled.IsEmpty) _ashFieldService.SyncFromTransportFields(tick, fallback!, dayNumber);
-        else _ashFieldService.SyncSettledTransport(tick, settled, dayNumber);
+        else _ashFieldService.SyncSettledTransport(tick, settled, dayNumber, sequence);
         _lastSyncTick = tick;
         double milliseconds = 1000d / Stopwatch.Frequency;
         _logSink.StepInfo(FormattableString.Invariant(
