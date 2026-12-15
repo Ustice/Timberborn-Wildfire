@@ -2163,3 +2163,17 @@ The earlier five-oak run recorded the Warden at (62.5, 16, 55.5) before the foam
 The [native spray check](../../scripts/qa/native/SprayBench.cs) uses those relative positions. At `ffcf1c34` the extracted Mac player assemblies exercised a foam discharge, preparation for the next shot, and one water discharge without starting a walk. An interrupted executor with its old phase intact had been able to prepare a spray before `cf88ec79`. The same component test now rejects it. The check directly supplies field changes and calls the inventory receipts. It does not simulate the station journey or GPU timing.
 
 For the next paired trial, compare physical positions printed by [primer.py](../../scripts/qa/season/primer.py) at the last sampled step before each of the first two impacts. The samples cannot prove continuous stillness. Confirm two different wet targets, the single station draw and the time between shots. The earlier three-step gap remains a historical observation.
+
+### December 15 · A crossing where the second bucket matters
+
+In the original crossing the fire ended before we could see whether a volunteer would keep walking toward an extinguished target. We selected a case for that check using the extracted Mac player at `ffcf1c34`. Starting at step 10 and changing the seed to 1622141229 failed to reproduce the spread seen when branching at ignition. The intervening field history matters.
+
+For the [new crossing trial](../../scripts/qa/season/bell_spread.py), change just the four bytes of the simulator seed to 3117146297 in a private copy at step 16320. The ignition, weather, clock, field, beavers and pond remain unchanged. We loaded that copy's snapshot through the player codec and replayed it on Metal. The pine at (34, 23, 4) ignited (34, 24, 4) at age 11. From (36, 23, 4) the second fire is diagonally in reach.
+
+| Scheduled opportunities | Flames at age 60 | Fuel bands spent |
+| --- | ---: | ---: |
+| None | 22 | 185 |
+| Pine at age 13 | 14 | 116 |
+| Pine at 13, local throw from the path at 16 | 0 | 3 |
+
+This seed was chosen for the opportunity to redirect a second bucket. The field replay assumes the workers arrive. The packaged native settlement still needs to demonstrate their travel, custody of each unit, and actual throws.

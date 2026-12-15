@@ -48,12 +48,16 @@ def scenario(folder):
 
 
 def advance_tick(data, size, old_tick, seed, new_tick):
+    return rewrite_header(data, size, old_tick, seed, tick=new_tick, new_seed=seed)
+
+
+def rewrite_header(data, size, old_tick, seed, *, tick, new_seed):
     snapshot = json.loads(data)["Singletons"]["WildfireRuntime"]["Snapshot"]
     key, encoded = snapshot.splitlines()[1].split("\t")
     raw = bytearray(base64.b64decode(encoded, validate=True))
     require(key == "OWNED" and struct.unpack_from("<7I", raw) == (4, 1, size, size, 33, old_tick, seed), "Unexpected snapshot")
     require(data.count(encoded.encode()) == 1, "Ambiguous owned payload")
-    struct.pack_into("<I", raw, 20, new_tick)
+    struct.pack_into("<II", raw, 20, tick, new_seed)
     return data.replace(encoded.encode(), base64.b64encode(raw))
 
 
@@ -69,7 +73,7 @@ def verify_advanced(source, dest, advance):
         require(original.namelist() == result.namelist(), "Archive changed")
         for name in original.namelist():
             data = original.read(name)
-            require(result.read(name) == (advance(data) if name == "world.json" else data), "Changed more than fire tick")
+            require(result.read(name) == (advance(data) if name == "world.json" else data), "Unexpected fixture edit")
 
 
 def advanced(data, case):
@@ -151,7 +155,7 @@ def checkpoints(folder):
     return [*case.checkpoints[:4], "end.timber"]
 
 
-def audit(folder):
+def audit(folder, *, expected_seed=SEED):
     check_archive(folder)
     case = scenario(folder)
     require((folder/"completed-lock/lock.json").is_file(), "Trial not closed")
@@ -164,12 +168,12 @@ def audit(folder):
     samples = timeline(observed, case)
     last = source
     timing = trip_timing(folder)
-    require(source.seed == SEED and (source.tick-case.start)*10000000 + source.phase-8000000 ==
+    require(source.seed == expected_seed and (source.tick-case.start)*10000000 + source.phase-8000000 ==
             (source.time - 80*768)*6000000, "Wrong starting phase")
     for name in ["opening.timber", *checkpoints(folder)]:
         file = folder/name
         state = Reading(file)
-        require(state.seed == SEED and state.tick >= last.tick, "Unexpected tick or seed")
+        require(state.seed == expected_seed and state.tick >= last.tick, "Unexpected tick or seed")
         require((state.tick-source.tick)*10000000 + state.phase-source.phase ==
                 (state.time-source.time)*(6000000 // timing),
                 "Native and fire clocks disagree")

@@ -28,6 +28,7 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
     private readonly bool bridge = File.Exists(Path.Combine(GroveDrill.Directory, "hill-bridge"));
     private readonly bool groveBurn = File.Exists(Path.Combine(GroveDrill.Directory, "grove-burn"));
     private readonly bool watch = File.Exists(Path.Combine(GroveDrill.Directory, "bell-watch"));
+    private bool catchSpread = File.Exists(Path.Combine(GroveDrill.Directory, "bell-spread"));
     private readonly bool paired = File.Exists(Path.Combine(GroveDrill.Directory, "repeat-grove"));
     // At 3x a single rendered frame can hide the field just before a spray.
     private readonly bool measureSprays = File.Exists(Path.Combine(GroveDrill.Directory, "warden-pair"))
@@ -76,6 +77,15 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         }
         if (first is not { } ignition) return;
         long age = tick - ignition;
+        // Capture the first wet pine alongside a still-burning neighbour.
+        // The save itself tells us whether the next worker has already turned.
+        if (catchSpread && age is > 10 and < 40 && flames > 0 &&
+            (data.Cells[11184] >> 13) == 0 && (data.Cells[11184] & 0xc00) != 0)
+        {
+            catchSpread = false;
+            save("handoff");
+            speed.ChangeSpeed(1);
+        }
         if (repeatDelay.HasValue && flames == 0) NextPine ??= tick + repeatDelay.Value;
         if (tick == NextPine)
         {

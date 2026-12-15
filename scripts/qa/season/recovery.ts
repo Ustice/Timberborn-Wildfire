@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { stagePlayerSeason } from "./player";
 import { stageResponse } from "../field/response";
 import { layout, launch, newTrial } from "../forest/launch";
 import { checksum } from "../forest/session";
@@ -41,12 +42,14 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   if (checksum(copy) !== seal) throw new Error("Copy changed");
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
-  stageResponse(path, "season");
+  if (marker === "bell-spread") stagePlayerSeason(path);
+  else stageResponse(path, "season");
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";
   // Fresh comparison runs can use a new, explicitly pinned shader against
-  // the same archived dawn. All in-progress restarts retain the parent shader.
+  // the same archived input. Continuations retain the parent shader.
   const comparison = (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
+    (marker === "bell-spread" && mode === "seeded") ||
     (marker === "timber" && mode === "burn") ||
     (marker === "factory" && (mode === "hold" || mode === "hold-live")) ||
     (marker === "soap" && ["field", "batch", "mill", "chain"].includes(mode))

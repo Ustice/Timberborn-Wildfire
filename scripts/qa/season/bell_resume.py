@@ -62,7 +62,8 @@ def verify_receipts(folder, parent, rows, carried):
     return {PINE.hit + step: coordinates(point) for step, point in pours}
 
 
-def check_trace(folder, first, end, pours, contained):
+def check_trace(folder, first, end, pours, contained, *, checkpoints=()):
+    saves = {s.tick: s.cells for s in checkpoints}
     if contained:
         require(list(pours.values()) == [PINE.cell], "Expected one pour on the original pine")
         hit = next(iter(pours))
@@ -73,6 +74,8 @@ def check_trace(folder, first, end, pours, contained):
             if tick in pours:
                 require(cells[pours[tick]] >> 13, "Throw at cold target")
             apply_frame(stream, cells, tick)
+            if tick in saves:
+                require(tuple(cells) == saves.pop(tick), "Observed field differs from intermediate save")
             if tick == first.tick:
                 require(tuple(cells) == first.cells, "First observed field differs from save")
             if tick in pours:
@@ -83,7 +86,7 @@ def check_trace(folder, first, end, pours, contained):
                             "Fire spread before the bucket arrived")
                 else:
                     require(max(cells) < 8192, "Unexpected flame after containment")
-        require(not stream.read(1) and tuple(cells) == end.cells, "Terminal field differs from dawn")
+        require(not saves and not stream.read(1) and tuple(cells) == end.cells, "Terminal field differs from dawn")
     if contained:
         print("Contained at step", hit - PINE.hit, "remaining fuel", cells[PINE.cell] & 15)
 

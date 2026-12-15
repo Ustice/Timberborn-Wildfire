@@ -1,0 +1,69 @@
+import base64
+import json
+import struct
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from bell_spread import PINE, SEED, SPREAD_SEED, check_bucket, loaded_at_handoff, reseed
+from check import check_player, digest
+
+
+class SpreadTest(unittest.TestCase):
+    def test_only_the_four_seed_bytes_can_change(self):
+        header = struct.pack("<7I", 4, 1, 50, 50, 33, PINE.hit, SEED)
+        def world(raw):
+            encoded = "WF\t2\nOWNED\t" + base64.b64encode(raw + b"world").decode()
+            return json.dumps({"Singletons": {"WildfireRuntime": {"Snapshot": encoded}}}).encode()
+
+        changed = reseed(world(header))
+        self.assertEqual(changed, world(header[:24] + struct.pack("<I", SPREAD_SEED)))
+        with self.assertRaisesRegex(ValueError, "Unexpected snapshot"):
+            reseed(changed)
+
+    def test_a_new_pickup_cannot_stand_in_for_a_redirected_bucket(self):
+        loaded = ("11", "b", "ApproachingFire", "True", "True", "True", "-", "-", "Inactive")
+        first = ("13", "a", "Returning", "False", "True", "False", "34,23,4", "-", "Inactive")
+        second = ("16", "b", "Returning", "False", "True", "False", "34,24,4", "-", "Inactive")
+        self.assertEqual(loaded_at_handoff([loaded, first, second], {"a", "b"}, 1, 2), "b")
+        with self.assertRaisesRegex(ValueError, "earlier"):
+            loaded_at_handoff([first, ("14", *loaded[1:]), second], {"a", "b"}, 0, 2)
+        with self.assertRaisesRegex(ValueError, "Lost"):
+            loaded_at_handoff([loaded, first, ("14", "b", "Returning", *loaded[3:]), second], {"a", "b"}, 1, 3)
+
+    def test_save_can_fall_on_either_side_of_reaiming(self):
+        plan = dict(Bell="bell", Donor="work", Origin=0, Approach=2, Rerouted=False, Hours=.5)
+        recovery = {"Assigned": True}
+        saved = (plan, recovery, [])
+        trip = dict(plan, FireCell=PINE.cell, Phase=6, WaterSortie=True, ReturnOnly=False, Cancel=False)
+        data = {"Wildfire.BorrowedDutyExecutor": trip, "Wildfire.BorrowedReturn": recovery,
+                "Inventory:Wildfire.WardenEquipment": {"Storage": {"Goods": [{"Good": "Water", "Amount": 1}]}}}
+        check_bucket(data, saved, 11234)
+        trip.update(FireCell=11234, Hours=.6)
+        check_bucket(data, saved, 11234)
+        for edit in (dict(Rerouted=True), dict(Approach=3), dict(Hours=.1), dict(FireCell=0), dict(Cancel=True)):
+            with self.assertRaisesRegex(ValueError, "changed trip"):
+                check_bucket({**data, "Wildfire.BorrowedDutyExecutor": {**trip, **edit}}, saved, 11234)
+
+
+class PlayerProbeTest(unittest.TestCase):
+    def test_only_the_observer_can_supplement_the_player_files(self):
+        with TemporaryDirectory() as name:
+            folder = Path(name)
+            probe = folder / "probe"
+            (probe / "Scripts").mkdir(parents=True)
+            files = {}
+            for path in ("manifest.json", "Scripts/Wildfire.Core.dll", "Scripts/Wildfire.Timberborn.dll"):
+                (probe / path).write_text(path)
+                files[path] = digest(probe / path)
+            (folder / "player-package.json").write_text(json.dumps(files))
+            (probe / "Scripts/SeasonObserver.dll").touch()
+            self.assertEqual(check_player(folder), files)
+            extra = probe / "Scripts/Other.dll"
+            extra.touch()
+            with self.assertRaisesRegex(ValueError, "differs"):
+                check_player(folder)
+            extra.unlink()
+            (probe / "Scripts/Wildfire.Core.dll").write_text("changed")
+            with self.assertRaisesRegex(ValueError, "differs"):
+                check_player(folder)
