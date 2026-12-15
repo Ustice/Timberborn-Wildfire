@@ -17,6 +17,7 @@ using Timberborn.Goods;
 using Timberborn.PrioritySystem;
 using Timberborn.TemplateSystem;
 using Timberborn.WorkSystem;
+using Timberborn.Workshops;
 using Timberborn.SelectionSystem;
 using Timberborn.CameraSystem;
 using Timberborn.CoreUI;
@@ -37,7 +38,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     BlockValidator validator, EntityRegistry entities, EntityService service, FireBellMobilization response, ILoc loc,
     ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid,
     NativeResourceCoordinator delivery, FireSafetyField field, EntitySelectionService selection, CameraService camera, VisualElementLoader views,
-    WardenRouteWatch route, WardenStationFragment livePanel, WardenTargetSelector targets, Wildfire.Timberborn.Runtime.TimberbornFireRuntime runtime)
+    WardenRouteWatch route, RecipeSpecService recipes, WardenStationFragment livePanel, WardenTargetSelector targets, Wildfire.Timberborn.Runtime.TimberbornFireRuntime runtime)
 {
     private FireBellStation bell;
     private WardenStation station;
@@ -131,6 +132,17 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         ClearPlot("Pine", 34, 22, 1, 1, 4);
         ClearPlot("Pine", 34, 24, 1, 1, 4);
         ClearPlot("Pine", 35, 22, 1, 3, 4);
+    }
+
+    public void AddGreaseFactory()
+    {
+        // Extend the existing path south from (70,59). Align the side
+        // connections of a Large Power Wheel and a Grease Factory on the field.
+        ClearPlot("Kohlrabi", 69, 55, 5, 3);
+        ClearPlot("Kohlrabi", 69, 58, 4, 1);
+        for (int x = 69; x <= 72; x++) AddBlock("Path", new Vector3Int(x, 58, 16));
+        AddBlock("GreaseFactory.IronTeeth", new Vector3Int(70, 57, 16), Orientation.Cw180);
+        AddBlock("LargePowerWheel.IronTeeth", new Vector3Int(73, 57, 16), Orientation.Cw180);
     }
 
     public void AddOilMill()
@@ -227,7 +239,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             station = building.GetComponent<WardenStation>();
             if (!station || station.Inventory.AmountInStock(WardenEquipment.WaterId) != 0)
                 throw new InvalidDataException("Expected an empty Warden station");
-            foam?.Prepare(station, templates);
+            foam?.Prepare(station, templates, recipes, entities, this);
             if (File.Exists(Path.Combine(GroveDrill.Directory, "reserve")))
             {
                 showReserve = true;

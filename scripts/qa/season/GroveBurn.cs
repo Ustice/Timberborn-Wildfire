@@ -21,7 +21,9 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
     private static readonly Vector3Int[] Trees = {
         new(63, 54, 16), new(64, 54, 16), new(65, 54, 16), new(64, 55, 16), new(65, 55, 16)
     };
-    private int? due = File.Exists(Path.Combine(GroveDrill.Directory, "grove-burn"))
+    private int? due = File.Exists(Path.Combine(GroveDrill.Directory, "foam-batch"))
+        ? int.Parse(File.ReadAllText(Path.Combine(GroveDrill.Directory, "foam-batch"))) - 1
+        : File.Exists(Path.Combine(GroveDrill.Directory, "grove-burn"))
         ? (File.Exists(Path.Combine(GroveDrill.Directory, "season-clock")) ? 198 : 596)
         : null;
     // Split the same five trees into two independent orders on a normal-clock copy.
@@ -52,7 +54,7 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
             speed.ChangeSpeed(1);
             return;
         }
-        // Avoid rendering past the review frame. Both clocks light on update 125.
+        // Avoid rendering past the review frame. Ordinary grove runs light on update 125.
         if (tick >= due - 3) speed.ChangeSpeed(1);
         if (tick < due) return;
         if (tick != due) throw new InvalidDataException("Missed the grove review");

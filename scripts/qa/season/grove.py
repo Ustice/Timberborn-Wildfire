@@ -91,7 +91,7 @@ def audit_burns(folder, source, orders):
     require(digest(source) in (LATE, STOCK_DAWN), "Wrong dawn")
     rate = timing(folder)
     start = 174 * rate
-    hit = 199 * rate
+    hit = orders[0][0]
     copy = folder / "copy" / (folder.name + ".timber")
     verify_advanced(source, copy, lambda data: transform(data, rate, folder))
     log, frames = audit_day(folder, source, 216, rate, start, hit)
@@ -100,6 +100,8 @@ def audit_burns(folder, source, orders):
     require(not any(v[0] for t, v in frames.items() if t < hit) and "wildfire_natural_ignition_result" not in log,
             "Fire outside the planned burn")
     ages = (0, 10, 40, 100) if rate == 1 else (0, 10, 40, 100, 200, 350)
+    if (folder / "foam-batch").exists():
+        ages = (0, 10, 40, 100, 200)
     files = {folder / f"fire-{hit+age}.timber" for age in ages}
     require(set(folder.glob("fire-*.timber")) == files, "Missing checkpoints")
     original = wind(source) | {"NextWindChangeTime": 217.25}
@@ -111,7 +113,10 @@ def audit_burns(folder, source, orders):
     require(tuple(i for i, cell in enumerate(opening.cells) if cell >> 13) == orders[0][1], "Unexpected first flames")
     sprays = [t - hit for t in applied_ticks(log)]
     receipts = re.findall(r'^wildfire_warden beaver=\S+ phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
-    if (folder / "warden-foam").exists():
+    if (folder / "foam-batch").exists():
+        from foam import audit_batch
+        receipts = audit_batch(folder, log, hit)
+    elif (folder / "warden-foam").exists():
         from foam import audit_fresh
         receipts = audit_fresh(folder, log)
     require(len(sprays) == len(receipts), "Missed a spray")
@@ -120,7 +125,7 @@ def audit_burns(folder, source, orders):
 
 
 def audit(folder, source):
-    hit = 199 * timing(folder)
+    hit = 704 if (folder / "foam-batch").exists() else 199 * timing(folder)
     log, frames, sprays = audit_burns(folder, source, [(hit, SITES)])
     first = folder / f"fire-{hit}.timber"
     if (folder / "district").exists():

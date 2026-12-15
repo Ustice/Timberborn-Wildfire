@@ -86,6 +86,64 @@ def audit_fresh(folder, log):
     return sites
 
 
+def batch_stock(path):
+    from collections import Counter
+    with zipfile.ZipFile(path) as archive:
+        entities = json.loads(archive.read("world.json"))["Entities"]
+    machine, = [e["Components"] for e in entities if e["Template"] == "GreaseFactory.IronTeeth"]
+    require(machine["Manufactory"]["CurrentRecipe"] == "WildfireFoam", "Wrong recipe")
+    workshop = Counter({g["Good"]: g["Amount"] for g in
+                        machine.get("Inventory:Manufactory", {}).get("Storage", {}).get("Goods", [])})
+    total = Counter()
+    for e in entities:
+        for name, part in e["Components"].items():
+            if name.startswith("Inventory:"):
+                for good in part.get("Storage", {}).get("Goods", []):
+                    total[good["Good"]] += good["Amount"]
+        held = e["Components"].get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
+        if held:
+            total[held["Good"]] += held["Amount"]
+    return workshop, total
+
+
+def audit_batch(folder, log, hit):
+    from delivery import apply_frame
+    require("FOAM supplied=" not in log and log.count("FOAM ash=10") == 1, "Unexpected starter goods")
+    received, total = batch_stock(folder / "received.timber")
+    require(total["ContaminatedAsh"] == received["ContaminatedAsh"] == 10 and
+            total["WildfireFoam"] == 0, "Missing delivery to Grease Factory")
+    made, total = batch_stock(folder / "separated.timber")
+    require(total["WildfireFoam"] == made["WildfireFoam"] == 4 and total["ContaminatedAsh"] == 0 and
+            made["Badwater"] == 1, "Incorrect production")
+    require(charges(folder / "stocked.timber")[0] > 0, "No foam delivered")
+    at_burn = folder / f"fire-{hit}.timber"
+    require(charges(at_burn) == (4, []), "Incomplete station reserve")
+    shots = receipts(log)
+    # Additional targets, including reignited cells, can be legitimate.
+    # Require each discharge to strike current flame and leave a wet cell.
+    kinds = [s[3] for s in shots]
+    require(kinds[:8] == ["Foam", "Water"] * 4 and "Foam" not in kinds[8:], "Wrong cartridge use")
+    require(all(shots[i][0] == shots[i+1][0] for i in range(0, 8, 2)), "Warden changed mid-tank")
+    sites = [int(s[2]) for s in shots]
+    steps = dict(zip(applied_ticks(log), sites))
+    require(len(steps) == len(sites), "Unobserved discharge")
+    cells = [0] * (128*128*33)
+    with (folder / "fire-cells.bin").open("rb") as trace:
+        for t in map(int, re.findall(r"^INCIDENT tick=(\d+) ", log, re.M)):
+            if t in steps:
+                require(cells[steps[t]] >> 13, "No flame before spray")
+            apply_frame(trace, cells, t)
+            if t in steps:
+                cell = cells[steps.pop(t)]
+                require(not cell >> 13 and (cell >> 10 & 3), "No wet impact")
+    require(not steps, "Missing spray frame")
+    _, final = batch_stock(folder / "end.timber")
+    require(charges(folder / "end.timber") == (0, []) and final["WildfireFoam"] == 0 and
+            final["ContaminatedAsh"] == 0, "Incorrect cartridge balance at dawn")
+    print("One batch, four foam applications and", len(sites)-4, "water applications")
+    return sites
+
+
 def parent(previous):
     check_archive(previous)
     require((previous / "warden-foam").read_text() == "1", "Wrong trial")

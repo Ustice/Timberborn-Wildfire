@@ -87,10 +87,12 @@ if (mode === "reversed-standard") writeFileSync(join(path, "reverse-wind"), "1")
 if (pair) writeFileSync(join(path, "repeat-grove"), "40");
 if (reserve) writeFileSync(join(path, "reserve"), mode === "two-standard" ? "2" : "5");
 if (station) writeFileSync(join(path, "district"), "station");
-if (Bun.env.WILDFIRE_WARDEN_FOAM === "1") {
+const foam = Bun.env.WILDFIRE_WARDEN_FOAM;
+if (foam === "1" || foam === "batch") {
   if (mode !== "stocked-standard" || Bun.env.WILDFIRE_WARDEN_HAZE === "1")
     throw new Error("Foam needs a fresh stocked-standard trial without artificial smoke");
-  writeFileSync(join(path, "warden-foam"), "1");
+  writeFileSync(join(path, "warden-foam"), foam);
+  if (foam === "batch") writeFileSync(join(path, "foam-batch"), "704");
 }
 if (Bun.env.WILDFIRE_WARDEN_HAZE === "1") {
   if (mode !== "stocked-standard") throw new Error("Warden haze needs a fresh stocked-standard trial");
