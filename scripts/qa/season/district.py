@@ -29,10 +29,38 @@ def workplaces(entities):
 
 
 def duties(log):
-    rows = re.findall(r"^DUTY tick=(\d+) actor=([0-9a-f]{32}) phase=(\w+) loaded=(\w+) owned=(\w+) "
-                      r"bound=(\w+) applied=(\S+) abort=(\S+) escape=(\w+)", log, re.M)
-    require(len(rows) == len(re.findall(r"^DUTY ", log, re.M)), "Unreadable duty transition")
+    rows, outcomes = observed_duties(log)
+    if outcomes:
+        print("observed bucket bypasses", dict(outcomes))
     return rows
+
+
+def observed_duties(log):
+    # Several observations can share one fire tick. Follow log order through
+    # the first empty bucket. water_trips independently checks each receipt.
+    rows, states, pending, outcomes = [], {}, set(), Counter()
+    for match in re.finditer(r"^(DUTY |BYPASS )(.*)$", log, re.M):
+        if match[1] == "BYPASS ":
+            entry = re.fullmatch(r"tick=\d+ actor=([0-9a-f]{32})", match[2])
+            require(entry, "Unreadable bypass")
+            actor = entry[1]
+            require(actor not in pending and states.get(actor) == ("ApproachingFire", "True", "True", "True"),
+                    "Bypass without a newly loaded, assigned volunteer")
+            pending.add(actor)
+            continue
+        transition = re.match(r"tick=(\d+) actor=([0-9a-f]{32}) phase=(\w+) loaded=(\w+) owned=(\w+) "
+                              r"bound=(\w+) applied=(\S+) abort=(\S+) escape=(\w+)", match[2])
+        require(transition, "Unreadable duty transition")
+        row = transition.groups()
+        rows.append(row)
+        actor = row[1]
+        states[actor] = row[2:6]
+        if actor in pending and row[3] == "False":
+            pending.remove(actor)
+            outcomes["returned" if row[6] == "-" else "applied"] += 1
+    if pending:
+        outcomes["still loaded"] = len(pending)
+    return rows, outcomes
 
 
 def water_trips(rows, entities):

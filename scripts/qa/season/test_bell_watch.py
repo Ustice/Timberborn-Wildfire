@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 
 from bell_watch import check_call, check_returns, clock, in_reach, loaded_returns
 from delivery import TICK, INDEX, CELL
+from district import observed_duties
 from incident import PINE
 from pond import check_bank
 
@@ -16,6 +17,24 @@ def opening():
 
 
 class BellWatchTests(unittest.TestCase):
+    def test_bypass_ends_at_the_first_empty_bucket(self):
+        actor = "a" * 32
+        entry = f"BYPASS tick=3 actor={actor}\n"
+        loaded = (f"DUTY tick=3 actor={actor} phase=ApproachingFire loaded=True owned=True bound=True "
+                  "applied=- abort=- escape=Inactive\n")
+        empty = f"DUTY tick=3 actor={actor} phase=Returning loaded=False owned=True bound=False "
+        returned = empty + "applied=- abort=- escape=Inactive\n"
+        poured = empty + "applied=34,22,4 abort=- escape=Inactive\n"
+
+        def outcomes(log):
+            return observed_duties(log)[1]
+
+        self.assertEqual(outcomes(loaded + entry), {"still loaded": 1})
+        self.assertEqual(outcomes(loaded + entry + poured), {"applied": 1})
+        self.assertEqual(outcomes(loaded + entry + returned + loaded + poured), {"returned": 1})
+        with self.assertRaisesRegex(ValueError, "loaded"):
+            outcomes(entry + loaded)
+
     def test_dawn_start_is_running_when_the_pine_ignites(self):
         running = opening().replace("speed=0", "speed=1")
         self.assertEqual(clock(running, prepared=True)[0], 49)

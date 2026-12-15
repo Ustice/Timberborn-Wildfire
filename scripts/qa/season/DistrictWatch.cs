@@ -305,6 +305,10 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private static readonly PropertyInfo AppliedAt = Receipt("AppliedAt");
     private static readonly PropertyInfo WaterAbort = Receipt("WaterAbortReason");
     private static readonly PropertyInfo Assigned = Receipt("ReturnAssigned");
+    // Older comparison builds have no bypasses. Keep their duty traces readable.
+    private static readonly PropertyInfo Bypass = typeof(BorrowedDutyExecutor).GetProperty("TakingBypass",
+        BindingFlags.Instance | BindingFlags.NonPublic);
+    private readonly HashSet<Guid> bypassing = new();
     private readonly Dictionary<Guid, string> history = new();
 
     // Exercise the real translated fragment without changing the selected entity.
@@ -459,19 +463,26 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
                 ? $"{Mathf.FloorToInt(at.x)},{Mathf.FloorToInt(at.z)},{Mathf.FloorToInt(at.y)}" : "-";
             var state = $"phase={worker.Phase} loaded={loaded} owned={worker.NativeExecutionOwned} bound={Assigned.GetValue(worker)} " +
                 $"applied={location} abort={WaterAbort.GetValue(worker) ?? "-"} escape={phase}";
-            if (history.TryGetValue(worker.EntityId, out var last) && last == state) continue;
-            history[worker.EntityId] = state;
-            if (watch && loaded && worker.Phase == BorrowedDutyPhase.Returning)
+            if (!history.TryGetValue(worker.EntityId, out var last) || last != state)
             {
-                var pos = worker.Transform.position;
-                Debug.Log(FormattableString.Invariant($"TURN_BACK tick={tick} actor={worker.EntityId:N} safe={field.SafePosition(pos)} at={pos.x:R},{pos.z:R},{pos.y:R}"));
+                history[worker.EntityId] = state;
+                if (watch && loaded && worker.Phase == BorrowedDutyPhase.Returning)
+                {
+                    var pos = worker.Transform.position;
+                    Debug.Log(FormattableString.Invariant($"TURN_BACK tick={tick} actor={worker.EntityId:N} safe={field.SafePosition(pos)} at={pos.x:R},{pos.z:R},{pos.y:R}"));
+                }
+                if (Intake.GetValue(worker) is Guid source)
+                {
+                    var pos = worker.Transform.position;
+                    Debug.Log(FormattableString.Invariant($"INTAKE tick={tick} actor={worker.EntityId:N} phase={worker.Phase} source={source:D} at={pos.x:F2},{pos.z:F2},{pos.y:F2}"));
+                }
+                Debug.Log($"DUTY tick={tick} actor={worker.EntityId:N} {state}");
             }
-            if (Intake.GetValue(worker) is Guid source)
-            {
-                var pos = worker.Transform.position;
-                Debug.Log(FormattableString.Invariant($"INTAKE tick={tick} actor={worker.EntityId:N} phase={worker.Phase} source={source:D} at={pos.x:F2},{pos.z:F2},{pos.y:F2}"));
-            }
-            Debug.Log($"DUTY tick={tick} actor={worker.EntityId:N} {state}");
+            // Entering a bypass need not change phase. Do not fabricate another pickup or intake receipt.
+            if (!loaded) bypassing.Remove(worker.EntityId);
+            else if (worker.Phase == BorrowedDutyPhase.ApproachingFire && worker.NativeExecutionOwned &&
+                     Bypass?.GetValue(worker) is true && bypassing.Add(worker.EntityId))
+                Debug.Log($"BYPASS tick={tick} actor={worker.EntityId:N}");
         }
 
         var summary = bell
