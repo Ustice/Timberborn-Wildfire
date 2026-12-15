@@ -1,7 +1,7 @@
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { stagePlayerSeason } from "./player";
+import { stagePlayerObserver } from "../field/player";
 import { stageResponse } from "../field/response";
 import { layout, launch, newTrial } from "../forest/launch";
 import { checksum } from "../forest/session";
@@ -42,7 +42,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   if (checksum(copy) !== seal) throw new Error("Copy changed");
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
-  if (marker === "bell-spread") stagePlayerSeason(path);
+  if (marker === "bell-spread") stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";

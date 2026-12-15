@@ -1,8 +1,9 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { layout, launch, newTrial } from "../forest/launch";
+import { stagePlayerObserver } from "../field/player";
 import { stageResponse } from "../field/response";
-import { checksum } from "../forest/session";
+import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [mode = "observe", ...extra] = Bun.argv.slice(2);
 if (extra.length || !["observe", "pause", "recall", "empty"].includes(mode)) throw new Error("Expected observe, pause, recall or empty");
@@ -10,6 +11,9 @@ const film = Bun.env.WILDFIRE_SPRAY_FILM === "1";
 if (film && mode !== "observe") throw new Error("Film the ordinary response with observe");
 const gauge = Bun.env.WILDFIRE_STATION_CAMERA === "1";
 if (gauge && film) throw new Error("Choose the station or the sprayer camera");
+const skirt = Bun.env.WILDFIRE_QA_SKIRT;
+if (skirt !== undefined && (!skirt || !statSync(skirt, { throwIfNoEntry: false })?.isFile() || mode !== "observe" || film || gauge))
+  throw new Error("Use observe and an exported skirt file without the film or gauge cameras");
 const name = newTrial();
 const path = join(layout.runs, name);
 const original = join(layout.saves, "QA Generated Warden 2026-09-09", "QA-Helmet-CleanApplying84.timber");
@@ -33,8 +37,15 @@ if (mode === "empty") {
 writeFileSync(join(path, "warden"), mode);
 if (film) writeFileSync(join(path, "film"), "review");
 if (gauge) writeFileSync(join(path, "gauge"), "review");
-stageResponse(path, "warden");
+if (skirt) {
+  const sample = join(path, "skirt.timbermesh");
+  copyFileSync(skirt, sample);
+  if (checksum(skirt) !== checksum(sample)) throw new Error("Skirt fitting sample changed");
+}
+if (Bun.env.WILDFIRE_QA_PACKAGE !== undefined) stagePlayerObserver(path, "warden");
+else stageResponse(path, "warden");
 await launch(name, "Observing the Warden on the disposable copy.");
+requireArchivedProbe(path);
 const log = readFileSync(join(path, "game.log"), "utf8");
 for (const line of log.split("\n")) if (line.startsWith("WARDEN ")) console.log(line);
 if (!existsSync(join(path, "after.timber")) || !log.includes("WARDEN finished") || /Exception:|Shader error|WARDEN failed/.test(log))

@@ -13,6 +13,7 @@ internal sealed class SkirtRig
     private readonly List<Hinge> panels = new();
     private Vector3 lastPosition, velocity;
     internal SkinnedMeshRenderer Skin { get; }
+    internal float PeakAngle { get; private set; }
 
     internal SkirtRig(MeshFilter source)
     {
@@ -81,7 +82,11 @@ internal sealed class SkirtRig
         var next = movement / seconds;
         var impulse = root.InverseTransformVector(velocity - next);
         velocity = next;
-        foreach (var panel in panels) panel.Advance(impulse, seconds);
+        foreach (var panel in panels)
+        {
+            panel.Advance(impulse, seconds);
+            PeakAngle = Mathf.Max(PeakAngle, panel.Deflection);
+        }
     }
 
     private sealed class Hinge
@@ -89,6 +94,7 @@ internal sealed class SkirtRig
         private readonly Transform joint;
         private readonly Vector3 radial, axis;
         private float angle, speed;
+        internal float Deflection => Mathf.Abs(angle) * Mathf.Rad2Deg;
 
         internal Hinge(Transform joint, Vector3 pivot)
         {

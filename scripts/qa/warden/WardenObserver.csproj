@@ -11,7 +11,8 @@
     <Compile Include="../field/ResponseFilm.cs" />
     <Compile Include="../field/WaterReview.cs" />
     <Compile Include="../field/ResponseIcon.cs" />
-    <ProjectReference Include="../../../src/Wildfire.Timberborn/Wildfire.Timberborn.csproj" />
+    <Reference Condition="'$(PlayerPackage)' != ''" Include="$(PlayerPackage)/Scripts/Wildfire.Core.dll;$(PlayerPackage)/Scripts/Wildfire.Timberborn.dll" />
+    <ProjectReference Condition="'$(PlayerPackage)' == ''" Include="../../../src/Wildfire.Timberborn/Wildfire.Timberborn.csproj" />
     <Reference Include="$(TimberbornManagedPath)/Timberborn.*.dll;$(TimberbornManagedPath)/UnityEngine.*.dll;$(TimberbornManagedPath)/Bindito.Core.dll">
       <Private>false</Private>
     </Reference>

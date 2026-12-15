@@ -84,3 +84,25 @@ runs and at 104 and 107 in the empty runs. Both empty stations went from
 were alive. The upper cell retained six fuel units with a reserve and five
 without. The observation is specific to this layout. It does not establish
 a fixed travel penalty or a minimum stock target.
+
+## Fitting the Warden coat
+
+The coat is a private art study. The player kit still has four pieces of Warden gear. From the repository root, with the local Timbermesh exporter installed, use the [authored GLB](../../../art/fire-response/attachments/WardenSkirt.glb) to make a fitting sample. Use a trusted extracted player folder for both checks.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python scripts/art/export_warden_skirt.py
+export WILDFIRE_QA_PACKAGE=/path/to/extracted/Wildfire
+sample="$PWD/artifacts/warden-tailoring/WardenSkirt.IronTeeth.timbermesh"
+WILDFIRE_QA_SKIRT="$sample" bun scripts/qa/native/check.ts
+```
+
+The editor imports the sample with the installed Timbermesh importer and stand-in materials. The belt and upper garment stay fixed while thirteen hinges respond to a synthetic walking motion. Each stud shares its panel’s joint. The check bakes 96 poses, checks pause and settling, and exercises hiding and removal on a mock pack socket. It cannot establish fit on an adult.
+
+On the idle QA Mac, use the normal disposable Warden trial for the actual fitting. The first command is the control. The second adds the coat only to the Warden in that copy. Run them separately.
+
+```sh
+bun scripts/qa/warden/play.ts observe
+WILDFIRE_QA_SKIRT="$sample" bun scripts/qa/warden/play.ts observe
+```
+
+Both trials compile the observer against the extracted player. The sample stays outside the mod directory and the observer imports it once when the Warden is paused. Check the stationary front, side and rear views, the deployed hose and both trips back to the station. Check tail and paw clearance and the hem at ground level. Compare with the control at ordinary camera distance. The log records the attachment offset, extents in character coordinates, visibility and peak deflection. Check stairs separately before selecting the final fit.

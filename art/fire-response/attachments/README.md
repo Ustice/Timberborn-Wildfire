@@ -31,7 +31,7 @@ native materials, wearability or animation.
 
 | Part | Native anchor | Fit and visibility work |
 |---|---|---|
-| Existing WardenHelmet | `#Head` | Create a head-local wrapper pivot, preserve mesh origin inside it, then fit ears/eyes/crown on an adult Ironteeth model. Helmet is not fitted yet. |
+| Existing WardenHelmet | `#Head` | Create a head-local wrapper pivot, preserve mesh origin inside it, then fit ears/eyes/crown on an adult Ironteeth model. See the [native fit measurements](../../../docs/qa/warden-helmet-native-fit.md). |
 | WardenTank | `#Backpack` | Fit backplate against the back and straps around shoulders; check tank/tail clearance. Keep tank through an empty return journey rather than equating its visibility with water stock. |
 | WardenWand | `#CarriedInHands` | Put a wrapper pivot at the grip, define a nozzle transform at the wand tip, and fit against the native hand pose. Stow/hide during ordinary hauling; show only in response phases that own the hands. |
 | WardenHose | Endpoint references | Preserve this original hose as source and a static comparison. It cannot follow both hand and backpack as a rigid child. Use tank outlet and wand inlet transforms for a small procedural tube, or separately author a stowed transit pose. |
@@ -82,9 +82,8 @@ mapping. The export retains source origins and creates no new atlas. A split-sou
 GLB is not a GameObject prefab and is not directly usable
 as `AttachmentDefinition.Prefab`.
 
-The next acceptance step is one helmet: native creation, employment/duty
-show-hide, ordinary carrying, character hiding/death, save/reload and movement.
-Then tank/wand/hose. Clothing direction remains a separate pending decision.
+The [native Warden trial](../../../scripts/qa/warden/README.md) now checks all
+four attachments during discharge and return. The coat remains a fitting sample.
 
 ## Warden skirt study
 
@@ -102,4 +101,6 @@ ffmpeg -framerate 24 -i frames/%03d.png -frames:v 96 -pix_fmt yuv420p -c:v libx2
 
 The generator reloads the exported GLB and checks each panel against its stud, belt, immediate neighbours and the floor at every sampled pose. A simple damped hinge responds to a synthetic walking sway. Omit `-- --render-study` to keep the checks and skip the movie frames.
 
-This is a standalone clothing study. The game still uses the helmet and sprayer. Before attaching a coat, check clearance against the actual paws, feet, tail, tank and deployed hose during walking, climbing, spraying and returning. Tune the flare and reduce the number of moving parts if needed. The game determines burn protection from the active job independently of rendering.
+The [fitting export](../../../scripts/art/export_warden_skirt.py) stores the hinges in two spare UV channels so all thirteen panels can move within one skinned renderer. The native importer retained all 3,092 triangles in four material slots. The editor check found a peak vertex travel of 0.01976 in the unscaled study during 96 poses. The collar and belt remained stationary relative to the rig.
+
+The [fitting trial](../../../scripts/qa/warden/README.md#fitting-the-warden-coat) mounts the study on a single Warden in a disposable save. The player package still uses the helmet and sprayer. Before attaching a coat, check clearance against the actual paws, feet, tail, tank and deployed hose during walking, climbing, spraying and returning. Tune the flare and reduce the number of moving parts if needed. The game determines burn protection from the active job independently of rendering.

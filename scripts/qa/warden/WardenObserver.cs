@@ -12,6 +12,7 @@ using Timberborn.EntitySystem;
 using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
+using Timberborn.Timbermesh;
 using Timberborn.TimeSystem;
 using Timberborn.ToolSystem;
 using UnityEngine;
@@ -27,7 +28,8 @@ public sealed class ObserveWardenConfiguration : Configurator
 }
 
 public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
-    EntityRegistry entities, Ticker ticker, GameSaver saver, ToolGroupService groups, CameraService camera) : IUpdatableSingleton
+    EntityRegistry entities, Ticker ticker, GameSaver saver, ToolGroupService groups, CameraService camera,
+    TimbermeshImporter importer) : IUpdatableSingleton
 {
     private int frames;
     private bool finished;
@@ -43,6 +45,7 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
     private bool filming, continued, photographed, aftermath, capturedSalvage;
     private LivingNaturalResource pine;
     private StationReview gauge;
+    private SkirtFitting fitting;
 
     public void UpdateSingleton()
     {
@@ -67,9 +70,12 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
                 gauge = new StationReview(station, File.Exists(FileAt("gauge")));
                 pine = entities.Entities.Select(e => e.GetComponent<LivingNaturalResource>())
                     .Single(t => t && t.GetComponent<BlockObject>().Coordinates == new Vector3Int(27,10,4));
+                string sample = FileAt("skirt.timbermesh");
+                if (File.Exists(sample)) fitting = new SkirtFitting(importer, actor.GetComponent<CharacterModel>().Model, sample);
                 start = Time.realtimeSinceStartup;
                 revision = field.Revision;
             }
+            fitting?.Advance(Time.unscaledDeltaTime * speed.CurrentSpeed);
             Observe();
             if (frames < 95) return;
             if (frames == 95)
@@ -111,7 +117,8 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
         }
         catch (Exception e) { Debug.LogError("WARDEN failed " + e); }
         finished = true;
-        Application.Quit();
+        try { fitting?.Dispose(); }
+        finally { Application.Quit(); }
     }
 
     private static string FileAt(string file) => Path.Combine(GroveDrill.Directory, file);
@@ -175,6 +182,7 @@ public sealed class WardenObserver(GameLoader loader, SpeedManager speed, FireSa
                         throw new InvalidDataException($"Tank outside fit bounds at {center}");
                 }
             }
+            fitting?.Inspect(actor.Phase.ToString(), expected == 1);
             Debug.Log($"FIT {actor.Phase} parts={expected * 4}");
             if (!filming) ScreenCapture.CaptureScreenshot(FileAt($"gear-{frames:D4}-{actor.Phase}.png"));
         }

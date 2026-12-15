@@ -14,6 +14,7 @@
     <Compile Include="../field/PondPayment.cs" />
     <Compile Include="../field/PondOrder.cs" />
     <Compile Include="../warden/SkirtRig.cs" />
+    <Compile Include="../warden/SkirtFitting.cs" />
     <Reference Include="$(TimberbornManagedPath)/Timberborn.*.dll;$(TimberbornManagedPath)/UnityEngine.*.dll;$(TimberbornManagedPath)/Bindito.Core.dll;$(TimberbornManagedPath)/System.Collections.Immutable.dll">
       <Private>false</Private>
     </Reference>

@@ -22,13 +22,15 @@ internal sealed class SkirtBench : IMaterialRepository
         try
         {
             using var file = File.OpenRead(sample);
-            new TimbermeshImporter(new StaticMeshBuilder(repo), Array.Empty<IModelPostprocessor>()).Import(file, host.transform);
+            var importer = new TimbermeshImporter(new StaticMeshBuilder(repo), Array.Empty<IModelPostprocessor>());
+            importer.Import(file, host.transform);
             var filter = host.GetComponentsInChildren<MeshFilter>(true).Single();
             var mesh = filter.sharedMesh;
             Require(mesh.subMeshCount == 4 && mesh.triangles.Length == 3092 * 3, "Wrong skirt geometry");
             Require(repo.materials.Keys.ToHashSet().SetEquals(new[] { "BaseMetal.IronTeeth", "Details.IronTeeth",
                 "Plaster_Orange.IronTeeth", "BaseWood_DarkBrown.IronTeeth" }), "Unknown atlas");
             VerifyRig(filter);
+            VerifyMount(sample, importer);
             UnityEngine.Object.DestroyImmediate(mesh);
         }
         finally
@@ -36,6 +38,45 @@ internal sealed class SkirtBench : IMaterialRepository
             UnityEngine.Object.DestroyImmediate(host);
             foreach (var mat in repo.materials.Values) UnityEngine.Object.DestroyImmediate(mat);
         }
+    }
+
+    private static void VerifyMount(string sample, TimbermeshImporter importer)
+    {
+        var actor = new GameObject("Pose");
+        try
+        {
+            var pack = new GameObject("wildfire/characters/attachments/wardentank.ironteeth").transform;
+            pack.SetParent(actor.transform, false);
+            pack.localPosition = new Vector3(0, .35f, -.15f);
+            pack.localRotation = Quaternion.Euler(55, 180, 0);
+            pack.localScale = Vector3.one * .4f;
+            var tank = new GameObject("Tank").AddComponent<MeshRenderer>();
+            tank.transform.SetParent(pack, false);
+            using (var fitting = new SkirtFitting(importer, actor.transform, sample))
+            {
+                fitting.Advance(0);
+                var rest = fitting.Inspect("Applying", true);
+                var skin = actor.GetComponentsInChildren<SkinnedMeshRenderer>().Single();
+                var top = .12f + skin.sharedMesh.vertices.Max(v => v.y) * .48f;
+                Require(Math.Abs(rest.max.y - top) < .0001f, "Fitting report applied the pack scale twice");
+                var local = pack.InverseTransformPoint(skin.transform.position);
+                pack.localRotation *= Quaternion.Euler(0, 0, 4);
+                fitting.Advance(1f / 60);
+                fitting.Inspect("Returning", true);
+                Require(local == pack.InverseTransformPoint(skin.transform.position) && skin.transform.IsChildOf(pack), "Lost pack attachment");
+                pack.gameObject.SetActive(false);
+                fitting.Inspect("Idle", false);
+                pack.gameObject.SetActive(true);
+                tank.enabled = false;
+                fitting.Advance(0);
+                fitting.Inspect("Idle", false);
+                tank.enabled = true;
+                fitting.Advance(1f / 60);
+                fitting.Inspect("Applying", true);
+            }
+            Require(tank && pack.childCount == 1, "Attachment cleanup damaged the tank");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(actor); }
     }
 
     private static void VerifyRig(MeshFilter source)
@@ -86,7 +127,8 @@ internal sealed class SkirtBench : IMaterialRepository
                 rig.Advance(1f / 24);
                 Inspect(false);
             }
-            Require(moved.Count == 13 && travel < .03f, "Missing or unbounded sway");
+            Require(moved.Count == 13 && travel < .03f && rig.PeakAngle is > .1f and <= 4.585f,
+                "Missing or unbounded sway");
             var pose = baked.vertices;
             rig.Advance(0);
             skin.BakeMesh(baked);

@@ -5,7 +5,8 @@ import { root } from "../forest/launch";
 import { checksum } from "../forest/session";
 
 // Keep the package intact. Only the private observer comes from this checkout.
-export function stagePlayerSeason(path: string) {
+export function stagePlayerObserver(path: string, trial: "season" | "warden") {
+  const observer = trial === "season" ? "SeasonObserver" : "WardenObserver";
   const source = Bun.env.WILDFIRE_QA_PACKAGE;
   if (!source?.trim()) throw new Error("Set WILDFIRE_QA_PACKAGE to the extracted Wildfire folder");
   const kit = resolve(source);
@@ -22,7 +23,7 @@ export function stagePlayerSeason(path: string) {
     if (checksum(output) !== hashes[name]) throw new Error("Package copy changed");
   }
   const build = join(path, "build");
-  const result = Bun.spawnSync(["dotnet", "build", join(root, "scripts/qa/season/SeasonObserver.csproj"),
+  const result = Bun.spawnSync(["dotnet", "build", join(root, "scripts/qa", trial, observer + ".csproj"),
     "--nologo", "-c", "Release", "-p:ForestDrill=" + path, "-p:PlayerPackage=" + probe, "-o", build],
     { stdout: "inherit", stderr: "inherit" });
   if (!result.success) throw new Error("Packaged observer build failed");
@@ -30,6 +31,6 @@ export function stagePlayerSeason(path: string) {
     if (checksum(join(build, name)) !== hashes["Scripts/" + name])
       throw new Error("Observer compiled with an unexpected assembly");
   }
-  copyFileSync(join(build, "SeasonObserver.dll"), join(probe, "Scripts/SeasonObserver.dll"));
+  copyFileSync(join(build, observer + ".dll"), join(probe, "Scripts", observer + ".dll"));
   writeFileSync(join(path, "player-package.json"), JSON.stringify(hashes), { flag: "wx" });
 }

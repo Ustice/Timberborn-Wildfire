@@ -38,6 +38,15 @@ def stock(entity, name):
     return goods[0]["Amount"]
 
 
+def check_skirt(log):
+    require(log.count("SKIRT mounted position=") == 1, "Expected one fitted garment")
+    for marker in ("Applying min=", "Returning min=", "Idle hidden"):
+        require(f"SKIRT {marker}" in log, f"Missing skirt observation {marker}")
+    peaks = re.findall(r"^SKIRT peakDegrees=([0-9.]+)$", log, re.M)
+    require(len(peaks) == 1 and 0.1 < float(peaks[0]) <= 4.585, "Missing or excessive hinge travel")
+    print("Warden skirt mounted, followed duty and hid at idle. Peak hinge angle", peaks[0], "degrees")
+
+
 def check(folder):
     first, start, before = world(folder / "copy" / (folder.name + ".timber"))
     last, end, after = world(folder / "after.timber")
@@ -51,6 +60,10 @@ def check(folder):
     require("WARDEN finished" in log and not any(s in log for s in
             ("Exception:", "WARDEN failed", "wildfire_warden_gear status=unavailable",
              "wildfire_warden_spray status=unavailable", "Shader error")), "Trial failed")
+    if (folder / "skirt.timbermesh").exists():
+        check_skirt(log)
+    else:
+        require("SKIRT mounted" not in log, "Unexpected clothing sample")
     require("FIT Applying parts=4" in log and "FIT Returning parts=4" in log, "Missing gear")
     require(start == 84 and end == 91 and finish == 126 and before == (37670, 37672), "Unexpected checkpoint")
     (beaver,) = [key for key, e in first.items() if "Wildfire.WardenExecutor" in e]
