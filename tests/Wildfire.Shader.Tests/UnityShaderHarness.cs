@@ -4,7 +4,7 @@ namespace Wildfire.Shader.Tests;
 
 internal static class UnityShaderHarness
 {
-    public static ShaderSnapshotCapture Capture(ShaderSnapshotFixture fixture, int tickCount = 1)
+    public static ShaderSnapshotCapture Capture(ShaderSnapshotFixture fixture, int tickCount = 1, string? shaderPath = null)
     {
         string repoRoot = FindRepoRoot();
         string unityExecutable = Environment.GetEnvironmentVariable("WILDFIRE_UNITY_EXECUTABLE")
@@ -12,7 +12,7 @@ internal static class UnityShaderHarness
         ShaderSnapshotHarness harness = new(new UnityBatchmodeShaderSnapshotExecutor(new UnityBatchmodeShaderSnapshotExecutorOptions(
             UnityExecutablePath: unityExecutable,
             ProjectPath: Path.Combine(repoRoot, "src/Wildfire.Unity/UnityBatchmodeProject"),
-            ComputeShaderPath: Path.Combine(repoRoot, "src/Wildfire.Unity/FireSim.compute"),
+            ComputeShaderPath: shaderPath ?? Path.Combine(repoRoot, "src/Wildfire.Unity/FireSim.compute"),
             Timeout: TimeSpan.FromMinutes(5))));
 
         return harness.Capture(fixture, tickCount);

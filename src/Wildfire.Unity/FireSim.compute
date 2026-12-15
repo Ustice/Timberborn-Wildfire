@@ -1562,9 +1562,46 @@ void ApplyExternalChanges(uint3 id : SV_DispatchThreadID)
 
 #endif
 
-[numthreads(THREAD_GROUP_SIZE_X, THREAD_GROUP_SIZE_Y, THREAD_GROUP_SIZE_Z)]
-void SimulateFullGrid(uint3 id : SV_DispatchThreadID)
+// Heat reaches two cells. The falling ash calculation also steps the cell
+// above us, extending the upper halo to three. Steam and smoke travel at
+// most two horizontally and one vertically with normalized wind.
+// All lanes participate, including those beyond a partial edge of the grid.
+groupshared uint GroupActive;
+
+bool NeedsSimulation(uint3 group, uint lane)
 {
+    const uint3 size = uint3(THREAD_GROUP_SIZE_X, THREAD_GROUP_SIZE_Y, THREAD_GROUP_SIZE_Z);
+    const uint3 extent = size + uint3(4, 4, 5);
+    int3 origin = int3(group * size) - 2;
+    if (lane == 0u) GroupActive = 0u;
+    GroupMemoryBarrierWithGroupSync();
+
+    uint activity = 0u;
+    for (uint i = lane; i < extent.x * extent.y * extent.z; i += size.x * size.y * size.z)
+    {
+        int3 p = origin + int3(i % extent.x, (i / extent.x) % extent.y, i / (extent.x * extent.y));
+        if (any(p < 0) || any(p >= int3(Width, Height, Depth))) continue;
+        uint index = ToIndex(uint3(p));
+        if (index >= CellCount) continue;
+        uint cell = CurrentCells[index];
+        activity |= HeatAndFlame(cell) | (cell & IGNITION_REQUEST) | CurrentAtmosphericFields[index];
+    }
+    if (activity != 0u) InterlockedOr(GroupActive, 1u);
+    GroupMemoryBarrierWithGroupSync();
+
+    // Unusual presets can ignite or evaporate at zero heat. Use the full
+    // solver if the wet threshold could wrap or drift could cross the halo.
+    return GroupActive != 0u || FireIgnitionBaseHeat <= 3u || FireWaterEvaporationHeat == 0u ||
+        FireWaterIgnitionPenalty > (0xffffffffu - FireIgnitionBaseHeat) / 3u ||
+        abs(WindDirectionX) > 1.0f || abs(WindDirectionY) > 1.0f;
+}
+
+[numthreads(THREAD_GROUP_SIZE_X, THREAD_GROUP_SIZE_Y, THREAD_GROUP_SIZE_Z)]
+void SimulateFullGrid(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
+{
+#ifndef WILDFIRE_REFERENCE_GRID
+    bool activeGroup = NeedsSimulation(group, lane);
+#endif
     if (id.x >= Width || id.y >= Height || id.z >= Depth)
     {
         return;
@@ -1578,6 +1615,17 @@ void SimulateFullGrid(uint3 id : SV_DispatchThreadID)
     }
 
     uint oldCell = CurrentCells[index] & 0xFFFFu;
+#ifndef WILDFIRE_REFERENCE_GRID
+    // Even a cold group must carry external edits through the buffer swap
+    // and erase stale smoke and visuals from the last active step.
+    [branch] if (!activeGroup)
+    {
+        NextCells[index] = oldCell;
+        NextAtmosphericFields[index] = 0u;
+        WriteVisualField(index, oldCell, 0u);
+        return;
+    }
+#endif
     uint oldAtmospheric = CurrentAtmosphericFields[index];
     uint newCell = StepCell(index, id, oldCell, oldAtmospheric);
     uint atmospheric = BuildAtmosphericField(index, id, oldCell, newCell);
