@@ -13,10 +13,11 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     private int _currentFireStartedCount;
     private int _currentFuelSpentCount;
     private int _currentMaxHeat;
-    private int? _currentFocusCellIndex;
+    private readonly FireWarningHistory _fires = new();
     private uint? _lastNotificationTick;
     private int _lastNotificationPriority;
     private const uint RoutineUpdateInterval = 120;
+    private const uint UrgentUpdateInterval = 12;
     private TimberbornBeaverFieldBehaviorCounters? _lastBeaverCounters;
 
     public TimberbornPlayerFireAlertSink(
@@ -43,12 +44,14 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     internal void SendLocationWarning(int cell, string message) =>
         _notificationSink.SendWarning(new TimberbornPlayerFireNotification(message, cell));
 
+    internal void ConfigureGrid(FireGrid grid) => _fires.Reset(grid);
+
     public void BeginAlertDispatch(uint tick)
     {
         _currentFireStartedCount = 0;
         _currentFuelSpentCount = 0;
         _currentMaxHeat = 0;
-        _currentFocusCellIndex = null;
+        _fires.Begin(tick);
         _currentEvents.Clear();
     }
 
@@ -57,7 +60,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         if (alertEvent.Kind == TimberbornFireAlertKind.FireStarted)
         {
             _currentFireStartedCount++;
-            _currentFocusCellIndex ??= alertEvent.CellIndex;
+            _fires.Consider(alertEvent.CellIndex, alertEvent.Tick);
         }
 
         if (alertEvent.Kind == TimberbornFireAlertKind.FuelSpent)
@@ -103,6 +106,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
 
         TimberbornWorldConsequenceFeedbackClass primaryClass = SelectPrimaryClass(events);
         string message = FormatMessage(events);
+        int? focus = SelectFocusCell(events);
         // A cell losing fuel is routine progress. Only new combustion warrants an alarm.
         int urgency = events.Max(e => e.EventClass == TimberbornWorldConsequenceFeedbackClass.ActiveFire &&
             _currentFireStartedCount == 0 ? Priority(TimberbornWorldConsequenceFeedbackClass.AshAftermath) : Priority(e.EventClass));
@@ -114,7 +118,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
 
         if (suppressedByThrottle)
         {
-            _logSink.Info(
+            _logSink.StepInfo(
                 "wildfire_timberborn_world_consequence_feedback_suppressed " +
                 $"tick={tick} " +
                 $"source_events={sourceEventCount} " +
@@ -125,8 +129,9 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         {
             try
             {
-                _notificationSink.SendWarning(new TimberbornPlayerFireNotification(message, SelectFocusCell(events)));
+                _notificationSink.SendWarning(new TimberbornPlayerFireNotification(message, focus));
                 notificationSent = true;
+                if (focus == _fires.Target) _fires.Sent(tick);
                 _lastNotificationTick = tick;
                 _lastNotificationPriority = urgency;
             }
@@ -148,7 +153,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
             LastFireStartedCount: _currentFireStartedCount,
             LastFuelSpentCount: _currentFuelSpentCount,
             LastMaxHeat: _currentMaxHeat,
-            LastFocusCellIndex: SelectFocusCell(events),
+            LastFocusCellIndex: focus,
             PresentationFailureCount: failureCount,
             LogOnlyFallbackCount: logOnlyFallbackCount,
             LastNotificationSent: notificationSent,
@@ -157,6 +162,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
             LastPrimaryClass: primaryClass,
             LastMessage: message,
             Events: events);
+        if (suppressedByThrottle && !TimberbornStepLog.Enabled) return;
         _logSink.Info(
             "wildfire_timberborn_player_fire_alert_updated " +
             "wildfire_timberborn_world_consequence_feedback_updated " +
@@ -181,7 +187,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         _currentFireStartedCount = 0;
         _currentFuelSpentCount = 0;
         _currentMaxHeat = 0;
-        _currentFocusCellIndex = null;
+        _fires.Reset(null);
         _currentEvents.Clear();
         _lastNotificationTick = null;
         _lastNotificationPriority = 0;
@@ -211,8 +217,9 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
                 tick,
                 SourceEventCount: alertCount,
                 AffectedCellCount: alertCount,
-                FocusCellIndex: _currentFocusCellIndex,
-                Detail: FormatActiveFireDetail(fireStartedCount, fuelSpentCount));
+                FocusCellIndex: _fires.Target,
+                Detail: fireStartedCount == 0 ? "some fuel has burned away" :
+                    _fires.Unreported ? "fire has started" : "fire is active");
     }
 
     private TimberbornWorldConsequenceFeedbackEvent? CreateBeaverFeedbackEvent(
@@ -270,11 +277,21 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
 
     private bool ShouldSuppressByThrottle(uint tick, int urgency)
     {
-        if (_lastNotificationTick is not { } last || tick < last || urgency > _lastNotificationPriority)
-            return false;
-        uint interval = urgency == Priority(TimberbornWorldConsequenceFeedbackClass.AshAftermath)
-            ? Math.Max(RoutineUpdateInterval, _notificationThrottleTicks) : _notificationThrottleTicks;
-        return tick - last < interval;
+        if (_lastNotificationTick is not { } last || tick < last) return false;
+        int fire = Priority(TimberbornWorldConsequenceFeedbackClass.ActiveFire);
+        if (urgency == fire && _fires.Recent) return true;
+        if (urgency > _lastNotificationPriority) return false;
+
+        // A fire elsewhere can break through an ordinary spread reminder.
+        // Leave critical warnings on screen before reporting a lesser event.
+        uint interval = _notificationThrottleTicks;
+        if (urgency == Priority(TimberbornWorldConsequenceFeedbackClass.AshAftermath))
+            interval = RoutineUpdateInterval;
+        else if (urgency < fire)
+            interval = FireWarningHistory.ReminderTicks;
+        else if (_lastNotificationPriority > fire)
+            interval = UrgentUpdateInterval;
+        return tick - last < Math.Max(interval, _notificationThrottleTicks);
     }
 
     private static TimberbornWorldConsequenceFeedbackClass SelectPrimaryClass(
@@ -295,27 +312,20 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
             .FirstOrDefault(static cellIndex => cellIndex is not null);
     }
 
-    private static string FormatMessage(IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> events)
+    private string FormatMessage(IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> events)
     {
         // Source counts describe simulation events, not distinct trees, buildings or incidents.
         // Keep those counts in diagnostics; player feedback describes what happened.
-        string summary = string.Join("; ", events
+        var relevant = events.Where(e => e.EventClass != TimberbornWorldConsequenceFeedbackClass.AshAftermath &&
+            (e.EventClass != TimberbornWorldConsequenceFeedbackClass.ActiveFire || _currentFireStartedCount > 0));
+        string summary = string.Join("; ", (relevant.Any() ? relevant : events)
             .GroupBy(static feedbackEvent => feedbackEvent.EventClass)
             .Select(static group => group.Aggregate(static (left, right) => left.Combine(right)))
             .OrderByDescending(static feedbackEvent => Priority(feedbackEvent.EventClass))
             .ThenBy(static feedbackEvent => feedbackEvent.EventClass.ToString())
+            .Take(2)
             .Select(static feedbackEvent => DescribeConsequence(feedbackEvent)));
         return $"Wildfire: {summary}.";
-    }
-
-    private static string FormatActiveFireDetail(int fireStartedCount, int fuelSpentCount)
-    {
-        string[] parts =
-        {
-            fireStartedCount > 0 ? "fire has started" : string.Empty,
-            fuelSpentCount > 0 ? "some fuel has burned away" : string.Empty,
-        };
-        return string.Join("; ", parts.Where(static part => part.Length > 0));
     }
 
     private static string DescribeConsequence(TimberbornWorldConsequenceFeedbackEvent feedbackEvent)
@@ -379,173 +389,6 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     private static string FormatNullableNumber(int? value)
     {
         return value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none";
-    }
-}
-
-public sealed record TimberbornPlayerFireAlertCounters(
-    uint LastAlertTick,
-    int LastFireStartedCount,
-    int LastFuelSpentCount,
-    int LastMaxHeat,
-    int? LastFocusCellIndex,
-    int TotalSourceEventCount,
-    int TotalCoalescedEventCount,
-    int ActiveFireEventCount,
-    int StructureOnFireEventCount,
-    int StructureOnFireCoalescedEventCount,
-    int BuildingDamageClosureEventCount,
-    int PlantCropResourceLossEventCount,
-    int BeaverDangerDeathEventCount,
-    int AshAftermathEventCount,
-    int TotalNotificationCount,
-    int ActiveFireNotificationCount,
-    int StructureOnFireNotificationCount,
-    int StructureOnFireNotificationSuppressedThrottleCount,
-    int StructureOnFirePresentationFailureCount,
-    int BuildingDamageClosureNotificationCount,
-    int PlantCropResourceLossNotificationCount,
-    int BeaverDangerDeathNotificationCount,
-    int AshAftermathNotificationCount,
-    int NotificationSuppressedThrottleCount,
-    int PresentationFailureCount,
-    int LogOnlyFallbackCount,
-    bool LastNotificationSent,
-    bool LastNotificationSuppressed,
-    TimberbornWorldConsequenceFeedbackClass LastPrimaryClass,
-    string LastMessage)
-{
-    public static readonly TimberbornPlayerFireAlertCounters Empty = new(
-        LastAlertTick: 0,
-        LastFireStartedCount: 0,
-        LastFuelSpentCount: 0,
-        LastMaxHeat: 0,
-        LastFocusCellIndex: null,
-        TotalSourceEventCount: 0,
-        TotalCoalescedEventCount: 0,
-        ActiveFireEventCount: 0,
-        StructureOnFireEventCount: 0,
-        StructureOnFireCoalescedEventCount: 0,
-        BuildingDamageClosureEventCount: 0,
-        PlantCropResourceLossEventCount: 0,
-        BeaverDangerDeathEventCount: 0,
-        AshAftermathEventCount: 0,
-        TotalNotificationCount: 0,
-        ActiveFireNotificationCount: 0,
-        StructureOnFireNotificationCount: 0,
-        StructureOnFireNotificationSuppressedThrottleCount: 0,
-        StructureOnFirePresentationFailureCount: 0,
-        BuildingDamageClosureNotificationCount: 0,
-        PlantCropResourceLossNotificationCount: 0,
-        BeaverDangerDeathNotificationCount: 0,
-        AshAftermathNotificationCount: 0,
-        NotificationSuppressedThrottleCount: 0,
-        PresentationFailureCount: 0,
-        LogOnlyFallbackCount: 0,
-        LastNotificationSent: false,
-        LastNotificationSuppressed: false,
-        LastPrimaryClass: TimberbornWorldConsequenceFeedbackClass.None,
-        LastMessage: string.Empty);
-
-    public TimberbornPlayerFireAlertCounters AddDispatch(
-        uint LastAlertTick,
-        int LastFireStartedCount,
-        int LastFuelSpentCount,
-        int LastMaxHeat,
-        int? LastFocusCellIndex,
-        int PresentationFailureCount,
-        int LogOnlyFallbackCount,
-        bool LastNotificationSent,
-        bool LastNotificationSuppressed,
-        bool LastPresentationFailed,
-        TimberbornWorldConsequenceFeedbackClass LastPrimaryClass,
-        string LastMessage,
-        IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> Events)
-    {
-        int sourceEventCount = Events.Sum(static feedbackEvent => feedbackEvent.SourceEventCount);
-        int coalescedEventCount = Math.Max(0, sourceEventCount - 1);
-        bool sent = LastNotificationSent;
-        return this with
-        {
-            LastAlertTick = LastAlertTick,
-            LastFireStartedCount = LastFireStartedCount,
-            LastFuelSpentCount = LastFuelSpentCount,
-            LastMaxHeat = LastMaxHeat,
-            LastFocusCellIndex = LastFocusCellIndex,
-            TotalSourceEventCount = TotalSourceEventCount + sourceEventCount,
-            TotalCoalescedEventCount = TotalCoalescedEventCount + coalescedEventCount,
-            ActiveFireEventCount = ActiveFireEventCount +
-                SumClass(Events, TimberbornWorldConsequenceFeedbackClass.ActiveFire),
-            StructureOnFireEventCount = StructureOnFireEventCount +
-                SumClass(Events, TimberbornWorldConsequenceFeedbackClass.StructureOnFire),
-            StructureOnFireCoalescedEventCount = StructureOnFireCoalescedEventCount +
-                SumAffectedClass(Events, TimberbornWorldConsequenceFeedbackClass.StructureOnFire),
-            BuildingDamageClosureEventCount = BuildingDamageClosureEventCount +
-                SumClass(Events, TimberbornWorldConsequenceFeedbackClass.BuildingDamageClosure),
-            PlantCropResourceLossEventCount = PlantCropResourceLossEventCount +
-                SumClass(Events, TimberbornWorldConsequenceFeedbackClass.PlantCropResourceLoss),
-            BeaverDangerDeathEventCount = BeaverDangerDeathEventCount +
-                SumClass(Events, TimberbornWorldConsequenceFeedbackClass.BeaverDangerDeath),
-            AshAftermathEventCount = AshAftermathEventCount +
-                SumClass(Events, TimberbornWorldConsequenceFeedbackClass.AshAftermath),
-            TotalNotificationCount = TotalNotificationCount + (sent ? 1 : 0),
-            ActiveFireNotificationCount = ActiveFireNotificationCount +
-                NotificationClassCount(Events, TimberbornWorldConsequenceFeedbackClass.ActiveFire, sent),
-            StructureOnFireNotificationCount = StructureOnFireNotificationCount +
-                NotificationClassCount(Events, TimberbornWorldConsequenceFeedbackClass.StructureOnFire, sent),
-            StructureOnFireNotificationSuppressedThrottleCount =
-                StructureOnFireNotificationSuppressedThrottleCount +
-                NotificationClassCount(
-                    Events,
-                    TimberbornWorldConsequenceFeedbackClass.StructureOnFire,
-                    LastNotificationSuppressed),
-            StructureOnFirePresentationFailureCount = StructureOnFirePresentationFailureCount +
-                NotificationClassCount(
-                    Events,
-                    TimberbornWorldConsequenceFeedbackClass.StructureOnFire,
-                    LastPresentationFailed),
-            BuildingDamageClosureNotificationCount = BuildingDamageClosureNotificationCount +
-                NotificationClassCount(Events, TimberbornWorldConsequenceFeedbackClass.BuildingDamageClosure, sent),
-            PlantCropResourceLossNotificationCount = PlantCropResourceLossNotificationCount +
-                NotificationClassCount(Events, TimberbornWorldConsequenceFeedbackClass.PlantCropResourceLoss, sent),
-            BeaverDangerDeathNotificationCount = BeaverDangerDeathNotificationCount +
-                NotificationClassCount(Events, TimberbornWorldConsequenceFeedbackClass.BeaverDangerDeath, sent),
-            AshAftermathNotificationCount = AshAftermathNotificationCount +
-                NotificationClassCount(Events, TimberbornWorldConsequenceFeedbackClass.AshAftermath, sent),
-            NotificationSuppressedThrottleCount = NotificationSuppressedThrottleCount +
-                (LastNotificationSuppressed ? 1 : 0),
-            PresentationFailureCount = PresentationFailureCount,
-            LogOnlyFallbackCount = LogOnlyFallbackCount,
-            LastNotificationSent = LastNotificationSent,
-            LastNotificationSuppressed = LastNotificationSuppressed,
-            LastPrimaryClass = LastPrimaryClass,
-            LastMessage = LastMessage,
-        };
-    }
-
-    private static int SumClass(
-        IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> events,
-        TimberbornWorldConsequenceFeedbackClass eventClass)
-    {
-        return events
-            .Where(feedbackEvent => feedbackEvent.EventClass == eventClass)
-            .Sum(static feedbackEvent => feedbackEvent.SourceEventCount);
-    }
-
-    private static int SumAffectedClass(
-        IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> events,
-        TimberbornWorldConsequenceFeedbackClass eventClass)
-    {
-        return events
-            .Where(feedbackEvent => feedbackEvent.EventClass == eventClass)
-            .Sum(static feedbackEvent => feedbackEvent.AffectedCellCount);
-    }
-
-    private static int NotificationClassCount(
-        IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> events,
-        TimberbornWorldConsequenceFeedbackClass eventClass,
-        bool sent)
-    {
-        return sent && events.Any(feedbackEvent => feedbackEvent.EventClass == eventClass) ? 1 : 0;
     }
 }
 

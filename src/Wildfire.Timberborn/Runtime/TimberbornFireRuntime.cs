@@ -442,6 +442,7 @@ public sealed partial class TimberbornFireRuntime :
                 throw new InvalidOperationException("Warden response requires native smoke observations.");
             _resources.Attach(fireSystem.Simulator!);
             fireSystem.HostDispatch = _resources;
+            _playerFireAlerts.ConfigureGrid(grid);
             _playerFireAlertCameraFocus.ConfigureGrid(grid);
             _gpuFieldRenderer.CompleteVisualEffectDispatch(fireSystem.LastTick ?? 0);
             TimberbornFixedCadenceFireDispatcher dispatcher = new(

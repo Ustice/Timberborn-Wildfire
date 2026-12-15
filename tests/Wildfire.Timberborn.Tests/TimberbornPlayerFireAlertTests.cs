@@ -3,6 +3,65 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornPlayerFireAlertTests
 {
     [Fact]
+    public void NearbySpreadStaysQuietWithoutMaskingAnotherGroveOrHigherDanger()
+    {
+        FireGrid grid = new(64, 16, 8);
+        RecordingPlayerNotificationSink notifications = new();
+        TimberbornPlayerFireAlertSink sink = new(notifications, new RecordingFireLogSink());
+        sink.ConfigureGrid(grid);
+        int pine = grid.ToIndex(2, 4, 1);
+        int crown = grid.ToIndex(3, 4, 6);
+        int remote = grid.ToIndex(63, 3, 1);
+        void Ignite(uint tick, params int[] cells)
+        {
+            sink.BeginAlertDispatch(tick);
+            foreach (int cell in cells) sink.PublishAlert(new(cell, tick, TimberbornFireAlertKind.FireStarted, 10));
+            sink.CompleteAlertDispatch(tick);
+        }
+
+        Ignite(1, pine);
+        Ignite(4, crown, remote);
+        for (uint tick = 5; tick <= 30; tick++) Ignite(tick, pine, remote);
+        Assert.Equal([pine, remote], notifications.FocusCellIndices);
+        Assert.Equal(55, sink.Counters.ActiveFireEventCount);
+        Ignite(31, crown);
+        Assert.Equal(crown, notifications.FocusCellIndices.Last());
+        Assert.Contains("fire is active", notifications.WarningMessages.Last());
+        sink.BeginAlertDispatch(32);
+        sink.PublishConsequences(new(32, [Event(TimberbornWorldConsequenceFeedbackClass.StructureOnFire, 1, 1, 8)]));
+        sink.CompleteAlertDispatch(32);
+        sink.PublishBeaverBehavior(33, BeaverCounters(tracked: 2, coughingSlowdowns: 1, chokingSlowdowns: 0));
+        Assert.Equal([pine, remote, crown, 8, null], notifications.FocusCellIndices);
+        sink.Clear();
+        sink.ConfigureGrid(grid);
+        Ignite(34, pine);
+        Assert.Equal("Wildfire: fire has started.", notifications.WarningMessages.Last());
+    }
+
+    [Fact]
+    public void WarningsCountFalloutButDoNotReciteEverySimulationEvent()
+    {
+        RecordingPlayerNotificationSink notifications = new();
+        TimberbornPlayerFireAlertSink sink = new(notifications, new RecordingFireLogSink());
+        for (uint tick = 1; tick <= 120; tick++)
+        {
+            sink.BeginAlertDispatch(tick);
+            sink.PublishAlert(new(2, tick, TimberbornFireAlertKind.FireStarted, Heat: 15));
+            sink.PublishAlert(new(3, tick, TimberbornFireAlertKind.FuelSpent, Heat: 0));
+            sink.PublishConsequences(new(tick, [
+                Event(TimberbornWorldConsequenceFeedbackClass.PlantCropResourceLoss, 2, 2, 3),
+                Event(TimberbornWorldConsequenceFeedbackClass.AshAftermath, 3, 3, 3)]));
+            sink.CompleteAlertDispatch(tick);
+        }
+        Assert.Equal(4, notifications.WarningMessages.Count);
+        Assert.Equal(360, sink.Counters.AshAftermathEventCount);
+        Assert.Equal(240, sink.Counters.PlantCropResourceLossEventCount);
+        Assert.Equal(116, sink.Counters.NotificationSuppressedThrottleCount);
+        Assert.All(notifications.WarningMessages, message => Assert.DoesNotContain("ash", message));
+        Assert.All(notifications.FocusCellIndices, cell => Assert.Equal(2, cell));
+    }
+
+    [Fact]
     public void RoutineAshAndFuelStayQuietWhileEscalatingDangerBreaksThrough()
     {
         RecordingPlayerNotificationSink notifications = new();
@@ -42,7 +101,7 @@ public sealed class TimberbornPlayerFireAlertTests
         sink.PublishAlert(new TimberbornFireAlertEvent(5, 12, TimberbornFireAlertKind.FuelSpent, Heat: 9));
         sink.CompleteAlertDispatch(12);
 
-        Assert.Equal(["Wildfire: fire has started; some fuel has burned away."], notificationSink.WarningMessages);
+        Assert.Equal(["Wildfire: fire has started."], notificationSink.WarningMessages);
         Assert.Equal([3], notificationSink.FocusCellIndices);
         Assert.Equal(12u, sink.Counters.LastAlertTick);
         Assert.Equal(2, sink.Counters.LastFireStartedCount);
@@ -120,7 +179,7 @@ public sealed class TimberbornPlayerFireAlertTests
         sink.CompleteAlertDispatch(21);
 
         string message = Assert.Single(notificationSink.WarningMessages);
-        Assert.Equal("Wildfire: buildings damaged; fire has started; plants or resources lost; ash has settled on the ground.", message);
+        Assert.Equal("Wildfire: buildings damaged; fire has started.", message);
         Assert.Equal([6], notificationSink.FocusCellIndices);
         Assert.Equal(17, sink.Counters.TotalSourceEventCount);
         Assert.Equal(16, sink.Counters.TotalCoalescedEventCount);
