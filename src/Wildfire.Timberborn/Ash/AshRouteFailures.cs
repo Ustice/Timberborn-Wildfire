@@ -1,19 +1,62 @@
+using Wildfire.Core;
+
 namespace Wildfire.Timberborn.Ash;
 
-/// <summary>Transient per-worker retry delay. A blocked route from one flag need not block another.</summary>
+/// <summary>One worker's transient search around a flag. Never a reservation.</summary>
 internal sealed class AshRouteFailures
 {
     private const long RetryDelay = 60;
     private readonly Dictionary<int, long> _failures = new();
+    private (int X, int Y, int Z, WildfireAshQuality Grade)? _search;
+    private long _forgetBefore;
+    private bool _secondAttempt;
 
-    public bool Deferred(int cell, long revision) =>
-        _failures.TryGetValue(cell, out long failed) && revision - failed is >= 0 and <= RetryDelay;
-
-    public void Record(int cell, long revision)
+    public void SearchFrom(int x, int y, int z, WildfireAshQuality grade)
     {
-        // Prune even if an old target disappeared entirely after rain or collection.
-        foreach (int expired in _failures.Keys.Where(key => !Deferred(key, revision)).ToArray())
-            _failures.Remove(expired);
-        _failures[cell] = revision;
+        // A restored outbound walk can fail before the first search.
+        _search ??= (x, y, z, grade);
+        if (_search == (x, y, z, grade)) return;
+        _search = (x, y, z, grade);
+        _failures.Clear();
+        _forgetBefore = 0;
+        _secondAttempt = false;
+    }
+
+    private long LastFailure(int cell) =>
+        _failures.TryGetValue(cell, out long failed) && failed >= _forgetBefore ? failed : -1;
+
+    private static bool CoolingDown(long failed, long revision) =>
+        failed >= 0 && revision - failed is >= 0 and <= RetryDelay;
+
+    public bool Deferred(int cell, long revision) => CoolingDown(LastFailure(cell), revision);
+
+    public void Record(int cell, long revision) => _failures[cell] = revision;
+
+    // Give the worker one more tick for a nearby alternative. Even a whole
+    // hillside of unreachable ash must leave time for ordinary gathering.
+    public bool TryAlternative(int cell, long revision)
+    {
+        _secondAttempt = !_secondAttempt && Deferred(cell, revision);
+        return _secondAttempt;
+    }
+
+    public void Arrived(long revision)
+    {
+        _secondAttempt = false;
+        // Keep only recent cooldowns in effect. The keys are bounded by
+        // this flag's radius and cleared on reassignment.
+        _forgetBefore = revision - RetryDelay;
+    }
+
+    // A large search can outlive the cooldown of its first rejection.
+    // Always try new sites before revisiting the oldest eligible failure.
+    public bool Prefer(NearbyAsh site, NearbyAsh? best, long revision)
+    {
+        if (_failures.Count == 0) return site.NearerThan(best);
+        long last = LastFailure(site.Index);
+        if (CoolingDown(last, revision)) return false;
+        if (best is not { } current) return true;
+        long prior = LastFailure(current.Index);
+        return last < prior || last == prior && site.NearerThan(current);
     }
 }

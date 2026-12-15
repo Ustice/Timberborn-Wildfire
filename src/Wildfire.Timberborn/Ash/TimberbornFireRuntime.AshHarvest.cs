@@ -27,22 +27,23 @@ public sealed partial class TimberbornFireRuntime
     }
 
     internal bool TryFindAshHarvestTarget(Vector3Int center, WildfireAshQuality quality,
-        AshRouteFailures? failedRoutes, out AshHarvestTarget target)
+        AshRouteFailures failedRoutes, out AshHarvestTarget target)
     {
         target = default;
         if (GatheringArea(center) is not { } area) return false;
-        NearbyAsh? nearest = null;
+        failedRoutes.SearchFrom(center.x, center.y, center.z, quality);
+        NearbyAsh? best = null;
         long revision = FireObservationRevision;
         foreach (var candidate in _ashFieldService.Entries.Values)
         {
-            if (candidate.Quality != quality || failedRoutes?.Deferred(candidate.CellIndex, revision) == true ||
-                area.Read(candidate) is not { } deposit || !deposit.NearerThan(nearest)) continue;
+            if (candidate.Quality != quality || area.Read(candidate) is not { } deposit) continue;
+            if (!failedRoutes.Prefer(deposit, best, revision)) continue;
             var (x, y, z) = area.Grid.FromIndex(deposit.Index);
             if (ProtectedFertilizer(x, y, z, deposit.Contamination)) continue;
-            nearest = deposit;
+            best = deposit;
             target = new AshHarvestTarget(deposit.Index, new Vector3(x + .5f, z, y + .5f), deposit.Contamination);
         }
-        return nearest.HasValue;
+        return best.HasValue;
     }
 
     internal bool IsAshAvailable(int cellIndex, byte contamination)

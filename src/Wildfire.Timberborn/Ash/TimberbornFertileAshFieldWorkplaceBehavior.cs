@@ -51,9 +51,7 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         if (executor.TryLaunch(_workplace, _inventory, target))
             return agent.GetComponent<AshHarvestBehavior>().Own(executor);
 
-        // Give this worker a chance to try the next site after rejecting a
-        // path. Once no sites remain, let native gathering look for food.
-        if (executor.FailedRoutes?.Deferred(target.CellIndex, _runtime.FireObservationRevision) == true)
+        if (executor.FailedRoutes.TryAlternative(target.CellIndex, _runtime.FireObservationRevision))
         {
             ReportWait(executor.AdmissionStatus);
             return Decision.ReleaseNextTick();

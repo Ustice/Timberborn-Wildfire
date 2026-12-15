@@ -51,8 +51,9 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool _replan;
     private bool _restored;
     public AshHarvestPhase Phase => _cycle.Phase;
-    internal AshRouteFailures? FailedRoutes { get; private set; }
-    private void DeferRoute(int cell) => (FailedRoutes ??= new()).Record(cell, _field.Revision);
+    private AshRouteFailures? _failedRoutes;
+    internal AshRouteFailures FailedRoutes => _failedRoutes ??= new();
+    private void DeferRoute(int cell) => FailedRoutes.Record(cell, _field.Revision);
 
     internal string AdmissionStatus { get; private set; } = "idle";
     public string StatusKey { get; private set; } = "Wildfire.Ash.Ready";
@@ -161,6 +162,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (status == ExecutorStatus.Running) return status;
         _ownedWalk.Stop();
         _cycle.Arrived(At(_target));
+        _failedRoutes?.Arrived(_field.Revision);
         return ExecutorStatus.Running;
     }
 
