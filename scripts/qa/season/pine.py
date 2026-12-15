@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from check import Reading, digest, require
-from ironfire import HIT, LATE, PINE, audit
+from ironfire import applied_ticks, HIT, LATE, PINE, audit
 from restock import station_state
 
 
@@ -47,7 +47,7 @@ def duration(log, hit):
 
 
 def check_response(log, hit, age, fuel, near):
-    sprays = [int(t) - hit for t in re.findall(r"^WARDEN tick=(\d+) .*? reason=Applied ", log, re.M)]
+    sprays = [t - hit for t in applied_ticks(log)]
     print("Fire out after", age, "steps, sprays", sprays, "pine fuel at dawn", fuel)
     if near:
         # A render can skip the wait phase. Verify both native transitions on the same beaver.

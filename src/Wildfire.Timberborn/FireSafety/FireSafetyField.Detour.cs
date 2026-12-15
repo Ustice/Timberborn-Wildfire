@@ -19,17 +19,23 @@ public sealed partial class FireSafetyField
 {
     private readonly record struct Blockage(WalkPoint Center, Vector3 Direction);
 
-    // Unimplemented partial methods are erased outside the private crop probe.
+    // Unimplemented partial methods are erased outside private route trials.
     partial void StartPlan();
     partial void CountPathQuery();
     partial void EndPlan(bool found, DeliveryDetour? detour);
 
+    // Only a committed trip gets this extra search. Never run it for every
+    // possible job, water source or responder target in the district.
     internal bool TryPlanDelivery(Vector3 start, Vector3 end, out DeliveryRoute route)
     {
+        route = default;
         long revision = Revision;
-        bool found = TryDelivery(start, end, out var via);
-        route = new(revision, end, via);
-        return found && Revision == revision;
+        if (!TryObserve(out var field)) return false;
+        StartPlan();
+        bool found = PlanDelivery(field, start, end, out var via) && Revision == revision;
+        EndPlan(found, via);
+        if (found) route = new(revision, end, via);
+        return found;
     }
 
     // Prefer a direct escape. Try one bounded bypass back to the station
@@ -50,18 +56,6 @@ public sealed partial class FireSafetyField
             return true;
         bool found = TryRetreat(start, Array.Empty<Vector3>(), out var safe);
         route = new(Revision, safe, null);
-        return found;
-    }
-
-    // Only a committed trip gets this extra search. Never run it for every
-    // possible job, water source or responder target in the district.
-    internal bool TryDelivery(Vector3 start, Vector3 end, out DeliveryDetour? detour)
-    {
-        detour = null;
-        if (!TryObserve(out var field)) return false;
-        StartPlan();
-        bool found = PlanDelivery(field, start, end, out detour);
-        EndPlan(found, detour);
         return found;
     }
 

@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 
 from check import Reading, check_archive, digest, require
-from ironfire import OAK
+from ironfire import applied_ticks, OAK
 
 
 def station_state(file):
@@ -42,7 +42,7 @@ def parent(folder):
     require(tower == owner and stored == 0 and trip["Phase"] == 5 and trip["Cell"] == OAK and
             trip["Station"] == tower + ":WardenStation" and state.tick == 4010, "Missing return trip")
     require(not any(word >> 13 for word in state.cells) and state.cells[OAK] >> 10 & 3, "Expected wet oak")
-    require(log.count("reason=Applied ") == 1 and "phase=AwaitingApplication loaded=True" in log,
+    require(len(list(applied_ticks(log))) == 1 and "phase=AwaitingApplication loaded=True" in log,
             "Expected one committed spray")
     require(station_state(folder / "end.timber") == (tower, 1, {}), "Station did not recover")
     return save

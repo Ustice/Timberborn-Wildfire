@@ -49,6 +49,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private bool checkedPaths;
     private bool hillBridge;
     private BellHaze haze;
+    private bool watchLoaded = File.Exists(Path.Combine(GroveDrill.Directory, "warden-haze"));
     private readonly bool watch = File.Exists(Path.Combine(GroveDrill.Directory, "bell-watch"));
     private bool showReserve;
     private bool showRefill;
@@ -341,6 +342,12 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         var executor = worker?.GetComponent<WardenExecutor>();
         var equipment = worker?.GetComponent<WardenEquipment>();
         injury.Observe(tick, station, worker, executor, equipment);
+        if (watchLoaded && executor?.Phase == WardenPhase.Approaching && equipment.Loaded)
+        {
+            watchLoaded = false;
+            WardenHaze.Install(runtime, field, executor);
+            route.Follow(worker, tick);
+        }
         var summary = $"staff={station.Workplace.NumberOfAssignedWorkers} stock={station.Inventory.AmountInStock(WardenEquipment.WaterId)} " +
             $"fetching={station.Restocking} phase={executor?.Phase.ToString() ?? "-"} loaded={equipment?.Loaded ?? false} " +
             $"reason={executor?.ResponseReason.ToString() ?? "-"} status={station.Status}";

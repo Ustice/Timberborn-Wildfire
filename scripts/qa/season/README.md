@@ -413,6 +413,12 @@ Run `bun scripts/qa/season/play.ts demolition` on the pinned Folktails copy. Thi
 
 Use `bun scripts/qa/season/play.ts demolition-resume QA-Wildfire-<completed-trial-id>` to load a copy of the first smoky checkpoint with one charge still pending. The audit compares the fire field, transported material, remaining charge count and instrument reading with the uninterrupted run through the last shared step. The native save, observations and game log stay in the private trial directory.
 
+### A smoke patch after the Warden fills up
+
+Use the archived day 216 stock dawn with `WILDFIRE_WARDEN_HAZE=1 bun scripts/qa/season/iron.ts stocked-standard PARENT_ID`. Pin the compute build as for the other fresh grove runs. The first loaded trip must start with a clear route. For eight revisions the private observer adds dense smoke at head height on one tile near the middle of the native route. This changes the safety and incident readings only. A checkpoint during those revisions must show clear saved air there and three additional smoke units in the observation.
+
+The grove audit requires a direct plan, a detour away from the new obstruction and a second detour on the way back. It checks the first water debit and receipt and traces the same beaver to the station against both the preceding and current hazards. The worker’s departure time and target can vary. An ordinary trip that misses the obstruction does not demonstrate a detour. Keep this opt-in probe separate from balance measurements.
+
 ### Held-wind factory timing
 
 For a fresh comparison with the same archived settlement, set `WILDFIRE_GROVE_SHADER_SHA256` to the exact expected compute bundle hash for `bun scripts/qa/season/factory.ts PARENT_ID hold`. Restarts always require the parent shader. Use `WildfireFrameTrace=true` with either `WildfireQuietTrace=true` or `WildfireStageTrace=true` in separate runs. Run `python3 scripts/qa/season/frames.py TRIAL_DIRECTORY 0 48` to separate capture requests, ordinary intervals and updates containing fire work. These are Unity update intervals, not display frame times.

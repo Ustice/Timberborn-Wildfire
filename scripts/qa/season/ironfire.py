@@ -15,6 +15,15 @@ OAK = 48 + 128 * 58 + 128 * 128 * 16
 PINE = 48 + 128 * 50 + 128 * 128 * 16
 
 
+def applied_ticks(log):
+    # A different panel label on the same walk home is not another water receipt.
+    applied = False
+    for tick, reason in re.findall(r"^WARDEN tick=(\d+) .*? reason=(\S+) ", log, re.M):
+        if reason == "Applied" and not applied:
+            yield int(tick)
+        applied = reason == "Applied"
+
+
 def clock(source, folder):
     seal = digest(source)
     require(seal in (DAWN, LATE), "Expected pinned Iron Teeth dawn")
@@ -101,7 +110,16 @@ def audit_day(folder, source, day, rate, start, hit):
         elif name == "end":
             require(state.time == (day+1)*768 and state.tick == end, "Wrong final dawn")
         else:
-            require(state.tick == int(name[5:]) and frames[state.tick] == totals(state), "Wrong checkpoint")
+            expected = totals(state)
+            if (folder / "warden-haze").exists():
+                # IncidentWatch and the navigator see the same private patch.
+                # Its eight observations must never write to the saved field.
+                patch, = re.findall(r"^WARDEN_HAZE revision=(\d+) cell=(\d+) ", observed, re.M)
+                revision, index = map(int, patch)
+                if start + revision < state.tick <= start + revision + 8:
+                    require((state.air[index] >> 3) & 7 == 0, "Expected clear saved air under the test patch")
+                    expected[2] += 3
+            require(state.tick == int(name[5:]) and frames[state.tick] == expected, "Wrong checkpoint")
         print(name, state.tick, totals(state), state.water, state.beavers, "oak fuel", state.cells[OAK] & 15,
               "pine fuel", state.cells[PINE] & 15, "pine wetness", state.cells[PINE] >> 10 & 3)
     return observed, frames

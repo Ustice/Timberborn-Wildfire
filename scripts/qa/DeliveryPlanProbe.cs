@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Wildfire.Timberborn.FireSafety;
 
-// Compiled only in a marked disposable farm trial. Count planner queries,
+// Compiled only in a marked disposable delivery trial. Count planner queries,
 // excluding normal Walker movement and checks on arrival at a waypoint.
 public sealed partial class FireSafetyField
 {
@@ -24,7 +24,12 @@ public sealed partial class FireSafetyField
     {
         _planClock.Stop();
         var result = !found ? "blocked" : detour.HasValue ? "bypass" : "direct";
+#if WILDFIRE_WARDEN_HAZE
+        const string role = "WARDEN";
+#else
+        const string role = "FARM";
+#endif
         UnityEngine.Debug.Log(FormattableString.Invariant(
-            $"FARM_PLAN {Revision} {result} {_queries} {_planClock.Elapsed.TotalMilliseconds:F4}"));
+            $"{role}_PLAN {Revision} {result} {_queries} {_planClock.Elapsed.TotalMilliseconds:F4}"));
     }
 }

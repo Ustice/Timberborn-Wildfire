@@ -77,6 +77,10 @@ if (mode === "reversed-standard") writeFileSync(join(path, "reverse-wind"), "1")
 if (pair) writeFileSync(join(path, "repeat-grove"), "40");
 if (reserve) writeFileSync(join(path, "reserve"), mode === "two-standard" ? "2" : "5");
 if (station) writeFileSync(join(path, "district"), "station");
+if (Bun.env.WILDFIRE_WARDEN_HAZE === "1") {
+  if (mode !== "stocked-standard") throw new Error("Warden haze needs a fresh stocked-standard trial");
+  writeFileSync(join(path, "warden-haze"), "1");
+}
 if (injury) writeFileSync(join(path, "injure-warden"), mode === "front-standard" ? "applying" : "approaching");
 if (grove) check("grove.py", "prepare", source, copy);
 else if (fire) check("ironfire.py", "prepare", source, copy);
