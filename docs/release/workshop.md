@@ -12,7 +12,7 @@ your local copy. Avoid distributing a development installation, saves or logs.
 
 The ZIP contains one Wildfire folder. Release builds omit local debug symbols.
 Validation checks the two managed assemblies for the build directory and rejects
-additional scripts, missing files and unexpected ZIP files. Use `bun scripts/qa/packaged/assemblies.ts` with `WILDFIRE_QA_PACKAGE` set to the trusted extracted Wildfire folder to verify the player DLLs. Test the extracted build in Timberborn before claiming in-game compatibility. The [Mac package trial](../TEST_PLAN.md#mac-package-trial) checks a disposable settlement with only Wildfire enabled. Include the tested game branch in the invitation.
+additional scripts, missing files and unexpected ZIP files. It also compares the decompressed bytes of every file with the staging folder, including both assemblies and every bundle. Use `bun scripts/qa/packaged/assemblies.ts` with `WILDFIRE_QA_PACKAGE` set to the trusted extracted Wildfire folder to verify the player DLLs. Test the extracted build in Timberborn before claiming in-game compatibility. The [Mac package trial](../TEST_PLAN.md#mac-package-trial) checks a disposable settlement with only Wildfire enabled. Include the tested game branch in the invitation.
 
 ## Listing and screenshots
 

@@ -75,6 +75,18 @@ test("a stale or truncated source asset cannot pass package validation", () => {
   expect(() => validateTimberbornModArtifact(artifact, "Wildfire")).toThrow("differs from source");
 });
 
+test("the ZIP must match the tested files even when the version, names and sizes match", () => {
+  const { root, artifact } = stagePackage();
+  const zip = join(root, "player.zip");
+  // Binary bytes, including a NUL. The previous build has the same file length.
+  const library = join(artifact, "Scripts/Wildfire.Core.dll");
+  writeFileSync(library, Buffer.from([0, 128, 10, 255]));
+  execFileSync("zip", ["-qr", zip, "Wildfire"], { cwd: root });
+  expect(validateTimberbornModArtifact(artifact, "Wildfire", zip).zipPath).toBe(zip);
+  writeFileSync(library, Buffer.from([0, 129, 10, 255]));
+  expect(() => validateTimberbornModArtifact(artifact, "Wildfire", zip)).toThrow("Wildfire.Core.dll");
+});
+
 test("the ZIP must retain every validated data file", () => {
   const { root, artifact } = stagePackage();
   const zipPath = join(root, "incomplete.zip");
