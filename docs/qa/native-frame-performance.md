@@ -108,3 +108,19 @@ The same populated fixture's clean 45-second run recorded 2,531 frames, p99 62.5
 Its populated 45-second capture recorded one completed collection, compared with two in the preceding capture. The collection frame still took 284.970 ms; worst without a collection was 71.082 ms, p99 64.499 ms. This reduces temporary allocation but does not prove removal of the stall.
 
 `56ded470` additionally pools only the uint conversion scratch for packed-cell reads, preserving independent ushort snapshots and exact low-16-bit values. All 2,102 native tests passed. Its initial 45-second native capture had p99 63.927 ms and one collection coinciding with a 453.266 ms stall. A subsequent warmed 90-second capture had p99 64.074 ms, two collections and worst 276.057 ms. Seven frames exceeded 100 ms; the worst without a completed collection was 211.258 ms. GC is therefore not the sole remaining cause. These allocation reductions are retained for their tested behavior and reduced transient storage, not reported as hitch elimination. Evidence: `pooled-exposure-*` and `pooled-cells-*`; each installation matched all 45 staged artifacts. Further native performance work remains before release acceptance.
+
+## December 15 · Cost of synchronizing ash after a fire
+
+The earlier read model copied the ash dictionary and visited every transport cell at every step. In 3a1e3511, consecutive completed rests with the same simulator identity revisit only existing deposits. A changed or unavailable identity requires a full scan. Both paths reuse a list that grows with the peak deposit count. A restore or clear discards the identity. The planner now also rejects a rest identity from a different backend.
+
+Measured the extracted Mac player assemblies on .NET 10 arm64 with a 256 × 256 × 33 array. Each deposit held two units, alternating between fertile and tainted, spaced 503 indices apart. Each result is the median per call over seven batches of 100 synchronizations after 100 warmups. Allocation counts cover the calling thread. The rest case reuses a validated identity.
+
+| Deposits | a07b3cd0 full scan | 3a1e3511 full scan | 3a1e3511 repeated rest | Bytes per call before → after |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 0.995 ms | 0.825 ms | <0.001 ms | 232 → 0 |
+| 41 | 0.961 ms | 0.629 ms | 0.001 ms | 3,360 → 0 |
+| 4,096 | 1.235 ms | 0.760 ms | 0.085 ms | 273,106 → 0 |
+
+A separate 1,000-step comparison on changing fields produced identical summaries, ordered entries and decay requests across the two packages, including clears and restores. The coordinator test checks the sparse path against a full scan through rest, decay, restore, clearance and washout. All 524 Core and 2,698 native assembly tests passed.
+
+These numbers isolate the model update. Unity frame times and the frequency of consecutive rests in a working settlement still need live measurement. The new Mac ZIP extracted to 84 matching files. Its Gatherer Flag and save checks are pending.
