@@ -10,6 +10,7 @@ public sealed class HeatColumns
     private int[] _slots = Array.Empty<int>();
     public IReadOnlyList<Reading> Readings => _readings;
     public int Peak { get; private set; }
+    public int? PeakCellIndex { get; private set; }
 
     public int HeatAt(int x, int y)
     {
@@ -24,6 +25,7 @@ public sealed class HeatColumns
         _grid = grid;
         _readings.Clear();
         Peak = 0;
+        PeakCellIndex = null;
         if (top < 0) return;
         int area = grid.Width * grid.Height;
         if (_slots.Length < area) _slots = new int[area];
@@ -47,7 +49,12 @@ public sealed class HeatColumns
                 _slots[column] = _readings.Count;
             }
             else _readings[slot] = reading;
-            Peak = Math.Max(Peak, heat);
+            // Storage order makes the last equal peak the highest exposed one.
+            if (heat >= Peak)
+            {
+                Peak = heat;
+                PeakCellIndex = i;
+            }
         }
     }
 }

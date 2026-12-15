@@ -39,6 +39,8 @@ internal sealed class HeatTiles : VisualElement
         return heat <= 9 ? Color.Lerp(low, hot, (heat - 1) / 8f) : Color.Lerp(hot, white, (heat - 9) / 6f);
     }
 
+    internal int? PeakCellIndex => _columns.PeakCellIndex;
+
     internal int Sample(FireFieldObservation field, int top)
     {
         _columns.Sample(new FireGrid(field.Width, field.Height, field.Depth), field.Cells, top, _buried);

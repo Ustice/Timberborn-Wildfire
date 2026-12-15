@@ -14,10 +14,12 @@ public sealed class HeatColumnsTests
         var view = new HeatColumns();
         view.Sample(grid, cells, 2, (_, _, z) => z != 1);
         Assert.Equal(new HeatColumns.Reading(0, 0, 1, 4), Assert.Single(view.Readings));
+        Assert.Equal(2, view.PeakCellIndex);
         Assert.Equal(4, view.HeatAt(0, 0));
         Assert.Equal(0, view.HeatAt(1, 0));
         Assert.Equal(0, view.HeatAt(2, -1));
         view.Sample(grid, cells, -1, Open);
+        Assert.Null(view.PeakCellIndex);
         Assert.Equal(0, view.HeatAt(0, 0));
     }
 
@@ -33,13 +35,16 @@ public sealed class HeatColumnsTests
         var view = new HeatColumns();
         view.Sample(grid, cells, int.MaxValue, Open);
         Assert.Equal(new HeatColumns.Reading(2, 1, 4, 13), Assert.Single(view.Readings));
+        Assert.Equal(grid.ToIndex(2, 1, 4), view.PeakCellIndex);
         Assert.Equal(LocalReadings.PeakHeat(grid, cells, 2, 1, 3), view.Peak);
         view.Sample(grid, cells, 1, Open);
         Assert.Equal(new HeatColumns.Reading(2, 1, 1, 6), Assert.Single(view.Readings));
         Assert.Equal(6, view.Peak);
+        Assert.Equal(grid.ToIndex(2, 1, 1), view.PeakCellIndex);
         view.Sample(grid, cells, 0, Open);
         Assert.Empty(view.Readings);
         Assert.Equal(0, view.Peak);
+        Assert.Null(view.PeakCellIndex);
     }
 
     [Fact]
@@ -54,10 +59,12 @@ public sealed class HeatColumnsTests
         view.Sample(grid, cells, 1, Open);
         Assert.Equal(new[] { new HeatColumns.Reading(0, 1, 0, 1), new HeatColumns.Reading(1, 2, 1, 15) }, view.Readings);
         Assert.Equal(15, view.Peak);
+        Assert.Equal(11, view.PeakCellIndex);
         cells[2] = cells[11] = 0;
         view.Sample(grid, cells, 1, Open);
         Assert.Empty(view.Readings);
         Assert.Equal(0, view.Peak);
+        Assert.Null(view.PeakCellIndex);
         Assert.Throws<ArgumentException>(() => view.Sample(grid, cells[..^1], 1, Open));
     }
 }
