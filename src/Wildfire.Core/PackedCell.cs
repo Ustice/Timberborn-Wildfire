@@ -32,6 +32,38 @@ public static class PackedCell
 
     public static int BurningLevel(ushort cell) => (cell >> 13) & 0b111;
 
+    public static bool HasBurningFuel(ushort cell) => (cell & BurningLevelMask) != 0 && (cell & FuelMask) != 0;
+
+    /// <summary>Next flame with fuel in grid order, or -1 when none remain.</summary>
+    public static int FindBurningFuel(IReadOnlyList<ushort> cells, int start = 0)
+    {
+        if (start < 0) throw new ArgumentOutOfRangeException(nameof(start));
+        if (cells is PublishedPlane<ushort> view)
+            return view.FromStationarySnapshot ? -1 : FindInPlane(view.Span, start);
+        if (cells is ushort[] array) return FindInPlane(array, start);
+        for (int i = start; i < cells.Count; i++)
+            if (HasBurningFuel(cells[i])) return i;
+        return -1;
+    }
+
+    // Most cells are cold. Skip four together when every flame bit is clear.
+    // Check each candidate separately so a spent flame cannot use adjacent fuel.
+    private static int FindInPlane(ReadOnlySpan<ushort> cells, int start)
+    {
+        const ulong flames = BurningLevelMask * 0x0001000100010001UL;
+        var groups = System.Runtime.InteropServices.MemoryMarshal.Cast<ushort, ulong>(cells);
+        for (int group = start / 4; group < groups.Length; group++)
+        {
+            if ((groups[group] & flames) == 0) continue;
+            int offset = group * 4;
+            for (int i = Math.Max(offset, start); i < offset + 4; i++)
+                if (HasBurningFuel(cells[i])) return i;
+        }
+        for (int i = Math.Max(groups.Length * 4, start); i < cells.Length; i++)
+            if (HasBurningFuel(cells[i])) return i;
+        return -1;
+    }
+
     public static ushort SetFuel(ushort cell, int fuel)
     {
         return (ushort)((cell & ~FuelMask) | ((fuel & 0b1111) << 0));

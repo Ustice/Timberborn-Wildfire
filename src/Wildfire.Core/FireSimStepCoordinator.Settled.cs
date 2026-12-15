@@ -154,8 +154,8 @@ public sealed partial class FireSimStepCoordinator
             transport = Array.Empty<uint>();
             return false;
         }
-        cells = _observedCells.Observe(_settled!.Cells);
-        transport = _observedTransport.Observe(_settled.TransportFields);
+        cells = _observedCells.Observe(_settled!.Cells, _stationary is not null);
+        transport = _observedTransport.Observe(_settled.TransportFields, _stationary is not null);
         return true;
     }
 
@@ -166,12 +166,12 @@ public sealed partial class FireSimStepCoordinator
         private T[] _last = Array.Empty<T>();
         private IReadOnlyList<T> _view = Array.Empty<T>();
 
-        public IReadOnlyList<T> Observe(T[] source)
+        public IReadOnlyList<T> Observe(T[] source, bool stationary)
         {
             if (!MemoryMarshal.AsBytes(source.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(_last.AsSpan())))
             {
                 _last = (T[])source.Clone();
-                _view = Array.AsReadOnly(_last);
+                _view = new PublishedPlane<T>(_last, stationary);
             }
             return _view;
         }

@@ -9,6 +9,30 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     };
 
     [Fact]
+    public void AQuietObservationCannotHideLaterFlamesOrMutateDuringCooldown()
+    {
+        var source = Quiet();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        IReadOnlyList<ushort> Observe()
+        {
+            step.StageSettledField(backend, 5);
+            Assert.True(step.TryObserveSettledField(backend, out var cells, out _));
+            return cells;
+        }
+        var quiet = Observe();
+        source.Cells[0] = PackedCell.SetBurningLevel(source.Cells[0], 1);
+        var burning = Observe();
+        source.Cells[0] = PackedCell.SetFuel(source.Cells[0], 0);
+        var spent = Observe();
+        Assert.Equal(-1, PackedCell.FindBurningFuel(quiet));
+        Assert.Equal(0, PackedCell.FindBurningFuel(burning));
+        Assert.Equal(-1, PackedCell.FindBurningFuel(spent));
+        Assert.Equal(1, PackedCell.BurningLevel(spent[0]));
+        Assert.Throws<NotSupportedException>(() => ((IList<ushort>)burning)[0] = 0);
+    }
+
+    [Fact]
     public void RestAdvancesTimeAndNotifiesListenersWithoutTouchingGpuPlanes()
     {
         var source = Quiet();

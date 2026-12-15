@@ -13,8 +13,7 @@ public sealed record FireFieldObservation(int Width, int Height, int Depth,
     internal bool CanSuppress(int index)
     {
         if (index < 0 || index >= Cells.Count) return false;
-        ushort cell = Cells[index];
-        return PackedCell.BurningLevel(cell) > 0 && PackedCell.Fuel(cell) > 0;
+        return PackedCell.HasBurningFuel(Cells[index]);
     }
 }
 
