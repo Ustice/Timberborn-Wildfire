@@ -26,6 +26,22 @@ public sealed class WardenSortieTests
     }
 
     [Fact]
+    public void ReplanningAfterRestoreCannotExtendTheReturnTimeout()
+    {
+        var sortie = new WardenSortie();
+        sortie.Begin(alreadyLoaded: true);
+        sortie.Advance(1.5f);
+        sortie.Cancel();
+        Assert.Equal(0, sortie.HoursInPhase);
+        sortie.Advance(1.5f);
+        var resumed = new WardenSortie();
+        resumed.Restore((int)sortie.Phase, sortie.HoursInPhase);
+        resumed.Cancel();
+        resumed.Advance(.6f);
+        Assert.True(resumed.HoursInPhase > 2);
+    }
+
+    [Fact]
     public void SavedPendingApplicationWaitsForExplicitCommit()
     {
         var original = new WardenSortie();

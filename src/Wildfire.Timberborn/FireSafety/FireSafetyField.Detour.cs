@@ -32,8 +32,29 @@ public sealed partial class FireSafetyField
         return found && Revision == revision;
     }
 
-    // Only an accepted delivery gets this extra search. Never run it for every
-    // possible job, retreat, water source or responder target in the district.
+    // Prefer a direct escape. Try one bounded bypass back to the station
+    // from a safe tile before handing off to local retreat.
+    internal bool TryWardenReturn(Vector3 start, IEnumerable<Vector3> accesses, out DeliveryRoute route)
+    {
+        Vector3? first = null;
+        foreach (var access in accesses)
+        {
+            if (SafeRoute(start, access, escaping: true))
+            {
+                route = new(Revision, access, null);
+                return true;
+            }
+            first ??= access;
+        }
+        if (first is { } station && SafePosition(start) && TryPlanDelivery(start, station, out route))
+            return true;
+        bool found = TryRetreat(start, Array.Empty<Vector3>(), out var safe);
+        route = new(Revision, safe, null);
+        return found;
+    }
+
+    // Only a committed trip gets this extra search. Never run it for every
+    // possible job, water source or responder target in the district.
     internal bool TryDelivery(Vector3 start, Vector3 end, out DeliveryDetour? detour)
     {
         detour = null;

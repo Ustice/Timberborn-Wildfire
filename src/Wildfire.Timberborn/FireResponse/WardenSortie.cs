@@ -20,7 +20,11 @@ public sealed class WardenSortie
         HoursInPhase += Math.Max(0, hours);
         if (Phase == WardenPhase.Applying && HoursInPhase >= .05f) Set(WardenPhase.AwaitingApplication);
     }
-    public void Cancel() => Set(WardenPhase.Returning);
+    public void Cancel()
+    {
+        // A changed route is still the same return trip.
+        if (Phase != WardenPhase.Returning) Set(WardenPhase.Returning);
+    }
     public void Applied()
     {
         if (Phase != WardenPhase.AwaitingApplication) throw new InvalidOperationException("Warden has no pending application.");

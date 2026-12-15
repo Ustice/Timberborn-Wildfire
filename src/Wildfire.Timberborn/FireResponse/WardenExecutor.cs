@@ -49,8 +49,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     private Mortal _mortal = null!;
     private WardenStation? _station;
     private WardenTarget _target;
-    private Vector3 _destination;
-    private DeliveryRoute _approach;
+    private DeliveryRoute _route;
     private bool _restoreWalk;
     private Guid _entityId;
     public WardenPhase Phase => _sortie.Phase;
@@ -176,6 +175,8 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             return Retreat(WardenResponseReason.Interrupted, "Response interrupted");
         if (_sortie.Phase is WardenPhase.Fetching or WardenPhase.Approaching &&
             !_field.IsBurning(_target.CellIndex)) return Retreat(WardenResponseReason.TargetGone, "Fire no longer burning");
+        _sortie.Advance(deltaTimeInHours);
+        if (_sortie.HoursInPhase > 2) return Finish(WardenResponseReason.TimedOut, "Response timed out; water retained");
         if (_needsReturnRoute) { _needsReturnRoute = false; return Retreat(ResponseReason, "Replanning return route"); }
         if (_restoreWalk)
         {
@@ -184,10 +185,8 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             _movement.Stop();
             _restoreWalk = false;
             if (_sortie.Phase is WardenPhase.Fetching or WardenPhase.Approaching or WardenPhase.Returning)
-                if (!LaunchWalk(_destination)) return Retreat(WardenResponseReason.UnsafeRoute, "Saved route no longer safe");
+                if (!LaunchWalk(_route.End)) return Retreat(WardenResponseReason.UnsafeRoute, "Saved route no longer safe");
         }
-        _sortie.Advance(deltaTimeInHours);
-        if (_sortie.HoursInPhase > 2) return Finish(WardenResponseReason.TimedOut, "Response timed out; water retained");
         if (_sortie.Phase is WardenPhase.Applying or WardenPhase.AwaitingApplication)
         {
             if (!CanSpray(out _)) return Retreat(WardenResponseReason.TargetUnavailable, "Target no longer eligible");
@@ -199,25 +198,25 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         var walkStatus = _movement.Tick(deltaTimeInHours);
         if (walkStatus == ExecutorStatus.Running) return ExecutorStatus.Running;
         bool approaching = _sortie.Phase == WardenPhase.Approaching;
-        if (approaching && _approach.Via.HasValue)
+        if (_route.Via.HasValue)
         {
-            if (walkStatus == ExecutorStatus.Failure || !_field.AtSafeEndpoint(Transform.position, _approach.Current))
+            if (walkStatus == ExecutorStatus.Failure || !_field.AtSafeEndpoint(Transform.position, _route.Current))
                 return Retreat(WardenResponseReason.Interrupted, "Did not reach safe waypoint");
             _movement.Stop();
-            _approach = _approach.Next();
-            if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), _approach.Current))
+            _route = _route.Next();
+            if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), _route.Current))
                 return RerouteOrRetreat();
-            return _movement.Launch(_approach.Current) ? ExecutorStatus.Running :
+            return _movement.Launch(_route.Current) ? ExecutorStatus.Running :
                 Retreat(WardenResponseReason.UnsafeRoute, "Approach interrupted");
         }
-        bool arrived = approaching ? _field.AtSafeEndpoint(Transform.position, _target.Approach) : At(_destination);
+        bool arrived = approaching ? _field.AtSafeEndpoint(Transform.position, _target.Approach) : At(_route.End);
         if (walkStatus == ExecutorStatus.Failure || !arrived)
         {
             if (approaching)
             {
-                (_failedApproaches ??= new()).Reject(_destination, _field.Revision);
+                (_failedApproaches ??= new()).Reject(_route.End, _field.Revision);
                 Debug.Log($"wildfire_warden_approach_interrupted cell={_target.CellIndex} status={walkStatus} " +
-                    $"destination={_destination} position={Transform.position} access={_navigator.CurrentAccessOrPosition()}");
+                    $"destination={_route.End} position={Transform.position} access={_navigator.CurrentAccessOrPosition()}");
             }
             return Retreat(WardenResponseReason.Interrupted, "Route interrupted before arrival");
         }
@@ -266,7 +265,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             ResponseReason = WardenResponseReason.Applied;
             _restoreWalk = true;
             // Return routing happens on the next native character tick, outside the GPU commit callback.
-            _destination = _navigator.CurrentAccessOrPosition();
+            _route = new(_field.Revision, _navigator.CurrentAccessOrPosition(), null);
             Status = "Water applied";
             _needsReturnRoute = true;
         };
@@ -281,9 +280,8 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         ReleaseReservation();
         _movement.Stop();
         var accesses = _station is not null && _station ? _station.Access.Accesses : Enumerable.Empty<Vector3>();
-        if (!_field.TryRetreat(_navigator.CurrentAccessOrPosition(), accesses, out var safe))
+        if (!_field.TryWardenReturn(_navigator.CurrentAccessOrPosition(), accesses, out _route))
             return Finish(WardenResponseReason.NoSafeReturn, reason + "; no safe route, water retained");
-        _destination = safe;
         _restoreWalk = true; // Replan on the next executor tick after the synchronous native stop.
         ResponseReason = responseReason;
         Status = reason + "; withdrawing";
@@ -300,7 +298,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     // sortie timeout, spend the load or satisfy arrival at the spray site.
     private ExecutorStatus RerouteOrRetreat()
     {
-        if (_sortie.Phase == WardenPhase.Approaching && _equipment.Loaded && _field.Revision != _approach.Revision)
+        if (_sortie.Phase == WardenPhase.Approaching && _equipment.Loaded && _field.Revision != _route.Revision)
         {
             _movement.Stop();
             if (LaunchWalk(_target.Approach)) return ExecutorStatus.Running;
@@ -312,14 +310,14 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     {
         if (_sortie.Phase == WardenPhase.Approaching)
         {
-            _destination = _target.Approach;
             return _equipment.Loaded &&
-                _field.TryPlanDelivery(_navigator.CurrentAccessOrPosition(), _destination, out _approach) &&
-                _movement.Launch(_approach.Current);
+                _field.TryPlanDelivery(_navigator.CurrentAccessOrPosition(), _target.Approach, out _route) &&
+                _movement.Launch(_route.Current);
         }
-        if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), destination, _sortie.Phase == WardenPhase.Returning)) return false;
-        _destination = destination;
-        return _movement.Launch(destination);
+        bool returning = _sortie.Phase == WardenPhase.Returning;
+        if (!returning) _route = new(_field.Revision, destination, null);
+        return _field.SafeRoute(_navigator.CurrentAccessOrPosition(), _route.Current, returning) &&
+            _movement.Launch(_route.Current);
     }
     private bool At(Vector3 destination) => _navigation.InStoppingProximity(_navigator.CurrentAccessOrPosition(), destination);
     private bool AtStation() => _station is not null && _station.Access.Accesses.Any(At);
@@ -354,7 +352,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         if (_station is not null && _station) state.Set(StationKey, _station, _references.Of<WardenStation>());
         state.Set(CellKey, _target.CellIndex);
         state.Set(ApproachKey, _target.Approach);
-        state.Set(DestinationKey, _destination);
+        state.Set(DestinationKey, _route.End);
     }
     public void Load(IEntityLoader loader)
     {
@@ -366,7 +364,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         if (_sortie.Phase == WardenPhase.Idle) return; // Never stop or pause somebody else's saved walk.
         if (state.Has(StationKey)) state.GetObsoletable(StationKey, _references.Of<WardenStation>(), out _station);
         _target = new WardenTarget(state.Get(CellKey), state.Get(ApproachKey));
-        _destination = state.Get(DestinationKey);
+        _route = new(-1, state.Get(DestinationKey), null);
         _restoreWalk = true; // Physical stop is deferred until our first owned tick after world loading.
         _needsReturnRoute = _sortie.Phase == WardenPhase.Returning;
     }
