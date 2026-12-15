@@ -183,7 +183,11 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             (_station is null || !_station || !_station.Operational || !_station.Enabled ||
              !_worker.Employed || _worker.Workplace != _station.Workplace || _needs.AnyNeedIsInCriticalState()))
             return Retreat(WardenResponseReason.Interrupted, "Response interrupted");
-        if (_sortie.Phase is WardenPhase.Fetching or WardenPhase.Approaching &&
+        // A teammate can put out the target during the wind-up or while this
+        // worker is waiting for the next simulation step. Adjust aim only on
+        // an owned actor tick, without starting a new walk or resetting time.
+        if (_sortie.Phase is WardenPhase.Fetching or WardenPhase.Approaching or
+            WardenPhase.Applying or WardenPhase.AwaitingApplication &&
             !_field.CanSuppress(_target.CellIndex) && !KeepLoadedApproach())
             return Retreat(WardenResponseReason.TargetGone, "Fire no longer burning");
         _sortie.Advance(deltaTimeInHours);
@@ -251,9 +255,10 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
 
     private bool KeepLoadedApproach()
     {
-        if (_sortie.Phase != WardenPhase.Approaching || !_equipment.Loaded ||
+        if (_sortie.Phase == WardenPhase.Fetching || !_equipment.Loaded ||
             _station is null || _station.Access.Accesses.Count == 0) return false;
-        int next = _targets.ReplacementAtApproach(_station.Access.Accesses[0], _target.Approach);
+        Vector3? standing = _sortie.Phase == WardenPhase.Approaching ? null : Transform.position;
+        int next = _targets.ReplacementAtApproach(_station.Access.Accesses[0], _target.Approach, standing);
         if (next < 0) return false;
         _target = _target with { CellIndex = next };
         return true;
@@ -295,28 +300,35 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     {
         input = default;
         commit = null!;
-        if (!_sortie.AwaitingApplication || !_equipment.Loaded || !_field.Ready ||
+        if (!OwnsPendingSpray || !_equipment.Loaded || !_field.Ready ||
             _station is null || !_station || !_station.Operational || !_station.Enabled ||
             !_worker.Employed || _worker.Workplace != _station.Workplace ||
             _mortal.Dead || _mortal.ShouldDie || _needs.AnyNeedIsInCriticalState() ||
             !CanSpray(out var target)) return false;
         input = new FireSimChange(_target.CellIndex, AddWater: 3);
-        commit = PrepareDischarge(target, _equipment.Primed);
+        commit = PrepareDischarge(_target.CellIndex, target, _equipment.Primed);
         return true;
     }
 
-    private Action PrepareDischarge(Vector3 target, bool foam) => () =>
+    private bool OwnsPendingSpray => _sortie.AwaitingApplication && _behaviorManager.IsRunningExecutor<WardenExecutor>();
+
+    private Action PrepareDischarge(int cell, Vector3 target, bool foam) => () =>
     {
+        // The simulation has swapped buffers. Check the original intent,
+        // never the new fire field (the spray may just have extinguished it).
+        if (!OwnsPendingSpray || _target.CellIndex != cell)
+            throw new InvalidOperationException("Warden lost ownership of the prepared spray.");
         _equipment.Discharge(foam);
         _sortie.Applied(foam);
-        (_approaches ??= new()).RecordSpray(_target.CellIndex, _field.Revision);
+        (_approaches ??= new()).RecordSpray(cell, _field.Revision);
         AppliedAt = target;
         AppliedFoam = foam;
         SprayNumber++;
         ResponseReason = WardenResponseReason.Applied;
         _restoreWalk = true;
-        // Return routing happens on the next native character tick, outside the GPU commit callback.
-        _route = new(_field.Revision, _navigator.CurrentAccessOrPosition(), null);
+        // Save the verified stop until the next actor tick. That tick plans
+        // the return or foam follow-up from the current native access.
+        _route = new(_field.Revision, _target.Approach, null);
         Status = foam ? "Foam applied" : "Water applied";
         _needsReturnRoute = !foam;
     };

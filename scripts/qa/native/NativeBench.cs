@@ -33,6 +33,7 @@ public static class NativeBench
             WorkBench.Run();
             VolunteerBench.Run();
             GearBench.Run();
+            SprayBench.Run();
         }
         WaterBench.Run(phase, directory);
         CarryBench.Run(phase, directory);

@@ -123,12 +123,13 @@ public sealed class WardenTargetSelector
         return true;
     }
 
-    // Keep the same walk when a Warden's target burns out before arrival.
-    // The worker must still complete the route and pass CanSpray in person.
-    internal int ReplacementAtApproach(Vector3 station, Vector3 approach)
+    // While travelling, plan from the destination. After arrival require
+    // actual footing and reach as well, just as for a volunteer's throw.
+    internal int ReplacementAtApproach(Vector3 station, Vector3 approach, Vector3? standing)
     {
+        if (standing is { } position && !_field.AtSafeEndpoint(position, approach)) return -1;
         if (!_field.SafePosition(approach) || !_field.TryObserve(out var field)) return -1;
-        return ClosestFlame(field, station, ResponseRange, approach, approach);
+        return ClosestFlame(field, station, ResponseRange, approach, standing ?? approach);
     }
 
     internal static int ClosestFlame(FireFieldObservation observation, Vector3 station, float range,

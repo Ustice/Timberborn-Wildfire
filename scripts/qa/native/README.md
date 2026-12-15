@@ -12,6 +12,8 @@ The [volunteer check](VolunteerBench.cs) gives two workers the same employer and
 
 The [gear check](GearBench.cs) uses Timberborn’s behavior manager to exercise every active Warden phase. After an interruption the old phase must stop granting protection. An active tank return restores it, but a regular bucket, idle tank or dead worker cannot. There is no renderer or camera in the check.
 
+The [spray check](SprayBench.cs) puts a loaded Warden at a verified stop. Interrupting the executor leaves the old phase intact. The coordinator must receive no spray from that stale intent, and a callback with a lost owner must fail before consuming any water. After the first target runs out of fuel, the working Warden can aim again from the same stop without resetting the deadline. The fixture supplies the field and invokes the receipt directly. It checks native inventory and actor transitions, separate from GPU input admission.
+
 ## Rebuilding empty storage
 
 The first editor process applies 32 combinations of selected good (water, logs, gears or unset), hauler priority and storage mode (Accept, Empty, Obtain or Supply). A second process loads the native save into fresh components and reads each setting back. Python checks the saved fields independently so that compensating errors in the two directions cannot pass. The test supplies a synthetic inventory and an emptying status toggle. It does not simulate building deletion, path access or construction.

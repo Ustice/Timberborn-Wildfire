@@ -168,6 +168,21 @@ public sealed class WardenElevatedTargetTests
     }
 
     [Fact]
+    public void AnArrivedWardenMustBeAbleToAimFromTheActualStoppingPoint()
+    {
+        var fixture = new Fixture(1, blockPaths: true, secondFire: (4, 3, 1), spentFirst: true);
+        var second = new FireGrid(9, 9, 5).ToIndex(4, 3, 1);
+        Assert.Equal(second, fixture.WardenReplacement(2, 4));
+        Assert.Equal(second, fixture.WardenReplacement(2, 4, actualX: 2.6f));
+        // In stopping proximity, but the diagonal is just beyond throw range.
+        Assert.Equal(-1, fixture.WardenReplacement(2, 4, actualX: 2.4f));
+        // In reach of the flame, but no longer at the planned stop.
+        Assert.Equal(-1, fixture.WardenReplacement(2, 4, actualX: 3.5f));
+        Assert.Equal(-1, fixture.WardenReplacement(2, 4, distantStation: true, actualX: 2.6f));
+        Assert.Equal(0, fixture.PathQueries);
+    }
+
+    [Fact]
     public void LoadedVolunteerFindsTheNearestSafeAlternateForTheSameUpperFire()
     {
         var fixture = new Fixture(3);
@@ -311,12 +326,12 @@ public sealed class WardenElevatedTargetTests
             return true;
         }
 
-        internal int WardenReplacement(int x, int y, bool distantStation = false)
+        internal int WardenReplacement(int x, int y, bool distantStation = false, float? actualX = null)
         {
             var station = distantStation ? Vector(30, 1, 1) : Vector(6.5f, 1, 6.5f);
             var approach = Vector(x + .5f, 1, y + .5f);
             return (int)_selector.GetType().GetMethod("ReplacementAtApproach", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .Invoke(_selector, [station, approach])!;
+                .Invoke(_selector, [station, approach, actualX.HasValue ? Vector(actualX.Value, 1, y + .5f) : null])!;
         }
 
         internal bool KeepApproach(bool authorized = true, bool alreadyRerouted = false,
