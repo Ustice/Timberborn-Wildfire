@@ -119,11 +119,11 @@ public sealed partial class FireSimStepCoordinator
         FireSimGpuProtocol.ValidateStepBufferCapacity(_cellCount, changes.Length);
         foreach (var change in changes) FireSimGpuProtocol.EncodeChange(change);
         var cold = input is null ? PlanColdEdit(backend, queued, batch) : null;
+        var transfer = new MaterialTransfer(backend, batch);
         return RunStep(backend, queued, changes, () =>
         {
-            FireSimMaterialHandoffReceipt receipt = FireSimMaterialHandoffProtocol.DecodeReceipt(batch,
-                backend.ReadMaterialHandoffHeader(), backend.ReadMaterialHandoffReceipts(batch.Requests.Count));
-            cold?.AcceptMaterial(receipt);
+            var receipt = transfer.Receipt;
+            if (cold is not null) ApplyMaterial(cold.Field, receipt, stationary: true);
             _material.Commit(batch, receipt);
             if (cold is not null) CompleteColdEdit(cold, receipt.Cells.Count);
             commit(receipt);
@@ -133,11 +133,7 @@ public sealed partial class FireSimStepCoordinator
                     throw new InvalidOperationException("A rejected material handoff cannot authorize the paired native resource commit.");
                 commitInput();
             }
-        }, () =>
-        {
-            _material.BeginAttempt(batch.Token);
-            backend.PrepareMaterialHandoff(batch, changes.Length);
-        }, cold);
+        }, transfer, cold);
     }
 
     private static void RejectUnacknowledgedInput(FireSimChange change)
@@ -152,7 +148,7 @@ public sealed partial class FireSimStepCoordinator
             throw new ArgumentException("Ash collection requires TryCollectAsh and its GPU receipt.", nameof(change));
     }
 
-    private GpuFireStepResult? TryTickWithInputCore(IFireSimStepBackend backend, FireSimChange input, Action commitInput, Action? prepareInput = null)
+    private GpuFireStepResult? TryTickWithInputCore(IFireSimStepBackend backend, FireSimChange input, Action commitInput)
     {
         ValidateBackend(backend);
         if (commitInput is null)
@@ -174,7 +170,7 @@ public sealed partial class FireSimStepCoordinator
         FireSimChange[] changes = new FireSimChange[batch.Changes.Length + 1];
         batch.Changes.CopyTo(changes, 0);
         changes[changes.Length - 1] = input;
-        return RunStep(backend, batch, changes, commitInput, prepareInput);
+        return RunStep(backend, batch, changes, commitInput);
     }
 
     private void ValidateBackend(IFireSimStepBackend backend)
@@ -194,19 +190,19 @@ public sealed partial class FireSimStepCoordinator
 
     private GpuFireStepResult RunStep(
         IFireSimStepBackend backend, FireSimChangeQueue.Batch batch, FireSimChange[] changes,
-        Action? commitInput, Action? prepareInput = null, ColdEdit? cold = null)
+        Action? commitInput, MaterialTransfer? transfer = null, ColdEdit? cold = null)
     {
-        var rest = _restPlan is { } candidate && ReferenceEquals(candidate.Backend, backend) &&
-            changes.Length == 0 && _changes.Count == 0 && commitInput is null && prepareInput is null ? candidate : null;
-        var active = _activePlan is { } prior && ReferenceEquals(prior.Backend, backend) &&
-            changes.Length == 0 && _changes.Count == 0 && commitInput is null && prepareInput is null ? prior : null;
+        bool unedited = changes.Length == 0 && _changes.Count == 0 && commitInput is null;
+        bool materialOnly = transfer is not null && changes.Length == 1 && _changes.Count == 0;
+        var rest = unedited && ReferenceEquals(_restPlan?.Backend, backend) ? _restPlan : null;
+        var active = (unedited || materialOnly) && ReferenceEquals(_activePlan?.Backend, backend) ? _activePlan : null;
         InvalidateSettledField();
         _isTicking = true;
         _hasStarted = true;
         FireSimStepInputOutcome outcome = FireSimStepInputOutcome.NotApplied;
         try
         {
-            prepareInput?.Invoke();
+            transfer?.Prepare(_material, changes.Length);
             LastIgnoredChangeCount = batch.IgnoredCount;
             LastUploadedChangeCount = changes.Length;
             uint dispatchTick = CurrentTick + 1;
@@ -233,6 +229,10 @@ public sealed partial class FireSimStepCoordinator
             else if (rest is null)
             {
                 backend.Simulate(dispatchTick);
+                // The GPU applied the transfer before simulation. Replay that exact
+                // receipt first, then check each change against the incoming owner.
+                if (active is not null && transfer is not null)
+                    ApplyMaterial(active.Snapshot, transfer.Receipt, stationary: false);
                 deltas = active is null
                     ? backend.ReadDeltas(dispatchTick)
                     : active.Backend.ReadDeltas(dispatchTick, new FireSimFieldPatch(active.Snapshot));

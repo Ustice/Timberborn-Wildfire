@@ -57,7 +57,7 @@ public sealed partial class FireSimStepCoordinator
         else
         {
             snapshot = updated is not null && ReferenceEquals(backend, updated.Backend) && updated.Snapshot.Tick == CurrentTick
-                ? updated.Snapshot
+                ? updated.Snapshot with { MaterialAuthority = _material.BorrowAuthority() }
                 : CaptureForPlanning(backend, _settledWorkspace);
             if (backend is IFireSimRestBackend && FireSimRest.IsStationary(snapshot))
                 _stationary = new StationarySequence();
@@ -160,8 +160,7 @@ public sealed partial class FireSimStepCoordinator
         var snapshot = Ready(backend) ? _settled : null;
         var stationary = _stationary;
         InvalidateSettledField();
-        if (snapshot is null)
-            return WithPlanningSnapshot(backend, _settledWorkspace, plan);
+        snapshot ??= CaptureForPlanning(backend, _settledWorkspace);
         _snapshotPhase = SnapshotPhase.Planning;
         try
         {

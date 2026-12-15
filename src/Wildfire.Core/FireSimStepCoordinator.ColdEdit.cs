@@ -23,28 +23,6 @@ public sealed partial class FireSimStepCoordinator
                 throw new InvalidOperationException("Wetness receipts differ from the planned changes.");
             foreach (var delta in actual) Field.Cells[delta.CellIndex] = delta.NewCell;
         }
-
-        // DecodeReceipt already checked the material masks, transfer sources,
-        // transaction status and identities. Its prior values must now match
-        // the settled planes including any wetness edits earlier in this batch.
-        internal void AcceptMaterial(FireSimMaterialHandoffReceipt receipt)
-        {
-            foreach (var cell in receipt.Cells)
-            {
-                int i = cell.CellIndex;
-                if (Field.Cells[i] != cell.PriorCell || Field.CompanionFields[i] != cell.PriorCompanion ||
-                    Field.TargetIds[i] != cell.Prior.TargetId || Field.SlotIds[i] != cell.Prior.SlotId)
-                    throw new InvalidOperationException("Material receipt disagrees with the settled field.");
-                ushort applied = checked((ushort)cell.AppliedCell);
-                if (PackedCell.Heat(applied) != 0 || PackedCell.BurningLevel(applied) != 0)
-                    throw new InvalidOperationException("Material transfer introduced heat or flames.");
-                FireSimSnapshotValidation.ValidateCompanion(cell.AppliedCompanion);
-                Field.Cells[i] = applied;
-                Field.CompanionFields[i] = cell.AppliedCompanion;
-                Field.TargetIds[i] = cell.Applied.TargetId;
-                Field.SlotIds[i] = cell.Applied.SlotId;
-            }
-        }
     }
 
     private void CompleteColdEdit(ColdEdit edit, int materials)

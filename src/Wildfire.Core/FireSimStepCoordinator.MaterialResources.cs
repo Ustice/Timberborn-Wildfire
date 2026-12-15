@@ -2,6 +2,44 @@ namespace Wildfire.Core;
 
 public sealed partial class FireSimStepCoordinator
 {
+    // Reading a receipt and committing the transfer are distinct. Changed-field
+    // reconstruction needs the receipt before decoding the simulation deltas.
+    // Material authority and host callbacks still commit only after the swap.
+    private sealed record MaterialTransfer(IFireSimMaterialHandoffBackend Backend, FireSimMaterialHandoffBatch Batch)
+    {
+        private FireSimMaterialHandoffReceipt? _receipt;
+        public FireSimMaterialHandoffReceipt Receipt => _receipt ??= FireSimMaterialHandoffProtocol.DecodeReceipt(
+            Batch, Backend.ReadMaterialHandoffHeader(), Backend.ReadMaterialHandoffReceipts(Batch.Requests.Count));
+
+        public void Prepare(FireSimMaterialHandoffSession material, int commands)
+        {
+            material.BeginAttempt(Batch.Token);
+            Backend.PrepareMaterialHandoff(Batch, commands);
+        }
+    }
+
+    // DecodeReceipt already checked the material masks, transfer sources,
+    // transaction status and identities. Its prior values must now match
+    // the settled planes including any wetness edits earlier in this batch.
+    private static void ApplyMaterial(FireSimSnapshot field, FireSimMaterialHandoffReceipt receipt, bool stationary)
+    {
+        foreach (var cell in receipt.Cells)
+        {
+            int i = cell.CellIndex;
+            if (field.Cells[i] != cell.PriorCell || field.CompanionFields[i] != cell.PriorCompanion ||
+                field.TargetIds[i] != cell.Prior.TargetId || field.SlotIds[i] != cell.Prior.SlotId)
+                throw new InvalidOperationException("Material receipt disagrees with the settled field.");
+            ushort applied = checked((ushort)cell.AppliedCell);
+            if (stationary && (PackedCell.Heat(applied) != 0 || PackedCell.BurningLevel(applied) != 0))
+                throw new InvalidOperationException("Material transfer introduced heat or flames.");
+            FireSimSnapshotValidation.ValidateCompanion(cell.AppliedCompanion);
+            field.Cells[i] = applied;
+            field.CompanionFields[i] = cell.AppliedCompanion;
+            field.TargetIds[i] = cell.Applied.TargetId;
+            field.SlotIds[i] = cell.Applied.SlotId;
+        }
+    }
+
     public GpuFireStepResult? TryHandoffWithInput(IFireSimMaterialHandoffBackend backend,
         FireSimMaterialHandoffBatch batch, FireSimChange input,
         Action<FireSimMaterialHandoffReceipt> commitMaterial, Action commitInput)

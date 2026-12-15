@@ -23,6 +23,65 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         }
     }
 
+    private sealed class ActiveTransfer(FireSimSnapshot state) : Backend(state),
+        IFireSimFieldDeltaBackend, IFireSimMaterialHandoffBackend
+    {
+        private readonly ushort _prior = state.Cells[0];
+        private readonly uint _incoming = FireSimBaselineDefinition.Water.PackedMaterial;
+        public bool ReportsTransport => true;
+        public bool StaleOwner;
+        public int Receipts;
+        void IFireSimMaterialHandoffBackend.PrepareMaterialHandoff(FireSimMaterialHandoffBatch batch, int count) { }
+        uint[] IFireSimMaterialHandoffBackend.ReadMaterialHandoffHeader() => [2, 1, 1, uint.MaxValue];
+        uint[] IFireSimMaterialHandoffBackend.ReadMaterialHandoffReceipts(int count)
+        {
+            Receipts++;
+            return [0, 2, 21, _prior, 0, 0, 0, _incoming, FireSimBaselineDefinition.Water.CompanionMaterial, 1];
+        }
+
+        public CellDelta[] ReadDeltas(uint tick, FireSimFieldPatch patch)
+        {
+            Assert.Equal(1, Receipts);
+            patch.Apply(0, _incoming, _incoming | (2u << 16), StaleOwner ? 2u : 0u, StaleOwner ? 21u : 0u);
+            return [];
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TransferChecksAirAgainstIncomingSlotAndCommitsOnlyOnce(bool stale)
+    {
+        var source = Quiet() with { TransportFields = [0, 3] };
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new ActiveTransfer(source) { StaleOwner = stale };
+        // Fresh planning after a save also supplies a complete baseline.
+        step.PlanSettledField(backend, s => s.Tick);
+        int commits = 0;
+        void Transfer() => step.TryHandoffMaterial(backend, RemoveWetTree(), _ => commits++);
+        if (stale)
+        {
+            Assert.Throws<FireSimStepInputException>(Transfer);
+            Assert.Equal(0, commits);
+            Assert.Throws<InvalidOperationException>(() => step.CaptureSnapshot(backend));
+            return;
+        }
+        Transfer();
+        Assert.Equal(1, commits);
+        Assert.Equal(1, backend.Receipts);
+        Assert.Empty(step.StageSettledField(backend, 1));
+        Assert.Equal(1, backend.Captures);
+        step.PlanSettledField(backend, result =>
+        {
+            Assert.Equal(0u, result.TargetIds[0]);
+            Assert.Equal(0u, result.SlotIds[0]);
+            Assert.Equal(2u, result.TransportFields[0]);
+            Assert.Equal(2u, result.MaterialAuthority.LastAttemptToken);
+            Assert.Contains(result.MaterialAuthority.Archives, a => a.Identity == new FireSimMaterialIdentity(2, 21));
+            return FireSimSnapshotValidation.ValidateAndClone(result).Tick;
+        });
+    }
+
     private static FireSimSnapshot ActiveSource() =>
         FireSimSnapshotValidationTests.Valid() with { PendingChanges = [], TransportFields = [0, 3] };
 

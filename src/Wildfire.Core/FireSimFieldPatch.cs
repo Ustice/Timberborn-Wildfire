@@ -2,7 +2,7 @@ namespace Wildfire.Core;
 
 /// <summary>Opt in only when simulation emits every fire or atmospheric
 /// change with its prior value and never edits material or identity planes.
-/// The coordinator supplies a patch only for a step without external inputs.</summary>
+/// The coordinator applies any isolated material receipt before decoding simulation changes.</summary>
 public interface IFireSimFieldDeltaBackend : IFireSimSnapshotBackend
 {
     bool ReportsTransport { get; }
