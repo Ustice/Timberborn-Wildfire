@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { layout, launch, newTrial } from "../forest/launch";
+import { stagePlayerObserver } from "../field/player";
 import { stageResponse } from "../field/response";
 import { checksum } from "../forest/session";
 
@@ -98,7 +99,15 @@ else {
   if (checksum(copy) !== checksum(source)) throw new Error("Fixture copy differs");
 }
 writeFileSync(join(path, "burn"), mode);
-stageResponse(path, "burn");
+if (Bun.env.WILDFIRE_QA_PACKAGE !== undefined) stagePlayerObserver(path, "burn");
+else stageResponse(path, "burn");
+if (control) {
+  const previous = join(control, "player-package.json");
+  const current = join(path, "player-package.json");
+  if (existsSync(previous) !== existsSync(current) ||
+      (existsSync(previous) && checksum(previous) !== checksum(current)))
+    throw new Error("Use the original player package for a planned burn restart");
+}
 await launch(name, "Watching a planned burn in a copied settlement.");
 const log = readFileSync(join(path, "game.log"), "utf8");
 for (const line of log.split("\n")) if (line.startsWith("BURN ")) console.log(line);

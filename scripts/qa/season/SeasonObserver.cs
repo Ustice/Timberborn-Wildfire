@@ -33,6 +33,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<AshWatch>().AsSingleton();
         Bind<PlatformWatch>().AsSingleton();
         Bind<SparkWatch>().AsSingleton();
+        Bind<PlayerClock>().AsSingleton();
         Bind<SeasonObserver>().AsSingleton();
     }
 }
@@ -41,7 +42,7 @@ public sealed class SeasonConfiguration : Configurator
 public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparationFragment bellPanel, GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
     SparkWatch sparks, PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
-    ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime) : IUpdatableSingleton
+    ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
@@ -146,6 +147,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 if (finish)
                 {
                     crop.Finish();
+                    playerClock.Finish();
                     Debug.Log($"SEASON finished day={clock.DayNumber}");
                     Quit();
                     return;

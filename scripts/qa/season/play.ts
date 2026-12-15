@@ -1,5 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { stagePlayerObserver } from "../field/player";
 import { stageResponse } from "../field/response";
 import { layout, launch, newTrial } from "../forest/launch";
 import { checksum } from "../forest/session";
@@ -46,7 +47,10 @@ writeFileSync(join(path, "season"), baseline && !aftermath && !demolition ? "81"
 if (demolition) writeFileSync(join(path, "demolition"), baseline ? "resume" : "start");
 if (paced) writeFileSync(join(path, "season-clock"), "3");
 if (aftermath) writeFileSync(join(path, "aftermath"), "1");
-stageResponse(path, "season");
+if (Bun.env.WILDFIRE_QA_PACKAGE !== undefined) {
+  if (mode !== "midgame") throw new Error("Use midgame for an ordinary-clock player package watch");
+  stagePlayerObserver(path, "season");
+} else stageResponse(path, "season");
 await launch(name, demolition ? "Checking demolition smoke in a private settlement." :
   "Following an ordinary settlement through the end of a season.");
 if (!existsSync(copy) || checksum(copy) !== seal || checksum(source) !== seal) throw new Error("Source or copy changed");

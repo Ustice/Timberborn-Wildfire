@@ -52,6 +52,10 @@ The game may tick during shutdown. The audit stops at the observer's final save,
 
 ## Broader checks
 
+To test the extracted build, set `WILDFIRE_QA_PACKAGE` to its Wildfire folder and run the ordinary `midgame` watch. The pinned settlement has eight fuel workshops. The audit requires all eight in the 64-owner check, even if none are operating. It still expects the normal badtide roll.
+
+The player omits per-step log messages. The private season observer subscribes to completed fire steps and records their native update numbers in `player-dispatch.tsv` at the last checkpoint. The midgame and Iron Teeth audits compare these pairs to the saved clock and check the player files against their hashes. This route cannot report development-only step timings.
+
 Run `bun scripts/qa/season/play.ts midgame` to watch the end of the temperate season and the first badtide day in a 128 × 128 colony. This requires a second pinned private input. The check records the weather flag, fire clock, water, population and actual ignition opportunity. A badtide must keep the ordinary roll probability.
 
 Use `python3 -B scripts/qa/season/midgame.py NEW_FOLDER --compare OLD_FOLDER` for aligned saved fields and timings. When packed cells differ, the comparison also lists up to eight affected owner locations and the native blocks present at the same base coordinates in each save. A cut remnant can still exist after its fire ownership ends. This is diagnostic context only. A cell can appear at two locations if its owner moved, and changes without an identifiable owner have no location in that list.
@@ -213,6 +217,8 @@ Use the same private day 216 parent as the pine study. With `iron.ts`, pair `gro
 Stocked runs select the station and set the live panel slider to five before the first delivery. Check `reserve.png` and the saved target against actual stock. Run `python3 -B scripts/qa/season/grove.py audit FOLDER START_FOLDER/end.timber`. For a second-trip replay pass `reload` and the completed stocked slow trial ID to iron.ts. It requires the step 209 save with one charge carried and three at the station. Verify offline with `python3 -B scripts/qa/season/grove.py reload RELOAD_FOLDER STOCKED_FOLDER`. This restart checks the observed native day fraction explicitly. See the [settlement results](../../../docs/qa/settlement-season.md#five-oaks-and-the-station-reserve).
 
 ### Five oaks with contaminated fuel
+
+Set `WILDFIRE_QA_PACKAGE` to the extracted Wildfire folder to check a standard-clock burn with the shipped assemblies and bundles. Supply `WILDFIRE_GROVE_SHADER_SHA256` when the parent used a different compute bundle. The tainted and reversed trials compare the dialog’s uncovered count to distances from the five oaks to open Warden Stations. Unset the package for the slower development clock.
 
 Pair `stocked-standard` and `tainted-standard` against the same day 216 parent. The second copy sets the imported contamination band on the three occupied layers of each oak to seven. Native soil, water, smoke and ash are untouched at the start. To compare a rebuilt shader on this pinned start, supply both `WILDFIRE_QA_COMPUTE` and `WILDFIRE_GROVE_SHADER_SHA256` with the expected Mac bundle digest. Only fresh five-charge burn comparisons allow an override. A mid-fire reload still requires the original bundle.
 

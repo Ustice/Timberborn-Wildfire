@@ -127,8 +127,10 @@ if (restart) {
 if (kind === "smoke" && previous) check("smoke_reload.py", "prepare", path, previous);
 if (kind === "recovery" && previous) check("recovery.py", "prepare", path, previous);
 if (grove || kind === "burnout") markFieldAudit(path);
-if (arm !== undefined && Bun.env.WILDFIRE_QA_PACKAGE !== undefined) stagePlayerObserver(path, "season");
-else stageResponse(path, "season");
+if (Bun.env.WILDFIRE_QA_PACKAGE !== undefined) {
+  if (!standard) throw new Error("Use a standard-clock trial with the player package");
+  stagePlayerObserver(path, "season");
+} else stageResponse(path, "season");
 const bundle = "ComputeShaders/wildfire_compute_mac";
 // Only fresh comparison burns can compare a pinned dawn against another shader.
 // Restart and continuation trials always keep the exact parent bundle.

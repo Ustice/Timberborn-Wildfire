@@ -3,7 +3,7 @@ import re
 import sys
 from pathlib import Path
 
-from check import Reading, audit_fields, check_archive, digest, require
+from check import Reading, audit_fields, check_archive, digest, observed_steps, require
 from incident import advance_tick, verify_advanced, write_advanced, totals
 
 DAWN = "84da560e195ba5ac714e543fb835f8af1461dd6641025d15ba5cdafea6d3a37a"
@@ -84,8 +84,7 @@ def audit_day(folder, source, day, rate, start, hit):
     frames = {int(t): list(map(int, values)) for t, *values in re.findall(
         r"^INCIDENT tick=(\d+) flames=(\d+) heat=(\d+) smoke=(\d+) ash=(\d+) first_cell=(-?\d+)", observed, re.M)}
     require(len(frames) == observed.count("INCIDENT tick="), "Repeated or invalid samples")
-    dispatches = [(int(update), int(tick)) for update, tick in re.findall(
-        r"^wildfire_timberborn_runtime_dispatched game_update_id=(\d+) tick=(\d+) ", observed, re.M)]
+    dispatches = observed_steps(folder, observed)
     phase = prior.phase // 2_000_000
     updates = (day + 1) * 768 - prior.time
     require(0 < updates <= 768, "Unexpected day")

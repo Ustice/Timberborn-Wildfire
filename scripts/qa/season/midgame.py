@@ -3,7 +3,7 @@ import argparse
 import re
 from pathlib import Path
 
-from check import Reading, check_archive, digest, profile, require
+from check import Reading, check_archive, digest, observed_steps, profile, require
 from owned_grid import checkpoint
 from frames import intervals, quiet_dispatches
 
@@ -43,12 +43,12 @@ def audit(folder):
         steps = [(update, tick) for tick, update, _ in quiet_dispatches(trace, observed, 0, end)]
         intervals((folder / "frames.tsv").read_text(), observed, 0, end, quiet=trace)
     else:
-        steps = [(int(n), int(t)) for n, t in re.findall(
-            r"^wildfire_timberborn_runtime_dispatched game_update_id=(\d+) tick=(\d+) ", observed, re.M)]
+        steps = observed_steps(folder, observed)
     # Five native updates per three ordinary fire seconds, rounded up at each boundary.
     require(steps == [((tick * 5 * pace + 2) // 3, tick) for tick in range(1, states[-1].tick + 1)],
             "Missing, repeated or mistimed dispatch")
-    if not quiet.exists():
+    packaged = (folder / "player-package.json").exists()
+    if not quiet.exists() and not packaged:
         profile(observed, 0, states[1].tick)
         profile(observed, states[1].tick, states[2].tick)
     rolls = [line for line in observed.splitlines() if line.startswith("wildfire_natural_ignition_")]
@@ -59,6 +59,9 @@ def audit(folder):
             steps[expected - 1] == (800, expected) and roll["seed"] == str(states[0].seed) and
             roll["drought"] == "false" and roll["drought_multiplier"] == "1" and roll["chance"] == "1/64" and
             roll["roll"] == "40" and roll["selected"] == "none", "Unexpected badtide ignition check")
+    if packaged or "registered_workshops" in roll:
+        require(roll.get("sampled") == "64" and roll.get("registered_workshops") == "8" and
+                roll.get("sampled_workshops") == "8", "Expected all eight workshops inside the 64-owner sample")
     print(rolls[0])
     print("Clock divisor", pace, "hazard check at native update 800")
     return states, roll, pace

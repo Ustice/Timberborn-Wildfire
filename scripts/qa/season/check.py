@@ -291,6 +291,18 @@ def check_player(folder, receipt="player-package.json"):
     return files
 
 
+def observed_steps(folder, log):
+    messages = [(int(n), int(t)) for n, t in re.findall(
+        r"^wildfire_timberborn_runtime_dispatched game_update_id=(\d+) tick=(\d+) ", log, re.M)]
+    if not (folder / "player-package.json").exists():
+        return messages
+    check_player(folder)
+    require(not messages, "Player package emitted routine step logs")
+    rows = (folder / "player-dispatch.tsv").read_text().splitlines()
+    require(rows and all(re.fullmatch(r"\d+\t\d+", row) for row in rows), "Invalid player clock")
+    return [tuple(map(int, row.split("\t"))) for row in rows]
+
+
 def check_archive(folder):
     subprocess.run(["bun", str(Path(__file__).with_name("verify-archive.ts")), str(folder)], check=True)
 

@@ -5,6 +5,12 @@ several objects. Review the wind, nearby fuel and how many ignition points
 are outside response range, then choose Cancel or Light fire. A wet base is skipped. A confirmed spark waits for the next fire step.
 The normal fire rules determine what catches and what survives.
 
+For a private tester build, set `WILDFIRE_QA_PACKAGE` to the extracted
+Wildfire directory. The observer compiles against both packaged assemblies.
+Only BurnObserver.dll is added to the disposable copy. Use the same package
+on restart. The review checks the count against the actual Bell entrance,
+including when the Bell is paused.
+
 ## Reproduce the comparison
 
 Run one command at a time on the development Mac with Steam open and Unity
