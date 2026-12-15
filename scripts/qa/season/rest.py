@@ -40,7 +40,7 @@ def plant_stream(profiles):
 
 
 def damage_workers(profiles):
-    """Pair worker duration with concurrent projection and registry time, in milliseconds."""
+    """Pair worker duration with concurrent material planning time, in milliseconds."""
     if not any("worker_ms" in row or "overlap_ms" in row for row in profiles):
         return None
     jobs = []

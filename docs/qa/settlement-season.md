@@ -1878,3 +1878,11 @@ A Folktails factory reload opened the previous build's step 3 save with nine bur
 ### December 15 · Registry checks within a single read
 
 During replanting, the capture already resolves most remaining bodies against the native registry. Keeping those answers within the same guarded walk reduced median final recheck time from 8.86 to 2.50 ms. The dense trace had 132 rebuilds, no ignitions and 104,954 beaver samples without skips. Median read plus recheck fell from 65.22 to 58.36 ms. The scheduled median was 179.62 ms and 144 tick intervals still reached 100 ms. Nothing from that list of verified positions is carried into the next dispatch.
+
+### December 15 · Damage accounting during material planning
+
+A worker rebuilt the damage registrations while the game thread prepared projections, bindings, the owner index and the handoff. On the dense Iron Teeth farm all 132 jobs finished by the time material planning completed. The median job lasted 12.48 ms. Median planning after membership fell from 42.94 to 30.18 ms. The scheduled tick interval fell from 179.62 to 151.25 ms, but capture and other work also ran faster. The worker alone cannot explain the whole difference.
+
+The Folktails factory verification run forced the same path on a smaller settlement. All 14 rebuilds ran the job and the other 34 steps reused their layouts. Independent reads passed on all 48 steps. The fire, atmosphere, clock and damage matched at all seven checkpoints and ten inventory effects applied exactly once.
+
+With normal scheduling and the worker timing switch off, the farm had 133 rebuilds. Median planning took 30.79 ms. The scheduled median was 168.49 ms, p95 was 188.96 ms, and all 144 scheduled intervals reached 100 ms. The recorder alone measured 33.39 ms at the same ticks. No fire started. This still leaves a serious pause on a settlement with around 12,500 material owners. The 8,192-body cutoff is a conservative choice between the two colonies tested. We have not measured a crossover population.

@@ -72,39 +72,27 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         bool requireExistingBindings, bool checkStagedHistory = false)
     {
         var history = checkpoint.History;
-#if WILDFIRE_DAMAGE_WORKER
-        var (projection, registry, damage) = StageWithDamageWorker(checkpoint, current, requireExistingBindings, checkStagedHistory);
-#else
-        TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(checkpoint.Bindings, current);
-        var projection = TimberbornOwnedRemnantValidation.CreatePlan(current, history, checkpoint.Consequences);
-        MarkStage("project");
-        var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(checkpoint.Simulation.Grid,
-            history, checkpoint.Consequences, current.RetainedBodies, current.InventoryDeclarations,
-            checkStagedHistory ? Damage : null);
+        var work = new DamageWork(checkpoint.Simulation.Grid, history, checkpoint.Consequences,
+            current.RetainedBodies, current.InventoryDeclarations, checkStagedHistory ? Damage : null);
+        // The worker has no access to the registry, simulator, captured native
+        // handles or planning callback. Both results remain private until joined.
+        var worker = work.Start();
+        StagedMaterial material;
+        try
+        {
+            material = StageMaterial(checkpoint, current, eligible, requireExistingBindings, checkStagedHistory);
+        }
+        catch (Exception planningFailure)
+        {
+            try { worker?.GetAwaiter().GetResult(); }
+            catch (Exception damageFailure) { throw new AggregateException(planningFailure, damageFailure); }
+            throw;
+        }
+        var damage = FinishDamage(worker, work);
         MarkStage("damage");
-        var registry = StageRegistry(current.CurrentWorld.Environment, checkpoint.Bindings, current.RetainedBodies,
-            projection.Projections, requireExistingBindings);
-        MarkStage("registry");
-#endif
-        var nextBindings = registry.CaptureBindings();
-        if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);
-        // Stock and harvest can require new projections without changing
-        // either immutable index input. Always validate this step's damage.
-        var association = checkStagedHistory ? _nativeLayout?.World.Association : null;
-        if (association is null || !association.Matches(history, nextBindings))
-            association = new OwnedHistoryAssociation(history, nextBindings);
-        association.Validate(checkpoint.Simulation, checkpoint.Consequences);
+        var (registry, projection, nextBindings, association, batch) = material;
         var consumer = TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, damage, _effects, _guard, history);
         MarkStage("consumer");
-#if WILDFIRE_VERIFY_PROJECTION
-        if (!eligible.SequenceEqual(current.CaptureFreshEligibleOwners()))
-            throw new InvalidOperationException("Membership changed first-activation permissions.");
-#endif
-        if (projection.FreshHarvests.Count != 0)
-            eligible = eligible.Union(projection.FreshHarvests).ToArray();
-        var batch = _materials.PlanCaptured(registry,
-            association.Retention, Simulator, checkpoint.Simulation, eligible, projection.DetachedHarvests);
-        MarkStage("handoff");
         // Only a sealed, synchronous native read can attest that the same history,
         // bindings and damage envelope were already validated just above.
         var staged = checkStagedHistory ? consumer.CopyStagedHistoryDuringCapture() : consumer.CopyHistoryDuringCapture();
@@ -115,6 +103,41 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             consumer.CopyHistoryDuringCapture().ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
 #endif
         return new(registry, damage, consumer, batch, projection.DetachedHarvests, projection.FreshHarvests, association);
+    }
+
+    private readonly record struct StagedMaterial(TimberbornNativeMaterialRegistry Registry,
+        TimberbornOwnedRemnantValidation.Plan Projection, TimberbornMaterialBindingSnapshot Bindings,
+        OwnedHistoryAssociation Association, FireSimMaterialHandoffBatch? Batch);
+
+    private StagedMaterial StageMaterial(OwnedWorldCheckpoint checkpoint, TimberbornOwnedRestoreObservation current,
+        IReadOnlyCollection<Guid> eligible, bool requireExistingBindings, bool checkStagedHistory)
+    {
+        var history = checkpoint.History;
+        TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(checkpoint.Bindings, current);
+        var projection = TimberbornOwnedRemnantValidation.CreatePlan(current, history, checkpoint.Consequences);
+        MarkStage("project");
+        var registry = StageRegistry(current.CurrentWorld.Environment, checkpoint.Bindings, current.RetainedBodies,
+            projection.Projections, requireExistingBindings);
+        MarkStage("registry");
+        var nextBindings = registry.CaptureBindings();
+        if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);
+        // Stock and harvest can require new projections without changing
+        // either immutable index input. Always validate this step's damage.
+        var association = checkStagedHistory ? _nativeLayout?.World.Association : null;
+        if (association is null || !association.Matches(history, nextBindings))
+            association = new OwnedHistoryAssociation(history, nextBindings);
+        association.Validate(checkpoint.Simulation, checkpoint.Consequences);
+        MarkStage("index");
+#if WILDFIRE_VERIFY_PROJECTION
+        if (!eligible.SequenceEqual(current.CaptureFreshEligibleOwners()))
+            throw new InvalidOperationException("Membership changed first-activation permissions.");
+#endif
+        if (projection.FreshHarvests.Count != 0)
+            eligible = eligible.Union(projection.FreshHarvests).ToArray();
+        var batch = _materials.PlanCaptured(registry,
+            association.Retention, Simulator, checkpoint.Simulation, eligible, projection.DetachedHarvests);
+        MarkStage("handoff");
+        return new(registry, projection, nextBindings, association, batch);
     }
 
     private TimberbornNativeMaterialRegistry StageRegistry(TimberbornInitialEnvironmentCapture environment,

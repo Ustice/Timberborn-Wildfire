@@ -187,7 +187,7 @@ For an active field the [compute backend](../src/Wildfire.Timberborn/Simulation/
 
 The [resident sampler](../src/Wildfire.Timberborn/Beavers/TimberbornEntityRegistryBeaverPositionProvider.cs) uses Timberborn's character population and checks each living beaver against the registry. A body can remain registered after death. The paired build compares identities, tiles and positions against a full scan of living beavers. Sampling scratch storage is reusable. Published neighborhoods and positions belong to the individual observation.
 
-A worker comparing immutable copies could overlap independent work. Passing live entity references or extending the current dispatch guard across frames would invalidate the assumptions behind the shorter final check. Any calculation that outlives the guard needs a new check of its inputs and owners before publication.
+On machines with at least two logical processors, guarded layout rebuilds with at least 8,192 retained bodies run [damage registration](../src/Wildfire.Timberborn/Persistence/TimberbornDamageWorker.cs) on one worker while the game thread prepares material projections, bindings, the owner index and the handoff. The cutoff keeps small settlements on the serial path. The worker reads copied facts and the previous registrations held stable by the dispatch guard. Both paths join before creating the new consumer or leaving the guard, including on failure. Initial loads, independent captures and unchanged layouts do not start a job. Passing live entity references or extending the current dispatch guard across frames would invalidate the assumptions behind the shorter final check. Any calculation that outlives the guard needs a new check of its inputs and owners before publication.
 
 ## Gameplay and QA inputs
 

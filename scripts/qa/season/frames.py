@@ -318,6 +318,8 @@ def stage_intervals(rows, plans, samples, *, include_collections=False):
         keys = ["simulation", "history", "bindings", "association", "capture", "membership"]
         if rebuilt:
             keys.extend(["project", "damage", "registry", "consumer"])
+            if "index_us" in sample:
+                keys.append("index")
             # Older traces include material reconciliation in the final plan check.
             if "handoff_us" in sample:
                 keys.append("handoff")

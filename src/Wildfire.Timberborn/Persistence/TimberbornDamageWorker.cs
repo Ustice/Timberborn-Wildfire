@@ -1,69 +1,66 @@
-#if WILDFIRE_DAMAGE_WORKER
-using System.Threading.Tasks;
 using System.Diagnostics;
+using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Persistence;
 
 public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 {
-    private long _damageDuration, _damageOverlap;
-
-    // Disposable QA builds only. The concurrent branch receives copied facts
-    // and reads the previous service's registrations under the dispatch guard.
-    // Both branches finish before the guard can end, including on failure.
-    private (TimberbornOwnedRemnantValidation.Plan, TimberbornNativeMaterialRegistry, TimberbornBurnDamageService)
-        StageWithDamageWorker(OwnedWorldCheckpoint checkpoint, TimberbornOwnedRestoreObservation current,
-            bool requireExistingBindings, bool guarded)
+    // Compile only the immutable observations and previous registrations.
+    // Neither the native read nor any simulator work leaves the calling thread.
+    private sealed record DamageWork(FireGrid Grid, TimberbornOwnedConsequenceSnapshot History,
+        TimberbornConsequencePersistenceSnapshot Consequences, IReadOnlyList<TimberbornInitialMaterialBody> Bodies,
+        TimberbornInventoryDeclarationCapture Inventories, TimberbornBurnDamageService? Previous)
     {
-        var grid = checkpoint.Simulation.Grid;
-        var history = checkpoint.History;
-        var consequences = checkpoint.Consequences;
-        var bodies = current.RetainedBodies;
-        var inventories = current.InventoryDeclarations;
-        var previous = guarded ? Damage : null;
-        var caller = Environment.CurrentManagedThreadId;
-        var worker = guarded ? Task.Run(() =>
-        {
-            if (Environment.CurrentManagedThreadId == caller)
-                throw new InvalidOperationException("Damage experiment did not run on a separate worker.");
-            long start = Stopwatch.GetTimestamp();
-            var service = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(
-                grid, history, consequences, bodies, inventories, previous);
-            return (service, start, end: Stopwatch.GetTimestamp());
-        }) : null;
+        internal TimberbornBurnDamageService Build() =>
+            TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(
+                Grid, History, Consequences, Bodies, Inventories, Previous);
 
-        long mainStart = Stopwatch.GetTimestamp();
-        TimberbornOwnedRemnantValidation.Plan projection;
-        TimberbornNativeMaterialRegistry registry;
-        try
+        // Small colonies and unguarded reads stay serial. The previous
+        // registrations are stable only under the native planning guard.
+        internal Task<TimberbornBurnDamageService>? Start()
         {
-            TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(checkpoint.Bindings, current);
-            projection = TimberbornOwnedRemnantValidation.CreatePlan(current, history, consequences);
-            MarkStage("project");
-            registry = StageRegistry(current.CurrentWorld.Environment, checkpoint.Bindings, bodies,
-                projection.Projections, requireExistingBindings);
-            MarkStage("registry");
+            if (Previous is null) return null;
+#if WILDFIRE_DAMAGE_WORKER
+            return Task.Run(Measure);
+#else
+            const int denseSettlement = 8192;
+            return Bodies.Count >= denseSettlement && Environment.ProcessorCount > 1 ? Task.Run(Build) : null;
+#endif
         }
-        catch (Exception mainError)
+
+#if WILDFIRE_DAMAGE_WORKER
+        internal long Started { get; private set; }
+        internal long Ended { get; private set; }
+        internal int Thread { get; private set; }
+
+        private TimberbornBurnDamageService Measure()
         {
-            try { worker?.GetAwaiter().GetResult(); }
-            catch (Exception workerError) { throw new AggregateException(mainError, workerError); }
-            throw;
+            Thread = Environment.CurrentManagedThreadId;
+            Started = Stopwatch.GetTimestamp();
+            var damage = Build();
+            Ended = Stopwatch.GetTimestamp();
+            return damage;
         }
+#endif
+    }
+
+#if WILDFIRE_DAMAGE_WORKER
+    private long _damageDuration, _damageOverlap;
+#endif
+
+    private TimberbornBurnDamageService FinishDamage(Task<TimberbornBurnDamageService>? worker, DamageWork work)
+    {
+        if (worker is null) return work.Build();
+#if WILDFIRE_DAMAGE_WORKER
         long mainEnd = Stopwatch.GetTimestamp();
-        TimberbornBurnDamageService damage;
-        if (worker is null)
-            damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(grid, history, consequences, bodies, inventories);
-        else
-        {
-            var result = worker.GetAwaiter().GetResult();
-            damage = result.service;
-            _damageDuration = result.end - result.start;
-            _damageOverlap = Math.Max(0, Math.Min(mainEnd, result.end) - Math.Max(mainStart, result.start));
-        }
-        // In this experiment the damage stage measures only the remaining wait.
-        MarkStage("damage");
-        return (projection, registry, damage);
+#endif
+        var damage = worker.GetAwaiter().GetResult();
+#if WILDFIRE_DAMAGE_WORKER
+        if (work.Thread == Environment.CurrentManagedThreadId)
+            throw new InvalidOperationException("Damage experiment ran inline.");
+        _damageDuration = work.Ended - work.Started;
+        _damageOverlap = Math.Max(0, Math.Min(mainEnd, work.Ended) - work.Started);
+#endif
+        return damage;
     }
 }
-#endif

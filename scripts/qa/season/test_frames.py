@@ -142,6 +142,10 @@ class IntervalTests(unittest.TestCase):
         self.assertNotIn("handoff", stages([row], [rebuild], [older])[True][0])
         separate = dict(older, handoff_us=90)
         self.assertEqual(stages([row], [rebuild], [separate])[True][0]["handoff"], 90)
+        indexed = dict(separate, index_us=60)
+        self.assertEqual(stages([row], [rebuild], [indexed])[True][0]["index"], 60)
+        with self.assertRaises(ValueError):
+            stages([row], [quiet], [dict(sample, index_us=50)])
         with self.assertRaises(ValueError):
             stages([row], [quiet], [dict(sample, handoff_us=100)])
         self.assertEqual(stages([row], [quiet], [sample])[False][0]["plan"], 100)
