@@ -8,7 +8,7 @@ using Wildfire.Timberborn.Simulation;
 namespace Wildfire.Research;
 
 // Batch editor only. Branch at ignition with fresh buffers for every case.
-// Only observed wind and explicit water pulses are fed back into the field.
+// Each study supplies the recorded wind and its own explicit interventions.
 public static class NativeBench
 {
     private sealed class Wind(FireSimWind value) : ITimberbornWindProvider
@@ -26,7 +26,9 @@ public static class NativeBench
         {
             var shader = bundle.LoadAllAssets<ComputeShader>().Single(s => s.name == "FireSim");
             using var output = new StreamWriter(new FileStream(FileAt("results.csv"), FileMode.CreateNew));
-            if (File.Exists(FileAt("firebreak-seeds")))
+            if (File.Exists(FileAt("airflow-seeds")))
+                Airflow.Compare(path, shader, output);
+            else if (File.Exists(FileAt("firebreak-seeds")))
                 Firebreak.Compare(path, shader, output);
             else
                 CompareThrows(path, shader, output);
