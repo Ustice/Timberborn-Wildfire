@@ -24,6 +24,7 @@ internal sealed partial class BucketWalkBench
     private readonly WaterBench dryShore;
     private bool offeredShoreWhenFull;
     private Inventory tank;
+    private SingleGoodAllower filter;
     private GameObject tankHost;
     private BrigadeReport whileReserved;
     private readonly Vector3 tankDoor = new(1.5f, 1, 1.5f);
@@ -68,6 +69,22 @@ internal sealed partial class BucketWalkBench
         Require(!bell.AllowTankWater && (!offeredShoreWhenFull || compare) &&
             tank.UnreservedAmountInStock("Water") == 30 && !actor.HasReservations,
             $"Full tank volunteered without permission, {bell.Standby}");
+        if (offeredShoreWhenFull)
+        {
+            // Timberborn leaves the physical stock and nominal inputs alone
+            // while an emptied filter prevents any future water delivery.
+            filter = Empty<SingleGoodAllower>();
+            Set(filter, "_inventory", tank);
+            Set(tank, "_goodDisallower", filter);
+            filter.Allow("Water");
+            Require(BorrowedDutyExecutor.CanHoldReturns(tank), "Full water tank did not accept future returns");
+            filter.Disallow();
+            Require(!crews.TryOffer(workplace, actor) && !actor.HasReservations &&
+                actor.FindReturnInventory(actor.ResponseOrigin) == null && !FireBellMobilization.HasBucketStorage(bell),
+                "An obsolete water filter authorized the shore trip");
+            Require(tank.AmountInStock("Water") == 30, "Changing filters moved water");
+            filter.Allow("Water");
+        }
         bell.AllowTankWater = true;
         Set(crews, "_nextRefresh", 0f);
         crews.UpdateSingleton();
@@ -169,6 +186,24 @@ internal sealed partial class BucketWalkBench
         ledger.Save(Path.Combine(directory, $"water-{name}.txt"));
     }
 
+    private static void CancelAtBank(bool requested)
+    {
+        using var pond = new WaterBench(.5f, 0);
+        using var worker = new BucketWalkBench(pond: pond);
+        worker.bell.AllowTankWater = false;
+        worker.ReachSupply();
+        Require(worker.actor.Phase == BorrowedDutyPhase.AwaitingCredit, "No worker at bank");
+        if (requested) pond.CompleteDemand();
+        worker.filter.Disallow();
+        pond.CompleteDemand();
+        pond.CompleteDemand();
+        Require(worker.bucket.IsEmpty && worker.actor.Phase == BorrowedDutyPhase.Returning &&
+            !worker.actor.HasReservations && worker.tank.AmountInStock("Water") == 16 &&
+            Mathf.Approximately(pond.RemainingWater, .5f),
+            $"Closed tank during shore pickup requested={requested} phase={worker.actor.Phase} water={pond.RemainingWater}");
+        Debug.Log($"BENCH withdrew water filter at the bank requested={requested}, retained pond and intake water");
+    }
+
     private static void CancelAtFullTank()
     {
         using var pond = new WaterBench(.5f, 0);
@@ -196,6 +231,8 @@ internal sealed partial class BucketWalkBench
         string loaded = Path.Combine(directory, "tank-bucket.json");
         if (phase == "save")
         {
+            CancelAtBank(false);
+            CancelAtBank(true);
             CancelAtFullTank();
             CompareSupplies(directory, .125f, useTank: true);
             CompareSupplies(directory, .5f, useTank: true, contamination: .01f);

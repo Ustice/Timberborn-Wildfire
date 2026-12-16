@@ -102,6 +102,14 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         if (_restored && _deliveryOnLoad is not null && Phase == BorrowedDutyPhase.AwaitingCredit &&
             NativeExecutionOwned && _field.Ready && ResumeDelivery()) _restored = false;
         if (_waterTrip is not { Source: not null } trip || !CanCollect(trip)) return;
+        // Match a resumed shore trip. A tank can stop accepting returns on
+        // the walk or while the water task is running. Leave settled credit
+        // in the intake until a volunteer with a valid destination arrives.
+        if (trip.Bell is not null && !CanPlanReturn(trip.ReturnInventory))
+        {
+            AbortWater("return_unavailable");
+            return;
+        }
         // Check quantity only after pending native credit has posted. An earlier
         // water tick can leave a dry pond with one bucket still on its way.
         if (trip.Bell is not null && !trip.Sources.CanFill(trip.Source))
