@@ -157,7 +157,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         int previousTop = _top;
         _top = top;
         int peak = _tiles.Sample(field, top, _controls.Layer);
-        _controls.Present(peak);
+        _controls.Present(peak, _tiles.FireAboveCutaway);
         // The next repaint builds new hit targets. Do not show a reading
         // from the previous cutaway while those targets are unavailable.
         if (_top != previousTop || peak == 0) ReadPointer(new Vector2(-1, -1));

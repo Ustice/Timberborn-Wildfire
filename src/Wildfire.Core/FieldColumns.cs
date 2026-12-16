@@ -17,6 +17,8 @@ public sealed class FieldColumns
     public IReadOnlyList<Reading> Readings => _readings;
     public int Peak { get; private set; }
     public int? PeakCellIndex { get; private set; }
+    // When the Fire map is empty, report the first level that would reveal a flame.
+    public int? FireAboveCutaway { get; private set; }
 
     public int ValueAt(int x, int y)
     {
@@ -54,10 +56,21 @@ public sealed class FieldColumns
     public void SampleFire(FireGrid grid, IReadOnlyList<ushort> cells, int top, Func<int, int, int, bool> buried)
     {
         int end = Begin(grid, cells.Count, top);
-        if (end == 0) return;
-        // A hot cell can outlast its fuel. Show only flames a crew could still put out.
-        for (int i = PackedCell.FindBurningFuel(cells); i >= 0 && i < end; i = PackedCell.FindBurningFuel(cells, i + 1))
-            Record(i, PackedCell.BurningLevel(cells[i]), default, buried);
+        // Continue the same scan past an empty cutaway. Hidden flames never
+        // become camera targets or contribute to the visible peak.
+        for (int i = PackedCell.FindBurningFuel(cells); i >= 0; i = PackedCell.FindBurningFuel(cells, i + 1))
+        {
+            if (i < end)
+            {
+                Record(i, PackedCell.BurningLevel(cells[i]), default, buried);
+                continue;
+            }
+            if (Peak > 0) break;
+            var (x, y, z) = grid.FromIndex(i);
+            if (buried(x, y, z)) continue;
+            FireAboveCutaway = z;
+            break;
+        }
     }
 
     public void SampleAir(FireGrid grid, IReadOnlyList<uint> transport, int top,
@@ -104,6 +117,7 @@ public sealed class FieldColumns
         _readings.Clear();
         Peak = 0;
         PeakCellIndex = null;
+        FireAboveCutaway = null;
         if (top < 0) return 0;
         int area = grid.Width * grid.Height;
         if (_slots.Length < area) _slots = new int[area];

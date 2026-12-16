@@ -63,10 +63,15 @@ public sealed class FieldColumnsTests
         Assert.Equal(new FieldColumns.Reading(0, 0, 3, 5), Assert.Single(view.Readings));
         view.SampleFire(grid, cells, 2, Open);
         Assert.Equal(2, view.PeakCellIndex);
+        Assert.Null(view.FireAboveCutaway);
         view.SampleFire(grid, cells, 1, Open);
         Assert.Empty(view.Readings);
         Assert.Null(view.PeakCellIndex);
+        Assert.Equal(2, view.FireAboveCutaway);
+        view.SampleFire(grid, cells, 0, (_, _, z) => z == 2);
+        Assert.Equal(3, view.FireAboveCutaway);
         view.SampleHeat(grid, cells, 1, Open);
+        Assert.Null(view.FireAboveCutaway);
         Assert.Equal(15, view.Peak);
     }
 

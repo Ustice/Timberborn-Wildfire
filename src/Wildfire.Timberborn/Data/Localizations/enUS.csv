@@ -257,6 +257,7 @@ Wildfire.HeatView.FireHelp,Shows the strongest flame with fuel left in each colu
 Wildfire.HeatView.FireHere,Flame intensity {0} / 7  ·  Level {1},
 Wildfire.HeatView.FirePeak,Find strongest flame  {0} / 7,
 Wildfire.HeatView.FireEmpty,No active fire on visible levels,
+Wildfire.HeatView.FireAbove,Fire above cutaway  ·  Level {0},
 Wildfire.HeatView.Smoke,Smoke,
 Wildfire.HeatView.Contamination,Contamination,
 Wildfire.HeatView.HeatHelp,Maps the hottest exposed cell in each column. Heat can linger after the flames go out.,

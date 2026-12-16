@@ -47,6 +47,7 @@ internal sealed class FieldTiles : VisualElement
         return value <= 9 ? Color.Lerp(low, hot, (value - 1) / 8f) : Color.Lerp(hot, white, (value - 9) / 6f);
     }
 
+    internal int? FireAboveCutaway => _columns.FireAboveCutaway;
     internal Vector3? PeakCenter { get; private set; }
 
     internal int Sample(FireFieldObservation field, int top, FieldLayer layer)

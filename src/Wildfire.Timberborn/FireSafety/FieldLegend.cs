@@ -16,6 +16,7 @@ internal sealed class FieldLegend
     private readonly Label _detail = Text();
     private readonly VisualElement _scale = new() { pickingMode = PickingMode.Ignore };
     private int? _peak;
+    private int? _hiddenFire;
 
     internal VisualElement Root { get; } = FirePanel.Section("WildfireHeatLegend");
     internal FieldLayer Layer { get; private set; }
@@ -107,20 +108,22 @@ internal sealed class FieldLegend
         Present(null);
     }
 
-    internal void Present(int? peak)
+    internal void Present(int? peak, int? hiddenFire = null)
     {
         bool available = peak > 0;
         _label.style.display = available ? DisplayStyle.None : DisplayStyle.Flex;
         _findPeak.style.display = available ? DisplayStyle.Flex : DisplayStyle.None;
         if (!peak.HasValue)
             _label.text = _loc.T("Wildfire.HeatView.Wait");
-        else if (peak != _peak)
+        else if (peak != _peak || hiddenFire != _hiddenFire)
         {
             string prefix = Layer == FieldLayer.Heat ? "Wildfire.HeatView." : $"Wildfire.HeatView.{Layer}";
             if (available) _findPeak.text = _loc.T(prefix + "Peak", peak.Value);
+            else if (hiddenFire is int level) _label.text = _loc.T("Wildfire.HeatView.FireAbove", level);
             else _label.text = _loc.T(prefix + "Empty");
         }
         _peak = peak;
+        _hiddenFire = hiddenFire;
     }
 
     internal void ShowReading(FieldColumns.Reading? reading)
