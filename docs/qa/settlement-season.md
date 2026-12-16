@@ -2431,3 +2431,9 @@ The native reader now uses the existing sorted history for intake and tree remna
 On Mac Experimental build 26732583, the [dense colony replay](../../scripts/qa/baseline/README.md#normal-speed-on-a-private-settlement) still hit 100 ms on all 144 scheduled intervals. Median time was 151.29 ms, compared with 151.68 ms on the earlier build and 33.39 ms with the recorder alone. The builds also used different visual effects bundles. There is no clear improvement in frame pacing. The 134 rebuilds and 104,954 resident samples included no exposure or sample skips. Median body capture took 42.99 ms on the 131 rebuilds without a collection.
 
 On the held-wind Folktails save, all 48 dispatches passed independent verification with 34 matched layouts, 12 local patches and ten inventory effects.
+
+### December 16 · Reusing owner order after harvests
+
+On the same Mac Experimental build, `8e3ec839` reused the order of unchanged native positions, looked up unaligned inventory declarations in the sorted rows and kept footprints with their bodies. Both dense farm replays used the same bundles and 240 game ticks with tracing. Each had 104,954 resident samples without skips. Among rebuilds without a recorded collection, median body capture fell from 42.99 ms (131 samples) to 41.63 ms (125). Scheduled intervals barely changed, from 151.29 to 151.06 ms, and all 144 still exceeded 100 ms. Membership planning and staging still took about 13 and 29 ms respectively. Keep investigating the repeated full rebuilds.
+
+A separate Mono comparison sorted 12,497 synthetic rows with 1,600 changed positions. The median of 33 runs was 1.06 ms using prior order versus 2.74 ms sorting every row. With all positions changed, reusing order cost 3.27 ms versus 2.71 ms. The independent Folktails factory audit passed 48 dispatches including 34 layout matches, 12 local patches and ten inventory effects.
