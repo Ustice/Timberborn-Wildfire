@@ -15,6 +15,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     private int _currentMaxHeat;
     private readonly FireWarningHistory _fires = new();
     private Spark? _spark;
+    private Func<int, string>? _watchWarning;
     private sealed record Spark(uint Tick, int Cell, string Message);
     private uint? _lastNotificationTick;
     private int _lastNotificationPriority;
@@ -47,8 +48,9 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
 
     internal void ExpectNaturalIgnition(uint tick, int cell, string message) => _spark = new(tick, cell, message);
 
-    internal void ConfigureGrid(FireGrid grid)
+    internal void ConfigureGrid(FireGrid grid, Func<int, string>? watchWarning = null)
     {
+        _watchWarning = watchWarning;
         _spark = null;
         _fires.Reset(grid);
     }
@@ -116,9 +118,9 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         int? focus = SelectFocusCell(events);
         // Only a FireStarted delta can set Target. A queued spark can fail, or
         // a more important warning may need the camera somewhere else.
-        string message = spark != null && spark.Tick == tick && spark.Cell == _fires.Target && focus == spark.Cell &&
+        string? sparkMessage = spark != null && spark.Tick == tick && spark.Cell == _fires.Target && focus == spark.Cell &&
             primaryClass is TimberbornWorldConsequenceFeedbackClass.ActiveFire or TimberbornWorldConsequenceFeedbackClass.StructureOnFire
-            ? spark.Message : FormatMessage(events);
+            ? spark.Message : null;
         // A cell losing fuel is routine progress. Only new combustion warrants an alarm.
         int urgency = events.Max(e => e.EventClass == TimberbornWorldConsequenceFeedbackClass.ActiveFire &&
             _currentFireStartedCount == 0 ? Priority(TimberbornWorldConsequenceFeedbackClass.AshAftermath) : Priority(e.EventClass));
@@ -126,6 +128,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         // Choking retains the full priority of a beaver in danger.
         if (coughing) urgency = Priority(TimberbornWorldConsequenceFeedbackClass.ActiveFire) - 1;
         bool suppressedByThrottle = ShouldSuppressByThrottle(tick, urgency);
+        string message = sparkMessage ?? (suppressedByThrottle ? null : WatchMessage(focus)) ?? FormatMessage(events);
         bool notificationSent = false;
         bool presentationFailed = false;
         int failureCount = Counters.PresentationFailureCount;
@@ -197,12 +200,28 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
             $"message=\"{EscapeLogValue(message)}\"");
     }
 
+    // Only enrich an ordinary fire warning. Keep higher priority notifications
+    // and combined loss reports intact, even at the same location.
+    private string? WatchMessage(int? focus)
+    {
+        if (_watchWarning is null || focus is not { } cell || _fires.Target != cell ||
+            _currentEvents.Any(e => e.EventClass != TimberbornWorldConsequenceFeedbackClass.AshAftermath))
+            return null;
+        try { return _watchWarning(cell); }
+        catch (Exception error)
+        {
+            _logSink.Warning($"wildfire_watch_warning_unavailable cell={cell} error={error.GetType().Name}");
+            return null;
+        }
+    }
+
     public void Clear()
     {
         _currentFireStartedCount = 0;
         _currentFuelSpentCount = 0;
         _currentMaxHeat = 0;
         _spark = null;
+        _watchWarning = null;
         _fires.Reset(null);
         _currentEvents.Clear();
         _lastNotificationTick = null;

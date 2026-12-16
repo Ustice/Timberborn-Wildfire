@@ -63,6 +63,13 @@ def audit(folder, source):
     # Validate the chosen oak independently of the panel or executor log.
     root = 65 + 128*(56 + 128*16)
     require(before.cells[root] == 0x110f and steps[before.tick+1][root][0] >> 13, "Expected the dry oak to catch")
+    # Older player kits only showed the generic fire message.
+    if "Wildfire.FireAlert.Warden" in loc:
+        key = "Wildfire.FireAlert.Warden" if mode == "day" else "Wildfire.FireAlert.Unstaffed"
+        warning = [line for line in log.splitlines() if line.startswith("wildfire_timberborn_player_fire_alert_updated ")
+                   and f" tick={before.tick+1} " in line and " notification_sent=true " in line]
+        require(len(warning) == 1 and f" focus_cell_index={root} " in warning[0] and
+                f'message="{loc[key]}"' in warning[0], "Wrong watch or location in the ignition warning")
     phases = re.findall(r"^SHIFT_RUN age=(\d+) hours=(\w+) phase=(\w+)$", log, re.M)
     sprays = re.findall(r'^wildfire_warden .* phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
     if mode == "day":

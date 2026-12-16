@@ -332,6 +332,8 @@ Set `WILDFIRE_QA_BRANCH=experimental` and `WILDFIRE_QA_PACKAGE` to the extracted
 
 Both ignitions run for 60 fire steps. Compare the total sprays, burning cells and fuel left at the oak. The two times of day have different ignition ticks and the settlement keeps changing. This checks dispatch and warnings. Isolating the effect of a single spray requires a separate experiment.
 
+With the watch-aware fire warnings, each ignition also has to send one warning focused on the reviewed oak at its first burning step. The daytime alert must name the Warden on duty. The nighttime alert must say that nobody is on watch. Both messages describe the same in-range location.
+
 ### Two fires in one workday
 
 Use the clean `STOCK_DAWN` parent with `bun scripts/qa/season/iron.ts two-standard PARENT_ID` and then `five-standard` against that same parent. Supply the same Mac bundle and its SHA-256 as in the wind comparison. The private observer splits the five oaks into two orders 40 normal fire steps apart. It sets the reserve from the station panel. The rest of the day runs through the native scheduler. Run `python3 -B scripts/qa/season/repeat.py compare TWO_FOLDER FIVE_FOLDER PARENT_FOLDER/end.timber` to check the source, bundle, dispatches, both plans, first ignition fields, trace at saves, water applications and refills. This fixture requires a clear step before each order and one committed spray per oak.

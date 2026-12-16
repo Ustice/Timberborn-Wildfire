@@ -47,6 +47,7 @@ public sealed partial class TimberbornFireRuntime :
     private readonly TimberbornBeaverFieldExposureTelemetry _beaverFieldExposureTelemetry;
     private readonly TimberbornBeaverFieldBehaviorDispatcher _beaverFieldBehaviorDispatcher;
     private readonly ILoc _loc;
+    private readonly FireResponseCoverage _coverage;
     private readonly TimberbornEntityRegistryBeaverWorkerSpeedAdapter _smokeReactions;
     private readonly TimberbornSelectedTreeTargetProvider _selectedTreeTargetProvider;
     private readonly TimberbornSelectedCropTargetProvider _selectedCropTargetProvider;
@@ -96,8 +97,10 @@ public sealed partial class TimberbornFireRuntime :
         IDayNightCycle dayNightCycle,
         ISingletonLoader singletonLoader,
         NativeResourceCoordinator resources,
-        ILoc loc)
+        ILoc loc,
+        FireResponseCoverage coverage)
     {
+        _coverage = coverage;
         _resources = resources;
         _blocks = blockService;
         _levels = levels;
@@ -1528,7 +1531,7 @@ public sealed partial class TimberbornFireRuntime :
 
     private void ConfigureAlertGrid(FireGrid grid)
     {
-        _playerFireAlerts.ConfigureGrid(grid);
+        _playerFireAlerts.ConfigureGrid(grid, cell => _loc.T(_coverage.AlertKey(grid, cell)));
         _playerFireAlertCameraFocus.ConfigureGrid(grid);
     }
 

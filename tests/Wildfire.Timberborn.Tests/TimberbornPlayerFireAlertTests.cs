@@ -3,6 +3,53 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornPlayerFireAlertTests
 {
     [Fact]
+    public void OnlyDisplayedOrdinaryFiresCheckTheWatchAtTheFinalCameraTarget()
+    {
+        var player = new RecordingPlayerNotificationSink();
+        var sink = new TimberbornPlayerFireAlertSink(player, new RecordingFireLogSink());
+        var visited = new List<int>();
+        sink.ConfigureGrid(new(64, 1, 1), cell =>
+        {
+            visited.Add(cell);
+            return "Fire beyond response range.";
+        });
+        void Ignite(uint tick, params int[] cells)
+        {
+            sink.BeginAlertDispatch(tick);
+            foreach (int cell in cells) sink.PublishAlert(new(cell, tick, TimberbornFireAlertKind.FireStarted, 8));
+            sink.PublishConsequences(new(tick, [Event(TimberbornWorldConsequenceFeedbackClass.AshAftermath, 1, 1, 11, "ash")]));
+            sink.CompleteAlertDispatch(tick);
+        }
+
+        sink.ExpectNaturalIgnition(1, 2, "Bakery caught fire.");
+        Ignite(1, 2);
+        Ignite(5, 3);
+        Ignite(8, 4, 40);
+        Assert.Equal([40], visited);
+        Assert.Equal([2, 40], player.FocusCellIndices);
+        Assert.Equal(["Bakery caught fire.", "Fire beyond response range."], player.WarningMessages);
+        sink.BeginAlertDispatch(9);
+        sink.PublishAlert(new(42, 9, TimberbornFireAlertKind.FireStarted, 8));
+        sink.PublishConsequences(new(9, [Event(TimberbornWorldConsequenceFeedbackClass.StructureOnFire, 1, 1, 22, "Lodge is burning")]));
+        sink.CompleteAlertDispatch(9);
+        Assert.Equal([40], visited);
+        Assert.Contains("Lodge", player.WarningMessages.Last());
+    }
+
+    [Fact]
+    public void UnavailableStationEvidenceCannotHideARealFire()
+    {
+        var player = new RecordingPlayerNotificationSink();
+        var sink = new TimberbornPlayerFireAlertSink(player, new RecordingFireLogSink());
+        sink.ConfigureGrid(new(12, 1, 1), _ => throw new InvalidOperationException());
+        sink.BeginAlertDispatch(1);
+        sink.PublishAlert(new(8, 1, TimberbornFireAlertKind.FireStarted, 8));
+        sink.CompleteAlertDispatch(1);
+        Assert.Equal([8], player.FocusCellIndices);
+        Assert.Equal(["Wildfire: fire has started."], player.WarningMessages);
+    }
+
+    [Fact]
     public void ConfirmedSparkExplainsOneFireAndKeepsTheCameraOnTheSource()
     {
         var player = new RecordingPlayerNotificationSink();

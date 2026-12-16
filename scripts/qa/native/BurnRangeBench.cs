@@ -67,16 +67,22 @@ internal static class BurnRangeBench
             BurnSite Site(int x, int z = 2) => new(Guid.NewGuid(), grid.ToIndex(x, 4, z));
             var sites = new[] { Site(15), Site(16), Site(16, 3), Site(17) };
             int Outside() => coverage.Review(grid, sites).Outside;
-            Require(Outside() == 4, "Unfinished ranges counted");
+            string Alert(int site) => coverage.AlertKey(grid, sites[site].Cell);
+            Require(Outside() == 4 && Alert(1) == "Wildfire.FireAlert.Outside", "Unfinished ranges counted");
             bellRange.OnEnterFinishedState();
             Require(Outside() == 2, "Bell edge mismatch");
             stationRange.OnEnterFinishedState();
             Require(Outside() == 1, "Overlapping ranges double counted or ignored elevation");
             Require(coverage.Review(grid, sites) == (1, 3), "Empty stations looked staffed");
+            Require(Alert(1) == "Wildfire.FireAlert.Unstaffed" && Alert(2) == "Wildfire.FireAlert.Outside",
+                "Fire warning missed vertical range or staffing");
             wardens.Add(Assign(wardenHost, jobs, null));
             Require(coverage.Review(grid, sites) == (1, 1), "On-shift Warden missed shared edge");
+            Require(Alert(1) == "Wildfire.FireAlert.Warden" && Alert(0) == "Wildfire.FireAlert.Unstaffed",
+                "An unstaffed bell hid the overlapping Warden");
             keepers.Add(Assign(keeperHost, bellJobs, gate));
             Require(coverage.Review(grid, sites) == (1, 0), "Keeper at the bell overlooked");
+            Require(Alert(0) == "Wildfire.FireAlert.Keeper", "Fire warning missed the keeper");
             keepers.Clear();
             Set(bellPause, "<Paused>k__BackingField", true);
             Require(Outside() == 2, "Paused bell counted");
