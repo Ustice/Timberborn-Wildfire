@@ -29,8 +29,10 @@ namespace Wildfire.UnityBatchmode
                     CharAssetPath, arguments.BundleName);
                 ImportShader(arguments.CloudShaderPath,  CloudAssetPath,  arguments.BundleName);
                 CloudCompositeValidation.Run(AssetDatabase.LoadAssetAtPath<Shader>(CloudAssetPath));
-                ImportAsset( arguments.SmoothShaderPath, SmoothAssetPath, arguments.BundleName);
-                SmokeCompactionValidation.Run(AssetDatabase.LoadAssetAtPath<ComputeShader>(SmoothAssetPath));
+                ImportAsset(arguments.SmoothShaderPath, SmoothAssetPath, arguments.BundleName);
+                var smoothing = AssetDatabase.LoadAssetAtPath<ComputeShader>(SmoothAssetPath);
+                SmokeCompactionValidation.Run(smoothing);
+                VisualCompactionProbe.Verify(smoothing);
 
                 Directory.CreateDirectory(arguments.OutputDirectory);
 

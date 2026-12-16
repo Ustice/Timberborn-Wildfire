@@ -126,6 +126,10 @@ even if the following step reads zero changed columns.
 
 Point `WILDFIRE_QA_PACKAGE` at the extracted Mac player folder. Set `WILDFIRE_GROVE_SHADER_SHA256` to the independently verified compute bundle digest for that package. Run `bun scripts/qa/season/heat-view.ts <archived-trial>` against the pinned private drought fire at tick 16420. Compare ordinary, all-level, cutaway, rotated and disabled screenshots. The observer switches the mounted buttons while paused, checks smoke above and below the cutaway, checks a clear contamination map, then returns to heat. It probes the same ground point from two angles in Heat and checks a second point against the densest smoke in its column. The audit decodes the fire and terrain independently, checks that the paused field and clock stayed unchanged, then checks an updated field after the fire advances. A manual pass should also check pointer input, HUD scaling and resource cost in a large settlement. The view excludes underground cells and respects the current level. Automation samples its own full neighborhood regardless of the cutaway.
 
+When rebuilding the effects bundle, Unity now runs the smoothing and indirect draw checks alongside the dense smoke tests. The GPU must keep animating hidden cells and split smoke blocks at the cutaway. On the paused drought save, select Fire and lower the view to 5. Look for the level 6 hint, no floating canopy flames, and smoke still visible by the low road. Raise the level and check that the canopy returns.
+
+On Mac Experimental build 26732583, the private `ac174f9b` package (ZIP prefix `cc5ab50bf947`) showed 60 burning columns at full height. At level 5 there were zero burning columns, 102 hot columns and 42 smoky columns. Packed cells and transport matched the preceding renderer at steps 16420 and 16432. The package contains the same 82 player files used in the trial. The observer is excluded.
+
 ### Fire Bell drinking water
 
 Use a copied Folktails settlement with a staffed bell, two participating workplaces, one public tank and an isolated fire. Leave unrelated consumers running and distinguish their stock changes from brigade trips.

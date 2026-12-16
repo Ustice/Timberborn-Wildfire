@@ -22,13 +22,12 @@ namespace Wildfire.UnityBatchmode
                 var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>(asset);
                 if (!SystemInfo.supportsComputeShaders || shader == null) throw new Exception("Compute shader unavailable");
                 Verify(shader);
-                Debug.Log("wildfire_visual_compaction_probe passed=core-flash,cutaway,thresholds,stalled-frame,frame-rate,fade,empty-reset,all-active,tail-cell,indirect-count");
                 EditorApplication.Exit(0);
             }
             catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
         }
 
-        private static void Verify(ComputeShader shader)
+        internal static void Verify(ComputeShader shader)
         {
             using (var visual = new ComputeBuffer(Count, 16))
             using (var transport = new ComputeBuffer(Count, 4))
@@ -108,6 +107,7 @@ namespace Wildfire.UnityBatchmode
                 Dispatch(shader, kernel, 0, flame, smoke, steam);
                 foreach (var buffer in new[] { flame, smoke, steam }) Expect(buffer, args, 48, all);
             }
+            Debug.Log("wildfire_visual_compaction_probe passed=core-flash,cutaway,thresholds,stalled-frame,frame-rate,fade,empty-reset,all-active,tail-cell,indirect-count");
         }
 
         private static void Dispatch(ComputeShader shader, int kernel, float elapsed, params ComputeBuffer[] lists)
