@@ -129,10 +129,13 @@ internal sealed partial class BucketWalkBench
             $"Failed to stand down before pickup, {actor.Phase} {actor.WaterAbortReason}");
     }
 
-    private static void CompareSupplies(float depth, bool useTank, float contamination = 0)
+    private static void CompareSupplies(string directory, float depth, bool useTank, float contamination = 0)
     {
         using var pond = new WaterBench(depth, contamination);
         using var worker = new BucketWalkBench(pond: pond);
+        using var ledger = new BellWaterLedger();
+        ledger.Tank(worker.tank);
+        ledger.Volunteer(worker.actor);
         Require(useTank
             ? worker.whileReserved is { Pending: 0, Standby: BellStandby.NoBackup }
             : worker.whileReserved.Pending == 1,
@@ -156,6 +159,8 @@ internal sealed partial class BucketWalkBench
             Mathf.Approximately(pond.RemainingWater, useTank ? depth : depth - .2f),
             $"Wrong debit for {depth}: {worker.actor.Phase}, water {pond.RemainingWater}");
         worker.Walk(1);
+        var name = !useTank ? "clean" : contamination > 0 ? "tainted" : "shallow";
+        ledger.Save(Path.Combine(directory, $"water-{name}.txt"));
     }
 
     private static void TankTrip(string phase, string directory)
@@ -164,9 +169,9 @@ internal sealed partial class BucketWalkBench
         string loaded = Path.Combine(directory, "tank-bucket.json");
         if (phase == "save")
         {
-            CompareSupplies(.125f, useTank: true);
-            CompareSupplies(.5f, useTank: true, contamination: .01f);
-            CompareSupplies(.5f, useTank: false);
+            CompareSupplies(directory, .125f, useTank: true);
+            CompareSupplies(directory, .5f, useTank: true, contamination: .01f);
+            CompareSupplies(directory, .5f, useTank: false);
             Debug.Log("BENCH tank backup used only for shallow or tainted pond, clean shore paid first");
             using var worker = new BucketWalkBench(backup: true);
             worker.Fetch();

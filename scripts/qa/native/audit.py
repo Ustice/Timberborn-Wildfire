@@ -62,6 +62,21 @@ def audit_water(folder):
     print('Same intake and carrier. One bucket debited, ambiguous credit refused.')
 
 
+def audit_supply_choice(folder):
+    sys.path.append(str(Path(__file__).resolve().parents[1] / "season"))
+    from bell_water import audit_water
+
+    for name in ("clean", "tainted", "shallow"):
+        rows = (folder / f"water-{name}.txt").read_text().splitlines()
+        tank = rows[0].split()[1]
+        natural = name == "clean"
+        flow = audit_water(rows, {tank: 16}, {tank: 16 if natural else 15}, allow_tank=True)
+        (worker, source), = flow.pickups
+        assert source == ("-" if natural else tank) and not flow.carried
+        assert flow.throws == {worker: 1} and not flow.deposits
+    print("Three volunteer throws matched two tank withdrawals and one natural credit.")
+
+
 def audit_tank_pickup(folder):
     def read_trip(name):
         entities = json.loads((folder / f'tank-{name}.json').read_text())['Entities']
@@ -261,6 +276,7 @@ if __name__=='__main__':
     audit_water(Path(sys.argv[1]))
     audit_bypass(Path(sys.argv[1]))
     audit_tank_pickup(Path(sys.argv[1]))
+    audit_supply_choice(Path(sys.argv[1]))
     audit_warden(Path(sys.argv[1]))
     audit_storage(Path(sys.argv[1]))
     from course import audit_courses

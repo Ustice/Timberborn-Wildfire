@@ -1,5 +1,22 @@
 # Settlement watch
 
+## Drinking water during a fire
+
+Use the extracted Mac test package with `WILDFIRE_QA_PACKAGE` and pin its
+`WILDFIRE_GROVE_SHADER_SHA256`. Run `bun scripts/qa/season/bell-backup.ts dry off`
+and then `dry on` for the archived empty crossing. Repeat with `wet off` and
+`wet on` for the prepared pond. Each pair starts at ignition and changes only
+the Fire Bell permission in a temporary copy. The wet and dry settlements
+come from different runs. Compare on against off within a pair.
+
+The observer checks native inventory changes against worker histories and
+saved stock. A tank pickup needs a matching one-unit debit and at least 15
+unreserved units remaining in the small tank. Other workers can still drink
+or haul water. An empty pond does not rule out other natural sources.
+Keep the private saves, ledger and traces out of the release.
+
+## Recording an incident
+
 Incident replays take pictures at save checkpoints by default. Prefix the command with
 `WildfireIncidentFilm=true` to include the denser action sequence for a visual study.
 The field traces, separately requested panel pictures and saves use the same rules in

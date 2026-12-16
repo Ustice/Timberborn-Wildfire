@@ -12,6 +12,7 @@
     <Reference Condition="'$(PlayerPackage)' != ''" Include="$(PlayerPackage)/Scripts/Wildfire.Core.dll;$(PlayerPackage)/Scripts/Wildfire.Timberborn.dll" />
     <Compile Include="../field/StandingSalvage.cs" />
     <Compile Include="../field/PondPayment.cs" />
+    <Compile Include="../season/BellWaterLedger.cs" />
     <Compile Include="../field/PondOrder.cs" />
     <Compile Include="../warden/SkirtRig.cs" />
     <Compile Include="../warden/SkirtFitting.cs" />

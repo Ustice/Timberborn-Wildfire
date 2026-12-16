@@ -274,6 +274,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
         approachingDawn = false;
         using var stream = new FileStream(FileAt(file + ".timber"), FileMode.CreateNew);
         saver.SaveWithoutFinishingTick(stream);
+        if (file == "end") district.SaveWaterLedger(FileAt("bell-water.txt"));
         if (timber || file is "opening" or "end" && (File.Exists(FileAt("district")) || File.Exists(FileAt("aftermath"))))
             district.ObserveTimber(FileAt($"timber-{file}.csv"));
         Report(file);

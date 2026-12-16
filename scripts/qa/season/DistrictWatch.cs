@@ -41,6 +41,8 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     WardenRouteWatch route, RecipeSpecService recipes, WardenStationFragment livePanel, WardenTargetSelector targets, Wildfire.Timberborn.Runtime.TimberbornFireRuntime runtime)
 {
     private FireBellStation bell;
+    private BellWaterLedger waterLedger;
+    internal void SaveWaterLedger(string path) => waterLedger?.Save(path);
     private WardenStation station;
     private readonly FoamWatch foam = File.Exists(Path.Combine(GroveDrill.Directory, "warden-foam")) ? new() : null;
     public void ObserveFoam(Action<string> save) => foam?.Observe(station, save);
@@ -267,6 +269,13 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             .Where(d => d && d.Supported).ToArray();
         if (choice == "rejoin")
         {
+            if (File.Exists(Path.Combine(GroveDrill.Directory, "bell-backup")))
+            {
+                waterLedger = new BellWaterLedger();
+                foreach (var tank in WaterTanks()) waterLedger.Tank(tank);
+                foreach (var worker in entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>()))
+                    if (worker) waterLedger.Volunteer(worker);
+            }
             if (donors.Length != 13 || donors.Any(d => !d.Volunteers))
                 throw new InvalidDataException("District participation changed during reload");
         }
@@ -393,12 +402,14 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     // One extra water demand in a private copy. Preserve every native reservation.
     private bool spendWater;
     private readonly HashSet<Guid> crossing = new();
+    private Inventory[] WaterTanks() => entities.Entities
+        .Where(e => e.GetComponent<TemplateSpec>()?.TemplateName == "SmallTank.Folktails")
+        .Select(e => e.GetComponentsAllocating<Inventory>().Single(i => i.ComponentName == "Stockpile"))
+        .ToArray();
+
     private void MakeTankSpace(long tick)
     {
-        var tanks = entities.Entities
-            .Where(e => e.GetComponent<TemplateSpec>()?.TemplateName == "SmallTank.Folktails")
-            .Select(e => e.GetComponentsAllocating<Inventory>().Single(i => i.ComponentName == "Stockpile"))
-            .ToArray();
+        var tanks = WaterTanks();
         const string waterId = WardenEquipment.WaterId;
         var demand = new GoodAmount(waterId, 10);
         if (tanks.Length != 4 || tanks.Any(i => i.UnreservedAmountInStock(waterId) < demand.Amount))

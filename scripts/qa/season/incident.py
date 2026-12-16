@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from zipfile import ZipFile
 
-from check import Reading, check_archive, digest, require
+from check import Reading, check_archive, digest, observed_steps, require
 
 DAWN = "dab394e3011eea51ad56a0c8b912615feb7d601d9de9c3883f4ea7308d7512ea"
 SEED = 2530023401
@@ -186,7 +186,7 @@ def audit(folder, *, expected_seed=SEED):
         print(file.stem, state.tick, "field", totals(state), "beavers", state.beavers, "water", state.water)
         last = state
     require(last.time == 81*768, "Not at next dawn")
-    ticks = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched .*?tick=(\d+) ", observed, re.M)]
+    ticks = [tick for _, tick in observed_steps(folder, observed)]
     require(ticks == list(range(source.tick+1, last.tick+1)), "Missing or repeated tick")
     rolls = [line for line in observed.splitlines() if line.startswith("wildfire_natural_ignition_")]
     if source.tick == case.start:

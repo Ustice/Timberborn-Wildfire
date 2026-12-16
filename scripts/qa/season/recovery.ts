@@ -43,7 +43,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
   const surfaces = marker === "platform" && (mode === "scorch" || mode === "scorch-finished");
-  if (surfaces || marker === "bell-spread" || marker === "tank" || marker === "heat-view") stagePlayerObserver(path, "season");
+  if (surfaces || marker === "bell-backup" || marker === "bell-spread" || marker === "tank" || marker === "heat-view") stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";
@@ -51,7 +51,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   // the same archived input. Continuations retain the parent shader.
   const comparison = surfaces || (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
     (marker === "heat-view" && mode === "air") ||
-    (marker === "bell-spread" && mode === "seeded") ||
+    marker === "bell-backup" || (marker === "bell-spread" && mode === "seeded") ||
     (marker === "tank" && mode === "start") ||
     (marker === "timber" && mode === "burn") ||
     (marker === "factory" && (mode === "hold" || mode === "hold-live")) ||
