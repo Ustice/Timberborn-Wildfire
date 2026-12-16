@@ -3,7 +3,6 @@ using System.IO;
 using Timberborn.Persistence;
 using System.Runtime.Serialization;
 using Timberborn.BehaviorSystem;
-using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.Carrying;
 using Timberborn.Characters;
@@ -103,7 +102,7 @@ internal sealed class BucketWalkBench : IDisposable
         ConfigureStorage(bucket, Goods("Water"), "Water", "Wildfire.WardenEquipment");
         equipment.InitializeInventory(bucket);
         equipment.Awake();
-        BindFlatTerrain(navigator);
+        WalkRig.BindFlatTerrain(navigator);
         walk.Awake();
         actor.Awake();
         recovery.Awake();
@@ -194,18 +193,6 @@ internal sealed class BucketWalkBench : IDisposable
         ConfigureStorage(depot, Goods("Water"), "Water", "Depot");
         workplace.EnableComponent();
     }
-
-    private static void BindFlatTerrain(Navigator navigator)
-    {
-        var blocks = FormatterServices.GetUninitializedObject(typeof(IBlockService).Assembly.GetType("Timberborn.BlockSystem.BlockService", true));
-        var array = blocks.GetType().GetField("_blocks", BindingFlags.NonPublic | BindingFlags.Instance).FieldType;
-        var provider = typeof(BucketWalkBench).GetMethod(nameof(Defaults), BindingFlags.Static | BindingFlags.NonPublic)
-            .MakeGenericMethod(array.GenericTypeArguments[0]).Invoke(null, null);
-        Set(blocks, "_blocks", Activator.CreateInstance(array, new Vector3Int(9, 9, 5), provider));
-        Set(navigator, "_blockService", blocks);
-    }
-
-    private static Func<T> Defaults<T>() => () => default;
 
     private static EntityComponent Entity(SerializedEntity saved)
     {

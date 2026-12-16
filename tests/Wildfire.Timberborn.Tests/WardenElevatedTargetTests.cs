@@ -20,6 +20,17 @@ public sealed partial class WardenElevatedTargetTests
     }
 
     [Fact]
+    public void WardenTriesTheNearSideFirstWithoutMovingCloserToTheFlame()
+    {
+        var f = new Fixture(1);
+        Assert.True(f.Find(out var target));
+        var stop = target!.GetType().GetProperty("Approach")!.GetValue(target)!;
+        Assert.Equal(2.5f, f.Coordinate(stop, "x"));
+        Assert.Equal(4.5f, f.Coordinate(stop, "z"));
+        Assert.Equal(1, f.PathQueries);
+    }
+
+    [Fact]
     public void FirstVolunteerOfferLooksPastAStopOutsideTheWorkersRadius()
     {
         // Worker at (4,0), bell at (4,2), flame at (4,4). The first

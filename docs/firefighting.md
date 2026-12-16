@@ -23,7 +23,7 @@ The margin was narrow. In [128 replays with different fire seeds](qa/settlement-
 
 ## Iron Teeth
 
-Put a station near the stand you want to protect. **Stock up to** starts at one unit of water. Try five for a grove and check how much has actually arrived. If the Warden spends the emergency fetching supplies, shorten the trip from storage or increase the reserve ahead of time.
+Put a station near the stand you want to protect. A Warden with an empty pack plans the spray route from the station entrance. A Warden who still has water can go straight to a safe stop. **Stock up to** starts at one unit of water. Try five for a grove and check how much has actually arrived. If the Warden spends the emergency fetching supplies, shorten the trip from storage or increase the reserve ahead of time.
 
 Warden gear buys one extra fire step before a burn injury, the same protection Wet Fur gives a volunteer. The two benefits do not stack. A Warden still needs a safe route through the smoke.
 
@@ -32,6 +32,8 @@ A Grease Factory can turn contaminated ash and water into **Firefighting foam**.
 In [two trials with five burning oaks](qa/settlement-season.md#december-15--what-does-one-foam-cartridge-buy), all five trees survived to dawn both times. One Warden drew five units of water from the station. The other used four and a cartridge. Producing the cartridge costs water too. The plain trial included a smoke detour, so the difference in travel time cannot tell us how much faster foam makes the crew.
 
 ## When the fire keeps spreading
+
+Leave a safe place to stand. Both crews look two tiles out from a flame first. A diagonal or adjacent tile can work in a narrow street. They can reach a crown up to two levels above their feet.
 
 Open **Heat view** and look along the route, including the approach to the fire. Heat, dense smoke and contaminated smoke can cut off access. Keep a second approach open and watch where the next flame starts. The pine and oak trials used different terrain and fires, so their results cannot rank the factions.
 

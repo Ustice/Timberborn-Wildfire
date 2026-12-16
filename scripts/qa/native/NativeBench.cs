@@ -39,6 +39,7 @@ public static class NativeBench
             VolunteerBench.Run();
             GearBench.Run();
             SprayBench.Run();
+            WardenWalkBench.Run();
             AudioBench.Run();
             if (Environment.GetEnvironmentVariable("WILDFIRE_QA_SKIRT") is string sample) SkirtBench.Run(sample);
         }

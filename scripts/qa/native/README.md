@@ -103,3 +103,13 @@ the native path and spends one water at the destination. The second editor
 process repeats the delivery from a save taken in motion. The fixture supplies
 the floors, field and initial cargo. It does not model road flow fields or
 district traffic.
+
+## Warden launch and refill
+
+The Warden walk fixture puts the worker on one side of a fire and the station
+on the other. An empty pack requires a real reservation and refill before the
+walk to the nearer spray position. A retained charge goes straight to the
+other side. A third graph places a gap between the worker and the nearest
+ledge. The worker must take the shorter walk to a different ledge. Each case
+requires gear on the walk, physical arrival, a single water input and an
+empty pack after its receipt. The bench supplies the fire and receipt.

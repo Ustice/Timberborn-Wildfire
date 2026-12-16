@@ -2278,3 +2278,22 @@ In a separate [native corner test](../../scripts/qa/native/TerrainRoutes.cs)
 a Warden and volunteer chose the same diagonal stop two levels below the
 fire. The volunteer reached it at 0.28 hours of duty and spent one water,
 both continuously and after a mid-walk reload. Duty started at 0.25 hours.
+
+### Comparing Warden routes from the refill point
+
+On the [two-ledge fixture](../../scripts/qa/native/WardenWalkBench.cs), the
+worker started east of a burning crown with the station to the west. At
+`ebe84bac` an empty Warden walked west to fill the tank, then all the way
+back east. Planning the spray leg from the station and comparing safe routes
+to the same fire cut the time to a prepared shot from 26 to 17 executor ticks
+of 0.01 hours. An already loaded Warden took eight ticks on both builds.
+These timings exclude firefighting dispatch and the return journey.
+
+We also reused 143 archived checkpoints from repeated Iron Teeth trials in
+one district. Each search began at the same observed station access. On a
+level graph of exposed terrain, 142 searches found a target on both builds.
+In 21 cases the new walk was four tiles shorter. The other distances were
+unchanged. Total path requests dropped from 239 to 143. On a graph limited
+to Path tiles, the same 86 searches found a route with no change in length
+or number of requests. The graphs used Timberborn pathfinding with supplied
+adjacency. These are repeated route comparisons, not live response times.

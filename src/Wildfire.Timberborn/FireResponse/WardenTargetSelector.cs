@@ -17,6 +17,7 @@ public sealed class WardenTargetSelector
     // Several fire cells can use the same throwing position. Keep the
     // navigation result only for this one worker's synchronous search.
     private readonly Dictionary<Vector3, double?> _approachDistances = new();
+    private readonly List<(Vector3 Stop, double LowerBound, int Order)> _stops = new(12);
     private IReadOnlyList<ushort>? _observedCells;
     private readonly List<(int Index, Vector3 Position)> _burning = new();
     public WardenTargetSelector(FireSafetyField field) => _field = field;
@@ -83,13 +84,48 @@ public sealed class WardenTargetSelector
 
     private Vector3? SafeApproach(Responder worker, Vector3 fire)
     {
-        foreach (var approach in WorkingPositions(fire))
+        if (worker.DepartureRange is int range)
         {
-            if (worker.DepartureRange is int range && !InRange(approach, worker.Start, range)) continue;
-            if (worker.History?.Avoid(approach, _field.Revision) == true) continue;
-            if (ApproachDistance(worker.Start, approach).HasValue) return approach;
+            // The bank is chosen later. The volunteer's current position
+            // constrains duty range but is not the start of the final walk.
+            foreach (var stop in WorkingPositions(fire))
+                if (InRange(stop, worker.Start, range) && ApproachDistance(worker.Start, stop).HasValue)
+                    return stop;
+            return null;
         }
+
+        // Keep the extra distance from flames even if a closer stop would
+        // save a few steps. Only compare routes within one ring at a time.
+        foreach (var ring in ApproachRings)
+            if (ShortestApproach(worker, fire, ring) is { } stop) return stop;
         return null;
+    }
+
+    private Vector3? ShortestApproach(Responder worker, Vector3 fire, Vector3[] ring)
+    {
+        var start = FireSafetyField.Point(worker.Start);
+        _stops.Clear();
+        foreach (var stop in RingStops(fire, ring))
+            _stops.Add((stop, start.DistanceTo(FireSafetyField.Point(stop)), _stops.Count));
+        _stops.Sort(static (a, b) =>
+        {
+            int byDistance = a.LowerBound.CompareTo(b.LowerBound);
+            return byDistance != 0 ? byDistance : a.Order.CompareTo(b.Order);
+        });
+
+        Vector3? best = null;
+        double shortest = double.PositiveInfinity;
+        foreach (var candidate in _stops)
+        {
+            // A path can wind around obstacles but can never beat a shorter
+            // straight line. Usually one native route is enough.
+            if (candidate.LowerBound >= shortest) break;
+            if (worker.History?.Avoid(candidate.Stop, _field.Revision) == true) continue;
+            if (ApproachDistance(worker.Start, candidate.Stop) is not double distance || distance >= shortest) continue;
+            best = candidate.Stop;
+            shortest = distance;
+        }
+        return best;
     }
 
     // A volunteer can still defend the edge of a moving incident. Check the bell’s
@@ -193,6 +229,12 @@ public sealed class WardenTargetSelector
         // Prefer the outer edge at every height before closing the gap.
         // Never stand under the fire or plan with the arrival tolerance.
         foreach (var ring in ApproachRings)
+        foreach (var stop in RingStops(fire, ring))
+            yield return stop;
+    }
+
+    private static IEnumerable<Vector3> RingStops(Vector3 fire, Vector3[] ring)
+    {
         for (int below = 0; below <= VerticalReach; below++)
         foreach (var offset in ring)
             yield return fire + offset - new Vector3(0, below, 0);

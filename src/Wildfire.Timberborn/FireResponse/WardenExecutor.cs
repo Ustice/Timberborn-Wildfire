@@ -129,8 +129,11 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         if (_carrier.IsCarrying || _reserver.StockReservation.Inventory is not null || _reserver.CapacityReservation.Inventory is not null)
             return Refuse(WardenResponseReason.OtherWork, "Finishing previous work");
         if (station.Access.Accesses.Count == 0) return Refuse(WardenResponseReason.NoAccess, "Station has no access");
-        var start = _navigator.CurrentAccessOrPosition();
-        var reason = _targets.FindTarget(start, station.Access.Accesses[0], WardenTargetSelector.ResponseRange, out _target, _approaches);
+        // An empty tank travels to the station first. Preview the spray leg
+        // from the refill point, even if the worker starts across the fire.
+        var entrance = station.Access.Accesses[0];
+        var start = _equipment.Loaded ? _navigator.CurrentAccessOrPosition() : entrance;
+        var reason = _targets.FindTarget(start, entrance, WardenTargetSelector.ResponseRange, out _target, _approaches);
         if (reason != WardenResponseReason.None)
             return Refuse(reason, reason.ToString());
         if (!_equipment.Loaded && !station.Inventory.HasUnreservedStock(WardenEquipment.Bucket))
