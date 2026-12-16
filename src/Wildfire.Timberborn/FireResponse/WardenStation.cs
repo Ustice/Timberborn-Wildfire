@@ -44,14 +44,14 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     }
     // New assignments follow the worker's own hours. Ongoing trips may
     // finish after the shift, including across a save.
-    internal bool HasWardenOnShift
+    internal Worker? WardenOnShift
     {
         get
         {
             foreach (var worker in Workplace.AssignedWorkers)
                 if (worker.Employed && ReferenceEquals(worker.Workplace, Workplace) &&
-                    worker.GetComponent<WorkerWorkingHours>().AreWorkingHours) return true;
-            return false;
+                    worker.GetComponent<WorkerWorkingHours>().AreWorkingHours) return worker;
+            return null;
         }
     }
 

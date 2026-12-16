@@ -20,7 +20,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     }
 
     private readonly record struct Range(Vector3 Access, int Radius, Watch Duty);
-    private enum Watch { Outside, Unstaffed, Keeper, Warden }
+    private enum Watch { Outside, Unstaffed, NoWater, Keeper, Warden }
 
     // Read open entrances once per review or visible warning. A station in
     // the proposed ignition set cannot protect its own planned burn.
@@ -36,8 +36,17 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
             if (station && station.Operational && station.Access.Accesses.Count > 0 &&
                 targets?.Contains(station.GetComponent<EntityComponent>().EntityId) != true)
                 ranges.Add(new(station.Access.Accesses[0], WardenTargetSelector.ResponseRange,
-                    station.HasWardenOnShift ? Watch.Warden : Watch.Unstaffed));
+                    WardenWatch(station)));
         return ranges;
+    }
+
+    private static Watch WardenWatch(WardenStation station)
+    {
+        if (station.WardenOnShift is not { } worker) return Watch.Unstaffed;
+        // A reserved unit can already belong to the outgoing Warden. Count
+        // physical water here. Only the actual trip checks reservations.
+        return station.Inventory.AmountInStock(WardenEquipment.WaterId) > 0 ||
+            worker.GetComponent<WardenEquipment>()?.Loaded == true ? Watch.Warden : Watch.NoWater;
     }
 
     private static Watch WatchAt(FireGrid grid, int index, List<Range> ranges)
@@ -48,8 +57,8 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         foreach (var range in ranges)
         {
             if (!Contains(range.Access, cell, range.Radius)) continue;
-            if (range.Duty != Watch.Unstaffed) return range.Duty;
-            watch = Watch.Unstaffed;
+            if (range.Duty is Watch.Keeper or Watch.Warden) return range.Duty;
+            if (watch == Watch.Outside || range.Duty == Watch.NoWater) watch = range.Duty;
         }
         return watch;
     }
@@ -58,23 +67,25 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     {
         Watch.Keeper => "Wildfire.FireAlert.Keeper",
         Watch.Warden => "Wildfire.FireAlert.Warden",
+        Watch.NoWater => "Wildfire.FireAlert.NoWater",
         Watch.Unstaffed => "Wildfire.FireAlert.Unstaffed",
         _ => "Wildfire.FireAlert.Outside"
     };
 
-    internal (int Outside, int Unstaffed) Review(FireGrid grid, BurnSite[] sites)
+    internal (int Outside, int Unstaffed, int NoWater) Review(FireGrid grid, BurnSite[] sites)
     {
-        if (sites.Length == 0 || Bells.Count + Wardens.Count == 0) return (sites.Length, 0);
+        if (sites.Length == 0 || Bells.Count + Wardens.Count == 0) return (sites.Length, 0, 0);
         var ranges = OpenRanges(sites.Select(site => site.Owner).ToHashSet());
-        if (ranges.Count == 0) return (sites.Length, 0);
-        int outside = 0, unstaffed = 0;
+        if (ranges.Count == 0) return (sites.Length, 0, 0);
+        int outside = 0, unstaffed = 0, noWater = 0;
         foreach (var site in sites)
         {
             var watch = WatchAt(grid, site.Cell, ranges);
             if (watch == Watch.Outside) outside++;
             if (watch == Watch.Unstaffed) unstaffed++;
+            if (watch == Watch.NoWater) noWater++;
         }
-        return (outside, unstaffed);
+        return (outside, unstaffed, noWater);
     }
 
     internal static IEnumerable<Vector3Int> Surfaces(StackableBlockService surfaces, Vector3Int size,

@@ -73,15 +73,27 @@ internal static class BurnRangeBench
             Require(Outside() == 2, "Bell edge mismatch");
             stationRange.OnEnterFinishedState();
             Require(Outside() == 1, "Overlapping ranges double counted or ignored elevation");
-            Require(coverage.Review(grid, sites) == (1, 3), "Empty stations looked staffed");
+            Require(coverage.Review(grid, sites) == (1, 3, 0), "Empty stations looked staffed");
             Require(Alert(1) == "Wildfire.FireAlert.Unstaffed" && Alert(2) == "Wildfire.FireAlert.Outside",
                 "Fire warning missed vertical range or staffing");
-            wardens.Add(Assign(wardenHost, jobs, null));
-            Require(coverage.Review(grid, sites) == (1, 1), "On-shift Warden missed shared edge");
+            var pack = Empty<Inventory>();
+            wardens.Add(Assign(wardenHost, jobs, null, pack));
+            Require(coverage.Review(grid, sites) == (1, 1, 2) && Alert(1) == "Wildfire.FireAlert.NoWater",
+                "An empty station looked supplied or lost its on-duty worker");
+            supply.GiveExisting(WardenEquipment.Bucket);
+            Require(coverage.Review(grid, sites) == (1, 1, 0), "On-shift Warden missed shared edge");
             Require(Alert(1) == "Wildfire.FireAlert.Warden" && Alert(0) == "Wildfire.FireAlert.Unstaffed",
                 "An unstaffed bell hid the overlapping Warden");
+            supply.TakeExisting(WardenEquipment.Bucket);
+            pack.GiveExisting(WardenEquipment.Bucket);
+            Require(coverage.Review(grid, sites) == (1, 1, 0) && Alert(3) == "Wildfire.FireAlert.Warden",
+                "A loaded Warden needed a second water at the station");
+            pack.TakeExisting(WardenEquipment.Bucket);
             keepers.Add(Assign(keeperHost, bellJobs, gate));
-            Require(coverage.Review(grid, sites) == (1, 0), "Keeper at the bell overlooked");
+            Require(coverage.Review(grid, sites) == (1, 0, 1) && Alert(1) == "Wildfire.FireAlert.Keeper",
+                "A dry Warden hid the staffed bell");
+            supply.GiveExisting(WardenEquipment.Bucket);
+            Require(coverage.Review(grid, sites) == (1, 0, 0), "Keeper at the bell overlooked");
             Require(Alert(0) == "Wildfire.FireAlert.Keeper", "Fire warning missed the keeper");
             keepers.Clear();
             Set(bellPause, "<Paused>k__BackingField", true);
@@ -93,7 +105,7 @@ internal static class BurnRangeBench
             Require(Outside() == 1, "Restored stations ignored");
             stationRange.OnExitFinishedState();
             Require(Outside() == 2, "Retired station counted");
-            Require(coverage.Review(grid, new[] { new BurnSite(bellId, grid.ToIndex(0, 4, 2)) }) == (1, 0),
+            Require(coverage.Review(grid, new[] { new BurnSite(bellId, grid.ToIndex(0, 4, 2)) }) == (1, 0, 0),
                 "A targeted bell protected its own burn");
             coverage.Unload();
             Require(Outside() == 4, "Retained ranges after unload");
@@ -108,12 +120,19 @@ internal static class BurnRangeBench
         }
     }
 
-    private static Worker Assign(GameObject host, Workplace workplace, Enterable building)
+    private static Worker Assign(GameObject host, Workplace workplace, Enterable building, Inventory pack = null)
     {
         var worker = Empty<Worker>();
         var hours = Empty<WorkerWorkingHours>();
         var entry = Empty<Enterer>();
-        Bind(host, worker, hours, entry);
+        if (pack == null) Bind(host, worker, hours, entry);
+        else
+        {
+            var gear = new WardenEquipment(null);
+            Bind(host, worker, hours, entry, gear, pack, new Inventories());
+            ConfigureStorage(pack, Goods("Water"), "Water", "Wildfire.WardenEquipment");
+            gear.InitializeInventory(pack);
+        }
         Set(hours, "_ignoreWorkingHours", true);
         Set(worker, "<Workplace>k__BackingField", workplace);
         Set(entry, "<CurrentBuilding>k__BackingField", building);

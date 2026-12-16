@@ -6,7 +6,21 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class WardenPresentationTests
 {
     private static readonly WardenStationViewState Ready = new(false, true, true, true, 1, false,
-        WardenPhase.Idle, WardenResponseReason.None);
+        WardenPhase.Idle, WardenResponseReason.None) { WaterAvailable = true };
+
+    [Theory]
+    [InlineData(WardenResponseReason.None)]
+    [InlineData(WardenResponseReason.NoFire)]
+    public void AnEmptyStationWarnsBeforeAnAlarmWithoutHidingActiveWork(WardenResponseReason reason)
+    {
+        var empty = Ready with { Reason = reason, WaterAvailable = false };
+        string Status(WardenStationViewState state) => WardenStationPresentation.StatusKey(state);
+        Assert.Equal("Wildfire.Warden.NoWater", Status(empty));
+        Assert.Equal("Wildfire.Warden.OffDuty", Status(empty with { OffDuty = true }));
+        Assert.Equal("Wildfire.Warden.Restocking", Status(empty with { Restocking = true }));
+        Assert.Equal("Wildfire.Warden.Fetching", Status(empty with { Phase = WardenPhase.Fetching }));
+        Assert.Equal("Wildfire.Warden.UnsafeRoute", Status(empty with { Reason = WardenResponseReason.UnsafeRoute }));
+    }
 
     [Fact]
     public void ShiftEndRetiresTheWatchMessageWithoutHidingWorkInProgress()
@@ -25,7 +39,7 @@ public sealed class WardenPresentationTests
     [Fact]
     public void ACompletedRefillClearsTheLastWaterShortageEvenAfterTheShiftEnds()
     {
-        var waiting = Ready with { Reason = WardenResponseReason.NoWater };
+        var waiting = Ready with { Reason = WardenResponseReason.NoWater, WaterAvailable = false };
         Assert.Equal("Wildfire.Warden.NoWater", WardenStationPresentation.StatusKey(waiting));
         var supplied = waiting with { WaterAvailable = true };
         Assert.Equal("Wildfire.Warden.WaterAvailable", WardenStationPresentation.StatusKey(supplied));

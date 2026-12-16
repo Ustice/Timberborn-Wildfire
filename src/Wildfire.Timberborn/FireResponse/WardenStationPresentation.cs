@@ -33,6 +33,8 @@ public static class WardenStationPresentation
         return state.Phase switch
         {
             WardenPhase.Idle when state.OffDuty => "Wildfire.Warden.OffDuty",
+            WardenPhase.Idle when !state.WaterAvailable &&
+                state.Reason is WardenResponseReason.None or WardenResponseReason.NoFire => "Wildfire.Warden.NoWater",
             WardenPhase.Idle when state.Reason == WardenResponseReason.NoWater && state.WaterAvailable =>
                 "Wildfire.Warden.WaterAvailable",
             WardenPhase.Retargeting => "Wildfire.Warden.Retargeting",
