@@ -1,13 +1,18 @@
 Wildfire for Timberborn · Mac playtest
 
 This playtest is for Timberborn Experimental Mode on macOS. We tested
-Folktails and Iron Teeth on version 1.1.2.9. The stable branch is unverified.
+Folktails and Iron Teeth on version 1.1.2.9 Experimental. The stable
+branch can crash even if it shows the same game version.
 The Windows build is still to come.
 
 Start a new Experimental settlement with only Wildfire enabled. If you
 prefer an existing Experimental save, use a separate copy and keep its
 required mods enabled. Keep your original safe. Fire can destroy buildings
 and goods. A save made with Wildfire may need this build to load again.
+
+Updating from 0.1.0.1? Keep a copy of your save from before the update.
+An exhausted plant can write new data that the first playtest cannot read.
+Use that untouched copy if you go back to the older build.
 
 Install
 
@@ -36,8 +41,8 @@ Try a small fire
 
 As Folktails, staff a Fire Bell. Select a nearby staffed workplace and
 turn on “Allow fire brigade duty”. Give volunteers a short path to a
-clean shore with a little over 0.2 m of water. Keep space in a reachable
-water tank so they can return unused buckets.
+clean shore with a little over 0.2 m of water. Keep a reachable tank set to
+Water for returns. A full tank can work if room opens later.
 
 For a second trial, enable “Allow tank water as backup” on the bell.
 If nobody can make a shore trip, one volunteer can fetch drinking

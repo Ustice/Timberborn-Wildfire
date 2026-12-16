@@ -234,13 +234,17 @@ const validateReleaseIdentity = (
   const changelogPath = join(repoRoot, "CHANGELOG.md");
   requireFile(changelogPath);
   const changelog = readFileSync(changelogPath, "utf8");
-  const changelogHeading = `## [${releaseVersion}] - `;
+  // Automated test builds share the development notes between numbered
+  // releases. The tag-driven release workflow always needs its own entry.
+  const rolling = process.env.WILDFIRE_PLAYTEST_BUILD && !expectedTag;
+  const entry = rolling ? "Unreleased" : releaseVersion;
+  const changelogHeading = rolling ? "## [Unreleased]\n" : `## [${releaseVersion}] - `;
   if (!changelog.includes(changelogHeading)) {
-    fail(`CHANGELOG.md must contain a release heading for ${releaseVersion}.`);
+    fail(`CHANGELOG.md must contain a release heading for ${entry}.`);
   }
 
   return {
-    changelogEntry: `CHANGELOG.md#[${releaseVersion}]`,
+    changelogEntry: `CHANGELOG.md#[${entry}]`,
     releaseTag: expectedTag,
     releaseVersion,
   };

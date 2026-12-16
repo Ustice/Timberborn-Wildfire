@@ -2,15 +2,15 @@
 
 [Wildfire](https://steamcommunity.com/sharedfiles/filedetails/?id=3730392791) brings fire into Timberborn’s water management, settlement planning and recovery.
 
-[Download the Mac playtest](https://github.com/Ustice/Timberborn-Wildfire/releases/tag/0.1.0.1) for **Timberborn Experimental**. In Steam, check the selected branch before you start. The version number alone can look the same on both branches.
+[Download the Mac playtest](https://ustice.github.io/Timberborn-Wildfire/playtest/) for **Timberborn Experimental**. In Steam, check the selected branch before you start. The version number alone can look the same on both branches.
 
-Choose `Wildfire-0.1.0.1-macOS-1fbb2268918d.zip` under Assets. Follow the [installation instructions](https://github.com/Ustice/Timberborn-Wildfire/blob/0.1.0.1/docs/release/playtest.txt) and [firefighting guide for both factions](https://github.com/Ustice/Timberborn-Wildfire/blob/0.1.0.1/docs/firefighting.md) for that download. Use a new settlement or a separate copy of a save.
+Download the macOS ZIP from that page. It links to the installation instructions and firefighting guide for the same build. Use a new settlement or a separate copy of a save. [Earlier numbered downloads](https://github.com/Ustice/Timberborn-Wildfire/releases) remain available.
 
 [Report a gameplay or compatibility problem](docs/release/support.md). Include the ZIP filename and the selected Steam branch. Keep saves and logs private.
 
 ## Development builds
 
-The [development playtest](docs/release/playtest.txt) and [current firefighting guide](docs/firefighting.md) cover features added since the public download. If you received a newer ZIP directly, use the instructions that came with it.
+The [development playtest](docs/release/playtest.txt) and [current firefighting guide](docs/firefighting.md) track the development branch. If you received a newer ZIP directly, use the instructions that came with it.
 
 Development happens on `codex/wildfire-next`. Read the [gameplay design](docs/DESIGN.md) for intent and the [architecture](docs/ARCHITECTURE.md) for the existing implementation. The [Forest Watch playtest](scripts/qa/forest/README.md#play-forest-watch) follows an autonomous water delivery in a disposable settlement on the development Mac. [Explore the recorded trials](https://ustice.github.io/Timberborn-Wildfire/).
 

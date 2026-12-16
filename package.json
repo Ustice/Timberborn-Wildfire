@@ -9,6 +9,8 @@
     "qa:db:migrate": "bunx prisma migrate deploy",
     "qa:log-tool-run": "bun scripts/qa-log-tool-run.ts",
     "qa:tool-report": "bun scripts/qa-tool-report.ts",
+    "playtest:prepare": "bun scripts/playtest/publish.ts --prepare",
+    "playtest:publish": "bun scripts/playtest/publish.ts --publish",
     "release:package": "bun scripts/package-release.ts",
     "release:playtest": "bun run release:package && bun scripts/package-playtest.ts",
     "workshop:package": "bun scripts/package-steam-workshop.ts",

@@ -1,8 +1,45 @@
 # Wildfire Release Versions
 
+## Automatic Mac playtests
+
+The [current Mac download](https://ustice.github.io/Timberborn-Wildfire/playtest/)
+points to a numbered prerelease. The Wildfire development automation on
+the Mac mini runs `bun run playtest:publish` after pushing changes and
+retries on its scheduled checks. This uses the existing local checkout,
+licensed Unity, installed Experimental game and GitHub CLI. It never
+pulls or runs a pull request from GitHub. A sleeping or busy Mac can
+delay an update. Several pushes can resolve to one tested download.
+
+- The local branch must be clean and match the tip of `codex/wildfire-next`
+  on Ustice/Timberborn-Wildfire. The push CI for that exact commit must
+  pass. Documentation or test changes alone do not need another download.
+- Run `bun run playtest:prepare` for the same checks without publishing.
+  The publisher exports the commit, rebuilds the four Unity bundles,
+  checks the ZIP against staging and runs the managed tests and native
+  Unity bench on the extracted package. The process does not install the
+  mod, launch Timberborn, touch saves or require a new live playthrough.
+- Only successful kits reach `release/verified/<commit>-<version>/assets`.
+  The private receipt records all three hashes. Reusing a kit checks
+  those hashes again. A Steam build change requires compatibility review.
+- The next bare four-part version follows the last published Mac playtest.
+  The build process passes the fourth component as `WILDFIRE_PLAYTEST_BUILD`.
+  To reproduce the version from a numbered tag, set that variable to its
+  fourth component before running `bun run release:playtest` on the tag.
+  Automatic test builds share the Unreleased notes between milestones.
+- The uploader stages only the Mac ZIP, guide and SHA-256 file in a
+  draft. It checks every uploaded digest and the branch again before
+  making the prerelease public. It never replaces old assets or promotes
+  a stable GitHub or Steam Workshop release. Only the single file
+  `playtest/index.html` on gh-pages changes after publication.
+- Repeat the command to finish an interrupted matching draft or repair
+  the page. A conflicting draft, tag, changed asset or lock needs
+  inspection. Never remove a lock while another builder is active.
+
+## Tagged releases
+
 The manifest version, package version, release tag, and changelog entry identify the same release.
 
-## Version Sources
+### Version Sources
 
 - `scripts/release-manifest.ts` defines the version used by deployment and package validation.
 - `CHANGELOG.md` owns the human-readable release notes for that same version.

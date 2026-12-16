@@ -6,6 +6,14 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+## [0.1.0.2] - 2026-12-16
+
+### Mac playtest
+
+- Fixed a crash when Wildfire encounters a plant whose harvest counter has gone below zero. Keep a separate save before updating. Older builds cannot read the new record for an exhausted plant if it is written.
+- Volunteers keep walking through turns when a fire update leaves the path safe. They check storage before filling a bucket, coordinate returns and can finish walking home after a reload.
+- The burn review warns when the brigade lacks a tank set to Water. A building fire can interrupt a grove warning so you can find the building quickly.
+- Damaged plants and buildings show scorching. Heat view includes wind direction.
 - The burn review warns when a target is within range but nobody is on watch. Warden stations also show when their assigned worker is off duty.
 - In Heat view, choose **Dead plants** or **Workshops** to find the next visible source of sparks. The selection panel explains how to prevent ignition.
 - Select **Fire** in Heat view to find the strongest visible flame. If the cutaway hides every flame, the legend shows the lowest burning level. Use **Heat** to check for lingering hot spots.
