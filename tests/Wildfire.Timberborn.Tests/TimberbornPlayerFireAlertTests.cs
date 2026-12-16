@@ -25,6 +25,31 @@ public sealed class TimberbornPlayerFireAlertTests
         Assert.Equal("12 building=False", player.WarningMessages.Last());
     }
 
+    [Fact]
+    public void FirstBuildingBreaksThroughThenNearbyBuildingsShareTheReminder()
+    {
+        var player = new RecordingPlayerNotificationSink();
+        var sink = new TimberbornPlayerFireAlertSink(player, new RecordingFireLogSink());
+        sink.ConfigureGrid(new(96, 1, 1), (_, building) => building ? "Building" : "Grove");
+        void Ignite(uint tick, int cell, bool building)
+        {
+            sink.BeginAlertDispatch(tick);
+            sink.PublishAlert(new(cell, tick, TimberbornFireAlertKind.FireStarted, 9));
+            if (building) sink.PublishConsequences(new(tick, []) { BuildingIgnitions = [cell] });
+            sink.CompleteAlertDispatch(tick);
+        }
+
+        Ignite(1, 3, false);
+        Ignite(2, 4, true);
+        Ignite(14, 5, true);
+        Ignite(15, 6, false);
+        Ignite(16, 80, true);
+        Ignite(31, 7, true);
+        Ignite(32, 8, true);
+        Assert.Equal([3, 4, 80, 8], player.FocusCellIndices);
+        Assert.Equal(["Grove", "Building", "Building", "Building"], player.WarningMessages);
+    }
+
     [Theory]
     [InlineData(92107, 92747)]
     [InlineData(92747, 92107)]

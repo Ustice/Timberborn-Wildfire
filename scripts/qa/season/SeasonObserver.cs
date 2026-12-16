@@ -129,14 +129,17 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                         camera.RestoreState(new CameraState(new Vector3(34f, 9f, 24f), -2.8f, 10, 52));
 #endif
                     if (File.Exists(FileAt("contacts"))) ContactWatch.Install(runtime, FileAt("contacts"));
-                    if (factoryOffset == 0) IgniteFactory();
+                    if (factoryOffset == 0) IgniteAt(34, 24, 9);
                     speed.ChangeSpeed(1);
                     return;
                 }
                 if (factoryDay)
                 {
-                    camera.RestoreState(new CameraState(new Vector3(34f, 9f, 24f), -2.8f, 10, 52));
-                    IgniteFactory();
+                    bool paper = File.ReadAllText(FileAt("factory-day")) == "paper";
+                    var center = paper ? new Vector3(92f, 5f, 73f) : new Vector3(34f, 9f, 24f);
+                    camera.RestoreState(new CameraState(center, -2.8f, 10, 52));
+                    if (paper) IgniteAt(92, 73, 5);
+                    else IgniteAt(34, 24, 9);
                 }
                 if (heat.Active || hillside.Active || demolition.Active) return;
                 if (File.Exists(FileAt("soap")))
@@ -272,11 +275,10 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
         speed.ChangeSpeed(prior);
     }
 
-    // Sample the occupied district from the existing safety observation.
     private long lastFactoryPhoto;
 
-    private void IgniteFactory() => runtime.RegisterChange(new Wildfire.Core.FireSimChange(
-        new Wildfire.Core.FireGrid(128, 128, 33).ToIndex(34, 24, 9), Ignite: true));
+    private void IgniteAt(int x, int y, int z) => runtime.RegisterChange(new Wildfire.Core.FireSimChange(
+        new Wildfire.Core.FireGrid(128, 128, 33).ToIndex(x, y, z), Ignite: true));
 
     // No pause, tick flush, save or read of the GPU buffers.
     private void ObserveFactory(long tick)

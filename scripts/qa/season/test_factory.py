@@ -4,6 +4,23 @@ from check import audit_fields
 from factory import firework_blasts, uninterrupted_peak, verify_fireworks
 
 
+class DistrictWarnings(unittest.TestCase):
+    def test_wooden_floors_share_an_alarm_but_a_distant_building_can_interrupt(self):
+        from factory_day import building_warnings
+
+        def alert(tick, cell):
+            return (f"wildfire_timberborn_player_fire_alert_updated tick={tick} focus_cell_index={cell} "
+                    'classes=ashaftermath,structureonfire notification_sent=true '
+                    'message="Building on fire. Beyond response range."\n')
+
+        first = alert(1, 20)
+        self.assertEqual(3, building_warnings(first + alert(15, 33) + alert(31, 20), 20))
+        with self.assertRaisesRegex(ValueError, "Repeated"):
+            building_warnings(first + alert(30, 20 + 128*128), 20)
+        with self.assertRaisesRegex(ValueError, "Opening"):
+            building_warnings(first, 31)
+
+
 class FireworkTests(unittest.TestCase):
     def test_held_factory_cadence_uses_elapsed_native_time_and_saved_phase(self):
         from types import SimpleNamespace

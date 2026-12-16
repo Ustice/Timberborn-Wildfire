@@ -99,7 +99,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         {
             // Prefer buildings over ordinary spread. Keep the same location
             // history, source priority and stable tie-break among buildings.
-            if (_currentBuildingStarts == 0) _fires.Begin(input.Tick);
+            if (_currentBuildingStarts == 0) _fires.Begin(input.Tick, building: true);
             _currentBuildingStarts += cells.Count;
             foreach (int cell in cells) ConsiderFire(cell, input.Tick);
         }
@@ -303,7 +303,8 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     {
         if (_lastNotificationTick is not { } last || tick < last) return false;
         int fire = Priority(TimberbornWorldConsequenceFeedbackClass.ActiveFire);
-        if (urgency == fire && _fires.Recent) return true;
+        if (_fires.Recent && (urgency == fire || _currentBuildingStarts > 0 &&
+            urgency == Priority(TimberbornWorldConsequenceFeedbackClass.StructureOnFire))) return true;
         if (urgency > _lastNotificationPriority) return false;
 
         // A fire elsewhere can break through an ordinary spread reminder.

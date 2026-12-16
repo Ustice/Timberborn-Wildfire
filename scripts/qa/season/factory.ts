@@ -6,8 +6,8 @@ import { markFieldAudit, watchRecovery, withPrivateFixture } from "./recovery";
 
 const [parent, mode = "start", ...extra] = Bun.argv.slice(2);
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length ||
-    !["start", "resume", "hold", "hold-live", "hold-resume", "follow", "day", "day-held"].includes(mode))
-  throw new Error("Expected a private midgame trial and start, resume, hold, hold-live, hold-resume, follow, day or day-held");
+    !["start", "resume", "hold", "hold-live", "hold-resume", "follow", "day", "day-held", "paper"].includes(mode))
+  throw new Error("Expected a private midgame trial and start, resume, hold, hold-live, hold-resume, follow, day, day-held or paper");
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 const seal = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b";
@@ -31,7 +31,7 @@ async function run(source: string) {
       writeFileSync(join(dirname(probe), "spark-watch"), "1");
   });
 }
-if (mode === "day" || mode === "day-held") {
+if (mode === "day" || mode === "day-held" || mode === "paper") {
   if (!Bun.env.WILDFIRE_QA_PACKAGE || !Bun.env.WILDFIRE_GROVE_SHADER_SHA256 || contactWatch)
     throw new Error("Expected a pinned player package without contact overrides");
   const day = (source: string) =>
