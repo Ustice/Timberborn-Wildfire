@@ -14,6 +14,11 @@ namespace Wildfire.Research;
 internal sealed class CrewWatch
 {
     private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+    private static readonly FieldInfo Trip = typeof(BorrowedDutyExecutor).GetField("_waterTrip", Hidden);
+    // Keep the shore= trace field comparable with earlier pond trials.
+    // Their packages called the pickup point Shore before tank trips existed.
+    private static readonly PropertyInfo Pickup = Trip.FieldType.GetProperty("PickupPoint")
+        ?? Trip.FieldType.GetProperty("Shore") ?? throw new MissingMemberException(Trip.FieldType.FullName, "PickupPoint");
     private readonly BorrowedDutyExecutor actor;
     private readonly FireBrigadeWorkplace donor;
     private string previous;
@@ -50,9 +55,9 @@ internal sealed class CrewWatch
             recorder.FramePeriod = .070f;
             recorder.Segment = "CREW";
         }
-        var trip = typeof(BorrowedDutyExecutor).GetField("_waterTrip", Hidden).GetValue(actor);
+        var trip = Trip.GetValue(actor);
         var approach = trip?.GetType().GetProperty("Approach").GetValue(trip);
-        var shore = trip?.GetType().GetProperty("Shore").GetValue(trip);
+        var shore = trip == null ? null : Pickup.GetValue(trip);
         var cell = trip?.GetType().GetProperty("FireCell").GetValue(trip);
         object Read(string key) => typeof(BorrowedDutyExecutor).GetProperty(key, Hidden).GetValue(actor);
         var state = $"phase={actor.Phase} loaded={actor.GetComponent<WardenEquipment>().Loaded} assigned={donor.Workplace.AssignedWorkers.Any(w => w.GetComponent<BorrowedDutyExecutor>() == actor)} " +
