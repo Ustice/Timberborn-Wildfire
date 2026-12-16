@@ -108,6 +108,8 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
             return;
         }
         var lines = new List<string> { _loc.T("Wildfire.Burn.Sites", plan.Sites.Length, plan.OutsideResponseRange) };
+        if (plan.SitesWithoutDistrict > 0)
+            lines.Add(_loc.T("Wildfire.Burn.Disconnected", plan.SitesWithoutDistrict));
         if (plan.InRangeWithoutStaff > 0)
             lines.Add(_loc.T("Wildfire.Burn.Unstaffed", plan.InRangeWithoutStaff));
         if (plan.SitesWithoutBrigade > 0)
@@ -165,6 +167,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         return plan with
         {
             OutsideResponseRange = coverage.Outside,
+            SitesWithoutDistrict = coverage.Disconnected,
             InRangeWithoutStaff = coverage.Unstaffed,
             SitesWithoutBrigade = coverage.NoBrigade,
             SitesWithoutWardenWater = coverage.NoWater

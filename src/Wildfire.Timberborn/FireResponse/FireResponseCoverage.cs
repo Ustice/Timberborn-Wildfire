@@ -20,7 +20,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     }
 
     private readonly record struct Range(Vector3 Access, int Radius, Watch Duty);
-    private enum Watch { Outside, Unstaffed, NoBrigade, NoWater, Keeper, Warden }
+    private enum Watch { Outside, Disconnected, Unstaffed, NoBrigade, NoWater, Keeper, Warden }
 
     // Read open entrances once per review or visible warning. A station in
     // the proposed ignition set cannot protect its own planned burn.
@@ -42,12 +42,14 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
 
     private static Watch BellWatch(FireBellStation bell)
     {
+        if (!ResponseWorkplace.HasDistrict(bell.Workplace)) return Watch.Disconnected;
         if (!bell.HasKeeper) return Watch.Unstaffed;
         return bell.Mobilization.Participants(bell).Any() ? Watch.Keeper : Watch.NoBrigade;
     }
 
     private static Watch WardenWatch(WardenStation station)
     {
+        if (!ResponseWorkplace.HasDistrict(station.Workplace)) return Watch.Disconnected;
         if (station.WardenOnShift is not { } worker) return Watch.Unstaffed;
         // A reserved unit can already belong to the outgoing Warden. Count
         // physical water here. Only the actual trip checks reservations.
@@ -76,25 +78,27 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         Watch.Warden => building ? "Wildfire.BuildingFire.Warden" : "Wildfire.FireAlert.Warden",
         Watch.NoBrigade => building ? "Wildfire.BuildingFire.NoBrigade" : "Wildfire.FireBell.NoParticipation",
         Watch.NoWater => building ? "Wildfire.BuildingFire.NoWater" : "Wildfire.FireAlert.NoWater",
+        Watch.Disconnected => building ? "Wildfire.BuildingFire.Disconnected" : "Wildfire.FireAlert.Disconnected",
         Watch.Unstaffed => building ? "Wildfire.BuildingFire.Unstaffed" : "Wildfire.FireAlert.Unstaffed",
         _ => building ? "Wildfire.BuildingFire.Outside" : "Wildfire.FireAlert.Outside"
     };
 
-    internal (int Outside, int Unstaffed, int NoWater, int NoBrigade) Review(FireGrid grid, BurnSite[] sites)
+    internal (int Outside, int Unstaffed, int NoWater, int NoBrigade, int Disconnected) Review(FireGrid grid, BurnSite[] sites)
     {
-        if (sites.Length == 0 || Bells.Count + Wardens.Count == 0) return (sites.Length, 0, 0, 0);
+        if (sites.Length == 0 || Bells.Count + Wardens.Count == 0) return (sites.Length, 0, 0, 0, 0);
         var ranges = OpenRanges(sites.Select(site => site.Owner).ToHashSet());
-        if (ranges.Count == 0) return (sites.Length, 0, 0, 0);
-        int outside = 0, unstaffed = 0, noWater = 0, noBrigade = 0;
+        if (ranges.Count == 0) return (sites.Length, 0, 0, 0, 0);
+        int outside = 0, unstaffed = 0, noWater = 0, noBrigade = 0, disconnected = 0;
         foreach (var site in sites)
         {
             var watch = WatchAt(grid, site.Cell, ranges);
             if (watch == Watch.Outside) outside++;
+            if (watch == Watch.Disconnected) disconnected++;
             if (watch == Watch.Unstaffed) unstaffed++;
             if (watch == Watch.NoWater) noWater++;
             if (watch == Watch.NoBrigade) noBrigade++;
         }
-        return (outside, unstaffed, noWater, noBrigade);
+        return (outside, unstaffed, noWater, noBrigade, disconnected);
     }
 
     internal static IEnumerable<Vector3Int> Surfaces(StackableBlockService surfaces, Vector3Int size,

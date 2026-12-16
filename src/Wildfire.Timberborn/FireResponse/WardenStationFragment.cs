@@ -96,6 +96,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
             _station.Operational, _field.ResponseEnabled, workplace.NumberOfAssignedWorkers,
             supply is not null, executor?.Phase ?? WardenPhase.Idle,
             executor?.ResponseReason ?? WardenResponseReason.None) {
+                Disconnected = !ResponseWorkplace.HasDistrict(workplace),
                 OffDuty = _station.WardenOnShift is null,
                 Detouring = executor?.Detouring == true,
                 FetchingFoam = supply == WardenStation.FoamId,

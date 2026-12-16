@@ -58,7 +58,9 @@ internal static class BurnRangeBench
             var entry = Empty<Accessible>();
             var accesses = new List<Vector3> { new(36.5f, 2, 4.5f) };
             Set(entry, "_accesses", accesses);
-            Bind(stationHost, station, stationRange, Empty<PausableBuilding>(), jobs, Empty<EntityComponent>(),
+            var stationDistrict = Empty<DistrictBuilding>();
+            Set(stationDistrict, "<District>k__BackingField", district);
+            Bind(stationHost, station, stationRange, stationDistrict, Empty<PausableBuilding>(), jobs, Empty<EntityComponent>(),
                 supply, new Inventories(), Empty<BlockObject>(), Empty<BuildingAccessible>());
             Set(station, "<Access>k__BackingField", entry);
             Set(station, "<Workplace>k__BackingField", jobs);
@@ -79,23 +81,33 @@ internal static class BurnRangeBench
             Require(Outside() == 2, "Bell edge mismatch");
             stationRange.OnEnterFinishedState();
             Require(Outside() == 1, "Overlapping ranges double counted or ignored elevation");
-            Require(coverage.Review(grid, sites) == (1, 3, 0, 0), "Empty stations looked staffed");
+            Require(coverage.Review(grid, sites) == (1, 3, 0, 0, 0), "Empty stations looked staffed");
             Require(Alert(1) == "Wildfire.FireAlert.Unstaffed" && Alert(2) == "Wildfire.FireAlert.Outside",
                 "Fire warning missed vertical range or staffing");
             Require(coverage.AlertKey(grid, sites[1].Cell, true) == "Wildfire.BuildingFire.Unstaffed" &&
                 coverage.AlertKey(grid, sites[2].Cell, true) == "Wildfire.BuildingFire.Outside",
                 "Building fire warning lost vertical range or staffing");
+            Set(local, "<District>k__BackingField", (DistrictCenter)null);
+            Require(coverage.Review(grid, sites) == (1, 2, 0, 0, 1) &&
+                Alert(0) == "Wildfire.FireAlert.Disconnected" && Alert(1) == "Wildfire.FireAlert.Unstaffed",
+                "A disconnected bell hid a connected station or a broken path");
+            Set(stationDistrict, "<District>k__BackingField", (DistrictCenter)null);
+            Require(coverage.Review(grid, sites) == (1, 0, 0, 0, 3) &&
+                coverage.AlertKey(grid, sites[3].Cell, true) == "Wildfire.BuildingFire.Disconnected",
+                "A disconnected station looked staffed");
+            Set(local, "<District>k__BackingField", district);
+            Set(stationDistrict, "<District>k__BackingField", district);
             var pack = Empty<Inventory>();
             wardens.Add(Assign(wardenHost, jobs, null, pack));
-            Require(coverage.Review(grid, sites) == (1, 1, 2, 0) && Alert(1) == "Wildfire.FireAlert.NoWater",
+            Require(coverage.Review(grid, sites) == (1, 1, 2, 0, 0) && Alert(1) == "Wildfire.FireAlert.NoWater",
                 "An empty station looked supplied or lost its on-duty worker");
             supply.GiveExisting(WardenEquipment.Bucket);
-            Require(coverage.Review(grid, sites) == (1, 1, 0, 0), "On-shift Warden missed shared edge");
+            Require(coverage.Review(grid, sites) == (1, 1, 0, 0, 0), "On-shift Warden missed shared edge");
             Require(Alert(1) == "Wildfire.FireAlert.Warden" && Alert(0) == "Wildfire.FireAlert.Unstaffed",
                 "An unstaffed bell hid the overlapping Warden");
             supply.TakeExisting(WardenEquipment.Bucket);
             pack.GiveExisting(WardenEquipment.Bucket);
-            Require(coverage.Review(grid, sites) == (1, 1, 0, 0) && Alert(3) == "Wildfire.FireAlert.Warden",
+            Require(coverage.Review(grid, sites) == (1, 1, 0, 0, 0) && Alert(3) == "Wildfire.FireAlert.Warden",
                 "A loaded Warden needed a second water at the station");
             pack.TakeExisting(WardenEquipment.Bucket);
             keepers.Add(Assign(keeperHost, bellJobs, gate));
@@ -105,16 +117,16 @@ internal static class BurnRangeBench
             roster.Workplaces.Register(Guid.NewGuid(), donor);
             Set(donor, "<Supported>k__BackingField", true);
             Set(membership, "<District>k__BackingField", district);
-            Require(coverage.Review(grid, sites) == (1, 0, 2, 1) && Alert(0) == "Wildfire.FireBell.NoParticipation",
+            Require(coverage.Review(grid, sites) == (1, 0, 2, 1, 0) && Alert(0) == "Wildfire.FireBell.NoParticipation",
                 "A protected workplace looked like a volunteer");
             donor.SetVolunteers(true);
             Set(membership, "<District>k__BackingField", Empty<DistrictCenter>());
             Require(Alert(0) == "Wildfire.FireBell.NoParticipation", "A neighboring district supplied the brigade");
             Set(membership, "<District>k__BackingField", district);
-            Require(coverage.Review(grid, sites) == (1, 0, 1, 0) && Alert(1) == "Wildfire.FireAlert.Keeper",
+            Require(coverage.Review(grid, sites) == (1, 0, 1, 0, 0) && Alert(1) == "Wildfire.FireAlert.Keeper",
                 "A dry Warden hid the staffed bell");
             supply.GiveExisting(WardenEquipment.Bucket);
-            Require(coverage.Review(grid, sites) == (1, 0, 0, 0), "Keeper at the bell overlooked");
+            Require(coverage.Review(grid, sites) == (1, 0, 0, 0, 0), "Keeper at the bell overlooked");
             Require(Alert(0) == "Wildfire.FireAlert.Keeper", "Fire warning missed the keeper");
             keepers.Clear();
             Set(bellPause, "<Paused>k__BackingField", true);
@@ -126,7 +138,7 @@ internal static class BurnRangeBench
             Require(Outside() == 1, "Restored stations ignored");
             stationRange.OnExitFinishedState();
             Require(Outside() == 2, "Retired station counted");
-            Require(coverage.Review(grid, new[] { new BurnSite(bellId, grid.ToIndex(0, 4, 2)) }) == (1, 0, 0, 0),
+            Require(coverage.Review(grid, new[] { new BurnSite(bellId, grid.ToIndex(0, 4, 2)) }) == (1, 0, 0, 0, 0),
                 "A targeted bell protected its own burn");
             coverage.Unload();
             Require(Outside() == 4, "Retained ranges after unload");

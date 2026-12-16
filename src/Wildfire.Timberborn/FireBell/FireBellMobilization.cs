@@ -93,7 +93,9 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         // A pour can put out the last flame before the next search for volunteers.
         bool burning = activity.Returning == FireBellStation.BrigadeLimit &&
             bell.AlarmCell >= 0 && _field.Ready && _field.CanSuppress(bell.AlarmCell);
-        return new(activity, bell.Standby, PendingCount(bell), burning) { FetchingTank = fetchingTank };
+        var standby = bell.Standby == BellStandby.NoKeeper && bell.Operational &&
+            !ResponseWorkplace.HasDistrict(bell.Workplace) ? BellStandby.Disconnected : bell.Standby;
+        return new(activity, standby, PendingCount(bell), burning) { FetchingTank = fetchingTank };
     }
 
     internal static string Describe(BrigadeReport report, ILoc loc)
@@ -188,7 +190,10 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         }
         if (waiting is not null && PendingCount(bell) == 0)
             standby = TryOfferBackup(bell, waiting);
-        return standby;
+        // A shore-only search while a volunteer is out says nothing about
+        // tank backup once they return. Never present that partial result as
+        // a district-wide storage or routing problem between surveys.
+        return active > 0 && bell.AllowTankWater ? BellStandby.Rechecking : standby;
     }
 
     private readonly record struct Volunteer(FireBrigadeWorkplace Donor, BorrowedDutyExecutor Actor,

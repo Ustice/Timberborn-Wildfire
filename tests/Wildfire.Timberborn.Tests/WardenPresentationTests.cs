@@ -8,6 +8,15 @@ public sealed class WardenPresentationTests
     private static readonly WardenStationViewState Ready = new(false, true, true, true, 1, false,
         WardenPhase.Idle, WardenResponseReason.None) { WaterAvailable = true };
 
+    [Fact]
+    public void ADisconnectedStationExplainsThePathBeforeHiringWithoutHidingAReturnTrip()
+    {
+        var disconnected = Ready with { AssignedWorkers = 0, Disconnected = true };
+        Assert.Equal("Wildfire.Warden.Disconnected", WardenStationPresentation.StatusKey(disconnected));
+        Assert.Equal("Wildfire.Warden.Returning", WardenStationPresentation.StatusKey(
+            disconnected with { Phase = WardenPhase.Returning }));
+    }
+
     [Theory]
     [InlineData(WardenResponseReason.None)]
     [InlineData(WardenResponseReason.NoFire)]

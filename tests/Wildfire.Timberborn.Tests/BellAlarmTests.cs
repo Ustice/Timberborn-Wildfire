@@ -8,7 +8,7 @@ public sealed class BellAlarmTests
     public void FireInRangeCallsEvenBeforeAPathWaterOrLaborIsAvailable()
     {
         var calling = Enum.GetValues<BellStandby>().Where(BellAlarm.Calling);
-        Assert.Equal([BellStandby.NoParticipation, BellStandby.NoVolunteer, BellStandby.NoApproach, BellStandby.NoStorage, BellStandby.NoShore, BellStandby.NoBackup], calling);
+        Assert.Equal([BellStandby.NoParticipation, BellStandby.NoVolunteer, BellStandby.NoApproach, BellStandby.NoStorage, BellStandby.NoShore, BellStandby.NoBackup, BellStandby.Rechecking], calling);
     }
 
     [Fact]

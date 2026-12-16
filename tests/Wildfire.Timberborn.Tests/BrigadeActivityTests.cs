@@ -5,9 +5,20 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class BrigadeActivityTests
 {
     [Fact]
+    public void BetweenTankTripsOnlyShowACompleteSurvey()
+    {
+        var returning = new BrigadeActivity(0, 0, 1);
+        Assert.Equal("Wildfire.FireBell.Returning", returning.Message(BellStandby.Rechecking, 0, true));
+        var idle = new BrigadeActivity();
+        Assert.Equal("Wildfire.FireBell.Rechecking", idle.Message(BellStandby.Rechecking, 0, true));
+        Assert.Equal("Wildfire.FireBell.Calling", idle.Message(BellStandby.Rechecking, 1, true));
+        Assert.Equal("Wildfire.FireBell.NoStorage", idle.Message(BellStandby.NoStorage, 0, true));
+    }
+
+    [Fact]
     public void AStaleOfferCannotHideAClosedOrUnstaffedBell()
     {
-        foreach (var reason in new[] { BellStandby.NoKeeper, BellStandby.AwaitingKeeper,
+        foreach (var reason in new[] { BellStandby.NoKeeper, BellStandby.Disconnected, BellStandby.AwaitingKeeper,
             BellStandby.OffDuty, BellStandby.NoEntrance })
         {
             var crew = new BrigadeActivity();
