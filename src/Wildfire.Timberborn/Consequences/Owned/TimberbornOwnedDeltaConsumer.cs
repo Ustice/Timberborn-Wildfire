@@ -105,9 +105,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         if (trees.YieldLost == 0 && crops.YieldLost == 0 &&
             treeReceipts == _trees.PresentationReceipts && cropReceipts == _crops.PresentationReceipts)
             _planningHistory = previous;
-        return new(batch.UnownedCount, batch.NotLiveOwners, damage, trees, crops,
-            new(storage.NotLive, storage.Unavailable, storage.Removed, storage.Hazardous, storage.Blasts,
-                storage.Pulses, storage.Unknown, storage.NonBurnable),
+        return new(batch.UnownedCount, batch.NotLiveOwners, damage, trees, crops, storage,
             live.Where(item => item.Family is NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile).Select(item => item.EntityId).Distinct().Count(),
             Capabilities) { BuildingIgnitions = BuildingIgnitions(live) };
     }

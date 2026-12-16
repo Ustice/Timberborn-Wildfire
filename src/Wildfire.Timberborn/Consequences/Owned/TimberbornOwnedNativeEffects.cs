@@ -21,7 +21,22 @@ public sealed record TimberbornOwnedBodyRegistration(Guid EntityId, NativeBurnTa
 
 public readonly record struct TimberbornOwnedStorageEffectSummary(int NotLiveOwners, int UnavailableInventories,
     int DestroyedItems, int HazardousItems, int ExplosiveBlasts, int ContaminationPulseCells,
-    int UnknownResources, int NonBurnableItems);
+    int UnknownResources, int NonBurnableItems)
+{
+    internal int? LossCell { get; init; } = null;
+
+    internal TimberbornOwnedStorageEffectSummary Include(TimberbornOwnedStorageEffectSummary other)
+    {
+        checked
+        {
+            return new(NotLiveOwners + other.NotLiveOwners, UnavailableInventories + other.UnavailableInventories,
+                DestroyedItems + other.DestroyedItems, HazardousItems + other.HazardousItems,
+                ExplosiveBlasts + other.ExplosiveBlasts, ContaminationPulseCells + other.ContaminationPulseCells,
+                UnknownResources + other.UnknownResources, NonBurnableItems + other.NonBurnableItems)
+            { LossCell = LossCell ?? other.LossCell };
+        }
+    }
+}
 
 /// <summary>Configured effects are attempted; each family summary still reports unsupported native actions.</summary>
 public readonly record struct TimberbornOwnedConsequenceCapabilities(bool TreeEffectsConfigured,

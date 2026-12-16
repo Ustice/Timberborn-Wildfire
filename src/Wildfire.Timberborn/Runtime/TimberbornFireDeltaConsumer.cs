@@ -396,7 +396,7 @@ public sealed class TimberbornFireDeltaConsumer
                 tick,
                 plantResourceEvents,
                 plantResourceEvents,
-                activeFireFocusCell,
+                storedGoodBurnSummary.LossCell ?? activeFireFocusCell,
                 "plant/crop/resource loss") with { Loss = losses },
             CreateFeedbackEvent(
                 TimberbornWorldConsequenceFeedbackClass.AshAftermath,
@@ -514,6 +514,7 @@ public sealed class TimberbornFireDeltaConsumer
     private static TimberbornStoredGoodBurnConsequenceSummary DescribeOwnedStorage(TimberbornOwnedStorageEffectSummary storage)
         => TimberbornStoredGoodBurnConsequenceSummary.Empty with
         {
+            LossCell = storage.LossCell,
             DestroyedItemCount = storage.DestroyedItems,
             HazardousGoodCount = storage.HazardousItems,
             ExplosiveBlastTriggeredCount = storage.ExplosiveBlasts,

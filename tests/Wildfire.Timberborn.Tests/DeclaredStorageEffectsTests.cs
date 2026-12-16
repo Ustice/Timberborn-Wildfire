@@ -20,7 +20,7 @@ public sealed class DeclaredStorageEffectsTests
     {
         var api = new Api(); var sink = Sink(api);
         var result = sink.ApplyOwnedConsequences(1, [Decision(budget)]);
-        Assert.Equal(removed, result.Removed); Assert.Equal(output, api.Stock[Output]); Assert.Equal(input, api.Stock[Input]);
+        Assert.Equal(removed, result.DestroyedItems); Assert.Equal(output, api.Stock[Output]); Assert.Equal(input, api.Stock[Input]);
         Assert.Equal(removed == 0 ? [] : removed == 1 ? [Output] : new[] { Output, Input }, api.Calls.Select(call => call.Declaration));
     }
 
@@ -32,13 +32,13 @@ public sealed class DeclaredStorageEffectsTests
         var api = new Api(); api.Stock.Clear(); api.Stock[declaration] = 3;
         var sink = new TimberbornOwnedStorageBurnSink(api, api, Catalog, _ => owner);
         var decision = Decision(1) with { TargetKey = owner.TargetKey, Family = owner.Family };
-        Assert.Equal(0, sink.ApplyOwnedConsequences(1, [decision]).Removed);
+        Assert.Equal(0, sink.ApplyOwnedConsequences(1, [decision]).DestroyedItems);
         // A retired owner still retains its credit record; no fresh material is inferred from it.
         var historyOwner = new OwnedConsequenceOwner(Id, owner.Family, OwnedBodyRetention.RetiredNativeOwner, null);
         var credit = Assert.Single(sink.CaptureCredit([historyOwner]));
         var restored = new TimberbornOwnedStorageBurnSink(api, api, Catalog, _ => owner);
         restored.RestoreCredit(new([historyOwner], [], [credit]));
-        Assert.Equal(1, restored.ApplyOwnedConsequences(2, [decision]).Removed);
+        Assert.Equal(1, restored.ApplyOwnedConsequences(2, [decision]).DestroyedItems);
         Assert.Equal(2, api.Stock[declaration]);
         Assert.Equal(declaration, Assert.Single(api.Calls).Declaration);
         Assert.Empty(restored.CaptureCredit([historyOwner]));
@@ -61,10 +61,11 @@ public sealed class DeclaredStorageEffectsTests
         var decision = Decision(cost) with { Family = owner.Family, TargetKey = owner.TargetKey };
         var later = decision with { Decision = decision.Decision with { CellIndex = 7 } };
         var result = sink.ApplyOwnedConsequences(1, [later, decision]);
-        Assert.Equal(2, result.Removed);
-        Assert.Equal(0, result.Blasts);
+        Assert.Equal(2, result.DestroyedItems);
+        Assert.Equal(0, result.LossCell);
+        Assert.Equal(0, result.ExplosiveBlasts);
         Assert.Empty(api.Hazards);
-        Assert.Equal(0, sink.ApplyOwnedConsequences(2, [later]).Removed);
+        Assert.Equal(0, sink.ApplyOwnedConsequences(2, [later]).DestroyedItems);
         Assert.Equal(new OilFlare(0, 2), Assert.Single(flares));
     }
 
@@ -80,10 +81,10 @@ public sealed class DeclaredStorageEffectsTests
         var sink = new TimberbornOwnedStorageBurnSink(api, api, TimberbornResourceFuelCatalog.Default, _ => owner)
             { Flare = flares.Add };
         var decision = Decision(1) with { Family = owner.Family, TargetKey = owner.TargetKey };
-        Assert.Equal(0, sink.ApplyOwnedConsequences(1, [decision]).Removed);
+        Assert.Equal(0, sink.ApplyOwnedConsequences(1, [decision]).DestroyedItems);
         Assert.Empty(api.Calls);
         api.OwnerGone = true;
-        Assert.Equal(1, sink.ApplyOwnedConsequences(2, [decision]).NotLive);
+        Assert.Equal(1, sink.ApplyOwnedConsequences(2, [decision]).NotLiveOwners);
         Assert.Empty(flares);
     }
 
@@ -96,7 +97,7 @@ public sealed class DeclaredStorageEffectsTests
         var sink = new TimberbornOwnedStorageBurnSink(api, api, Catalog, _ => owner);
         sink.Preflight([Decision(10)]);
         var result = sink.ApplyOwnedConsequences(1, [Decision(10)]);
-        Assert.Equal(3, result.Removed); Assert.Equal(0, result.Unavailable);
+        Assert.Equal(3, result.DestroyedItems); Assert.Equal(0, result.UnavailableInventories);
         Assert.Equal(30, api.Stock[site]);
         Assert.DoesNotContain(api.Calls, call => call.Declaration == site);
     }
@@ -125,7 +126,7 @@ public sealed class DeclaredStorageEffectsTests
         var credit = Assert.Single(sink.CaptureCredit([owner])); Assert.Equal(1, credit.FractionalBudget);
         var restored = Sink(api); restored.RestoreCredit(new([owner], [], [credit]));
         var result = restored.ApplyOwnedConsequences(2, [Decision(1)]);
-        Assert.Equal(1, result.Removed); Assert.Equal(0, api.Stock[Output]); Assert.Equal(2, api.Stock[Input]);
+        Assert.Equal(1, result.DestroyedItems); Assert.Equal(0, api.Stock[Output]); Assert.Equal(2, api.Stock[Input]);
         Assert.Empty(restored.CaptureCredit([owner]));
     }
 
@@ -134,7 +135,7 @@ public sealed class DeclaredStorageEffectsTests
     {
         var api = new Api(); api.Disabled.Add(Output);
         var result = Sink(api).ApplyOwnedConsequences(1, [Decision(2)]);
-        Assert.Equal(1, result.Unavailable); Assert.Equal(1, result.Removed);
+        Assert.Equal(1, result.UnavailableInventories); Assert.Equal(1, result.DestroyedItems);
         Assert.Equal(1, api.Stock[Output]); Assert.Equal(1, api.Stock[Input]); Assert.Equal(Input, Assert.Single(api.Calls).Declaration);
     }
 
@@ -143,7 +144,7 @@ public sealed class DeclaredStorageEffectsTests
     {
         var api = new Api { Good = "Dynamite" }; api.After = () => api.Stock[Input] = 0;
         var result = Sink(api).ApplyOwnedConsequences(1, [Decision(6)]);
-        Assert.Equal(1, result.Removed); Assert.Equal(1, result.Hazardous);
+        Assert.Equal(1, result.DestroyedItems); Assert.Equal(1, result.HazardousItems);
         Assert.Equal(1, Assert.Single(api.Hazards).Amount);
         Assert.Equal(new[] { Output, Input }, api.Calls.Select(call => call.Declaration));
     }
@@ -161,8 +162,8 @@ public sealed class DeclaredStorageEffectsTests
         api.After = () => { if (ownerGone) api.OwnerGone = true; else api.Disabled.Add(Output); };
         var sink = new TimberbornOwnedStorageBurnSink(api, api, Catalog, _ => owner);
         var result = sink.ApplyOwnedConsequences(1, [Decision(6) with { TargetKey = owner.TargetKey, Family = owner.Family }]);
-        Assert.Equal(removed, result.Removed); Assert.Equal(removed, result.Hazardous);
-        Assert.Equal(ownerGone ? 0 : 1, result.Unavailable); Assert.Equal(ownerGone ? 1 : 0, result.NotLive);
+        Assert.Equal(removed, result.DestroyedItems); Assert.Equal(removed, result.HazardousItems);
+        Assert.Equal(ownerGone ? 0 : 1, result.UnavailableInventories); Assert.Equal(ownerGone ? 1 : 0, result.NotLiveOwners);
         Assert.Equal(attempted, api.Calls.Count);
         Assert.Equal(ownerGone ? new[] { store, Output } : new[] { store, Output, Input }, api.Calls.Select(call => call.Declaration));
         Assert.Equal(1, api.Stock[Output]); Assert.Equal(ownerGone ? 1 : 0, api.Stock[Input]);
@@ -192,11 +193,11 @@ public sealed class DeclaredStorageEffectsTests
     public void MissingWitnessAndExplicitEmptyDeclarationsAreDifferent()
     {
         var api = new Api(); var missing = new TimberbornOwnedStorageBurnSink(api, api, Catalog, _ => null);
-        Assert.Equal(1, missing.ApplyOwnedConsequences(1, [Decision(2)]).Unavailable); Assert.Equal(0, api.Reads);
+        Assert.Equal(1, missing.ApplyOwnedConsequences(1, [Decision(2)]).UnavailableInventories); Assert.Equal(0, api.Reads);
         var empty = new TimberbornOwnedStorageRegistration(Id, NativeBurnTargetFamily.Structure, []);
         var explicitNone = new TimberbornOwnedStorageBurnSink(api, api, Catalog, _ => empty);
         explicitNone.Preflight([Decision(2)]);
-        Assert.Equal(0, explicitNone.ApplyOwnedConsequences(1, [Decision(2)]).Unavailable);
+        Assert.Equal(0, explicitNone.ApplyOwnedConsequences(1, [Decision(2)]).UnavailableInventories);
         Assert.Equal(2, api.Reads); Assert.Empty(api.Calls);
     }
 

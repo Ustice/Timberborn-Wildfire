@@ -25,6 +25,27 @@ public sealed class TimberbornPlayerFireAlertTests
         Assert.Equal("12 building=False", player.WarningMessages.Last());
     }
 
+    [Theory]
+    [InlineData(false, 37)]
+    [InlineData(true, 12)]
+    public void AStockLossTargetsThePaidCellUnlessANewIgnitionNeedsAttention(bool ignition, int target)
+    {
+        var player = new RecordingPlayerNotificationSink();
+        var sink = new TimberbornPlayerFireAlertSink(player, new RecordingFireLogSink());
+        sink.ConfigureGrid(new(64, 1, 1), (_, _) => "Fire.", _ => "Goods burned.");
+        var consumer = new TimberbornFireDeltaConsumer(NullTimberbornFireLogSink.Instance, new(alertSink: sink));
+        var storage = new TimberbornOwnedStorageEffectSummary { DestroyedItems = 1, LossCell = 37 };
+        var batch = new TimberbornOwnedConsequenceBatchResult(0, 0,
+            TimberbornBurnDamageApplySummary.Empty with { Tick = 1 }, TimberbornTreeBurnConsequenceSummary.Empty,
+            TimberbornCropBurnConsequenceSummary.Empty, storage, 0, default);
+        // A remote cell exhausted its fuel before the partial inventory withdrawal.
+        ushort flame = PackedCell.SetBurningLevel(3, 1);
+        CellDelta unrelated = ignition ? new(12, 3, flame) : new(12, flame, 0);
+        consumer.ConsumeOwned(new(new([unrelated, new(37, flame, PackedCell.SetFuel(flame, 2))], 1), batch));
+        Assert.Equal([target], player.FocusCellIndices);
+        Assert.Equal([ignition ? "Fire. Goods burned." : "Goods burned."], player.WarningMessages);
+    }
+
     [Fact]
     public void FirstBuildingBreaksThroughThenNearbyBuildingsShareTheReminder()
     {

@@ -2,20 +2,6 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Consequences;
 
-internal readonly record struct TimberbornOwnedStorageEffects(int NotLive, int Unavailable, int Removed,
-    int Hazardous, int Blasts, int Pulses, int Unknown, int NonBurnable)
-{
-    internal TimberbornOwnedStorageEffects Include(TimberbornOwnedStorageEffects other)
-    {
-        checked
-        {
-            return new(NotLive + other.NotLive, Unavailable + other.Unavailable, Removed + other.Removed,
-                Hazardous + other.Hazardous, Blasts + other.Blasts, Pulses + other.Pulses,
-                Unknown + other.Unknown, NonBurnable + other.NonBurnable);
-        }
-    }
-}
-
 /// <summary>Storage effects after shared body damage. Caller owns the runtime resource guard for the whole operation.</summary>
 internal sealed class TimberbornOwnedStorageBurnSink
 {
@@ -41,11 +27,11 @@ internal sealed class TimberbornOwnedStorageBurnSink
             if (_owner(item) is { } owner) _ = ReadOwner(owner);
     }
 
-    internal TimberbornOwnedStorageEffects ApplyOwnedConsequences(uint tick, IReadOnlyList<TimberbornOwnedBurnDecision> decisions)
+    internal TimberbornOwnedStorageEffectSummary ApplyOwnedConsequences(uint tick, IReadOnlyList<TimberbornOwnedBurnDecision> decisions)
     {
         // Stable spatial order, retaining emission order within a cell. Each completion spends
         // actual current stock and attributes its hazards to this contribution's originating cell.
-        TimberbornOwnedStorageEffects total = default;
+        TimberbornOwnedStorageEffectSummary total = default;
         Dictionary<Guid, OilFlare>? losses = null;
         foreach (var item in decisions.OrderBy(item => item.Decision.CellIndex))
         {
@@ -62,17 +48,17 @@ internal sealed class TimberbornOwnedStorageBurnSink
         return total;
     }
 
-    private TimberbornOwnedStorageEffects ApplyOwner(uint tick, TimberbornOwnedBurnDecision item, out int oil)
+    private TimberbornOwnedStorageEffectSummary ApplyOwner(uint tick, TimberbornOwnedBurnDecision item, out int oil)
     {
         oil = 0;
         var consequence = TimberbornStoredGoodBurnConsequence.FromDecision(tick, item.Decision);
         if (!consequence.ShouldBurnStoredGoods) return default;
         var owner = _owner(item);
-        if (owner is null) return new(0, Unavailable: 1, 0, 0, 0, 0, 0, 0);
+        if (owner is null) return new(0, UnavailableInventories: 1, 0, 0, 0, 0, 0, 0);
         // Earlier owner callbacks may have removed this entity or changed its stock.
         var inventory = ReadOwner(owner);
-        if (inventory.Status == TimberbornOwnedInventoryStatus.NotLive) return new(NotLive: 1, 0, 0, 0, 0, 0, 0, 0);
-        if (inventory.Status != TimberbornOwnedInventoryStatus.Available) return new(0, Unavailable: 1, 0, 0, 0, 0, 0, 0);
+        if (inventory.Status == TimberbornOwnedInventoryStatus.NotLive) return new(NotLiveOwners: 1, 0, 0, 0, 0, 0, 0, 0);
+        if (inventory.Status != TimberbornOwnedInventoryStatus.Available) return new(0, UnavailableInventories: 1, 0, 0, 0, 0, 0, 0);
         var available = inventory.Inventories.Where(row => row.Status == TimberbornOwnedInventoryStatus.Available).ToArray();
         var stacks = available.SelectMany(row => row.Stacks).GroupBy(stack => stack.ResourceId, StringComparer.Ordinal)
             .Select(group => new TimberbornStoredGoodStack(group.Key, group.Aggregate(0, (sum, stack) => checked(sum + stack.Amount)))).ToArray();
@@ -107,7 +93,8 @@ internal sealed class TimberbornOwnedStorageBurnSink
             hazards = _hazards.ApplyHazards(target, consequence, hazardous);
         }
         return new(notLive, unavailable, actual.Sum(stack => stack.Amount), hazardous.Sum(stack => stack.Amount),
-            hazards.ExplosiveBlastTriggeredCount, hazards.ContaminationPulseCellCount, plan.UnknownResources, plan.NonBurnableItems);
+            hazards.ExplosiveBlastTriggeredCount, hazards.ContaminationPulseCellCount, plan.UnknownResources, plan.NonBurnableItems)
+        { LossCell = actual.Count > 0 ? item.Decision.CellIndex : null };
     }
 
     private TimberbornOwnedInventorySnapshot ReadOwner(TimberbornOwnedStorageRegistration owner)

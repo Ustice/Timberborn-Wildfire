@@ -85,6 +85,8 @@ public readonly record struct TimberbornStoredGoodBurnConsequenceSummary(
     int UnknownResourceCount,
     int SkippedNonBurnableItemCount)
 {
+    internal int? LossCell { get; init; } = null;
+
     public static readonly TimberbornStoredGoodBurnConsequenceSummary Empty = new(
         ConsideredDeltaCount: 0,
         MatchedStorageCellCount: 0,

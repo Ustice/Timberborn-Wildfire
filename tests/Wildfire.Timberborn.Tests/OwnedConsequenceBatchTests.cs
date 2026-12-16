@@ -42,6 +42,7 @@ public sealed class OwnedConsequenceBatchTests
         Assert.Equal(2, f.Damage.States[Key(Structure)].DamageTaken); // Body+inventory share one damage state.
         Assert.Equal(6, f.Damage.States[Key(Stock)].DamageTaken);
         Assert.Equal(4, result.Storage.DestroyedItems);
+        Assert.Equal(2, result.Storage.LossCell);
         Assert.NotEmpty(f.Native.TreeCalls);
         Assert.NotEmpty(f.Native.CropCalls);
         Assert.Equal(2, result.StructureRollbackUnavailableOwners);
@@ -76,6 +77,7 @@ public sealed class OwnedConsequenceBatchTests
         Assert.Equal(0, result.NotLiveOwners);
         Assert.Equal(1, result.Storage.UnavailableInventories);
         Assert.Equal(0, result.Storage.DestroyedItems);
+        Assert.Null(result.Storage.LossCell);
         Assert.Equal(1, result.StructureRollbackUnavailableOwners);
         Assert.Empty(f.Native.InventoryCalls);
     }

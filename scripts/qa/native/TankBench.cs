@@ -90,7 +90,8 @@ internal static class TankBench
                 var decision = new TimberbornOwnedBurnDecision(TimberbornFireCellDeltaDecision.FromDelta(delta),
                     entity.EntityId, owner.TargetKey, owner.Family);
                 var effects = sink.ApplyOwnedConsequences(tick, new[] { decision });
-                Require(effects.Removed == expected && effects.Blasts == 0 && effects.Pulses == 0,
+                Require(effects.DestroyedItems == expected && effects.LossCell == (expected > 0 ? cell : (int?)null) &&
+                        effects.ExplosiveBlasts == 0 && effects.ContaminationPulseCells == 0,
                     $"Wrong tank loss for {good} at {tick}: {effects}");
             }
         }

@@ -99,9 +99,9 @@ public sealed class UnknownConstructedMaterialTests
         var delta = new CellDelta(0, PackedCell.Pack(15, 15, 3, 0, 1, 4), PackedCell.Pack(0, 15, 3, 0, 1, 0));
         var result = sink.ApplyOwnedConsequences(1,
             [new(TimberbornFireCellDeltaDecision.FromDelta(delta), owner.EntityId, owner.TargetKey, owner.Family)]);
-        Assert.Equal(0, result.Removed);
-        Assert.Equal(0, result.Hazardous);
-        Assert.Equal(20, result.NonBurnable);
+        Assert.Equal(0, result.DestroyedItems);
+        Assert.Equal(0, result.HazardousItems);
+        Assert.Equal(20, result.NonBurnableItems);
         Assert.False(sink.HasTransientFuelCredit);
         Assert.Equal(1, inventory.Reads);
     }

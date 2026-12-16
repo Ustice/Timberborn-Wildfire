@@ -71,8 +71,9 @@ public sealed class TimberbornOwnedStorageDeltaConsumer
             {
                 var damage = _damage.ApplyOwnedDamage(tick, live, batch.ReplaySuppressedCount);
                 var effects = _storage.ApplyOwnedConsequences(tick, live);
-                result = new(batch.UnownedCount, prepared.NotLive + effects.NotLive, effects.Unavailable,
-                    damage, effects.Removed, effects.Hazardous, effects.Blasts, effects.Pulses, effects.Unknown, effects.NonBurnable);
+                result = new(batch.UnownedCount, prepared.NotLive + effects.NotLiveOwners, effects.UnavailableInventories,
+                    damage, effects.DestroyedItems, effects.HazardousItems, effects.ExplosiveBlasts,
+                    effects.ContaminationPulseCells, effects.UnknownResources, effects.NonBurnableItems);
             });
             return result;
         }
