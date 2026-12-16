@@ -1,9 +1,10 @@
 """Check the native six-plank order, its paid replacement and load-bearing refusal."""
+import base64
 import re
 import sys
 from pathlib import Path
 
-from check import Reading, check_archive, digest, require
+from check import Reading, check_archive, check_package, digest, require
 from rebuild import check_order, check_paused, world
 
 
@@ -74,10 +75,47 @@ def check_deliveries(folder, pending, before, final):
     check_deck(deck(built), True)
 
 
+def check_surfaces(log, snapshots):
+    rows = re.findall(r"^SURFACE (\w+) x=(\d+) y=(\d+) owner=([a-f0-9-]+) full=(\d+) cutaway=(\d+) charred=(True|False)",
+                      log, re.M)
+    require(len(rows) == 3*len(snapshots), "Missing platform view")
+    for phase, (state, entities) in snapshots.items():
+        burns = {line.split("\t")[1]: int(line.split("\t")[2])
+                 for line in state["Snapshot"].splitlines() if line.startswith("BURN\t")}
+        for x, y in ((65, 53), (66, 53), (66, 54)):
+            owner = deck(entities, x, y)["Id"]
+            key = base64.b64encode(f"structure:entity:{owner}".encode()).decode()
+            charred = phase == "damaged" or (x, y) != (66, 53)
+            require((burns.get(key, 0) > 0) == charred, "Damage record disagrees with expected appearance")
+            matching = [r for r in rows if r[:4] == (phase, str(x), str(y), owner)]
+            require(len(matching) == 1 and matching[0][-1] == str(charred) and
+                    (phase == "ordered" and not charred or min(map(int, matching[0][4:6])) > 0),
+                    "Missing wood, incorrect owner or stale damage")
+
+
+def inspect(folder, log, opening, paid):
+    check_package(folder, "SeasonObserver")
+    current = world(opening)
+    check_deck(deck(current[1]), True)
+    shots = ["paid"] if paid else ["before", "site"]
+    snapshots = {"paid" if paid else "damaged": current}
+    if not paid:
+        ordered = world(folder/"ordered.timber")
+        check_deck(check_order(current, ordered, log), False)
+        snapshots["ordered"] = current = ordered
+    check_surfaces(log, snapshots)
+    for shot in shots:
+        require((folder/f"{shot}.png").is_file(), "Missing platform screenshot")
+    inspected = folder/"inspected.timber"
+    require(world(inspected) == current, "Visual inspection changed settlement or damage")
+    check_paused(Reading(opening, 128), Reading(inspected, 128))
+    print("Platform appearance matched both models and damage records", *snapshots)
+
+
 def audit(folder, source):
     check_archive(folder)
     mode = (folder / "platform").read_text()
-    require(mode in ("start", "reload", "priority", "finished", "supported"), "Unknown trial")
+    require(mode in ("start", "reload", "priority", "finished", "supported", "scorch", "scorch-finished"), "Unknown trial")
     require(digest(folder / "copy" / (folder.name + ".timber")) == digest(source), "Copy changed")
     log = (folder / "game.log").read_text()
     require("wildfire_owned_runtime_initialized origin=saved_world " in log and
@@ -86,6 +124,8 @@ def audit(folder, source):
     original, before = world(source)
     state, entities = world(opening)
     require(state == original and deck(before) == deck(entities), "Reload changed fire state or platform")
+    if mode in ("scorch", "scorch-finished"):
+        return inspect(folder, log, opening, mode == "scorch-finished")
     prior = Reading(opening, 128)
     if mode == "finished":
         source_clock = Reading(source, 128)

@@ -133,6 +133,28 @@ public sealed class PlatformWatch(EntityRegistry entities, EntitySelectionServic
     {
         // Give the selected panel time to lay out before each capture and action.
         if (++frame == 1) Prepare();
+        if (mode is "scorch" or "scorch-finished")
+        {
+            // Let the visual queue drain while the colony stays paused.
+            if (frame == 90)
+            {
+                if (mode == "scorch") CheckPanel(checkpoint);
+                else FrameWatch.Screenshot(FileAt("paid.png"));
+                PlatformSurface.Check(entities, mode == "scorch" ? "damaged" : "paid");
+            }
+            if (frame == 100 && mode == "scorch") RequestReplacement(checkpoint);
+            if (frame == 120)
+            {
+                if (mode == "scorch")
+                {
+                    PlatformSurface.Check(entities, "ordered");
+                    FrameWatch.Screenshot(FileAt("site.png"));
+                }
+                checkpoint("inspected");
+            }
+            if (frame == 130) quit();
+            return true;
+        }
         if (mode == "finished") return VerifyCompletion(checkpoint, speed, quit);
         if (!RestartingOrder && frame == 16) CheckPanel(checkpoint);
         if (!RestartingOrder && frame == 23) RequestReplacement(checkpoint);

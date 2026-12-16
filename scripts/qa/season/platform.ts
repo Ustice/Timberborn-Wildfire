@@ -5,13 +5,13 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 import { watchRecovery } from "./recovery";
 
 const [mode, parent, ...extra] = Bun.argv.slice(2);
-if (!["start", "reload", "priority", "finished", "supported"].includes(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length
+if (!["start", "reload", "priority", "finished", "supported", "scorch", "scorch-finished"].includes(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length
     || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
-  throw new Error("Expected start, supported, priority, finished or reload and the matching archive");
+  throw new Error("Expected start, supported, priority, finished, reload, scorch or scorch-finished and the matching archive");
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 const reload = mode === "reload" || mode === "priority";
-const finished = mode === "finished";
+const finished = mode === "finished" || mode === "scorch-finished";
 const source = join(previous, finished ? "built.timber" : reload ? "ordered.timber" : "end.timber");
 const dawn = "70affbb3eb6e680dddd2390263deca0258de6aa0ace32771e1c3f9b12f66fc71";
 if (reload && (readFileSync(join(previous, "platform"), "utf8") !== "start"

@@ -170,7 +170,9 @@ bun scripts/qa/packaged/assemblies.ts
 
 The script builds the test harness with player defaults in a temporary output folder, replaces both Wildfire DLLs with the extracted copies, prints their SHA-256 hashes and runs the assembly suite. This needs local Timberborn assemblies and leaves the installed mod alone. Check the test count against the development run.
 
-With a licensed editor, Unity and the game closed, and the same variable set, run `bun scripts/qa/native/check.ts`. Compare the two printed assembly hashes with the preceding suite. The [native component checks](../scripts/qa/native/README.md) use three fresh Unity processes to exercise the extracted assembly pair across save and reload. They do not start a colony or check the graphics bundles.
+With a licensed editor, Unity and the game closed, and the same variable set, run `bun scripts/qa/native/check.ts`. Compare the two printed assembly hashes with the preceding suite. The [native component checks](../scripts/qa/native/README.md) use three fresh Unity processes to exercise the extracted assembly pair across save and reload. The first process also renders building damage with the packaged effects shader and stand-in materials. These checks leave the actual game closed.
+
+For the in-game appearance pass, use the extracted kit, its verified `WILDFIRE_GROVE_SHADER_SHA256` and two private Iron Teeth archives. Run `bun scripts/qa/season/platform.ts scorch <dawn-trial>` on the day 217 save. Run `bun scripts/qa/season/platform.ts scorch-finished <priority-trial>` on the completed six-plank order. The checks inspect both model variants on three platforms, compare damage to the save, and require the middle platform to lose its scorch when replaced. Review the screenshots at normal zoom as well. These paused checks complement the day-long construction test.
 
 For the in-game trial, keep the same environment variable set. Start with a completed disposable trial whose checkpoint can run without any other mods. With Steam running and the game and editor closed, substitute the trial ID below.
 
