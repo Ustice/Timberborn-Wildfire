@@ -4,6 +4,9 @@ using System.Linq;
 using Timberborn.BlockSystem;
 using Timberborn.CoreUI;
 using Timberborn.EntitySystem;
+using Timberborn.InventorySystem;
+using Timberborn.Stockpiles;
+using System.Reflection;
 using Timberborn.SelectionSystem;
 using Timberborn.TemplateSystem;
 using Timberborn.TimeSystem;
@@ -20,6 +23,9 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
     FireSafetyField field, GroveBurn burn, PlayerClock dispatches)
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "bell-review"));
+    private readonly bool storage = File.Exists(Path.Combine(GroveDrill.Directory, "bell-review")) &&
+        File.ReadAllText(Path.Combine(GroveDrill.Directory, "bell-review")) == "storage";
+    private SingleGoodAllower[] tanks;
     private int frame;
     private long opening;
     private BlockObject birch;
@@ -30,8 +36,22 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
     public void Observe(Action<string> checkpoint, Action quit)
     {
         if (frame == 0) opening = field.Revision;
-        if (++frame > 600 || frame <= 90 && (speed.CurrentSpeed != 0 || field.Revision != opening))
+        int resume = storage ? 120 : 90;
+        if (++frame > 600 || frame <= resume && (speed.CurrentSpeed != 0 || field.Revision != opening))
             throw new InvalidDataException("Missed the paused bell review");
+        if (frame > resume)
+        {
+            if (field.Revision <= opening) return;
+            checkpoint("after-fire");
+            dispatches.Finish();
+            quit();
+            return;
+        }
+        if (storage && frame > 1)
+        {
+            StorageReview(checkpoint);
+            return;
+        }
         switch (frame)
         {
             case 1:
@@ -52,13 +72,42 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
             case 65: checkpoint("withdrawn"); Review(); break;
             case 75: dialog.OnUIConfirmed(); break;
             case 90: checkpoint("queued"); speed.ChangeSpeed(1); break;
-            case > 90 when field.Revision > opening:
-                checkpoint("after-fire");
-                dispatches.Finish();
-                quit();
-                break;
         }
     }
+
+    private void StorageReview(Action<string> checkpoint)
+    {
+        switch (frame)
+        {
+            case 10:
+                donor.SetVolunteers(true);
+                tanks = entities.Entities.Where(e => e.GetComponent<TemplateSpec>()?.TemplateName == "SmallTank.Folktails")
+                    .Select(e => e.GetComponent<SingleGoodAllower>()).Where(t => t && t.AllowedGood == "Water")
+                    .OrderByDescending(t => t.GetComponent<Stockpile>().Inventory.AmountInStock("Water")).ToArray();
+                if (tanks.Length != 4 || tanks[0].GetComponent<Stockpile>().Inventory.AmountInStock("Water") != 30)
+                    throw new InvalidDataException("Expected a full water tank");
+                break;
+            case 20: Review(); break;
+            case 30:
+                foreach (var tank in tanks) tank.Disallow();
+                dialog.OnUIConfirmed();
+                break;
+            case 40: checkpoint("closed"); Review(); break;
+            case 50: Capture("closed"); break;
+            case 55: dialog.OnUICancelled(); SetBackup(true); break;
+            case 60: checkpoint("backup"); Review(); break;
+            case 70: dialog.OnUICancelled(); SetBackup(false); tanks[0].Allow("Water"); break;
+            case 80: checkpoint("full"); Review(); break;
+            case 90: dialog.OnUICancelled(); tanks[0].Disallow(); break;
+            case 100: Review(); break;
+            case 110: dialog.OnUIConfirmed(); break;
+            case 120: checkpoint("queued"); speed.ChangeSpeed(1); break;
+        }
+    }
+
+    private void SetBackup(bool enabled) =>
+        typeof(FireBellStation).GetProperty("AllowTankWater", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(bell, enabled);
 
     private void Review()
     {

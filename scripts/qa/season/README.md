@@ -354,6 +354,31 @@ With `WILDFIRE_QA_BRANCH=experimental`, `WILDFIRE_QA_PACKAGE` pointing to the ex
 
 On a paused copy, review a second tree while all workplaces are protected. Cancel and allow brigade duty at the forester. Open a fresh review. The observer withdraws that permission just before confirming. Check the saved order queue before accepting another review. Only this last confirmation should queue a spark. Inspect the alert for the new flame and check that the keeper stayed at the bell throughout.
 
+### Where can an unused bucket go?
+
+Run `bun scripts/qa/season/bell-review.ts STANDBY_ID storage` with the
+same package and parent. The forester permits brigade duty throughout.
+Clear all four Water filters while the first review is open and confirm
+it. No order should be queued. Reopen the same review four times.
+
+| Tank settings | Warn about unused buckets |
+| --- | --- |
+| No filter, backup off | Yes |
+| No filter, drinking water backup permitted | No |
+| Only a full tank accepts Water, backup off | No |
+| Clear that last filter again, backup off | Yes |
+
+Confirm the final review. The birch should catch and the fire alert
+should identify the storage problem. All paused saves should agree
+on the same keeper, fire field, clock and 111 stored water.
+
+On Mac Experimental 1.1.2.9 the previous build queued the stale order.
+The native tank still listed Water as a possible input even after the
+filter was cleared. Checking its current limit fixed the burn review,
+the fire warning and admission of a shore trip. Package `c654b067cf0c`
+passed the storage replay. The native bucket test separately clears the
+filter while an offer is pending and checks that nobody starts the trip.
+
 ### The end of a Warden shift
 
 Set `WILDFIRE_QA_BRANCH=experimental` and `WILDFIRE_QA_PACKAGE` to the extracted Mac player build. Use the private Iron Teeth archive containing the pinned day 216 `fire-797.timber`. Run `bun scripts/qa/season/warden-shift.ts ARCHIVED_TRIAL MODE` once per mode. The launcher stages a new copy each time.

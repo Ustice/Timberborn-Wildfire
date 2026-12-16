@@ -9,7 +9,7 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 | Water | Clean shore first, optional tank backup | The station holds up to 20 units of clean water |
 | Main cost | Volunteers leave their regular jobs | The district supplies the station and can also make foam |
 
-On the development branch, **Plan a burn** checks the watch before you light the fire. If nobody is on watch, check that a path connects the entrance to a District Center, then check staffing and hours. A keeper needs at least one workplace in the same district to allow brigade duty. An on-duty Warden needs water at the station or in the pack. The review flags those shortages separately. Even with those checks clear, smoke can still block a route.
+On the development branch, **Plan a burn** checks the watch before you light the fire. If nobody is on watch, check that a path connects the entrance to a District Center, then check staffing and hours. A keeper needs at least one workplace in the same district to allow brigade duty. If the review warns about unused buckets, set a connected tank to **Water**. A full tank still works. Clearing its filter stops it accepting returns even before the haulers empty it. An on-duty Warden needs water at the station or in the pack. The review flags those shortages separately. Even with those checks clear, smoke can still block a route.
 
 ## Folktails
 
