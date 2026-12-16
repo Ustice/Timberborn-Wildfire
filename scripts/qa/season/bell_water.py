@@ -19,8 +19,12 @@ class BucketFlow:
     tank_returns: int = 0
 
 
-def audit_water(lines, opening, closing, *, allow_tank):
+def audit_water(lines, opening, closing, *, allow_tank, capacities=None):
     """Recover each bucket's source and disposition from ordered native stock callbacks."""
+    if capacities is None:
+        capacities = {owner: 30 for owner in opening}
+    require(capacities.keys() == opening.keys() and all(n > 0 for n in capacities.values()),
+            "Unknown tank capacity")
     flow = BucketFlow()
     stock = {}
     previous_debit = None
@@ -32,7 +36,7 @@ def audit_water(lines, opening, closing, *, allow_tank):
         amount, free = int(amount), int(free)
         require(free <= amount, "Impossible unreserved water")
         if kind == "tank":
-            require(owner in opening and source == "-" and amount <= 30, "Unexpected district tank")
+            require(owner in opening and source == "-" and amount <= capacities[owner], "Unexpected district tank")
             if change == "Open":
                 require(owner not in stock and opening[owner] == amount, "Tank disagrees with opening save")
             else:
@@ -47,7 +51,7 @@ def audit_water(lines, opening, closing, *, allow_tank):
                 require(allow_tank, "Drinking water spent without permission")
                 require(change == "None" and previous_debit and previous_debit[0] == source,
                         "Bucket lacks a matching one-unit tank debit")
-                require(previous_debit[1] >= 15, "Consumed protected drinking water")
+                require(previous_debit[1] * 2 >= capacities[source], "Consumed protected drinking water")
             else:
                 require(change == "Produced", "Missing natural water credit")
             flow.pickups.append((owner, source))
@@ -66,3 +70,18 @@ def audit_water(lines, opening, closing, *, allow_tank):
 
     require(opening.keys() == stock.keys() and stock == closing, "Tank ledger disagrees with saved stock")
     return flow
+
+
+def check_buckets(flow, rows, pours):
+    """Check the stock, executor and application records against each other."""
+    hits = Counter(row[1] for row in rows if row[6] != "-")
+    require(flow.throws == hits and sum(hits.values()) == len(pours), "Missing paid throws")
+    active, fills = set(), Counter()
+    for _, worker, _, loaded, *_ in rows:
+        if loaded == "True" and worker not in active:
+            active.add(worker)
+            fills[worker] += 1
+        if loaded == "False":
+            active.discard(worker)
+    require(fills == Counter(worker for worker, _ in flow.pickups) and active == flow.carried.keys(),
+            "Bucket stock disagrees with worker history")

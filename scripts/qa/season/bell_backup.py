@@ -1,10 +1,9 @@
 """Compare each policy against the same copied district, starting at ignition."""
-from collections import Counter
 from pathlib import Path
 import sys
 
 from bell_resume import check_trace
-from bell_water import audit_water
+from bell_water import audit_water, check_buckets
 from check import Reading, check_player, digest, require
 from delivery import coordinates
 from district import duties, water_trips, workplaces, world
@@ -55,17 +54,7 @@ def verify(folder, source):
     flow = audit_water((folder / 'bell-water.txt').read_text().splitlines(), tanks(before), tanks(end), allow_tank=allow)
     rows = duties(log)
     pours = water_trips(rows, end)
-    hits = Counter(row[1] for row in rows if row[6] != "-")
-    require(flow.throws == hits and sum(hits.values()) == len(pours), "Missing paid throws")
-    active, fills = set(), Counter()
-    for _, worker, _, loaded, *_ in rows:
-        if loaded == "True" and worker not in active:
-            active.add(worker)
-            fills[worker] += 1
-        if loaded == "False":
-            active.discard(worker)
-    require(fills == Counter(worker for worker, _ in flow.pickups) and active == flow.carried.keys(),
-            "Bucket stock disagrees with worker history")
+    check_buckets(flow, rows, pours)
     # Several volunteers can land a bucket in the same simulation step.
     receipts = [(PINE.hit + age, coordinates(point)) for age, point in pours]
     states = [Reading(folder / name) for name in checkpoints(folder)]

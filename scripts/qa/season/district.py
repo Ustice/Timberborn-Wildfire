@@ -63,14 +63,14 @@ def observed_duties(log):
     return rows, outcomes
 
 
-def water_trips(rows, entities):
+def water_trips(rows, entities, *, ignition=PINE.hit):
     # Match phase transitions rather than counting rendered frames. A loaded
     # return can go idle while waiting for room and then resume the same trip.
     carried = set()
     previous = {}
     pours, returns, fills = [], [], []
     for tick, actor, phase, loaded, owned, bound, point, abort, _ in rows:
-        step = int(tick) - PINE.hit
+        step = int(tick) - ignition
         if loaded == "True":
             require(bound == "True", "Missing return destination")
             if actor not in carried:

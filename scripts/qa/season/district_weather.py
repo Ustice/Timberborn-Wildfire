@@ -7,7 +7,7 @@ import sys
 import zipfile
 
 from check import require
-from factory_day import audit
+from factory_day import audit, BELL_MODES
 
 # Original world.json inside the private Day 452 save. The held copy may differ
 # only in the time of the next wind change.
@@ -41,8 +41,8 @@ def read_wind(trace, ticks, held):
 
 def read_trial(folder):
     mode = (folder / "factory-day").read_text()
-    require(mode in ("paper", "paper-held"), "Expected a paper warehouse trial")
-    held = mode == "paper-held"
+    require(mode in ("paper", "paper-held", *BELL_MODES), "Expected a paper warehouse trial")
+    held = mode != "paper"
     source = folder / "copy" / (folder.name + ".timber")
     verify_source(source, held)
     opening, fields = audit(folder, source)
@@ -79,6 +79,9 @@ def first_differences(left, right):
 
 def compare(left, right):
     require(left.resolve() != right.resolve(), "Cannot compare a trial to itself")
+    modes = {(folder / "factory-day").read_text() for folder in (left, right)}
+    require(modes <= {"paper", "paper-held"} or modes <= {"paper-watch", "paper-staff"},
+            "Compare only matched bell locations or two unequipped districts")
     (a, first, lw), (b, second, rw) = map(read_trial, (left, right))
     require((a.time, a.phase, a.seed, a.cells, a.air) == (b.time, b.phase, b.seed, b.cells, b.air),
             "Different opening fields or clock")

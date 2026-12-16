@@ -51,6 +51,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private FireBrigadeWorkplace[] donors;
     private string previous;
     private bool initialized;
+    private string lastConnection;
     private bool checkedBank;
     private Vector3Int pondFloor;
     private bool checkedPaths;
@@ -284,11 +285,15 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             initialized = true;
             return;
         }
-        if (choice is "standby" or "prepared")
+        bool warehouse = WarehouseBell.Enabled(choice);
+        if (warehouse || choice is "standby" or "prepared")
         {
             var blueprint = templates.GetTemplate("Wildfire.FireBell.Folktails").Blueprint;
-            var placement = FindSite(blueprint.Specs.OfType<BlockObjectSpec>().Single(),
-                new Vector3Int(34, 23, 4), new Vector3Int(32, 12, 4));
+            var spec = blueprint.Specs.OfType<BlockObjectSpec>().Single();
+            var door = WarehouseBell.Door(choice);
+            var placement = warehouse
+                ? FindSite(spec, door, door, exact: true)
+                : FindSite(spec, new Vector3Int(34, 23, 4), new Vector3Int(32, 12, 4));
             var tower = construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
             tower.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
         }
@@ -312,7 +317,12 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
                 throw new InvalidDataException("District participation changed during reload");
         }
         else if (donors.Length == 0 || donors.Any(d => d.Volunteers)) throw new InvalidDataException("Expected protected district");
-        if (choice is "volunteers" or "prepared")
+        if (warehouse)
+        {
+            waterLedger = WarehouseBell.Prepare(entities, bell);
+            if (choice == "paper-isolated") selection.Select(bell);
+        }
+        if (choice is "volunteers" or "prepared" or "paper-isolated" or "paper-staff")
             foreach (var donor in donors) donor.SetVolunteers(true);
         Debug.Log($"DISTRICT mode={choice} workplaces={donors.Length} opted={donors.Count(d => d.Volunteers)}");
         initialized = true;
@@ -539,6 +549,12 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
                 Debug.Log($"BYPASS tick={tick} actor={worker.EntityId:N}");
         }
 
+        if (bell && waterLedger != null)
+        {
+            var connection = WarehouseBell.Connection(bell);
+            if (lastConnection != connection) Debug.Log($"BELL_LINK tick={tick} {connection}");
+            lastConnection = connection;
+        }
         var summary = bell
             ? $"staff={bell.Workplace.NumberOfAssignedWorkers} keeper={bell.HasKeeper} status={response.Describe(bell, loc)}"
             : "removed";

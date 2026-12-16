@@ -7,12 +7,16 @@ from check import Reading, check_archive, digest, observed_steps, require
 from cooling import check_elapsed, decode, projection, summarize
 from factory import read_world
 from midgame import SOURCE
+from warehouse_bell import audit_bell
 
 FACTORY = 34 + 128 * (24 + 128 * 9)
 PAPER = 92 + 128 * (73 + 128 * 5)
 
 
-def building_warnings(log, origin):
+BELL_MODES = ("paper-isolated", "paper-watch", "paper-staff")
+
+
+def building_warnings(log, origin, mode="day"):
     sent = []
     for line in log.splitlines():
         if not line.startswith("wildfire_timberborn_player_fire_alert_updated ") or "notification_sent=true" not in line:
@@ -25,7 +29,12 @@ def building_warnings(log, origin):
         require(not any(tick - t < 30 and abs(x - px) <= 12 and abs(y - py) <= 12
                         for t, px, py in sent), "Repeated building alert in the same district")
         if not sent:
-            require(tick == 1 and cell == origin and 'message="Building on fire. Beyond response range."' in line,
+            coverage = "Beyond response range."
+            if mode == "paper-isolated":
+                coverage = "Fire response needs a path to the district."
+            elif mode in BELL_MODES:
+                coverage = "Nobody is on watch."
+            require(tick == 1 and cell == origin and f'message="Building on fire. {coverage}"' in line,
                     "Opening warning lost the building or its coverage")
         sent.append((tick, x, y))
     require(sent, "No building warning at ignition")
@@ -35,11 +44,12 @@ def building_warnings(log, origin):
 def audit(folder, source):
     check_archive(folder)
     mode = (folder / "factory-day").read_text()
-    paper = mode in ("paper", "paper-held")
+    bell = mode in BELL_MODES
+    paper = mode in ("paper", "paper-held") or bell
     origin = PAPER if paper else FACTORY
-    require(mode in ("day", "day-held", "paper", "paper-held") and digest(source) == digest(folder/"copy"/(folder.name+".timber")),
+    require((paper or mode in ("day", "day-held")) and digest(source) == digest(folder/"copy"/(folder.name+".timber")),
             "Unexpected settlement")
-    if not mode.endswith("-held"):
+    if not bell and not mode.endswith("-held"):
         require(digest(source) == SOURCE, "Unrecognized day 452 source")
     log = (folder/"game.log").read_text()
     require("SEASON finished day=453" in log and not re.search(
@@ -47,10 +57,12 @@ def audit(folder, source):
     start, end = [Reading(folder/name, 128) for name in ("opening.timber", "end.timber")]
     require(start.time == 452*768+351 and start.tick == 0 and not projection(start)
             and end.time == 453*768 and start.seed == end.seed != 0, "Wrong colony clock or active opening")
-    print("Building warnings", building_warnings(log, origin))
+    print("Building warnings", building_warnings(log, origin, mode))
     initial = read_world(start.path)
     wind = initial["Singletons"]["WindService"]
-    forecast = {"day-held": 452.75, "paper-held": 453.25}.get(mode, 452.5132)
+    forecast = 453.25 if bell or mode == "paper-held" else 452.5132
+    if mode == "day-held":
+        forecast = 452.75
     require(wind["NextWindChangeTime"] == forecast, "Unexpected forecast")
     observed = observed_steps(folder, log)
     check_elapsed(start, end, observed)
@@ -58,7 +70,10 @@ def audit(folder, source):
     require(list(fields) == [tick for _, tick in observed] and fields[end.tick] == projection(end),
             "Fire observations do not cover all dispatches through dawn")
     require(fields[1].get(origin, (0,))[0] >> 13, "Ignition missing at selected building")
-    survivors = {e["Id"] for e in read_world(end.path)["Entities"]}
+    final = read_world(end.path)
+    if bell:
+        audit_bell(folder, log, mode, start, end, final)
+    survivors = {e["Id"] for e in final["Entities"]}
     if paper:
         warehouse, = (e for e in initial["Entities"] if e["Template"] == "LargeWarehouse.Folktails"
                       and e["Components"]["BlockObject"]["Coordinates"] == {"X": 92, "Y": 73, "Z": 5})

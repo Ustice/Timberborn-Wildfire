@@ -5,9 +5,10 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 import { markFieldAudit, watchRecovery, withPrivateFixture } from "./recovery";
 
 const [parent, mode = "start", ...extra] = Bun.argv.slice(2);
+const districtDay = ["day", "day-held", "paper", "paper-held", "paper-isolated", "paper-watch", "paper-staff"];
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length ||
-    !["start", "resume", "hold", "hold-live", "hold-resume", "follow", "day", "day-held", "paper", "paper-held"].includes(mode))
-  throw new Error("Expected a private midgame trial and start, resume, hold, hold-live, hold-resume, follow, day, day-held, paper or paper-held");
+    !["start", "resume", "hold", "hold-live", "hold-resume", "follow", ...districtDay].includes(mode))
+  throw new Error("Expected a private midgame trial and start, resume, hold, hold-live, hold-resume, follow, day, day-held, paper, paper-held, paper-isolated, paper-watch or paper-staff");
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 const seal = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b";
@@ -31,13 +32,13 @@ async function run(source: string) {
       writeFileSync(join(dirname(probe), "spark-watch"), "1");
   });
 }
-if (mode === "day" || mode === "day-held" || mode === "paper" || mode === "paper-held") {
+if (districtDay.includes(mode)) {
   if (!Bun.env.WILDFIRE_QA_PACKAGE || !Bun.env.WILDFIRE_GROVE_SHADER_SHA256 || contactWatch)
     throw new Error("Expected a pinned player package without contact overrides");
   const day = (source: string) =>
     watchRecovery(previous, source, checksum(source), "factory-day", mode, 453, "factory_day.py");
   if (mode === "day-held") await withPrivateFixture("factory.py", "hold", copy, day);
-  else if (mode === "paper-held") await withPrivateFixture("factory.py", "hold-day", copy, day);
+  else if (mode.startsWith("paper-")) await withPrivateFixture("factory.py", "hold-day", copy, day);
   else await day(copy);
 } else if (mode === "follow") {
   if (readFileSync(join(previous, "factory"), "utf8") !== "start")

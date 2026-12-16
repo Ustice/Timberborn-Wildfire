@@ -135,7 +135,13 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 }
                 if (factoryDay)
                 {
-                    bool paper = File.ReadAllText(FileAt("factory-day")) is "paper" or "paper-held";
+                    var mode = File.ReadAllText(FileAt("factory-day"));
+                    if (WarehouseBell.Enabled(mode))
+                    {
+                        district.Prepare(mode);
+                        Checkpoint("equipped");
+                    }
+                    bool paper = mode.StartsWith("paper", StringComparison.Ordinal);
                     var center = paper ? new Vector3(92f, 5f, 73f) : new Vector3(34f, 9f, 24f);
                     camera.RestoreState(new CameraState(center, -2.8f, 10, 52));
                     if (paper) IgniteAt(92, 73, 5);

@@ -644,3 +644,21 @@ Use the same pinned day 452 input as the factory timing check with an extracted 
 Use `paper` in place of `day` for the same settlement with the spark moved to a warehouse containing 745 paper. Both modes check the first warning on an English installation, including the camera target and absence of local coverage. A nearby building should share the previous building warning for 30 fire steps. The paper scenario checks the district even if it is still burning at dawn. It cannot pass the factory cooling check by substituting an ongoing fire.
 
 For a weather comparison, run `paper` once and `paper-held` twice. The latter defers the next native wind change until after dawn on disposable copies. Compare each pair with `python3 -B scripts/qa/season/district_weather.py TRIAL_DIR_A TRIAL_DIR_B`. This checks the pinned input, exact player package, opening fields and dispatch times. The observer samples native wind at every completed fire step. It records active rows, so an absent cell has no flame, heat, smoke or ash but its cold material is unknown. The horizontal count merges floors and excludes flashes without fuel. Equal wind does not freeze the colony.
+
+Run the same command with three bell configurations on the held warehouse copy.
+Each finishes a high-priority bell, opens one job by reducing the five-hauler post
+to four, and allows the bell to draw spare drinking water. The colony chooses
+the keeper and volunteers. The observer saves the setup before ignition.
+
+- `paper-watch` leaves brigade duty off at every workplace.
+- `paper-staff` enables all 58 eligible workplaces at the same bell.
+- `paper-isolated` enables the same workplaces but places the bell at a different
+  entrance. Verify the panel and first alert explain the missing district link.
+
+Use `district_weather.py` on the first two runs from the same kit. Compare
+the first throw with the first change in the active field, then check peak,
+cumulative and remaining burning tiles. The observer checks tank and bucket
+events against both saves, including reservations. A change in total tank stock
+includes ordinary settlement traffic. Only a paired debit and pickup can count
+as brigade use. Keep the isolated case separate because moving the bell also
+changes the fuel layout.

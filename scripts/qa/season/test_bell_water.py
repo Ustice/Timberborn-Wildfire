@@ -16,6 +16,15 @@ def follow(*events, allow=True, end=15):
 
 
 class BellWaterTests(unittest.TestCase):
+    def test_large_tank_keeps_half_unreserved_after_a_real_bucket_debit(self):
+        def pickup(free):
+            rows = [f"tank {TANK} Open 620 {free+1} -", f"tank {TANK} None 619 {free} -", FILL, THROW]
+            return audit_water(rows, {TANK: 620}, {TANK: 619}, allow_tank=True, capacities={TANK: 1200})
+
+        self.assertEqual(pickup(600).tank_throws, 1)
+        with self.assertRaisesRegex(ValueError, "protected"):
+            pickup(599)
+
     def test_district_water_changes_are_distinct_from_bucket_costs(self):
         result = follow(DEBIT, SHORE, THROW, allow=False)
         self.assertEqual(result.pickups, [(WORKER, "-")])

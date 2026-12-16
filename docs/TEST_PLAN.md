@@ -454,3 +454,34 @@ In the same kit, the Iron Teeth platform check found one floating repair
 icon for three damaged platforms. Replacing the middle platform removed
 its damage warning and scorch. Both neighbors retained their warnings
 and shared one icon at the order and on a separate completed-order load.
+
+#### Does the Fire Bell protect the warehouse?
+
+Use the [three warehouse bell trials](../scripts/qa/season/README.md)
+on separate Day 452 copies. The first matched pair used Mac Experimental
+kit `2bb09902a841` and held the wind through dawn. Both had a keeper by
+step 4. Only the staffed brigade had permission to borrow volunteers.
+
+| Workplace permission | Tank throws | Peak burning tiles | Tiles ever burning | Still burning at dawn | Damaged buildings and stockpiles at dawn |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Off | 0 | 89 | 271 | 2 | 104 |
+| On | 5 | 85 | 270 | 5 | 104 |
+
+The active fields first differed at step 20, when the first bucket hit
+the warehouse. The brigade spent 84 volunteer steps. Its five buckets
+accounted for only part of the net 40-unit tank draw. Both districts
+had 280 saved damage points across structures and stockpiles at dawn.
+A lower peak alone gives little evidence of protection. Repeat with a
+nearby shore and measure time to the first throw and damage after cooling
+before changing the power of a bucket.
+
+At a different, placement-valid entrance the bell had no district.
+With kit `49327b0e157e` the panel and opening alert both called for
+a path, matching the game's unconnected building warning. All 58
+workplaces had permission, yet nobody took a bucket.
+
+In a connected repeat with kit `53866d3bf762`, six tank pickups led
+to four throws and two returns. No water remained with volunteers at
+dawn. Between trips the panel showed a new search and never asked for
+tank space on the basis of a partial shore search. The different trip
+timings illustrate why a single pair cannot settle balance.
