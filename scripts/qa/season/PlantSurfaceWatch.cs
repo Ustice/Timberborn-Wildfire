@@ -36,6 +36,13 @@ public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService cam
         }
     }
 
+    public void AtDawn()
+    {
+        string cooling = Path.Combine(GroveDrill.Directory, "cooling");
+        if (File.Exists(cooling) && File.ReadAllText(cooling) == "it-spread" &&
+            !File.Exists(Path.Combine(GroveDrill.Directory, "waterfalls-post"))) Inspect();
+    }
+
     private void Inspect()
     {
         var slots = new List<string>();
@@ -62,6 +69,9 @@ public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService cam
             }
         }
         File.WriteAllLines(Path.Combine(GroveDrill.Directory, "plant-materials.tsv"), slots);
+        var loaded = Resources.FindObjectsOfTypeAll<Material>();
+        int copies = loaded.Count(m => m && m.name.EndsWith(" Wildfire Burned", StringComparison.Ordinal));
+        Debug.Log($"PLANT_SURFACES loaded={loaded.Length} copies={copies}");
     }
 
     private static void Capture(string name) =>

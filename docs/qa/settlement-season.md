@@ -2511,3 +2511,16 @@ The [Fire Bell review](../../scripts/qa/season/README.md#a-keeper-with-no-brigad
 The observer withdrew permission while the second review was still open. Confirming it left no pending ignition. A fresh review showed the warning again. Accepting it queued only that birch. The keeper, clock, fire and air stayed unchanged through all four paused checkpoints. At step 16,321 the birch caught and its alert pointed to the birch and advised enabling brigade duty. The first run stopped before the review because the observer confused the process revision with the saved fire step. The observer now checks them separately.
 
 We also ran the Iron Teeth shortage on the same package as the Fire Bell review. Compared with `f613d35dd5d8`, all 60 active records, dispatch times, initial and final fire and air fields matched. Water again arrived at age 14, the Warden sprayed at 20 and the station refilled at 31.
+
+### December 16 · Burned pine materials at dawn
+
+On Experimental 26732583 two paused reloads used the same [Waterfalls dawn](../../scripts/qa/season/README.md#burned-plant-materials). Of 924 pines, 283 had fire damage and 134 had no logs left. The first audit incorrectly equated exhausted timber with all damaged trees. The corrected check follows the saved damage by owner. Both builds marked exactly those 283 pines. Each had one active and ten hidden material slots including other growth stages. All textures came from two charred atlases.
+
+| Private Mac build | Extra charred material copies | All loaded materials |
+| --- | ---: | ---: |
+| `9bc7283faf47` | 3,113 | 23,803 |
+| `e4e66826ae33` | 0 | 20,690 |
+
+Caching by source material worked on a synthetic mesh but saved nothing in the colony. Timberborn had already given each slot its own material. The new build overrides the texture at the slot and preserves the material. The separate Unity check also covered a crop with an existing renderer override, a tint-only fallback, another plant sharing the atlas and cleanup. The material count measures Unity objects, not bytes or frame time.
+
+With the new package we also followed the original Iron Teeth fire from step 10 to dawn at 384. Fueled flames peaked at 271 cells. All 374 active field records and dispatch times matched the earlier replay. Air and nonzero damage matched at dawn. Five cold cells differed where three new birches and two new pines occupied different sites. The whole saves differ. The same 3,113 slots were charred with zero extra copies after live play.

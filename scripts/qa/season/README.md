@@ -630,3 +630,9 @@ confirms the planned burn review, saves at the first debit and runs four more
 fire steps. Use `bun scripts/qa/season/tank.ts <new-tank-trial> resume` with the
 same package. The audit requires the original six heat inputs in the paid save,
 an empty tank and matching fields, owners and clock at the end of both runs.
+
+### Burned plant materials
+
+Set `WILDFIRE_QA_BRANCH=experimental` and `WILDFIRE_QA_PACKAGE` to the extracted Mac build. Run `bun scripts/qa/season/plant-surfaces.ts ARCHIVED_TRIAL` with the pinned unmodified Iron Teeth Waterfalls dawn from `it-spread`. This reloads a paused copy. Compare the saved Wildfire and pine state, material slots and grove screenshots. The comparison counts separate material copies across hidden and active stages. A saved tree can have damage without losing all its timber.
+
+The ordinary `it-spread` continuation without a station also records the slots after the dawn save. The observer reads shared materials and property blocks. Asking Unity for a writable material would create a copy during measurement.

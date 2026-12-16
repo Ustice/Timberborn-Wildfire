@@ -9,4 +9,4 @@ const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 await watchRecovery(previous, join(previous, "end.timber"),
   "f342ca512341e90f3c3eb903482a6ea864a6704b5114a6a8e3046dae9ddfc333",
-  "plant-surfaces", "pine", 3, "plant-surfaces.py");
+  "plant-surfaces", "pine", 3, "plant_surfaces.py");

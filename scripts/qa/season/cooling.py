@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from waterfalls import audit_post, compare_posts
+from plant_surfaces import check_surfaces, world as saved_world
 from check import Reading, check_archive, digest, observed_steps, require
 
 
@@ -109,6 +110,11 @@ def audit(folder, source):
     require(history[start.tick]["fire"] and history[end.tick]["ash"], "Missing ignition or ash")
     require(all(not any(row[k] for k in ("fire", "flash", "heat", "smoke"))
                 for tick, row in history.items() if tick > end.tick-60), "Expected 60 clear fire steps before dawn")
+    # Earlier captures predate the surface observer. The current unmodified
+    # Iron Teeth replay records the slots once, after the last saved step.
+    if (folder/"plant-materials.tsv").exists() or "PLANT_SURFACES " in log:
+        require(fixture["mode"] == "it-spread" and not post.exists(), "Unexpected pine trial")
+        require(check_surfaces(folder, log, saved_world(end.path)) == 0, "Unexpected charred material copies")
     return shots, steps
 
 
