@@ -29,13 +29,26 @@ public sealed partial class TimberbornFireRuntime
 
     // Occupancy alone cannot authorize ignition. A replacement can be standing
     // over fuel that still belongs to its predecessor until the next handoff.
-    internal TimberbornResolvedMaterialCell? SettledMaterial(Guid entity, int index)
+    internal TimberbornResolvedMaterialCell? SettledMaterialAt(int index, Guid? requiredOwner = null)
     {
-        var session = _ownedSession;
-        if (session is null || !session.Registry.DesiredCells.TryGetValue(index, out var material) ||
-            material.IdentityFor(entity) is not { } identity ||
+        if (_ownedSession is not { } session || !session.Registry.DesiredCells.TryGetValue(index, out var material) ||
+            material.IdentityFor(requiredOwner) is not { } identity ||
             !session.Simulator.OwnsSettledCell(index, identity)) return null;
         return material;
+    }
+
+    // Hover must never trigger a GPU read or copy the world. If the solver
+    // is between publications, leave the preview blank until the next frame.
+    internal bool TryPeekBurnField(out FireGrid grid, out ReadOnlySpan<ushort> cells)
+    {
+        grid = default;
+        cells = default;
+        if (!FireResponseEnabled || !FieldWorldReady() || _ownedSession is not { } session ||
+            !ReferenceEquals(session.Simulator, _fireSystem?.Simulator) || CurrentGrid() is not { } current)
+            return false;
+        grid = current;
+        cells = session.Simulator.SettledFireCells();
+        return cells.Length == grid.CellCount;
     }
 
     internal IgnitionFootprint ReadIgnitionFootprint(Guid owner, BlockObject block, FireGrid grid)
@@ -45,7 +58,7 @@ public sealed partial class TimberbornFireRuntime
         {
             if (!TimberbornEntityComponentCells.IsInsideGrid(p, grid)) continue;
             int index = grid.ToIndex(p.x, p.y, p.z);
-            if (SettledMaterial(owner, index) is not null) cells.Add(index);
+            if (SettledMaterialAt(index, owner) is not null) cells.Add(index);
         }
         return new(owner, block.Coordinates.z, cells);
     }
@@ -61,7 +74,7 @@ public sealed partial class TimberbornFireRuntime
             int i = grid.ToIndex(p.x, p.y, p.z);
             // A stack and its building can share one cell. A combined reading
             // would attribute stored goods to the building, so omit it.
-            if (SettledMaterial(entity, i) is not { HasSameEntityStorageComposite: false } material)
+            if (SettledMaterialAt(i, entity) is not { HasSameEntityStorageComposite: false } material)
                 return default;
             condition.Include(field.Cells[i], material.PackedDefinition, p.z > block.Coordinates.z);
         }

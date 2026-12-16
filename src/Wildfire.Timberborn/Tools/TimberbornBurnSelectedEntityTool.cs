@@ -19,6 +19,7 @@ public sealed class TimberbornBurnSelectedEntityTool : ITool, IToolDescriptor, I
     private const string SmallCursorResourceName = "Wildfire.Timberborn.Assets.WildfireIgniteToolCursorSmall.png";
 
     private readonly PlannedBurnService _burns;
+    private readonly BurnPreviewOverlay _preview;
     private readonly InputService _inputService;
     private readonly CursorService _cursorService;
     private readonly AreaBlockObjectPickerFactory _areaBlockObjectPickerFactory;
@@ -38,6 +39,7 @@ public sealed class TimberbornBurnSelectedEntityTool : ITool, IToolDescriptor, I
         ILoc loc)
     {
         _burns = burns ?? throw new ArgumentNullException(nameof(burns));
+        _preview = new BurnPreviewOverlay(_burns);
         _inputService = inputService ?? throw new ArgumentNullException(nameof(inputService));
         _cursorService = cursorService ?? throw new ArgumentNullException(nameof(cursorService));
         _areaBlockObjectPickerFactory = areaBlockObjectPickerFactory ??
@@ -66,7 +68,7 @@ public sealed class TimberbornBurnSelectedEntityTool : ITool, IToolDescriptor, I
 
     public void Exit()
     {
-        _blockObjectSelectionDrawer?.StopDrawing();
+        ShowNoneCallback();
         _areaBlockObjectPicker?.Reset();
         _inputService.RemoveInputProcessor(this);
         _cursorService.ResetCursor();
@@ -85,9 +87,9 @@ public sealed class TimberbornBurnSelectedEntityTool : ITool, IToolDescriptor, I
 
     public ToolDescription DescribeTool()
     {
-        return new ToolDescription.Builder(Title)
-            .AddSection(_loc.T("Wildfire.Burn.Help"))
-            .Build();
+        var description = new ToolDescription.Builder(Title).AddSection(_loc.T("Wildfire.Burn.Help"));
+        _preview.AddLegend(description, _loc);
+        return description.Build();
     }
 
     private void PreviewCallback(
@@ -97,7 +99,7 @@ public sealed class TimberbornBurnSelectedEntityTool : ITool, IToolDescriptor, I
         bool selectionStarted,
         bool selectingArea)
     {
-        GetBlockObjectSelectionDrawer().Draw(blockObjects, start, end, selectingArea);
+        GetBlockObjectSelectionDrawer().Draw(_preview.Update(blockObjects), start, end, selectingArea);
     }
 
     private void ActionCallback(
@@ -113,14 +115,15 @@ public sealed class TimberbornBurnSelectedEntityTool : ITool, IToolDescriptor, I
         }
         finally
         {
-            _blockObjectSelectionDrawer?.StopDrawing();
+            ShowNoneCallback();
             _areaBlockObjectPicker?.Reset();
         }
     }
 
     private void ShowNoneCallback()
     {
-        GetBlockObjectSelectionDrawer().StopDrawing();
+        _preview.Clear();
+        _blockObjectSelectionDrawer?.StopDrawing();
     }
 
     private AreaBlockObjectPicker GetAreaBlockObjectPicker()

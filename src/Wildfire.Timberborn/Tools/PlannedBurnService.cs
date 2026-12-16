@@ -14,10 +14,11 @@ using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.Tools;
 
-public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleton, ISaveableSingleton
+public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleton, ISaveableSingleton, IBurnPreviewSource
 {
     private static readonly SingletonKey Key = new("WildfirePlannedBurn");
     private static readonly PropertyKey<string> Pending = new("Sites");
+    private readonly BurnPreviewTracer _tracer = new();
     private readonly BurnOrders _orders = new();
     private int[] _submitted = Array.Empty<int>();
 
@@ -61,6 +62,32 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
     {
         _runtime.PreparingFireTick -= Prepare;
         _runtime.CompletedFireTick -= Complete;
+    }
+
+    long? IBurnPreviewSource.FieldRevision => _runtime.FireResponseEnabled ? _runtime.FireObservationRevision : null;
+
+    BurnPreview? IBurnPreviewSource.Preview(IEnumerable<Guid> owners) =>
+        _runtime.TryPeekBurnField(out var grid, out var field)
+            ? _tracer.Trace(grid, field, Footprints(owners, grid)) : null;
+
+    BlockObject? IBurnPreviewSource.LinkedBlock(int cell) =>
+        _runtime.SettledMaterialAt(cell)?.Owner?.EntityId is { } owner ? LiveBlock(owner) : null;
+
+    BlockObject? IBurnPreviewSource.LiveBlock(Guid owner) => LiveBlock(owner);
+
+    private BlockObject? LiveBlock(Guid owner)
+    {
+        var entity = _entities.GetEntity(owner);
+        return entity && !entity.Deleted && entity.TryGetComponent(out BlockObject block) &&
+            block.Positioned && !block.IsPreview && block.AddedToService ? block : null;
+    }
+
+    private IEnumerable<IgnitionFootprint> Footprints(IEnumerable<Guid> owners, FireGrid grid)
+    {
+        foreach (var owner in owners)
+            yield return LiveBlock(owner) is { } block
+                ? _runtime.ReadIgnitionFootprint(owner, block, grid)
+                : new(owner, 0, Array.Empty<int>());
     }
 
     internal void Review(IEnumerable<BlockObject> selection)
@@ -137,17 +164,8 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         var materialAt = review ? _runtime.CreateBurnMaterialReader() : null;
         if (review && materialAt == null) return null;
         var plan = PlannedBurn.Inspect(grid, field.Cells, _wind.CurrentWind,
-            owners.Select(Footprint), materialAt, LivePlants(grid));
+            Footprints(owners, grid), materialAt, LivePlants(grid));
         return review ? plan with { OutsideResponseRange = _coverage.CountOutside(grid, plan.Sites) } : plan;
-
-        IgnitionFootprint Footprint(Guid owner)
-        {
-            var entity = _entities.GetEntity(owner);
-            if (!entity || entity.Deleted || !entity.TryGetComponent(out BlockObject block) ||
-                !block.Positioned || block.IsPreview || !block.AddedToService)
-                return new(owner, 0, Array.Empty<int>());
-            return _runtime.ReadIgnitionFootprint(owner, block, grid);
-        }
     }
 
     // Evaluated only during review and confirmation of a contaminated burn.

@@ -51,6 +51,7 @@ public sealed partial class OwnedWorldAdvancementTests
         var cleared = f.Save();
         Assert.Equal(0, PackedCell.Fuel(cleared.OwnedMaterial!.CaptureSimulation().Cells[5]));
         Assert.Null(f.Session.Registry.ResolveCell(5).Owner);
+        Assert.Null(f.Session.Registry.ResolveCell(5).IdentityFor(null));
         Assert.Single(f.Session.Registry.ResolveCell(5).Contributors);
         f.AssertCompleteRestore(cleared);
 
@@ -79,6 +80,7 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Equal(pileId, cell.Owner!.Value.EntityId);
         Assert.Null(cell.IdentityFor(pathId));
         var pileSlot = Assert.IsType<FireSimMaterialIdentity>(cell.IdentityFor(pileId));
+        Assert.Equal(pileSlot, cell.IdentityFor(null));
         Assert.False(cell.HasSameEntityStorageComposite);
         Assert.Equal(2, cell.Contributors.Count);
         var before = f.Save();

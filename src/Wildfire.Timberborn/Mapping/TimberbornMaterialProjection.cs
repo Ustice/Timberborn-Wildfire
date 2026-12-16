@@ -131,6 +131,7 @@ public sealed record TimberbornResolvedMaterialCell(int CellIndex, TimberbornMat
     }
 
     // Overlapping occupants can stay bound without owning the visible fuel.
-    internal FireSimMaterialIdentity? IdentityFor(Guid entity) =>
-        Owner is { } owner && owner.EntityId == entity ? new(owner.TargetId, owner.SlotId) : null;
+    internal FireSimMaterialIdentity? IdentityFor(Guid? requiredOwner) =>
+        Owner is { } owner && (requiredOwner is null || owner.EntityId == requiredOwner)
+            ? new(owner.TargetId, owner.SlotId) : null;
 }
