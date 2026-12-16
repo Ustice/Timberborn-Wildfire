@@ -28,8 +28,12 @@ Try a small fire
 As Folktails, staff a Fire Bell. Select a nearby staffed workplace and
 turn on “Allow fire brigade duty”. Give volunteers a short path to a
 clean shore with a little over 0.2 m of water. Keep space in a reachable
-water tank so they can return unused buckets. A full tank can stop a
-brigade from leaving.
+water tank so they can return unused buckets.
+
+For a second trial, enable “Allow tank water as backup” on the bell.
+If nobody can make a shore trip, one volunteer can fetch drinking
+water instead. Each pickup leaves at least half a tank of unreserved
+water. A full tank works too. The setting starts off at each bell.
 
 As Iron Teeth, staff a Warden station. Try setting “Stock up to” to five
 water and wait for the station to fill. The Warden can fight fires with

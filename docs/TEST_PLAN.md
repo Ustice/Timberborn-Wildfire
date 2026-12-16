@@ -126,7 +126,16 @@ even if the following step reads zero changed columns.
 
 Point `WILDFIRE_QA_PACKAGE` at the extracted Mac player folder. Set `WILDFIRE_GROVE_SHADER_SHA256` to the independently verified compute bundle digest for that package. Run `bun scripts/qa/season/heat-view.ts <archived-trial>` against the pinned private drought fire at tick 16420. Compare ordinary, all-level, cutaway, rotated and disabled screenshots. The observer switches the mounted buttons while paused, checks smoke above and below the cutaway, checks a clear contamination map, then returns to heat. It probes the same ground point from two angles in Heat and checks a second point against the densest smoke in its column. The audit decodes the fire and terrain independently, checks that the paused field and clock stayed unchanged, then checks an updated field after the fire advances. A manual pass should also check pointer input, HUD scaling and resource cost in a large settlement. The view excludes underground cells and respects the current level. Automation samples its own full neighborhood regardless of the cutaway.
 
-### Blocked approaches
+### Fire Bell drinking water
+
+Use a copied Folktails settlement with a staffed bell, two participating workplaces, one public tank and an isolated fire. Leave unrelated consumers running and distinguish their stock changes from brigade trips.
+
+1. With room for returns and a usable shore, enable **Allow tank water as backup**. A nearer tank should still lose to the shore. Check the panel before enabling and after reselecting the bell.
+2. Close the shore path. With backup off, verify no volunteer takes a drink for the fire. Enable it, then save and reload before the volunteer arrives. Only one runner should head for the tank. A full tank should work too.
+3. For capacity 30, compare 16 unreserved water with 16 in stock and one promised to another worker. Only the first allows a pickup. Repeat with two bells sharing the last spare unit. Check that no worker reserves water on the walk.
+4. Revoke permission before arrival and again in a copy saved after pickup. Check the empty retreat, the loaded throw or return, and no duplicate debit. Reopen the shore path and check that ordinary offers resume.
+
+## Blocked approaches
 
 Use an isolated copy with a staffed response building, water and one narrow approach. For a Fire Bell, enable volunteers and leave tank space for returns. Watch the selected building when smoke crosses the approach before departure. If a worker’s path search hits the smoke and the crew cannot leave, use the route button. Compare the camera location with Smoke and Contamination in Heat view at the indicated level. Lower the cutaway to see whether the road below is clear. Repeat with a disconnected path. A missing connection alone must never be labelled as smoke.
 

@@ -6,7 +6,7 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 | --- | --- | --- |
 | Coverage | 16 tiles from a Fire Bell | 20 tiles from a Warden station |
 | Staffing | One keeper can call up to three volunteers from the district | One dedicated Warden per station |
-| Water | Volunteers fill buckets at a clean shore | The station holds up to 20 units of clean water |
+| Water | Clean shore first, optional tank backup | The station holds up to 20 units of clean water |
 | Main cost | Volunteers leave their regular jobs | The district supplies the station and can also make foam |
 
 ## Folktails
@@ -14,8 +14,16 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 Walk the route in your head from a workplace to a clean bank, then from the bank to the trees. A bell beside the forest can still leave a volunteer with a long walk. Try opening a path to a nearer stretch of river that will stay deep enough through drought. A pond beside a side road can do two jobs. It can supply the water and give volunteers a way around smoke on the main road.
 
 - **The bell is quiet.** Check that the keeper has arrived and is on shift. Select nearby staffed workplaces in the same district and enable **Allow fire brigade duty** at the ones that can spare workers.
-- **The alarm sounds but nobody leaves.** Check for available workers and room in a reachable water tank. A volunteer needs somewhere to put an unused bucket if another beaver gets there first.
+- **The alarm sounds but nobody leaves.** Check for available workers and room in a reachable water tank. A volunteer fetching from shore needs somewhere to put an unused bucket if another beaver gets there first.
 - **Volunteers cannot fill a bucket.** Check the path to the bank and keep a little over 0.2 m of clean water in the pickup tile.
+
+### When the river dries up
+
+Select a finished Fire Bell and enable **Allow tank water as backup** if you can spare drinking water. This setting starts off at each bell. If no volunteer can make a shore trip and nobody is already responding for that bell, it can send one volunteer to a reachable district tank. A full tank can supply a bucket because taking one unit makes room to return it.
+
+A 30-unit tank needs at least 16 unreserved water at pickup. With 16 in stock and one already promised to a hauler, the volunteer walks home empty. With all 16 available, the volunteer takes one and leaves 15. Other workers can still drink or haul that water. Turning off backup stops new withdrawals. A volunteer already carrying a bucket can still throw it or return it.
+
+This is a playtest setting. We have checked the transfer and reloads in the editor. We still need to see how often a real crew chooses the tank during a drought.
 
 In [one settlement with two copies of the same crossing](qa/settlement-season.md#december-14--clearing-smoke-after-burnout), the nearby basin made the difference between losing 81 trees and losing none. One volunteer put out the pine two fire steps before it would have spread. The others returned their water.
 

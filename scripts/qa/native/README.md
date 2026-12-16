@@ -58,6 +58,10 @@ The check supplies a small component cache, inventory, growth timer and goods ca
 
 This isolates stock conservation. A [separate settlement test](../forest/README.md#standing-timber) checks loading, a worker’s route and delivery at the flag. The after-reservation rule also leaves a potential balance exploit if a job is abandoned. The rule is experimental. The ordinary forest launch and public damage action do not enable it. The field project can compile it for an isolated pond study with `-p:StandingSalvage=true`.
 
+## Fire Bell tank backup
+
+[TankPickupBench](TankPickupBench.cs) gives two workers one spare unit above half capacity. It checks priority for existing reservations, replenishment and no foam. [BucketWalkBench](BucketWalkBench.Tank.cs) uses a full public district tank, a keeper and a volunteer. The first process checks legacy defaults, revocation and an authorized departure without any reservation. The second reloads the empty trip, tests a competing reservation and revoked permission on separate copies, then walks a third copy to the tank and throws one paid bucket. The third reloads after pickup and checks both recall with recovery and delivery after opting out. The bench supplies navigation and an employer. Use the [settlement trial](../../../docs/TEST_PLAN.md#fire-bell-drinking-water) for native arbitration and competition with a real shore.
+
 ## How much water makes a bucket?
 
 [ShoreInputBench](ShoreInputBench.cs) checks that the water column survey returns the same ordered intakes as a terrain scan. It includes dry credit, competing buckets, a cleared slot and a stacked reservoir over a removed ledge. The reported times cover input discovery only. [WaterBench](WaterBench.cs) also verifies that the credit service finds the same source at its exact height after creation and reload. A refused intake must stay registered until deletion to prevent a second claim on its column.
