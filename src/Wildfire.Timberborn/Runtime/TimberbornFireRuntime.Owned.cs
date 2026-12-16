@@ -82,7 +82,8 @@ public sealed partial class TimberbornFireRuntime
                 if (session.Registry.HasEntityBinding(id)) stumps.Record(session.Registry.TargetIdFor(id), level);
             });
             renderer = PrepareRenderer(system, grid);
-            renderer?.AttachTreePresentation(stumps, textures);
+            renderer?.AttachBurnPresentation(stumps, textures);
+            native.Structures.Scorch = renderer?.Scorch;
             var presentation = session.Consumer.RehydratePresentation(native.Presentation);
             if (presentation.Any(result => result is OwnedPresentationResult.Unavailable or OwnedPresentationResult.NotLive))
                 throw new InvalidOperationException("Saved owned presentation could not be restored to its native owner.");

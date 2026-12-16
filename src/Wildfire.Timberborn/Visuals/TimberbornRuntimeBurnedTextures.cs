@@ -43,11 +43,17 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
     internal void UseShader(Shader shader) =>
         _baker = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
 
+    private static void Release(UnityEngine.Object owned)
+    {
+        if (Application.isPlaying) UnityEngine.Object.Destroy(owned);
+        else UnityEngine.Object.DestroyImmediate(owned);
+    }
+
     public void Dispose()
     {
-        if (_baker != null) UnityEngine.Object.Destroy(_baker);
+        if (_baker != null) Release(_baker);
         foreach (var texture in _burnedTexturesBySourceId.Values)
-            if (texture != null) UnityEngine.Object.Destroy(texture);
+            if (texture != null) Release(texture);
         _burnedTexturesBySourceId.Clear();
         _outputs.Clear();
     }
@@ -115,7 +121,7 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
         }
         catch
         {
-            UnityEngine.Object.Destroy(output);
+            Release(output);
             throw;
         }
         finally

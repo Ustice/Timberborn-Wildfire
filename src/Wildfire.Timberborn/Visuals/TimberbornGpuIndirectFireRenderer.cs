@@ -103,12 +103,17 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     private StumpFlameAnchors? _stumps;
     private TimberbornRuntimeBurnedTextureDeriver? _burnedTextures;
 
-    internal void AttachTreePresentation(StumpFlameAnchors stumps, TimberbornRuntimeBurnedTextureDeriver textures)
+    internal StructureScorch? Scorch { get; private set; }
+
+    internal void AttachBurnPresentation(StumpFlameAnchors stumps, TimberbornRuntimeBurnedTextureDeriver textures)
     {
         _stumps = stumps;
         _burnedTextures = textures;
         if (_bundle!.GetAllAssetNames().Any(p => p.EndsWith("/wildfirechar.shader", StringComparison.OrdinalIgnoreCase)))
+        {
             textures.UseShader(LoadShader("WildfireChar"));
+            Scorch = new StructureScorch(source => textures.DeriveBurnedTexture(source, "Structure"), _logSink);
+        }
     }
 
     internal void SetVisualIntensityScale(float scale)
@@ -222,6 +227,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         {
             return;
         }
+
+        Scorch?.Advance();
 
         // The atmospheric buffer swaps each simulation tick; re-bind before the smoothing dispatch.
         ComputeBuffer atmosphericBuffer = _simulator.CurrentTransportFieldsBuffer;
@@ -543,6 +550,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _cloudComposite = null;
         _stumps?.Dispose();
         _stumps = null;
+        Scorch?.Dispose();
+        Scorch = null;
         _burnedTextures?.Dispose();
         _burnedTextures = null;
         _cellPositionsBuffer?.Dispose();

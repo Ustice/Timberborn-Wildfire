@@ -1,6 +1,7 @@
 using Timberborn.BlockingSystem;
 using Timberborn.Buildings;
 using Timberborn.EntitySystem;
+using Wildfire.Timberborn.Visuals;
 
 namespace Wildfire.Timberborn.FireSafety;
 
@@ -12,6 +13,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
     private readonly HashSet<Guid> _seen = new();
     private readonly List<(TimberbornOwnedStructureClosure Request, Target? Target)> _resolved = new();
     private bool _synchronizing;
+    internal StructureScorch? Scorch { private get; set; }
 
     public TimberbornOwnedStructureClosureApi(EntityRegistry entities) =>
         _entities = entities ?? throw new ArgumentNullException(nameof(entities));
@@ -86,11 +88,17 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             {
                 callbacksPossible = true;
                 current.Status.Apply(request.Damaged, request.Dangerous);
+                if (request.Damaged) Scorch?.Damaged(current.Entity);
+                else Scorch?.Clear(request.EntityId);
             }
             if (request.Closed) closed++; else open++;
         }
         // Deleted owners need no release; retaining their tokens would keep the dead native graphs alive.
-        foreach (var id in _bindings.Keys.Where(id => _entities.GetEntity(id) is null).ToArray()) _bindings.Remove(id);
+        foreach (var id in _bindings.Keys.Where(id => _entities.GetEntity(id) is null).ToArray())
+        {
+            Scorch?.Clear(id);
+            _bindings.Remove(id);
+        }
         return new(closed, open, unavailable);
     }
 
@@ -100,6 +108,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
         foreach (var pair in _bindings)
             if (ReferenceEquals(Resolve(pair.Key), pair.Value.Entity))
             {
+                Scorch?.Clear(pair.Key);
                 pair.Value.Token.SetBlocked(false);
                 pair.Value.Entity.GetComponent<OwnedStructureFireStatus>().Apply(false, false);
             }

@@ -50,13 +50,14 @@ if (player) {
 for (const phase of ["save", "load", "verify"]) {
   requireIdle();
   const log = join(output, phase + ".log");
-  run([editor, "-batchmode", "-nographics", "-quit", "-projectPath", project, "-executeMethod",
+  const scorch = phase === "save" ? player : "";
+  run([editor, "-batchmode", ...(scorch ? [] : ["-nographics"]), "-quit", "-projectPath", project, "-executeMethod",
     "Wildfire.Playground.NativeBenchRunner.Run", "-logFile", log], {
-    NATIVE_ROUTES: join(import.meta.dir, "../field/crew.csv"),
+    SCORCH_PACKAGE: scorch, NATIVE_ROUTES: join(import.meta.dir, "../field/crew.csv"),
     NATIVE_PHASE: phase, NATIVE_OUTPUT: output, TIMBERBORN_MANAGED: managed, NATIVE_BENCH: join(build, "Wildfire.Timberborn.UnityTests.dll"),
   });
   const text = readFileSync(log, "utf8");
-  if (!text.includes("BENCH complete " + phase) || /Exception:|error CS/.test(text)) throw new Error("See " + log);
+  if (!text.includes("BENCH complete " + phase) || /Exception:|error CS|Destroy may not be called|Shader error/.test(text)) throw new Error("See " + log);
   console.log(text.split("\n").filter(line => line.startsWith("BENCH ")).join("\n"));
 }
 run(["python3", "-B", join(import.meta.dir, "audit.py"), output], { TIMBERBORN_MANAGED: managed });
