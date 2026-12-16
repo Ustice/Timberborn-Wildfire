@@ -128,7 +128,7 @@ public sealed class TimberbornOwnedConsequenceSnapshot
         Owners = Array.AsReadOnly(all);
         Natural = Array.AsReadOnly(progress);
         StorageCredits = Array.AsReadOnly(fractions);
-        nativeDefinitions?.Validate(Owners);
+        nativeDefinitions?.ValidateOrdered(Owners);
         NativeDefinitions = nativeDefinitions;
     }
 

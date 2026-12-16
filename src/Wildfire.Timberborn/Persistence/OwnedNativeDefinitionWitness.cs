@@ -136,38 +136,55 @@ public sealed class OwnedNativeDefinitionWitness
 /// <summary>Legacy evidence covers retained owners; inventory-complete evidence keeps every original owner, including retired.</summary>
 public sealed class OwnedNativeDefinitionSet
 {
-    private readonly IReadOnlyDictionary<Guid, OwnedNativeDefinitionWitness> _byId;
     public OwnedNativeDefinitionSet(IEnumerable<OwnedNativeDefinitionWitness> definitions) : this(definitions, false) { }
     public static OwnedNativeDefinitionSet WithInventoryDeclarations(IEnumerable<OwnedNativeDefinitionWitness> definitions) => new(definitions, true);
     private OwnedNativeDefinitionSet(IEnumerable<OwnedNativeDefinitionWitness> definitions, bool hasInventoryDeclarations)
     {
         var values = NativeFieldOrder.ByIdentity(definitions, static d => d?.EntityId ?? Guid.Empty);
-        var byId = new Dictionary<Guid, OwnedNativeDefinitionWitness>(values.Length);
+        Guid previous = Guid.Empty;
         foreach (var witness in values)
         {
-            if (witness is null || !byId.TryAdd(witness.EntityId, witness))
+            if (witness is null || witness.EntityId == previous)
                 throw new ArgumentException("Missing or duplicate native witness.");
+            previous = witness.EntityId;
             if ((witness.InventoryDeclarations is not null) != hasInventoryDeclarations)
                 throw new ArgumentException("Native witness set cannot mix or discard inventory declaration evidence.");
         }
         Definitions = Array.AsReadOnly(values);
         HasInventoryDeclarations = hasInventoryDeclarations;
-        _byId = byId;
     }
     public bool HasInventoryDeclarations { get; }
     public IReadOnlyList<OwnedNativeDefinitionWitness> Definitions { get; }
-    internal OwnedNativeDefinitionWitness Get(Guid id) => _byId.TryGetValue(id, out var witness) ? witness :
-        throw new ArgumentException("Canonical owner has no static native witness.");
-    internal void Validate(IReadOnlyList<OwnedConsequenceOwner> owners)
+    internal OwnedNativeDefinitionWitness Get(Guid id) =>
+        NativeFieldOrder.Find(Definitions, id, static d => d.EntityId) ??
+            throw new ArgumentException("Canonical owner has no static native witness.");
+
+    internal void Validate(IReadOnlyList<OwnedConsequenceOwner> owners) =>
+        ValidateOrdered(NativeFieldOrder.ByIdentity(owners, static owner => owner.EntityId));
+
+    // Complete saves retain a witness even for a retired owner. Legacy saves
+    // have one only for each live body. Both sequences are in Guid order.
+    internal void ValidateOrdered(IReadOnlyList<OwnedConsequenceOwner> owners)
     {
-        var expected = HasInventoryDeclarations ? owners.ToArray() : owners.Where(o => o.Retention == OwnedBodyRetention.RetainedBody).ToArray();
-        if (expected.Length != Definitions.Count || expected.Any(o => !_byId.TryGetValue(o.EntityId, out var d) ||
-            d.Family != o.Family || (o.Retention == OwnedBodyRetention.RetainedBody && d.SpecId != o.Profile!.SpecId)))
-            throw new ArgumentException("Native witnesses must match exactly their canonical owner identities.");
+        int next = 0;
+        foreach (var owner in owners)
+        {
+            if (!HasInventoryDeclarations && owner.Retention != OwnedBodyRetention.RetainedBody) continue;
+            if (next == Definitions.Count) throw Mismatch();
+            var witness = Definitions[next++];
+            if (witness.EntityId != owner.EntityId || witness.Family != owner.Family ||
+                owner.Retention == OwnedBodyRetention.RetainedBody && witness.SpecId != owner.Profile!.SpecId)
+                throw Mismatch();
+        }
+        if (next != Definitions.Count) throw Mismatch();
+
+        static ArgumentException Mismatch() => new("Native witnesses must match exactly their canonical owner identities.");
     }
-    internal OwnedNativeDefinitionSet ForOwners(IReadOnlyList<OwnedConsequenceOwner> owners)
+
+    // The snapshot constructor validates this set against its sorted owner copy.
+    internal OwnedNativeDefinitionSet ForSnapshot(IReadOnlyList<OwnedConsequenceOwner> owners)
     {
-        if (HasInventoryDeclarations) { Validate(owners); return this; }
+        if (HasInventoryDeclarations) return this;
         return new(owners.Where(o => o.Retention == OwnedBodyRetention.RetainedBody).Select(o => Get(o.EntityId)));
     }
 }

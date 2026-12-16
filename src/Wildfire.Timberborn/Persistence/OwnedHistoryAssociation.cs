@@ -64,17 +64,18 @@ internal sealed class OwnedHistoryAssociation
                 _retainedCount++;
             index++;
 
+            OwnedNativeDefinitionWitness? witness = null;
             if (definitions is not null && witnessIndex < definitions.Definitions.Count &&
                 definitions.Definitions[witnessIndex].EntityId == binding.EntityId)
             {
-                var witness = definitions.Definitions[witnessIndex++];
+                witness = definitions.Definitions[witnessIndex++];
                 if (!SameFootprint(binding.Slots, witness.LocalFootprint))
                     throw new ArgumentException("Native definition footprint differs from its durable local slot bindings.");
             }
             if (!HasNewGeneration(binding.Slots)) continue;
             if (owner.Family != NativeBurnTargetFamily.Tree ||
                 definitions?.HasInventoryDeclarations != true ||
-                definitions.Get(binding.EntityId).InventoryDeclarations is not { Count: 1 } declarations ||
+                witness?.InventoryDeclarations is not { Count: 1 } declarations ||
                 declarations[0].Role != TimberbornNativeInventoryRole.GoodStack ||
                 binding.Slots.Count(slot => slot.MaterialGeneration != 0) != 1 ||
                 binding.Slots.Any(slot => slot.MaterialGeneration != 0 &&

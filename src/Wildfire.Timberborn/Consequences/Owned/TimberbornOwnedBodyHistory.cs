@@ -71,8 +71,9 @@ public sealed partial class TimberbornBurnDamageService
         var states = new Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>(facts.Count);
         var templates = new Dictionary<string, OwnedDamageTemplate>(StringComparer.Ordinal);
         bool exactProfiles = true;
-        foreach (var owner in history.Owners)
+        for (int ownerIndex = 0; ownerIndex < history.Owners.Count; ownerIndex++)
         {
+            var owner = history.Owners[ownerIndex];
             if (owner.Retention != OwnedBodyRetention.RetainedBody) continue;
             if (index == facts.Count) throw MissingFact();
             var body = facts[index];
@@ -83,10 +84,12 @@ public sealed partial class TimberbornBurnDamageService
                 if (!byId.TryGetValue(owner.EntityId, out body)) throw MissingFact();
             }
             var declarations = aligned ? inventories!.Bodies[index].Declarations : inventories?.Get(body.EntityId);
+            // The immutable snapshot checked both sequences at construction.
+            // Legacy witnesses omit retired owners, just like the live facts.
+            var witness = definitions.Definitions[definitions.HasInventoryDeclarations ? ownerIndex : index];
             index++;
             var profile = owner.Profile!;
             var key = owner.TargetKey;
-            var witness = definitions.Get(owner.EntityId);
             RegisteredTarget? prior = null;
             if (previous?._grid == grid) previous._registrations.TryGetValue(key, out prior);
             bool matched = prior?.Verified?.Matches(body, witness, declarations) == true;

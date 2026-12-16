@@ -58,7 +58,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
             var natural = owners.Where(owner => owner.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)
                 .Select(owner => owner.Family == NativeBurnTargetFamily.Tree ? _trees.CaptureProgress(owner) : _crops.CaptureProgress(owner));
             var history = new TimberbornOwnedConsequenceSnapshot(owners, natural,
-                _storage.CaptureCredit(owners), _nativeDefinitions?.ForOwners(owners));
+                _storage.CaptureCredit(owners), _nativeDefinitions?.ForSnapshot(owners));
             if (mode != HistoryRead.Save) _planningHistory = history;
             return history;
         }

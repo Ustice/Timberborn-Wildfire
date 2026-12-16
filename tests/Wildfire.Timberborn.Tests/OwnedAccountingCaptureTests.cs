@@ -7,6 +7,35 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class OwnedAccountingCaptureTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EarlierRetiredOwnerKeepsItsWitnessOnlyInCompleteSaves(bool complete)
+    {
+        var saved = new OwnedNativeRestoreFixture().Consumer.CaptureHistory();
+        var live = saved.Owners.Single();
+        var retired = new OwnedConsequenceOwner(Guid.Parse("00000000-0000-0000-0000-000000000001"),
+            live.Family, OwnedBodyRetention.RetiredNativeOwner, null);
+        var body = OwnedNativeRestoreFixture.Facts(5);
+        var former = new TimberbornInitialMaterialBody(retired.EntityId, body.SpecId, body.Shape,
+            body.Footprint, body.Yields, body.Inventories, null);
+        var definitions = complete ? OwnedNativeDefinitionSet.WithInventoryDeclarations([
+            OwnedNativeDefinitionWitness.Capture(body, []), OwnedNativeDefinitionWitness.Capture(former, [])])
+            : saved.NativeDefinitions!;
+        var history = new TimberbornOwnedConsequenceSnapshot([live, retired],
+            [saved.Natural.Single(), new(retired.EntityId, 0, false, false, false, OwnedCharredPresentation.None)],
+            [], definitions);
+        var restored = complete
+            ? TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(new(1, 1, 1), history,
+                new([]), [body], new([new(live.EntityId, [])]))
+            : TimberbornBurnDamageService.CreateFromSavedOwnedDefinitions(new(1, 1, 1), history, new([]), [body]);
+        Assert.Equal(live.TargetKey, Assert.Single(restored.States).Key);
+        Assert.Equal(live.EntityId, definitions.Get(live.EntityId).EntityId);
+        Assert.Throws<ArgumentException>(() => definitions.Get(Guid.Empty));
+        if (complete) Assert.Equal(retired.EntityId, definitions.Get(retired.EntityId).EntityId);
+        else Assert.Throws<ArgumentException>(() => definitions.Get(retired.EntityId));
+    }
+
     [Fact]
     public void RepeatedCropNamesKeepIndependentDamageLocationsAndDifferentAccountingYields()
     {
