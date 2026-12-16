@@ -52,3 +52,12 @@ test("New Game must start at zero, use the reserved name and never load a checkp
   expect(() => fresh(log.replace(name, name + "1"))).toThrow("fresh disposable");
   expect(() => fresh(log + "Opening file: " + copy)).toThrow("single New Game");
 });
+
+test("continuation requires a second completed manual save after the paused save", () => {
+  const later = success.slice(success.indexOf("Saving game to ")).replace(" - package at ", " - later at ");
+  const verify = (log: string) => checkPackageSession(log, artifact, copy, true);
+  expect(verify(success + later)).toBe(ready);
+  expect(() => verify(success)).toThrow("later");
+  expect(() => verify(success + later.replace("Saved game in ", "Interrupted "))).toThrow("later");
+  expect(() => verify(success.replace("Saving game to ", later + "Saving game to "))).toThrow("later");
+});

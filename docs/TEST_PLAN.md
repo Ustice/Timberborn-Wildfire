@@ -235,8 +235,25 @@ singleton and entity data. It checks the population and district center.
 Timberborn's own day clock can truncate by one tick on load. Repeat for the
 other faction and on the other Steam branch.
 
+For a continuation check on Normal, let the fire spread for several more
+steps after saving **package** in the reload session. While it still burns,
+save as **later** and quit. Add `--continued` to the comparison command.
+It checks the two manual saves in order. It requires burning fuel, a drop
+in total fuel, smoke and the correct fire clock advance for the elapsed
+game ticks. A final flash in a cell with no fuel cannot pass this check.
+
 On 2026-12-16 the local Mac build from `70a1b198` (ZIP SHA-256 prefix
-`8885b21d04c7`) passed this pair on Experimental build 26732583. Folktails
-on Waterfalls, Normal, had 13 beavers and one burning cell at fire tick
-39. Both launches passed all ten compatibility probes. This result covers
-that candidate only. The published 0.1.0.1 archive has different bytes.
+`8885b21d04c7`) passed both clean starts and paused reloads on Waterfalls,
+Normal, Experimental build 26732583. All four launches passed ten
+compatibility probes each, with only Wildfire enabled.
+
+| Faction | Beavers | Fire tick | Burning cells with fuel | Paused Wildfire data |
+| --- | ---: | ---: | ---: | --- |
+| Folktails | 13 | 39 | 1 | Exact match |
+| Iron Teeth | 13 | 31 | 3 | Exact match |
+
+The Iron Teeth continuation advanced 54 fire steps in 90 game ticks and
+finished with 101 fewer fuel units and 15 cells containing smoke. Each
+paused reload lost one tick on the native day clock. Wildfire kept its
+phase. These results apply only to this candidate on Experimental.
+The published 0.1.0.1 archive has different bytes.

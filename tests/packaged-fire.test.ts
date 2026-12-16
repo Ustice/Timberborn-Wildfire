@@ -1,14 +1,16 @@
 import { expect, test } from "bun:test";
-import { comparePausedFire } from "../scripts/qa/packaged/fire";
+import { checkContinuedFire, comparePausedFire } from "../scripts/qa/packaged/fire";
 
-function settlement(cell = 0x2001) {
+function settlement(cell = 0x2001, tick = 39, elapsed = 0, transport = 0) {
   const data = Buffer.alloc(114);
-  for (const [index, value] of [4, 1, 1, 1, 1, 39].entries()) data.writeUInt32LE(value, index * 4);
+  for (const [index, value] of [4, 1, 1, 1, 1, tick].entries()) data.writeUInt32LE(value, index * 4);
   data.writeUInt32LE(1, 100);
   data.writeUInt16LE(cell, 104);
   data.writeUInt32LE(1, 106);
+  data.writeUInt32LE(transport, 110);
   return {
     Singletons: {
+      DayNightCycle: { DayNumber: 1, DayProgress: elapsed / 768 },
       FactionService: { Id: "IronTeeth" },
       WildfireRuntime: { Snapshot: "WF\t2\nOWNED\t" + data.toString("base64"), FirePhaseTicks: 6_000_000 },
     },
@@ -36,4 +38,20 @@ test("unchanged flame counts cannot hide lost fuel, phase or beaver state", () =
   worker.Entities[1].Id = "replacement";
   for (const copy of [phase, worker, settlement(0x2002)])
     expect(() => comparePausedFire(settlement(), copy)).toThrow("state changed");
+});
+
+test("a final flash on spent material is insufficient evidence of a live fire", () => {
+  expect(() => comparePausedFire(settlement(0x2000), settlement(0x2000))).toThrow("no active fire");
+});
+
+test("a continued fire consumes fuel, produces smoke and keeps its fractional phase", () => {
+  const before = settlement(0x2004);
+  const after = settlement(0x2002, 42, 5, 8);
+  expect(checkContinuedFire(before, after)).toEqual({ nativeTicks: 5, steps: 3, fuelDecrease: 2, smokeCells: 1 });
+  expect(() => checkContinuedFire(before, before)).toThrow("native clock");
+  expect(() => checkContinuedFire(before, settlement(0x2002, 42, 6, 8))).toThrow("native clock");
+  expect(() => checkContinuedFire(before, settlement(0x2004, 42, 5, 8))).toThrow("fuel");
+  expect(() => checkContinuedFire(before, settlement(0x2002, 42, 5, 7))).toThrow("smoke");
+  after.Singletons.WildfireRuntime.FirePhaseTicks++;
+  expect(() => checkContinuedFire(before, after)).toThrow("native clock");
 });

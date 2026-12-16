@@ -2,7 +2,7 @@ import { worldSession } from "../forest/world-session";
 import type { ArtifactSummary, ValidatedReleaseManifest } from "../../release-package-validation";
 import { basename } from "node:path";
 
-export function checkPackageSession(log: string, artifact: Pick<ArtifactSummary, "manifest" | "requiredBundles">, target: string) {
+export function checkPackageSession(log: string, artifact: Pick<ArtifactSummary, "manifest" | "requiredBundles">, target: string, continued = false) {
   const text = log.replaceAll("\r\n", "\n");
   const mods = [...text.matchAll(/^Modded: true[^\n]*\n((?:- [^\n]*\n)+)/gm)];
   if (mods.length !== 1 || mods[0][1].trim() !== `- ${artifact.manifest.Name} (v${artifact.manifest.Version})`)
@@ -19,9 +19,14 @@ export function checkPackageSession(log: string, artifact: Pick<ArtifactSummary,
 
   const saves = session.slice(ready.index).split(/^Saving game to /m).slice(1);
   const name = basename(target, ".timber");
-  const save = saves.find(s => s.startsWith(name + " - package at "));
-  if (!save || !/^wildfire_timberborn_persistence_saved initialization_state=Ready preserved_original=false\b[\s\S]*^Saved game in /m.test(save))
-    throw new Error("Expected a completed manual save named package");
+  const completed = /^wildfire_timberborn_persistence_saved initialization_state=Ready preserved_original=false\b[\s\S]*^Saved game in /m;
+  let previous = -1;
+  for (const label of continued ? ["package", "later"] : ["package"]) {
+    const index = saves.findIndex(s => s.startsWith(name + " - " + label + " at "));
+    if (index <= previous || !completed.test(saves[index]))
+      throw new Error("Expected a completed manual save named " + label);
+    previous = index;
+  }
   return ready[0];
 }
 
