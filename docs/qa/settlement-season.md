@@ -2467,3 +2467,18 @@ In the third pair on the same `eb18c191701b` package, the two extra clearances a
 In the [day and night reviews](../../scripts/qa/season/README.md#the-end-of-a-warden-shift) from the private Mac ZIP `d085d87f4e6f` on Experimental build 26732583, the same oak linked to 66 other tiles. A separate search in each paused save agreed with the warning about 13 additional tiles across a one-tile gap. Both warnings fit alongside the wind, contamination and crop counts. The night panel also warned that nobody was on watch.
 
 The daytime trial matched the previous package’s active field records byte for byte over 60 steps. The Warden sprayed once, leaving 13 fuel at the base. After hours the worker stayed off duty and the base still burned at 60 with seven fuel left. Both station buttons focused the actual fire. The time of ignition differs between these trials. This is a check of the review, camera and working hours.
+
+### December 16 · Keeping an idle Warden near the water
+
+In the day 216 opening, an on-duty Warden with five water in the station was wandering more than 20 tiles from the building. After calls and supply work, the station now offers Timberborn's usual job of waiting inside. No water is reserved for an idle worker.
+
+The [standby trials](../../scripts/qa/season/README.md#the-end-of-a-warden-shift) started twelve steps before the alarm. On Experimental 26732583 the previous package `d085d87f4e6f` still had the worker wandering when we lit the oak. With `72addc2b7e96` the same worker was waiting inside the station. The fire, air, time and seed agreed before ignition. Both workers accepted the call at age two.
+
+| Where the Warden waited | Loaded water | Sprayed | Back to idle | Water in station at 60 |
+| --- | ---: | ---: | ---: | ---: |
+| Away from the station | 11 | 17 | 21 | 4 |
+| Inside the station | 2 | 8 | 12 | 5 |
+
+Times are fire steps after confirmation. Both workers delivered one water. The fields first differed at the earlier spray, step 817. In the second run the district replaced the spent water at age 19, just before the shift ended at 20. The first audit assumed no refill and rejected an earlier run. We repeated both trials recording the changes to station stock and the worker’s pack. Both ended with 14 fuel at the base and identical fire and air. The earlier response shortened the fire in this pair. Travel and job timing vary, and we saw no extra wood saved.
+
+Reloading a copy saved while the Warden was waiting inside restored the same worker, job, station and five water. The load, spray and refill again occurred at ages 2, 8 and 19. All 60 active field records, both final planes and the clock matched uninterrupted play. This restart used the same private package.

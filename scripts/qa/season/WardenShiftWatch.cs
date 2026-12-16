@@ -26,7 +26,9 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
     private readonly string mode = File.Exists(Marker) ? File.ReadAllText(Marker) : null;
     public bool Active => mode != null;
     private long? ignition;
+    private long opening;
     private string prior;
+    private (int Stock, bool Loaded)? water;
     private WardenStation station;
     private Worker worker;
     private BlockObject tree;
@@ -42,7 +44,8 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         if (frame == 0)
         {
             checkpoint("opening");
-            deadline = Time.realtimeSinceStartup + 120;
+            opening = field.Revision;
+            deadline = Time.realtimeSinceStartup + 150;
             station = entities.Entities.Select(e => e.GetComponent<WardenStation>()).Single(s => s && s.Operational);
             worker = station.Workplace.AssignedWorkers.Single();
             tree = entities.Entities.Select(e => e.GetComponent<BlockObject>()).Single(b => b && b.Positioned &&
@@ -68,6 +71,14 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
             var current = $"hours={Working} phase={phase}";
             if (current != prior) Debug.Log($"SHIFT_RUN age={field.Revision - start} {current}");
             prior = current;
+            if (mode is "standby" or "resume")
+            {
+                int stock = station.Inventory.AmountInStock(WardenEquipment.WaterId);
+                bool loaded = worker.GetComponent<WardenEquipment>().Loaded;
+                if (water != (stock, loaded))
+                    Debug.Log($"SHIFT_WATER age={field.Revision-start} stock={stock} loaded={loaded}");
+                water = (stock, loaded);
+            }
             if (field.Revision - start < 60) return;
             speed.ChangeSpeed(0);
             if (speed.CurrentSpeed != 0) return;
@@ -78,9 +89,16 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         }
         switch (++frame)
         {
+            // Allow ordinary daytime work before the same oak review.
+            case 5 when mode == "standby": speed.ChangeSpeed(1); break;
+            case 6 when mode == "standby":
+                if (field.Revision - opening < 12) { frame--; break; }
+                speed.ChangeSpeed(0);
+                break;
+            case 14 when mode == "standby": checkpoint("before-alarm"); break;
             case 20: Inspect(false); break;
             case 35: Capture("day"); break;
-            case 40: Decide("day"); break;
+            case 40: Decide(mode is "day" or "standby" or "resume"); break;
             case 50: speed.ChangeSpeed(2); break;
             case 51:
                 if (Working) { frame--; break; }
@@ -89,13 +107,13 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
             case 59: checkpoint("after-shift"); break;
             case 70: Inspect(true); break;
             case 85: Capture("night"); break;
-            case 90: Decide("night"); break;
+            case 90: Decide(mode == "night"); break;
             case 100: Finish("after-cancel"); break;
         }
 
-        void Decide(string when)
+        void Decide(bool confirm)
         {
-            if (mode != when) { dialog.OnUICancelled(); return; }
+            if (!confirm) { dialog.OnUICancelled(); return; }
             ignition = field.Revision;
             dialog.OnUIConfirmed();
             speed.ChangeSpeed(1);

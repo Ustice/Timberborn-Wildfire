@@ -354,6 +354,8 @@ Set `WILDFIRE_QA_BRANCH=experimental` and `WILDFIRE_QA_PACKAGE` to the extracted
 
 - `watch` opens and cancels the same oak review before and after the shift. Check the mounted station, warning, worker, five water, clock and saved state.
 - `day` confirms the review while the Warden is on shift. Follow the actual delivery to the selected oak.
+- `standby` allows 12 normal fire steps before lighting the oak. Inspect the worker's saved behavior and position, check the same worker and five water, then follow the paid spray and compare when the base goes out. A call accepted before the shift ends can finish after hours.
+- `resume` uses the archived standby trial with the pinned `before-alarm.timber` as its parent. Require the same worker waiting inside the same station, unchanged fire and air, then the same payment checks. Check the load and discharge separately from any refill before shift end. On the same packaged build the active field records, water transfers, final clock and fire and air planes must match uninterrupted play.
 - `night` waits for the worker’s own working hours to end, then confirms the second review. Check that no sortie starts.
 
 Both ignitions run for 60 fire steps. Compare the total sprays, burning cells and fuel left at the oak. The two times of day have different ignition ticks and the settlement keeps changing. This checks dispatch and warnings. Isolating the effect of a single spray requires a separate experiment.
