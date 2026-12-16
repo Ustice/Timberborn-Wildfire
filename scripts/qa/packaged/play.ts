@@ -39,7 +39,7 @@ if (input) {
 cpSync(dir, probe, { recursive: true, errorOnExist: true, force: false });
 if (inventory(probe) !== packageSeal) throw new Error("Package staging mismatch");
 const action = input ? "Load game and select" : "Choose New game and name the settlement";
-await launch(name, `Enable only Wildfire. ${action} ${name}, save as package and quit.`,
+const saves = await launch(name, `Enable only Wildfire. ${action} ${name}, save as package and quit.`,
   () => isolateRecorder(path), input ? "copy" : "new");
 requireArchivedProbe(path);
 if (input && (checksum(copy) !== input.seal || checksum(input.source) !== input.seal))
@@ -47,5 +47,5 @@ if (input && (checksum(copy) !== input.seal || checksum(input.source) !== input.
 if (inventory(probe) !== packageSeal) throw new Error("Packaged mod changed");
 checkPackageSave(join(path, "copy", "package.timber"), artifact.manifest);
 const log = readFileSync(join(path, "game.log"), "utf8");
-console.log(checkPackageSession(log, artifact, input ? join(layout.saves, name, name + ".timber") : name));
+console.log(checkPackageSession(log, artifact, input ? join(saves, name, name + ".timber") : name));
 console.log("Checked", artifact.fileCount, "files from package", packageSeal);

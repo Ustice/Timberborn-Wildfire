@@ -199,3 +199,20 @@ test("New Game reserves an unused name and archives only the newly created settl
   expect(inventory(layout.mod)).toBe(before);
   expect(readFileSync(join(run, "copy", "package.timber"), "utf8")).toBe("created by the game");
 });
+
+test("the restore journal remembers a public trial without touching Experimental saves", () => {
+  const { layout, run, before } = setup();
+  const stable = join(layout.runs, "Saves");
+  layout.saves = join(layout.runs, "ExperimentalSaves");
+  mkdirSync(layout.saves);
+  mkdirSync(stable, { recursive: true });
+  mkdirSync(join(layout.saves, name));
+  writeFileSync(join(layout.saves, name, "player"), "keep");
+  install(layout, name, "copy", "public");
+  expect(existsSync(join(stable, name, name + ".timber"))).toBe(true);
+  restore(layout, name);
+  expect(inventory(layout.mod)).toBe(before);
+  expect(existsSync(join(stable, name))).toBe(false);
+  expect(readFileSync(join(run, "copy", name + ".timber"), "utf8")).toBe("disposable");
+  expect(readFileSync(join(layout.saves, name, "player"), "utf8")).toBe("keep");
+});

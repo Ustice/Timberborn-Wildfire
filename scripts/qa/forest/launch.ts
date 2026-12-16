@@ -1,4 +1,5 @@
-import { copyFileSync, existsSync } from "node:fs";
+import { installedBuild, checkStartup, saveDirectory } from "./steam";
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { verifyProjections } from "./verify-projections";
@@ -39,10 +40,15 @@ export function newTrial() {
 export async function launch(name: string, instructions: string, setup?: () => () => void, start: TrialStart = "copy") {
   const path = join(layout.runs, name);
   requireIdle();
+  const requested = Bun.env.WILDFIRE_QA_BRANCH;
+  const build = (branch: string) => installedBuild(readFileSync(join(library, "Application Support/Steam/steamapps",
+    "appmanifest_1062090.acf"), "utf8"), branch);
+  const before = requested === undefined ? undefined : build(requested);
+  const saves = saveDirectory(layout.saves, before?.branch);
   const waitForExit = () => console.warn("Quit Timberborn to finish restoring the original mod.");
   process.on("SIGINT", waitForExit);
   process.on("SIGTERM", waitForExit);
-  install(layout, name, start);
+  install(layout, name, start, before?.branch);
   let undo: (() => void) | undefined;
   try {
     // Give Documents synchronization a chance to surface conflicts before
@@ -65,8 +71,19 @@ export async function launch(name: string, instructions: string, setup?: () => (
     finally { restore(layout, name); }
     console.log("Original mod verified. The disposable save is back in the trial folder.");
   }
+  if (before) {
+    const after = build(before.branch);
+    if (before.build !== after.build || before.manifest !== after.manifest)
+      throw new Error("Steam changed the installation during the trial");
+    const target = start === "new" ? name : join(saves, name, name + ".timber");
+    const observed = checkStartup(readFileSync(join(path, "game.log"), "utf8"), target);
+    const receipt = { ...before, ...observed };
+    writeFileSync(join(path, "steam-build.json"), JSON.stringify(receipt), { flag: "wx" });
+    console.log("Steam startup", receipt);
+  }
   if (Bun.env.WildfireVerifyProjection?.toLowerCase() === "true") {
     const counts = verifyProjections(await Bun.file(join(path, "game.log")).text());
     console.log("Independent checks including shutdown", counts);
   }
+  return saves;
 }

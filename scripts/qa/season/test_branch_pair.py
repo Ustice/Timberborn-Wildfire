@@ -1,0 +1,63 @@
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from check import digest
+from midgame import check_branches
+
+
+def trial(root, branch):
+    folder = root / branch
+    probe = folder / "probe"
+    (probe / "Scripts").mkdir(parents=True)
+    (folder / "completed-lock").mkdir()
+    (folder / "stock-watch").touch()
+    (folder / "completed-lock/lock.json").write_text(json.dumps({"branch": branch}))
+    (folder / "steam-build.json").write_text(json.dumps(dict(
+        branch=branch, build="1", manifest="2", version="3", mod="4")))
+    (probe / "manifest.json").write_text('{"Version":"4"}')
+    for dll in ("Wildfire.Core", "Wildfire.Timberborn"):
+        (probe / "Scripts" / (dll + ".dll")).write_text(dll)
+    seal(folder)
+    (probe / "Scripts/SeasonObserver.dll").touch()
+    saves = "Saves" if branch == "public" else "ExperimentalSaves"
+    (folder / "game.log").write_text(f"Starting game version 3\nModded: true\n- Wildfire (v4)\n"
+                                     f"Opening file: /test/{saves}/{branch}/{branch}.timber\n")
+    return folder
+
+
+def seal(folder):
+    probe = folder / "probe"
+    files = {f.relative_to(probe).as_posix(): digest(f) for f in probe.rglob("*")
+             if f.is_file() and f.name != "SeasonObserver.dll"}
+    (folder / "player-package.json").write_text(json.dumps(files))
+
+
+class BranchTests(unittest.TestCase):
+    def test_same_version_needs_both_save_roots_and_real_branch_receipts(self):
+        with TemporaryDirectory() as directory:
+            stable = trial(Path(directory), "public")
+            experimental = trial(Path(directory), "experimental")
+            check_branches(stable, experimental)
+            with self.assertRaisesRegex(ValueError, "Wrong Steam"):
+                check_branches(stable, stable)
+            log = experimental / "game.log"
+            log.write_text(log.read_text().replace("ExperimentalSaves", "Saves"))
+            with self.assertRaisesRegex(ValueError, "Save folder"):
+                check_branches(stable, experimental)
+
+    def test_different_mod_sets_and_rebuilt_dlls_do_not_compare(self):
+        with TemporaryDirectory() as directory:
+            stable = trial(Path(directory), "public")
+            experimental = trial(Path(directory), "experimental")
+            log = stable / "game.log"
+            original = log.read_text()
+            log.write_text(original.replace("Modded: true", "Modded: true\n- Extra (v4)"))
+            with self.assertRaisesRegex(ValueError, "mod order"):
+                check_branches(stable, experimental)
+            log.write_text(original)
+            (stable / "probe/Scripts/Wildfire.Core.dll").write_text("replaced")
+            seal(stable)
+            with self.assertRaisesRegex(ValueError, "player package"):
+                check_branches(stable, experimental)

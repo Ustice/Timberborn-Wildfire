@@ -1,9 +1,10 @@
 """Check an unedited midgame colony across the onset of a hazardous season."""
 import argparse
+import json
 import re
 from pathlib import Path
 
-from check import Reading, check_archive, digest, observed_steps, profile, require
+from check import Reading, check_archive, check_player, digest, observed_steps, profile, require
 from owned_grid import checkpoint
 from frames import intervals, quiet_dispatches
 
@@ -77,6 +78,33 @@ def audit(folder):
     return states, roll, pace
 
 
+def branch_trial(folder, expected):
+    info = json.loads((folder / "steam-build.json").read_text())
+    journal = json.loads((folder / "completed-lock/lock.json").read_text())
+    require(info["branch"] == journal.get("branch") == expected, "Wrong Steam branch")
+    require(all(re.fullmatch(r"[1-9]\d*", info[key]) for key in ("build", "manifest")), "Missing Steam build")
+    require((folder / "stock-watch").is_file() and not (folder / "season-clock").exists(),
+            "Expected ordinary midgame stock review")
+    log = (folder / "game.log").read_text()
+    root = "Saves" if expected == "public" else "ExperimentalSaves"
+    files = re.findall(r"^Opening file: (.*)$", log, re.M)
+    require(len(files) == 1 and files[0].endswith(f"/{root}/{folder.name}/{folder.name}.timber"),
+            "Save folder differs from branch")
+    mods = re.findall(r"^Modded: true[^\n]*\n((?:- [^\n]*\n)+)", log, re.M)
+    manifest = json.loads((folder / "probe/manifest.json").read_text())
+    require(len(mods) == 1 and f"- Wildfire (v{info['mod']})" in mods[0].splitlines()
+            and info["mod"] == manifest["Version"], "Wrong mod version")
+    require(re.findall(r"^Starting game version (\S+)", log, re.M) == [info["version"]], "Game version changed")
+    print(expected, "build", info["build"], "Mac depot", info["manifest"], "game", info["version"])
+    return check_player(folder), mods[0]
+
+
+def check_branches(public, experimental):
+    # Both channels can show the same in-game version, or even share a build.
+    left, right = branch_trial(public, "public"), branch_trial(experimental, "experimental")
+    require(left == right, "Different player package or enabled mod order")
+
+
 def block_site(entity):
     point = entity["Components"].get("BlockObject", {}).get("Coordinates")
     return tuple(point[k] for k in "XYZ") if point else None
@@ -144,8 +172,13 @@ def compare(before, after):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--compare", type=Path, help="Completed run of the same unedited colony")
+    pair = parser.add_mutually_exclusive_group()
+    pair.add_argument("--compare", type=Path, help="Completed run of the same unedited colony")
+    pair.add_argument("--experimental", type=Path, help="Compare this public build with an Experimental trial")
     args = parser.parse_args()
     current = audit(args.folder)
-    if args.compare:
-        compare(audit(args.compare), current)
+    if args.experimental:
+        check_branches(args.folder, args.experimental)
+    other = args.experimental or args.compare
+    if other:
+        compare(audit(other), current)

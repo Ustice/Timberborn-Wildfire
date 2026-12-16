@@ -176,6 +176,21 @@ Use `python3 -B scripts/qa/season/soap.py <trial-directory> <source-save>` to au
 
 Packaging and publication have their own [versioning](release/versioning.md) and [Workshop](release/workshop.md) runbooks. Validate the packaged artifact in the target game environment; package contents alone do not establish platform support. An authenticated upload is a separate action from generating or inspecting a package.
 
+### Test both Steam branches before release
+
+Run the same Mac candidate on **public** (stable) and **Experimental**. Keep the two results separate even if the title screens show the same version. Record which Steam branch was selected, the build and Mac depot IDs, the candidate checksum, the enabled mods, and the outcome. If the game fails before it lists Wildfire, check the same branch with mods disabled and verify the game files before attributing the failure.
+
+Use the same extracted player files and the same unedited midgame source for both runs. The QA Mac keeps this source under ExperimentalSaves. The launcher stages a uniquely named copy in the save folder for the requested branch. The original stays in place. Wait for Steam to finish updating each time. Run only the command for the installed branch.
+
+```sh
+export WILDFIRE_QA_PACKAGE="/path/to/extracted/Wildfire"
+WILDFIRE_QA_BRANCH=experimental WILDFIRE_STOCK_WATCH=1 bun scripts/qa/season/play.ts midgame
+WILDFIRE_QA_BRANCH=public WILDFIRE_STOCK_WATCH=1 bun scripts/qa/season/play.ts midgame
+python3 -B scripts/qa/season/midgame.py PUBLIC_TRIAL_FOLDER --experimental EXPERIMENTAL_TRIAL_FOLDER
+```
+
+The private observer checks the stock warnings, burn review, badtide, fire clock and saves. Compare any differences in field contents against native changes. This exercises one settlement with the observer present. On each branch also do the clean package trial below, including a new settlement, an active fire and a save/reload with each faction. Leave compatibility open for any branch missing these checks. Restore the original installation and verify its build and mod files.
+
 ### Mac package trial
 
 On the QA Mac, verify the ZIP checksum and extract it into a fresh directory outside Mods. Use only a trusted local build. The assembly test executes managed code from the package. From the matching checkout, run the regular development tests first, then check the extracted files.

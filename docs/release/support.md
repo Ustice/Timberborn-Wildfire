@@ -8,6 +8,12 @@ For a private playtest, reply to the person who sent you the build. For a public
 
 Include the Timberborn version and branch. For a manual install, copy the ZIP filename exactly. Two test builds can share a version number. If you received a SHA256.txt file, you can check the download in Terminal on Mac. Type `shasum -a 256` followed by a space, drag the ZIP into Terminal and press Return. Compare the first 64 characters with the supplied checksum. If they differ, keep the ZIP out of Mods and tell the sender.
 
+## When the game closes before the menu
+
+Check **Game Versions & Betas** in Steam against the branch listed on the download page. See [Timberborn’s branch instructions](https://steamcommunity.com/app/1062090/discussions/4/3195864334794799969/). Wait for any updates to finish. Test the menu without mods before re-enabling Wildfire. Keep your existing saves closed.
+
+If the same branch also fails with mods disabled, try [Steam’s game file check](https://help.steampowered.com/en/faqs/view/0C48-FCBD-DA71-93EB). Report which combination starts successfully. A branch switch may replace game files, so success after a switch leaves more than one possible explanation.
+
 ## Check the Mac log
 
 Before starting Timberborn again, press Shift-Command-G in Finder and open `~/Library/Logs/Mechanistry/Timberborn/Player.log` in a text editor.

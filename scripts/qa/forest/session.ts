@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { type Branch, saveDirectory } from "./steam";
 
 export function checksum(file: string) {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
@@ -69,10 +70,12 @@ function readJournal(path: string, name: string) {
     !("staged" in record) || typeof record.staged !== "string" || !/^[a-f0-9]{64}$/.test(record.staged)) {
     throw new Error("Not our lock or missing recovery data");
   }
-  return { pid: record.pid, original: record.original, staged: record.staged };
+  const branch = "branch" in record ? record.branch : "experimental";
+  if (branch !== "public" && branch !== "experimental") throw new Error("Invalid save branch");
+  return { pid: record.pid, original: record.original, staged: record.staged, branch } as const;
 }
 
-function locations(layout: Layout, name: string) {
+function locations(layout: Layout, name: string, branch?: Branch) {
   if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(name)) throw new Error("Invalid drill name");
   const dir = join(layout.runs, name);
   return {
@@ -80,7 +83,7 @@ function locations(layout: Layout, name: string) {
     backup: join(dir, "original"),
     stage: join(dir, "probe"),
     copy: join(dir, "copy"),
-    settlement: join(layout.saves, name),
+    settlement: join(saveDirectory(layout.saves, branch), name),
     record: join(layout.lock, "lock.json"),
   };
 }
@@ -94,10 +97,10 @@ function move(from: string, to: string) {
 // staged game can use the same restore path as a completed one.
 export type TrialStart = "copy" | "new";
 
-export function install(layout: Layout, name: string, start: TrialStart = "copy") {
-  const p = locations(layout, name);
+export function install(layout: Layout, name: string, start: TrialStart = "copy", branch?: Branch) {
+  const p = locations(layout, name, branch);
   const journal = {
-    task: "forest-drill", pid: process.pid, name,
+    task: "forest-drill", pid: process.pid, name, branch,
     original: inventory(layout.mod), staged: inventory(p.stage),
   };
   // New Game creates its own directory only after the naming prompt.
@@ -137,8 +140,9 @@ export function requireArchivedProbe(folder: string) {
 }
 
 export function restore(layout: Layout, name: string) {
-  const p = locations(layout, name);
-  const journal = readJournal(p.record, name);
+  // Recovery must still find the copy after a restart or another Steam switch.
+  const journal = readJournal(locations(layout, name).record, name);
+  const p = locations(layout, name, journal.branch);
   if (!existsSync(p.dir)) throw new Error("Recover from the worktree that started the drill");
   if (journal.pid !== process.pid) {
     try {
