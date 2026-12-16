@@ -234,6 +234,8 @@ test("the Herbalist accounts for the wash water and keeps pollution out of soap"
   ]);
 });
 
+// Two MSBuild evaluations took 17.4 seconds on a hosted runner. Keep the
+// SDK startup allowance local to this test of the actual build flags.
 test("packaging ignores QA markers and switches inherited from a playtest shell", () => {
   const trial = mkdtempSync(join(tmpdir(), "wildfire-build-markers-"));
   temporaryDirectories.push(trial);
@@ -276,7 +278,7 @@ test("packaging ignores QA markers and switches inherited from a playtest shell"
   expect(trialBuild.flags).toContain("WILDFIRE_SOAP_TRACE");
   expect(trialBuild.probe).toBe(true);
   expect(evaluate(true)).toEqual({ flags: [], probe: false });
-}, 15000);
+}, 60_000);
 
 // Four isolated Bun processes run against copies of the full data directory.
 test("Workshop preflight uses private draft copy and keeps login details out of output", () => {
