@@ -140,7 +140,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                 if (actor is null || _active.ContainsKey(actor) || !actor.PrepareWaterOffer(donor.Workplace)) continue;
                 var origin = actor.ResponseOrigin;
                 if ((origin - anchor).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange) continue;
-                if (!_targets.TryFindTargetInRange(origin, anchor, FireBellStation.ResponseRange, out var target) ||
+                if (!_targets.TryFindVolunteerTarget(origin, anchor, FireBellStation.ResponseRange, out var target) ||
                     !_targets.TryCenter(target.CellIndex, out var center))
                 {
                     if (standby == BellStandby.NoVolunteer) standby = BellStandby.NoApproach;

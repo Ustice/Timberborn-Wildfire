@@ -22,6 +22,27 @@ public sealed class WardenElevatedTargetTests
     }
 
     [Fact]
+    public void FirstVolunteerOfferLooksPastAStopOutsideTheWorkersRadius()
+    {
+        // Worker at (4,0), bell at (4,2), flame at (4,4). The first
+        // east and west stops both exceed the two-tile departure limit.
+        var f = new Fixture(1);
+        var stop = f.VolunteerApproach(2);
+        Assert.NotNull(stop);
+        Assert.Equal(4.5f, f.Coordinate(stop, "x"));
+        Assert.Equal(2.5f, f.Coordinate(stop, "z"));
+        Assert.Equal(1, f.PathQueries);
+    }
+
+    [Fact]
+    public void AnInRangeFireWithNoStopInTheDepartureRadiusDoesNotOfferDuty()
+    {
+        var f = new Fixture(1);
+        Assert.Null(f.VolunteerApproach(2, .25f));
+        Assert.Equal(0, f.PathQueries);
+    }
+
+    [Fact]
     public void OverlappingFlamesCheckEachThrowingPositionOncePerSearch()
     {
         // Four directions at three valid heights. The two flames share
@@ -380,6 +401,14 @@ public sealed class WardenElevatedTargetTests
             _safety = New("FireSafety.FireSafetyField", runtime, navigation);
             _selector = New("FireResponse.WardenTargetSelector", _safety);
         }
+        internal object? VolunteerApproach(int range, float startZ = .5f)
+        {
+            var method = _selector.GetType().GetMethod("TryFindVolunteerTarget", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            object?[] args = [Vector(4.5f, 1, startZ), Vector(4.5f, 1, 2.5f), range, null];
+            if (!(bool)method.Invoke(_selector, args)!) return null;
+            return args[3]!.GetType().GetProperty("Approach")!.GetValue(args[3]);
+        }
+
         internal bool Redirect(out object? target, bool distantBell = false, bool distantWorkplace = false)
         {
             var shore = Vector(4.5f, 1, .5f);

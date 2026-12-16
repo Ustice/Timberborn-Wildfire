@@ -47,7 +47,8 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         if (!CanReceiveWaterOffer(donor) || !trip.Authorized || !trip.CanFetch || !trip.TargetUsable(_field) ||
             !UsableReturnInventory(trip.ReturnInventory, requireCapacity: true)) return false;
         var origin = _navigator.CurrentAccessOrPosition();
-        return (trip.Shore - origin).sqrMagnitude <= 16 * 16 && (trip.Approach - origin).sqrMagnitude <= 16 * 16 &&
+        const int range = FireBellStation.ResponseRange;
+        return (trip.Shore - origin).sqrMagnitude <= range * range && (trip.Approach - origin).sqrMagnitude <= range * range &&
             _field.SafeRoute(origin, trip.Shore) && _field.SafeRoute(trip.Shore, trip.Approach);
     }
 

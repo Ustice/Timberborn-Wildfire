@@ -22,15 +22,22 @@ public sealed class WardenTargetSelector
     public WardenTargetSelector(FireSafetyField field) => _field = field;
 
     public bool TryFindTarget(Vector3 start, Vector3 station, out WardenTarget target) =>
-        TryFindTargetInRange(start, station, ResponseRange, out target);
+        FindTarget(start, station, ResponseRange, out target) == WardenResponseReason.None;
 
-    internal bool TryFindTargetInRange(Vector3 start, Vector3 station, int range, out WardenTarget target) =>
-        FindTarget(start, station, range, out target) == WardenResponseReason.None;
+    // A volunteer must be able to reach both stops within the original
+    // departure radius. A Warden only has the station coverage limit.
+    private readonly record struct Responder(Vector3 Start, int? DepartureRange, WardenApproaches? History);
+
+    internal bool TryFindVolunteerTarget(Vector3 start, Vector3 bell, int range, out WardenTarget target) =>
+        SelectTarget(new(start, range, null), bell, range, out target) == WardenResponseReason.None;
 
     // Explain the same bounded search that chooses a target. No second scan or
     // route request is needed to draw the station panel.
     internal WardenResponseReason FindTarget(Vector3 start, Vector3 station, int range, out WardenTarget target,
-        WardenApproaches? history = null)
+        WardenApproaches? history = null) =>
+        SelectTarget(new(start, null, history), station, range, out target);
+
+    private WardenResponseReason SelectTarget(Responder worker, Vector3 station, int range, out WardenTarget target)
     {
         target = default;
         if (!_field.TryObserve(out var field)) return WardenResponseReason.Unavailable;
@@ -39,16 +46,16 @@ public sealed class WardenTargetSelector
         _approachDistances.Clear();
         var reason = WardenResponseReason.OutOfRange;
         Vector3? fallback = null;
-        foreach (var fire in Nearby(start, station, range))
+        foreach (var fire in Nearby(worker.Start, station, range))
         {
             // Cell centers are spaced one unit apart. Squared distance up to
             // three includes cells sharing a face, edge or corner.
             if (fallback is { } previous && (fire.Position - previous).sqrMagnitude > 3f) continue;
             reason = WardenResponseReason.NoSafeFire;
-            if (SafeApproach(start, fire.Position, history) is not { } approach) continue;
+            if (SafeApproach(worker, fire.Position) is not { } approach) continue;
 
             target = new WardenTarget(fire.Index, approach);
-            if (history?.JustSprayed(fire.Index, _field.Revision) == true)
+            if (worker.History?.JustSprayed(fire.Index, _field.Revision) == true)
             {
                 // A neighbour may be reheating this cell. Keep its verified
                 // approach in case none of the touching flames is reachable.
@@ -74,12 +81,13 @@ public sealed class WardenTargetSelector
         return distance;
     }
 
-    private Vector3? SafeApproach(Vector3 start, Vector3 fire, WardenApproaches? history)
+    private Vector3? SafeApproach(Responder worker, Vector3 fire)
     {
         foreach (var approach in WorkingPositions(fire))
         {
-            if (history?.Avoid(approach, _field.Revision) == true) continue;
-            if (ApproachDistance(start, approach).HasValue) return approach;
+            if (worker.DepartureRange is int range && !InRange(approach, worker.Start, range)) continue;
+            if (worker.History?.Avoid(approach, _field.Revision) == true) continue;
+            if (ApproachDistance(worker.Start, approach).HasValue) return approach;
         }
         return null;
     }
@@ -122,8 +130,8 @@ public sealed class WardenTargetSelector
         return false;
     }
 
-    private static bool InRange(Vector3 fire, Vector3 station, int range) =>
-        (fire - station).sqrMagnitude <= range * range;
+    private static bool InRange(Vector3 point, Vector3 origin, int range) =>
+        (point - origin).sqrMagnitude <= range * range;
 
     private IEnumerable<(int Index, Vector3 Position)> Nearby(Vector3 start, Vector3 station, int range) =>
         _burning.Where(item => InRange(item.Position, station, range))
