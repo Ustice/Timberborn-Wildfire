@@ -1,11 +1,17 @@
 using System;
 using System.IO;
+using System.Reflection;
+using UnityEngine.UIElements;
+using Wildfire.Core;
 using System.Linq;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.CameraSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Gathering;
+using Timberborn.InventorySystem;
+using Timberborn.SimpleOutputBuildings;
+using Timberborn.SingletonSystem;
 using Timberborn.SelectionSystem;
 using Timberborn.TemplateSystem;
 using Timberborn.TimeSystem;
@@ -17,13 +23,20 @@ namespace Wildfire.Research;
 
 // Use the already working gatherer in the grove colony. Leave its staff and access unchanged.
 public sealed class AshWatch(EntityRegistry entities, TemplateNameMapper templates,
-    CameraService camera, EntitySelectionService selection)
+    CameraService camera, EntitySelectionService selection, AshHarvestFragment panel) : IUnloadableSingleton
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "collect-ash"));
-    private bool restart, filling;
+    private bool restart, filling, settled;
     private string good = "FertileAsh";
-    private int frames;
+    public bool Survey { get; private set; }
+    private int frames, inspection;
+    private float nextPanel;
+    private bool checkedMarker;
+    private string shown;
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private T Control<T>(string name) => (T)typeof(AshHarvestFragment).GetField(name, Private).GetValue(panel);
     private FertileAshOutput output;
+    private Inventory ordinary;
     private AshHarvestExecutor[] workers;
     private AshHarvestPhase last;
     private int stock;
@@ -37,16 +50,22 @@ public sealed class AshWatch(EntityRegistry entities, TemplateNameMapper templat
                 b.Coordinates == new Vector3Int(59, 65, 16));
         if (flag.GetComponent<PausableBuilding>().Paused) throw new InvalidDataException("Flag paused");
         var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "collect-ash"));
+        Survey = mode is "survey" or "berries";
         filling = mode == "cleanup-range";
-        bool cleanup = filling || mode is "cleanup" or "cleanup-return";
+        bool cleanup = filling || mode is "cleanup" or "cleanup-return" or "berries";
         if (cleanup) good = "ContaminatedAsh";
         var ash = templates.GetTemplate(cleanup ? "ContaminatedAshField" : TimberbornFireRuntime.FertileAshFieldGatherableTemplateName)
             .Blueprint.Specs.OfType<GatherableSpec>().Single();
         var choice = flag.GetComponent<GatherablePrioritizer>();
-        restart = mode is "return" or "cleanup-return";
+        restart = mode is "return" or "cleanup-return" or "survey-return";
         if (!restart && !filling) choice.PrioritizeGatherable(ash);
         if (choice.PrioritizedGatherable != ash) throw new InvalidDataException("Ash priority unavailable");
         output = flag.GetComponent<FertileAshOutput>();
+        if (mode == "berries")
+        {
+            ordinary = flag.GetComponent<SimpleOutputInventory>().Inventory;
+            ordinary.InventoryStockChanged += OnGathered;
+        }
         workers = entities.Entities.Select(e => e.GetComponent<AshHarvestExecutor>()).Where(w => w).ToArray();
         camera.RestoreState(new CameraState(new Vector3(59.5f, 16, 65.5f), .4f, 8, 60));
         selection.Select(flag);
@@ -54,8 +73,66 @@ public sealed class AshWatch(EntityRegistry entities, TemplateNameMapper templat
         Debug.Log($"ASH selected workers={workers.Length} stored={output.Inventory.AmountInStock(good)}");
     }
 
-    public void Sample(Action<string> checkpoint, SpeedManager speed, Action quit)
+    // Haulers can clear the flag before the next dawn snapshot.
+    private void OnGathered(object sender, InventoryStockChangedEventArgs change)
     {
+        if (change.GoodAmount.GoodId == "Berries")
+            Debug.Log($"ASH_BERRIES amount={change.GoodAmount.Amount} stock={ordinary.AmountInStock("Berries")} type={change.StockChangeType}");
+    }
+
+    public void Unload()
+    {
+        if (ordinary) ordinary.InventoryStockChanged -= OnGathered;
+    }
+
+    private bool Inspect(SpeedManager speed)
+    {
+        if (++inspection < 20) return true;
+        if (inspection > 280 && Time.unscaledTime < nextPanel) return false;
+        nextPanel = Time.unscaledTime + .2f;
+        var clean = Control<Button>("_clean");
+        var status = Control<Label>("_status");
+        if (clean.panel == null || status.panel == null) throw new InvalidDataException("No Gatherer Flag panel");
+        string label = clean.resolvedStyle.display == DisplayStyle.None ? "hidden" : clean.text;
+        string text = $"{status.text} / {label} / {Control<Label>("_info").text}".Replace("\n", " / ");
+        if (text != shown) Debug.Log($"ASH_PANEL {text}");
+        shown = text;
+        if (inspection is 36 or 116 or 196)
+        {
+            if (!clean.enabledInHierarchy || label == "hidden") throw new InvalidDataException("Missing locator");
+            typeof(AshHarvestFragment).GetMethod("Focus", Private).Invoke(panel, new object[] { WildfireAshQuality.Fertile });
+        }
+        if (inspection is 30 or 110 or 190 or 270)
+        {
+            Debug.Log($"ASH_FOCUS frame={inspection} target={camera.Target}");
+            var pin = status.panel.visualTree.Q<VisualElement>("WildfireAshLocator");
+            if (inspection != 30 && (pin == null || pin.resolvedStyle.display == DisplayStyle.None ||
+                pin.pickingMode != PickingMode.Ignore || !pin.Q<Image>().sprite))
+                throw new InvalidDataException("Expected a visible, click-through ash marker");
+            if (pin != null) Debug.Log($"ASH_PIN frame={inspection} bounds={pin.worldBound}");
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"flag-{inspection}.png"));
+        }
+        if (!checkedMarker && inspection > 360)
+        {
+            if (status.panel.visualTree.Q<VisualElement>("WildfireAshLocator") != null)
+                throw new InvalidDataException("Obsolete locator survived settling");
+            checkedMarker = true;
+            Debug.Log("ASH_PIN retired");
+        }
+        if (inspection == 280) speed.ChangeSpeed(1);
+        return inspection < 280;
+    }
+
+    public void Sample(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
+    {
+        if (Survey && Inspect(speed)) return;
+        if (Survey && !settled && revision > 0)
+        {
+            if (revision != 1) throw new InvalidDataException("Missed first step");
+            settled = true;
+            checkpoint("settled");
+            speed.ChangeSpeed(3);
+        }
         if (delivered && restart)
         {
             if (++frames == 14) FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "returned.png"));

@@ -5,16 +5,22 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 import { watchRecovery } from "./recovery";
 
 const [parent, mode = "flag", ...extra] = Bun.argv.slice(2);
+const survey = mode === "survey" || mode === "survey-return" || mode === "berries";
+if (survey && !Bun.env.WILDFIRE_QA_PACKAGE) throw new Error("Use a pinned Mac player package");
 const cleanup = ["cleanup", "cleanup-control", "cleanup-return", "cleanup-range"].includes(mode);
-if ((!cleanup && !["flag", "return"].includes(mode)) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
+if ((!cleanup && !survey && !["flag", "return"].includes(mode)) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
   throw new Error("Expected an archived grove or ash trial");
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 const dawn = "6e41746b6a629a37c769a5d6ca4cee2bfba15703c41d9591aa640861fb062e45";
 const carried = "645a2c71755979156318fb138009f8932b0e75eaed8ae50a2481c4e5c1343f1a";
-const returning = mode === "return" || mode === "cleanup-return";
+const returning = mode === "return" || mode === "cleanup-return" || mode === "survey-return";
 const file = join(previous, returning ? "carrying.timber" : "end.timber");
-if (cleanup) {
+if (survey) {
+  if (returning && readFileSync(join(previous, "collect-ash"), "utf8") !== "survey")
+    throw new Error("Expected an archived survey with a paid pickup");
+  await watchRecovery(previous, file, returning ? checksum(file) : dawn, "collect-ash", mode, 219, "ash.py");
+} else if (cleanup) {
   if (Bun.env.WildfireStageTrace !== "true" || Bun.env.WildfireVerifyProjection === "true")
     throw new Error("The ash balance needs WildfireStageTrace=true without projection verification");
   const range = mode === "cleanup-range";

@@ -164,7 +164,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 }
                 if (crop.Active) { crop.Prepare(); return; }
                 if (platform.Active || shaft.Active) return;
-                if (ash.Active) ash.Prepare();
+                if (ash.Active) { ash.Prepare(); if (ash.Survey) return; }
                 if (File.Exists(FileAt("incident")))
                 {
                     start = int.Parse(File.ReadAllText(FileAt("incident")));
@@ -247,7 +247,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             if (heat.Active) { heat.Observe(Checkpoint, Quit); return; }
             if (shower.Observe(Checkpoint, speed, Quit)) return;
             if (crop.Active && crop.Sample(Checkpoint, speed, Quit, field.Revision)) return;
-            if (ash.Active) ash.Sample(Checkpoint, speed, Quit);
+            if (ash.Active) ash.Sample(Checkpoint, speed, Quit, field.Revision);
             if (shaft.Active) shaft.Sample(Checkpoint, speed, Quit, field.Revision);
             if (platform.Active && platform.Sample(Checkpoint, speed, Quit)) return;
             if (incident != null && orchardTrial) orchard.Observe(start + field.Revision);

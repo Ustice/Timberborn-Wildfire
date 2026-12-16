@@ -43,14 +43,15 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
   const surfaces = marker === "platform" && (mode === "scorch" || mode === "scorch-finished");
-  if (surfaces || marker === "plant-surfaces" || marker === "bell-review" || marker === "bell-backup" || marker === "bell-spread" || marker === "tank"
+  const survey = marker === "collect-ash" && ["survey", "survey-return", "berries"].includes(mode);
+  if (surfaces || survey || marker === "plant-surfaces" || marker === "bell-review" || marker === "bell-backup" || marker === "bell-spread" || marker === "tank"
       || marker === "heat-view" || marker === "factory-day" || marker === "cooling" || marker === "warehouse" || marker === "shaft" || marker === "warden-shift") stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";
   // Fresh comparison runs can use a new, explicitly pinned shader against
   // the same archived input. Continuations retain the parent shader.
-  const comparison = surfaces || (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
+  const comparison = surfaces || (survey && mode !== "survey-return") || (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
     (marker === "heat-view" && mode === "air") ||
     marker === "factory-day" || marker === "bell-review" || marker === "bell-backup" || (marker === "bell-spread" && mode === "seeded") ||
     (marker === "tank" && mode === "start") ||

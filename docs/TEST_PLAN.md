@@ -559,3 +559,23 @@ Through the first fire step the replacement still connected to its
 two neighbors, kept its full material backing and showed no new
 rebuild action. Of those three shafts only the replacement had fuel.
 The other 103 damaged structures kept their recorded damage.
+
+### Gatherer Flag and ash deposits
+
+Use the [day 218 Iron Teeth copies](../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag)
+with the same player package. Mac Experimental 1.1.2.9, private build
+`25927f5aa94f`, showed two loose fertile ash units and 25 under living
+plants. Three locator presses visited the upper site, the lower site
+and then the upper site. The click-through marker identified the tile
+under the canopy. Check both camera targets and the marker in the images.
+
+The opening field contained 41 units across the map. Before either
+worker set out, one upper unit cleared above an oak already holding two.
+This happened with either priority. Use the settled 40 as the baseline
+for labor. The fertile priority yielded one paid pickup. Native cargo
+and the flag reservation survived a restart at fire step 1462. The flag
+received one unit and 39 remained in the field. The reloaded native
+clock opened one game tick earlier than the save, while the fire field
+and phase matched. The unavailable contaminated priority instead let
+the same flag produce three berries. All three left its output inventory
+before dawn. The flag retained its priority.

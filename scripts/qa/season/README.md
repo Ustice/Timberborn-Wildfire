@@ -710,3 +710,15 @@ Pass the finished shaft trial ID to `bun scripts/qa/season/warehouse.ts BUILT re
 The observer reloads day 455 in a new process. After one fire step the paid span
 should still connect its neighbors, carry its own fuel and have no rebuild prompt.
 The neighboring damaged shafts should still be exhausted.
+
+### Find and collect ash at the Gatherer Flag
+
+With a pinned player package, run `bun scripts/qa/season/ash.ts GROVE survey`
+and `bun scripts/qa/season/ash.ts GROVE berries` against the same unedited
+Iron Teeth day 218 archive. The first gives the flag fertile ash priority.
+The control prioritizes contaminated ash in an area with none. Compare
+the locator screenshots and both deposits. The first simulation step clears
+an upper ash cell above an oak, so count worker receipts from the settled
+field. Check berries through native output events since haulers can take
+them away before dawn. Use `bun scripts/qa/season/ash.ts SURVEY survey-return`
+with the survey archive to reload the saved carrier before delivery.

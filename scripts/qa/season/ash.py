@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-from check import Reading, check_archive, digest, require
+from check import Reading, check_archive, check_package, digest, observed_steps, require
 from deck import at, world
 
 
@@ -14,6 +14,11 @@ def stock(entities):
 
 def field(reading):
     return sum((word >> 9) & 7 for word in reading.air)
+
+
+def same_ash(a, b):
+    # Strength and contamination occupy the same six bits in every cell.
+    return len(a.air) == len(b.air) and all(not ((x ^ y) & (63 << 9)) for x, y in zip(a.air, b.air))
 
 
 def check_first_delivery(folder, start, before):
@@ -44,7 +49,7 @@ def check_first_delivery(folder, start, before):
     print("First receipt verified at", job["Cell"])
 
 
-def check_return(folder, log, source):
+def check_return(folder, log, source, remaining):
     require("ASH returned after reload" in log and "ASH phase=Returning stored=0" in log, "Missing return")
     expected, before = world(source)
     restored, opening = world(folder / "opening.timber")
@@ -55,11 +60,41 @@ def check_return(folder, log, source):
                 "Changed " + component)
     delivered = folder / "delivered.timber"
     _, final = world(delivered)
-    require(stock(final) == 1 and field(Reading(delivered, 128)) == field(Reading(source, 128)) == 40,
+    paid = Reading(source, 128)
+    require(stock(final) == 1 and field(paid) == remaining and same_ash(Reading(delivered, 128), paid),
             "Deposit changed the field or lost cargo")
     require("FertileAsh" not in str(final[worker]["Components"].get("GoodCarrier")) and
             "FertileAsh" not in str(final[worker]["Components"].get("GoodReserver")), "Cargo still held")
     print("Returning job, cargo and reservation matched. One delivered after restart.")
+
+
+def check_settling(folder, start):
+    # The first step clears a unit above an oak even in the control
+    # where the workers have no orders for fertile ash.
+    path = folder / "settled.timber"
+    settled = Reading(path, 128)
+    upper = 65 + 128*(54 + 128*17)
+    changes = [i for i, (a, b) in enumerate(zip(start.air, settled.air)) if (a ^ b) & (7 << 9)]
+    require(settled.tick == start.tick+1 and field(settled) == 40 and changes == [upper],
+            "Unexpected ash change before the first trip")
+    _, entities = world(path)
+    require(stock(entities) == 0 and not any("Wildfire.AshHarvestExecutor" in e["Components"] for e in entities.values()),
+            "Work had already started at the first fire step")
+    return settled
+
+
+def check_survey(log):
+    readings = re.findall(r"^ASH_FOCUS frame=(\d+) target=\(([^)]+)\)", log, re.M)
+    targets = [(int(frame), tuple(map(float, position.split(", ")))) for frame, position in readings]
+    above = (65.5, 17, 54.5)
+    require(targets == [(30, (59.5, 16, 65.5)), (110, above), (190, (66.5, 16, 51.5)), (270, above)],
+            "Locator did not visit both deposits and return to the first")
+    require(re.findall(r"^ASH_PIN frame=(\d+)", log, re.M) == ["110", "190", "270"] and
+            "ASH_PIN retired" in log, "Missing or stale locator marker")
+    reports = [line for line in log.splitlines() if line.startswith("ASH_PANEL ")]
+    require(reports and "Find fertile ash  ·  2 nearby" in reports[0] and "Living plants keep 25" in reports[0]
+            and any("Next fertile ash  ·  2 nearby" in line for line in reports), "Wrong flag counts or locator")
+    return reports
 
 
 def audit(folder, source, *, blocked=False):
@@ -67,8 +102,14 @@ def audit(folder, source, *, blocked=False):
     require(digest(folder / "copy" / (folder.name + ".timber")) == digest(source), "Input changed")
     log = (folder / "game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
-    if (folder / "collect-ash").read_text() == "return":
-        return check_return(folder, log, source)
+    mode = (folder / "collect-ash").read_text()
+    if mode in ("survey", "berries", "survey-return"):
+        check_package(folder, "SeasonObserver")
+    if mode == "survey-return":
+        require(check_package(folder, "SeasonObserver") == check_package(source.parent, "SeasonObserver"),
+                "Changed player package across pickup")
+    if mode in ("return", "survey-return"):
+        return check_return(folder, log, source, 39 if mode == "survey-return" else 40)
     observed, marker, _ = log.partition("SEASON finished day=219")
     require(marker, "Incomplete watch")
     require("ASH selected workers=18 stored=0" in observed, "Unexpected gatherer")
@@ -80,13 +121,27 @@ def audit(folder, source, *, blocked=False):
     require(not any((v >> 9) & 7 and (v >> 12) & 7 for v in start.air), "Unexpected tainted deposit")
     require(start.day == 218 and start.tick == 1443 and field(start) == 41, "Wrong opening field")
     require(end.time - start.time == 768 and end.tick == 1904 and end.phase == 4_000_000, "Incomplete day")
-    steps = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched game_update_id=\d+ tick=(\d+) ", observed, re.M)]
+    steps = [t for _, t in observed_steps(folder, log)]
     require(steps == list(range(start.tick + 1, end.tick + 1)), "Fire step gap")
     for tag in ("opening", "carrying", "delivered", "end"):
         file = folder / (tag + ".timber")
         if file.exists():
             state = Reading(file, 128)
             print(tag, state.tick, "field", field(state), "flag", stock(world(file)[1]))
+    if mode in ("survey", "berries"):
+        reports = check_survey(observed)
+        start = check_settling(folder, start)
+        if mode == "berries":
+            flag = at(world(folder / "end.timber")[1], "GathererFlag.IronTeeth", 59, 65, 16)
+            require(flag["Components"]["GatherablePrioritizer"]["PrioritizedGatherable"] == "ContaminatedAshField"
+                    and re.search(r"^ASH_BERRIES amount=[1-9]\d* stock=[1-9]\d* type=Produced$", log, re.M),
+                    "Missing ordinary harvest while prioritizing unavailable ash")
+            require("ASH priority=ContaminatedAsh" in log and "ASH phase=" not in log and
+                    same_ash(end, start) and stock(world(folder/"end.timber")[1]) == 0,
+                    "Gatherer took an unrequested deposit")
+            return
+        require(any("Separate ash storage 1/20" in row and "No loose fertile ash" in row for row in reports),
+                "First delivery did not reach the panel")
     if blocked:
         require("reason=unsafe_route" in observed and "ASH phase=" not in observed and
                 stock(world(folder / "end.timber")[1]) == 0, "Unexplained idle day")
@@ -94,7 +149,7 @@ def audit(folder, source, *, blocked=False):
         print("No trip. Route rejected.")
         return
     check_first_delivery(folder, start, before)
-    require(field(end) == 40 and stock(world(folder / "end.timber")[1]) == 1, "Unexpected final ash balance")
+    require(field(end) == field(start) - 1 and stock(world(folder / "end.timber")[1]) == 1, "Unexpected final ash balance")
 
 
 if __name__ == "__main__":
