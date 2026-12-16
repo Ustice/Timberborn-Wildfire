@@ -1,0 +1,134 @@
+using Timberborn.Localization;
+using Timberborn.MapIndexSystem;
+using Timberborn.MapStateSystem;
+using Timberborn.TerrainSystem;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Wildfire.Core;
+using Wildfire.Timberborn.FireSafety;
+using static Wildfire.Research.NativeBench;
+
+namespace Wildfire.Research;
+
+internal static class FieldViewBench
+{
+    private static ITerrainService Hillside()
+    {
+        var size = new MapSize(null, null);
+        Set(size, "<TerrainSize>k__BackingField", new Vector3Int(8, 8, 6));
+        Set(size, "<TerrainSize2D>k__BackingField", new Vector2Int(8, 8));
+        var indices = new MapIndexService(size);
+        indices.Load();
+        var terrain = Empty<TerrainMap>();
+        Set(terrain, "_mapSize", size);
+        Set(terrain, "_mapIndexService", indices);
+        var occupied = new bool[indices.VerticalStride * 6];
+        Array.Fill(occupied, true, 0, indices.VerticalStride);
+        occupied[indices.CoordinatesToIndex3D(new(3, 3, 1))] = true;
+        Set(terrain, "_terrainVoxels", occupied);
+        var type = typeof(ITerrainService).Assembly.GetType("Timberborn.TerrainSystem.TerrainService", true);
+        return (ITerrainService)Activator.CreateInstance(type, size, terrain, null, indices);
+    }
+
+    internal static void Run()
+    {
+        var host = new GameObject("Field view camera") { tag = "MainCamera" };
+        var settings = ScriptableObject.CreateInstance<PanelSettings>();
+        try
+        {
+            var camera = host.AddComponent<Camera>();
+            camera.aspect = 16f / 9f;
+            camera.orthographic = true;
+            camera.orthographicSize = 7;
+            Require(Camera.main == camera, "Expected the batch camera");
+            var document = host.AddComponent<UIDocument>();
+            document.panelSettings = settings;
+            Check(camera, document.rootVisualElement);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(host);
+            UnityEngine.Object.DestroyImmediate(settings);
+        }
+    }
+
+    private static void Check(Camera camera, VisualElement root)
+    {
+        var loc = (ILoc)Activator.CreateInstance(typeof(ILoc).Assembly.GetType("Timberborn.Localization.Loc", true), true);
+        var words = new Dictionary<string, string>();
+        foreach (string name in new[] { "Heat", "Smoke", "Contamination" })
+        {
+            words["Wildfire.HeatView." + name] = name;
+            string prefix = "Wildfire.HeatView." + (name == "Heat" ? "" : name);
+            words[prefix + "Peak"] = name + " {0}";
+            words[prefix + "Empty"] = name + " clear";
+        }
+        words["Wildfire.HeatView.Wait"] = "wait";
+        words["Wildfire.HeatView.Here"] = "{0}/{1}";
+        words["Wildfire.HeatView.AirHere"] = "{0}/{1}/{2}";
+        loc.Initialize(words);
+        var grid = new FireGrid(8, 8, 7);
+        var cells = new ushort[grid.CellCount];
+        var air = new uint[grid.CellCount];
+        static uint Plume(byte density, byte taint) => new WildfireTransportFieldState(0, density, taint, 1, 3, true).Pack();
+        int At(int z) => grid.ToIndex(3, 3, z);
+        cells[At(1)] = PackedCell.SetHeat(0, 15);
+        cells[At(2)] = PackedCell.SetHeat(0, 9);
+        air[At(1)] = Plume(7, 7);
+        air[At(2)] = Plume(3, 2);
+        air[At(4)] = Plume(6, 0);
+        air[At(6)] = Plume(1, 5);
+        var field = new FireFieldObservation(8, 8, 7, cells, air);
+        var tiles = new FieldTiles(Hillside());
+        var center = new Vector3(3.5f, 2.05f, 3.5f);
+        int switches = 0;
+        int visits = 0;
+        var panel = new FieldLegend(loc, () => visits++, () => switches++);
+        root.Add(panel.Root);
+        var buttons = panel.Root.Query<Button>().ToList();
+        Require(buttons.Count == 4, "Missing layer tabs or locator");
+        var detail = panel.Root.Query<Label>().ToList().Last();
+        static void Click(Button button)
+        {
+            using var click = EventBase<NavigationSubmitEvent>.GetPooled();
+            click.target = button;
+            button.SendEvent(click);
+        }
+        void Sample(FieldLayer layer, int top, int peak, string expected)
+        {
+            Click(buttons[(int)layer]);
+            Require(panel.Layer == layer, $"Tab failed to select {layer}");
+            int value = tiles.Sample(field, top, panel.Layer);
+            Require(value == peak, $"Wrong {layer} peak at {top}: {value}");
+            panel.Present(value);
+            Require(tiles.PeakCenter == center && buttons.Last().text == layer + " " + peak,
+                "Locator landed above the painted ground or used a stale value");
+            foreach (float heading in new[] { 20f, 138f })
+            {
+                camera.transform.rotation = Quaternion.Euler(55, heading, 0);
+                camera.transform.position = new Vector3(4, 1, 4) - camera.transform.forward * 20;
+                tiles.TrackCamera();
+                Vector2 point = camera.WorldToViewportPoint(center);
+                Require(tiles.Pick(point) == null, "Picked a face from the previous view");
+                tiles.Project(new(1920, 1080));
+                var picked = tiles.Pick(point);
+                panel.ShowReading(picked);
+                Require(picked?.Value == peak && detail.text == expected, $"Wrong {layer} pair at {point}: {detail.text}");
+            }
+        }
+
+        Sample(FieldLayer.Heat, 6, 9, "9/2");
+        Sample(FieldLayer.Smoke, 6, 6, "6/0/4");
+        Sample(FieldLayer.Contamination, 6, 5, "1/5/6");
+        Sample(FieldLayer.Contamination, 4, 2, "3/2/2");
+        Sample(FieldLayer.Smoke, 3, 3, "3/2/2");
+        Array.Clear(air, 0, air.Length);
+        panel.Present(tiles.Sample(field, 6, panel.Layer));
+        Require(tiles.PeakCenter is null && tiles.Pick(camera.WorldToViewportPoint(center)) == null &&
+            buttons.Last().style.display.value == DisplayStyle.None && switches == 3, "Stale peak after clearance");
+        Sample(FieldLayer.Heat, 6, 9, "9/2");
+        Click(buttons.Last());
+        Require(visits == 1 && switches == 4, "Locator did not respond");
+        Debug.Log("BENCH field view: heat, smoke and taint on a native hillside, cutaway, camera rotation, paired hover, clearance");
+    }
+}

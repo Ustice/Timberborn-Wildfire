@@ -22,18 +22,16 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private readonly IAssetLoader _assets;
     private readonly ILoc _loc;
     private readonly CameraService _camera;
-    private Button _findPeak = null!;
+    private FieldLegend _controls = null!;
     private readonly ILevelVisibilityService _levels;
     private readonly ITerrainService _terrain;
     private readonly InputService _input;
-    private HeatColumns.Reading? _hover;
-    private Label _detail = null!;
+    private FieldColumns.Reading? _hover;
     private readonly EventBus _events;
     private readonly TimberbornFireRuntime _runtime;
     private VisualElement _root = null!, _legend = null!;
     private Toggle _toggle = null!;
-    private HeatTiles _tiles = null!;
-    private Label _label = null!;
+    private FieldTiles _tiles = null!;
     private long _revision = -1;
     private int _top;
     private float _next;
@@ -73,40 +71,10 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         icon.style.left = icon.style.top = icon.style.right = icon.style.bottom = 3;
         _toggle.Add(icon);
         _tips.Register(_root, () => _loc.T("Wildfire.HeatView.Toggle"));
-        _tiles = new HeatTiles(_terrain);
-        _legend = FirePanel.Section("WildfireHeatLegend");
-        _legend.style.position = Position.Absolute;
-        _legend.style.top = 18;
-        _legend.style.left = Length.Percent(50);
-        _legend.style.translate = new Translate(Length.Percent(-50), 0, 0);
-        _legend.style.minWidth = 184;
-        _legend.pickingMode = PickingMode.Ignore;
-        _label = FirePanel.Text();
-        _label.pickingMode = PickingMode.Ignore;
-        _legend.Add(_label);
-        _findPeak = FirePanel.ActionButton(string.Empty, FindPeak);
-        _findPeak.style.marginTop = _findPeak.style.marginBottom = 0;
-        _findPeak.style.height = 24;
-        _findPeak.style.display = DisplayStyle.None;
-        _legend.Add(_findPeak);
-        var scale = new VisualElement { pickingMode = PickingMode.Ignore };
-        scale.style.flexDirection = FlexDirection.Row;
-        scale.style.marginTop = 4;
-        for (int value = 1; value <= LocalReadings.MaximumHeat; value++)
-        {
-            var step = new VisualElement { pickingMode = PickingMode.Ignore };
-            step.style.flexGrow = 1;
-            step.style.height = 6;
-            step.style.backgroundColor = HeatTiles.ColorFor(value);
-            scale.Add(step);
-        }
-        _legend.Add(scale);
-        _detail = FirePanel.Text();
-        _detail.style.marginTop = 4;
-        _detail.style.color = (Color)new Color32(249, 201, 123, 255);
-        _detail.pickingMode = PickingMode.Ignore;
-        _detail.style.display = DisplayStyle.None;
-        _legend.Add(_detail);
+        _tiles = new FieldTiles(_terrain);
+        _controls = new FieldLegend(_loc, FindPeak, ChangeLayer);
+        _controls.RegisterTips(_tips);
+        _legend = _controls.Root;
         _toggle.SetValueWithoutNotify(false);
         _toggle.RegisterValueChangedCallback(e => Show(e.newValue));
         Show(false);
@@ -128,9 +96,16 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     {
         _legend.style.display = enabled ? DisplayStyle.Flex : DisplayStyle.None;
         _tiles.style.display = DisplayStyle.None;
-        _findPeak.style.display = DisplayStyle.None;
+        _controls.Present(null);
+        ReadPointer(new Vector2(-1, -1));
         _revision = -1;
         _next = 0;
+    }
+
+    private void ChangeLayer()
+    {
+        Show(_toggle.value);
+        if (_shown && _toggle.value && _runtime.IsWildfireEnabled()) Refresh(_levels.MaxVisibleLevel);
     }
 
     private void FindPeak()
@@ -147,8 +122,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         var reading = _tiles.Pick(position);
         if (_hover == reading) return;
         _hover = reading;
-        _detail.text = reading is { } r ? _loc.T("Wildfire.HeatView.Here", r.Heat, r.Z) : string.Empty;
-        _detail.style.display = reading.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+        _controls.ShowReading(reading);
     }
 
     public void UpdateSingleton()
@@ -174,20 +148,16 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         {
             _tiles.style.display = DisplayStyle.None;
             ReadPointer(new Vector2(-1, -1));
-            _findPeak.style.display = DisplayStyle.None;
-            _label.style.display = DisplayStyle.Flex;
-            _label.text = _loc.T("Wildfire.HeatView.Wait");
+            _controls.Present(null);
             _revision = -1;
             return;
         }
         if (_revision == _runtime.FireObservationRevision && top == _top) return;
         _revision = _runtime.FireObservationRevision;
         _top = top;
-        int peak = _tiles.Sample(field, top);
-        _label.style.display = peak > 0 ? DisplayStyle.None : DisplayStyle.Flex;
-        _findPeak.style.display = peak > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-        if (peak > 0) _findPeak.text = _loc.T("Wildfire.HeatView.Peak", peak);
-        else _label.text = _loc.T("Wildfire.HeatView.Empty");
+        int peak = _tiles.Sample(field, top, _controls.Layer);
+        _controls.Present(peak);
+        if (peak == 0) ReadPointer(new Vector2(-1, -1));
         _tiles.style.display = peak > 0 ? DisplayStyle.Flex : DisplayStyle.None;
     }
 

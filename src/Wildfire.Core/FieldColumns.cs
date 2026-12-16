@@ -1,0 +1,125 @@
+using System.Runtime.InteropServices;
+
+namespace Wildfire.Core;
+
+public enum FieldLayer { Heat, Smoke, Contamination }
+
+/// <summary>The highest exposed reading per column through an inclusive cutaway level.</summary>
+public sealed class FieldColumns
+{
+    // Smoke and contamination are a pair from one cell. Taking their maxima
+    // independently can turn a clean cloud into a fictitious toxic one.
+    public readonly record struct Reading(int X, int Y, int Z, int Value, byte Smoke = 0, byte Contamination = 0);
+
+    private readonly List<Reading> _readings = new();
+    private FireGrid _grid;
+    private int[] _slots = Array.Empty<int>();
+    public IReadOnlyList<Reading> Readings => _readings;
+    public int Peak { get; private set; }
+    public int? PeakCellIndex { get; private set; }
+
+    public int ValueAt(int x, int y)
+    {
+        if (_readings.Count == 0 || (uint)x >= (uint)_grid.Width || (uint)y >= (uint)_grid.Height) return 0;
+        int slot = _slots[y * _grid.Width + x];
+        return slot == 0 ? 0 : _readings[slot - 1].Value;
+    }
+
+    public void SampleHeat(FireGrid grid, IReadOnlyList<ushort> cells, int top, Func<int, int, int, bool> buried)
+    {
+        int end = Begin(grid, cells.Count, top);
+        var plane = Contiguous(cells);
+        int i = 0;
+        if (!plane.IsEmpty)
+        {
+            // Most of the map is cold. Test four words at once before doing
+            // any coordinate arithmetic or asking the host about terrain.
+            var groups = MemoryMarshal.Cast<ushort, ulong>(plane[..end]);
+            foreach (ulong group in groups)
+            {
+                if ((group & 0x00f000f000f000f0UL) != 0)
+                    for (int j = i; j < i + 4; j++) Check(j, plane[j]);
+                i += 4;
+            }
+        }
+        for (; i < end; i++) Check(i, cells[i]);
+
+        void Check(int index, ushort word)
+        {
+            int heat = PackedCell.Heat(word);
+            if (heat > 0) Record(index, heat, default, buried);
+        }
+    }
+
+    public void SampleAir(FireGrid grid, IReadOnlyList<uint> transport, int top,
+        Func<int, int, int, bool> buried, FieldLayer layer)
+    {
+        if (layer is not (FieldLayer.Smoke or FieldLayer.Contamination)) throw new ArgumentOutOfRangeException(nameof(layer));
+        int end = Begin(grid, transport.Count, top);
+        var plane = Contiguous(transport);
+        int i = 0;
+        if (!plane.IsEmpty)
+        {
+            var groups = MemoryMarshal.Cast<uint, ulong>(plane[..end]);
+            foreach (ulong group in groups)
+            {
+                if ((group & 0x0000003800000038UL) != 0)
+                {
+                    Check(i, plane[i]);
+                    Check(i + 1, plane[i + 1]);
+                }
+                i += 2;
+            }
+        }
+        for (; i < end; i++) Check(i, transport[i]);
+
+        void Check(int index, uint word)
+        {
+            var air = WildfireTransportFieldState.Unpack(word);
+            int value = layer == FieldLayer.Smoke ? air.Smoke : air.SmokeContamination;
+            if (value > 0) Record(index, value, air, buried);
+        }
+    }
+
+    private static ReadOnlySpan<T> Contiguous<T>(IReadOnlyList<T> values) => values switch
+    {
+        PublishedPlane<T> view => view.Span,
+        T[] array => array,
+        _ => default
+    };
+
+    private int Begin(FireGrid grid, int length, int top)
+    {
+        if (length != grid.CellCount) throw new ArgumentException("Incomplete field.", nameof(length));
+        _grid = grid;
+        _readings.Clear();
+        Peak = 0;
+        PeakCellIndex = null;
+        if (top < 0) return 0;
+        int area = grid.Width * grid.Height;
+        if (_slots.Length < area) _slots = new int[area];
+        else Array.Clear(_slots, 0, area);
+        return (Math.Min(top, grid.Depth - 1) + 1) * area;
+    }
+
+    // Storage order makes the last equal peak the highest exposed one.
+    private void Record(int index, int value, WildfireTransportFieldState air, Func<int, int, int, bool> buried)
+    {
+        int area = _grid.Width * _grid.Height;
+        int column = index % area;
+        int slot = _slots[column] - 1;
+        if (slot >= 0 && _readings[slot].Value > value) return;
+        var reading = new Reading(column % _grid.Width, column / _grid.Width, index / area,
+            value, air.Smoke, air.SmokeContamination);
+        if (buried(reading.X, reading.Y, reading.Z)) return;
+        if (slot < 0)
+        {
+            _readings.Add(reading);
+            _slots[column] = _readings.Count;
+        }
+        else _readings[slot] = reading;
+        if (value < Peak) return;
+        Peak = value;
+        PeakCellIndex = index;
+    }
+}

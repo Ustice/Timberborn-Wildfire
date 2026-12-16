@@ -35,6 +35,7 @@ public static class NativeBench
             AlertBench.Run();
             BurnRangeBench.Run();
             BurnMapBench.Run();
+            FieldViewBench.Run();
             StockWarningBench.Run();
             TankBench.Run();
             VolunteerBench.Run();

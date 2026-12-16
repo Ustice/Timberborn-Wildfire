@@ -22,11 +22,11 @@ public sealed class LocalHeatTests
         var cells = new ushort[grid.CellCount];
         cells[grid.ToIndex(3, 4, 1)] = PackedCell.SetHeat(0, 14);
         cells[grid.ToIndex(4, 4, 4)] = PackedCell.SetHeat(0, 7);
-        var view = new HeatColumns();
+        var view = new FieldColumns();
         foreach (int floor in new[] { 2, 0, 5 })
         {
             bool Buried(int x, int y, int z) => z < floor;
-            view.Sample(grid, cells, 4, Buried);
+            view.SampleHeat(grid, cells, 4, Buried);
             var reading = LocalReadings.HeatPeaks(grid, cells, 2, 2, 2, Buried);
             Assert.Equal(view.Peak, reading.Exposed);
             Assert.Equal(14, reading.IncludingGround);

@@ -73,14 +73,14 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
     private void Capture(string name)
     {
         var tiles = (VisualElement)typeof(HeatView).GetField("_tiles", Private).GetValue(view);
-        var columns = (HeatColumns)tiles.GetType().GetField("_columns", Private).GetValue(tiles);
+        var columns = (FieldColumns)tiles.GetType().GetField("_columns", Private).GetValue(tiles);
         if (name is "heat" or "turned")
         {
             // Probe the same ground point before and after rotating the camera.
             Vector2 point = Camera.main.WorldToViewportPoint(new Vector3(41.5f, 6.05f, 20.5f));
             typeof(HeatView).GetMethod("ReadPointer", Private).Invoke(view, new object[] { point });
-            var reading = (HeatColumns.Reading)typeof(HeatView).GetField("_hover", Private).GetValue(view);
-            Debug.Log($"HEATPICK {name} x={reading.X} y={reading.Y} z={reading.Z} heat={reading.Heat}");
+            var reading = (FieldColumns.Reading)typeof(HeatView).GetField("_hover", Private).GetValue(view);
+            Debug.Log($"HEATPICK {name} x={reading.X} y={reading.Y} z={reading.Z} heat={reading.Value}");
         }
         Debug.Log($"HEATVIEW {name} active={toggle.value} top={levels.MaxVisibleLevel} columns={columns.Readings.Count} peak={columns.Peak} display={tiles.resolvedStyle.display} size={tiles.worldBound.size} button={toggle.worldBound}");
         FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, name + ".png"));
