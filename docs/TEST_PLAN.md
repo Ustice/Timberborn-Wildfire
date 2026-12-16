@@ -262,8 +262,10 @@ For a continuation check on Normal, let the fire spread for several more
 steps after saving **package** in the reload session. While it still burns,
 save as **later** and quit. Add `--continued` to the comparison command.
 It checks the two manual saves in order. It requires burning fuel, a drop
-in total fuel, smoke and the correct fire clock advance for the elapsed
-game ticks. A final flash in a cell with no fuel cannot pass this check.
+in both total fuel and fuel in at least one initially burning cell, smoke
+and the correct fire clock advance for the elapsed game ticks.
+A harvest elsewhere cannot satisfy the local check. New plant growth can
+offset losses, so repeat with a longer burn if the total has not fallen. A final flash in a cell with no fuel cannot pass this check.
 
 On 2026-12-16 the local Mac build from `70a1b198` (ZIP SHA-256 prefix
 `8885b21d04c7`) passed both clean starts and paused reloads on Waterfalls,
@@ -280,6 +282,15 @@ finished with 101 fewer fuel units and 15 cells containing smoke. Each
 paused reload lost one tick on the native day clock. Wildfire kept its
 phase. These results apply only to this candidate on Experimental.
 The published 0.1.0.1 archive has different bytes.
+
+On the same map and branch the private `f592ba29` package (ZIP SHA-256
+prefix `8a44f26d8ee1`) passed a clean Folktails start, pause, reload and
+continuation. All 2,116 entity IDs and templates matched at fire step 45.
+The original burning cell went from seven fuel units to four in 15 more
+steps over 25 game ticks. Total fuel fell by nine and 20 cells held smoke.
+A clean Iron Teeth start passed. Both reload attempts picked up seven
+extra empty directories and were rejected. Repeat the Iron Teeth reload
+before accepting this package for both factions.
 
 ### Waterfalls cooling after reload
 

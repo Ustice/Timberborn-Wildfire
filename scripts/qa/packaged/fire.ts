@@ -64,16 +64,19 @@ function fireState(world: ReturnType<typeof readWorld>) {
       bytes.readUInt32LE(8) * bytes.readUInt32LE(12) * bytes.readUInt32LE(16) !== count ||
       bytes.length < 108 + 6 * count || bytes.readUInt32LE(104 + 2 * count) !== count)
     throw new Error("Unexpected field dimensions or format");
-  let flames = 0, fuel = 0, smoke = 0;
+  const burning = new Map<number, number>();
+  let fuel = 0, smoke = 0;
   for (let i = 0; i < count; i++) {
     const cell = bytes.readUInt16LE(104 + 2 * i);
     fuel += cell & 15;
     // As in FlameExposure, the final flash on exhausted fuel is not a sustained fire.
-    if ((cell >>> 13) && (cell & 15)) flames++;
+    if ((cell >>> 13) && (cell & 15)) burning.set(i, cell & 15);
     if (bytes[108 + 2 * count + 4 * i] & 0x38) smoke++;
   }
-  if (!flames) throw new Error("The checkpoint has no active fire");
-  return { tick: bytes.readUInt32LE(20), phase, flames, fuel, smoke, grid: bytes.subarray(8, 20), seed: bytes.readUInt32LE(24) };
+  if (!burning.size) throw new Error("The checkpoint has no active fire");
+  return { tick: bytes.readUInt32LE(20), phase, flames: burning.size, fuel, smoke, burning,
+    fuelAt: (index: number) => bytes.readUInt16LE(104 + 2 * index) & 15,
+    grid: bytes.subarray(8, 20), seed: bytes.readUInt32LE(24) };
 }
 
 function nativeTick(world: unknown) {
@@ -95,7 +98,11 @@ export function checkContinuedFire(paused: unknown, later: unknown) {
   const steps = end.tick - start.tick;
   if (steps <= 0 || steps * fireStepDuration + end.phase - start.phase !== elapsed * gameTickDuration)
     throw new Error("Fire did not advance with the native clock");
-  if (end.fuel >= start.fuel || !end.smoke) throw new Error("Expected fuel consumption and smoke");
+  // A delivery, a harvest or a new sapling can move the settlement total
+  // independently of the incident. Require loss at a burning cell too.
+  const spent = [...start.burning].some(([index, fuel]) => end.fuelAt(index) < fuel);
+  if (!spent || end.fuel >= start.fuel || !end.smoke)
+    throw new Error("Expected local and total fuel loss and smoke");
   return { nativeTicks: elapsed, steps, fuelDecrease: start.fuel - end.fuel, smokeCells: end.smoke };
 }
 

@@ -73,3 +73,20 @@ test("a continued fire consumes fuel, produces smoke and keeps its fractional ph
   after.Singletons.WildfireRuntime.FirePhaseTicks++;
   expect(() => checkContinuedFire(before, after)).toThrow("native clock");
 });
+
+test("a distant harvest cannot prove that the original fire consumed fuel", () => {
+  function pair(tick: number, elapsed: number, distant: number) {
+    const save = settlement(0x2004, tick, elapsed);
+    const runtime = save.Singletons.WildfireRuntime;
+    const data = Buffer.alloc(120);
+    Buffer.from(runtime.Snapshot.split("OWNED\t")[1], "base64").copy(data, 0, 0, 106);
+    data.writeUInt32LE(2, 8);
+    data.writeUInt32LE(2, 100);
+    data.writeUInt16LE(distant, 106);
+    data.writeUInt32LE(2, 108);
+    data.writeUInt32LE(8, 112);
+    runtime.Snapshot = "WF\t2\nOWNED\t" + data.toString("base64");
+    return save;
+  }
+  expect(() => checkContinuedFire(pair(39, 0, 12), pair(42, 5, 1))).toThrow("local");
+});
