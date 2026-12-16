@@ -404,3 +404,26 @@ The map was cold at dawn with ash in 903 cells. The full 60-step cooling
 criterion remains unproven for the warehouse. The test started with a
 forced ignition and no local responders. It says nothing about the
 likelihood of that fire in an ordinary game.
+
+#### Does the wind explain the different outcomes?
+
+Three more warehouse runs used the same extracted Mac player ZIP
+(`7c5d3a60c880`), seed, opening cells and air, spark and 250 dispatch times.
+The [observer](../scripts/qa/season/district_weather.py) sampled native
+wind after each step. Two copies deferred the next wind change until after
+dawn. Their active cell recordings matched byte for byte across all 250
+steps. Resident smoke alerts differed, so the colonies were still moving
+independently.
+
+| Wind during the trial | Peak burning tiles | Tiles that burned | Burning at dawn |
+| --- | ---: | ---: | ---: |
+| Opening 41% wind held, both runs | 90 | 272 | 2 |
+| Native changes at 26 and 227 | 275 | 718 | 249 |
+
+Counts merge floors and require burning fuel. All three matched through
+step 25. At 26 the native wind turned from mostly east to mostly west and
+rose to 88%. Flame, heat, smoke and ash first differed on that very step.
+This supports a weather explanation for this warehouse. It doesn't prove
+that every settlement replays identically under fixed wind or isolate the
+effect of direction from strength. Keep native wind in play and use the
+held copy for repeatable comparisons.

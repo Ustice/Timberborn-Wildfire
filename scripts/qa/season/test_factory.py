@@ -4,6 +4,30 @@ from check import audit_fields
 from factory import firework_blasts, uninterrupted_peak, verify_fireworks
 
 
+class DistrictWeatherTests(unittest.TestCase):
+    def test_only_complete_normalized_traces_can_explain_a_wind_change(self):
+        from district_weather import read_wind
+
+        still = "1\t0\t0\t0\n"
+        east = "2\t1\t0\t0.5\n"
+        self.assertEqual(read_wind(still + east, [1, 2], False)[2], (1, 0, 0.5))
+        with self.assertRaisesRegex(ValueError, "held"):
+            read_wind(still + east, [1, 2], True)
+        for bad in [still, east + still, still + still, still + east.replace("0.5", "nan"),
+                    still + east.replace("1", "2")]:
+            with self.assertRaises(ValueError):
+                read_wind(bad, [1, 2], False)
+
+    def test_vertical_flames_share_a_tile_and_smoke_can_diverge_before_fire(self):
+        from district_weather import burning_tiles, first_differences
+
+        left = {1: {}, 2: {0: (0x2011, 8)}, 3: {}}
+        right = {1: {0: (1, 8)}, 2: {0: (0x2011, 8), 16384: (0x2001, 8)}, 3: {}}
+        self.assertEqual(burning_tiles(right[2]), {0})
+        self.assertEqual(first_differences(left, right), {"active rows": 1, "smoke": 1, "flame": 2})
+        self.assertEqual(first_differences(left, left), {})
+
+
 class DistrictWarnings(unittest.TestCase):
     def test_wooden_floors_share_an_alarm_but_a_distant_building_can_interrupt(self):
         from factory_day import building_warnings

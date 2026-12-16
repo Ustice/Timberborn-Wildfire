@@ -13,7 +13,7 @@ from proximity import positions
 from settled import audit_residents
 
 
-def hold_wind(original, dest):
+def hold_wind(original, dest, *, until="452.75"):
     require(digest(original) == "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b",
             "Expected pinned 100-beaver colony")
     with zipfile.ZipFile(original) as source, zipfile.ZipFile(dest, "x", zipfile.ZIP_DEFLATED) as output:
@@ -22,7 +22,7 @@ def hold_wind(original, dest):
             if entry == "world.json":
                 key = b'"NextWindChangeTime":452.5132'
                 require(data.count(key) == 1, "Unexpected wind forecast")
-                data = data.replace(key, b'"NextWindChangeTime":452.75')
+                data = data.replace(key, f'"NextWindChangeTime":{until}'.encode())
             output.writestr(entry, data)
 
 
@@ -296,6 +296,8 @@ if __name__ == "__main__":
         compare_fire(*map(Path, sys.argv[2:]))
     elif sys.argv[1] == "cadence":
         cadence(*map(Path, sys.argv[2:]))
+    elif sys.argv[1] == "hold-day":
+        hold_wind(*map(Path, sys.argv[2:]), until="453.25")
     elif sys.argv[1] == "hold":
         hold_wind(*map(Path, sys.argv[2:]))
     else:

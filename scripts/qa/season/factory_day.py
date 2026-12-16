@@ -35,10 +35,11 @@ def building_warnings(log, origin):
 def audit(folder, source):
     check_archive(folder)
     mode = (folder / "factory-day").read_text()
-    origin = PAPER if mode == "paper" else FACTORY
-    require(mode in ("day", "day-held", "paper") and digest(source) == digest(folder/"copy"/(folder.name+".timber")),
+    paper = mode in ("paper", "paper-held")
+    origin = PAPER if paper else FACTORY
+    require(mode in ("day", "day-held", "paper", "paper-held") and digest(source) == digest(folder/"copy"/(folder.name+".timber")),
             "Unexpected settlement")
-    if mode != "day-held":
+    if not mode.endswith("-held"):
         require(digest(source) == SOURCE, "Unrecognized day 452 source")
     log = (folder/"game.log").read_text()
     require("SEASON finished day=453" in log and not re.search(
@@ -49,7 +50,8 @@ def audit(folder, source):
     print("Building warnings", building_warnings(log, origin))
     initial = read_world(start.path)
     wind = initial["Singletons"]["WindService"]
-    require(wind["NextWindChangeTime"] == (452.75 if mode == "day-held" else 452.5132), "Unexpected forecast")
+    forecast = {"day-held": 452.75, "paper-held": 453.25}.get(mode, 452.5132)
+    require(wind["NextWindChangeTime"] == forecast, "Unexpected forecast")
     observed = observed_steps(folder, log)
     check_elapsed(start, end, observed)
     fields = decode((folder/"cooling.bin").read_bytes())
@@ -57,7 +59,7 @@ def audit(folder, source):
             "Fire observations do not cover all dispatches through dawn")
     require(fields[1].get(origin, (0,))[0] >> 13, "Ignition missing at selected building")
     survivors = {e["Id"] for e in read_world(end.path)["Entities"]}
-    if mode == "paper":
+    if paper:
         warehouse, = (e for e in initial["Entities"] if e["Template"] == "LargeWarehouse.Folktails"
                       and e["Components"]["BlockObject"]["Coordinates"] == {"X": 92, "Y": 73, "Z": 5})
         stock = warehouse["Components"]["Inventory:Stockpile"]["Storage"]["Goods"]
@@ -78,12 +80,12 @@ def audit(folder, source):
     # that ongoing incident separately from the two-factory cooling check.
     clear = all(not any(row[key] for key in ("fire", "flash", "smoke", "heat"))
                 for tick, row in history.items() if tick > end.tick - 60)
-    if mode != "paper":
+    if not paper:
         require(clear, "Factory district never cooled for 60 steps")
     print("Clear for 60 steps", clear)
     print("Dispatches", end.tick, "residents", start.beavers, end.beavers,
           "district images", len(list(folder.glob("district-*.png"))))
-    return fields
+    return start, fields
 
 
 if __name__ == "__main__":

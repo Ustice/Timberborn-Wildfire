@@ -11,10 +11,12 @@ namespace Wildfire.Research;
 
 // Player builds omit routine per-step logs. Observe the same committed event as
 // normal gameplay and write once after the final checkpoint. Never synthesize ticks.
-public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField field) : ILoadableSingleton, IUnloadableSingleton
+public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField field,
+    ITimberbornWindProvider wind) : ILoadableSingleton, IUnloadableSingleton
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     private readonly List<(long Update, uint Tick)> steps = new(1024);
+    private List<(uint Tick, FireSimWind Wind)> windSamples;
     private FieldInfo update;
     private EventInfo completed;
     private CoolingWatch cooling;
@@ -23,7 +25,8 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
     public void Load()
     {
         if (!File.Exists(Path.Combine(GroveDrill.Directory, "player-package.json"))) return;
-        if (File.Exists(Path.Combine(GroveDrill.Directory, "factory-day")) ||
+        if (File.Exists(Path.Combine(GroveDrill.Directory, "factory-day"))) windSamples = new(256);
+        if (windSamples != null ||
             File.Exists(Path.Combine(GroveDrill.Directory, "cooling")) ||
             File.Exists(Path.Combine(GroveDrill.Directory, "warden-shift"))) cooling = new CoolingWatch(field);
         observingPost = File.Exists(Path.Combine(GroveDrill.Directory, "waterfalls-post"));
@@ -37,6 +40,7 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
     private void Observe(GpuFireStepResult step)
     {
         steps.Add(((long)update.GetValue(runtime), step.Tick));
+        windSamples?.Add((step.Tick, wind.CurrentWind.Normalized()));
         cooling?.Observe(step.Tick);
         if (observingPost) UnityEngine.Debug.Log($"WATERFALLS settled={step.Tick}");
     }
@@ -45,6 +49,13 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
     {
         if (completed == null) return;
         cooling?.Finish();
+        if (windSamples != null)
+        {
+            using var trace = new StreamWriter(Path.Combine(GroveDrill.Directory, "wind.tsv"));
+            foreach (var (tick, sample) in windSamples)
+                trace.WriteLine(FormattableString.Invariant(
+                    $"{tick}\t{sample.DirectionX:R}\t{sample.DirectionY:R}\t{sample.Strength:R}"));
+        }
         using var file = new StreamWriter(Path.Combine(GroveDrill.Directory, "player-dispatch.tsv"));
         foreach (var step in steps) file.WriteLine($"{step.Update}\t{step.Tick}");
     }
@@ -54,6 +65,7 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
         completed?.GetRemoveMethod(true).Invoke(runtime, new object[] { (Action<GpuFireStepResult>)Observe });
         completed = null;
         cooling = null;
+        windSamples = null;
         steps.Clear();
     }
 }
