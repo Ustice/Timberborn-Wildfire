@@ -33,6 +33,8 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
     private DialogBox dialog;
     private int frame;
     private float deadline;
+    private bool focused;
+    private Button showFire;
     private bool Working => worker.GetComponent<WorkerWorkingHours>().AreWorkingHours;
 
     public void Observe(Action<string> checkpoint, Action quit)
@@ -52,6 +54,16 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
             throw new InvalidDataException("Missed shift change");
         if (ignition is long start)
         {
+            if (!focused && field.Revision > start && showFire?.panel != null &&
+                showFire.resolvedStyle.display == DisplayStyle.Flex && showFire.worldBound.width > 0)
+            {
+                focused = true;
+                using var click = EventBase<NavigationSubmitEvent>.GetPooled();
+                click.target = showFire;
+                showFire.SendEvent(click);
+                Debug.Log($"SHIFT_FOCUS age={field.Revision-start} target={camera.Target} label={showFire.text}");
+                Capture("focused");
+            }
             var phase = worker.GetComponent<WardenExecutor>().Phase;
             var current = $"hours={Working} phase={phase}";
             if (current != prior) Debug.Log($"SHIFT_RUN age={field.Revision - start} {current}");
@@ -59,6 +71,8 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
             if (field.Revision - start < 60) return;
             speed.ChangeSpeed(0);
             if (speed.CurrentSpeed != 0) return;
+            if (focused)
+                Debug.Log($"SHIFT_END visible={showFire.panel != null && showFire.resolvedStyle.display == DisplayStyle.Flex}");
             Finish("after-fire");
             return;
         }
@@ -102,6 +116,9 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         if (status.panel == null || status.worldBound.width <= 0 || station.Workplace.AssignedWorkers.Single() != worker ||
             !station.Operational || Working == offDuty || (status.text == loc.T("Wildfire.Warden.OffDuty")) != offDuty)
             throw new InvalidDataException("Unexpected Warden status " + status.text);
+        showFire = status.parent.Q<Button>("WildfireShowFire");
+        if (showFire != null && showFire.resolvedStyle.display != DisplayStyle.None)
+            throw new InvalidDataException("Fire locator appeared before ignition");
         dialog = burn.OpenReview(tree);
         string text = string.Join(" ", dialog.GetPanel().Query<Label>().ToList().Select(l => l.text));
         Debug.Log($"SHIFT hours={Working} status={status.text} review={text.Replace("\n", " | ")}");

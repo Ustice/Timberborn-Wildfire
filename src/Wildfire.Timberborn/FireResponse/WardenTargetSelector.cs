@@ -180,9 +180,36 @@ public sealed class WardenTargetSelector
         return double.IsFinite(shortest);
     }
 
-    // Reporting a fire in range does not imply there is a safe path to it.
-    internal bool FireInRange(Vector3 station) => TryFindFireInRange(station, ResponseRange, out _);
+    // The selected building can refresh every frame. Share the responder
+    // list and recount only on a new cell plane or a different entrance.
+    private readonly HashSet<int> _burningTiles = new();
+    private (Vector3 Center, int Radius, ResponseFires Fires)? _survey;
 
+    internal ResponseFires Survey(Vector3 center, int radius)
+    {
+        if (!_field.ResponseEnabled || !_field.TryObserve(out var field)) return default;
+        RefreshFireTargets(field);
+        if (_survey is { } previous && previous.Center.Equals(center) && previous.Radius == radius)
+            return previous.Fires;
+        _burningTiles.Clear();
+        float best = float.PositiveInfinity;
+        Vector3 nearest = default;
+        int layer = field.Width * field.Height;
+        foreach (var fire in _burning)
+        {
+            if (!InRange(fire.Position, center, radius)) continue;
+            _burningTiles.Add(fire.Index % layer);
+            float distance = (fire.Position - center).sqrMagnitude;
+            if (distance >= best) continue;
+            best = distance;
+            nearest = fire.Position;
+        }
+        var result = new ResponseFires(_burningTiles.Count, nearest);
+        _survey = (center, radius, result);
+        return result;
+    }
+
+    // Reporting a fire in range does not imply there is a safe path to it.
     internal bool TryFindFireInRange(Vector3 station, int range, out int cellIndex)
     {
         cellIndex = -1;
@@ -275,6 +302,7 @@ public sealed class WardenTargetSelector
     {
         if (ReferenceEquals(_observedCells, field.Cells)) return;
         _observedCells = field.Cells;
+        _survey = null;
         _burning.Clear();
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
         for (int index = PackedCell.FindBurningFuel(field.Cells); index >= 0;

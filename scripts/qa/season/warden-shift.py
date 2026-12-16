@@ -70,6 +70,15 @@ def audit(folder, source):
                    and f" tick={before.tick+1} " in line and " notification_sent=true " in line]
         require(len(warning) == 1 and f" focus_cell_index={root} " in warning[0] and
                 f'message="{loc[key]}"' in warning[0], "Wrong watch or location in the ignition warning")
+    if "Wildfire.ShowFire.One" in loc:
+        focus = re.findall(r"^SHIFT_FOCUS age=(\d+) target=\(([^)]+)\) label=(.+)$", log, re.M)
+        require(len(focus) == 1, "Missing live fire button")
+        age, position, label = focus[0]
+        point = tuple(float(axis) for axis in position.split(","))
+        require(label == loc["Wildfire.ShowFire.One"] and point == (65.5, 16, 56.5) and
+                steps[before.tick+int(age)][root][0] >> 13, "Fire button missed the burning oak")
+        require(re.findall(r"^SHIFT_END visible=(\w+)$", log, re.M) == [str(mode == "night")],
+                "Unexpected visibility after response")
     phases = re.findall(r"^SHIFT_RUN age=(\d+) hours=(\w+) phase=(\w+)$", log, re.M)
     sprays = re.findall(r'^wildfire_warden .* phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
     if mode == "day":

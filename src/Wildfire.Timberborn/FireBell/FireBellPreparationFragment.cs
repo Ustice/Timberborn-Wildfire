@@ -1,5 +1,6 @@
 using Timberborn.CameraSystem;
 using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.FireResponse;
 using Timberborn.BaseComponentSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
@@ -24,14 +25,18 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     private readonly FireBellMobilization _mobilization;
     private readonly CameraService _camera;
     private readonly FireSafetyField _field;
+    private readonly WardenTargetSelector _targets;
     private ApproachLocator _locator = null!;
+    private ResponseFireLocator _fires = null!;
 
-    public FireBellPreparationFragment(ILoc loc, FireBellMobilization mobilization, FireSafetyField field, CameraService camera)
+    public FireBellPreparationFragment(ILoc loc, FireBellMobilization mobilization, FireSafetyField field, CameraService camera,
+        WardenTargetSelector targets)
     {
         _loc = loc;
         _mobilization = mobilization;
         _camera = camera;
         _field = field;
+        _targets = targets;
     }
 
     public VisualElement InitializeFragment()
@@ -44,6 +49,9 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _status = new Label();
         _status.style.whiteSpace = WhiteSpace.Normal;
         _root.Add(_status);
+        _fires = new(_loc, _targets, () => _bell is { Finished: true } post && post && post.Access.Accesses.Count > 0
+            ? post.Access.Accesses[0] : null, FireBellStation.ResponseRange, point => _camera.MoveTargetTo(point));
+        _root.Add(_fires.Button);
         _locator = new(_loc, _field, point => _camera.MoveTargetTo(point));
         _root.Add(_locator.Button);
         _volunteers = AddToggle("Wildfire.FireBell.Volunteers");
@@ -91,6 +99,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     {
         _bell = null;
         _donor = null;
+        _fires.Refresh();
         _locator.Show(null);
         _root.style.display = DisplayStyle.None;
     }
@@ -101,6 +110,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         bool donor = _donor is not null && _donor && _donor.Supported;
         if (!bell && !donor) { ClearFragment(); return; }
         _root.style.display = DisplayStyle.Flex;
+        _fires.Refresh();
         _volunteers.style.display = donor ? DisplayStyle.Flex : DisplayStyle.None;
         bool tankControl = bell && _bell!.Finished;
         _tankBackup.style.display = tankControl ? DisplayStyle.Flex : DisplayStyle.None;

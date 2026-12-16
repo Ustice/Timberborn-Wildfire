@@ -363,3 +363,11 @@ focused the reviewed oak in each case. At step 798 it reported a Warden
 on duty. At step 830 it reported nobody on watch. These are observed
 player-package trials with the private observer. The Unity bench checked
 the Keeper, the shared edge of both ranges and a flame above that edge.
+
+The private `eb18c191701b` Mac ZIP passed the 2,803 adapter tests and the
+native Unity bench. The bench selected a Fire Bell, checked its camera
+button and exercised a vertical stack of flames, a spent flash and a
+second tile on the boundary. In a live daytime repeat on Experimental,
+the selected Warden station showed **Show fire · 1 tile burning** after
+ignition. Submitting the button targeted the oak at (65.5, 16, 56.5).
+One spray put it out. The button disappeared and the oak retained 13 fuel.

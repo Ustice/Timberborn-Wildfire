@@ -21,6 +21,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     private readonly VisualElementLoader _views;
     private readonly CameraService _camera;
     private ApproachLocator _locator = null!;
+    private ResponseFireLocator _fires = null!;
     private PreciseSlider _target = null!;
     private Label _targetLabel = null!;
 
@@ -38,6 +39,9 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         AddLabel(_loc.T("Wildfire.Warden.PanelTitle"));
         _status = AddLabel("");
         _status.name = "WildfireWardenStatus";
+        _fires = new(_loc, _targets, () => _station is { Finished: true } post && post && post.Access.Accesses.Count > 0
+            ? post.Access.Accesses[0] : null, WardenTargetSelector.ResponseRange, point => _camera.MoveTargetTo(point));
+        _root.Add(_fires.Button);
         _locator = new(_loc, _field, point => _camera.MoveTargetTo(point));
         _root.Add(_locator.Button);
         _reason = AddLabel("");
@@ -73,6 +77,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     public void ClearFragment()
     {
         _station = null;
+        _fires.Refresh();
         _locator.Show(null);
         _root.style.display = DisplayStyle.None;
     }
@@ -81,6 +86,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     {
         if (_station is null || !_station) { ClearFragment(); return; }
         _root.style.display = DisplayStyle.Flex;
+        var fires = _fires.Refresh();
         var workplace = _station.Workplace;
         var worker = workplace.AssignedWorkers.FirstOrDefault();
         var executor = worker?.GetComponent<WardenExecutor>();
@@ -95,9 +101,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
                 FetchingFoam = supply == WardenStation.FoamId,
                 WaterAvailable = equipment?.Loaded == true || _station.Inventory.HasUnreservedStock(WardenEquipment.Bucket)
             };
-        bool fireInRange = state.Restocking && _station.Access.Accesses.Count > 0 &&
-            _targets.FireInRange(_station.Access.Accesses[0]);
-        var status = WardenStationPresentation.StatusKey(state, fireInRange);
+        var status = WardenStationPresentation.StatusKey(state, fires.Tiles > 0);
         _status.text = _loc.T(status);
         _locator.Show(status == "Wildfire.Warden.NoSafeFire" ? _station.Obstruction : null);
         _reason.style.display = state.Phase == WardenPhase.Returning && state.Reason != WardenResponseReason.None && !state.UnsafeResourceState

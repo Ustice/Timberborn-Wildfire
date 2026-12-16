@@ -41,6 +41,8 @@ In [two trials with five burning oaks](qa/settlement-season.md#december-15--what
 
 ## When the fire keeps spreading
 
+On the development branch, select a finished Fire Bell or Warden station and click **Show fire** to visit the nearest flame in range. Watch the tile count while the crew works. A burning treetop and trunk on the same tile count once. A fire can spread faster than a Warden can refill, even with a full station.
+
 Leave a safe place to stand. Both crews look two tiles out from a flame first. A diagonal or adjacent tile can work in a narrow street. They can reach a crown up to two levels above their feet.
 
 Select the Fire Bell or Warden station. If you see **Show smoke on route** or another hazard button, click it to visit a spot that stopped the crew. Open **Heat view** and check the indicated level. Smoke one level above a clear path can still block a beaver. If there’s no button, check that the path connects all the way to a safe throwing spot.

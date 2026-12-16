@@ -1,4 +1,5 @@
 using Timberborn.CameraSystem;
+using Timberborn.Navigation;
 using Timberborn.MapStateSystem;
 using Timberborn.WorkSystem;
 using Timberborn.Buildings;
@@ -29,12 +30,15 @@ internal static class ApproachLocatorBench
             ["Wildfire.FireBell.NoShore"] = "Need water",
             ["Wildfire.FireBell.Participants"] = "Participants {0}",
             ["Wildfire.FireBell.Coverage"] = "Range {0} crew {1}",
+            ["Wildfire.ShowFire.One"] = "Show fire · 1 tile burning",
+            ["Wildfire.ShowFire.Many"] = "Show fire · {0} tiles burning",
             ["Wildfire.Route.TaintedSmoke"] = "Tainted {0}",
             ["Wildfire.Route.Smoke"] = "Smoke {0}",
             ["Wildfire.Route.Heat"] = "Heat {0}",
             ["Wildfire.Route.Flames"] = "Fire {0}"
         });
 
+        CheckBurningTiles(root, loc);
         var graph = new TerrainRoutes(new(9, 9, 5));
         var start = new Vector3(.5f, 1, 4.5f);
         var lane = Enumerable.Range(0, 7).Select(x => start + Vector3.right * x).ToArray();
@@ -96,6 +100,42 @@ internal static class ApproachLocatorBench
         Debug.Log("BENCH route locator both crews, head and foot focus, hazard change, clearing and burnout");
     }
 
+    private static void CheckBurningTiles(VisualElement root, ILoc loc)
+    {
+        var board = new ResponseBoard();
+        var grid = ResponseBoard.Grid;
+        ushort flame = PackedCell.Pack(5, 9, 2, 0, 0, 4);
+        board.Cells[grid.ToIndex(3, 4, 1)] = flame;
+        board.Cells[grid.ToIndex(3, 4, 2)] = flame;
+        board.Cells[grid.ToIndex(6, 4, 1)] = flame;
+        board.Cells[grid.ToIndex(4, 4, 1)] = PackedCell.Pack(0, 9, 2, 0, 0, 3);
+        var targets = new WardenTargetSelector(board.Field(new NativeResourceCoordinator()));
+        Vector3? access = new Vector3(4.5f, 1, 4.5f);
+        var moves = new List<Vector3>();
+        var view = new ResponseFireLocator(loc, targets, () => access, 2, moves.Add);
+        root.Add(view.Button);
+        view.Refresh();
+        Require(view.Button.text == "Show fire · 2 tiles burning", "Miscounted stacked flames or a fuel-free flash");
+        void Click()
+        {
+            using var submit = EventBase<NavigationSubmitEvent>.GetPooled();
+            submit.target = view.Button;
+            view.Button.SendEvent(submit);
+        }
+        Click();
+        Require(moves.Single() == new Vector3(3.5f, 1, 4.5f), "Missed nearest flame");
+        access = new Vector3(6.5f, 1, 4.5f);
+        Click();
+        Require(view.Button.text == "Show fire · 1 tile burning" && moves.Last() == access, "Held the old entrance");
+        access = new Vector3(6.5f, 4, 4.5f);
+        Click();
+        Require(view.Button.style.display == DisplayStyle.None && moves.Count == 2, "Ignored vertical range");
+        access = null;
+        view.Refresh();
+        Require(view.Button.style.display == DisplayStyle.None, "Kept a missing entrance");
+        view.Button.RemoveFromHierarchy();
+    }
+
     // Bind the actual fragment and CameraService with a supplied station
     // report. A selected station can change messages without being reselected.
     private static void CheckBell(VisualElement root, ILoc loc, FireSafetyField field, BlockedApproach report)
@@ -106,10 +146,11 @@ internal static class ApproachLocatorBench
         Set(camera, "_mapSize", map);
         var spec = typeof(CameraService).Assembly.GetType("Timberborn.CameraSystem.CameraServiceSpec", true);
         Set(camera, "_cameraServiceSpec", Activator.CreateInstance(spec, true));
-        var crew = new FireBellMobilization(null, field, new WardenTargetSelector(field), null, null,
+        var targets = new WardenTargetSelector(field);
+        var crew = new FireBellMobilization(null, field, targets, null, null,
             new NativeResourceCoordinator());
         var host = new GameObject("Bell panel");
-        var fragment = new FireBellPreparationFragment(loc, crew, field, camera);
+        var fragment = new FireBellPreparationFragment(loc, crew, field, camera, targets);
         var panel = fragment.InitializeFragment();
         root.Add(panel);
         try
@@ -119,10 +160,19 @@ internal static class ApproachLocatorBench
             BindWithLookups(host, new[] { typeof(FireBrigadeWorkplace) }, station, workplace, Empty<PausableBuilding>());
             Set(workplace, "_assignedWorkers", new List<Worker> { Empty<Worker>() });
             Set(workplace, "_workplaceSpec", new WorkplaceSpec { MaxWorkers = 1 });
+            var access = Empty<Accessible>();
+            Set(access, "_accesses", new List<Vector3> { new(.5f, 1, 4.5f) });
+            Set(station, "<Access>k__BackingField", access);
             Set(station, "<Workplace>k__BackingField", workplace);
             Set(station, "<Finished>k__BackingField", true);
             workplace.EnableComponent();
             fragment.ShowFragment(station);
+            var fire = panel.Q<Button>("WildfireShowFire");
+            Require(fire.style.display == DisplayStyle.Flex && fire.text == "Show fire · 1 tile burning", "No local fire at bell");
+            using var focus = EventBase<NavigationSubmitEvent>.GetPooled();
+            focus.target = fire;
+            fire.SendEvent(focus);
+            Require(camera.Target == new Vector3(8.5f, 3, 4.5f), $"Wrong flame target {camera.Target}");
             var tank = panel.Q<Toggle>("Wildfire.FireBell.AllowTank");
             var caption = tank.Q<Label>();
             Require(caption?.text == tank.text && caption.style.color.value.grayscale < .2f &&
@@ -134,6 +184,7 @@ internal static class ApproachLocatorBench
             tank.value = true;
             Require(station.AllowTankWater, "Could not enable backup supply");
             fragment.ClearFragment();
+            Require(fire.style.display == DisplayStyle.None, "Held a stale fire on deselection");
             fragment.ShowFragment(station);
             Require(tank.value, "Changing selection reset tank permission");
             tank.value = false;
