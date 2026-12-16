@@ -11,7 +11,7 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 
 ## Folktails
 
-Walk the route in your head from a workplace to a clean bank, then from the bank to the trees. A bell beside the forest can still leave a volunteer with a long walk. Try opening a path to a nearer stretch of river that will stay deep enough through drought.
+Walk the route in your head from a workplace to a clean bank, then from the bank to the trees. A bell beside the forest can still leave a volunteer with a long walk. Try opening a path to a nearer stretch of river that will stay deep enough through drought. A pond beside a side road can do two jobs. It can supply the water and give volunteers a way around smoke on the main road.
 
 - **The bell is quiet.** Check that the keeper has arrived and is on shift. Select nearby staffed workplaces in the same district and enable **Allow fire brigade duty** at the ones that can spare workers.
 - **The alarm sounds but nobody leaves.** Check for available workers and room in a reachable water tank. A volunteer needs somewhere to put an unused bucket if another beaver gets there first.
@@ -35,6 +35,10 @@ In [two trials with five burning oaks](qa/settlement-season.md#december-15--what
 
 Leave a safe place to stand. Both crews look two tiles out from a flame first. A diagonal or adjacent tile can work in a narrow street. They can reach a crown up to two levels above their feet.
 
-Open **Heat view** and look along the route, including the approach to the fire. Heat, dense smoke and contaminated smoke can cut off access. Keep a second approach open and watch where the next flame starts. The pine and oak trials used different terrain and fires, so their results cannot rank the factions.
+Select the Fire Bell or Warden station. If you see **Show smoke on route** or another hazard button, click it to visit a spot that stopped the crew. Open **Heat view** and check the indicated level. Smoke one level above a clear path can still block a beaver. If there’s no button, check that the path connects all the way to a safe throwing spot.
+
+Try building a parallel path that joins the road on both sides of a narrow crossing. Even a three-tile side path can give a Warden room to go around one smoky tile. Leave more room if smoke tends to drift across both lanes.
+
+The pine and oak trials used different terrain and fires, so their results cannot rank the factions.
 
 For a small comparison of your own, follow the [private playtest instructions](release/playtest.txt) on a separate save. Change one thing at a time and count surviving trees at dawn.
