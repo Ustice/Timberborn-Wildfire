@@ -42,7 +42,8 @@ public sealed class OwnedStructureFireStatus : BaseComponent
             // would tell players that the gate is holding water even when open.
             string template = GetComponent<TemplateSpec>().TemplateName;
             bool passive = GetComponent<Floodgate>() ||
-                TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template);
+                TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template) ||
+                TimberbornOwnedStructureRebuildApi.IsPowerShaft(template);
             bool heatWarning = passive || GetComponent<FieldSensor>();
             string warning = template == "Path" ? "Wildfire.Status.PathHot" :
                 heatWarning ? "Wildfire.Status.GateHot" : "Wildfire.Status.Hot";

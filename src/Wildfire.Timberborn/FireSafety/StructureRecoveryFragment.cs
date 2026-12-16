@@ -66,11 +66,16 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     private string DescribeCost(Building building, string template)
     {
         var cost = TimberbornConstructionMaterials.Read(building.Spec);
-        var text = string.Join(", ", cost.Select(item => $"{item.Amount} {_loc.T($"Good.{item.ResourceId}.PluralDisplayName")}"));
+        var text = string.Join(", ", cost.Select(item =>
+        {
+            string name = item.Amount == 1 ? "DisplayName" : "PluralDisplayName";
+            return $"{item.Amount} {_loc.T($"Good.{item.ResourceId}.{name}")}";
+        }));
         if (_storage is not null) return _loc.T("Wildfire.Recovery.Storage", text);
         if (_home is not null) return _loc.T("Wildfire.Recovery.Housing", text, _home.MaxBeavers);
-        return _loc.T(TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template)
-            ? "Wildfire.Recovery.Platform" : "Wildfire.Recovery.FullCost", text);
+        if (TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template)) return _loc.T("Wildfire.Recovery.Platform", text);
+        if (TimberbornOwnedStructureRebuildApi.IsPowerShaft(template)) return _loc.T("Wildfire.Recovery.Shaft", text);
+        return _loc.T("Wildfire.Recovery.FullCost", text);
     }
 
     public void ClearFragment()

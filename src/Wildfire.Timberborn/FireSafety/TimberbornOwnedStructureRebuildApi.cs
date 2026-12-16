@@ -25,7 +25,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         ConstructionFactory construction, ITerrainPhysicsService physics)
     { _entities = entities; _service = service; _construction = construction; _physics = physics; }
 
-    private enum Family { Unsupported, HaulingPost, Storage, Housing, Platform }
+    private enum Family { Unsupported, HaulingPost, Storage, Housing, Platform, Shaft }
 
     private static Family Classify(string template) => template switch
     {
@@ -38,6 +38,8 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         "Barrack.IronTeeth" or "LargeBarrack.IronTeeth" or "Rowhouse.IronTeeth" or "LargeRowhouse.IronTeeth"
             => Family.Housing,
         "Platform.Folktails" or "Platform.IronTeeth" => Family.Platform,
+        "PowerShaft.Folktails" or "PowerShaft.IronTeeth" or
+        "VerticalPowerShaft.Folktails" or "VerticalPowerShaft.IronTeeth" => Family.Shaft,
         _ when TankContents.IsTank(template) => Family.Storage,
         _ => Family.Unsupported,
     };
@@ -46,6 +48,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
     internal static bool IsStorage(string template) => Classify(template) == Family.Storage;
     internal static bool IsHousing(string template) => Classify(template) == Family.Housing;
     internal static bool IsSinglePlatform(string template) => Classify(template) == Family.Platform;
+    internal static bool IsPowerShaft(string template) => Classify(template) == Family.Shaft;
 
     public Func<Guid> Prepare(TimberbornOwnedStructureRebuildRequest request)
     {
@@ -85,8 +88,8 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         Family.HaulingPost => TimberbornRebuildWorkplaceSettings.Capture(source).ApplyTo,
         Family.Storage => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
         Family.Housing => CaptureHousingPause(source),
-        // A single deck has no workplace, inventory policy or pause setting to restore.
-        Family.Platform => static _ => { },
+        // The captured blueprint and placement carry the orientation. Native neighbors reconnect on completion.
+        Family.Platform or Family.Shaft => static _ => { },
         _ => throw new TimberbornStructureRebuildRefusal("Unsupported", "Owned full-cost reconstruction does not yet support this building's state."),
     };
 

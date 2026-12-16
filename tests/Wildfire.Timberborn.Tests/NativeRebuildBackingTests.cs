@@ -23,6 +23,21 @@ public sealed class NativeRebuildBackingTests
         Assert.Equal(deck, TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template));
     }
 
+    [Theory]
+    [InlineData("PowerShaft.Folktails", true)]
+    [InlineData("VerticalPowerShaft.Folktails", true)]
+    [InlineData("PowerShaft.IronTeeth", true)]
+    [InlineData("VerticalPowerShaft.IronTeeth", true)]
+    [InlineData("PowerShaft.Emberpelts", false)]
+    [InlineData("PowerShaftUpward.Folktails", false)]
+    [InlineData("GeothermalEngine.Folktails", false)]
+    public void OnlyCurrentBaseFactionShaftsUsePlacementOnlyReconstruction(string template, bool supported)
+    {
+        Assert.Equal(supported, TimberbornOwnedStructureRebuildApi.Supports(template));
+        Assert.Equal(supported, TimberbornOwnedStructureRebuildApi.IsPowerShaft(template));
+        Assert.False(TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template));
+    }
+
     [Fact]
     public void ImportedEmptyOrFullyPaidBackingMayBeDiscardedWithoutARefund()
     {

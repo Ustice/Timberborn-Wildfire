@@ -4,6 +4,7 @@ Wildfire.Recovery.FullCost,"Rebuild cost: {0}. Discards the damaged structure. B
 Wildfire.Recovery.Housing,Rebuild for {0}. Housing capacity after completion · {1}. Clear anything this home supports first. The old materials are lost. The pause setting carries over.,
 Wildfire.Recovery.Occupied,Wait for all residents to move out and leave the building before rebuilding.,
 Wildfire.Recovery.Platform,"This damaged platform still provides support. Clear anything it supports before rebuilding. Builders will need {0}. The old materials are lost.",
+Wildfire.Recovery.Shaft,"Rebuilding interrupts power through this shaft. Clear anything it supports first. Builders need {0}. The old materials are lost.",
 Wildfire.Recovery.Unsupported,Recovery controls for this building are not yet available.,
 Wildfire.Recovery.Unavailable,Rebuilding is unavailable while fire simulation is disabled or the world is busy. Try again once it settles.,
 Wildfire.Recovery.Started,Rebuilding started. Ordinary builders will deliver the construction materials.,
