@@ -520,3 +520,29 @@ at step 7 while storage was at 1200/1200. Two buckets came from shore,
 neither drew from the tank, and the fire ended at step 18. One damaged
 building remained at dawn. Check cancellation separately in the native
 bench. A full destination must never force a deposit or erase a bucket.
+
+### Reopen the warehouse district
+
+Use the [warehouse follow-up](../scripts/qa/season/README.md#following-the-same-warehouse-district-through-recovery)
+on the two day 453 saves above. On Mac Experimental 1.1.2.9 with private
+package `72741171fec0`, both retained the exact Wildfire runtime snapshot,
+entity settings and inventory through a new game process. Each advanced
+461 fire steps in 768 native ticks. The dry case still had six burning
+cells on reload. Its last fueled flame was at step 18, its last smoke
+at 22 and its last heat at 43. The bank case stayed cold. Their respective
+104 and one damaged structures remained damaged at the next dawn. The
+cooling check allows deposited ash to stay. These are two continuations
+of the original incidents, not independent balance samples.
+
+### Rebuild a damaged power line
+
+Use the dry district at day 454. On Mac Experimental with private package
+`15efbbfd3cb1`, a lower Vertical Power Shaft supporting another shaft
+refused replacement with no entity or fire snapshot changes. The neighboring
+span with nothing resting on it started as an empty construction site. Ordinary builders
+brought one gear, two logs and two planks. Gear stock in the damaged
+warehouse went from 930 to 929. At fire step 47 the finished shaft
+had its original orientation and both direct mechanical links. This
+checks reconnection, not power output under load. The live case covers
+a Folktails vertical shaft. Exercise the horizontal and Iron Teeth
+versions before treating them as playtested.

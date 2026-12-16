@@ -35,6 +35,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<SoapWatch>().AsSingleton();
         Bind<CropWatch>().AsSingleton();
         Bind<AshWatch>().AsSingleton();
+        Bind<ShaftWatch>().AsSingleton();
         Bind<PlatformWatch>().AsSingleton();
         Bind<SparkWatch>().AsSingleton();
         Bind<PlayerClock>().AsSingleton();
@@ -45,7 +46,7 @@ public sealed class SeasonConfiguration : Configurator
 // The optional planned burn is confined to explicitly marked private copies.
 public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparationFragment bellPanel, GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
-    SparkWatch sparks, PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
+    SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
     ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
@@ -54,6 +55,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     private readonly bool factory = File.Exists(FileAt("factory"));
     private readonly bool continuous = File.Exists(FileAt("factory")) && File.ReadAllText(FileAt("factory")) == "hold-live";
     private readonly bool factoryDay = File.Exists(FileAt("factory-day"));
+    private readonly bool warehouse = File.Exists(FileAt("warehouse"));
     private int factoryOffset;
 #if WILDFIRE_INCIDENT_FILM
     private float nextFactoryFrame;
@@ -147,6 +149,12 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                     if (paper) IgniteAt(92, 73, 5);
                     else IgniteAt(34, 24, 9);
                 }
+                if (warehouse)
+                {
+                    // Reopen the settlement with its existing field, jobs and water.
+                    camera.RestoreState(new CameraState(new Vector3(92f, 5f, 73f), -2.8f, 10, 52));
+                    district.CheckMarkers(0);
+                }
                 if (heat.Active || hillside.Active || demolition.Active) return;
                 if (File.Exists(FileAt("soap")))
                 {
@@ -155,7 +163,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                     return;
                 }
                 if (crop.Active) { crop.Prepare(); return; }
-                if (platform.Active) return;
+                if (platform.Active || shaft.Active) return;
                 if (ash.Active) ash.Prepare();
                 if (File.Exists(FileAt("incident")))
                 {
@@ -219,10 +227,10 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 }
                 return;
             }
-            if (factoryDay && field.Revision > lastFactoryPhoto)
+            if ((factoryDay || warehouse) && field.Revision > lastFactoryPhoto)
             {
                 lastFactoryPhoto = field.Revision;
-                if (lastFactoryPhoto is 3 or 6 or 12 or 18 or 24 or 36 or 48 or 72 or 96 or 144 or 192 or 240)
+                if (lastFactoryPhoto is 3 or 6 or 12 or 18 or 24 or 36 or 48 or 72 or 96 or 144 or 192 or 240 or 360 or 450)
                 {
                     district.CheckMarkers(lastFactoryPhoto);
                     FrameWatch.Screenshot(FileAt($"district-{lastFactoryPhoto:D3}.png"));
@@ -240,6 +248,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             if (shower.Observe(Checkpoint, speed, Quit)) return;
             if (crop.Active && crop.Sample(Checkpoint, speed, Quit, field.Revision)) return;
             if (ash.Active) ash.Sample(Checkpoint, speed, Quit);
+            if (shaft.Active) shaft.Sample(Checkpoint, speed);
             if (platform.Active && platform.Sample(Checkpoint, speed, Quit)) return;
             if (incident != null && orchardTrial) orchard.Observe(start + field.Revision);
             if (recoveryDay && lastRevision < 22 && field.Revision >= 22) speed.ChangeSpeed(3);

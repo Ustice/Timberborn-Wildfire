@@ -44,7 +44,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   writeFileSync(join(path, "season"), String(finishDay));
   const surfaces = marker === "platform" && (mode === "scorch" || mode === "scorch-finished");
   if (surfaces || marker === "plant-surfaces" || marker === "bell-review" || marker === "bell-backup" || marker === "bell-spread" || marker === "tank"
-      || marker === "heat-view" || marker === "factory-day" || marker === "cooling" || marker === "warden-shift") stagePlayerObserver(path, "season");
+      || marker === "heat-view" || marker === "factory-day" || marker === "cooling" || marker === "warehouse" || marker === "shaft" || marker === "warden-shift") stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";

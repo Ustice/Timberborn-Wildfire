@@ -1,0 +1,119 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Timberborn.BlockSystem;
+using Timberborn.CameraSystem;
+using Timberborn.ConstructionSites;
+using Timberborn.EntitySystem;
+using Timberborn.Localization;
+using Timberborn.MechanicalSystem;
+using Timberborn.SelectionSystem;
+using Timberborn.TemplateSystem;
+using Timberborn.TimeSystem;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Wildfire.Timberborn.FireSafety;
+
+namespace Wildfire.Research;
+
+// Two player orders on existing damage in the same cold district. No edits to stock, labor or priority.
+public sealed class ShaftWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
+    StructureRecoveryFragment panel, ILoc loc)
+{
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
+    public bool Active { get; } = File.Exists(FileAt("shaft"));
+    private int frame;
+    private BlockObject site;
+    private Guid original;
+    private bool built;
+    private MechanicalNode left;
+    private MechanicalNode right;
+    private (int Logs, int Planks, int Gear)? lastStock;
+
+    private BlockObject Shaft(int x, int y, int z) => entities.Entities.Select(e => e.GetComponent<BlockObject>())
+        .Single(b => b && b.Positioned && !b.IsPreview && b.Coordinates == new Vector3Int(x, y, z) &&
+            b.GetComponent<TemplateSpec>().TemplateName == "VerticalPowerShaft.Folktails");
+
+    private static Guid Id(BlockObject block) => block.GetComponent<EntityComponent>().EntityId;
+    private T Control<T>(string name) => (T)typeof(StructureRecoveryFragment).GetField(name, Private).GetValue(panel);
+
+    private void Select(int x, int y, int z)
+    {
+        camera.RestoreState(new CameraState(new Vector3(x + .5f, z + 1, y + .5f), .4f, 8, 65));
+        site = Shaft(x, y, z);
+        original = Id(site);
+        selection.Select(site);
+    }
+
+    private void Order(string expected)
+    {
+        var button = Control<Button>("_button");
+        if (Control<EntityComponent>("_entity")?.EntityId != original || button.panel == null ||
+            !button.enabledInHierarchy || button.resolvedStyle.display == DisplayStyle.None || !site.IsFinished)
+            throw new InvalidDataException("No recovery action on the selected shaft");
+        Debug.Log($"SHAFT price={Control<Label>("_description").text}");
+        typeof(StructureRecoveryFragment).GetMethod("Rebuild", Private).Invoke(panel, null);
+        var result = Control<Label>("_result").text;
+        Debug.Log($"SHAFT result={result}");
+        if (result != loc.T("Wildfire.Recovery." + expected))
+            throw new InvalidDataException("Unexpected shaft order result");
+    }
+
+    private bool Connected()
+    {
+        var node = site.GetComponent<MechanicalNode>();
+        return node.Graph != null && left.Graph == node.Graph && right.Graph == node.Graph &&
+            node.Transputs.Any(t => t.Connected && t.ConnectedNode == left) &&
+            node.Transputs.Any(t => t.Connected && t.ConnectedNode == right);
+    }
+
+    public void Sample(Action<string> checkpoint, SpeedManager speed)
+    {
+        switch (++frame)
+        {
+            case 1: Select(97, 62, 5); break;
+            case 24:
+                Order("Dependents");
+                if (Id(Shaft(97, 62, 5)) != original) throw new InvalidDataException("Shaft stack disturbed");
+                checkpoint("refused");
+                break;
+            case 35: FrameWatch.Screenshot(FileAt("refusal.png")); break;
+            case 44:
+                Select(96, 62, 6);
+                left = Shaft(95, 62, 6).GetComponent<MechanicalNode>();
+                right = Shaft(97, 62, 6).GetComponent<MechanicalNode>();
+                break;
+            case 65:
+                if (!Connected()) throw new InvalidDataException("Source shaft missing its neighbors");
+                FrameWatch.Screenshot(FileAt("before.png"));
+                break;
+            case 74:
+                Order("Started");
+                site = Shaft(96, 62, 6);
+                if (Id(site) == original || !site.IsUnfinished || !site.GetComponent<ConstructionSite>().Inventory.IsEmpty)
+                    throw new InvalidDataException("Expected a fresh empty shaft order");
+                checkpoint("ordered");
+                selection.Select(site);
+                break;
+            case 90: FrameWatch.Screenshot(FileAt("site.png")); break;
+            case 98: speed.ChangeSpeed(3); break;
+        }
+        if (frame <= 98 || built) return;
+        if (!site.IsFinished)
+        {
+            var stock = site.GetComponent<ConstructionSite>().Inventory;
+            var now = (stock.AmountInStock("Log"), stock.AmountInStock("Plank"), stock.AmountInStock("Gear"));
+            if (now != lastStock) Debug.Log($"SHAFT stock logs, planks, gear {now}");
+            lastStock = now;
+            return;
+        }
+        if (!Connected()) return;
+        built = true;
+        Debug.Log("SHAFT replacement connected on both sides");
+        checkpoint("built");
+        speed.ChangeSpeed(3);
+        FrameWatch.Screenshot(FileAt("built.png"));
+    }
+}

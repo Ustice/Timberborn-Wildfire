@@ -689,3 +689,19 @@ The full-storage regression uses `paper-bank`. Confirm actual stock of
 1200 at the first departure, zero tank debits for the crew, observed
 shore pickups and a matching disposition for every bucket. A filled
 pond alone does not establish that a worker used it.
+
+### Following the same warehouse district through recovery
+
+With a pinned player package, run `bun scripts/qa/season/warehouse.ts PARENT`
+on the archive ID from a completed `paper-dry` or `paper-bank` observation.
+The copy reopens at dawn on day 453. The observer leaves the crew, weather,
+fuel, water and damage alone. Check the complete runtime snapshot, per-entity
+mod components and native inventory before unpausing. Watch each fire step
+through the next dawn. The last 60 must be free of flame, flashes, smoke
+and heat. The two cases start with very different damage totals.
+
+Use `bun scripts/qa/season/warehouse.ts COOLED shaft` with the **new**
+day 454 archive ID from the dry case. The observer tries the recovery
+action on a loaded vertical shaft and then on an adjacent power line.
+Inspect the refusal, order and completed site. The latter must rejoin
+both native neighbors. Keep copies and trial reports private.
