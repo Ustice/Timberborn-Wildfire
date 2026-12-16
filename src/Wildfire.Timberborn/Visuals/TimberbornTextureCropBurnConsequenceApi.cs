@@ -1,5 +1,6 @@
 using System.Reflection;
 using Timberborn.BlockSystem;
+using Timberborn.Characters;
 using Timberborn.Cutting;
 using Timberborn.EntitySystem;
 using Timberborn.Gathering;
@@ -16,14 +17,20 @@ namespace Wildfire.Timberborn.Visuals;
 public sealed partial class TimberbornTextureCropBurnConsequenceApi : ITimberbornLiveCropBurnConsequenceApi
 {
     private readonly EntityRegistry _entities;
+    private readonly DepletedHarvest _harvest;
     private readonly EntityService _entityService;
     private readonly TimberbornRuntimeBurnedTextureDeriver _textureDeriver;
     private readonly ITimberbornFireLogSink _logSink;
 
     public TimberbornTextureCropBurnConsequenceApi(EntityRegistry entities, EntityService entityService,
         ITimberbornFireLogSink? logSink = null, TimberbornRuntimeBurnedTextureDeriver? textureDeriver = null)
+        : this(entities, entityService, logSink, textureDeriver, null) { }
+
+    internal TimberbornTextureCropBurnConsequenceApi(EntityRegistry entities, EntityService entityService,
+        ITimberbornFireLogSink? logSink, TimberbornRuntimeBurnedTextureDeriver? textureDeriver, CharacterPopulation? population)
     {
         _entities = entities ?? throw new ArgumentNullException(nameof(entities));
+        _harvest = new(_entities, population);
         _entityService = entityService ?? throw new ArgumentNullException(nameof(entityService));
         _logSink = logSink ?? NullTimberbornFireLogSink.Instance;
         _textureDeriver = textureDeriver ?? new TimberbornRuntimeBurnedTextureDeriver(_logSink);
@@ -40,7 +47,7 @@ public sealed partial class TimberbornTextureCropBurnConsequenceApi : ITimberbor
         if ((!canonical && !selected) || consequence.EntityId == Guid.Empty || id != consequence.EntityId)
             throw new InvalidOperationException("Native crop consequence requires an exact Guid crop family binding.");
         if (!TryResolveCrop(id, out var crop)) return new(TimberbornCropBurnConsequenceStatus.NotLive);
-        return consequence.Kind switch
+        TimberbornCropBurnConsequenceResult result = consequence.Kind switch
         {
             TimberbornCropBurnConsequenceKind.ReduceYield => new(TimberbornCropBurnConsequenceStatus.Unavailable),
             TimberbornCropBurnConsequenceKind.KillCrop => Kill(crop),
@@ -48,6 +55,10 @@ public sealed partial class TimberbornTextureCropBurnConsequenceApi : ITimberbor
             TimberbornCropBurnConsequenceKind.MarkBurnedLeftover => BurnWhole(consequence, crop),
             _ => throw new ArgumentOutOfRangeException(nameof(consequence)),
         };
+        if (result.Status == TimberbornCropBurnConsequenceStatus.Applied &&
+            consequence.Kind is TimberbornCropBurnConsequenceKind.KillCrop or TimberbornCropBurnConsequenceKind.MarkBurnedLeftover)
+            _harvest.Release(crop);
+        return result;
     }
 
     // Deliberately unwired: generation-aware request lifetime and save authority must precede activation.

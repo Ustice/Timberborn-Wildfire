@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Timberborn.BlockSystem;
+using Timberborn.Characters;
 using Timberborn.Cutting;
 using Timberborn.EntitySystem;
 using Timberborn.Gathering;
@@ -18,24 +19,30 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
     private readonly ITimberbornFireLogSink _logSink;
     private readonly TimberbornRuntimeBurnedTextureDeriver _textureDeriver;
     private readonly EntityRegistry _entities;
+    private readonly DepletedHarvest _harvest;
     internal Action<Guid, int>? StumpShown { get; set; }
 
     public TimberbornTextureTreeBurnConsequenceApi(
         EntityRegistry entityRegistry,
         ITimberbornFireLogSink? logSink = null,
         TimberbornRuntimeBurnedTextureDeriver? textureDeriver = null)
-        : this(entityRegistry, logSink, textureDeriver, restoreLegacyLeftovers: true) { }
+        : this(entityRegistry, logSink, textureDeriver, restoreLegacyLeftovers: true, null) { }
 
     public static TimberbornTextureTreeBurnConsequenceApi CreateOwned(EntityRegistry entityRegistry,
         ITimberbornFireLogSink? logSink = null, TimberbornRuntimeBurnedTextureDeriver? textureDeriver = null) =>
-        new(entityRegistry, logSink, textureDeriver, restoreLegacyLeftovers: false);
+        new(entityRegistry, logSink, textureDeriver, restoreLegacyLeftovers: false, null);
+
+    public static TimberbornTextureTreeBurnConsequenceApi CreateForSettlement(EntityRegistry entityRegistry,
+        CharacterPopulation population, ITimberbornFireLogSink? logSink = null, TimberbornRuntimeBurnedTextureDeriver? textureDeriver = null) =>
+        new(entityRegistry, logSink, textureDeriver, restoreLegacyLeftovers: false, population);
 
     private TimberbornTextureTreeBurnConsequenceApi(EntityRegistry entityRegistry, ITimberbornFireLogSink? logSink,
-        TimberbornRuntimeBurnedTextureDeriver? textureDeriver, bool restoreLegacyLeftovers)
+        TimberbornRuntimeBurnedTextureDeriver? textureDeriver, bool restoreLegacyLeftovers, CharacterPopulation? population)
     {
         _logSink = logSink ?? NullTimberbornFireLogSink.Instance;
         _textureDeriver = textureDeriver ?? new TimberbornRuntimeBurnedTextureDeriver(_logSink);
         _entities = entityRegistry ?? throw new ArgumentNullException(nameof(entityRegistry));
+        _harvest = new(_entities, population);
         if (!restoreLegacyLeftovers) return;
         // Restore visual presentation only. This scan is never an authorization cache for future actions.
         foreach (BlockObject blockObject in TimberbornEntityComponentCells.BlockObjects(_entities)
@@ -65,7 +72,7 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
             throw new InvalidOperationException("Native tree consequence requires an exact Guid family binding.");
         if (!TryResolveTree(consequence.EntityId, out BlockObject blockObject))
             return new TimberbornTreeBurnConsequenceResult(TimberbornTreeBurnConsequenceStatus.NotLive);
-        return consequence.Kind switch
+        TimberbornTreeBurnConsequenceResult result = consequence.Kind switch
         {
             TimberbornTreeBurnConsequenceKind.ReduceYield => new(TimberbornTreeBurnConsequenceStatus.Unavailable),
             TimberbornTreeBurnConsequenceKind.KillTree => ApplyKillTree(consequence, blockObject),
@@ -76,6 +83,10 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
                 consequence.Kind,
                 "Unsupported tree burn consequence kind."),
         };
+        if (result.Status == TimberbornTreeBurnConsequenceStatus.Applied &&
+            consequence.Kind is TimberbornTreeBurnConsequenceKind.KillTree or TimberbornTreeBurnConsequenceKind.MarkBurnedLeftover)
+            _harvest.Release(blockObject);
+        return result;
     }
 
     TimberbornTreeBurnConsequenceResult IStandingTimberLoss.LoseStandingLogs(TimberbornTreeBurnConsequence request)

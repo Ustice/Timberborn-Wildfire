@@ -1,3 +1,4 @@
+using Timberborn.Characters;
 using Timberborn.EntitySystem;
 using Timberborn.MapIndexSystem;
 using Timberborn.MapStateSystem;
@@ -19,15 +20,17 @@ public sealed class TimberbornOwnedRuntimeDependencies
     private readonly ITickableSingletonService _ticks;
     private readonly EntityRegistry _entities;
     private readonly EntityService _entityService;
+    private readonly CharacterPopulation _population;
     internal TimberbornInitialWorldProjectionProvider Capture { get; }
     internal FireGrid Grid => TimberbornNativeWorldDomain.Read(_map).WorldGrid;
 
     public TimberbornOwnedRuntimeDependencies(MapSize map, EntityRegistry entities, EntityService entityService,
         TerrainMap voxels, ITerrainService terrain, MapIndexService indices, IThreadSafeColumnTerrainMap columns,
         ISoilMoistureService moisture, ISoilContaminationService contamination, IThreadSafeWaterMap water,
-        ITickableSingletonService ticks, NativeResourceCoordinator resources)
+        ITickableSingletonService ticks, NativeResourceCoordinator resources, CharacterPopulation population)
     {
         _map = map; _ticks = ticks; _entities = entities; _entityService = entityService;
+        _population = population;
         Capture = new(entities, TimberbornInitialEnvironmentCaptureProvider.ForOwnedWorld(
             map, voxels, terrain, indices, columns, moisture, contamination, water, ticks), resources);
     }
@@ -45,8 +48,8 @@ public sealed class TimberbornOwnedRuntimeDependencies
         TimberbornOwnedStructureClosureApi Structures) CreateEffects(ITimberbornStoredGoodHazardConsequenceSink hazards,
         ITimberbornFireLogSink log, TimberbornRuntimeBurnedTextureDeriver textures, Action<Wildfire.Core.OilFlare> flare)
     {
-        var trees = TimberbornTextureTreeBurnConsequenceApi.CreateOwned(_entities, log, textures);
-        var crops = new TimberbornTextureCropBurnConsequenceApi(_entities, _entityService, log, textures);
+        var trees = TimberbornTextureTreeBurnConsequenceApi.CreateForSettlement(_entities, _population, log, textures);
+        var crops = new TimberbornTextureCropBurnConsequenceApi(_entities, _entityService, log, textures, _population);
         return (new(new TimberbornOwnedBodyLiveness(_entities), trees, crops,
             new TimberbornOwnedStorageInventoryApi(_entities), hazards) { Flare = flare }, new(trees, crops), new(_entities));
     }
