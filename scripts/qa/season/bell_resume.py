@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import sys
 
-from check import CELLS, Reading, check_archive, digest, require
+from check import CELLS, Reading, check_archive, digest, observed_steps, require
 from delivery import apply_frame, coordinates
 from district import duties, water_trips, workplaces, world
 from incident import PINE, wind
@@ -95,7 +95,7 @@ def check_trace(folder, first, end, pours, contained, *, checkpoints=()):
         print("Contained at step", hit - PINE.hit, "remaining fuel", cells[PINE.cell] & 15)
 
 
-def audit(folder, source):
+def rejoin(folder, source):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Different restart")
     before, opening, end = (Reading(file) for file in (source, folder/"opening.timber", folder/"end.timber"))
@@ -104,6 +104,19 @@ def audit(folder, source):
             (opening.tick, opening.phase, opening.seed, opening.cells, opening.air, opening.time),
             "Field or clocks changed at load")
     require(wind(source) == wind(opening.path) == wind(end.path), "Wind changed")
+    log, marker, _ = (folder/"game.log").read_text().partition("SEASON finished day=81")
+    require(marker and "DISTRICT mode=rejoin workplaces=13 opted=13" in log and
+            not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed |^wildfire_natural_ignition_", log, re.M),
+            "Failed reload or repeated ignition")
+    ticks = [tick for _, tick in observed_steps(folder, log)]
+    require((end.tick-before.tick)*10000000 + end.phase-before.phase == (end.time-before.time)*6000000,
+            "Native clock drift")
+    require(ticks == list(range(START + 1, end.tick + 1)), "Skipped or repeated dispatch")
+    return before, opening, end, log
+
+
+def audit(folder, source):
+    before, opening, end, log = rejoin(folder, source)
     original = crew(source)
     require(original == crew(opening.path), "Crew, return destination, cargo, source or consent changed")
     require(digest(folder/"probe/ComputeShaders/wildfire_compute_mac") ==
@@ -113,14 +126,6 @@ def audit(folder, source):
     approaching = phases == {4: 1, 5: 1, 6: 1}
     require(approaching or phases == {4: 1, 5: 1, 7: 1}, "Expected fetching, waiting and carrying")
     print("Opening phases", phases)
-    log, marker, _ = (folder/"game.log").read_text().partition("SEASON finished day=81")
-    require(marker and "DISTRICT mode=rejoin workplaces=13 opted=13" in log and
-            not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed |^wildfire_natural_ignition_", log, re.M),
-            "Failed reload or repeated ignition")
-    ticks = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched .*?tick=(\d+) ", log, re.M)]
-    require((end.tick-before.tick)*10000000 + end.phase-before.phase == (end.time-before.time)*6000000,
-            "Native clock drift")
-    require(ticks == list(range(START + 1, end.tick + 1)), "Skipped or repeated dispatch")
     pours = verify_receipts(folder, source.parent, duties(log), trips)
     if approaching:
         # The slower buildup fixture has one spark and one successful throw.
@@ -130,7 +135,7 @@ def audit(folder, source):
         require(len(receipts) == 1, "Expected one paid application in the reference")
         check_trace(parent, Reading(parent/PINE.checkpoints[0]), Reading(parent/"end.timber"), receipts, True)
     check_trace(folder, before, end, pours, approaching)
-    print("Dispatches", len(ticks), "paid applications", sorted(pours))
+    print("Dispatches", end.tick-before.tick, "paid applications", sorted(pours))
 
 
 if __name__ == "__main__":

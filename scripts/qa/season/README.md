@@ -120,6 +120,35 @@ six unused buckets was back by step 292 instead of 299. Another hauler
 can still take a spot. The two colonies also had different child counts
 at dawn. Treat this as one paired observation of volunteer time.
 
+### Walking through a turn while the fire changes
+
+A repeat with both builds on Experimental 1.1.2.9 sampled the volunteers’
+positions during the first 100 fire steps. In the earlier build, three
+loaded volunteers kept circling the same turn near (29, 26, 3) until
+their two-hour duties expired. Keeping the remaining path when safe
+let them keep moving through the turn across fire updates. The native
+[walk test](../native/WalkBench.cs) checks both sides of that decision.
+
+| Filters closed on steps 5–17 | Earlier walk, `0125428672ed` | Keep safe progress, `5a3e907f2e9b` |
+| --- | ---: | ---: |
+| Shore buckets filled | 7 | 10 |
+| Thrown / returned | 1 / 6 | 7 / 3 |
+| Last unused bucket deposited | 293 | 101 |
+| Total volunteer-steps | 268 | 216 |
+| Last step with flames | 97 | 92 |
+| Flaming cells summed across steps | 443 | 426 |
+| Smoke level summed over cells and steps | 5,558 | 5,115 |
+
+Both runs used the same starting settlement and wind, with tank draws
+disabled. The first throw was on step 28 in both. Flame, heat, fuel and
+water matched through step 45. The terrain flag differed in one cell on
+each of steps 42 and 43. The first extra throw landed on step 46.
+Both fires peaked at 12 cells and damaged seven already dead pines.
+Neither killed a living tree. The clearest benefit here was delivering
+water and getting back to work. The crew also spent six more units of
+water fighting the fire. These are individual runs, and stock movements
+and volunteer availability can vary even on the same build.
+
 ## Recording an incident
 
 Incident replays take pictures at save checkpoints by default. Prefix the command with

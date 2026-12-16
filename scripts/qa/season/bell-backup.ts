@@ -1,26 +1,45 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { layout } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
 import { watchRecovery, withPrivateFixture } from "./recovery";
 
-const [basin, policy, ...extra] = Bun.argv.slice(2);
+const [basin, policy, parent, ...extra] = Bun.argv.slice(2);
 const policies = basin === "wet" ? ["on", "off", "filters"] : ["on", "off"];
 if (extra.length || (basin !== "dry" && basin !== "wet") || !policies.includes(policy))
   throw new Error("Expected wet or dry with on or off, or wet filters");
 if (!/^[a-f0-9]{64}$/.test(Bun.env.WILDFIRE_GROVE_SHADER_SHA256 ?? ""))
   throw new Error("Pin the comparison shader for the Fire Bell trial");
-const archived = basin === "wet" ? "5830a60a1faa48c6a693d240de2f8d9e" : "9be2445b9c5841009e3367f30232c089";
-const previous = join(layout.runs, "QA-Wildfire-" + archived);
-requireArchivedProbe(previous);
-const source = join(previous, "fire-16320.timber");
-const original = checksum(source);
-const mode = basin + "-" + policy;
-await withPrivateFixture("bell_backup.py", mode, source, async fixture => {
-  await watchRecovery(previous, fixture, checksum(fixture), "bell-backup", mode, 81, "bell_backup.py", probe => {
-    const flags = { incident: "16320", district: "rejoin", "bell-watch": "1", "hold-wind": "81.25" };
+if (parent !== undefined) {
+  if (policy !== "filters" || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent))
+    throw new Error("Only wet filters accepts a previous crossing trial");
+  const previous = join(layout.runs, parent);
+  requireArchivedProbe(previous);
+  if (readFileSync(join(previous, "bell-backup"), "utf8") !== "wet-filters")
+    throw new Error("Expected the filtered crossing at step 10");
+  const save = join(previous, "fire-16330.timber");
+  await watch(previous, save, "resume-filters", "16330", "bell_filter_reload.py");
+} else {
+  await start();
+}
+
+async function start() {
+  const archived = basin === "wet" ? "5830a60a1faa48c6a693d240de2f8d9e" : "9be2445b9c5841009e3367f30232c089";
+  const previous = join(layout.runs, "QA-Wildfire-" + archived);
+  requireArchivedProbe(previous);
+  const source = join(previous, "fire-16320.timber");
+  const original = checksum(source);
+  const mode = basin + "-" + policy;
+  await withPrivateFixture("bell_backup.py", mode, source, async fixture => {
+    await watch(previous, fixture, mode, "16320", "bell_backup.py");
+  });
+  if (checksum(source) !== original) throw new Error("Archived ignition changed");
+}
+
+async function watch(previous: string, fixture: string, mode: string, incident: string, audit: string) {
+  await watchRecovery(previous, fixture, checksum(fixture), "bell-backup", mode, 81, audit, probe => {
+    const flags = { incident, district: "rejoin", "bell-watch": "1", "hold-wind": "81.25" };
     for (const [name, value] of Object.entries(flags))
       writeFileSync(join(probe, "..", name), value, { flag: "wx" });
   });
-});
-if (checksum(source) !== original) throw new Error("Archived ignition changed");
+}

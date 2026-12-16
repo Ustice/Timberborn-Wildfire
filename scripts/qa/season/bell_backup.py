@@ -85,6 +85,10 @@ def verify(folder, source):
     audit(folder)
     mode = (folder / "bell-backup").read_text()
     require(mode in {"dry-on", "wet-on", "dry-off", "wet-off", "wet-filters"}, "Unknown comparison")
+    return verify_water(folder, source, mode, checkpoints(folder))
+
+
+def verify_water(folder, source, mode, saves):
     allow = mode.endswith("-on")
     before = world(folder / "opening.timber")["Entities"]
     end = world(folder / "end.timber")["Entities"]
@@ -102,7 +106,7 @@ def verify(folder, source):
         verify_filters(folder, log, rows, pours)
     # Several volunteers can land a bucket in the same simulation step.
     receipts = [(PINE.hit + age, coordinates(point)) for age, point in pours]
-    states = [Reading(folder / name) for name in checkpoints(folder)]
+    states = [Reading(folder / name) for name in saves]
     check_trace(folder, Reading(folder / "opening.timber"), states[-1], receipts, False, checkpoints=states[:-1])
     print(mode, "tank", sum(t != "-" for _, t in flow.pickups), "shore", sum(t == "-" for _, t in flow.pickups))
     return flow

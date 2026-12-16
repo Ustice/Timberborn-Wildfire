@@ -25,7 +25,9 @@ internal sealed class BellTanks(EntityRegistry entities)
         var ledger = new BellWaterLedger();
         var tanks = WaterTanks();
         foreach (var tank in tanks) ledger.Tank(tank);
-        if (File.ReadAllText(path) == "wet-filters") filtered = tanks;
+        var mode = File.ReadAllText(path);
+        closed = mode == "resume-filters";
+        if (closed || mode == "wet-filters") filtered = tanks;
         foreach (var worker in entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>()))
             if (worker) ledger.Volunteer(worker);
         return ledger;
