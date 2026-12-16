@@ -134,9 +134,7 @@ public sealed partial class FireSafetyField
         foreach (int offset in LateralOffsets)
         {
             var side = center + lateral * offset;
-            var entry = CellCenter(side - forward * 2);
-            var exit = CellCenter(side + forward * 2);
-            if (!Usable(entry) || !Usable(exit)) continue;
+            if (!TryLane(side, forward, out var entry, out var exit)) continue;
             // Smoke often covers several lanes. Reject a blocked crossing
             // before asking for the walk to either end of it.
             if (best < double.PositiveInfinity && Point(start).DistanceTo(Point(entry)) +
@@ -148,6 +146,21 @@ public sealed partial class FireSafetyField
             detour = new DeliveryDetour(entry, exit);
         }
         return detour.HasValue;
+
+        // A parallel lane may end just past the obstruction. Move only
+        // the missing bends inward. Check the midpoint before spending
+        // path requests on a short lane across a wide plume.
+        bool TryLane(Vector3 side, Vector3 along, out Vector3 entry, out Vector3 exit)
+        {
+            entry = CellCenter(side - along * 2);
+            exit = CellCenter(side + along * 2);
+            bool canEnter = Usable(entry), canExit = Usable(exit);
+            if (canEnter && canExit) return true;
+            if (!Usable(CellCenter(side))) return false;
+            if (!canEnter) entry = CellCenter(side - along);
+            if (!canExit) exit = CellCenter(side + along);
+            return (canEnter || Usable(entry)) && (canExit || Usable(exit));
+        }
     }
 
     private static readonly int[] LateralOffsets = { 1, -1, 2, -2, 3, -3 };

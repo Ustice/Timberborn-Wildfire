@@ -123,6 +123,9 @@ empty pack after its receipt. The bench supplies the fire and receipt.
 The crossing has one spray stop and two lanes. Check the direct walk in
 clear air, a retained load around thin contaminated smoke and a refill
 around dense clean smoke. With both lanes blocked no water may be claimed.
+Repeat with one or both ends of the side lane shortened. Verify the bends
+on the way to spray and in reverse when recalled after a refill. Disconnect
+the middle and check that a failed launch leaves all water available.
 The second editor resumes a save partway along the side lane, then repeats
 the load with smoke on the worker’s own tile. Expect one spray on the
 first branch and a full return to storage on the second. The Python audit

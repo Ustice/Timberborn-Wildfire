@@ -212,6 +212,7 @@ internal sealed class WardenWalkBench : IDisposable
             Debug.Log("BENCH crossing resumed, closed on load and returned one water");
             return;
         }
+        ShortCrossings(graph, floor, stop);
         using var clear = new WardenWalkBench(navigation, true, crossing: true);
         clear.Spray(stop);
         using var closed = new WardenWalkBench(navigation, false, crossing: true);
@@ -243,6 +244,37 @@ internal sealed class WardenWalkBench : IDisposable
         refill.Aim(new[] { Door, entry, exit, stop }, tick);
         refill.Commit();
         Debug.Log("BENCH crossing clear, blocked, loaded through side lane, refilled through side lane");
+    }
+
+    private static void ShortCrossings(TerrainRoutes graph, List<Vector3> floor, Vector3 stop)
+    {
+        // Truncate the approach, the departure, then both ends of the
+        // parallel lane. The stop and the obstruction stay fixed.
+        foreach (var (begin, end) in new[] { (2, 5), (1, 4), (2, 4) })
+        {
+            var lane = floor.Where(p => p.z < 5 || (int)p.x >= begin && (int)p.x <= end);
+            var navigation = graph.Connect(lane);
+            var entry = new Vector3(begin + .5f, 1, 5.5f);
+            var exit = new Vector3(end + .5f, 1, 5.5f);
+            using var loaded = new WardenWalkBench(navigation, true, crossing: true);
+            loaded.Smoke(4, 3);
+            loaded.Spray(entry, exit, stop);
+
+            using var back = new WardenWalkBench(navigation, false, crossing: true);
+            back.Smoke(4, 1, 1);
+            Require(back.actor.TryLaunch(back.station), "Missing refill for short lane");
+            back.Aim(new[] { Door, entry, exit, stop }, 0);
+            back.Recall();
+            Require(back.walks.Skip(4).SequenceEqual(new[] { exit, entry, Door }),
+                "Unexpected return through short lane: " + string.Join(", ", back.walks));
+        }
+
+        using var gap = new WardenWalkBench(graph.Connect(floor.Where(p =>
+            p.z < 5 || (int)p.x is 2 or 4)), false, crossing: true);
+        gap.Smoke(4, 3);
+        Require(!gap.actor.TryLaunch(gap.station) && gap.walks.Count == 0 &&
+            gap.supply.UnreservedAmountInStock("Water") == 1, "Crossed a gap or held its water");
+        Debug.Log("BENCH short lanes: three layouts outbound and back, closed gap");
     }
 
     private void ResumeCrossing(Vector3 stop)

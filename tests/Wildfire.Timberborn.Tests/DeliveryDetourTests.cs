@@ -10,7 +10,7 @@ public sealed class DeliveryDetourTests
     private readonly NativeManagedTestContext _native = NativeManagedTestContext.ProxyContracts;
     private int _searches;
     private readonly uint[] _gas;
-    private bool _allowWaypoints = true;
+    private Func<int, int, bool> _onMesh = (_, _) => true;
 
     public DeliveryDetourTests() => _gas = new uint[_grid.CellCount];
 
@@ -69,7 +69,23 @@ public sealed class DeliveryDetourTests
     public void CannotCreateAWaypointOffTheMesh()
     {
         Smoke(6, 6);
-        _allowWaypoints = false;
+        _onMesh = (_, _) => false;
+        Assert.False(Plan(out _));
+        Assert.Equal(1, _searches);
+    }
+
+    [Fact]
+    public void AThreeTileSideLaneStillRequiresAnOpenMiddleAndThreeVerifiedLegs()
+    {
+        Smoke(6, 6);
+        _onMesh = (x, y) => y == 5 && x is >= 5 and <= 7;
+        Assert.True(Plan(out var via));
+        Assert.NotNull(via);
+        Assert.NotNull(Property(via, "Second"));
+        Assert.Equal(4, _searches);
+
+        _searches = 0;
+        Smoke(6, 5, density: 1, toxic: 1);
         Assert.False(Plan(out _));
         Assert.Equal(1, _searches);
     }
@@ -201,7 +217,11 @@ public sealed class DeliveryDetourTests
             (method, args) =>
             {
                 if (method.Name == "InStoppingProximity") return args[0]!.Equals(args[1]);
-                if (method.Name == "IsOnNavMesh") return _allowWaypoints;
+                if (method.Name == "IsOnNavMesh")
+                {
+                    int Tile(string axis) => (int)(float)vector.GetField(axis)!.GetValue(args[0])!;
+                    return _onMesh(Tile("x"), Tile("z"));
+                }
                 if (method.Name != "FindPath") throw new NotSupportedException(method.Name);
                 ++_searches;
                 ((IList)args[2]!).Add(Activator.CreateInstance(navigation.GetType("Timberborn.Navigation.PathCorner")!, args[1], 1f, 0));
