@@ -143,6 +143,7 @@ Use `python3 -B scripts/qa/season/soap.py <trial-directory> <source-save>` to au
 
 ## Focused regression boundaries
 
+- In **Plan a burn**, hover over a grove, turn the camera and drag across wet and dry trees. Verify the orange targets, violet links, skipped counts and wind in the panel. Cancel, then leave the tool. No highlight or order should remain. Recheck after removing a connection, with the cutaway lowered and over a large forest. Compare the [native panel checks](../scripts/qa/native/BurnMapBench.cs) and the [Lakes replay](../scripts/qa/season/README.md#compare-a-break-in-the-lakes-grove).
 - Check [heat buildup and exhaustion](../tests/Wildfire.Shader.Tests/FuelReactionWindowShaderTests.cs) on licensed Unity. Compare [filled and empty crossings](qa/settlement-season.md#december-14--throwing-from-the-bank) on the same bundle. Track first spread, paid deliveries, reignition and surviving trees through dawn. Record any case where earlier suppression increases losses.
 - GPU protocol changes: encoding of every supported override, ordered/capacity-bounded batches, failure-stage queue consumption, delta capacity, and actual shader captures.
 - Runtime initialization: wait/retry, reject oversized worlds before import, fail once, reset on load/unload, and dispose an unpublished candidate if setup fails, and preserve original save encoding until readiness. Corrupt/unsupported saved state must fail initialization without silently replacing the payload.

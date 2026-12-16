@@ -161,6 +161,18 @@ On the same standby checkpoint, prefix separate `volunteers` runs with `WILDFIRE
 
 At the lower bank (32,27,2) use `empty` and `filled`, or `stairs-empty` and `stairs` for a finished staircase on both copies. The staircase skips construction. Compare matching terrain only. The audit checks excavation, depth, stair placement, the two early saved shore assignments and which intake each worker used. A trial without a usable route can pass the audit. Check the number of fills and committed applications. Moisture can change local fire behavior before a bucket arrives, and later wind can diverge.
 
+### Compare a break in the Lakes grove
+
+Use the [paired Folktails openings](../../../docs/qa/settlement-season.md#december-15--planning-a-firebreak-on-lakes) immediately before ignition. Supply the intact step 123 save first and the builders’ step 117 save second.
+
+```sh
+python3 -B scripts/qa/season/firebreak.py /path/to/Wildfire STAND.timber GAP.timber
+```
+
+On the idle QA Mac this uses the extracted player assemblies and compute bundle. It creates a private temporary directory with the input fields and results. The originals stay untouched. Check the selected pine at (98, 138, 3) in both previews. The script also tests copies of the intact field with the slots at (99, 138), (98, 139) or both replaced by the corresponding vacant cells. It checks for an exact match between the fire metrics of the two ways to clear both trees.
+
+Each branch gets the same 32 extra seeds and the original seed separately. Run 60 steps with the wind and starting tick of each opening in turn. Count spread on the first flame in another map column. No workers, regrowth or weather changes run in the editor. Never distribute the sources, working directory or logs.
+
 ### Compare water timing across random seeds
 
 On an idle Mac with licensed Unity, use an extracted player package and completed private trials. The script runs the package DLLs and compute bundle in the editor without installing the mod or starting Timberborn.

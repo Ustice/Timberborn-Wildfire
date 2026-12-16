@@ -2311,3 +2311,23 @@ fixture restores the worker position and replans the walk. On the first
 resumed tick the worker was 0.38 tiles farther along the bend than in the
 continuous run. Recheck in a full settlement before assuming travel timing
 is identical across saves.
+
+### December 15 · Which trees complete the break?
+
+The Mac tester kit at `4af2c351` adds a preview to **Plan a burn**. At the [Lakes pine](#december-15--planning-a-firebreak-on-lakes), the settled field from steps 11 and 123 showed one spark, two adjacent tiles and at least 100 other linked tiles. The preview reached 274 cells with 100 owners before the cutoff. At step 117 after both removals, only the spark remained. At step 210 the spent pine offered no spark.
+
+The [Unity check](../../scripts/qa/native/BurnMapBench.cs) used native highlight channels and a tool description with supplied picker results. A wet tree carried a link through the crown. Removing the crown dropped the distant highlight. Turning the camera reversed the displayed wind without another field search. The tool reused one search through 120 stationary frames and cleared its own highlights on exit. On the intact Lakes field, reusing the search buffers reduced allocations in the Core trace from about 25 KB to 2 KB per call over 1,000 repetitions in .NET. This excludes native picking and drawing. Check visibility on actual tree and building materials, text fit and drag performance in the game.
+
+The [Metal comparison](../../scripts/qa/season/README.md#compare-a-break-in-the-lakes-grove) started each fire at (98, 138, 3). The intact save supplied the main field. We copied three vacant cells per sapling from the builders’ save into separate branches and retired their occupied slots. Each column below gives the **median number of map tiles reached by flames through step 60** across the same 32 additional seeds. Each opening holds its own wind and starts its own clock. The columns cannot isolate the effect of wind alone.
+
+| Preparation | Step 123 opening, 17% wind | Step 117 opening, 28% wind |
+| --- | ---: | ---: |
+| Leave both saplings | 103 | 119.5 |
+| Remove only (99, 138) | 90 | 111.5 |
+| Remove only (98, 139) | 67.5 | 105.5 |
+| Remove both | 1 | 1 |
+| Actual field after both removals | 1 | 1 |
+
+With either neighbor still present, every sampled fire spread. With both gone, none spread. The pine itself still burned at step 60 for 16 of 32 seeds in each opening. Both ways of clearing the gap gave identical measured fire outcomes for each seed, including the separately checked settlement seed. This is one grove under two held winds, with no workers or regrowth in the replay. A gap elsewhere can still let heat through.
+
+A separate check continued the original seed to the two archived endpoints. At step 267 the intact field had lost fuel on exactly the same 131 map tiles as the live settlement. At step 313 the builders’ field had lost fuel on the same single tile. Both replays ended without flame. This comparison covers tile membership at the end, not every intermediate step or native consequence.

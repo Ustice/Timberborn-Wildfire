@@ -20,37 +20,53 @@ public static class NativeBench
     {
         var path = Environment.GetEnvironmentVariable("NATIVE_OUTPUT");
         string FileAt(string name) => Path.Combine(path, name);
-        var snapshot = TimberbornWildfirePersistenceCodec.Decode(File.ReadAllText(FileAt("field")))
-            .OwnedMaterial.CaptureSimulation();
-        var direction = File.ReadAllText(FileAt("wind")).Split(' ').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
-        var wind = new Wind(new FireSimWind(direction[0], -direction[1], direction[2]).Normalized());
         var bundle = AssetBundle.LoadFromFile(Environment.GetEnvironmentVariable("COMPUTE_BUNDLE"));
         if (!bundle) throw new InvalidDataException("Cannot open compute bundle.");
         try
         {
             var shader = bundle.LoadAllAssets<ComputeShader>().Single(s => s.name == "FireSim");
             using var output = new StreamWriter(new FileStream(FileAt("results.csv"), FileMode.CreateNew));
-            output.WriteLine("seed,case,applied,firstSpread,peak,lastFlame,flameSteps,remaining,spent,reached");
-            foreach (var row in File.ReadLines(FileAt("plan")))
-            {
-                var fields = row.Split(' ');
-                uint seed = uint.Parse(fields[0]);
-                string name = fields[1];
-                int last = int.Parse(fields[2]);
-                var hits = fields.Skip(3).Select(item => item.Split(':'))
-                    .ToDictionary(hit => int.Parse(hit[0]), hit => new Throw(hit[1]));
-                using var trace = seed == snapshot.Seed
-                    ? new StreamWriter(new FileStream(FileAt($"hot-{name}.txt"), FileMode.CreateNew)) : null;
-                Replay(snapshot with { Seed = seed }, shader, wind, hits, last, out string result, trace);
-                output.WriteLine($"{seed},{name},{result}");
-                output.Flush();
-            }
+            if (File.Exists(FileAt("firebreak-seeds")))
+                Firebreak.Compare(path, shader, output);
+            else
+                CompareThrows(path, shader, output);
             Debug.Log("CONTAINMENT complete");
         }
         finally { bundle.Unload(true); }
     }
 
-    private static void Replay(FireSimSnapshot source, ComputeShader shader, Wind wind, Dictionary<int, Throw> hits,
+    internal static FireSimSnapshot ReadField(string file) =>
+        TimberbornWildfirePersistenceCodec.Decode(File.ReadAllText(file)).OwnedMaterial.CaptureSimulation();
+
+    internal static ITimberbornWindProvider ReadWind(string file)
+    {
+        var direction = File.ReadAllText(file).Split(' ').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+        return new Wind(new FireSimWind(direction[0], -direction[1], direction[2]).Normalized());
+    }
+
+    private static void CompareThrows(string path, ComputeShader shader, TextWriter output)
+    {
+        string FileAt(string name) => Path.Combine(path, name);
+        var snapshot = ReadField(FileAt("field"));
+        var wind = ReadWind(FileAt("wind"));
+        output.WriteLine("seed,case,applied,firstSpread,peak,lastFlame,flameSteps,remaining,spent,reached");
+        foreach (var row in File.ReadLines(FileAt("plan")))
+        {
+            var fields = row.Split(' ');
+            uint seed = uint.Parse(fields[0]);
+            string name = fields[1];
+            int last = int.Parse(fields[2]);
+            var hits = fields.Skip(3).Select(item => item.Split(':'))
+                .ToDictionary(hit => int.Parse(hit[0]), hit => new Throw(hit[1]));
+            using var trace = seed == snapshot.Seed
+                ? new StreamWriter(new FileStream(FileAt($"hot-{name}.txt"), FileMode.CreateNew)) : null;
+            Replay(snapshot with { Seed = seed }, shader, wind, hits, last, out string result, trace);
+            output.WriteLine($"{seed},{name},{result}");
+            output.Flush();
+        }
+    }
+
+    private static void Replay(FireSimSnapshot source, ComputeShader shader, ITimberbornWindProvider wind, Dictionary<int, Throw> hits,
         int last, out string result, TextWriter trace)
     {
         var clone = UnityEngine.Object.Instantiate(shader);
