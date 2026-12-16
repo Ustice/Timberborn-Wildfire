@@ -1,6 +1,7 @@
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.Navigation;
+using Timberborn.MapIndexSystem;
 using Timberborn.MapStateSystem;
 using Timberborn.TerrainSystem;
 using Timberborn.WaterSystem;
@@ -16,12 +17,22 @@ internal sealed class NaturalWaterSourceShore
     private readonly ITerrainService _terrain;
     private readonly IBlockService _blocks;
     private readonly MapSize _map;
+    private readonly MapIndexService _indices;
     private readonly IThreadSafeWaterMap _water;
     private readonly INavigationService _navigation;
     private readonly TimberbornWaterCreditBoundary _boundary;
+
     internal NaturalWaterSourceShore(ITerrainService terrain, IThreadSafeWaterMap water, INavigationService navigation,
-        MapSize map, TimberbornWaterCreditBoundary boundary, IBlockService blocks)
-    { _terrain = terrain; _water = water; _navigation = navigation; _map = map; _boundary = boundary; _blocks = blocks; }
+        MapSize map, TimberbornWaterCreditBoundary boundary, IBlockService blocks, MapIndexService indices)
+    {
+        _terrain = terrain;
+        _water = water;
+        _navigation = navigation;
+        _map = map;
+        _boundary = boundary;
+        _blocks = blocks;
+        _indices = indices;
+    }
 
     internal bool CanFill(TimberbornNaturalWaterSource source)
     {
@@ -53,28 +64,43 @@ internal sealed class NaturalWaterSourceShore
     {
         var size = _map.TotalSize;
         if (!_boundary.TryReadSupply(out var unit, out var credits)) yield break;
-        for (int x = Math.Max(0, (int)origin.x - range); x <= Math.Min(size.x - 1, (int)origin.x + range); x++)
-        for (int y = Math.Max(0, (int)origin.z - range); y <= Math.Min(size.y - 1, (int)origin.z + range); y++)
-        foreach (var input in _terrain.GetAllHeightsInCell(new Vector2Int(x, y)))
-        {
-            credits.TryGetValue(input, out float credit);
-            float depth = Depth(input);
-            if (depth == 0 && credit == 0) continue;
-            pending.TryGetValue(input, out int ahead);
-            if (!WaterPickupSearch.CanFill(depth, credit, unit, ahead)) continue;
-            foreach (var point in Shores(input, size))
-                if ((point - origin).sqrMagnitude <= range * range && IsSafeAccess(input, point))
-                    yield return (input, point);
-        }
-    }
-
-    private IEnumerable<Vector3> Shores(Vector3Int input, Vector3Int size)
-    {
+        foreach (var input in Inputs(origin, range, unit, credits, pending))
         foreach (var offset in Cardinal)
         {
             int sx = input.x + offset.x, sy = input.y + offset.y;
             if (sx < 0 || sy < 0 || sx >= size.x || sy >= size.y) continue;
-            yield return new Vector3(sx + .5f, _terrain.GetTerrainHeight(new Vector3Int(sx, sy, 0)), sy + .5f);
+            var point = new Vector3(sx + .5f, _terrain.GetTerrainHeight(new Vector3Int(sx, sy, 0)), sy + .5f);
+            if ((point - origin).sqrMagnitude <= range * range && IsSafeAccess(input, point))
+                yield return (input, point);
+        }
+    }
+
+    // An intake must match an actual water column floor. Visit the published
+    // columns in height order instead of walking every voxel in each stack.
+    // Still require native ground and include dry columns with pickup credit.
+    internal IEnumerable<Vector3Int> Inputs(Vector3 origin, int range, float unit,
+        IReadOnlyDictionary<Vector3Int, float> credits, IReadOnlyDictionary<Vector3Int, int> pending)
+    {
+        var size = _map.TerrainSize;
+        var columns = _water.WaterColumns;
+        int stride = _indices.VerticalStride;
+        for (int x = Math.Max(0, (int)origin.x - range); x <= Math.Min(size.x - 1, (int)origin.x + range); x++)
+        for (int y = Math.Max(0, (int)origin.z - range); y <= Math.Min(size.y - 1, (int)origin.z + range); y++)
+        {
+            int horizontal = _indices.CellToIndex(new Vector2Int(x, y));
+            int count = _water.ColumnCount(horizontal);
+            for (int layer = 0; layer < count; layer++)
+            {
+                var column = columns[horizontal + layer * stride];
+                if (column.Floor >= size.z || column.Ceiling <= column.Floor ||
+                    column.WaterDepth == 0 && credits.Count == 0) continue;
+                var input = new Vector3Int(x, y, column.Floor);
+                credits.TryGetValue(input, out float credit);
+                if (column.WaterDepth == 0 && credit == 0) continue;
+                pending.TryGetValue(input, out int ahead);
+                if (WaterPickupSearch.CanFill(Depth(input), credit, unit, ahead) && _terrain.OnGround(input))
+                    yield return input;
+            }
         }
     }
 

@@ -17,6 +17,7 @@ internal static class WalkBench
     {
         CheckShoreRoutes();
         VolunteerRouteBench.Run();
+        ShoreInputBench.Run();
         CheckCorner();
         var host = new GameObject("Walker");
         try
