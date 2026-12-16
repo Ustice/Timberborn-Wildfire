@@ -2524,3 +2524,11 @@ On Experimental 26732583 two paused reloads used the same [Waterfalls dawn](../.
 Caching by source material worked on a synthetic mesh but saved nothing in the colony. Timberborn had already given each slot its own material. The new build overrides the texture at the slot and preserves the material. The separate Unity check also covered a crop with an existing renderer override, a tint-only fallback, another plant sharing the atlas and cleanup. The material count measures Unity objects, not bytes or frame time.
 
 With the new package we also followed the original Iron Teeth fire from step 10 to dawn at 384. Fueled flames peaked at 271 cells. All 374 active field records and dispatch times matched the earlier replay. Air and nonzero damage matched at dawn. Five cold cells differed where three new birches and two new pines occupied different sites. The whole saves differ. The same 3,113 slots were charred with zero extra copies after live play.
+
+### What happens when several trees catch at once?
+
+In the unstaffed Iron Teeth Waterfalls replay, build `e4e66826ae33` sent six warnings. The last four dropped the coverage information as soon as a tree burned. Build `bd9b84936522` kept the same six warning times. Steps 15 and 45 said “Fire beyond response range.” Steps 68, 78, 98 and 101 added “Trees burned.”
+
+Across these two runs the clock, flame levels and fuel on burning cells agreed for all 374 steps. The full fields differed on 60 steps. At step 100 the first difference was the water band at (60, 71, 5), followed by local differences in heat and air. The active fields matched again from 162 through dawn. Six cold cells had different plant occupancy at dawn. Damage to burned plants matched. This comparison does not establish why the water band differed.
+
+Even before that divergence, the camera selected different flames at steps 45 and 68. For example, step 45 had three new flames in both runs. Two equally eligible cells were 92107 and 92747. Taking the first delta made their order matter. The alert now prefers the least recently reported area, then a confirmed ignition source, then the lowest cell index. The regression presents those two cells in both orders and checks that a separate unreported fire still takes precedence.

@@ -12,6 +12,7 @@ internal sealed class FireWarningHistory
     private FireGrid? _grid;
     internal int? Target { get; private set; }
     private uint _age;
+    private bool _knownOrigin;
     internal bool Recent => Target.HasValue && _age < ReminderTicks;
     internal bool Unreported => _age == uint.MaxValue;
 
@@ -26,6 +27,7 @@ internal sealed class FireWarningHistory
     {
         Target = null;
         _age = 0;
+        _knownOrigin = false;
         if (_sent.Count > 0 && tick < _sent[^1].Tick) _sent.Clear();
         while (_sent.Count > 0 && tick - _sent[0].Tick >= 2 * ReminderTicks)
             _sent.RemoveAt(0);
@@ -33,9 +35,10 @@ internal sealed class FireWarningHistory
 
     internal void Consider(int cell, uint tick, bool knownOrigin)
     {
-        // A known origin breaks ties. A second grove still takes precedence
-        // over the site of a recent warning.
-        if (Unreported && !knownOrigin) return;
+        // GPU deltas arrive in no particular order. Prefer the least recently
+        // reported grove, then a known spark, then a stable cell within a tie.
+        bool winsTie = knownOrigin != _knownOrigin ? knownOrigin : cell < Target;
+        if (Unreported && !winsTie) return;
         uint age = uint.MaxValue;
         for (int i = _sent.Count - 1; i >= 0; i--)
         {
@@ -43,7 +46,8 @@ internal sealed class FireWarningHistory
             age = tick - _sent[i].Tick;
             break;
         }
-        if (Target.HasValue && (age < _age || age == _age && !knownOrigin)) return;
+        if (Target.HasValue && (age < _age || age == _age && !winsTie)) return;
+        _knownOrigin = knownOrigin;
         Target = cell;
         _age = age;
     }

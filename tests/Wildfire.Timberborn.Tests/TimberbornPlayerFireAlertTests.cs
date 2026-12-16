@@ -2,6 +2,32 @@ namespace Wildfire.Core.Tests;
 
 public sealed class TimberbornPlayerFireAlertTests
 {
+    [Theory]
+    [InlineData(92107, 92747)]
+    [InlineData(92747, 92107)]
+    public void TiedWaterfallsFlamesKeepTheSameFocusRegardlessOfReadbackOrder(int first, int second)
+    {
+        var history = new FireWarningHistory();
+        history.Reset(new FireGrid(128, 128, 33));
+        void Choose(uint tick, int? origin)
+        {
+            history.Begin(tick);
+            history.Consider(first, tick, first == origin);
+            history.Consider(second, tick, second == origin);
+        }
+
+        Choose(45, null);
+        Assert.Equal(92107, history.Target);
+        Choose(45, 92747);
+        Assert.Equal(92747, history.Target);
+        history.Sent(45);
+        Choose(46, null);
+        Assert.Equal(92107, history.Target);
+        Choose(46, 92747);
+        history.Consider(92800, 46, false);
+        Assert.Equal(92800, history.Target);
+    }
+
     [Fact]
     public void LossReportKeepsTheWatchAndNamesOnlyConfirmedKindsOfDamage()
     {
