@@ -197,6 +197,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return _resolved is not null && (uint)index < (uint)_resolved.Length && _resolved[index] &&
                 ReferenceEquals(_bodies[_order[index]].Entity, check.Entity);
         }
+        internal BodyCheck[] PreviousOrder => _bodies;
         internal int Retained { get; private set; }
         internal int Rechecked { get; private set; }
         internal int PairedPlants { get; private set; }
@@ -409,12 +410,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
             checks.Add(new(identity, captured, unownedRemnant, matched, checks.Count));
         }
-        checks.Sort(static (a, b) => a.Facts.Body.EntityId.CompareTo(b.Facts.Body.EntityId));
-        var world = new TimberbornInitialWorldCapture(grid, checks.Select(check => check.Facts.Body),
-            excluded, waterSources, environment, new(checks.Select(check => check.Facts.Declarations)));
-        var readOrder = new int[checks.Count];
-        for (int i = 0; i < checks.Count; i++) readOrder[checks[i].NativeIndex] = i;
-        return new(world, membership, history, validate, checks.ToArray(), readOrder, reusable);
+        var ordered = NativeFieldOrder.FromNativeOrder(checks, prefix?.PreviousOrder,
+            static check => check.NativeIndex, static (a, b) => a.Identity.Id.CompareTo(b.Identity.Id));
+        var world = new TimberbornInitialWorldCapture(grid, ordered.Select(check => check.Facts.Body),
+            excluded, waterSources, environment, new(ordered.Select(check => check.Facts.Declarations)));
+        var readOrder = new int[ordered.Length];
+        for (int i = 0; i < ordered.Length; i++) readOrder[ordered[i].NativeIndex] = i;
+        return new(world, membership, history, validate, ordered, readOrder, reusable);
     }
 
     private bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, List<Func<bool>> validate)

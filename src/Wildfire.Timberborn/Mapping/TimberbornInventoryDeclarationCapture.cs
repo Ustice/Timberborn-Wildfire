@@ -20,15 +20,17 @@ public sealed class TimberbornBodyInventoryDeclarations
 /// <summary>Copied evidence only; this allocates no native, material or inventory ownership.</summary>
 public sealed class TimberbornInventoryDeclarationCapture
 {
-    private readonly IReadOnlyDictionary<Guid, IReadOnlyList<TimberbornInventoryDeclaration>> _byId;
     public TimberbornInventoryDeclarationCapture(IEnumerable<TimberbornBodyInventoryDeclarations> bodies)
     {
         var copied = NativeFieldOrder.ByIdentity(bodies, static body => body.EntityId);
+        for (int i = 1; i < copied.Length; i++)
+            if (copied[i - 1].EntityId == copied[i].EntityId)
+                throw new ArgumentException("Duplicate inventory declaration owner.", nameof(bodies));
         Bodies = Array.AsReadOnly(copied);
-        _byId = copied.ToDictionary(body => body.EntityId, body => body.Declarations);
     }
     public IReadOnlyList<TimberbornBodyInventoryDeclarations> Bodies { get; }
-    internal IReadOnlyList<TimberbornInventoryDeclaration> Get(Guid id) => _byId.TryGetValue(id, out var declarations) ? declarations :
+    internal IReadOnlyList<TimberbornInventoryDeclaration> Get(Guid id) =>
+        NativeFieldOrder.Find(Bodies, id, static body => body.EntityId)?.Declarations ??
         throw new ArgumentException("Captured body has no native declaration evidence.");
     // Return true when the caller can index directly into the verified declarations.
     // Independent captures can still supply their own ordering.
