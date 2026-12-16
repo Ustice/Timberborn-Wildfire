@@ -31,3 +31,16 @@ class GrowthTest(TestCase):
         a.plants[23] = a.plants[15888] = "Birch"
         a.cells[23] = a.cells[5023] = a.cells[15888] = 0x1102
         self.assertEqual(explain(start, a, b, {23, 5023, 15888}), (0, 0, [23, 5023, 15888]))
+
+    def test_distant_oak_and_blueberry_are_diagnostics_only(self):
+        start, a, b = field(), field(), field()
+        a.plants[565] = "Oak"
+        a.cells[565], a.cells[5565], a.cells[10565] = 0x150f, 0x110f, 0x110f
+        b.cells[565] = start.cells[565] = 0x400
+        b.plants[82] = "BlueberryBush"
+        b.cells[82] = 0x1101
+        changes = {565, 5565, 10565, 82}
+        self.assertEqual(explain(start, a, b, changes), (3, 1, []))
+        a.cells[10565] = 0
+        b.cells[82] |= 0x10
+        self.assertEqual(explain(start, a, b, changes), (0, 0, sorted(changes)))

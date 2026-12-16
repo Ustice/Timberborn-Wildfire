@@ -34,7 +34,7 @@ def compare_replay(control, folder, queued):
         if changed:
             changes.update(changed)
             original, replay, other = explain(queued, a, b, changed)
-            print("New tree cells (original, replay)", original, replay, "unexplained", len(other), other[:8])
+            print("New plant cells (original, replay)", original, replay, "unexplained", len(other), other[:8])
             plants = sorted(a.plants.items() ^ b.plants.items())
             print("Checkpoint", step, "native plant differences", plants[:12])
     print("All eight checkpoints match in time, heat, flame and transport")

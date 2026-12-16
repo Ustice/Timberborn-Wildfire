@@ -1,12 +1,17 @@
 """Diagnose differing fuel in a four-pine replay without waiving exact equality."""
 
 # Fixture-specific vertical profiles. Include flammability and presence, exclude water.
-PROFILES = {"Pine": (0x1308,) * 3, "Birch": (0x1102,) * 2}
+PROFILES = {
+    "Pine": (0x1308,) * 3,
+    "Birch": (0x1102,) * 2,
+    "Oak": (0x110f,) * 3,
+    "BlueberryBush": (0x1101,),
+}
 WATER = 0x0c00
 
 
 def new_tree_cells(start, grown, other):
-    """Only attribute complete new trees over previously vacant, equally wet sites."""
+    """Only attribute complete new plants over previously vacant, equally wet sites."""
     for base in grown.plants.keys() - start.plants.keys() - other.plants.keys():
         if abs(base % 100 - 23) <= 16:
             continue
