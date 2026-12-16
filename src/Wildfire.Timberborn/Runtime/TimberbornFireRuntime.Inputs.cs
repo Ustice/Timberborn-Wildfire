@@ -10,14 +10,14 @@ public sealed partial class TimberbornFireRuntime
         var system = RequireFireSystem();
         foreach (var change in flare.Heat(system.RequireInitializedGrid()))
             system.RegisterChange(change, "tank_flare", shouldLog: false);
-        _gpuIndirectRenderer?.FlashFlame(flare.Cell);
+        _gpuIndirectRenderer?.FlashFlame(flare.Cell, fromTank: true);
     }
 
     internal void FlashCore(int cell)
     {
         if (!TryAllowExternalChange("unstable_core", 1)) return;
         RequireFireSystem().RegisterChange(ExplosionSmoke.UnstableCore(cell), "unstable_core");
-        _gpuIndirectRenderer?.FlashFlame(cell);
+        _gpuIndirectRenderer?.FlashFlame(cell, fromTank: false);
     }
 
     public void RegisterChange(FireSimChange change) => RegisterChange(change, "external");

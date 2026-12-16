@@ -83,7 +83,7 @@ Use the unstable core as a reference for how clearly Timberborn warns the player
 
 The owned storage adapter calls the game’s explosion service and queues heat with one dense smoke source when fire consumes Explosives. Verify this in a copied settlement before adding a second effect. Check the behavior of the infrastructure settings, paused buildings, reserved goods, removal, rebuilding and saving during the warning. Require a single outcome per inventory loss. A reload should never replay the loss.
 
-Try a brief outward burst of flame from a burning oil or biofuel tank. Any continuing fire should depend on the ordinary fuel, heat, moisture and wind fields. Keep the oil response visually distinct from damage caused by the game’s explosion service. Test canola oil, sunflower oil and biofuel separately. A partially filled tank should read differently from an empty one.
+A tank holding canola oil, sunflower oil or biofuel can flare up. Selecting the tank shows the risk while the liquid is still there. The planned burn review checks nearby tanks too. When fire actually consumes one or more units, the tank flashes and sends a short burst of heat into the normal simulation. It never calls the native explosion service. A tank with one unit left can flare only once unless someone delivers more. Emptying it removes that risk, though the building itself can still burn. Check the warning, appearance and timing with real haulers and firefighters in a live settlement.
 
 Bot flares are an open question. Try an overheating warning and a short flare first. Compare with a version where the bot simply stops. Watch a busy street for runaway cascades and check that players can reduce the risk through layout and automation without directing individual bots.
 

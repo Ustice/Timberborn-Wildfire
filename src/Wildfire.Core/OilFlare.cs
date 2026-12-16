@@ -10,12 +10,14 @@ public readonly record struct OilFlare(int Cell, int Units)
         if (Units <= 0) yield break;
         var (x, y, z) = grid.FromIndex(Cell);
         int layer = grid.Width * grid.Height;
-        byte side = (byte)Math.Min(Units, 2);
-        yield return new(Cell, AddHeat: (byte)(2 + 2 * side));
-        if (z + 1 < grid.Depth) yield return new(Cell + layer, AddHeat: (byte)(1 + 2 * side));
-        if (x > 0) yield return new(Cell - 1, AddHeat: side);
-        if (x + 1 < grid.Width) yield return new(Cell + 1, AddHeat: side);
-        if (y > 0) yield return new(Cell - grid.Width, AddHeat: side);
-        if (y + 1 < grid.Height) yield return new(Cell + grid.Width, AddHeat: side);
+        // Additional losses strengthen the vertical plume. Keep the horizontal
+        // impulse small even when an entire tank wall burns at once.
+        byte plume = (byte)Math.Min(Units, 2);
+        yield return new(Cell, AddHeat: (byte)(1 + plume));
+        if (z + 1 < grid.Depth) yield return new(Cell + layer, AddHeat: plume);
+        if (x > 0) yield return new(Cell - 1, AddHeat: 1);
+        if (x + 1 < grid.Width) yield return new(Cell + 1, AddHeat: 1);
+        if (y > 0) yield return new(Cell - grid.Width, AddHeat: 1);
+        if (y + 1 < grid.Height) yield return new(Cell + grid.Width, AddHeat: 1);
     }
 }

@@ -88,6 +88,9 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     private Texture2D?     _cloudNoise;
     private ComputeShader? _smoothingShader;
     private readonly Queue<int> _flashes = new();
+#if WILDFIRE_VERIFY_PROJECTION
+    private int _tankFlashes;
+#endif
     private int _flashKernel;
     private int            _smoothingKernel;
     private int            _smokeCompactionKernel;
@@ -204,9 +207,13 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         }
     }
 
-    internal void FlashFlame(int cell)
+    internal void FlashFlame(int cell, bool fromTank)
     {
-        if (_initialized && _flashKernel >= 0) _flashes.Enqueue(cell);
+        if (!_initialized || _flashKernel < 0) return;
+        _flashes.Enqueue(cell);
+#if WILDFIRE_VERIFY_PROJECTION
+        if (fromTank) _tankFlashes++;
+#endif
     }
 
     public void OnUpdate()
@@ -222,7 +229,10 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _smoothingShader.SetFloat("_DeltaTime", Time.deltaTime);
 
 #if WILDFIRE_VERIFY_PROJECTION
-        if (_flashes.Count > 0) Debug.Log($"wildfire_core_flash cells={_flashes.Count}");
+        int cores = _flashes.Count - _tankFlashes;
+        if (cores > 0) Debug.Log($"wildfire_core_flash cells={cores}");
+        if (_tankFlashes > 0) Debug.Log($"wildfire_tank_flash cells={_tankFlashes}");
+        _tankFlashes = 0;
 #endif
         while (_flashes.Count > 0)
         {
