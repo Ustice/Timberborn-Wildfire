@@ -11,6 +11,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
     private readonly EntityRegistry _entities;
     private readonly Dictionary<Guid, Binding> _bindings = new();
     private readonly HashSet<Guid> _seen = new();
+    private readonly List<Guid> _deleted = new();
     private readonly List<(TimberbornOwnedStructureClosure Request, Target? Target)> _resolved = new();
     private bool _synchronizing;
     internal StructureScorch? Scorch { private get; set; }
@@ -54,6 +55,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             // Keep the storage, never the native references or the previous membership.
             _resolved.Clear();
             _seen.Clear();
+            _deleted.Clear();
             _synchronizing = false;
         }
     }
@@ -100,7 +102,9 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             if (request.Closed) closed++; else open++;
         }
         // Deleted owners need no release; retaining their tokens would keep the dead native graphs alive.
-        foreach (var id in _bindings.Keys.Where(id => _entities.GetEntity(id) is null).ToArray())
+        foreach (var id in _bindings.Keys)
+            if (_entities.GetEntity(id) is null) _deleted.Add(id);
+        foreach (var id in _deleted)
         {
             Scorch?.Clear(id);
             _bindings.Remove(id);
