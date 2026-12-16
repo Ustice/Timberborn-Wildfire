@@ -103,6 +103,12 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 }
                 if (continuous) day = clock.DayNumber;
                 else Checkpoint("opening");
+                if (File.Exists(FileAt("waterfalls-post")))
+                {
+                    start = 10;
+                    district.PrepareWaterfalls(File.ReadAllText(FileAt("waterfalls-post")));
+                    Checkpoint("equipped");
+                }
                 if (factory)
                 {
                     factoryOffset = File.ReadAllText(FileAt("factory")) switch

@@ -5,6 +5,7 @@ import struct
 import sys
 from pathlib import Path
 
+from waterfalls import audit_post, compare_posts
 from check import Reading, check_archive, digest, observed_steps, require
 
 
@@ -87,7 +88,12 @@ def audit(folder, source):
     fixture = INPUTS[start.seed]
     require((folder/"cooling").read_text() == fixture["mode"] and digest(source) == fixture["source"],
             "Wrong cooling fixture")
-    if "manual" in fixture:
+    post = folder/"waterfalls-post"
+    require(post.exists() == (folder/"equipped.timber").exists(), "Missing station marker or prepared checkpoint")
+    shots = audit_post(folder, log, opened, end, steps, observed) if post.exists() else {}
+    # Adding a building changes the settled field even while paused.
+    # Compare those fields to the matching station trial, not a bare map.
+    if "manual" in fixture and not post.exists():
         reference = source.with_name("later.timber")
         require(digest(reference) == fixture["manual"], "Expected matching manual continuation")
         later = Reading(reference, 128)
@@ -103,7 +109,12 @@ def audit(folder, source):
     require(history[start.tick]["fire"] and history[end.tick]["ash"], "Missing ignition or ash")
     require(all(not any(row[k] for k in ("fire", "flash", "heat", "smoke"))
                 for tick, row in history.items() if tick > end.tick-60), "Expected 60 clear fire steps before dawn")
+    return shots, steps
 
 
 if __name__ == "__main__":
-    audit(*map(Path, sys.argv[1:]))
+    if len(sys.argv) == 5 and sys.argv[1] == "--posts":
+        paused, staffed, source = map(Path, sys.argv[2:])
+        compare_posts(paused, staffed, audit(paused, source), audit(staffed, source))
+    else:
+        audit(*map(Path, sys.argv[1:]))

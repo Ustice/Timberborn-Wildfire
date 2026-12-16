@@ -24,6 +24,24 @@ the threshold was already met. Flashes on spent fuel do not count.
 Each replay must finish with ash and at least 60 consecutive steps clear of flames, heat
 and smoke.
 
+### How much forest did the Warden save?
+
+Run the same `it-spread` command with one additional argument, first
+`paused` and then `active`. Both receive the same finished station, path
+and 20 units of water while the clock is stopped. The native job scheduler
+chooses the worker. Repeat with `paused-gap` and `active-gap` to remove the
+two dead pines at (71,79) and (71,81) from each copy before the first step.
+These are prepared scenarios. They do not measure construction time.
+
+Use `python3 -B scripts/qa/season/cooling.py --posts PAUSED_FOLDER ACTIVE_FOLDER SOURCE`
+for each pair. Supply the original paused `package.timber` as SOURCE.
+The new buildings affect the field, so only the unmodified replay uses
+the manual continuation for field equality. Each station pair must agree
+through the step before the first confirmed spray and then diverge on
+that step. Check both the station and carried water against successful
+sprays. Compare the original pines that showed a burned remnant and
+finished with no logs. Natural drought deaths alone do not count.
+
 ## Drinking water during a fire
 
 Use the extracted Mac test package with `WILDFIRE_QA_PACKAGE` and pin its

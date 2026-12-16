@@ -213,6 +213,28 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         Debug.Log($"DISTRICT cleared={occupants.Length} template={template}");
     }
 
+    // Waterfalls starts without infrastructure. The two copies receive the
+    // same path and twenty water. Only the workplace pause differs.
+    public void PrepareWaterfalls(string mode)
+    {
+        if (mode.EndsWith("-gap", StringComparison.Ordinal))
+        {
+            mode = mode[..^4];
+            ClearPlot("Pine", 71, 79, 1, 1, 5);
+            ClearPlot("Pine", 71, 81, 1, 1, 5);
+        }
+        if (mode is not ("active" or "paused")) throw new InvalidDataException("Unknown Waterfalls preparation");
+        for (int x = 73; x >= 71; x--) AddBlock("Path", new Vector3Int(x, 69, 5));
+        for (int y = 70; y <= 77; y++) AddBlock("Path", new Vector3Int(71, y, 5));
+        for (int x = 70; x >= 69; x--) AddBlock("Path", new Vector3Int(x, 77, 5));
+        AddBlock("Wildfire.WardenStation.IronTeeth", new Vector3Int(68, 74, 5));
+        station = entities.Entities.Select(e => e.GetComponent<WardenStation>()).Single(s => s);
+        station.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
+        station.Inventory.GiveExisting(new GoodAmount(WardenEquipment.WaterId, 20));
+        if (mode == "paused") station.GetComponent<PausableBuilding>().Pause();
+        initialized = true;
+    }
+
     public void Prepare(string choice)
     {
         var pond = Path.Combine(GroveDrill.Directory, "pond");
@@ -323,6 +345,8 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     // Exercise the real translated fragment without changing the selected entity.
     private readonly WardenStationFragment panel = new(loc, delivery, field, views, targets, camera);
     private Label status, waterLabel;
+    private Button fireButton;
+    private string lastFireLabel;
 
     private bool configured, captured;
 
@@ -384,8 +408,17 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             var root = panel.InitializeFragment();
             status = root.Q<Label>("WildfireWardenStatus");
             waterLabel = root.Q<Label>("WildfireWardenWater");
+            if (File.Exists(Path.Combine(GroveDrill.Directory, "waterfalls-post")))
+                fireButton = root.Q<Button>("WildfireShowFire");
         }
         panel.ShowFragment(station);
+        if (fireButton != null && station.Access.Accesses.Count > 0)
+        {
+            string label = fireButton.style.display == DisplayStyle.None ? "-" : fireButton.text;
+            if (label != lastFireLabel)
+                Debug.Log($"WATERFALLS panel={tick} entrance={station.Access.Accesses[0]} label={label}");
+            lastFireLabel = label;
+        }
         var reading = summary + "|" + status.text + "|" + waterLabel.text;
         if (reading == previous) return;
         previous = reading;

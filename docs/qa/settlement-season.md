@@ -2447,3 +2447,11 @@ The scheduled intervals still took 151.99 ms at the median against 151.06 ms pre
 ### December 16 · Matching saved definitions during membership changes
 
 A local Mono comparison rebuilt the native definition set and consequence snapshot for 12,497 synthetic crops in ID order. Each of four passes included seven warmups and 33 measurements. In old, new, new, old order, median times were 2.08, 1.76, 1.93 and 2.07 ms. Median thread allocation went from 926,072 to 300,504 bytes. The newer code walks the ordered definitions with their owners and uses binary search for individual lookups. This isolates snapshot construction. It excludes native capture, damage registration, material updates and frame pacing. Repeat the dense colony trace before attributing a gameplay improvement.
+
+### December 16 · Can one Warden save the Waterfalls pines?
+
+In [the station comparison](../../scripts/qa/season/README.md#how-much-forest-did-the-warden-save), both Iron Teeth colonies started from the same mid-fire save. Each received 13 path tiles and a finished station with 20 water. One station was paused. The other used ordinary job assignment. This isolates response after ignition, including travel to work. It gives the district no time to prepare before the first flame.
+
+On Mac Experimental 26732583 with private package `86275b5f7571`, all active cells agreed until the first water at fire step 20, 17 game updates after opening. Five paid sprays put out their target cells. Two targets caught again and received a second spray each. The Warden eventually reported no safe fire with 15 water left. The fire reached ten simultaneous fueled cells after 25 game updates with the Warden and 23 without. Both reached 50 at update 72. At dawn the **same 134 original pines** showed a burned remnant during the trial and had no logs left in the save. Counting all dead trees would include drought deaths.
+
+The bare map differed from the paused station as early as step 11, before any water was used. Comparisons of response therefore use the same added infrastructure on both sides. The controls cannot establish how the two factions compare or account for the cost of a station.

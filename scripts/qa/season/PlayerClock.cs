@@ -18,12 +18,14 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
     private FieldInfo update;
     private EventInfo completed;
     private CoolingWatch cooling;
+    private bool observingPost;
 
     public void Load()
     {
         if (!File.Exists(Path.Combine(GroveDrill.Directory, "player-package.json"))) return;
         if (File.Exists(Path.Combine(GroveDrill.Directory, "cooling")) ||
             File.Exists(Path.Combine(GroveDrill.Directory, "warden-shift"))) cooling = new CoolingWatch(field);
+        observingPost = File.Exists(Path.Combine(GroveDrill.Directory, "waterfalls-post"));
         update = typeof(TimberbornFireRuntime).GetField("_gameUpdateId", Private)
             ?? throw new MissingFieldException("Fire update counter unavailable");
         completed = typeof(TimberbornFireRuntime).GetEvent("CompletedFireTick", Private)
@@ -35,6 +37,7 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
     {
         steps.Add(((long)update.GetValue(runtime), step.Tick));
         cooling?.Observe(step.Tick);
+        if (observingPost) UnityEngine.Debug.Log($"WATERFALLS settled={step.Tick}");
     }
 
     public void Finish()

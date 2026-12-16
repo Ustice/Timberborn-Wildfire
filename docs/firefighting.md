@@ -41,7 +41,7 @@ In [two trials with five burning oaks](qa/settlement-season.md#december-15--what
 
 ## When the fire keeps spreading
 
-On the development branch, select a finished Fire Bell or Warden station and click **Show fire** to visit the nearest flame in range. Watch the tile count while the crew works. A burning treetop and trunk on the same tile count once. A fire can spread faster than a Warden can refill, even with a full station.
+On the development branch, select a finished Fire Bell or Warden station and click **Show fire** to visit the nearest flame in range. Watch the tile count while the crew works. A burning treetop and trunk on the same tile count once. A fire can spread faster than a Warden can refill. In [one dry forest](qa/settlement-season.md#december-16--can-one-warden-save-the-waterfalls-pines), five sprays put out five flames, but the same 134 pines lost their logs as when the station was paused. The Warden still had 15 water at the station when the approach became unsafe.
 
 Leave a safe place to stand. Both crews look two tiles out from a flame first. A diagonal or adjacent tile can work in a narrow street. They can reach a crown up to two levels above their feet.
 
