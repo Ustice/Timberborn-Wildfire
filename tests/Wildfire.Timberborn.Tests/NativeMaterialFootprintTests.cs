@@ -66,27 +66,16 @@ public sealed class NativeMaterialFootprintTests
     {
         using var fixture = new NativeFootprintFixture(occupyAllBelow: true);
         var grid = new FireGrid(20, 20, 10);
-        Guid entity = Guid.NewGuid();
-        var original = fixture.CachedProject(entity, "Cw0", false, grid);
-        Assert.Same(original, fixture.CachedProject(entity, "Cw0", false, grid));
-        var rotated = fixture.CachedProject(entity, "Cw90", true, grid, z: 4);
-        Assert.NotSame(original, rotated);
-        Assert.Equal(fixture.Project("Cw90", true, grid, z: 4), NativeFootprintFixture.ReadSlots(rotated));
-        var wider = new FireGrid(21, 20, 10);
-        var resized = fixture.CachedProject(entity, "Cw90", true, wider, z: 4);
-        Assert.Equal(fixture.Project("Cw90", true, wider, z: 4), NativeFootprintFixture.ReadSlots(resized));
-        Assert.NotEqual(NativeFootprintFixture.ReadSlots(rotated), NativeFootprintFixture.ReadSlots(resized));
+        var geometry = fixture.Geometry("Cw0", false, grid);
+        Assert.True(fixture.Matches(geometry, "Cw0", false, grid));
+        Assert.False(fixture.Matches(geometry, "Cw90", false, grid));
+        Assert.False(fixture.Matches(geometry, "Cw0", true, grid));
+        Assert.False(fixture.Matches(geometry, "Cw0", false, grid, z: 4));
+        Assert.False(fixture.Matches(geometry, "Cw0", false, new FireGrid(21, 20, 10)));
+        var original = fixture.Project("Cw0", false, grid);
         fixture.ReplaceBlocks();
-        var replaced = fixture.CachedProject(entity, "Cw90", true, wider, z: 4);
-        Assert.NotSame(resized, replaced);
-        Assert.Equal(NativeFootprintFixture.ReadSlots(resized), NativeFootprintFixture.ReadSlots(replaced));
-        var failure = Assert.Throws<TargetInvocationException>(() => fixture.CachedProject(entity, "Cw90", true, new FireGrid(2, 2, 1)));
-        Assert.IsType<ArgumentOutOfRangeException>(failure.InnerException);
-        // A failed projection cannot replace the last validated entry.
-        Assert.Same(replaced, fixture.CachedProject(entity, "Cw90", true, wider, z: 4));
-        fixture.RetainEntities(Array.Empty<Guid>());
-        Assert.NotSame(replaced, fixture.CachedProject(entity, "Cw90", true, wider, z: 4));
-        Assert.Equal(fixture.Project("Cw0", false, grid), NativeFootprintFixture.ReadSlots(original));
+        Assert.False(fixture.Matches(geometry, "Cw0", false, grid));
+        Assert.Equal(original, fixture.Project("Cw0", false, grid));
     }
 
     internal sealed class NativeFootprintFixture : IDisposable
@@ -94,7 +83,7 @@ public sealed class NativeMaterialFootprintTests
         private readonly NativeManagedTestContext _native = new();
         private object _blocks;
         private readonly object _spec;
-        private readonly object _cache;
+        private readonly Type _geometry;
         private readonly Type _vector;
         private readonly Type _placement;
         private readonly Type _orientation;
@@ -126,7 +115,7 @@ public sealed class NativeMaterialFootprintTests
                 method.GetParameters()[0].ParameterType.GetGenericTypeDefinition() == typeof(IEnumerable<>));
             specType.GetProperty("Blocks")!.SetValue(spec, createRange.MakeGenericMethod(blockSpecType).Invoke(null, new object[] { entries }));
             _blocks = blockAssembly.GetType("Timberborn.BlockSystem.Blocks")!.GetMethod("From")!.Invoke(null, new[] { spec })!;
-            _cache = Activator.CreateInstance(_native.LoadMod().GetType("Wildfire.Timberborn.Mapping.TimberbornNativeFootprintCache")!)!;
+            _geometry = _native.LoadMod().GetType("Wildfire.Timberborn.Mapping.NativeFootprintKey")!;
             _project = _native.LoadMod().GetType("Wildfire.Timberborn.Mapping.TimberbornNativeMaterialFootprint")!.GetMethod("Project")!;
         }
         private object Placement(string rotation, bool flipped, int z) =>
@@ -136,11 +125,13 @@ public sealed class NativeMaterialFootprintTests
         internal IReadOnlyList<TimberbornMaterialFootprintSlot> Project(string rotation, bool flipped, FireGrid grid, int z = 2) =>
             ReadSlots(_project.Invoke(null, new[] { _blocks, Placement(rotation, flipped, z), (object)grid })!);
 
-        internal object CachedProject(Guid entity, string rotation, bool flipped, FireGrid grid, int z = 2) =>
-            _cache.GetType().GetMethod("Project")!.Invoke(_cache, new[] { (object)entity, _blocks, Placement(rotation, flipped, z), grid })!;
+        internal object Geometry(string rotation, bool flipped, FireGrid grid) =>
+            Activator.CreateInstance(_geometry, _blocks, Placement(rotation, flipped, 2), grid)!;
+
+        internal bool Matches(object geometry, string rotation, bool flipped, FireGrid grid, int z = 2) =>
+            (bool)_geometry.GetMethod("Matches")!.Invoke(geometry, new[] { _blocks, Placement(rotation, flipped, z), (object)grid })!;
 
         internal void ReplaceBlocks() => _blocks = _blocks.GetType().GetMethod("From")!.Invoke(null, new[] { _spec })!;
-        internal void RetainEntities(Guid[] ids) => _cache.GetType().GetMethod("RetainEntities")!.Invoke(_cache, new object[] { ids });
 
         internal static IReadOnlyList<TimberbornMaterialFootprintSlot> ReadSlots(object result) =>
             ((IEnumerable)result).Cast<object>().Select(slot =>

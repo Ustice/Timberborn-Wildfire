@@ -23,7 +23,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 {
     private readonly EntityRegistry _entities;
     private readonly TimberbornPlantEvidence _plants = new();
-    private readonly TimberbornNativeFootprintCache _footprints = new();
     private readonly TimberbornInitialEnvironmentCaptureProvider _environment;
     private readonly INativeResourceMutationGuard _guard;
     internal string LastCaptureProfile { get; private set; } = "native_capture=unmeasured";
@@ -59,7 +58,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (ids.Any(id => id == Guid.Empty) || ids.Distinct().Count() != ids.Length)
             throw new ArgumentException("Retained capture requires unique nonempty native Guids.");
         _environment.RequireSettled(grid);
-        _footprints.RetainEntities(_entities.Entities.Select(entity => entity.EntityId));
         var bodies = new List<TimberbornInitialMaterialBody>();
         var validate = new List<Action>();
         foreach (var id in ids)

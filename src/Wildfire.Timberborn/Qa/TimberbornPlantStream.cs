@@ -47,7 +47,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 return false;
             }
             if (!ReferenceEquals(check.Facts, prior) || prior.Body.SpecId != specId ||
-                !ReferenceEquals(check.Block.Blocks, prior.Blocks) || !check.Block.Placement.Equals(prior.Placement))
+                !prior.Geometry.MatchesPlacement(check.Block.Blocks, check.Block.Placement))
                 return false;
             var plant = prior.Plant!;
             if (!plant.Components.Matches(check.Entity.AllComponents)) return false;

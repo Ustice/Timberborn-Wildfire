@@ -308,7 +308,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // An unowned remnant needs the stock admission test again. For an
             // owned one RefreshBodies distinguishes partial and final pickups.
             if (!allowRefresh || check.UnownedRemnant ||
-                !ReferenceEquals(block.Blocks, prior.Blocks) || !block.Placement.Equals(prior.Placement)) return null;
+                !prior.Geometry.Matches(block.Blocks, block.Placement, projection.World.Grid)) return null;
             var facts = CaptureBodyFacts(check.Entity, block, projection.World.Grid, out _, specId);
             if (!check.Identity.Matches(_entities) || !MatchesBody(check.Entity, block, facts)) return null;
             (checks ??= (BodyCheck[])projection.Bodies.Clone())[i] = check with { Facts = facts };
@@ -337,7 +337,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var grid = environment.Grid;
         var membership = new NativeListSnapshot<EntityComponent>(_entities.Entities);
         var entities = membership.Items;
-        _footprints.RetainEntities(entities.Select(entity => entity.EntityId));
         var excluded = new List<TimberbornInitialExcludedEntity>();
         var waterSources = new List<TimberbornInitialWaterSource>();
         var validate = new List<Func<bool>>();
@@ -380,7 +379,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 var waterPlacement = block.Placement;
                 var waterBlocks = block.Blocks;
                 var source = new TimberbornInitialWaterSource(id, specId!, TimberbornEntityComponentCells.IsBadwaterSourceName(specId!),
-                    _footprints.Project(id, waterBlocks, waterPlacement, grid));
+                    TimberbornNativeMaterialFootprint.Project(waterBlocks, waterPlacement, grid));
                 waterSources.Add(source);
                 var water = identity;
                 validate.Add(() => water.Matches(_entities) && water.Block.Name == source.SpecId &&

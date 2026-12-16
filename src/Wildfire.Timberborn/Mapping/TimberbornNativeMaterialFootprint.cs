@@ -7,6 +7,20 @@ namespace Wildfire.Timberborn.Mapping;
 
 public readonly record struct TimberbornMaterialFootprintSlot(TimberbornCellCoordinates LocalCoordinates, int CellIndex);
 
+// Keep the geometry key alongside the captured body. Its immutable footprint
+// survives stock changes without indexing every entity a second time.
+internal readonly record struct NativeFootprintKey(Blocks Blocks, Placement Placement, FireGrid Grid)
+{
+    public bool Matches(Blocks blocks, Placement placement, FireGrid grid) =>
+        Grid == grid && MatchesPlacement(blocks, placement);
+
+    internal bool MatchesPlacement(Blocks blocks, Placement placement) =>
+        ReferenceEquals(Blocks, blocks) && Placement.Equals(placement);
+
+    internal IReadOnlyList<TimberbornMaterialFootprintSlot> Project() =>
+        TimberbornNativeMaterialFootprint.Project(Blocks, Placement, Grid);
+}
+
 /// <summary>Native local coordinates identify slots; placement only decides their current world cells.</summary>
 public static class TimberbornNativeMaterialFootprint
 {

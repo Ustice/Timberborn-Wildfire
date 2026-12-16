@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using Timberborn.BlockSystem;
-using Timberborn.Coordinates;
 using Timberborn.EntitySystem;
 using Wildfire.Core;
 
@@ -21,19 +20,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // their exact owners, inventory references and names. Current quantities, yields,
         // construction and placement still come from this read. A match here
         // covers this body only for the current synchronous planning scope.
-        if (_capturedBodies.TryGetValue(entity, out var previous) && previous.Grid == grid &&
+        if (_capturedBodies.TryGetValue(entity, out var previous) && previous.Geometry.Grid == grid &&
             MatchesBody(entity, block, previous, observedName))
         {
             matched = true;
             _reusedBodyCaptures++;
             return previous;
         }
-        var blocks = block.Blocks;
-        var placement = block.Placement;
-        var footprint = _footprints.Project(entity.EntityId, blocks, placement, grid);
+        var geometry = new NativeFootprintKey(block.Blocks, block.Placement, grid);
+        var footprint = previous is not null && previous.Geometry.Matches(geometry.Blocks, geometry.Placement, grid)
+            ? previous.Body.Footprint : geometry.Project();
         var inventories = TimberbornNativeInventoryRoles.Capture(entity);
         var body = BuildBodyFacts(entity, observedName ?? block.Name, footprint, inventories);
-        var captured = new CapturedNativeBody(grid, blocks, placement, body, inventories,
+        var captured = new CapturedNativeBody(geometry, body, inventories,
             new(body.EntityId, inventories.Select(inventory => inventory.Declaration)),
             PlantBindings.Observe(entity, body, inventories),
             SimpleBodyBindings.Observe(entity, body, inventories));
@@ -52,11 +51,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return false;
         // Immutable Blocks + placement + grid are the footprint cache key. Keep that key
         // with the result so every recheck can verify it without enumerating the slots.
-        if (!ReferenceEquals(block.Blocks, captured.Blocks) || !block.Placement.Equals(captured.Placement))
+        if (!captured.Geometry.MatchesPlacement(block.Blocks, block.Placement))
             return false;
 #if WILDFIRE_VERIFY_PROJECTION
         if (!captured.Body.Footprint.SequenceEqual(TimberbornNativeMaterialFootprint.Project(
-                block.Blocks, block.Placement, captured.Grid)))
+                block.Blocks, block.Placement, captured.Geometry.Grid)))
             throw new InvalidOperationException("Retained footprint differs from the current block projection.");
 #endif
         bool matches;
@@ -78,7 +77,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return body.FuelHeight == body.HeightAt(growth);
     }
 
-    private sealed record CapturedNativeBody(FireGrid Grid, Blocks Blocks, Placement Placement,
+    private sealed record CapturedNativeBody(NativeFootprintKey Geometry,
         TimberbornInitialMaterialBody Body,
         IReadOnlyList<TimberbornDeclaredInventory> Inventories, TimberbornBodyInventoryDeclarations Declarations,
         PlantBindings? Plant, SimpleBodyBindings? Simple);
