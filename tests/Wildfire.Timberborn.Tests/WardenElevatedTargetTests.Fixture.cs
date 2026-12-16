@@ -146,6 +146,23 @@ public sealed partial class WardenElevatedTargetTests
                 _air[grid.ToIndex(x, 2, 2)] = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
         }
 
+        internal bool DispatchAcrossRoad(out object? bend)
+        {
+            var start = Vector(4.5f, 1, .5f);
+            var method = _selector.GetType().GetMethod("FindTarget", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            object?[] args = [start, start, null, null, null];
+            string reason = method.Invoke(_selector, args)!.ToString()!;
+            var route = args[3]!;
+            var type = route.GetType();
+            bend = type.GetProperty("Via")!.GetValue(route);
+            if (reason == "NoSafeFire") return false;
+            Assert.Equal("None", reason);
+            var target = args[2]!;
+            Assert.Equal(FireIndex, target.GetType().GetProperty("CellIndex")!.GetValue(target));
+            Assert.Equal(target.GetType().GetProperty("Approach")!.GetValue(target), type.GetProperty("End")!.GetValue(route));
+            return true;
+        }
+
         internal object? RouteBucket(object? trip = null, bool resume = false)
         {
             var start = Vector(4.5f, 1, .5f);

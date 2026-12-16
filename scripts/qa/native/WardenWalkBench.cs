@@ -116,7 +116,7 @@ internal sealed class WardenWalkBench : IDisposable
         rig.Walker.StartedNewPath += (_, _) => walks.Add(rig.Walker.PathCorners.Last().Position);
     }
 
-    private void Save(string directory)
+    private void Save(string directory, string prefix = "warden")
     {
         var worker = new SerializedEntity(owner.EntityId, "Worker");
         var depot = new SerializedEntity(post.EntityId, "Post");
@@ -126,7 +126,7 @@ internal sealed class WardenWalkBench : IDisposable
         tank.Save(write);
         reserver.Save(write);
         actor.Save(write);
-        WriteWorld(Path.Combine(directory, $"warden-{actor.Phase}.json"), worker, depot);
+        WriteWorld(Path.Combine(directory, $"{prefix}-{actor.Phase}.json"), worker, depot);
     }
 
     private static EntityComponent Entity(SerializedEntity saved)
@@ -154,6 +154,7 @@ internal sealed class WardenWalkBench : IDisposable
             floor.Add(Start + Vector3.left * x);
         }
         var graph = new TerrainRoutes(new(9, 9, 5));
+        Crossings(graph, phase, directory);
         if (phase != "save")
         {
             foreach (var step in phase == "load" ? new[] { WardenPhase.Fetching, WardenPhase.Approaching } :
@@ -168,7 +169,6 @@ internal sealed class WardenWalkBench : IDisposable
             }
             return;
         }
-        Crossings(graph);
         using var empty = new WardenWalkBench(graph.Connect(floor), false);
         empty.RecordTrip(directory);
         using var loaded = new WardenWalkBench(graph.Connect(floor), true);
@@ -191,13 +191,27 @@ internal sealed class WardenWalkBench : IDisposable
 
     // A raised crown has exactly one throwing position six steps from
     // the station. A parallel lane starts after the station entrance.
-    private static void Crossings(TerrainRoutes graph)
+    private static void Crossings(TerrainRoutes graph, string phase, string directory)
     {
         var floor = new List<Vector3> { Door + Vector3.back };
         for (int x = 0; x <= 6; x++) floor.Add(Door + Vector3.right * x);
         for (int x = 1; x <= 5; x++) floor.Add(Door + Vector3.right * x + Vector3.forward);
         var navigation = graph.Connect(floor);
         var stop = new Vector3(6.5f, 1, 4.5f);
+        if (phase == "verify") return;
+        if (phase == "load")
+        {
+            var save = ReadWorld(Path.Combine(directory, "lane-Approaching.json"));
+            using var resumed = new WardenWalkBench(navigation, true, save, crossing: true);
+            resumed.Smoke(4, 3);
+            resumed.ResumeCrossing(stop);
+            using var blocked = new WardenWalkBench(navigation, true, save, crossing: true);
+            blocked.Smoke(4, 3);
+            blocked.Smoke(5, 3);
+            blocked.ReturnToStation(1);
+            Debug.Log("BENCH crossing resumed, closed on load and returned one water");
+            return;
+        }
         using var clear = new WardenWalkBench(navigation, true, crossing: true);
         clear.Spray(stop);
         using var closed = new WardenWalkBench(navigation, false, crossing: true);
@@ -214,8 +228,28 @@ internal sealed class WardenWalkBench : IDisposable
         packed.Spray(entry, exit, stop);
         using var refill = new WardenWalkBench(navigation, false, crossing: true);
         refill.Smoke(4, 3);
-        refill.Spray(Door, entry, exit, stop);
+        Require(refill.actor.TryLaunch(refill.station), "Missing refill");
+        int tick = 0;
+        while (refill.walks.Count < 3 && ++tick < 24) refill.Advance();
+        Require(refill.actor.Detouring && refill.walks.Last() == exit && refill.host.transform.position.z > 5,
+            "Did not start crossing the side lane");
+        Debug.Log($"BENCH crossing save {refill.host.transform.position} tick={tick}");
+        refill.Save(directory, "lane");
+        refill.Aim(new[] { Door, entry, exit, stop }, tick);
+        refill.Commit();
         Debug.Log("BENCH crossing clear, blocked, loaded through side lane, refilled through side lane");
+    }
+
+    private void ResumeCrossing(Vector3 stop)
+    {
+        Require(actor.Phase == WardenPhase.Approaching && tank.AmountInStock("Water") == 1,
+            "Missing loaded crossing");
+        int ticks = 0;
+        while (actor.Phase != WardenPhase.AwaitingApplication && ++ticks < 64) Advance();
+        Require(walks.Last() == stop && field.AtSafeEndpoint(host.transform.position, stop),
+            "Restored Warden missed the final stop");
+        Debug.Log($"BENCH crossing resume stops={string.Join(", ", walks)} ticks={ticks}");
+        Commit();
     }
 
     private void Smoke(int y, byte density, byte pollution = 0) =>

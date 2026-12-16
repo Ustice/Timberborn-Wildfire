@@ -2379,3 +2379,17 @@ A local survey of 1.1.2.9 blueprints and material metadata found at least one ma
 The [Metal render check](../../scripts/qa/native/ScorchBench.cs) used the game importer and native status and closure code on Wildfire’s Fire Bell and Warden Station with substitute wood and lighting. On the 448 × 448 plates, 40,155 bell pixels and 46,484 station pixels darkened by more than 16 red levels. Both restored PNGs matched their originals byte for byte. The inactive cutaway was checked separately. The copied settlement still needs the platform trial for actual game materials, camera cuts and reconstruction.
 
 A separate Unity stress run queued 512 owners with 3,072 material slots sharing five baked textures. Processing one owner at a time took 0.015 ms median and 0.018 ms at the 95th percentile on the calling thread. The first cold step took 7.8 ms. These timings exclude GPU completion and live game frame pacing. Release, removal and cancellation followed by requeue left no stale overrides. Unity's thread-local `GC.Alloc` recorder counted 60 events across 20 unchanged closure synchronizations before reusing the deletion list and zero afterward. It recorded zero events for 10,000 empty queue advances and one for the allocation control.
+
+### Smoke before Warden dispatch
+
+At `a0e78c99`, a loaded Warden could detour if smoke arrived after launch but refused the same job if the crossing was already smoky. On the [two-lane crossing](../../scripts/qa/native/WardenWalkBench.cs) the new dispatch used the side lane for one band of contaminated smoke at head height. With three bands of clean smoke it fetched a refill and used the same bends. Both reached the sole spray position and spent one water. Blocking both lanes prevented reservation. On reload partway across, the worker either finished or returned the full tank when the side lane filled with smoke. This uses native pathfinding, movement and stock with supplied terrain, smoke and spray receipts.
+
+For a paired route comparison we reused the 143 Iron Teeth checkpoints above. The original fields preserved all 142 successful approaches across level exposed terrain and all 86 on the Path-only graph. We then raised smoke density to at least three at head height one, two, three, four or five tiles toward the grove from the station access, with widths of one, three and nine tiles. All other field values stayed as recorded.
+
+| Width in tiles | Direct approaches on terrain | Additional approaches via side lanes | Additional approaches on Paths alone |
+| --- | ---: | ---: | ---: |
+| 1 | 700 / 715 | 9 | 0 |
+| 3 | 689 / 715 | 20 | 0 |
+| 9 | 0 / 715 | 0 | 0 |
+
+The simulation checkpoints come from repeated trials in one district. Timberborn can pick different equal-length paths after earlier queries. The comparison reused the first native answer per graph and directed pair, starting with fresh pathfinding state for each pair. We checked every leg, coverage of the chosen flame and the final stop. Checking the crossing before both approaches cut extra terrain queries from 5,790 to 3,048 across the modified fields. The wide strip accounted for 2,937 of those. This measures route availability and path requests, not live frame time or structures saved.

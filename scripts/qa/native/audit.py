@@ -210,6 +210,19 @@ def audit_warden(folder):
         assert parts.get("GoodReserver") == ({"StockReservation": claim} if fetching else None)
         assert post["Components"] == ({"Inventory:Station": stock} if fetching else {})
         assert parts.get("Inventory:Wildfire.WardenEquipment") == (stock if code in (2, 4) else None)
+    worker, post = json.loads((folder / "lane-Approaching.json").read_text())["Entities"]
+    assert (worker["Template"], post["Template"]) == ("Worker", "Post")
+    assert not post["Components"]
+    parts = worker["Components"]
+    position = parts["Bench"]["Position"]
+    assert 3 <= position["X"] < 4 and position["Y"] == 1 and position["Z"] == 5.5
+    assert "GoodReserver" not in parts and parts["Inventory:Wildfire.WardenEquipment"] == stock
+    stop = dict(west, X=6.5)
+    assert parts["Wildfire.WardenExecutor"] == {
+        "Phase": 2, "Hours": .01, "Station": post["Id"] + ":WardenStation",
+        "Cell": 287, "Approach": stop, "Destination": stop
+    }
+    print("Mid-detour save held one water and the final spray destination.")
     print("One Warden reservation, refill, pending spray and settled return matched across four saves.")
 
 

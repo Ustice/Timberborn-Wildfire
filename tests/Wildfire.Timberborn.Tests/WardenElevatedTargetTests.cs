@@ -31,6 +31,31 @@ public sealed partial class WardenElevatedTargetTests
     }
 
     [Fact]
+    public void WardenDispatchSpendsOneBypassSearchOnlyAfterEveryDirectApproachFails()
+    {
+        var f = new Fixture(3);
+        f.CoverRoad(1);
+        Assert.True(f.DispatchAcrossRoad(out var sideLane));
+        Assert.NotNull(sideLane);
+        // Twelve possible stops, six lateral offsets and at most three
+        // legs per offset. No extra path for the original obstruction.
+        Assert.InRange(f.PathQueries, 1, 30);
+        Assert.Null(f.VolunteerApproach(16));
+
+        f.CoverRoad(4);
+        f.PathQueries = 0;
+        Assert.False(f.DispatchAcrossRoad(out var blocked));
+        Assert.Null(blocked);
+        Assert.InRange(f.PathQueries, 1, 30);
+
+        f.CoverRoad(-1);
+        f.PathQueries = 0;
+        Assert.True(f.DispatchAcrossRoad(out var clear));
+        Assert.Null(clear);
+        Assert.Equal(1, f.PathQueries);
+    }
+
+    [Fact]
     public void FirstVolunteerOfferLooksPastAStopOutsideTheWorkersRadius()
     {
         // Worker at (4,0), bell at (4,2), flame at (4,4). The first

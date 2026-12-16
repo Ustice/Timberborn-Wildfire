@@ -120,6 +120,14 @@ ledge. The worker must take the shorter walk to a different ledge. Each case
 requires gear on the walk, physical arrival, a single water input and an
 empty pack after its receipt. The bench supplies the fire and receipt.
 
+The crossing has one spray stop and two lanes. Check the direct walk in
+clear air, a retained load around thin contaminated smoke and a refill
+around dense clean smoke. With both lanes blocked no water may be claimed.
+The second editor resumes a save partway along the side lane, then repeats
+the load with smoke on the worker’s own tile. Expect one spray on the
+first branch and a full return to storage on the second. The Python audit
+checks that the saved destination was the spray stop, not a bend.
+
 The westbound trip saves during the walk to refill, after refill, with a
 prepared shot and just after discharge. Each restart restores the position,
 executor, inventories and reservation through the game serializers. The bench

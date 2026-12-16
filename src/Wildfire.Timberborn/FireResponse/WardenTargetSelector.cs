@@ -16,7 +16,7 @@ public sealed class WardenTargetSelector
     private readonly FireSafetyField _field;
     // Several fire cells can use the same throwing position. Keep the
     // navigation result only for this one worker's synchronous search.
-    private readonly Dictionary<Vector3, (double? Distance, bool Obstructed)> _approachDistances = new();
+    private readonly Dictionary<Vector3, double?> _approachDistances = new();
     private readonly List<(Vector3 Stop, double LowerBound, int Order)> _stops = new(12);
     private IReadOnlyList<ushort>? _observedCells;
     private readonly List<(int Index, Vector3 Position)> _burning = new();
@@ -37,7 +37,7 @@ public sealed class WardenTargetSelector
         foreach (var fire in Nearby(start, bell, range))
         foreach (var stop in WorkingPositions(fire.Position))
         {
-            if (!InRange(stop, start, range) || !ApproachPath(start, stop).Distance.HasValue) continue;
+            if (!InRange(stop, start, range) || !ApproachDistance(start, stop, out _).HasValue) continue;
             target = new(fire.Index, stop);
             return true;
         }
@@ -57,7 +57,7 @@ public sealed class WardenTargetSelector
         _approachDistances.Clear();
         var reason = WardenResponseReason.OutOfRange;
         Vector3? fallback = null;
-        WardenTarget? obstructed = null;
+        BlockedStop? obstructed = null;
         foreach (var fire in Nearby(start, station, ResponseRange))
         {
             // Cell centers are spaced one unit apart. Squared distance up to
@@ -82,59 +82,65 @@ public sealed class WardenTargetSelector
             return WardenResponseReason.None;
         }
         if (fallback.HasValue) return WardenResponseReason.None;
-        if (obstructed is not { } stop || !_field.TryPlanDelivery(start, stop.Approach, out route)) return reason;
-        target = stop;
+        if (obstructed is not { } stop ||
+            _field.Bypass(field, start, stop.Target.Approach, stop.Hit) is not { } bypass) return reason;
+        target = stop.Target;
+        route = bypass;
         return WardenResponseReason.None;
     }
 
-    private (double? Distance, bool Obstructed) ApproachPath(Vector3 from, Vector3 approach)
+    private readonly record struct BlockedStop(WardenTarget Target, FireSafetyField.Blockage Hit);
+
+    private double? ApproachDistance(Vector3 from, Vector3 approach, out FireSafetyField.Blockage? obstruction)
     {
-        if (!_approachDistances.TryGetValue(approach, out var path))
+        // The first visit already nominated this stop if eligible. Only
+        // the distance is needed when another flame shares the same stop.
+        obstruction = null;
+        if (!_approachDistances.TryGetValue(approach, out var distance))
         {
-            path = _field.ThrowingPath(from, approach);
-            _approachDistances[approach] = path;
+            distance = _field.ThrowingDistance(from, approach, out obstruction);
+            _approachDistances[approach] = distance;
         }
-        return path;
+        return distance;
     }
 
-    private Vector3? SafeApproach(Vector3 start, (int Index, Vector3 Position) fire, WardenApproaches? history,
-        ref WardenTarget? obstructed)
+    private Vector3? SafeApproach(Vector3 from, (int Index, Vector3 Position) fire, WardenApproaches? history,
+        ref BlockedStop? obstructed)
     {
         // Keep the extra distance from flames even if a closer stop would
         // save a few steps. Only compare routes within one ring at a time.
         foreach (var ring in ApproachRings)
-            if (ShortestApproach(start, fire, ring, history, ref obstructed) is { } stop) return stop;
+        {
+            SortStops(from, fire.Position, ring);
+            Vector3? best = null;
+            double shortest = double.PositiveInfinity;
+            foreach (var candidate in _stops)
+            {
+                // A path cannot beat a shorter straight line.
+                if (candidate.LowerBound >= shortest) break;
+                if (history?.Avoid(candidate.Stop, _field.Revision) == true) continue;
+                double? path = ApproachDistance(from, candidate.Stop, out var obstruction);
+                if (obstruction is { } hit) obstructed ??= new(new(fire.Index, candidate.Stop), hit);
+                if (path is not double distance || distance >= shortest) continue;
+                best = candidate.Stop;
+                shortest = distance;
+            }
+            if (best.HasValue) return best;
+        }
         return null;
     }
 
-    private Vector3? ShortestApproach(Vector3 from, (int Index, Vector3 Position) fire, Vector3[] ring,
-        WardenApproaches? history, ref WardenTarget? obstructed)
+    private void SortStops(Vector3 from, Vector3 fire, Vector3[] ring)
     {
         var start = FireSafetyField.Point(from);
         _stops.Clear();
-        foreach (var stop in RingStops(fire.Position, ring))
+        foreach (var stop in RingStops(fire, ring))
             _stops.Add((stop, start.DistanceTo(FireSafetyField.Point(stop)), _stops.Count));
         _stops.Sort(static (a, b) =>
         {
             int byDistance = a.LowerBound.CompareTo(b.LowerBound);
             return byDistance != 0 ? byDistance : a.Order.CompareTo(b.Order);
         });
-
-        Vector3? best = null;
-        double shortest = double.PositiveInfinity;
-        foreach (var candidate in _stops)
-        {
-            // A path can wind around obstacles but can never beat a shorter
-            // straight line. Usually one native route is enough.
-            if (candidate.LowerBound >= shortest) break;
-            if (history?.Avoid(candidate.Stop, _field.Revision) == true) continue;
-            var path = ApproachPath(from, candidate.Stop);
-            if (path.Obstructed) obstructed ??= new WardenTarget(fire.Index, candidate.Stop);
-            if (path.Distance is not double distance || distance >= shortest) continue;
-            best = candidate.Stop;
-            shortest = distance;
-        }
-        return best;
     }
 
     // A volunteer can still defend the edge of a moving incident. Check the bell’s
@@ -151,7 +157,7 @@ public sealed class WardenTargetSelector
         {
             if ((approach - origin).sqrMagnitude > range * range ||
                 (approach - from).sqrMagnitude >= shortest * shortest) continue;
-            if (ApproachPath(from, approach).Distance is not double distance || distance >= shortest) continue;
+            if (ApproachDistance(from, approach, out _) is not double distance || distance >= shortest) continue;
             shortest = distance;
             target = new WardenTarget(fire.Index, approach);
         }

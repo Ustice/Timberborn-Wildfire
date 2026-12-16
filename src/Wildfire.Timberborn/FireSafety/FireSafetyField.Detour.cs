@@ -21,7 +21,7 @@ internal readonly record struct DeliveryRoute(long Revision, Vector3 End, Delive
 
 public sealed partial class FireSafetyField
 {
-    private readonly record struct Blockage(WalkPoint Center, Vector3 Direction);
+    internal readonly record struct Blockage(WalkPoint Center, Vector3 Direction);
 
     // Unimplemented partial methods are erased outside private route trials.
     partial void StartPlan();
@@ -67,10 +67,20 @@ public sealed partial class FireSafetyField
             if (hit.HasValue) blocked ??= (access, hit.Value);
         }
         if (blocked is not { } first || hazards.Risk(Point(start)) is < 0 or >= 2) return null;
+        return Bypass(hazards, start, first.End, first.Hit, revision);
+    }
+
+    // Use the obstruction the pathfinder actually hit. Repeating its query
+    // can produce a different route across an equally short stretch of land.
+    internal DeliveryRoute? Bypass(FireFieldObservation field, Vector3 start, Vector3 end, Blockage hit) =>
+        Bypass(Hazards(field), start, end, hit, Revision);
+
+    private DeliveryRoute? Bypass(WalkHazards hazards, Vector3 start, Vector3 end, Blockage hit, long revision)
+    {
         StartPlan();
-        bool found = PlanBypass(hazards, start, first.End, first.Hit, out var via);
+        bool found = PlanBypass(hazards, start, end, hit, out var via) && Revision == revision;
         EndPlan(found, via);
-        return found ? new(revision, first.End, via) : null;
+        return found ? new(revision, end, via) : null;
     }
 
     internal bool TryWardenReturn(Vector3 start, IEnumerable<Vector3> accesses, out DeliveryRoute route)
@@ -123,8 +133,12 @@ public sealed partial class FireSafetyField
             var entry = CellCenter(side - forward * 2);
             var exit = CellCenter(side + forward * 2);
             if (!Usable(entry) || !Usable(exit)) continue;
-            if (Distance(hazards, start, entry, false, out _) is not double a ||
-                Distance(hazards, entry, exit, false, out _) is not double b ||
+            // Smoke often covers several lanes. Reject a blocked crossing
+            // before asking for the walk to either end of it.
+            if (best < double.PositiveInfinity && Point(start).DistanceTo(Point(entry)) +
+                Point(entry).DistanceTo(Point(exit)) + Point(exit).DistanceTo(Point(end)) >= best) continue;
+            if (Distance(hazards, entry, exit, false, out _) is not double b ||
+                Distance(hazards, start, entry, false, out _) is not double a ||
                 Distance(hazards, exit, end, false, out _) is not double c || a + b + c >= best) continue;
             best = a + b + c;
             detour = new DeliveryDetour(entry, exit);
