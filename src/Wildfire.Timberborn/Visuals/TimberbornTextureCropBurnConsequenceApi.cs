@@ -109,7 +109,7 @@ public sealed partial class TimberbornTextureCropBurnConsequenceApi : ITimberbor
         int changed = ApplyBurnedTextures(crop, crop.Name);
         if (changed > 0) return new(TimberbornCropBurnConsequenceStatus.Applied, VisualStateUpdated: true);
         bool alreadyBurned = crop.Transform.GetComponentsInChildren<Renderer>(includeInactive: true)
-            .SelectMany(renderer => renderer.sharedMaterials).Any(material => material is not null && IsBurnedMaterial(material));
+            .Any(_textureDeriver.Plants.IsBurned);
         return new(alreadyBurned ? TimberbornCropBurnConsequenceStatus.AlreadySatisfied : TimberbornCropBurnConsequenceStatus.Unavailable);
     }
 
@@ -222,59 +222,9 @@ public sealed partial class TimberbornTextureCropBurnConsequenceApi : ITimberbor
             binder: null, Type.EmptyTypes, modifiers: null) ?? throw new MissingMethodException(target.GetType().FullName, methodName);
         method.Invoke(target, null);
     }
-    private int ApplyBurnedTextures(BlockObject blockObject, string textureLabel)
-    {
-        return blockObject.Transform
-            .GetComponentsInChildren<Renderer>(includeInactive: true)
-            .Sum(renderer => ApplyBurnedTextures(renderer, textureLabel));
-    }
-
-    private int ApplyBurnedTextures(Renderer renderer, string textureLabel)
-    {
-        Material?[] materials = renderer.sharedMaterials;
-        Material?[] updatedMaterials = materials
-            .Select(material => CreateBurnedMaterialOrOriginal(material, textureLabel))
-            .ToArray();
-        int updatedMaterialCount = Enumerable.Range(0, materials.Length)
-            .Count(index => !ReferenceEquals(materials[index], updatedMaterials[index]));
-
-        if (updatedMaterialCount > 0)
-        {
-            renderer.sharedMaterials = updatedMaterials;
-        }
-
-        return updatedMaterialCount;
-    }
-
-    private Material? CreateBurnedMaterialOrOriginal(Material? source, string textureLabel)
-    {
-        if (source is null ||
-            IsBurnedMaterial(source) ||
-            !source.HasProperty("_MainTex") ||
-            source.mainTexture is null)
-        {
-            return source;
-        }
-
-        Texture2D? burnedTexture = _textureDeriver.DeriveBurnedTexture(source.mainTexture, textureLabel);
-        return burnedTexture is null ? source : CreateBurnedMaterial(source, burnedTexture);
-    }
-
-    private static Material CreateBurnedMaterial(Material source, Texture burnedTexture)
-    {
-        Material material = new(source)
-        {
-            name = $"{source.name} Wildfire Burned",
-            mainTexture = burnedTexture,
-            hideFlags = HideFlags.HideAndDontSave,
-        };
-        return material;
-    }
-
-    private static bool IsBurnedMaterial(Material material)
-    {
-        return material.name.EndsWith(" Wildfire Burned", StringComparison.Ordinal);
-    }
+    private int ApplyBurnedTextures(BlockObject blockObject, string textureLabel) =>
+        blockObject.Transform.GetComponentsInChildren<Renderer>(includeInactive: true)
+            .Sum(renderer => _textureDeriver.Plants.Paint(renderer, textureLabel, BurnedPlantMaterials.Finish.Crop));
 
     private static bool IsCropOrHarvestableName(string name)
     {

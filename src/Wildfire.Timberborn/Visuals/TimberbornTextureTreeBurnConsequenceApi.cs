@@ -15,9 +15,6 @@ namespace Wildfire.Timberborn.Visuals;
 
 public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbornLiveTreeBurnConsequenceApi, IStandingTimberLoss
 {
-    private static readonly string[] BurnedTexturePropertyNames = { "_MainTex", "_BaseMap" };
-    private static readonly string[] TintPropertyNames = { "_Color", "_BaseColor" };
-    private static readonly Color CharredTintColor = new(0.12f, 0.10f, 0.08f, 1f);
     private readonly ITimberbornFireLogSink _logSink;
     private readonly TimberbornRuntimeBurnedTextureDeriver _textureDeriver;
     private readonly EntityRegistry _entities;
@@ -264,55 +261,13 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
             throw new InvalidOperationException("Native tree component changed during a compound leftover action; completion is unknown.");
     }
 
-    private static bool HasBurnedMaterial(BlockObject blockObject)
-    {
-        return blockObject.Transform
-            .GetComponentsInChildren<Renderer>(includeInactive: false)
-            .Any(static renderer => renderer.sharedMaterials
-                .Any(static material => material is not null && IsBurnedMaterial(material)));
-    }
+    private bool HasBurnedMaterial(BlockObject blockObject) =>
+        blockObject.Transform.GetComponentsInChildren<Renderer>(includeInactive: false)
+            .Any(_textureDeriver.Plants.IsBurned);
 
-    private int ApplyCharredTintToActive(BlockObject blockObject)
-    {
-        return blockObject.Transform
-            .GetComponentsInChildren<Renderer>(includeInactive: false)
-            .Sum(static renderer => ApplyCharredTint(renderer));
-    }
-
-    private static int ApplyCharredTint(Renderer renderer)
-    {
-        Material?[] materials = renderer.sharedMaterials;
-        int count = 0;
-        Material?[] updated = materials.Select(material =>
-        {
-            if (material is null || IsBurnedMaterial(material))
-            {
-                return material;
-            }
-
-            string? tintProp = TintPropertyNames.FirstOrDefault(p => material.HasProperty(p));
-            if (tintProp is null)
-            {
-                return material;
-            }
-
-            Material tinted = new(material)
-            {
-                name = $"{material.name} Wildfire Burned",
-                hideFlags = HideFlags.HideAndDontSave,
-            };
-            tinted.SetColor(tintProp, CharredTintColor);
-            count++;
-            return tinted;
-        }).ToArray();
-
-        if (count > 0)
-        {
-            renderer.sharedMaterials = updated;
-        }
-
-        return count;
-    }
+    private int ApplyCharredTintToActive(BlockObject blockObject) =>
+        blockObject.Transform.GetComponentsInChildren<Renderer>(includeInactive: false)
+            .Sum(renderer => _textureDeriver.Plants.Paint(renderer, blockObject.Name, BurnedPlantMaterials.Finish.Tint));
 
     private static bool IsInLeftoverState(Cuttable cuttable)
     {
@@ -372,19 +327,7 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
     {
         try
         {
-            Material?[] materials = renderer.sharedMaterials;
-            Material?[] updatedMaterials = materials
-                .Select(material => CreateBurnedMaterialOrOriginal(material, textureLabel))
-                .ToArray();
-            int updatedMaterialCount = Enumerable.Range(0, materials.Length)
-                .Count(index => !ReferenceEquals(materials[index], updatedMaterials[index]));
-
-            if (updatedMaterialCount > 0)
-            {
-                renderer.sharedMaterials = updatedMaterials;
-            }
-
-            return updatedMaterialCount;
+            return _textureDeriver.Plants.Paint(renderer, textureLabel, BurnedPlantMaterials.Finish.Tree);
         }
         catch (Exception exception) when (TimberbornRuntimeBurnedTextureBehavior.ShouldSkipInvalidRendererOrMaterial(exception))
         {
@@ -395,67 +338,6 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
             return 0;
         }
     }
-
-    private Material? CreateBurnedMaterialOrOriginal(Material? source, string textureLabel)
-    {
-        if (source == null || IsBurnedMaterial(source))
-        {
-            return source;
-        }
-
-        try
-        {
-            TexturePropertyBinding? textureBinding = BurnedTexturePropertyNames
-                .Select(propertyName => TryGetTexture(source, propertyName))
-                .FirstOrDefault(static binding => binding.HasValue);
-            if (!textureBinding.HasValue)
-            {
-                return source;
-            }
-
-            Texture2D? burnedTexture = _textureDeriver.DeriveBurnedTexture(textureBinding.Value.Texture, textureLabel);
-            return burnedTexture is null
-                ? source
-                : CreateBurnedMaterial(source, burnedTexture, textureBinding.Value.PropertyName);
-        }
-        catch (Exception exception) when (TimberbornRuntimeBurnedTextureBehavior.ShouldSkipInvalidRendererOrMaterial(exception))
-        {
-            _logSink.Warning(
-                $"{TimberbornRuntimeBurnedTextureBehavior.TreeBurnedTextureMaterialSkippedToken} " +
-                $"reason=material_invalid target={TimberbornQaCommandBridge.FormatToken(textureLabel)} " +
-                $"message={TimberbornQaCommandBridge.FormatToken(exception.Message)}");
-            return source;
-        }
-    }
-
-    private static Material CreateBurnedMaterial(Material source, Texture burnedTexture, string propertyName)
-    {
-        Material material = new(source)
-        {
-            name = $"{source.name} Wildfire Burned",
-            hideFlags = HideFlags.HideAndDontSave,
-        };
-        material.SetTexture(propertyName, burnedTexture);
-        return material;
-    }
-
-    private static bool IsBurnedMaterial(Material material)
-    {
-        return material != null && material.name.EndsWith(" Wildfire Burned", StringComparison.Ordinal);
-    }
-
-    private static TexturePropertyBinding? TryGetTexture(Material material, string propertyName)
-    {
-        if (!material.HasProperty(propertyName))
-        {
-            return null;
-        }
-
-        Texture texture = material.GetTexture(propertyName);
-        return texture is null ? null : new TexturePropertyBinding(propertyName, texture);
-    }
-
-    private readonly record struct TexturePropertyBinding(string PropertyName, Texture Texture);
 
     private Renderer[] GetLiveRenderers(BlockObject blockObject)
     {

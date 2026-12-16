@@ -39,17 +39,26 @@ public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService cam
     private void Inspect()
     {
         var slots = new List<string>();
+        var blockProperties = new MaterialPropertyBlock();
         foreach (var entity in entities.Entities)
         {
             if (entity.GetComponent<TemplateSpec>()?.TemplateName != "Pine") continue;
             var block = entity.GetComponent<BlockObject>();
             foreach (var renderer in block.Transform.GetComponentsInChildren<Renderer>(true))
-            foreach (var m in renderer.sharedMaterials)
             {
-                if (!m || !m.name.EndsWith(" Wildfire Burned", StringComparison.Ordinal)) continue;
-                bool visible = renderer.gameObject.activeInHierarchy && renderer.enabled;
-                string name = m.name.Replace(" Wildfire Burned", "");
-                slots.Add($"{entity.EntityId:N}\t{visible}\t{name}\t{m.GetEntityId()}\t{m.mainTexture?.GetEntityId()}");
+                var materials = renderer.sharedMaterials;
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    var m = materials[i];
+                    if (!m) continue;
+                    renderer.GetPropertyBlock(blockProperties, i);
+                    var texture = blockProperties.GetTexture("_MainTex") ?? blockProperties.GetTexture("_BaseMap");
+                    bool copy = m.name.EndsWith(" Wildfire Burned", StringComparison.Ordinal);
+                    if (copy) texture = m.mainTexture;
+                    if (!texture || !texture.name.EndsWith(" RuntimeBurned", StringComparison.Ordinal)) continue;
+                    bool visible = renderer.gameObject.activeInHierarchy && renderer.enabled;
+                    slots.Add($"{entity.EntityId:N}\t{visible}\t{m.name}\t{m.GetEntityId()}\t{texture.GetEntityId()}");
+                }
             }
         }
         File.WriteAllLines(Path.Combine(GroveDrill.Directory, "plant-materials.tsv"), slots);

@@ -39,11 +39,12 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
     private readonly Dictionary<(EntityId Source, int Width, int Height), Texture2D> _cache = new();
     private readonly HashSet<EntityId> _outputs = new();
     private Material? _baker;
+    internal BurnedPlantMaterials Plants { get; }
 
     internal void UseShader(Shader shader) =>
         _baker = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
 
-    private static void Release(UnityEngine.Object owned)
+    internal static void Release(UnityEngine.Object owned)
     {
         if (Application.isPlaying) UnityEngine.Object.Destroy(owned);
         else UnityEngine.Object.DestroyImmediate(owned);
@@ -51,6 +52,7 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
 
     public void Dispose()
     {
+        Plants.Clear();
         if (_baker != null) Release(_baker);
         foreach (var texture in _cache.Values)
             if (texture != null) Release(texture);
@@ -61,6 +63,7 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
     public TimberbornRuntimeBurnedTextureDeriver(ITimberbornFireLogSink? logSink = null)
     {
         _logSink = logSink ?? NullTimberbornFireLogSink.Instance;
+        Plants = new(this, _logSink);
     }
 
     // Timberborn uses many separate 1024² plank atlases. Cap their overlays
@@ -68,6 +71,8 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
     // to a synchronous GPU readback for a damaged building.
     internal Texture2D? ScorchWood(Texture source) => _baker == null ? null :
         Derive(source, "Structure", Math.Min(source.width, 512), Math.Min(source.height, 512));
+
+    internal bool IsOutput(Texture? value) => value != null && _outputs.Contains(value.GetEntityId());
 
     public Texture2D? DeriveBurnedTexture(Texture sourceTexture, string textureLabel) =>
         Derive(sourceTexture, textureLabel, sourceTexture.width, sourceTexture.height);

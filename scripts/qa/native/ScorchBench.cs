@@ -54,6 +54,7 @@ internal sealed class ScorchBench : IMaterialRepository
             Require(shader.isSupported, "Char shader unsupported");
             bench._atlas.SetPixels(Enumerable.Repeat(new Color(.79f, .77f, .73f, 1f), 1024 * 1024).ToArray());
             bench._atlas.Apply(true, true);
+            bench.CheckPlantMaterials(shader);
             using var textures = new TimberbornRuntimeBurnedTextureDeriver();
             Require(!textures.ScorchWood(bench._atlas), "CPU fallback ran without the shader");
             textures.UseShader(shader);
@@ -67,6 +68,62 @@ internal sealed class ScorchBench : IMaterialRepository
             foreach (var material in bench._materials.Values) Object.DestroyImmediate(material);
             Object.DestroyImmediate(bench._atlas);
             effects.Unload(true);
+        }
+    }
+
+    private void CheckPlantMaterials(Shader shader)
+    {
+        var source = GetMaterial("Pine");
+        var host = new GameObject("Plant surfaces");
+        var renderer = host.AddComponent<MeshRenderer>();
+        var neighbor = new GameObject("Neighbor");
+        var second = neighbor.AddComponent<MeshRenderer>();
+        second.sharedMaterial = source;
+        renderer.sharedMaterials = new[] { source, source };
+        var textures = new TimberbornRuntimeBurnedTextureDeriver();
+        textures.UseShader(shader);
+        try
+        {
+            var plants = textures.Plants;
+            Require(plants.Paint(renderer, "Pine", BurnedPlantMaterials.Finish.Tree) == 2 &&
+                    plants.Paint(renderer, "Pine", BurnedPlantMaterials.Finish.Tree) == 0 &&
+                    plants.IsBurned(renderer) && !plants.IsBurned(second), "Repeated scorch or affected neighbor");
+            renderer.GetPropertyBlock(_block, 0);
+            var burned = _block.GetTexture("_MainTex");
+            renderer.GetPropertyBlock(_block, 1);
+            Require(burned && burned != _atlas && burned == _block.GetTexture("_MainTex") &&
+                    renderer.sharedMaterials.All(m => m == source) && source.mainTexture == _atlas,
+                "Tree slots changed material or missed the shared texture");
+
+            _block.Clear();
+            _block.SetColor("_Color", Color.green);
+            second.SetPropertyBlock(_block);
+            Require(plants.Paint(second, "Crop", BurnedPlantMaterials.Finish.Crop) == 1, "Crop was not charred");
+            var copy = second.sharedMaterial;
+            second.GetPropertyBlock(_block);
+            Require(_block.GetColor("_Color") == Color.green && copy != source && copy.mainTexture == burned,
+                "Lost the native renderer override or crop texture");
+            _block.Clear();
+            _block.SetColor("_Color", Color.red);
+            renderer.SetPropertyBlock(_block, 1);
+            textures.Dispose();
+            renderer.GetPropertyBlock(_block, 0);
+            Require(_block.isEmpty && !copy && !burned && second.sharedMaterial == source && source && _atlas,
+                "Incorrect plant material disposal");
+            renderer.GetPropertyBlock(_block, 1);
+            Require(_block.GetColor("_Color") == Color.red, "Removed another system's later override");
+            _block.Clear();
+            using var fallback = new TimberbornRuntimeBurnedTextureDeriver();
+            Require(fallback.Plants.Paint(second, "Stump", BurnedPlantMaterials.Finish.Tint) == 1 &&
+                    second.sharedMaterial.color != source.color && second.sharedMaterial.mainTexture == _atlas,
+                "Missing stump tint");
+            Debug.Log("BENCH plant scorch multi-slot texture, neighbor, crop, tint, overrides and disposal");
+        }
+        finally
+        {
+            textures.Dispose();
+            Object.DestroyImmediate(host);
+            Object.DestroyImmediate(neighbor);
         }
     }
 
