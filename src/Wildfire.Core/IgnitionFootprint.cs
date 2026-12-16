@@ -5,7 +5,10 @@ public readonly record struct IgnitionFootprint(Guid Owner, int BaseLevel, IRead
 {
     // Both accidental and planned sparks start on the actual base floor.
     // Check moisture after selection so water can't redirect a spark.
-    public int? FirstFueledBase(FireGrid grid, IReadOnlyList<ushort> field)
+    public int? FirstFueledBase(FireGrid grid, IReadOnlyList<ushort> field) =>
+        FirstFueledBase(grid, new BurnCells(field));
+
+    internal int? FirstFueledBase(FireGrid grid, BurnCells field)
     {
         int layer = grid.Width * grid.Height;
         int first = grid.CellCount;
