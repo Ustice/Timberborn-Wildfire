@@ -45,7 +45,7 @@ internal sealed class ApproachLocator
             Button.text = _loc.T("Wildfire.Route." + hit.Hazard, hit.Z);
     }
 
-    internal void Focus()
+    private void Focus()
     {
         var previous = _shown;
         Show(_path);

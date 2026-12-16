@@ -55,14 +55,17 @@ public readonly struct WalkHazards
     private int CellRisk(int index, out RouteHazard cause)
     {
         var cell = _cells[index];
-        var gas = WildfireTransportFieldState.Unpack(_transport[index]);
+        WildfireTransportFieldState.ReadSmoke(_transport[index], out byte smoke, out byte contamination);
         int burning = PackedCell.BurningLevel(cell);
         int heat = burning * 4 + PackedCell.Heat(cell);
-        int air = gas.SmokeContamination > 0 ? 3 : gas.Smoke >= 3 ? 2 : 0;
-        cause = air >= heat && air > 0
-            ? gas.SmokeContamination > 0 ? RouteHazard.TaintedSmoke : RouteHazard.Smoke
-            : burning > 0 ? RouteHazard.Flames : RouteHazard.Heat;
-        return Math.Max(heat, air);
+        int air = contamination > 0 ? 3 : smoke >= 3 ? 2 : 0;
+        if (air > 0 && air >= heat)
+        {
+            cause = contamination > 0 ? RouteHazard.TaintedSmoke : RouteHazard.Smoke;
+            return air;
+        }
+        cause = burning > 0 ? RouteHazard.Flames : RouteHazard.Heat;
+        return heat;
     }
 }
 

@@ -221,6 +221,11 @@ internal sealed class WardenWalkBench : IDisposable
             closed.actor.ResponseReason == WardenResponseReason.NoSafeFire &&
             !closed.reserver.HasReservedStock && closed.supply.UnreservedAmountInStock("Water") == 1 &&
             closed.walks.Count == 0, "A closed crossing must leave water available");
+        Require(closed.station.Obstruction?.Inspect(closed.field) == new RouteHazardSite(3, 4, 2, RouteHazard.Smoke),
+            "Missing station locator on a failed dispatch");
+        closed.Smoke(5, 0);
+        Require(closed.actor.TryLaunch(closed.station) && closed.station.Obstruction is null,
+            "Station retained its old warning after finding a side lane");
         var entry = new Vector3(1.5f, 1, 5.5f);
         var exit = new Vector3(5.5f, 1, 5.5f);
         using var packed = new WardenWalkBench(navigation, true, crossing: true);

@@ -2393,3 +2393,9 @@ For a paired route comparison we reused the 143 Iron Teeth checkpoints above. Th
 | 9 | 0 / 715 | 0 | 0 |
 
 The simulation checkpoints come from repeated trials in one district. Timberborn can pick different equal-length paths after earlier queries. The comparison reused the first native answer per graph and directed pair, starting with fresh pathfinding state for each pair. We checked every leg, coverage of the chosen flame and the final stop. Checking the crossing before both approaches cut extra terrain queries from 5,790 to 3,048 across the modified fields. The wide strip accounted for 2,937 of those. This measures route availability and path requests, not live frame time or structures saved.
+
+### Showing an obstruction
+
+On the same 143 checkpoints, the route button’s input matched a smoke cell at head height in all 712 reported terrain obstructions and 430 reported Path obstructions. Every reported location fell within the added smoke. Other refusals had no verified location. No original field produced a spurious marker. The complete search results matched the run without the locator, including requests, spray stops and distances. The [editor check](../../scripts/qa/native/ApproachLocatorBench.cs) exercised both selectors and UI Toolkit input. We still need to check camera framing and the full building panels on an actual settlement.
+
+The risk check now reads just smoke density and contamination from the packed transport word. On the archived drought field, six passes over 17,639 nonempty or smoky cells gave an identical total risk of 157,950. Three runs of the previous kit took 6.52–6.55 ms per batch and two runs with the reduced read took 3.71 ms each. Each run used a separate Unity process, eight warm-ups and 33 timed batches on published planes. These medians cover only the 105,834 standing checks per batch. They exclude native pathfinding and drawing.

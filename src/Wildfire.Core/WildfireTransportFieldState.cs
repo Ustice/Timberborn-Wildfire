@@ -26,11 +26,17 @@ public readonly record struct WildfireTransportFieldState(
             (Source ? 1u << 15 : 0u);
     }
 
+    // Path checks sample two cells per interval and only need the plume.
+    internal static void ReadSmoke(uint packed, out byte density, out byte contamination)
+    {
+        density = (byte)((packed >> 3) & 0x7u);
+        contamination = density == 0 ? (byte)0 : (byte)((packed >> 6) & 0x7u);
+    }
+
     public static WildfireTransportFieldState Unpack(uint packed)
     {
-        byte steam = (byte)((packed >> 0) & 0x7u);
-        byte smoke = (byte)((packed >> 3) & 0x7u);
-        byte smokeContamination = smoke == 0 ? (byte)0 : (byte)((packed >> 6) & 0x7u);
+        byte steam = (byte)(packed & 0x7u);
+        ReadSmoke(packed, out byte smoke, out byte smokeContamination);
         byte ash = (byte)((packed >> 9) & 0x7u);
         byte ashContamination = ash == 0 ? (byte)0 : (byte)((packed >> 12) & 0x7u);
 

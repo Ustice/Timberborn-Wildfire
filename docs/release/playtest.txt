@@ -52,6 +52,8 @@ the same path. Select the peak reading to jump to its location.
 
 Watch where responders go, how much water they use and what survives.
 If a response stalls, select the bell or station. Can you tell why?
+If the panel offers to show a hazard on the route, click it. Check
+the level in Heat view. Can you give the crew a way around that spot?
 Try reloading during a response. Did the worker keep the same load?
 
 For a second test, change one thing before the burn. Give volunteers a

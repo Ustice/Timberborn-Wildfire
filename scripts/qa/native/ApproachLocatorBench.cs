@@ -68,6 +68,16 @@ internal static class ApproachLocatorBench
         board.Cells[fire] = 0;
         Click();
         Require(moves.Count == 2 && button.style.display == DisplayStyle.None, "Chased an extinguished target");
+        var isolated = board.Field(new NativeResourceCoordinator(),
+            graph.Connect(lane.Where((_, i) => i != 3)));
+        var unreachable = new WardenTargetSelector(isolated);
+        // Restore the flame on a disconnected graph. No path ever reached
+        // the smoke, so neither crew can attribute this refusal to it.
+        board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        var missing = unreachable.FindTarget(start, start);
+        Require(missing.Reason == WardenResponseReason.NoSafeFire && missing.Obstruction == null &&
+            !unreachable.TryFindVolunteerTarget(start, start, 16, out _, out var absent) && absent == null,
+            "Blamed smoke for a missing path");
         button.RemoveFromHierarchy();
         Debug.Log("BENCH route locator both crews, head and foot focus, hazard change, clearing and burnout");
     }

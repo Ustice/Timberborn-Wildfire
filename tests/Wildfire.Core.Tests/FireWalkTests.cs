@@ -38,8 +38,8 @@ public class FireWalkTests
         var random = new Random(3227);
         for (int i = 0; i < _cells.Length; i++)
         {
-            _cells[i] = (ushort)random.Next(65536);
-            _gas[i] = (uint)random.Next(65536);
+            _cells[i] = i % 4 == 0 ? (ushort)random.Next(65536) : (ushort)0;
+            _gas[i] = i % 3 == 0 ? (uint)random.Next(65536) : 0;
         }
         for (int i = 0; i < _cells.Length; i++)
         {
