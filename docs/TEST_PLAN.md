@@ -253,8 +253,9 @@ bun scripts/qa/packaged/fire.ts "$new_trial" "$reload_trial"
 
 The comparison requires a new settlement, a byte-identical copy of its save,
 the same Steam receipt and player files, live flames, and unchanged Wildfire
-singleton and entity data. It checks the population and district center.
-Timberborn's own day clock can truncate by one tick on load. Repeat for the
+singleton and entity data. It checks all native entity IDs and templates,
+including settlers and the district center. The native clock must match
+or lose exactly one tick to truncation on load. Repeat for the
 other faction and on the other Steam branch.
 
 For a continuation check on Normal, let the fire spread for several more

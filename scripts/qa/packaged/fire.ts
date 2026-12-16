@@ -28,25 +28,27 @@ function readWorld(value: unknown) {
   const faction = record(singletons.FactionService).Id;
   if ((faction !== "Folktails" && faction !== "IronTeeth") || !Array.isArray(Entities))
     throw new Error("Expected a base faction settlement");
-  const components = new Map<string, object>();
+  const entities = new Map<string, { template: string, wildfire: object }>();
   let population = 0, centers = 0;
   for (const entity of Entities) {
     const { Template, Id, Components } = record(entity);
     if (Template === "DistrictCenter." + faction) centers++;
     if (Template === "BeaverAdult" || Template === "BeaverChild") population++;
-    const state = wildfire(Components);
-    if (!Object.keys(state).length) continue;
-    if (typeof Id !== "string" || components.has(Id)) throw new Error("Missing or repeated entity ID");
-    components.set(Id, state);
+    if (typeof Id !== "string" || !Id || entities.has(Id)) throw new Error("Missing or repeated entity ID");
+    if (typeof Template !== "string" || !Template) throw new Error("Missing entity template");
+    entities.set(Id, { template: Template, wildfire: wildfire(Components) });
   }
   if (!population || centers !== 1) throw new Error("Expected settlers and one district center");
-  return { faction, population, components, systems: wildfire(singletons) };
+  return { faction, population, entities, systems: wildfire(singletons) };
 }
 
 export function comparePausedFire(before: unknown, after: unknown) {
   const world = readWorld(before);
   if (!isDeepStrictEqual(world, readWorld(after)))
     throw new Error("Settlement or Wildfire state changed during paused reload");
+  // The stock game may truncate fractional day progress by one tick on load.
+  const elapsed = nativeTick(after) - nativeTick(before);
+  if (elapsed !== 0 && elapsed !== -1) throw new Error("Unexpected native clock drift during paused reload");
   const { tick, flames } = fireState(world);
   return { faction: world.faction, population: world.population, tick, flames };
 }
@@ -78,7 +80,7 @@ function nativeTick(world: unknown) {
   const { DayNightCycle } = record(record(world).Singletons);
   const { DayNumber, DayProgress } = record(DayNightCycle);
   if (typeof DayNumber !== "number" || typeof DayProgress !== "number" ||
-      !Number.isInteger(DayNumber) || !(DayProgress >= 0 && DayProgress < 1))
+      !Number.isSafeInteger(DayNumber) || DayNumber < 0 || !(DayProgress >= 0 && DayProgress < 1))
     throw new Error("Invalid day clock");
   return Math.round((DayNumber + DayProgress) * gameTicksPerDay);
 }

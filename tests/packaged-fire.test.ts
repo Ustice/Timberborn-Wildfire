@@ -27,6 +27,24 @@ test("a paused packaged reload preserves an active field regardless of native en
   expect(comparePausedFire(settlement(), copy)).toEqual({ faction: "IronTeeth", population: 1, tick: 39, flames: 1 });
 });
 
+test("a paused reload permits one tick of native truncation but no elapsed play", () => {
+  const before = settlement(0x2001, 39, 192);
+  expect(comparePausedFire(before, settlement(0x2001, 39, 191)).flames).toBe(1);
+  for (const tick of [190, 193, 384])
+    expect(() => comparePausedFire(before, settlement(0x2001, 39, tick))).toThrow("native clock");
+});
+
+test("a paused reload preserves native identities even without Wildfire components", () => {
+  const copy = settlement();
+  copy.Entities[0].Id = "replacement";
+  expect(() => comparePausedFire(settlement(), copy)).toThrow("state changed");
+  copy.Entities[0].Id = "worker";
+  expect(() => comparePausedFire(settlement(), copy)).toThrow("entity ID");
+  copy.Entities[0].Id = "center";
+  copy.Entities[1].Template = "BeaverChild";
+  expect(() => comparePausedFire(settlement(), copy)).toThrow("state changed");
+});
+
 test("matching cold saves cannot prove a mid-fire reload", () => {
   expect(() => comparePausedFire(settlement(0x10), settlement(0x10))).toThrow("no active fire");
 });
