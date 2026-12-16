@@ -12,6 +12,7 @@ namespace Wildfire.Timberborn.Tools;
 
 internal interface IBurnPreviewSource
 {
+    FireSimWind Wind { get; }
     long? FieldRevision { get; }
     BurnPreview? Preview(IEnumerable<Guid> owners);
     BlockObject? LiveBlock(Guid owner);
@@ -28,8 +29,23 @@ internal sealed class BurnPreviewOverlay
     private HashSet<Guid> _selection = new();
     private HashSet<Guid> _previous = new();
     private long _revision;
-    private PreviewState _state;
+    private Readout _readout;
     private enum PreviewState { Empty, Waiting, Ready, Large }
+    private readonly record struct Readout(PreviewState State, int Sparks = 0, int Linked = 0, bool Partial = false,
+        int Wet = 0, int Hot = 0, int Empty = 0)
+    {
+        internal string Describe(ILoc loc, BurnWind wind)
+        {
+            if (State == PreviewState.Empty) return string.Empty;
+            if (State == PreviewState.Large) return loc.T("Wildfire.Burn.Large");
+            if (State == PreviewState.Waiting) return loc.T("Wildfire.Burn.Unavailable");
+            string text = Sparks == 0 ? loc.T("Wildfire.Burn.NoSites") : loc.T("Wildfire.Burn.Preview", Sparks, Linked);
+            if (Partial) text += "\n" + loc.T("Wildfire.Burn.Partial");
+            if (Wet + Hot + Empty > 0) text += "\n" + loc.T("Wildfire.Burn.Skipped", Wet, Hot, Empty);
+            if (Sparks > 0) text += "\n" + wind.Describe(loc);
+            return text;
+        }
+    }
 
     internal BurnPreviewOverlay(IBurnPreviewSource burns) => _burns = burns;
 
@@ -44,14 +60,15 @@ internal sealed class BurnPreviewOverlay
         }
         if (_selection.Count == 0) return Clear(PreviewState.Empty);
         if (_burns.FieldRevision is not { } revision) return Clear(PreviewState.Waiting);
-        if (_state == PreviewState.Ready && _revision == revision && _selection.SetEquals(_previous))
+        if (_readout.State == PreviewState.Ready && _revision == revision && _selection.SetEquals(_previous))
             return _highlights.Sparks;
 
         if (_burns.Preview(_selection) is not { } preview) return Clear(PreviewState.Waiting);
         _highlights.Show(preview, _burns);
         (_previous, _selection) = (_selection, _previous);
         _revision = revision;
-        _state = PreviewState.Ready;
+        _readout = new(PreviewState.Ready, _highlights.Sparks.Count, _highlights.LinkedCount, _highlights.Limited,
+            preview.Wet, preview.Hot, preview.Empty);
         return _highlights.Sparks;
     }
 
@@ -59,32 +76,24 @@ internal sealed class BurnPreviewOverlay
 
     private IEnumerable<BlockObject> Clear(PreviewState state)
     {
-        if (_state == PreviewState.Ready) _highlights.Clear();
-        _state = state;
+        if (_readout.State == PreviewState.Ready) _highlights.Clear();
+        _readout = new(state);
         return _highlights.Sparks;
     }
 
     internal void AddLegend(ToolDescription.Builder description, ILoc loc)
     {
         var label = FirePanel.Text();
-        var last = (PreviewState.Empty, 0, 0, false);
+        (Readout, BurnWind) last = default;
         label.style.display = DisplayStyle.None;
         description.AddUpdatableSection(label, () =>
         {
-            var current = (_state, _highlights.Sparks.Count, _highlights.LinkedCount, _highlights.Limited);
-            if (current == last) return;
-            last = current;
-            label.style.display = _state == PreviewState.Empty
-                ? DisplayStyle.None : DisplayStyle.Flex;
-            label.text = _state switch
-            {
-                PreviewState.Large => loc.T("Wildfire.Burn.Large"),
-                PreviewState.Waiting => loc.T("Wildfire.Burn.Unavailable"),
-                PreviewState.Ready when _highlights.Sparks.Count == 0 => loc.T("Wildfire.Burn.NoSites"),
-                PreviewState.Ready => loc.T("Wildfire.Burn.Preview", _highlights.Sparks.Count, _highlights.LinkedCount)
-                    + (_highlights.Limited ? "\n" + loc.T("Wildfire.Burn.Partial") : string.Empty),
-                _ => string.Empty
-            };
+            // The camera can turn while the field and the selection stay fixed.
+            var wind = _readout.Sparks > 0 ? BurnWind.InView(_burns.Wind) : default;
+            if ((_readout, wind) == last) return;
+            last = (_readout, wind);
+            label.style.display = _readout.State == PreviewState.Empty ? DisplayStyle.None : DisplayStyle.Flex;
+            label.text = _readout.Describe(loc, wind);
         });
     }
 }

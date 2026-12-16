@@ -1,7 +1,8 @@
 namespace Wildfire.Core;
 
 /// <summary>Selected sparks and connected fuel, before checking wind or stock.</summary>
-public sealed record BurnPreview(BurnSite[] Sites, IReadOnlyList<int> LinkedCells, int ConnectedTiles);
+public sealed record BurnPreview(BurnSite[] Sites, IReadOnlyList<int> LinkedCells, int ConnectedTiles,
+    int Wet, int Hot, int Empty);
 
 /// <summary>Reuse the search buffers across pointer moves. Only the result leaves this call.</summary>
 public sealed class BurnPreviewTracer
@@ -18,7 +19,7 @@ public sealed class BurnPreviewTracer
         int start = selection.Fuel.Count;
         var linked = new int[_queue.Count - start];
         _queue.CopyTo(start, linked, 0, linked.Length);
-        return new(selection.Sites, linked, count);
+        return new(selection.Sites, linked, count, selection.Wet, selection.Hot, selection.Empty);
     }
 
     // Walk from all selected shapes together. Sorting preview seeds keeps

@@ -36,10 +36,13 @@ water and wait for the station to fill. The Warden can fight fires with
 plain water. Firefighting foam from a Grease Factory is optional.
 
 Save the test settlement under a new name. Open the demolition menu and
-choose “Plan a burn” to review one isolated tree. Check that “Outside
-response range” shows zero. Confirm that crews have a route and water.
-Check wind and nearby fuel before lighting. One pine can set a grove
-alight. Keep the test clear of tanks holding canola oil, sunflower oil
+choose “Plan a burn”. Hover over a grove before you click. Orange marks
+targets that can take a spark. Violet marks other objects connected by
+fuel. Check the wind as you turn the camera. Find an isolated tree and
+click it to review. Check that “Outside response range” shows zero.
+Confirm that crews have a route and water. One pine can set a grove
+alight even across a gap. The preview can show only part of a forest.
+Keep the test clear of tanks holding canola oil, sunflower oil
 or biofuel. A burning tank can flare up and heat nearby buildings.
 Click a fire warning to move the camera to the incident.
 Watch where responders go, how much water they use and what survives.

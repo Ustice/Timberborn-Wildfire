@@ -64,6 +64,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         _runtime.CompletedFireTick -= Complete;
     }
 
+    FireSimWind IBurnPreviewSource.Wind => _wind.CurrentWind;
     long? IBurnPreviewSource.FieldRevision => _runtime.FireResponseEnabled ? _runtime.FireObservationRevision : null;
 
     BurnPreview? IBurnPreviewSource.Preview(IEnumerable<Guid> owners) =>
@@ -113,7 +114,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         if (plan.ConnectedTiles > plan.BorderTiles)
             lines.Add(_loc.T(plan.ConnectedTiles == PlannedBurn.ConnectedTileLimit
                 ? "Wildfire.Burn.ConnectedLimit" : "Wildfire.Burn.Connected", plan.ConnectedTiles));
-        lines.Add(DescribeWind(plan.Wind));
+        lines.Add(BurnWind.InView(plan.Wind).Describe(_loc));
         if (plan.ExplosiveStock) lines.Add(_loc.T("Wildfire.Burn.Explosive"));
         if (plan.OilTank) lines.Add(_loc.T("Wildfire.Burn.OilTank"));
         if (plan.TaintedFuel) lines.Add(_loc.T("Wildfire.Burn.Tainted"));
@@ -131,18 +132,6 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         _dialogs.Create().SetMessage(string.Join("\n", lines))
             .SetConfirmButton(() => Confirm(owners, plan), _loc.T("Wildfire.Burn.Light"))
             .SetDefaultCancelButton(_loc.T("Wildfire.Burn.Cancel")).Show();
-    }
-
-    private string DescribeWind(FireSimWind wind)
-    {
-        if (wind.Strength == 0f) return _loc.T("Wildfire.Burn.NoWind");
-        var camera = UnityEngine.Camera.main;
-        // Wind moves along world X/Z. Only its description rotates with the
-        // camera. The downwind counts and saved orders stay in grid space.
-        var view = camera
-            ? camera.transform.InverseTransformDirection(wind.DirectionX, 0f, wind.DirectionY)
-            : default;
-        return _loc.T(BurnWind.Label(view.x, view.y), (int)Math.Round(wind.Strength * 100));
     }
 
     private void Confirm(Guid[] owners, PlannedBurn reviewed)

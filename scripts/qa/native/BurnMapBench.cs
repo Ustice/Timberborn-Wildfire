@@ -26,6 +26,7 @@ internal sealed class BurnMapBench : IBurnPreviewSource
     private readonly ushort[] _cells = { Dry, PackedCell.SetWater(Dry, 1), 0, Dry, 0, Dry, Dry, Dry, Dry, Dry, 0, 0 };
     private int _reads;
     private bool _ready = true;
+    public FireSimWind Wind { get; private set; }
     public long? FieldRevision { get; private set; } = 0;
 
     public BlockObject LiveBlock(Guid owner) => _blocks[Array.IndexOf(_ids, owner)];
@@ -85,6 +86,8 @@ internal sealed class BurnMapBench : IBurnPreviewSource
         var loc = (ILoc)Activator.CreateInstance(typeof(ILoc).Assembly.GetType("Timberborn.Localization.Loc", true), true);
         loc.Initialize(new Dictionary<string, string>
         {
+            ["Wildfire.Burn.NoWind"] = "calm", ["Wildfire.Burn.WindRight"] = "right {0}",
+            ["Wildfire.Burn.WindLeft"] = "left {0}", ["Wildfire.Burn.Skipped"] = "skip {0}/{1}/{2}",
             ["Wildfire.Burn.Preview"] = "{0}/{1}", ["Wildfire.Burn.NoSites"] = "none",
             ["Wildfire.Burn.Partial"] = "partial", ["Wildfire.Burn.Large"] = "large",
             ["Wildfire.Burn.Unavailable"] = "wait"
@@ -112,40 +115,53 @@ internal sealed class BurnMapBench : IBurnPreviewSource
         var pine = _blocks[0];
         var wet = _blocks[1];
         var house = _blocks[3];
-        Draw("1/3", pine, wet);
+        Draw("1/3\nskip 1/0/0\ncalm", pine, wet);
         Require(Primary(0) == 1 && Primary(1) == 0 && Linked(0) == 0 && Linked(1) == 1 && Linked(2) == 1 &&
             Linked(3) == 1 && Linked(5) == 0, "Wet tree or crown bridge misclassified");
-        for (int i = 0; i < 120; i++) Draw("1/3", wet, pine, wet);
+        for (int i = 0; i < 120; i++) Draw("1/3\nskip 1/0/0\ncalm", wet, pine, wet);
+        var camera = new GameObject("Burn preview view") { tag = "MainCamera" };
+        try
+        {
+            var view = camera.AddComponent<Camera>();
+            Require(Camera.main == view, "Expected the empty batch scene to use the test camera");
+            Wind = new(1, 0, .73f);
+            camera.transform.rotation = Quaternion.Euler(55, 0, 0);
+            Draw("1/3\nskip 1/0/0\nright 73", pine, wet);
+            camera.transform.rotation = Quaternion.Euler(55, 180, 0);
+            Draw("1/3\nskip 1/0/0\nleft 73", pine, wet);
+            Wind = FireSimWind.None;
+        }
+        finally { UnityEngine.Object.DestroyImmediate(camera); }
         Require(_reads == 1 && Linked(1) == 1, "Stationary pointer repeated a trace or added color layers");
-        Draw("2/2", pine, house);
+        Draw("2/2\ncalm", pine, house);
         Require(Primary(3) == 1 && Linked(3) == 0, "Fuel did not become a spark on drag");
-        Draw("1/3", pine);
+        Draw("1/3\ncalm", pine);
         Require(Primary(3) == 0 && Linked(3) == 1, "Shrinking the drag left a spark behind");
         _cells[8] = 0;
         FieldRevision++;
-        Draw("1/1", pine);
+        Draw("1/1\ncalm", pine);
         Require(Linked(3) == 0 && Linked(2) == 0, "Removing a crown did not open a break");
         _ready = false;
         FieldRevision++;
         Draw("wait", pine);
         Require(Primary(0) == 0 && Linked(1) == 0, "Stale highlights while field unavailable");
         _ready = true;
-        Draw("1/1", pine);
+        Draw("1/1\ncalm", pine);
         FieldRevision = null;
         Draw("wait", pine);
         Require(Primary(0) == 0 && Linked(1) == 0, "Disabled mod retained cached preview");
         FieldRevision = 2;
-        Draw("1/1", pine);
+        Draw("1/1\ncalm", pine);
         int traces = _reads;
         drawer.Draw(overlay.Update(WideDrag()), default, default, false);
         section.UpdateCallback();
         Require(label.text == "large" && _reads == traces && Primary(0) == 0 && Linked(1) == 0,
             "Wide drag traced a partial selection or retained highlights");
-        Draw("none", wet);
+        Draw("none\nskip 1/0/0", wet);
         Require(Primary(0) == 0 && Linked(1) == 0, "Wet-only drag retained highlights");
         var other = new Highlighter();
         other.HighlightSecondary(wet, Color.green);
-        Draw("1/1", pine);
+        Draw("1/1\ncalm", pine);
         Require(Linked(1) == 2, "Overwrote another tool's highlight");
         overlay.Clear();
         drawer.StopDrawing();
@@ -153,6 +169,6 @@ internal sealed class BurnMapBench : IBurnPreviewSource
         Require(label.style.display.value == DisplayStyle.None && Primary(0) == 0 && Linked(1) == 1,
             "Tool exit leaked a highlight or cleared someone else's channel");
         other.UnhighlightAllSecondary();
-        Debug.Log("BENCH burn map: 120 stable frames, wet fuel, crown bridge, gap, field loss, primary/secondary transitions and cleanup");
+        Debug.Log("BENCH burn map: 120 stable frames, rotating camera, wet fuel, crown bridge, gap, field loss, primary/secondary transitions and cleanup");
     }
 }

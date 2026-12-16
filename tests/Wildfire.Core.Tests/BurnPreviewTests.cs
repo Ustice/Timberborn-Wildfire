@@ -23,6 +23,7 @@ public sealed class BurnPreviewTests
         Assert.Equal(new BurnSite(selected[0].Owner, 0), Assert.Single(preview.Sites));
         Assert.Equal([1, 2, 6, 11], preview.LinkedCells.Order());
         Assert.Equal(2, preview.ConnectedTiles);
+        Assert.Equal((1, 1, 1), (preview.Wet, preview.Hot, preview.Empty));
 
         // Remove the wet base and add a roof above the pine. Even without a
         // second ignition site, the roof still connects the two crowns.
@@ -76,6 +77,7 @@ public sealed class BurnPreviewTests
             var preview = _tracer.Trace(grid, field, selected);
             var review = PlannedBurn.Inspect(grid, Array.AsReadOnly(field), default, selected);
             Assert.Equal(review.Sites, preview.Sites);
+            Assert.Equal((review.Wet, review.Hot, review.Empty), (preview.Wet, preview.Hot, preview.Empty));
             var roots = selected.Select(s => s.Cells[0]).Where(i => field[i] == Dry).ToHashSet();
             var seen = roots.ToHashSet();
             var queue = new Queue<int>(roots);
