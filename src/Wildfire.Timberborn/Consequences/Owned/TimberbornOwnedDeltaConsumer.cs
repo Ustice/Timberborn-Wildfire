@@ -109,7 +109,21 @@ public sealed partial class TimberbornOwnedDeltaConsumer
             new(storage.NotLive, storage.Unavailable, storage.Removed, storage.Hazardous, storage.Blasts,
                 storage.Pulses, storage.Unknown, storage.NonBurnable),
             live.Where(item => item.Family is NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile).Select(item => item.EntityId).Distinct().Count(),
-            Capabilities);
+            Capabilities) { BuildingIgnitions = BuildingIgnitions(live) };
+    }
+
+    // Use the exact, preflighted owner of the transition. A fire may have
+    // removed the building from the map by the time the warning is shown.
+    private static List<int>? BuildingIgnitions(TimberbornOwnedBurnDecision[] live)
+    {
+        List<int>? cells = null;
+        foreach (var item in live)
+        {
+            if (item.Family is not (NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile) ||
+                !item.Decision.StartedBurning || item.Decision.NewFuel == 0) continue;
+            (cells ??= new()).Add(item.Decision.CellIndex);
+        }
+        return cells;
     }
 
     private static bool HasInventoryEffects(TimberbornOwnedBurnDecision item) => item.IsHarvestedStock ||

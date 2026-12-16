@@ -30,4 +30,7 @@ public readonly record struct TimberbornOwnedConsequenceCapabilities(bool TreeEf
 public readonly record struct TimberbornOwnedConsequenceBatchResult(int UnownedDeltas, int NotLiveOwners,
     TimberbornBurnDamageApplySummary Damage, TimberbornTreeBurnConsequenceSummary Trees,
     TimberbornCropBurnConsequenceSummary Crops, TimberbornOwnedStorageEffectSummary Storage,
-    int StructureRollbackUnavailableOwners, TimberbornOwnedConsequenceCapabilities Capabilities);
+    int StructureRollbackUnavailableOwners, TimberbornOwnedConsequenceCapabilities Capabilities)
+{
+    internal IReadOnlyList<int>? BuildingIgnitions { get; init; } = null;
+}

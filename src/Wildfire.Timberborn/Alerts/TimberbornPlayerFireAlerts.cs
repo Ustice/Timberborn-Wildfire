@@ -11,11 +11,12 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     private readonly uint _notificationThrottleTicks;
     private readonly List<TimberbornWorldConsequenceFeedbackEvent> _currentEvents = new();
     private int _currentFireStartedCount;
+    private int _currentBuildingStarts;
     private int _currentFuelSpentCount;
     private int _currentMaxHeat;
     private readonly FireWarningHistory _fires = new();
     private Spark? _spark;
-    private Func<int, string>? _watchWarning;
+    private Func<int, bool, string>? _watchWarning;
     private Func<string, string>? _localizeLoss;
     private sealed record Spark(uint Tick, int Cell, string Message);
     private uint? _lastNotificationTick;
@@ -49,7 +50,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
 
     internal void ExpectNaturalIgnition(uint tick, int cell, string message) => _spark = new(tick, cell, message);
 
-    internal void ConfigureGrid(FireGrid grid, Func<int, string>? watchWarning = null,
+    internal void ConfigureGrid(FireGrid grid, Func<int, bool, string>? watchWarning = null,
         Func<string, string>? localizeLoss = null)
     {
         _watchWarning = watchWarning;
@@ -61,6 +62,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     public void BeginAlertDispatch(uint tick)
     {
         _currentFireStartedCount = 0;
+        _currentBuildingStarts = 0;
         _currentFuelSpentCount = 0;
         _currentMaxHeat = 0;
         _fires.Begin(tick);
@@ -72,8 +74,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         if (alertEvent.Kind == TimberbornFireAlertKind.FireStarted)
         {
             _currentFireStartedCount++;
-            bool origin = _spark is { } spark && spark.Tick == alertEvent.Tick && spark.Cell == alertEvent.CellIndex;
-            _fires.Consider(alertEvent.CellIndex, alertEvent.Tick, origin);
+            if (_currentBuildingStarts == 0) ConsiderFire(alertEvent.CellIndex, alertEvent.Tick);
         }
 
         if (alertEvent.Kind == TimberbornFireAlertKind.FuelSpent)
@@ -84,6 +85,9 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         _currentMaxHeat = Math.Max(_currentMaxHeat, alertEvent.Heat);
     }
 
+    private void ConsiderFire(int cell, uint tick) =>
+        _fires.Consider(cell, tick, _spark is { } spark && spark.Tick == tick && spark.Cell == cell);
+
     public void PublishConsequences(TimberbornWorldConsequenceFeedbackInput input)
     {
         if (input is null)
@@ -91,6 +95,14 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
             throw new ArgumentNullException(nameof(input));
         }
 
+        if (input.BuildingIgnitions is { Count: > 0 } cells)
+        {
+            // Prefer buildings over ordinary spread. Keep the same location
+            // history, source priority and stable tie-break among buildings.
+            if (_currentBuildingStarts == 0) _fires.Begin(input.Tick);
+            _currentBuildingStarts += cells.Count;
+            foreach (int cell in cells) ConsiderFire(cell, input.Tick);
+        }
         _currentEvents.AddRange(input.Events.Where(static feedbackEvent => feedbackEvent.SourceEventCount > 0));
     }
 
@@ -211,6 +223,8 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         foreach (var e in _currentEvents)
         {
             if (e.EventClass == TimberbornWorldConsequenceFeedbackClass.AshAftermath) continue;
+            if (_currentBuildingStarts > 0 && e.EventClass == TimberbornWorldConsequenceFeedbackClass.StructureOnFire &&
+                e.FocusCellIndex == focus) continue;
             if (e.EventClass != TimberbornWorldConsequenceFeedbackClass.PlantCropResourceLoss ||
                 e.Loss == FireLoss.None || _localizeLoss == null) return null;
             losses |= e.Loss;
@@ -220,7 +234,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
             string? loss = losses == FireLoss.None ? null : _localizeLoss?.Invoke(LossKey(losses));
             if (_currentFireStartedCount == 0) return loss;
             if (_watchWarning is null || focus is not { } cell || _fires.Target != cell) return null;
-            string watch = _watchWarning(cell);
+            string watch = _watchWarning(cell, _currentBuildingStarts > 0);
             return loss is null ? watch : watch + " " + loss;
         }
         catch (Exception error)
@@ -242,6 +256,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     public void Clear()
     {
         _currentFireStartedCount = 0;
+        _currentBuildingStarts = 0;
         _currentFuelSpentCount = 0;
         _currentMaxHeat = 0;
         _spark = null;
@@ -256,8 +271,11 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
 
     private IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> BuildCurrentEvents(uint tick)
     {
+        if (_currentBuildingStarts > 0)
+            _currentEvents.Add(new(TimberbornWorldConsequenceFeedbackClass.StructureOnFire,
+                tick, _currentBuildingStarts, _currentBuildingStarts, _fires.Target, "building on fire"));
         TimberbornWorldConsequenceFeedbackEvent? activeFireEvent =
-            CreateActiveFireFeedbackEvent(tick, _currentFireStartedCount, _currentFuelSpentCount);
+            CreateActiveFireFeedbackEvent(tick, _currentFireStartedCount - _currentBuildingStarts, _currentFuelSpentCount);
         return activeFireEvent is null
             ? _currentEvents.ToArray()
             : _currentEvents.Append(activeFireEvent.Value).ToArray();
@@ -410,6 +428,8 @@ public sealed record TimberbornWorldConsequenceFeedbackInput(
     uint Tick,
     IReadOnlyList<TimberbornWorldConsequenceFeedbackEvent> Events)
 {
+    internal IReadOnlyList<int>? BuildingIgnitions { get; init; }
+
     public static readonly TimberbornWorldConsequenceFeedbackInput Empty = new(
         Tick: 0,
         Array.Empty<TimberbornWorldConsequenceFeedbackEvent>());

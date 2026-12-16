@@ -2,6 +2,29 @@ namespace Wildfire.Core.Tests;
 
 public sealed class TimberbornPlayerFireAlertTests
 {
+    [Fact]
+    public void OwnedBuildingIgnitionInterruptsAnOrdinaryWarningAndKeepsItsOwnCoverage()
+    {
+        var player = new RecordingPlayerNotificationSink();
+        var sink = new TimberbornPlayerFireAlertSink(player, new RecordingFireLogSink());
+        sink.ConfigureGrid(new(64, 1, 1), (cell, building) => $"{cell} building={building}");
+        var consumer = new TimberbornFireDeltaConsumer(NullTimberbornFireLogSink.Instance, new(alertSink: sink));
+        CellDelta Flame(int cell) => new(cell, 3, PackedCell.SetBurningLevel(3, 1));
+        consumer.Consume(1, [Flame(1)]);
+        sink.ExpectNaturalIgnition(2, 2, "Plant caught fire.");
+        var batch = new TimberbornOwnedConsequenceBatchResult(0, 0,
+            TimberbornBurnDamageApplySummary.Empty with { Tick = 2 }, TimberbornTreeBurnConsequenceSummary.Empty,
+            TimberbornCropBurnConsequenceSummary.Empty, default, 0, default) { BuildingIgnitions = [44, 37] };
+        consumer.ConsumeOwned(new(new([Flame(2), Flame(44), Flame(37)], 2), batch));
+        Assert.Equal(["1 building=False", "37 building=True"], player.WarningMessages);
+        Assert.Equal([1, 37], player.FocusCellIndices);
+        Assert.Equal(2, sink.Counters.StructureOnFireEventCount);
+        Assert.Equal(1, sink.Counters.StructureOnFireNotificationCount);
+        Assert.Equal(2, sink.Counters.ActiveFireEventCount);
+        consumer.Consume(50, [Flame(12)]);
+        Assert.Equal("12 building=False", player.WarningMessages.Last());
+    }
+
     [Theory]
     [InlineData(92107, 92747)]
     [InlineData(92747, 92107)]
@@ -34,7 +57,7 @@ public sealed class TimberbornPlayerFireAlertTests
         var player = new RecordingPlayerNotificationSink();
         var sink = new TimberbornPlayerFireAlertSink(player, new RecordingFireLogSink());
         var visited = new List<int>();
-        sink.ConfigureGrid(new(64, 1, 1), cell =>
+        sink.ConfigureGrid(new(64, 1, 1), (cell, _) =>
         {
             visited.Add(cell);
             return "Fire beyond response range.";
@@ -67,7 +90,7 @@ public sealed class TimberbornPlayerFireAlertTests
         var player = new RecordingPlayerNotificationSink();
         var sink = new TimberbornPlayerFireAlertSink(player, new RecordingFireLogSink());
         var visited = new List<int>();
-        sink.ConfigureGrid(new(64, 1, 1), cell =>
+        sink.ConfigureGrid(new(64, 1, 1), (cell, _) =>
         {
             visited.Add(cell);
             return "Fire beyond response range.";
@@ -100,7 +123,7 @@ public sealed class TimberbornPlayerFireAlertTests
     {
         var player = new RecordingPlayerNotificationSink();
         var sink = new TimberbornPlayerFireAlertSink(player, new RecordingFireLogSink());
-        sink.ConfigureGrid(new(12, 1, 1), _ => throw new InvalidOperationException());
+        sink.ConfigureGrid(new(12, 1, 1), (_, _) => throw new InvalidOperationException());
         sink.BeginAlertDispatch(1);
         sink.PublishAlert(new(8, 1, TimberbornFireAlertKind.FireStarted, 8));
         sink.CompleteAlertDispatch(1);

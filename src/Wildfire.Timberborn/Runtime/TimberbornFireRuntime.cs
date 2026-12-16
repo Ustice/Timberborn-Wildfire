@@ -1534,7 +1534,8 @@ public sealed partial class TimberbornFireRuntime :
 
     private void ConfigureAlertGrid(FireGrid grid)
     {
-        _playerFireAlerts.ConfigureGrid(grid, cell => _loc.T(_coverage.AlertKey(grid, cell)), key => _loc.T(key));
+        _playerFireAlerts.ConfigureGrid(grid, (cell, building) => _loc.T(_coverage.AlertKey(grid, cell, building)),
+            key => _loc.T(key));
         _playerFireAlertCameraFocus.ConfigureGrid(grid);
     }
 

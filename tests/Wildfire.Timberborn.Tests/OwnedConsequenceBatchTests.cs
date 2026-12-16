@@ -16,6 +16,19 @@ public sealed class OwnedConsequenceBatchTests
     private static readonly FireGrid Grid = new(4, 2, 1);
 
     [Fact]
+    public void BuildingWarningsUseOnlyFreshFueledFlamesOnLiveNativeStructures()
+    {
+        var f = new Fixture();
+        CellDelta Ignite(Guid owner, int? cell = null) =>
+            f.Delta(owner, 0, cell) with { OldCell = PackedCell.Pack(15, 10, 3, 0, 0, 0) };
+        var result = f.Consumer.Consume(1, [Ignite(Tree), Ignite(Crop), Ignite(Stock), Ignite(Structure),
+            f.Delta(Stock, 0, 6), Ignite(Structure, 7) with { NewCell = PackedCell.SetBurningLevel(0, 1) }]);
+        Assert.Equal([2, 3], result.BuildingIgnitions);
+        f.Native.Live.Remove(Stock);
+        Assert.Null(f.Consumer.Consume(2, [Ignite(Stock), f.Delta(Structure, 1)]).BuildingIgnitions);
+    }
+
+    [Fact]
     public void MixedFamiliesShareOneBodyPassAndKeepSubsetTelemetry()
     {
         var f = new Fixture();

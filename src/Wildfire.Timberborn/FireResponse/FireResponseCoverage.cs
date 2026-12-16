@@ -70,14 +70,14 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         return watch;
     }
 
-    internal string AlertKey(FireGrid grid, int cell) => WatchAt(grid, cell, OpenRanges(null)) switch
+    internal string AlertKey(FireGrid grid, int cell, bool building = false) => WatchAt(grid, cell, OpenRanges(null)) switch
     {
-        Watch.Keeper => "Wildfire.FireAlert.Keeper",
-        Watch.Warden => "Wildfire.FireAlert.Warden",
-        Watch.NoBrigade => "Wildfire.FireBell.NoParticipation",
-        Watch.NoWater => "Wildfire.FireAlert.NoWater",
-        Watch.Unstaffed => "Wildfire.FireAlert.Unstaffed",
-        _ => "Wildfire.FireAlert.Outside"
+        Watch.Keeper => building ? "Wildfire.BuildingFire.Keeper" : "Wildfire.FireAlert.Keeper",
+        Watch.Warden => building ? "Wildfire.BuildingFire.Warden" : "Wildfire.FireAlert.Warden",
+        Watch.NoBrigade => building ? "Wildfire.BuildingFire.NoBrigade" : "Wildfire.FireBell.NoParticipation",
+        Watch.NoWater => building ? "Wildfire.BuildingFire.NoWater" : "Wildfire.FireAlert.NoWater",
+        Watch.Unstaffed => building ? "Wildfire.BuildingFire.Unstaffed" : "Wildfire.FireAlert.Unstaffed",
+        _ => building ? "Wildfire.BuildingFire.Outside" : "Wildfire.FireAlert.Outside"
     };
 
     internal (int Outside, int Unstaffed, int NoWater, int NoBrigade) Review(FireGrid grid, BurnSite[] sites)

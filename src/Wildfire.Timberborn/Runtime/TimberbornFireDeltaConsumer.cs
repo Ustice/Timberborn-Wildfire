@@ -152,6 +152,8 @@ public sealed class TimberbornFireDeltaConsumer
                 powerInfrastructureSummary,
                 waterInfrastructureSummary,
                 ashFieldSummary);
+        if (owned?.BuildingIgnitions is { Count: > 0 } cells)
+            worldConsequenceFeedback = worldConsequenceFeedback with { BuildingIgnitions = cells };
         ConsumeAlerts(tick, alertEvents, worldConsequenceFeedback);
 
         LastSummary = TimberbornFireDeltaConsumerSummary.FromDecisions(

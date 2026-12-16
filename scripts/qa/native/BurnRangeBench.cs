@@ -82,6 +82,9 @@ internal static class BurnRangeBench
             Require(coverage.Review(grid, sites) == (1, 3, 0, 0), "Empty stations looked staffed");
             Require(Alert(1) == "Wildfire.FireAlert.Unstaffed" && Alert(2) == "Wildfire.FireAlert.Outside",
                 "Fire warning missed vertical range or staffing");
+            Require(coverage.AlertKey(grid, sites[1].Cell, true) == "Wildfire.BuildingFire.Unstaffed" &&
+                coverage.AlertKey(grid, sites[2].Cell, true) == "Wildfire.BuildingFire.Outside",
+                "Building fire warning lost vertical range or staffing");
             var pack = Empty<Inventory>();
             wardens.Add(Assign(wardenHost, jobs, null, pack));
             Require(coverage.Review(grid, sites) == (1, 1, 2, 0) && Alert(1) == "Wildfire.FireAlert.NoWater",
