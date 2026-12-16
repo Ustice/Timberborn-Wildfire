@@ -36,10 +36,32 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     public Accessible Access { get; private set; } = null!;
     public bool Finished { get; private set; }
     public bool Operational => Finished && ResponseWorkplace.Available(Workplace);
-    public bool HasKeeper => Operational && Workplace.AssignedWorkers.Any(worker =>
-        worker.Employed && ReferenceEquals(worker.Workplace, Workplace) &&
-        worker.GetComponent<WorkerWorkingHours>().AreWorkingHours &&
-        ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, GetComponent<Enterable>()));
+    public bool HasKeeper => KeeperIssue is null;
+
+    // Some workers ignore district hours. Use the same eligibility check
+    // for the panel, dispatch and cancellation.
+    internal BellStandby? KeeperIssue
+    {
+        get
+        {
+            if (!Operational) return BellStandby.NoKeeper;
+            var issue = BellStandby.NoKeeper;
+            foreach (var worker in Workplace.AssignedWorkers)
+            {
+                if (!worker.Employed || !ReferenceEquals(worker.Workplace, Workplace)) continue;
+                if (!worker.GetComponent<WorkerWorkingHours>().AreWorkingHours)
+                {
+                    if (issue == BellStandby.NoKeeper) issue = BellStandby.OffDuty;
+                    continue;
+                }
+                if (ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, GetComponent<Enterable>()))
+                    return null;
+                issue = BellStandby.AwaitingKeeper;
+            }
+            return issue;
+        }
+    }
+
     internal BellStandby Standby { get; set; }
     // Rotate the extra shoreline check without holding workers across refreshes.
     internal int NextBlockedVolunteer { get; set; }

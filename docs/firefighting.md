@@ -13,7 +13,7 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 
 Walk the route in your head from a workplace to a clean bank, then from the bank to the trees. A bell beside the forest can still leave a volunteer with a long walk. Try opening a path to a nearer stretch of river that will stay deep enough through drought. A pond beside a side road can do two jobs. It can supply the water and give volunteers a way around smoke on the main road.
 
-- **The bell is quiet.** Check that the keeper has arrived and is on shift. Select nearby staffed workplaces in the same district and enable **Allow fire brigade duty** at the ones that can spare workers.
+- **The bell is quiet.** A keeper can be assigned but off duty. The bell needs someone inside during their working hours. Check the panel for a blocked entrance or a keeper who has yet to arrive. Select nearby staffed workplaces in the same district and enable **Allow fire brigade duty** at the ones that can spare workers.
 - **The alarm sounds but nobody leaves.** Check for available workers and room in a reachable water tank. A volunteer fetching from shore needs somewhere to put an unused bucket if another beaver gets there first.
 - **Volunteers cannot fill a bucket.** Check the path to the bank and keep a little over 0.2 m of clean water in the pickup tile.
 

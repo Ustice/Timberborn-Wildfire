@@ -1,6 +1,6 @@
 namespace Wildfire.Timberborn.FireBell;
 
-internal enum BellStandby { NoKeeper, Unavailable, Error, Watching, StorageFull, NoParticipation, NoVolunteer, NoApproach, NoStorage, NoShore, NoBackup }
+internal enum BellStandby { NoKeeper, OffDuty, AwaitingKeeper, NoEntrance, Unavailable, Error, Watching, StorageFull, NoParticipation, NoVolunteer, NoApproach, NoStorage, NoShore, NoBackup }
 
 // Read the trips when the panel asks. The half-second search for new offers
 // can end before a volunteer has finished walking back to work.
@@ -29,7 +29,7 @@ internal readonly record struct BrigadeActivity(int Fetching, int Delivering, in
         if (standby == BellStandby.Error) return "Wildfire.FireBell.Error";
         int total = Fetching + Delivering + Returning;
         if (total == 0)
-            return pending > 0 && standby is not (BellStandby.NoKeeper or BellStandby.Unavailable)
+            return pending > 0 && BellAlarm.Calling(standby)
                 ? "Wildfire.FireBell.Calling" : "Wildfire.FireBell." + standby;
         if (burning && standby == BellStandby.NoVolunteer && Returning == FireBellStation.BrigadeLimit)
             return WithWater > 0 ? "Wildfire.FireBell.AllReturningWithWater" : "Wildfire.FireBell.AllReturning";

@@ -5,6 +5,19 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class BrigadeActivityTests
 {
     [Fact]
+    public void AStaleOfferCannotHideAClosedOrUnstaffedBell()
+    {
+        foreach (var reason in new[] { BellStandby.NoKeeper, BellStandby.AwaitingKeeper,
+            BellStandby.OffDuty, BellStandby.NoEntrance })
+        {
+            var crew = new BrigadeActivity();
+            Assert.Equal("Wildfire.FireBell." + reason, crew.Message(reason, 1, false));
+            Assert.Equal("Wildfire.FireBell.ReturningWithWater",
+                crew.Include(BorrowedDutyPhase.Returning, hasWater: true).Message(reason, 1, false));
+        }
+    }
+
+    [Fact]
     public void DetouringIsPartOfTheDeliveryCountAndEndsAtTheLastBend()
     {
         var one = new BrigadeActivity().Include(BorrowedDutyPhase.ApproachingFire, detouring: true);

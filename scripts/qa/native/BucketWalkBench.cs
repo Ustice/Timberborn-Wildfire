@@ -16,6 +16,7 @@ using Timberborn.MortalSystem;
 using Timberborn.Navigation;
 using Timberborn.NeedSystem;
 using Timberborn.TemplateSystem;
+using Timberborn.TimeSystem;
 using Timberborn.WalkingSystem;
 using Timberborn.WorkSystem;
 using Timberborn.WorldPersistence;
@@ -214,6 +215,36 @@ internal sealed partial class BucketWalkBench : IDisposable
         workplace.EnableComponent();
     }
 
+    private void CheckKeeperShift()
+    {
+        var worker = bell.Workplace.AssignedWorkers.Single();
+        var shift = worker.GetComponent<WorkerWorkingHours>();
+        var entry = worker.GetComponent<Enterer>();
+        var gate = entry.CurrentBuilding;
+        var time = typeof(IDayNightCycle).Assembly;
+        var clock = FormatterServices.GetUninitializedObject(time.GetType("Timberborn.TimeSystem.DayNightCycle", true));
+        var spec = FormatterServices.GetUninitializedObject(time.GetType("Timberborn.TimeSystem.DayNightCycleSpec", true));
+        Set(spec, "<ConfiguredDayLengthInTicks>k__BackingField", 768);
+        Set(clock, "_dayNightCycleSpec", spec);
+        var hours = new WorkingHoursManager(null, (IDayNightCycle)clock, null);
+        Set(hours, "_workedPartOfDay", 16f / 24);
+        Set(hours, "<EndHours>k__BackingField", 16f);
+        Set(shift, "_workingHoursManager", hours);
+        Set(shift, "_ignoreWorkingHours", false);
+        Set(clock, "_ticksPassedToday", 512);
+        Require(!bell.HasKeeper && bell.KeeperIssue == BellStandby.OffDuty, "Shift ended inside the bell");
+        Set(entry, "<CurrentBuilding>k__BackingField", null);
+        Set(clock, "_ticksPassedToday", 511);
+        Require(bell.KeeperIssue == BellStandby.AwaitingKeeper, "On shift away from the bell");
+        Set(entry, "<CurrentBuilding>k__BackingField", gate);
+        Require(bell.HasKeeper, "On shift at the bell");
+        Set(clock, "_ticksPassedToday", 512);
+        Set(shift, "_ignoreWorkingHours", true);
+        Require(bell.HasKeeper, "Keeper who ignores working hours");
+        Set(bell.Workplace, "_assignedWorkers", new List<Worker>());
+        Require(bell.KeeperIssue == BellStandby.NoKeeper, "Unstaffed bell");
+    }
+
     private static EntityComponent Entity(SerializedEntity saved)
     {
         var entity = Empty<EntityComponent>();
@@ -308,6 +339,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         {
             using var control = new BucketWalkBench();
             control.Walk(3);
+            control.CheckKeeperShift();
             using var runner = new BucketWalkBench { uninterrupted = control.actor.ElapsedHours };
             runner.Step();
             Require(runner.actor.TakingBypass && !runner.rig.Walker.Stopped() && runner.host.transform.position.x is > 4.5f and < 7.4f,

@@ -124,7 +124,8 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         bell.AlarmCell = -1;
         bell.Obstruction = null;
         if (!_field.Ready || _resources.IsIndeterminate) return BellStandby.Unavailable;
-        if (!bell.HasKeeper || bell.Access.Accesses.Count == 0) return BellStandby.NoKeeper;
+        if (bell.KeeperIssue is { } issue) return issue;
+        if (bell.Access.Accesses.Count == 0) return BellStandby.NoEntrance;
         // The keeper stays at the bell. Check coverage even with a full crew,
         // then check paths from each volunteer’s actual departure point.
         var anchor = bell.Access.Accesses[0];
