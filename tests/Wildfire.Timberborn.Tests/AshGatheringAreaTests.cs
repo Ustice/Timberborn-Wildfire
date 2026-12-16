@@ -93,4 +93,29 @@ public sealed class AshGatheringAreaTests
         tainted.Include(target with { Contamination = 3 }, true);
         Assert.True(tainted.Located);
     }
+
+    [Fact]
+    public void ASecondGathererCanTakeAnotherUnitButNotTheLastOne()
+    {
+        var trips = new AshTripSurvey();
+        var unit = new NearbyAsh(9, 2, 1, 0);
+        var walking = new AshHarvestCycle();
+        walking.Begin();
+        trips.Include(unit.Index, walking);
+        Assert.True(trips.Covered(unit));
+        Assert.False(trips.Covered(unit with { Index = 10 }));
+        Assert.False(trips.Covered(unit with { Contamination = 2 }));
+        Assert.False(trips.Covered(unit with { Strength = 2 }));
+        var waiting = new AshHarvestCycle();
+        waiting.Restore((int)AshHarvestPhase.ReadyToCollect, 0);
+        trips.Include(unit.Index, waiting);
+        Assert.True(trips.Covered(unit with { Strength = 2 }));
+
+        waiting.Received(1);
+        walking.Finish();
+        trips.Clear();
+        trips.Include(unit.Index, waiting);
+        trips.Include(unit.Index, walking);
+        Assert.False(trips.Covered(unit));
+    }
 }

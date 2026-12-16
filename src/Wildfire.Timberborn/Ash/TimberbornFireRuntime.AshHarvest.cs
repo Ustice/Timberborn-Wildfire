@@ -33,6 +33,7 @@ public sealed partial class TimberbornFireRuntime
         if (GatheringArea(center) is not { } area) return false;
         failedRoutes.SearchFrom(center.x, center.y, center.z, quality);
         NearbyAsh? best = null;
+        AshTripSurvey? trips = null;
         long revision = FireObservationRevision;
         foreach (var candidate in _ashFieldService.Entries.Values)
         {
@@ -40,6 +41,8 @@ public sealed partial class TimberbornFireRuntime
             if (!failedRoutes.Prefer(deposit, best, revision)) continue;
             var (x, y, z) = area.Grid.FromIndex(deposit.Index);
             if (ProtectedFertilizer(x, y, z, deposit.Contamination)) continue;
+            trips ??= _resources.ReadAshTrips();
+            if (trips.Covered(deposit)) continue;
             best = deposit;
             target = new AshHarvestTarget(deposit.Index, new Vector3(x + .5f, z, y + .5f), deposit.Contamination);
         }

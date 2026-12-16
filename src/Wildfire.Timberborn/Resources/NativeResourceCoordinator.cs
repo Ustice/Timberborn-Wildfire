@@ -23,6 +23,7 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
     internal void Unregister(FertilizerExecutor executor) => _fertilizers.Remove(executor);
     private IFireSimAshCollectionSimulator? _simulator;
     private readonly Participants<AshHarvestExecutor> _harvesters = new();
+    private readonly AshTripSurvey _trips = new();
     private readonly NativeResourceStepScheduler _scheduler = new();
     private INativeAshWashoutProducer? _washout;
     internal void Register(INativeAshWashoutProducer producer)
@@ -36,6 +37,15 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
     }
     internal string DescribeAshWashout() => _washout?.DescribeState() ?? "automatic_washout=unregistered";
     internal bool RequiresSettledWater => _washout?.RequiresSettledWindow ?? false;
+    // Rebuild on demand from the same native executors that resume after load.
+    // Two workers can choose a job during the same simulation step.
+    internal AshTripSurvey ReadAshTrips()
+    {
+        _trips.Clear();
+        foreach (var worker in _harvesters.Snapshot) worker.ReportTrip(_trips);
+        return _trips;
+    }
+
     public void Register(AshHarvestExecutor executor) => _harvesters.Add(executor);
     public void Unregister(AshHarvestExecutor executor) => _harvesters.Remove(executor);
     private readonly NativeResourceTransaction _transaction = new();

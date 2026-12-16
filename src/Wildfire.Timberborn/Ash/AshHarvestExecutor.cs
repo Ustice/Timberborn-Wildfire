@@ -51,6 +51,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool _replan;
     private bool _restored;
     public AshHarvestPhase Phase => _cycle.Phase;
+    internal void ReportTrip(AshTripSurvey survey) => survey.Include(_cell, _cycle);
     private AshRouteFailures? _failedRoutes;
     internal AshRouteFailures FailedRoutes => _failedRoutes ??= new();
     private void DeferRoute(int cell) => FailedRoutes.Record(cell, _field.Revision);

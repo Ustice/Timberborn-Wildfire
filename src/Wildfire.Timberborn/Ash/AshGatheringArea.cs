@@ -85,3 +85,24 @@ internal record struct AshSurvey
         }
     }
 }
+
+// Scratch for one job search. This counts planned pickups only. It never owns
+// ash, and a worker still needs physical arrival and a simulator receipt.
+internal sealed class AshTripSurvey
+{
+    private readonly Dictionary<(int Cell, byte Band), int> _incoming = new();
+
+    internal void Clear() => _incoming.Clear();
+
+    internal void Include(int cell, AshHarvestCycle trip)
+    {
+        if (trip.Phase is not (AshHarvestPhase.Approaching or AshHarvestPhase.Harvesting or AshHarvestPhase.ReadyToCollect))
+            return;
+        var key = (cell, trip.Contamination);
+        _incoming.TryGetValue(key, out int count);
+        _incoming[key] = count + 1;
+    }
+
+    internal bool Covered(NearbyAsh site) =>
+        _incoming.TryGetValue((site.Index, site.Contamination), out int count) && count >= site.Strength;
+}
