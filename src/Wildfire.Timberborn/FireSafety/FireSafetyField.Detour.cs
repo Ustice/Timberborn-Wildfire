@@ -72,13 +72,17 @@ public sealed partial class FireSafetyField
 
     // Use the obstruction the pathfinder actually hit. Repeating its query
     // can produce a different route across an equally short stretch of land.
-    internal DeliveryRoute? Bypass(FireFieldObservation field, Vector3 start, Vector3 end, Blockage hit) =>
-        Bypass(Hazards(field), start, end, hit, Revision);
+    internal DeliveryRoute? Bypass(FireFieldObservation field, Vector3 start, Vector3 end, Blockage hit)
+    {
+        long revision = Revision;
+        var route = Bypass(Hazards(field), start, end, hit, revision);
+        return revision == Revision ? route : null;
+    }
 
     private DeliveryRoute? Bypass(WalkHazards hazards, Vector3 start, Vector3 end, Blockage hit, long revision)
     {
         StartPlan();
-        bool found = PlanBypass(hazards, start, end, hit, out var via) && Revision == revision;
+        bool found = PlanBypass(hazards, start, end, hit, out var via);
         EndPlan(found, via);
         return found ? new(revision, end, via) : null;
     }
