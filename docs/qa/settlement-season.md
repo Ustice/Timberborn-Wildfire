@@ -2446,7 +2446,9 @@ The scheduled intervals still took 151.99 ms at the median against 151.06 ms pre
 
 ### December 16 · Matching saved definitions during membership changes
 
-A local Mono comparison rebuilt the native definition set and consequence snapshot for 12,497 synthetic crops in ID order. Each of four passes included seven warmups and 33 measurements. In old, new, new, old order, median times were 2.08, 1.76, 1.93 and 2.07 ms. Median thread allocation went from 926,072 to 300,504 bytes. The newer code walks the ordered definitions with their owners and uses binary search for individual lookups. This isolates snapshot construction. It excludes native capture, damage registration, material updates and frame pacing. Repeat the dense colony trace before attributing a gameplay improvement.
+A local Mono comparison rebuilt the native definition set and consequence snapshot for 12,497 synthetic crops in ID order. Each of four passes included seven warmups and 33 measurements. In old, new, new, old order, median times were 2.08, 1.76, 1.93 and 2.07 ms. Median thread allocation went from 926,072 to 300,504 bytes. The newer code walks the ordered definitions with their owners and uses binary search for individual lookups. This isolates snapshot construction. It excludes native capture, damage registration, material updates and frame pacing.
+
+In the dense farm comparison against `04433e4c`, both builds rebuilt 133 of the 143 layouts after opening. With ordered definitions, median net managed heap growth during membership checks across those 143 steps fell from 1,256 to 644 KiB. Membership time moved from 12.22 to 12.13 ms and native capture from 50.61 to 51.85 ms. Median scheduled intervals moved from 151.99 to 151.67 ms and p95 from 168.92 to 179.81 ms. Every scheduled interval still exceeded 100 ms. Intervening intervals took 33.37 ms at the median. Both runs sampled residents 104,954 times without skips. The new build also includes station panel changes. We measured a smaller heap difference and no clear frame pacing gain.
 
 ### December 16 · Can one Warden save the Waterfalls pines?
 
