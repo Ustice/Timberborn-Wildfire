@@ -1,6 +1,6 @@
 import unittest
 
-from bell_cost import duty_cost, enable
+from bell_cost import duty_cost, enable, return_cost
 
 
 class BellCostTests(unittest.TestCase):
@@ -15,6 +15,16 @@ class BellCostTests(unittest.TestCase):
         self.assertEqual(duty_cost(rows, 17), (3, 10))
         with self.assertRaisesRegex(ValueError, "duty state"):
             duty_cost(rows, 15)
+
+    def test_retry_cost_ignores_waiting_and_unloaded_walks(self):
+        rows = [(10, "a", "Returning", "True", "True"),
+                (11, "b", "Returning", "False", "True"),
+                (12, "a", "Idle", "True", "False"),
+                (20, "a", "Returning", "True", "True"),
+                (21, "a", "Returning", "True", "True"),
+                (22, "c", "Returning", "True", "True"),
+                (26, "a", "Idle", "False", "False")]
+        self.assertEqual(return_cost(rows), (1, 1, 2, 1))
 
     def test_compare_only_the_fire_bell_policy(self):
         raw = b'{"Wildfire.FireBell":{"AllowTankWater":false},"Other":false}'

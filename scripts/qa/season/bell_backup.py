@@ -1,5 +1,6 @@
 """Compare each policy against the same copied district, starting at ignition."""
 from pathlib import Path
+import re
 import sys
 
 from bell_resume import check_trace
@@ -17,7 +18,7 @@ SOURCES = {
 
 def prepare(mode, source, dest):
     basin, policy = mode.split("-")
-    require(policy in ("on", "off") and digest(source) == SOURCES[basin], "Unexpected crossing fixture")
+    require((policy in ("on", "off") or mode == "wet-filters") and digest(source) == SOURCES[basin], "Unexpected crossing fixture")
     key = b'"Template":"Wildfire.FireBell.Folktails","Components":{'
     value = b'true' if policy == "on" else b'false'
 
@@ -36,12 +37,48 @@ def tanks(entities):
     return {e['Id'].replace('-', ''): stock(e['Components']) for e in entities if e['Template'] == 'SmallTank.Folktails'}
 
 
+def check_filters(rows, working):
+    # The first two legs can run before the filter is cleared. Nobody
+    # starts a replacement trip or gains a bucket until storage reopens.
+    outbound = set()
+    refused = set()
+    resumed = False
+    for stamp, worker, phase, loaded, owned, _, _, reason, _ in rows:
+        age = int(stamp) - PINE.hit
+        if age < 18:
+            require(loaded == "False", "Bucket filled before storage reopened")
+            if phase == "FetchingWater":
+                require(age <= 5 and owned == "True", "New trip with no destination")
+                outbound.add(worker)
+            if phase == "Returning" and reason == "return_unavailable":
+                require(5 <= age and worker in outbound, "Unrelated empty return")
+                refused.add(worker)
+        elif phase == "FetchingWater" and worker in refused:
+            resumed = True
+    require(working and working == outbound == refused, "Lost a volunteer at the bank")
+    require(resumed, "No interrupted worker volunteered again")
+
+
+def verify_filters(folder, log, rows, pours):
+    require(re.findall(r"^BELL_FILTERS tick=(\d+) closed=(\w+)$", log, re.M) ==
+            [("16325", "True"), ("16338", "False")], "Wrong filter schedule")
+    for save, allowed in (("opening", "Water"), ("fire-16330", None), ("fire-16360", "Water")):
+        entities = world(folder/(save+".timber"))["Entities"]
+        require([e["Components"].get("SingleGoodAllower", {}).get("AllowedGood") for e in entities
+                 if e["Template"] == "SmallTank.Folktails"] == [allowed]*4, "Wrong tank filters")
+        if allowed is None:
+            working = {e["Id"].replace("-", "") for e in entities
+                       if e["Components"].get("Wildfire.BorrowedDutyExecutor", {}).get("Phase") in (4, 5)}
+            check_filters(rows, working)
+    require(pours and pours[0][0] > 18, "Missing paid throw after storage reopened")
+
+
 def verify(folder, source):
     require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Different comparison input")
     check_player(folder)
     audit(folder)
     mode = (folder / "bell-backup").read_text()
-    require(mode in {"dry-on", "wet-on", "dry-off", "wet-off"}, "Unknown comparison")
+    require(mode in {"dry-on", "wet-on", "dry-off", "wet-off", "wet-filters"}, "Unknown comparison")
     allow = mode.endswith("-on")
     before = world(folder / "opening.timber")["Entities"]
     end = world(folder / "end.timber")["Entities"]
@@ -55,6 +92,8 @@ def verify(folder, source):
     rows = duties(log)
     pours = water_trips(rows, end)
     check_buckets(flow, rows, pours)
+    if mode == "wet-filters":
+        verify_filters(folder, log, rows, pours)
     # Several volunteers can land a bucket in the same simulation step.
     receipts = [(PINE.hit + age, coordinates(point)) for age, point in pours]
     states = [Reading(folder / name) for name in checkpoints(folder)]

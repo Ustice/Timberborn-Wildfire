@@ -1,6 +1,7 @@
 import unittest
 
 from bell_water import audit_water
+from bell_backup import check_filters
 
 TANK = "1" * 32
 WORKER = "2" * 32
@@ -16,6 +17,19 @@ def follow(*events, allow=True, end=15):
 
 
 class BellWaterTests(unittest.TestCase):
+    def test_shore_delay_needs_the_same_volunteer_and_no_early_credit(self):
+        def row(age, phase, loaded="False", reason="-", worker=WORKER):
+            return (16320+age, worker, phase, loaded, "True", "True", "-", reason, "Inactive")
+
+        start = row(2, "FetchingWater")
+        cancel = row(11, "Returning", reason="return_unavailable")
+        retry = row(24, "FetchingWater")
+        check_filters([start, cancel, retry], {WORKER})
+        with self.assertRaisesRegex(ValueError, "before storage"):
+            check_filters([start, row(10, "ApproachingFire", "True"), cancel, retry], {WORKER})
+        with self.assertRaisesRegex(ValueError, "volunteered again"):
+            check_filters([start, cancel, row(24, "FetchingWater", worker="other")], {WORKER})
+
     def test_large_tank_keeps_half_unreserved_after_a_real_bucket_debit(self):
         def pickup(free):
             rows = [f"tank {TANK} Open 620 {free+1} -", f"tank {TANK} None 619 {free} -", FILL, THROW]

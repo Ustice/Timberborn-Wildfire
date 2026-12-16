@@ -5,8 +5,9 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 import { watchRecovery, withPrivateFixture } from "./recovery";
 
 const [basin, policy, ...extra] = Bun.argv.slice(2);
-if (extra.length || (basin !== "dry" && basin !== "wet") || (policy !== "on" && policy !== "off"))
-  throw new Error("Expected wet or dry and on or off");
+const policies = basin === "wet" ? ["on", "off", "filters"] : ["on", "off"];
+if (extra.length || (basin !== "dry" && basin !== "wet") || !policies.includes(policy))
+  throw new Error("Expected wet or dry with on or off, or wet filters");
 if (!/^[a-f0-9]{64}$/.test(Bun.env.WILDFIRE_GROVE_SHADER_SHA256 ?? ""))
   throw new Error("Pin the comparison shader for the Fire Bell trial");
 const archived = basin === "wet" ? "5830a60a1faa48c6a693d240de2f8d9e" : "9be2445b9c5841009e3367f30232c089";

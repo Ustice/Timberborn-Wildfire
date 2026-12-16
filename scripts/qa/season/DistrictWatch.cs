@@ -312,18 +312,11 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         if (File.Exists(Path.Combine(GroveDrill.Directory, "bell-haze")))
             haze = BellHaze.Install(runtime, field, bell);
         if (watch || haze != null || File.Exists(Path.Combine(GroveDrill.Directory, "repeat-bell"))) selection.Select(bell);
-        spendWater = File.Exists(Path.Combine(GroveDrill.Directory, "bell-space"));
         donors = entities.Entities.Select(e => e.GetComponent<FireBrigadeWorkplace>())
             .Where(d => d && d.Supported).ToArray();
         if (choice == "rejoin")
         {
-            if (File.Exists(Path.Combine(GroveDrill.Directory, "bell-backup")))
-            {
-                waterLedger = new BellWaterLedger();
-                foreach (var tank in WaterTanks()) waterLedger.Tank(tank);
-                foreach (var worker in entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>()))
-                    if (worker) waterLedger.Volunteer(worker);
-            }
+            waterLedger = waterTrial.StartLedger();
             if (donors.Length != 13 || donors.Any(d => !d.Volunteers))
                 throw new InvalidDataException("District participation changed during reload");
         }
@@ -463,27 +456,8 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         }
     }
 
-    // One extra water demand in a private copy. Preserve every native reservation.
-    private bool spendWater;
     private readonly HashSet<Guid> crossing = new();
-    private Inventory[] WaterTanks() => entities.Entities
-        .Where(e => e.GetComponent<TemplateSpec>()?.TemplateName == "SmallTank.Folktails")
-        .Select(e => e.GetComponentsAllocating<Inventory>().Single(i => i.ComponentName == "Stockpile"))
-        .ToArray();
-
-    private void MakeTankSpace(long tick)
-    {
-        var tanks = WaterTanks();
-        const string waterId = WardenEquipment.WaterId;
-        var demand = new GoodAmount(waterId, 10);
-        if (tanks.Length != 4 || tanks.Any(i => i.UnreservedAmountInStock(waterId) < demand.Amount))
-            throw new InvalidDataException("Expected four tanks with spare water");
-        int before = tanks.Sum(i => i.AmountInStock(waterId));
-        foreach (var tank in tanks) tank.TakeConsumed(demand);
-        int after = tanks.Sum(i => i.AmountInStock(waterId));
-        if (before - after != tanks.Length * demand.Amount) throw new InvalidDataException("Tank debit mismatch");
-        Debug.Log($"BELL_SPACE tick={tick} before={before} after={after}");
-    }
+    private readonly BellTanks waterTrial = new(entities);
 
     public void Observe(long tick)
     {
@@ -516,11 +490,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "path-closure.png"));
         }
         haze?.Observe(tick);
-        if (spendWater && tick == 16360)
-        {
-            spendWater = false;
-            MakeTankSpace(tick);
-        }
+        waterTrial.Observe(tick);
         foreach (var entity in entities.Entities)
         {
             var worker = entity.GetComponent<BorrowedDutyExecutor>();
