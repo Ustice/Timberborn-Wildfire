@@ -29,7 +29,7 @@ internal sealed class FieldLegend
         Root.style.top = 18;
         Root.style.left = Length.Percent(50);
         Root.style.translate = new Translate(Length.Percent(-50), 0, 0);
-        Root.style.width = 280;
+        Root.style.width = 320;
         var row = new VisualElement { pickingMode = PickingMode.Ignore };
         row.style.flexDirection = FlexDirection.Row;
         _tabs = new[] { Tab(FieldLayer.Heat), Tab(FieldLayer.Smoke), Tab(FieldLayer.Contamination) };

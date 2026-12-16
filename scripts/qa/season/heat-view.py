@@ -27,22 +27,36 @@ def audit(folder, source):
     advanced = Reading(folder/"advanced.timber")
     require(advanced.tick > start.tick and advanced.cells != start.cells, "Expected a changing fire")
     rows = re.findall(r"^HEATVIEW (\w+) active=(\w+) top=(\d+) columns=(\d+) peak=(\d+) display=(\w+)", log, re.M)
-    require([r[0] for r in rows] == ["plain", "heat", "floor", "buried", "turned", "off", "advanced"], "Missing comparison")
+    extra = []
+    if (folder/"heat-view").read_text().strip() == "air":
+        extra = ["smoke", "lowSmoke", "taint", "restored"]
+        picks = re.findall(r"^AIRPICK x=(\d+) y=(\d+) z=(\d+) smoke=(\d+) taint=(\d+)", log, re.M)
+        density, z, taint = max((a >> 3 & 7, z, a >> 6 & 7)
+                                for z, a in enumerate(start.air[38+23*50::2500]) if z >= 6)
+        require(picks == [("38", "23", str(z), str(density), str(taint))], "Wrong smoke hover")
+    require([r[0] for r in rows] == ["plain", "heat", *extra, "floor", "buried", "turned", "off", "advanced"],
+            "Missing comparison")
     for name, active, top, count, peak, display in rows:
         require((folder/f"{name}.png").is_file(), "Missing view")
         if name in ("plain", "off"):
             require(active == "False" and display == "None", "Heat still visible")
             continue
         require(active == "True", "Heat toggle cleared")
-        cut = {"floor": 5, "buried": 3}.get(name)
+        cut = {"floor": 5, "lowSmoke": 5, "buried": 3}.get(name)
         require(int(top) == cut if cut is not None else int(top) >= 15, "Unexpected level")
         snapshot = advanced if name == "advanced" else start
-        heat = {i: c >> 4 & 15 for i, c in enumerate(snapshot.cells[:(int(top)+1)*2500])
-                if c >> 4 & 15 and (i >= len(terrain) or terrain[i] == "0")}
-        require(display == ("Flex" if heat else "None"), "Wrong visibility")
-        require(int(count) == len({i % 2500 for i in heat}) and int(peak) == max(heat.values(), default=0),
+        end = (int(top)+1)*2500
+        if name in ("smoke", "lowSmoke"):
+            values = [a >> 3 & 7 for a in snapshot.air[:end]]
+        elif name == "taint":
+            values = [a >> 6 & 7 if a & 56 else 0 for a in snapshot.air[:end]]
+        else:
+            values = [c >> 4 & 15 for c in snapshot.cells[:end]]
+        exposed = {i: v for i, v in enumerate(values) if v and (i >= len(terrain) or terrain[i] == "0")}
+        require(display == ("Flex" if exposed else "None"), "Wrong visibility")
+        require(int(count) == len({i % 2500 for i in exposed}) and int(peak) == max(exposed.values(), default=0),
                 "Wrong projection")
-        print(f"{name} verified at level {top} with {count} warm columns and peak {peak}")
+        print(f"{name} verified at level {top} with {count} columns and peak {peak}")
 
 
 if __name__ == "__main__":

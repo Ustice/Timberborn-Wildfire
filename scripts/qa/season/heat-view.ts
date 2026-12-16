@@ -9,4 +9,4 @@ const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 await watchRecovery(previous, join(previous, "fire-16420.timber"),
   "025dcccb7672a89238418802b16bf368f12cb683591f04f728e0dccfdf65c9c8",
-  "heat-view", "paused", 81, "heat-view.py");
+  "heat-view", "air", 81, "heat-view.py");

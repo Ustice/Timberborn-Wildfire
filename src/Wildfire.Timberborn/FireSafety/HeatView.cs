@@ -154,10 +154,13 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         }
         if (_revision == _runtime.FireObservationRevision && top == _top) return;
         _revision = _runtime.FireObservationRevision;
+        int previousTop = _top;
         _top = top;
         int peak = _tiles.Sample(field, top, _controls.Layer);
         _controls.Present(peak);
-        if (peak == 0) ReadPointer(new Vector2(-1, -1));
+        // The next repaint builds new hit targets. Do not show a reading
+        // from the previous cutaway while those targets are unavailable.
+        if (_top != previousTop || peak == 0) ReadPointer(new Vector2(-1, -1));
         _tiles.style.display = peak > 0 ? DisplayStyle.Flex : DisplayStyle.None;
     }
 

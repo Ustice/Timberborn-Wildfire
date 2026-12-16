@@ -45,6 +45,11 @@ alight even across a gap. The preview can show only part of a forest.
 Keep the test clear of tanks holding canola oil, sunflower oil
 or biofuel. A burning tank can flare up and heat nearby buildings.
 Click a fire warning to move the camera to the incident.
+Pause and open Heat view. Switch to Smoke and hover over a path.
+Lower the visible level to check beneath the plume. Try Contamination
+to find tainted smoke. The two maps can pick different heights above
+the same path. Select the peak reading to jump to its location.
+
 Watch where responders go, how much water they use and what survives.
 If a response stalls, select the bell or station. Can you tell why?
 Try reloading during a response. Did the worker keep the same load?

@@ -24,7 +24,7 @@ Wildfire brings fire, smoke and ash to Timberborn. You decide where to store wat
 [/list]
 
 [b]Connect a floodgate to a Heat Sensor[/b]
-Irrigation helps dry roots regain moisture, but a tree can still burn higher up. Use Heat view to see where the fire is hottest. Let a Heat Sensor open a floodgate above the fire. Add a water depth sensor and a relay to protect your reserve. An Air Quality Sensor can signal on smoke or airborne contamination.
+Irrigation helps dry roots regain moisture, but a tree can still burn higher up. Open Heat view to find hot spots, follow smoke or locate airborne contamination. Let a Heat Sensor open a floodgate above the fire. Add a water depth sensor and a relay to protect your reserve. An Air Quality Sensor can signal on smoke or airborne contamination.
 
 [b]Choose what burns[/b]
 Dry dead plants and active workshops can start fires. You can also plan a burn. Check the wind, nearby fuel and crops downwind before you light it. A planned fire can cross your boundary. Smoke can block a rescue route, and sustained contact with flames can injure a beaver.

@@ -42,13 +42,14 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   if (checksum(copy) !== seal) throw new Error("Copy changed");
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
-  if (marker === "bell-spread" || marker === "tank") stagePlayerObserver(path, "season");
+  if (marker === "bell-spread" || marker === "tank" || marker === "heat-view") stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";
   // Fresh comparison runs can use a new, explicitly pinned shader against
   // the same archived input. Continuations retain the parent shader.
   const comparison = (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
+    (marker === "heat-view" && mode === "air") ||
     (marker === "bell-spread" && mode === "seeded") ||
     (marker === "tank" && mode === "start") ||
     (marker === "timber" && mode === "burn") ||
