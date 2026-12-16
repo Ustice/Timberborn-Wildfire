@@ -155,6 +155,9 @@ public sealed class WildfireConfigurator : Configurator
             builder.AddDecorator<WardenStation, Emptiable>();
             builder.AddDecorator<WardenStation, EmptyInventoriesWorkplaceBehavior>();
             builder.AddDecorator<WardenStation, RemoveUnwantedStockWorkplaceBehavior>();
+            // After response, hauling and stock work, keep the idle watch near
+            // the refill point. Timberborn owns the walk, wait and shift change.
+            builder.AddDecorator<WardenStation, WaitInsideIdlyWorkplaceBehavior>();
             builder.AddDecorator<AdultSpec, WardenEquipment>();
             builder.AddDedicatedDecorator<WardenEquipment, Inventory>(_equipment);
             builder.AddDecorator<AdultSpec, WardenExecutor>();
