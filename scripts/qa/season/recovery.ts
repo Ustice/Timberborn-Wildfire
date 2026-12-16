@@ -43,7 +43,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
   const surfaces = marker === "platform" && (mode === "scorch" || mode === "scorch-finished");
-  if (surfaces || marker === "bell-review" || marker === "bell-backup" || marker === "bell-spread" || marker === "tank"
+  if (surfaces || marker === "plant-surfaces" || marker === "bell-review" || marker === "bell-backup" || marker === "bell-spread" || marker === "tank"
       || marker === "heat-view" || marker === "cooling" || marker === "warden-shift") stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
   prepare?.(join(path, "probe"));
