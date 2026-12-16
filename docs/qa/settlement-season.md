@@ -2331,3 +2331,19 @@ The [Metal comparison](../../scripts/qa/season/README.md#compare-a-break-in-the-
 With either neighbor still present, every sampled fire spread. With both gone, none spread. The pine itself still burned at step 60 for 16 of 32 seeds in each opening. Both ways of clearing the gap gave identical measured fire outcomes for each seed, including the separately checked settlement seed. This is one grove under two held winds, with no workers or regrowth in the replay. A gap elsewhere can still let heat through.
 
 A separate check continued the original seed to the two archived endpoints. At step 267 the intact field had lost fuel on exactly the same 131 map tiles as the live settlement. At step 313 the builders’ field had lost fuel on the same single tile. Both replays ended without flame. This comparison covers tile membership at the end, not every intermediate step or native consequence.
+
+### December 15 · Seeing the air above a path
+
+The [native bench](../../scripts/qa/native/FieldViewBench.cs) submits the three map buttons and locator through a mounted Unity panel. A hillside with a buried source, a dense clean cloud and a thin contaminated cloud gave different hover pairs in Smoke and Contamination. Lowering the cutaway exposed a third pair. Turning the camera invalidated the previous hit targets. Clearing the air removed the locator.
+
+In a separate Unity batch replay using the extracted Mac kit from `f7e9b8b0`, five private fields × four cutaways × three maps matched an independent packed-word scan for every column, height, air pair and peak. The terrain service was populated from each save's voxels. Counts below use the entire column.
+
+| Field and step | Warm columns | Smoky columns | Contaminated columns |
+| --- | ---: | ---: | ---: |
+| Drought 16420 | 419 | 293 | 0 |
+| Iron Teeth 597 | 5 | 5 | 5 |
+| Iron Teeth 607 | 32 | 20 | 9 |
+| Iron Teeth 697 | 0 | 0 | 0 |
+| Lakes 296 | 260 | 47 | 0 |
+
+At level 5 the drought had 102 warm columns and 42 smoky ones. At level 3 both maps cleared. At full height in Lakes (256 × 256 × 33), median heat scanning time fell from 8.01 ms with the previous loop to 0.48 ms when skipping cold words in groups. Including terrain lookup and tile creation, heat took 0.75 ms, smoke 0.79 ms and contamination 0.71 ms. Each measurement used eight warm-ups and 41 timed calls against published planes with zero measured managed allocations on the calling thread. Only the selected layer samples. These timings exclude camera projection, mesh drawing and the running game. The [player check](../TEST_PLAN.md#heat-view) still needs a live pass for pointer input, legibility and rotation.
