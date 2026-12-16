@@ -348,6 +348,12 @@ To replay a Warden stuck spraying one oak, use a tainted grove with two consecut
 
 For the Warden regression, compare the original farm-facing trial with a fresh `tainted-standard` run on the same dawn and shader. Use `python3 -B scripts/qa/season/approach.py ORIGINAL_FOLDER REPLAY_FOLDER DAWN_FOLDER/end.timber`. The observer records physical position, requested approach and navigation access during preparation. The check requires a water receipt for both entrance offsets observed in the original. This is a fixture-specific replay and needs both old interruptions to reproduce the comparison.
 
+### A keeper with no brigade
+
+With `WILDFIRE_QA_BRANCH=experimental`, `WILDFIRE_QA_PACKAGE` pointing to the extracted Mac player build and `WILDFIRE_GROVE_SHADER_SHA256` pinned to its compute bundle, run `bun scripts/qa/season/bell-review.ts STANDBY_ID`. Use the archived day 80 standby trial with the original pine already burning.
+
+On a paused copy, review a second tree while all workplaces are protected. Cancel and allow brigade duty at the forester. Open a fresh review. The observer withdraws that permission just before confirming. Check the saved order queue before accepting another review. Only this last confirmation should queue a spark. Inspect the alert for the new flame and check that the keeper stayed at the bell throughout.
+
 ### The end of a Warden shift
 
 Set `WILDFIRE_QA_BRANCH=experimental` and `WILDFIRE_QA_PACKAGE` to the extracted Mac player build. Use the private Iron Teeth archive containing the pinned day 216 `fire-797.timber`. Run `bun scripts/qa/season/warden-shift.ts ARCHIVED_TRIAL MODE` once per mode. The launcher stages a new copy each time.

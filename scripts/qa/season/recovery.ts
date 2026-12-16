@@ -43,7 +43,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
   const surfaces = marker === "platform" && (mode === "scorch" || mode === "scorch-finished");
-  if (surfaces || marker === "bell-backup" || marker === "bell-spread" || marker === "tank"
+  if (surfaces || marker === "bell-review" || marker === "bell-backup" || marker === "bell-spread" || marker === "tank"
       || marker === "heat-view" || marker === "cooling" || marker === "warden-shift") stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
   prepare?.(join(path, "probe"));
@@ -52,7 +52,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   // the same archived input. Continuations retain the parent shader.
   const comparison = surfaces || (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
     (marker === "heat-view" && mode === "air") ||
-    marker === "bell-backup" || (marker === "bell-spread" && mode === "seeded") ||
+    marker === "bell-review" || marker === "bell-backup" || (marker === "bell-spread" && mode === "seeded") ||
     (marker === "tank" && mode === "start") ||
     (marker === "timber" && mode === "burn") ||
     (marker === "factory" && (mode === "hold" || mode === "hold-live")) ||

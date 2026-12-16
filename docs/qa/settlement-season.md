@@ -2503,3 +2503,9 @@ Two [daytime trials](../../scripts/qa/season/README.md#the-end-of-a-warden-shift
 Times are fire steps after confirmation. Only the empty case warned about water in the review and the initial fire alert. Both camera buttons found the burning oak. The district delivered water unaided and the worker spent one unit in each run. Both ended with 13 base fuel and no flames after 60 steps. The supply delay cost only three steps here because the stocked worker also needed time to reach the station.
 
 The first audit expected a stored inventory record even when empty. Timberborn omitted it. The revised check verifies the station, assignment, stock and packs in the saves and checks live stock and pack transfers through discharge.
+
+### December 16 · Withdrawing the last volunteer workplace
+
+The [Fire Bell review](../../scripts/qa/season/README.md#a-keeper-with-no-brigade) used the day 80 Folktails standby save on Experimental 26732583 with private Mac package `9bc7283faf47`. The original pine was burning. With a keeper inside and all 13 workplaces protected, the review warned that the birch had no brigade. Allowing duty at the forester cleared the warning. No worker had to accept a job for this check.
+
+The observer withdrew permission while the second review was still open. Confirming it left no pending ignition. A fresh review showed the warning again. Accepting it queued only that birch. The keeper, clock, fire and air stayed unchanged through all four paused checkpoints. At step 16,321 the birch caught and its alert pointed to the birch and advised enabling brigade duty. The first run stopped before the review because the observer confused the process revision with the saved fire step. The observer now checks them separately.

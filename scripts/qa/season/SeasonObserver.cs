@@ -23,6 +23,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<GroveBurn>().AsSingleton();
         Bind<OrchardWatch>().AsSingleton();
         Bind<DistrictWatch>().AsSingleton();
+        Bind<BellReviewWatch>().AsSingleton();
         Bind<WardenShiftWatch>().AsSingleton();
         Bind<WardenRouteWatch>().AsSingleton();
         Bind<SmokeSpeedWatch>().AsSingleton();
@@ -44,7 +45,7 @@ public sealed class SeasonConfiguration : Configurator
 public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparationFragment bellPanel, GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
     SparkWatch sparks, PlatformWatch platform, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
-    ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, WardenShiftWatch shift) : IUpdatableSingleton
+    ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, BellReviewWatch consent, WardenShiftWatch shift) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
@@ -79,6 +80,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 if (frame < 600 && day == 0) return;
                 throw new InvalidDataException("Fire field unavailable");
             }
+            if (consent.Active) { consent.Observe(Checkpoint, Quit); return; }
             if (shift.Active) { shift.Observe(Checkpoint, Quit); return; }
             if (tank)
             {
