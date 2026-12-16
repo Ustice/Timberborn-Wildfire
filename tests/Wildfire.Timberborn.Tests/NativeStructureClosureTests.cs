@@ -2,12 +2,27 @@ using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Wildfire.Timberborn.Resources;
+using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.Tests;
 
 // Installed native managed methods only. No GameObject, fabricated Unity liveness or runtime policy activation.
 public sealed class NativeStructureClosureTests
 {
+    [Fact]
+    public void StackedBuildingsShareMarkersAcrossBoundariesAndKeepRepairsSeparate()
+    {
+        var icons = new StructureIconSpacing();
+        Assert.True(icons.TryPlace(7, 7, true));
+        Assert.False(icons.TryPlace(7, 7, true));
+        Assert.False(icons.TryPlace(8, 8, true));
+        Assert.True(icons.TryPlace(8, 8, false));
+        Assert.False(icons.TryPlace(4, 10, true));
+        Assert.True(icons.TryPlace(11, 7, true));
+        icons.Clear();
+        Assert.True(icons.TryPlace(8, 8, true));
+    }
+
     [Fact]
     public void HotPathKeepsItsWarningWithoutFloatingFlamesOverEveryTile()
     {
@@ -30,7 +45,8 @@ public sealed class NativeStructureClosureTests
         var type = native.LoadMod().GetType("Wildfire.Timberborn.FireSafety.OwnedStructureFireStatus")!;
         var status = RuntimeHelpers.GetUninitializedObject(type);
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        bool Matches(bool damaged, bool hot) => (bool)type.GetMethod("Matches", flags)!.Invoke(status, [damaged, hot])!;
+        bool Matches(bool damaged, bool hot, bool grouped = false) =>
+            (bool)type.GetMethod("Matches", flags)!.Invoke(status, [damaged, hot, grouped])!;
         Assert.True(Matches(false, false));
         Assert.False(Matches(false, true));
 
@@ -38,12 +54,20 @@ public sealed class NativeStructureClosureTests
         var damage = RuntimeHelpers.GetUninitializedObject(toggle);
         Set(status, "_danger", RuntimeHelpers.GetUninitializedObject(toggle));
         Set(status, "_damage", damage);
-        void Apply(bool damaged, bool hot) => type.GetMethod("Apply", flags)!.Invoke(status, [damaged, hot]);
+        Set(status, "_localDanger", RuntimeHelpers.GetUninitializedObject(toggle));
+        Set(status, "_localDamage", RuntimeHelpers.GetUninitializedObject(toggle));
+        void Apply(bool damaged, bool hot, bool grouped = false) =>
+            type.GetMethod("Apply", flags)!.Invoke(status, [damaged, hot, grouped]);
         Apply(false, true);
         Assert.True(Matches(false, true));
         Assert.False(Matches(true, true));
+        Apply(true, true, true);
+        Assert.True(Matches(true, true, true));
+        Assert.False(Matches(true, true));
         Apply(true, true);
         Assert.True(Matches(true, true));
+        Apply(true, false, true);
+        Assert.True(Matches(true, false, true));
         Assert.False(Matches(true, false));
         Apply(true, false);
         Assert.True(Matches(true, false));

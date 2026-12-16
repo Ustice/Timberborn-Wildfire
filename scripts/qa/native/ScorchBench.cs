@@ -1,3 +1,4 @@
+using Timberborn.BlockSystem;
 using Timberborn.BlockingSystem;
 using Timberborn.Buildings;
 using Timberborn.StatusSystem;
@@ -154,7 +155,7 @@ internal sealed class ScorchBench : IMaterialRepository
             var status = Empty<OwnedStructureFireStatus>();
             Set(status, "_danger", StatusToggle.CreatePriorityStatus("Hot", "Hot"));
             Set(status, "_damage", StatusToggle.CreatePriorityStatus("Damage", "Damage"));
-            Bind(host, entity, model, Empty<Building>(), blockable, status,
+            Bind(host, entity, model, Empty<Building>(), Empty<BlockObject>(), blockable, status,
                 new TemplateSpec { TemplateName = Path.GetFileNameWithoutExtension(file) });
             registry.AddEntity(entity);
             int calls = 0;

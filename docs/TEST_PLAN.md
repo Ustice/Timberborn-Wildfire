@@ -387,17 +387,17 @@ through step 25. The first difference at step 26 coincided with the
 scheduled wind change. At dawn there were 390 and 3 horizontal tiles
 with fueled flames respectively. The warehouse still stood in both.
 The second run repeated the earlier ZIP by mistake. It reproduced the
-excess alerts and failed the new reminder check. Repeat with the next
-wind change postponed before attributing either outcome to the fire
-rules. Avoid comparing total warning counts as if the fires were identical.
+excess alerts and failed the new reminder check. The comparison
+below postpones the next wind change to isolate that input. Avoid
+comparing total warning counts as if the fires were identical.
 
 The revised package (`7c5d3a60c880`) matched the earlier active fields
 through step 25. The opening building warning still focused the warehouse.
 In both older runs the same site interrupted again at steps 14 and 26.
 In the new run its next reminder came at 31. All nine building alerts
 passed the spacing check across the district. Seven choking alerts were
-separate, including two on the same step as building warnings. Review the
-crowded floating icons over housing during a large fire.
+separate, including two on the same step as building warnings. At settlement
+zoom, floating warnings covered the housing. See the spacing check below.
 
 This time the last fueled flame was at 240 and the last smoke at 249.
 The map was cold at dawn with ash in 903 cells. The full 60-step cooling
@@ -427,3 +427,25 @@ This supports a weather explanation for this warehouse. It doesn't prove
 that every settlement replays identically under fixed wind or isolate the
 effect of direction from strength. Keep native wind in play and use the
 held copy for repeatable comparisons.
+
+#### Reading the map during a fire
+
+Run `heat-view.ts` on the pinned drought replay. In the extracted Mac
+kit `30db44ca20e4`, the gold arrow on all four layers matched the projected
+wind within half an octant. Turning the camera while paused changed the
+arrow from upper right to upper left at the same 12% strength. Both views
+showed 419 hot columns. The resource counter above the panel stayed visible.
+The field advanced after unpausing.
+
+The [marker check](../scripts/qa/season/DistrictMarkers.cs) inspected
+native priority statuses at 12 checkpoints in another held warehouse
+replay (`2bb09902a841`). At step 72 the colony had 48 hot structures
+sharing nine heat icons. Three cooled structures shared two damage
+icons. All 24 hot paths had a selection warning only. At step 240 there
+were 86 repair warnings with 14 floating icons. The native statuses
+still identified each affected structure. Review both close and distant
+views because these are map counts, not on-screen counts.
+
+Compared with the earlier held ZIP, dispatch times, sampled wind and all
+250 active field recordings matched byte for byte. Resident behavior
+and warning timing varied. This does not measure frame cost.

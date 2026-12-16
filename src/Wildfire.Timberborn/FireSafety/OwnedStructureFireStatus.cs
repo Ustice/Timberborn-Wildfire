@@ -16,17 +16,23 @@ public sealed class OwnedStructureFireStatus : BaseComponent
     private StatusToggle? _danger;
     private StatusToggle? _damage;
 
-    internal bool Dangerous => _danger?.IsActive == true;
+    private StatusToggle? _localDanger;
+    private StatusToggle? _localDamage;
+
+    internal bool Dangerous => _danger?.IsActive == true || _localDanger?.IsActive == true;
+    private bool ShowingDamage => _damage?.IsActive == true || _localDamage?.IsActive == true;
+    internal bool HasMarker(bool hot) => (hot ? _danger : _damage)?.IsActive == true;
     // The hot icon takes precedence over the damage icon. Devices still need
     // the underlying damage flag while both conditions hold.
     internal bool Damaged { get; private set; }
 
-    internal string Describe() => $"fire_heat_status={_danger?.IsActive == true} fire_damage_status={_damage?.IsActive == true}";
+    internal string Describe() => $"fire_heat_status={Dangerous} fire_damage_status={ShowingDamage}";
 
-    internal bool Matches(bool damaged, bool dangerous) =>
-        Damaged == damaged && Dangerous == dangerous && (_damage?.IsActive == true) == (damaged && !dangerous);
+    internal bool Matches(bool damaged, bool dangerous, bool grouped = false) =>
+        Damaged == damaged && Dangerous == dangerous && ShowingDamage == (damaged && !dangerous) &&
+        (!dangerous && !damaged || HasMarker(dangerous) != grouped);
 
-    internal void Apply(bool damaged, bool dangerous)
+    internal void Apply(bool damaged, bool dangerous, bool grouped = false)
     {
         Damaged = damaged;
         if (_danger is null)
@@ -47,9 +53,21 @@ public sealed class OwnedStructureFireStatus : BaseComponent
             subject.RegisterStatus(_danger);
             subject.RegisterStatus(_damage);
         }
-        // Heat is the immediate reason to keep away; lasting damage remains visible once it cools.
-        Set(_danger, dangerous);
-        Set(_damage!, damaged && !dangerous);
+        // Floating visibility is immutable on a native status. Only register
+        // selection-only alternatives for a building that actually needs one.
+        if (grouped && _localDanger is null)
+        {
+            var subject = GetComponent<StatusSubject>();
+            _localDanger = Local(_danger);
+            _localDamage = Local(_damage!);
+            subject.RegisterStatus(_localDanger);
+            subject.RegisterStatus(_localDamage);
+        }
+        bool repair = damaged && !dangerous;
+        _danger.Toggle(dangerous && !grouped);
+        _damage!.Toggle(repair && !grouped);
+        _localDanger?.Toggle(dangerous && grouped);
+        _localDamage?.Toggle(repair && grouped);
     }
 
     // A hot stretch of dirt path can close without burning. Keep its status
@@ -59,8 +77,9 @@ public sealed class OwnedStructureFireStatus : BaseComponent
             ? StatusToggle.CreatePriorityStatus("WildfireBurningStatus", description)
             : StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireBurningStatus", description, delayInHours: 0f);
 
-    private static void Set(StatusToggle status, bool active)
+    private static StatusToggle Local(StatusToggle source)
     {
-        if (active) status.Activate(); else status.Deactivate();
+        var spec = source.StatusSpecification;
+        return StatusToggle.CreatePriorityStatus(spec.SpriteName, spec.StatusDescription);
     }
 }

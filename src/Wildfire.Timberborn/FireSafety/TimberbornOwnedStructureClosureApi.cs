@@ -1,4 +1,6 @@
 using Timberborn.BlockingSystem;
+using Timberborn.BlockSystem;
+using Timberborn.TemplateSystem;
 using Timberborn.Buildings;
 using Timberborn.EntitySystem;
 using Wildfire.Timberborn.Visuals;
@@ -12,6 +14,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
     private readonly Dictionary<Guid, Binding> _bindings = new();
     private readonly List<Guid> _deleted = new();
     private readonly List<(TimberbornOwnedStructureClosure Request, Target? Target)> _resolved = new();
+    private readonly StructureIconSpacing _icons = new();
     private bool _synchronizing;
     internal StructureScorch? Scorch { private get; set; }
 
@@ -55,7 +58,10 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
                 if (id == Guid.Empty || id == previous || seen?.Add(id) == false)
                     throw new ArgumentException("Structure closure requires unique native owners.", nameof(structures));
                 previous = id;
-                _resolved.Add((request, ResolveTarget(request.EntityId)));
+                var target = ResolveTarget(request.EntityId);
+                if (request.Closed && target is { } current && current.Status.HasMarker(request.Dangerous))
+                    target = current with { Grouped = ShareMarker(current, request.Dangerous) };
+                _resolved.Add((request, target));
             }
             return ApplyResolved();
         }
@@ -63,9 +69,19 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
         {
             // Keep the storage, never the native references or the previous membership.
             _resolved.Clear();
+            _icons.Clear();
             _deleted.Clear();
             _synchronizing = false;
         }
+    }
+
+    private bool ShareMarker(Target current, bool dangerous)
+    {
+        if (!current.Entity.TryGetComponent<BlockObject>(out var block) ||
+            current.Entity.GetComponent<TemplateSpec>().TemplateName == "Path")
+            return false;
+        var position = block.Coordinates;
+        return !_icons.TryPlace(position.x, position.y, dangerous);
     }
 
     private TimberbornOwnedStructureClosureResult ApplyResolved()
@@ -97,10 +113,13 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
                 binding.Token.SetBlocked(request.Closed);
                 RequireSameTarget(request.EntityId, current);
             }
-            if (!current.Status.Matches(request.Damaged, request.Dangerous))
+            // Existing markers were placed in the resolution pass. This keeps
+            // an icon anchored until its owner cools, is replaced or disappears.
+            bool grouped = request.Closed && (current.Grouped ?? ShareMarker(current, request.Dangerous));
+            if (!current.Status.Matches(request.Damaged, request.Dangerous, grouped))
             {
                 callbacksPossible = true;
-                current.Status.Apply(request.Damaged, request.Dangerous);
+                current.Status.Apply(request.Damaged, request.Dangerous, grouped);
             }
             if (damageChanged)
             {
@@ -133,7 +152,8 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
         _bindings.Clear();
     }
 
-    private readonly record struct Target(EntityComponent Entity, BlockableObject Blockable, OwnedStructureFireStatus Status);
+    private readonly record struct Target(EntityComponent Entity, BlockableObject Blockable, OwnedStructureFireStatus Status,
+        bool? Grouped = null);
 
     private void RequireSameTarget(Guid id, Target previous)
     {

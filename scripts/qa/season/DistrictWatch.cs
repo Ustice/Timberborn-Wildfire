@@ -40,6 +40,8 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     NativeResourceCoordinator delivery, FireSafetyField field, EntitySelectionService selection, CameraService camera, VisualElementLoader views,
     WardenRouteWatch route, RecipeSpecService recipes, WardenStationFragment livePanel, WardenTargetSelector targets, Wildfire.Timberborn.Runtime.TimberbornFireRuntime runtime)
 {
+    internal void CheckMarkers(long tick) => DistrictMarkers.Check(tick, entities, loc);
+
     private FireBellStation bell;
     private BellWaterLedger waterLedger;
     internal void SaveWaterLedger(string path) => waterLedger?.Save(path);

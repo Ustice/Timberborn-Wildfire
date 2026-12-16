@@ -217,7 +217,10 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             {
                 lastFactoryPhoto = field.Revision;
                 if (lastFactoryPhoto is 3 or 6 or 12 or 18 or 24 or 36 or 48 or 72 or 96 or 144 or 192 or 240)
+                {
+                    district.CheckMarkers(lastFactoryPhoto);
                     FrameWatch.Screenshot(FileAt($"district-{lastFactoryPhoto:D3}.png"));
+                }
             }
             if (timber && timberSample < 4 && field.Revision >= 70 + timberSample * 40)
             {
