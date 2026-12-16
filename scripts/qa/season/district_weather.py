@@ -7,7 +7,7 @@ import sys
 import zipfile
 
 from check import require
-from factory_day import audit, BELL_MODES
+from factory_day import audit, BELL_MODES, PAPER
 
 # Original world.json inside the private Day 452 save. The held copy may differ
 # only in the time of the next wind change.
@@ -55,6 +55,18 @@ def burning_tiles(rows):
     return {i % (128*128) for i, (cell, _) in rows.items() if cell >> 13 and cell & 15}
 
 
+def warehouse_spread(tiles):
+    # The pinned Cw180 LargeWarehouse is three by three. Merge levels so
+    # fire on its roof does not count as spread beyond the footprint.
+    origin = PAPER % (128 * 128)
+    footprint = {origin - dx - 128*dy for dx in range(3) for dy in range(3)}
+    first_other = next((t for t, hot in tiles.items() if hot - {origin}), None)
+    first_outside = next((t for t, hot in tiles.items() if hot - footprint), None)
+    changes = [(t, origin in hot) for t, hot in tiles.items()
+               if (origin in hot) != (origin in tiles.get(t - 1, set()))]
+    return first_other, first_outside, changes
+
+
 def first_differences(left, right):
     require(list(left) == list(right), "Different observation clocks")
     first = {}
@@ -91,7 +103,10 @@ def compare(left, right):
     require(lw[1] == rw[1], "Different opening wind")
     print("First difference", first_differences(first, second), "wind", next((t for t in lw if lw[t] != rw[t]), None))
     for fields in (first, second):
-        tiles = [burning_tiles(rows) for rows in fields.values()]
+        history = {tick: burning_tiles(rows) for tick, rows in fields.items()}
+        other, outside, changes = warehouse_spread(history)
+        print("First other tile", other, "outside warehouse footprint", outside, "origin transitions", changes)
+        tiles = list(history.values())
         print("Burning horizontal tiles peak", max(map(len, tiles)), "ever", len(set.union(*tiles)), "dawn", len(tiles[-1]))
 
 

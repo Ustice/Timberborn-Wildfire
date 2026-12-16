@@ -5,6 +5,15 @@ from factory import firework_blasts, uninterrupted_peak, verify_fireworks
 
 
 class DistrictWeatherTests(unittest.TestCase):
+    def test_extinguishing_the_origin_can_leave_a_flame_inside_the_warehouse(self):
+        from district_weather import warehouse_spread
+
+        origin = 92 + 128 * 73
+        neighbor = origin - 128
+        tiles = {1: {origin}, 2: {origin, neighbor}, 3: {neighbor}, 4: {neighbor, neighbor + 1}, 5: {origin}}
+        self.assertEqual(warehouse_spread(tiles), (2, 4, [(1, True), (3, False), (5, True)]))
+        self.assertEqual(warehouse_spread({1: {origin}, 2: set()}), (None, None, [(1, True), (2, False)]))
+
     def test_only_complete_normalized_traces_can_explain_a_wind_change(self):
         from district_weather import read_wind
 

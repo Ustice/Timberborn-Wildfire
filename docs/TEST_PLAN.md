@@ -468,7 +468,11 @@ step 4. Only the staffed brigade had permission to borrow volunteers.
 | On | 5 | 85 | 270 | 5 | 104 |
 
 The active fields first differed at step 20, when the first bucket hit
-the warehouse. The brigade spent 84 volunteer steps. Its five buckets
+the warehouse. Both trials had a second burning tile inside its footprint
+by step 14. The bucket put out the ignition tile, but the neighboring tile
+kept burning. Spread beyond the warehouse footprint moved from step 21
+to step 27. The ignition tile caught again at step 33, eight steps before
+the next throw. The brigade spent 84 volunteer steps. Its five buckets
 accounted for only part of the net 40-unit tank draw. Both districts
 had 280 saved damage points across structures and stockpiles at dawn.
 A lower peak alone gives little evidence of protection. Repeat with a
