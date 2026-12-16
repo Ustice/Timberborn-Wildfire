@@ -113,3 +113,13 @@ other side. A third graph places a gap between the worker and the nearest
 ledge. The worker must take the shorter walk to a different ledge. Each case
 requires gear on the walk, physical arrival, a single water input and an
 empty pack after its receipt. The bench supplies the fire and receipt.
+
+The westbound trip saves during the walk to refill, after refill, with a
+prepared shot and just after discharge. Each restart restores the position,
+executor, inventories and reservation through the game serializers. The bench
+reinstates the same employment and executor ownership. It supplies the field
+and lets the game find the path again. It does not restore a complete Walker
+or a settlement. Each of the three pre-discharge states also runs with the
+station disabled. Check for the original water in unreserved station stock,
+an empty pack and gear off on arrival. The last save must return without
+replaying the spray. The Python audit reads all four receipts independently.

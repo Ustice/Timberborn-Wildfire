@@ -188,12 +188,38 @@ def verify_speed():
     assert spec=={'BaseWalkingSpeed':2.7,'BaseSlowedSpeed':1.35}
 
 
+def audit_warden(folder):
+    identities = None
+    water = {"Good": "Water", "Amount": 1}
+    stock = {"Storage": {"Goods": [water]}}
+    west = {"X": 2.5, "Y": 1, "Z": 4.5}
+    door = dict(west, X=.5)
+    for phase, code in (("Fetching", 1), ("Approaching", 2), ("AwaitingApplication", 4), ("Returning", 5)):
+        worker, post = json.loads((folder / f"warden-{phase}.json").read_text())["Entities"]
+        assert (worker["Template"], post["Template"]) == ("Worker", "Post")
+        current = worker["Id"], post["Id"]
+        assert current[0] != current[1] and identities in (None, current)
+        identities = current
+        parts = worker["Components"]
+        fetching = phase == "Fetching"
+        assert parts["Wildfire.WardenExecutor"] == {
+            "Phase": code, "Hours": .01 if fetching else 0, "Station": post["Id"] + ":WardenStation",
+            "Cell": 283, "Approach": west, "Destination": door if fetching else west
+        }
+        claim = {"Inventory": post["Id"] + ":Station", "GoodAmount": water, "FixedAmount": True, "ConsumeGood": False}
+        assert parts.get("GoodReserver") == ({"StockReservation": claim} if fetching else None)
+        assert post["Components"] == ({"Inventory:Station": stock} if fetching else {})
+        assert parts.get("Inventory:Wildfire.WardenEquipment") == (stock if code in (2, 4) else None)
+    print("One Warden reservation, refill, pending spray and settled return matched across four saves.")
+
+
 if __name__=='__main__':
     if not __debug__:
         raise RuntimeError('Run with assertions enabled')
     audit(Path(sys.argv[1]))
     audit_water(Path(sys.argv[1]))
     audit_bypass(Path(sys.argv[1]))
+    audit_warden(Path(sys.argv[1]))
     audit_storage(Path(sys.argv[1]))
     from course import audit_courses
     audit_courses(Path(sys.argv[1]))

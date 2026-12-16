@@ -2297,3 +2297,17 @@ unchanged. Total path requests dropped from 239 to 143. On a graph limited
 to Path tiles, the same 86 searches found a route with no change in length
 or number of requests. The graphs used Timberborn pathfinding with supplied
 adjacency. These are repeated route comparisons, not live response times.
+
+The same Mac kit passed four component restarts in separate editor processes.
+The station reservation, filled pack and pending shot each led to one spray.
+Disabling the station at each of those checkpoints sent the worker back
+with the full water balance intact. Loading after discharge produced no
+second shot. The independent audit found the same worker, station, target
+and west stop throughout.
+
+There was a timing difference. Reloading one tick into the refill journey
+led to a prepared shot after 16 total executor ticks instead of 17. The
+fixture restores the worker position and replans the walk. On the first
+resumed tick the worker was 0.38 tiles farther along the bend than in the
+continuous run. Recheck in a full settlement before assuming travel timing
+is identical across saves.

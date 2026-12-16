@@ -1,3 +1,8 @@
+using Timberborn.Goods;
+using Timberborn.Persistence;
+using Timberborn.TemplateSystem;
+using Timberborn.WorldPersistence;
+using Timberborn.WorldSerialization;
 using Timberborn.BehaviorSystem;
 using Timberborn.Buildings;
 using Timberborn.Carrying;
@@ -37,16 +42,28 @@ internal sealed class WardenWalkBench : IDisposable
     private static readonly Vector3 Door = new(.5f, 1, 4.5f);
     private static readonly Vector3 Start = new(8.5f, 1, 4.5f);
 
-    private WardenWalkBench(INavigationService navigation, bool loaded)
+    private readonly EntityComponent owner, post;
+    private static readonly ComponentKey Location = new("Bench");
+    private static readonly PropertyKey<Vector3> Position = new("Position");
+
+    private WardenWalkBench(INavigationService navigation, bool loaded, SerializedWorld saved = null)
     {
         var board = new ResponseBoard();
         board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        var registry = new EntityRegistry();
+        var references = new ReferenceSerializer(registry);
+        var amount = new GoodAmountSerializer(new SerializedGoodValueSerializer(Goods("Water")));
+        Set(reserver, "_goodReservationValueSerializer", new GoodReservationValueSerializer(amount, references));
+        var beaver = saved?.Entities().Single(e => e.TemplateName == "Worker");
+        var buildingState = saved?.Entities().Single(e => e.TemplateName == "Post");
+        owner = Entity(beaver);
+        post = Entity(buildingState);
         var resources = new NativeResourceCoordinator();
         field = board.Field(resources, navigation);
-        actor = new WardenExecutor(field, new WardenTargetSelector(field), resources, null, navigation);
+        actor = new WardenExecutor(field, new WardenTargetSelector(field), resources, references, navigation);
         var workplace = Empty<Workplace>();
         var access = Empty<Accessible>();
-        Bind(building, Entity(), workplace, Empty<PausableBuilding>(), station, access, supply, new Inventories());
+        Bind(building, post, new TemplateSpec { TemplateName = "Post" }, workplace, Empty<PausableBuilding>(), station, access, supply, new Inventories());
         Set(access, "_accesses", new List<Vector3> { Door });
         Set(station, "<Access>k__BackingField", access);
         Set(station, "<Workplace>k__BackingField", workplace);
@@ -66,7 +83,7 @@ internal sealed class WardenWalkBench : IDisposable
         var navigator = Empty<Navigator>();
         var walk = new WalkToPositionExecutor(new PositionDestinationFactory(navigation, null));
         host.transform.position = Start;
-        rig = WalkRig.Dry(host, out speed, Entity(), actor, worker, body, mortal, manager, tank, gear, new Inventories(),
+        rig = WalkRig.Dry(host, out speed, owner, new TemplateSpec { TemplateName = "Worker" }, actor, worker, body, mortal, manager, tank, gear, new Inventories(),
             needs, navigator, walk, new BorrowedDutyBehavior(resources, null, null), Empty<GoodCarrier>(), reserver);
         Set(worker, "<Workplace>k__BackingField", workplace);
         worker.EnableComponent();
@@ -77,23 +94,49 @@ internal sealed class WardenWalkBench : IDisposable
         ConfigureStorage(tank, Goods("Water"), "Water", "Wildfire.WardenEquipment");
         gear.InitializeInventory(tank);
         gear.Awake();
-        (loaded ? tank : supply).GiveProduced(WardenEquipment.Bucket);
+        registry.AddEntity(post);
+        registry.AddEntity(owner);
         WalkRig.BindFlatTerrain(navigator);
         walk.Awake();
         actor.Awake();
         Set(manager, "_runningExecutor", actor);
+        if (saved == null) (loaded ? tank : supply).GiveProduced(WardenEquipment.Bucket);
+        else
+        {
+            var read = new EntityLoader(beaver);
+            host.transform.position = read.GetComponent(Location).Get(Position);
+            supply.Load(new EntityLoader(buildingState));
+            tank.Load(read);
+            reserver.Load(read);
+            actor.Load(read);
+            reserver.PostLoadEntity();
+            actor.PostInitializeEntity();
+        }
         rig.Walker.StartedNewPath += (_, _) => walks.Add(rig.Walker.PathCorners.Last().Position);
     }
 
-    private static EntityComponent Entity()
+    private void Save(string directory)
+    {
+        var worker = new SerializedEntity(owner.EntityId, "Worker");
+        var depot = new SerializedEntity(post.EntityId, "Post");
+        var write = new EntitySaver(worker);
+        write.GetComponent(Location).Set(Position, host.transform.position);
+        supply.Save(new EntitySaver(depot));
+        tank.Save(write);
+        reserver.Save(write);
+        actor.Save(write);
+        WriteWorld(Path.Combine(directory, $"warden-{actor.Phase}.json"), worker, depot);
+    }
+
+    private static EntityComponent Entity(SerializedEntity saved)
     {
         var owner = Empty<EntityComponent>();
-        Set(owner, "<EntityId>k__BackingField", Guid.NewGuid());
+        Set(owner, "<EntityId>k__BackingField", saved?.Id ?? Guid.NewGuid());
         SetState(owner, "_entityState", "Initialized");
         return owner;
     }
 
-    internal static void Run()
+    internal static void Run(string phase, string directory)
     {
         // Only two ledges are in range. The worker begins on the east,
         // with an empty tank or with water retained from a previous trip.
@@ -110,8 +153,22 @@ internal sealed class WardenWalkBench : IDisposable
             floor.Add(Start + Vector3.left * x);
         }
         var graph = new TerrainRoutes(new(9, 9, 5));
+        if (phase != "save")
+        {
+            foreach (var step in phase == "load" ? new[] { WardenPhase.Fetching, WardenPhase.Approaching } :
+                new[] { WardenPhase.AwaitingApplication, WardenPhase.Returning })
+            {
+                var save = ReadWorld(Path.Combine(directory, $"warden-{step}.json"));
+                using var run = new WardenWalkBench(graph.Connect(floor), false, save);
+                run.Resume(step);
+                if (step == WardenPhase.Returning) continue;
+                using var recalled = new WardenWalkBench(graph.Connect(floor), false, save);
+                recalled.Recall();
+            }
+            return;
+        }
         using var empty = new WardenWalkBench(graph.Connect(floor), false);
-        empty.Spray(Door, new Vector3(2.5f, 1, 4.5f));
+        empty.RecordTrip(directory);
         using var loaded = new WardenWalkBench(graph.Connect(floor), true);
         loaded.Spray(new Vector3(6.5f, 1, 4.5f));
 
@@ -130,27 +187,98 @@ internal sealed class WardenWalkBench : IDisposable
         gap.Spray(new Vector3(4.5f, 1, 6.5f));
     }
 
+    private static readonly Vector3 West = new(2.5f, 1, 4.5f);
+
+    private void RecordTrip(string directory)
+    {
+        Require(actor.TryLaunch(station), "Missing station trip");
+        Advance();
+        Require(actor.Phase == WardenPhase.Fetching && reserver.HasReservedStock, "Missing station reservation");
+        Save(directory);
+        int ticks = 1;
+        while (actor.Phase == WardenPhase.Fetching && ++ticks < 100) Advance();
+        Require(actor.Phase == WardenPhase.Approaching && !reserver.HasReservedStock, "Did not refill");
+        Save(directory);
+        Aim(new[] { Door, West }, ticks);
+        Save(directory);
+        Commit();
+        Save(directory);
+    }
+
+    private void Resume(WardenPhase phase)
+    {
+        Require(actor.Phase == phase && actor.SprayNumber == 0, "Unexpected restored Warden phase");
+        if (phase == WardenPhase.Returning) ReturnToStation(0);
+        else
+        {
+            bool refill = phase == WardenPhase.Fetching;
+            Require(reserver.HasReservedStock == refill && tank.IsEmpty == refill &&
+                supply.IsEmpty != refill, "Incorrect loaded reservation or cargo");
+            if (phase != WardenPhase.AwaitingApplication) Aim(refill ? new[] { Door, West } : new[] { West }, 0);
+            Commit();
+        }
+        Debug.Log($"BENCH Warden restored {phase} sprays={actor.SprayNumber}");
+    }
+
+    private void Recall()
+    {
+        var phase = actor.Phase;
+        station.DisableComponent();
+        Require(!actor.TryPrepareApplication(out _, out _), "Recalled Warden still prepared a spray");
+        Require(actor.Tick(.01f) == ExecutorStatus.Running && actor.Phase == WardenPhase.Returning &&
+            !reserver.HasReservedStock, "Did not release Warden duty");
+        ReturnToStation(1);
+        Debug.Log($"BENCH Warden recalled {phase} without spending water");
+    }
+
+    private void ReturnToStation(int expectedWater)
+    {
+        for (int ticks = 0; actor.Phase != WardenPhase.Idle && ticks < 100; ticks++)
+        {
+            Require(!actor.TryPrepareApplication(out _, out _) && actor.SprayNumber == 0 &&
+                tank.AmountInStock("Water") + supply.AmountInStock("Water") == expectedWater, "Water changed on return");
+            speed.Tick();
+            rig.Walker.Tick();
+            actor.Tick(.01f);
+            rig.Mover.Tick();
+        }
+        Require(actor.Phase == WardenPhase.Idle && field.AtSafeEndpoint(host.transform.position, Door) &&
+            !actor.WearingGear && tank.IsEmpty && supply.UnreservedAmountInStock("Water") == expectedWater &&
+            actor.SprayNumber == 0, "Did not settle the return");
+    }
+
+    private void Advance()
+    {
+        Require(!actor.TryPrepareApplication(out _, out _), "Early discharge");
+        speed.Tick();
+        rig.Walker.Tick();
+        Require(actor.Tick(.01f) == ExecutorStatus.Running, "Warden walk cancelled: " + actor.Status);
+        rig.Mover.Tick();
+        Require(field.SafePosition(host.transform.position) && actor.WearingGear, "Unsafe or unprotected walk");
+    }
+
     private void Spray(params Vector3[] expected)
     {
         Require(actor.TryLaunch(station), "No Warden launch: " + actor.Status);
-        int tick = 0;
-        while (actor.Phase != WardenPhase.AwaitingApplication && ++tick < 200)
-        {
-            Require(!actor.TryPrepareApplication(out _, out _), "Early discharge");
-            speed.Tick();
-            rig.Walker.Tick();
-            Require(actor.Tick(.01f) == ExecutorStatus.Running, "Warden walk cancelled: " + actor.Status);
-            rig.Mover.Tick();
-            Require(field.SafePosition(host.transform.position) && actor.WearingGear, "Unsafe or unprotected walk");
-        }
+        Aim(expected, 0);
+        Commit();
+    }
+
+    private void Aim(Vector3[] expected, int tick)
+    {
+        while (actor.Phase != WardenPhase.AwaitingApplication && ++tick < 200) Advance();
         Require(walks.SequenceEqual(expected) && field.AtSafeEndpoint(host.transform.position, expected.Last()),
             "Unexpected Warden route: " + string.Join(", ", walks));
         Require(!reserver.HasReservedStock && supply.IsEmpty && tank.AmountInStock("Water") == 1, "Lost water");
+        Debug.Log($"BENCH Warden approach ticks={tick} stops={string.Join(", ", walks)}");
+    }
+
+    private void Commit()
+    {
         Require(actor.TryPrepareApplication(out var change, out var commit) && change.CellIndex == fire &&
             change.AddWater == 3, "Missing Warden shot");
         commit();
         Require(tank.IsEmpty && actor.SprayNumber == 1 && !actor.TryPrepareApplication(out _, out _), "Double spray");
-        Debug.Log($"BENCH Warden approach ticks={tick} stops={string.Join(", ", walks)}");
     }
 
     public void Dispose()
