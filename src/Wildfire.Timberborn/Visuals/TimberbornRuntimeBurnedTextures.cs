@@ -36,7 +36,7 @@ public static class TimberbornRuntimeBurnedTextureBehavior
 public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
 {
     private readonly ITimberbornFireLogSink _logSink;
-    private readonly Dictionary<EntityId, Texture2D> _burnedTexturesBySourceId = new();
+    private readonly Dictionary<(EntityId Source, int Width, int Height), Texture2D> _cache = new();
     private readonly HashSet<EntityId> _outputs = new();
     private Material? _baker;
 
@@ -52,9 +52,9 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
     public void Dispose()
     {
         if (_baker != null) Release(_baker);
-        foreach (var texture in _burnedTexturesBySourceId.Values)
+        foreach (var texture in _cache.Values)
             if (texture != null) Release(texture);
-        _burnedTexturesBySourceId.Clear();
+        _cache.Clear();
         _outputs.Clear();
     }
 
@@ -63,12 +63,21 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
         _logSink = logSink ?? NullTimberbornFireLogSink.Instance;
     }
 
-    public Texture2D? DeriveBurnedTexture(Texture sourceTexture, string textureLabel)
+    // Timberborn uses many separate 1024² plank atlases. Cap their overlays
+    // independently of the full-detail crop and tree textures. Never fall back
+    // to a synchronous GPU readback for a damaged building.
+    internal Texture2D? ScorchWood(Texture source) => _baker == null ? null :
+        Derive(source, "Structure", Math.Min(source.width, 512), Math.Min(source.height, 512));
+
+    public Texture2D? DeriveBurnedTexture(Texture sourceTexture, string textureLabel) =>
+        Derive(sourceTexture, textureLabel, sourceTexture.width, sourceTexture.height);
+
+    private Texture2D? Derive(Texture sourceTexture, string textureLabel, int width, int height)
     {
         EntityId sourceId = sourceTexture.GetEntityId();
         // Timberborn can clone a material when it swaps a dead model for a stump.
         if (_outputs.Contains(sourceId)) return sourceTexture as Texture2D;
-        if (_burnedTexturesBySourceId.TryGetValue(sourceId, out Texture2D? cachedTexture))
+        if (_cache.TryGetValue((sourceId, width, height), out Texture2D? cachedTexture))
         {
             return cachedTexture;
         }
@@ -76,9 +85,9 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
         try
         {
             Texture2D burnedTexture = _baker == null ? CreateBurnedTexture(sourceTexture, textureLabel)
-                : Bake(sourceTexture, textureLabel, _baker);
+                : Bake(sourceTexture, textureLabel, _baker, width, height);
             _outputs.Add(burnedTexture.GetEntityId());
-            _burnedTexturesBySourceId[sourceId] = burnedTexture;
+            _cache[(sourceId, width, height)] = burnedTexture;
             _logSink.Info(
                 "wildfire_timberborn_burned_texture_derived " +
                 $"target={TimberbornQaCommandBridge.FormatToken(textureLabel)} " +
@@ -97,9 +106,9 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
         }
     }
 
-    private static Texture2D Bake(Texture source, string label, Material baker)
+    private static Texture2D Bake(Texture source, string label, Material baker, int width, int height)
     {
-        var output = new Texture2D(source.width, source.height, TextureFormat.RGBA32, true)
+        var output = new Texture2D(width, height, TextureFormat.RGBA32, true)
         {
             name = $"{label} RuntimeBurned",
             wrapMode = source.wrapMode, filterMode = source.filterMode, hideFlags = HideFlags.HideAndDontSave
@@ -109,7 +118,7 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
         try
         {
             output.Apply(false, true);
-            var descriptor = new RenderTextureDescriptor(source.width, source.height, output.graphicsFormat, 0)
+            var descriptor = new RenderTextureDescriptor(width, height, output.graphicsFormat, 0)
             {
                 useMipMap = true, autoGenerateMips = false
             };

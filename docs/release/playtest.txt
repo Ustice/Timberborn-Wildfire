@@ -71,6 +71,10 @@ Once you have fertile ash in storage, choose “Fertilize with ash” and
 mark a growing crop within a farmhouse’s work area. Can you tell when
 the farmer delivers it? Try saving and reloading during the delivery.
 
+Look for dark, ashy wood on damaged buildings. Can you still spot them
+at normal zoom with alerts hidden? Try a cutaway and reload the save.
+Check the damage status too. Some buildings have little exposed wood.
+
 If a home is damaged, wait for it to cool and check the cost and capacity.
 “Rebuild from scratch” discards the remaining materials. Use an empty home
 with nothing built on top. Save under a new name while builders are still

@@ -1,4 +1,9 @@
+using Timberborn.BlockingSystem;
 using Timberborn.Buildings;
+using Timberborn.StatusSystem;
+using Timberborn.TemplateSystem;
+using Wildfire.Timberborn.Consequences;
+using Wildfire.Timberborn.FireSafety;
 using Timberborn.EntitySystem;
 using Timberborn.Timbermesh;
 using UnityEngine;
@@ -14,13 +19,27 @@ namespace Wildfire.Research;
 internal sealed class ScorchBench : IMaterialRepository
 {
     private readonly Dictionary<string, Material> _materials = new();
-    private readonly Texture2D _atlas = new(512, 512);
+    private readonly Texture2D _atlas = new(1024, 1024);
     private readonly MaterialPropertyBlock _block = new();
 
     public Material GetMaterial(string name)
     {
         if (!_materials.TryGetValue(name, out var material))
-            _materials[name] = material = new Material(Shader.Find("Unlit/Texture")) { name = name, mainTexture = _atlas };
+        {
+            _materials[name] = material = new Material(Shader.Find("Standard")) { name = name, mainTexture = _atlas };
+            material.SetFloat("_Glossiness", .13f);
+            material.color = name.Split('.')[0] switch
+            {
+                "BaseMetal" => new Color32(135, 167, 188, 255),
+                "RoofPlanks" => new Color32(105, 185, 146, 255),
+                "BaseWood_Yellow" => new Color32(255, 200, 75, 255),
+                "BaseWood_LightBrown" => new Color32(255, 221, 165, 255),
+                "BaseWood_DarkBrown" => new Color32(170, 136, 117, 255),
+                "Plaster_Orange" => new Color32(250, 104, 38, 255),
+                "BaseWood_Brown" => new Color32(199, 145, 96, 255),
+                _ => new Color32(238, 221, 182, 255)
+            };
+        }
         return material;
     }
 
@@ -33,10 +52,13 @@ internal sealed class ScorchBench : IMaterialRepository
         {
             var shader = effects.LoadAllAssets<Shader>().Single(s => s.name == "Wildfire/Char");
             Require(shader.isSupported, "Char shader unsupported");
-            bench._atlas.SetPixels(Enumerable.Repeat(new Color(.79f, .56f, .32f, 1f), 512 * 512).ToArray());
+            bench._atlas.SetPixels(Enumerable.Repeat(new Color(.79f, .77f, .73f, 1f), 1024 * 1024).ToArray());
             bench._atlas.Apply(true, true);
             using var textures = new TimberbornRuntimeBurnedTextureDeriver();
+            Require(!textures.ScorchWood(bench._atlas), "CPU fallback ran without the shader");
             textures.UseShader(shader);
+            var foliage = textures.DeriveBurnedTexture(bench._atlas, "Reference");
+            Require(foliage && foliage.width == 1024, "Unexpected change to full-detail texture");
             foreach (string name in new[] { "FireBell.Folktails", "WardenStation.IronTeeth" })
                 bench.Check(Path.Combine(package, "Buildings/FireResponse", name + ".timbermesh"), textures);
         }
@@ -61,34 +83,68 @@ internal sealed class ScorchBench : IMaterialRepository
             var cutaway = Object.Instantiate(finished, host.transform);
             cutaway.SetActive(false);
             var construction = Object.Instantiate(finished, host.transform);
+            construction.SetActive(false);
+            using var plate = new ScorchPlate(finished, Path.GetFileNameWithoutExtension(file));
+            var before = plate.Capture("before");
             var entity = Empty<EntityComponent>();
             var model = Empty<BuildingModel>();
             Set(entity, "<EntityId>k__BackingField", Guid.NewGuid());
             Set(model, "<FinishedModel>k__BackingField", finished);
             Set(model, "<FinishedUncoveredModel>k__BackingField", cutaway);
-            Bind(host, entity, model);
+            SetState(entity, "_entityState", "Initialized");
+            var registry = new EntityRegistry();
+            var blockable = new BlockableObject();
+            var status = Empty<OwnedStructureFireStatus>();
+            Set(status, "_danger", StatusToggle.CreatePriorityStatus("Hot", "Hot"));
+            Set(status, "_damage", StatusToggle.CreatePriorityStatus("Damage", "Damage"));
+            Bind(host, entity, model, Empty<Building>(), blockable, status,
+                new TemplateSpec { TemplateName = Path.GetFileNameWithoutExtension(file) });
+            registry.AddEntity(entity);
             int calls = 0;
             using var marks = new StructureScorch(source =>
             {
                 calls++;
-                return textures.DeriveBurnedTexture(source, "Structure");
+                return textures.ScorchWood(source);
             }, NullTimberbornFireLogSink.Instance);
-            marks.Damaged(entity);
-            marks.Clear(entity.EntityId);
+            var closures = new TimberbornOwnedStructureClosureApi(registry) { Scorch = marks };
+            void Update(bool damaged, bool dangerous)
+            {
+                var request = new TimberbornOwnedStructureClosure(entity.EntityId, damaged, dangerous);
+                var result = closures.Synchronize(new[] { request });
+                Require(result.Unavailable == 0 && status.Matches(damaged, dangerous) &&
+                    blockable.IsUnblocked != request.Closed, "Damage, heat and closure diverged");
+            }
+            Update(false, true);
             marks.Advance();
-            Require(calls == 0, "Painted a cancelled owner");
-            marks.Damaged(entity);
-            marks.Damaged(entity);
+            Verify(finished, null);
+            Update(true, true);
+            Update(false, false);
+            marks.Advance();
+            Require(calls == 0, "Painted a hot or cancelled owner");
+            Update(true, true);
+            Update(true, false);
+            Update(true, false);
             Require(calls == 0, "Baked textures inside the simulation");
             marks.Advance();
             marks.Advance();
-            var baked = textures.DeriveBurnedTexture(_atlas, "Structure");
-            Require(baked && baked != _atlas && !baked.isReadable, "Missing GPU atlas");
+            var baked = textures.ScorchWood(_atlas);
+            Require(baked && baked != _atlas && !baked.isReadable && baked.width == 512 && baked.height == 512,
+                "Missing or oversized GPU atlas");
+            var damaged = plate.Capture("damaged");
             int painted = Verify(finished, baked);
             int hidden = Verify(cutaway, baked);
             int total = Verify(construction, null);
-            Require(painted > 0 && painted == hidden && total == 0 && calls == painted + hidden, "Wrong model scope");
-            marks.Clear(entity.EntityId);
+            int expected = Path.GetFileName(file).StartsWith("FireBell", StringComparison.Ordinal) ? 4 : 2;
+            Require(painted == expected && painted == hidden && total == 0 && calls == painted + hidden, "Wrong model scope");
+            Update(false, false);
+            Verify(finished, null);
+            Verify(cutaway, null);
+            plate.Verify(before, damaged);
+            Update(true, false);
+            marks.Advance();
+            Verify(finished, baked);
+            registry.RemoveEntity(entity);
+            closures.Synchronize(Array.Empty<TimberbornOwnedStructureClosure>());
             Verify(finished, null);
             Verify(cutaway, null);
             CheckConflict(marks, entity, finished);

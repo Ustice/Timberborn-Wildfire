@@ -112,7 +112,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         if (_bundle!.GetAllAssetNames().Any(p => p.EndsWith("/wildfirechar.shader", StringComparison.OrdinalIgnoreCase)))
         {
             textures.UseShader(LoadShader("WildfireChar"));
-            Scorch = new StructureScorch(source => textures.DeriveBurnedTexture(source, "Structure"), _logSink);
+            Scorch = new StructureScorch(textures.ScorchWood, _logSink);
         }
     }
 

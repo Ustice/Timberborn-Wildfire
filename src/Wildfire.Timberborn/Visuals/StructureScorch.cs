@@ -101,7 +101,9 @@ internal sealed class StructureScorch : IDisposable
          name.StartsWith("ThatchedRoof", StringComparison.Ordinal)) &&
         !name.StartsWith("IrregularPlanks_Metal", StringComparison.Ordinal) &&
         !name.StartsWith("BaseWood_Yellow", StringComparison.Ordinal) &&
-        !name.StartsWith("BaseWood_Indigo", StringComparison.Ordinal);
+        !name.StartsWith("BaseWood_Indigo", StringComparison.Ordinal) &&
+        !name.StartsWith("IrregularPlanks_Yellow", StringComparison.Ordinal) &&
+        !name.StartsWith("IrregularPlanks_Indigo", StringComparison.Ordinal);
 
     internal void Clear(Guid id)
     {

@@ -68,6 +68,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             // No native writes on a quiet pass. From the first write onwards a
             // callback could have replaced any later target or changed its status.
             if (callbacksPossible) RequireSameTarget(request.EntityId, current);
+            bool damageChanged = current.Status.Damaged != request.Damaged;
             if (_bindings.TryGetValue(request.EntityId, out var binding))
             {
                 if (!ReferenceEquals(binding.Entity, current.Entity) || !ReferenceEquals(binding.Blockable, current.Blockable))
@@ -77,6 +78,8 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             {
                 binding = new(current.Entity, current.Blockable, new ConstructionFireBlock(current.Blockable));
                 _bindings.Add(request.EntityId, binding);
+                // A new renderer may meet an already active native status.
+                damageChanged = request.Damaged;
             }
             if (binding is not null && binding.Token.Blocked != request.Closed)
             {
@@ -88,6 +91,9 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             {
                 callbacksPossible = true;
                 current.Status.Apply(request.Damaged, request.Dangerous);
+            }
+            if (damageChanged)
+            {
                 if (request.Damaged) Scorch?.Damaged(current.Entity);
                 else Scorch?.Clear(request.EntityId);
             }

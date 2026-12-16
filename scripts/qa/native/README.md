@@ -4,6 +4,12 @@ Run `bun scripts/qa/native/check.ts` on the development Mac with Timberborn and 
 
 By default the bench builds the project from source. To exercise a trusted extracted player build instead, set `WILDFIRE_QA_PACKAGE` to the folder containing `manifest.json`. The bench validates the folder, compiles against both supplied DLLs and checks the build copies byte for byte before opening Unity. Each editor process checks where both assemblies actually loaded. Unset the variable to return to source builds.
 
+## Building damage
+
+With a Mac package, the first editor process uses Metal. It imports the packaged Fire Bell and Warden station, loads the char shader from the effects bundle and exercises the real structure closure service. The fixture supplies the registry, status toggles and one 1024-square stand-in atlas. The original game textures and environment shader stay in the game.
+
+Compare the `before`, `damaged` and `restored` PNGs in the bench directory. The camera, lighting and model stay fixed. Wood should darken while the bell, tank, metal trim and level gauge keep their original finishes. The check also covers an inactive cutaway copy, an unfinished copy, a hot undamaged building, a cancelled request, removal and interference from other property blocks. It cannot establish a native building’s appearance at night or how its own shader handles per-slot overrides.
+
 ## Selected stock
 
 The storage fixture starts with a paid construction inventory and two empty goods inventories. It delivers sunflower oil, reserves it, fills a second inventory and removes both units. It also checks that selecting another object releases the subscription. No fire step is needed.
