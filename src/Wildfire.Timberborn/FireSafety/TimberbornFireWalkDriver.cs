@@ -14,6 +14,7 @@ internal interface ITimberbornFireWalkDriver
     long Revision { get; }
     bool Stopped { get; }
     bool IsInstalledPathSafe(bool escaping);
+    bool IsRemainingPathSafe(bool escaping);
     ExecutorStatus Launch(Vector3 destination);
     ExecutorStatus Launch(IDestination destination);
     IDestination? CurrentDestination { get; }
@@ -53,6 +54,9 @@ internal sealed class TimberbornFireWalkDriver : ITimberbornFireWalkDriver
     public bool Stopped => _walker.Stopped();
     public bool IsInstalledPathSafe(bool escaping) =>
         _field.SafeInstalledPath(_transform.position, _walker.PathCorners, escaping);
+    public bool IsRemainingPathSafe(bool escaping) =>
+        NativeWalkProgress.Instance.Read(_walker.PathFollower) is { } walk && walk.Next < walk.Path.Count &&
+        _field.SafeRemainingPath(_transform.position, walk.Path, walk.Next, escaping);
     public ExecutorStatus Launch(Vector3 destination) => _walk.Launch(destination);
     public ExecutorStatus Launch(IDestination destination) => _walker.GoTo(destination);
     public IDestination? CurrentDestination => _movement.CurrentDestination;

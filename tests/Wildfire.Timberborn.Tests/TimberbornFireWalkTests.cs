@@ -40,6 +40,25 @@ public sealed class TimberbornFireWalkTests
         Assert.Equal(0, f.RevisionReads);
     }
 
+    [Theory]
+    [InlineData("Outbound")]
+    [InlineData("Escape")]
+    public void SafeFixedWalkKeepsProgressUntilAnUpcomingHazardRequiresANewPath(string mode)
+    {
+        var f = new Fixture { Mode = mode, RemainingSafe = true };
+        f.RaisePath();
+        f.Trace.Clear();
+        f.Revision++;
+        Assert.True(f.Refresh());
+        Assert.True(f.Refresh());
+        Assert.Equal(new[] { "remaining:" + mode }, f.Trace);
+        f.Trace.Clear();
+        f.Revision++;
+        f.RemainingSafe = false;
+        Assert.True(f.Refresh());
+        Assert.Equal(new[] { "remaining:" + mode, "refresh", "check:" + mode, "refreshed" }, f.Trace);
+    }
+
     [Fact]
     public void RevisionRefreshAndUnsolicitedEventsShareValidationButCallerOwnsStop()
     {
@@ -51,7 +70,7 @@ public sealed class TimberbornFireWalkTests
         f.Revision++;
         f.Safe = false;
         Assert.False(f.Refresh());
-        Assert.Equal(new[] { "refresh", "check:Outbound", "pause", "refreshed" }, f.Trace);
+        Assert.Equal(new[] { "remaining:Outbound", "refresh", "check:Outbound", "pause", "refreshed" }, f.Trace);
         f.Call("Stop");
         Assert.Equal("stop", f.Trace.Last());
         f.Trace.Clear();
@@ -131,7 +150,7 @@ public sealed class TimberbornFireWalkTests
         internal object Helper { get; }
         internal List<string> Trace { get; } = new();
         internal string Mode = "Outbound", LaunchStatus = "Running";
-        internal bool Safe = true, Stopped;
+        internal bool Safe = true, Stopped, RemainingSafe;
         internal long Revision = 5;
         internal int RevisionReads, Subscriptions, Unsubscriptions;
         internal Action? DuringLaunch, DuringRelease;
@@ -155,6 +174,7 @@ public sealed class TimberbornFireWalkTests
                 "get_Revision" => ReadRevision(),
                 "get_Stopped" => Stopped,
                 "IsInstalledPathSafe" => Check((bool)args[0]!),
+                "IsRemainingPathSafe" => Remaining((bool)args[0]!),
                 "Launch" => NativeLaunch(method.ReturnType, args[0]),
                 "get_CurrentDestination" => CurrentDestination,
                 "get_InstalledEndpoint" => Endpoint,
@@ -205,6 +225,11 @@ public sealed class TimberbornFireWalkTests
         internal bool LaunchDestination(object destination) => (bool)Call("Launch", destination)!;
         internal bool Arrived(object destination) => (bool)Call("HasArrivedAt", destination)!;
         private object? Release() { Trace.Add("release"); DuringRelease?.Invoke(); return null; }
+        private bool Remaining(bool escape)
+        {
+            Trace.Add(escape ? "remaining:Escape" : "remaining:Outbound");
+            return RemainingSafe;
+        }
         private object? RefreshDriver() { Trace.Add("refresh"); RaisePath(); return Record("refreshed"); }
         private object? Record(string value) { Trace.Add(value); return null; }
     }

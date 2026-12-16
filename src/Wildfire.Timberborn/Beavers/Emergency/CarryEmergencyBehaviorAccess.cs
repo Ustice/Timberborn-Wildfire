@@ -6,6 +6,7 @@ using Timberborn.Navigation;
 using Timberborn.WorldPersistence;
 using Timberborn.TickSystem;
 using Timberborn.WalkingSystem;
+using Wildfire.Timberborn.Compatibility;
 
 namespace Wildfire.Timberborn.Beavers.Emergency;
 
@@ -16,16 +17,14 @@ public sealed class CarryEmergencyBehaviorAccess
     private readonly FieldInfo _executor;
     private readonly FieldInfo _return;
     private readonly FieldInfo _elapsed;
-    private readonly FieldInfo _path;
-    private readonly FieldInfo _nextCorner;
+    private readonly NativeWalkProgress _progress;
     private CarryEmergencyBehaviorAccess()
     {
         _behavior = Field("_runningBehavior", typeof(Behavior));
         _executor = Field("_runningExecutor", typeof(IExecutor));
         _return = Field("_returnToBehavior", typeof(bool));
         _elapsed = Field("_runningExecutorElapsedTime", typeof(float));
-        _path = RequireField(typeof(PathFollower), "_pathCorners", typeof(IReadOnlyList<PathCorner>));
-        _nextCorner = RequireField(typeof(PathFollower), "_nextCornerIndex", typeof(int));
+        _progress = NativeWalkProgress.Instance;
         RequireMethod(typeof(BehaviorManager), "Tick", typeof(void));
         RequireMethod(typeof(BehaviorManager), "ProcessBehaviors", typeof(void));
         RequireMethod(typeof(BehaviorManager), "Save", typeof(void), typeof(IEntitySaver));
@@ -61,12 +60,7 @@ public sealed class CarryEmergencyBehaviorAccess
     }
     public IReadOnlyList<PathCorner>? ReadRemainingPath(PathFollower follower)
     {
-        var path = (IReadOnlyList<PathCorner>?)_path.GetValue(follower);
-        if (path is null) return null; // Stopped PathFollower, including pending Walker.StopNextTick.
-        int next = (int)_nextCorner.GetValue(follower)!;
-        if (next < 1 || next > path.Count)
-            throw new InvalidOperationException("Native carrying path progress is outside the reviewed range.");
-        return path.Skip(next).ToArray(); // Caller prepends actual current transform, not a traversed corner.
+        return _progress.Read(follower) is { } walk ? walk.Path.Skip(walk.Next).ToArray() : null;
     }
     public void VerifyExecutorIdentity(IEnumerable<IExecutor> executors, IExecutor expected)
     {

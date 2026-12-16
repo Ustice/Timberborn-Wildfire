@@ -113,7 +113,18 @@ internal sealed class TimberbornFireWalk : IDisposable
                 return CallDestination(() => { _driver.Refresh(); return _driver.Tick(0); });
             return true;
         }
-        if (_revision != _driver.Revision && !_driver.Stopped) _driver.Refresh();
+        // Rebuilding a fixed route from a partly traversed turn can send a
+        // worker back around the same corner on every fire step. Keep the
+        // native cursor while the rest of the walk is safe. Native navigation
+        // changes still publish new paths through OnPathStarted.
+        long revision = _driver.Revision;
+        if (_revision != revision && !_driver.Stopped)
+        {
+            var mode = _currentMode();
+            if (!_rejected && mode != FireWalkMode.Ignore && _driver.IsRemainingPathSafe(mode == FireWalkMode.Escape))
+                _revision = revision;
+            else _driver.Refresh();
+        }
         // The caller keeps its existing phase/resource ordering before stopping an unsafe refresh.
         return !_rejected;
     }

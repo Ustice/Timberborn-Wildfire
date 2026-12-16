@@ -14,6 +14,12 @@ Therefore `PathFollower.StopMoving(); Walker.StopNextTick();` leaves a non-null 
 
 The native private `Walker.StopMoving` clears destination and stop flag first, then calls PathFollower.StopMoving. The shared adapter invokes that exact signature only after the reviewed WalkingSystem, CharacterMovementSystem, TickSystem and BaseComponentSystem assembly hashes match. There is no new patching dependency.
 
+## Progress during a fire
+
+A fixed-position walk can span many fire steps. Calling `Walker.RefreshPath` every step restarts the path search at the worker’s current position. On a turn, that can repeatedly place a previous corner ahead of the worker. The next fire observation then interrupts the turn again.
+
+`NativeWalkProgress` reads the reviewed `PathFollower._pathCorners` and `_nextCornerIndex` shared with the carrying emergency adapter. The index starts at 1. Recheck from the current transform to that corner and onward, including the final stop. Read and consume the route synchronously before the late mover runs. A stopped or exhausted follower has no reusable route. Keep the original refresh checks for dynamic `IDestination` objects, since the target can change independently of the walk. Every new native path still goes through the callback below.
+
 ## Path callback and scheduler timing
 
 `Walker.FindPath` starts PathFollower, emits StartedNewPath, THEN stores its destination, recalculates bounds and checks arrival using PathFollower. Neither private StopMoving nor the old public pair may clear the path inside a normally returning StartedNewPath callback.

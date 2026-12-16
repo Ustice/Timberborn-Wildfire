@@ -86,6 +86,17 @@ public sealed partial class FireSafetyField
         return walk.CanStop ? walk.Distance : null;
     }
 
+    // Begin at the worker's actual position. A new hazard behind the
+    // worker should not force a fresh route through an already passed turn.
+    internal bool SafeRemainingPath(Vector3 start, IReadOnlyList<PathCorner> path, int next, bool escaping)
+    {
+        if (!TryObserve(out var field)) return false;
+        var walk = new FireWalk(Hazards(field), Point(start), escaping);
+        for (int i = next; i < path.Count; ++i)
+            if (!walk.Advance(Point(path[i].Position))) return false;
+        return walk.CanStop;
+    }
+
     public bool SafeInstalledPath(Vector3 start, IEnumerable<PathCorner> path, bool escaping) =>
         TryObserve(out var field) && CheckInstalledPath(field, start, path, escaping);
 
