@@ -3,6 +3,39 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornPlayerFireAlertTests
 {
     [Fact]
+    public void LossReportKeepsTheWatchAndNamesOnlyConfirmedKindsOfDamage()
+    {
+        var player = new RecordingPlayerNotificationSink();
+        var sink = new TimberbornPlayerFireAlertSink(player, new RecordingFireLogSink());
+        var visited = new List<int>();
+        sink.ConfigureGrid(new(64, 1, 1), cell =>
+        {
+            visited.Add(cell);
+            return "Fire beyond response range.";
+        }, key => key.Split('.').Last());
+
+        void Notify(uint tick, bool spreading, params FireLoss[] losses)
+        {
+            sink.BeginAlertDispatch(tick);
+            if (spreading) sink.PublishAlert(new(5, tick, TimberbornFireAlertKind.FireStarted, 8));
+            sink.PublishConsequences(new(tick, losses.Select(loss =>
+                Event(TimberbornWorldConsequenceFeedbackClass.PlantCropResourceLoss, 2, 2, 3)
+                    with { Loss = loss }).ToArray()));
+            sink.CompleteAlertDispatch(tick);
+        }
+
+        Notify(1, true, FireLoss.Trees);
+        Notify(2, true, FireLoss.Trees);
+        Notify(50, false, FireLoss.Harvest);
+        Notify(100, false, FireLoss.Goods);
+        Notify(150, true, FireLoss.Harvest, FireLoss.Trees);
+        Notify(200, false, FireLoss.Trees, FireLoss.Goods);
+        Assert.Equal([5, 5], visited);
+        Assert.Equal(["Fire beyond response range. TreeLoss", "HarvestLoss", "GoodsLoss",
+            "Fire beyond response range. PlantLoss", "MixedLoss"], player.WarningMessages);
+    }
+
+    [Fact]
     public void OnlyDisplayedOrdinaryFiresCheckTheWatchAtTheFinalCameraTarget()
     {
         var player = new RecordingPlayerNotificationSink();

@@ -361,6 +361,10 @@ public sealed class TimberbornFireDeltaConsumer
             treeBurnSummary.YieldLost +
             treeBurnSummary.KilledTreeCount +
             storedGoodBurnSummary.DestroyedItemCount;
+        FireLoss losses = FireLoss.None;
+        if (treeBurnSummary.YieldLost > 0 || treeBurnSummary.KilledTreeCount > 0) losses |= FireLoss.Trees;
+        if (cropBurnSummary.YieldLost > 0 || cropBurnSummary.KilledCropCount > 0) losses |= FireLoss.Harvest;
+        if (storedGoodBurnSummary.DestroyedItemCount > 0) losses |= FireLoss.Goods;
         int ashAftermathEvents =
             ashFieldSummary.SourceEventCount +
             ashFieldSummary.NewAshCellCount +
@@ -391,7 +395,7 @@ public sealed class TimberbornFireDeltaConsumer
                 plantResourceEvents,
                 plantResourceEvents,
                 activeFireFocusCell,
-                "plant/crop/resource loss"),
+                "plant/crop/resource loss") with { Loss = losses },
             CreateFeedbackEvent(
                 TimberbornWorldConsequenceFeedbackClass.AshAftermath,
                 tick,

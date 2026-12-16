@@ -16,6 +16,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     private readonly FireWarningHistory _fires = new();
     private Spark? _spark;
     private Func<int, string>? _watchWarning;
+    private Func<string, string>? _localizeLoss;
     private sealed record Spark(uint Tick, int Cell, string Message);
     private uint? _lastNotificationTick;
     private int _lastNotificationPriority;
@@ -48,9 +49,11 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
 
     internal void ExpectNaturalIgnition(uint tick, int cell, string message) => _spark = new(tick, cell, message);
 
-    internal void ConfigureGrid(FireGrid grid, Func<int, string>? watchWarning = null)
+    internal void ConfigureGrid(FireGrid grid, Func<int, string>? watchWarning = null,
+        Func<string, string>? localizeLoss = null)
     {
         _watchWarning = watchWarning;
+        _localizeLoss = localizeLoss;
         _spark = null;
         _fires.Reset(grid);
     }
@@ -200,20 +203,41 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
             $"message=\"{EscapeLogValue(message)}\"");
     }
 
-    // Only enrich an ordinary fire warning. Keep higher priority notifications
-    // and combined loss reports intact, even at the same location.
+    // One incident can spread and damage several kinds of fuel in the same
+    // step. Keep the camera on the new flame and describe losses separately.
     private string? WatchMessage(int? focus)
     {
-        if (_watchWarning is null || focus is not { } cell || _fires.Target != cell ||
-            _currentEvents.Any(e => e.EventClass != TimberbornWorldConsequenceFeedbackClass.AshAftermath))
-            return null;
-        try { return _watchWarning(cell); }
+        FireLoss losses = FireLoss.None;
+        foreach (var e in _currentEvents)
+        {
+            if (e.EventClass == TimberbornWorldConsequenceFeedbackClass.AshAftermath) continue;
+            if (e.EventClass != TimberbornWorldConsequenceFeedbackClass.PlantCropResourceLoss ||
+                e.Loss == FireLoss.None || _localizeLoss == null) return null;
+            losses |= e.Loss;
+        }
+        try
+        {
+            string? loss = losses == FireLoss.None ? null : _localizeLoss?.Invoke(LossKey(losses));
+            if (_currentFireStartedCount == 0) return loss;
+            if (_watchWarning is null || focus is not { } cell || _fires.Target != cell) return null;
+            string watch = _watchWarning(cell);
+            return loss is null ? watch : watch + " " + loss;
+        }
         catch (Exception error)
         {
-            _logSink.Warning($"wildfire_watch_warning_unavailable cell={cell} error={error.GetType().Name}");
+            _logSink.Warning($"wildfire_watch_warning_unavailable cell={focus} error={error.GetType().Name}");
             return null;
         }
     }
+
+    private static string LossKey(FireLoss losses) => losses switch
+    {
+        FireLoss.Trees => "Wildfire.FireAlert.TreeLoss",
+        FireLoss.Harvest => "Wildfire.FireAlert.HarvestLoss",
+        FireLoss.Trees | FireLoss.Harvest => "Wildfire.FireAlert.PlantLoss",
+        FireLoss.Goods => "Wildfire.FireAlert.GoodsLoss",
+        _ => "Wildfire.FireAlert.MixedLoss"
+    };
 
     public void Clear()
     {
@@ -222,6 +246,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         _currentMaxHeat = 0;
         _spark = null;
         _watchWarning = null;
+        _localizeLoss = null;
         _fires.Reset(null);
         _currentEvents.Clear();
         _lastNotificationTick = null;
@@ -390,6 +415,9 @@ public sealed record TimberbornWorldConsequenceFeedbackInput(
         Array.Empty<TimberbornWorldConsequenceFeedbackEvent>());
 }
 
+[Flags]
+internal enum FireLoss { None = 0, Trees = 1, Harvest = 2, Goods = 4 }
+
 public readonly record struct TimberbornWorldConsequenceFeedbackEvent(
     TimberbornWorldConsequenceFeedbackClass EventClass,
     uint Tick,
@@ -398,6 +426,8 @@ public readonly record struct TimberbornWorldConsequenceFeedbackEvent(
     int? FocusCellIndex,
     string Detail)
 {
+    internal FireLoss Loss { get; init; } = FireLoss.None;
+
     public TimberbornWorldConsequenceFeedbackEvent Combine(TimberbornWorldConsequenceFeedbackEvent other)
     {
         return new TimberbornWorldConsequenceFeedbackEvent(
@@ -406,7 +436,7 @@ public readonly record struct TimberbornWorldConsequenceFeedbackEvent(
             SourceEventCount + other.SourceEventCount,
             AffectedCellCount + other.AffectedCellCount,
             FocusCellIndex ?? other.FocusCellIndex,
-            Detail.Length > 0 ? Detail : other.Detail);
+            Detail.Length > 0 ? Detail : other.Detail) { Loss = Loss | other.Loss };
     }
 }
 
