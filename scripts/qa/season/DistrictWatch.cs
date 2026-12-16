@@ -516,6 +516,11 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             if (!history.TryGetValue(worker.EntityId, out var last) || last != state)
             {
                 history[worker.EntityId] = state;
+                if (watch && worker.Phase == BorrowedDutyPhase.Idle && last?.StartsWith("phase=Returning ") == true)
+                {
+                    var pos = worker.Transform.position;
+                    Debug.Log(FormattableString.Invariant($"STOOD_DOWN tick={tick} actor={worker.EntityId:N} at={pos.x:R},{pos.y:R},{pos.z:R}"));
+                }
                 if (watch && loaded && worker.Phase == BorrowedDutyPhase.Returning)
                 {
                     var pos = worker.Transform.position;

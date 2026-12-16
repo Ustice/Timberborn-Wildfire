@@ -170,7 +170,14 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
             _restored = false;
             // An empty return has no remaining fire intent. Replan only the
             // safe walk home, without trying to re-enlist at a former target.
-            if (Phase == BorrowedDutyPhase.Returning && !_returnBehavior.ReturnAssigned) _waterRoutePending = true;
+            if (Phase == BorrowedDutyPhase.Returning)
+            {
+                // Earlier saves can still name the recovery tank after a
+                // refused pickup. Only an empty pack can shed that binding.
+                ReleaseEmptyReturn();
+                if (_returnBehavior.ReturnAssigned) return FinishWater();
+                _waterRoutePending = true;
+            }
             else if (!ResumeDelivery()) return FinishWater();
         }
         if (_mortal.Dead || _mortal.ShouldDie) return FinishWater();
@@ -296,6 +303,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         WaterAbortHours = _progress.Hours;
         // A carried unit belongs to the independent return behavior. Never revive this application after cancellation.
         if (_equipment.Inventory.Stock.Any(good => good.Amount > 0)) return FinishWater();
+        ReleaseEmptyReturn();
         _progress.Return(); _waterRoutePending = true;
         return ExecutorStatus.Running;
     }

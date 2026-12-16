@@ -111,6 +111,22 @@ public sealed partial class BorrowedDutyRecoveryTests
         Assert.Equal(full, f.Call(f.Behavior, "get_ReturnAssigned"));
     }
 
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void EmptyRetreatDropsThePickupBindingBeforeTheNextSave(int phase)
+    {
+        using var f = new Fixture();
+        using var water = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
+        var (executor, inventory, _) = CancelledWaterTrip(f, water, phase, false);
+        Assert.True((bool)f.Call(f.Behavior, "get_ReturnAssigned")!);
+        Assert.Equal("Running", f.Call(executor, "AbortWater", "return_unavailable")!.ToString());
+        Assert.Equal("Returning", f.Call(executor, "get_Phase")!.ToString());
+        Assert.False((bool)f.Call(f.Behavior, "get_ReturnAssigned")!);
+        Assert.Equal(0, water.Stock(inventory));
+        Assert.False((bool)f.Call(executor, "get_ActiveDelivery")!);
+    }
+
     [Fact]
     public void CancelingLoadedApplicationRetainsNativeBucketAndIndependentReturnBinding()
     {

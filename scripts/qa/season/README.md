@@ -87,7 +87,7 @@ Run `bun scripts/qa/season/bell-backup.ts wet off` and repeat with
 archive directories with `python3 -B scripts/qa/season/bell_cost.py OFF FILTERS`.
 The second run clears each tank’s Water filter on fire step 5 and
 restores it on step 18. Both runs keep drinking water backup off.
-Inspect the step 10 save for workers still fetching water and check
+Match the step 10 save to each worker’s last reported phase and check
 the stock events through dawn. A volunteer must be able to try again.
 
 On Experimental 1.1.2.9, package `36633477f627` gave identical fire
@@ -148,6 +148,27 @@ Neither killed a living tree. The clearest benefit here was delivering
 water and getting back to work. The crew also spent six more units of
 water fighting the fire. These are individual runs, and stock movements
 and volunteer availability can vary even on the same build.
+
+### Reload while all four tanks refuse water
+
+Append the archived trial name to the filtered command
+`bun scripts/qa/season/bell-backup.ts wet filters QA-Wildfire-…`.
+The observer starts from the step 10 save and restores the filters on
+step 18. It checks both packages and reports any changes to the two
+Wildfire assemblies. All assets, the manifest and the shader must match.
+The initial field, clock, crew and return destinations must survive
+the reload. Check each pickup, throw and return through dawn.
+
+In the `5a3e907f2e9b` save one worker was still going to the pond.
+The other was already walking back empty. Reloading the same build
+ended the second worker’s duty immediately at the pond. A stale tank
+assignment made the executor look for a delivery plan it no longer had.
+Reloading with `e94a8c7f4c8f` dropped that assignment and kept the walk.
+On step 15 the worker was back inside the workplace, within 0.01 tiles
+of the original departure position. The saved navigation origin points
+to the entrance, so compare the worker’s actual positions at departure
+and stand-down. Both reloads recorded the same nine shore fills,
+seven paid throws and two returns through dawn, with no tank draws.
 
 ## Recording an incident
 
