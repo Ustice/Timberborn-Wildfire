@@ -53,7 +53,11 @@ Select a finished Fire Bell or Warden Station to check the size of the local fir
 
 **Water during a drought.** Folktails can opt into emergency tank use at each Fire Bell. Look for a complete shore trip first. When none is available, an otherwise idle brigade can send one runner to a public district tank. Leave at least half its capacity in unreserved water after each pickup. The half-tank floor and one-runner limit are playtest values. Compare trees saved, work interrupted and drinking water spent against a prepared pond.
 
-A shore crew needs a safe route to a potential return destination. Prefer one with room, then consider a public district water tank that already holds water and accepts deliveries. Filling the tank should not disable a nearby pond. Nobody takes water from the tank without permission. If the trip ends with an unused bucket and all tanks are full, the volunteer keeps it in their equipment. The return job yields to ordinary activity and retries when space opens. Only an actual deposit can use reserved capacity.
+A shore crew needs a safe route to a potential return destination. Prefer one with room, then consider a public district water tank that already holds water and accepts deliveries. Filling the tank should not disable a nearby pond. Nobody takes water from the tank without permission. If the trip ends with an unused bucket and all tanks are full, the volunteer keeps it in their equipment. The return job yields to ordinary activity and retries when space opens.
+
+At the bank, check that the chosen destination can still accept returns. A tank whose filter changed after departure may still contain water. A volunteer waiting for a bucket turns back if that destination is gone. Water already pumped stays in the intake. Once a volunteer has filled a bucket, changing the filter cannot take it away.
+
+When returning unused water, volunteers and former Wardens count other return trips already headed for each tank. If only one spot is free, the next worker can look elsewhere. Haulers can still take the space. Only a worker at the entrance can reserve it for a deposit. After loading a save, workers plan their returns again.
 
 Both factions need safe access, finite water, sensible retreat and a way to return unused supplies and resume work. A successful trip matters if it changes what survives.
 

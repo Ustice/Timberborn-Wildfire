@@ -19,6 +19,8 @@ Walk the route in your head from a workplace to a clean bank, then from the bank
 - **The alarm sounds but nobody leaves.** Check for available workers and a reachable water tank. On the development branch, a full tank can still serve as a return destination. If a volunteer brings back an unused bucket, it stays in their equipment until there is room to put it away. You can leave drinking water backup off and still use the shore.
 - **Volunteers cannot fill a bucket.** Check the path to the bank and keep a little over 0.2 m of clean water in the pickup tile.
 
+**Keep a tank set to Water during the alarm.** A volunteer at the bank can turn back empty if the destination stops accepting returns. In [one crossing test](../scripts/qa/season/README.md#closing-the-last-tank-during-an-alarm), briefly clearing the filters delayed the first throw from step 12 to step 28. The fire spread through six more dead pines. Neither run used drinking water.
+
 ### When the river dries up
 
 Select a finished Fire Bell and enable **Allow tank water as backup** if you can spare drinking water. This setting starts off at each bell. If no volunteer can make a shore trip and nobody is already responding for that bell, it can send one volunteer to a reachable district tank. A full tank can supply a bucket because taking one unit makes room to return it.

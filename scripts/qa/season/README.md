@@ -80,6 +80,46 @@ cost any tank water or living trees. The two pairs shared a fire seed and
 wind but had different background workers. One playthrough of each setting
 does not establish average effectiveness.
 
+### Closing the last tank during an alarm
+
+Run `bun scripts/qa/season/bell-backup.ts wet off` and repeat with
+`wet filters`. Use the same extracted player build. Compare the two
+archive directories with `python3 -B scripts/qa/season/bell_cost.py OFF FILTERS`.
+The second run clears each tank’s Water filter on fire step 5 and
+restores it on step 18. Both runs keep drinking water backup off.
+Inspect the step 10 save for workers still fetching water and check
+the stock events through dawn. A volunteer must be able to try again.
+
+On Experimental 1.1.2.9, package `36633477f627` gave identical fire
+cells through step 11. Two volunteers were on the way to the bank when
+the filters closed. Both turned back empty. After the filters reopened
+both volunteered again.
+
+| Day 80 crossing | Water accepted throughout | Filters closed briefly |
+| --- | ---: | ---: |
+| First throw, in fire steps | 12 | 28 |
+| Peak flaming cells | 1 | 12 |
+| Last step with flames | 11 | 97 |
+| Previously dead pines damaged | 1 | 7 |
+| Buckets filled at the shore | 2 | 7 |
+| Buckets thrown / returned by dawn | 1 / 1 | 1 / 6 |
+
+No living tree was lost in either run. The delayed run also exposed
+12 unsuccessful trips to return unused buckets. They cost 82 steps
+of volunteer time summed across workers. Several workers headed for
+storage as soon as one space opened.
+
+With incoming buckets counted (`f7d9b524`, package `0125428672ed`),
+the same delayed trial had two unsuccessful return walks costing 15
+steps. Total duty time fell from 340 to 260 volunteer-steps. All 82,500
+packed fire cells matched at each of the 432 observations. The first 100
+steps of crew activity, seven shore pickups and one throw also matched.
+
+The first deposit came later (step 286 instead of 107). The last of the
+six unused buckets was back by step 292 instead of 299. Another hauler
+can still take a spot. The two colonies also had different child counts
+at dawn. Treat this as one paired observation of volunteer time.
+
 ## Recording an incident
 
 Incident replays take pictures at save checkpoints by default. Prefix the command with
