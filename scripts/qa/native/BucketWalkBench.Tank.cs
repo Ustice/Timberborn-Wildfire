@@ -21,6 +21,8 @@ namespace Wildfire.Research;
 
 internal sealed partial class BucketWalkBench
 {
+    private readonly WaterBench dryShore;
+    private bool offeredShoreWhenFull;
     private Inventory tank;
     private GameObject tankHost;
     private BrigadeReport whileReserved;
@@ -62,7 +64,9 @@ internal sealed partial class BucketWalkBench
         bell.AllowTankWater = true;
         bell.Load(new EntityLoader(new SerializedEntity(Guid.NewGuid(), "Bell")));
         crews.UpdateSingleton();
-        Require(!crews.IsArmedAt(workplace) && !bell.AllowTankWater && bell.Standby == BellStandby.NoStorage,
+        offeredShoreWhenFull = crews.IsArmedAt(workplace);
+        Require(!bell.AllowTankWater && (!offeredShoreWhenFull || compare) &&
+            tank.UnreservedAmountInStock("Water") == 30 && !actor.HasReservations,
             $"Full tank volunteered without permission, {bell.Standby}");
         bell.AllowTankWater = true;
         Set(crews, "_nextRefresh", 0f);
@@ -70,8 +74,8 @@ internal sealed partial class BucketWalkBench
         Require(crews.IsArmedAt(workplace), "No spare water offered");
         if (compare)
         {
-            // The full tank made a return impossible. Open room, then give
-            // the next survey a chance to replace its tentative offer.
+            // Now test an open tank just above the reserve floor. A stock
+            // reservation should affect only the backup offer.
             tank.TakeExisting(new GoodAmount("Water", 14));
             Require(actor.FindReturnInventory(actor.ResponseOrigin) == tank, "Return space missing");
             tank.ReserveStock(WardenEquipment.Bucket);
@@ -134,6 +138,8 @@ internal sealed partial class BucketWalkBench
         using var pond = new WaterBench(depth, contamination);
         using var worker = new BucketWalkBench(pond: pond);
         using var ledger = new BellWaterLedger();
+        Require(worker.offeredShoreWhenFull == !useTank,
+            "Full tank changed a shore offer or supplied a bucket without permission");
         ledger.Tank(worker.tank);
         ledger.Volunteer(worker.actor);
         Require(useTank
@@ -163,12 +169,34 @@ internal sealed partial class BucketWalkBench
         ledger.Save(Path.Combine(directory, $"water-{name}.txt"));
     }
 
+    private static void CancelAtFullTank()
+    {
+        using var pond = new WaterBench(.5f, 0);
+        using var worker = new BucketWalkBench(pond: pond);
+        worker.tank.GiveExisting(new GoodAmount("Water", 14));
+        worker.bell.AllowTankWater = false;
+        worker.ReachSupply();
+        Require(worker.actor.Phase == BorrowedDutyPhase.AwaitingCredit, "No shore pickup with full tanks");
+        pond.CompleteDemand();
+        pond.CompleteDemand();
+        Require(worker.bucket.AmountInStock("Water") == 1 && worker.actor.Phase == BorrowedDutyPhase.ApproachingFire,
+            "Shore water did not reach the bucket");
+        worker.actor.RequestCancel();
+        Require(worker.actor.Tick(.01f) == ExecutorStatus.Success && worker.actor.Phase == BorrowedDutyPhase.Idle &&
+            worker.actor.RetainedWater && worker.recovery.RecoveryReady && worker.recovery.ReturnDestination == worker.tank &&
+            !worker.actor.HasReservations && !worker.actor.TryRecoverWater() &&
+            worker.bucket.AmountInStock("Water") == 1 && worker.tank.AmountInStock("Water") == 30,
+            "Cancellation at a full tank lost a bucket, occupied a worker or forced a deposit");
+        Debug.Log("BENCH cancelled shore trip retained one bucket without overfilling a full tank");
+    }
+
     private static void TankTrip(string phase, string directory)
     {
         string outbound = Path.Combine(directory, "tank-pickup.json");
         string loaded = Path.Combine(directory, "tank-bucket.json");
         if (phase == "save")
         {
+            CancelAtFullTank();
             CompareSupplies(directory, .125f, useTank: true);
             CompareSupplies(directory, .5f, useTank: true, contamination: .01f);
             CompareSupplies(directory, .5f, useTank: false);

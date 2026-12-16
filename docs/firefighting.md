@@ -9,14 +9,14 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 | Water | Clean shore first, optional tank backup | The station holds up to 20 units of clean water |
 | Main cost | Volunteers leave their regular jobs | The district supplies the station and can also make foam |
 
-On the development branch, **Plan a burn** checks the watch before you light the fire. If nobody is on watch, check staffing and hours. A keeper needs at least one workplace in the same district to allow brigade duty. An on-duty Warden needs water at the station or in the pack. The review flags those shortages separately. Even with those checks clear, smoke can still block a route.
+On the development branch, **Plan a burn** checks the watch before you light the fire. If nobody is on watch, check that a path connects the entrance to a District Center, then check staffing and hours. A keeper needs at least one workplace in the same district to allow brigade duty. An on-duty Warden needs water at the station or in the pack. The review flags those shortages separately. Even with those checks clear, smoke can still block a route.
 
 ## Folktails
 
 Walk the route in your head from a workplace to a clean bank, then from the bank to the trees. A bell beside the forest can still leave a volunteer with a long walk. Try opening a path to a nearer stretch of river that will stay deep enough through drought. A pond beside a side road can do two jobs. It can supply the water and give volunteers a way around smoke on the main road.
 
 - **The bell is quiet.** A keeper can be assigned but off duty. The bell needs someone inside during their working hours. Check the panel for a blocked entrance or a keeper who has yet to arrive. Select nearby staffed workplaces in the same district and enable **Allow fire brigade duty** at the ones that can spare workers.
-- **The alarm sounds but nobody leaves.** Check for available workers and room in a reachable water tank. A volunteer fetching from shore needs somewhere to put an unused bucket if another beaver gets there first.
+- **The alarm sounds but nobody leaves.** Check for available workers and a reachable water tank. On the development branch, a full tank can still serve as a return destination. If a volunteer brings back an unused bucket, it stays in their equipment until there is room to put it away. You can leave drinking water backup off and still use the shore.
 - **Volunteers cannot fill a bucket.** Check the path to the bank and keep a little over 0.2 m of clean water in the pickup tile.
 
 ### When the river dries up

@@ -38,9 +38,14 @@ public sealed partial class BorrowedDutyExecutor
     private bool SpareWater(Inventory tank, int ahead) =>
         UsableReturnInventory(tank, requireCapacity: false) && HasSpareWater(tank, ahead);
 
-    internal static bool HasSpareWater(Inventory tank, int ahead) => tank && tank.Enabled &&
+    private static bool IsTankStockpile(Inventory tank) => tank && tank.Enabled &&
         tank.GetComponent<TemplateSpec>() is { } spec && TankContents.IsTank(spec.TemplateName) &&
-        ReferenceEquals(tank.GetComponent<Stockpile>()?.Inventory, tank) &&
+        ReferenceEquals(tank.GetComponent<Stockpile>()?.Inventory, tank);
+
+    internal static bool CanHoldReturns(Inventory tank) => IsTankStockpile(tank) &&
+        tank.PublicInput && tank.InputGoods.Contains(WardenEquipment.WaterId);
+
+    internal static bool HasSpareWater(Inventory tank, int ahead) => IsTankStockpile(tank) &&
         WaterPickupSearch.HasSpareBucket(tank.Capacity, tank.UnreservedAmountInStock(WardenEquipment.WaterId), ahead);
 
     private bool TankReady(BorrowedWaterTrip trip)

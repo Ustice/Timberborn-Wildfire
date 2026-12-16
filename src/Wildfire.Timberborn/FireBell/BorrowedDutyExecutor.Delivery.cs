@@ -124,7 +124,7 @@ public sealed partial class BorrowedDutyExecutor
         {
             if (plan.Pickup is not { } pickup || !_equipment.Inventory.IsEmpty || !_equipment.Inventory.Enabled ||
                 (pickup.Point - _origin).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange ||
-                !UsableReturnInventory(storage, requireCapacity: pickup is SavedIntake)) return false;
+                !(pickup is SavedIntake ? CanPlanReturn(storage) : UsableReturnInventory(storage, requireCapacity: false))) return false;
             if (pickup is SavedTank tank && (!ReferenceEquals(tank.Tank, storage) || !plan.Bell.AllowTankWater)) return false;
         }
         else if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return false;

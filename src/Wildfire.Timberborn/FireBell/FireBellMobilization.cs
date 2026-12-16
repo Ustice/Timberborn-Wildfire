@@ -237,9 +237,9 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         foreach (var tank in registry.ActiveInventoriesWithCapacity(WardenEquipment.WaterId))
             if (tank && tank.Enabled && tank.HasUnreservedCapacity(WardenEquipment.Bucket))
                 return BellStandby.Watching;
-        if (bell.AllowTankWater)
-            foreach (var tank in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
-                if (BorrowedDutyExecutor.HasSpareWater(tank, 0)) return BellStandby.Watching;
+        foreach (var tank in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
+            if (BorrowedDutyExecutor.CanHoldReturns(tank) ||
+                bell.AllowTankWater && BorrowedDutyExecutor.HasSpareWater(tank, 0)) return BellStandby.Watching;
         return BellStandby.StorageFull;
     }
 

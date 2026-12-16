@@ -51,8 +51,27 @@ public sealed partial class BorrowedDutyExecutor
         if (!_citizen.HasAssignedDistrict) return null;
         foreach (var (store, point) in WaterStores(origin, null))
             if (_field.SafeRoute(origin, point)) return store;
+
+        // A full district tank can be a destination for a future return.
+        // This is only a plan. The recovery job still needs real free space
+        // and a native reservation before it can put a bucket back.
+        foreach (var tank in DistrictWaterStock())
+        {
+            if (!CanHoldReturns(tank) || !UsableReturnInventory(tank, requireCapacity: false)) continue;
+            foreach (var point in ReturnAccesses(tank))
+                if (_field.SafeRoute(origin, point)) return tank;
+        }
         return null;
     }
+
+    private global::Timberborn.Common.ReadOnlyHashSet<Inventory> DistrictWaterStock() =>
+        _citizen.AssignedDistrict.GetComponent<DistrictInventoryRegistry>()
+            .ActiveInventoriesWithStock(WardenEquipment.WaterId);
+
+    private bool CanPlanReturn(Inventory store) => _citizen.HasAssignedDistrict &&
+        (UsableReturnInventory(store, requireCapacity: true) ||
+         CanHoldReturns(store) && UsableReturnInventory(store, requireCapacity: false) &&
+         DistrictWaterStock().Contains(store));
 
     private IEnumerable<(Inventory Store, Vector3 Point)> WaterStores(Vector3 origin, Inventory? previous)
     {

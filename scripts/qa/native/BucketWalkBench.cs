@@ -63,6 +63,8 @@ internal sealed partial class BucketWalkBench : IDisposable
         bool backup = false, WaterBench pond = null)
     {
         bool withTank = backup || pond != null;
+        if (backup && pond == null)
+            pond = dryShore = new WaterBench(0, 0);
         var resources = pond?.Resources ?? new NativeResourceCoordinator();
         var navigation = corridor ?? new FlatNavigation();
         var registry = new EntityRegistry();
@@ -140,7 +142,7 @@ internal sealed partial class BucketWalkBench : IDisposable
             Require(selector.TryFindTarget(origin, bell.Access.Accesses[0], out var warden) && warden == new WardenTarget(fire, approach),
                 "Warden could not use the corner");
         }
-        if (withTank && saved == null) DispatchTank(workplace, pond != null);
+        if (withTank && saved == null) DispatchTank(workplace, dryShore == null);
         else if (saved == null)
         {
             recovery.BindReturn(depot);
@@ -415,6 +417,7 @@ internal sealed partial class BucketWalkBench : IDisposable
     public void Dispose()
     {
         actor.DeleteEntity();
+        dryShore?.Dispose();
         if (tankHost) UnityEngine.Object.DestroyImmediate(tankHost);
         UnityEngine.Object.DestroyImmediate(host);
         UnityEngine.Object.DestroyImmediate(building);
