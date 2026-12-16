@@ -392,6 +392,7 @@
     <Reference Include="Timberborn.MortalSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.MortalSystem.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
   <ItemGroup>
+    <Reference Include="Timberborn.PrefabOptimization"><HintPath>$(TimberbornManagedPath)/Timberborn.PrefabOptimization.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.AssetSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.AssetSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.Timbermesh"><HintPath>$(TimberbornManagedPath)/Timberborn.Timbermesh.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>

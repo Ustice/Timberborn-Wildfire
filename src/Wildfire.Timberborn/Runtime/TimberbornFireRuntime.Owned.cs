@@ -34,7 +34,7 @@ public sealed partial class TimberbornFireRuntime
         var hazards = new TimberbornStoredGoodHazardConsequenceSink(grid,
             () => TimberbornExplosiveInfrastructureConsequenceSettings.FromSnapshot(_releaseSettings.GetSnapshot()),
             blasts, heat, contamination);
-        var textures = new TimberbornRuntimeBurnedTextureDeriver(_logSink);
+        var textures = new TimberbornRuntimeBurnedTextureDeriver(_logSink) { Atlas = _structureAtlas };
         var native = dependencies.CreateEffects(hazards, _logSink, textures, FlareOil);
         TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? owned = null;
         TimberbornFireSystem? system = null;

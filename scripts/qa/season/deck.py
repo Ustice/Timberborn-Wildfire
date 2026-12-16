@@ -104,7 +104,7 @@ def inspect(folder, log, opening, paid):
         check_deck(check_order(current, ordered, log), False)
         snapshots["ordered"] = current = ordered
     check_surfaces(log, snapshots)
-    for shot in shots:
+    for shot in [*shots, "unselected"]:
         require((folder/f"{shot}.png").is_file(), "Missing platform screenshot")
     inspected = folder/"inspected.timber"
     require(world(inspected) == current, "Visual inspection changed settlement or damage")

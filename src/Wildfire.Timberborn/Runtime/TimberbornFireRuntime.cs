@@ -76,6 +76,7 @@ public sealed partial class TimberbornFireRuntime :
     private long _gameUpdateId;
     private bool _isLoaded;
     private readonly TimberbornRuntimePersistence _persistence = new();
+    private readonly StructureAtlas _structureAtlas;
     private readonly IBlockService _blocks;
     private readonly ILevelVisibilityService _levels;
 
@@ -98,8 +99,10 @@ public sealed partial class TimberbornFireRuntime :
         ISingletonLoader singletonLoader,
         NativeResourceCoordinator resources,
         ILoc loc,
-        FireResponseCoverage coverage)
+        FireResponseCoverage coverage,
+        StructureAtlas structureAtlas)
     {
+        _structureAtlas = structureAtlas;
         _coverage = coverage;
         _resources = resources;
         _blocks = blockService;

@@ -2532,3 +2532,11 @@ In the unstaffed Iron Teeth Waterfalls replay, build `e4e66826ae33` sent six war
 Across these two runs the clock, flame levels and fuel on burning cells agreed for all 374 steps. The full fields differed on 60 steps. At step 100 the first difference was the water band at (60, 71, 5), followed by local differences in heat and air. The active fields matched again from 162 through dawn. Six cold cells had different plant occupancy at dawn. Damage to burned plants matched. This comparison does not establish why the water band differed.
 
 Even before that divergence, the camera selected different flames at steps 45 and 68. For example, step 45 had three new flames in both runs. Two equally eligible cells were 92107 and 92747. Taking the first delta made their order matter. The alert now prefers the least recently reported area, then a confirmed ignition source, then the lowest cell index. The regression presents those two cells in both orders and checks that a separate unreported fire still takes precedence.
+
+### Scorch on the shared building atlas
+
+The earlier editor check missed a difference in the game. On Experimental 26732583 the finished platform and its cutaway each used one combined Iron Teeth material. Neither had a separate wood slot. The first private package (`1822a04d6f0f`) showed the damage icons but left the wood untouched.
+
+The new build (`7ed470a9f49d`) used Timberborn’s actual UV regions for the two wood materials and roof planks. The GPU prepares one 2048² texture per loaded faction atlas on demand, about 21⅓ MiB with mipmaps. Other buildings keep their original atlas. The private observer compared 784 interior samples per tile at reduced scale. All three wood tiles changed at least 775 samples. No sample on the other ten tiles changed by more than four levels per RGB channel.
+
+In the damaged save all three platforms had overrides on the finished and uncovered models. After ordering a replacement, the new construction site was clean. In a separate save after the builders spent six planks, the new deck was clean and the adjacent two remained dark. The observer independently checked the saved identities, damage, renderer slots and paused inspection. The pictures have different season lighting. They cannot establish an exact color difference.

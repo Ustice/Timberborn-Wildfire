@@ -32,6 +32,8 @@ internal static class PlatformSurface
             Debug.Log($"SURFACE {phase} x={x} y={y} owner={deck.GetComponent<EntityComponent>().EntityId} full={full} cutaway={cutaway} charred={damaged}");
         }
 
+        CheckAtlas(atlas, charred);
+
         int Inspect(GameObject root, bool expected)
         {
             if (!root) throw new InvalidDataException("Missing platform model");
@@ -42,11 +44,11 @@ internal static class PlatformSurface
                 for (int i = 0; i < materials.Length; i++)
                 {
                     var material = materials[i];
-                    if (!material || !material.name.StartsWith("BaseWood_DarkBrown", StringComparison.Ordinal)) continue;
+                    if (!material || !material.name.StartsWith("FactionAtlas.IronTeeth", StringComparison.Ordinal)) continue;
                     slots++;
                     var source = material.GetTexture("_MainTex");
                     if (!atlas) atlas = source;
-                    if (!source || source != atlas || source.width != 1024)
+                    if (!source || source != atlas || source.width != 4096)
                         throw new InvalidDataException("Unexpected shared wood atlas");
                     renderer.GetPropertyBlock(block, i);
                     var overrideTexture = block.GetTexture("_MainTex");
@@ -57,12 +59,57 @@ internal static class PlatformSurface
                     }
                     if (!charred) charred = overrideTexture;
                     if (!overrideTexture || overrideTexture != charred || overrideTexture == atlas ||
-                        overrideTexture.width != 512 || overrideTexture.name != "Structure RuntimeBurned")
+                        overrideTexture.width != 2048 || overrideTexture.name != "Structure RuntimeBurned")
                         throw new InvalidDataException($"Missing char on {root.name} / {material.name}");
                 }
             }
             if (slots == 0 && expected) throw new InvalidDataException($"Missing native wood in {root.name}");
             return slots;
+        }
+    }
+
+    // Read only two tiny projections in the paused observer. The shipped mod
+    // never reads these textures back. Tile numbers follow the 1.1.2.9 blueprint.
+    private static void CheckAtlas(Texture normal, Texture burned)
+    {
+        var before = Sample(normal);
+        var after = Sample(burned);
+        static int Luma(Color32 c) => (54 * c.r + 183 * c.g + 19 * c.b) / 256;
+        bool valid = true;
+        for (int tile = 0; tile < 13; tile++)
+        {
+            int darkened = 0, changed = 0;
+            for (int y = 2; y < 30; y++)
+            for (int x = 2; x < 30; x++)
+            {
+                int i = tile % 4 * 32 + x + (tile / 4 * 32 + y) * 128;
+                if (Luma(before[i]) > Luma(after[i]) + 8) darkened++;
+                if (Math.Abs(before[i].r - after[i].r) > 4 || Math.Abs(before[i].g - after[i].g) > 4 ||
+                    Math.Abs(before[i].b - after[i].b) > 4) changed++;
+            }
+            Debug.Log($"DECK_ATLAS tile={tile} darkened={darkened} changed={changed}");
+            valid &= tile is 1 or 4 or 6 ? changed > 700 && darkened > 100 : changed <= 16;
+        }
+        if (!valid) throw new InvalidDataException("Unexpected faction atlas changes");
+    }
+
+    private static Color32[] Sample(Texture texture)
+    {
+        var previous = RenderTexture.active;
+        var target = RenderTexture.GetTemporary(128, 128, 0);
+        var sample = new Texture2D(128, 128, TextureFormat.RGBA32, false);
+        try
+        {
+            Graphics.Blit(texture, target);
+            RenderTexture.active = target;
+            sample.ReadPixels(new Rect(0, 0, 128, 128), 0, 0);
+            return sample.GetPixels32();
+        }
+        finally
+        {
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(target);
+            UnityEngine.Object.Destroy(sample);
         }
     }
 }

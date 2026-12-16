@@ -81,8 +81,9 @@ internal sealed class StructureScorch : IDisposable
             for (int i = 0; i < _materials.Count; i++)
             {
                 var material = _materials[i];
-                if (!material || !IsWood(material.name) || !material.HasProperty(Albedo) ||
-                    material.GetTexture(Albedo) is not Texture2D source) continue;
+                if (!material || !material.HasProperty(Albedo) ||
+                    material.GetTexture(Albedo) is not Texture2D source ||
+                    !(StructureAtlas.IsFaction(source) || IsWood(material.name))) continue;
                 renderer.GetPropertyBlock(_block, i);
                 if (!_block.isEmpty || _charWood(source) is not { } texture) continue;
                 _block.SetTexture(Albedo, texture);

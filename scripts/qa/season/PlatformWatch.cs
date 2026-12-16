@@ -136,6 +136,9 @@ public sealed class PlatformWatch(EntityRegistry entities, EntitySelectionServic
         if (mode is "scorch" or "scorch-finished")
         {
             // Let the visual queue drain while the colony stays paused.
+            if (frame == 45) selection.Unselect();
+            if (frame == 60) FrameWatch.Screenshot(FileAt("unselected.png"));
+            if (frame == 70) selection.Select(site);
             if (frame == 90)
             {
                 if (mode == "scorch") CheckPanel(checkpoint);

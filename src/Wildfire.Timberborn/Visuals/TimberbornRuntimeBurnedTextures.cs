@@ -36,9 +36,10 @@ public static class TimberbornRuntimeBurnedTextureBehavior
 public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
 {
     private readonly ITimberbornFireLogSink _logSink;
-    private readonly Dictionary<(EntityId Source, int Width, int Height), Texture2D> _cache = new();
+    private readonly Dictionary<(EntityId Source, int Width, int Height, bool Atlas), Texture2D> _cache = new();
     private readonly HashSet<EntityId> _outputs = new();
     private Material? _baker;
+    internal StructureAtlas? Atlas { get; init; }
     internal BurnedPlantMaterials Plants { get; }
 
     internal void UseShader(Shader shader) =>
@@ -66,23 +67,28 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
         Plants = new(this, _logSink);
     }
 
-    // Timberborn uses many separate 1024² plank atlases. Cap their overlays
-    // independently of the full-detail crop and tree textures. Never fall back
-    // to a synchronous GPU readback for a damaged building.
-    internal Texture2D? ScorchWood(Texture source) => _baker == null ? null :
-        Derive(source, "Structure", Math.Min(source.width, 512), Math.Min(source.height, 512));
+    // Cap a wood tile at 512², including on a 4x4 faction sheet.
+    // Never fall back to a synchronous GPU readback for a damaged building.
+    internal Texture2D? ScorchWood(Texture source)
+    {
+        if (_baker == null) return null;
+        if (StructureAtlas.IsFaction(source))
+            return Atlas == null ? null : Derive(source, "Structure", 2048, 2048, Atlas);
+        return Derive(source, "Structure", Math.Min(source.width, 512), Math.Min(source.height, 512));
+    }
 
     internal bool IsOutput(Texture? value) => value != null && _outputs.Contains(value.GetEntityId());
 
     public Texture2D? DeriveBurnedTexture(Texture sourceTexture, string textureLabel) =>
         Derive(sourceTexture, textureLabel, sourceTexture.width, sourceTexture.height);
 
-    private Texture2D? Derive(Texture sourceTexture, string textureLabel, int width, int height)
+    private Texture2D? Derive(Texture sourceTexture, string textureLabel, int width, int height, StructureAtlas? atlas = null)
     {
         EntityId sourceId = sourceTexture.GetEntityId();
         // Timberborn can clone a material when it swaps a dead model for a stump.
         if (_outputs.Contains(sourceId)) return sourceTexture as Texture2D;
-        if (_cache.TryGetValue((sourceId, width, height), out Texture2D? cachedTexture))
+        var key = (sourceId, width, height, atlas != null);
+        if (_cache.TryGetValue(key, out Texture2D? cachedTexture))
         {
             return cachedTexture;
         }
@@ -90,9 +96,9 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
         try
         {
             Texture2D burnedTexture = _baker == null ? CreateBurnedTexture(sourceTexture, textureLabel)
-                : Bake(sourceTexture, textureLabel, _baker, width, height);
+                : Bake(sourceTexture, textureLabel, _baker, width, height, atlas);
             _outputs.Add(burnedTexture.GetEntityId());
-            _cache[(sourceId, width, height)] = burnedTexture;
+            _cache[key] = burnedTexture;
             _logSink.Info(
                 "wildfire_timberborn_burned_texture_derived " +
                 $"target={TimberbornQaCommandBridge.FormatToken(textureLabel)} " +
@@ -111,7 +117,7 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
         }
     }
 
-    private static Texture2D Bake(Texture source, string label, Material baker, int width, int height)
+    private static Texture2D Bake(Texture source, string label, Material baker, int width, int height, StructureAtlas? atlas)
     {
         var output = new Texture2D(width, height, TextureFormat.RGBA32, true)
         {
@@ -128,7 +134,8 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
                 useMipMap = true, autoGenerateMips = false
             };
             scratch = RenderTexture.GetTemporary(descriptor);
-            Graphics.Blit(source, scratch, baker);
+            if (atlas != null) atlas.Paint(source, scratch, baker);
+            else Graphics.Blit(source, scratch, baker);
             scratch.GenerateMips();
             Graphics.CopyTexture(scratch, output);
             return output;
