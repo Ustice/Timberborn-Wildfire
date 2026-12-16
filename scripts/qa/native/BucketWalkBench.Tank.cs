@@ -15,6 +15,7 @@ using Timberborn.WorldSerialization;
 using UnityEngine;
 using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.FireResponse;
+using Wildfire.Timberborn.Resources;
 using static Wildfire.Research.NativeBench;
 
 namespace Wildfire.Research;
@@ -223,6 +224,25 @@ internal sealed partial class BucketWalkBench
             worker.bucket.AmountInStock("Water") == 1 && worker.tank.AmountInStock("Water") == 30,
             "Cancellation at a full tank lost a bucket, occupied a worker or forced a deposit");
         Debug.Log("BENCH cancelled shore trip retained one bucket without overfilling a full tank");
+        worker.CheckReturnSpace(pond.Resources.WaterReturns);
+    }
+
+    private void CheckReturnSpace(PendingWaterReturns arrivals)
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        tank.TakeExisting(WardenEquipment.Bucket);
+        Require(arrivals.TryStart(first, tank) && !arrivals.TryStart(second, tank) &&
+            tank.HasUnreservedCapacity(WardenEquipment.Bucket), "One opening attracted two return trips or blocked hauling");
+        tank.TakeExisting(WardenEquipment.Bucket);
+        Require(arrivals.TryStart(second, tank) && !arrivals.HasRoom(tank), "Missed a second opening");
+        arrivals.Finish(first);
+        Require(arrivals.HasRoom(tank), "Cancelled trip blocked the next volunteer");
+        tank.ReserveCapacity(WardenEquipment.Bucket);
+        Require(!arrivals.HasRoom(tank), "Ignored a native delivery reservation");
+        tank.UnreserveCapacity(WardenEquipment.Bucket);
+        arrivals.Finish(second);
+        Debug.Log("BENCH counted returning volunteers and native reservations against free space");
     }
 
     private static void TankTrip(string phase, string directory)

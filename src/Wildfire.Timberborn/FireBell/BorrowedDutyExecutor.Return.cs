@@ -34,7 +34,7 @@ public sealed partial class BorrowedDutyExecutor
         IEnumerable<Vector3> Entrances()
         {
             foreach (var (store, point) in WaterStores(origin, previous))
-                if (owners.TryAdd(point, store)) yield return point;
+                if (_resources.WaterReturns.HasRoom(store) && owners.TryAdd(point, store)) yield return point;
         }
 
         if (!_field.TryPlanReturn(origin, Entrances(), out var route)) return false;
@@ -96,6 +96,7 @@ public sealed partial class BorrowedDutyExecutor
             !UsableReturnInventory(inventory, requireCapacity: true) || !ReturnAccesses(inventory).Contains(route.End))
             return false;
         TimberbornOwnedWalker.Verify();
+        if (!_resources.WaterReturns.TryStart(EntityId, inventory)) return false;
         _returnInventory = inventory;
         _returnRoute = route;
         _destination = route.End;
@@ -240,6 +241,7 @@ public sealed partial class BorrowedDutyExecutor
     }
     private void ClearReturn()
     {
+        _resources.WaterReturns.Finish(EntityId);
         _progress.Finish();
         _returnOnly = false;
         _returnInventory = null;

@@ -23,6 +23,7 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
     internal void Unregister(FertilizerExecutor executor) => _fertilizers.Remove(executor);
     private IFireSimAshCollectionSimulator? _simulator;
     private readonly Participants<AshHarvestExecutor> _harvesters = new();
+    internal PendingWaterReturns WaterReturns { get; } = new();
     private readonly AshTripSurvey _trips = new();
     private readonly NativeResourceStepScheduler _scheduler = new();
     private INativeAshWashoutProducer? _washout;
