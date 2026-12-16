@@ -257,3 +257,24 @@ finished with 101 fewer fuel units and 15 cells containing smoke. Each
 paused reload lost one tick on the native day clock. Wildfire kept its
 phase. These results apply only to this candidate on Experimental.
 The published 0.1.0.1 archive has different bytes.
+
+### Waterfalls cooling after reload
+
+On 2026-12-16 the [private observer](../scripts/qa/season/README.md#follow-a-player-burn-through-dawn)
+followed both burns through dawn on Experimental build 26732583 with the
+same local player package from `de3892be`. These replays used different
+weather and seeds, without crews. They measure unattended fires. They
+cannot establish faction balance.
+
+| Faction | Steps observed after reload | Peak fueled cells on fire | Last fueled flame | Last smoke | Last heat | Cells with ash at dawn |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Folktails | 345 | 1 | 92 | 97 | 100 | 9 |
+| Iron Teeth | 353 | 18 | 97 | 101 | 102 | 50 |
+
+Each fire gave a final flash one step after the last fueled flame. Both
+maps stayed cold through step 384. The openings preserved every packed
+cell, transport value and fire phase. The native clock lost one tick on
+the Folktails reload and none on the Iron Teeth reload. All 698 dispatches
+matched their expected game updates from those openings. At step 85 every
+cell showing flame, heat, smoke or ash on the Iron Teeth map matched the
+earlier manual continuation, including its packed fuel and air values.

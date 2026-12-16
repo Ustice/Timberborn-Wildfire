@@ -1,5 +1,23 @@
 # Settlement watch
 
+## Follow a player burn through dawn
+
+Set `WILDFIRE_QA_PACKAGE` to the extracted Mac build and
+`WILDFIRE_QA_BRANCH=experimental`. Run
+`bun scripts/qa/season/cooling.ts ARCHIVED_TRIAL ft` with the pinned
+Folktails Waterfalls start, or use `it` with the Iron Teeth paused reload
+that also contains the manual continuation. Pass the private trial name.
+Each launch uses a fresh copy of the mid-fire save.
+
+The private observer reads the entire settled field after every fire step
+and retains only cells with flame, heat, smoke or ash. Keep the trace local.
+This work adds overhead, so use separate runs for performance measurements.
+The audit compares the opening grid, each dispatch time and the final
+observation against the dawn save. It also checks every affected cell
+against the Iron Teeth manual continuation at step 85. Each replay must
+finish with ash and at least 60 consecutive steps clear of flames, heat
+and smoke.
+
 ## Drinking water during a fire
 
 Use the extracted Mac test package with `WILDFIRE_QA_PACKAGE` and pin its
