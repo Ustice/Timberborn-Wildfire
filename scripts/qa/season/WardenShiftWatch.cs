@@ -6,6 +6,7 @@ using Timberborn.BlockSystem;
 using Timberborn.CameraSystem;
 using Timberborn.CoreUI;
 using Timberborn.EntitySystem;
+using Timberborn.Goods;
 using Timberborn.Localization;
 using Timberborn.SelectionSystem;
 using Timberborn.TemplateSystem;
@@ -18,7 +19,7 @@ using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Research;
 
-// Let the district clock end a real shift. Do not edit employment, orders or water.
+// Use the district clock and normal assignments. Only the shortage trial changes stock.
 public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
     SpeedManager speed, IDayNightCycle clock, GroveBurn burn, WardenStationFragment panel, ILoc loc, FireSafetyField field, PlayerClock dispatches)
 {
@@ -71,7 +72,7 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
             var current = $"hours={Working} phase={phase}";
             if (current != prior) Debug.Log($"SHIFT_RUN age={field.Revision - start} {current}");
             prior = current;
-            if (mode is "standby" or "resume")
+            if (mode != "night")
             {
                 int stock = station.Inventory.AmountInStock(WardenEquipment.WaterId);
                 bool loaded = worker.GetComponent<WardenEquipment>().Loaded;
@@ -95,10 +96,16 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
                 if (field.Revision - opening < 12) { frame--; break; }
                 speed.ChangeSpeed(0);
                 break;
+            case 10 when mode == "empty":
+                // Withhold the station reserve only in this disposable copy.
+                // No one is assigned a task and all deliveries use the district.
+                station.Inventory.TakeExisting(new GoodAmount(WardenEquipment.WaterId, 5));
+                checkpoint("empty-station");
+                break;
             case 14 when mode == "standby": checkpoint("before-alarm"); break;
             case 20: Inspect(false); break;
             case 35: Capture("day"); break;
-            case 40: Decide(mode is "day" or "standby" or "resume"); break;
+            case 40: Decide(mode is "day" or "standby" or "resume" or "empty"); break;
             case 50: speed.ChangeSpeed(2); break;
             case 51:
                 if (Working) { frame--; break; }

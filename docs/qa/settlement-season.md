@@ -2490,3 +2490,16 @@ On Experimental 26732583 the dense farm prototype built the index from immutable
 All 144 scheduled intervals in each run exceeded 100 ms. The median moved from 151.67 to 152.01 ms and p95 from 179.81 to 168.44 ms. Each sampled residents 104,954 times without skips. This is a local saving during rebuilds. It did not resolve the pause.
 
 With the final code and workers forced on the smaller Folktails factory, all 48 dispatches passed independent checks. There were 14 rebuilds, 34 reused layouts, 12 patches and ten inventory effects. Fire, atmosphere and damage matched the earlier held-wind trial at all seven checkpoints through step 48.
+
+### December 16 · A staffed station with no water
+
+Two [daytime trials](../../scripts/qa/season/README.md#the-end-of-a-warden-shift) used Experimental 26732583 and private Mac package `f613d35dd5d8`. We lit the same day 216 oak with the same Warden at the same time. In one paused copy the observer removed the five water from the station. The pack was empty. Both reviews counted 66 other linked tiles and 13 across a one-tile gap.
+
+| Starting stock | Station panel | First supply | Pack loaded | Oak out | Refilled to five |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 5 | Ready to respond | 0 | 11 | 17 | 28 |
+| 0 | Waiting for water | 14 | 14 | 20 | 31 |
+
+Times are fire steps after confirmation. Only the empty case warned about water in the review and the initial fire alert. Both camera buttons found the burning oak. The district delivered water unaided and the worker spent one unit in each run. Both ended with 13 base fuel and no flames after 60 steps. The supply delay cost only three steps here because the stocked worker also needed time to reach the station.
+
+The first audit expected a stored inventory record even when empty. Timberborn omitted it. The revised check verifies the station, assignment, stock and packs in the saves and checks live stock and pack transfers through discharge.

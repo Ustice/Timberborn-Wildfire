@@ -16,12 +16,14 @@ def world(path):
         return json.loads(archive.read("world.json"))
 
 
-def crew(data):
+def crew(data, water=5):
     entities = data["Entities"]
     station, = [e for e in entities if e["Template"] == "Wildfire.WardenStation.IronTeeth"]
     worker, = [e for e in entities if e["Components"].get("Worker", {}).get("Workplace") == station["Id"]]
-    goods = station["Components"]["Inventory:Wildfire.WardenStation"]["Storage"]["Goods"]
-    require(goods == [{"Good": "Water", "Amount": 5}], "Expected five water at the review")
+    # Empty native inventories can be absent from the save. The station
+    # itself must still exist and the observed pack and store must agree.
+    require("Wildfire.WardenStation" in station["Components"] and supply(station) == water,
+            "Unexpected station water")
     return station["Id"], worker["Id"]
 
 
@@ -63,14 +65,19 @@ def check_spray(log, saved, end, age):
     changes = re.findall(r"^SHIFT_WATER age=(\d+) stock=(\d+) loaded=(\w+)$", log, re.M)
     times = [int(t) for t, _, _ in changes]
     states = [(int(count), loaded) for _, count, loaded in changes]
-    shot = [(5, "False"), (4, "True"), (4, "False")]
-    require(states in (shot, [*shot, (5, "False")]), "Unexpected Warden water transfers")
-    require(times == sorted(times) and times[0] == 0 and times[2] == age,
+    start = sum(map(supply, saved["Entities"]))
+    expected = [(5, "False"), (4, "True"), (4, "False")]
+    if start == 0:
+        expected.insert(0, (0, "False"))
+        require('status="Waiting for water"' in log, "No observed wait for the first delivery")
+    require(states in (expected, [*expected, (5, "False")]), "Unexpected Warden water transfers")
+    shot = len(expected)-1
+    require(times == sorted(times) and times[0] == 0 and times[shot] == age,
             "Water was not discharged as the oak went out")
-    require(sum(map(supply, saved["Entities"])) == states[0][0] and
-            sum(map(supply, world(end.path)["Entities"])) == states[-1][0],
+    require(start == states[0][0] and sum(map(supply, world(end.path)["Entities"])) == states[-1][0],
             "Station and packs disagree with recorded water")
-    print("Water loaded at", times[1], "sprayed at", age, "refill", times[3] if len(times) > 3 else "none")
+    print("Supply ready at", times[shot-2], "loaded at", times[shot-1], "sprayed at", age,
+          "refill", times[-1] if len(states) > len(expected) else "none")
 
 
 def check_restart(parent, log, steps, end):
@@ -91,7 +98,7 @@ def audit(folder, source):
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
     mode = (folder/"warden-shift").read_text()
     delayed = mode in ("standby", "resume")
-    daytime = mode == "day" or delayed
+    daytime = mode in ("day", "empty") or delayed
     require(daytime or mode in ("watch", "night"), "Unknown trial")
     log = (folder/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
@@ -102,16 +109,29 @@ def audit(folder, source):
     for hours, status, review in rows:
         night = hours == "False"
         on_duty = "Wildfire.Warden.NoFire" if mode == "standby" else "Wildfire.Warden.Ready"
+        if mode == "empty":
+            on_duty = "Wildfire.Warden.NoWater"
         require(status == loc["Wildfire.Warden.OffDuty" if night else on_duty], "Wrong duty")
+        if "Wildfire.Burn.NoWater" in loc:
+            require((loc["Wildfire.Burn.NoWater"].format(1) in review) == (mode == "empty"),
+                    "Wrong water warning at the reviewed oak")
         require(loc["Wildfire.Burn.Sites"].format(1, 0) in review and
                 (loc["Wildfire.Burn.Unstaffed"].format(1) in review) == night, "Wrong staffed coverage")
 
     opening = Reading(folder/"opening.timber", 128)
     clock = (479, 809) if mode == "resume" else (459, 797)
     require(opening.day == 216 and (opening.time % 768, opening.tick) == clock, "Unexpected opening")
-    assignment = crew(world(opening.path))
+    saved = world(opening.path)
+    assignment = crew(saved)
     before = opening
-    if delayed:
+    if mode == "empty":
+        before = Reading(folder/"empty-station.timber", 128)
+        saved = world(before.path)
+        require(crew(saved, water=0) == assignment and sum(map(supply, saved["Entities"])) == 0,
+                "A crew or pack changed while preparing the shortage")
+        require((before.tick, before.time, before.cells, before.air) ==
+                (opening.tick, opening.time, opening.cells, opening.air), "Shortage changed the field")
+    elif delayed:
         if mode == "standby":
             before = Reading(folder/"before-alarm.timber", 128)
         saved = world(before.path)
@@ -152,6 +172,8 @@ def audit(folder, source):
     # Older player kits only showed the generic fire message.
     if "Wildfire.FireAlert.Warden" in loc:
         key = "Wildfire.FireAlert.Warden" if daytime else "Wildfire.FireAlert.Unstaffed"
+        if mode == "empty":
+            key = "Wildfire.FireAlert.NoWater"
         warning = [line for line in log.splitlines() if line.startswith("wildfire_timberborn_player_fire_alert_updated ")
                    and f" tick={before.tick+1} " in line and " notification_sent=true " in line]
         require(len(warning) == 1 and f" focus_cell_index={root} " in warning[0] and
@@ -167,22 +189,21 @@ def audit(folder, source):
                 "Unexpected visibility after response")
     phases = re.findall(r"^SHIFT_RUN age=(\d+) hours=(\w+) phase=(\w+)$", log, re.M)
     sprays = re.findall(r'^wildfire_warden .* phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
-    if delayed:
+    if not daytime:
+        require(phases == [("0", "False", "Idle")] and not sprays, "Unexpected overnight dispatch")
+    else:
+        launch = ("AwaitingApplication",) if mode == "day" else ("Fetching", "Approaching")
         require(phases and phases[0] == ("0", "True", "Idle") and
-                any(hours == "True" and phase in ("Fetching", "Approaching") for _, hours, phase in phases) and
-                sprays == [str(root)], "Expected a daytime launch and one paid spray")
+                any(hours == "True" and phase in launch for _, hours, phase in phases) and
+                sprays == [str(root)], "Expected one daytime response and one paid spray on the reviewed oak")
+    # Day trials predating the water warning did not record pack transfers.
+    if delayed or mode == "empty" or (mode == "day" and "Wildfire.Burn.NoWater" in loc):
         extinguished = next((tick for tick, row in steps.items()
                              if tick > before.tick and not row.get(root, (0, 0))[0] >> 13), None)
         require(extinguished is not None, "Reviewed oak never went out")
         check_spray(log, saved, end, extinguished-before.tick)
         if mode == "resume" and digest(folder/"player-package.json") == digest(source.parent/"player-package.json"):
             check_restart(source.parent, log, steps, end)
-    elif daytime:
-        require(phases and phases[0] == ("0", "True", "Idle") and
-                any(hours == "True" and phase == "AwaitingApplication" for _, hours, phase in phases) and
-                sprays == [str(root)], "Expected one daytime spray on the reviewed oak")
-    else:
-        require(phases == [("0", "False", "Idle")] and not sprays, "Unexpected overnight dispatch")
     history = [summarize(row)["fire"] for tick, row in steps.items() if tick > before.tick]
     require(len(history) >= 60 and any(history), "Did not follow the fire")
     print(mode, "sprays", len(sprays), "peak flames", max(history), "after", len(history), "steps", history[-1],
