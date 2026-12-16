@@ -48,6 +48,29 @@ public sealed class FieldColumnsTests
     }
 
     [Fact]
+    public void FireIgnoresSpentFlashesAndShowsTheStrongestExposedFueledFlame()
+    {
+        FireGrid grid = new(1, 1, 5);
+        ushort[] cells = {
+            PackedCell.SetHeat(0, 15),
+            PackedCell.Pack(0, 15, 3, 0, 1, 7),
+            PackedCell.Pack(3, 8, 3, 0, 1, 2),
+            PackedCell.Pack(2, 9, 3, 0, 1, 5),
+            PackedCell.Pack(2, 11, 3, 0, 1, 6)
+        };
+        var view = new FieldColumns();
+        view.SampleFire(grid, cells, 4, (_, _, z) => z == 4);
+        Assert.Equal(new FieldColumns.Reading(0, 0, 3, 5), Assert.Single(view.Readings));
+        view.SampleFire(grid, cells, 2, Open);
+        Assert.Equal(2, view.PeakCellIndex);
+        view.SampleFire(grid, cells, 1, Open);
+        Assert.Empty(view.Readings);
+        Assert.Null(view.PeakCellIndex);
+        view.SampleHeat(grid, cells, 1, Open);
+        Assert.Equal(15, view.Peak);
+    }
+
+    [Fact]
     public void AirAndResidualHeatCountEvenWithoutFlamesAndClearAfterCooling()
     {
         FireGrid grid = new(2, 3, 2);

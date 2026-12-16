@@ -32,7 +32,7 @@ internal sealed class FieldLegend
         Root.style.width = 320;
         var row = new VisualElement { pickingMode = PickingMode.Ignore };
         row.style.flexDirection = FlexDirection.Row;
-        _tabs = new[] { Tab(FieldLayer.Heat), Tab(FieldLayer.Smoke), Tab(FieldLayer.Contamination) };
+        _tabs = new[] { Tab(FieldLayer.Heat), Tab(FieldLayer.Fire), Tab(FieldLayer.Smoke), Tab(FieldLayer.Contamination) };
         foreach (var tab in _tabs) row.Add(tab);
         row.style.marginBottom = 4;
         Root.Add(row);
@@ -70,6 +70,7 @@ internal sealed class FieldLegend
     internal void RegisterTips(ITooltipRegistrar tips)
     {
         tips.Register(_tabs[(int)FieldLayer.Heat], () => _loc.T("Wildfire.HeatView.HeatHelp"));
+        tips.Register(_tabs[(int)FieldLayer.Fire], () => _loc.T("Wildfire.HeatView.FireHelp"));
         tips.Register(_tabs[(int)FieldLayer.Smoke], () => _loc.T("Wildfire.HeatView.SmokeHelp"));
         tips.Register(_tabs[(int)FieldLayer.Contamination], () => _loc.T("Wildfire.HeatView.ContaminationHelp"));
     }
@@ -126,8 +127,11 @@ internal sealed class FieldLegend
     {
         _detail.style.display = reading.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
         if (reading is not { } r) return;
-        _detail.text = Layer == FieldLayer.Heat
-            ? _loc.T("Wildfire.HeatView.Here", r.Value, r.Z)
-            : _loc.T("Wildfire.HeatView.AirHere", r.Smoke, r.Contamination, r.Z);
+        _detail.text = Layer switch
+        {
+            FieldLayer.Heat => _loc.T("Wildfire.HeatView.Here", r.Value, r.Z),
+            FieldLayer.Fire => _loc.T("Wildfire.HeatView.FireHere", r.Value, r.Z),
+            _ => _loc.T("Wildfire.HeatView.AirHere", r.Smoke, r.Contamination, r.Z)
+        };
     }
 }

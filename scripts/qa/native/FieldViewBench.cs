@@ -57,7 +57,7 @@ internal static class FieldViewBench
     {
         var loc = (ILoc)Activator.CreateInstance(typeof(ILoc).Assembly.GetType("Timberborn.Localization.Loc", true), true);
         var words = new Dictionary<string, string>();
-        foreach (string name in new[] { "Heat", "Smoke", "Contamination" })
+        foreach (string name in new[] { "Heat", "Fire", "Smoke", "Contamination" })
         {
             words["Wildfire.HeatView." + name] = name;
             string prefix = "Wildfire.HeatView." + (name == "Heat" ? "" : name);
@@ -66,6 +66,7 @@ internal static class FieldViewBench
         }
         words["Wildfire.HeatView.Wait"] = "wait";
         words["Wildfire.HeatView.Here"] = "{0}/{1}";
+        words["Wildfire.HeatView.FireHere"] = "{0}/{1}";
         words["Wildfire.HeatView.AirHere"] = "{0}/{1}/{2}";
         loc.Initialize(words);
         var grid = new FireGrid(8, 8, 7);
@@ -74,7 +75,7 @@ internal static class FieldViewBench
         static uint Plume(byte density, byte taint) => new WildfireTransportFieldState(0, density, taint, 1, 3, true).Pack();
         int At(int z) => grid.ToIndex(3, 3, z);
         cells[At(1)] = PackedCell.SetHeat(0, 15);
-        cells[At(2)] = PackedCell.SetHeat(0, 9);
+        cells[At(2)] = PackedCell.Pack(4, 9, 3, 0, 1, 4);
         air[At(1)] = Plume(7, 7);
         air[At(2)] = Plume(3, 2);
         air[At(4)] = Plume(6, 0);
@@ -87,7 +88,7 @@ internal static class FieldViewBench
         var panel = new FieldLegend(loc, () => visits++, () => switches++);
         root.Add(panel.Root);
         var buttons = panel.Root.Query<Button>().ToList();
-        Require(buttons.Count == 4, "Missing layer tabs or locator");
+        Require(buttons.Count == 5, "Missing layer tabs or locator");
         var detail = panel.Root.Query<Label>().ToList().Last();
         static void Click(Button button)
         {
@@ -119,6 +120,7 @@ internal static class FieldViewBench
         }
 
         Sample(FieldLayer.Heat, 6, 9, "9/2");
+        Sample(FieldLayer.Fire, 6, 4, "4/2");
         Sample(FieldLayer.Smoke, 6, 6, "6/0/4");
         Sample(FieldLayer.Contamination, 6, 5, "1/5/6");
         Sample(FieldLayer.Contamination, 4, 2, "3/2/2");
@@ -126,10 +128,10 @@ internal static class FieldViewBench
         Array.Clear(air, 0, air.Length);
         panel.Present(tiles.Sample(field, 6, panel.Layer));
         Require(tiles.PeakCenter is null && tiles.Pick(camera.WorldToViewportPoint(center)) == null &&
-            buttons.Last().style.display.value == DisplayStyle.None && switches == 3, "Stale peak after clearance");
+            buttons.Last().style.display.value == DisplayStyle.None && switches == 4, "Stale peak after clearance");
         Sample(FieldLayer.Heat, 6, 9, "9/2");
         Click(buttons.Last());
-        Require(visits == 1 && switches == 4, "Locator did not respond");
-        Debug.Log("BENCH field view: heat, smoke and taint on a native hillside, cutaway, camera rotation, paired hover, clearance");
+        Require(visits == 1 && switches == 5, "Locator did not respond");
+        Debug.Log("BENCH field view: heat, fire, smoke and taint on a native hillside, cutaway, camera rotation, paired hover, clearance");
     }
 }

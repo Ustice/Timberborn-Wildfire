@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Wildfire.Core;
 
-public enum FieldLayer { Heat, Smoke, Contamination }
+public enum FieldLayer { Heat, Fire, Smoke, Contamination }
 
 /// <summary>The highest exposed reading per column through an inclusive cutaway level.</summary>
 public sealed class FieldColumns
@@ -49,6 +49,15 @@ public sealed class FieldColumns
             int heat = PackedCell.Heat(word);
             if (heat > 0) Record(index, heat, default, buried);
         }
+    }
+
+    public void SampleFire(FireGrid grid, IReadOnlyList<ushort> cells, int top, Func<int, int, int, bool> buried)
+    {
+        int end = Begin(grid, cells.Count, top);
+        if (end == 0) return;
+        // A hot cell can outlast its fuel. Show only flames a crew could still put out.
+        for (int i = PackedCell.FindBurningFuel(cells); i >= 0 && i < end; i = PackedCell.FindBurningFuel(cells, i + 1))
+            Record(i, PackedCell.BurningLevel(cells[i]), default, buried);
     }
 
     public void SampleAir(FireGrid grid, IReadOnlyList<uint> transport, int top,

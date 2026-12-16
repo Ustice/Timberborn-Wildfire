@@ -57,6 +57,8 @@ public sealed class AirColumnsTests
             {
                 if (layer == FieldLayer.Heat)
                     view.SampleHeat(grid, wrap ? Array.AsReadOnly(heat) : heat, top, Buried);
+                else if (layer == FieldLayer.Fire)
+                    view.SampleFire(grid, wrap ? Array.AsReadOnly(heat) : heat, top, Buried);
                 else
                     view.SampleAir(grid, wrap ? Array.AsReadOnly(air) : air, top, Buried, layer);
                 var expected = new Dictionary<(int, int), (int Value, int Cell)>();
@@ -68,6 +70,7 @@ public sealed class AirColumnsTests
                     int value = layer switch
                     {
                         FieldLayer.Heat => (heat[i] >> 4) & 15,
+                        FieldLayer.Fire => (heat[i] & 15) != 0 ? heat[i] >> 13 : 0,
                         FieldLayer.Smoke => smoke,
                         _ => smoke == 0 ? 0 : (int)(air[i] >> 6) & 7
                     };

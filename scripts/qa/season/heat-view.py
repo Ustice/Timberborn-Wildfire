@@ -31,6 +31,8 @@ def audit(folder, source):
     if (folder/"heat-view").read_text().strip() == "air":
         extra = ["smoke", "lowSmoke", "taint", "restored"]
         picks = re.findall(r"^AIRPICK x=(\d+) y=(\d+) z=(\d+) smoke=(\d+) taint=(\d+)", log, re.M)
+        if any(row[0] == "fire" for row in rows):
+            extra = ["fire", "lowFire", *extra]
         density, z, taint = max((a >> 3 & 7, z, a >> 6 & 7)
                                 for z, a in enumerate(start.air[38+23*50::2500]) if z >= 6)
         require(picks == [("38", "23", str(z), str(density), str(taint))], "Wrong smoke hover")
@@ -42,11 +44,13 @@ def audit(folder, source):
             require(active == "False" and display == "None", "Heat still visible")
             continue
         require(active == "True", "Heat toggle cleared")
-        cut = {"floor": 5, "lowSmoke": 5, "buried": 3}.get(name)
+        cut = {"floor": 5, "lowFire": 5, "lowSmoke": 5, "buried": 3}.get(name)
         require(int(top) == cut if cut is not None else int(top) >= 15, "Unexpected level")
         snapshot = advanced if name == "advanced" else start
         end = (int(top)+1)*2500
-        if name in ("smoke", "lowSmoke"):
+        if name in ("fire", "lowFire"):
+            values = [c >> 13 if c & 15 else 0 for c in snapshot.cells[:end]]
+        elif name in ("smoke", "lowSmoke"):
             values = [a >> 3 & 7 for a in snapshot.air[:end]]
         elif name == "taint":
             values = [a >> 6 & 7 if a & 56 else 0 for a in snapshot.air[:end]]
@@ -55,7 +59,7 @@ def audit(folder, source):
         exposed = {i: v for i, v in enumerate(values) if v and (i >= len(terrain) or terrain[i] == "0")}
         require(display == ("Flex" if exposed else "None"), "Wrong visibility")
         require(int(count) == len({i % 2500 for i in exposed}) and int(peak) == max(exposed.values(), default=0),
-                "Wrong projection")
+                f"{name} projected {count} columns at peak {peak}, expected {len({i % 2500 for i in exposed})} at {max(exposed.values(), default=0)}")
         print(f"{name} verified at level {top} with {count} columns and peak {peak}")
 
 

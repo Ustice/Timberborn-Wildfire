@@ -22,6 +22,8 @@ Start with consistent fire behavior across difficulties. Measure how much season
 
 **Heat view.** The toggle beside the water and stockpile controls opens three maps without requiring a building. Each tile shows the strongest exposed reading for the selected map up to the visible level. If readings tie, the uppermost wins. Hover to see the value and height. Select **Find peak heat** to center the camera on the hottest visible tile, even while paused. The button disappears when the visible levels are cold. Lower the level to inspect a road beneath a hot plume. Zero is clear, amber is warm and the hottest areas fade from red to cream. A cold stand of dry trees can still ignite. Treat ignition risk and current heat as separate questions.
 
+**Fire.** Select Fire in Heat view to find active flames under smoke. Each column shows the strongest exposed flame that still has fuel, from 1 to 7. Select **Find strongest flame** to move the camera there. A roof or canopy can keep burning after the trunk or ground floor goes out. Lower the cutaway to check the base. Switch back to Heat to find hot spots that could ignite nearby fuel.
+
 **Smoke and contamination.** Blue shows the densest smoke. Violet shows the most contaminated smoke. Both scales run from 0 to 7. Hover shows smoke density, contamination and level from the same cell. A thin toxic plume above dense clean smoke can lead the two maps to report different levels over the same road. Lower the cutaway to see beneath the plume. Responders check both foot and head height. The maps leave sensor settings and route decisions alone. Settled ash, polluted water and steam do not appear in these air readings.
 
 ## Automate the waterworks

@@ -17,7 +17,7 @@ internal struct SelectedFireCondition
         Capacity += capacity;
         Fuel += fuel;
         bool wet = PackedCell.Water(cell) > 0;
-        bool burning = PackedCell.BurningLevel(cell) > 0;
+        bool burning = PackedCell.HasBurningFuel(cell);
         _water |= wet;
         _hot |= PackedCell.Heat(cell) > 0;
         if (above)

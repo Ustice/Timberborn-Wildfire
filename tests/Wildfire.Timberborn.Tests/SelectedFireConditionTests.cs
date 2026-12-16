@@ -24,6 +24,7 @@ public sealed class SelectedFireConditionTests
     [InlineData(4, 0, 0, 0, "Remains")]
     [InlineData(4, 5, 3, 0, "Hot")]
     [InlineData(0, 0, 0, 0, "Spent")]
+    [InlineData(0, 15, 0, 5, "Hot")]
     [InlineData(3, 12, 1, 4, "Burning")]
     public void LosingAWholeLayerDoesNotHideMoreUrgentStates(int fuel, int heat, int water, int burning, string key)
     {

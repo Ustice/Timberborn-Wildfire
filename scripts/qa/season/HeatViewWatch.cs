@@ -19,23 +19,30 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
     private int frame;
     private Toggle toggle;
     private float deadline, settle;
+    private long pausedRevision;
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
     public void Observe(Action<string> checkpoint, Action quit)
     {
-        if (frame >= 201)
+        if (frame >= 241)
         {
             if (Time.unscaledTime > deadline) throw new TimeoutException("Heat did not advance");
             if (field.Revision < 12) return;
             if (settle == 0)
             {
+                // Speed changes can take a frame. Save only once the field cannot
+                // advance between the checkpoint and the next UI sample.
+                speed.ChangeSpeed(0);
+                if (speed.CurrentSpeed != 0) return;
                 checkpoint("advanced");
+                pausedRevision = field.Revision;
                 settle = Time.unscaledTime + .5f;
             }
             else if (Time.unscaledTime >= settle)
             {
-                if (frame == 201) Capture("advanced");
-                if (++frame > 206) quit();
+                if (field.Revision != pausedRevision) throw new InvalidDataException("Field moved after pause");
+                if (frame == 241) Capture("advanced");
+                if (++frame > 246) quit();
             }
             return;
         }
@@ -50,26 +57,30 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
             case 16: Capture("plain"); break;
             case 20: toggle.value = true; break;
             case 36: Capture("heat"); break;
-            case 40: Select(FieldLayer.Smoke); break;
-            case 56: Capture("smoke"); break;
+            case 40: Select(FieldLayer.Fire); break;
+            case 56: Capture("fire"); break;
             case 60: levels.SetMaxVisibleLevel(5); break;
-            case 76: Capture("lowSmoke"); break;
-            case 80: levels.ResetMaxVisibleLevel(); Select(FieldLayer.Contamination); break;
-            case 96: Capture("taint"); break;
-            case 100: Select(FieldLayer.Heat); break;
-            case 116: Capture("restored"); break;
-            case 120: levels.SetMaxVisibleLevel(5); break;
-            case 136: Capture("floor"); break;
-            case 140: levels.SetMaxVisibleLevel(3); break;
-            case 156: Capture("buried"); break;
-            case 160:
+            case 76: Capture("lowFire"); break;
+            case 80: levels.ResetMaxVisibleLevel(); Select(FieldLayer.Smoke); break;
+            case 96: Capture("smoke"); break;
+            case 100: levels.SetMaxVisibleLevel(5); break;
+            case 116: Capture("lowSmoke"); break;
+            case 120: levels.ResetMaxVisibleLevel(); Select(FieldLayer.Contamination); break;
+            case 136: Capture("taint"); break;
+            case 140: Select(FieldLayer.Heat); break;
+            case 156: Capture("restored"); break;
+            case 160: levels.SetMaxVisibleLevel(5); break;
+            case 176: Capture("floor"); break;
+            case 180: levels.SetMaxVisibleLevel(3); break;
+            case 196: Capture("buried"); break;
+            case 200:
                 levels.ResetMaxVisibleLevel();
                 camera.RestoreState(new CameraState(new Vector3(39, 6, 22), .25f, 83, 51));
                 break;
-            case 176: Capture("turned"); break;
-            case 180: toggle.value = false; break;
-            case 196: Capture("off"); break;
-            case 201:
+            case 216: Capture("turned"); break;
+            case 220: toggle.value = false; break;
+            case 236: Capture("off"); break;
+            case 241:
                 checkpoint("after-view");
                 toggle.value = true;
                 deadline = Time.unscaledTime + 90;

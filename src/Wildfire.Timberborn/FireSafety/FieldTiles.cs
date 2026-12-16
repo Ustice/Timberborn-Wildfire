@@ -35,6 +35,8 @@ internal sealed class FieldTiles : VisualElement
 
     internal static Color ColorFor(FieldLayer layer, int value)
     {
+        if (layer == FieldLayer.Fire)
+            return Color.Lerp(new Color32(255, 79, 38, 255), new Color32(255, 232, 91, 255), (value - 1) / 6f);
         if (layer == FieldLayer.Smoke)
             return Color.Lerp(new Color32(44, 151, 189, 255), new Color32(210, 255, 249, 255), (value - 1) / 6f);
         if (layer == FieldLayer.Contamination)
@@ -52,6 +54,7 @@ internal sealed class FieldTiles : VisualElement
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
         _layer = layer;
         if (layer == FieldLayer.Heat) _columns.SampleHeat(grid, field.Cells, top, _buried);
+        else if (layer == FieldLayer.Fire) _columns.SampleFire(grid, field.Cells, top, _buried);
         else _columns.SampleAir(grid, field.TransportFields, top, _buried, layer);
         _visible.Clear();
         _lastPoint = null;
