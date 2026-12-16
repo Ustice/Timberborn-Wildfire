@@ -636,3 +636,7 @@ an empty tank and matching fields, owners and clock at the end of both runs.
 Set `WILDFIRE_QA_BRANCH=experimental` and `WILDFIRE_QA_PACKAGE` to the extracted Mac build. Run `bun scripts/qa/season/plant-surfaces.ts ARCHIVED_TRIAL` with the pinned unmodified Iron Teeth Waterfalls dawn from `it-spread`. This reloads a paused copy. Compare the saved Wildfire and pine state, material slots and grove screenshots. The comparison counts separate material copies across hidden and active stages. A saved tree can have damage without losing all its timber.
 
 The ordinary `it-spread` continuation without a station also records the slots after the dawn save. The observer reads shared materials and property blocks. Asking Unity for a writable material would create a copy during measurement.
+
+### Industrial fire through dawn
+
+Use the same pinned day 452 input as the factory timing check with an extracted player package and matching shader digest. Run `bun scripts/qa/season/factory.ts PARENT_ID day` for ordinary weather or `day-held` to postpone the next wind change to day fraction 0.75. Only the private observer supplies the initial spark. The settlement then runs at 3× until just before dawn without intermediate saves. Inspect the district images and the warning at the first flame. The check independently compares dispatch timing and the active field at dawn, requires loss of a factory by identity, and looks for at least 60 clear fire steps with ash remaining at dawn. Do not infer frame timing from this instrumented replay.

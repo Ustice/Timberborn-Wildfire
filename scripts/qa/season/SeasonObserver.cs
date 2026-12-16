@@ -53,6 +53,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     private readonly bool tank = File.Exists(FileAt("tank"));
     private readonly bool factory = File.Exists(FileAt("factory"));
     private readonly bool continuous = File.Exists(FileAt("factory")) && File.ReadAllText(FileAt("factory")) == "hold-live";
+    private readonly bool factoryDay = File.Exists(FileAt("factory-day"));
     private int factoryOffset;
 #if WILDFIRE_INCIDENT_FILM
     private float nextFactoryFrame;
@@ -128,11 +129,14 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                         camera.RestoreState(new CameraState(new Vector3(34f, 9f, 24f), -2.8f, 10, 52));
 #endif
                     if (File.Exists(FileAt("contacts"))) ContactWatch.Install(runtime, FileAt("contacts"));
-                    if (factoryOffset == 0)
-                        runtime.RegisterChange(new Wildfire.Core.FireSimChange(new Wildfire.Core.FireGrid(128, 128, 33)
-                            .ToIndex(34, 24, 9), Ignite: true));
+                    if (factoryOffset == 0) IgniteFactory();
                     speed.ChangeSpeed(1);
                     return;
+                }
+                if (factoryDay)
+                {
+                    camera.RestoreState(new CameraState(new Vector3(34f, 9f, 24f), -2.8f, 10, 52));
+                    IgniteFactory();
                 }
                 if (heat.Active || hillside.Active || demolition.Active) return;
                 if (File.Exists(FileAt("soap")))
@@ -206,6 +210,12 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 }
                 return;
             }
+            if (factoryDay && field.Revision > lastFactoryPhoto)
+            {
+                lastFactoryPhoto = field.Revision;
+                if (lastFactoryPhoto is 3 or 6 or 12 or 18 or 24 or 36 or 48 or 72 or 96 or 144 or 192 or 240)
+                    FrameWatch.Screenshot(FileAt($"district-{lastFactoryPhoto:D3}.png"));
+            }
             if (timber && timberSample < 4 && field.Revision >= 70 + timberSample * 40)
             {
                 Checkpoint($"wood-{++timberSample}");
@@ -263,6 +273,11 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     }
 
     // Sample the occupied district from the existing safety observation.
+    private long lastFactoryPhoto;
+
+    private void IgniteFactory() => runtime.RegisterChange(new Wildfire.Core.FireSimChange(
+        new Wildfire.Core.FireGrid(128, 128, 33).ToIndex(34, 24, 9), Ignite: true));
+
     // No pause, tick flush, save or read of the GPU buffers.
     private void ObserveFactory(long tick)
     {

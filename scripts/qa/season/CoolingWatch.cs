@@ -4,7 +4,7 @@ using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Research;
 
-// Private Waterfalls replay. Sample the settled gameplay view at every dispatch,
+// Private settlement replay. Sample the settled gameplay view at every dispatch,
 // even when several finish in one frame. Never request a save during dispatch.
 internal sealed class CoolingWatch(FireSafetyField field)
 {
