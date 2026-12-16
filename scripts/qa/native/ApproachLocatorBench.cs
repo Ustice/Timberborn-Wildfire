@@ -1,3 +1,8 @@
+using Timberborn.CameraSystem;
+using Timberborn.MapStateSystem;
+using Timberborn.WorkSystem;
+using Timberborn.Buildings;
+using Wildfire.Timberborn.FireBell;
 using Timberborn.Localization;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -16,6 +21,12 @@ internal static class ApproachLocatorBench
         var loc = (ILoc)Activator.CreateInstance(typeof(ILoc).Assembly.GetType("Timberborn.Localization.Loc", true), true);
         loc.Initialize(new Dictionary<string, string>
         {
+            ["Wildfire.FireBell.Volunteers"] = "Volunteers",
+            ["Wildfire.FireBell.Keepers"] = "Keepers {0}/{1}",
+            ["Wildfire.FireBell.NoApproach"] = "Need safe path",
+            ["Wildfire.FireBell.NoShore"] = "Need water",
+            ["Wildfire.FireBell.Participants"] = "Participants {0}",
+            ["Wildfire.FireBell.Coverage"] = "Range {0} crew {1}",
             ["Wildfire.Route.TaintedSmoke"] = "Tainted {0}",
             ["Wildfire.Route.Smoke"] = "Smoke {0}",
             ["Wildfire.Route.Heat"] = "Heat {0}",
@@ -49,6 +60,7 @@ internal static class ApproachLocatorBench
             "Missing Warden obstacle");
         Require(!targets.TryFindVolunteerTarget(start, start, 16, out _, out var bell) &&
             bell == warden.Obstruction, "Volunteer missed the same obstacle");
+        CheckBell(root, loc, field, bell.Value);
         locator.Show(bell);
         Require(button.text == "Tainted 2" && button.style.display == DisplayStyle.Flex, "Wrong smoke or level");
         Click();
@@ -80,5 +92,54 @@ internal static class ApproachLocatorBench
             "Blamed smoke for a missing path");
         button.RemoveFromHierarchy();
         Debug.Log("BENCH route locator both crews, head and foot focus, hazard change, clearing and burnout");
+    }
+
+    // Bind the actual fragment and CameraService with a supplied station
+    // report. A selected station can change messages without being reselected.
+    private static void CheckBell(VisualElement root, ILoc loc, FireSafetyField field, BlockedApproach report)
+    {
+        var map = new MapSize(null, null);
+        Set(map, "<TerrainSize>k__BackingField", new Vector3Int(9, 9, 5));
+        var camera = Empty<CameraService>();
+        Set(camera, "_mapSize", map);
+        var spec = typeof(CameraService).Assembly.GetType("Timberborn.CameraSystem.CameraServiceSpec", true);
+        Set(camera, "_cameraServiceSpec", Activator.CreateInstance(spec, true));
+        var crew = new FireBellMobilization(null, field, new WardenTargetSelector(field), null, null,
+            new NativeResourceCoordinator());
+        var host = new GameObject("Bell panel");
+        var fragment = new FireBellPreparationFragment(loc, crew, field, camera);
+        var panel = fragment.InitializeFragment();
+        root.Add(panel);
+        try
+        {
+            var station = new FireBellStation(crew) { Standby = BellStandby.NoApproach, Obstruction = report };
+            var workplace = Empty<Workplace>();
+            BindWithLookups(host, new[] { typeof(FireBrigadeWorkplace) }, station, workplace, Empty<PausableBuilding>());
+            Set(workplace, "_assignedWorkers", new List<Worker> { Empty<Worker>() });
+            Set(workplace, "_workplaceSpec", new WorkplaceSpec { MaxWorkers = 1 });
+            Set(station, "<Workplace>k__BackingField", workplace);
+            Set(station, "<Finished>k__BackingField", true);
+            workplace.EnableComponent();
+            fragment.ShowFragment(station);
+            var show = panel.Q<Button>("WildfireBlockedApproach");
+            Require(show.style.display == DisplayStyle.Flex && show.text == "Tainted 2", "Bell did not offer a location");
+            using var click = EventBase<NavigationSubmitEvent>.GetPooled();
+            click.target = show;
+            show.SendEvent(click);
+            Require(camera.Target == new Vector3(3.5f, 2, 4.5f), $"Wrong camera target {camera.Target}");
+            station.Obstruction = null;
+            fragment.UpdateFragment();
+            Require(show.style.display == DisplayStyle.None, "Unchanged status held a stale location");
+            station.Obstruction = report;
+            station.Standby = BellStandby.NoShore;
+            fragment.UpdateFragment();
+            Require(show.style.display == DisplayStyle.None, "Blamed smoke for missing water");
+            Debug.Log($"BENCH Bell route camera {camera.Target}, stale and unrelated hints hidden");
+        }
+        finally
+        {
+            panel.RemoveFromHierarchy();
+            UnityEngine.Object.DestroyImmediate(host);
+        }
     }
 }

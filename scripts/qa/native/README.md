@@ -138,11 +138,14 @@ station disabled. Check for the original water in unreserved station stock,
 an empty pack and gear off on arrival. The last save must return without
 replaying the spray. The Python audit reads all four receipts independently.
 
-
 The [route locator](ApproachLocatorBench.cs) compares a blocked crossing
 with a graph missing a connection. It dispatches UI Toolkit submit events
 and records camera requests on a test callback. Tainted smoke overhead
 and heat at the feet must give different destinations. Changing the hazard
 between display and input must refresh the label before any camera move.
 Clearing smoke, exhausting the target and disconnecting a route must
-leave no misleading destination. Check actual camera framing in game.
+leave no misleading destination. The Fire Bell panel also receives the
+refused walk on a supplied station. Its button must move Timberborn’s
+camera target to the head cell. Removing the obstacle without changing
+the status or switching the report to missing water hides the button.
+Check actual camera framing in game.
