@@ -21,7 +21,7 @@ internal sealed class FieldLegend
     internal VisualElement Root { get; } = FirePanel.Section("WildfireHeatLegend");
     internal FieldLayer Layer { get; private set; }
 
-    internal FieldLegend(ILoc loc, Action findPeak, Action onChanged)
+    internal FieldLegend(ILoc loc, Action findPeak, Action onChanged, VisualElement prevention)
     {
         _loc = loc;
         _onChanged = onChanged;
@@ -45,6 +45,7 @@ internal sealed class FieldLegend
         _scale.style.flexDirection = FlexDirection.Row;
         _scale.style.marginTop = 4;
         Root.Add(_scale);
+        Root.Add(prevention);
         _detail.style.marginTop = 4;
         Root.Add(_detail);
         SetLayer(FieldLayer.Heat);

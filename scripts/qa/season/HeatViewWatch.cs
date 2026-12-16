@@ -13,7 +13,7 @@ namespace Wildfire.Research;
 
 // Drive only the public UI control and native cutaway on a paused, existing fire.
 public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVisibilityService levels,
-    SpeedManager speed, FireSafetyField field)
+    SpeedManager speed, FireSafetyField field, SparkFinderWatch sparks)
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "heat-view"));
     private int frame;
@@ -24,6 +24,7 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
 
     public void Observe(Action<string> checkpoint, Action quit)
     {
+        if (sparks.Active) { sparks.Observe(checkpoint, quit); return; }
         if (frame >= 241)
         {
             if (Time.unscaledTime > deadline) throw new TimeoutException("Heat did not advance");

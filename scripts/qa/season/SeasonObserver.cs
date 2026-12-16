@@ -26,6 +26,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<WardenRouteWatch>().AsSingleton();
         Bind<SmokeSpeedWatch>().AsSingleton();
         Bind<HeatSensorWatch>().AsSingleton();
+        Bind<SparkFinderWatch>().AsSingleton();
         Bind<HeatViewWatch>().AsSingleton();
         Bind<ShowerTrial>().AsSingleton();
         Bind<SoapWatch>().AsSingleton();

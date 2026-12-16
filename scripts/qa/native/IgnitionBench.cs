@@ -72,7 +72,16 @@ internal static class IgnitionBench
         Guid[] Workshops() => registry.Observe(uint.MaxValue).Where(s => s.Kind == NaturalIgnitionKind.FireUsingBuilding)
             .Select(s => s.Id).ToArray();
         var before = Workshops();
+        var cycle = registry.Review(NaturalIgnitionKind.FireUsingBuilding, shops[6].Id);
+        Require(cycle.SequenceEqual(shops.Skip(7).Append(extra).Concat(shops.Take(7))),
+            "Player workshop search failed to start after selection or wrap exactly once");
+
+        using var search = registry.Review(NaturalIgnitionKind.DeadVegetation, trees[501].Id).GetEnumerator();
+        Require(search.MoveNext() && search.Current == trees[500], "Wrong first plant in player search");
         foreach (var tree in trees.Take(500)) tree.DeleteEntity();
+        Require(search.MoveNext() && search.Current == trees[2010], "Search visited a harvested tree");
+        Require(!registry.Review(NaturalIgnitionKind.DeadVegetation, trees[500].Id).Any(s => s == extra),
+            "Workshop appeared in dead vegetation search");
         Require(before.Length == 8 && before.SequenceEqual(Workshops()), "Tree harvest changed workshop rotation");
         foreach (var tree in trees.Skip(500)) tree.DeleteEntity();
         extra.DeleteEntity();

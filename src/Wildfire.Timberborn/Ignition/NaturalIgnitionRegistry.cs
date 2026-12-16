@@ -11,11 +11,11 @@ public sealed class NaturalIgnitionRegistry : IUnloadableSingleton
 
     internal int WorkshopCount => _workshops.Count;
     internal int Count => WorkshopCount + _vegetation.Count;
-    private Sources Group(NaturalIgnitionSource source) =>
-        source.Kind == NaturalIgnitionKind.FireUsingBuilding ? _workshops : _vegetation;
+    private Sources Group(NaturalIgnitionKind kind) =>
+        kind == NaturalIgnitionKind.FireUsingBuilding ? _workshops : _vegetation;
 
-    internal void Add(NaturalIgnitionSource source) => Group(source).Add(source);
-    internal void Remove(NaturalIgnitionSource source) => Group(source).Remove(source);
+    internal void Add(NaturalIgnitionSource source) => Group(source.Kind).Add(source);
+    internal void Remove(NaturalIgnitionSource source) => Group(source.Kind).Remove(source);
     public void Unload() { _workshops.Clear(); _vegetation.Clear(); }
 
     internal IEnumerable<NaturalIgnitionSource> Observe(uint opportunity)
@@ -24,6 +24,9 @@ public sealed class NaturalIgnitionRegistry : IUnloadableSingleton
         foreach (var source in _workshops.Window(sample.Workshops)) yield return source;
         foreach (var source in _vegetation.Window(sample.Vegetation)) yield return source;
     }
+
+    internal IEnumerable<NaturalIgnitionSource> Review(NaturalIgnitionKind kind, Guid after) =>
+        Group(kind).Review(after);
 
     private sealed class Sources
     {
@@ -34,9 +37,32 @@ public sealed class NaturalIgnitionRegistry : IUnloadableSingleton
         internal void Remove(NaturalIgnitionSource source) { if (_sources.Remove(source.Id)) _ordered = null; }
         internal void Clear() { _sources.Clear(); _ordered = null; }
 
+        private NaturalIgnitionSource[] Ordered => _ordered ??= _sources.Values.ToArray();
+
+        // A harvest may change the registry while the player is searching.
+        // Finish the original sweep, skipping removed or replaced owners.
+        internal IEnumerable<NaturalIgnitionSource> Review(Guid after)
+        {
+            var snapshot = Ordered;
+            int low = 0, high = snapshot.Length;
+            while (low < high)
+            {
+                int mid = low + (high - low) / 2;
+                if (snapshot[mid].Id.CompareTo(after) <= 0) low = mid + 1;
+                else high = mid;
+            }
+            for (int i = 0; i < snapshot.Length; i++)
+            {
+                var source = snapshot[(low + i) % snapshot.Length];
+                if (ReferenceEquals(snapshot, _ordered) ||
+                    (_sources.TryGetValue(source.Id, out var current) && ReferenceEquals(source, current)))
+                    yield return source;
+            }
+        }
+
         internal IEnumerable<NaturalIgnitionSource> Window(IgnitionWindow window)
         {
-            var ordered = _ordered ??= _sources.Values.ToArray();
+            var ordered = Ordered;
             for (int i = 0; i < window.Count; i++)
                 yield return ordered[(window.Start + i) % ordered.Length];
         }

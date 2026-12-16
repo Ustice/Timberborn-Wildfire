@@ -1,16 +1,18 @@
-using Timberborn.CameraSystem;
 using Timberborn.AssetSystem;
+using Timberborn.CameraSystem;
 using Timberborn.CoreUI;
-using Timberborn.LevelVisibilitySystem;
 using Timberborn.InputSystem;
+using Timberborn.LevelVisibilitySystem;
 using Timberborn.Localization;
+using Timberborn.SelectionSystem;
 using Timberborn.SingletonSystem;
-using Timberborn.TooltipSystem;
 using Timberborn.TerrainSystem;
+using Timberborn.TooltipSystem;
 using Timberborn.UILayoutSystem;
-using UnityEngine;
 using UnityEngine.UIElements;
+using UnityEngine;
 using Wildfire.Core;
+using Wildfire.Timberborn.Ignition;
 
 namespace Wildfire.Timberborn.FireSafety;
 
@@ -22,6 +24,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private readonly IAssetLoader _assets;
     private readonly ILoc _loc;
     private readonly CameraService _camera;
+    private readonly SparkFinder _sparks;
     private FieldLegend _controls = null!;
     private readonly ILevelVisibilityService _levels;
     private readonly ITerrainService _terrain;
@@ -39,8 +42,9 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
 
     public HeatView(UILayout layout, VisualElementLoader views, ITooltipRegistrar tips, IAssetLoader assets,
         ILoc loc, ILevelVisibilityService levels, EventBus events, TimberbornFireRuntime runtime, ITerrainService terrain,
-        InputService input, CameraService camera)
+        InputService input, CameraService camera, TimberbornNaturalIgnition ignition, EntitySelectionService selection)
     {
+        _sparks = new SparkFinder(ignition, selection, camera, loc);
         _layout = layout;
         _views = views;
         _tips = tips;
@@ -72,7 +76,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         _toggle.Add(icon);
         _tips.Register(_root, () => _loc.T("Wildfire.HeatView.Toggle"));
         _tiles = new FieldTiles(_terrain);
-        _controls = new FieldLegend(_loc, FindPeak, ChangeLayer);
+        _controls = new FieldLegend(_loc, FindPeak, ChangeLayer, _sparks.CreateRow(_tips));
         _controls.RegisterTips(_tips);
         _legend = _controls.Root;
         _toggle.SetValueWithoutNotify(false);
@@ -97,6 +101,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         _legend.style.display = enabled ? DisplayStyle.Flex : DisplayStyle.None;
         _tiles.style.display = DisplayStyle.None;
         _controls.Present(null);
+        _sparks.Reset(false, _levels.MaxVisibleLevel);
         ReadPointer(new Vector2(-1, -1));
         _revision = -1;
         _next = 0;
@@ -134,6 +139,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
             ReadPointer(_input.MouseOverUI ? new Vector2(-1, -1) : _input.MousePositionNdc);
         }
         int top = _levels.MaxVisibleLevel;
+        if (_toggle.value && _revision >= 0 && _controls.Layer == FieldLayer.Heat) _sparks.Advance(top);
         if (Time.unscaledTime < _next && (!_toggle.value || _top == top)) return;
         _next = Time.unscaledTime + (_toggle.value ? .2f : .5f);
         bool enabled = _runtime.IsWildfireEnabled();
@@ -149,10 +155,12 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
             _tiles.style.display = DisplayStyle.None;
             ReadPointer(new Vector2(-1, -1));
             _controls.Present(null);
+            if (_revision >= 0) _sparks.Reset(false, top);
             _revision = -1;
             return;
         }
         if (_revision == _runtime.FireObservationRevision && top == _top) return;
+        if (_revision < 0) _sparks.Reset(_controls.Layer == FieldLayer.Heat, top);
         _revision = _runtime.FireObservationRevision;
         int previousTop = _top;
         _top = top;
@@ -167,6 +175,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     public void Unload()
     {
         _shown = false;
+        _sparks.Cancel();
         _root?.RemoveFromHierarchy();
         _legend?.RemoveFromHierarchy();
         _tiles?.RemoveFromHierarchy();

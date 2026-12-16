@@ -25,6 +25,13 @@ Install
 5. Start the game normally. Select Wildfire in the Mods list, confirm and
    restart if prompted. Check for Heat view in a test settlement.
 
+Before a fire starts
+
+Pause and open Heat view. On the Heat tab, choose “Dead plants” or
+“Workshops” under “Spark risks”. Click again to visit the next risk.
+Try lowering the cutaway to check the floors below. Can you tell how
+to prevent a spark from the selected plant or workshop?
+
 Try a small fire
 
 As Folktails, staff a Fire Bell. Select a nearby staffed workplace and

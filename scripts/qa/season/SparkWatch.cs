@@ -179,6 +179,14 @@ public sealed class SparkWatch(EntityRegistry entities, EntitySelectionService s
 
     // Temporarily make space for one batch in two full output inventories.
     // Restore before the next simulation tick, without touching any source file.
+    internal void OpenBakeryOutput()
+    {
+        Select("Bakery.Folktails", 49, 42, () => Output("Bread", -5));
+        selection.Unselect();
+    }
+
+    internal void RestoreBakeryOutput() => Output("Bread", 5);
+
     private void Output(string good, int amount)
     {
         var machine = selected.GetComponent<Manufactory>();

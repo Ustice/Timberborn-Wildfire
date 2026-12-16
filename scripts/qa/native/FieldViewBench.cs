@@ -64,6 +64,7 @@ internal static class FieldViewBench
             words[prefix + "Peak"] = name + " {0}";
             words[prefix + "Empty"] = name + " clear";
         }
+        words["Wildfire.HeatView.FireAbove"] = "Fire above {0}";
         words["Wildfire.HeatView.Wait"] = "wait";
         words["Wildfire.HeatView.Here"] = "{0}/{1}";
         words["Wildfire.HeatView.FireHere"] = "{0}/{1}";
@@ -85,7 +86,7 @@ internal static class FieldViewBench
         var center = new Vector3(3.5f, 2.05f, 3.5f);
         int switches = 0;
         int visits = 0;
-        var panel = new FieldLegend(loc, () => visits++, () => switches++);
+        var panel = new FieldLegend(loc, () => visits++, () => switches++, new VisualElement());
         root.Add(panel.Root);
         var buttons = panel.Root.Query<Button>().ToList();
         Require(buttons.Count == 5, "Missing layer tabs or locator");
@@ -102,7 +103,7 @@ internal static class FieldViewBench
             Require(panel.Layer == layer, $"Tab failed to select {layer}");
             int value = tiles.Sample(field, top, panel.Layer);
             Require(value == peak, $"Wrong {layer} peak at {top}: {value}");
-            panel.Present(value);
+            panel.Present(value, tiles.FireAboveCutaway);
             Require(tiles.PeakCenter == center && buttons.Last().text == layer + " " + peak,
                 "Locator landed above the painted ground or used a stale value");
             foreach (float heading in new[] { 20f, 138f })
@@ -121,6 +122,10 @@ internal static class FieldViewBench
 
         Sample(FieldLayer.Heat, 6, 9, "9/2");
         Sample(FieldLayer.Fire, 6, 4, "4/2");
+        panel.Present(tiles.Sample(field, 1, panel.Layer), tiles.FireAboveCutaway);
+        var notice = panel.Root.Query<Label>().ToList().First();
+        Require(notice.text == "Fire above 2" && notice.style.display.value == DisplayStyle.Flex &&
+            buttons.Last().style.display.value == DisplayStyle.None, "Hidden fire reported clear or still reachable");
         Sample(FieldLayer.Smoke, 6, 6, "6/0/4");
         Sample(FieldLayer.Contamination, 6, 5, "1/5/6");
         Sample(FieldLayer.Contamination, 4, 2, "3/2/2");

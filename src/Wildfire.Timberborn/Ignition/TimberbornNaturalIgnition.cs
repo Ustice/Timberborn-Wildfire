@@ -87,6 +87,14 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
         _runtime.ExpectNaturalIgnition(tick, selected, origin);
     }
 
+    internal IEnumerable<NaturalIgnitionSource> Review(NaturalIgnitionKind kind, Guid after) =>
+        _registry.Review(kind, after);
+
+    // A hot crown takes priority over a prevention hint in the selected panel.
+    internal bool IsVisibleRisk(NaturalIgnitionSource source) =>
+        _runtime.FireResponseEnabled && ReadSelectedSource(source) is { Condition: SparkCondition.Eligible } candidate &&
+        _runtime.ReadSelectedFireCondition(source.Id, source.Block).SparkKey(candidate) is not null;
+
     internal NaturalIgnitionCandidate? ReadSelectedSource(NaturalIgnitionSource source)
     {
         if (!source || source.Id == Guid.Empty || !source.Block || !source.Block.Positioned ||
