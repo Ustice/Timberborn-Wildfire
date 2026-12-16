@@ -9,6 +9,8 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 | Water | Clean shore first, optional tank backup | The station holds up to 20 units of clean water |
 | Main cost | Volunteers leave their regular jobs | The district supplies the station and can also make foam |
 
+On the development branch, **Plan a burn** checks the watch before you light the fire. If nobody is on watch, check staffing and hours. A keeper needs at least one workplace in the same district to allow brigade duty. An on-duty Warden needs water at the station or in the pack. The review flags those shortages separately. Even with those checks clear, smoke can still block a route.
+
 ## Folktails
 
 Walk the route in your head from a workplace to a clean bank, then from the bank to the trees. A bell beside the forest can still leave a volunteer with a long walk. Try opening a path to a nearer stretch of river that will stay deep enough through drought. A pond beside a side road can do two jobs. It can supply the water and give volunteers a way around smoke on the main road.

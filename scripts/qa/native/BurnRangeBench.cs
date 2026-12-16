@@ -3,6 +3,7 @@ using Timberborn.Buildings;
 using Timberborn.EntitySystem;
 using Timberborn.EnterableSystem;
 using Timberborn.InventorySystem;
+using Timberborn.GameDistricts;
 using Timberborn.Navigation;
 using Timberborn.WorkSystem;
 using UnityEngine;
@@ -17,6 +18,7 @@ internal static class BurnRangeBench
 {
     internal static void Run()
     {
+        var donorHost = new GameObject("Workplace");
         var bellHost = new GameObject("Bell");
         var stationHost = new GameObject("Warden");
         var keeperHost = new GameObject("Keeper");
@@ -24,7 +26,11 @@ internal static class BurnRangeBench
         try
         {
             var coverage = new FireResponseCoverage();
-            var bell = new FireBellStation(null);
+            var roster = new FireBellRoster();
+            var bell = new FireBellStation(new FireBellMobilization(roster, null, null, null, null, null));
+            var district = Empty<DistrictCenter>();
+            var local = Empty<DistrictBuilding>();
+            Set(local, "<District>k__BackingField", district);
             var bellRange = new FireBellRange(null, null, coverage);
             var bellPause = Empty<PausableBuilding>();
             var bellJobs = Empty<Workplace>();
@@ -35,7 +41,7 @@ internal static class BurnRangeBench
             var gate = Empty<Enterable>();
             var keepers = new List<Worker>();
             Set(bellJobs, "_assignedWorkers", keepers);
-            Bind(bellHost, gate, bell, bellRange, bellPause, bellJobs, bellEntity, Empty<BlockObject>(), Empty<BuildingAccessible>());
+            Bind(bellHost, local, gate, bell, bellRange, bellPause, bellJobs, bellEntity, Empty<BlockObject>(), Empty<BuildingAccessible>());
             Set(bellAccess, "_accesses", new List<Vector3> { new(0.5f, 2, 4.5f) });
             Set(bell, "<Access>k__BackingField", bellAccess);
             Set(bell, "<Workplace>k__BackingField", bellJobs);
@@ -73,27 +79,39 @@ internal static class BurnRangeBench
             Require(Outside() == 2, "Bell edge mismatch");
             stationRange.OnEnterFinishedState();
             Require(Outside() == 1, "Overlapping ranges double counted or ignored elevation");
-            Require(coverage.Review(grid, sites) == (1, 3, 0), "Empty stations looked staffed");
+            Require(coverage.Review(grid, sites) == (1, 3, 0, 0), "Empty stations looked staffed");
             Require(Alert(1) == "Wildfire.FireAlert.Unstaffed" && Alert(2) == "Wildfire.FireAlert.Outside",
                 "Fire warning missed vertical range or staffing");
             var pack = Empty<Inventory>();
             wardens.Add(Assign(wardenHost, jobs, null, pack));
-            Require(coverage.Review(grid, sites) == (1, 1, 2) && Alert(1) == "Wildfire.FireAlert.NoWater",
+            Require(coverage.Review(grid, sites) == (1, 1, 2, 0) && Alert(1) == "Wildfire.FireAlert.NoWater",
                 "An empty station looked supplied or lost its on-duty worker");
             supply.GiveExisting(WardenEquipment.Bucket);
-            Require(coverage.Review(grid, sites) == (1, 1, 0), "On-shift Warden missed shared edge");
+            Require(coverage.Review(grid, sites) == (1, 1, 0, 0), "On-shift Warden missed shared edge");
             Require(Alert(1) == "Wildfire.FireAlert.Warden" && Alert(0) == "Wildfire.FireAlert.Unstaffed",
                 "An unstaffed bell hid the overlapping Warden");
             supply.TakeExisting(WardenEquipment.Bucket);
             pack.GiveExisting(WardenEquipment.Bucket);
-            Require(coverage.Review(grid, sites) == (1, 1, 0) && Alert(3) == "Wildfire.FireAlert.Warden",
+            Require(coverage.Review(grid, sites) == (1, 1, 0, 0) && Alert(3) == "Wildfire.FireAlert.Warden",
                 "A loaded Warden needed a second water at the station");
             pack.TakeExisting(WardenEquipment.Bucket);
             keepers.Add(Assign(keeperHost, bellJobs, gate));
-            Require(coverage.Review(grid, sites) == (1, 0, 1) && Alert(1) == "Wildfire.FireAlert.Keeper",
+            var donor = new FireBrigadeWorkplace(roster);
+            var membership = Empty<DistrictBuilding>();
+            Bind(donorHost, donor, membership);
+            roster.Workplaces.Register(Guid.NewGuid(), donor);
+            Set(donor, "<Supported>k__BackingField", true);
+            Set(membership, "<District>k__BackingField", district);
+            Require(coverage.Review(grid, sites) == (1, 0, 2, 1) && Alert(0) == "Wildfire.FireBell.NoParticipation",
+                "A protected workplace looked like a volunteer");
+            donor.SetVolunteers(true);
+            Set(membership, "<District>k__BackingField", Empty<DistrictCenter>());
+            Require(Alert(0) == "Wildfire.FireBell.NoParticipation", "A neighboring district supplied the brigade");
+            Set(membership, "<District>k__BackingField", district);
+            Require(coverage.Review(grid, sites) == (1, 0, 1, 0) && Alert(1) == "Wildfire.FireAlert.Keeper",
                 "A dry Warden hid the staffed bell");
             supply.GiveExisting(WardenEquipment.Bucket);
-            Require(coverage.Review(grid, sites) == (1, 0, 0), "Keeper at the bell overlooked");
+            Require(coverage.Review(grid, sites) == (1, 0, 0, 0), "Keeper at the bell overlooked");
             Require(Alert(0) == "Wildfire.FireAlert.Keeper", "Fire warning missed the keeper");
             keepers.Clear();
             Set(bellPause, "<Paused>k__BackingField", true);
@@ -105,7 +123,7 @@ internal static class BurnRangeBench
             Require(Outside() == 1, "Restored stations ignored");
             stationRange.OnExitFinishedState();
             Require(Outside() == 2, "Retired station counted");
-            Require(coverage.Review(grid, new[] { new BurnSite(bellId, grid.ToIndex(0, 4, 2)) }) == (1, 0, 0),
+            Require(coverage.Review(grid, new[] { new BurnSite(bellId, grid.ToIndex(0, 4, 2)) }) == (1, 0, 0, 0),
                 "A targeted bell protected its own burn");
             coverage.Unload();
             Require(Outside() == 4, "Retained ranges after unload");
@@ -113,6 +131,7 @@ internal static class BurnRangeBench
         }
         finally
         {
+            UnityEngine.Object.DestroyImmediate(donorHost);
             UnityEngine.Object.DestroyImmediate(keeperHost);
             UnityEngine.Object.DestroyImmediate(wardenHost);
             UnityEngine.Object.DestroyImmediate(bellHost);

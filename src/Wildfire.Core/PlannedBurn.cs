@@ -16,6 +16,7 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
     public bool OilTank { get; init; }
     public int OutsideResponseRange { get; init; }
     public int InRangeWithoutStaff { get; init; }
+    public int SitesWithoutBrigade { get; init; }
     public int SitesWithoutWardenWater { get; init; }
     public int ConnectedTiles { get; init; }
     public int? AcrossGapTiles { get; init; }

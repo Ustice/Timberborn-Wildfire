@@ -62,7 +62,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             foreach (var bell in bells)
             {
                 if (!bell || !bell.Finished) continue;
-                bell.ParticipatingWorkplaces = CountParticipants(bell);
+                bell.ParticipatingWorkplaces = Participants(bell).Count();
                 bell.Standby = Prepare(bell);
             }
         }
@@ -284,15 +284,15 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             () => Authorized(bell, donor)) { Bell = bell, FromTank = saved.Pickup is SavedTank, Rerouted = saved.Rerouted };
     }
 
-    private int CountParticipants(FireBellStation bell)
+    // Reviews and alarms need current consent, even while the clock is
+    // paused between the panel's refreshes. Availability is checked at dispatch.
+    internal IEnumerable<FireBrigadeWorkplace> Participants(FireBellStation bell)
     {
         var district = bell.GetComponent<DistrictBuilding>()?.District;
-        if (district is null) return 0;
-        int count = 0;
+        if (district is null) yield break;
         foreach (var donor in Roster.Workplaces.Snapshot)
             if (donor && donor.Volunteers && ReferenceEquals(donor.GetComponent<DistrictBuilding>()?.District, district))
-                count++;
-        return count;
+                yield return donor;
     }
 
     private bool Authorized(FireBellStation bell, FireBrigadeWorkplace donor) =>
