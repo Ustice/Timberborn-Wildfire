@@ -124,6 +124,10 @@ internal static class ApproachLocatorBench
             workplace.EnableComponent();
             fragment.ShowFragment(station);
             var tank = panel.Q<Toggle>("Wildfire.FireBell.AllowTank");
+            var caption = tank.Q<Label>();
+            Require(caption?.text == tank.text && caption.style.color.value.grayscale < .2f &&
+                caption.style.color.value.a == 1 && caption.style.whiteSpace == WhiteSpace.Normal,
+                "Unreadable backup policy caption");
             Require(!tank.value && !station.AllowTankWater, "Tank access should start disabled");
             Require(panel.Query<Label>().ToList().Any(l => l.text == "Keep half" &&
                 l.style.display == DisplayStyle.Flex), "Backup policy was hidden before consent");

@@ -68,6 +68,13 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         toggle.AddToClassList("game-toggle");
         toggle.AddToClassList("entity-panel__text");
         toggle.AddToClassList("entity-panel__toggle");
+        // The game-toggle skin uses a pale caption on a dark background.
+        // Both brigade controls sit on the light building details panel.
+        if (toggle.Q<Label>() is { } caption)
+        {
+            caption.style.color = new UnityEngine.Color(.10f, .08f, .06f);
+            caption.style.whiteSpace = WhiteSpace.Normal;
+        }
         _root.Add(toggle);
         return toggle;
     }
