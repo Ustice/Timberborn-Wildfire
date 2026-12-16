@@ -143,14 +143,14 @@ public sealed class PlatformWatch(EntityRegistry entities, EntitySelectionServic
             {
                 if (mode == "scorch") CheckPanel(checkpoint);
                 else FrameWatch.Screenshot(FileAt("paid.png"));
-                PlatformSurface.Check(entities, mode == "scorch" ? "damaged" : "paid");
+                PlatformSurface.Check(entities, loc, mode == "scorch" ? "damaged" : "paid");
             }
             if (frame == 100 && mode == "scorch") RequestReplacement(checkpoint);
             if (frame == 120)
             {
                 if (mode == "scorch")
                 {
-                    PlatformSurface.Check(entities, "ordered");
+                    PlatformSurface.Check(entities, loc, "ordered");
                     FrameWatch.Screenshot(FileAt("site.png"));
                 }
                 checkpoint("inspected");

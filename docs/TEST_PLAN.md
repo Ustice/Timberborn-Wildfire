@@ -226,7 +226,7 @@ The script builds the test harness with player defaults in a temporary output fo
 
 With a licensed editor, Unity and the game closed, and the same variable set, run `bun scripts/qa/native/check.ts`. Compare the two printed assembly hashes with the preceding suite. The [native component checks](../scripts/qa/native/README.md) use three fresh Unity processes to exercise the extracted assembly pair across save and reload. The first process also renders building damage with the packaged effects shader and stand-in materials. These checks leave the actual game closed.
 
-For the in-game appearance pass, use the extracted kit, its verified `WILDFIRE_GROVE_SHADER_SHA256` and two private Iron Teeth archives. Run `bun scripts/qa/season/platform.ts scorch <dawn-trial>` on the day 217 save. Run `bun scripts/qa/season/platform.ts scorch-finished <priority-trial>` on the completed six-plank order. The checks inspect both model variants on three platforms, compare damage to the save, and require the middle platform to lose its scorch when replaced. Review the screenshots at normal zoom as well. These paused checks complement the day-long construction test.
+For the in-game appearance pass, use the extracted kit, its verified `WILDFIRE_GROVE_SHADER_SHA256` and two private Iron Teeth archives. Run `bun scripts/qa/season/platform.ts scorch <dawn-trial>` on the day 217 save. Run `bun scripts/qa/season/platform.ts scorch-finished <priority-trial>` on the completed six-plank order. The checks inspect both model variants on three platforms, compare damage to the save, and require the middle platform to lose its scorch and damage warning when replaced. Each damaged platform must keep its native priority status. The three neighbors may show at most one floating repair icon. Review the screenshots at normal zoom as well. These paused checks complement the day-long construction test.
 
 For the in-game trial, keep the same environment variable set. Start with a completed disposable trial whose checkpoint can run without any other mods. With Steam running and the game and editor closed, substitute the trial ID below.
 
@@ -449,3 +449,8 @@ views because these are map counts, not on-screen counts.
 Compared with the earlier held ZIP, dispatch times, sampled wind and all
 250 active field recordings matched byte for byte. Resident behavior
 and warning timing varied. This does not measure frame cost.
+
+In the same kit, the Iron Teeth platform check found one floating repair
+icon for three damaged platforms. Replacing the middle platform removed
+its damage warning and scorch. Both neighbors retained their warnings
+and shared one icon at the order and on a separate completed-order load.
