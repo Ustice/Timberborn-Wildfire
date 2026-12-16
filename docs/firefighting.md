@@ -41,6 +41,16 @@ A Grease Factory can turn contaminated ash and water into **Firefighting foam**.
 
 In [two trials with five burning oaks](qa/settlement-season.md#december-15--what-does-one-foam-cartridge-buy), all five trees survived to dawn both times. One Warden drew five units of water from the station. The other used four and a cartridge. Producing the cartridge costs water too. The plain trial included a smoke detour, so the difference in travel time cannot tell us how much faster foam makes the crew.
 
+## Protect a warehouse with a floodgate
+
+Either faction can try this. Give the water a short, clear route to the floor you want to protect. On level ground, try a small reservoir across the road from a warehouse. Face its floodgate toward the entrance. Give the water somewhere to drain so it won't leave the district flooded.
+
+1. Select a **Heat Sensor** and check that its gold outline reaches the warehouse. It measures up to two tiles away along each axis, including vertically.
+2. Use the default **Exposed heat** setting. It signals when the reading reaches 6 or higher. Connect the sensor to the floodgate. Set the normal height to hold the water back and the automated height to let it through.
+3. Test the route with a short manual release before you need it. Watch where the water actually goes. A wet street can leave the floor beside it dry, and water on the ground won't directly wet an upper story.
+
+A [warehouse trial](TEST_PLAN.md#can-a-floodgate-protect-the-warehouse) caught the first flame before it spread. The sensor switched off as the building cooled, but water kept moving down the street. Plan for that extra water and check that the reservoir can refill before the next alarm.
+
 ## When the fire keeps spreading
 
 On the development branch, select a finished Fire Bell or Warden station and click **Show fire** to visit the nearest flame in range. Watch the tile count while the crew works. A burning treetop and trunk on the same tile count once. A fire can spread faster than a Warden can refill. In [one dry forest](qa/settlement-season.md#december-16--can-one-warden-save-the-waterfalls-pines), five sprays put out five flames, but the same 134 pines lost their logs as when the station was paused. The Warden still had 15 water at the station when the approach became unsafe.

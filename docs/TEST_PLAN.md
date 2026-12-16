@@ -521,6 +521,48 @@ neither drew from the tank, and the fire ended at step 18. One damaged
 building remained at dawn. Check cancellation separately in the native
 bench. A full destination must never force a deposit or erase a bucket.
 
+#### Can a floodgate protect the warehouse?
+
+Use the [warehouse floodgate trials](../scripts/qa/season/README.md#warehouse-floodgate).
+Mac Experimental 1.1.2.9, private kit `df608545c01e`. The same day 452
+settlement started with 92 adults, eight kits, 745 paper and a fixed
+wind through dawn. A single spark started at the warehouse entrance.
+The reservoir was one tile across, with a road between its gate and the
+warehouse. All three sensors first signaled at fire step 5.
+
+| Gate when hot | First water at entrance | Peak burning tiles | Tiles ever burning | Damaged structures and stockpiles at dawn |
+| --- | --- | ---: | ---: | ---: |
+| Disconnected | None | 92 | 274 | 106 |
+| 0 m | Step 7 | 1 | 1 | 0 |
+| 0.85 m | Step 7 | 1 | 1 | 0 |
+
+With the gate disconnected, the fire crossed the warehouse footprint
+at step 21. With the gate connected, the first flame went out at step
+7, the output switched off at step 8 and the last heat was at step 11.
+The two connected runs had the same active fire, heat, smoke and ash
+through dawn. The water behaved differently. The lower gate left about
+0.05 m in the reservoir when the signal cleared. The higher setting
+left 0.29 m, yet the entrance was wet at 150 fire steps compared
+with 12 for the lower gate. These are sampled
+depths in one layout. A gate setting does not specify how much water
+will reach the fire.
+
+The 0.85 m case is a balance check worth keeping. At step 7 only
+0.00068 m had reached the entrance, compared with 0.091 m in the
+fully open case. Direct contact currently saturates the fuel cell at
+either depth. By step 9 the shallower release had delivered 0.102 m
+at the entrance. This trial cannot establish whether an isolated
+trickle would protect a larger fire.
+
+In a separate run with the gate set to zero, we saved after step 6 with the sensor
+reading 8 and the gate input on. Finishing the current game tick had
+already brought a film of water to the entrance. Reloading paused
+preserved the circuit, water map, fire state, Wildfire components and
+stored goods. All 244 remaining dispatches matched the uninterrupted
+run for active field cells, heat readings, gate signals and water
+contact at the entrance. The largest difference in sampled water
+depth across the four tiles was below 0.000001 m.
+
 ### Reopen the warehouse district
 
 Use the [warehouse follow-up](../scripts/qa/season/README.md#following-the-same-warehouse-district-through-recovery)
