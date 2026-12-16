@@ -1,6 +1,8 @@
 using Wildfire.Timberborn.FireSafety;
 using Timberborn.BaseComponentSystem;
 using Timberborn.EntitySystem;
+using Timberborn.Persistence;
+using Timberborn.WorldPersistence;
 using Timberborn.BlockSystem;
 using Timberborn.BlueprintSystem;
 using Timberborn.Buildings;
@@ -14,10 +16,19 @@ namespace Wildfire.Timberborn.FireBell;
 public sealed record WildfireFireBellSpec : ComponentSpec;
 
 /// <summary>The bell's dedicated keeper is separate from borrowed community workers.</summary>
-public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinishedStateListener
+public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinishedStateListener, IPersistentEntity
 {
     public FireBellStation(FireBellMobilization mobilization) => Mobilization = mobilization;
     internal FireBellMobilization Mobilization { get; }
+    private static readonly ComponentKey Key = new("Wildfire.FireBell");
+    private static readonly PropertyKey<bool> BackupKey = new("AllowTankWater");
+    internal bool AllowTankWater { get; set; }
+
+    public void Save(IEntitySaver saver) => saver.GetComponent(Key).Set(BackupKey, AllowTankWater);
+
+    public void Load(IEntityLoader loader) =>
+        AllowTankWater = loader.TryGetComponent(Key, out var state) && state.Has(BackupKey) && state.Get(BackupKey);
+
     public const int ResponseRange = 16;
     public const int BrigadeLimit = 3;
     internal BlockedApproach? Obstruction { get; set; }

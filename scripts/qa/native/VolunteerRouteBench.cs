@@ -38,7 +38,7 @@ internal static class VolunteerRouteBench
         var routes = new VolunteerRoutes();
         var options = new[] { (new Vector3Int(3, 7, 1), bank) };
         var pick = routes.Plan(field, home, start.Value, options).Single();
-        Require(pick.Shore == bank && pick.Approach == At(6, 4) && routes.Obstruction == null &&
+        Require(pick.Pickup == bank && pick.Approach == At(6, 4) && routes.Obstruction == null &&
             field.SafeRoute(home, bank) && field.SafeRoute(bank, pick.Approach) && !field.SafeRoute(home, pick.Approach),
             "Rejected a safe trip via water");
         Smoke(board, 5, 5, true);

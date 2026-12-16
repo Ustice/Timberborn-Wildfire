@@ -1,10 +1,13 @@
 namespace Wildfire.Timberborn.FireBell;
 
-internal enum BellStandby { NoKeeper, Unavailable, Error, Watching, StorageFull, NoParticipation, NoVolunteer, NoApproach, NoStorage, NoShore }
+internal enum BellStandby { NoKeeper, Unavailable, Error, Watching, StorageFull, NoParticipation, NoVolunteer, NoApproach, NoStorage, NoShore, NoBackup }
 
 // Read the trips when the panel asks. The half-second search for new offers
 // can end before a volunteer has finished walking back to work.
-internal readonly record struct BrigadeReport(BrigadeActivity Crew, BellStandby Standby, int Pending, bool Burning);
+internal readonly record struct BrigadeReport(BrigadeActivity Crew, BellStandby Standby, int Pending, bool Burning)
+{
+    internal bool FetchingTank { get; init; } = false;
+}
 
 internal readonly record struct BrigadeActivity(int Fetching, int Delivering, int Returning, int WithWater = 0, int Detouring = 0)
 {

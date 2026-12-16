@@ -12,7 +12,8 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     private readonly ILoc _loc;
     private VisualElement _root = null!;
     private Label _status = null!;
-    private Toggle _volunteers = null!;
+    private Toggle _volunteers = null!, _tankBackup = null!;
+    private Label _tankHelp = null!;
     private readonly record struct BellState(bool Finished, bool Operational, int Keepers, int Capacity,
         int Participants, BrigadeReport Response);
 
@@ -45,14 +46,30 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _root.Add(_status);
         _locator = new(_loc, _field, point => _camera.MoveTargetTo(point));
         _root.Add(_locator.Button);
-        _volunteers = new Toggle { text = _loc.T("Wildfire.FireBell.Volunteers") };
-        _volunteers.AddToClassList("game-toggle");
-        _volunteers.AddToClassList("entity-panel__text");
-        _volunteers.AddToClassList("entity-panel__toggle");
+        _volunteers = AddToggle("Wildfire.FireBell.Volunteers");
         _volunteers.RegisterValueChangedCallback(change => _donor?.SetVolunteers(change.newValue));
-        _root.Add(_volunteers);
+        _tankBackup = AddToggle("Wildfire.FireBell.AllowTank");
+        _tankBackup.RegisterValueChangedCallback(change =>
+        {
+            if (_bell is null || !_bell || !_bell.Finished) return;
+            _bell.AllowTankWater = change.newValue;
+            UpdateFragment();
+        });
+        _tankHelp = new Label(_loc.T("Wildfire.FireBell.TankHelp"));
+        _tankHelp.style.whiteSpace = WhiteSpace.Normal;
+        _root.Add(_tankHelp);
         ClearFragment();
         return _root;
+    }
+
+    private Toggle AddToggle(string key)
+    {
+        var toggle = new Toggle { text = _loc.T(key), name = key };
+        toggle.AddToClassList("game-toggle");
+        toggle.AddToClassList("entity-panel__text");
+        toggle.AddToClassList("entity-panel__toggle");
+        _root.Add(toggle);
+        return toggle;
     }
 
     public void ShowFragment(BaseComponent entity)
@@ -78,9 +95,13 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         if (!bell && !donor) { ClearFragment(); return; }
         _root.style.display = DisplayStyle.Flex;
         _volunteers.style.display = donor ? DisplayStyle.Flex : DisplayStyle.None;
+        bool tankControl = bell && _bell!.Finished;
+        _tankBackup.style.display = tankControl ? DisplayStyle.Flex : DisplayStyle.None;
+        _tankHelp.style.display = tankControl ? DisplayStyle.Flex : DisplayStyle.None;
         if (bell)
         {
             var station = _bell!;
+            _tankBackup.SetValueWithoutNotify(station.AllowTankWater);
             bool operating = station.Operational;
             var state = operating
                 ? new BellState(true, true, station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers,

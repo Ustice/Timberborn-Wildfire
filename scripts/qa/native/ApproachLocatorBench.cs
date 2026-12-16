@@ -21,6 +21,8 @@ internal static class ApproachLocatorBench
         var loc = (ILoc)Activator.CreateInstance(typeof(ILoc).Assembly.GetType("Timberborn.Localization.Loc", true), true);
         loc.Initialize(new Dictionary<string, string>
         {
+            ["Wildfire.FireBell.AllowTank"] = "Use backup",
+            ["Wildfire.FireBell.TankHelp"] = "Keep half",
             ["Wildfire.FireBell.Volunteers"] = "Volunteers",
             ["Wildfire.FireBell.Keepers"] = "Keepers {0}/{1}",
             ["Wildfire.FireBell.NoApproach"] = "Need safe path",
@@ -121,6 +123,17 @@ internal static class ApproachLocatorBench
             Set(station, "<Finished>k__BackingField", true);
             workplace.EnableComponent();
             fragment.ShowFragment(station);
+            var tank = panel.Q<Toggle>("Wildfire.FireBell.AllowTank");
+            Require(!tank.value && !station.AllowTankWater, "Tank access should start disabled");
+            Require(panel.Query<Label>().ToList().Any(l => l.text == "Keep half" &&
+                l.style.display == DisplayStyle.Flex), "Backup policy was hidden before consent");
+            tank.value = true;
+            Require(station.AllowTankWater, "Could not enable backup supply");
+            fragment.ClearFragment();
+            fragment.ShowFragment(station);
+            Require(tank.value, "Changing selection reset tank permission");
+            tank.value = false;
+            Require(!station.AllowTankWater, "Could not revoke tank permission");
             var show = panel.Q<Button>("WildfireBlockedApproach");
             Require(show.style.display == DisplayStyle.Flex && show.text == "Tainted 2", "Bell did not offer a location");
             using var click = EventBase<NavigationSubmitEvent>.GetPooled();

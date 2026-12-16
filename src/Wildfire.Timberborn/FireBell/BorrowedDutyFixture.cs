@@ -30,7 +30,7 @@ public sealed class BorrowedDutyFixture : ILoadableSingleton
     }
     internal void ArmWater(Workplace donor, BorrowedWaterTrip trip)
     {
-        Arm(donor, trip.Shore);
+        Arm(donor, trip.PickupPoint);
         try
         {
             bool prepared = false;

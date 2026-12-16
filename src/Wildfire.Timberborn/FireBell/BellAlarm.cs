@@ -9,7 +9,7 @@ internal sealed class BellAlarm
     private float _strength;
 
     internal static bool Calling(BellStandby state) =>
-        state is BellStandby.NoParticipation or BellStandby.NoVolunteer or BellStandby.NoApproach or BellStandby.NoStorage or BellStandby.NoShore;
+        state is BellStandby.NoParticipation or BellStandby.NoVolunteer or BellStandby.NoApproach or BellStandby.NoStorage or BellStandby.NoShore or BellStandby.NoBackup;
 
     internal bool Moving => _strength > 0;
     internal float Yoke => 29 * _strength * MathF.Sin(_phase);

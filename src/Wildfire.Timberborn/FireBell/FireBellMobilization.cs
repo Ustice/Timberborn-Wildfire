@@ -11,7 +11,7 @@ using Wildfire.Timberborn.Resources;
 namespace Wildfire.Timberborn.FireBell;
 
 /// <summary>Normal bell offers; native workplace arbitration decides when an employee can accept.</summary>
-public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingleton
+public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloadableSingleton
 {
     internal FireBellRoster Roster { get; }
     private readonly FireSafetyField _field;
@@ -56,7 +56,9 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         try
         {
             foreach (var pair in _offers.ToArray())
-                if (!OfferUsable(pair.Value)) _offers.Remove(pair.Key);
+                // A pending tank offer owns nothing. Prefer the shore again
+                // whenever the next survey finds a way through.
+                if (pair.Value.Trip.FromTank || !OfferUsable(pair.Value)) _offers.Remove(pair.Key);
             foreach (var bell in bells)
             {
                 if (!bell || !bell.Finished) continue;
@@ -79,23 +81,26 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
     internal BrigadeReport Observe(FireBellStation bell)
     {
         var activity = new BrigadeActivity();
+        bool fetchingTank = false;
         foreach (var pair in _active)
         {
             var actor = pair.Key;
             if (!actor || !ReferenceEquals(pair.Value, bell)) continue;
+            fetchingTank |= actor.PendingTank is not null;
             activity = activity.Include(actor.Phase, actor.Phase == BorrowedDutyPhase.Returning && actor.RetainedWater,
                 actor.TakingBypass);
         }
         // A pour can put out the last flame before the next search for volunteers.
         bool burning = activity.Returning == FireBellStation.BrigadeLimit &&
             bell.AlarmCell >= 0 && _field.Ready && _field.CanSuppress(bell.AlarmCell);
-        return new(activity, bell.Standby, PendingCount(bell), burning);
+        return new(activity, bell.Standby, PendingCount(bell), burning) { FetchingTank = fetchingTank };
     }
 
     internal static string Describe(BrigadeReport report, ILoc loc)
     {
         var activity = report.Crew;
         var key = activity.Message(report.Standby, report.Pending, report.Burning);
+        if (report.FetchingTank && key == "Wildfire.FireBell.Fetching") return loc.T("Wildfire.FireBell.FetchingTank");
         if (key is "Wildfire.FireBell.Crew" or "Wildfire.FireBell.CrewWithWater")
         {
             object delivering = activity.Detouring > 0
@@ -130,6 +135,15 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
         var standby = BellStandby.NoVolunteer;
         if (bell.ParticipatingWorkplaces == 0) return BellStandby.NoParticipation;
+        List<Volunteer>? waiting = null;
+        bool considerTanks = bell.AllowTankWater && active == 0 && PendingCount(bell) == 0;
+        bool OfferShore(Volunteer volunteer)
+        {
+            if (PrepareTrip(bell, volunteer, ref standby)) return true;
+            if (considerTanks) (waiting ??= new()).Add(volunteer);
+            return false;
+        }
+
         Volunteer? blocked = null;
         int count = 0;
         foreach (var donor in Roster.Workplaces.Snapshot)
@@ -158,7 +172,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                     if (standby == BellStandby.NoVolunteer) standby = BellStandby.NoApproach;
                     continue;
                 }
-                if (PrepareTrip(bell, volunteer, ref standby)) break;
+                if (OfferShore(volunteer)) break;
             }
         }
         // Spend at most one extra shoreline survey per bell per refresh.
@@ -169,8 +183,10 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
             bell.NextBlockedVolunteer = (index + 1) % count;
             if (backup.Actor && Authorized(bell, backup.Donor) && !_offers.ContainsKey(backup.Donor.Workplace) &&
                 backup.Actor.CanReceiveWaterOffer(backup.Donor.Workplace) && backup.Actor.ResponseOrigin == backup.Origin)
-                PrepareTrip(bell, backup, ref standby);
+                OfferShore(backup);
         }
+        if (waiting is not null && PendingCount(bell) == 0)
+            standby = TryOfferBackup(bell, waiting);
         return standby;
     }
 
@@ -190,8 +206,8 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         var banks = _shore.Candidates(origin, FireBellStation.ResponseRange, PendingPickups());
         foreach (var candidate in routes.Plan(_field, origin, target, banks))
         {
-            if (!_sources.TryGetOrCreate(candidate.Input, candidate.Shore, out var source)) continue;
-            var trip = new BorrowedWaterTrip(_sources, source, candidate.Shore, target.CellIndex, candidate.Approach,
+            if (!_sources.TryGetOrCreate(candidate.Input, candidate.Pickup, out var source)) continue;
+            var trip = new BorrowedWaterTrip(_sources, source, candidate.Pickup, target.CellIndex, candidate.Approach,
                 storage, () => Authorized(bell, donor)) { Bell = bell };
             _offers.Add(donor.Workplace, new Offer(bell, donor, actor, trip));
             return true;
@@ -205,7 +221,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         return false;
     }
 
-    // Capacity is a necessary condition for dispatch. Only test routes from
+    // Check for room to return water or a permitted draw. Only test routes from
     // actual workers when a fire starts. A quiet warning must not ring the bell.
     private static BellStandby Watch(FireBellStation bell)
     {
@@ -215,6 +231,9 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         foreach (var tank in registry.ActiveInventoriesWithCapacity(WardenEquipment.WaterId))
             if (tank && tank.Enabled && tank.HasUnreservedCapacity(WardenEquipment.Bucket))
                 return BellStandby.Watching;
+        if (bell.AllowTankWater)
+            foreach (var tank in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
+                if (BorrowedDutyExecutor.HasSpareWater(tank, 0)) return BellStandby.Watching;
         return BellStandby.StorageFull;
     }
 
@@ -257,10 +276,11 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
             !WardenTargetSelector.InReach(center, saved.Approach) ||
             (center - bell.Access.Accesses[0]).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange)
             return null;
-        if (saved.Pickup is { } pickup && !_sources.IsUsable(pickup.Source, pickup.Shore)) return null;
+        var intake = saved.Pickup as SavedIntake;
+        if (intake is not null && !_sources.IsUsable(intake.Source, intake.Point)) return null;
         _active[actor] = bell;
-        return new BorrowedWaterTrip(_sources, saved.Pickup?.Source, saved.Pickup?.Shore ?? default, saved.Cell, saved.Approach, storage,
-            () => Authorized(bell, donor)) { Bell = bell, Rerouted = saved.Rerouted };
+        return new BorrowedWaterTrip(_sources, intake?.Source, saved.Pickup?.Point ?? default, saved.Cell, saved.Approach, storage,
+            () => Authorized(bell, donor)) { Bell = bell, FromTank = saved.Pickup is SavedTank, Rerouted = saved.Rerouted };
     }
 
     private int CountParticipants(FireBellStation bell)
@@ -301,7 +321,8 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
     }
 
     internal bool IsArmedAt(Workplace workplace) => _offers.TryGetValue(workplace, out var offer) &&
-        Authorized(offer.Bell, offer.Donor) && ActiveCount(offer.Bell) < FireBellStation.BrigadeLimit;
+        Authorized(offer.Bell, offer.Donor) && (!offer.Trip.FromTank || offer.Bell.AllowTankWater) &&
+        ActiveCount(offer.Bell) < FireBellStation.BrigadeLimit;
 
     internal bool TryOffer(Workplace workplace, BorrowedDutyExecutor actor)
     {

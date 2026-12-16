@@ -7,24 +7,24 @@ namespace Wildfire.Timberborn.FireBell;
 
 // One offer. Check the two walks the volunteer will actually make.
 // Keep the original order of complete trips and search for another
-// throw only from one reachable bank, never once per water column.
+// throw from a single reachable pickup point.
 internal sealed class VolunteerRoutes
 {
-    private const int BlockedPreviewBankLimit = 4;
+    private const int BlockedPreviewLimit = 4;
 
     internal BlockedApproach? Obstruction { get; private set; }
 
-    internal IEnumerable<(Vector3Int Input, Vector3 Shore, Vector3 Approach)> Plan(
+    internal IEnumerable<(T Input, Vector3 Pickup, Vector3 Approach)> Plan<T>(
         FireSafetyField field, Vector3 origin, VolunteerAim target,
-        IEnumerable<(Vector3Int Input, Vector3 Shore)> banks)
+        IEnumerable<(T Input, Vector3 Pickup)> banks)
     {
         Obstruction = target.Obstruction;
-        (Vector3Int Input, Vector3 Shore)? blocked = null;
-        double? Delivery((Vector3Int Input, Vector3 Shore) bank)
+        (T Input, Vector3 Pickup)? blocked = null;
+        double? Delivery((T Input, Vector3 Pickup) bank)
         {
-            var distance = field.ThrowingDistance(bank.Shore, target.Approach, out var hit);
-            if (hit.HasValue && (blocked is null || (bank.Shore - target.Center).sqrMagnitude <
-                (blocked.Value.Shore - target.Center).sqrMagnitude))
+            var distance = field.ThrowingDistance(bank.Pickup, target.Approach, out var hit);
+            if (hit.HasValue && (blocked is null || (bank.Pickup - target.Center).sqrMagnitude <
+                (blocked.Value.Pickup - target.Center).sqrMagnitude))
             {
                 blocked = bank;
                 Obstruction = new(target.CellIndex, hit.Value.Center);
@@ -35,51 +35,51 @@ internal sealed class VolunteerRoutes
         // With no clear preview, bound the extra work at a long waterfront.
         // The ranker measures each footing once, in lower-bound order.
         int checks = 0;
-        double? Fetch(Vector3 shore) => target.Obstruction.HasValue && ++checks > BlockedPreviewBankLimit
+        double? Fetch(Vector3 shore) => target.Obstruction.HasValue && ++checks > BlockedPreviewLimit
             ? null : field.SafeDistance(origin, shore);
 
         foreach (var bank in Rank(banks, origin, target.Approach, target.Center, Fetch, Delivery))
         {
             Obstruction = null;
-            yield return (bank.Input, bank.Shore, target.Approach);
+            yield return (bank.Input, bank.Pickup, target.Approach);
         }
 
         if (blocked is { } fallback &&
-            AlternateStop(field, origin, fallback.Shore, target.Center, target.Approach) is { } stop)
+            AlternateStop(field, origin, fallback.Pickup, target.Center, target.Approach) is { } stop)
         {
             Obstruction = null;
-            yield return (fallback.Input, fallback.Shore, stop);
+            yield return (fallback.Input, fallback.Pickup, stop);
         }
     }
 
-    internal static IEnumerable<(Vector3Int Input, Vector3 Shore)> Rank(
-        IEnumerable<(Vector3Int Input, Vector3 Shore)> candidates, Vector3 origin, Vector3 approach,
-        Vector3 fire, Func<Vector3, double?> fetchDistance, Func<(Vector3Int Input, Vector3 Shore), double?> deliveryDistance)
+    internal static IEnumerable<(T Input, Vector3 Pickup)> Rank<T>(
+        IEnumerable<(T Input, Vector3 Pickup)> candidates, Vector3 origin, Vector3 approach,
+        Vector3 fire, Func<Vector3, double?> fetchDistance, Func<(T Input, Vector3 Pickup), double?> deliveryDistance)
     {
         var start = FireSafetyField.Point(origin);
         var end = FireSafetyField.Point(approach);
         // Volunteer equipment leaves native speed unchanged. Dry land can
         // border more than one intake, so check a given footing only once.
         var distances = new Dictionary<Vector3, double?>();
-        bool FromBank(Vector3 shore) => WardenTargetSelector.InReach(fire, shore);
-        double? Measure((Vector3Int Input, Vector3 Shore) candidate)
+        bool InThrowRange(Vector3 shore) => WardenTargetSelector.InReach(fire, shore);
+        double? Measure((T Input, Vector3 Pickup) candidate)
         {
-            var shore = candidate.Shore;
+            var shore = candidate.Pickup;
             if (distances.TryGetValue(shore, out var cached)) return cached;
             var fetch = fetchDistance(shore);
             // Keep a safe fallback walk in case the worker stops short or the
             // target changes. A throw from the bank needs no second walk.
             double? length = null;
             if (fetch.HasValue && deliveryDistance(candidate) is { } walk)
-                length = fetch.Value + (FromBank(shore) ? 0 : walk);
+                length = fetch.Value + (InThrowRange(shore) ? 0 : walk);
             distances.Add(shore, length);
             return length;
         }
         return WaterPickupSearch.ByDistance(candidates,
             candidate =>
             {
-                var shore = FireSafetyField.Point(candidate.Shore);
-                return start.DistanceTo(shore) + (FromBank(candidate.Shore) ? 0 : shore.DistanceTo(end));
+                var shore = FireSafetyField.Point(candidate.Pickup);
+                return start.DistanceTo(shore) + (InThrowRange(candidate.Pickup) ? 0 : shore.DistanceTo(end));
             },
             Measure);
     }

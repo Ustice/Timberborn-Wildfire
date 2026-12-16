@@ -8,15 +8,18 @@ namespace Wildfire.Timberborn.FireBell;
 
 /// <summary>One finite intent; native source and equipment own all quantities.</summary>
 internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, TimberbornNaturalWaterSource? Source,
-    Vector3 Shore, int FireCell, Vector3 Approach, Inventory ReturnInventory, Func<bool>? Authorization = null)
+    Vector3 PickupPoint, int FireCell, Vector3 Approach, Inventory ReturnInventory, Func<bool>? Authorization = null)
 {
     internal FireBellStation? Bell { get; init; }
+    // A tank pickup always returns to that same inventory first. Once
+    // filled, the bucket no longer depends on permission at the source.
+    internal bool FromTank { get; init; }
     internal bool Rerouted { get; init; }
     internal DeliveryDetour? Bypass { get; private init; }
     internal Vector3 NextStop => Bypass?.First ?? Approach;
     internal bool Authorized => Authorization?.Invoke() ?? true; // Explicit QA trips have their separate admission gate.
     // Waiting actors may use credited water after the river column drains; pickup enforces actual availability.
-    internal bool SourceUsable => Source is not null && Sources.IsAccessible(Source, Shore);
+    internal bool SourceUsable => Source is not null && Sources.IsAccessible(Source, PickupPoint);
     internal bool CanFetch => Source is { } source && SourceUsable && (Bell is null || Sources.CanFill(source));
     internal bool TargetUsable(FireSafetyField field) => TargetUsable(field, out _);
 

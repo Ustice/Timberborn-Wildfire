@@ -107,7 +107,7 @@ public sealed partial class WardenElevatedTargetTests
             if (chosen is null) return false;
             Assert.Equal(FireIndex, type.GetProperty("FireCell")!.GetValue(chosen));
             Assert.Equal(footing, type.GetProperty("Approach")!.GetValue(chosen));
-            Assert.Equal(bank, type.GetProperty("Shore")!.GetValue(chosen));
+            Assert.Equal(bank, type.GetProperty("PickupPoint")!.GetValue(chosen));
             Assert.Equal(alreadyRerouted, rerouted.GetValue(chosen));
             return true;
         }
