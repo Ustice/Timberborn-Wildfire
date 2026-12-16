@@ -60,6 +60,8 @@ This isolates stock conservation. A [separate settlement test](../forest/README.
 
 ## How much water makes a bucket?
 
+[ShoreInputBench](ShoreInputBench.cs) checks that the water column survey returns the same ordered intakes as a terrain scan. It includes dry credit, competing buckets, a cleared slot and a stacked reservoir over a removed ledge. The reported times cover input discovery only. [WaterBench](WaterBench.cs) also verifies that the credit service finds the same source at its exact height after creation and reload. A refused intake must stay registered until deletion to prevent a second claim on its column.
+
 The first editor runs two synthetic clean intakes through the real WardenEquipment pickup, WaterChangeService, UpdateWaterChangesTask and metered credit scheduler. A shallow column gives up its entire 0.125 m and still cannot fund a bucket. On the second column, the intake asks for the shortfall plus one relative float step to account for native depth subtraction. Starting from 1 m, one settled demand supplies about 0.2000001 m. The carrier still has no goods at this point.
 
 The harness saves the actual column depth separately because these component saves omit the water map. The next editor restores this depth and both entities. A contaminated map snapshot blocks pickup. A clean snapshot permits exactly one fill. The last editor reloads one Water, checks conservation and confirms the small remainder cannot supply a second bucket. The Python audit also checks each saved depth, inventory and credit at native float precision.

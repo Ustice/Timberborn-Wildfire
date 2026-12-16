@@ -19,6 +19,7 @@ internal sealed class NaturalWaterSourceFactory
     private readonly NaturalWaterSourceShore _shore;
     private readonly NativeResourceCoordinator _resources;
     private readonly Ticker _ticker;
+    private readonly TimberbornWaterCreditBoundary _boundary;
     private readonly BlockValidator _validator;
     private readonly IBlockService _blocks;
 
@@ -28,8 +29,7 @@ internal sealed class NaturalWaterSourceFactory
     {
         _specs = specs; _factory = factory; _entities = entities; _entityService = entityService;
         _shore = shore; _resources = resources; _ticker = ticker; _validator = validator; _blocks = blocks;
-        // This dependency provisions the same boundary before singleton collection, including restore PostLoad.
-        _ = boundary ?? throw new ArgumentNullException(nameof(boundary));
+        _boundary = boundary ?? throw new ArgumentNullException(nameof(boundary));
     }
 
     internal TimberbornNaturalWaterSource Create(Vector3Int inputCoordinate, Vector3 shorelinePoint)
@@ -43,13 +43,12 @@ internal sealed class NaturalWaterSourceFactory
     internal bool TryGetOrCreate(Vector3Int inputCoordinate, Vector3 shorelinePoint, out TimberbornNaturalWaterSource source)
     {
         source = null!;
-        foreach (var entity in _entities.Entities)
-            if (entity.GetComponent<TimberbornNaturalWaterSource>() is { } existing && existing.Coordinate == inputCoordinate)
-            {
-                if (!IsUsable(existing, shorelinePoint)) return false;
-                source = existing;
-                return true;
-            }
+        if (_boundary.IntakeAt(inputCoordinate) is { } existing)
+        {
+            if (!IsUsable(existing, shorelinePoint)) return false;
+            source = existing;
+            return true;
+        }
         var blueprint = _specs.GetSingleSpec<NaturalWaterIntakeSpec>().Blueprint;
         if (!_shore.IsUsable(inputCoordinate, shorelinePoint) || _blocks.AnyObjectAt(inputCoordinate) ||
             !_validator.BlocksValid(blueprint.Specs.OfType<BlockObjectSpec>().Single(), new Placement(inputCoordinate))) return false;

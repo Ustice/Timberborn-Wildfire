@@ -152,6 +152,7 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
             Require(original.source.HasCleanBucketCredit && original.Clean == 1f - original.column.Depth &&
                 original.Clean >= .2f && original.Clean < .200001f && empty.Stock == 0,
                 "One settled demand must cover one bucket without prefetching a second");
+            original.CheckLookup();
             original.Save(first, empty);
             Debug.Log("BENCH intake credited");
             return;
@@ -167,6 +168,7 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
         var saved = world.Entities().Single(e => e.TemplateName == "Intake");
         using var next = new WaterBench(saved.Id, DepthAt(first));
         next.Load(saved);
+        next.CheckLookup();
         var source = next.source;
         using var carrier = new WaterCarrier(next.resources, world.Entities().Single(e => e.TemplateName == "Warden"));
         Require(carrier.Stock == 0, "Water created on load");
@@ -195,12 +197,20 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
         Debug.Log("BENCH shared credit refused");
     }
 
+    private void CheckLookup()
+    {
+        Require(ReferenceEquals(boundary.IntakeAt(coordinate), source) &&
+            boundary.IntakeAt(coordinate + Vector3Int.forward) is null,
+            "Lost the original intake or matched one at another height");
+    }
+
     private static void Verify(string file, bool shared)
     {
         var world = ReadWorld(file);
         var saved = world.Entities().Single(e => e.TemplateName == "Intake");
         using var next = new WaterBench(saved.Id, DepthAt(file));
         next.Load(saved);
+        next.CheckLookup();
         var source = next.source;
         using var loaded = new WaterCarrier(next.resources, world.Entities().Single(e => e.TemplateName == "Warden"));
         Require(loaded.Stock == 1 && loaded.Loads == 0, "Bucket did not survive reload");
@@ -208,6 +218,8 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
         {
             Require(source.Tainted && !source.Armed && !source.TryArmNewSource() && !source.HasCleanBucketCredit,
                 "Reload laundered shared water");
+            source.DeleteEntity();
+            Require(next.boundary.IntakeAt(next.coordinate) is null, "Deleted intake still owns a column");
             Debug.Log("BENCH ambiguous intake still refused after reload");
             return;
         }

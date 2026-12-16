@@ -36,6 +36,17 @@ internal sealed class TimberbornWaterCreditBoundary : IPostLoadableSingleton
         if (!Install()) source.Refuse();
     }
     internal void Forget(TimberbornNaturalWaterSource source) => _sources.Remove(source);
+
+    // Awake precedes restoration of the saved coordinate. Read it on
+    // demand from the tracked intakes, including refused owners so the
+    // factory cannot replace one before its deletion.
+    internal TimberbornNaturalWaterSource? IntakeAt(Vector3Int coordinate)
+    {
+        foreach (var source in _sources)
+            if (source.Coordinate == coordinate) return source;
+        return null;
+    }
+
     internal void CheckSave()
     {
         resources.ThrowIfSaveUnsafe();

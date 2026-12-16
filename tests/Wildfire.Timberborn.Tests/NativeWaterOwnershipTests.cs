@@ -20,6 +20,26 @@ public sealed partial class NativeWaterOwnershipTests
         Assert.False((bool)f.Call(f.Contract, "ValidBuffer", f.Water.Source)!);
     }
     [Fact]
+    public void IntakeLookupFollowsOwnershipThroughRestoreRefusalAndDeletion()
+    {
+        using var f = new F();
+        f.Load();
+        var column = f.Property(f.Water.Source, "Coordinates")!;
+        var other = Activator.CreateInstance(column.GetType(), 4, 5, 3)!;
+        object? At(object position) => f.Call(f.Boundary, "IntakeAt", position);
+        Assert.Null(At(column));
+        f.Track();
+        // Awake tracks the component before Load restores its coordinate.
+        NativeShorelineWaterFixture.Set(f.Source, "_coordinate", column);
+        Assert.Same(f.Source, At(column));
+        Assert.Null(At(other));
+        f.Call(f.Source, "Refuse");
+        Assert.Same(f.Source, At(column));
+        f.Call(f.Source, "DeleteEntity");
+        Assert.Null(At(column));
+    }
+
+    [Fact]
     public void ExactSchedulerPublicationPreservesNativeMetricsOrderAndService()
     {
         using var f = new F(); f.Load();
