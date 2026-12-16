@@ -1,4 +1,4 @@
-Wildfire for Timberborn · Private Mac playtest
+Wildfire for Timberborn · Mac playtest
 
 This playtest is for Timberborn Experimental Mode on macOS. We tested
 Folktails and Iron Teeth on version 1.1.2.9. The stable branch is unverified.
@@ -88,7 +88,10 @@ delivering logs. Does the same order continue after reloading?
 
 Feedback
 
-Send the ZIP filename, Timberborn and macOS versions, Mac model, faction,
+Report problems at https://github.com/Ustice/Timberborn-Wildfire/issues
+Check existing reports first. GitHub issues are public.
+
+Include the ZIP filename, Timberborn and macOS versions, Mac model, faction,
 population and game speed. What did you expect? What happened? A short
 recording or screenshot helps. For pauses, mention whether a fire was
 active. Please keep your saves and logs private.

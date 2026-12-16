@@ -100,7 +100,7 @@ const assetBundleArtifacts: AssetBundleArtifact[] = [
 ];
 const manifest = {
   ...releaseManifestIdentity,
-  Description: "Wildfire cellular-automata fire simulation for Timberborn.",
+  Description: "Prepare for fire, protect your settlement from smoke and put the ash to work. Playtest for macOS Experimental.",
   RequiredMods: [],
   OptionalMods: [],
 };

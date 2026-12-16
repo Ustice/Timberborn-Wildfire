@@ -7,7 +7,8 @@ The manifest version, package version, release tag, and changelog entry identify
 - `scripts/release-manifest.ts` defines the version used by deployment and package validation.
 - `CHANGELOG.md` owns the human-readable release notes for that same version.
 - `bun run release:package` owns the packaged artifact name and ZIP validation.
-- Release tags should be `v<manifest-version>`, for example `v0.1.0.0`.
+- The automated release workflow uses `v<manifest-version>`, for example `v0.1.0.0`.
+- For a manual GitHub prerelease of an already tested ZIP, use the bare four-part version, for example `0.1.0.1`. Validate it with `--tag 0.1.0.1`. This keeps the tag outside the automatic rebuild and upload workflow. Mark the release as a prerelease and verify the downloaded ZIP against the original SHA-256.
 
 ## Version Format
 

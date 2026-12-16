@@ -2,7 +2,7 @@
 
 [Wildfire](https://steamcommunity.com/sharedfiles/filedetails/?id=3730392791) brings fire into Timberborn’s water management, settlement planning and recovery.
 
-For the development build, start with the [private Mac playtest instructions](docs/release/playtest.txt) and [firefighting guide for both factions](docs/firefighting.md).
+[Download the Mac playtest](https://github.com/Ustice/Timberborn-Wildfire/releases/tag/0.1.0.1) for Timberborn Experimental. Choose the Wildfire macOS ZIP under Assets. Use a new settlement or a separate copy of a save. Read the [installation instructions](docs/release/playtest.txt) and [firefighting guide for both factions](docs/firefighting.md).
 
 [Report a gameplay or compatibility problem](docs/release/support.md). Keep your saves and logs private.
 
