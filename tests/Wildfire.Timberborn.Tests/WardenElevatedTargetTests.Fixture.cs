@@ -213,9 +213,9 @@ public sealed partial class WardenElevatedTargetTests
         internal string Reason(float stationX, object? history, out object? target)
         {
             var find = _selector.GetType().GetMethod("FindTarget", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            object?[] args = [Vector(1.5f, 1, 1.5f), Vector(stationX, 1, 4.5f), 20, null, history];
+            object?[] args = [Vector(1.5f, 1, 1.5f), Vector(stationX, 1, 4.5f), null, null, history];
             var result = find.Invoke(_selector, args)!.ToString()!;
-            target = args[3];
+            target = args[2];
             return result;
         }
         internal bool Find(out object? target)

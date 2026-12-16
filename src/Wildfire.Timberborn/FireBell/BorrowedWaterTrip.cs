@@ -104,7 +104,7 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
         {
             if (candidate.Equals(Approach) || (candidate - origin).sqrMagnitude > range * range ||
                 (candidate - current).sqrMagnitude >= shortest * shortest) continue;
-            if (field.ThrowingDistance(current, candidate) is not double distance || distance >= shortest) continue;
+            if (field.ThrowingPath(current, candidate).Distance is not double distance || distance >= shortest) continue;
             best = candidate;
             shortest = distance;
         }

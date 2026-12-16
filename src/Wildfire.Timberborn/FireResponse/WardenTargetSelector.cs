@@ -16,47 +16,59 @@ public sealed class WardenTargetSelector
     private readonly FireSafetyField _field;
     // Several fire cells can use the same throwing position. Keep the
     // navigation result only for this one worker's synchronous search.
-    private readonly Dictionary<Vector3, double?> _approachDistances = new();
+    private readonly Dictionary<Vector3, (double? Distance, bool Obstructed)> _approachDistances = new();
     private readonly List<(Vector3 Stop, double LowerBound, int Order)> _stops = new(12);
     private IReadOnlyList<ushort>? _observedCells;
     private readonly List<(int Index, Vector3 Position)> _burning = new();
     public WardenTargetSelector(FireSafetyField field) => _field = field;
 
     public bool TryFindTarget(Vector3 start, Vector3 station, out WardenTarget target) =>
-        FindTarget(start, station, ResponseRange, out target) == WardenResponseReason.None;
+        FindTarget(start, station, out target, out _) == WardenResponseReason.None;
 
-    // A volunteer must be able to reach both stops within the original
-    // departure radius. A Warden only has the station coverage limit.
-    private readonly record struct Responder(Vector3 Start, int? DepartureRange, WardenApproaches? History);
-
-    internal bool TryFindVolunteerTarget(Vector3 start, Vector3 bell, int range, out WardenTarget target) =>
-        SelectTarget(new(start, range, null), bell, range, out target) == WardenResponseReason.None;
-
-    // Explain the same bounded search that chooses a target. No second scan or
-    // route request is needed to draw the station panel.
-    internal WardenResponseReason FindTarget(Vector3 start, Vector3 station, int range, out WardenTarget target,
-        WardenApproaches? history = null) =>
-        SelectTarget(new(start, null, history), station, range, out target);
-
-    private WardenResponseReason SelectTarget(Responder worker, Vector3 station, int range, out WardenTarget target)
+    // The bank is chosen later. The volunteer's current position constrains
+    // duty range but is not the start of the final walk.
+    internal bool TryFindVolunteerTarget(Vector3 start, Vector3 bell, int range, out WardenTarget target)
     {
         target = default;
+        if (!_field.TryObserve(out var field)) return false;
+        RefreshFireTargets(field);
+        if (_burning.Count == 0) return false;
+        _approachDistances.Clear();
+        foreach (var fire in Nearby(start, bell, range))
+        foreach (var stop in WorkingPositions(fire.Position))
+        {
+            if (!InRange(stop, start, range) || !ApproachPath(start, stop).Distance.HasValue) continue;
+            target = new(fire.Index, stop);
+            return true;
+        }
+        return false;
+    }
+
+    // Compare direct walks first. Only a complete native path intercepted
+    // by the field can nominate a stop for the single fallback search.
+    internal WardenResponseReason FindTarget(Vector3 start, Vector3 station, out WardenTarget target,
+        out DeliveryRoute route, WardenApproaches? history = null)
+    {
+        target = default;
+        route = default;
         if (!_field.TryObserve(out var field)) return WardenResponseReason.Unavailable;
         RefreshFireTargets(field);
         if (_burning.Count == 0) return WardenResponseReason.NoFire;
         _approachDistances.Clear();
         var reason = WardenResponseReason.OutOfRange;
         Vector3? fallback = null;
-        foreach (var fire in Nearby(worker.Start, station, range))
+        WardenTarget? obstructed = null;
+        foreach (var fire in Nearby(start, station, ResponseRange))
         {
             // Cell centers are spaced one unit apart. Squared distance up to
             // three includes cells sharing a face, edge or corner.
             if (fallback is { } previous && (fire.Position - previous).sqrMagnitude > 3f) continue;
             reason = WardenResponseReason.NoSafeFire;
-            if (SafeApproach(worker, fire.Position) is not { } approach) continue;
+            if (SafeApproach(start, fire, history, ref obstructed) is not { } approach) continue;
 
             target = new WardenTarget(fire.Index, approach);
-            if (worker.History?.JustSprayed(fire.Index, _field.Revision) == true)
+            route = new(_field.Revision, approach, null);
+            if (history?.JustSprayed(fire.Index, _field.Revision) == true)
             {
                 // A neighbour may be reheating this cell. Keep its verified
                 // approach in case none of the touching flames is reachable.
@@ -69,43 +81,38 @@ public sealed class WardenTargetSelector
 #endif
             return WardenResponseReason.None;
         }
-        return fallback.HasValue ? WardenResponseReason.None : reason;
+        if (fallback.HasValue) return WardenResponseReason.None;
+        if (obstructed is not { } stop || !_field.TryPlanDelivery(start, stop.Approach, out route)) return reason;
+        target = stop;
+        return WardenResponseReason.None;
     }
 
-    private double? ApproachDistance(Vector3 from, Vector3 approach)
+    private (double? Distance, bool Obstructed) ApproachPath(Vector3 from, Vector3 approach)
     {
-        if (!_approachDistances.TryGetValue(approach, out var distance))
+        if (!_approachDistances.TryGetValue(approach, out var path))
         {
-            distance = _field.ThrowingDistance(from, approach);
-            _approachDistances[approach] = distance;
+            path = _field.ThrowingPath(from, approach);
+            _approachDistances[approach] = path;
         }
-        return distance;
+        return path;
     }
 
-    private Vector3? SafeApproach(Responder worker, Vector3 fire)
+    private Vector3? SafeApproach(Vector3 start, (int Index, Vector3 Position) fire, WardenApproaches? history,
+        ref WardenTarget? obstructed)
     {
-        if (worker.DepartureRange is int range)
-        {
-            // The bank is chosen later. The volunteer's current position
-            // constrains duty range but is not the start of the final walk.
-            foreach (var stop in WorkingPositions(fire))
-                if (InRange(stop, worker.Start, range) && ApproachDistance(worker.Start, stop).HasValue)
-                    return stop;
-            return null;
-        }
-
         // Keep the extra distance from flames even if a closer stop would
         // save a few steps. Only compare routes within one ring at a time.
         foreach (var ring in ApproachRings)
-            if (ShortestApproach(worker, fire, ring) is { } stop) return stop;
+            if (ShortestApproach(start, fire, ring, history, ref obstructed) is { } stop) return stop;
         return null;
     }
 
-    private Vector3? ShortestApproach(Responder worker, Vector3 fire, Vector3[] ring)
+    private Vector3? ShortestApproach(Vector3 from, (int Index, Vector3 Position) fire, Vector3[] ring,
+        WardenApproaches? history, ref WardenTarget? obstructed)
     {
-        var start = FireSafetyField.Point(worker.Start);
+        var start = FireSafetyField.Point(from);
         _stops.Clear();
-        foreach (var stop in RingStops(fire, ring))
+        foreach (var stop in RingStops(fire.Position, ring))
             _stops.Add((stop, start.DistanceTo(FireSafetyField.Point(stop)), _stops.Count));
         _stops.Sort(static (a, b) =>
         {
@@ -120,8 +127,10 @@ public sealed class WardenTargetSelector
             // A path can wind around obstacles but can never beat a shorter
             // straight line. Usually one native route is enough.
             if (candidate.LowerBound >= shortest) break;
-            if (worker.History?.Avoid(candidate.Stop, _field.Revision) == true) continue;
-            if (ApproachDistance(worker.Start, candidate.Stop) is not double distance || distance >= shortest) continue;
+            if (history?.Avoid(candidate.Stop, _field.Revision) == true) continue;
+            var path = ApproachPath(from, candidate.Stop);
+            if (path.Obstructed) obstructed ??= new WardenTarget(fire.Index, candidate.Stop);
+            if (path.Distance is not double distance || distance >= shortest) continue;
             best = candidate.Stop;
             shortest = distance;
         }
@@ -142,7 +151,7 @@ public sealed class WardenTargetSelector
         {
             if ((approach - origin).sqrMagnitude > range * range ||
                 (approach - from).sqrMagnitude >= shortest * shortest) continue;
-            if (ApproachDistance(from, approach) is not double distance || distance >= shortest) continue;
+            if (ApproachPath(from, approach).Distance is not double distance || distance >= shortest) continue;
             shortest = distance;
             target = new WardenTarget(fire.Index, approach);
         }

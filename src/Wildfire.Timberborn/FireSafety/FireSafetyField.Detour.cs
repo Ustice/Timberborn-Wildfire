@@ -28,8 +28,8 @@ public sealed partial class FireSafetyField
     partial void CountPathQuery();
     partial void EndPlan(bool found, DeliveryDetour? detour);
 
-    // Only a committed trip gets this extra search. Never run it for every
-    // possible job, water source or responder target in the district.
+    // Use this for one destination, never for every possible job, water
+    // source or responder target in the district.
     internal bool TryPlanDelivery(Vector3 start, Vector3 end, out DeliveryRoute route)
     {
         route = default;

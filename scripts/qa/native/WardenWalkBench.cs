@@ -36,7 +36,8 @@ internal sealed class WardenWalkBench : IDisposable
     private readonly Inventory tank = Empty<Inventory>();
     private readonly Inventory supply = Empty<Inventory>();
     private readonly GoodReserver reserver = Empty<GoodReserver>();
-    private readonly int fire = ResponseBoard.Grid.ToIndex(4, 4, 3);
+    private readonly int fire;
+    private readonly ResponseBoard board = new();
     private readonly FireSafetyField field;
     private readonly List<Vector3> walks = new();
     private static readonly Vector3 Door = new(.5f, 1, 4.5f);
@@ -46,9 +47,9 @@ internal sealed class WardenWalkBench : IDisposable
     private static readonly ComponentKey Location = new("Bench");
     private static readonly PropertyKey<Vector3> Position = new("Position");
 
-    private WardenWalkBench(INavigationService navigation, bool loaded, SerializedWorld saved = null)
+    private WardenWalkBench(INavigationService navigation, bool loaded, SerializedWorld saved = null, bool crossing = false)
     {
-        var board = new ResponseBoard();
+        fire = ResponseBoard.Grid.ToIndex(crossing ? 8 : 4, 4, 3);
         board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
         var registry = new EntityRegistry();
         var references = new ReferenceSerializer(registry);
@@ -82,7 +83,7 @@ internal sealed class WardenWalkBench : IDisposable
         var manager = Empty<BehaviorManager>();
         var navigator = Empty<Navigator>();
         var walk = new WalkToPositionExecutor(new PositionDestinationFactory(navigation, null));
-        host.transform.position = Start;
+        host.transform.position = crossing ? (loaded ? Door : Door + Vector3.back) : Start;
         rig = WalkRig.Dry(host, out speed, owner, new TemplateSpec { TemplateName = "Worker" }, actor, worker, body, mortal, manager, tank, gear, new Inventories(),
             needs, navigator, walk, new BorrowedDutyBehavior(resources, null, null), Empty<GoodCarrier>(), reserver);
         Set(worker, "<Workplace>k__BackingField", workplace);
@@ -167,6 +168,7 @@ internal sealed class WardenWalkBench : IDisposable
             }
             return;
         }
+        Crossings(graph);
         using var empty = new WardenWalkBench(graph.Connect(floor), false);
         empty.RecordTrip(directory);
         using var loaded = new WardenWalkBench(graph.Connect(floor), true);
@@ -186,6 +188,39 @@ internal sealed class WardenWalkBench : IDisposable
         using var gap = new WardenWalkBench(graph.Connect(floor), true);
         gap.Spray(new Vector3(4.5f, 1, 6.5f));
     }
+
+    // A raised crown has exactly one throwing position six steps from
+    // the station. A parallel lane starts after the station entrance.
+    private static void Crossings(TerrainRoutes graph)
+    {
+        var floor = new List<Vector3> { Door + Vector3.back };
+        for (int x = 0; x <= 6; x++) floor.Add(Door + Vector3.right * x);
+        for (int x = 1; x <= 5; x++) floor.Add(Door + Vector3.right * x + Vector3.forward);
+        var navigation = graph.Connect(floor);
+        var stop = new Vector3(6.5f, 1, 4.5f);
+        using var clear = new WardenWalkBench(navigation, true, crossing: true);
+        clear.Spray(stop);
+        using var closed = new WardenWalkBench(navigation, false, crossing: true);
+        closed.Smoke(4, 3);
+        closed.Smoke(5, 3);
+        Require(!closed.actor.TryLaunch(closed.station) &&
+            closed.actor.ResponseReason == WardenResponseReason.NoSafeFire &&
+            !closed.reserver.HasReservedStock && closed.supply.UnreservedAmountInStock("Water") == 1 &&
+            closed.walks.Count == 0, "A closed crossing must leave water available");
+        var entry = new Vector3(1.5f, 1, 5.5f);
+        var exit = new Vector3(5.5f, 1, 5.5f);
+        using var packed = new WardenWalkBench(navigation, true, crossing: true);
+        packed.Smoke(4, 1, 1);
+        packed.Spray(entry, exit, stop);
+        using var refill = new WardenWalkBench(navigation, false, crossing: true);
+        refill.Smoke(4, 3);
+        refill.Spray(Door, entry, exit, stop);
+        Debug.Log("BENCH crossing clear, blocked, loaded through side lane, refilled through side lane");
+    }
+
+    private void Smoke(int y, byte density, byte pollution = 0) =>
+        board.Air[ResponseBoard.Grid.ToIndex(3, y, 2)] =
+            new WildfireTransportFieldState(0, density, pollution, 0, 0, false).Pack();
 
     private static readonly Vector3 West = new(2.5f, 1, 4.5f);
 

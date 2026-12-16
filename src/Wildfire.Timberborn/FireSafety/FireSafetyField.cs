@@ -45,8 +45,12 @@ public sealed partial class FireSafetyField
 
     // Candidate throwing stops are exact tile centers. Skip missing floors
     // before asking the native pathfinder to build a route to each height.
-    internal double? ThrowingDistance(Vector3 start, Vector3 stop) =>
-        _navigation.IsOnNavMesh(stop) ? SafeDistance(start, stop) : null;
+    internal (double? Distance, bool Obstructed) ThrowingPath(Vector3 start, Vector3 stop)
+    {
+        if (!_navigation.IsOnNavMesh(stop) || !TryObserve(out var field)) return default;
+        double? distance = Distance(Hazards(field), start, stop, false, out var blocked);
+        return (distance, blocked.HasValue);
+    }
 
     internal double? SafeDistance(Vector3 start, Vector3 end, bool escaping = false)
     {

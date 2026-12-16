@@ -133,7 +133,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         // from the refill point, even if the worker starts across the fire.
         var entrance = station.Access.Accesses[0];
         var start = _equipment.Loaded ? _navigator.CurrentAccessOrPosition() : entrance;
-        var reason = _targets.FindTarget(start, entrance, WardenTargetSelector.ResponseRange, out _target, _approaches);
+        var reason = _targets.FindTarget(start, entrance, out _target, out var approach, _approaches);
         if (reason != WardenResponseReason.None)
             return Refuse(reason, reason.ToString());
         if (!_equipment.Loaded && !station.Inventory.HasUnreservedStock(WardenEquipment.Bucket))
@@ -156,7 +156,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         else
         {
             _sortie.Begin(alreadyLoaded: true);
-            if (!LaunchWalk(_target.Approach)) { _sortie.Finish(); _movement.ReleasePause(); return Refuse(WardenResponseReason.UnsafeRoute, "Fire approach unsafe"); }
+            if (!BeginApproach(approach)) { _sortie.Finish(); _movement.ReleasePause(); return Refuse(WardenResponseReason.UnsafeRoute, "Fire approach unsafe"); }
         }
         // If rehired before a return could start, the new trip now owns the unit.
         if (_equipment.Loaded && _returnBehavior.ReturnAssigned) _returnBehavior.Returned();
@@ -284,12 +284,12 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             return ExecutorStatus.Running;
         }
         var reason = _targets.FindTarget(_navigator.CurrentAccessOrPosition(), _station.Access.Accesses[0],
-            WardenTargetSelector.ResponseRange, out var next, _approaches);
+            out var next, out var approach, _approaches);
         if (reason != WardenResponseReason.None)
             return Retreat(reason, "No eligible follow-up target");
         _target = next;
         _sortie.Begin(alreadyLoaded: true);
-        if (!LaunchWalk(_target.Approach))
+        if (!BeginApproach(approach))
             return Retreat(WardenResponseReason.UnsafeRoute, "Follow-up approach unsafe");
         ResponseReason = WardenResponseReason.None;
         Status = "Carrying remaining water to fire";
@@ -378,6 +378,15 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             if (LaunchWalk(_target.Approach)) return ExecutorStatus.Running;
         }
         return Retreat(WardenResponseReason.UnsafeRoute, "Installed route became unsafe");
+    }
+
+    // A loaded Warden starts from the point just checked. Refilling and
+    // restoring a save always require a new plan from the actual position.
+    private bool BeginApproach(DeliveryRoute approach)
+    {
+        if (approach.Revision != _field.Revision) return LaunchWalk(_target.Approach);
+        _route = approach;
+        return _equipment.Loaded && _movement.Launch(_route.Current);
     }
 
     private bool LaunchWalk(Vector3 destination)
