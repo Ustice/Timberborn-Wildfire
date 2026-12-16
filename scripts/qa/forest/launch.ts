@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { verifyProjections } from "./verify-projections";
-import { install, requireStaged, restore, type TrialStart } from "./session";
+import { install, preservePrelaunchMirrors, requireStaged, restore, type TrialStart } from "./session";
 
 export const root = resolve(import.meta.dir, "../../..");
 const home = homedir();
@@ -53,8 +53,13 @@ export async function launch(name: string, instructions: string, setup?: () => (
   try {
     // Give Documents synchronization a chance to surface conflicts before
     // Timberborn enumerates the mod. Reject later drift even if recovery succeeds.
-    await Bun.sleep(2500);
+    await Bun.sleep(12000);
     requireIdle();
+    if (preservePrelaunchMirrors(layout, name)) {
+      console.warn("Archived empty Documents mirrors before launch. Rechecking the full installation.");
+      await Bun.sleep(2500);
+      requireIdle();
+    }
     requireStaged(layout, name);
     undo = setup?.();
     const launch = Bun.spawnSync(["/usr/bin/open", "steam://rungameid/1062090"]);

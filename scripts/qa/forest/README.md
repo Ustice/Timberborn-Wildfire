@@ -2,6 +2,14 @@
 
 [Tool guide and evidence limits](TOOLS.md)
 
+After staging, the Mac launcher waits 12 seconds for Documents sync.
+While Timberborn is closed it can move empty numbered directory mirrors
+to `sync-before-launch` in the private trial folder. It first verifies
+the original backup, the lock owner and every other staged entry. Any
+file inside a mirror or unrelated change stops the launch. The full
+inventory must match again before launch, at shutdown and in the archive.
+Changes after launch still invalidate the trial.
+
 ## Play Forest Watch
 
 On the development Mac, leave Steam running, quit Timberborn and the Unity editor, then open [Play Forest Watch.command](Play%20Forest%20Watch.command) in Finder. The equivalent terminal command is `bun scripts/qa/forest/play.ts watch`. Keep the terminal open and accept the usual mod prompt. The launcher selects a disposable copy automatically. Use only that trial. Do not manually save or load a settlement during the drill.

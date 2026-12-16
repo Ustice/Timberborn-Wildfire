@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { type Branch, saveDirectory } from "./steam";
 
 export function checksum(file: string) {
@@ -32,7 +32,7 @@ function originalCopy(backup: string, relative: string, name: string, siblings: 
   return lstatSync(previous, { throwIfNoEntry: false })?.isFile() && checksum(file) === checksum(previous);
 }
 
-function digestTree(folder: string, backup?: string) {
+function digestTree(folder: string, backup?: string, emptyMirrors?: string[]) {
   if (!lstatSync(folder).isDirectory()) throw new Error("Expected a local directory at " + folder);
   const digest = createHash("sha256");
   function visit(relative: string) {
@@ -42,8 +42,12 @@ function digestTree(folder: string, backup?: string) {
       const path = join(folder, key);
       const entry = lstatSync(path);
       if (backup && entry.isFile() && originalCopy(backup, relative, name, names, path)) continue;
-      if (backup && entry.isDirectory() && name.endsWith(" 2") && names.includes(name.slice(0, -2))) {
-        if (mirrorsDirectoriesOnly(path, path.slice(0, -2))) continue;
+      if ((backup || emptyMirrors) && entry.isDirectory() && name.endsWith(" 2") && names.includes(name.slice(0, -2))) {
+        if (mirrorsDirectoriesOnly(path, path.slice(0, -2))) {
+          emptyMirrors?.push(key);
+          continue;
+        }
+        if (!backup) throw new Error("Unexpected content in a numbered directory");
         // Documents can resurrect a complete directory of the old installation.
         // Compare exact relative paths and bytes, with no nested exceptions.
         const original = join(backup, relative, name.slice(0, -2));
@@ -123,6 +127,32 @@ export function install(layout: Layout, name: string, start: TrialStart = "copy"
     else move(layout.lock, join(p.dir, "unwritten-lock"));
     throw error;
   }
+}
+
+// Only before launch, while the game is closed. Documents can recreate
+// empty copies of old folders several seconds after the initial swap.
+// Preserve them separately. Never apply the recovery exception for files.
+export function preservePrelaunchMirrors(layout: Layout, name: string) {
+  const p = locations(layout, name);
+  const journal = readJournal(p.record, name);
+  if (journal.pid !== process.pid || inventory(p.backup) !== journal.original)
+    throw new Error("Cannot verify ownership of the staged trial");
+  if (inventory(layout.mod) === journal.staged) return false;
+  const mirrors: string[] = [];
+  if (digestTree(layout.mod, undefined, mirrors) !== journal.staged || !mirrors.length)
+    throw new Error("Trial installation changed before launch");
+  const archive = join(p.dir, "sync-before-launch");
+  mkdirSync(archive);
+  for (const key of mirrors) {
+    const destination = join(archive, key);
+    mkdirSync(dirname(destination), { recursive: true });
+    const source = join(layout.mod, key);
+    if (!mirrorsDirectoriesOnly(source, source.slice(0, -2)))
+      throw new Error("Numbered directory changed during preflight");
+    move(source, destination);
+  }
+  requireStaged(layout, name);
+  return true;
 }
 
 export function requireStaged(layout: Layout, name: string) {

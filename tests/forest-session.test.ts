@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { install, inventory, requireArchivedProbe, requireStaged, restore } from "../scripts/qa/forest/session";
+import { install, inventory, preservePrelaunchMirrors, requireArchivedProbe, requireStaged, restore } from "../scripts/qa/forest/session";
 
 const name = "QA-Wildfire-" + "a".repeat(32);
 const temp: string[] = [];
@@ -215,4 +215,37 @@ test("the restore journal remembers a public trial without touching Experimental
   expect(existsSync(join(stable, name))).toBe(false);
   expect(readFileSync(join(run, "copy", name + ".timber"), "utf8")).toBe("disposable");
   expect(readFileSync(join(layout.saves, name, "player"), "utf8")).toBe("keep");
+});
+
+test("only empty mirror trees can be moved aside before the game starts", () => {
+  const { layout, run, before } = setup();
+  mkdirSync(join(run, "probe", "Buildings", "FireResponse", "Inner"), { recursive: true });
+  install(layout, name);
+  expect(preservePrelaunchMirrors(layout, name)).toBe(false);
+  const extra = join("Buildings", "FireResponse 2", "Inner");
+  mkdirSync(join(layout.mod, extra), { recursive: true });
+  expect(() => requireStaged(layout, name)).toThrow();
+  expect(preservePrelaunchMirrors(layout, name)).toBe(true);
+  expect(existsSync(join(run, "sync-before-launch", extra))).toBe(true);
+  requireStaged(layout, name);
+  restore(layout, name);
+  expect(inventory(layout.mod)).toBe(before);
+  requireArchivedProbe(run);
+});
+
+test("preflight leaves every directory in place on unrelated drift or mirrored file content", () => {
+  for (const drift of ["changed manifest", "extra file", "different tree"]) {
+    const { layout, run } = setup();
+    mkdirSync(join(run, "probe", "Scripts"));
+    install(layout, name);
+    const extra = join(layout.mod, "Scripts 2");
+    mkdirSync(extra);
+    if (drift === "extra file") writeFileSync(join(extra, "x"), "content");
+    if (drift === "different tree") mkdirSync(join(extra, "Unknown"));
+    if (drift === "changed manifest") writeFileSync(join(layout.mod, "manifest.json"), "new");
+    const before = inventory(layout.mod);
+    expect(() => preservePrelaunchMirrors(layout, name)).toThrow();
+    expect(inventory(layout.mod)).toBe(before);
+    expect(existsSync(join(run, "sync-before-launch"))).toBe(false);
+  }
 });
