@@ -130,7 +130,9 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
                   _loc.T("Wildfire.Burn.Trees", trees.Downwind, trees.Nearby));
             if (crops.Downwind + trees.Downwind > 0) lines.Add(_loc.T("Wildfire.Burn.Wait"));
         }
-        lines.Add(_loc.T("Wildfire.Burn.Escape"));
+        lines.Add(plan.AcrossGapTiles is > 0
+            ? _loc.T("Wildfire.Burn.Gap", plan.AcrossGapTiles.Value)
+            : _loc.T("Wildfire.Burn.Escape"));
         _dialogs.Create().SetMessage(string.Join("\n", lines))
             .SetConfirmButton(() => Confirm(owners, plan), _loc.T("Wildfire.Burn.Light"))
             .SetDefaultCancelButton(_loc.T("Wildfire.Burn.Cancel")).Show();
@@ -148,15 +150,13 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         _notices.SendNotification(_loc.T("Wildfire.Burn.Queued", _orders.Count));
     }
 
-    private PlannedBurn? Inspect(IEnumerable<Guid> owners, bool review = true)
+    private PlannedBurn? Inspect(IEnumerable<Guid> owners)
     {
         if (!_runtime.FireResponseEnabled || !_runtime.TryObserveFireField(out var field)) return null;
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
-        var materialAt = review ? _runtime.CreateBurnMaterialReader() : null;
-        if (review && materialAt == null) return null;
+        if (_runtime.CreateBurnMaterialReader() is not { } materialAt) return null;
         var plan = PlannedBurn.Inspect(grid, field.Cells, _wind.CurrentWind,
             Footprints(owners, grid), materialAt, LivePlants(grid));
-        if (!review) return plan;
         var (outside, unstaffed) = _coverage.Review(grid, plan.Sites);
         return plan with { OutsideResponseRange = outside, InRangeWithoutStaff = unstaffed };
     }
@@ -179,8 +179,10 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
 
     private void Prepare(TimberbornFireSystem system)
     {
-        if (_orders.Count == 0 || Inspect(_orders.Owners, review: false) is not { } plan) return;
-        var (cells, windCancelled) = _orders.TakeMatching(plan.Sites, plan.Wind);
+        if (_orders.Count == 0 || !_runtime.FireResponseEnabled || !_runtime.TryObserveFireField(out var field)) return;
+        var grid = new FireGrid(field.Width, field.Height, field.Depth);
+        var sites = PlannedBurn.RecheckSites(grid, field.Cells, Footprints(_orders.Owners, grid));
+        var (cells, windCancelled) = _orders.TakeMatching(sites, _wind.CurrentWind.Normalized());
         _submitted = cells;
         foreach (int cell in _submitted)
             system.RegisterChange(new FireSimChange(cell, Ignite: true), "planned_burn", shouldLog: false);

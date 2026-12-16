@@ -17,6 +17,20 @@ public sealed class PlannedBurnTests
     }
 
     [Fact]
+    public void DispatchRechecksTheSameEligibilityAfterWaterArrives()
+    {
+        var grid = new FireGrid(3, 1, 1);
+        ushort[] field = [Dry, 0, Dry];
+        IgnitionFootprint[] targets = [new(Pine, 0, [0]), new(Guid.NewGuid(), 0, [2])];
+        var reviewed = PlannedBurn.Inspect(grid, field, default, targets);
+        Assert.Equal(2, reviewed.Sites.Length);
+        field[2] = PackedCell.SetWater(Dry, 1);
+        var current = PlannedBurn.RecheckSites(grid, field, targets);
+        Assert.Equal(new BurnSite(Pine, 0), Assert.Single(current));
+        Assert.Equal(PlannedBurn.Inspect(grid, field, default, targets).Sites, current);
+    }
+
+    [Fact]
     public void SpentOrUnsettledBaseCannotMoveASparkIntoTheCrown()
     {
         var grid = new FireGrid(1, 1, 4);
@@ -107,7 +121,42 @@ public sealed class PlannedBurnTests
         var plan = PlannedBurn.Inspect(new(7, 1, 2), field, default, [new(Pine, 0, [0, 7])]);
         Assert.Equal(1, plan.BorderTiles);
         Assert.Equal(4, plan.ConnectedTiles);
+        Assert.Equal(1, plan.AcrossGapTiles);
+        Assert.NotEqual(plan, plan with { AcrossGapTiles = 0 });
         Assert.NotEqual(plan, plan with { ConnectedTiles = 1 });
+    }
+
+    [Fact]
+    public void NarrowBreakCountsTheFarSideOnceIncludingCrownsAndDiagonals()
+    {
+        var grid = new FireGrid(6, 5, 2);
+        var field = new ushort[grid.CellCount];
+        void Plant(int x, int y, int z = 0) => field[grid.ToIndex(x, y, z)] = Dry;
+        Plant(0, 0);
+        Plant(1, 0);
+        Plant(1, 0, 1);
+        Plant(3, 0);
+        Plant(3, 0, 1); // one column at two heights
+        Plant(3, 2, 1); // a diagonal across the break
+        Plant(4, 2, 1); // behind that tree
+        Plant(5, 0); // must not wrap
+        PlannedBurn Inspect() => PlannedBurn.Inspect(grid, field, default, [new(Pine, 0, [0])]);
+        var open = Inspect();
+        Assert.Equal(1, open.ConnectedTiles);
+        Assert.Equal(2, open.AcrossGapTiles);
+        Plant(2, 1, 1); // canopy now links both far trees
+        var bridged = Inspect();
+        Assert.Equal(5, bridged.ConnectedTiles);
+        Assert.Equal(1, bridged.AcrossGapTiles); // from (3,0) to (5,0)
+    }
+
+    [Fact]
+    public void TwoOpenTilesOrASecondSelectedStandDoNotCountAsExposedFuelAcrossTheBreak()
+    {
+        ushort[] field = [Dry, 0, Dry, 0, 0, Dry];
+        var both = PlannedBurn.Inspect(new(6, 1, 1), field, default,
+            [new(Pine, 0, [0]), new(Guid.NewGuid(), 0, [2])]);
+        Assert.Equal(0, both.AcrossGapTiles);
     }
 
     [Fact]
@@ -117,6 +166,7 @@ public sealed class PlannedBurnTests
         var plan = PlannedBurn.Inspect(new(256, 1, 1), field, default,
             [new(Pine, 0, [0]), new(Guid.NewGuid(), 0, [255])]);
         Assert.Equal(PlannedBurn.ConnectedTileLimit, plan.ConnectedTiles);
+        Assert.Null(plan.AcrossGapTiles);
     }
 
     private static BurnPlant Crop(int cell) => new(cell, BurnPlantKind.Crop);

@@ -24,6 +24,38 @@ def crew(data):
     return station["Id"], worker["Id"]
 
 
+def check_break(save, review, loc):
+    # Flood from this oak's base in the saved field, independent of the
+    # native tool picker. Its occupied canopy connects to its own trunk.
+    def fuel(x, y, z):
+        if not (0 <= x < 128 and 0 <= y < 128 and 0 <= z < len(save.cells)//16384):
+            return False
+        cell = save.cells[x + 128*(y + 128*z)]
+        return cell & 0x1000 and cell & 15
+
+    def square(x, y, z, radius):
+        for a in range(x-radius, x+radius+1):
+            for b in range(y-radius, y+radius+1):
+                if fuel(a, b, z):
+                    yield a, b, z
+
+    linked = set()
+    pending = {(65, 56, 16)}
+    while pending:
+        x, y, z = pending.pop()
+        linked.add((x, y, z))
+        pending.update(square(x, y, z, 1))
+        pending.update((x, y, h) for h in (z-1, z+1) if fuel(x, y, h))
+        pending.difference_update(linked)
+    columns = {(x, y) for x, y, _ in linked}
+    across = {(a, b) for point in linked for a, b, _ in square(*point, 2)} - columns
+    require(1 < len(columns) <= 100 and across, "Expected a linked stand with a narrow gap")
+    lines = review.split(" | ")
+    require(loc["Wildfire.Burn.Connected"].format(len(columns)-1) in lines and
+            loc["Wildfire.Burn.Gap"].format(len(across)) in lines, "Wrong linked or exposed tile count")
+    print("Other linked tiles", len(columns)-1, "across a narrow gap", len(across))
+
+
 def audit(folder, source):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
@@ -48,6 +80,10 @@ def audit(folder, source):
     if mode != "day":
         before = Reading(folder/"after-shift.timber", 128)
         require(512 <= before.time % 768 <= 515 and assignment == crew(world(before.path)), "Different shift or staff")
+    if "Wildfire.Burn.Gap" in loc:
+        check_break(opening, rows[0][2], loc)
+        if mode != "day":
+            check_break(before, rows[1][2], loc)
     end = Reading(folder/("after-cancel.timber" if mode == "watch" else "after-fire.timber"), 128)
     check_elapsed(opening, end, observed_steps(folder, log))
     steps = decode((folder/"cooling.bin").read_bytes())

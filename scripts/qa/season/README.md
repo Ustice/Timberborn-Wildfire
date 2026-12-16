@@ -358,6 +358,8 @@ Set `WILDFIRE_QA_BRANCH=experimental` and `WILDFIRE_QA_PACKAGE` to the extracted
 
 Both ignitions run for 60 fire steps. Compare the total sprays, burning cells and fuel left at the oak. The two times of day have different ignition ticks and the settlement keeps changing. This checks dispatch and warnings. Isolating the effect of a single spray requires a separate experiment.
 
+For builds with the narrow gap warning, the audit also follows touching fuel from the oak in each paused save. It checks both the linked tile count and the distinct tiles with fuel across a one-tile gap against the actual dialog.
+
 With the watch-aware fire warnings, each ignition also has to send one warning focused on the reviewed oak at its first burning step. The daytime alert must name the Warden on duty. The nighttime alert must say that nobody is on watch. Both messages describe the same in-range location.
 
 ### Two fires in one workday

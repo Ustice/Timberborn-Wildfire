@@ -22,10 +22,35 @@ public sealed class BurnPreviewTracer
         return new(selection.Sites, linked, count, selection.Wet, selection.Hot, selection.Empty);
     }
 
+    // Review only. A partial trace cannot distinguish a break from fuel
+    // that connects farther around the edge of the search.
+    internal (int Connected, int? AcrossGap) Review(FireGrid grid, BurnCells field, HashSet<int> fuel)
+    {
+        int connected = TraceFuel(grid, field, fuel, sortSeeds: false);
+        if (connected == PlannedBurn.ConnectedTileLimit) return (connected, null);
+
+        int layer = grid.Width * grid.Height;
+        var beyond = new HashSet<int>();
+        foreach (int i in _queue)
+        {
+            var (x, y, _) = grid.FromIndex(i);
+            for (int dy = -2; dy <= 2; dy++)
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                if (Math.Abs(dx) != 2 && Math.Abs(dy) != 2) continue;
+                if ((uint)(x + dx) >= grid.Width || (uint)(y + dy) >= grid.Height) continue;
+                int j = i + dx + dy * grid.Width;
+                if (IgnitionFootprint.HasFuel(field[j]) && !_columns.Contains(j % layer))
+                    beyond.Add(j % layer);
+            }
+        }
+        return (connected, beyond.Count);
+    }
+
     // Walk from all selected shapes together. Sorting preview seeds keeps
     // the visible frontier stable if the native picker changes its order.
     // A roof on a selected tile can reach another object in the same column.
-    internal int TraceFuel(FireGrid grid, BurnCells field, HashSet<int> fuel, bool sortSeeds = true)
+    private int TraceFuel(FireGrid grid, BurnCells field, HashSet<int> fuel, bool sortSeeds = true)
     {
         _seen.Clear();
         _columns.Clear();

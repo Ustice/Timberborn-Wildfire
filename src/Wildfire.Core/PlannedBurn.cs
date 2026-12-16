@@ -17,7 +17,13 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
     public int OutsideResponseRange { get; init; }
     public int InRangeWithoutStaff { get; init; }
     public int ConnectedTiles { get; init; }
+    public int? AcrossGapTiles { get; init; }
     public BurnPlantExposure Plants { get; init; }
+
+    // Once confirmed, only the owner, spark cell and wind govern dispatch.
+    // Never repeat the landscape survey during the fire step.
+    public static BurnSite[] RecheckSites(FireGrid grid, IReadOnlyList<ushort> field,
+        IEnumerable<IgnitionFootprint> objects) => BurnSelection.Pick(grid, new BurnCells(field), objects).Sites;
 
     public static PlannedBurn Inspect(FireGrid grid, IReadOnlyList<ushort> field, FireSimWind wind,
         IEnumerable<IgnitionFootprint> objects, Func<int, BurnMaterial>? materialAt = null,
@@ -51,11 +57,13 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
                 if (wind.DirectionX * dx + wind.DirectionY * dy > 0f) downwind.Add(j % layer);
             }
         }
+        var exposure = new BurnPreviewTracer().Review(grid, cells, footprint);
         return new(sites, wet, hot, empty, border.Count, downwind.Count, above.Count, wind, sources.Count != 0)
         {
             ExplosiveStock = explosiveStock,
             OilTank = oilTank,
-            ConnectedTiles = new BurnPreviewTracer().TraceFuel(grid, cells, footprint, sortSeeds: false),
+            ConnectedTiles = exposure.Connected,
+            AcrossGapTiles = exposure.AcrossGap,
             Plants = sources.Count > 0 && livePlants != null
                 ? BurnPlantExposure.Measure(grid, wind, sources, livePlants)
                 : default
