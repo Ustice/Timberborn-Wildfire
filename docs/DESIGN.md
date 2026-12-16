@@ -69,6 +69,8 @@ Faction direction for future playtests. Folktails emphasize prevention. Iron Tee
 - **Iron Teeth** use powered fans to direct smoke through the shared air simulation. Track the plume at the outlet. Test whether a route opens at the cost of pushing smoke into another neighborhood. Filters that capture ash are an open idea. If tested, account for collected material and full storage.
 - **Emberpelts** should tolerate more smoke. No dedicated building is planned yet. Decide separately how much protection extends to toxic exposure.
 
+The [first street comparison](qa/settlement-season.md#december-15--where-the-smoke-goes) favors showing the outlet in the fan placement preview. A short, strong push can transfer the entire hazard to a junction. Try aiming across a road toward an unoccupied tile and compare the risk along the whole route. Mist needs a visible fallout footprint, particularly near farms. These are experimental designs.
+
 Compare the same ignition and weather with the same preparation budget. Record heat before ignition, viable access routes, work interrupted, water, power, fallout and structural losses. Keep automation player-built through the existing sensors and logic.
 
 ### Explosions and stored goods

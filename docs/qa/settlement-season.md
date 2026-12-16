@@ -2347,3 +2347,27 @@ In a separate Unity batch replay using the extracted Mac kit from `f7e9b8b0`, fi
 | Lakes 296 | 260 | 47 | 0 |
 
 At level 5 the drought had 102 warm columns and 42 smoky ones. At level 3 both maps cleared. At full height in Lakes (256 × 256 × 33), median heat scanning time fell from 8.01 ms with the previous loop to 0.48 ms when skipping cold words in groups. Including terrain lookup and tile creation, heat took 0.75 ms, smoke 0.79 ms and contamination 0.71 ms. Each measurement used eight warm-ups and 41 timed calls against published planes with zero measured managed allocations on the calling thread. Only the selected layer samples. These timings exclude camera projection, mesh drawing and the running game. The [player check](../TEST_PLAN.md#heat-view) still needs a live pass for pointer input, legibility and rotation.
+
+### December 15 · Where the smoke goes
+
+**Check the outlet.** In a Metal replay on a cold street, a strong fan cleared six tiles of clean smoke sooner but moved the danger to the next junction. When we reversed the location of the source and the direction of the fan, the entire road was clear *less* often than with the fan off. The nearest outlet gained 68 hazardous observations while the middle lost 61. Turning the fan down helped in both directions.
+
+We used the Mac kit from `f7e9b8b0`, the wind and terrain at drought step 16420, two actual streets and all 188 path positions. The first street retained the original heat and smoke. On the second street the experiment put one maximum density puff at head height, two tiles from one end, with and without contamination. Two more branches moved that puff to the other end. No buildings, workers or purchases were simulated. The [replay](../../scripts/qa/season/airflow.py) holds the wind fixed. Every branch runs ten fire steps. The recorded seed stays separate from the 32 comparison seeds. Two fresh batch editor runs produced byte-identical results for all 1,155 branches.
+
+The table uses the first placement on the cold street. A step counts as clear when **all eight tiles**, including both ends, pass the ordinary foot and head risk threshold. Each column has 320 opportunities. The last column sums contaminated ash remaining on those tiles after the toxic trials.
+
+| Intervention | Clear steps with clean smoke | Clear steps with toxic smoke | Contaminated ash units |
+| --- | ---: | ---: | ---: |
+| Off | 230 | 200 | 32 |
+| Fan toward closer end, low | 291 | 264 | 32 |
+| Fan toward closer end, high | 230 | 200 | 61 |
+| Fan toward farther end, low | 291 | 267 | 32 |
+| Fan toward farther end, high | 230 | 204 | 104 |
+| Wetting alone | 230 | 200 | 32 |
+| Mist with fallout | 267 | 248 | 51 |
+
+The [experimental fan](../../scripts/qa/containment/Airflow.cs) moves up to two or seven density bands one tile before each normal step. Each push conserves density and density-weighted contamination. It stops at an obstruction, respects spare capacity and avoids mixing unlike grades. The normal shader then decays smoke by cell. Splitting one cloud can accelerate decay. The low setting's advantage needs testing against sustained smoke. On the recorded seed with toxic smoke, the lower settings actually increased unsafe observations in the middle from two to three or four. A street-wide average can hide a worse outcome for the beaver standing there.
+
+The wetting control adds one wetness band at foot and head height on steps 1, 4, 7 and 10 across the middle six tiles. Mist also brings two smoke bands down as one ash unit where capacity and grade permit. On the hot street both wet treatments lowered cumulative peak body-height heat from 7,159 to 5,426. Neither cleared the street during the observation window. Mist left 96 additional ash units. Three seeds had one to four extra burning cell-steps with either wet treatment. A cooler road alone cannot establish that a fire will die out sooner.
+
+This is a field experiment for [smoke management](https://github.com/Ustice/Timberborn-Wildfire/issues/57). The player kit has neither building. It leaves open power, payments, labor, safe handling of simultaneous field edits and travel by an actual crew.
