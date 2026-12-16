@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Persistence;
@@ -16,6 +17,19 @@ internal sealed class OwnedHistoryAssociation
     private readonly int _retainedCount;
     private readonly int[] _damage;
     internal IReadOnlyList<Guid> Ids { get; }
+
+    // Only the association publishes this array, in the immutable history’s
+    // Guid order. A restore callback may instead supply IDs in any order.
+    private sealed class OrderedIds : ReadOnlyCollection<Guid>
+    {
+        private readonly Guid[] _ids;
+        internal OrderedIds(Guid[] ids) : base(ids) => _ids = ids;
+        internal bool Has(Guid id) => Array.BinarySearch(_ids, id) >= 0;
+    }
+
+    internal static Predicate<Guid> OwnerLookup(IReadOnlyList<Guid> ids) =>
+        ids is OrderedIds ordered ? ordered.Has : new HashSet<Guid>(ids).Contains;
+
     internal IEnumerable<KeyValuePair<Guid, OwnedBodyRetention>> Retention =>
         _history.Owners.Select(static owner => new KeyValuePair<Guid, OwnedBodyRetention>(owner.EntityId, owner.Retention));
 
@@ -69,7 +83,7 @@ internal sealed class OwnedHistoryAssociation
         }
         if (index != ids.Length || witnessIndex != (definitions?.Definitions.Count ?? 0))
             throw new ArgumentException("History has no retained native binding.");
-        Ids = Array.AsReadOnly(ids);
+        Ids = new OrderedIds(ids);
         foreach (var credit in history.StorageCredits)
         {
             var owner = NativeFieldOrder.Find(history.Owners, credit.EntityId, static o => o.EntityId);

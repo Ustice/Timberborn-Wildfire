@@ -21,6 +21,14 @@ public sealed partial class OwnedWorldAdvancementTests
         var simulation = material.CaptureSimulation();
         var reversed = Read(spare, b, a);
         Assert.Equal([A, B], reversed.Ids);
+        var admitted = OwnedHistoryAssociation.OwnerLookup(reversed.Ids);
+        Assert.True(admitted(A));
+        Assert.True(admitted(B));
+        Assert.False(admitted(C)); // Has a binding, but no history.
+        var restoring = OwnedHistoryAssociation.OwnerLookup(new[] { B, C, A });
+        Assert.True(restoring(A));
+        Assert.True(restoring(C));
+        Assert.False(restoring(Guid.Empty));
         reversed.Validate(simulation, save.Consequences);
         Assert.Throws<ArgumentException>(() => Read(a, spare));
         Assert.Throws<ArgumentException>(() => Read(a, b, a));

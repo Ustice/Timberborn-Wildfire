@@ -11,7 +11,6 @@ namespace Wildfire.Timberborn.Runtime;
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
     private NativeProjection? _lastProjection;
-    private readonly HashSet<Guid> _historicalOwners = new();
     internal void TrackTerrain(bool enabled)
     {
 #if WILDFIRE_OBSERVE_CHANGES
@@ -45,15 +44,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         int refreshed = 0;
         var prefix = observeLifecycle && projection is not null && established && _guard is NativeResourceCoordinator { DispatchCapture: not null }
             ? new CheckedBodies(projection) : null;
-        // ReadOnlyCollection<Guid>.Contains over the array-backed history can box
-        // every candidate on Mono. Refill one typed index for this guarded read.
-        _historicalOwners.Clear();
-        for (int i = 0; i < historicalIds.Count; i++) _historicalOwners.Add(historicalIds[i]);
-        projection = projection is not null && projection.World.Grid == grid && projection.History.Matches(_historicalOwners)
+        // Only water intakes and tree remnants need historical membership.
+        // Reuse the published ordering instead of indexing the entire settlement.
+        var wasOwned = OwnedHistoryAssociation.OwnerLookup(historicalIds);
+        projection = projection is not null && projection.World.Grid == grid && projection.History.Matches(wasOwned)
             ? ValidateProjection(projection, allowRefresh: true, out refreshed, prefix) : null;
         bool reused = projection is not null;
         if (!reused) _reusedBodyCaptures = _freshBodyCaptures = refreshed = 0;
-        var current = projection ?? CaptureProjection(environment, prefix);
+        var current = projection ?? CaptureProjection(environment, wasOwned, prefix);
         int retained = prefix?.Retained ?? 0;
         var world = reused ? current.World.WithEnvironment(environment) : current.World;
         long bodiesAt = Stopwatch.GetTimestamp();
@@ -66,7 +64,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         bool compared = false;
 #if WILDFIRE_VERIFY_PROJECTION
         compared = reused;
-        if ((reused || mixed || retained > 0) && !world.SameReadings(CaptureProjection(environment).World))
+        if ((reused || mixed || retained > 0) && !world.SameReadings(CaptureProjection(environment, new HashSet<Guid>(historicalIds).Contains).World))
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
         return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
@@ -331,7 +329,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private bool SameMembers(NativeProjection projection) => projection.Entities.Matches(_entities.Entities);
 
-    private NativeProjection CaptureProjection(TimberbornInitialEnvironmentCapture environment, CheckedBodies? prefix = null)
+    private NativeProjection CaptureProjection(TimberbornInitialEnvironmentCapture environment,
+        Predicate<Guid> wasOwned, CheckedBodies? prefix = null)
     {
         var history = new NativeAdmissionHistory();
         var grid = environment.Grid;
@@ -368,7 +367,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // Older saves still need their exact previously admitted material owners.
             var intake = entity.GetComponent<NaturalWaterIntakeSpec>();
             var identity = new BlockIdentity(entity, block, id, reason, intake);
-            if (intake is not null && !history.WasOwned(id, _historicalOwners))
+            if (intake is not null && !history.WasOwned(id, wasOwned))
             {
                 var intakeIdentity = identity;
                 validate.Add(() => intakeIdentity.Matches(_entities));
@@ -387,7 +386,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     water.Block.Placement.Equals(waterPlacement) && ReferenceEquals(water.Block.Blocks, waterBlocks));
                 continue;
             }
-            bool unownedRemnant = reason == TimberbornInitialCaptureExclusion.TreeLeftover && !history.WasOwned(id, _historicalOwners);
+            bool unownedRemnant = reason == TimberbornInitialCaptureExclusion.TreeLeftover && !history.WasOwned(id, wasOwned);
             if (reason is { } omission && (omission != TimberbornInitialCaptureExclusion.TreeLeftover ||
                 unownedRemnant && !HasUnownedHarvestStock(entity, block, grid)))
             {

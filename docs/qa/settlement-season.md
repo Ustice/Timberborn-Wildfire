@@ -2423,3 +2423,11 @@ The bell tries ordinary offers first. Per refresh it can recheck one volunteer w
 ### Surveying water for one volunteer
 
 The [shoreline check](../../scripts/qa/native/ShoreInputBench.cs) compared the old terrain walk with the published water columns over 33 by 33 cells and 32 terrain levels. It used Timberborn’s terrain and thread-safe water services with supplied arrays, including stacked reservoirs, a removed ledge, a cleared slot, a dry intake with clean credit and a competing bucket. The ordered inputs matched before and after the changes to credit and terrain. With 101 eligible inputs the median over 31 scans in the Mac editor was 1,355 µs from terrain surfaces and 42 µs from water columns. This times finding possible inputs only. The volunteer still needs a clean column, an open bank and safe paths. The test excludes these later checks, inventory operations and settlement frame times.
+
+### December 16 · Owner history on the dense farm
+
+The native reader now uses the existing sorted history for intake and tree remnant lookups. With 12,497 synthetic owners, a separate local Mono test found the prior set retained about 490 KB after clearing. In 33 repetitions, median time to refill the set and query 128 keys was 0.52 ms. Looking up those keys directly took 0.03 ms. At 4,096 queries the set was faster, 0.66 versus 1.02 ms. Recheck this tradeoff on a settlement with thousands of stumps.
+
+On Mac Experimental build 26732583, the [dense colony replay](../../scripts/qa/baseline/README.md#normal-speed-on-a-private-settlement) still hit 100 ms on all 144 scheduled intervals. Median time was 151.29 ms, compared with 151.68 ms on the earlier build and 33.39 ms with the recorder alone. The builds also used different visual effects bundles. There is no clear improvement in frame pacing. The 134 rebuilds and 104,954 resident samples included no exposure or sample skips. Median body capture took 42.99 ms on the 131 rebuilds without a collection.
+
+On the held-wind Folktails save, all 48 dispatches passed independent verification with 34 matched layouts, 12 local patches and ten inventory effects.

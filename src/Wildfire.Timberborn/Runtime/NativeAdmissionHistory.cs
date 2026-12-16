@@ -7,17 +7,17 @@ internal sealed class NativeAdmissionHistory
 {
     private readonly List<(Guid Id, bool Owned)> _checks = new();
 
-    internal bool WasOwned(Guid id, HashSet<Guid> owners)
+    internal bool WasOwned(Guid id, Predicate<Guid> wasOwned)
     {
-        bool owned = owners.Contains(id);
+        bool owned = wasOwned(id);
         _checks.Add((id, owned));
         return owned;
     }
 
-    internal bool Matches(HashSet<Guid> owners)
+    internal bool Matches(Predicate<Guid> wasOwned)
     {
         foreach (var check in _checks)
-            if (owners.Contains(check.Id) != check.Owned) return false;
+            if (wasOwned(check.Id) != check.Owned) return false;
         return true;
     }
 }
