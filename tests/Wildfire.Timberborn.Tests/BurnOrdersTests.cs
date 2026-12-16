@@ -12,7 +12,10 @@ public sealed class BurnOrdersTests
     [Fact]
     public void WindDescriptionPointsWhereSmokeTravelsInTheCurrentView()
     {
-        Assert.Equal("Wildfire.Burn.Wind", BurnWind.Label(0, 0));
+        Assert.Equal("Wildfire.Burn.Wind", BurnWind.Project(0, 0, .5f).DirectionKey);
+        Assert.Equal("Wildfire.Burn.NoWind", BurnWind.Project(1, 0, 0).DirectionKey);
+        Assert.Equal(new BurnWind(1, 41), BurnWind.Project(1, 1, .4137f));
+        Assert.Equal(new BurnWind(-2, 1), BurnWind.Project(0, -1, .003f));
         // A tilted camera foreshortens the vertical component.
         foreach (var (x, y, label, opposite) in new[]
         {
@@ -20,8 +23,8 @@ public sealed class BurnOrdersTests
             (-.1f, .5f, "Up", "Down"), (-1f, .6f, "UpperLeft", "LowerRight")
         })
         {
-            Assert.Equal("Wildfire.Burn.Wind" + label, BurnWind.Label(x, y));
-            Assert.Equal("Wildfire.Burn.Wind" + opposite, BurnWind.Label(-x, -y));
+            Assert.Equal("Wildfire.Burn.Wind" + label, BurnWind.Project(x, y, 1).DirectionKey);
+            Assert.Equal("Wildfire.Burn.Wind" + opposite, BurnWind.Project(-x, -y, 1).DirectionKey);
         }
     }
 

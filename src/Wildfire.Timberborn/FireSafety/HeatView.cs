@@ -23,6 +23,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private readonly ITooltipRegistrar _tips;
     private readonly IAssetLoader _assets;
     private readonly ILoc _loc;
+    private readonly ITimberbornWindProvider _wind;
     private readonly CameraService _camera;
     private readonly SparkFinder _sparks;
     private FieldLegend _controls = null!;
@@ -42,8 +43,10 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
 
     public HeatView(UILayout layout, VisualElementLoader views, ITooltipRegistrar tips, IAssetLoader assets,
         ILoc loc, ILevelVisibilityService levels, EventBus events, TimberbornFireRuntime runtime, ITerrainService terrain,
-        InputService input, CameraService camera, TimberbornNaturalIgnition ignition, EntitySelectionService selection)
+        InputService input, CameraService camera, TimberbornNaturalIgnition ignition, EntitySelectionService selection,
+        ITimberbornWindProvider wind)
     {
+        _wind = wind;
         _sparks = new SparkFinder(ignition, selection, camera, loc);
         _layout = layout;
         _views = views;
@@ -150,6 +153,8 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
 
     private void Refresh(int top)
     {
+        // The player can rotate the camera with the simulation paused.
+        _controls.ShowWind(_wind.CurrentWind);
         if (!_runtime.TryObserveFireField(out var field))
         {
             _tiles.style.display = DisplayStyle.None;

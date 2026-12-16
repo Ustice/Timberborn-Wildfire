@@ -8,12 +8,13 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Research;
 
 // Drive only the public UI control and native cutaway on a paused, existing fire.
 public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVisibilityService levels,
-    SpeedManager speed, FireSafetyField field, SparkFinderWatch sparks)
+    SpeedManager speed, FireSafetyField field, SparkFinderWatch sparks, ITimberbornWindProvider wind)
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "heat-view"));
     private int frame;
@@ -100,10 +101,32 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
         button.SendEvent(click);
     }
 
+    // Compare the actual rotated visual element to the projected map vector,
+    // independently of the burn preview's direction names and angle calculation.
+    private void CheckWind(string name)
+    {
+        var legend = (VisualElement)typeof(HeatView).GetField("_legend", Private).GetValue(view);
+        var row = legend.Q("WildfireWind");
+        var arrow = row[0];
+        var sample = wind.CurrentWind;
+        var cam = Camera.main;
+        var point = cam.transform.position + cam.transform.forward * 50;
+        Vector2 delta = cam.WorldToScreenPoint(point + new Vector3(sample.DirectionX, 0, sample.DirectionY))
+            - cam.WorldToScreenPoint(point);
+        Vector2 rendered = arrow.worldTransform.MultiplyVector(Vector3.right);
+        float alignment = Vector2.Dot(rendered.normalized, new Vector2(delta.x, -delta.y).normalized);
+        var percent = Math.Round(sample.Strength * 100);
+        if (percent <= 0 || arrow.worldBound.width < 1 || alignment < .9238f ||
+            !row.Q<Label>().text.Contains($"{percent}%"))
+            throw new InvalidDataException($"Wind indicator disagrees with the map at {name}: {alignment}");
+        Debug.Log($"HEATWIND {name} percent={percent} dx={rendered.x} dy={rendered.y} alignment={alignment}");
+    }
+
     private void Capture(string name)
     {
         var tiles = (VisualElement)typeof(HeatView).GetField("_tiles", Private).GetValue(view);
         var columns = (FieldColumns)tiles.GetType().GetField("_columns", Private).GetValue(tiles);
+        if (toggle.value) CheckWind(name);
         if (name is "heat" or "turned")
         {
             // Probe the same ground point before and after rotating the camera.

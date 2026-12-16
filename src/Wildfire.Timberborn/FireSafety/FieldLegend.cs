@@ -3,6 +3,7 @@ using Timberborn.TooltipSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Core;
+using Wildfire.Timberborn.Tools;
 
 namespace Wildfire.Timberborn.FireSafety;
 
@@ -13,6 +14,7 @@ internal sealed class FieldLegend
     private readonly Button _findPeak;
     private readonly Button[] _tabs;
     private readonly Label _label = Text();
+    private readonly WindIndicator _wind = new();
     private readonly Label _detail = Text();
     private readonly VisualElement _scale = new() { pickingMode = PickingMode.Ignore };
     private int? _peak;
@@ -27,7 +29,7 @@ internal sealed class FieldLegend
         _onChanged = onChanged;
         Root.pickingMode = PickingMode.Ignore;
         Root.style.position = Position.Absolute;
-        Root.style.top = 18;
+        Root.style.top = 36; // Leave the native resources row visible.
         Root.style.left = Length.Percent(50);
         Root.style.translate = new Translate(Length.Percent(-50), 0, 0);
         Root.style.width = 320;
@@ -45,6 +47,7 @@ internal sealed class FieldLegend
         _scale.style.flexDirection = FlexDirection.Row;
         _scale.style.marginTop = 4;
         Root.Add(_scale);
+        Root.Add(_wind);
         Root.Add(prevention);
         _detail.style.marginTop = 4;
         Root.Add(_detail);
@@ -126,6 +129,8 @@ internal sealed class FieldLegend
         _peak = peak;
         _hiddenFire = hiddenFire;
     }
+
+    internal void ShowWind(FireSimWind wind) => _wind.Present(BurnWind.InView(wind), _loc);
 
     internal void ShowReading(FieldColumns.Reading? reading)
     {

@@ -38,6 +38,12 @@ def audit(folder, source):
         require(picks == [("38", "23", str(z), str(density), str(taint))], "Wrong smoke hover")
     require([r[0] for r in rows] == ["plain", "heat", *extra, "floor", "buried", "turned", "off", "advanced"],
             "Missing comparison")
+    winds = re.findall(r"^HEATWIND (\w+) percent=(\d+) dx=(\S+) dy=(\S+) alignment=(\S+)", log, re.M)
+    require([name for name, *_ in winds] == [r[0] for r in rows if r[1] == "True"],
+            "Missing wind readout on a visible layer")
+    require(all(float(alignment) >= .9238 for *_, alignment in winds), "Arrow points away from the wind")
+    paused = {name: (round(float(x), 2), round(float(y), 2)) for name, _, x, y, _ in winds if name != "advanced"}
+    require(paused["heat"] != paused["turned"], "Arrow did not rotate with the paused map")
     for name, active, top, count, peak, display in rows:
         require((folder/f"{name}.png").is_file(), "Missing view")
         if name in ("plain", "off"):
