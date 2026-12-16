@@ -9,6 +9,20 @@ public sealed class WardenPresentationTests
         WardenPhase.Idle, WardenResponseReason.None);
 
     [Fact]
+    public void ShiftEndRetiresTheWatchMessageWithoutHidingWorkInProgress()
+    {
+        var night = Ready with { OffDuty = true, Reason = WardenResponseReason.NoFire };
+        string Status(WardenStationViewState state) => WardenStationPresentation.StatusKey(state);
+        Assert.Equal("Wildfire.Warden.OffDuty", Status(night));
+        Assert.Equal("Wildfire.Warden.OffDuty", Status(night with { Reason = WardenResponseReason.None }));
+        Assert.Equal("Wildfire.Warden.NoFire", Status(night with { OffDuty = false }));
+        Assert.Equal("Wildfire.Warden.NoWorker", Status(night with { AssignedWorkers = 0 }));
+        Assert.Equal("Wildfire.Warden.Restocking", Status(night with { Restocking = true }));
+        Assert.Equal("Wildfire.Warden.Approaching", Status(night with { Phase = WardenPhase.Approaching }));
+        Assert.Equal("Wildfire.Warden.Returning", Status(night with { Phase = WardenPhase.Returning }));
+    }
+
+    [Fact]
     public void ACompletedRefillClearsTheLastWaterShortageEvenAfterTheShiftEnds()
     {
         var waiting = Ready with { Reason = WardenResponseReason.NoWater };

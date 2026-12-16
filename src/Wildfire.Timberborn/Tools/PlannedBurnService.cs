@@ -108,6 +108,8 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
             return;
         }
         var lines = new List<string> { _loc.T("Wildfire.Burn.Sites", plan.Sites.Length, plan.OutsideResponseRange) };
+        if (plan.InRangeWithoutStaff > 0)
+            lines.Add(_loc.T("Wildfire.Burn.Unstaffed", plan.InRangeWithoutStaff));
         if (plan.Wet + plan.Hot + plan.Empty > 0) lines.Add(skipped);
         lines.Add(_loc.T("Wildfire.Burn.Border", plan.BorderTiles, plan.DownwindTiles));
         if (plan.OverheadTiles > 0) lines.Add(_loc.T("Wildfire.Burn.Above", plan.OverheadTiles));
@@ -154,7 +156,9 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         if (review && materialAt == null) return null;
         var plan = PlannedBurn.Inspect(grid, field.Cells, _wind.CurrentWind,
             Footprints(owners, grid), materialAt, LivePlants(grid));
-        return review ? plan with { OutsideResponseRange = _coverage.CountOutside(grid, plan.Sites) } : plan;
+        if (!review) return plan;
+        var (outside, unstaffed) = _coverage.Review(grid, plan.Sites);
+        return plan with { OutsideResponseRange = outside, InRangeWithoutStaff = unstaffed };
     }
 
     // Evaluated only during review and confirmation of a contaminated burn.

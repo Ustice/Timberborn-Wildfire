@@ -322,6 +322,16 @@ To replay a Warden stuck spraying one oak, use a tainted grove with two consecut
 
 For the Warden regression, compare the original farm-facing trial with a fresh `tainted-standard` run on the same dawn and shader. Use `python3 -B scripts/qa/season/approach.py ORIGINAL_FOLDER REPLAY_FOLDER DAWN_FOLDER/end.timber`. The observer records physical position, requested approach and navigation access during preparation. The check requires a water receipt for both entrance offsets observed in the original. This is a fixture-specific replay and needs both old interruptions to reproduce the comparison.
 
+### The end of a Warden shift
+
+Set `WILDFIRE_QA_BRANCH=experimental` and `WILDFIRE_QA_PACKAGE` to the extracted Mac player build. Use the private Iron Teeth archive containing the pinned day 216 `fire-797.timber`. Run `bun scripts/qa/season/warden-shift.ts ARCHIVED_TRIAL MODE` once per mode. The launcher stages a new copy each time.
+
+- `watch` opens and cancels the same oak review before and after the shift. Check the mounted station, warning, worker, five water, clock and saved state.
+- `day` confirms the review while the Warden is on shift. Follow the actual delivery to the selected oak.
+- `night` waits for the worker’s own working hours to end, then confirms the second review. Check that no sortie starts.
+
+Both ignitions run for 60 fire steps. Compare the total sprays, burning cells and fuel left at the oak. The two times of day have different ignition ticks and the settlement keeps changing. This checks dispatch and warnings. Isolating the effect of a single spray requires a separate experiment.
+
 ### Two fires in one workday
 
 Use the clean `STOCK_DAWN` parent with `bun scripts/qa/season/iron.ts two-standard PARENT_ID` and then `five-standard` against that same parent. Supply the same Mac bundle and its SHA-256 as in the wind comparison. The private observer splits the five oaks into two orders 40 normal fire steps apart. It sets the reserve from the station panel. The rest of the day runs through the native scheduler. Run `python3 -B scripts/qa/season/repeat.py compare TWO_FOLDER FIVE_FOLDER PARENT_FOLDER/end.timber` to check the source, bundle, dispatches, both plans, first ignition fields, trace at saves, water applications and refills. This fixture requires a clear step before each order and one committed spray per oak.

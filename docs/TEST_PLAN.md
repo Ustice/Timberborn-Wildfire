@@ -300,3 +300,23 @@ the Folktails reload and none on the Iron Teeth reload. All 698 dispatches
 matched their expected game updates from those openings. At step 85 every
 cell showing flame, heat, smoke or ash on the Iron Teeth map matched the
 earlier manual continuation, including its packed fuel and air values.
+
+On the same Mac build, the private ZIP `2c525fee78c0` from `a8fbd446`
+passed both replays. The active cells and their values matched the earlier
+runs across all 698 steps. At dawn each colony differed at six cold cells
+where the native saves had different saplings. All transport values agreed.
+The ZIP also passed the 2,795 adapter tests. These runs included a private
+observer. The published ZIP is unchanged.
+
+### Planned burns near shift end
+
+The [Warden shift trial](../scripts/qa/season/README.md#the-end-of-a-warden-shift)
+uses a dry oak with 15 fuel, a single assigned Warden and five water.
+On Mac Experimental build 26732583, the station and burn review changed
+at the end of the 16-hour shift. The oak stayed in range. Cancelling the
+second review preserved the clock, Wildfire state and every entity.
+
+When lit on duty, the oak received a spray and had 13 fuel left with
+no flame after 60 steps. When lit after the shift, it received no spray
+and was still burning with seven fuel left. These are separate starts
+at different times. Only the dispatch outcome tests the staffing warning.

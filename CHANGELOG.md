@@ -6,6 +6,7 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- The burn review warns when a target is within range but nobody is on watch. Warden stations also show when their assigned worker is off duty.
 - In Heat view, choose **Dead plants** or **Workshops** to find the next visible source of sparks. The selection panel explains how to prevent ignition.
 - Select **Fire** in Heat view to find the strongest visible flame. If the cutaway hides every flame, the legend shows the lowest burning level. Use **Heat** to check for lingering hot spots.
 - Lowering the cutaway hides flames, smoke and steam from the hidden levels. Raising it reveals the current fire, even while paused.

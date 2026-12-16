@@ -1,6 +1,7 @@
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.EntitySystem;
+using Timberborn.EnterableSystem;
 using Timberborn.InventorySystem;
 using Timberborn.Navigation;
 using Timberborn.WorkSystem;
@@ -18,6 +19,8 @@ internal static class BurnRangeBench
     {
         var bellHost = new GameObject("Bell");
         var stationHost = new GameObject("Warden");
+        var keeperHost = new GameObject("Keeper");
+        var wardenHost = new GameObject("Warden employee");
         try
         {
             var coverage = new FireResponseCoverage();
@@ -29,7 +32,10 @@ internal static class BurnRangeBench
             var bellEntity = Empty<EntityComponent>();
             var bellId = Guid.NewGuid();
             Set(bellEntity, "<EntityId>k__BackingField", bellId);
-            Bind(bellHost, bell, bellRange, bellPause, bellJobs, bellEntity, Empty<BlockObject>(), Empty<BuildingAccessible>());
+            var gate = Empty<Enterable>();
+            var keepers = new List<Worker>();
+            Set(bellJobs, "_assignedWorkers", keepers);
+            Bind(bellHost, gate, bell, bellRange, bellPause, bellJobs, bellEntity, Empty<BlockObject>(), Empty<BuildingAccessible>());
             Set(bellAccess, "_accesses", new List<Vector3> { new(0.5f, 2, 4.5f) });
             Set(bell, "<Access>k__BackingField", bellAccess);
             Set(bell, "<Workplace>k__BackingField", bellJobs);
@@ -41,6 +47,8 @@ internal static class BurnRangeBench
             var stationRange = new WardenStationRange(null, null, coverage);
             var supply = Empty<Inventory>();
             var jobs = Empty<Workplace>();
+            var wardens = new List<Worker>();
+            Set(jobs, "_assignedWorkers", wardens);
             var entry = Empty<Accessible>();
             var accesses = new List<Vector3> { new(36.5f, 2, 4.5f) };
             Set(entry, "_accesses", accesses);
@@ -58,12 +66,18 @@ internal static class BurnRangeBench
             // Exact shared edge at x=16. One level above it is outside both spheres.
             BurnSite Site(int x, int z = 2) => new(Guid.NewGuid(), grid.ToIndex(x, 4, z));
             var sites = new[] { Site(15), Site(16), Site(16, 3), Site(17) };
-            int Outside() => coverage.CountOutside(grid, sites);
+            int Outside() => coverage.Review(grid, sites).Outside;
             Require(Outside() == 4, "Unfinished ranges counted");
             bellRange.OnEnterFinishedState();
             Require(Outside() == 2, "Bell edge mismatch");
             stationRange.OnEnterFinishedState();
             Require(Outside() == 1, "Overlapping ranges double counted or ignored elevation");
+            Require(coverage.Review(grid, sites) == (1, 3), "Empty stations looked staffed");
+            wardens.Add(Assign(wardenHost, jobs, null));
+            Require(coverage.Review(grid, sites) == (1, 1), "On-shift Warden missed shared edge");
+            keepers.Add(Assign(keeperHost, bellJobs, gate));
+            Require(coverage.Review(grid, sites) == (1, 0), "Keeper at the bell overlooked");
+            keepers.Clear();
             Set(bellPause, "<Paused>k__BackingField", true);
             Require(Outside() == 2, "Paused bell counted");
             accesses.Clear();
@@ -73,16 +87,31 @@ internal static class BurnRangeBench
             Require(Outside() == 1, "Restored stations ignored");
             stationRange.OnExitFinishedState();
             Require(Outside() == 2, "Retired station counted");
-            Require(coverage.CountOutside(grid, new[] { new BurnSite(bellId, grid.ToIndex(0, 4, 2)) }) == 1,
+            Require(coverage.Review(grid, new[] { new BurnSite(bellId, grid.ToIndex(0, 4, 2)) }) == (1, 0),
                 "A targeted bell protected its own burn");
             coverage.Unload();
             Require(Outside() == 4, "Retained ranges after unload");
-            Debug.Log("BENCH burn review shared edge, height, pause, exit, target and access changes");
+            Debug.Log("BENCH burn review shared edge, staffing, height, pause, exit, target and access changes");
         }
         finally
         {
+            UnityEngine.Object.DestroyImmediate(keeperHost);
+            UnityEngine.Object.DestroyImmediate(wardenHost);
             UnityEngine.Object.DestroyImmediate(bellHost);
             UnityEngine.Object.DestroyImmediate(stationHost);
         }
+    }
+
+    private static Worker Assign(GameObject host, Workplace workplace, Enterable building)
+    {
+        var worker = Empty<Worker>();
+        var hours = Empty<WorkerWorkingHours>();
+        var entry = Empty<Enterer>();
+        Bind(host, worker, hours, entry);
+        Set(hours, "_ignoreWorkingHours", true);
+        Set(worker, "<Workplace>k__BackingField", workplace);
+        Set(entry, "<CurrentBuilding>k__BackingField", building);
+        worker.EnableComponent();
+        return worker;
     }
 }

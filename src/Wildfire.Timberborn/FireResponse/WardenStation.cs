@@ -42,6 +42,19 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
             return reservation.Inventory == Inventory ? reservation.GoodAmount.GoodId : null;
         }
     }
+    // New assignments follow the worker's own hours. Ongoing trips may
+    // finish after the shift, including across a save.
+    internal bool HasWardenOnShift
+    {
+        get
+        {
+            foreach (var worker in Workplace.AssignedWorkers)
+                if (worker.Employed && ReferenceEquals(worker.Workplace, Workplace) &&
+                    worker.GetComponent<WorkerWorkingHours>().AreWorkingHours) return true;
+            return false;
+        }
+    }
+
     public bool Restocking => IncomingSupply is not null;
     private static readonly ComponentKey Key = new("Wildfire.WardenStation");
     private static readonly PropertyKey<int> TargetKey = new("ReserveTarget");

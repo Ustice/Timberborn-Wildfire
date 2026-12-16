@@ -1,0 +1,81 @@
+"""Review the same in-range oak before and after a Warden's shift."""
+import csv
+import json
+from pathlib import Path
+import re
+import sys
+import zipfile
+
+from check import Reading, check_archive, digest, observed_steps, require
+from cooling import check_elapsed, decode, projection, summarize
+
+
+def world(path):
+    with zipfile.ZipFile(path) as archive:
+        return json.loads(archive.read("world.json"))
+
+
+def crew(data):
+    entities = data["Entities"]
+    station, = [e for e in entities if e["Template"] == "Wildfire.WardenStation.IronTeeth"]
+    worker, = [e for e in entities if e["Components"].get("Worker", {}).get("Workplace") == station["Id"]]
+    goods = station["Components"]["Inventory:Wildfire.WardenStation"]["Storage"]["Goods"]
+    require(goods == [{"Good": "Water", "Amount": 5}], "Expected five water at the review")
+    return station["Id"], worker["Id"]
+
+
+def audit(folder, source):
+    check_archive(folder)
+    require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
+    mode = (folder/"warden-shift").read_text()
+    require(mode in ("watch", "day", "night"), "Unknown trial")
+    log = (folder/"game.log").read_text()
+    require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
+    with (folder/"probe"/"Localizations"/"enUS.csv").open() as file:
+        loc = {r[0]: r[1] for r in csv.reader(file) if len(r) >= 2}
+    rows = re.findall(r"^SHIFT hours=(\w+) status=(.+?) review=(.*)$", log, re.M)
+    require([r[0] for r in rows] == (["True"] if mode == "day" else ["True", "False"]), "Missing shift evidence")
+    for hours, status, review in rows:
+        night = hours == "False"
+        require(status == loc["Wildfire.Warden.OffDuty" if night else "Wildfire.Warden.Ready"], "Wrong duty")
+        require(loc["Wildfire.Burn.Sites"].format(1, 0) in review and
+                (loc["Wildfire.Burn.Unstaffed"].format(1) in review) == night, "Wrong staffed coverage")
+
+    opening = Reading(folder/"opening.timber", 128)
+    require(opening.day == 216 and opening.time % 768 == 459 and opening.tick == 797, "Unexpected opening")
+    assignment = crew(world(opening.path))
+    before = opening
+    if mode != "day":
+        before = Reading(folder/"after-shift.timber", 128)
+        require(512 <= before.time % 768 <= 515 and assignment == crew(world(before.path)), "Different shift or staff")
+    end = Reading(folder/("after-cancel.timber" if mode == "watch" else "after-fire.timber"), 128)
+    check_elapsed(opening, end, observed_steps(folder, log))
+    steps = decode((folder/"cooling.bin").read_bytes())
+    require(list(steps) == list(range(opening.tick+1, end.tick+1)) and steps[end.tick] == projection(end),
+            "Missing observations or disagreement with final save")
+    if mode == "watch":
+        a, b = world(before.path), world(end.path)
+        require(a["Entities"] == b["Entities"] and all(a["Singletons"][key] == b["Singletons"][key]
+                for key in ("DayNightCycle", "WildfireRuntime")), "Cancelling the review changed the world")
+        print("Same Warden and five water. Coverage warning changed at shift end. Cancel preserved the world.")
+        return
+
+    # Validate the chosen oak independently of the panel or executor log.
+    root = 65 + 128*(56 + 128*16)
+    require(before.cells[root] == 0x110f and steps[before.tick+1][root][0] >> 13, "Expected the dry oak to catch")
+    phases = re.findall(r"^SHIFT_RUN age=(\d+) hours=(\w+) phase=(\w+)$", log, re.M)
+    sprays = re.findall(r'^wildfire_warden .* phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
+    if mode == "day":
+        require(phases and phases[0] == ("0", "True", "Idle") and
+                any(hours == "True" and phase == "AwaitingApplication" for _, hours, phase in phases) and
+                sprays == [str(root)], "Expected one daytime spray on the reviewed oak")
+    else:
+        require(phases == [("0", "False", "Idle")] and not sprays, "Unexpected overnight dispatch")
+    history = [summarize(row)["fire"] for tick, row in steps.items() if tick > before.tick]
+    require(len(history) >= 60 and any(history), "Did not follow the fire")
+    print(mode, "sprays", len(sprays), "peak flames", max(history), "after", len(history), "steps", history[-1],
+          "oak fuel left", end.cells[root] & 15)
+
+
+if __name__ == "__main__":
+    audit(*map(Path, sys.argv[1:]))

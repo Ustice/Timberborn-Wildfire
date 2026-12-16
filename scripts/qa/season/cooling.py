@@ -54,6 +54,10 @@ def check_clock(start, opened, end, observed):
     require(start.seed == opened.seed == end.seed and start.day == 1 and end.time == 2*768, "Wrong colony or dawn")
     require(opened.time-start.time == offset.get(start.seed), "Unexpected native clock on paused reload")
     require((opened.tick, opened.phase) == (start.tick, start.phase), "Reload changed fire time")
+    check_elapsed(opened, end, observed)
+
+
+def check_elapsed(opened, end, observed):
     require((end.tick-opened.tick)*FIRE_STEP + end.phase-opened.phase == (end.time-opened.time)*GAME_TICK,
             "Lost simulation time")
     expected = []

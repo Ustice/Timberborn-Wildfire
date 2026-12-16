@@ -22,7 +22,8 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
     public void Load()
     {
         if (!File.Exists(Path.Combine(GroveDrill.Directory, "player-package.json"))) return;
-        if (File.Exists(Path.Combine(GroveDrill.Directory, "cooling"))) cooling = new CoolingWatch(field);
+        if (File.Exists(Path.Combine(GroveDrill.Directory, "cooling")) ||
+            File.Exists(Path.Combine(GroveDrill.Directory, "warden-shift"))) cooling = new CoolingWatch(field);
         update = typeof(TimberbornFireRuntime).GetField("_gameUpdateId", Private)
             ?? throw new MissingFieldException("Fire update counter unavailable");
         completed = typeof(TimberbornFireRuntime).GetEvent("CompletedFireTick", Private)

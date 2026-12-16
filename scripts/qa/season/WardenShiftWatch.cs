@@ -1,0 +1,115 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Timberborn.BlockSystem;
+using Timberborn.CameraSystem;
+using Timberborn.CoreUI;
+using Timberborn.EntitySystem;
+using Timberborn.Localization;
+using Timberborn.SelectionSystem;
+using Timberborn.TemplateSystem;
+using Timberborn.TimeSystem;
+using Timberborn.WorkSystem;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Wildfire.Timberborn.FireResponse;
+using Wildfire.Timberborn.FireSafety;
+
+namespace Wildfire.Research;
+
+// Let the district clock end a real shift. Do not edit employment, orders or water.
+public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
+    SpeedManager speed, IDayNightCycle clock, GroveBurn burn, WardenStationFragment panel, ILoc loc, FireSafetyField field, PlayerClock dispatches)
+{
+    private static readonly string Marker = Path.Combine(GroveDrill.Directory, "warden-shift");
+    private readonly string mode = File.Exists(Marker) ? File.ReadAllText(Marker) : null;
+    public bool Active => mode != null;
+    private long? ignition;
+    private string prior;
+    private WardenStation station;
+    private Worker worker;
+    private BlockObject tree;
+    private DialogBox dialog;
+    private int frame;
+    private float deadline;
+    private bool Working => worker.GetComponent<WorkerWorkingHours>().AreWorkingHours;
+
+    public void Observe(Action<string> checkpoint, Action quit)
+    {
+        if (frame == 0)
+        {
+            checkpoint("opening");
+            deadline = Time.realtimeSinceStartup + 120;
+            station = entities.Entities.Select(e => e.GetComponent<WardenStation>()).Single(s => s && s.Operational);
+            worker = station.Workplace.AssignedWorkers.Single();
+            tree = entities.Entities.Select(e => e.GetComponent<BlockObject>()).Single(b => b && b.Positioned &&
+                b.Coordinates == new Vector3Int(65, 56, 16) && b.GetComponent<TemplateSpec>().TemplateName == "Oak");
+            selection.Select(station.GetComponent<BlockObject>());
+            camera.RestoreState(new CameraState(new Vector3(67, 16, 67), -2.8f, 9, 48));
+        }
+        if (Time.realtimeSinceStartup > deadline || clock.DayNumber != 216)
+            throw new InvalidDataException("Missed shift change");
+        if (ignition is long start)
+        {
+            var phase = worker.GetComponent<WardenExecutor>().Phase;
+            var current = $"hours={Working} phase={phase}";
+            if (current != prior) Debug.Log($"SHIFT_RUN age={field.Revision - start} {current}");
+            prior = current;
+            if (field.Revision - start < 60) return;
+            speed.ChangeSpeed(0);
+            if (speed.CurrentSpeed != 0) return;
+            Finish("after-fire");
+            return;
+        }
+        switch (++frame)
+        {
+            case 20: Inspect(false); break;
+            case 35: Capture("day"); break;
+            case 40: Decide("day"); break;
+            case 50: speed.ChangeSpeed(2); break;
+            case 51:
+                if (Working) { frame--; break; }
+                speed.ChangeSpeed(0);
+                break;
+            case 59: checkpoint("after-shift"); break;
+            case 70: Inspect(true); break;
+            case 85: Capture("night"); break;
+            case 90: Decide("night"); break;
+            case 100: Finish("after-cancel"); break;
+        }
+
+        void Decide(string when)
+        {
+            if (mode != when) { dialog.OnUICancelled(); return; }
+            ignition = field.Revision;
+            dialog.OnUIConfirmed();
+            speed.ChangeSpeed(1);
+        }
+
+        void Finish(string tag)
+        {
+            checkpoint(tag);
+            dispatches.Finish();
+            quit();
+        }
+    }
+
+    private void Inspect(bool offDuty)
+    {
+        var status = (Label)typeof(WardenStationFragment).GetField("_status",
+            BindingFlags.Instance | BindingFlags.NonPublic).GetValue(panel);
+        if (status.panel == null || status.worldBound.width <= 0 || station.Workplace.AssignedWorkers.Single() != worker ||
+            !station.Operational || Working == offDuty || (status.text == loc.T("Wildfire.Warden.OffDuty")) != offDuty)
+            throw new InvalidDataException("Unexpected Warden status " + status.text);
+        dialog = burn.OpenReview(tree);
+        string text = string.Join(" ", dialog.GetPanel().Query<Label>().ToList().Select(l => l.text));
+        Debug.Log($"SHIFT hours={Working} status={status.text} review={text.Replace("\n", " | ")}");
+        if (!text.Contains(loc.T("Wildfire.Burn.Sites", 1, 0)) ||
+            text.Contains(loc.T("Wildfire.Burn.Unstaffed", 1)) != offDuty)
+            throw new InvalidDataException("Burn review missed staffing change");
+    }
+
+    private static void Capture(string tag) =>
+        FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, tag + ".png"));
+}
