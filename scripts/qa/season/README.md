@@ -701,7 +701,7 @@ through the next dawn. The last 60 must be free of flame, flashes, smoke
 and heat. The two cases start with very different damage totals.
 
 Use `bun scripts/qa/season/warehouse.ts COOLED shaft` with the **new**
-day 454 archive ID from the dry case. The observer tries the recovery
-action on a loaded vertical shaft and then on an adjacent power line.
+day 454 archive ID from the dry case. The observer checks the warning on a distant shaft before trying the
+recovery action on a loaded vertical shaft and then a reachable span.
 Inspect the refusal, order and completed site. The latter must rejoin
 both native neighbors. Keep copies and trial reports private.

@@ -546,3 +546,10 @@ had its original orientation and both direct mechanical links. This
 checks reconnection, not power output under load. The live case covers
 a Folktails vertical shaft. Exercise the horizontal and Iron Teeth
 versions before treating them as playtested.
+
+On a separate copy, ordering the shaft farther down the line produced
+a native district access warning **after** the old shaft was gone. Its
+site received no goods all day. With `1dd066e0fa5e` select that shaft
+before ordering. Confirm the warning appears while it is still intact.
+Select the reachable span and check that the warning is absent. The
+player can still queue work while arranging access.

@@ -1,3 +1,8 @@
+using Timberborn.BlockObjectAccesses;
+using Timberborn.BlockSystem;
+using Timberborn.BuildingsNavigation;
+using Timberborn.MapStateSystem;
+using Timberborn.Navigation;
 using Timberborn.WaterBuildings;
 using Timberborn.BaseComponentSystem;
 using Timberborn.Buildings;
@@ -16,6 +21,8 @@ namespace Wildfire.Timberborn.FireSafety;
 public sealed class StructureRecoveryFragment : IEntityPanelFragment
 {
     private readonly ILoc _loc;
+    private readonly IDistrictService _districts;
+    private readonly MapSize _map;
     private readonly TimberbornFireRuntime _runtime;
     private readonly TimberbornOwnedStructureRebuildApi _rebuild;
     private VisualElement _root = null!;
@@ -29,8 +36,15 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     private Enterable? _entrance;
     private string? _blocker;
 
-    public StructureRecoveryFragment(ILoc loc, TimberbornFireRuntime runtime, TimberbornOwnedStructureRebuildApi rebuild)
-    { _loc = loc; _runtime = runtime; _rebuild = rebuild; }
+    public StructureRecoveryFragment(ILoc loc, TimberbornFireRuntime runtime, TimberbornOwnedStructureRebuildApi rebuild,
+        IDistrictService districts, MapSize map)
+    {
+        _loc = loc;
+        _runtime = runtime;
+        _rebuild = rebuild;
+        _districts = districts;
+        _map = map;
+    }
 
     public VisualElement InitializeFragment()
     {
@@ -60,7 +74,20 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         _description.text = _supported
             ? DescribeCost(entity.GetComponent<Building>(), template)
             : _loc.T(entity.GetComponent<Floodgate>() ? "Wildfire.Recovery.Gate" : "Wildfire.Recovery.Unsupported");
+        if (_supported && _status is { Damaged: true } && OutsideDistrict(entity))
+            _description.text += "\n" + _loc.T("Wildfire.Recovery.NoAccess");
         UpdateFragment();
+    }
+
+    // A finished building has cleared its construction accesses. Ask the same generator
+    // as a new site, once on selection. The player can still queue work ahead of a path.
+    private bool OutsideDistrict(BaseComponent entity)
+    {
+        if (entity.GetComponent<IConstructionSiteAccessProvider>() != null ||
+            !entity.TryGetComponent(out BlockObjectAccessGenerator generator)) return false;
+        int floor = entity.GetComponent<BlockObject>().CoordinatesAtBaseZ.z;
+        return !generator.GenerateAccesses(floor - 1, _map.TotalSize.z - 1)
+            .Any(_districts.IsOnInstantDistrictRoadSpill);
     }
 
     private string DescribeCost(Building building, string template)

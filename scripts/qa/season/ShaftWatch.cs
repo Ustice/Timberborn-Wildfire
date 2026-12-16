@@ -47,6 +47,15 @@ public sealed class ShaftWatch(EntityRegistry entities, EntitySelectionService s
         selection.Select(site);
     }
 
+    private void CheckAccess(bool connected)
+    {
+        string label = Control<Label>("_description").text;
+        bool warned = label.Contains(loc.T("Wildfire.Recovery.NoAccess"));
+        Debug.Log($"SHAFT no access warning={warned} expected={!connected}");
+        if (Control<EntityComponent>("_entity")?.EntityId != original || warned == connected)
+            throw new InvalidDataException("Incorrect district access guidance");
+    }
+
     private void Order(string expected)
     {
         var button = Control<Button>("_button");
@@ -73,23 +82,29 @@ public sealed class ShaftWatch(EntityRegistry entities, EntitySelectionService s
     {
         switch (++frame)
         {
-            case 1: Select(97, 62, 5); break;
-            case 24:
+            case 1: Select(98, 65, 5); break;
+            case 22:
+                CheckAccess(false);
+                FrameWatch.Screenshot(FileAt("unreachable.png"));
+                break;
+            case 33: Select(97, 62, 5); break;
+            case 56:
                 Order("Dependents");
                 if (Id(Shaft(97, 62, 5)) != original) throw new InvalidDataException("Shaft stack disturbed");
                 checkpoint("refused");
                 break;
-            case 35: FrameWatch.Screenshot(FileAt("refusal.png")); break;
-            case 44:
+            case 67: FrameWatch.Screenshot(FileAt("refusal.png")); break;
+            case 76:
                 Select(96, 62, 6);
                 left = Shaft(95, 62, 6).GetComponent<MechanicalNode>();
                 right = Shaft(97, 62, 6).GetComponent<MechanicalNode>();
                 break;
-            case 65:
+            case 97:
+                CheckAccess(true);
                 if (!Connected()) throw new InvalidDataException("Source shaft missing its neighbors");
                 FrameWatch.Screenshot(FileAt("before.png"));
                 break;
-            case 74:
+            case 106:
                 Order("Started");
                 site = Shaft(96, 62, 6);
                 if (Id(site) == original || !site.IsUnfinished || !site.GetComponent<ConstructionSite>().Inventory.IsEmpty)
@@ -97,10 +112,10 @@ public sealed class ShaftWatch(EntityRegistry entities, EntitySelectionService s
                 checkpoint("ordered");
                 selection.Select(site);
                 break;
-            case 90: FrameWatch.Screenshot(FileAt("site.png")); break;
-            case 98: speed.ChangeSpeed(3); break;
+            case 122: FrameWatch.Screenshot(FileAt("site.png")); break;
+            case 130: speed.ChangeSpeed(3); break;
         }
-        if (frame <= 98 || built) return;
+        if (frame <= 130 || built) return;
         if (!site.IsFinished)
         {
             var stock = site.GetComponent<ConstructionSite>().Inventory;
