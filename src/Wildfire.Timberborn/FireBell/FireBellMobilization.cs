@@ -132,7 +132,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         // then check paths from each volunteer’s actual departure point.
         var anchor = bell.Access.Accesses[0];
         if (!_targets.TryFindFireInRange(anchor, FireBellStation.ResponseRange, out var alarmCell))
-            return Watch(bell);
+            return HasBucketStorage(bell) ? BellStandby.Watching : BellStandby.StorageFull;
         bell.AlarmCell = alarmCell;
         int active = ActiveCount(bell);
         if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
@@ -229,18 +229,18 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     // Check for room to return water or a permitted draw. Only test routes from
     // actual workers when a fire starts. A quiet warning must not ring the bell.
-    private static BellStandby Watch(FireBellStation bell)
+    internal static bool HasBucketStorage(FireBellStation bell)
     {
         var district = bell.GetComponent<DistrictBuilding>()?.District;
-        if (district is null) return BellStandby.Watching;
+        if (district is null) return false;
         var registry = district.GetComponent<DistrictInventoryRegistry>();
         foreach (var tank in registry.ActiveInventoriesWithCapacity(WardenEquipment.WaterId))
             if (tank && tank.Enabled && tank.HasUnreservedCapacity(WardenEquipment.Bucket))
-                return BellStandby.Watching;
+                return true;
         foreach (var tank in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
             if (BorrowedDutyExecutor.CanHoldReturns(tank) ||
-                bell.AllowTankWater && BorrowedDutyExecutor.HasSpareWater(tank, 0)) return BellStandby.Watching;
-        return BellStandby.StorageFull;
+                bell.AllowTankWater && BorrowedDutyExecutor.HasSpareWater(tank, 0)) return true;
+        return false;
     }
 
     // Count a shared intake once per empty bucket, across all bells and banks.

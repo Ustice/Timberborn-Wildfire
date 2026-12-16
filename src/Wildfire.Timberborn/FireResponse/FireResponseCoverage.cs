@@ -20,7 +20,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     }
 
     private readonly record struct Range(Vector3 Access, int Radius, Watch Duty);
-    private enum Watch { Outside, Disconnected, Unstaffed, NoBrigade, NoWater, Keeper, Warden }
+    private enum Watch { Outside, Disconnected, Unstaffed, NoBrigade, NoBucketStorage, NoWater, Keeper, Warden }
 
     // Read open entrances once per review or visible warning. A station in
     // the proposed ignition set cannot protect its own planned burn.
@@ -44,7 +44,9 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     {
         if (!ResponseWorkplace.HasDistrict(bell.Workplace)) return Watch.Disconnected;
         if (!bell.HasKeeper) return Watch.Unstaffed;
-        return bell.Mobilization.Participants(bell).Any() ? Watch.Keeper : Watch.NoBrigade;
+        if (!bell.Mobilization.Participants(bell).Any()) return Watch.NoBrigade;
+        // Tank settings can change while the game and the bell roster are paused.
+        return FireBellMobilization.HasBucketStorage(bell) ? Watch.Keeper : Watch.NoBucketStorage;
     }
 
     private static Watch WardenWatch(WardenStation station)
@@ -77,28 +79,39 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         Watch.Keeper => building ? "Wildfire.BuildingFire.Keeper" : "Wildfire.FireAlert.Keeper",
         Watch.Warden => building ? "Wildfire.BuildingFire.Warden" : "Wildfire.FireAlert.Warden",
         Watch.NoBrigade => building ? "Wildfire.BuildingFire.NoBrigade" : "Wildfire.FireBell.NoParticipation",
+        Watch.NoBucketStorage => building ? "Wildfire.BuildingFire.NoBucketStorage" : "Wildfire.FireAlert.NoBucketStorage",
         Watch.NoWater => building ? "Wildfire.BuildingFire.NoWater" : "Wildfire.FireAlert.NoWater",
         Watch.Disconnected => building ? "Wildfire.BuildingFire.Disconnected" : "Wildfire.FireAlert.Disconnected",
         Watch.Unstaffed => building ? "Wildfire.BuildingFire.Unstaffed" : "Wildfire.FireAlert.Unstaffed",
         _ => building ? "Wildfire.BuildingFire.Outside" : "Wildfire.FireAlert.Outside"
     };
 
-    internal (int Outside, int Unstaffed, int NoWater, int NoBrigade, int Disconnected) Review(FireGrid grid, BurnSite[] sites)
+    internal PlannedBurn Review(FireGrid grid, PlannedBurn plan)
     {
-        if (sites.Length == 0 || Bells.Count + Wardens.Count == 0) return (sites.Length, 0, 0, 0, 0);
-        var ranges = OpenRanges(sites.Select(site => site.Owner).ToHashSet());
-        if (ranges.Count == 0) return (sites.Length, 0, 0, 0, 0);
-        int outside = 0, unstaffed = 0, noWater = 0, noBrigade = 0, disconnected = 0;
-        foreach (var site in sites)
+        List<Range> ranges = plan.Sites.Length == 0 || Bells.Count + Wardens.Count == 0
+            ? new() : OpenRanges(plan.Sites.Select(site => site.Owner).ToHashSet());
+        int outside = 0, unstaffed = 0, noWater = 0, noBrigade = 0, disconnected = 0, noStorage = 0;
+        foreach (var site in plan.Sites)
         {
-            var watch = WatchAt(grid, site.Cell, ranges);
-            if (watch == Watch.Outside) outside++;
-            if (watch == Watch.Disconnected) disconnected++;
-            if (watch == Watch.Unstaffed) unstaffed++;
-            if (watch == Watch.NoWater) noWater++;
-            if (watch == Watch.NoBrigade) noBrigade++;
+            switch (WatchAt(grid, site.Cell, ranges))
+            {
+                case Watch.Outside: outside++; break;
+                case Watch.Disconnected: disconnected++; break;
+                case Watch.Unstaffed: unstaffed++; break;
+                case Watch.NoWater: noWater++; break;
+                case Watch.NoBrigade: noBrigade++; break;
+                case Watch.NoBucketStorage: noStorage++; break;
+            }
         }
-        return (outside, unstaffed, noWater, noBrigade, disconnected);
+        return plan with
+        {
+            OutsideResponseRange = outside,
+            SitesWithoutDistrict = disconnected,
+            InRangeWithoutStaff = unstaffed,
+            SitesWithoutBrigade = noBrigade,
+            SitesWithoutBucketStorage = noStorage,
+            SitesWithoutWardenWater = noWater
+        };
     }
 
     internal static IEnumerable<Vector3Int> Surfaces(StackableBlockService surfaces, Vector3Int size,
