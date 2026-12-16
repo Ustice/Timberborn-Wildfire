@@ -12,6 +12,7 @@ public sealed class SensorConfigurator : Configurator
     {
         Bind<AirQualitySensor>().AsTransient();
         Bind<HeatSensor>().AsTransient();
+        Bind<SensorRange>().AsTransient();
         Bind<SensorFragment>().AsSingleton();
         MultiBind<TemplateModule>().ToProvider<Module>().AsSingleton();
         MultiBind<EntityPanelModule>().ToProvider<Panel>().AsSingleton();
@@ -24,8 +25,10 @@ public sealed class SensorConfigurator : Configurator
             TemplateModule.Builder builder = new();
             builder.AddDecorator<WildfireHeatSensorSpec, HeatSensor>();
             builder.AddDecorator<HeatSensor, AutomatorIlluminator>();
+            builder.AddDecorator<HeatSensor, SensorRange>();
             builder.AddDecorator<WildfireAirQualitySensorSpec, AirQualitySensor>();
             builder.AddDecorator<AirQualitySensor, AutomatorIlluminator>();
+            builder.AddDecorator<AirQualitySensor, SensorRange>();
             return builder.Build();
         }
     }

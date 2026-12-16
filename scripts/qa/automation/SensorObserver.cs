@@ -57,6 +57,8 @@ public sealed class SensorObserver(GameLoader loader, SpeedManager speed, FireSa
                 second = Build("Wildfire.HeatSensor", 25).GetComponent<HeatSensor>();
                 smoke = Build("Wildfire.AirQualitySensor", 26).GetComponent<AirQualitySensor>();
                 air = Build("Wildfire.AirQualitySensor", 27).GetComponent<AirQualitySensor>();
+                CheckRange(second, "Wildfire.HeatSensor");
+                CheckRange(air, "Wildfire.AirQualitySensor");
                 camera.RestoreState(new CameraState(new Vector3(25.5f, 4.6f, 7.6f), -4.4f, 0, 31));
                 start = field.Revision;
                 speed.ChangeSpeed(1);
@@ -90,9 +92,17 @@ public sealed class SensorObserver(GameLoader loader, SpeedManager speed, FireSa
             }
             if (frame == 105) Capture("signal");
             if (frame == 115) selection.Select(second);
-            if (frame == 145) Capture("panel");
+            if (frame == 145)
+            {
+                CheckSelected(second, first, "Wildfire.HeatSensor");
+                Capture("panel");
+            }
             if (frame == 155) selection.Select(air);
-            if (frame == 181) Capture("smoke");
+            if (frame == 181)
+            {
+                CheckSelected(air, smoke, "Wildfire.AirQualitySensor");
+                Capture("smoke");
+            }
             if (frame == 185)
             {
                 const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -120,7 +130,11 @@ public sealed class SensorObserver(GameLoader loader, SpeedManager speed, FireSa
             }
             if (frame == 207) Capture("comparison");
             if (frame == 210) selection.Select(smoke);
-            if (frame == 229) Capture("other");
+            if (frame == 229)
+            {
+                CheckSelected(smoke, air, "Wildfire.AirQualitySensor");
+                Capture("other");
+            }
             if (frame < 235) return;
             Debug.Log("SENSOR finished " + faction);
         }
@@ -131,6 +145,25 @@ public sealed class SensorObserver(GameLoader loader, SpeedManager speed, FireSa
 
     private readonly int begun = Time.frameCount;
     private static void Capture(string name) => ScreenCapture.CaptureScreenshot(FileAt(name + ".png"));
+
+    private static void CheckRange(FieldSensor sensor, string name)
+    {
+        var range = sensor.GetComponent<SensorRange>();
+        var center = sensor.GetComponent<BlockObject>().Coordinates;
+        var tiles = range.GetBlocksInRange().ToArray();
+        Debug.Log($"SENSOR range {range.RangeName} center={center} tiles={tiles.Length}");
+        // Each fixture has a flat terrace at level four, with a second sensor one tile away.
+        if (range.RangeName != name || tiles.Length != 25 || tiles.Distinct().Count() != tiles.Length ||
+            tiles.Any(t => Math.Abs(t.x - center.x) > 2 || Math.Abs(t.y - center.y) > 2 || t.z != center.z))
+            throw new InvalidDataException("Incorrect sensor coverage");
+    }
+
+    private static void CheckSelected(FieldSensor current, FieldSensor neighbor, string name)
+    {
+        CheckRange(current, name);
+        if (neighbor.GetComponent<SensorRange>().GetBlocksInRange().Any())
+            throw new InvalidDataException("A neighboring instrument extended this sensor's range");
+    }
 
     private void Expect(HeatSensor sensor, bool active)
     {

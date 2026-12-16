@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 
 namespace Wildfire.Timberborn.Tests;
 
-public sealed class NativeFireBellRangeTests
+public sealed class NativeBuildingRangeTests
 {
     [Theory]
     [InlineData(16, 0, 3, true)]
@@ -19,11 +19,15 @@ public sealed class NativeFireBellRangeTests
         Assert.Equal(expected, actual);
     }
 
-    [Fact]
-    public void NativeRangeModuleFindsOneStationRangeAndSuppliesItsOwnPreviewUpdater()
+    [Theory]
+    [InlineData("FireBell.FireBellConfigurator", "FireBell.WildfireFireBellSpec", "FireBell", "FireBell.FireBellRange")]
+    [InlineData("Automation.SensorConfigurator", "Automation.WildfireHeatSensorSpec", "HeatSensor", "Automation.SensorRange")]
+    [InlineData("Automation.SensorConfigurator", "Automation.WildfireAirQualitySensorSpec", "AirQualitySensor", "Automation.SensorRange")]
+    public void NativeRangeModuleFindsExactlyOneRangeAndAddsItsOwnPlacementPreview(
+        string configurator, string spec, string building, string rangeType)
     {
         using var f = new Fixture();
-        var providerType = f.Mod.GetType("Wildfire.Timberborn.FireBell.FireBellConfigurator+Module")!;
+        var providerType = f.Mod.GetType($"Wildfire.Timberborn.{configurator}+Module")!;
         var provider = Activator.CreateInstance(providerType, Instance, null, Array.Empty<object>(), null)!;
         var nativeUi = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.RangedEffectBuildingUI", "RangedEffectBuildingUIConfigurator"));
         var modules = Array.CreateInstance(f.T("Timberborn.TemplateInstantiation", "TemplateModule"), 2);
@@ -32,17 +36,23 @@ public sealed class NativeFireBellRangeTests
         var factory = Activator.CreateInstance(f.T("Timberborn.TemplateInstantiation", "TemplateInstantiatorProvider"), null, null, modules)!;
         var instantiator = factory.GetType().GetMethod("Get")!.Invoke(factory, null)!;
         var specs = Array.CreateInstance(f.T("Timberborn.BlueprintSystem", "ComponentSpec"), 1);
-        specs.SetValue(Activator.CreateInstance(f.Mod.GetType("Wildfire.Timberborn.FireBell.WildfireFireBellSpec")!), 0);
+        specs.SetValue(Activator.CreateInstance(f.Mod.GetType($"Wildfire.Timberborn.{spec}")!), 0);
         var blueprintType = f.T("Timberborn.BlueprintSystem", "Blueprint");
         var children = typeof(System.Collections.Immutable.ImmutableArray<>).MakeGenericType(blueprintType).GetField("Empty")!.GetValue(null)!;
-        var blueprint = Activator.CreateInstance(blueprintType, "Wildfire.FireBell.Folktails", specs, children)!;
+        var blueprint = Activator.CreateInstance(blueprintType, $"Wildfire.{building}.Folktails", specs, children)!;
         object?[] args = [blueprint, null, null];
         instantiator.GetType().GetMethod("GetInstanceComponents", Instance)!.Invoke(instantiator, args);
         var types = ((IEnumerable)args[2]!).Cast<Type>().ToArray();
         var contract = f.T("Timberborn.BuildingRange", "IBuildingWithRange");
         Assert.Single(types, contract.IsAssignableFrom);
-        Assert.Contains(f.Range, types);
+        Assert.Contains(f.Mod.GetType($"Wildfire.Timberborn.{rangeType}")!, types);
         Assert.Single(types, t => t == f.T("Timberborn.RangedEffectBuildingUI", "BuildingWithRangePreviewUpdater"));
+    }
+
+    [Fact]
+    public void FireBellUsesSharedSurfaceCoverageWithoutObjectHighlights()
+    {
+        using var f = new Fixture();
         var range = Activator.CreateInstance(f.Range, new object?[] { null, null, null })!;
         Assert.Empty(((IEnumerable)f.Range.GetMethod("GetObjectsInRange")!.Invoke(range, null)!).Cast<object>());
         Assert.Equal("Wildfire.FireBell.Response", f.Range.GetProperty("RangeName")!.GetValue(range));

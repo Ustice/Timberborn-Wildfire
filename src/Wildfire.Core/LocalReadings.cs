@@ -49,7 +49,7 @@ public static class LocalReadings
         return (smoke, contamination);
     }
 
-    private static (int LowX, int HighX, int LowY, int HighY, int LowZ, int HighZ)
+    public static (int LowX, int HighX, int LowY, int HighY, int LowZ, int HighZ)
         Bounds(FireGrid grid, int x, int y, int z) =>
         (Math.Max(x - Radius, 0), Math.Min(x + Radius, grid.Width - 1),
          Math.Max(y - Radius, 0), Math.Min(y + Radius, grid.Height - 1),

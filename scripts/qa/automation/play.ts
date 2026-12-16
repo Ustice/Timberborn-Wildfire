@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { layout, launch, newTrial } from "../forest/launch";
+import { stagePlayerObserver } from "../field/player";
 import { stageResponse } from "../field/response";
 import { checksum } from "../forest/session";
 
@@ -25,7 +26,8 @@ const copy = join(path, "copy", name + ".timber");
 copyFileSync(original, copy);
 if (checksum(copy) !== expected) throw new Error("Fixture copy differs");
 writeFileSync(join(path, "faction"), faction);
-stageResponse(path, "automation");
+if (Bun.env.WILDFIRE_QA_PACKAGE !== undefined) stagePlayerObserver(path, "automation");
+else stageResponse(path, "automation");
 await launch(name, "Checking the sensor beside native automation buildings in the copied settlement.");
 const log = readFileSync(join(path, "game.log"), "utf8");
 for (const line of log.split("\n")) if (line.startsWith("SENSOR ")) console.log(line);

@@ -343,7 +343,12 @@ partly lowered.
 For the art and controls, run `bun scripts/qa/automation/play.ts Folktails`
 and repeat with `IronTeeth`. Review the toolbar, native comparison panel and
 lamps alongside the Depth Sensor, Power Meter and Timer. The Iron Teeth fixture
-starts beside an active fire. The Folktails fixture starts cold.
+starts beside an active fire. The Folktails fixture starts cold. Set
+`WILDFIRE_QA_PACKAGE` to use the exact player assemblies and bundles.
+Both sensor pairs sit on a flat terrace. Check the 25 highlighted tiles
+centered on the selected instrument. The neighboring sensor must not add
+an extra strip. Compare the smoke and other screenshots to check that the
+highlight moves by one tile when selection changes.
 
 ### Independent air signals
 
