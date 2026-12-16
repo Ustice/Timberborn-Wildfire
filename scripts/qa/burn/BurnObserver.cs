@@ -233,6 +233,11 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 water.CellIsUnderwater(tree) || water.CellIsUnderwater(inlet))
                 throw new InvalidDataException("Expected a dry inlet beside the tree.");
             float volume = File.Exists(FileAt("pulse")) ? .5f : 3f;
+            if (release == 100)
+            {
+                Export("before-flow.timber");
+                ReportWashout(step);
+            }
             liquid.AddCleanWater(inlet, volume);
             Debug.Log(FormattableString.Invariant($"BURN release={step} volume={volume:R} dx=1"));
         }

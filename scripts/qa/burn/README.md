@@ -121,6 +121,37 @@ It reads both native layers. A positive water dose measures clean volume
 converted at the instant of contact. Water keeps moving between snapshots.
 A peak is the highest saved concentration in this region at one checkpoint.
 
+### Slower heat release on Experimental, December 16
+
+The same steady grove now produces two smoke units on its first step
+(heat 3). The earlier shader produced five (heat 13). All three dry
+controls lost 96 fuel and four pines. At step 58 the field held 84 smoke
+and 52 ash. By step 120 the smoke had cleared and 45 ash remained, with
+0, 25 and 45 contaminated units for clean, roots and whole respectively.
+No ash washed away. The plume now falls short of the river.
+
+To check runoff independently, introduce three units of clean water beside
+the grove at step 100, after combustion and fallout have ended.
+
+```sh
+WILDFIRE_RIVER_STEP=100 bun scripts/qa/burn/play.ts allow
+WILDFIRE_RIVER_STEP=100 WILDFIRE_BURN_SOURCE=whole bun scripts/qa/burn/play.ts allow
+```
+
+The observer saves the dry field before releasing water. The audit checks
+the wet base and native water at steps 102, 105 and 112, then the final
+water and ash at step 120. Both trials removed 23 units across 19 wet
+cells processed, leaving 22. Clean ash produced zero dose and no warning.
+Whole-tree ash converted 0.438 water units and raised one location warning.
+A shallow column can saturate before accepting the full 0.02 per unit.
+The audit checks the dose against the loss of ash, the saved washout
+cursor and warning clock, and the actual water concentrations.
+
+### Earlier river study, December 12–13
+
+The audit identifies this older compute bundle by its digest and retains
+the original checks for these archives.
+
 To regenerate the study data, pass the three private trial directories in
 clean, roots and whole order to `python3 -B scripts/qa/burn/map.py`. Only
 reviewed local tile categories and numeric totals from stdout go to the

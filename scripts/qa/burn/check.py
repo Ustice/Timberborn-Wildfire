@@ -7,7 +7,7 @@ from crew import check_crew, resume_crew
 from pending_wind import reviewed, check_shift
 from growth import explain
 from gate import check_gate, check_continuation
-from runoff import check_runoff
+from runoff import check_runoff, check_rinse
 from snapshot import Snapshot, require, steady_clock
 
 
@@ -41,17 +41,17 @@ def compare_replay(control, folder, queued):
     require(not changes, f"Cold packed cells differed across replay: {sorted(changes)[:12]}")
 
 
-def check_flood(folder, log, queued, end, grove):
-    release = int((folder / "release").read_text())
-    pulse = (folder / "pulse").exists()
+def check_flow(folder, log, queued, release, pulse):
     volume = "0.5" if pulse else "3"
-    require(release in (5, 25) and queued.root_column == "0", "Expected a dry start")
+    require(release in (5, 25, 100) and queued.root_column == "0", "Expected a dry start")
     require([line for line in log.splitlines() if line.startswith("BURN release=")] ==
             [f"BURN release={release} volume={volume} dx=1"], "Expected one clean release beside the grove")
     levels = {int(step): (float(depth), wet) for step, depth, wet in
               re.findall(r"^BURN pool=(\d+) inlet=\S+ root=(\S+) wet=(True|False)$", log, re.MULTILINE)}
     require(all(levels.get(i) == (0, "False") for i in range(release + 1)), "Water arrived before release")
-    require(levels[release + 2][0] > 0 and levels[release + 2][1] == "True", "Flow missed the tree")
+    depth, wet = levels.get(release + 2, (0, "False"))
+    require(depth > 0 and wet == "True", "Flow missed the tree")
+    samples = {}
     for delay in (2, 5, 12):
         step = release + delay
         current = Snapshot(folder / f"pool-{step}.timber")
@@ -59,6 +59,14 @@ def check_flood(folder, log, queued, end, grove):
         column = current.root_column.split(":")
         require(current.tick == queued.tick + step and len(column) >= 4 and
                 0 < float(column[0]) < 1 and float(column[3]) == 4, "Expected shallow water at the base")
+        samples[delay] = current
+    return levels, samples
+
+
+def check_flood(folder, log, queued, end, grove, release):
+    pulse = (folder / "pulse").exists()
+    levels, samples = check_flow(folder, log, queued, release, pulse)
+    for delay, current in samples.items():
         require((current.cells[21023] >> 10) & 3, "Flood did not wet the burning tree")
         require(all(not (current.cells[i + dz] & 0xc00) for i in grove for dz in (5000, 10000)),
                 "Shallow water reached an upper cell")
@@ -142,6 +150,10 @@ def audit(folder, control=None):
             if (folder / "gate").exists():
                 border = "4 (2 downwind)"
             require(log.count(f"Adjacent tiles with fuel: {border}") == 2, "Incorrect perimeter")
+    release = int((folder / "release").read_text()) if (folder / "release").exists() else None
+    if release is not None:
+        require((folder / "fixed").exists() and mode in ("allow", "resume") and
+                not (folder / "staffed").exists() and not (folder / "gate").exists(), "Invalid flow trial")
     if (folder / "staffed").exists():
         require(mode == "allow" and (folder / "fixed").exists() and not profile, "Invalid staffed setup")
         check_crew(folder, log, expected, queued, end)
@@ -149,10 +161,9 @@ def audit(folder, control=None):
         require((folder / "fixed").exists() and mode in ("allow", "resume") and
                 (not profile or (folder / "gate").read_text().startswith("air-")) and not (folder / "release").exists(), "Invalid gate trial")
         check_gate(folder, log, expected, queued, end)
-    elif (folder / "release").exists():
-        require((folder / "fixed").exists() and mode in ("allow", "resume") and not profile,
-                "Invalid release trial")
-        check_flood(folder, log, queued, end, expected)
+    elif release in (5, 25):
+        require(not profile, "Invalid suppression trial")
+        check_flood(folder, log, queued, end, expected, release)
     elif (folder / "fixed").exists() and mode in ("allow", "corner", "resume"):
         close = mode != "corner"
         require(not end.burning and end.dead - queued.dead == (expected if close else set()),
@@ -160,7 +171,16 @@ def audit(folder, control=None):
         require(sum(sum(queued.fuel(i)) - sum(end.fuel(i)) for i in expected) == (96 if close else 8),
                 "Unexpected fuel loss")
         if close:
-            check_runoff(log, profile, queued, first, Snapshot(folder / "step-58.timber"), end)
+            settled = end
+            if release is not None:
+                require(release == 100 and not (folder / "pulse").exists() and profile in ("", "whole"),
+                        "Invalid washout trial")
+                settled = Snapshot(folder / "before-flow.timber")
+                steady_clock(queued, settled)
+                require(settled.tick == queued.tick + release, "Wrong release time")
+                _, samples = check_flow(folder, log, queued, release, False)
+                check_rinse(log, profile, settled, [*samples.values(), end])
+            check_runoff(folder, log, profile, queued, first, Snapshot(folder / "step-58.timber"), settled)
         else:
             require(queued.ash() == 0 and end.ash() == 8 and "prepared=0 removed=0 taint_volume=0" in log,
                     "Unexpected diagonal ash or washout")
