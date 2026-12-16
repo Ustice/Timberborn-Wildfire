@@ -336,3 +336,10 @@ When lit on duty, the oak received a spray and had 13 fuel left with
 no flame after 60 steps. When lit after the shift, it received no spray
 and was still burning with seven fuel left. These are separate starts
 at different times. Only the dispatch outcome tests the staffing warning.
+
+A repeat on the private Mac ZIP from `0b5d5e59` (SHA-256 prefix
+`c0faa8e2c50d`) showed the same two outcomes. The first ignition alert
+focused the reviewed oak in each case. At step 798 it reported a Warden
+on duty. At step 830 it reported nobody on watch. These are observed
+player-package trials with the private observer. The Unity bench checked
+the Keeper, the shared edge of both ranges and a flame above that edge.
