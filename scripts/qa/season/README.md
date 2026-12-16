@@ -15,6 +15,27 @@ unreserved units remaining in the small tank. Other workers can still drink
 or haul water. An empty pond does not rule out other natural sources.
 Keep the private saves, ledger and traces out of the release.
 
+For each pair run `python3 -B scripts/qa/season/bell_cost.py OFF_FOLDER ON_FOLDER`
+with the two completed trial directories. This compares the shipped files and
+save contents, checks wind at every checkpoint, and matches tree deaths by
+identity. Duty time adds up the observed fire steps each volunteer's executor
+owned the job. Two simultaneous workers count twice. Idle time with a bucket
+awaiting storage does not count. This estimates time away from work. It
+cannot tell us how many goods a workplace would have produced.
+
+In the Mac 0.1.0.1 playtest on Experimental 1.1.2.9, each run covered 431
+steps from the same pine ignition to dawn. The dry pair lost the same 71
+oaks and 10 birches. Their standing logs fell from 58 to 40 in both runs.
+The first two throws arrived at steps 17 and 113. With backup, two tank
+throws followed at 133 and 261 and the third tank bucket went back into
+storage. The last step with flames moved from 364 to 337. Summed duty time
+rose from 306 to 408 volunteer-steps. The crew returned every unused bucket.
+
+In the wet pair the first shore throw arrived at step 12. Neither setting
+cost any tank water or living trees. The two pairs shared a fire seed and
+wind but had different background workers. One playthrough of each setting
+does not establish average effectiveness.
+
 ## Recording an incident
 
 Incident replays take pictures at save checkpoints by default. Prefix the command with

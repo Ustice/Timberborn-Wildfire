@@ -71,6 +71,7 @@ def verify(folder, source):
     states = [Reading(folder / name) for name in checkpoints(folder)]
     check_trace(folder, Reading(folder / "opening.timber"), states[-1], receipts, False, checkpoints=states[:-1])
     print(mode, "tank", sum(t != "-" for _, t in flow.pickups), "shore", sum(t == "-" for _, t in flow.pickups))
+    return flow
 
 
 if __name__ == "__main__":

@@ -15,6 +15,8 @@ class BucketFlow:
     throws: Counter = field(default_factory=Counter)
     deposits: Counter = field(default_factory=Counter)
     carried: dict = field(default_factory=dict)
+    tank_throws: int = 0
+    tank_returns: int = 0
 
 
 def audit_water(lines, opening, closing, *, allow_tank):
@@ -53,11 +55,13 @@ def audit_water(lines, opening, closing, *, allow_tank):
         else:
             require(amount == 0 and source == "-" and owner in flow.carried, "Unexpected empty bucket")
             require(change in ("None", "Consumed"), "Unknown bucket disposition")
-            del flow.carried[owner]
+            from_tank = flow.carried.pop(owner) != "-"
             if change == "Consumed":
                 flow.throws[owner] += 1
+                flow.tank_throws += from_tank
             else:
                 flow.deposits[owner] += 1
+                flow.tank_returns += from_tank
         previous_debit = None
 
     require(opening.keys() == stock.keys() and stock == closing, "Tank ledger disagrees with saved stock")

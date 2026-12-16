@@ -38,3 +38,10 @@ class BellWaterTests(unittest.TestCase):
             follow(DEBIT, FILL, allow=False)
         with self.assertRaisesRegex(ValueError, "saved stock"):
             follow(DEBIT, FILL, end=16)
+
+    def test_two_water_sources_on_the_same_worker(self):
+        deposit = f"bucket {WORKER} None 0 0 -"
+        result = follow(DEBIT, FILL, THROW, SHORE, deposit)
+        self.assertEqual((result.tank_throws, result.tank_returns), (1, 0))
+        result = follow(SHORE, THROW, DEBIT, FILL, deposit)
+        self.assertEqual((result.tank_throws, result.tank_returns), (0, 1))
