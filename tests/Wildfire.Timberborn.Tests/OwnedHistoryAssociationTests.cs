@@ -45,6 +45,28 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public async Task BackgroundIndexRejectsMissingBindingsWithoutPoisoningThePublishedHistory()
+    {
+        using var f = new Fixture();
+        var saved = f.Save();
+        var material = saved.OwnedMaterial!;
+        var history = material.History!;
+        var bindings = material.Bindings;
+        var missing = bindings with { Entities = [bindings.Entities[0]] };
+        var rejected = OwnedHistoryAssociation.BuildAsync(history, missing);
+        var valid = OwnedHistoryAssociation.BuildAsync(history, bindings);
+
+        // Handoff planning reads these same immutable rows while the index is built.
+        Assert.Equal([A, B], history.Retention.Select(row => row.Key));
+        await Assert.ThrowsAsync<ArgumentException>(() => rejected);
+        var association = await valid;
+        Assert.True(association.Matches(history, bindings));
+        Assert.False(association.Matches(history, missing));
+        association.Validate(material.CaptureSimulation(), saved.Consequences);
+        Assert.Equal([A, B], association.Ids);
+    }
+
+    [Fact]
     public void OutOfOrderDamageStillRequiresEveryOwnerExactlyOnceAfterARetry()
     {
         using var f = new Fixture();

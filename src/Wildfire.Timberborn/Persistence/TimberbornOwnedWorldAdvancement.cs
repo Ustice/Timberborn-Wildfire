@@ -80,12 +80,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         StagedMaterial material;
         try
         {
-            material = StageMaterial(checkpoint, current, eligible, requireExistingBindings, checkStagedHistory);
+            material = StageMaterial(checkpoint, current, eligible, requireExistingBindings, checkStagedHistory,
+                parallelIndex: worker is not null && Environment.ProcessorCount > 2);
         }
         catch (Exception planningFailure)
         {
-            try { worker?.GetAwaiter().GetResult(); }
-            catch (Exception damageFailure) { throw new AggregateException(planningFailure, damageFailure); }
+            DrainOnFailure(worker, planningFailure);
             throw;
         }
         var damage = FinishDamage(worker, work);
@@ -105,12 +105,20 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         return new(registry, damage, consumer, batch, projection.DetachedHarvests, projection.FreshHarvests, association);
     }
 
+    // Never release the planning scope with outstanding work, even if the
+    // synchronous part fails before the ordinary join.
+    private static void DrainOnFailure(Task? worker, Exception planningFailure)
+    {
+        try { worker?.GetAwaiter().GetResult(); }
+        catch (Exception workerFailure) { throw new AggregateException(planningFailure, workerFailure); }
+    }
+
     private readonly record struct StagedMaterial(TimberbornNativeMaterialRegistry Registry,
         TimberbornOwnedRemnantValidation.Plan Projection, TimberbornMaterialBindingSnapshot Bindings,
         OwnedHistoryAssociation Association, FireSimMaterialHandoffBatch? Batch);
 
     private StagedMaterial StageMaterial(OwnedWorldCheckpoint checkpoint, TimberbornOwnedRestoreObservation current,
-        IReadOnlyCollection<Guid> eligible, bool requireExistingBindings, bool checkStagedHistory)
+        IReadOnlyCollection<Guid> eligible, bool requireExistingBindings, bool checkStagedHistory, bool parallelIndex)
     {
         var history = checkpoint.History;
         TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(checkpoint.Bindings, current);
@@ -121,23 +129,45 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         MarkStage("registry");
         var nextBindings = registry.CaptureBindings();
         if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);
-        // Stock and harvest can require new projections without changing
-        // either immutable index input. Always validate this step's damage.
-        var association = checkStagedHistory ? _nativeLayout?.World.Association : null;
-        if (association is null || !association.Matches(history, nextBindings))
-            association = new OwnedHistoryAssociation(history, nextBindings);
-        association.Validate(checkpoint.Simulation, checkpoint.Consequences);
-        MarkStage("index");
 #if WILDFIRE_VERIFY_PROJECTION
         if (!eligible.SequenceEqual(current.CaptureFreshEligibleOwners()))
             throw new InvalidOperationException("Membership changed first-activation permissions.");
 #endif
         if (projection.FreshHarvests.Count != 0)
             eligible = eligible.Union(projection.FreshHarvests).ToArray();
-        var batch = _materials.PlanCaptured(registry,
-            association.Retention, Simulator, checkpoint.Simulation, eligible, projection.DetachedHarvests);
+
+        // Reuse only the exact history and registry pair. While rebuilding a
+        // dense index, handoff planning can read the same immutable owner rows.
+        var association = checkStagedHistory ? _nativeLayout?.World.Association : null;
+        if (association is not null && !association.Matches(history, nextBindings)) association = null;
+        FireSimMaterialHandoffBatch? batch;
+        if (association is null && parallelIndex)
+        {
+            var worker = OwnedHistoryAssociation.BuildAsync(history, nextBindings);
+            try { batch = PlanHandoff(); }
+            catch (Exception planningFailure)
+            {
+                DrainOnFailure(worker, planningFailure);
+                throw;
+            }
+            association = worker.GetAwaiter().GetResult();
+            association.Validate(checkpoint.Simulation, checkpoint.Consequences);
+        }
+        else
+        {
+            association ??= new OwnedHistoryAssociation(history, nextBindings);
+            association.Validate(checkpoint.Simulation, checkpoint.Consequences);
+            batch = PlanHandoff();
+        }
         MarkStage("handoff");
         return new(registry, projection, nextBindings, association, batch);
+
+        FireSimMaterialHandoffBatch? PlanHandoff()
+        {
+            MarkStage("index");
+            return _materials.PlanCaptured(registry,
+                history.Retention, Simulator, checkpoint.Simulation, eligible, projection.DetachedHarvests);
+        }
     }
 
     private TimberbornNativeMaterialRegistry StageRegistry(TimberbornInitialEnvironmentCapture environment,

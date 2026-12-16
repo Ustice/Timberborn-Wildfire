@@ -166,7 +166,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (previous.FreshHarvests.Count != 0)
             eligible = eligible.Union(previous.FreshHarvests).ToArray();
         var batch = _materials.PlanCaptured(registry,
-            association.Retention, Simulator, simulation, eligible, previous.DetachedHarvests);
+            history.Retention, Simulator, simulation, eligible, previous.DetachedHarvests);
         return previous with { Registry = registry, Handoff = batch, Association = association };
     }
 

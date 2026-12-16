@@ -30,8 +30,10 @@ internal sealed class OwnedHistoryAssociation
     internal static Predicate<Guid> OwnerLookup(IReadOnlyList<Guid> ids) =>
         ids is OrderedIds ordered ? ordered.Has : new HashSet<Guid>(ids).Contains;
 
-    internal IEnumerable<KeyValuePair<Guid, OwnedBodyRetention>> Retention =>
-        _history.Owners.Select(static owner => new KeyValuePair<Guid, OwnedBodyRetention>(owner.EntityId, owner.Retention));
+    // Only immutable, published bindings and definitions may leave the guarded
+    // thread. Neither a simulator snapshot nor a native handle enters this job.
+    internal static Task<OwnedHistoryAssociation> BuildAsync(TimberbornOwnedConsequenceSnapshot history,
+        TimberbornMaterialBindingSnapshot bindings) => Task.Run(() => new OwnedHistoryAssociation(history, bindings));
 
     internal bool Matches(TimberbornOwnedConsequenceSnapshot history, TimberbornMaterialBindingSnapshot bindings) =>
         ReferenceEquals(_history, history) && ReferenceEquals(_bindings, bindings);

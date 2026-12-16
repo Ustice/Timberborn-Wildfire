@@ -2482,3 +2482,11 @@ The [standby trials](../../scripts/qa/season/README.md#the-end-of-a-warden-shift
 Times are fire steps after confirmation. Both workers delivered one water. The fields first differed at the earlier spray, step 817. In the second run the district replaced the spent water at age 19, just before the shift ended at 20. The first audit assumed no refill and rejected an earlier run. We repeated both trials recording the changes to station stock and the worker’s pack. Both ended with 14 fuel at the base and identical fire and air. The earlier response shortened the fire in this pair. Travel and job timing vary, and we saw no extra wood saved.
 
 Reloading a copy saved while the Warden was waiting inside restored the same worker, job, station and five water. The load, spray and refill again occurred at ages 2, 8 and 19. All 60 active field records, both final planes and the clock matched uninterrupted play. This restart used the same private package.
+
+### December 16 · Building the owner index during handoff planning
+
+On Experimental 26732583 the dense farm prototype built the index from immutable owner rows and bindings while the game thread prepared a handoff. Compared with the previous ordered definition run, median combined time for these two stages fell from 14.66 to 9.23 ms. Across the six stages from projection through consumer preparation the median fell from 23.79 to 18.34 ms. This comparison excludes dispatches with a recorded collection, leaving 129 and 126 rebuilds. Median native capture still cost about 52 ms.
+
+All 144 scheduled intervals in each run exceeded 100 ms. The median moved from 151.67 to 152.01 ms and p95 from 179.81 to 168.44 ms. Each sampled residents 104,954 times without skips. This is a local saving during rebuilds. It did not resolve the pause.
+
+With the final code and workers forced on the smaller Folktails factory, all 48 dispatches passed independent checks. There were 14 rebuilds, 34 reused layouts, 12 patches and ten inventory effects. Fire, atmosphere and damage matched the earlier held-wind trial at all seven checkpoints through step 48.

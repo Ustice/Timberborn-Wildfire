@@ -112,6 +112,8 @@ public sealed class OwnedStorageCredit
 public sealed class TimberbornOwnedConsequenceSnapshot
 {
     public IReadOnlyList<OwnedConsequenceOwner> Owners { get; }
+    internal IEnumerable<KeyValuePair<Guid, OwnedBodyRetention>> Retention =>
+        Owners.Select(static owner => new KeyValuePair<Guid, OwnedBodyRetention>(owner.EntityId, owner.Retention));
     public IReadOnlyList<OwnedNaturalProgress> Natural { get; }
     public IReadOnlyList<OwnedStorageCredit> StorageCredits { get; }
     public OwnedNativeDefinitionSet? NativeDefinitions { get; }
