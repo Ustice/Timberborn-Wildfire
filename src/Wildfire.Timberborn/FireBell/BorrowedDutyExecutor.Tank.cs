@@ -42,8 +42,12 @@ public sealed partial class BorrowedDutyExecutor
         tank.GetComponent<TemplateSpec>() is { } spec && TankContents.IsTank(spec.TemplateName) &&
         ReferenceEquals(tank.GetComponent<Stockpile>()?.Inventory, tank);
 
+    // InputGoods lists what the tank design accepts. Clearing the player's
+    // filter leaves that list and physical water intact, but sets its limit to zero.
+    // A full tank still qualifies when a later withdrawal could make room.
     internal static bool CanHoldReturns(Inventory tank) => IsTankStockpile(tank) &&
-        tank.PublicInput && tank.InputGoods.Contains(WardenEquipment.WaterId);
+        tank.PublicInput && tank.InputGoods.Contains(WardenEquipment.WaterId) &&
+        tank.LimitedAmount(WardenEquipment.WaterId) > 0;
 
     internal static bool HasSpareWater(Inventory tank, int ahead) => IsTankStockpile(tank) &&
         WaterPickupSearch.HasSpareBucket(tank.Capacity, tank.UnreservedAmountInStock(WardenEquipment.WaterId), ahead);

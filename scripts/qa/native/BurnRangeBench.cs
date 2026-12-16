@@ -1,5 +1,7 @@
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
+using Timberborn.Common;
+using Timberborn.Goods;
 using Timberborn.EntitySystem;
 using Timberborn.EnterableSystem;
 using Timberborn.InventorySystem;
@@ -74,59 +76,78 @@ internal static class BurnRangeBench
             // Exact shared edge at x=16. One level above it is outside both spheres.
             BurnSite Site(int x, int z = 2) => new(Guid.NewGuid(), grid.ToIndex(x, 4, z));
             var sites = new[] { Site(15), Site(16), Site(16, 3), Site(17) };
-            int Outside() => coverage.Review(grid, sites).Outside;
+            var plan = new PlannedBurn(sites, 0, 0, 0, 0, 0, 0, default, false);
+            var covered = plan with { OutsideResponseRange = 1 };
+            PlannedBurn Review() => coverage.Review(grid, plan);
+            int Outside() => Review().OutsideResponseRange;
             string Alert(int site) => coverage.AlertKey(grid, sites[site].Cell);
             Require(Outside() == 4 && Alert(1) == "Wildfire.FireAlert.Outside", "Unfinished ranges counted");
             bellRange.OnEnterFinishedState();
             Require(Outside() == 2, "Bell edge mismatch");
             stationRange.OnEnterFinishedState();
             Require(Outside() == 1, "Overlapping ranges double counted or ignored elevation");
-            Require(coverage.Review(grid, sites) == (1, 3, 0, 0, 0), "Empty stations looked staffed");
+            Require(Review() == covered with { InRangeWithoutStaff = 3 }, "Empty stations looked staffed");
             Require(Alert(1) == "Wildfire.FireAlert.Unstaffed" && Alert(2) == "Wildfire.FireAlert.Outside",
                 "Fire warning missed vertical range or staffing");
             Require(coverage.AlertKey(grid, sites[1].Cell, true) == "Wildfire.BuildingFire.Unstaffed" &&
                 coverage.AlertKey(grid, sites[2].Cell, true) == "Wildfire.BuildingFire.Outside",
                 "Building fire warning lost vertical range or staffing");
             Set(local, "<District>k__BackingField", (DistrictCenter)null);
-            Require(coverage.Review(grid, sites) == (1, 2, 0, 0, 1) &&
+            Require(Review() == covered with { InRangeWithoutStaff = 2, SitesWithoutDistrict = 1 } &&
                 Alert(0) == "Wildfire.FireAlert.Disconnected" && Alert(1) == "Wildfire.FireAlert.Unstaffed",
                 "A disconnected bell hid a connected station or a broken path");
             Set(stationDistrict, "<District>k__BackingField", (DistrictCenter)null);
-            Require(coverage.Review(grid, sites) == (1, 0, 0, 0, 3) &&
+            Require(Review() == covered with { SitesWithoutDistrict = 3 } &&
                 coverage.AlertKey(grid, sites[3].Cell, true) == "Wildfire.BuildingFire.Disconnected",
                 "A disconnected station looked staffed");
             Set(local, "<District>k__BackingField", district);
             Set(stationDistrict, "<District>k__BackingField", district);
             var pack = Empty<Inventory>();
             wardens.Add(Assign(wardenHost, jobs, null, pack));
-            Require(coverage.Review(grid, sites) == (1, 1, 2, 0, 0) && Alert(1) == "Wildfire.FireAlert.NoWater",
+            Require(Review() == covered with { InRangeWithoutStaff = 1, SitesWithoutWardenWater = 2 } && Alert(1) == "Wildfire.FireAlert.NoWater",
                 "An empty station looked supplied or lost its on-duty worker");
             supply.GiveExisting(WardenEquipment.Bucket);
-            Require(coverage.Review(grid, sites) == (1, 1, 0, 0, 0), "On-shift Warden missed shared edge");
+            Require(Review() == covered with { InRangeWithoutStaff = 1 }, "On-shift Warden missed shared edge");
             Require(Alert(1) == "Wildfire.FireAlert.Warden" && Alert(0) == "Wildfire.FireAlert.Unstaffed",
                 "An unstaffed bell hid the overlapping Warden");
             supply.TakeExisting(WardenEquipment.Bucket);
             pack.GiveExisting(WardenEquipment.Bucket);
-            Require(coverage.Review(grid, sites) == (1, 1, 0, 0, 0) && Alert(3) == "Wildfire.FireAlert.Warden",
+            Require(Review() == covered with { InRangeWithoutStaff = 1 } && Alert(3) == "Wildfire.FireAlert.Warden",
                 "A loaded Warden needed a second water at the station");
             pack.TakeExisting(WardenEquipment.Bucket);
             keepers.Add(Assign(keeperHost, bellJobs, gate));
             var donor = new FireBrigadeWorkplace(roster);
             var membership = Empty<DistrictBuilding>();
-            Bind(donorHost, donor, membership);
+            var stores = Empty<DistrictInventoryRegistry>();
+            var depot = Empty<Inventory>();
+            Bind(donorHost, donor, membership, district, stores, depot, new Inventories(), Empty<EntityComponent>());
+            var type = typeof(Inventory).Assembly.GetType("Timberborn.InventorySystem.InventoryRegistry", true);
+            Set(stores, "_publicInventoryRegistry", Activator.CreateInstance(type, new List<string> { "Water" }.AsReadOnlyList()));
             roster.Workplaces.Register(Guid.NewGuid(), donor);
             Set(donor, "<Supported>k__BackingField", true);
             Set(membership, "<District>k__BackingField", district);
-            Require(coverage.Review(grid, sites) == (1, 0, 2, 1, 0) && Alert(0) == "Wildfire.FireBell.NoParticipation",
+            Require(Review() == covered with { SitesWithoutWardenWater = 2, SitesWithoutBrigade = 1 } && Alert(0) == "Wildfire.FireBell.NoParticipation",
                 "A protected workplace looked like a volunteer");
             donor.SetVolunteers(true);
             Set(membership, "<District>k__BackingField", Empty<DistrictCenter>());
             Require(Alert(0) == "Wildfire.FireBell.NoParticipation", "A neighboring district supplied the brigade");
             Set(membership, "<District>k__BackingField", district);
-            Require(coverage.Review(grid, sites) == (1, 0, 1, 0, 0) && Alert(1) == "Wildfire.FireAlert.Keeper",
+            Require(Review() == covered with { SitesWithoutBucketStorage = 1, SitesWithoutWardenWater = 2 } &&
+                Alert(0) == "Wildfire.FireAlert.NoBucketStorage" &&
+                coverage.AlertKey(grid, sites[0].Cell, true) == "Wildfire.BuildingFire.NoBucketStorage",
+                "Missing storage looked like a ready brigade");
+            supply.GiveExisting(WardenEquipment.Bucket);
+            Require(Review() == covered with { SitesWithoutBucketStorage = 1 } && Alert(1) == "Wildfire.FireAlert.Warden",
+                "Missing storage hid a supplied overlapping Warden");
+            supply.TakeExisting(WardenEquipment.Bucket);
+            ConfigureStorage(depot, Goods("Water"), StorableGood.CreateGiveableAndTakeable("Water"), "Depot", 30);
+            Set(depot, "<PublicInput>k__BackingField", true);
+            Set(depot, "<PublicOutput>k__BackingField", true);
+            stores.Add(depot);
+            Require(Review() == covered with { SitesWithoutWardenWater = 1 } && Alert(1) == "Wildfire.FireAlert.Keeper",
                 "A dry Warden hid the staffed bell");
             supply.GiveExisting(WardenEquipment.Bucket);
-            Require(coverage.Review(grid, sites) == (1, 0, 0, 0, 0), "Keeper at the bell overlooked");
+            Require(Review() == covered, "Keeper at the bell overlooked");
             Require(Alert(0) == "Wildfire.FireAlert.Keeper", "Fire warning missed the keeper");
             keepers.Clear();
             Set(bellPause, "<Paused>k__BackingField", true);
@@ -138,7 +159,8 @@ internal static class BurnRangeBench
             Require(Outside() == 1, "Restored stations ignored");
             stationRange.OnExitFinishedState();
             Require(Outside() == 2, "Retired station counted");
-            Require(coverage.Review(grid, new[] { new BurnSite(bellId, grid.ToIndex(0, 4, 2)) }) == (1, 0, 0, 0, 0),
+            var targeted = plan with { Sites = new[] { new BurnSite(bellId, grid.ToIndex(0, 4, 2)) } };
+            Require(coverage.Review(grid, targeted) == targeted with { OutsideResponseRange = 1 },
                 "A targeted bell protected its own burn");
             coverage.Unload();
             Require(Outside() == 4, "Retained ranges after unload");
