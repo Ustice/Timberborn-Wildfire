@@ -1,8 +1,33 @@
 # Wildfire Architecture
 
-This describes the existing implementation. The [gameplay design](DESIGN.md) leaves the next atmospheric solver open pending comparison.
+Timberborn owns the settlement. Wildfire owns the fire and smoke. The adapter connects them at a point where the game has finished moving water and updating workers. A [planned burn](../src/Wildfire.Timberborn/Tools/PlannedBurnService.cs) and an accident introduce sparks into the same field. After that, the same wind, moisture, heat and fuel determine the outcome.
 
-Wildfire separates simulation state and rules from host gameplay. Core owns the shared GPU protocol and tick coordinator; Unity and Timberborn supply compute backends. The shared shader remains authoritative for fire spread.
+## Follow one spray
+
+```mermaid
+flowchart TD
+    game["Timberborn · workers, water, goods, terrain"]
+    adapter["Adapter · check the clock and read the world"]
+    core["Core · order inputs for a fire step"]
+    gpu["GPU · evolve the 3D field"]
+    result["Adapter · settle costs and apply consequences"]
+    view["Renderer · animate between steps"]
+    game -->|Settled game tick| adapter
+    adapter -->|When a step is due| core
+    core -->|Fuel, weather, water, sparks| gpu
+    gpu -->|Changed cells and receipts| result
+    result -->|Stock, damage, ash, injuries| game
+    gpu -->|Field buffers| view
+```
+
+1. **The game assigns a Warden.** Timberborn handles employment and walking. Wildfire offers work, finds a safe approach and tracks the water in the worker’s pack. A player can build a closer station or change the stock target.
+2. **The Warden gets in range.** The [executor](../src/Wildfire.Timberborn/FireResponse/WardenExecutor.cs) checks the worker, station, target and pack again. It prepares a change at one cell and a callback to discharge the pack. A full input queue can defer the spray without spending the water.
+3. **The field advances.** The [coordinator](../src/Wildfire.Core/FireSimStepCoordinator.cs) orders inputs and runs the [compute shader](../src/Wildfire.Unity/FireSim.compute). The shader knows about water at a cell. It has no concept of a Warden. Each cell reads its neighbors from the same previous field, so a flame cannot spread twice just because one GPU thread ran first.
+4. **The game accounts for the spray.** Once the buffers swap, the callback checks the original assignment and spends the charge. Rechecking for flames here would make a successful extinguishment free. Saving is blocked during this transition. The next worker update can plan a return or a foam follow-up.
+
+The [native clock](#fire-clock) gives three fire steps per five ordinary game ticks. The renderer smooths the last result every frame. Pausing freezes the fire. Saving preserves the fraction of a step already earned. A new tree planted at the same coordinates gets its own identity, so the previous tree’s damage stays with the previous tree.
+
+The cost of this separation is checking that our view of the colony still agrees with Timberborn. The GPU can return just the changed cells, but it cannot tell us that a worker removed a log or that the player demolished a warehouse. [Native capture](../src/Wildfire.Timberborn/Runtime/TimberbornNativeProjection.cs) checks those facts on the game thread. Some planning on immutable copies can run concurrently. [The dense farm comparison](qa/settlement-season.md#december-16--building-the-owner-index-during-handoff-planning) shows why saving time in one stage can leave the visible pause almost unchanged.
 
 ## Ownership and entry points
 
