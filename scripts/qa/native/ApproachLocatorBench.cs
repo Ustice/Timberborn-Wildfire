@@ -58,8 +58,8 @@ internal static class ApproachLocatorBench
         var warden = targets.FindTarget(start, start);
         Require(warden.Reason == WardenResponseReason.NoSafeFire && warden.Obstruction != null,
             "Missing Warden obstacle");
-        Require(!targets.TryFindVolunteerTarget(start, start, 16, out _, out var bell) &&
-            bell == warden.Obstruction, "Volunteer missed the same obstacle");
+        var bell = targets.FindVolunteerAim(start, start, 16)?.Obstruction;
+        Require(bell == warden.Obstruction, "Volunteer missed the same obstacle");
         CheckBell(root, loc, field, bell.Value);
         locator.Show(bell);
         Require(button.text == "Tainted 2" && button.style.display == DisplayStyle.Flex, "Wrong smoke or level");
@@ -88,7 +88,7 @@ internal static class ApproachLocatorBench
         board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
         var missing = unreachable.FindTarget(start, start);
         Require(missing.Reason == WardenResponseReason.NoSafeFire && missing.Obstruction == null &&
-            !unreachable.TryFindVolunteerTarget(start, start, 16, out _, out var absent) && absent == null,
+            unreachable.FindVolunteerAim(start, start, 16) == null,
             "Blamed smoke for a missing path");
         button.RemoveFromHierarchy();
         Debug.Log("BENCH route locator both crews, head and foot focus, hazard change, clearing and burnout");

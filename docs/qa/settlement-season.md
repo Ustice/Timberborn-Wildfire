@@ -2405,3 +2405,17 @@ The risk check now reads just smoke density and contamination from the packed tr
 On the Path graph from the same 143 checkpoints we added five connections beside a straight road, at (63, 59–63, 16). This represents replacing five ruin columns with Paths. We changed only the graph. For each trial we placed head-height smoke on the original road at one of those five positions. Of 86 originally reachable fires, a single smoky tile cut off all 86 at each position without a second lane. With the new lane, fixed bends restored all 86 only at the middle position. Moving each missing bend one tile inward restored all 86 at each of the three interior positions. The two ends and every three- or nine-tile strip stayed blocked.
 
 On exposed terrain the shorter bends added two safe approaches across the 2,145 modified fields above, one each for widths one and three. Extra requests over direct routing rose from 3,048 to 3,060. Original fields and the nine-tile tally were unchanged. In the Unity crossing fixture, a three-tile lane and both four-tile variants allowed a loaded spray and a return with a full refill. A gap in the middle prevented launch and left the water unreserved.
+
+### Two walks for a Fire Bell bucket
+
+In the archived wet crossing at step 10, the pine was at (34, 23, 4) and the intake at (35, 26, 3). We tested 32 possible starts on level Paths near the pond against the original field and 63 variants. Each variant raised smoke density to at least three at head height on one exposed tile near the pond. The comparison used one bank at (36, 26, 4) or all four banks around the intake. We supplied cardinal connections at level four to Timberborn's terrain pathfinder and held the first result per directed pair fixed. The terrain graph includes exposed ground regardless of buildings. Each start was tested separately.
+
+| Walkable graph and water access | Complete trips before | Complete trips after | Added path requests |
+| --- | ---: | ---: | ---: |
+| Paths, east bank | 1,805 / 2,048 | 1,805 / 2,048 | 137 |
+| Terrain, east bank | 1,676 / 2,048 | 1,704 / 2,048 | 174 |
+| Terrain, four banks | 1,808 / 2,048 | 1,873 / 2,048 | 278 |
+
+With four banks, 55 more trips used another throwing position after smoke blocked the walk from the water. Ten more reached the original position via water even though the direct walk from the workplace was unsafe. All previously successful trips kept their throwing position and path request count. The original fields gained no trips. These are possible routes, with no check of staffing, stock, actual water receipts or arrival time.
+
+The bell tries ordinary offers first. Per refresh it can recheck one volunteer whose direct preview crossed a hazard, rotating between candidates. That extra survey tests paths to at most four distinct banks. Each volunteer can search for another throwing position from one reachable bank if needed. The [editor checks](../../scripts/qa/native/VolunteerRouteBench.cs) isolate both cases. Check the change in a settlement, including survey time on a long shoreline.

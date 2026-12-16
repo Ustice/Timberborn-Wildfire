@@ -116,11 +116,11 @@ internal sealed class BucketWalkBench : IDisposable
         {
             var selector = new WardenTargetSelector(field);
             var origin = new Vector3(4.5f, 1, .5f);
-            Require(selector.TryFindVolunteerTarget(origin, bell.Access.Accesses[0], FireBellStation.ResponseRange,
-                out var target, out var obstruction) && obstruction is null && target.CellIndex == fire && target.Approach == new Vector3(3.5f, 1, 3.5f),
+            var target = selector.FindVolunteerAim(origin, bell.Access.Accesses[0], FireBellStation.ResponseRange);
+            Require(target is { Obstruction: null } && target.Value.CellIndex == fire && target.Value.Approach == new Vector3(3.5f, 1, 3.5f),
                 "Did not choose the connected corner");
-            approach = target.Approach;
-            Require(selector.TryFindTarget(origin, bell.Access.Accesses[0], out var warden) && warden == target,
+            approach = target.Value.Approach;
+            Require(selector.TryFindTarget(origin, bell.Access.Accesses[0], out var warden) && warden == new WardenTarget(fire, approach),
                 "Warden could not use the corner");
         }
         if (saved == null)

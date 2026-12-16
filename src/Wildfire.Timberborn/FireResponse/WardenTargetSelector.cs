@@ -6,6 +6,11 @@ namespace Wildfire.Timberborn.FireResponse;
 
 public readonly record struct WardenTarget(int CellIndex, Vector3 Approach);
 
+// The bank still has to connect both legs. A blocked preview from the
+// workplace is useful only if a safe route through water can be proven.
+internal readonly record struct VolunteerAim(int CellIndex, Vector3 Center, Vector3 Approach,
+    BlockedApproach? Obstruction = null);
+
 internal readonly record struct WardenDispatch(WardenResponseReason Reason, WardenTarget Target,
     DeliveryRoute Route, BlockedApproach? Obstruction)
 {
@@ -41,28 +46,23 @@ public sealed class WardenTargetSelector
 
     // The bank is chosen later. The volunteer's current position constrains
     // duty range but is not the start of the final walk.
-    internal bool TryFindVolunteerTarget(Vector3 start, Vector3 bell, int range, out WardenTarget target,
-        out BlockedApproach? obstruction)
+    internal VolunteerAim? FindVolunteerAim(Vector3 start, Vector3 bell, int range)
     {
-        target = default;
-        obstruction = null;
-        if (!_field.TryObserve(out var field)) return false;
+        if (!_field.TryObserve(out var field)) return null;
         RefreshFireTargets(field);
-        if (_burning.Count == 0) return false;
+        if (_burning.Count == 0) return null;
         _approachDistances.Clear();
+        VolunteerAim? fallback = null;
         foreach (var fire in Nearby(start, bell, range))
         foreach (var stop in WorkingPositions(fire.Position))
         {
             if (!InRange(stop, start, range)) continue;
             if (ApproachDistance(start, stop, out var blocked).HasValue)
-            {
-                target = new(fire.Index, stop);
-                obstruction = null;
-                return true;
-            }
-            if (blocked is { } hit) obstruction ??= new(fire.Index, hit.Center);
+                return new(fire.Index, fire.Position, stop);
+            if (blocked is { } hit)
+                fallback ??= new(fire.Index, fire.Position, stop, new(fire.Index, hit.Center));
         }
-        return false;
+        return fallback;
     }
 
     // Compare direct walks first. Only a complete native path intercepted

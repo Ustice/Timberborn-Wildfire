@@ -130,6 +130,8 @@ Point `WILDFIRE_QA_PACKAGE` at the extracted Mac player folder. Set `WILDFIRE_GR
 
 Use an isolated copy with a staffed response building, water and one narrow approach. For a Fire Bell, enable volunteers and leave tank space for returns. Watch the selected building when smoke crosses the approach before departure. If a worker’s path search hits the smoke and the crew cannot leave, use the route button. Compare the camera location with Smoke and Contamination in Heat view at the indicated level. Lower the cutaway to see whether the road below is clear. Repeat with a disconnected path. A missing connection alone must never be labelled as smoke.
 
+For Folktails, try a pond on a side path around the smoke. Check that the worker can reach the bank and then the throwing position. Block only the latter walk and look for a second position near the same fire. Block both and check the route button and water balance. With two participating workplaces, leave only the second worker a safe trip via water. Verify the second workplace gets a turn after the first fails. Check the saved throwing position before pickup, then the dose and return inventory after loading.
+
 For a Warden, compare with a passable parallel lane and no other change. Watch both a loaded start and a trip from the refill point. Check the detour label, the final spray position, and stock before and after saving in the side lane. The [editor test](../scripts/qa/native/README.md#warden-launch-and-refill) checks these branches with supplied paths. It also submits the Fire Bell button and reads back the native camera target. Verify panel layout, final framing, path choice and water inventory separately in the game.
 
 ### Smoke control experiment

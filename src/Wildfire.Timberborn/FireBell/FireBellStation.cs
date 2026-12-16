@@ -30,6 +30,8 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
         worker.GetComponent<WorkerWorkingHours>().AreWorkingHours &&
         ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, GetComponent<Enterable>()));
     internal BellStandby Standby { get; set; }
+    // Rotate the extra shoreline check without holding workers across refreshes.
+    internal int NextBlockedVolunteer { get; set; }
     internal int AlarmCell { get; set; } = -1;
 
     public void Awake()

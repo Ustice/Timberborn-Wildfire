@@ -68,12 +68,15 @@ public sealed partial class WardenElevatedTargetTests
             _safety = New("FireSafety.FireSafetyField", runtime, navigation);
             _selector = New("FireResponse.WardenTargetSelector", _safety);
         }
+        internal object? VolunteerAim(int range, float startZ = .5f) =>
+            _selector.GetType().GetMethod("FindVolunteerAim", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(_selector, [Vector(4.5f, 1, startZ), Vector(4.5f, 1, 2.5f), range]);
+
         internal object? VolunteerApproach(int range, float startZ = .5f)
         {
-            var method = _selector.GetType().GetMethod("TryFindVolunteerTarget", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            object?[] args = [Vector(4.5f, 1, startZ), Vector(4.5f, 1, 2.5f), range, null, null];
-            if (!(bool)method.Invoke(_selector, args)!) return null;
-            return args[3]!.GetType().GetProperty("Approach")!.GetValue(args[3]);
+            var aim = VolunteerAim(range, startZ);
+            if (aim is null || aim.GetType().GetProperty("Obstruction")!.GetValue(aim) is not null) return null;
+            return aim.GetType().GetProperty("Approach")!.GetValue(aim);
         }
 
         internal bool Redirect(out object? target, bool distantBell = false, bool distantWorkplace = false)

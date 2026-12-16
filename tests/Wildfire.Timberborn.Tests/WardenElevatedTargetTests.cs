@@ -56,6 +56,22 @@ public sealed partial class WardenElevatedTargetTests
     }
 
     [Fact]
+    public void ABlockedPreviewRetainsTheStopOnlyForASeparateShoreCheck()
+    {
+        var f = new Fixture(3, onlyStop: (4, 3));
+        f.CoverRoad(4);
+        var aim = f.VolunteerAim(16);
+        Assert.NotNull(aim);
+        Assert.NotNull(aim.GetType().GetProperty("Obstruction")!.GetValue(aim));
+        var stop = aim.GetType().GetProperty("Approach")!.GetValue(aim)!;
+        Assert.Equal(3.5f, f.Coordinate(stop, "z"));
+        Assert.Null(f.VolunteerAim(2));
+        Assert.Null(new Fixture(3, blockPaths: true).VolunteerAim(16));
+        f.CoverRoad(-1);
+        Assert.Equal(stop, f.VolunteerApproach(16));
+    }
+
+    [Fact]
     public void FirstVolunteerOfferLooksPastAStopOutsideTheWorkersRadius()
     {
         // Worker at (4,0), bell at (4,2), flame at (4,4). The first

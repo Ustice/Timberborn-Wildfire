@@ -97,17 +97,7 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
     internal BorrowedWaterTrip? AlternateApproach(FireSafetyField field, Vector3 origin, Vector3 current)
     {
         if (Rerouted || Authorization is null || !Authorized || !TryBurningCenter(field, out var center)) return null;
-        const float range = FireBellStation.ResponseRange;
-        double shortest = double.PositiveInfinity;
-        Vector3? best = null;
-        foreach (var candidate in WardenTargetSelector.WorkingPositions(center))
-        {
-            if (candidate.Equals(Approach) || (candidate - origin).sqrMagnitude > range * range ||
-                (candidate - current).sqrMagnitude >= shortest * shortest) continue;
-            if (field.ThrowingDistance(current, candidate, out _) is not double distance || distance >= shortest) continue;
-            best = candidate;
-            shortest = distance;
-        }
+        var best = VolunteerRoutes.AlternateStop(field, origin, current, center, Approach);
         return best.HasValue ? this with { Approach = best.Value, Rerouted = true } : null;
     }
 }

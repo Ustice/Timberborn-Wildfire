@@ -110,6 +110,10 @@ process repeats the delivery from a save taken in motion. The fixture supplies
 the floors, field and initial cargo. It does not model road flow fields or
 district traffic.
 
+## Reaching a fire through a pond access path
+
+[VolunteerRouteBench](VolunteerRouteBench.cs) places tainted smoke above the direct route. Two safe walks through a bank can reach the same stop. Closing either walk must prevent the offer. Closing only the walk from the bank should locate the new hazard. A second graph gives the volunteer an open road to the preferred stop but blocks it from the only bank. Check for a throw from the other side of the same fire. Opening a second bank should restore preference for the original stop. These tests supply candidate banks and exercise navigation and selection. They do not create intake entities or withdraw water.
+
 ## Warden launch and refill
 
 The Warden walk fixture puts the worker on one side of a fire and the station

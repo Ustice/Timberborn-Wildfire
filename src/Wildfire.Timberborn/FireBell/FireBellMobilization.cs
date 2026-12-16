@@ -130,6 +130,8 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
         if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
         var standby = BellStandby.NoVolunteer;
         if (bell.ParticipatingWorkplaces == 0) return BellStandby.NoParticipation;
+        Volunteer? blocked = null;
+        int count = 0;
         foreach (var donor in Roster.Workplaces.Snapshot)
         {
             if (!Authorized(bell, donor)) continue;
@@ -141,32 +143,66 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                 if (actor is null || _active.ContainsKey(actor) || !actor.PrepareWaterOffer(donor.Workplace)) continue;
                 var origin = actor.ResponseOrigin;
                 if ((origin - anchor).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange) continue;
-                if (!_targets.TryFindVolunteerTarget(origin, anchor, FireBellStation.ResponseRange, out var target, out var obstruction) ||
-                    !_targets.TryCenter(target.CellIndex, out var center))
+                var aim = _targets.FindVolunteerAim(origin, anchor, FireBellStation.ResponseRange);
+                if (aim is not { } target)
                 {
-                    bell.Obstruction ??= obstruction;
                     if (standby == BellStandby.NoVolunteer) standby = BellStandby.NoApproach;
                     continue;
                 }
-                var storage = actor.FindReturnInventory(origin);
-                if (storage is null)
+                var volunteer = new Volunteer(donor, actor, origin, target);
+                if (target.Obstruction is { } hit)
                 {
-                    if (standby != BellStandby.NoShore) standby = BellStandby.NoStorage;
+                    bell.Obstruction ??= hit;
+                    if (count == 0 || count == bell.NextBlockedVolunteer) blocked = volunteer;
+                    count++;
+                    if (standby == BellStandby.NoVolunteer) standby = BellStandby.NoApproach;
                     continue;
                 }
-                foreach (var candidate in _shore.Routes(origin, target.Approach, center, FireBellStation.ResponseRange, _field, PendingPickups()))
-                {
-                    if (!_sources.TryGetOrCreate(candidate.Input, candidate.Shore, out var source)) continue;
-                    var trip = new BorrowedWaterTrip(_sources, source, candidate.Shore, target.CellIndex, target.Approach,
-                        storage, () => Authorized(bell, donor)) { Bell = bell };
-                    _offers.Add(donor.Workplace, new Offer(bell, donor, actor, trip));
-                    break;
-                }
-                if (_offers.ContainsKey(donor.Workplace)) break;
-                standby = BellStandby.NoShore;
+                if (PrepareTrip(bell, volunteer, ref standby)) break;
             }
         }
+        // Spend at most one extra shoreline survey per bell per refresh.
+        // Rotate so one unreachable workplace cannot starve the others.
+        if (blocked is { } backup && active + PendingCount(bell) < FireBellStation.BrigadeLimit)
+        {
+            int index = bell.NextBlockedVolunteer < count ? bell.NextBlockedVolunteer : 0;
+            bell.NextBlockedVolunteer = (index + 1) % count;
+            if (backup.Actor && Authorized(bell, backup.Donor) && !_offers.ContainsKey(backup.Donor.Workplace) &&
+                backup.Actor.CanReceiveWaterOffer(backup.Donor.Workplace) && backup.Actor.ResponseOrigin == backup.Origin)
+                PrepareTrip(bell, backup, ref standby);
+        }
         return standby;
+    }
+
+    private readonly record struct Volunteer(FireBrigadeWorkplace Donor, BorrowedDutyExecutor Actor,
+        Vector3 Origin, VolunteerAim Target);
+
+    private bool PrepareTrip(FireBellStation bell, Volunteer volunteer, ref BellStandby standby)
+    {
+        var (donor, actor, origin, target) = volunteer;
+        var storage = actor.FindReturnInventory(origin);
+        if (storage is null)
+        {
+            if (standby != BellStandby.NoShore) standby = BellStandby.NoStorage;
+            return false;
+        }
+        var routes = new VolunteerRoutes();
+        var banks = _shore.Candidates(origin, FireBellStation.ResponseRange, PendingPickups());
+        foreach (var candidate in routes.Plan(_field, origin, target, banks))
+        {
+            if (!_sources.TryGetOrCreate(candidate.Input, candidate.Shore, out var source)) continue;
+            var trip = new BorrowedWaterTrip(_sources, source, candidate.Shore, target.CellIndex, candidate.Approach,
+                storage, () => Authorized(bell, donor)) { Bell = bell };
+            _offers.Add(donor.Workplace, new Offer(bell, donor, actor, trip));
+            return true;
+        }
+        if (routes.Obstruction is { } blocked)
+        {
+            bell.Obstruction = blocked;
+            standby = BellStandby.NoApproach;
+        }
+        else standby = BellStandby.NoShore;
+        return false;
     }
 
     // Capacity is a necessary condition for dispatch. Only test routes from

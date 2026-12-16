@@ -16,6 +16,7 @@ internal static class WalkBench
     internal static void Run()
     {
         CheckShoreRoutes();
+        VolunteerRouteBench.Run();
         CheckCorner();
         var host = new GameObject("Walker");
         try
@@ -77,7 +78,8 @@ internal static class WalkBench
         }
         var columns = new[] { (Vector3Int.zero, near), (Vector3Int.right, across),
             (Vector3Int.up, blocked), (Vector3Int.forward, across) };
-        var order = NaturalWaterSourceShore.Rank(columns, home, fire, fire + Vector3.right, Measure).ToArray();
+        var order = VolunteerRoutes.Rank(columns, home, fire, fire + Vector3.right,
+            s => Measure(home, s), b => Measure(b.Shore, fire)).ToArray();
         Require(order.Length == 3 && order[0].Input == Vector3Int.right && order[1].Input == Vector3Int.forward &&
             order[2].Shore == near && queries == 6, "Shore ordering or shared approach failed");
         // Direct bank is five tiles from home. Via the earlier bank the trip
@@ -86,12 +88,15 @@ internal static class WalkBench
         Vector3 bank = new(5, 0, 4), fallback = new(7, 0, 1), flame = new(6, 0, 3);
         var options = new[] { (Vector3Int.zero, near), (Vector3Int.right, bank) };
         double? Walk(Vector3 a, Vector3 b) => Vector3.Distance(a, b);
-        var winner = NaturalWaterSourceShore.Rank(options, home, fallback, flame, Walk).First();
+        var winner = VolunteerRoutes.Rank(options, home, fallback, flame,
+            s => Walk(home, s), b => Walk(b.Shore, fallback)).First();
         Require(winner.Shore == bank, "Bank in throwing reach lost to an unnecessary second walk");
-        var elevated = NaturalWaterSourceShore.Rank(options, home, fallback + Vector3.up, flame + 3 * Vector3.up, Walk).First();
+        var elevated = VolunteerRoutes.Rank(options, home, fallback + Vector3.up, flame + 3 * Vector3.up,
+            s => Walk(home, s), b => Walk(b.Shore, fallback + Vector3.up)).First();
         Require(elevated.Shore == near, "Unreachable height received a bank throw");
         double? Unsafe(Vector3 a, Vector3 b) => a == bank ? null : Walk(a, b);
-        var safe = NaturalWaterSourceShore.Rank(options, home, fallback, flame, Unsafe).ToArray();
+        var safe = VolunteerRoutes.Rank(options, home, fallback, flame,
+            s => Unsafe(home, s), b => Unsafe(b.Shore, fallback)).ToArray();
         Require(safe.Length == 1 && safe[0].Shore == near, "Unsafe fallback was offered");
         Debug.Log("BENCH shorter complete water route won, blocked path skipped, duplicate footing measured once");
     }
