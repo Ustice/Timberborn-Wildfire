@@ -2,6 +2,8 @@ using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.Serialization;
 using Timberborn.BlockSystem;
+using Timberborn.Navigation;
+using Timberborn.TemplateSystem;
 using Timberborn.EntitySystem;
 using Timberborn.SingletonSystem;
 using Wildfire.Timberborn.FireResponse;
@@ -37,8 +39,30 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
 
     private static object SingleEntry<T>(object entry) => ImmutableArray.Create((T)entry);
 
-    private WaterBench(Guid id, float depth)
+    internal NativeResourceCoordinator Resources => resources;
+    internal float RemainingWater => column.Depth + Clean;
+
+    internal WaterBench(float depth, float contamination) : this(Guid.NewGuid(), depth, new Vector3Int(7, 6, 1))
     {
+        column.Publish(contamination);
+        boundary.PostLoad();
+        Require(source.TryArmNewSource() && source.Ready, "Cannot arm pond");
+    }
+
+    internal (NaturalWaterSourceFactory Sources, NaturalWaterSourceShore Shore) Supply(
+        EntityRegistry registry, INavigationService navigation)
+    {
+        registry.AddEntity(entity);
+        var blocks = WalkRig.EmptyBlocks();
+        var map = column.Terrain;
+        var shore = new NaturalWaterSourceShore(map.Ground, map.Water, navigation, map.Size, boundary, blocks, map.Indices);
+        var sources = new NaturalWaterSourceFactory(null, null, registry, null, shore, resources, null, boundary, null, blocks);
+        return (sources, shore);
+    }
+
+    private WaterBench(Guid id, float depth, Vector3Int? location = null)
+    {
+        if (location.HasValue) coordinate = location.Value;
         var water = typeof(IWaterService).Assembly;
         changes = (IWaterRemovalService)Activator.CreateInstance(water.GetType("Timberborn.WaterSystem.WaterChangeService", true));
         column = new BenchColumn(coordinate, depth, changes);
@@ -64,7 +88,9 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
         Set(block, "<AddedToService>k__BackingField", true);
         Set(entity, "<EntityId>k__BackingField", id);
         SetState(entity, "_entityState", "Initialized");
-        Bind(host, entity, block, NewInput(), new WaterInputSpec(), source);
+        BindWithLookups(host, new[] { typeof(NaturalWaterSourceQaSpec) }, entity,
+            new TemplateSpec { TemplateName = "Wildfire.NaturalWaterIntake" }, block, NewInput(),
+            new WaterInputSpec(), source, new NaturalWaterIntakeSpec());
         source.Awake();
         Require(boundary.Installed, "Expected exactly one scheduler entry");
     }
@@ -84,7 +110,7 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
 
     public IEnumerable<T> GetSingletons<T>() => new[] { loadStage }.OfType<T>();
 
-    private void CompleteDemand()
+    internal void CompleteDemand()
     {
         column.Complete();
         scheduler.GetType().GetMethod("TickSingletons", Private).Invoke(scheduler, null);

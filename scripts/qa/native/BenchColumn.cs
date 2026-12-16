@@ -1,8 +1,5 @@
 using System.Reflection;
 using Timberborn.Common;
-using Timberborn.MapIndexSystem;
-using Timberborn.MapStateSystem;
-using Timberborn.TerrainSystem;
 using Timberborn.WaterSystem;
 using UnityEngine;
 using static Wildfire.Research.NativeBench;
@@ -15,46 +12,31 @@ internal sealed class BenchColumn
 {
     private readonly Array columns;
     private readonly int index;
-    private readonly ReadOnlyWaterColumn[] snapshot;
     private readonly IWaterRemovalService changes;
     private readonly object task;
-    internal readonly IThreadSafeWaterMap Map;
+    internal readonly BenchWaterMap Terrain = new(new Vector3Int(10, 10, 10));
+    internal IThreadSafeWaterMap Map => Terrain.Water;
     internal float Depth => (float)columns.GetType().GetElementType().GetField("WaterDepth").GetValue(columns.GetValue(index));
 
     private static Type Native(string name) => typeof(IWaterService).Assembly.GetType("Timberborn.WaterSystem." + name, true);
     private static object New(string name, params object[] args) => Activator.CreateInstance(Native(name), args);
 
-    private static IThreadSafeWaterMap CreateMap(int width, out MapIndexService indices, out byte[] counts, out ReadOnlyWaterColumn[] snapshot)
-    {
-        var size = new MapSize(null, null);
-        Set(size, "<TerrainSize>k__BackingField", new Vector3Int(width, 10, 10));
-        indices = new MapIndexService(size);
-        indices.Load();
-        var terrain = Activator.CreateInstance(typeof(ITerrainService).Assembly.GetType("Timberborn.TerrainSystem.TerrainService", true), size, null, null, indices);
-        var map = (IThreadSafeWaterMap)New("ThreadSafeWaterMap", indices, terrain, new WaterColumnRetriever(), null, null);
-        counts = new byte[indices.VerticalStride];
-        snapshot = new ReadOnlyWaterColumn[indices.VerticalStride];
-        Set(map, "_threadSafeColumnCounts", counts);
-        Set(map, "_threadSafeWaterColumns", snapshot);
-        Set(map, "_verticalStride", indices.VerticalStride);
-        return map;
-    }
-
     internal static IThreadSafeWaterMap DryLane()
     {
-        var map = CreateMap(64, out _, out var counts, out var snapshot);
+        var map = new BenchWaterMap(new Vector3Int(64, 10, 10));
         object dry = default(ReadOnlyWaterColumn);
         Set(dry, "<Ceiling>k__BackingField", (byte)10);
 
-        Array.Fill(counts, (byte)1);
-        Array.Fill(snapshot, (ReadOnlyWaterColumn)dry);
-        return map;
+        Array.Fill(map.Counts, (byte)1);
+        Array.Fill(map.Columns, (ReadOnlyWaterColumn)dry);
+        return map.Water;
     }
 
     internal BenchColumn(Vector3Int coordinate, float depth, IWaterRemovalService changes)
     {
         this.changes = changes;
-        Map = CreateMap(10, out var indices, out var counts, out snapshot);
+        var indices = Terrain.Indices;
+        var counts = Terrain.Counts;
         index = indices.CellToIndex(new Vector2Int(coordinate.x, coordinate.y));
         var stride = indices.VerticalStride;
         counts[index] = 1;
@@ -83,7 +65,7 @@ internal sealed class BenchColumn
         Set(column, "<Ceiling>k__BackingField", (byte)10);
         Set(column, "<WaterDepth>k__BackingField", Depth);
         Set(column, "<Contamination>k__BackingField", contamination);
-        snapshot[index] = (ReadOnlyWaterColumn)column;
+        Terrain.Columns[index] = (ReadOnlyWaterColumn)column;
     }
 
     internal void Complete()

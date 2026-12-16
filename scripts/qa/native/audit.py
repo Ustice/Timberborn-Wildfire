@@ -62,6 +62,34 @@ def audit_water(folder):
     print('Same intake and carrier. One bucket debited, ambiguous credit refused.')
 
 
+def audit_tank_pickup(folder):
+    def read_trip(name):
+        entities = json.loads((folder / f'tank-{name}.json').read_text())['Entities']
+        worker, donor, bell, tank = entities
+        assert [e['Template'] for e in entities] == ['Bucket', 'Workplace', 'Bell', 'Tank']
+        assert bell['Components']['Wildfire.FireBell']['AllowTankWater'] is True
+        c = worker['Components']
+        task = c['Wildfire.BorrowedDutyExecutor']
+        assert task['Bell'] == bell['Id'] and task['Donor'] == donor['Id']
+        assert 'Shore' not in task and 'Intake' not in task
+        recovery = c['Wildfire.BorrowedReturn']
+        assert recovery['Assigned'] and recovery['Destination'] == tank['Id'] + ':Stockpile'
+        water = tank['Components']['Inventory:Stockpile']['Storage']['Goods']
+        carried = c.get('Inventory:Wildfire.WardenEquipment', {}).get('Storage', {}).get('Goods', [])
+        if name == 'pickup':
+            assert task['Phase'] == 4 and task['BackupTank'] == recovery['Destination']
+            assert task['TankAccess'] == task['Destination'] == {'X': 1.5, 'Y': 1, 'Z': 1.5}
+            assert not carried
+        else:
+            assert task['Phase'] == 6 and 'BackupTank' not in task and 'TankAccess' not in task
+            assert carried == [{'Good': 'Water', 'Amount': 1}]
+        assert water == [{'Good': 'Water', 'Amount': 30 - len(carried)}]
+        return [e['Id'] for e in entities], task['FireCell']
+
+    assert read_trip('pickup') == read_trip('bucket')
+    print('One volunteer moved a single water from the saved tank and cleared the pickup plan.')
+
+
 def audit_bypass(folder):
     def checkpoint(name):
         return json.loads((folder / f'bucket-{name}.json').read_text())['Entities']
@@ -232,6 +260,7 @@ if __name__=='__main__':
     audit(Path(sys.argv[1]))
     audit_water(Path(sys.argv[1]))
     audit_bypass(Path(sys.argv[1]))
+    audit_tank_pickup(Path(sys.argv[1]))
     audit_warden(Path(sys.argv[1]))
     audit_storage(Path(sys.argv[1]))
     from course import audit_courses

@@ -23,6 +23,7 @@ internal sealed partial class BucketWalkBench
 {
     private Inventory tank;
     private GameObject tankHost;
+    private BrigadeReport whileReserved;
     private readonly Vector3 tankDoor = new(1.5f, 1, 1.5f);
 
     private void SetupTank(EntityRegistry registry, DistrictCenter district, DistrictInventoryRegistry stores, SerializedEntity saved)
@@ -55,7 +56,7 @@ internal sealed partial class BucketWalkBench
         Require(stores.ActiveInventoriesWithStock("Water").Contains(tank), "Tank invisible in district");
     }
 
-    private void DispatchTank(Workplace workplace)
+    private void DispatchTank(Workplace workplace, bool compare)
     {
         var crews = bell.Mobilization;
         bell.AllowTankWater = true;
@@ -67,6 +68,22 @@ internal sealed partial class BucketWalkBench
         Set(crews, "_nextRefresh", 0f);
         crews.UpdateSingleton();
         Require(crews.IsArmedAt(workplace), "No spare water offered");
+        if (compare)
+        {
+            // The full tank made a return impossible. Open room, then give
+            // the next survey a chance to replace its tentative offer.
+            tank.TakeExisting(new GoodAmount("Water", 14));
+            Require(actor.FindReturnInventory(actor.ResponseOrigin) == tank, "Return space missing");
+            tank.ReserveStock(WardenEquipment.Bucket);
+            Set(crews, "_nextRefresh", 0f);
+            crews.UpdateSingleton();
+            whileReserved = crews.Observe(bell);
+            tank.UnreserveStock(WardenEquipment.Bucket);
+            Set(crews, "_nextRefresh", 0f);
+            crews.UpdateSingleton();
+            Require(crews.TryOffer(workplace, actor), $"No offer after opening space: {bell.Standby}");
+            return;
+        }
         bell.AllowTankWater = false;
         Require(!crews.IsArmedAt(workplace) && !crews.TryOffer(workplace, actor), "Accepted revoked offer");
         bell.AllowTankWater = true;
@@ -78,11 +95,16 @@ internal sealed partial class BucketWalkBench
 
     private void Fetch()
     {
-        Require(bucket.IsEmpty && !actor.TryPrepareWaterApplication(out _, out _), "Early tank throw");
+        Require(bucket.IsEmpty && !actor.TryPrepareWaterApplication(out _, out _), "Early throw before pickup");
         speed.Tick();
         rig.Walker.Tick();
-        Require(actor.Tick(.01f) == ExecutorStatus.Running, "Tank response cancelled: " + actor.WaterAbortReason);
+        Require(actor.Tick(.01f) == ExecutorStatus.Running, "Water trip cancelled: " + actor.WaterAbortReason);
         rig.Mover.Tick();
+    }
+
+    private void ReachSupply()
+    {
+        for (int i = 0; i < 90 && actor.Phase == BorrowedDutyPhase.FetchingWater; i++) Fetch();
     }
 
     private void CancelBeforePickup(bool reserved)
@@ -107,12 +129,45 @@ internal sealed partial class BucketWalkBench
             $"Failed to stand down before pickup, {actor.Phase} {actor.WaterAbortReason}");
     }
 
+    private static void CompareSupplies(float depth, bool useTank, float contamination = 0)
+    {
+        using var pond = new WaterBench(depth, contamination);
+        using var worker = new BucketWalkBench(pond: pond);
+        Require(useTank
+            ? worker.whileReserved is { Pending: 0, Standby: BellStandby.NoBackup }
+            : worker.whileReserved.Pending == 1,
+            $"One reserved drink should block only the tank: {worker.whileReserved}");
+        Require(worker.tank.UnreservedAmountInStock("Water") == 16 && !worker.actor.HasReservations &&
+            worker.bucket.IsEmpty && (useTank
+                ? worker.actor.PendingTank == worker.tank && worker.actor.PendingIntake == null
+                : worker.actor.PendingIntake == new Vector3Int(7, 6, 1) && worker.actor.PendingTank == null),
+            $"Unexpected choice for depth {depth}: {worker.actor.PendingIntake}, tank {worker.actor.PendingTank != null}");
+        worker.ReachSupply();
+        if (!useTank)
+        {
+            Require(worker.actor.Phase == BorrowedDutyPhase.AwaitingCredit, "Missing natural intake");
+            pond.CompleteDemand();
+            Require(worker.bucket.IsEmpty, "Got a bucket before native credit");
+            pond.CompleteDemand();
+        }
+        Require(worker.actor.Phase == BorrowedDutyPhase.ApproachingFire &&
+            worker.bucket.AmountInStock("Water") == 1 &&
+            worker.tank.UnreservedAmountInStock("Water") == (useTank ? 15 : 16) &&
+            Mathf.Approximately(pond.RemainingWater, useTank ? depth : depth - .2f),
+            $"Wrong debit for {depth}: {worker.actor.Phase}, water {pond.RemainingWater}");
+        worker.Walk(1);
+    }
+
     private static void TankTrip(string phase, string directory)
     {
         string outbound = Path.Combine(directory, "tank-pickup.json");
         string loaded = Path.Combine(directory, "tank-bucket.json");
         if (phase == "save")
         {
+            CompareSupplies(.125f, useTank: true);
+            CompareSupplies(.5f, useTank: true, contamination: .01f);
+            CompareSupplies(.5f, useTank: false);
+            Debug.Log("BENCH tank backup used only for shallow or tainted pond, clean shore paid first");
             using var worker = new BucketWalkBench(backup: true);
             worker.Fetch();
             Require(worker.actor.Phase == BorrowedDutyPhase.FetchingWater && worker.bucket.IsEmpty, "Not fetching");
@@ -129,7 +184,7 @@ internal sealed partial class BucketWalkBench
             }
             using var worker = new BucketWalkBench(ReadWorld(outbound), backup: true);
             Require(worker.bell.AllowTankWater && worker.actor.PendingTank == worker.tank, "Lost permission or tank");
-            for (int i = 0; i < 90 && worker.actor.Phase == BorrowedDutyPhase.FetchingWater; i++) worker.Fetch();
+            worker.ReachSupply();
             Require(worker.actor.Phase == BorrowedDutyPhase.ApproachingFire && worker.bucket.AmountInStock("Water") == 1 &&
                 worker.tank.AmountInStock("Water") == 29 && worker.actor.PendingTank == null && !worker.bell.Mobilization.Observe(worker.bell).FetchingTank,
                 $"Failed to collect, {worker.actor.Phase} {worker.actor.WaterAbortReason}");

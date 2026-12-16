@@ -49,7 +49,6 @@ internal sealed partial class BucketWalkBench : IDisposable
     private readonly Vector3 approach = new(4.5f, 1, 6.5f);
     private readonly FireBellStation bell;
     private readonly ReferenceSerializer references;
-    private readonly NativeResourceCoordinator resources = new();
     private int legs;
     private float uninterrupted;
     private static readonly PropertyKey<float> Arrival = new("ControlArrival");
@@ -59,13 +58,18 @@ internal sealed partial class BucketWalkBench : IDisposable
     private static readonly PropertyKey<float> Hours = new("Hours");
     private readonly EntityComponent owner, site, station;
 
-    private BucketWalkBench(SerializedWorld saved = null, INavigationService corridor = null, bool backup = false)
+    private BucketWalkBench(SerializedWorld saved = null, INavigationService corridor = null,
+        bool backup = false, WaterBench pond = null)
     {
+        bool withTank = backup || pond != null;
+        var resources = pond?.Resources ?? new NativeResourceCoordinator();
         var navigation = corridor ?? new FlatNavigation();
         var registry = new EntityRegistry();
         references = new ReferenceSerializer(registry);
         field = board.Field(resources, navigation);
-        bell = new FireBellStation(new FireBellMobilization(new FireBellRoster(), field, new WardenTargetSelector(field), null, null, resources));
+        var supply = pond?.Supply(registry, navigation) ?? default;
+        bell = new FireBellStation(new FireBellMobilization(new FireBellRoster(), field, new WardenTargetSelector(field),
+            supply.Sources, supply.Shore, resources));
         var workplace = Empty<Workplace>();
         var depot = Empty<Inventory>();
         SerializedEntity Record(string name) => saved?.Entities().Single(e => e.TemplateName == name);
@@ -75,7 +79,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         var district = Empty<DistrictCenter>();
         var inventories = Empty<DistrictInventoryRegistry>();
         StaffDistrict(registry, district, workplace, depot, inventories);
-        if (backup)
+        if (withTank)
         {
             SetupTank(registry, district, inventories, Record("Tank"));
             if (saved != null) bell.Load(new EntityLoader(Record("Bell")));
@@ -117,7 +121,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         recovery.PrepareRecovery();
         Require(recovery.RecoveryPrepared, recovery.UnsupportedReason ?? "Missing recovery");
         board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
-        if (backup)
+        if (withTank)
         {
             Set(workplace, "_assignedWorkers", new List<Worker> { worker });
             approach = new WardenTargetSelector(field).FindVolunteerAim(host.transform.position,
@@ -135,7 +139,7 @@ internal sealed partial class BucketWalkBench : IDisposable
             Require(selector.TryFindTarget(origin, bell.Access.Accesses[0], out var warden) && warden == new WardenTarget(fire, approach),
                 "Warden could not use the corner");
         }
-        if (backup && saved == null) DispatchTank(workplace);
+        if (withTank && saved == null) DispatchTank(workplace, pond != null);
         else if (saved == null)
         {
             recovery.BindReturn(depot);
@@ -159,7 +163,7 @@ internal sealed partial class BucketWalkBench : IDisposable
             recovery.Load(loader);
             actor.Load(loader);
             Require(actor.ElapsedHours == spot.Get(Hours) && actor.Rejoining &&
-                recovery.ReturnDestination == (backup ? tank : depot) &&
+                recovery.ReturnDestination == (withTank ? tank : depot) &&
                 bucket.AmountInStock("Water") == (actor.Phase == BorrowedDutyPhase.FetchingWater ? 0 : 1), "Lost time, trip, return depot or cargo");
             actor.PostInitializeEntity();
         }

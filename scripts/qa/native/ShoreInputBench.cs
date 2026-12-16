@@ -1,6 +1,3 @@
-using Timberborn.MapIndexSystem;
-using Timberborn.MapStateSystem;
-using Timberborn.TerrainSystem;
 using Timberborn.WaterSystem;
 using UnityEngine;
 using Wildfire.Core;
@@ -13,28 +10,15 @@ internal static class ShoreInputBench
 {
     internal static void Run()
     {
-        var size = new MapSize(null, null);
-        Set(size, "<TerrainSize>k__BackingField", new Vector3Int(37, 35, 32));
-        Set(size, "<TerrainSize2D>k__BackingField", new Vector2Int(37, 35));
-        var indices = new MapIndexService(size);
-        indices.Load();
-        var stride = indices.VerticalStride;
-        var solids = new bool[stride * 32];
-        Array.Fill(solids, true, 0, stride);
-        var terrain = Empty<TerrainMap>();
-        Set(terrain, "_mapSize", size);
-        Set(terrain, "_mapIndexService", indices);
-        Set(terrain, "_terrainVoxels", solids);
-        var service = typeof(ITerrainService).Assembly.GetType("Timberborn.TerrainSystem.TerrainService", true);
-        var ground = (ITerrainService)Activator.CreateInstance(service, size, terrain, null, indices);
-        var counts = new byte[stride];
-        var columns = new ReadOnlyWaterColumn[stride * 3];
-        var mapType = typeof(IThreadSafeWaterMap).Assembly.GetType("Timberborn.WaterSystem.ThreadSafeWaterMap", true);
-        var water = (IThreadSafeWaterMap)Activator.CreateInstance(mapType, indices, ground, new WaterColumnRetriever(), null, null);
-        Set(water, "_threadSafeColumnCounts", counts);
-        Set(water, "_threadSafeWaterColumns", columns);
-        Set(water, "_verticalStride", stride);
-        var shore = new NaturalWaterSourceShore(ground, water, null, size, null, null, indices);
+        var map = new BenchWaterMap(new Vector3Int(37, 35, 32), layers: 3);
+        var indices = map.Indices;
+        int stride = indices.VerticalStride;
+        var solids = map.Solids;
+        var ground = map.Ground;
+        var counts = map.Counts;
+        var columns = map.Columns;
+        var water = map.Water;
+        var shore = new NaturalWaterSourceShore(ground, water, null, map.Size, null, null, indices);
         var origin = new Vector3(18.5f, 1, 17.5f);
         const int range = FireBellStation.ResponseRange;
         var dry = new Vector3Int(17, 14, 1);
