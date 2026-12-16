@@ -36,7 +36,7 @@ public sealed class TimberbornGpuIndirectFireRendererOptions
 // also appends visible cell indices for each effect and drives the indirect counts.
 //
 // Initialize() is called once after the simulator is created with a valid grid.
-// OnUpdate() is called every game frame to run the smoothing pass and issue draw calls.
+// OnUpdate is called every game frame to run the smoothing pass and issue draw calls.
 public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 {
     public const string MacBundleName = "wildfire_effects_mac";
@@ -221,7 +221,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 #endif
     }
 
-    public void OnUpdate()
+    public void OnUpdate(int maxVisibleLevel)
     {
         if (!_initialized)
         {
@@ -234,6 +234,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         ComputeBuffer atmosphericBuffer = _simulator.CurrentTransportFieldsBuffer;
         _smoothingShader!.SetBuffer(_smoothingKernel, "_AtmosphericFields", atmosphericBuffer);
         _smoothingShader.SetFloat("_DeltaTime", Time.deltaTime);
+        int layers = Math.Clamp(maxVisibleLevel, -1, _grid.Depth - 1) + 1;
+        _smoothingShader.SetInt("_VisibleCellCount", layers * _grid.Width * _grid.Height);
 
 #if WILDFIRE_VERIFY_PROJECTION
         int cores = _flashes.Count - _tankFlashes;

@@ -2,6 +2,7 @@ using Wildfire.Timberborn.Resources;
 using Wildfire.Timberborn.FireResponse;
 using Timberborn.SingletonSystem;
 using Timberborn.Localization;
+using Timberborn.LevelVisibilitySystem;
 using Timberborn.BlockSystem;
 using Timberborn.Characters;
 using Timberborn.EntitySystem;
@@ -75,6 +76,7 @@ public sealed partial class TimberbornFireRuntime :
     private bool _isLoaded;
     private readonly TimberbornRuntimePersistence _persistence = new();
     private readonly IBlockService _blocks;
+    private readonly ILevelVisibilityService _levels;
 
     public TimberbornFireRuntime(
         ITimberbornGpuVisualFieldSurface visualFieldSurface,
@@ -88,6 +90,7 @@ public sealed partial class TimberbornFireRuntime :
         MapSize mapSize,
         ITerrainService terrainService,
         IBlockService blockService,
+        ILevelVisibilityService levels,
         ISoilContaminationService soilContaminationService,
         MapIndexService mapIndexService,
         IDayNightCycle dayNightCycle,
@@ -97,6 +100,7 @@ public sealed partial class TimberbornFireRuntime :
     {
         _resources = resources;
         _blocks = blockService;
+        _levels = levels;
         _visualFieldSurface = visualFieldSurface ?? throw new ArgumentNullException(nameof(visualFieldSurface));
         _releaseSettings = releaseSettings ?? throw new ArgumentNullException(nameof(releaseSettings));
         _fireSimParameterPresetState = fireSimParameterPresetState ??
@@ -261,7 +265,7 @@ public sealed partial class TimberbornFireRuntime :
 
         if (_dispatcher is null || _ownedSession is not null)
         {
-            _gpuIndirectRenderer?.OnUpdate();
+            _gpuIndirectRenderer?.OnUpdate(_levels.MaxVisibleLevel);
             if (_ownedSession is { } session) session.Simulator.PrepareBaseline(session.Registry);
             return;
         }
@@ -270,7 +274,7 @@ public sealed partial class TimberbornFireRuntime :
         TimeSpan elapsed = TimeSpan.FromSeconds(Math.Max(0d, Time.deltaTime));
         _nativeBoundaryUpdates.Update(new TimberbornFireUpdate(_gameUpdateId, elapsed),
             _resources.RequiresSettledWater, DispatchFireUpdate);
-        _gpuIndirectRenderer?.OnUpdate();
+        _gpuIndirectRenderer?.OnUpdate(_levels.MaxVisibleLevel);
     }
 
     // Native update supplies time above; this dispatch/completion path itself does not read Unity time.

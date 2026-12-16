@@ -14,6 +14,8 @@ namespace Wildfire.UnityBatchmode
 
             var dense = Enumerable.Repeat(new Vector4(0, .5f, .3f, 0), 8).ToArray();
             Check(shader, 2, 2, 2, dense, new[] { 0x80000000u });
+            Check(shader, 2, 2, 2, dense, new uint[] { 0, 1, 2, 3 }, 4);
+            Check(shader, 2, 2, 2, dense, Array.Empty<uint>(), 0);
             dense[7].y = .1f;
             Check(shader, 2, 2, 2, dense, Enumerable.Range(0, 8).Select(x => (uint)x).ToArray());
             dense[7].y = 0;
@@ -26,11 +28,11 @@ namespace Wildfire.UnityBatchmode
             odd[26].y = .01f;
             Check(shader, 3, 3, 3, odd, new[] { 0x80000000u });
             Check(shader, 3, 3, 3, new Vector4[27], Array.Empty<uint>());
-            Debug.Log("wildfire_smoke_compaction_validation passed_cases=6 input_fields_unchanged=true");
+            Debug.Log("wildfire_smoke_compaction_validation passed_cases=8 input_fields_unchanged=true");
         }
 
         private static void Check(ComputeShader shader, int width, int height, int depth,
-            Vector4[] fields, uint[] expected)
+            Vector4[] fields, uint[] expected, int? visibleCount = null)
         {
             using (var smoothed = new ComputeBuffer(fields.Length, sizeof(float) * 4))
             using (var visible = new ComputeBuffer(fields.Length, sizeof(uint), ComputeBufferType.Append))
@@ -40,6 +42,7 @@ namespace Wildfire.UnityBatchmode
                 smoothed.SetData(fields);
                 visible.SetCounterValue(0);
                 shader.SetInt("_CellCount", fields.Length);
+                shader.SetInt("_VisibleCellCount", visibleCount ?? fields.Length);
                 shader.SetInts("_GridSize", width, height, depth);
                 shader.SetBuffer(kernel, "_SmoothedFields", smoothed);
                 shader.SetBuffer(kernel, "_VisibleSmokeCells", visible);

@@ -22,6 +22,7 @@ float _SteamUpSpeed;
 float _SteamDownSpeed;
 float _DeltaTime;
 uint  _CellCount;
+uint  _VisibleCellCount; // Inclusive cutaway translated to an exclusive linear bound.
 uint3 _GridSize;
 uint _FlashCell;
 
@@ -65,6 +66,8 @@ void SmoothFields(uint3 id : SV_DispatchThreadID)
 
     float4 smoothed = lerp(current, target, alpha);
     _SmoothedFields[i] = smoothed;
+    // Keep hidden levels warm so restoring the cutaway never replays ignition.
+    if (i >= _VisibleCellCount) return;
     // Match vertex-stage visibility, including smoke's presentation gain. Fading
     // cells remain in the draw list until their existing cutoff is reached.
     if (smoothed.x >= 0.015) _VisibleFlameCells.Append(i);
@@ -77,11 +80,12 @@ void SmoothFields(uint3 id : SV_DispatchThreadID)
 void CompactSmoke(uint3 id : SV_DispatchThreadID)
 {
     uint i = id.x;
-    if (i >= _CellCount || saturate(_SmoothedFields[i].y * 1.35) < 0.015) return;
+    if (i >= _VisibleCellCount || saturate(_SmoothedFields[i].y * 1.35) < 0.015) return;
     uint layer = _GridSize.x * _GridSize.y;
     uint3 coordinate = uint3(i % _GridSize.x, (i / _GridSize.x) % _GridSize.y, i / layer);
     uint3 block = coordinate & ~1u;
-    bool dense = all(block + 1u < _GridSize);
+    // Split a block that straddles the cutaway into individual visible puffs.
+    bool dense = all(block + 1u < _GridSize) && (block.z + 1u) * layer < _VisibleCellCount;
     uint anchor = block.x + block.y * _GridSize.x + block.z * layer;
     if (dense)
     {

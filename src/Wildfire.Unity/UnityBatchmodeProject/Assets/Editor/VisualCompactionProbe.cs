@@ -22,7 +22,7 @@ namespace Wildfire.UnityBatchmode
                 var shader = AssetDatabase.LoadAssetAtPath<ComputeShader>(asset);
                 if (!SystemInfo.supportsComputeShaders || shader == null) throw new Exception("Compute shader unavailable");
                 Verify(shader);
-                Debug.Log("wildfire_visual_compaction_probe passed=core-flash,thresholds,stalled-frame,frame-rate,fade,empty-reset,all-active,tail-cell,indirect-count");
+                Debug.Log("wildfire_visual_compaction_probe passed=core-flash,cutaway,thresholds,stalled-frame,frame-rate,fade,empty-reset,all-active,tail-cell,indirect-count");
                 EditorApplication.Exit(0);
             }
             catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
@@ -46,6 +46,7 @@ namespace Wildfire.UnityBatchmode
                 shader.SetBuffer(shader.FindKernel("CompactSmoke"), "_SmoothedFields", smoothed);
                 shader.SetBuffer(kernel, "_VisibleSteamCells", steam);
                 shader.SetInt("_CellCount", Count);
+                shader.SetInt("_VisibleCellCount", Count);
                 shader.SetFloat("_FireUpSpeed", 4); shader.SetFloat("_FireDownSpeed", 2);
                 shader.SetFloat("_SmokeUpSpeed", 2.8f); shader.SetFloat("_SmokeDownSpeed", .72f);
                 shader.SetFloat("_SteamUpSpeed", 3.1f); shader.SetFloat("_SteamDownSpeed", .7f);
@@ -93,6 +94,18 @@ namespace Wildfire.UnityBatchmode
                 if (Mathf.Abs(first - values[0].x) > .0001f)
                     throw new Exception("Ignition depends on frame rate");
                 var all = Enumerable.Range(0, Count).Select(x => (uint)x).ToArray();
+                foreach (var buffer in new[] { flame, smoke, steam }) Expect(buffer, args, 48, all);
+
+                // Hide the last cell while its flame builds, then reveal it on a paused frame.
+                shader.SetInt("_VisibleCellCount", Count - 1);
+                Dispatch(shader, kernel, 1f / 60, flame, smoke, steam);
+                var visible = all.Take(Count - 1).ToArray();
+                foreach (var buffer in new[] { flame, smoke, steam }) Expect(buffer, args, 48, visible);
+                smoothed.GetData(values);
+                if (values[Count - 1] != values[0] || values[0].x <= first)
+                    throw new Exception("Cutaway changed or stalled hidden smoothing");
+                shader.SetInt("_VisibleCellCount", Count);
+                Dispatch(shader, kernel, 0, flame, smoke, steam);
                 foreach (var buffer in new[] { flame, smoke, steam }) Expect(buffer, args, 48, all);
             }
         }
