@@ -43,6 +43,11 @@ public sealed partial class FireSafetyField
     public bool SafeRoute(Vector3 start, Vector3 end, bool escaping = false) =>
         SafeDistance(start, end, escaping).HasValue;
 
+    // Candidate throwing stops are exact tile centers. Skip missing floors
+    // before asking the native pathfinder to build a route to each height.
+    internal double? ThrowingDistance(Vector3 start, Vector3 stop) =>
+        _navigation.IsOnNavMesh(stop) ? SafeDistance(start, stop) : null;
+
     internal double? SafeDistance(Vector3 start, Vector3 end, bool escaping = false)
     {
         if (!TryObserve(out var field)) return null;
@@ -52,13 +57,16 @@ public sealed partial class FireSafetyField
     private double? Distance(WalkHazards hazards, Vector3 start, Vector3 end, bool escaping, out Blockage? blockage)
     {
         blockage = null;
-        if (hazards.Risk(Point(end)) is < 0 or >= 2 || hazards.Risk(Point(start)) < 0) return null;
+        if (hazards.Risk(Point(end)) is < 0 or >= 2 || escaping && hazards.Risk(Point(start)) < 0) return null;
+        var walk = new FireWalk(hazards, Point(start), escaping);
+        // A normal trip cannot leave unsafe footing. Avoid constructing a
+        // native path to every candidate while the worker needs to retreat.
+        if (!escaping && !walk.CanStop) return null;
         _path.Clear();
         CountPathQuery();
         if (!_navigation.FindPath(start, end, _path)) return null;
         var last = _path.Count == 0 ? start : _path[_path.Count - 1].Position;
         if (!_navigation.InStoppingProximity(last, end)) return null;
-        var walk = new FireWalk(hazards, Point(start), escaping);
         var previous = start;
         for (int i = 0; i <= _path.Count; ++i)
         {

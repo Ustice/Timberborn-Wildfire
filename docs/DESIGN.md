@@ -45,6 +45,8 @@ Both factions need safe access, finite water, sensible retreat and a way to retu
 
 **Smoke and access.** Wildfire jobs check Timberborn’s proposed path at foot and head height. Dense smoke (3 or higher) and any tainted smoke can close the route. A worker already inside danger has a short allowance to get out. Farmers delivering fertilizer, Wardens approaching or leaving a fire and gatherers bringing ash back to reserved storage can try a short bypass. When volunteers or former Wardens return unused water, they check the original tank and other district storage for a safe direct path before trying one short bypass. They keep the water until they reach an open entrance with room for it. A gatherer checks direct entrances first. If the path closes again, the gatherer keeps the cargo and checks for safe storage. Other jobs can still reject a trip even when another path exists. Ordinary commuters use the base game’s routing.
 
+Both crews look for a safe stop two tiles from a flame, including up to two levels below it. A narrow ledge or a bend can leave only a diagonal or adjacent stop. Crews can use those positions too, provided they can walk there safely. The Fire Bell checks the volunteer’s 16-tile travel radius when it offers the trip and again before departure.
+
 When the same tree catches again just after a spray, a Warden will try a neighbouring flame that could be heating it. The Warden can still spray the tree again if there is no safe alternative.
 
 If a tree burns out or a teammate puts it out, a loaded Warden can use the same stop for another nearby flame, even while preparing to spray. The new target must be within reach of both the stop and the worker when spraying. Only an active Warden can spend the load.

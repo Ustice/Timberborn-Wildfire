@@ -93,3 +93,13 @@ CourseBench puts three GameObjects at one supply. The installed Walker.GoTo, Wal
 All trips here carry one Water. The bucket variant calls the production pickup and checked return paths. The hands control moves the same good through native GoodCarrier by direct assignment. A supplied scheduler permits one action per worker per tick, at most one tank pickup and one discharge per tick. At both exchanges the relay waits for adjacent stations and transfers in one or two ticks. The experiment covers all lengths from 5 through 59 with three equal integer legs plus two handoff tiles. The independent audit reconstructs the stock and timing from actual positions and individual actions. No settlement path planner, animation playback, water discharge to terrain or incident is running.
 
 Two consecutive runs matched all 114 movement histories and all 3,420 delivery times. At 23 tiles the equipment crew tied on the first delivery at tick 16. Runners emptied the last bucket at tick 288 versus 306 for the one-tick relay. Ordinary hands moved more slowly but runners still finished first, 428 versus 466. The relay delivered a steadier stream with smaller gaps. Any gameplay advantage from that cadence still needs a use for the water.
+
+## An upper fire beside a narrow path
+
+The corner trial supplies a single connected path and an isolated ledge to
+Timberborn’s terrain graph. Both factions must reject the ledge and choose the
+one connected tile diagonally below the crown. A loaded volunteer then follows
+the native path and spends one water at the destination. The second editor
+process repeats the delivery from a save taken in motion. The fixture supplies
+the floors, field and initial cargo. It does not model road flow fields or
+district traffic.

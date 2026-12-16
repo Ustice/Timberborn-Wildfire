@@ -2249,3 +2249,32 @@ frozen. Site geometry and fuel differ, so these counts cannot rank factions
 or predict live incident rates. Four simulator reloads at the pending pulse
 matched uninterrupted runs. The separate season observer checks the live
 inventory, warning and settlement save boundary. That check remains pending.
+
+### Firing from a narrow path
+
+The first Fire Bell offer could pick a stop that the volunteer would reject
+on acceptance. Searching within the departure radius eliminated seven such
+choices in a straight-path replay of 1,003 adult positions. Rejection at the
+offer stage lets the bell continue looking for another worker.
+
+We then tested more approach tiles using Timberborn's pathfinder. Starting with
+the same 92 Folktails checkpoints, we linked cardinal neighbours at equal
+height. Each graph used either the saved Path tiles alone or exposed terrain
+alone. We kept adults whose positions were on the graph and tested a first
+offer and a redirect separately. Counts below are for the first offer.
+
+| Possible floors | Starts | Reachable before | Reachable after | Path queries before | Path queries after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Paths | 305 | 49 | 65 | 7,606 | 378 |
+| Terrain | 998 | 309 | 309 | 17,915 | 6,772 |
+
+Checking for a floor before finding a path removed most wasted searches.
+Where every candidate is on the mesh but disconnected, extra stops can
+increase attempts. The simplified graphs omit stairs, occupancy, district
+traffic and route smoothing. Repeated samples are correlated. Neither a
+route nor a time saving in the running settlement follows from these counts.
+
+In a separate [native corner test](../../scripts/qa/native/TerrainRoutes.cs)
+a Warden and volunteer chose the same diagonal stop two levels below the
+fire. The volunteer reached it at 0.28 hours of duty and spent one water,
+both continuously and after a mid-walk reload. Duty started at 0.25 hours.

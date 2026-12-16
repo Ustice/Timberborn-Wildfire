@@ -60,9 +60,9 @@ internal sealed class BucketWalkBench : IDisposable
     private static readonly PropertyKey<float> Hours = new("Hours");
     private readonly EntityComponent owner, site, station;
 
-    private BucketWalkBench(SerializedWorld saved = null)
+    private BucketWalkBench(SerializedWorld saved = null, INavigationService corridor = null)
     {
-        var navigation = new FlatNavigation();
+        var navigation = corridor ?? new FlatNavigation();
         var registry = new EntityRegistry();
         references = new ReferenceSerializer(registry);
         field = board.Field(resources, navigation);
@@ -111,6 +111,19 @@ internal sealed class BucketWalkBench : IDisposable
         recovery.PostInitializeEntity();
         recovery.PrepareRecovery();
         Require(recovery.RecoveryPrepared, recovery.UnsupportedReason ?? "Missing recovery");
+        board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        if (corridor == null) Cover(2);
+        else
+        {
+            var selector = new WardenTargetSelector(field);
+            var origin = new Vector3(4.5f, 1, .5f);
+            Require(selector.TryFindVolunteerTarget(origin, bell.Access.Accesses[0], FireBellStation.ResponseRange,
+                out var target) && target.CellIndex == fire && target.Approach == new Vector3(3.5f, 1, 3.5f),
+                "Did not choose the connected corner");
+            approach = target.Approach;
+            Require(selector.TryFindTarget(origin, bell.Access.Accesses[0], out var warden) && warden == target,
+                "Warden could not use the corner");
+        }
         if (saved == null)
         {
             recovery.BindReturn(depot);
@@ -138,8 +151,6 @@ internal sealed class BucketWalkBench : IDisposable
             actor.PostInitializeEntity();
         }
         Set(manager, "_runningExecutor", actor);
-        board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
-        Cover(2);
         rig.Walker.StartedNewPath += (_, _) =>
         {
             legs++;
@@ -250,11 +261,32 @@ internal sealed class BucketWalkBench : IDisposable
         WriteWorld(path, worker, new SerializedEntity(site.EntityId, "Workplace"), new SerializedEntity(station.EntityId, "Bell"));
     }
 
+    // An isolated ledge has an outer stop. The only connected position
+    // is diagonal to the burning crown, two levels below it.
+    private static void NarrowPath(string phase, string file)
+    {
+        var corridor = new TerrainRoutes(new(9, 9, 5)).Connect(new Vector3[]
+        {
+            new(4.5f, 1, .5f), new(3.5f, 1, .5f), new(3.5f, 1, 1.5f), new(3.5f, 1, 2.5f),
+            new(3.5f, 1, 3.5f), new(6.5f, 1, 4.5f), new(6.5f, 1, 5.5f)
+        });
+        using var worker = new BucketWalkBench(phase == "save" ? null : ReadWorld(file), corridor);
+        if (phase == "save")
+        {
+            worker.Step();
+            Require(worker.legs == 1 && !worker.rig.Walker.Stopped(), "Expected movement toward corner");
+            worker.Save(file);
+        }
+        worker.Walk(1);
+        Debug.Log($"BENCH corner arrival={worker.actor.ElapsedHours:F2} position={worker.host.transform.position}");
+    }
+
     internal static void Run(string phase, string directory)
     {
         string moving = Path.Combine(directory, "bucket-moving.json");
         string first = Path.Combine(directory, "bucket-bend.json");
         string again = Path.Combine(directory, "bucket-again.json");
+        if (phase != "verify") NarrowPath(phase, Path.Combine(directory, "bucket-corner.json"));
         if (phase == "save")
         {
             using var control = new BucketWalkBench();

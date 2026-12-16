@@ -75,7 +75,7 @@ public sealed class WardenTargetSelector
     {
         if (!_approachDistances.TryGetValue(approach, out var distance))
         {
-            distance = _field.SafeDistance(from, approach);
+            distance = _field.ThrowingDistance(from, approach);
             _approachDistances[approach] = distance;
         }
         return distance;
@@ -190,10 +190,12 @@ public sealed class WardenTargetSelector
 
     internal static IEnumerable<Vector3> WorkingPositions(Vector3 fire)
     {
-        // Native navigation still has to accept the exact endpoint. Never walk toward a cell in midair.
+        // Prefer the outer edge at every height before closing the gap.
+        // Never stand under the fire or plan with the arrival tolerance.
+        foreach (var ring in ApproachRings)
         for (int below = 0; below <= VerticalReach; below++)
-            foreach (var offset in ApproachOffsets)
-                yield return fire + offset - new Vector3(0, below, 0);
+        foreach (var offset in ring)
+            yield return fire + offset - new Vector3(0, below, 0);
     }
 
     private void RefreshFireTargets(FireFieldObservation field)
@@ -210,9 +212,11 @@ public sealed class WardenTargetSelector
         }
     }
 
-    private static readonly Vector3[] ApproachOffsets =
+    private static readonly Vector3[][] ApproachRings =
     {
-        new(ThrowRadius, 0, 0), new(-ThrowRadius, 0, 0), new(0, 0, ThrowRadius), new(0, 0, -ThrowRadius)
+        new Vector3[] { new(ThrowRadius, 0, 0), new(-ThrowRadius, 0, 0), new(0, 0, ThrowRadius), new(0, 0, -ThrowRadius) },
+        new Vector3[] { new(1, 0, 1), new(-1, 0, 1), new(1, 0, -1), new(-1, 0, -1) },
+        new Vector3[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back }
     };
 }
 
