@@ -288,9 +288,13 @@ prefix `8a44f26d8ee1`) passed a clean Folktails start, pause, reload and
 continuation. All 2,116 entity IDs and templates matched at fire step 45.
 The original burning cell went from seven fuel units to four in 15 more
 steps over 25 game ticks. Total fuel fell by nine and 20 cells held smoke.
-A clean Iron Teeth start passed. Both reload attempts picked up seven
-extra empty directories and were rejected. Repeat the Iron Teeth reload
-before accepting this package for both factions.
+The Iron Teeth start and a clean repeat reload also matched all 2,116 IDs
+and templates at step 10. After 80 game ticks the fire had advanced 48
+steps, with 64 fueled cells burning, 185 smoky cells and 314 fewer fuel
+units. Both paused reloads lost one native tick and kept the exact
+Wildfire state. All four accepted sessions passed ten probes apiece.
+Two earlier Iron Teeth reloads with extra empty directories were excluded.
+Stable remains untested on this ZIP.
 
 ### Waterfalls cooling after reload
 
