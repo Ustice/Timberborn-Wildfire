@@ -31,6 +31,8 @@ Run the same `it-spread` command with one additional argument, first
 and 20 units of water while the clock is stopped. The native job scheduler
 chooses the worker. Repeat with `paused-gap` and `active-gap` to remove the
 two dead pines at (71,79) and (71,81) from each copy before the first step.
+Use `paused-ring` and `active-ring` to also clear (69,80) and (70,81).
+That leaves no pine immediately beside the burning tree at (70,80).
 These are prepared scenarios. They do not measure construction time.
 
 Use `python3 -B scripts/qa/season/cooling.py --posts PAUSED_FOLDER ACTIVE_FOLDER SOURCE`

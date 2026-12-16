@@ -217,13 +217,21 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     // same path and twenty water. Only the workplace pause differs.
     public void PrepareWaterfalls(string mode)
     {
-        if (mode.EndsWith("-gap", StringComparison.Ordinal))
+        var parts = mode.Split('-');
+        mode = parts[0];
+        if (mode is not ("active" or "paused") || parts.Length > 2 ||
+            parts.Length == 2 && parts[1] is not ("gap" or "ring"))
+            throw new InvalidDataException("Unknown Waterfalls preparation");
+        if (parts.Length == 2)
         {
-            mode = mode[..^4];
             ClearPlot("Pine", 71, 79, 1, 1, 5);
             ClearPlot("Pine", 71, 81, 1, 1, 5);
+            if (parts[1] == "ring")
+            {
+                ClearPlot("Pine", 69, 80, 1, 1, 5);
+                ClearPlot("Pine", 70, 81, 1, 1, 5);
+            }
         }
-        if (mode is not ("active" or "paused")) throw new InvalidDataException("Unknown Waterfalls preparation");
         for (int x = 73; x >= 71; x--) AddBlock("Path", new Vector3Int(x, 69, 5));
         for (int y = 70; y <= 77; y++) AddBlock("Path", new Vector3Int(71, y, 5));
         for (int x = 70; x >= 69; x--) AddBlock("Path", new Vector3Int(x, 77, 5));

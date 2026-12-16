@@ -11,6 +11,18 @@ POST = "Wildfire.WardenStation.IronTeeth"
 PATH = {(x, 69, 5) for x in range(71, 74)} | {(71, y, 5) for y in range(70, 78)} | {(69, 77, 5), (70, 77, 5)}
 
 
+def preparation(scenario):
+    mode, _, layout = scenario.partition("-")
+    require(mode in ("active", "paused") and scenario in (mode, mode+"-gap", mode+"-ring"),
+            "Unknown Waterfalls preparation")
+    removed = set()
+    if layout:
+        removed.update([(71, 79, 5), (71, 81, 5)])
+    if layout == "ring":
+        removed.update([(69, 80, 5), (70, 81, 5)])
+    return mode, removed
+
+
 def entities(path):
     with zipfile.ZipFile(path) as archive:
         rows = json.loads(archive.read("world.json"))["Entities"]
@@ -87,15 +99,14 @@ def panel_readings(folder, log, opened, steps):
 
 def audit_post(folder, log, opened, end, steps, observed):
     scenario = (folder/"waterfalls-post").read_text()
-    mode = scenario.removesuffix("-gap")
-    require(mode in ("active", "paused") and (folder/"cooling").read_text() == "it-spread", "Wrong station trial")
+    mode, expected = preparation(scenario)
+    require((folder/"cooling").read_text() == "it-spread", "Wrong station trial")
     equipped = Reading(folder/"equipped.timber", 128)
     require((equipped.tick, equipped.phase, equipped.time, equipped.seed, equipped.cells, equipped.air) ==
             (opened.tick, opened.phase, opened.time, opened.seed, opened.cells, opened.air), "Setup changed the fire")
     original, built, final = map(entities, [opened.path, equipped.path, end.path])
     added = [e for key, e in built.items() if key not in original]
     removed = [original[key] for key in original.keys()-built.keys()]
-    expected = {(71, 79, 5), (71, 81, 5)} if scenario.endswith("-gap") else set()
     require(len(removed) == len(expected) and
             {coords(e) for e in removed if e["Template"] == "Pine" and
              e["Components"].get("LivingNaturalResource", {}).get("IsDead")} == expected, "Unexpected thinning")
@@ -148,9 +159,10 @@ def lost_pines(folder):
 
 
 def compare_posts(paused, active, control, treated):
-    require([(p/"waterfalls-post").read_text() for p in (paused, active)] in
-            (["paused", "active"], ["paused-gap", "active-gap"]),
-            "Compare paused first and active second")
+    (first_mode, trees), (second_mode, other) = (preparation((p/"waterfalls-post").read_text())
+                                                 for p in (paused, active))
+    require((first_mode, second_mode) == ("paused", "active") and trees == other,
+            "Compare paused first and active second with matching trees")
     require(digest(paused/"player-package.json") == digest(active/"player-package.json"), "Different player files")
     shots, steps = treated
     paused_shots, baseline = control

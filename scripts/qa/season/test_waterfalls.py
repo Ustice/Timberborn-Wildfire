@@ -1,9 +1,22 @@
 import unittest
 
-from waterfalls import burning_tiles, receipts, supply
+from waterfalls import burning_tiles, preparation, receipts, supply
 
 
 class WaterfallsTests(unittest.TestCase):
+    def test_ring_removes_all_four_neighbours_and_preserves_the_burning_pine(self):
+        for mode in ("paused", "active"):
+            self.assertEqual(preparation(mode), (mode, set()))
+            _, pair = preparation(mode+"-gap")
+            role, ring = preparation(mode+"-ring")
+            self.assertEqual(role, mode)
+            self.assertEqual(len(pair), 2)
+            self.assertEqual(ring - pair, {(69, 80, 5), (70, 81, 5)})
+            self.assertNotIn((70, 80, 5), ring)
+        for value in ("paused-", "other-ring", "active-gap-ring"):
+            with self.assertRaises(ValueError):
+                preparation(value)
+
     def test_only_confirmed_sprays_belong_to_the_next_settled_grid(self):
         aim = 'wildfire_warden beaver=abcd phase=AwaitingApplication cell=76 status="Applying water"'
         hit = 'wildfire_warden beaver=abcd phase=Returning cell=76 status="Water applied"'
