@@ -13,7 +13,7 @@ def check_gate(folder, log, grove, queued, end):
         raise ValueError("Expected a filled pond, raised gate and dry tree")
     if mode in AIR_SETTINGS:
         return check_air(folder, log, grove, queued, end)
-    if mode in ("sensor", "unwired"):
+    if mode in ("sensor", "sensor-sill", "unwired"):
         return check_sensor(folder, log, grove, queued, end)
     if mode not in ("closed", "open", "half", "late", "pulse"):
         raise ValueError("Unexpected gate setting")
@@ -74,7 +74,7 @@ def check_continuation(folder, control, log):
     scenario = (folder / "gate").read_text()
     if scenario == "air-high":
         return resume_air(folder, control, log)
-    if scenario == "sensor":
+    if scenario in ("sensor", "sensor-sill"):
         return resume_sensor(folder, control, log)
     source, duration = {"late": ("step-45", 75), "pulse": ("after", 288)}[scenario]
     original = control / (source + ".timber")

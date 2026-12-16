@@ -95,7 +95,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                         Export($"continued-{step}.timber");
                         ScreenCapture.CaptureScreenshot(FileAt($"continued-{step}.png"));
                     }
-                    if (!gate.Continuing && (step is 4 or 7 or 10 or 15 || gate.HasSensor && step is 2 or 3))
+                    if (!gate.Continuing && (step is 4 or 7 or 10 or 15 || gate.HasSensor && step is 2 or 3 or 11 or 12 or 13 or 14 or 17))
                     {
                         Export($"gate-{step}.timber");
                         ScreenCapture.CaptureScreenshot(FileAt($"gate-{step}.png"));
@@ -109,7 +109,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 }
                 if (release > 0) Flood(step);
                 if (step is 1 or 6 or 12 or 25 or 45 or 51 or 52 or 53 or 58 or 65 or 80 or 110) ScreenCapture.CaptureScreenshot(FileAt($"burn-{step}.png"));
-                if (step is 1 or 25 or 45 or 58 or 59 or 80 || gate.Continuing && gate.HasSensor && step == 23)
+                if (step is 1 or 25 or 45 or 58 or 59 or 80)
                 {
                     speed.ChangeSpeed(0);
                     ticker.FinishFullTick();
@@ -218,7 +218,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
             if (elapsed > 0 && File.Exists(FileAt("recall"))) crew.Recall();
             initial = field.Revision;
             start = Time.realtimeSinceStartup;
-            // Leave time for the consecutive sensor saves at the first four steps.
+            // Leave time for the early sensor saves and the first change of signal.
             speed.ChangeSpeed(gate.HasSensor || gate.HasAir ? 1 : 2);
         }
     }

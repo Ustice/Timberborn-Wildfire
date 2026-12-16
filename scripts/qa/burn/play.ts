@@ -47,7 +47,7 @@ if (pulse && (pulse !== "1" || release !== "5"))
   throw new Error("Use a small pulse only with an early release");
 const gate = marker("gate", Bun.env.WILDFIRE_GATE);
 const air = ["air-low", "air-high", "air-sill", "air-notch", "air-early"].includes(gate);
-const simple = ["closed", "open", "half", "late", "pulse", "sensor", "unwired"].includes(gate);
+const simple = ["closed", "open", "half", "late", "pulse", "sensor", "sensor-sill", "unwired"].includes(gate);
 if (gate && ((!air && !simple) || !["allow", "resume"].includes(mode) || release || (polluted && !air)))
   throw new Error("Use a four-pine gate trial. Only air circuits support polluted fuel");
 const staffed = marker("staffed", Bun.env.WILDFIRE_STAFFED);
@@ -61,9 +61,11 @@ if (control) {
   audit(control);
 }
 const continuing = Bun.env.WILDFIRE_GATE_CONTINUE === "1";
-if (continuing && (!control || !["late", "pulse", "sensor", "air-high"].includes(gate)))
-  throw new Error("Resume a late, pulse, sensor or air-high trial at its checkpoint");
-const gateCheckpoint = new Map([["sensor", "gate-2"], ["late", "step-45"], ["air-high", "gate-4"]]).get(gate) ?? "after";
+if (continuing && (!control || !["late", "pulse", "sensor", "sensor-sill", "air-high"].includes(gate)))
+  throw new Error("Resume a late, pulse, sensor, sensor-sill or air-high trial at its checkpoint");
+const gateCheckpoint = new Map([
+  ["sensor", "gate-12"], ["sensor-sill", "gate-12"], ["late", "step-45"], ["air-high", "gate-4"],
+]).get(gate) ?? "after";
 const crewCheckpoint = staffed && control ? Bun.env.WILDFIRE_CREW_STEP : undefined;
 if (staffed && control && (!["pond", "last"].includes(staffed) || !["5", "6", "7", "8", "9", "10"].includes(crewCheckpoint ?? "")))
   throw new Error("Use WILDFIRE_CREW_STEP from 5 through 10 to restart a pond delivery");

@@ -11,16 +11,18 @@ and goods. A save made with Wildfire may need this build to load again.
 
 Install
 
-1. Quit Timberborn. If you have an older local Wildfire folder, move it
-   outside Mods and keep it. Avoid loading two copies, including Workshop
-   versions.
-2. Double-click the ZIP in Finder. In Finder press Shift-Command-G and enter
+1. Quit Timberborn. In Steam, open Timberborn’s Properties and check that
+   the experimental branch is selected. Let the update finish. The version
+   number alone can look the same on both branches.
+2. Move any older Wildfire folder outside Mods and keep it. Avoid loading
+   two copies, including Workshop versions.
+3. Double-click the ZIP in Finder. In Finder press Shift-Command-G and enter
    ~/Documents/Timberborn/Mods
    If Mods is missing, create it inside ~/Documents/Timberborn.
-3. Move the extracted Wildfire folder into Mods. Check that the file is at
+4. Move the extracted Wildfire folder into Mods. Check that the file is at
    ~/Documents/Timberborn/Mods/Wildfire/manifest.json
    The ZIP itself stays outside Mods. Replace the whole folder on updates.
-4. Start the game normally. Select Wildfire in the Mods list, confirm and
+5. Start the game normally. Select Wildfire in the Mods list, confirm and
    restart if prompted. Check for Heat view in a test settlement.
 
 Try a small fire
@@ -64,6 +66,18 @@ For a second test, change one thing before the burn. Give volunteers a
 shorter path to the shore, or stock foam at the station. If several trees
 catch, watch whether the Warden sprays a second tree before going home.
 Compare the time to the second hit and how many trees survive.
+
+Try an automatic firebreak
+
+Use a small pond beside an isolated tree. Give water a short, clear path
+to the trunk and somewhere safe to drain. Place a Heat Sensor within two
+tiles of the tree. Leave it set to exposed heat of 6 or more. Connect the
+sensor to a floodgate. For a pond 0.90 deep, try a normal height of 1
+and an automated height of 0.85. Save before lighting the tree.
+
+Repeat from that save with the automated height at zero. Did both flows
+reach the tree in time? How much water did each leave behind? The gate
+height controls how far it opens. It does not guarantee a reserve.
 
 After the smoke clears
 

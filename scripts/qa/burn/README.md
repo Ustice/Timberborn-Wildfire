@@ -211,7 +211,12 @@ wetness per height, fuel, flame, native tree identity, mortality and
 flooding stress. In-frame water samples may precede completion of the
 native tick, so exact depths can differ from the following saved column.
 
-On the Mac with Timberborn 1.1.2.9, before live contact, the early flood
+In the layered grove on Experimental 1.1.2.9, the step 25 release wet
+the trunks but fire was still burning above them at step 37. At step 120
+all three mature trees had died. The young pine kept all eight fuel units.
+The stand retained 24 of 80 units, including fuel on dead trees.
+
+Earlier trials used four full-height fuel columns. Before live contact, the early flood
 reached the trunk by step 7 while the fire cell still had zero wetness.
 The four trees died. With live contact on 33698c75 the early fire was
 out by step 7. The late release left fire above four wet bases at step
@@ -307,20 +312,33 @@ base measured two, one and zero wetness bands. The trees kept 95 fuel.
 ## Native automation
 
 Run `WILDFIRE_GATE=sensor bun scripts/qa/burn/play.ts allow` and repeat with
-`unwired`. Both place a Heat Sensor two tiles south of the ignition, set it
-to greater than 4 and set the gate's ordinary height to 1 and On height to 0.
-Only the connected case assigns the native input. The observer never changes
-gate settings after setup. Check the output and gate input at every observed
-fire step, then verify the connection, comparison, reading, gate settings and
-water in the private saves. The sensor reads the last settled field, so a
-signal can trail ignition. The signal is a comparison, with no hidden timer.
+`sensor-sill` and `unwired`. Place a Heat Sensor two tiles south of the
+ignition. Leave its default comparison (exposed heat ≥ 6) intact. The
+floodgate has ordinary height 1. Only the first two cases connect the
+native input. The observer leaves the gate alone after setup. Check the
+output and input at every fire step and verify the settings and water in
+the saves. The instrument samples the last settled field.
 
-For a restart during the pulse, use `WILDFIRE_GATE_CONTINUE=1 bun scripts/qa/burn/play.ts resume QA-Wildfire-…`
-on a completed sensor trial. It loads the On signal before the pond drains.
-Compare the paused circuit exactly and steps 3, 4, 7, 15 and 25 against the
-uninterrupted run. Allow less than 0.000001 difference in native water depth
-and report remote pine births separately. Require identical heat, flame,
-transport, gate connection and local fuel. A normal resume starts before ignition.
+On Experimental 1.1.2.9 with layered trees, both connected gates received
+one signal spanning steps 12 and 13. Both fires were out by step 13.
+
+| Connection | On height | Pond depth at step 120 (start 0.90) | Pine fuel left | Live pines |
+| --- | ---: | ---: | ---: | ---: |
+| Disconnected | 0 | 0.82 | 0/80 | 0/4 |
+| Fully lowered | 0 | 0 | 79/80 | 4/4 |
+| Partly lowered | 0.85 | 0.38 | 79/80 | 4/4 |
+
+Restart either connected run with
+`WILDFIRE_GATE_CONTINUE=1 bun scripts/qa/burn/play.ts resume QA-Wildfire-…`.
+The step 12 save has an active signal and moving water. Verify the paused
+circuit and field exactly. Compare steps 13, 14, 15, 17 and 25 with the
+uninterrupted run. The native day clock lost one tick on both loads through
+fractional day truncation. Require identical elapsed ticks, fire phase,
+heat, flame, transport, gate connection and local fuel. Report distant
+cold pine births separately. Keep pond and root wet/dry agreement and
+depth differences below 0.000001 through step 17 and 0.00001 at step 25.
+Largest observed differences were 0.00000193 fully lowered and 0.00000016
+partly lowered.
 
 For the art and controls, run `bun scripts/qa/automation/play.ts Folktails`
 and repeat with `IronTeeth`. Review the toolbar, native comparison panel and

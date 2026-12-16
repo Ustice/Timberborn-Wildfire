@@ -38,18 +38,24 @@ def read_gate(data):
     return structures, depth(POND), depth(ROOT)
 
 
-def read_sensor(data, gate):
+def read_sensor(data, gate, folder):
     sensors = [e for e in data["Entities"] if e["Template"] == "Wildfire.HeatSensor.Folktails"]
     if not sensors:
         return None
     sensor, = sensors
     parts = sensor["Components"]
     settings = parts["Wildfire.HeatSensor"]
-    require(parts["BlockObject"]["Coordinates"] == {"X": 23, "Y": 8, "Z": 4}
-            and settings["Threshold"] == 4 and settings["Mode"] == "Greater", "Unexpected sensor setup")
+    require(parts["BlockObject"]["Coordinates"] == {"X": 23, "Y": 8, "Z": 4}, "Unexpected sensor placement")
+    current = (folder / "tree-layers").exists()
+    expected = ("GreaterOrEqual", 6) if current else ("Greater", 4)
+    require((settings["Mode"], settings["Threshold"]) == expected, "Unexpected sensor comparison")
+    if current:
+        require(settings["Scope"] == "Exposed", "Unexpected heat scope")
     outlet = next(e["Components"] for e in data["Entities"] if e["Id"] == gate[OUTLET][0])
-    require(outlet["Floodgate"]["AutomationHeight"] == 0, "Wrong gate automation height")
-    return sensor["Id"], parts["Automator"]["State"], outlet.get("Automatable", {}).get("Input"), settings["Reading"]
+    height = .85 if (folder / "gate").read_text() == "sensor-sill" else 0
+    require(outlet["Floodgate"]["AutomationHeight"] == height, "Wrong gate automation height")
+    reading = settings["Exposed" if current else "Reading"]
+    return sensor["Id"], parts["Automator"]["State"], outlet.get("Automatable", {}).get("Input"), reading
 
 
 COUNT = 165000
@@ -87,7 +93,7 @@ class Snapshot:
         self.soil = dict(western_soil(state))
         self.water = dict(western_water(state))
         self.gate = read_gate(data)
-        self.sensor = read_sensor(data, self.gate[0])
+        self.sensor = read_sensor(data, self.gate[0], Path(file).parent)
         self.circuit = [e for e in data["Entities"] if e["Template"].removesuffix(".Folktails") in
                         ("Wildfire.AirQualitySensor", "DepthSensor", "Relay", "Indicator", "Floodgate")]
         self.root_column = state["WaterMapNew"]["WaterColumns"]["Array"].split()[1023]

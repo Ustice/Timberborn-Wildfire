@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using Timberborn.Automation;
-using Timberborn.AutomationBuildings;
 using Wildfire.Timberborn.Automation;
 using Timberborn.BlockSystem;
 using Timberborn.ConstructionSites;
@@ -33,18 +32,18 @@ public sealed class GroveFloodgate(ConstructionFactory construction, TemplateNam
     private HeatSensor sensor;
     private GroveAirCircuit air;
     public bool HasAir => choice.StartsWith("air-", StringComparison.Ordinal);
-    public bool HasSensor => choice is "sensor" or "unwired";
+    public bool HasSensor => choice is "sensor" or "unwired" or "sensor-sill";
     private readonly bool inspect = File.Exists(PathAt("inspect"));
     public bool Continuing { get; } = File.Exists(PathAt("continue"));
     public int Duration => !Continuing ? 120 : choice switch
     {
-        "sensor" => 27, "late" => 75, "air-high" => 80, _ => 288
+        "sensor" or "sensor-sill" => 27, "late" => 75, "air-high" => 80, _ => 288
     };
 
     public bool CaptureContinuation(long step) => Continuing && step > 0 && step < Duration &&
         choice switch
         {
-            "sensor" => step is 2 or 5 or 13,
+            "sensor" or "sensor-sill" => step is 2 or 3 or 5 or 13,
             "air-high" => step is 3 or 6 or 11 or 21 or 41 or 54 or 76,
             _ => step % 24 == 0 || step is 13 or 14 or 35
         };
@@ -71,9 +70,9 @@ public sealed class GroveFloodgate(ConstructionFactory construction, TemplateNam
                 : Build("Wildfire.HeatSensor", Tree + Vector3Int.down * 2).GetComponent<HeatSensor>();
             if (!resumed)
             {
-                sensor.Configure(NumericComparisonMode.Greater, 4);
-                gate.SetAutomationHeightAndSynchronize(0f);
-                if (choice == "sensor") gate.GetComponent<Automatable>().SetInput(sensor.GetComponent<Automator>());
+                // Exercise the player default. Configuring a threshold here could hide an ineffective new sensor.
+                gate.SetAutomationHeightAndSynchronize(choice == "sensor-sill" ? .85f : 0f);
+                if (choice != "unwired") gate.GetComponent<Automatable>().SetInput(sensor.GetComponent<Automator>());
             }
         }
         if (HasAir) air = new GroveAirCircuit(this, gate, entities, resumed, choice);

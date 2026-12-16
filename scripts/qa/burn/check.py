@@ -74,13 +74,18 @@ def check_flood(folder, log, queued, end, grove, release):
             require(not current.burning, "Early flow failed to contain the initial flame")
         elif delay == 12:
             require(current.burning and current.burning.isdisjoint(grove), "Expected fire above wet bases")
-    require(not end.burning and end.dead == queued.dead, "Unexpected final fire or tree deaths")
+    # A late flood leaves burning crowns above wet trunks. The young pine has no crown yet.
+    late_layers = release == 25 and bool(queued.growth)
+    deaths = grove - {21122} if late_layers else set()
+    require(not end.burning and end.dead == queued.dead | deaths, "Unexpected final fire or tree deaths")
     for i in grove:
         require(i not in queued.flood_stress, "Expected unstressed pines")
         if not pulse:
             require(0 < end.flood_stress[i] < 1, "Expected native flooding stress")
         expected = (7, 8, 8) if i == 21023 else queued.fuel(i)
-        if release == 25:
+        if late_layers:
+            expected = {21022: (6, 0, 0), 21023: (4, 0, 0), 21122: (8, 0, 0), 21123: (6, 0, 0)}[i]
+        elif release == 25:
             expected = (4, 0, 0)
         require(queued.trees[i] == end.trees[i] and end.fuel(i) == expected, "Unexpected surviving fuel")
     if pulse:
