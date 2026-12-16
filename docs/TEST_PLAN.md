@@ -217,3 +217,26 @@ The launcher uses the shared lock, stages the extracted files unchanged, and tem
 For a clean start use `bun scripts/qa/packaged/play.ts --new` instead. Choose **New game** and enter the complete printed trial ID as the settlement name. The launcher leaves that path absent for the game to create. Verify the district center and starting population, save as **package** and exit as above.
 
 The audit checks the active mod, copied path, runtime, asset bundles, tools and manual save including its mod list. It does not assert gameplay outcomes. To check persistence, use the new trial ID and `copy/package.timber` as the next input. Save again before advancing time and compare the two private saves. Keep both trials local.
+
+For the fresh settlement fire check, start with the Steam branch variable set
+and only the extracted Wildfire package enabled. Use **Plan a burn** on a
+tree in the disposable settlement. Wait for visible flame, pause and save
+as **package**. Quit, then run the following with the same branch and kit.
+
+```sh
+bun scripts/qa/packaged/play.ts "$new_trial" copy/package.timber
+# Load the printed copy, stay paused, save as package and quit.
+bun scripts/qa/packaged/fire.ts "$new_trial" "$reload_trial"
+```
+
+The comparison requires a new settlement, a byte-identical copy of its save,
+the same Steam receipt and player files, live flames, and unchanged Wildfire
+singleton and entity data. It checks the population and district center.
+Timberborn's own day clock can truncate by one tick on load. Repeat for the
+other faction and on the other Steam branch.
+
+On 2026-12-16 the local Mac build from `70a1b198` (ZIP SHA-256 prefix
+`8885b21d04c7`) passed this pair on Experimental build 26732583. Folktails
+on Waterfalls, Normal, had 13 beavers and one burning cell at fire tick
+39. Both launches passed all ten compatibility probes. This result covers
+that candidate only. The published 0.1.0.1 archive has different bytes.

@@ -1,0 +1,39 @@
+import { expect, test } from "bun:test";
+import { comparePausedFire } from "../scripts/qa/packaged/fire";
+
+function settlement(cell = 0x2001) {
+  const data = Buffer.alloc(114);
+  for (const [index, value] of [4, 1, 1, 1, 1, 39].entries()) data.writeUInt32LE(value, index * 4);
+  data.writeUInt32LE(1, 100);
+  data.writeUInt16LE(cell, 104);
+  data.writeUInt32LE(1, 106);
+  return {
+    Singletons: {
+      FactionService: { Id: "IronTeeth" },
+      WildfireRuntime: { Snapshot: "WF\t2\nOWNED\t" + data.toString("base64"), FirePhaseTicks: 6_000_000 },
+    },
+    Entities: [
+      { Template: "DistrictCenter.IronTeeth", Id: "center", Components: {} },
+      { Template: "BeaverAdult", Id: "worker", Components: { "Wildfire.BorrowedReturn": { Water: 1 } } },
+    ],
+  };
+}
+
+test("a paused packaged reload preserves an active field regardless of native entity ordering", () => {
+  const copy = settlement();
+  copy.Entities.reverse();
+  expect(comparePausedFire(settlement(), copy)).toEqual({ faction: "IronTeeth", population: 1, tick: 39, flames: 1 });
+});
+
+test("matching cold saves cannot prove a mid-fire reload", () => {
+  expect(() => comparePausedFire(settlement(0x10), settlement(0x10))).toThrow("no active fire");
+});
+
+test("unchanged flame counts cannot hide lost fuel, phase or beaver state", () => {
+  const phase = settlement();
+  phase.Singletons.WildfireRuntime.FirePhaseTicks = 0;
+  const worker = settlement();
+  worker.Entities[1].Id = "replacement";
+  for (const copy of [phase, worker, settlement(0x2002)])
+    expect(() => comparePausedFire(settlement(), copy)).toThrow("state changed");
+});
