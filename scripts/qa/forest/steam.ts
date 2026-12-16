@@ -34,6 +34,35 @@ export function installedBuild(text: string, requested: string) {
   return { branch: requested, build, manifest } as const;
 }
 
+// Pin the Mac release catalog independently of the summary. A duplicate
+// success must never substitute for a missing check in a branch comparison.
+function checkCompatibility(session: string[]) {
+  const required = new Set(["map_size_terrain_size", "map_size_terrain_size_2d", "terrain_heights_in_cell",
+    "unity_compute_shader_support", "compute_shader_bundle"]);
+  const optional = new Set(["block_service_component_lookup", "pausable_building_paused",
+    "pausable_building_pause", "quick_notification_warning", "diagnostic_asset_bundle"]);
+  const prefix = "wildfire_timberborn_compatibility_probe_";
+  const summaries = session.filter(line => line.startsWith(prefix + "summary "));
+  const count = (n: number) => n + "/" + n;
+  const expected = prefix + "summary status=compatible degraded=false required_passed=" + count(required.size)
+    + " optional_passed=" + count(optional.size) + " degraded_features=none";
+  if (summaries.length !== 1 || summaries[0] !== expected)
+    throw new Error("Missing or degraded Wildfire compatibility summary");
+
+  const resultPrefix = prefix + "result ";
+  const results = session.filter(line => line.startsWith(resultPrefix));
+  for (const line of results) {
+    const match = /^probe=(\S+) required=(true|false) status=passed degraded=false /.exec(line.slice(resultPrefix.length));
+    if (!match) throw new Error("Malformed or degraded Wildfire compatibility check");
+    const [, name, role] = match;
+    const remaining = role === "true" ? required : optional;
+    if (!remaining.delete(name)) throw new Error("Unexpected or repeated Wildfire compatibility check");
+  }
+  if (required.size || optional.size)
+    throw new Error("Missing Wildfire compatibility checks " + [...required, ...optional].join(", "));
+  return results.length;
+}
+
 export function checkStartup(log: string, target: string) {
   const failed = log.match(/^(?:Loading assembly failed:|Failed loading assembly) .*$/m);
   if (failed) throw new Error("Game assembly failed to load before the gameplay check");
@@ -41,12 +70,10 @@ export function checkStartup(log: string, target: string) {
   const mod = log.match(/^- Wildfire \(v([^)]*)\)\r?$/m)?.[1];
   if (!version || !mod) throw new Error("Missing game or Wildfire version");
   const session = worldSession(log.replaceAll("\r\n", "\n"), target).split("\n");
-  const probes = session.filter(line => line.startsWith("wildfire_timberborn_compatibility_probe_result "));
-  if (!probes.length || !probes.every(line => line.includes(" status=passed degraded=false ")))
-    throw new Error("Missing or degraded Wildfire compatibility checks");
+  const probes = checkCompatibility(session);
   if (!session.some(line => line.startsWith("wildfire_timberborn_runtime_ready ") &&
       line.includes(" compatibility_probe_status=compatible degraded_features=none")) ||
       !session.some(line => line.startsWith("wildfire_timberborn_runtime_initialize_completed status=ready ")))
     throw new Error("Missing compatible runtime initialization");
-  return { version, mod, probes: probes.length };
+  return { version, mod, probes };
 }

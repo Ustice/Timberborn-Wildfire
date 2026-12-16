@@ -18,10 +18,17 @@ const stable = `"AppState"
 const beta = '{\n "BetaKey" "experimental"\n}';
 const name = "QA-Wildfire-" + "c".repeat(32);
 const target = `/test/Saves/${name}/${name}.timber`;
+const results = [
+  "map_size_terrain_size", "map_size_terrain_size_2d", "terrain_heights_in_cell",
+  "unity_compute_shader_support", "compute_shader_bundle", "block_service_component_lookup",
+  "pausable_building_paused", "pausable_building_pause", "quick_notification_warning", "diagnostic_asset_bundle",
+].map((name, i) => "wildfire_timberborn_compatibility_probe_result probe=" + name +
+  " required=" + (i < 5) + " status=passed degraded=false feature=example message=ok");
 const opening = `Starting game version 1.1.2.9
 - Wildfire (v0.1.0.1)
 Opening file: ${target}
-wildfire_timberborn_compatibility_probe_result probe=terrain required=true status=passed degraded=false feature=terrain
+wildfire_timberborn_compatibility_probe_summary status=compatible degraded=false required_passed=5/5 optional_passed=5/5 degraded_features=none
+${results.join("\n")}
 wildfire_timberborn_runtime_ready cadence_interval_ms=1000 compatibility_probe_status=compatible degraded_features=none
 wildfire_timberborn_runtime_initialize_completed status=ready width=128 height=128 depth=33`;
 
@@ -34,11 +41,24 @@ test("build evidence records the selected and mounted Mac depot without rounding
 });
 
 test("the same game version cannot prove a branch, a successful startup or a working probe", () => {
-  expect(checkStartup(opening, target)).toEqual({ version: "1.1.2.9", mod: "0.1.0.1", probes: 1 });
+  expect(checkStartup(opening, target)).toEqual({ version: "1.1.2.9", mod: "0.1.0.1", probes: 10 });
   expect(() => checkStartup(opening, target.replace("Saves", "ExperimentalSaves"))).toThrow("load");
   expect(() => checkStartup(opening, "wrong")).toThrow("load");
-  expect(() => checkStartup(opening.replace("passed", "failed"), target)).toThrow("degraded");
+  expect(() => checkStartup(opening.replace("status=passed", "status=failed"), target)).toThrow("degraded");
   expect(() => checkStartup(opening.replace("status=ready", "status=unsupported"), target)).toThrow("runtime");
   expect(() => checkStartup(opening + "\nOpening file: unrelated", target)).toThrow("load");
   expect(() => checkStartup("Loading assembly failed: test\n" + opening, target)).toThrow("assembly");
+});
+
+test("a complete Mac startup needs all ten distinct passing checks with the correct roles", () => {
+  expect(checkStartup(opening.replaceAll("\n", "\r\n"), target).probes).toBe(10);
+  for (const invalid of [
+    opening.replace(results[9], ""),
+    opening.replace(results[1], results[0]),
+    opening.replace("compute_shader_bundle", "different_probe"),
+    opening.replace("required=false", "required=true"),
+    opening.replace("optional_passed=5/5", "optional_passed=4/5"),
+    opening.replace(/^wildfire_timberborn_compatibility_probe_summary.*$/m, ""),
+    opening + "\n" + results[0],
+  ]) expect(() => checkStartup(invalid, target)).toThrow("compatibility");
 });
