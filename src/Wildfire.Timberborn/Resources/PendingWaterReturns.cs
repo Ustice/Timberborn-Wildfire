@@ -1,4 +1,5 @@
 using Timberborn.InventorySystem;
+using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.Resources;
@@ -9,7 +10,7 @@ namespace Wildfire.Timberborn.Resources;
 // Loaded games replan their walks, so there is no extra state to persist.
 internal sealed class PendingWaterReturns
 {
-    private readonly Dictionary<Guid, Inventory> _walking = new();
+    private readonly Dictionary<BorrowedDutyExecutor, Inventory> _walking = new();
 
     internal bool HasRoom(Inventory destination)
     {
@@ -24,8 +25,8 @@ internal sealed class PendingWaterReturns
         return true;
     }
 
-    internal bool TryStart(Guid worker, Inventory destination) =>
+    internal bool TryStart(BorrowedDutyExecutor worker, Inventory destination) =>
         HasRoom(destination) && _walking.TryAdd(worker, destination);
 
-    internal void Finish(Guid worker) => _walking.Remove(worker);
+    internal void Finish(BorrowedDutyExecutor worker) => _walking.Remove(worker);
 }

@@ -96,7 +96,7 @@ public sealed partial class BorrowedDutyExecutor
             !UsableReturnInventory(inventory, requireCapacity: true) || !ReturnAccesses(inventory).Contains(route.End))
             return false;
         TimberbornOwnedWalker.Verify();
-        if (!_resources.WaterReturns.TryStart(EntityId, inventory)) return false;
+        if (!_resources.WaterReturns.TryStart(this, inventory)) return false;
         _returnInventory = inventory;
         _returnRoute = route;
         _destination = route.End;
@@ -241,7 +241,7 @@ public sealed partial class BorrowedDutyExecutor
     }
     private void ClearReturn()
     {
-        _resources.WaterReturns.Finish(EntityId);
+        _resources.WaterReturns.Finish(this);
         _progress.Finish();
         _returnOnly = false;
         _returnInventory = null;

@@ -229,8 +229,8 @@ internal sealed partial class BucketWalkBench
 
     private void CheckReturnSpace(PendingWaterReturns arrivals)
     {
-        var first = Guid.NewGuid();
-        var second = Guid.NewGuid();
+        var first = actor;
+        var second = Empty<BorrowedDutyExecutor>();
         tank.TakeExisting(WardenEquipment.Bucket);
         Require(arrivals.TryStart(first, tank) && !arrivals.TryStart(second, tank) &&
             tank.HasUnreservedCapacity(WardenEquipment.Bucket), "One opening attracted two return trips or blocked hauling");
