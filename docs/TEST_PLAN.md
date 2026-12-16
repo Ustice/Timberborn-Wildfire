@@ -211,6 +211,24 @@ marks depletion explicitly so reloading cannot refill the plant.
 Keep a separate pre-test save. Earlier Wildfire builds reject the new
 depletion record if one is written.
 
+Use the [harvest replay](../scripts/qa/season/README.md#harvest-during-a-burn)
+to check the native sequence. In a day 452 Folktails colony on macOS
+Experimental 1.1.2.9, applying the terminal oak actions during an active
+cut left an outstanding two-log offer. The native completion callback
+recorded a payment of two and a balance of −2. This reproduces one route
+to a negative yield. We have not established the sequence in the reporter's save.
+
+With claim cancellation, only the neighboring woodcutter received two
+logs. A separate Iron Teeth replay interrupted one farmer at work and
+one on the way. The third farmer finished normally. Both trials passed
+again from the paused post-damage save. The untouched controls paid
+every worker exactly once. These cases apply terminal damage directly,
+including to a zero-fuel crop. Use the separate wheat comparison to
+exercise ignition, damage and harvesting together. The damp wheat
+resisted the spark and paid three. The same cell dried just before
+ignition burned for eight simulation steps. By the depletion checkpoint
+the unpaid farmer had claimed another plant.
+
 ## Release validation
 
 Packaging and publication have their own [versioning](release/versioning.md) and [Workshop](release/workshop.md) runbooks. Validate the packaged artifact in the target game environment; package contents alone do not establish platform support. An authenticated upload is a separate action from generating or inspecting a package.

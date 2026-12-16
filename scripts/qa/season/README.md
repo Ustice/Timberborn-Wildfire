@@ -663,6 +663,40 @@ includes ordinary settlement traffic. Only a paired debit and pickup can count
 as brigade use. Keep the isolated case separate because moving the bell also
 changes the fuel layout.
 
+### Harvest during a burn
+
+Use a pinned Experimental player kit and compute bundle as above. These
+replays require private archived inputs. Use the day 452 Folktails
+midgame parent for the oaks and wheat, and the day 221 Iron Teeth
+`food-control` parent with `ripe.timber` for the farmers.
+
+```sh
+bun scripts/qa/season/harvest.ts "$MIDGAME" harvest-control
+bun scripts/qa/season/harvest.ts "$MIDGAME" harvest-burn
+bun scripts/qa/season/harvest.ts "$OAK_BURN_TRIAL" harvest-resume
+bun scripts/qa/season/harvest.ts "$FOOD_CONTROL" farm-control
+bun scripts/qa/season/harvest.ts "$FOOD_CONTROL" farm-burn
+bun scripts/qa/season/harvest.ts "$FARM_BURN_TRIAL" farm-resume
+bun scripts/qa/season/harvest.ts "$MIDGAME" grain-spark
+bun scripts/qa/season/harvest.ts "$MIDGAME" grain-dry
+```
+
+Each burn invokes the production terminal actions while paused, with
+workers already assigned. Kohlrabi has no fuel in this fixture. Forcing
+its final damage tests the adapter alone. Pass the ID of each burn
+trial to its resume command to restart from the exact post-damage
+save. Check that the worker loses both the exhausted offer and its
+delivery reservation. A neighbor should still collect the full amount.
+Compare native completion events to the original plants, since a worker
+may immediately claim another job.
+
+The wheat pair makes room for six wheat in the farmhouse and waits for
+a real worker to claim a crop. Both send the same conditional spark.
+Only `grain-dry` clears the cell's moisture first, in a separate
+command. No damage or job is scripted. A disabled native yielder can
+offer zero while retaining material. Use `IsYieldRemoved` or the
+plant's disappearance for the depletion checkpoint.
+
 ### Warehouse water supply
 
 The basin variants excavate one empty ground tile beside the road. They use

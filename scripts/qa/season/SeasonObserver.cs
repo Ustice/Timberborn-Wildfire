@@ -23,6 +23,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<GroveBurn>().AsSingleton();
         Bind<OrchardWatch>().AsSingleton();
         Bind<DistrictWatch>().AsSingleton();
+        Bind<HarvestCollision>().AsSingleton();
         Bind<WarehouseGate>().AsSingleton();
         Bind<PlantSurfaceWatch>().AsSingleton();
         Bind<BellReviewWatch>().AsSingleton();
@@ -48,7 +49,7 @@ public sealed class SeasonConfiguration : Configurator
 public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparationFragment bellPanel, GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, WarehouseGate gate, OrchardWatch orchard, GroveBurn burn,
     SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
-    ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift) : IUpdatableSingleton
+    ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift, HarvestCollision harvest) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
@@ -85,6 +86,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 if (frame < 600 && day == 0) return;
                 throw new InvalidDataException("Fire field unavailable");
             }
+            if (harvest.Active) { harvest.Observe(Checkpoint, Quit); return; }
             if (surfaces.Active) { surfaces.Observe(Checkpoint, Quit); return; }
             if (consent.Active) { consent.Observe(Checkpoint, Quit); return; }
             if (shift.Active) { shift.Observe(Checkpoint, Quit); return; }
