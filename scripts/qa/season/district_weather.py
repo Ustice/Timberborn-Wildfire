@@ -7,7 +7,7 @@ import sys
 import zipfile
 
 from check import require
-from factory_day import audit, BELL_MODES, PAPER
+from factory_day import audit, BELL_MODES, GATE_MODES, PAPER
 
 # Original world.json inside the private Day 452 save. The held copy may differ
 # only in the time of the next wind change.
@@ -41,7 +41,7 @@ def read_wind(trace, ticks, held):
 
 def read_trial(folder):
     mode = (folder / "factory-day").read_text()
-    require(mode in ("paper", "paper-held", *BELL_MODES), "Expected a paper warehouse trial")
+    require(mode in ("paper", "paper-held", *BELL_MODES, *GATE_MODES), "Expected a paper warehouse trial")
     held = mode != "paper"
     source = folder / "copy" / (folder.name + ".timber")
     verify_source(source, held)
@@ -94,7 +94,7 @@ def compare(left, right):
     modes = {(folder / "factory-day").read_text() for folder in (left, right)}
     require(modes <= {"paper", "paper-held"} or modes <= {"paper-watch", "paper-staff"}
             or modes <= {"paper-dry", "paper-room"} or modes <= {"paper-ready", "paper-room"}
-            or modes <= {"paper-pond", "paper-bank"},
+            or modes <= {"paper-pond", "paper-bank"} or modes <= set(GATE_MODES),
             "Compare matched warehouse fixtures")
     (a, first, lw), (b, second, rw) = map(read_trial, (left, right))
     require((a.time, a.phase, a.seed, a.cells, a.air) == (b.time, b.phase, b.seed, b.cells, b.air),

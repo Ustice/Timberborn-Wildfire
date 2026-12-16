@@ -8,6 +8,7 @@ from cooling import check_elapsed, decode, projection, summarize
 from factory import read_world
 from midgame import SOURCE
 from warehouse_bell import audit_bell, BELL_MODES
+from warehouse_gate import audit_gate, GATE_MODES
 
 FACTORY = 34 + 128 * (24 + 128 * 9)
 PAPER = 92 + 128 * (73 + 128 * 5)
@@ -43,11 +44,12 @@ def audit(folder, source):
     check_archive(folder)
     mode = (folder / "factory-day").read_text()
     bell = mode in BELL_MODES
-    paper = mode in ("paper", "paper-held") or bell
+    gate = mode in GATE_MODES
+    paper = mode in ("paper", "paper-held") or bell or gate
     origin = PAPER if paper else FACTORY
     require((paper or mode in ("day", "day-held")) and digest(source) == digest(folder/"copy"/(folder.name+".timber")),
             "Unexpected settlement")
-    if not bell and not mode.endswith("-held"):
+    if not bell and not gate and not mode.endswith("-held"):
         require(digest(source) == SOURCE, "Unrecognized day 452 source")
     log = (folder/"game.log").read_text()
     require("SEASON finished day=453" in log and not re.search(
@@ -58,7 +60,7 @@ def audit(folder, source):
     print("Building warnings", building_warnings(log, origin, mode))
     initial = read_world(start.path)
     wind = initial["Singletons"]["WindService"]
-    forecast = 453.25 if bell or mode == "paper-held" else 452.5132
+    forecast = 453.25 if gate or bell or mode == "paper-held" else 452.5132
     if mode == "day-held":
         forecast = 452.75
     require(wind["NextWindChangeTime"] == forecast, "Unexpected forecast")
@@ -87,8 +89,12 @@ def audit(folder, source):
         peak = max(history, key=lambda t: history[t][key])
         last = max((t for t, row in history.items() if row[key]), default=0)
         print(key, "peak", history[peak][key], "at", peak, "last", last, "at dawn", history[end.tick][key])
-    require(history[end.tick]["ash"] and max(row["fire"] for row in history.values()) > 1,
-            "Expected spread and residual ash")
+    if gate:
+        audit_gate(folder, log, mode, start, initial, fields, final)
+    # A quick water release can remove the first ash before dawn.
+    if not gate or mode == "paper-closed":
+        require(history[end.tick]["ash"] and max(row["fire"] for row in history.values()) > 1,
+                "Expected spread and residual ash")
     # The warehouse and housing district can still be burning at midnight. Measure
     # that ongoing incident separately from the two-factory cooling check.
     clear = all(not any(row[key] for key in ("fire", "flash", "smoke", "heat"))

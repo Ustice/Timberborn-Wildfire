@@ -6,7 +6,7 @@ import { markFieldAudit, watchRecovery, withPrivateFixture } from "./recovery";
 
 const [parent, mode = "start", ...extra] = Bun.argv.slice(2);
 const districtDay = ["day", "day-held", "paper", "paper-held", "paper-isolated", "paper-watch", "paper-staff",
-  "paper-pond", "paper-bank", "paper-ready", "paper-room", "paper-dry"];
+  "paper-pond", "paper-bank", "paper-ready", "paper-room", "paper-dry", "paper-closed", "paper-gate", "paper-sill", "paper-flow"];
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length ||
     !["start", "resume", "hold", "hold-live", "hold-resume", "follow", ...districtDay].includes(mode))
   throw new Error(`Expected a private midgame trial and start, resume, hold, hold-live, hold-resume, follow or one of ${districtDay.join(", ")}`);

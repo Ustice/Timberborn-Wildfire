@@ -1,0 +1,101 @@
+"""Check the native heat circuit independently of the fire outcome."""
+import re
+
+from check import Reading, require
+from cooling import projection
+from factory import read_world
+from warehouse_bell import building_damage
+
+GATE_MODES = ("paper-closed", "paper-gate", "paper-sill", "paper-flow")
+
+
+def layout(entities):
+    return {e["Id"]: (e["Template"], e["Components"].get("BlockObject")) for e in entities}
+
+
+def check_setup(opening, setup, mode):
+    before, after = layout(opening["Entities"]), layout(setup["Entities"])
+    require(before.items() <= after.items(), "Existing path or building moved")
+    require(any(t == "Path" and b["Coordinates"] == dict(X=92, Y=74, Z=5) for t, b in before.values()),
+            "Missing road between gate and warehouse")
+    extra = [e for e in setup["Entities"] if e["Id"] not in before]
+    sites = {}
+    for entity in extra:
+        pos = entity["Components"]["BlockObject"]["Coordinates"]
+        sites[pos["X"], pos["Y"], pos["Z"]] = entity
+    require(len(extra) == 5 and {pos: e["Template"] for pos, e in sites.items()} == {
+        (91, 76, 5): "Levee.Folktails", (93, 76, 5): "Levee.Folktails", (92, 77, 5): "Levee.Folktails",
+        (92, 75, 5): "Floodgate.Folktails", (90, 75, 5): "Wildfire.HeatSensor.Folktails"
+    }, "Wrong reservoir or sensor position")
+    sensor = sites[90, 75, 5]
+    config = sensor["Components"]
+    require(config["Wildfire.HeatSensor"] == dict(Threshold=6, Mode="GreaterOrEqual", Scope="Exposed",
+                                                 Reading=0, Exposed=0) and config["Automator"]["State"] == "Off",
+            "Unexpected initial heat sensor")
+    gate = sites[92, 75, 5]["Components"]
+    source = None if mode == "paper-closed" else sensor["Id"]
+    require(gate.get("Automatable", {}).get("Input") == source and gate["Floodgate"]["Height"] == 1
+            and gate["Floodgate"]["AutomationHeight"] == (.85 if mode == "paper-sill" else 0),
+            "Incorrect wiring or gate height")
+    require(opening["Singletons"]["TerrainMap"] == setup["Singletons"]["TerrainMap"], "Terrain changed")
+    terrain = setup["Singletons"]["TerrainMap"]["Voxels"]["Array"].split()
+    box = [x + 128*(y + 128*z) for z in range(3, 8) for y in range(73, 78) for x in range(88, 93)]
+    return [i for i in box if terrain[i] == "0"]
+
+
+def check_flow(rows, mode, peaks):
+    connected = mode != "paper-closed"
+    require([int(r["step"]) for r in rows] == list(range(len(peaks))), "Incomplete circuit observations")
+    first_signal = None
+    arrivals = {}
+    for step, row in enumerate(rows):
+        # Native automation can sample just before or just after a fire commit.
+        heat = int(row["heat"])
+        require(heat in peaks[max(0, step-1):step+1] and int(row["threshold"]) == 6,
+                f"Sensor disagrees with exposed field at {step}")
+        signal = heat >= 6
+        require(row["signal"] == ("On" if signal else "Off") and row["wired"] == str(connected)
+                and row["input"] == str(connected and signal) and float(row["height"]) == 1,
+                f"Gate input disagrees with sensor at {step}")
+        if signal and first_signal is None:
+            first_signal = step
+        depth = {key: float(row[key]) for key in ("pond", "outlet", "road", "paper")}
+        require(all(0 <= d <= .9 for d in depth.values()), "Unexpected water depth")
+        require(row["wet"] == str(depth["paper"] > 0), "Warehouse water contact mismatch")
+        for key in ("outlet", "road", "paper"):
+            if depth[key] > 0:
+                arrivals.setdefault(key, step)
+    require(first_signal and .895 < float(rows[1]["pond"]) <= .9, "Missing alarm or reservoir charge")
+    if connected:
+        require("outlet" in arrivals and first_signal <= arrivals["outlet"], "No release after alarm")
+        require("road" in arrivals and "paper" in arrivals, "Release missed warehouse")
+        require(arrivals["outlet"] <= arrivals["road"] <= arrivals["paper"],
+                "Water bypassed the road")
+    else:
+        require(not arrivals, "Unwired gate leaked")
+    return first_signal, arrivals
+
+
+def samples(log):
+    return [dict(re.findall(r"(\w+)=(\S+)", line)) for line in log.splitlines() if line.startswith("WAREHOUSE_GATE ")]
+
+
+def audit_gate(folder, log, mode, start, opening, fields, final):
+    setup = Reading(folder / "equipped.timber", 128)
+    require((setup.time, setup.tick, setup.phase, setup.seed) == (start.time, start.tick, start.phase, start.seed)
+            and not projection(setup), "Reservoir setup advanced time or started a fire")
+    exposed = check_setup(opening, read_world(setup.path), mode)
+    peaks = [0] + [max(cells.get(i, (0,))[0] >> 4 & 15 for i in exposed) for cells in fields.values()]
+    rows = samples(log)
+    alarm, arrival = check_flow(rows, mode, peaks)
+    print("First alarm", alarm, "first water", arrival, "peak warehouse depth", max(float(r["paper"]) for r in rows))
+    print("Warehouse wet observations", sum(r["wet"] == "True" for r in rows),
+          "reservoir after first pulse", next((r["pond"] for r in rows[alarm:] if r["signal"] == "Off"), None))
+    damage = building_damage(final)
+    print("Damaged structures and stockpiles at dawn", len(damage))
+    if mode != "paper-closed":
+        require(not fields[max(fields)] and not damage, "Connected warehouse did not recover by dawn")
+    if mode == "paper-flow":
+        flowing = Reading(folder / "flowing.timber", 128)
+        require(arrival["outlet"] <= flowing.tick < arrival["paper"] and projection(flowing) == fields[flowing.tick],
+                "Expected a checkpoint between the release and the first wet fire step")

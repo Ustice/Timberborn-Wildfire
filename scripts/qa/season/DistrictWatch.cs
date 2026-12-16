@@ -198,14 +198,15 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         AddBlock("Stairs.Folktails", new Vector3Int(33, 27, 4), Orientation.Cw90);
     }
 
-    private void AddBlock(string name, Vector3Int position, Orientation orientation = Orientation.Cw0)
+    internal BlockObject AddBlock(string name, Vector3Int position, Orientation orientation = Orientation.Cw0)
     {
         var blueprint = templates.GetTemplate(name).Blueprint;
         var placement = new Placement(position, orientation, default);
         if (!validator.BlocksValid(blueprint.Specs.OfType<BlockObjectSpec>().Single(), placement))
             throw new InvalidDataException($"Invalid {name} at {position}");
-        construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
+        var block = construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
         Debug.Log($"DISTRICT added={name} at={position}");
+        return block;
     }
 
     private void ClearPlot(string template, int x, int y, int width, int height, int z = 16)

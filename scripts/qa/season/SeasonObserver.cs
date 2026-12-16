@@ -23,6 +23,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<GroveBurn>().AsSingleton();
         Bind<OrchardWatch>().AsSingleton();
         Bind<DistrictWatch>().AsSingleton();
+        Bind<WarehouseGate>().AsSingleton();
         Bind<PlantSurfaceWatch>().AsSingleton();
         Bind<BellReviewWatch>().AsSingleton();
         Bind<WardenShiftWatch>().AsSingleton();
@@ -45,7 +46,7 @@ public sealed class SeasonConfiguration : Configurator
 
 // The optional planned burn is confined to explicitly marked private copies.
 public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparationFragment bellPanel, GameLoader loader, SpeedManager speed, FireSafetyField field,
-    Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, OrchardWatch orchard, GroveBurn burn,
+    Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, WarehouseGate gate, OrchardWatch orchard, GroveBurn burn,
     SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
     ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift) : IUpdatableSingleton
 {
@@ -138,21 +139,25 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 if (factoryDay)
                 {
                     var mode = File.ReadAllText(FileAt("factory-day"));
-                    if (WarehouseBell.Enabled(mode))
+                    bool withGate = WarehouseGate.Enabled(mode);
+                    if (WarehouseBell.Enabled(mode) || withGate)
                     {
-                        district.Prepare(mode);
+                        if (withGate) gate.Prepare(mode, SaveAndResume);
+                        else district.Prepare(mode);
                         Checkpoint("equipped");
                     }
                     bool paper = mode.StartsWith("paper", StringComparison.Ordinal);
                     var center = paper ? new Vector3(92f, 5f, 73f) : new Vector3(34f, 9f, 24f);
-                    camera.RestoreState(new CameraState(center, -2.8f, 10, 52));
+                    camera.RestoreState(withGate ? GateView() : new CameraState(center, -2.8f, 10, 52));
                     if (paper) IgniteAt(92, 73, 5);
                     else IgniteAt(34, 24, 9);
                 }
                 if (warehouse)
                 {
                     // Reopen the settlement with its existing field, jobs and water.
-                    camera.RestoreState(new CameraState(new Vector3(92f, 5f, 73f), -2.8f, 10, 52));
+                    bool flowing = File.ReadAllText(FileAt("warehouse")) == "flow";
+                    camera.RestoreState(flowing ? GateView() : new CameraState(new Vector3(92f, 5f, 73f), -2.8f, 10, 52));
+                    if (flowing) gate.Reopen();
                     district.CheckMarkers(0);
                 }
                 if (heat.Active || hillside.Active || demolition.Active) return;
@@ -254,8 +259,9 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             if (recoveryDay && lastRevision < 22 && field.Revision >= 22) speed.ChangeSpeed(3);
             incident?.Sample(Checkpoint, speed);
             if (incident != null) burn.Observe(start + field.Revision, incident.NextPine);
+            gate.SaveIfFlowing();
             district.Observe(start + field.Revision);
-            if (watchFoam) district.ObserveFoam(SaveFoam);
+            if (watchFoam) district.ObserveFoam(SaveAndResume);
             bellWatch?.Observe(bellPanel, start + field.Revision - 16320, clock.DayProgress, speed.CurrentSpeed);
             // A single frame at 3× can cross midnight and finish an extra game tick.
             // Return to ordinary speed for the final few ticks, keeping the exact audit.
@@ -286,12 +292,14 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     // Skip the foam-only saves, tick flushes and screenshot on that trip.
     private readonly bool watchFoam = File.Exists(FileAt("warden-foam")) && !File.Exists(FileAt("warden-pair"));
 
-    private void SaveFoam(string file)
+    private void SaveAndResume(string file)
     {
         int prior = checked((int)speed.CurrentSpeed);
         Checkpoint(file);
         speed.ChangeSpeed(prior);
     }
+
+    private static CameraState GateView() => new(new Vector3(92f, 5f, 75f), -2.8f, 15, 58);
 
     private long lastFactoryPhoto;
 

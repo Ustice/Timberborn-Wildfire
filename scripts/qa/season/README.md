@@ -690,6 +690,32 @@ The full-storage regression uses `paper-bank`. Confirm actual stock of
 shore pickups and a matching disposition for every bucket. A filled
 pond alone does not establish that a worker used it.
 
+### Warehouse floodgate
+
+With the same pinned kit and original day 452 archive, use the warehouse
+`factory.ts` command above with each of these modes. All three preserve
+the entrance road, build the same three levees, single floodgate and Heat
+Sensor, and queue a one-time 0.9 m fill in a one-tile reservoir. The
+default exposed heat threshold is 6. There is no Fire Bell or manual
+intervention after ignition.
+
+- `paper-closed` leaves the output disconnected.
+- `paper-gate` connects the output to lower the gate from 1 m to zero.
+- `paper-sill` sets the connected height to 0.85 m instead.
+
+Compare pairs with `python3 -B scripts/qa/season/district_weather.py LEFT_FOLDER RIGHT_FOLDER`.
+Read the water depths separately from the signal. A command alone cannot
+prove a release. Compare the sensor with the exposed peak in its own
+five-tile cube. Native automation can still be reading the preceding
+field when the fire step completes. Record every dispatch, including
+those that share a rendered frame.
+
+For a save during the first release use `paper-flow`, then pass that
+trial ID to `bun scripts/qa/season/warehouse.ts ID flow`. The checkpoint
+is taken outside the dispatch callback. Check the saved wire, gate,
+active signal and water before unpausing, then compare the remaining
+fire steps against the uninterrupted run.
+
 ### Following the same warehouse district through recovery
 
 With a pinned player package, run `bun scripts/qa/season/warehouse.ts PARENT`
