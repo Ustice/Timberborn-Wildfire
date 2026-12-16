@@ -94,6 +94,13 @@ Set `WILDFIRE_STOCK_WATCH=1` on the midgame run to inspect four buildings while 
 
 To test the extracted build, set `WILDFIRE_QA_PACKAGE` to its Wildfire folder and run the ordinary `midgame` watch. The pinned settlement has eight fuel workshops. The audit requires all eight in the 64-owner check, even if none are operating. It still expects the normal badtide roll.
 
+Run `python3 -B scripts/qa/season/tree_growth.py TRIAL` on a completed, quiet
+`midgame` watch. It runs the ordinary colony checks, reads the native living
+trees at all three checkpoints, and compares their growth with actual fuel
+and owner slots. Continuing trees must gain at least one new layer across
+the colony while retaining every previously active slot. Use the unburned
+fixture because this audit also checks the full fuel of exposed layers.
+
 The player omits per-step log messages. The private season observer subscribes to completed fire steps and records their native update numbers in `player-dispatch.tsv` at the last checkpoint. The midgame and Iron Teeth audits compare these pairs to the saved clock and check the player files against their hashes. This route cannot report development-only step timings.
 
 Run `bun scripts/qa/season/play.ts midgame` to watch the end of the temperate season and the first badtide day in a 128 × 128 colony. This requires a second pinned private input. The check records the weather flag, fire clock, water, population and actual ignition opportunity. A badtide must keep the ordinary roll probability.

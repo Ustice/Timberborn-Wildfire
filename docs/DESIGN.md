@@ -10,6 +10,8 @@ Industrial accidents can introduce heat where people work. Dry vegetation and ac
 
 Irrigation, forestry, spacing, paths, water access and vertical construction all matter. A carefully engineered district should sometimes survive without dedicated responders. Compare the same ignition in two versions of a settlement to see what the preparation bought.
 
+**Plan for a growing canopy.** Newly planted pines carry fuel at ground level. A three-layer tree gains its middle layer after one third of its growth and its crown after two thirds. A sapling can carry fire along the ground without immediately bridging a vertical gap. The game still controls growth and harvesting.
+
 **Irrigate before a fire.** When water returns after a drought, trees, bushes and crops gradually take up moisture where they touch damp soil. Water beneath a raised farm only helps if it moistens the soil at the roots. Crowns can still catch. Irrigation takes time and stops helping a hot cell until it cools. For an active fire, getting water directly onto the fuel works faster.
 
 Start with consistent fire behavior across difficulties. Measure how much seasonal water scarcity already changes risk before adjusting accident frequency. Give an ordinary prepared settlement enough time to respond. Tune against real travel and work times, keeping development acceleration separate.
