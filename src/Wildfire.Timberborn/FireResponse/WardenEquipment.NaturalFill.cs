@@ -21,11 +21,7 @@ public sealed partial class WardenEquipment
             !source.TryCaptureCleanIntake(_delivery, out var intake)) return NaturalWaterFillResult.Unavailable;
         var owner = GetComponent<EntityComponent>();
         var mortal = GetComponent<Mortal>();
-        bool Live() => this && inventory && owner && owner.Initialized && !owner.Deleted && mortal && !mortal.Dead && !mortal.ShouldDie &&
-            !_registration.Exited && _registration.OwnsInventory(inventory) && ReferenceEquals(Inventory, inventory) &&
-            ReferenceEquals(GetComponent<EntityComponent>(), owner) && ReferenceEquals(GetComponent<Mortal>(), mortal) &&
-            ReferenceEquals(inventory.GetComponent<EntityComponent>(), owner) && inventory.Enabled &&
-            WardenEquipmentReturnStock.IsDedicatedInventory(inventory);
+        bool Live() => LiveBucket(inventory, owner, mortal);
         if (!Live() || !EmptyBucket(inventory)) return NaturalWaterFillResult.Unavailable;
         void RequireNative()
         {
@@ -45,6 +41,14 @@ public sealed partial class WardenEquipment
         });
         return result;
     }
+
+    private bool LiveBucket(Inventory inventory, EntityComponent owner, Mortal mortal) =>
+        this && inventory && owner && owner.Initialized && !owner.Deleted && mortal && !mortal.Dead && !mortal.ShouldDie &&
+        !_registration.Exited && _registration.OwnsInventory(inventory) && ReferenceEquals(Inventory, inventory) &&
+        ReferenceEquals(GetComponent<EntityComponent>(), owner) && ReferenceEquals(GetComponent<Mortal>(), mortal) &&
+        ReferenceEquals(inventory.GetComponent<EntityComponent>(), owner) && inventory.Enabled &&
+        WardenEquipmentReturnStock.IsDedicatedInventory(inventory);
+
     private static bool EmptyBucket(Inventory inventory) => inventory.Enabled && WardenEquipmentReturnStock.IsDedicatedInventory(inventory) &&
         inventory.IsEmpty && inventory.ReservedCapacity(WaterId) == 0 && inventory.UnreservedAmountInStock(WaterId) == 0 && inventory.HasUnreservedCapacity(Bucket);
 

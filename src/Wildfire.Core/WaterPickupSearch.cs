@@ -4,6 +4,12 @@ namespace Wildfire.Core;
 // Yield in travel order so a rejected intake can fall back to the next one.
 public static class WaterPickupSearch
 {
+    // A tank is an emergency supply. Other reservations count against
+    // the available half, and an odd unit stays with the settlement.
+    public static bool HasSpareBucket(int capacity, int unreserved, int ahead = 0) =>
+        capacity > 0 && ahead >= 0 && unreserved <= capacity &&
+        (long)unreserved - ahead > capacity - capacity / 2;
+
     // Route planning only. A later pickup still needs a complete, settled clean receipt.
     public static bool CanFill(float depth, float cleanCredit, float unit, int ahead = 0) =>
         float.IsFinite(unit) && unit > 0 && float.IsFinite(depth) && depth >= 0 &&

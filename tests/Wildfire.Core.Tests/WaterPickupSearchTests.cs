@@ -3,6 +3,19 @@ namespace Wildfire.Core.Tests;
 public class WaterPickupSearchTests
 {
     [Theory]
+    [InlineData(30, 16, 0, true)]
+    [InlineData(30, 16, 1, false)]
+    [InlineData(30, 15, 0, false)]
+    [InlineData(31, 16, 0, false)]
+    [InlineData(31, 17, 0, true)]
+    [InlineData(30, 31, 0, false)]
+    [InlineData(30, 30, -1, false)]
+    [InlineData(0, 0, 0, false)]
+    [InlineData(30, 30, int.MaxValue, false)]
+    public void EmergencyBucketLeavesHalfTheTankUnreserved(int capacity, int free, int pending, bool spare) =>
+        Assert.Equal(spare, WaterPickupSearch.HasSpareBucket(capacity, free, pending));
+
+    [Theory]
     [InlineData(.21f, 0f, true)]
     [InlineData(.1f, 0f, false)]
     [InlineData(.1f, .1f, true)]
