@@ -1,0 +1,29 @@
+[
+  {
+    "mode": "ft",
+    "seed": 736358436,
+    "reloadOffset": -1,
+    "source": "9d30a6209a3fa695074041fb85d4eeeb3c88f83e19ed4040e97aac85a0dbf75d"
+  },
+  {
+    "mode": "it",
+    "seed": 2212402941,
+    "reloadOffset": 0,
+    "source": "443af9c39af980edb36ce22c6448d625562933214e389b051e3d525e5d3c6eea",
+    "manual": "3d5b659306eebbb723f4878b0a4b9077a0fe00274d8aaa98232b8a747879fcf0"
+  },
+  {
+    "mode": "ft-spread",
+    "seed": 2778567477,
+    "reloadOffset": 0,
+    "source": "97e5771a442e780bc0c6b516c545da0db4fc68c16d62d3d3f7c3ceb200a6f21a",
+    "manual": "4b57cbb34a2ca43c018453855607e5f19932a0d678f582eda7700820ee7ea265"
+  },
+  {
+    "mode": "it-spread",
+    "seed": 3713911513,
+    "reloadOffset": 0,
+    "source": "851be62cc29498dcd867db5a4587d7c8e7dd6b78f3640a177ab25413ebec82b9",
+    "manual": "ed1f542cd76fb9935d33f46a5bcf556dbed016f5d28598e17ca229044ea321e9"
+  }
+]

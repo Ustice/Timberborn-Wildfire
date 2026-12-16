@@ -1,4 +1,5 @@
 """Unattended Waterfalls replay. Count committed fire steps, independent of frames."""
+import json
 import re
 import struct
 import sys
@@ -7,8 +8,7 @@ from pathlib import Path
 from check import Reading, check_archive, digest, observed_steps, require
 
 
-FOLKTAILS = 736358436
-IRON_TEETH = 2212402941
+INPUTS = {row["seed"]: row for row in json.loads(Path(__file__).with_name("cooling-inputs.json").read_text())}
 GAME_TICK = 6_000_000
 FIRE_STEP = 10_000_000
 
@@ -48,11 +48,9 @@ def summarize(rows):
 
 
 def check_clock(start, opened, end, observed):
-    # The stock day clock lost one native tick on the paused Folktails reload.
-    # Require the exact offset for each pinned input. Measure play from opening.
-    offset = {FOLKTAILS: -1, IRON_TEETH: 0}
-    require(start.seed == opened.seed == end.seed and start.day == 1 and end.time == 2*768, "Wrong colony or dawn")
-    require(opened.time-start.time == offset.get(start.seed), "Unexpected native clock on paused reload")
+    require(start.seed in INPUTS and start.seed == opened.seed == end.seed
+            and start.day == 1 and end.time == 2*768, "Wrong colony or dawn")
+    require(opened.time-start.time == INPUTS[start.seed]["reloadOffset"], "Unexpected native clock on paused reload")
     require((opened.tick, opened.phase) == (start.tick, start.phase), "Reload changed fire time")
     check_elapsed(opened, end, observed)
 
@@ -65,6 +63,12 @@ def check_elapsed(opened, end, observed):
         elapsed = (tick-opened.tick)*FIRE_STEP - opened.phase
         expected.append(((elapsed+GAME_TICK-1)//GAME_TICK, tick))
     require(observed == expected, "Fire dispatch shifted relative to game time")
+
+
+def spread_times(history, observed):
+    times = [(0, min(history)), *observed]
+    return {count: next((update for update, tick in times if history[tick]["fire"] >= count), None)
+            for count in (2, 10, 50)}
 
 
 def audit(folder, source):
@@ -80,15 +84,18 @@ def audit(folder, source):
     steps = decode((folder/"cooling.bin").read_bytes())
     require(list(steps) == [tick for _, tick in observed], "Missing or reordered fire steps")
     require(steps[end.tick] == projection(end), "Final observation disagrees with save")
-    require((folder/"cooling").read_text() == {FOLKTAILS: "ft", IRON_TEETH: "it"}[start.seed], "Wrong faction")
-    if start.seed == IRON_TEETH:
+    fixture = INPUTS[start.seed]
+    require((folder/"cooling").read_text() == fixture["mode"] and digest(source) == fixture["source"],
+            "Wrong cooling fixture")
+    if "manual" in fixture:
         reference = source.with_name("later.timber")
-        require(digest(reference) == "3d5b659306eebbb723f4878b0a4b9077a0fe00274d8aaa98232b8a747879fcf0",
-                "Expected original manual Iron Teeth continuation")
+        require(digest(reference) == fixture["manual"], "Expected matching manual continuation")
         later = Reading(reference, 128)
-        require(steps[later.tick] == projection(later), "Heat, flames, smoke or ash diverged from manual play")
+        require(later.seed == opened.seed and steps.get(later.tick) == projection(later),
+                "Heat, flames, smoke or ash diverged from manual play")
     history = {start.tick: summarize(projection(start)), **{t: summarize(rows) for t, rows in steps.items()}}
     print("Opening", start.tick, history[start.tick], "dawn", end.tick, history[end.tick])
+    print("Game updates from opening to concurrent fueled flames", spread_times(history, observed))
     for key in history[start.tick]:
         peak = max(history, key=lambda t: history[t][key])
         last = max((t for t in history if history[t][key]), default=None)
