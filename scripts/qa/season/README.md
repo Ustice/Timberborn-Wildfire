@@ -495,3 +495,14 @@ The observer keeps normal game speed for the first 100 fire steps after ignition
 Set `WILDFIRE_WARDEN_FOAM=batch` instead to test production. On the private day 216 copy this clears a strip of kohlrabi for a path, Large Power Wheel and Grease Factory. The trial places ten contaminated ash at an existing Gatherer Flag and selects the recipe. It gives no foam or water. Hiring, power, deliveries, production and station decisions belong to the settlement. The planned burn comes later at step 704 to allow time to produce and deliver the batch. This setup changes the workforce and the time of ignition, so avoid using it to claim a speedup against the single-cartridge trial.
 
 When that production trial ends at step 982 with a single spent oak still showing flame, use `WildfireStageTrace=true WildfireAuditFieldDeltas=true bun scripts/qa/season/iron.ts burnout-standard PARENT_ID` to follow the next full day. Keep the original shader and omit the comparison hash. The [burnout check](burnout.py) requires the loaded field to match at dawn, the spent flame to disappear on the first simulation step and the staffed Warden to stay on watch. It reports when heat and smoke last appeared. The timber check compares the saved fire ledger and in-game log yields on load, then checks damage by native identity where spent oaks have been replaced. No new burn is requested.
+
+## Oil tank debit and reload
+
+With the extracted Mac player package and matching shader digest pinned, run
+`bun scripts/qa/season/tank.ts <archived-midgame-trial>` on the same day 452
+source as the midgame watch. A temporary copy replaces one full badwater tank
+with one unit of sunflower oil. The observer checks the selected tank warning,
+confirms the planned burn review, saves at the first debit and runs four more
+fire steps. Use `bun scripts/qa/season/tank.ts <new-tank-trial> resume` with the
+same package. The audit requires the original six heat inputs in the paid save,
+an empty tank and matching fields, owners and clock at the end of both runs.

@@ -46,6 +46,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
+    private readonly bool tank = File.Exists(FileAt("tank"));
     private readonly bool factory = File.Exists(FileAt("factory"));
     private readonly bool continuous = File.Exists(FileAt("factory")) && File.ReadAllText(FileAt("factory")) == "hold-live";
     private int factoryOffset;
@@ -75,6 +76,11 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             {
                 if (frame < 600 && day == 0) return;
                 throw new InvalidDataException("Fire field unavailable");
+            }
+            if (tank)
+            {
+                sparks.ObserveTank(speed, burn, field.Revision, Checkpoint, Quit);
+                return;
             }
             if (day == 0 && sparks.InspectStock(burn)) return;
             FrameWatch.Observe(field.Revision);

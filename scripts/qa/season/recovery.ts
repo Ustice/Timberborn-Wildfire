@@ -42,7 +42,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   if (checksum(copy) !== seal) throw new Error("Copy changed");
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
-  if (marker === "bell-spread") stagePlayerObserver(path, "season");
+  if (marker === "bell-spread" || marker === "tank") stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";
@@ -50,6 +50,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   // the same archived input. Continuations retain the parent shader.
   const comparison = (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
     (marker === "bell-spread" && mode === "seeded") ||
+    (marker === "tank" && mode === "start") ||
     (marker === "timber" && mode === "burn") ||
     (marker === "factory" && (mode === "hold" || mode === "hold-live")) ||
     (marker === "soap" && ["field", "batch", "mill", "chain"].includes(mode))

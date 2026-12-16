@@ -2226,3 +2226,26 @@ In the [native editor check](../../scripts/qa/native/BucketWalkBench.cs), a volu
 The first implementation searched again after loading at the first bend. It sent the volunteer another tile out of the way, delaying the final leg from 0.32 to 0.34 hours of duty. Saving and rechecking the remaining stops restored the original 0.32 timing, including a second save before the worker’s next tick. Saving midway through the first leg also preserved both bends. In the extracted Mac build the uninterrupted walk and both reload points reached the throw at 0.34 duty hours. With clear air the resumed walk took one direct leg. With a wider plume or a recall the worker retained one water and the return assignment. Actual arrival back at storage is outside this check.
 
 A separate replay used the saved fields and 1,003 nearby adult positions from 92 Folktails checkpoints. Each position ran a target search and a volunteer redirect with two supplied navigation responses, straight paths and universal rejection. Checking shared stops once reduced path queries from 68,673 to 55,133. All 4,012 results agreed on success, target cell and approach. Most savings were in the blocked case. These are repeated snapshots of a small set of layouts. The exercise counts requests and cannot establish frame times or settlement outcomes.
+
+### Oil tank spread in the Mac compute replay
+
+The extracted player build ran 96 paired site and seed combinations for 48
+steps each. Each entry counts trials with fire outside the tank footprint.
+The control debited the same kind of oil with the additional heat disabled.
+The two water trials kept flare heat enabled and added three water units once,
+either at the first paid cell alongside the pulse or at the ignition site five
+steps after the debit.
+
+| Site and test stock | Control | Flare | Immediate water | Delayed water |
+| --- | ---: | ---: | ---: | ---: |
+| Small Folktails sunflower oil | 0/32 | 4/32 | 0/32 | 0/32 |
+| Small Folktails biofuel | 0/32 | 4/32 | 0/32 | 0/32 |
+| Small Iron Teeth canola oil | 0/16 | 0/16 | 0/16 | 0/16 |
+| Large Folktails sunflower oil | 9/16 | 16/16 | 3/16 | 4/16 |
+
+These are four individual sites from three archived colonies. Starting stock
+and a dry ignition were staged, wind held constant and settlement feedback
+frozen. Site geometry and fuel differ, so these counts cannot rank factions
+or predict live incident rates. Four simulator reloads at the pending pulse
+matched uninterrupted runs. The separate season observer checks the live
+inventory, warning and settlement save boundary. That check remains pending.

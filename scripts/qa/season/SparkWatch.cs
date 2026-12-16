@@ -11,6 +11,7 @@ using Timberborn.Goods;
 using Timberborn.Localization;
 using Timberborn.SelectionSystem;
 using Timberborn.TemplateSystem;
+using Timberborn.Stockpiles;
 using Timberborn.TimeSystem;
 using Timberborn.Workshops;
 using UnityEngine;
@@ -93,6 +94,64 @@ public sealed class SparkWatch(EntityRegistry entities, EntitySelectionService s
 
         string Line(string risk, int count, string id) =>
             loc.T("Wildfire.Stock." + risk, count, loc.T($"Good.{id}.PluralDisplayName"));
+    }
+
+    private long? paid;
+    private float tankDeadline;
+    private bool resumeTank;
+
+    // Single-unit stock on a disposable midgame copy. Only the normal review
+    // can start this fire. Pause at the first debit before its heat is applied.
+    internal void ObserveTank(SpeedManager speed, GroveBurn burn, long revision, Action<string> save, Action quit)
+    {
+        const string good = "WildfireSunflowerOil";
+        if (++stockFrame == 1)
+        {
+            tankDeadline = Time.realtimeSinceStartup + 120;
+            resumeTank = File.ReadAllText(Path.Combine(GroveDrill.Directory, "tank")) == "resume";
+            Select("LargeTank.Folktails", 24, 27);
+            return;
+        }
+        if (Time.realtimeSinceStartup >= tankDeadline) throw new TimeoutException("Tank trial stalled");
+        if (stockFrame < 12) return;
+        if (stockFrame == 12)
+        {
+            if (resumeTank)
+            {
+                CheckStock("empty");
+                paid = revision;
+                speed.ChangeSpeed(1);
+                return;
+            }
+            CheckStock("oil", loc.T("Wildfire.Stock.OilTank", 1, loc.T("Good." + good + ".DisplayName")));
+            save("opening");
+        }
+        if (!resumeTank && stockFrame <= 32)
+        {
+            if (stockFrame == 16) review = burn.OpenReview(selected);
+            if (stockFrame == 28)
+            {
+                string text = string.Join("\n", review.GetPanel().Query<Label>().ToList().Select(l => l.text));
+                if (!text.Contains(loc.T("Wildfire.Burn.OilTank")) || text.Contains("Wildfire.Burn."))
+                    throw new InvalidDataException("Missing tank warning at ignition");
+                FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "tank-review.png"));
+            }
+            if (stockFrame == 32) { review.OnUIConfirmed(); speed.ChangeSpeed(1); }
+            return;
+        }
+        if (paid == null)
+        {
+            if (revision > 48) throw new InvalidDataException("No tank debit");
+            if (selected.GetComponent<Stockpile>().Inventory.AmountInStock(good) != 0) return;
+            paid = revision;
+            save("paid");
+            speed.ChangeSpeed(1);
+        }
+        if (revision - paid.Value < 4) return;
+        CheckStock("cleared");
+        save("end");
+        Debug.Log("TANK complete");
+        quit();
     }
 
     private void CheckReview(string name, bool expected)
