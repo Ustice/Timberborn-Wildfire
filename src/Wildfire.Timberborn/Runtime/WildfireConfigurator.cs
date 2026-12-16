@@ -65,6 +65,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<FertileAshOutput>().AsTransient();
         Bind<FertileAshOutputInitializer>().AsSingleton();
         Bind<AshHarvestBehavior>().AsTransient();
+        Bind<AshDepositMarker>().AsSingleton();
         Bind<AshHarvestFragment>().AsSingleton();
         Bind<NativeFireClock>().AsSingleton();
         Bind<TimberbornNativeAshWashout>().AsSingleton();

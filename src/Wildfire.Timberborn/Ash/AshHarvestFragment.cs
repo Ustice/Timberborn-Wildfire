@@ -1,6 +1,5 @@
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
-using Timberborn.CameraSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Gathering;
 using Timberborn.Localization;
@@ -19,7 +18,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
     private readonly ILoc _loc;
     private readonly NativeResourceCoordinator _resources;
     private readonly TimberbornFireRuntime _runtime;
-    private readonly CameraService _camera;
+    private readonly AshDepositMarker _marker;
     private VisualElement _root = null!;
     private Label _status = null!, _info = null!;
     private Button _clean = null!, _tainted = null!;
@@ -34,12 +33,13 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
 
     private readonly record struct FlagReading(int Fertile, int Tainted, WildfireAshQuality Priority, AshSurvey? Ground);
 
-    public AshHarvestFragment(ILoc loc, NativeResourceCoordinator resources, TimberbornFireRuntime runtime, CameraService camera)
+    public AshHarvestFragment(ILoc loc, NativeResourceCoordinator resources, TimberbornFireRuntime runtime,
+        AshDepositMarker marker)
     {
         _loc = loc;
         _resources = resources;
         _runtime = runtime;
-        _camera = camera;
+        _marker = marker;
     }
 
     public VisualElement InitializeFragment()
@@ -77,6 +77,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         _priority = null;
         _center = null;
         _previous = null;
+        _marker.Clear();
         _shown = null;
         _workerKey = null;
         _next = 0;
@@ -88,8 +89,10 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         if (_output)
         {
             if (Time.unscaledTime >= _next) UpdateFlag();
+            _marker.Track();
             return;
         }
+        _marker.Clear();
         if (!_executor || _executor!.Phase == AshHarvestPhase.Idle)
         {
             _root.style.display = DisplayStyle.None;
@@ -108,6 +111,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         {
             _root.style.display = DisplayStyle.None;
             _shown = null;
+            _marker.Clear();
             return;
         }
 
@@ -116,6 +120,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         var reading = new FlagReading(inventory.AmountInStock(TimberbornAshFieldService.FertileAshGoodId),
             inventory.AmountInStock(AshHarvestGoods.Contaminated), priority,
             _center is { } center ? _runtime.SurveyAsh(center, _previous) : null);
+        if (reading.Ground is not { Located: true }) _marker.Clear();
         if (_shown == reading) return;
         _shown = reading;
 
@@ -158,6 +163,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         if (survey.Locate(grade) is not { } deposit) return;
         _previous = deposit;
         var (x, y, z) = grid.FromIndex(deposit.Index);
-        _camera.MoveTargetTo(new Vector3(x + .5f, z, y + .5f));
+        var target = new Vector3(x + .5f, z, y + .5f);
+        _marker.Show(target, deposit.Contamination != 0);
     }
 }

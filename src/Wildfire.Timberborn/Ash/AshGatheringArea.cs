@@ -40,6 +40,7 @@ internal record struct AshSurvey
     internal int Fertile { get; private set; }
     internal int Tainted { get; private set; }
     internal int Protected { get; private set; }
+    internal bool Located { get; private set; }
     internal NearbyAsh? NearestFertile { get; private set; }
     internal NearbyAsh? NearestTainted { get; private set; }
 
@@ -66,8 +67,11 @@ internal record struct AshSurvey
 
         // Find the next site in distance and cell order while counting.
         // The previous site can disappear between clicks. No list survives.
-        if (_previous is { } prior && (prior.Contamination > 0) == (deposit.Contamination > 0) &&
-            prior.NearerThan(deposit) && deposit.NearerThan(_following)) _following = deposit;
+        if (_previous is { } prior && (prior.Contamination > 0) == (deposit.Contamination > 0))
+        {
+            if (prior.Index == deposit.Index) Located = true;
+            if (prior.NearerThan(deposit) && deposit.NearerThan(_following)) _following = deposit;
+        }
 
         if (deposit.Contamination > 0)
         {

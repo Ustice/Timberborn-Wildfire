@@ -76,4 +76,21 @@ public sealed class AshGatheringAreaTests
         Assert.True(Read(first).MoreFertile);
         Assert.False(Read(tainted).MoreTainted);
     }
+
+    [Fact]
+    public void LocatorTracksTheSameLooseDepositWhileItsStrengthChanges()
+    {
+        var target = new NearbyAsh(11, 4, 2, 0);
+        var survey = new AshSurvey(target);
+        survey.Include(target with { Index = 12 }, false);
+        survey.Include(target with { Contamination = 3 }, false);
+        survey.Include(target, true);
+        Assert.False(survey.Located);
+        survey.Include(target with { Strength = 1 }, false);
+        Assert.True(survey.Located);
+
+        var tainted = new AshSurvey(target with { Contamination = 2 });
+        tainted.Include(target with { Contamination = 3 }, true);
+        Assert.True(tainted.Located);
+    }
 }
