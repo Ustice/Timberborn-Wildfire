@@ -324,6 +324,26 @@ where the native saves had different saplings. All transport values agreed.
 The ZIP also passed the 2,795 adapter tests. These runs included a private
 observer. The published ZIP is unchanged.
 
+The second Iron Teeth save (`it-spread`) started with a single fueled
+flame at step 10. With the private observer and Mac player package
+`86275b5f7571`, all 374 dispatches through dawn matched the native clock.
+At step 58 the full active field matched the earlier manual continuation.
+The first replay was excluded because extra directories appeared during
+the trial. The repeat passed the archive check.
+
+| Concurrent fueled flames | Game updates since the paused opening |
+| ---: | ---: |
+| 2 | 8 |
+| 10 | 23 |
+| 50 | 72 |
+
+This unattended fire peaked at 271 fueled cells on step 83. The last
+fueled flame was on step 138, the last flash on 139 and the last smoke
+on 144. Heat persisted through 185. At dawn 765 cells held ash.
+These are cells, which can include several heights of a single tree.
+The clock starts mid-fire. The next response test should compare those
+first 23 updates with a crew's first delivery at the same site.
+
 ### Planned burns near shift end
 
 The [Warden shift trial](../scripts/qa/season/README.md#the-end-of-a-warden-shift)
