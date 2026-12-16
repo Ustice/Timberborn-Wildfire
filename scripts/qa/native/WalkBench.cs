@@ -20,6 +20,7 @@ internal static class WalkBench
         ShoreInputBench.Run();
         TankPickupBench.Run();
         CheckCorner();
+        CheckRemainingWalk();
         var host = new GameObject("Walker");
         try
         {
@@ -101,6 +102,36 @@ internal static class WalkBench
             s => Unsafe(home, s), b => Unsafe(b.Pickup, fallback)).ToArray();
         Require(safe.Length == 1 && safe[0].Pickup == near, "Unsafe fallback was offered");
         Debug.Log("BENCH shorter complete water route won, blocked path skipped, duplicate footing measured once");
+    }
+
+    // A newly burning tile behind a moving worker is part of PathCorners,
+    // but no longer part of the journey. The next corner must still be safe.
+    private static void CheckRemainingWalk()
+    {
+        var resources = new Wildfire.Timberborn.Resources.NativeResourceCoordinator();
+        using var carrier = new WaterCarrier(resources);
+        var board = new ResponseBoard();
+        var driver = new TimberbornFireWalkDriver(carrier.Equipment, board.Field(resources));
+        var rig = carrier.Movement;
+        var actor = rig.Model.parent;
+        actor.position = new Vector3(1.5f, 1, 1.5f);
+        carrier.Speed();
+        rig.Walker.GoTo(new WalkRig.Route(7.5f));
+        for (int tick = 0; tick < 20 && actor.position.x < 3; tick++)
+        {
+            rig.Walker.Tick();
+            rig.Mover.Tick();
+        }
+        Require(actor.position.x >= 3 && actor.position.x < 6, "Missing a partly walked route");
+        ushort burning = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        board.Cells[ResponseBoard.Grid.ToIndex(1, 1, 1)] = burning;
+        Require(!driver.IsInstalledPathSafe(false) && driver.IsRemainingPathSafe(false),
+            "A past hazard sent the walker back to the start");
+        board.Cells[ResponseBoard.Grid.ToIndex(6, 1, 1)] = burning;
+        Require(!driver.IsRemainingPathSafe(false), "Ignored fire on the rest of the walk");
+        driver.Stop();
+        Require(!driver.IsRemainingPathSafe(false), "Stopped walk looked safe to reuse");
+        driver.ReleasePause();
     }
 
     private sealed class Diagonal : IDestination

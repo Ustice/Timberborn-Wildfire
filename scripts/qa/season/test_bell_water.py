@@ -24,11 +24,16 @@ class BellWaterTests(unittest.TestCase):
         start = row(2, "FetchingWater")
         cancel = row(11, "Returning", reason="return_unavailable")
         retry = row(24, "FetchingWater")
-        check_filters([start, cancel, retry], {WORKER})
+        check_filters([start, cancel, retry], {WORKER: 4})
+        early = row(10, "Returning", reason="return_unavailable")
+        check_filters([start, early, retry], {WORKER: 3})
+        check_filters([start, row(10, "AwaitingCredit"), cancel, retry], {WORKER: 5})
+        with self.assertRaisesRegex(ValueError, "wrong volunteer phase"):
+            check_filters([start, early, retry], {WORKER: 4})
         with self.assertRaisesRegex(ValueError, "before storage"):
-            check_filters([start, row(10, "ApproachingFire", "True"), cancel, retry], {WORKER})
+            check_filters([start, row(10, "ApproachingFire", "True"), cancel, retry], {WORKER: 4})
         with self.assertRaisesRegex(ValueError, "volunteered again"):
-            check_filters([start, cancel, row(24, "FetchingWater", worker="other")], {WORKER})
+            check_filters([start, cancel, row(24, "FetchingWater", worker="other")], {WORKER: 4})
 
     def test_large_tank_keeps_half_unreserved_after_a_real_bucket_debit(self):
         def pickup(free):

@@ -43,7 +43,7 @@ internal sealed class WaterCarrier : IDisposable
         var mortal = Empty<Mortal>();
         Set(mortal, "_character", character);
         rig = WalkRig.Dry(host, out speed, owner, Bucket, new Inventories(), mortal, character, Equipment,
-            Reserver, Hands);
+            Reserver, Hands, Empty<WalkToPositionExecutor>());
         ConfigureStorage(Bucket, goods, "Water", "Wildfire.WardenEquipment");
         Equipment.InitializeInventory(Bucket);
         Equipment.Awake();

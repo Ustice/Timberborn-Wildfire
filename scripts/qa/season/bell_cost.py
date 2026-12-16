@@ -69,6 +69,10 @@ def outcome(folder, source):
     print("Observed return walks ending empty", deposits, "still loaded", retries,
           "steps on unsuccessful walks", retry_steps, "in progress", walking)
     fires = {tick - PINE.hit: s[0] for tick, s in samples.items() if s[0]}
+    # A late crew can shrink the fire after its peak. Count each burning
+    # cell once per observation, including a final flicker on spent fuel.
+    print("Flaming cell-steps", sum(fires.values()), "smoke level summed over cells and steps",
+          sum(frame[2] for frame in samples.values()))
     print("Tank buckets thrown", flow.tank_throws, "returned", flow.tank_returns,
           "still carried", sum(t != "-" for t in flow.carried.values()))
     print("Duty periods", periods, "observed volunteer-steps", steps, "peak flames", max(fires.values()),

@@ -40,6 +40,7 @@ def tanks(entities):
 def check_filters(rows, working):
     # The first two legs can run before the filter is cleared. Nobody
     # starts a replacement trip or gains a bucket until storage reopens.
+    checkpoint = {}
     outbound = set()
     refused = set()
     resumed = False
@@ -47,6 +48,10 @@ def check_filters(rows, working):
         age = int(stamp) - PINE.hit
         if age < 18:
             require(loaded == "False", "Bucket filled before storage reopened")
+            # A quicker walk can already be turning back at the step 10 save.
+            # Require the saved phase to match that worker's latest transition.
+            if age <= 10:
+                checkpoint[worker] = {"Returning": 3, "FetchingWater": 4, "AwaitingCredit": 5}.get(phase)
             if phase == "FetchingWater":
                 require(age <= 5 and owned == "True", "New trip with no destination")
                 outbound.add(worker)
@@ -55,7 +60,8 @@ def check_filters(rows, working):
                 refused.add(worker)
         elif phase == "FetchingWater" and worker in refused:
             resumed = True
-    require(working and working == outbound == refused, "Lost a volunteer at the bank")
+    require(working and set(working) == outbound == refused, "Lost a volunteer at the bank")
+    require(working == checkpoint, "Step 10 saved the wrong volunteer phase")
     require(resumed, "No interrupted worker volunteered again")
 
 
@@ -67,8 +73,8 @@ def verify_filters(folder, log, rows, pours):
         require([e["Components"].get("SingleGoodAllower", {}).get("AllowedGood") for e in entities
                  if e["Template"] == "SmallTank.Folktails"] == [allowed]*4, "Wrong tank filters")
         if allowed is None:
-            working = {e["Id"].replace("-", "") for e in entities
-                       if e["Components"].get("Wildfire.BorrowedDutyExecutor", {}).get("Phase") in (4, 5)}
+            working = {e["Id"].replace("-", ""): duty["Phase"] for e in entities
+                       if (duty := e["Components"].get("Wildfire.BorrowedDutyExecutor", {})).get("WaterSortie")}
             check_filters(rows, working)
     require(pours and pours[0][0] > 18, "Missing paid throw after storage reopened")
 
