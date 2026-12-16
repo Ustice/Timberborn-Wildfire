@@ -5,6 +5,34 @@ from factory import firework_blasts, uninterrupted_peak, verify_fireworks
 
 
 class DistrictWeatherTests(unittest.TestCase):
+    def test_prepared_pond_needs_an_open_bank_and_evidence_of_full_storage_at_departure(self):
+        from warehouse_bell import require_bank, verify_full_tank
+
+        wet = "BELL_BANK depth=0.899 banks=2"
+        self.assertEqual(require_bank(wet, "paper-bank"), (.899, 2))
+        for wrong in (wet.replace("banks=2", "banks=0"), wet.replace("0.899", "0")):
+            with self.assertRaises(ValueError):
+                require_bank(wrong, "paper-bank")
+        trace = "BELL_ROOM tick=0 stock=1199 free=False\nBELL_ROOM tick=7 stock=1200 free=False"
+        rows = [("7", "worker", "FetchingWater")]
+        verify_full_tank(trace, rows)
+        with self.assertRaises(ValueError):
+            verify_full_tank(trace.replace("free=False", "free=True", 1), rows)
+        with self.assertRaises(ValueError):
+            verify_full_tank(trace.replace("tick=7", "tick=6"), rows)
+
+    def test_bank_visits_belong_to_individual_buckets(self):
+        from warehouse_bell import check_shore
+
+        visit = "INTAKE tick=12 actor=first phase=AwaitingCredit source=pond at=94.50,68.50,5.00"
+        pickup = ("first", "-")
+        check_shore(visit, [pickup, ("second", "tank")], "paper-pond")
+        for wrong in [[pickup, pickup], [("second", "-")]]:
+            with self.assertRaises(ValueError):
+                check_shore(visit, wrong, "paper-pond")
+        with self.assertRaises(ValueError):
+            check_shore(visit, [pickup], "paper-dry")
+
     def test_extinguishing_the_origin_can_leave_a_flame_inside_the_warehouse(self):
         from district_weather import warehouse_spread
 

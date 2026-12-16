@@ -53,6 +53,8 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private bool initialized;
     private string lastConnection;
     private bool checkedBank;
+    private Inventory warehouseTank;
+    private long capacityTick = -1;
     private Vector3Int pondFloor;
     private bool checkedPaths;
     private bool hillBridge;
@@ -81,6 +83,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     {
         var floor = mode switch
         {
+            _ when WarehouseBell.HasBasin(mode) => new Vector3Int(95, 68, 4),
             "crossing" or "crossing-empty" => new Vector3Int(35, 26, 3),
             "path" or "path-empty" => new Vector3Int(37, 20, 3),
             "empty" or "filled" or "stairs" or "stairs-empty" => new Vector3Int(32, 27, 2),
@@ -98,7 +101,9 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         }
         terrain.UnsetTerrain(new HashSet<Vector3Int> { floor });
         if (!terrain.OnGround(floor)) throw new InvalidDataException("Basin floor missing");
-        if (mode is "filled" or "stairs" or "path" or "crossing") liquid.AddCleanWater(floor, .9f);
+        float fill = WarehouseBell.HasBasin(mode) ? WarehouseBell.PrepareBasin(entities, mode)
+            : mode is "filled" or "stairs" or "path" or "crossing" ? .9f : 0;
+        if (fill > 0) liquid.AddCleanWater(floor, fill);
         if (mode is "stairs" or "stairs-empty") AddStairs();
         Debug.Log($"DISTRICT pond={mode} x={floor.x} y={floor.y} z={floor.z}");
     }
@@ -249,7 +254,12 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     public void Prepare(string choice)
     {
         var pond = Path.Combine(GroveDrill.Directory, "pond");
-        if (File.Exists(pond)) PreparePond(File.ReadAllText(pond));
+        if (WarehouseBell.HasBasin(choice))
+        {
+            PreparePond(choice);
+            warehouseTank = WarehouseBell.DrinkingWater(entities);
+        }
+        else if (File.Exists(pond)) PreparePond(File.ReadAllText(pond));
         hillBridge = File.Exists(Path.Combine(GroveDrill.Directory, "hill-bridge"));
         if (hillBridge) LinkHill();
         if (choice == "return")
@@ -319,10 +329,10 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         else if (donors.Length == 0 || donors.Any(d => d.Volunteers)) throw new InvalidDataException("Expected protected district");
         if (warehouse)
         {
-            waterLedger = WarehouseBell.Prepare(entities, bell);
+            waterLedger = WarehouseBell.Prepare(entities, bell, choice);
             if (choice == "paper-isolated") selection.Select(bell);
         }
-        if (choice is "volunteers" or "prepared" or "paper-isolated" or "paper-staff")
+        if (choice is "volunteers" or "prepared" || WarehouseBell.Participates(choice))
             foreach (var donor in donors) donor.SetVolunteers(true);
         Debug.Log($"DISTRICT mode={choice} workplaces={donors.Length} opted={donors.Count(d => d.Volunteers)}");
         initialized = true;
@@ -478,7 +488,12 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     {
         if (!initialized) return;
         if (station) { ObserveStation(tick); return; }
-        if (watch && tick == 16319 && !checkedBank && pondFloor != default)
+        if (warehouseTank != null && capacityTick != tick && tick <= 32)
+        {
+            capacityTick = tick;
+            Debug.Log($"BELL_ROOM tick={tick} stock={warehouseTank.AmountInStock(WardenEquipment.WaterId)} free={warehouseTank.HasUnreservedCapacity(WardenEquipment.Bucket)}");
+        }
+        if (!checkedBank && (watch && tick == 16319 && pondFloor != default || warehouseTank != null && tick == 3))
         {
             checkedBank = true;
             BellWatch.CheckBank(response, water, field, pondFloor);

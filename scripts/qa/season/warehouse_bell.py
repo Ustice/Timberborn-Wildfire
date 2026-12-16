@@ -1,5 +1,6 @@
 """Follow a paid response in the working warehouse district, including ordinary tank traffic."""
 import base64
+from collections import Counter
 import re
 
 from bell_cost import duty_cost
@@ -8,6 +9,9 @@ from check import Reading, require
 from cooling import projection
 from district import duties, water_trips
 from factory import read_world
+
+BASIN_MODES = ("paper-pond", "paper-bank", "paper-ready", "paper-room", "paper-dry")
+BELL_MODES = ("paper-isolated", "paper-watch", "paper-staff", *BASIN_MODES)
 
 
 def water_stock(entities):
@@ -29,7 +33,7 @@ def verify_setup(entities, log, mode):
     permit = mode != "paper-watch"
     bell, = [e["Components"] for e in entities if e["Template"] == "Wildfire.FireBell.Folktails"]
     where = {"X": 85, "Y": 74, "Z": 5} if isolated else {"X": 97, "Y": 63, "Z": 5}
-    require(bell["BlockObject"]["Coordinates"] == where and bell["Wildfire.FireBell"]["AllowTankWater"]
+    require(bell["BlockObject"]["Coordinates"] == where and bell["Wildfire.FireBell"]["AllowTankWater"] == (mode != "paper-bank")
             and bell["WorkplacePriority"]["Priority"] == "VeryHigh", "Wrong Fire Bell setup")
     flags = [e["Components"]["Wildfire.FireBrigadeWorkplace"]["Volunteers"] for e in entities
              if e["Components"] is not bell and "Wildfire.FireBrigadeWorkplace" in e["Components"]]
@@ -49,6 +53,58 @@ def verify_setup(entities, log, mode):
             require("Enable fire brigade duty at a workplace in this district." in log, "No brigade guidance")
 
 
+def check_basin(opening, setup, log, mode):
+    column = 95 + 128*68
+    floor = column + 4*128*128
+    original = opening["Singletons"]["TerrainMap"]["Voxels"]["Array"].split()
+    equipped = setup["Singletons"]["TerrainMap"]["Voxels"]["Array"].split()
+    require(original[floor] == "1", "No ground for warehouse basin")
+    original[floor] = "0"
+    require(equipped == original, "Unexpected change outside the basin")
+    tank, = [e for e in setup["Entities"] if e["Template"] == "LargeTank.Folktails"
+             and e["Components"]["BlockObject"]["Coordinates"] == {"X": 80, "Y": 59, "Z": 5}]
+    destination = tank["Id"] + ":Stockpile"
+    for snapshot in (opening, setup):
+        reservations = (e["Components"].get("GoodReserver", {}).get("CapacityReservation", {})
+                        for e in snapshot["Entities"])
+        reserved = [r["GoodAmount"] for r in reservations if r.get("Inventory") == destination]
+        require(reserved == [{"Good": "Water", "Amount": 1}], "Missing native capacity reservation")
+    # Native filling is queued. Check the real bank after it settles, before the first duty.
+    depth, banks = require_bank(log, mode)
+    print("Basin at step 3", depth, "safe banks", banks)
+
+
+def require_bank(log, mode):
+    readings = re.findall(r"^BELL_BANK depth=(\S+) banks=(\d+)$", log, re.M)
+    require(len(readings) == 1, "Missing warehouse bank survey")
+    depth, banks = float(readings[0][0]), int(readings[0][1])
+    expected = {"paper-pond": .9, "paper-bank": .9, "paper-dry": 0}.get(mode, .8)
+    require(0 <= depth <= expected and expected - depth < .005, "Unexpected warehouse water depth")
+    if expected:
+        require(banks == 2, "Expected two usable banks")
+    return depth, banks
+
+
+def verify_full_tank(log, rows):
+    # Stock alone cannot prove that the last free slot was already promised.
+    room = {int(tick): (int(stock), free == "True") for tick, stock, free in re.findall(
+        r"^BELL_ROOM tick=(\d+) stock=(\d+) free=(True|False)$", log, re.M)}
+    starts = [int(tick) for tick, _, phase, *_ in rows if phase == "FetchingWater"]
+    require(starts and room.get(0) == (1199, False), "Expected a reserved last slot before dispatch")
+    require(room.get(starts[0]) == (1200, False), "First crew did not leave with a full tank")
+    print("First dispatch at full capacity", starts[0])
+
+
+def check_shore(log, pickups, mode):
+    produced = Counter(actor for actor, source in pickups if source == "-")
+    require(mode != "paper-dry" or not produced, "Shore pickup with a dry basin")
+    visits = re.findall(r"^INTAKE tick=(\d+) actor=(\w+) phase=AwaitingCredit source=\S+ at=(\S+)", log, re.M)
+    at_bank = Counter(actor for _, actor, point in visits
+                      if point in ("94.50,68.50,5.00", "96.50,68.50,5.00"))
+    require(not (produced - at_bank), "Shore pickup without a matching visit to the warehouse basin")
+    print("Shore pickups", sum(produced.values()), "visit steps", [int(tick) for tick, _, _ in visits])
+
+
 def building_damage(world):
     """Count saved damage separately from the number of tiles ever burning."""
     damage = {}
@@ -66,23 +122,31 @@ def audit_bell(folder, log, mode, start, end, final):
     setup = Reading(folder / "equipped.timber", 128)
     require((setup.time, setup.tick, setup.phase, setup.seed) == (start.time, start.tick, start.phase, start.seed)
             and not projection(setup), "Bell setup changed the opening clock or introduced a fire")
-    entities = read_world(setup.path)["Entities"]
+    equipped = read_world(setup.path)
+    if mode in BASIN_MODES:
+        check_basin(read_world(start.path), equipped, log, mode)
+    entities = equipped["Entities"]
     verify_setup(entities, log, mode)
     before, capacities = water_stock(entities)
     closing = final["Entities"]
     damage = building_damage(final)
     print("Dawn building and stockpile damage records", len(damage), "points", sum(damage.values()))
     after, final_sizes = water_stock(closing)
-    require(capacities == final_sizes and sum(before.values()) == 1199, "Changed tank or opening supply")
+    stock = {"paper-ready": 1195, "paper-room": 1159, "paper-dry": 1159}.get(mode, 1199)
+    require(capacities == final_sizes and sum(before.values()) == stock, "Changed tank or opening supply")
     flow = audit_water((folder / "bell-water.txt").read_text().splitlines(), before, after,
-                       allow_tank=True, capacities=capacities)
+                       allow_tank=mode != "paper-bank", capacities=capacities)
     rows = duties(log)
     pours = water_trips(rows, closing, ignition=0)
     check_buckets(flow, rows, pours)
-    if mode == "paper-staff":
-        require(pours and flow.tank_throws, "No paid response in the staffed district")
+    if mode == "paper-staff" or mode in BASIN_MODES:
+        require(pours, "No paid response in the staffed district")
     else:
         require(not rows and not flow.pickups, "Unexpected response without access or permission")
+    if mode == "paper-bank":
+        verify_full_tank(log, rows)
+    if mode in BASIN_MODES:
+        check_shore(log, flow.pickups, mode)
     periods, steps = duty_cost(rows, end.tick)
-    print("Duties", periods, "volunteer steps", steps, "tank throws", flow.tank_throws,
+    print("Duties", periods, "volunteer steps", steps, "shore throws", len(pours) - flow.tank_throws, "tank throws", flow.tank_throws,
           "tank returns", flow.tank_returns, "total tank change", sum(after.values()) - sum(before.values()))

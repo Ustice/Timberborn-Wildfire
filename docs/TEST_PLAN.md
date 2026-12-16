@@ -489,3 +489,34 @@ to four throws and two returns. No water remained with volunteers at
 dawn. Between trips the panel showed a new search and never asked for
 tank space on the basis of a partial shore search. The different trip
 timings illustrate why a single pair cannot settle balance.
+
+#### Can a nearby pond stop the warehouse fire?
+
+Use the [warehouse water supply trials](../scripts/qa/season/README.md#warehouse-water-supply).
+Mac Experimental kit `53866d3bf762` used the same excavated tile, wind,
+permissions and starting tank stock of 1159 in both copies. The only
+basin difference was 0.8 m of clean water. Ordinary hauling continued.
+The first active field difference came on the first shore throw at step 15.
+
+| Basin | Throws | Peak burning tiles | Tiles ever burning | Damaged structures and stockpiles at dawn |
+| --- | --- | ---: | ---: | ---: |
+| Dry | Four from storage | 84 | 267 | 104 |
+| Filled | Two from shore | 2 | 2 | 1 |
+
+Both trials had a second burning tile at step 14. The shore crew put
+out both tiles at steps 15 and 18. Smoke cleared after step 19 and heat
+after 21. With the dry basin, the first tank throw arrived at step 20,
+the fire crossed the warehouse footprint at step 27 and four tiles were
+still burning at dawn. This pair measures one layout and one dispatch
+sequence. It does not establish typical losses or either faction's win rate.
+
+The original colony also exposed a planning problem. A delivery had
+reserved the last slot in a 1199/1200 tank. Even with a usable 0.9 m
+pond, the previous code needed room for a possible return before
+dispatching a shore crew. The first response came from the tank.
+
+With `72741171fec0` and tank backup **off**, the first volunteer left
+at step 7 while storage was at 1200/1200. Two buckets came from shore,
+neither drew from the tank, and the fire ended at step 18. One damaged
+building remained at dawn. Check cancellation separately in the native
+bench. A full destination must never force a deposit or erase a bucket.

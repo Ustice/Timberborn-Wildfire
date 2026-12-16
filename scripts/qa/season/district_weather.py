@@ -92,8 +92,10 @@ def first_differences(left, right):
 def compare(left, right):
     require(left.resolve() != right.resolve(), "Cannot compare a trial to itself")
     modes = {(folder / "factory-day").read_text() for folder in (left, right)}
-    require(modes <= {"paper", "paper-held"} or modes <= {"paper-watch", "paper-staff"},
-            "Compare only matched bell locations or two unequipped districts")
+    require(modes <= {"paper", "paper-held"} or modes <= {"paper-watch", "paper-staff"}
+            or modes <= {"paper-dry", "paper-room"} or modes <= {"paper-ready", "paper-room"}
+            or modes <= {"paper-pond", "paper-bank"},
+            "Compare matched warehouse fixtures")
     (a, first, lw), (b, second, rw) = map(read_trial, (left, right))
     require((a.time, a.phase, a.seed, a.cells, a.air) == (b.time, b.phase, b.seed, b.cells, b.air),
             "Different opening fields or clock")

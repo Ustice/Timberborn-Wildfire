@@ -5,10 +5,11 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 import { markFieldAudit, watchRecovery, withPrivateFixture } from "./recovery";
 
 const [parent, mode = "start", ...extra] = Bun.argv.slice(2);
-const districtDay = ["day", "day-held", "paper", "paper-held", "paper-isolated", "paper-watch", "paper-staff"];
+const districtDay = ["day", "day-held", "paper", "paper-held", "paper-isolated", "paper-watch", "paper-staff",
+  "paper-pond", "paper-bank", "paper-ready", "paper-room", "paper-dry"];
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length ||
     !["start", "resume", "hold", "hold-live", "hold-resume", "follow", ...districtDay].includes(mode))
-  throw new Error("Expected a private midgame trial and start, resume, hold, hold-live, hold-resume, follow, day, day-held, paper, paper-held, paper-isolated, paper-watch or paper-staff");
+  throw new Error(`Expected a private midgame trial and start, resume, hold, hold-live, hold-resume, follow or one of ${districtDay.join(", ")}`);
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 const seal = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b";

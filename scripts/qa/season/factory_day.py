@@ -7,13 +7,11 @@ from check import Reading, check_archive, digest, observed_steps, require
 from cooling import check_elapsed, decode, projection, summarize
 from factory import read_world
 from midgame import SOURCE
-from warehouse_bell import audit_bell
+from warehouse_bell import audit_bell, BELL_MODES
 
 FACTORY = 34 + 128 * (24 + 128 * 9)
 PAPER = 92 + 128 * (73 + 128 * 5)
 
-
-BELL_MODES = ("paper-isolated", "paper-watch", "paper-staff")
 
 
 def building_warnings(log, origin, mode="day"):

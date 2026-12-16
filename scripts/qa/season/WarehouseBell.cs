@@ -5,6 +5,7 @@ using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
+using Timberborn.Goods;
 using Timberborn.TemplateSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
@@ -15,12 +16,40 @@ namespace Wildfire.Research;
 
 internal static class WarehouseBell
 {
-    internal static bool Enabled(string mode) => mode is "paper-watch" or "paper-staff" or "paper-isolated";
+    internal static bool HasBasin(string mode) => mode is "paper-pond" or "paper-bank" or "paper-ready" or "paper-room" or "paper-dry";
+    internal static bool Enabled(string mode) => HasBasin(mode) || mode is "paper-watch" or "paper-staff" or "paper-isolated";
+    internal static bool Participates(string mode) => Enabled(mode) && mode != "paper-watch";
+
+    // The last space in the district tank is reserved by a hauler. Match
+    // the dry and wet tank levels. A separate 36-unit draw represents normal
+    // demand before ignition. Do not free existing reservations.
+    internal static float PrepareBasin(EntityRegistry entities, string mode)
+    {
+        if (mode is "paper-pond" or "paper-bank") return .9f;
+        var tank = DrinkingWater(entities);
+        int draw = mode == "paper-ready" ? 4 : 40;
+        var demand = new GoodAmount(WardenEquipment.WaterId, draw);
+        if (tank.AmountInStock(demand.GoodId) != 1199 || tank.UnreservedAmountInStock(demand.GoodId) < draw ||
+            tank.HasUnreservedCapacity(WardenEquipment.Bucket))
+            throw new InvalidDataException("Unexpected drinking water or return space");
+        tank.TakeConsumed(demand);
+        if (tank.AmountInStock(demand.GoodId) != 1199 - draw || !tank.HasUnreservedCapacity(WardenEquipment.Bucket))
+            throw new InvalidDataException("Expected return space after the withdrawal");
+        var converter = typeof(FireBellStation).Assembly.GetType("Wildfire.Timberborn.Compatibility.TimberbornWaterCreditContract", true);
+        float unit = (float)converter.GetMethod("ReadNativeWaterUnit", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+        if (Mathf.Abs(unit - .2f) > .00001f) throw new InvalidDataException("Unexpected bucket volume");
+        return mode == "paper-dry" ? 0 : unit * 4;
+    }
+
+    internal static Inventory DrinkingWater(EntityRegistry entities) => entities.Entities.Single(e =>
+            e.GetComponent<TemplateSpec>()?.TemplateName == "LargeTank.Folktails" &&
+            e.GetComponent<BlockObject>().Coordinates == new Vector3Int(80, 59, 5))
+            .GetComponentsAllocating<Inventory>().Single(i => i.ComponentName == "Stockpile");
 
     // Both doors pass the native placement check. Only the eastern one belongs to the district.
     internal static Vector3Int Door(string mode) => mode == "paper-isolated" ? new(85, 72, 5) : new(95, 63, 5);
 
-    internal static BellWaterLedger Prepare(EntityRegistry entities, FireBellStation bell)
+    internal static BellWaterLedger Prepare(EntityRegistry entities, FireBellStation bell, string mode)
     {
         // Free one job, never assign an individual or change their position.
         var hauling = entities.Entities.Single(e =>
@@ -30,7 +59,7 @@ internal static class WarehouseBell
             throw new InvalidDataException("Expected the five-hauler post");
         hauling.DecreaseDesiredWorkers();
         typeof(FireBellStation).GetProperty("AllowTankWater", BindingFlags.Instance | BindingFlags.NonPublic)
-            .SetValue(bell, true);
+            .SetValue(bell, mode != "paper-bank");
         var ledger = new BellWaterLedger();
         foreach (var entity in entities.Entities)
         {

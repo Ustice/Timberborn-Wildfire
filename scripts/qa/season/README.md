@@ -397,7 +397,7 @@ Run `python3 -B scripts/qa/season/bucket.py compare EARLY_FOLDER ORIGINAL_FOLDER
 
 ### Full tanks on watch
 
-Run `python3 -B scripts/qa/season/recall.py watch LATE_FOLDER` on a completed 40-step recall trial with full tanks in the step-40 and second-ignition saves. This specific English-language regression checks that the on-watch warning preceded the emergency state, that the intervening field was clear and that no new trip began during the second fire. If stock or normal workplace activity changes, review the new trial before treating it as the full-tank case.
+Use the [warehouse bank test](#warehouse-water-supply) to check a crew working with full tanks. The older `python3 -B scripts/qa/season/recall.py watch LATE_FOLDER` is for archived runs where a full tank prevented departures. That comparison requires the first fire to clear at step 20 and all four tanks to be full at steps 40 and 60. Use the ordinary `recall.py LATE_FOLDER` audit for a new second fire. It follows the observed first clearance rather than assuming a fixed start time.
 
 ### Follow the first carrier over the pile
 
@@ -662,3 +662,30 @@ events against both saves, including reservations. A change in total tank stock
 includes ordinary settlement traffic. Only a paired debit and pickup can count
 as brigade use. Keep the isolated case separate because moving the bell also
 changes the fuel layout.
+
+### Warehouse water supply
+
+The basin variants excavate one empty ground tile beside the road. They use
+the same bell, jobs, brigade permissions and held wind. Read the native
+water map on step 3 because the opening save can precede the fill.
+
+| Mode | Starting water in the large tank | Prepared basin | Tank backup |
+| --- | ---: | ---: | --- |
+| `paper-pond` | 1199 | 0.9 m | on |
+| `paper-bank` | 1199 | 0.9 m | off |
+| `paper-ready` | 1195 | 0.8 m | on |
+| `paper-room` | 1159 | 0.8 m | on |
+| `paper-dry` | 1159 | empty | on |
+
+The first two supply water directly in the fixture. The next two pay four
+units at the native conversion rate. The last two simulate additional
+district consumption so that both start with the same stock. The hauler
+with the last slot reserved keeps it. Compare `paper-dry` with `paper-room`
+for the effect of a nearby bank, `paper-ready` with `paper-room` for the
+effect of tank space and `paper-pond` with `paper-bank` for permission.
+Use `district_weather.py` with two runs from the same package.
+
+The full-storage regression uses `paper-bank`. Confirm actual stock of
+1200 at the first departure, zero tank debits for the crew, observed
+shore pickups and a matching disposition for every bucket. A filled
+pond alone does not establish that a worker used it.
