@@ -1,6 +1,7 @@
 using Timberborn.Cutting;
 using Timberborn.EntitySystem;
 using Timberborn.Gathering;
+using Timberborn.Goods;
 using Timberborn.InventorySystem;
 using Timberborn.Yielding;
 
@@ -48,12 +49,20 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return foundCuttable && foundGatherable;
     }
 
+    // DecreaseYield can run after removal. Never project a negative remainder
+    // as fuel or mutate the game's counter during a read.
+    private static GoodAmount AvailableYield(Yielder yielder)
+    {
+        var actual = yielder.Yield;
+        return actual.Amount < 0 ? new(actual.GoodId, 0) : actual;
+    }
+
     private static bool SameNamedYieldReading(TimberbornNamedYieldMaterial saved, Yielder yielder,
         TimberbornCapturedYieldRole role, bool removeOnCut)
     {
         var spec = yielder.YielderSpec;
         if (spec?.Yield is null || spec.YielderComponentName != yielder.ComponentName) return false;
-        var actual = yielder.Yield;
+        var actual = AvailableYield(yielder);
         return saved.Role == role && saved.ComponentName == yielder.ComponentName &&
             saved.ActualGoodId == (actual.GoodId ?? "") && saved.ActualAmount == actual.Amount &&
             saved.DeclaredGoodId == spec.Yield.Id && saved.DeclaredAmount == spec.Yield.Amount &&

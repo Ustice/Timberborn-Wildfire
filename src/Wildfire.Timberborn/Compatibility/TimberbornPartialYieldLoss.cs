@@ -34,12 +34,12 @@ internal static class TimberbornPartialYieldLoss
         if (string.IsNullOrEmpty(expectedComponentName) || yielder.ComponentName != expectedComponentName)
             throw new InvalidOperationException("Native yield component name does not match the selected resource.");
         var before = contract.Current(yielder);
-        if (string.IsNullOrEmpty(expectedGoodId) || before.GoodId != expectedGoodId || before.Amount < 0)
+        if (string.IsNullOrEmpty(expectedGoodId) || before.GoodId != expectedGoodId)
             throw new InvalidOperationException("Native yield quantity does not match the selected resource.");
         if (yielder.Reservable is null) return new(TimberbornPartialYieldLossStatus.Unavailable);
         if (yielder.Reservable.Reserved) return new(TimberbornPartialYieldLossStatus.DeferredReserved);
         if (!yielder.Enabled) return new(TimberbornPartialYieldLossStatus.DeferredInactive);
-        if (before.Amount == 0) return new(TimberbornPartialYieldLossStatus.NoYield);
+        if (before.Amount <= 0) return new(TimberbornPartialYieldLossStatus.NoYield);
         if (requested >= before.Amount) return new(TimberbornPartialYieldLossStatus.DepletionRequired);
 
         // There are no callbacks between admission and this one native field assignment. _initialYield,

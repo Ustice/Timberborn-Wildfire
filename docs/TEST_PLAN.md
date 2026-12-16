@@ -192,6 +192,25 @@ Use `python3 -B scripts/qa/season/soap.py <trial-directory> <source-save>` to au
 - Ash observation: read transport at most once per synchronized tick, preserve packed cells for persistence only, and verify transport-only changes reach gameplay consumers.
 - Native consequences: preserve consumed/produced/existing-stock accounting and validate entity rebuild outcomes on a disposable save. Follow the [paused storage and housing checks](qa/owned-paid-rebuild.md#december-15--empty-storage) before running builders. Unit tests and build success do not prove native rollback safety.
 
+### Empty plant yield during a harvest
+
+[Issue 94](https://github.com/Ustice/Timberborn-Wildfire/issues/94)
+identifies the player assembly in ZIP `1fbb2268918d` by module ID.
+It does not include the offending plant or the native amounts.
+`NativeYieldCaptureTests` reproduces its exception on that DLL and
+the development build `df608545c01e`. Removing the remaining yield
+and then applying a native one-unit debit gives −1. The test supplies
+that sequence directly. Its occurrence in the reported colony remains
+unconfirmed.
+
+Check fresh capture and reuse against the same native plant. Both
+should report zero available without mutating the counter or handing
+out replacement goods. Check regrowth and the save path separately.
+On 1.1.2.9, native plant persistence omits negative values. The repair
+marks depletion explicitly so reloading cannot refill the plant.
+Keep a separate pre-test save. Earlier Wildfire builds reject the new
+depletion record if one is written.
+
 ## Release validation
 
 Packaging and publication have their own [versioning](release/versioning.md) and [Workshop](release/workshop.md) runbooks. Validate the packaged artifact in the target game environment; package contents alone do not establish platform support. An authenticated upload is a separate action from generating or inspecting a package.

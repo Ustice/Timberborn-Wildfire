@@ -203,7 +203,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var spec = yielder.YielderSpec ?? throw new InvalidOperationException("Native yielder has no settled definition.");
         if (spec.Yield is null || spec.YielderComponentName != yielder.ComponentName)
             throw new InvalidOperationException("Native yielder name does not match its configured definition.");
-        var actual = yielder.Yield;
+        var actual = AvailableYield(yielder);
         return new(role, yielder.ComponentName, actual.GoodId, actual.Amount, spec.Yield.Id, spec.Yield.Amount, removeOnCut, yielder.Enabled);
     }
 
