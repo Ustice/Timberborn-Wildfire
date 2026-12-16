@@ -341,8 +341,10 @@ This unattended fire peaked at 271 fueled cells on step 83. The last
 fueled flame was on step 138, the last flash on 139 and the last smoke
 on 144. Heat persisted through 185. At dawn 765 cells held ash.
 These are cells, which can include several heights of a single tree.
-The clock starts mid-fire. The next response test should compare those
-first 23 updates with a crew's first delivery at the same site.
+The clock starts mid-fire. In the [station comparison](qa/settlement-season.md#december-16--can-one-warden-save-the-waterfalls-pines)
+the first spray arrived after 17 updates. One Warden could not contain
+the connected stand. Use the paused station for the control because
+adding infrastructure already changed the field before the first spray.
 
 ### Planned burns near shift end
 
@@ -371,3 +373,34 @@ second tile on the boundary. In a live daytime repeat on Experimental,
 the selected Warden station showed **Show fire · 1 tile burning** after
 ignition. Submitting the button targeted the oak at (65.5, 16, 56.5).
 One spray put it out. The button disappeared and the oak retained 13 fuel.
+
+### A building fire next to housing
+
+Use the [district replay](../scripts/qa/season/README.md#industrial-fire-through-dawn)
+with the private Mac package on Experimental 26732583. The factory case
+[cooled in both runs](qa/settlement-season.md#which-building-caught-fire).
+The paper warehouse is a different test of spread, warning frequency and
+the transition to the next day while fire is active.
+
+Two runs on the same ZIP (`856155b9c376`) gave the same active cells
+through step 25. The first difference at step 26 coincided with the
+scheduled wind change. At dawn there were 390 and 3 horizontal tiles
+with fueled flames respectively. The warehouse still stood in both.
+The second run repeated the earlier ZIP by mistake. It reproduced the
+excess alerts and failed the new reminder check. Repeat with the next
+wind change postponed before attributing either outcome to the fire
+rules. Avoid comparing total warning counts as if the fires were identical.
+
+The revised package (`7c5d3a60c880`) matched the earlier active fields
+through step 25. The opening building warning still focused the warehouse.
+In both older runs the same site interrupted again at steps 14 and 26.
+In the new run its next reminder came at 31. All nine building alerts
+passed the spacing check across the district. Seven choking alerts were
+separate, including two on the same step as building warnings. Review the
+crowded floating icons over housing during a large fire.
+
+This time the last fueled flame was at 240 and the last smoke at 249.
+The map was cold at dawn with ash in 903 cells. The full 60-step cooling
+criterion remains unproven for the warehouse. The test started with a
+forced ignition and no local responders. It says nothing about the
+likelihood of that fire in an ordinary game.
