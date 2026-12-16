@@ -102,8 +102,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         IReadOnlyList<TimberbornMaterialFootprintSlot> footprint,
         IReadOnlyList<TimberbornDeclaredInventory> declared)
     {
-        var body = new TimberbornInitialMaterialBody(entity.EntityId, specId, Shape(entity, specId), footprint,
-            CaptureYields(entity), CaptureInventories(declared), CaptureConstruction(entity));
+        var shape = Shape(entity, specId);
+        var body = new TimberbornInitialMaterialBody(entity.EntityId, specId, shape, footprint,
+            CaptureYields(entity), CaptureInventories(declared), CaptureConstruction(entity), isHarvestedTree: false,
+            treeGrowth: shape == TimberbornInitialBodyShape.Tree ? ReadInitialGrowth(entity, shape) : null);
         if (!_plants.ObserveHarvest(entity, body) || ReadDeathState(entity, body.Shape) != true) return body;
         return new(body.EntityId, body.SpecId, body.Shape, body.Footprint, body.Yields, body.Inventories, body.ConstructionResources, isHarvestedTree: true);
     }

@@ -123,8 +123,8 @@ internal sealed class TimberbornOwnedRestoreObservation
         RetainedBodies.Zip(other.RetainedBodies, (a, b) => a.SameReadings(b)).All(equal => equal) &&
         States.Zip(other.States, (a, b) => a.SameReadings(b)).All(equal => equal);
 
-    // Growth is first-activation evidence, recalculated for each material plan. It does
-    // not alter a retained body's projection until its captured yield/state changes.
+    // The body compares exposed tree layers. Exact growth is still read
+    // separately for first activation and the final native recheck.
     internal MaterialLayoutChange CompareLayout(TimberbornOwnedRestoreObservation other, MaterialLayoutUpdates updates)
     {
         var change = CurrentWorld.CompareLayout(other.CurrentWorld, updates);
@@ -138,13 +138,13 @@ internal sealed class TimberbornOwnedRestoreObservation
             if (RetainedBodies.Count != other.RetainedBodies.Count) return MaterialLayoutChange.Retained;
             for (int i = 0; i < RetainedBodies.Count; i++)
                 if (RetainedBodies[i].CompareLayout(other.RetainedBodies[i], exactStock: false)
-                    is not (MaterialLayoutChange.None or MaterialLayoutChange.StockContents))
+                    is not (MaterialLayoutChange.None or MaterialLayoutChange.MaterialContents))
                     return MaterialLayoutChange.Retained;
         }
         for (int i = 0; i < States.Count; i++)
         {
             if (!States[i].SameLayout(other.States[i], RetainedBodies[i].Shape)) return MaterialLayoutChange.Lifecycle;
-            if (updates.Plants != 0 && States[i].Exclusion is not null && updates.StockChanges.Any(body => body.EntityId == States[i].EntityId))
+            if (updates.Plants != 0 && States[i].Exclusion is not null && updates.MaterialChanges.Any(body => body.EntityId == States[i].EntityId))
                 return MaterialLayoutChange.Harvest;
         }
         return MaterialLayoutChange.None;

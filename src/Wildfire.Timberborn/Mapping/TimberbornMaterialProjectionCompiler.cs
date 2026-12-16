@@ -38,7 +38,7 @@ internal static class TimberbornMaterialProjectionCompiler
             RequireGood(goodId);
             parts.Add(TimberbornMaterialPart.StoredGood(goodId));
         }
-        return new(body.EntityId, body.Footprint, parts);
+        return new(body.EntityId, body.Footprint, parts, 0, body.FuelHeight);
     }
 
     internal static void RequireGood(string good)

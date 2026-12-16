@@ -62,12 +62,20 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         bool matches;
         if (captured.Plant is { } plant) matches = plant.Matches(entity, captured, this);
         else if (captured.Simple is { } simple) matches = simple.Matches(entity, captured);
-        else return SameBodyInventoryReadings(entity, captured.Body, captured.Inventories);
+        else return SameBodyInventoryReadings(entity, captured.Body, captured.Inventories) && MatchesTreeHeight(entity, captured);
 #if WILDFIRE_VERIFY_PROJECTION
         if (matches && !SameBodyInventoryReadings(entity, captured.Body, captured.Inventories))
             throw new InvalidOperationException("Body binding differs from full native inventory discovery.");
 #endif
-        return matches;
+        return matches && MatchesTreeHeight(entity, captured);
+    }
+
+    private static bool MatchesTreeHeight(EntityComponent entity, CapturedNativeBody captured)
+    {
+        var body = captured.Body;
+        if (body.Shape != TimberbornInitialBodyShape.Tree || body.IsHarvestedTree) return true;
+        var growth = captured.Plant is { } plant ? plant.Growth?.GrowthProgress : ReadInitialGrowth(entity, body.Shape);
+        return body.FuelHeight == body.HeightAt(growth);
     }
 
     private sealed record CapturedNativeBody(FireGrid Grid, Blocks Blocks, Placement Placement,

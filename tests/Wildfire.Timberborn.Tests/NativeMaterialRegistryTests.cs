@@ -327,7 +327,7 @@ public sealed class NativeMaterialRegistryTests
         original.Reconcile([pine, building], []);
         var environment = new TimberbornInitialEnvironmentCapture(Grid, [], [], [new(10, 0, 0, 4, .2f, 0, 0)]);
         var updates = new MaterialLayoutUpdates { RefreshBaseline = true };
-        updates.RefreshStock(new(BuildingId, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile,
+        updates.RefreshMaterial(new(BuildingId, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile,
             [Slot(0, 10)], [], [new(new(TimberbornNativeInventoryRole.Stockpile, "Stockpile"), true,
                 [new("Log", 2)])], [new("Log", 3)]));
         original.PrepareCopy(1);

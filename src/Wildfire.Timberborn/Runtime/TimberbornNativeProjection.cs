@@ -267,7 +267,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private bool MatchesRetainedBody(BodyCheck check, int index, string? specId, bool rechecking)
     {
 #if WILDFIRE_STREAM_PLANTS
-        if (_stream.TryReuse(check, index, specId, rechecking))
+        if (_stream.TryReuse(check, index, specId, rechecking) && MatchesTreeHeight(check.Entity, check.Facts))
         {
 #if WILDFIRE_VERIFY_PROJECTION
             if (!MatchesBody(check.Entity, check.Block, check.Facts, specId))

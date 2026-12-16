@@ -56,41 +56,33 @@ public sealed partial class TimberbornNativeMaterialRegistry
             _entries = _entries, _cells = _cells, _targets = _targets,
             _nextTargetId = _nextTargetId, _capturedBindings = CaptureBindings()
         };
-        var affected = ExposedBaselineChanges(baseline);
-        if (updates.StockChanges.Count == 0 && affected.Count == 0)
+        if (updates.MaterialChanges.Count == 0)
         {
-            // The environment changed, but both source dictionaries are identical.
-            next._copy = _copy;
-            _copy = null;
+            var affected = ExposedBaselineChanges(baseline);
+            if (affected.Count == 0)
+            {
+                next._copy = _copy;
+                _copy = null;
+            }
+            else next._cells = next.ResolveCells(_entries, this, affected, Array.Empty<TimberbornMaterialProjection>(), TakeCopy());
             return next;
         }
 
-        var copy = TakeCopy();
-        if (updates.StockChanges.Count != 0) next._entries = copy?.Entries ?? new(_entries);
-        next._cells = copy?.Cells ?? new(_cells);
-        foreach (var body in updates.StockChanges)
+        var replacements = new List<TimberbornMaterialProjection>(updates.MaterialChanges.Count);
+        foreach (var body in updates.MaterialChanges)
         {
             var replacement = body.Material;
-            var entry = _entries[body.EntityId];
             if (body.IsHarvestedTree || body.Shape is not (TimberbornInitialBodyShape.Structure or
                 TimberbornInitialBodyShape.Stockpile or TimberbornInitialBodyShape.RecoveredGoodStack or
                 TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop) ||
-                entry.Projection is not { } old || old.MaterialGeneration != replacement.MaterialGeneration ||
+                _entries[body.EntityId].Projection is not { } old || old.MaterialGeneration != replacement.MaterialGeneration ||
                 !old.Footprint.SequenceEqual(replacement.Footprint))
-                throw new InvalidOperationException("Stock changes require the same body and slot bindings.");
-            var clone = entry.Clone();
-            clone.Projection = replacement;
-            next._entries[body.EntityId] = clone;
-            foreach (var slot in replacement.Footprint) affected.Add(slot.CellIndex);
+                throw new InvalidOperationException("Material refresh requires the same body and slot bindings.");
+            replacements.Add(replacement);
         }
-        // Resolve after collecting all changes. Two overlapping bodies may both
-        // change stock, and an intermediate composition must never become observable.
-        foreach (int cell in affected)
-        {
-            var contributors = _cells[cell].Contributors.Select(c =>
-                c with { Parts = next._entries[c.Owner.EntityId].Projection!.Parts });
-            next._cells[cell] = TimberbornMaterialResolver.Resolve(cell, baseline.GetCell(cell), contributors);
-        }
+        // Growth can add a contributor where the previous cell was empty.
+        // Re-resolve only affected cells, including hidden and overlapping stock.
+        next.ApplyChanges(replacements, Array.Empty<Guid>(), this);
         return next;
     }
 
@@ -375,9 +367,9 @@ public sealed partial class TimberbornNativeMaterialRegistry
 
         void AddProjection(Entry entry, TimberbornMaterialProjection projection)
         {
-            for (int i = 0; i < projection.Footprint.Count; i++)
+            for (int i = 0; i < projection.ExposedFootprint.Count; i++)
             {
-                var slot = projection.Footprint[i];
+                var slot = projection.ExposedFootprint[i];
                 uint id = entry.Slots[new(projection.MaterialGeneration, slot.LocalCoordinates)];
                 Add(slot.CellIndex, new(new(projection.EntityId, entry.TargetId, id), projection.Parts));
             }

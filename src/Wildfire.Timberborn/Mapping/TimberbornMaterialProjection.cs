@@ -75,6 +75,10 @@ public sealed class TimberbornMaterialProjection
 {
     public TimberbornMaterialProjection(Guid entityId, IEnumerable<TimberbornMaterialFootprintSlot> footprint,
         IEnumerable<TimberbornMaterialPart> parts, uint materialGeneration = 0)
+        : this(entityId, footprint, parts, materialGeneration, null) { }
+
+    internal TimberbornMaterialProjection(Guid entityId, IEnumerable<TimberbornMaterialFootprintSlot> footprint,
+        IEnumerable<TimberbornMaterialPart> parts, uint materialGeneration, int? fuelHeight)
     {
         if (entityId == Guid.Empty) throw new ArgumentException("Native entity identity is required.", nameof(entityId));
         EntityId = entityId;
@@ -89,11 +93,15 @@ public sealed class TimberbornMaterialProjection
         if (definitions.Count(part => !part.IsStorage) > 1)
             throw new ArgumentException("Multiple non-storage definitions for one native entity are unsupported.", nameof(parts));
         Footprint = Array.AsReadOnly(slots);
+        ExposedFootprint = fuelHeight is null ? Footprint :
+            Array.AsReadOnly(slots.Where(slot => slot.LocalCoordinates.Z < fuelHeight.Value).ToArray());
+        if (ExposedFootprint.Count == 0) throw new ArgumentException("A growing tree requires a base.");
         Parts = Array.AsReadOnly(definitions);
     }
     public Guid EntityId { get; }
     public uint MaterialGeneration { get; }
     public IReadOnlyList<TimberbornMaterialFootprintSlot> Footprint { get; }
+    internal IReadOnlyList<TimberbornMaterialFootprintSlot> ExposedFootprint { get; }
     public IReadOnlyList<TimberbornMaterialPart> Parts { get; }
 }
 

@@ -111,6 +111,12 @@ public sealed class TimberbornInitialMaterialBody
         IEnumerable<TimberbornMaterialFootprintSlot> footprint, IEnumerable<TimberbornNamedYieldMaterial> yields,
         IEnumerable<TimberbornInventoryMaterial> inventories, IEnumerable<TimberbornBurnDamageResourceStack>? constructionResources,
         bool isHarvestedTree)
+        : this(entityId, specId, shape, footprint, yields, inventories, constructionResources, isHarvestedTree, null) { }
+
+    internal TimberbornInitialMaterialBody(Guid entityId, string specId, TimberbornInitialBodyShape shape,
+        IEnumerable<TimberbornMaterialFootprintSlot> footprint, IEnumerable<TimberbornNamedYieldMaterial> yields,
+        IEnumerable<TimberbornInventoryMaterial> inventories, IEnumerable<TimberbornBurnDamageResourceStack>? constructionResources,
+        bool isHarvestedTree, float? treeGrowth)
     {
         if (entityId == Guid.Empty || string.IsNullOrWhiteSpace(specId) || !Enum.IsDefined(typeof(TimberbornInitialBodyShape), shape))
             throw new ArgumentException("Initial material capture requires an exact native body identity.");
@@ -136,6 +142,7 @@ public sealed class TimberbornInitialMaterialBody
         Yields = Array.AsReadOnly(yieldParts); Inventories = Array.AsReadOnly(inventoryParts);
         YieldFacts = CapturedYieldFacts.Read(yieldParts, shape);
         BodyProfile = TimberbornBurnableCatalog.Default.Lookup(specId);
+        FuelHeight = HeightAt(treeGrowth);
         Family = TimberbornPassiveMaterialPolicy.Family(shape);
         PhysicalBodyKind = shape switch { TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile => TimberbornBurnDamageTargetKind.Structure,
             TimberbornInitialBodyShape.Tree => TimberbornBurnDamageTargetKind.Tree, TimberbornInitialBodyShape.Crop => TimberbornBurnDamageTargetKind.Crop,
@@ -148,6 +155,22 @@ public sealed class TimberbornInitialMaterialBody
     public TimberbornInitialBodyShape Shape { get; }
     /// <summary>Settled native removed-wood evidence, not evidence of any previous owned fuel or damage.</summary>
     public bool IsHarvestedTree { get; }
+
+    // Native placement reserves the entire tree. Only the occupied growth
+    // band contributes fuel. Never include a live growth fraction in identity.
+    internal int? FuelHeight { get; }
+
+    internal int? HeightAt(float? growth)
+    {
+        if (growth is null || Shape != TimberbornInitialBodyShape.Tree || IsHarvestedTree ||
+            !BodyProfile.Known || Footprint.Count <= 1) return null;
+        if (growth.Value is not (>= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(growth));
+        if (growth.Value == 1) return null;
+        int height = checked(Footprint[Footprint.Count - 1].LocalCoordinates.Z + 1);
+        int layers = Math.Max(1, (int)Math.Ceiling(growth.Value * height));
+        return layers < height ? layers : null;
+    }
+
     public NativeBurnTargetFamily? Family { get; }
     public TimberbornBurnDamageTargetKind PhysicalBodyKind { get; }
     public TimberbornBurnableProfile BodyProfile { get; }
@@ -169,7 +192,7 @@ public sealed class TimberbornInitialMaterialBody
 #if WILDFIRE_VERIFY_PROJECTION
             var fresh = TimberbornMaterialProjectionCompiler.Compile(this);
             if (fresh.EntityId != _material.EntityId || fresh.MaterialGeneration != _material.MaterialGeneration ||
-                !fresh.Footprint.SequenceEqual(_material.Footprint) || !fresh.Parts.SequenceEqual(_material.Parts))
+                !fresh.Footprint.SequenceEqual(_material.Footprint) || !fresh.ExposedFootprint.SequenceEqual(_material.ExposedFootprint) || !fresh.Parts.SequenceEqual(_material.Parts))
                 throw new InvalidOperationException("Retained material differs from a fresh projection.");
 #endif
             return _material;
@@ -186,6 +209,7 @@ public sealed class TimberbornInitialMaterialBody
         if (EntityId != other.EntityId || SpecId != other.SpecId || Shape != other.Shape)
             return MaterialLayoutChange.Membership;
         if (IsHarvestedTree != other.IsHarvestedTree) return MaterialLayoutChange.Harvest;
+        bool heightChanged = FuelHeight != other.FuelHeight;
         if (!Footprint.SequenceEqual(other.Footprint) ||
             (ConstructionResources is null ? other.ConstructionResources is not null :
                 other.ConstructionResources is null || !ConstructionResources.SequenceEqual(other.ConstructionResources)))
@@ -222,12 +246,12 @@ public sealed class TimberbornInitialMaterialBody
             bool same = a is null || b is null
                 ? (a ?? b)?.Stock.Count is null or 0
                 : a.SameGoods(b);
-            return same ? MaterialLayoutChange.None : MaterialLayoutChange.StockContents;
+            return same && !heightChanged ? MaterialLayoutChange.None : MaterialLayoutChange.MaterialContents;
         }
         if (Inventories.Count != other.Inventories.Count) return MaterialLayoutChange.Inventory;
         bool compareGoods = !exactStock && Shape is TimberbornInitialBodyShape.Structure or
             TimberbornInitialBodyShape.Stockpile or TimberbornInitialBodyShape.RecoveredGoodStack;
-        var difference = MaterialLayoutChange.None;
+        var difference = heightChanged ? MaterialLayoutChange.MaterialContents : MaterialLayoutChange.None;
         for (int i = 0; i < Inventories.Count; i++)
         {
             var a = Inventories[i];
@@ -244,7 +268,7 @@ public sealed class TimberbornInitialMaterialBody
             }
             // Buildings and recovered piles project one part per present good.
             // Exact reads still compare quantities, even for an unchanged projection.
-            if (!a.SameGoods(b)) difference = MaterialLayoutChange.StockContents;
+            if (!a.SameGoods(b)) difference = MaterialLayoutChange.MaterialContents;
         }
         return difference;
     }
@@ -362,7 +386,7 @@ public sealed class TimberbornInitialWorldCapture
             if (i <= previous || i >= Bodies.Count) return null;
             var roles = InventoryDeclarations.Bodies[i];
             if (roles.EntityId != change.Roles.EntityId || !roles.Declarations.SequenceEqual(change.Roles.Declarations) ||
-                Bodies[i].CompareLayout(change.Body, exactStock: false) is not (MaterialLayoutChange.None or MaterialLayoutChange.StockContents))
+                Bodies[i].CompareLayout(change.Body, exactStock: false) is not (MaterialLayoutChange.None or MaterialLayoutChange.MaterialContents))
                 return null;
             previous = i;
         }
@@ -406,8 +430,8 @@ public sealed class TimberbornInitialWorldCapture
         for (int i = 0; i < Bodies.Count; i++)
         {
             var change = Bodies[i].CompareLayout(other.Bodies[i], exactStock);
-            if (change == MaterialLayoutChange.StockContents && updates is not null)
-                updates.RefreshStock(other.Bodies[i]);
+            if (change == MaterialLayoutChange.MaterialContents && updates is not null)
+                updates.RefreshMaterial(other.Bodies[i]);
             else if (change != MaterialLayoutChange.None) return change;
         }
         if (!Excluded.SequenceEqual(other.Excluded)) return MaterialLayoutChange.Exclusion;
