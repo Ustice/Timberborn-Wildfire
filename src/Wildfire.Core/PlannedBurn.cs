@@ -54,7 +54,7 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
         {
             ExplosiveStock = explosiveStock,
             OilTank = oilTank,
-            ConnectedTiles = selection.TraceFuel(grid, cells),
+            ConnectedTiles = new BurnPreviewTracer().TraceFuel(grid, cells, footprint, sortSeeds: false),
             Plants = sources.Count > 0 && livePlants != null
                 ? BurnPlantExposure.Measure(grid, wind, sources, livePlants)
                 : default

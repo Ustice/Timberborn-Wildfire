@@ -2,6 +2,7 @@ namespace Wildfire.Core.Tests;
 
 public sealed class BurnPreviewTests
 {
+    private readonly BurnPreviewTracer _tracer = new();
     private static readonly ushort Dry = PackedCell.Pack(8, 0, 3, 0, 1, 0);
 
     [Fact]
@@ -18,7 +19,7 @@ public sealed class BurnPreviewTests
             new(Guid.NewGuid(), 0, [0]), new(Guid.NewGuid(), 0, [1, 6, 11]),
             new(Guid.NewGuid(), 0, [2]), new(Guid.NewGuid(), 0, [3])
         ];
-        var preview = BurnPreview.Trace(grid, field, selected);
+        var preview = _tracer.Trace(grid, field, selected);
         Assert.Equal(new BurnSite(selected[0].Owner, 0), Assert.Single(preview.Sites));
         Assert.Equal([1, 2, 6, 11], preview.LinkedCells.Order());
         Assert.Equal(2, preview.ConnectedTiles);
@@ -27,19 +28,22 @@ public sealed class BurnPreviewTests
         // second ignition site, the roof still connects the two crowns.
         field[5] = field[10] = Dry;
         field[1] = 0;
-        var bridge = BurnPreview.Trace(grid, field, selected);
+        var bridge = _tracer.Trace(grid, field, selected);
         Assert.Equal([5, 6, 10, 11], bridge.LinkedCells.Order());
         Assert.Equal(1, bridge.ConnectedTiles);
         field[5] = 0;
-        Assert.Empty(BurnPreview.Trace(grid, field, selected).LinkedCells);
+        Assert.Empty(_tracer.Trace(grid, field, selected).LinkedCells);
+        Assert.Equal([1, 2, 6, 11], preview.LinkedCells.Order());
     }
 
     [Fact]
     public void BothEndsOfALargeSelectionShowTheNearestFuelAndStopAtTheBound()
     {
         var field = Enumerable.Repeat(Dry, 256).ToArray();
-        var preview = BurnPreview.Trace(new(256, 1, 1), field,
-            [new(Guid.NewGuid(), 0, [0]), new(Guid.NewGuid(), 0, [255])]);
+        IgnitionFootprint[] ends = [new(Guid.NewGuid(), 0, [0]), new(Guid.NewGuid(), 0, [255])];
+        var preview = _tracer.Trace(new(256, 1, 1), field, ends);
+        var reversed = _tracer.Trace(new(256, 1, 1), field, ends.Reverse());
+        Assert.Equal(preview.LinkedCells, reversed.LinkedCells);
         Assert.Equal(PlannedBurn.ConnectedTileLimit, preview.ConnectedTiles);
         Assert.Equal(Enumerable.Range(1, 50).Concat(Enumerable.Range(205, 50)), preview.LinkedCells.Order());
     }
@@ -69,7 +73,7 @@ public sealed class BurnPreviewTests
                 }
                 if (random.Next(16) == 0) selected.Add(new(Guid.NewGuid(), i / layer, [i]));
             }
-            var preview = BurnPreview.Trace(grid, field, selected);
+            var preview = _tracer.Trace(grid, field, selected);
             var review = PlannedBurn.Inspect(grid, Array.AsReadOnly(field), default, selected);
             Assert.Equal(review.Sites, preview.Sites);
             var roots = selected.Select(s => s.Cells[0]).Where(i => field[i] == Dry).ToHashSet();
