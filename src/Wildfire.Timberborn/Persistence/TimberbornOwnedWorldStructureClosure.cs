@@ -1,12 +1,17 @@
 using Wildfire.Core;
 using Wildfire.Timberborn.Resources;
+using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.Persistence;
 
 public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 {
+    // The sealed native adapter consumes the requests synchronously. The
+    // session survives material rebuilds, unlike the consumer and its origins.
+    private readonly List<TimberbornOwnedStructureClosure> _runtimeClosures = new();
+
     internal TimberbornOwnedStructureClosureResult SynchronizeRuntimeStructureClosure(
-        ITimberbornOwnedStructureClosureApi api, NativeResourceCoordinator resources)
+        TimberbornOwnedStructureClosureApi api, NativeResourceCoordinator resources)
     {
         if (api is null) throw new ArgumentNullException(nameof(api));
         RequireAvailable();
@@ -15,12 +20,16 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         _operationActive = true;
         try
         {
-            var desired = resources.CaptureDuringDispatch(CaptureStructureClosure);
+            var desired = resources.CaptureDuringDispatch(() => CaptureStructureClosure(_runtimeClosures));
             TimberbornOwnedStructureClosureResult result = default;
             resources.TransferInventory(() => result = api.Synchronize(desired));
             return result;
         }
-        finally { _operationActive = false; }
+        finally
+        {
+            _runtimeClosures.Clear();
+            _operationActive = false;
+        }
     }
 
     /// <summary>Explicit publication after staging, or after a completed step. Restore staging has no native effects.</summary>
@@ -31,7 +40,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         _operationActive = true;
         try
         {
-            var desired = _guard.CaptureAtRest(CaptureStructureClosure);
+            // External readers are allowed to keep their snapshot.
+            var desired = _guard.CaptureAtRest(() => CaptureStructureClosure(new()));
             TimberbornOwnedStructureClosureResult result = default;
             _guard.TransferInventory(() => result = api.Synchronize(desired));
             return result;
@@ -39,14 +49,15 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         finally { _operationActive = false; }
     }
 
-    private IReadOnlyList<TimberbornOwnedStructureClosure> CaptureStructureClosure()
+    private IReadOnlyList<TimberbornOwnedStructureClosure> CaptureStructureClosure(
+        List<TimberbornOwnedStructureClosure> closures)
     {
         const int minimumHeat = 5;
         var dangerous = Simulator is IFireSimSnapshotInspector inspector
             ? inspector.CaptureHotTargets(minimumHeat)
             : FireSimSnapshotInspection.HotTargets(Simulator.CaptureSnapshot(), minimumHeat);
         MarkStage("settle");
-        var closures = Consumer.CaptureClosures(dangerous);
+        Consumer.CaptureClosures(dangerous, closures);
         MarkStage("owners");
 #if WILDFIRE_VERIFY_PROJECTION
         var history = Consumer.CopyHistoryDuringCapture();

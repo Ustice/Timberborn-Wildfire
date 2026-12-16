@@ -15,11 +15,11 @@ public interface ITimberbornOwnedStructureClosureApi
 
 public sealed partial class TimberbornOwnedDeltaConsumer
 {
-    internal IReadOnlyList<TimberbornOwnedStructureClosure> CaptureClosures(HashSet<uint> dangerous)
+    internal void CaptureClosures(HashSet<uint> dangerous, List<TimberbornOwnedStructureClosure> closures)
     {
         if (_consuming) throw new InvalidOperationException("Cannot capture closures during delivery.");
         _consuming = true;
-        try { return _origins.CaptureClosures(_damage, _bodies, _nativeDefinitions is not null, dangerous); }
+        try { _origins.CaptureClosures(_damage, _bodies, _nativeDefinitions is not null, dangerous, closures); }
         finally { _consuming = false; }
     }
 }

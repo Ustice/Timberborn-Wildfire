@@ -10,7 +10,6 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
 {
     private readonly EntityRegistry _entities;
     private readonly Dictionary<Guid, Binding> _bindings = new();
-    private readonly HashSet<Guid> _seen = new();
     private readonly List<Guid> _deleted = new();
     private readonly List<(TimberbornOwnedStructureClosure Request, Target? Target)> _resolved = new();
     private bool _synchronizing;
@@ -39,13 +38,23 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
         {
             // Resolve the entire request before allowing the first native callback.
             int count = structures.Count;
-            _seen.EnsureCapacity(count);
+            // Session requests arrive in strictly increasing Guid order.
+            // Only an unordered caller needs a separate membership index.
+            HashSet<Guid>? seen = null;
+            Guid previous = Guid.Empty;
             if (_resolved.Capacity < count) _resolved.Capacity = count;
             for (int i = 0; i < count; i++)
             {
                 var request = structures[i];
-                if (request.EntityId == Guid.Empty || !_seen.Add(request.EntityId))
+                var id = request.EntityId;
+                if (seen is null && previous.CompareTo(id) > 0)
+                {
+                    seen = new HashSet<Guid>(count);
+                    foreach (var prior in _resolved) seen.Add(prior.Request.EntityId);
+                }
+                if (id == Guid.Empty || id == previous || seen?.Add(id) == false)
                     throw new ArgumentException("Structure closure requires unique native owners.", nameof(structures));
+                previous = id;
                 _resolved.Add((request, ResolveTarget(request.EntityId)));
             }
             return ApplyResolved();
@@ -54,7 +63,6 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
         {
             // Keep the storage, never the native references or the previous membership.
             _resolved.Clear();
-            _seen.Clear();
             _deleted.Clear();
             _synchronizing = false;
         }

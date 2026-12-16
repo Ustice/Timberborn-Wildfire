@@ -107,6 +107,15 @@ internal sealed class ScorchBench : IMaterialRepository
                 return textures.ScorchWood(source);
             }, NullTimberbornFireLogSink.Instance);
             var closures = new TimberbornOwnedStructureClosureApi(registry) { Scorch = marks };
+            var damage = new TimberbornOwnedStructureClosure(entity.EntityId, true, false);
+            var other = new TimberbornOwnedStructureClosure(Guid.NewGuid(), false, false);
+            foreach (var invalid in new[] { new[] { damage, damage }, new[] { damage, other, damage } })
+            {
+                bool rejected = false;
+                try { closures.Synchronize(invalid); }
+                catch (ArgumentException) { rejected = true; }
+                Require(rejected && !status.Damaged, "Duplicate closure reached native damage");
+            }
             void Update(bool damaged, bool dangerous)
             {
                 var request = new TimberbornOwnedStructureClosure(entity.EntityId, damaged, dangerous);

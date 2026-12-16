@@ -76,6 +76,20 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void IndependentClosureReadersMayKeepTheirSnapshotAfterAnotherPublication()
+    {
+        using var f = new Fixture([ClosureBuilding(A, 3)]);
+        var api = new ClosureApi();
+        f.Session.SynchronizeStructureClosure(api);
+        var first = api.Requests;
+        f.Session.Simulator.RegisterChange(new(3, SetHeat: 6));
+        f.LifecycleStep();
+        f.Session.SynchronizeStructureClosure(api);
+        Assert.Equal(new(A, false, true), Assert.Single(api.Requests));
+        Assert.Equal(new(A, false, false), Assert.Single(first));
+    }
+
+    [Fact]
     public void ClosureFiltersHotTreesAndReportsBuildingsInStableOrder()
     {
         using var f = new Fixture([ClosureBuilding(C, 3), Tree(B, 4), Building(A, 5)]);
@@ -110,7 +124,7 @@ public sealed partial class OwnedWorldAdvancementTests
         internal Action? Callback;
         public TimberbornOwnedStructureClosureResult Synchronize(IReadOnlyList<TimberbornOwnedStructureClosure> structures)
         {
-            Requests = structures.ToArray(); Calls++; Callback?.Invoke();
+            Requests = structures; Calls++; Callback?.Invoke();
             return new(structures.Count(item => item.Closed), structures.Count(item => !item.Closed), 0);
         }
     }
