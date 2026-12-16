@@ -1,3 +1,4 @@
+using Wildfire.Timberborn.FireSafety;
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
@@ -24,6 +25,7 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     private static readonly List<GoodAmount> NoProcessedGoods = new();
     public ReadOnlyList<GoodAmount> ProcessedGoods => NoProcessedGoods.AsReadOnlyList();
     public Inventory Inventory { get; private set; } = null!;
+    internal BlockedApproach? Obstruction { get; set; }
     public Workplace Workplace { get; private set; } = null!;
     public Accessible Access { get; private set; } = null!;
     private bool _finished;

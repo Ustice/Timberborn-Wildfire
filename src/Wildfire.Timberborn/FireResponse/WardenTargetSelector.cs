@@ -6,6 +6,16 @@ namespace Wildfire.Timberborn.FireResponse;
 
 public readonly record struct WardenTarget(int CellIndex, Vector3 Approach);
 
+internal readonly record struct WardenDispatch(WardenResponseReason Reason, WardenTarget Target,
+    DeliveryRoute Route, BlockedApproach? Obstruction)
+{
+    internal WardenDispatch(WardenResponseReason reason, BlockedApproach? obstruction = null)
+        : this(reason, default, default, obstruction) { }
+
+    internal WardenDispatch(WardenTarget target, DeliveryRoute route)
+        : this(WardenResponseReason.None, target, route, null) { }
+}
+
 /// <summary>Warden coverage and approach selection over the shared safety observation.</summary>
 public sealed class WardenTargetSelector
 {
@@ -22,14 +32,20 @@ public sealed class WardenTargetSelector
     private readonly List<(int Index, Vector3 Position)> _burning = new();
     public WardenTargetSelector(FireSafetyField field) => _field = field;
 
-    public bool TryFindTarget(Vector3 start, Vector3 station, out WardenTarget target) =>
-        FindTarget(start, station, out target, out _) == WardenResponseReason.None;
+    public bool TryFindTarget(Vector3 start, Vector3 station, out WardenTarget target)
+    {
+        var dispatch = FindTarget(start, station);
+        target = dispatch.Target;
+        return dispatch.Reason == WardenResponseReason.None;
+    }
 
     // The bank is chosen later. The volunteer's current position constrains
     // duty range but is not the start of the final walk.
-    internal bool TryFindVolunteerTarget(Vector3 start, Vector3 bell, int range, out WardenTarget target)
+    internal bool TryFindVolunteerTarget(Vector3 start, Vector3 bell, int range, out WardenTarget target,
+        out BlockedApproach? obstruction)
     {
         target = default;
+        obstruction = null;
         if (!_field.TryObserve(out var field)) return false;
         RefreshFireTargets(field);
         if (_burning.Count == 0) return false;
@@ -37,56 +53,56 @@ public sealed class WardenTargetSelector
         foreach (var fire in Nearby(start, bell, range))
         foreach (var stop in WorkingPositions(fire.Position))
         {
-            if (!InRange(stop, start, range) || !ApproachDistance(start, stop, out _).HasValue) continue;
-            target = new(fire.Index, stop);
-            return true;
+            if (!InRange(stop, start, range)) continue;
+            if (ApproachDistance(start, stop, out var blocked).HasValue)
+            {
+                target = new(fire.Index, stop);
+                obstruction = null;
+                return true;
+            }
+            if (blocked is { } hit) obstruction ??= new(fire.Index, hit.Center);
         }
         return false;
     }
 
     // Compare direct walks first. Only a complete native path intercepted
     // by the field can nominate a stop for the single fallback search.
-    internal WardenResponseReason FindTarget(Vector3 start, Vector3 station, out WardenTarget target,
-        out DeliveryRoute route, WardenApproaches? history = null)
+    internal WardenDispatch FindTarget(Vector3 start, Vector3 station, WardenApproaches? history = null)
     {
-        target = default;
-        route = default;
-        if (!_field.TryObserve(out var field)) return WardenResponseReason.Unavailable;
+        if (!_field.TryObserve(out var field)) return new(WardenResponseReason.Unavailable);
         RefreshFireTargets(field);
-        if (_burning.Count == 0) return WardenResponseReason.NoFire;
+        if (_burning.Count == 0) return new(WardenResponseReason.NoFire);
         _approachDistances.Clear();
         var reason = WardenResponseReason.OutOfRange;
-        Vector3? fallback = null;
+        (Vector3 Fire, WardenDispatch Dispatch)? fallback = null;
         BlockedStop? obstructed = null;
         foreach (var fire in Nearby(start, station, ResponseRange))
         {
             // Cell centers are spaced one unit apart. Squared distance up to
             // three includes cells sharing a face, edge or corner.
-            if (fallback is { } previous && (fire.Position - previous).sqrMagnitude > 3f) continue;
+            if (fallback is { } previous && (fire.Position - previous.Fire).sqrMagnitude > 3f) continue;
             reason = WardenResponseReason.NoSafeFire;
             if (SafeApproach(start, fire, history, ref obstructed) is not { } approach) continue;
 
-            target = new WardenTarget(fire.Index, approach);
-            route = new(_field.Revision, approach, null);
+            var dispatch = new WardenDispatch(new WardenTarget(fire.Index, approach), new(_field.Revision, approach, null));
             if (history?.JustSprayed(fire.Index, _field.Revision) == true)
             {
                 // A neighbour may be reheating this cell. Keep its verified
                 // approach in case none of the touching flames is reachable.
-                fallback = fire.Position;
+                fallback = (fire.Position, dispatch);
                 continue;
             }
 #if WILDFIRE_STAGE_TRACE
             if (fallback.HasValue)
                 Debug.Log($"wildfire_warden_neighbour revision={_field.Revision} cell={fire.Index}");
 #endif
-            return WardenResponseReason.None;
+            return dispatch;
         }
-        if (fallback.HasValue) return WardenResponseReason.None;
-        if (obstructed is not { } stop ||
-            _field.Bypass(field, start, stop.Target.Approach, stop.Hit) is not { } bypass) return reason;
-        target = stop.Target;
-        route = bypass;
-        return WardenResponseReason.None;
+        if (fallback.HasValue) return fallback.Value.Dispatch;
+        if (obstructed is not { } stop) return new(reason);
+        if (_field.Bypass(field, start, stop.Target.Approach, stop.Hit) is { } bypass)
+            return new(stop.Target, bypass);
+        return new(reason, new(stop.Target.CellIndex, stop.Hit.Center));
     }
 
     private readonly record struct BlockedStop(WardenTarget Target, FireSafetyField.Blockage Hit);

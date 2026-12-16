@@ -1,3 +1,4 @@
+using Wildfire.Timberborn.FireSafety;
 using Timberborn.BaseComponentSystem;
 using Timberborn.EntitySystem;
 using Timberborn.BlockSystem;
@@ -19,6 +20,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     internal FireBellMobilization Mobilization { get; }
     public const int ResponseRange = 16;
     public const int BrigadeLimit = 3;
+    internal BlockedApproach? Obstruction { get; set; }
     public Workplace Workplace { get; private set; } = null!;
     public Accessible Access { get; private set; } = null!;
     public bool Finished { get; private set; }

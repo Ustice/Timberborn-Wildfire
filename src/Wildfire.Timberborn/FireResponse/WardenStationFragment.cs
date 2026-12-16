@@ -1,3 +1,4 @@
+using Timberborn.CameraSystem;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Resources;
 using Timberborn.BaseComponentSystem;
@@ -18,11 +19,14 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     private Label _status = null!, _reason = null!, _reserve = null!, _worker = null!, _payload = null!, _foam = null!;
     private WardenStation? _station;
     private readonly VisualElementLoader _views;
+    private readonly CameraService _camera;
+    private ApproachLocator _locator = null!;
     private PreciseSlider _target = null!;
     private Label _targetLabel = null!;
 
-    public WardenStationFragment(ILoc loc, NativeResourceCoordinator delivery, FireSafetyField field, VisualElementLoader views, WardenTargetSelector targets)
-    { _loc = loc; _delivery = delivery; _field = field; _views = views; _targets = targets; }
+    public WardenStationFragment(ILoc loc, NativeResourceCoordinator delivery, FireSafetyField field, VisualElementLoader views,
+        WardenTargetSelector targets, CameraService camera)
+    { _loc = loc; _delivery = delivery; _field = field; _views = views; _targets = targets; _camera = camera; }
 
     public VisualElement InitializeFragment()
     {
@@ -34,6 +38,8 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         AddLabel(_loc.T("Wildfire.Warden.PanelTitle"));
         _status = AddLabel("");
         _status.name = "WildfireWardenStatus";
+        _locator = new(_loc, _field, point => _camera.MoveTargetTo(point));
+        _root.Add(_locator.Button);
         _reason = AddLabel("");
         _reserve = AddLabel("");
         _reserve.name = "WildfireWardenWater";
@@ -65,7 +71,11 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     }
 
     public void ClearFragment()
-    { _station = null; _root.style.display = DisplayStyle.None; }
+    {
+        _station = null;
+        _locator.Show(null);
+        _root.style.display = DisplayStyle.None;
+    }
 
     public void UpdateFragment()
     {
@@ -86,7 +96,9 @@ public sealed class WardenStationFragment : IEntityPanelFragment
             };
         bool fireInRange = state.Restocking && _station.Access.Accesses.Count > 0 &&
             _targets.FireInRange(_station.Access.Accesses[0]);
-        _status.text = _loc.T(WardenStationPresentation.StatusKey(state, fireInRange));
+        var status = WardenStationPresentation.StatusKey(state, fireInRange);
+        _status.text = _loc.T(status);
+        _locator.Show(status == "Wildfire.Warden.NoSafeFire" ? _station.Obstruction : null);
         _reason.style.display = state.Phase == WardenPhase.Returning && state.Reason != WardenResponseReason.None && !state.UnsafeResourceState
             ? DisplayStyle.Flex : DisplayStyle.None;
         _reason.text = _loc.T(WardenStationPresentation.ReasonKey(state.Reason, "Ready"));

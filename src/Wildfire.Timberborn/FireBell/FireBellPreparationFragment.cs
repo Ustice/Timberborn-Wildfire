@@ -1,3 +1,5 @@
+using Timberborn.CameraSystem;
+using Wildfire.Timberborn.FireSafety;
 using Timberborn.BaseComponentSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
@@ -19,11 +21,16 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     private FireBrigadeWorkplace? _donor;
 
     private readonly FireBellMobilization _mobilization;
+    private readonly CameraService _camera;
+    private readonly FireSafetyField _field;
+    private ApproachLocator _locator = null!;
 
-    public FireBellPreparationFragment(ILoc loc, FireBellMobilization mobilization)
+    public FireBellPreparationFragment(ILoc loc, FireBellMobilization mobilization, FireSafetyField field, CameraService camera)
     {
         _loc = loc;
         _mobilization = mobilization;
+        _camera = camera;
+        _field = field;
     }
 
     public VisualElement InitializeFragment()
@@ -36,6 +43,8 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _status = new Label();
         _status.style.whiteSpace = WhiteSpace.Normal;
         _root.Add(_status);
+        _locator = new(_loc, _field, point => _camera.MoveTargetTo(point));
+        _root.Add(_locator.Button);
         _volunteers = new Toggle { text = _loc.T("Wildfire.FireBell.Volunteers") };
         _volunteers.AddToClassList("game-toggle");
         _volunteers.AddToClassList("entity-panel__text");
@@ -58,6 +67,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     {
         _bell = null;
         _donor = null;
+        _locator.Show(null);
         _root.style.display = DisplayStyle.None;
     }
 
@@ -76,11 +86,15 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
                 ? new BellState(true, true, station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers,
                     station.ParticipatingWorkplaces, _mobilization.Observe(station))
                 : new BellState(station.Finished, false, 0, 0, 0, default);
+            var report = state.Response;
+            _locator.Show(operating && report.Standby == BellStandby.NoApproach &&
+                report.Crew == default && report.Pending == 0 ? station.Obstruction : null);
             if (_displayed == state) return;
             _status.text = Describe(state);
             _displayed = state;
             return;
         }
+        _locator.Show(null);
         _volunteers.SetValueWithoutNotify(_donor!.Volunteers);
         _status.text = _loc.T(_donor.Volunteers ? "Wildfire.FireBell.Volunteering" : "Wildfire.FireBell.Protected");
     }

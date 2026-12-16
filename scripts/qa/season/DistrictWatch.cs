@@ -312,7 +312,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private readonly Dictionary<Guid, string> history = new();
 
     // Exercise the real translated fragment without changing the selected entity.
-    private readonly WardenStationFragment panel = new(loc, delivery, field, views, targets);
+    private readonly WardenStationFragment panel = new(loc, delivery, field, views, targets, camera);
     private Label status, waterLabel;
 
     private bool configured, captured;

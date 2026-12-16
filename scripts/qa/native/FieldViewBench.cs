@@ -44,6 +44,7 @@ internal static class FieldViewBench
             var document = host.AddComponent<UIDocument>();
             document.panelSettings = settings;
             Check(camera, document.rootVisualElement);
+            ApproachLocatorBench.Run(document.rootVisualElement);
         }
         finally
         {

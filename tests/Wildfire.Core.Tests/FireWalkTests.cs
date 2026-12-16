@@ -10,6 +10,55 @@ public class FireWalkTests
     private void Ignite(int x, int y, int height = 1) =>
         _cells[Grid.ToIndex(x,y,height)] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
 
+    [Fact]
+    public void RouteMarkerTracksTheBlockingLevelAndDisappearsAsAirClears()
+    {
+        WalkPoint foot = new(3.5, 4.5, 1);
+        int low = Grid.ToIndex(3, 4, 1), high = Grid.ToIndex(3, 4, 2);
+        _gas[high] = new WildfireTransportFieldState(0, 1, 1, 0, 0, false).Pack();
+        _cells[low] = PackedCell.Pack(0, 2, 0, 0, 0, 0);
+        Assert.Equal(new RouteHazardSite(3, 4, 2, RouteHazard.TaintedSmoke), Field.Inspect(foot));
+        Ignite(3, 4);
+        Assert.Equal(new RouteHazardSite(3, 4, 1, RouteHazard.Flames), Field.Inspect(foot));
+        _gas[high] = 0;
+        _cells[low] = PackedCell.Pack(0, 2, 0, 0, 0, 0);
+        Assert.Equal(new RouteHazardSite(3, 4, 1, RouteHazard.Heat), Field.Inspect(foot));
+        _cells[low] = 0;
+        _gas[high] = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
+        Assert.Equal(new RouteHazardSite(3, 4, 2, RouteHazard.Smoke), Field.Inspect(foot));
+        _gas[high] = new WildfireTransportFieldState(7, 2, 0, 3, 7, false).Pack();
+        Assert.Null(Field.Inspect(foot));
+        Assert.Null(Field.Inspect(new(3, 4, 4)));
+        Assert.Null(Field.Inspect(new(3, 4, 5)));
+    }
+
+    [Fact]
+    public void ARouteMarkerAppearsExactlyWhenStandingHereWouldBeUnsafe()
+    {
+        var random = new Random(3227);
+        for (int i = 0; i < _cells.Length; i++)
+        {
+            _cells[i] = (ushort)random.Next(65536);
+            _gas[i] = (uint)random.Next(65536);
+        }
+        for (int i = 0; i < _cells.Length; i++)
+        {
+            var (x, y, z) = Grid.FromIndex(i);
+            WalkPoint p = new(x, y, z);
+            int expected = 0;
+            for (int h = z; h < Math.Min(Grid.Depth, z + 2); h++)
+            {
+                var j = Grid.ToIndex(x, y, h);
+                var gas = WildfireTransportFieldState.Unpack(_gas[j]);
+                expected = Math.Max(expected, PackedCell.BurningLevel(_cells[j]) * 4 + PackedCell.Heat(_cells[j]));
+                if (gas.Smoke >= 3) expected = Math.Max(expected, 2);
+                if (gas.Smoke > 0 && gas.SmokeContamination > 0) expected = Math.Max(expected, 3);
+            }
+            Assert.Equal(expected, Field.Risk(p));
+            Assert.Equal(expected >= 2, Field.Inspect(p).HasValue);
+        }
+    }
+
     [Theory]
     [InlineData(3, 0)]
     [InlineData(1, 1)]

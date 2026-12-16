@@ -71,7 +71,7 @@ public sealed partial class WardenElevatedTargetTests
         internal object? VolunteerApproach(int range, float startZ = .5f)
         {
             var method = _selector.GetType().GetMethod("TryFindVolunteerTarget", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            object?[] args = [Vector(4.5f, 1, startZ), Vector(4.5f, 1, 2.5f), range, null];
+            object?[] args = [Vector(4.5f, 1, startZ), Vector(4.5f, 1, 2.5f), range, null, null];
             if (!(bool)method.Invoke(_selector, args)!) return null;
             return args[3]!.GetType().GetProperty("Approach")!.GetValue(args[3]);
         }
@@ -149,15 +149,14 @@ public sealed partial class WardenElevatedTargetTests
         internal bool DispatchAcrossRoad(out object? bend)
         {
             var start = Vector(4.5f, 1, .5f);
-            var method = _selector.GetType().GetMethod("FindTarget", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            object?[] args = [start, start, null, null, null];
-            string reason = method.Invoke(_selector, args)!.ToString()!;
-            var route = args[3]!;
+            var dispatch = Dispatch(start, start, null);
+            var reason = Part(dispatch, "Reason").ToString();
+            var route = Part(dispatch, "Route");
             var type = route.GetType();
             bend = type.GetProperty("Via")!.GetValue(route);
             if (reason == "NoSafeFire") return false;
             Assert.Equal("None", reason);
-            var target = args[2]!;
+            var target = Part(dispatch, "Target");
             Assert.Equal(FireIndex, target.GetType().GetProperty("CellIndex")!.GetValue(target));
             Assert.Equal(target.GetType().GetProperty("Approach")!.GetValue(target), type.GetProperty("End")!.GetValue(route));
             return true;
@@ -229,12 +228,18 @@ public sealed partial class WardenElevatedTargetTests
 
         internal string Reason(float stationX, object? history, out object? target)
         {
-            var find = _selector.GetType().GetMethod("FindTarget", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            object?[] args = [Vector(1.5f, 1, 1.5f), Vector(stationX, 1, 4.5f), null, null, history];
-            var result = find.Invoke(_selector, args)!.ToString()!;
-            target = args[2];
-            return result;
+            var dispatch = Dispatch(Vector(1.5f, 1, 1.5f), Vector(stationX, 1, 4.5f), history);
+            target = Part(dispatch, "Target");
+            return Part(dispatch, "Reason").ToString()!;
         }
+
+        private object Dispatch(object start, object station, object? history) =>
+            _selector.GetType().GetMethod("FindTarget", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(_selector, [start, station, history])!;
+
+        private static object Part(object value, string property) =>
+            value.GetType().GetProperty(property)!.GetValue(value)!;
+
         internal bool Find(out object? target)
         {
             var start = Vector(1.5f, 1, 1.5f);

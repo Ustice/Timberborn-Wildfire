@@ -117,6 +117,7 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
     private BellStandby Prepare(FireBellStation bell)
     {
         bell.AlarmCell = -1;
+        bell.Obstruction = null;
         if (!_field.Ready || _resources.IsIndeterminate) return BellStandby.Unavailable;
         if (!bell.HasKeeper || bell.Access.Accesses.Count == 0) return BellStandby.NoKeeper;
         // The keeper stays at the bell. Check coverage even with a full crew,
@@ -140,9 +141,10 @@ public sealed class FireBellMobilization : IUpdatableSingleton, IUnloadableSingl
                 if (actor is null || _active.ContainsKey(actor) || !actor.PrepareWaterOffer(donor.Workplace)) continue;
                 var origin = actor.ResponseOrigin;
                 if ((origin - anchor).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange) continue;
-                if (!_targets.TryFindVolunteerTarget(origin, anchor, FireBellStation.ResponseRange, out var target) ||
+                if (!_targets.TryFindVolunteerTarget(origin, anchor, FireBellStation.ResponseRange, out var target, out var obstruction) ||
                     !_targets.TryCenter(target.CellIndex, out var center))
                 {
+                    bell.Obstruction ??= obstruction;
                     if (standby == BellStandby.NoVolunteer) standby = BellStandby.NoApproach;
                     continue;
                 }

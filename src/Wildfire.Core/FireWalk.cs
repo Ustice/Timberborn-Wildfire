@@ -10,6 +10,10 @@ public readonly record struct WalkPoint(double X, double Y, double Z)
     }
 }
 
+public enum RouteHazard { Heat, Flames, Smoke, TaintedSmoke }
+
+public readonly record struct RouteHazardSite(int X, int Y, int Z, RouteHazard Hazard);
+
 public readonly struct WalkHazards
 {
     private readonly FireGrid _grid;
@@ -31,17 +35,34 @@ public readonly struct WalkHazards
     internal int Risk(int x, int y, int z)
     {
         if (_cells.Count != _grid.CellCount || _transport.Count != _grid.CellCount) return -1;
-        int risk = 0;
-        for (int h = z; h <= Math.Min(z + 1, _grid.Depth - 1); h++)
-        {
-            int index = _grid.ToIndex(x, y, h);
-            var cell = _cells[index];
-            var gas = WildfireTransportFieldState.Unpack(_transport[index]);
-            risk = Math.Max(risk, PackedCell.BurningLevel(cell) * 4 + PackedCell.Heat(cell));
-            if (gas.Smoke >= 3) risk = Math.Max(risk, 2);
-            if (gas.Smoke > 0 && gas.SmokeContamination > 0) risk = Math.Max(risk, 3);
-        }
-        return risk;
+        int foot = _grid.ToIndex(x, y, z);
+        int risk = CellRisk(foot, out _);
+        return z + 1 < _grid.Depth ? Math.Max(risk, CellRisk(foot + _grid.Width * _grid.Height, out _)) : risk;
+    }
+
+    // The walker reports the rejected foot tile. A planner needs to see
+    // which cell actually closed it, including smoke one floor higher.
+    public RouteHazardSite? Inspect(WalkPoint foot)
+    {
+        if (!Contains(foot) || _cells.Count != _grid.CellCount || _transport.Count != _grid.CellCount) return null;
+        int x = (int)foot.X, y = (int)foot.Y, z = (int)foot.Z;
+        int risk = CellRisk(_grid.ToIndex(x, y, z), out var cause);
+        if (z + 1 < _grid.Depth && CellRisk(_grid.ToIndex(x, y, z + 1), out var above) > Math.Max(1, risk))
+            return new(x, y, z + 1, above);
+        return risk >= 2 ? new(x, y, z, cause) : null;
+    }
+
+    private int CellRisk(int index, out RouteHazard cause)
+    {
+        var cell = _cells[index];
+        var gas = WildfireTransportFieldState.Unpack(_transport[index]);
+        int burning = PackedCell.BurningLevel(cell);
+        int heat = burning * 4 + PackedCell.Heat(cell);
+        int air = gas.SmokeContamination > 0 ? 3 : gas.Smoke >= 3 ? 2 : 0;
+        cause = air >= heat && air > 0
+            ? gas.SmokeContamination > 0 ? RouteHazard.TaintedSmoke : RouteHazard.Smoke
+            : burning > 0 ? RouteHazard.Flames : RouteHazard.Heat;
+        return Math.Max(heat, air);
     }
 }
 

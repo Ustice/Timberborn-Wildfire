@@ -100,7 +100,7 @@ public sealed partial class FireSafetyField
 
     internal static WalkPoint Point(Vector3 point) => new(point.x, point.z, point.y);
 
-    private static WalkHazards Hazards(FireFieldObservation field) =>
+    internal static WalkHazards Hazards(FireFieldObservation field) =>
         new(new FireGrid(field.Width, field.Height, field.Depth), field.Cells, field.TransportFields);
 
     public bool SafePosition(Vector3 position) =>
