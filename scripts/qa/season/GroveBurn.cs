@@ -41,7 +41,10 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
             if (tick < nextPine - 1) return;
             if (tick != nextPine - 1) throw new InvalidDataException("Missed second pine review");
             first = false;
-            Submit(tick, new[] { new Vector3Int(34, 22, 4) }, "Pine");
+            // The former second tree at (34, 22) can be soaked by the first crew.
+            // Keep the second site fixed on dry ground in both timing arms.
+            Debug.Log("GROVE_RECALL pine=35,20,4");
+            Submit(tick, new[] { new Vector3Int(35, 20, 4) }, "Pine");
             return;
         }
         if (due == null) return;
@@ -69,7 +72,7 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
             b.Positioned && !b.IsPreview && sites.Contains(b.Coordinates) &&
             e.GetComponent<TemplateSpec>().TemplateName == template).Select(e => e.EntityId).ToArray();
         if (trees.Length != sites.Length) throw new InvalidDataException("The target trees changed");
-        var plan = (PlannedBurn)Method("Inspect").Invoke(orders, new object[] { trees, true });
+        var plan = (PlannedBurn)Method("Inspect").Invoke(orders, new object[] { trees });
         if (plan == null || plan.Sites.Length != sites.Length) throw new InvalidDataException("Incomplete burn plan");
         if (showReview)
         {

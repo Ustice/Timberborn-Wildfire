@@ -10,7 +10,13 @@ from delivery import apply_frame, coordinates
 from district import district, world
 from incident import PINE, digest, trip_timing, wind
 
+# The fixed-step GPU bucket replay uses the original archived checkpoint.
 SECOND = 34 + 50*22 + 2500*4
+
+
+def second_site(log):
+    # Retain the original target for archived comparisons.
+    return 35 + 50*20 + 2500*4 if "GROVE_RECALL pine=35,20,4" in log else SECOND
 
 
 def jobs(save, actors):
@@ -98,7 +104,8 @@ def audit(folder):
     if not delay:
         require(not plans and not any(fire[t] for t in fire if t >= clear), "Unexpected second fire")
         return
-    require(delay in (2, 40) and plans == [(str(PINE.hit + when - 1), str(SECOND))], "Unexpected planned burn")
+    second = second_site(log)
+    require(delay in (2, 40) and plans == [(str(PINE.hit + when - 1), str(second))], "Unexpected planned burn")
     require(not any(fire[t] for t in range(clear, when)), "Earlier fire still active")
     source = Reading(folder / "opening.timber")
     path = folder / "recall.timber"
@@ -106,7 +113,7 @@ def audit(folder):
     require(save.tick == PINE.hit + when and (save.time - source.time) * 2000000 ==
             when * 10000000 + save.phase - source.phase and wind(path) == wind(folder / "opening.timber"),
             "Clock or wind changed")
-    require([i for i, cell in enumerate(save.cells) if cell >> 13] == [SECOND], "Unexpected second ignition")
+    require([i for i, cell in enumerate(save.cells) if cell >> 13] == [second], "Unexpected second ignition")
     hits = [(age, coordinates(point)) for age, point in result.pours if age >= when]
     targets = {i: [] for _, i in hits}
     cells = [0] * len(save.cells)
@@ -167,6 +174,7 @@ def check_watch(folder):
 def compare(early, late, spare):
     folders = early, late, spare
     require(len({digest(f/"copy"/(f.name+".timber")) for f in folders}) == 1, "Different starting copies")
+    require(len({second_site((f/"game.log").read_text()) for f in folders}) == 1, "Different second pines")
     rows = []
     casualties = []
     for folder, wait, spend in zip(folders, (2, 40, 2), (False, False, True)):
