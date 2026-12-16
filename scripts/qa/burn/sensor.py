@@ -30,7 +30,7 @@ def check_sensor(folder, log, grove, queued, end):
         if step == 4 and wired:
             require(.4 < state.gate[1] < .5 and 0 < state.gate[2] < .02 and
                     state.cells[ROOT] & 0xc00 and not state.burning, "Missing wet base or suppression")
-    lost = 96 - sum(sum(end.fuel(i)) for i in grove)
+    lost = queued.wood(grove) - end.wood(grove)
     require(not end.burning and all(end.trees[i] == queued.trees[i] for i in grove), "Unexpected pine replacement")
     deaths = {i for i in end.dead if i not in queued.dead or end.trees[i] != queued.trees[i]}
     if wired:
@@ -40,7 +40,7 @@ def check_sensor(folder, log, grove, queued, end):
                 and not end.gate[2], "Unexpected losses or drainage after pulse")
     else:
         require(all(float(r[2]) == 0 for r in water) and end.gate[1] > .8
-                and deaths == grove and lost == 96 and not sum(end.fuel(OUTLET)), "Expected dry losses")
+                and deaths == grove and lost == queued.wood(grove) and not sum(end.fuel(OUTLET)), "Expected dry losses")
     print("Wired" if wired else "Unwired", "pond", end.gate[1], "fuel lost", lost, "deaths", len(deaths))
 
 

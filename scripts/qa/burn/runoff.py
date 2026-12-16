@@ -45,12 +45,23 @@ def check_runoff(folder, log, profile, start, first, middle, end):
         raise ValueError("Unexpected first smoke")
     if middle.tick != start.tick + 58 or bool(middle.soil) != bool(profile) or bool(end.soil) != bool(profile):
         raise ValueError("Unexpected native soil response")
-    # The smaller plume lands short of the river. A separate step-100
+    # The smaller plume lands short of the river. A separate late
     # release brings water to the ash to exercise actual pollution.
     if not legacy:
-        if (middle.smoke, middle.ash(), middle.tainted_ash) != (84, 52, {"": 0, "roots": 25, "whole": 52}[profile]):
+        if (folder / "tree-layers").exists():
+            # One pine is at 21% growth. With two fewer upper layers,
+            # the last isolated flame burns longer and leaves smoke at 120.
+            tainted = {"": 0, "roots": 23, "whole": 43}[profile]
+            plume = (52, 43, tainted)
+            settled = (3, 43, tainted)
+            if (folder / "release").exists():
+                settled = (0, 41, 41 if whole else 0)
+        else:
+            plume = (84, 52, {"": 0, "roots": 25, "whole": 52}[profile])
+            settled = (0, 45, {"": 0, "roots": 25, "whole": 45}[profile])
+        if (middle.smoke, middle.ash(), middle.tainted_ash) != plume:
             raise ValueError("Unexpected fallout while the crowns are burning")
-        if (end.smoke, end.ash(), end.tainted_ash) != (0, 45, {"": 0, "roots": 25, "whole": 45}[profile]):
+        if (end.smoke, end.ash(), end.tainted_ash) != settled:
             raise ValueError("Unexpected residual smoke or settled ash")
         if middle.water_peak or end.water_peak:
             raise ValueError("Unexpected pollution before water reaches the grove")
@@ -67,10 +78,10 @@ def check_runoff(folder, log, profile, start, first, middle, end):
     check_receipt(log, washed, washed if whole else 0)
 
 
-def check_rinse(log, profile, before, samples):
+def check_rinse(log, profile, before, samples, release=100):
     if before.root_column != "0" or before.washout or before.burning:
         raise ValueError("Expected dry ash after the flames died")
-    if not re.search(r"^BURN water step=100 automatic_washout=registered .* prepared=0 removed=0 taint_volume=0$", log, re.M):
+    if not re.search(rf"^BURN water step={release} automatic_washout=registered .* prepared=0 removed=0 taint_volume=0$", log, re.M):
         raise ValueError("Washout before the release")
     polluted = profile == "whole"
     ash = before.ash()

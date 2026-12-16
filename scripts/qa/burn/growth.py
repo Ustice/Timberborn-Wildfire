@@ -16,6 +16,10 @@ def new_tree_cells(start, grown, other):
         if abs(base % 100 - 23) <= 16:
             continue
         profile = PROFILES.get(grown.plants[base], ())
+        progress = grown.growth.get(base, 1)
+        if not 0 <= progress <= 1:
+            continue
+        profile = tuple(word for level, word in enumerate(profile) if level == 0 or progress > level / len(profile))
         cells = range(base, base + len(profile) * 5000, 5000)
         if all(i < len(grown.cells) and not (start.cells[i] & ~WATER or other.cells[i] & ~WATER)
                and grown.cells[i] == (other.cells[i] | expected)

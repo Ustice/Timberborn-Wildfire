@@ -11,6 +11,13 @@ Only BurnObserver.dll is added to the disposable copy. Use the same package
 on restart. The review checks the count against the actual Bell entrance,
 including when the Bell is paused.
 
+The current grove has **three mature pines and one young pine**. At 21%
+growth the young pine has eight fuel at its base and none above, for 80
+units across the grove. Earlier results below used 96 units. The
+`tree-layers` marker selects the current expectations for a trial, including
+the saved growth fraction. A newly spawned tree in the burn area still
+fails strict replay comparison.
+
 ## Reproduce the comparison
 
 Run one command at a time on the development Mac with Steam open and Unity
@@ -121,31 +128,34 @@ It reads both native layers. A positive water dose measures clean volume
 converted at the instant of contact. Water keeps moving between snapshots.
 A peak is the highest saved concentration in this region at one checkpoint.
 
-### Slower heat release on Experimental, December 16
+### Growth-aware grove on Experimental, December 16
 
-The same steady grove now produces two smoke units on its first step
-(heat 3). The earlier shader produced five (heat 13). All three dry
-controls lost 96 fuel and four pines. At step 58 the field held 84 smoke
-and 52 ash. By step 120 the smoke had cleared and 45 ash remained, with
-0, 25 and 45 contaminated units for clean, roots and whole respectively.
-No ash washed away. The plume now falls short of the river.
-
-To check runoff independently, introduce three units of clean water beside
-the grove at step 100, after combustion and fallout have ended.
+The dry grove loses 80 units of wood. At step 58 the field holds 52 smoke
+and 43 ash. At step 120 three smoke units remain. The roots-only trial
+has 23 contaminated ash units at both checkpoints. Releasing water at
+step 100 would now overlap a burning crown. To isolate washout, introduce
+three units of clean water beside the grove at step 160.
 
 ```sh
-WILDFIRE_RIVER_STEP=100 bun scripts/qa/burn/play.ts allow
-WILDFIRE_RIVER_STEP=100 WILDFIRE_BURN_SOURCE=whole bun scripts/qa/burn/play.ts allow
+WILDFIRE_RIVER_STEP=160 bun scripts/qa/burn/play.ts allow
+WILDFIRE_RIVER_STEP=160 WILDFIRE_BURN_SOURCE=whole bun scripts/qa/burn/play.ts allow
 ```
 
 The observer saves the dry field before releasing water. The audit checks
-the wet base and native water at steps 102, 105 and 112, then the final
-water and ash at step 120. Both trials removed 23 units across 19 wet
-cells processed, leaving 22. Clean ash produced zero dose and no warning.
-Whole-tree ash converted 0.438 water units and raised one location warning.
-A shallow column can saturate before accepting the full 0.02 per unit.
-The audit checks the dose against the loss of ash, the saved washout
-cursor and warning clock, and the actual water concentrations.
+the wet base and native water at steps 162, 165 and 172, then the final
+water and ash at step 180. It compares the dose with the loss of ash,
+the saved washout cursor and warning clock, and the water concentrations.
+Shallow water can saturate before accepting the full 0.02 per unit.
+
+### Earlier slower-heat study, December 16
+
+Before sapling layers, the same grove produced two smoke units on its
+first step (heat 3). All three dry controls lost 96 fuel and four pines.
+At step 58 the field held 84 smoke and 52 ash. By step 120 the smoke had
+cleared and 45 ash remained, with 0, 25 and 45 contaminated units for
+clean, roots and whole respectively. A step-100 release removed 23 units
+in 19 receipts. Only whole-tree ash polluted the water and raised a
+location warning. These archived observations use their original checks.
 
 ### Earlier river study, December 12–13
 

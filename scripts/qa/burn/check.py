@@ -11,10 +11,10 @@ from runoff import check_runoff, check_rinse
 from snapshot import Snapshot, require, steady_clock
 
 
-def compare_replay(control, folder, queued):
+def compare_replay(control, folder, queued, duration):
     changes = set()
-    for step in (0, 1, 25, 45, 58, 59, 80, 120):
-        name = {0: "queued", 1: "first", 120: "after"}.get(step, f"step-{step}") + ".timber"
+    for step in (0, 1, 25, 45, 58, 59, 80, duration):
+        name = {0: "queued", 1: "first", duration: "after"}.get(step, f"step-{step}") + ".timber"
         a = Snapshot(control / name)
         b = Snapshot(folder / name)
         steady_clock(queued, a)
@@ -43,7 +43,7 @@ def compare_replay(control, folder, queued):
 
 def check_flow(folder, log, queued, release, pulse):
     volume = "0.5" if pulse else "3"
-    require(release in (5, 25, 100) and queued.root_column == "0", "Expected a dry start")
+    require(release in (5, 25, 100, 160) and queued.root_column == "0", "Expected a dry start")
     require([line for line in log.splitlines() if line.startswith("BURN release=")] ==
             [f"BURN release={release} volume={volume} dx=1"], "Expected one clean release beside the grove")
     levels = {int(step): (float(depth), wet) for step, depth, wet in
@@ -79,7 +79,9 @@ def check_flood(folder, log, queued, end, grove, release):
         require(i not in queued.flood_stress, "Expected unstressed pines")
         if not pulse:
             require(0 < end.flood_stress[i] < 1, "Expected native flooding stress")
-        expected = (4, 0, 0) if release == 25 else (7 if i == 21023 else 8, 8, 8)
+        expected = (7, 8, 8) if i == 21023 else queued.fuel(i)
+        if release == 25:
+            expected = (4, 0, 0)
         require(queued.trees[i] == end.trees[i] and end.fuel(i) == expected, "Unexpected surviving fuel")
     if pulse:
         middle = Snapshot(folder / "step-80.timber")
@@ -87,6 +89,31 @@ def check_flood(folder, log, queued, end, grove, release):
                 end.root_column == "0" and not any(end.flood_stress.get(i, 0) for i in grove),
                 "Expected the smaller pulse to recede and native stress to clear")
     require(not end.water_peak and not end.tainted_ash, "Unexpected contamination")
+
+
+def check_grove(queued, expected):
+    for base in (21022, 21023, 21122, 21123):
+        require((base in queued.trees) == (base in expected), "Unexpected grove")
+        if base not in expected:
+            fuel = (0, 0, 0)
+        elif base == 21122 and queued.growth:
+            require(0 < queued.growth[base] < 1/3, "Expected one young pine")
+            fuel = (8, 0, 0)
+        else:
+            require(not queued.growth or queued.growth[base] == 1, "Expected a mature pine")
+            fuel = (8, 8, 8)
+        require(queued.fuel(base) == fuel, "Wrong starting fuel")
+
+
+def check_late_release(folder, log, profile, queued, end, release):
+    require(release == (160 if queued.growth else 100) and
+            not (folder / "pulse").exists() and profile in ("", "whole"), "Invalid washout trial")
+    settled = Snapshot(folder / "before-flow.timber")
+    steady_clock(queued, settled)
+    require(settled.tick == queued.tick + release, "Wrong release time")
+    _, samples = check_flow(folder, log, queued, release, False)
+    check_rinse(log, profile, settled, [*samples.values(), end], release)
+    return settled
 
 
 def audit(folder, control=None):
@@ -101,7 +128,9 @@ def audit(folder, control=None):
     if (folder / "continue").exists():
         require(mode == "resume" and control, "Missing continuation control")
         return check_continuation(folder, control, log)
-    require("BURN finished step=120" in log, "Incomplete run")
+    release = int((folder / "release").read_text()) if (folder / "release").exists() else None
+    duration = 180 if release == 160 else 120
+    require(f"BURN finished step={duration}" in log, "Incomplete run")
     queued = Snapshot(folder / "queued.timber")
     require(queued.tick == 1887 and not queued.burning and queued.order, "Wrong pending order")
     reviewed(queued, root)
@@ -124,7 +153,7 @@ def audit(folder, control=None):
     end = Snapshot(folder / "after.timber")
     require(first.tick == queued.tick + 1 and first.burning == {root} and not first.order,
             "Expected one base ignition")
-    require(end.tick == queued.tick + 120 and not end.order, "Order survived dispatch")
+    require(end.tick == queued.tick + duration and not end.order, "Order survived dispatch")
     require(first.trees[root] == queued.trees[root] == end.trees[root], "Tree identity changed")
     if (folder / "fixed").exists():
         steady_clock(queued, first)
@@ -142,15 +171,12 @@ def audit(folder, control=None):
             expected.add(21122)
         if mode in ("allow", "resume"):
             expected.update((21022, 21123))
-        for base in (21022, 21023, 21122, 21123):
-            require((base in queued.trees) == (base in expected), "Unexpected grove")
-            require(queued.fuel(base) == ((8, 8, 8) if base in expected else (0, 0, 0)), "Wrong starting fuel")
+        check_grove(queued, expected)
         if mode != "resume":
             border = {"allow": "3 (1 downwind)", "corner": "1 (0 downwind)", "clear": "0 (0 downwind)"}[mode]
             if (folder / "gate").exists():
                 border = "4 (2 downwind)"
             require(log.count(f"Adjacent tiles with fuel: {border}") == 2, "Incorrect perimeter")
-    release = int((folder / "release").read_text()) if (folder / "release").exists() else None
     if release is not None:
         require((folder / "fixed").exists() and mode in ("allow", "resume") and
                 not (folder / "staffed").exists() and not (folder / "gate").exists(), "Invalid flow trial")
@@ -168,18 +194,10 @@ def audit(folder, control=None):
         close = mode != "corner"
         require(not end.burning and end.dead - queued.dead == (expected if close else set()),
                 "Unexpected fire or dead pines at the end")
-        require(sum(sum(queued.fuel(i)) - sum(end.fuel(i)) for i in expected) == (96 if close else 8),
-                "Unexpected fuel loss")
+        expected_remaining = 0 if close else queued.wood(expected) - 8
+        require(end.wood(expected) == expected_remaining, "Unexpected fuel loss")
         if close:
-            settled = end
-            if release is not None:
-                require(release == 100 and not (folder / "pulse").exists() and profile in ("", "whole"),
-                        "Invalid washout trial")
-                settled = Snapshot(folder / "before-flow.timber")
-                steady_clock(queued, settled)
-                require(settled.tick == queued.tick + release, "Wrong release time")
-                _, samples = check_flow(folder, log, queued, release, False)
-                check_rinse(log, profile, settled, [*samples.values(), end])
+            settled = end if release is None else check_late_release(folder, log, profile, queued, end, release)
             check_runoff(folder, log, profile, queued, first, Snapshot(folder / "step-58.timber"), settled)
         else:
             require(queued.ash() == 0 and end.ash() == 8 and "prepared=0 removed=0 taint_volume=0" in log,
@@ -192,7 +210,7 @@ def audit(folder, control=None):
         transport_diff = sum(a != b for a, b in zip(finish.transport, end.transport))
         print("Restart differences in fire and transport", fire_diff, transport_diff)
         if (folder / "fixed").exists():
-            compare_replay(control, folder, queued)
+            compare_replay(control, folder, queued, duration)
     print(mode, "burning at end", len(end.burning), "new dead pines", sorted(end.dead - queued.dead),
           "ash in field", queued.ash(), "to", end.ash())
     print("Grove", {i: end.fuel(i) for i in (21022, 21023, 21122, 21123) if i in queued.trees})

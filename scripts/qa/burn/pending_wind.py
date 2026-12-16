@@ -57,10 +57,10 @@ def check_shift(folder, parent, queued, first, end, log):
         require(sample.tick == queued.tick + age and not sample.order and not sample.burning,
                 "Stale burn remained or lit")
         for tree in (21022, 21023, 21122, 21123):
-            require(sample.trees[tree] == queued.trees[tree] and sample.fuel(tree) == (8, 8, 8) and
+            require(sample.trees[tree] == queued.trees[tree] and sample.fuel(tree) == queued.fuel(tree) and
                     tree not in sample.dead, "Unexpected pine loss")
     print("Wind before spark", queued.wind, "first step", first.wind)
-    print("Pending order expired. Four pines kept all 96 fuel through step 120.")
+    print("Pending order expired. Four pines kept all their fuel through step 120.")
 
 
 if __name__ == "__main__":

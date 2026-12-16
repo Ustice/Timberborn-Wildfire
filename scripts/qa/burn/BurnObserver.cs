@@ -118,7 +118,8 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                     speed.ChangeSpeed((gate.HasSensor || gate.HasAir) && step == 1 ? 1 : 2);
                 }
             }
-            if (step + elapsed < gate.Duration && Time.realtimeSinceStartup - start < gate.Duration + 30) return;
+            int duration = release == 160 ? release + 20 : gate.Duration;
+            if (step + elapsed < duration && Time.realtimeSinceStartup - start < duration + 30) return;
             speed.ChangeSpeed(0);
             if (speed.CurrentSpeed != 0) return;
             ticker.FinishFullTick();
@@ -233,7 +234,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 water.CellIsUnderwater(tree) || water.CellIsUnderwater(inlet))
                 throw new InvalidDataException("Expected a dry inlet beside the tree.");
             float volume = File.Exists(FileAt("pulse")) ? .5f : 3f;
-            if (release == 100)
+            if (release == 160)
             {
                 Export("before-flow.timber");
                 ReportWashout(step);

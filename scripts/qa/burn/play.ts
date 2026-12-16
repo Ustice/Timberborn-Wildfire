@@ -39,9 +39,9 @@ const polluted = marker("polluted", Bun.env.WILDFIRE_BURN_SOURCE);
 if (polluted && (!["roots", "whole"].includes(polluted) || !["allow", "resume"].includes(mode)))
   throw new Error("Use roots or whole with the four-pine trial");
 const release = marker("release", Bun.env.WILDFIRE_RIVER_STEP);
-const validFlow = release === "100" ? polluted !== "roots" : !polluted && ["5", "25"].includes(release);
+const validFlow = release === "160" ? polluted !== "roots" : !polluted && ["5", "25"].includes(release);
 if (release && (!["allow", "resume"].includes(mode) || !validFlow))
-  throw new Error("Use step 5 or 25 for clean suppression, or 100 for clean or whole-tree ash washout");
+  throw new Error("Use step 5 or 25 for clean suppression, or 160 for clean or whole-tree ash washout");
 const pulse = marker("pulse", Bun.env.WILDFIRE_SMALL_PULSE);
 if (pulse && (pulse !== "1" || release !== "5"))
   throw new Error("Use a small pulse only with an early release");
@@ -100,6 +100,7 @@ else {
   if (checksum(copy) !== checksum(source)) throw new Error("Fixture copy differs");
 }
 writeFileSync(join(path, "burn"), mode);
+writeFileSync(join(path, "tree-layers"), "1");
 if (Bun.env.WILDFIRE_QA_PACKAGE !== undefined) stagePlayerObserver(path, "burn");
 else stageResponse(path, "burn");
 if (control) {

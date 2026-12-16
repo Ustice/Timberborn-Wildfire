@@ -1,6 +1,7 @@
 """Private settlement observations used by the four-pine trials."""
 import base64
 import json
+from pathlib import Path
 import struct
 import zipfile
 
@@ -97,21 +98,24 @@ class Snapshot:
         self.burning = {i for i, cell in enumerate(self.cells) if cell >> 13}
         self.plants = {}
         self.trees = {}
+        self.growth = {}
+        layered = (Path(file).parent / "tree-layers").exists()
         self.dead = set()
         self.flood_stress = {}
         self.bells = []
         for e in data["Entities"]:
             if e["Template"] == "Wildfire.FireBell.Folktails":
                 self.bells.append(e["Components"].get("PausableBuilding", {}).get("Paused", False))
-            if e["Template"] in ("Birch", "Oak", "Pine", "BlueberryBush"):
-                point = e["Components"]["BlockObject"]["Coordinates"]
-                base = point["X"] + 100 * point["Y"] + 5000 * point["Z"]
-                self.plants[base] = e["Template"]
-            if e["Template"] != "Pine":
+            if e["Template"] not in ("Birch", "Oak", "Pine", "BlueberryBush"):
                 continue
             parts = e["Components"]
             pos = parts["BlockObject"]["Coordinates"]
             i = pos["X"] + 100 * pos["Y"] + 5000 * pos["Z"]
+            self.plants[i] = e["Template"]
+            if layered:
+                self.growth[i] = parts.get("Growable", {}).get("GrowthProgress", 1)
+            if e["Template"] != "Pine":
+                continue
             flood = parts.get("LivingWaterNaturalResource", {})
             if flood.get("DeathByFlooding"):
                 self.flood_stress[i] = flood.get("DyingProgress", 0)
@@ -121,6 +125,9 @@ class Snapshot:
 
     def fuel(self, base):
         return tuple(self.cells[base + 5000 * height] & 15 for height in range(3))
+
+    def wood(self, grove):
+        return sum(sum(self.fuel(tree)) for tree in grove)
 
     def ash(self):
         return sum((v >> 9) & 7 for v in self.transport)

@@ -87,12 +87,12 @@ def check_air(folder, log, grove, queued, end):
         steady_clock(queued, state)
         require(state.gate[0] == queued.gate[0] and state.tick == queued.tick + step, "Unexpected gate or clock")
         require(verify_instruments(state, mode) == (ids, readings[step]), f"Reading mismatch at {step}")
-    lost = 96 - sum(sum(end.fuel(i)) for i in grove)
+    lost = queued.wood(grove) - end.wood(grove)
     require(not end.burning and all(end.trees[i] == queued.trees[i] for i in grove), "Unexpected pine replacement")
     deaths = {i for i in end.dead if i not in queued.dead or end.trees[i] != queued.trees[i]}
     if mode == "air-high":
         require(not openings and not any(float(r[2]) for r in water) and end.gate[1] > .8 and
-                deaths == grove and lost == 96, "Expected a blocked release")
+                deaths == grove and lost == queued.wood(grove), "Expected a blocked release")
     else:
         arrival = next((int(i) for i, _, _, wet in water if wet == "True"), None)
         require(arrival == (4 if SETTINGS[mode][1] == .85 else 3)

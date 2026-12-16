@@ -50,9 +50,9 @@ def check_gate(folder, log, grove, queued, end):
     if any(end.trees.get(i) == queued.trees[i] for i in queued.dead - end.dead):
         raise ValueError("An existing dead pine unexpectedly revived")
     deaths = {i for i in end.dead if i not in queued.dead or end.trees[i] != queued.trees[i]}
-    lost = sum(24-sum(end.fuel(i)) for i in grove)
+    lost = queued.wood(grove) - end.wood(grove)
     if mode == "closed":
-        if deaths != grove or lost != 96 or sum(end.fuel(OUTLET)) != 0:
+        if deaths != grove or lost != queued.wood(grove) or sum(end.fuel(OUTLET)) != 0:
             raise ValueError("Unexpected closed-gate losses")
     elif mode == "late":
         mid = Snapshot(folder / "step-45.timber")

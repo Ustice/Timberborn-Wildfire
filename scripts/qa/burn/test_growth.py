@@ -5,7 +5,7 @@ from growth import explain
 
 
 def field():
-    return SimpleNamespace(cells=[0] * 16000, plants={})
+    return SimpleNamespace(cells=[0] * 16000, plants={}, growth={})
 
 
 class GrowthTest(TestCase):
@@ -44,3 +44,12 @@ class GrowthTest(TestCase):
         a.cells[10565] = 0
         b.cells[82] |= 0x10
         self.assertEqual(explain(start, a, b, changes), (0, 0, sorted(changes)))
+
+    def test_young_distant_tree_only_explains_the_layers_it_has_grown(self):
+        start, a, b = field(), field(), field()
+        a.plants[186] = "Pine"
+        a.growth[186] = .20
+        a.cells[186] = a.cells[5186] = 0x1308
+        self.assertEqual(explain(start, a, b, {186, 5186}), (1, 0, [5186]))
+        a.growth[186] = .5
+        self.assertEqual(explain(start, a, b, {186, 5186}), (2, 0, []))
