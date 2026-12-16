@@ -553,3 +553,9 @@ site received no goods all day. With `1dd066e0fa5e` select that shaft
 before ordering. Confirm the warning appears while it is still intact.
 Select the reachable span and check that the warning is absent. The
 player can still queue work while arranging access.
+
+The same package also reopened the repaired district on day 455.
+Through the first fire step the replacement still connected to its
+two neighbors, kept its full material backing and showed no new
+rebuild action. Of those three shafts only the replacement had fuel.
+The other 103 damaged structures kept their recorded damage.

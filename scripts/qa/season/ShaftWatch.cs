@@ -23,7 +23,8 @@ public sealed class ShaftWatch(EntityRegistry entities, EntitySelectionService s
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
-    public bool Active { get; } = File.Exists(FileAt("shaft"));
+    private readonly string mode = File.Exists(FileAt("shaft")) ? File.ReadAllText(FileAt("shaft")) : null;
+    public bool Active => mode != null;
     private int frame;
     private BlockObject site;
     private Guid original;
@@ -78,8 +79,31 @@ public sealed class ShaftWatch(EntityRegistry entities, EntitySelectionService s
             node.Transputs.Any(t => t.Connected && t.ConnectedNode == right);
     }
 
-    public void Sample(Action<string> checkpoint, SpeedManager speed)
+    private void SelectSpan()
     {
+        Select(96, 62, 6);
+        left = Shaft(95, 62, 6).GetComponent<MechanicalNode>();
+        right = Shaft(97, 62, 6).GetComponent<MechanicalNode>();
+    }
+
+    private void Reopen(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
+    {
+        if (++frame == 1) SelectSpan();
+        if (frame == 24) speed.ChangeSpeed(1);
+        if (frame > 600) throw new TimeoutException("Missing first dispatch");
+        if (revision == 0) return;
+        if (revision != 1 || !site.IsFinished || !Connected() ||
+            Control<EntityComponent>("_entity")?.EntityId != original ||
+            Control<VisualElement>("_root").resolvedStyle.display != DisplayStyle.None)
+            throw new InvalidDataException("Lost the completed connection or offered a duplicate order");
+        checkpoint("reconciled");
+        Debug.Log("SHAFT finished connection restored");
+        quit();
+    }
+
+    public void Sample(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
+    {
+        if (mode == "reopen") { Reopen(checkpoint, speed, quit, revision); return; }
         switch (++frame)
         {
             case 1: Select(98, 65, 5); break;
@@ -95,9 +119,7 @@ public sealed class ShaftWatch(EntityRegistry entities, EntitySelectionService s
                 break;
             case 67: FrameWatch.Screenshot(FileAt("refusal.png")); break;
             case 76:
-                Select(96, 62, 6);
-                left = Shaft(95, 62, 6).GetComponent<MechanicalNode>();
-                right = Shaft(97, 62, 6).GetComponent<MechanicalNode>();
+                SelectSpan();
                 break;
             case 97:
                 CheckAccess(true);

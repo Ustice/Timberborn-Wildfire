@@ -2,11 +2,11 @@
 from pathlib import Path
 import sys
 
-from check import Reading, require
+from check import Reading, check_archive, check_package, digest, require
 from deck import at
 from factory import read_world
 from rebuild import check_order, check_paused, world
-from warehouse import check_day
+from warehouse import check_day, check_restart
 from warehouse_bell import building_damage
 
 
@@ -16,7 +16,28 @@ def gears(entities):
     return stock["Id"], sum(g["Amount"] for g in goods if g["Good"] == "Gear")
 
 
+def reopen(folder, source):
+    check_archive(folder)
+    check_package(folder, "SeasonObserver")
+    require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Wrong dawn copy")
+    require("SHAFT finished connection restored" in (folder/"game.log").read_text(), "Lost connection")
+    opened, after = folder/"opening.timber", folder/"reconciled.timber"
+    check_restart(read_world(source), read_world(opened))
+    prior, first = Reading(opened, 128), Reading(after, 128)
+    require(prior.time == 455*768 and first.tick == prior.tick+1, "Expected one step after day 455 dawn")
+    _, original = world(source)
+    _, current = world(after)
+    for x in (95, 96, 97):
+        shaft = at(original, "VerticalPowerShaft.Folktails", x, 62, 6)
+        require(shaft == at(current, shaft["Template"], x, 62, 6), "Shaft or backing changed on reload")
+        require(bool(first.cells[x + 128*62 + 128*128*6] & 15) == (x == 96), "Restored wrong fuel")
+    require(building_damage(read_world(source)) == building_damage(read_world(after)), "Damage shifted on reload")
+    print("Restored paid span, both links, adjacent damage and fuel through first dispatch")
+
+
 def audit(folder, source):
+    if (folder/"shaft").read_text() == "reopen":
+        return reopen(folder, source)
     log, start, end, _ = check_day(folder, source, 454)
     opening = start.path
     before = world(opening)

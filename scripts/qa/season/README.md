@@ -705,3 +705,8 @@ day 454 archive ID from the dry case. The observer checks the warning on a dista
 recovery action on a loaded vertical shaft and then a reachable span.
 Inspect the refusal, order and completed site. The latter must rejoin
 both native neighbors. Keep copies and trial reports private.
+
+Pass the finished shaft trial ID to `bun scripts/qa/season/warehouse.ts BUILT reopen`.
+The observer reloads day 455 in a new process. After one fire step the paid span
+should still connect its neighbors, carry its own fuel and have no rebuild prompt.
+The neighboring damaged shafts should still be exhausted.
