@@ -3,10 +3,12 @@ from collections import Counter
 from pathlib import Path
 import sys
 
+from bell_resume import check_trace
 from bell_water import audit_water
-from check import check_player, digest, require
+from check import Reading, check_player, digest, require
+from delivery import coordinates
 from district import duties, water_trips, workplaces, world
-from incident import audit, verify_advanced, write_advanced
+from incident import PINE, audit, checkpoints, verify_advanced, write_advanced
 
 SOURCES = {
     "wet": "06f1e85279a2f7148128fa16506e0c91947ab70652c54a92c10e26b2e340483d",
@@ -64,6 +66,10 @@ def verify(folder, source):
             active.discard(worker)
     require(fills == Counter(worker for worker, _ in flow.pickups) and active == flow.carried.keys(),
             "Bucket stock disagrees with worker history")
+    # Several volunteers can land a bucket in the same simulation step.
+    receipts = [(PINE.hit + age, coordinates(point)) for age, point in pours]
+    states = [Reading(folder / name) for name in checkpoints(folder)]
+    check_trace(folder, Reading(folder / "opening.timber"), states[-1], receipts, False, checkpoints=states[:-1])
     print(mode, "tank", sum(t != "-" for _, t in flow.pickups), "shore", sum(t == "-" for _, t in flow.pickups))
 
 

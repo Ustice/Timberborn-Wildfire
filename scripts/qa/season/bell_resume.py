@@ -1,5 +1,5 @@
 """Follow the same crew, intake and committed throws across a live district reload."""
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 import re
 import sys
@@ -59,27 +59,31 @@ def verify_receipts(folder, parent, rows, carried):
                 "Loaded worker failed to apply the saved bucket to the original fire")
         require(not any(r[2] in ("FetchingWater", "AwaitingCredit") for r in status[:status.index(first_empty)]),
                 "Original loaded worker returned to an intake before spending water")
-    return {PINE.hit + step: coordinates(point) for step, point in pours}
+    return [(PINE.hit + step, coordinates(point)) for step, point in pours]
 
 
 def check_trace(folder, first, end, pours, contained, *, checkpoints=()):
     saves = {s.tick: s.cells for s in checkpoints}
+    targets = defaultdict(list)
+    for tick, cell in pours:
+        require(first.tick < tick <= end.tick, "Throw outside observed interval")
+        targets[tick].append(cell)
     if contained:
-        require(list(pours.values()) == [PINE.cell], "Expected one pour on the original pine")
-        hit = next(iter(pours))
+        require(len(pours) == 1 and pours[0][1] == PINE.cell, "Expected one pour on the original pine")
+        hit = pours[0][0]
         require(first.tick < hit < end.tick, "Missing pre- or post-delivery steps")
     cells = [0] * CELLS
     with (folder/"fire-cells.bin").open("rb") as stream:
         for tick in range(first.tick, end.tick + 1):
-            if tick in pours:
-                require(cells[pours[tick]] >> 13, "Throw at cold target")
+            for cell in targets.get(tick, ()):
+                require(cells[cell] >> 13, "Throw at cold target")
             apply_frame(stream, cells, tick)
             if tick in saves:
                 require(tuple(cells) == saves.pop(tick), "Observed field differs from intermediate save")
             if tick == first.tick:
                 require(tuple(cells) == first.cells, "First observed field differs from save")
-            if tick in pours:
-                require(cells[pours[tick]] & 0xc00, "Missing water on the paid target")
+            for cell in targets.get(tick, ()):
+                require(cells[cell] & 0xc00, "Missing water on the paid target")
             if contained:
                 if tick < hit:
                     require(cells[PINE.cell] >> 13 and sum(word >= 8192 for word in cells) == 1,
@@ -124,9 +128,9 @@ def audit(folder, source):
         parent = source.parent
         receipts = [(int(r[0]), coordinates(r[6])) for r in duties((parent/"game.log").read_text()) if r[6] != "-"]
         require(len(receipts) == 1, "Expected one paid application in the reference")
-        check_trace(parent, Reading(parent/PINE.checkpoints[0]), Reading(parent/"end.timber"), dict(receipts), True)
+        check_trace(parent, Reading(parent/PINE.checkpoints[0]), Reading(parent/"end.timber"), receipts, True)
     check_trace(folder, before, end, pours, approaching)
-    print("Dispatches", len(ticks), "paid applications", sorted(pours.items()))
+    print("Dispatches", len(ticks), "paid applications", sorted(pours))
 
 
 if __name__ == "__main__":

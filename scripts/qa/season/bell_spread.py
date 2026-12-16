@@ -69,7 +69,7 @@ def verify(folder, source):
             "Missing handoff between two targets")
     require(handoff.seed == SPREAD_SEED and (handoff.cells[pine] >> 10 & 3) and not handoff.cells[pine] >> 13
             and handoff.cells[other] >> 13 and handoff.cells[other] & 15, "No second fire at handoff")
-    check_trace(folder, opening, end, dict(receipts), False, checkpoints=(before, handoff))
+    check_trace(folder, opening, end, receipts, False, checkpoints=(before, handoff))
     components, = [e["Components"] for e in world(handoff.path)["Entities"] if e["Id"].replace("-", "") == actor]
     check_bucket(components, roster[actor], other)
     print("Verified two distinct paid throws", receipts)

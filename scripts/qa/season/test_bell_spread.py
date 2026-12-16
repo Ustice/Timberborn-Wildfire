@@ -4,13 +4,36 @@ import struct
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
+from bell_resume import check_trace
 from bell_spread import PINE, SEED, SPREAD_SEED, check_bucket, loaded_at_handoff, reseed
-from check import check_player, digest
+from check import CELLS, check_player, digest
 from player_receipt import check_package
 
 
 class SpreadTest(unittest.TestCase):
+    def test_every_target_needs_water_when_two_volunteers_throw_together(self):
+        def frame(tick, a, b):
+            return struct.pack("<qiHiHi", tick, 0, a, 1, b, -1)
+
+        def state(tick, a, b):
+            return SimpleNamespace(tick=tick, cells=(a, b) + (0,) * (CELLS - 2))
+
+        with TemporaryDirectory() as name:
+            folder = Path(name)
+            trace = folder / "fire-cells.bin"
+            flame, water = 1 << 13, 1 << 10
+            first = state(5, flame, flame)
+            start = frame(5, flame, flame)
+            throws = [(6, 0), (6, 1)]
+            trace.write_bytes(start + frame(6, water, water))
+            check_trace(folder, first, state(6, water, water), throws, False)
+            for a, b in [(0, water), (water, 0)]:
+                trace.write_bytes(start + frame(6, a, b))
+                with self.assertRaisesRegex(ValueError, "Missing water"):
+                    check_trace(folder, first, state(6, a, b), throws, False)
+
     def test_only_the_four_seed_bytes_can_change(self):
         header = struct.pack("<7I", 4, 1, 50, 50, 33, PINE.hit, SEED)
         def world(raw):

@@ -23,7 +23,7 @@ Select a finished Fire Bell and enable **Allow tank water as backup** if you can
 
 A 30-unit tank needs at least 16 unreserved water at pickup. With 16 in stock and one already promised to a hauler, the volunteer walks home empty. With all 16 available, the volunteer takes one and leaves 15. Other workers can still drink or haul that water. Turning off backup stops new withdrawals. A volunteer already carrying a bucket can still throw it or return it.
 
-This is a playtest setting. We have checked the transfer and reloads in the editor. We still need to see how often a real crew chooses the tank during a drought.
+In one Mac playtest with a dry crossing, volunteers filled ten buckets at other banks and three at tanks. They threw two of the tank buckets and returned the third. The fire still spread. In a separate run beside a filled pond, the first shore bucket stopped the fire and the crew left the tanks alone. Treat tank backup as insurance. A short walk to water still matters.
 
 In [one settlement with two copies of the same crossing](qa/settlement-season.md#december-14--clearing-smoke-after-burnout), the nearby basin made the difference between losing 81 trees and losing none. One volunteer put out the pine two fire steps before it would have spread. The others returned their water.
 
