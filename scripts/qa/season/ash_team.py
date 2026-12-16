@@ -1,0 +1,88 @@
+"""Follow two autonomous gatherers, counting goods in native hands and stores."""
+from collections import Counter
+from pathlib import Path
+import re
+import sys
+
+from ash import check_settling, field
+from check import Reading, check_archive, check_package, digest, require
+from deck import at, world
+
+
+def accounts(entities):
+    units = 0
+    trips = {}
+    for key, entity in entities.items():
+        c = entity["Components"]
+        good = c.get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
+        carrying = good.get("Amount", 0) if good.get("Good") == "FertileAsh" else 0
+        units += carrying
+        for name, inv in c.items():
+            if name.startswith("Inventory:"):
+                units += sum(g["Amount"] for g in inv.get("Storage", {}).get("Goods", []) if g["Good"] == "FertileAsh")
+        job = c.get("Wildfire.AshHarvestExecutor")
+        if job:
+            seat = c["GoodReserver"]["CapacityReservation"]
+            require(seat["Inventory"] == job["Workplace"] + ":Wildfire.FertileAshOutput" and
+                    seat["GoodAmount"] == {"Good": "FertileAsh", "Amount": 1}, "Lost a gatherer reservation")
+            require(carrying == int(job["Phase"] >= 4), "Cargo before receipt or missing unit")
+            trips[key] = job, seat, good
+    return units, trips
+
+
+def audit(folder, source):
+    check_archive(folder)
+    files = check_package(folder, "SeasonObserver")
+    require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Wrong copy")
+    log = (folder/"game.log").read_text()
+    require("ASH_TEAM finished" in log and not re.search(
+        r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
+    before, original = world(source)
+    opened, workers = world(folder/"opening.timber")
+    require(before == opened and accounts(original) == accounts(workers), "Changed field, job or inventory at load")
+    mode = (folder/"collect-ash").read_text()
+    if mode == "pair":
+        check_settling(folder, Reading(source, 128))
+    else:
+        require(files == check_package(source.parent, "SeasonObserver"), "Different build on reload")
+    if mode in ("pair-outbound", "pair-pending"):
+        expected_phase = 1 if mode == "pair-outbound" else 3
+        units, returning = accounts(workers)
+        require(units == 0 and len(returning) == 1, "Wrong unpaid roster at restart")
+        owner, (job, _, _) = next(iter(returning.items()))
+        require(job["Phase"] == expected_phase and
+                log.count(f"worker={owner} phase=Returning cell={job['Cell']}\n") == 1,
+                "Expected one receipt for the restored worker and deposit")
+    if mode == "pair":
+        require(all((folder / (name+".timber")).exists() for name in ("outbound", "pending", "carrying")),
+                "Missing pickup checkpoint")
+    for name in ("outbound", "pending", "carrying", "observed"):
+        path = folder/(name+".timber")
+        if not path.exists():
+            continue
+        _, entities = world(path)
+        units, trips = accounts(entities)
+        reading = Reading(path, 128)
+        ground = field(reading)
+        incoming = Counter(job["Cell"] for job, _, _ in trips.values() if job["Phase"] < 4)
+        require(all(count <= (reading.air[cell] >> 9 & 7) for cell, count in incoming.items()),
+                "More gatherers than available units")
+        if name in ("outbound", "pending", "carrying"):
+            require(len(trips) == 1 and units == int(name == "carrying"), "Wrong first pickup or cargo")
+        if name == "outbound":
+            require(any(job["Phase"] == 1 for job, _, _ in trips.values()), "Expected an approaching worker")
+        if name == "pending":
+            require(any(job["Phase"] == 3 for job, _, _ in trips.values()), "Expected pending collection")
+        print(name, "ground", ground, "goods", units, "trips", [(t["Phase"], t["Cell"]) for t, _, _ in trips.values()])
+        require(ground + units == 40, "Missing or extra ash")
+        if name == "observed":
+            require(units > 0, "No completed harvest")
+            for x in (59, 61):
+                flag = at(entities, "GathererFlag.IronTeeth", x, 65, 16)
+                require(flag["Components"]["GatherablePrioritizer"]["PrioritizedGatherable"] == "FertileAshField",
+                        "Wrong gathering priority")
+    require((folder/"observed.timber").exists(), "Missing follow-up save")
+
+
+if __name__ == "__main__":
+    audit(*map(Path, sys.argv[1:]))

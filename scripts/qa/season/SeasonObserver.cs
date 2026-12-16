@@ -164,7 +164,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 }
                 if (crop.Active) { crop.Prepare(); return; }
                 if (platform.Active || shaft.Active) return;
-                if (ash.Active) { ash.Prepare(); if (ash.Survey) return; }
+                if (ash.Active) { ash.Prepare(); if (ash.HoldAtOpening) return; }
                 if (File.Exists(FileAt("incident")))
                 {
                     start = int.Parse(File.ReadAllText(FileAt("incident")));

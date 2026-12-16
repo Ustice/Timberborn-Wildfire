@@ -579,3 +579,16 @@ clock opened one game tick earlier than the save, while the fire field
 and phase matched. The unavailable contaminated priority instead let
 the same flag produce three berries. All three left its output inventory
 before dawn. The flag retained its priority.
+
+### Two flags with overlapping work areas
+
+On the same Iron Teeth save the `pair` observation runs for 96 fire steps.
+With `25927f5aa94f` two workers set out for the same unit on steps 2 and
+3. Both began gathering. Only one obtained a receipt and the other lost
+the trip. Three units reached storage in the observation period.
+
+With `df608545c01e` the second worker skipped that trip. Both later worked
+on different deposits at the same time. The two flags held one and three
+units respectively, with 36 left in the field. The earlier save fails
+the new check on the outbound checkpoint. This comparison demonstrates
+one avoided trip. Harvest totals also depend on planting and travel.

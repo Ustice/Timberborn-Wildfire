@@ -722,3 +722,11 @@ an upper ash cell above an oak, so count worker receipts from the settled
 field. Check berries through native output events since haulers can take
 them away before dawn. Use `bun scripts/qa/season/ash.ts SURVEY survey-return`
 with the survey archive to reload the saved carrier before delivery.
+
+Run `bun scripts/qa/season/ash.ts GROVE pair` with the same grove save
+to resume the neighboring flag and prioritize fertile ash at both.
+The workers choose their own destinations. Inspect the outbound and
+pending checkpoints for trips to a single remaining unit. Count actual
+loss from the field against native hands and inventory. Reload each
+checkpoint with the pair archive ID and `pair-outbound` or `pair-pending`
+on the same package.

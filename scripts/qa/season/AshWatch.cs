@@ -28,7 +28,9 @@ public sealed class AshWatch(EntityRegistry entities, TemplateNameMapper templat
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "collect-ash"));
     private bool restart, filling, settled;
     private string good = "FertileAsh";
-    public bool Survey { get; private set; }
+    private AshTeamWatch team;
+    private bool Survey { get; set; }
+    public bool HoldAtOpening => Survey || team != null;
     private int frames, inspection;
     private float nextPanel;
     private bool checkedMarker;
@@ -58,7 +60,7 @@ public sealed class AshWatch(EntityRegistry entities, TemplateNameMapper templat
             .Blueprint.Specs.OfType<GatherableSpec>().Single();
         var choice = flag.GetComponent<GatherablePrioritizer>();
         restart = mode is "return" or "cleanup-return" or "survey-return";
-        if (!restart && !filling) choice.PrioritizeGatherable(ash);
+        if (!restart && !filling && !mode.StartsWith("pair-")) choice.PrioritizeGatherable(ash);
         if (choice.PrioritizedGatherable != ash) throw new InvalidDataException("Ash priority unavailable");
         output = flag.GetComponent<FertileAshOutput>();
         if (mode == "berries")
@@ -67,6 +69,8 @@ public sealed class AshWatch(EntityRegistry entities, TemplateNameMapper templat
             ordinary.InventoryStockChanged += OnGathered;
         }
         workers = entities.Entities.Select(e => e.GetComponent<AshHarvestExecutor>()).Where(w => w).ToArray();
+        if (mode is "pair" or "pair-outbound" or "pair-pending")
+            team = new AshTeamWatch(entities, flag, ash, workers, mode != "pair");
         camera.RestoreState(new CameraState(new Vector3(59.5f, 16, 65.5f), .4f, 8, 60));
         selection.Select(flag);
         Debug.Log($"ASH priority={good}");
@@ -125,6 +129,7 @@ public sealed class AshWatch(EntityRegistry entities, TemplateNameMapper templat
 
     public void Sample(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
     {
+        if (team != null) { team.Observe(checkpoint, speed, quit, revision); return; }
         if (Survey && Inspect(speed)) return;
         if (Survey && !settled && revision > 0)
         {
