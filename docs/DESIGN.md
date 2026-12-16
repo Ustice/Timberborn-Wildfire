@@ -14,7 +14,7 @@ Irrigation, forestry, spacing, paths, water access and vertical construction all
 
 **Irrigate before a fire.** When water returns after a drought, trees, bushes and crops gradually take up moisture where they touch damp soil. Water beneath a raised farm only helps if it moistens the soil at the roots. Crowns can still catch. Irrigation takes time and stops helping a hot cell until it cools. For an active fire, getting water directly onto the fuel works faster.
 
-Start with consistent fire behavior across difficulties. Measure how much seasonal water scarcity already changes risk before adjusting accident frequency. Give an ordinary prepared settlement enough time to respond. Tune against real travel and work times, keeping development acceleration separate.
+Keep the same spark rule across difficulties for now. A [drought comparison](TEST_PLAN.md#drought-exposure) shows how longer dry seasons already increase the chance of a spark. Measure how long real settlements keep fuel wet before adjusting accident frequency. Give an ordinary prepared settlement enough time to respond. Tune against real travel and work times, keeping development acceleration separate.
 
 **Where a fire can start.** Select a dead plant, Grill, Bakery or Smelter to see what can start a fire there. A dry dead plant with fuel can start one even at zero heat. Clear it or irrigate the root layer. A fueled workshop needs staff and room to work before it can throw sparks. Pause production or wet its floor. Nearby fires can still spread to an idle building. These hints describe local conditions. The settlement gets a single rare chance at an accident, with greater odds in drought.
 

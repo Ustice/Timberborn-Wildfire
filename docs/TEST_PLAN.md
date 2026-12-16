@@ -122,6 +122,20 @@ checks. Exclude that run from timing comparisons. For a district pond trial the 
 after excavation should report `wildfire_terrain_refresh_verified columns=1 area=2500`
 even if the following step reads zero changed columns.
 
+### Drought exposure
+
+Run `dotnet run -c Release --file scripts/qa/spark-exposure.cs -- "<game data>/StreamingAssets/Modding/Blueprints/NewGameModes"`. The tool reads the full drought duration ranges after early relief expires. It uses the normal fire clock and the Core decision for 65,536 synthetic seeds at each of 25 dawns. Those dawns cover every day-aligned offset between 768 native ticks per day and 800 per opportunity.
+
+Each entry below is the percentage of trials that **selected at least one spark**. The endpoints use the shortest and longest droughts in Mac Experimental build 26732583. These are conditional results before combustion. The model assumes no conflicting inputs and no other hazards.
+
+| Mode | Days | Dry at every check | Irrigated for four days, then dry | One isolated dry plant |
+| --- | --- | --- | --- | --- |
+| Easy | 2–4 | 11.66–21.95% | 0% | 0.33–0.67% |
+| Normal | 5–9 | 26.64–42.81% | 6.01–26.67% | 0.84–1.51% |
+| Hard | 15–30 | 60.62–84.39% | 49.48–80.04% | 2.51–5.01% |
+
+The first two cases assume the sampled group always contains a potential source. Irrigating it throughout gave zero selections in all six cases. The last case holds the day 452 registry size fixed at eight idle workshops and 2,011 plants. Only one plant can ignite. Average over every position in the rotation of 56 plants per check. The tool verifies the windows never overlap over these durations. In a real settlement, harvest, growth, worker schedules and water levels change the eligible group. Measure actual dry days and skipped checks before using this to set difficulty.
+
 ### Heat view
 
 Point `WILDFIRE_QA_PACKAGE` at the extracted Mac player folder. Set `WILDFIRE_GROVE_SHADER_SHA256` to the independently verified compute bundle digest for that package. Run `bun scripts/qa/season/heat-view.ts <archived-trial>` against the pinned private drought fire at tick 16420. Compare ordinary, all-level, cutaway, rotated and disabled screenshots. The observer switches the mounted buttons while paused, checks smoke above and below the cutaway, checks a clear contamination map, then returns to heat. It probes the same ground point from two angles in Heat and checks a second point against the densest smoke in its column. The audit decodes the fire and terrain independently, checks that the paused field and clock stayed unchanged, then checks an updated field after the fire advances. A manual pass should also check pointer input, HUD scaling and resource cost in a large settlement. The view excludes underground cells and respects the current level. Automation samples its own full neighborhood regardless of the cutaway.
