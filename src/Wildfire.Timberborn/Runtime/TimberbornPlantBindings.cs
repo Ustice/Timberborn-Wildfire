@@ -13,7 +13,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // retain the projection, native objects or other plants after the walk.
     private sealed class PlantReadToken { }
 
-    // A tree or crop with only a harvest stack cannot acquire another component
+    // A tree, crop or bush with only a harvest stack cannot acquire another component
     // type while every reference in the original component list is unchanged.
     // Keep mutable stock, role bindings, harvest status and yields live.
     private sealed record PlantBindings(NativeListSnapshot<object> Components, GoodStack? Stack, bool HasDeathRemoval,
@@ -23,10 +23,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal static PlantBindings? Observe(EntityComponent entity, TimberbornInitialMaterialBody body,
             IReadOnlyList<TimberbornDeclaredInventory> inventories)
         {
-            if (body.Shape is not (TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop) ||
+            if (body.Shape is not (TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation) ||
                 body.ConstructionResources is not null || inventories.Count > 1 ||
                 inventories.Count == 1 && inventories[0].Declaration.Role != TimberbornNativeInventoryRole.GoodStack)
                 return null;
+            if (body.Shape == TimberbornInitialBodyShape.Vegetation &&
+                (body.Yields.Count != 1 || body.Yields[0].Role != TimberbornCapturedYieldRole.Gatherable)) return null;
             var stack = entity.GetComponent<GoodStack>();
             if ((stack is null) != (inventories.Count == 0)) return null;
             var components = new NativeListSnapshot<object>(entity.AllComponents);
@@ -53,7 +55,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             PlantReadToken? token = null)
         {
             var cut = Links.Cut;
-            bool supported = !HasDeathRemoval && Links.Supports(entity);
+            bool supported = !HasDeathRemoval && (body.Shape == TimberbornInitialBodyShape.Vegetation
+                ? TimberbornPlantEvidence.HasBushYield(entity, body, Gather)
+                : Links.Supports(entity));
             bool tree = supported && body.Shape == TimberbornInitialBodyShape.Tree;
             bool harvested = tree && Stack is not null && cut is not null && cut.CanShowLeftoverModel && cut.Yielder.IsYieldRemoved;
             bool empty = harvested && Stack!.Inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);

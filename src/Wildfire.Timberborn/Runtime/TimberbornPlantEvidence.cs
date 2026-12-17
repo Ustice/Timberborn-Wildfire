@@ -40,11 +40,16 @@ internal sealed class TimberbornPlantEvidence
     // The capture has already matched every named yield to its native role and owner.
     // A standing bush can die with berries still enabled, unlike a cuttable crop.
     internal static bool SupportsBush(EntityComponent entity, TimberbornInitialMaterialBody body) =>
-        body.Shape == TimberbornInitialBodyShape.Vegetation && body.BodyProfile is { Known: true, Type: "bush" } &&
-        body.Yields.Count == 1 && body.Yields[0] is { Role: TimberbornCapturedYieldRole.Gatherable, RemoveOnCut: false } &&
-        entity.TryGetComponent<Gatherable>(out var gather) && ReferenceEquals(gather.GetComponent<EntityComponent>(), entity) &&
-        ReferenceEquals(gather.YielderSpec, gather.Yielder.YielderSpec) &&
+        body.Shape == TimberbornInitialBodyShape.Vegetation &&
+        entity.TryGetComponent<Gatherable>(out var gather) && HasBushYield(entity, body, gather) &&
         !TimberbornNativeYieldRemovalPolicy.HasDeathRemoval(entity);
+
+    // Components can retain their identities while the live yield link changes.
+    internal static bool HasBushYield(EntityComponent entity, TimberbornInitialMaterialBody body, Gatherable? gather) =>
+        body.BodyProfile is { Known: true, Type: "bush" } && gather is not null &&
+        body.Yields.Count == 1 && body.Yields[0] is { Role: TimberbornCapturedYieldRole.Gatherable, RemoveOnCut: false } &&
+        ReferenceEquals(gather.GetComponent<EntityComponent>(), entity) &&
+        ReferenceEquals(gather.YielderSpec, gather.Yielder.YielderSpec);
 
     internal bool SupportsCrop(EntityComponent entity, TimberbornInitialMaterialBody body) =>
         CropYielder(entity, body) is { } yielder && !TimberbornNativeYieldRemovalPolicy.HasDeathRemoval(entity) &&
