@@ -68,7 +68,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
     public void UpdateFragment()
     {
         if (_duty is null && _worker is null) return;
-        var key = CurrentDuty();
+        var key = RefreshDuty();
         if (key is null || _carrier is null || !_carrier || _carrier.IsCarrying) RestoreFreight();
         else HideEmptyFreight();
         if (key == _shown) return;
@@ -99,7 +99,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
         _collapsed = false;
     }
 
-    private string? CurrentDuty()
+    private string? RefreshDuty()
     {
         if (_duty is { } duty && duty)
         {

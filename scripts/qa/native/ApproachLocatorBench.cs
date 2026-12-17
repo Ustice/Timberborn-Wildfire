@@ -161,7 +161,7 @@ internal static class ApproachLocatorBench
             new NativeResourceCoordinator());
         var host = new GameObject("Bell panel");
         var keeper = new GameObject("Bell keeper");
-        var fragment = new FireBellPreparationFragment(loc, crew, field, camera, targets, null);
+        var fragment = new FireBellPreparationFragment(loc, crew, field, camera, targets, null, new BrigadeMarkers(null, null));
         var panel = fragment.InitializeFragment();
         root.Add(panel);
         try

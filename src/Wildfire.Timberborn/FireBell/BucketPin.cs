@@ -6,6 +6,7 @@ namespace Wildfire.Timberborn.FireBell;
 internal sealed class BucketPin : VisualElement
 {
     private bool _full;
+    private int _tip;
     private static readonly Color Gold = new Color32(255, 210, 114, 255);
     private static readonly Color Water = new Color32(94, 221, 251, 255);
 
@@ -21,11 +22,14 @@ internal sealed class BucketPin : VisualElement
         name = "WildfireBucketEmpty";
     }
 
-    internal void SetWater(bool full)
+    internal void Place(BucketPinLayout point, float center)
     {
-        if (_full == full) return;
-        _full = full;
-        name = full ? "WildfireBucketFull" : "WildfireBucketEmpty";
+        style.translate = new Translate(center - 16, point.Y - 40, 0);
+        int tip = Math.Clamp((int)Math.Round(point.X - center), -14, 14);
+        if (_full == point.Full && _tip == tip) return;
+        _tip = tip;
+        _full = point.Full;
+        name = _full ? "WildfireBucketFull" : "WildfireBucketEmpty";
         MarkDirtyRepaint();
     }
 
@@ -41,7 +45,7 @@ internal sealed class BucketPin : VisualElement
         pen.MoveTo(new(11, 30));
         pen.BezierCurveTo(new(-5, 24), new(-1, 1), new(16, 1));
         pen.BezierCurveTo(new(33, 1), new(37, 24), new(21, 30));
-        pen.LineTo(new(16, 36));
+        pen.LineTo(new(16 + _tip, 36));
         pen.ClosePath();
         pen.Fill();
         pen.Stroke();

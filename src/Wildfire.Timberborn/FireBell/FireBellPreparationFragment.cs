@@ -89,7 +89,8 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         if (!entity || entity.Deleted) return;
         // On stairs and immediately after reload the route can be several tiles
         // ahead of the animated beaver. Use Timberborn's own camera target.
-        var position = actor.GetComponent<CharacterModel>().CameraTargetPosition;
+        var model = actor.GetComponent<CharacterModel>();
+        var position = model && model.Model ? model.CameraTargetPosition : entity.GameObject.transform.position;
         _selection.Select(entity);
         _camera.MoveTargetTo(position);
     }
