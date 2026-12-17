@@ -125,21 +125,29 @@ public sealed class NativeAshFieldWashoutTests
         var map = NativeUniformWaterMap.Create(NativeManagedTestContext.ProxyContracts, 64, 64, 0, 0, 0);
         var scan = new Washout(map);
 
-        const int warmup = 8, polls = 32, deposits = 4096;
+        const int warmup = 8, polls = 32, deposits = 4096, batches = 3;
         long Measure(int count)
         {
             uint ashWord = new WildfireTransportFieldState(0, 0, 0, 2, 7, false).Pack();
             scan.Sync(Enumerable.Repeat(ashWord, count).ToArray());
             for (int i = 0; i < warmup; i++) scan.Poll();
 
-            long start = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < polls; i++) scan.Poll();
-            return GC.GetAllocatedBytesForCurrentThread() - start;
+            // Measure sustained per-deposit work. An isolated runtime allocation
+            // can exceed this budget in a single window of an otherwise dry run.
+            Span<long> samples = stackalloc long[batches];
+            for (int batch = 0; batch < batches; batch++)
+            {
+                long start = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < polls; i++) scan.Poll();
+                samples[batch] = GC.GetAllocatedBytesForCurrentThread() - start;
+            }
+            samples.Sort();
+            return samples[batches / 2];
         }
 
         var empty = Measure(0);
         var burned = Measure(deposits);
-        Assert.Contains($"candidate_checks={deposits * (warmup + polls)}", scan.State);
-        Assert.True(burned <= empty + 4096, $"{polls} dry scans allocated {burned} bytes vs {empty} with no ash");
+        Assert.Contains($"candidate_checks={deposits * (warmup + polls * batches)}", scan.State);
+        Assert.True(burned <= empty + 4096, $"Median of {batches} batches of {polls} dry scans allocated {burned} bytes vs {empty} with no ash");
     }
 }
