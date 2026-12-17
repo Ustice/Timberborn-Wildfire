@@ -55,18 +55,24 @@ public sealed class TimberbornInventoryDeclarationCapture
         {
             var body = bodies[i];
             var declarations = aligned ? Bodies[i].Declarations : Get(body.EntityId);
-            RequireMaterialSupport(body.Shape, declarations);
-            // Both constructors enforce unique roles and sort by role. Only a
-            // dormant natural stack can be declared without physical inventory.
-            var stock = body.Inventories;
-            if (stock.Count == 0 && declarations.Count == 1 &&
-                declarations[0].Role == TimberbornNativeInventoryRole.GoodStack) continue;
-            if (declarations.Count > stock.Count)
-                throw new ArgumentException("Declared physical inventory was omitted from native material facts.");
-            for (int j = 0; j < stock.Count; j++)
-                if (j >= declarations.Count || stock[j].Declaration != declarations[j])
-                    throw new ArgumentException("Physical inventory has no exact declared native role.");
+            RequireSupportedMaterialBody(body, declarations);
         }
+    }
+
+    internal static void RequireSupportedMaterialBody(TimberbornInitialMaterialBody body,
+        IReadOnlyList<TimberbornInventoryDeclaration> declarations)
+    {
+        RequireMaterialSupport(body.Shape, declarations);
+        // Both constructors enforce unique roles and sort by role. Only a
+        // dormant natural stack can be declared without physical inventory.
+        var stock = body.Inventories;
+        if (stock.Count == 0 && declarations.Count == 1 &&
+            declarations[0].Role == TimberbornNativeInventoryRole.GoodStack) return;
+        if (declarations.Count > stock.Count)
+            throw new ArgumentException("Declared physical inventory was omitted from native material facts.");
+        for (int j = 0; j < stock.Count; j++)
+            if (j >= declarations.Count || stock[j].Declaration != declarations[j])
+                throw new ArgumentException("Physical inventory has no exact declared native role.");
     }
     internal static TimberbornInitialCompositionGap? MaterialSupportGap(TimberbornInitialBodyShape shape,
         IReadOnlyList<TimberbornInventoryDeclaration> declarations)

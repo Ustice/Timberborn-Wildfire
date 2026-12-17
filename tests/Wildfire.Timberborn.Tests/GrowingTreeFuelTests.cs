@@ -22,6 +22,13 @@ public sealed class GrowingTreeFuelTests
             [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "Log", 0, "Log", 2, false, false)], [], null,
             isHarvestedTree: false, treeGrowth: progress);
 
+    private static TimberbornOwnedRestoreObservation Observe(TimberbornInitialMaterialBody tree, float progress, bool dead = false)
+    {
+        var environment = TimberbornInitialEnvironmentCapture.ForOwnedDomain(new(Grid, new(1, 1, 1)), [], [], []);
+        var world = new TimberbornInitialWorldCapture(Grid, [tree], [], [], environment, new([new(Tree, [])]));
+        return new(world, (_, roles) => new(roles, null, dead, true, progress, false, false, false));
+    }
+
     [Theory]
     [InlineData(0f, 1)]
     [InlineData(.00249928236f, 1)]
@@ -104,11 +111,13 @@ public sealed class GrowingTreeFuelTests
         simulator.Tick();
         var field = simulator.CaptureSnapshot();
         var updates = new MaterialLayoutUpdates();
-        updates.RefreshMaterial(Pine(growth));
+        var tree = Pine(growth);
+        updates.RefreshMaterial(tree);
         var next = prior.WithUpdates(updates, new(Grid, [], [], []));
 
-        Assert.Null(TimberbornTreeGrowth.Plan(prior, next, updates, [], field, simulator));
-        var local = TimberbornTreeGrowth.Plan(prior, next, updates, [Tree], field, simulator)!;
+        Assert.Null(TimberbornTreeGrowth.Plan(prior, next, updates, Observe(tree, growth, dead: true), field, simulator));
+        Assert.Null(TimberbornTreeGrowth.Plan(prior, next, updates, Observe(Pine(.1f), .1f), field, simulator));
+        var local = TimberbornTreeGrowth.Plan(prior, next, updates, Observe(tree, growth), field, simulator)!;
         var complete = Planner.Plan(next, Owners, simulator, [Tree])!;
         static object Describe(FireSimMaterialHandoffRequest request) => new
         {
@@ -143,9 +152,10 @@ public sealed class GrowingTreeFuelTests
         Assert.Equal(2, dormant.MaterialAuthority.Archives.Length);
         Assert.Equal([8, 0, 0], dormant.Cells.Select(cell => (int)PackedCell.Fuel(cell)));
         var updates = new MaterialLayoutUpdates();
-        updates.RefreshMaterial(Pine(.8f));
+        var tree = Pine(.8f);
+        updates.RefreshMaterial(tree);
         var next = registry.WithUpdates(updates, new(Grid, [], [], []));
-        Assert.Null(TimberbornTreeGrowth.Plan(registry, next, updates, [Tree], dormant, simulator));
+        Assert.Null(TimberbornTreeGrowth.Plan(registry, next, updates, Observe(tree, .8f), dormant, simulator));
         Commit(.8f);
         var grown = simulator.CaptureSnapshot();
         Assert.Empty(grown.MaterialAuthority.Archives);

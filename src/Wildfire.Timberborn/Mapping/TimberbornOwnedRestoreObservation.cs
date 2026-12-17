@@ -187,14 +187,24 @@ internal sealed class TimberbornOwnedRestoreObservation
         return true;
     }
 
-    internal void RequireSupportedCurrentWorld()
+    internal void RequireSupportedCurrentWorld() => RequireSupportedCurrentWorld(null);
+
+    internal void RequireSupportedCurrentWorld(TimberbornOwnedRestoreObservation? previous)
     {
         if (_supported) return;
-        ValidateSupport();
+        // Only the live constructor pairs every state with its exact world
+        // declaration. Independent restore observations require the full checks.
+        bool incremental = previous is { _supported: true } &&
+            ReferenceEquals(RetainedBodies, CurrentWorld.Bodies) &&
+            ReferenceEquals(InventoryDeclarations, CurrentWorld.InventoryDeclarations);
+        ValidateSupport(incremental ? previous : null);
+#if WILDFIRE_VERIFY_PROJECTION
+        if (incremental) ValidateSupport();
+#endif
         _supported = true;
     }
 
-    private void ValidateSupport()
+    private void ValidateSupport(TimberbornOwnedRestoreObservation? previous = null)
     {
         if (CurrentWorld.Environment.OwnedDomain is null)
             throw new NotSupportedException("Complete restore requires explicit native total-world domain evidence.");
@@ -218,11 +228,23 @@ internal sealed class TimberbornOwnedRestoreObservation
         if (!ReferenceEquals(InventoryDeclarations, CurrentWorld.InventoryDeclarations) &&
             !InventoryDeclarations.SameReadings(CurrentWorld.InventoryDeclarations))
             throw new ArgumentException("Full-world and retained inventory declarations differ.");
-        InventoryDeclarations.RequireSupportedMaterialBodies(RetainedBodies);
+        if (previous is null) InventoryDeclarations.RequireSupportedMaterialBodies(RetainedBodies);
+        int prior = 0;
         for (int index = 0; index < RetainedBodies.Count; index++)
         {
             var body = RetainedBodies[index];
             var state = States[index];
+            if (previous is not null)
+            {
+                // An arrival can precede any existing row. A retained object
+                // still needs the same declarations and lifecycle evidence.
+                var old = previous.RetainedBodies;
+                while (prior < old.Count && old[prior].EntityId.CompareTo(body.EntityId) < 0) prior++;
+                if (prior < old.Count && ReferenceEquals(body, old[prior]) &&
+                    (ReferenceEquals(state, previous.States[prior]) || state.SameMaterialReadings(previous.States[prior])))
+                    continue;
+                TimberbornInventoryDeclarationCapture.RequireSupportedMaterialBody(body, state.Inventories);
+            }
             if (body.Shape == TimberbornInitialBodyShape.Tree && !body.BodyProfile.Known)
             {
                 TimberbornPassiveMaterialPolicy.RequireInertContents(body);
@@ -265,6 +287,13 @@ internal sealed class TimberbornOwnedRestoreObservation
         for (int i = 0; i < RetainedBodies.Count; i++)
             if (IsFreshEligible(RetainedBodies[i], States[i])) eligible.Add(RetainedBodies[i].EntityId);
         return eligible.AsReadOnly();
+    }
+
+    internal bool CanActivate(TimberbornInitialMaterialBody body)
+    {
+        RequireSupportedCurrentWorld();
+        int index = NativeFieldOrder.IndexOf(RetainedBodies, body.EntityId, static b => b.EntityId);
+        return index >= 0 && ReferenceEquals(body, RetainedBodies[index]) && IsFreshEligible(body, States[index]);
     }
 
     private static bool HasInitialGrowthEvidence(TimberbornInitialMaterialBody body, TimberbornRetainedBodyObservation state)

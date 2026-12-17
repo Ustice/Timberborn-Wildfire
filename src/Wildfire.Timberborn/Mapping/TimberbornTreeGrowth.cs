@@ -8,7 +8,7 @@ namespace Wildfire.Timberborn.Mapping;
 internal static class TimberbornTreeGrowth
 {
     internal static FireSimMaterialHandoffBatch? Plan(TimberbornNativeMaterialRegistry prior,
-        TimberbornNativeMaterialRegistry next, MaterialLayoutUpdates updates, IReadOnlyList<Guid> eligible,
+        TimberbornNativeMaterialRegistry next, MaterialLayoutUpdates updates, TimberbornOwnedRestoreObservation current,
         FireSimSnapshot field, IFireSimMaterialHandoffSimulator simulator)
     {
         if (updates.RefreshBaseline || updates.MaterialChanges.Count != 1 ||
@@ -16,7 +16,7 @@ internal static class TimberbornTreeGrowth
             !ReferenceEquals(prior.CaptureBindings(), next.CaptureBindings())) return null;
         var tree = updates.MaterialChanges[0];
         if (tree.Shape != TimberbornInitialBodyShape.Tree || tree.IsHarvestedTree ||
-            !eligible.Contains(tree.EntityId)) return null;
+            !current.CanActivate(tree)) return null;
 
         bool retained = false;
         var additions = new List<FireSimMaterialHandoffRequest>();

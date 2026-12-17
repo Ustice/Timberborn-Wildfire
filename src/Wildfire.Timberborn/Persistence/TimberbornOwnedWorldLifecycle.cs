@@ -80,6 +80,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 .SetEquals(_nativeLayout!.World.DetachedHarvests))
             change = MaterialLayoutChange.Harvest;
         bool reuse = change == MaterialLayoutChange.None;
+        if (guarded && _nativeLayout?.Observation is { } prior)
+            observation.Current.RequireSupportedCurrentWorld(prior);
         var membership = reuse ? null : TimberbornOwnedMembershipPlan.Build(previous, previousDamage, observation);
         MarkStage("membership");
         long membershipAt = Stopwatch.GetTimestamp();
@@ -170,19 +172,23 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             observation.Current.RequireSupportedCurrentWorld();
             return previous.Handoff is null ? previous : previous with { Handoff = null };
         }
-        var eligible = observation.Current.CaptureFreshEligibleOwners();
+        observation.Current.RequireSupportedCurrentWorld();
         var registry = updates.Any ? Registry.WithUpdates(updates, observation.Current.CurrentWorld.Environment) : Registry;
-        if (previous.FreshHarvests.Count != 0)
-            eligible = eligible.Union(previous.FreshHarvests).ToArray();
         FireSimMaterialHandoffBatch? batch = null;
         if (previousMatched && updates.Any && Simulator is TimberbornComputeFireSimulator compute &&
             compute.IsPlanningSnapshot(simulation))
         {
-            batch = TimberbornTreeGrowth.Plan(Registry, registry, updates, eligible, simulation, compute);
+            batch = TimberbornTreeGrowth.Plan(Registry, registry, updates, observation.Current, simulation, compute);
             grew = batch is not null;
         }
-        batch ??= _materials.PlanCaptured(registry,
-            history.Retention, Simulator, simulation, eligible, previous.DetachedHarvests);
+        if (batch is null)
+        {
+            var eligible = observation.Current.CaptureFreshEligibleOwners();
+            if (previous.FreshHarvests.Count != 0)
+                eligible = eligible.Union(previous.FreshHarvests).ToArray();
+            batch = _materials.PlanCaptured(registry,
+                history.Retention, Simulator, simulation, eligible, previous.DetachedHarvests);
+        }
         return previous with { Registry = registry, Handoff = batch, Association = association };
     }
 
