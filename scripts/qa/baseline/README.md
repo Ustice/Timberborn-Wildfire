@@ -145,6 +145,20 @@ Three diagnostic replays of the same opening used 240 native ticks, 144 fire ste
 
 The last replay paired 4,658 plant checks per step at the median, up from 4,338. The slowest frame still took 350 ms. These single runs show less work during membership and planning but do not establish a separate speedup from bushes. An independent 30-tick replay checked 16 reused layouts, 17 reused native projections and three incremental updates across 18 fire steps.
 
+### New plants during a quiet opening
+
+Three diagnostic replays used the same paused Easy Folktails start on Plains, each for 240 game ticks and 144 fire steps at speed 1. The game added different plants on each run. Each membership change added one tree or crop. The projection and registry column measures those two stages together on the first such change. The other timings are medians across changes. All times are milliseconds.
+
+| Build | Changes | First projection and registry | Field time outside body checks | Plan after membership | Frame with change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before | 9 | 46.99 | 5.71 | 21.33 | 116.24 |
+| Overlap field reads and planning, merge ordered bindings | 7 | 49.11 | 0.94 | 12.70 | 100.75 |
+| Also keep the initial projections | 5 | 7.66 | 0.94 | 12.63 | 107.27 |
+
+At load, the simulator and each captured body now share the same immutable projection. The first addition can therefore keep unchanged cells. The field worker finishes before the game thread assembles the complete observation. During planning the damage worker can start at 4,096 retained bodies, which includes this opening with 5,195 bodies. Timing within the worker overlaps the other stages. Process heap changes in these intervals include all threads.
+
+The smaller first rebuild did not eliminate long frames. The median frame with a fire step and no membership change after startup was 49.89 ms before and 50.09 ms in the final run. These short replays measure a quiet settlement. Use the packaged speed sweep separately to check player-visible performance.
+
 ## First update
 
 Run two short trials to isolate loading from the first scheduled fire step. Each stops at 30 native ticks. The cold build disables reuse of the initial layout. The prime run uses normal loading. Both must read the live colony and plan the first material handoff without relying on a prior field scan or stationary step. Use the same quiet opening for both runs. A membership change that forces a full rebuild invalidates this comparison. Neither trial requests an ignition.

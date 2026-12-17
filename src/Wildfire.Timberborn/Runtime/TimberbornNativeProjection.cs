@@ -45,12 +45,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // Only water intakes and tree remnants need historical membership.
         // Reuse the published ordering instead of indexing the entire settlement.
         var wasOwned = OwnedHistoryAssociation.OwnerLookup(historicalIds);
+        CapturedBodies? captured = null;
         long checkedTicks = 0;
         void CheckBodies()
         {
             long before = Stopwatch.GetTimestamp();
             projection = projection is not null && established && projection.History.Matches(wasOwned)
                 ? ValidateProjection(projection, allowRefresh: true, out refreshed, prefix) : null;
+            if (projection is null)
+            {
+                _reusedBodyCaptures = _freshBodyCaptures = refreshed = 0;
+                captured = CaptureBodies(grid, wasOwned, prefix);
+            }
             checkedTicks = Stopwatch.GetTimestamp() - before;
         }
 
@@ -62,8 +68,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // separate worker measurement is nested in the capture interval.
         long environmentAt = Stopwatch.GetTimestamp() - checkedTicks;
         bool reused = projection is not null;
-        if (!reused) _reusedBodyCaptures = _freshBodyCaptures = refreshed = 0;
-        var current = projection ?? CaptureProjection(environment, wasOwned, prefix);
+        var current = projection ?? captured!.Project(environment);
         int retained = prefix?.Retained ?? 0;
         var world = reused ? current.World.WithEnvironment(environment) : current.World;
         long bodiesAt = Stopwatch.GetTimestamp();
@@ -76,7 +81,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         bool compared = false;
 #if WILDFIRE_VERIFY_PROJECTION
         compared = reused;
-        if ((reused || mixed || retained > 0) && !world.SameReadings(CaptureProjection(environment, new HashSet<Guid>(historicalIds).Contains).World))
+        if ((reused || mixed || retained > 0) && !world.SameReadings(CaptureBodies(grid, new HashSet<Guid>(historicalIds).Contains).Project(environment).World))
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
         return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
@@ -273,6 +278,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         internal void Discard() => _count = 0;
 
+        private bool Recheck(TimberbornInitialWorldProjectionProvider provider, BodyCheck prior, int index)
+        {
+#if !WILDFIRE_STREAM_PLANTS
+            if (MatchesStandingPlant(provider, prior)) return true;
+#endif
+            return prior.Identity.Matches(provider._entities, out var specId, this, prior.Facts.Body.SpecId) &&
+                provider.MatchesRetainedBody(prior, index, specId, rechecking: true);
+        }
+
         internal BodyCheck? Check(TimberbornInitialWorldProjectionProvider provider, int index, EntityComponent entity)
         {
             if (index >= _order.Length) return null;
@@ -286,9 +300,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             }
             else
             {
-                // Position is a hint. Recheck identity even on a watched plant.
-                if (!prior.Identity.Matches(provider._entities, out var specId, this, prior.Facts.Body.SpecId) ||
-                    !provider.MatchesRetainedBody(prior, _order[index], specId, rechecking: true)) return null;
+                // A new tree can change membership without moving any older plants.
+                // Position is only a hint. Even a watched plant must still match.
+                if (!Recheck(provider, prior, _order[index])) return null;
                 Rechecked++;
             }
             (_resolved ??= new bool[_order.Length])[index] = true;
@@ -373,11 +387,24 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private bool SameMembers(NativeProjection projection) => projection.Entities.Matches(_entities.Entities);
 
-    private NativeProjection CaptureProjection(TimberbornInitialEnvironmentCapture environment,
-        Predicate<Guid> wasOwned, CheckedBodies? prefix = null)
+    // Membership changes take the same settled window as a matched walk.
+    // Read the entities on the game thread while the field reader finishes.
+    // Only after joining it can we assemble a world with this tick's fields.
+    private sealed record CapturedBodies(NativeListSnapshot<EntityComponent> Membership, NativeAdmissionHistory History,
+        List<TimberbornInitialExcludedEntity> Excluded, List<TimberbornInitialWaterSource> WaterSources,
+        List<Func<bool>> Checks, BodyCheck[] Ordered, int[] ReadOrder, bool Reusable)
+    {
+        internal NativeProjection Project(TimberbornInitialEnvironmentCapture environment)
+        {
+            var world = new TimberbornInitialWorldCapture(environment.Grid, Ordered.Select(check => check.Facts.Body),
+                Excluded, WaterSources, environment, new(Ordered.Select(check => check.Facts.Declarations)));
+            return new(world, Membership, History, Checks, Ordered, ReadOrder, Reusable);
+        }
+    }
+
+    private CapturedBodies CaptureBodies(FireGrid grid, Predicate<Guid> wasOwned, CheckedBodies? prefix = null)
     {
         var history = new NativeAdmissionHistory();
-        var grid = environment.Grid;
         var membership = new NativeListSnapshot<EntityComponent>(_entities.Entities);
         var entities = membership.Items;
         var excluded = new List<TimberbornInitialExcludedEntity>();
@@ -454,11 +481,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
         var ordered = NativeFieldOrder.FromNativeOrder(checks, prefix?.PreviousOrder,
             static check => check.NativeIndex, static (a, b) => a.Identity.Id.CompareTo(b.Identity.Id));
-        var world = new TimberbornInitialWorldCapture(grid, ordered.Select(check => check.Facts.Body),
-            excluded, waterSources, environment, new(ordered.Select(check => check.Facts.Declarations)));
         var readOrder = new int[ordered.Length];
         for (int i = 0; i < ordered.Length; i++) readOrder[ordered[i].NativeIndex] = i;
-        return new(world, membership, history, validate, ordered, readOrder, reusable);
+        return new(membership, history, excluded, waterSources, validate, ordered, readOrder, reusable);
     }
 
     private bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, List<Func<bool>> validate)

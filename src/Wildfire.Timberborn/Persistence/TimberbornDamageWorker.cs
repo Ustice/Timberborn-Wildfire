@@ -23,7 +23,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 #if WILDFIRE_DAMAGE_WORKER
             return Task.Run(Measure);
 #else
-            const int denseSettlement = 8192;
+            const int denseSettlement = 4096;
             return Bodies.Count >= denseSettlement && Environment.ProcessorCount > 1 ? Task.Run(Build) : null;
 #endif
         }
