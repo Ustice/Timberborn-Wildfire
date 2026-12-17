@@ -75,6 +75,18 @@ For the same 240-tick diagnostic replay at normal speed, the terrain and soil in
 
 Each row represents one uninterrupted replay. The final run still had 144 step frames ≥50 ms, including six that rebuilt the layout. Native body checks took a median 20.48 ms. Compare the packaged version separately before attributing any change to player builds.
 
+### Reading live fields on a quiet map
+
+Two further diagnostic replays used the same Plains opening, requested speed 1 and the normal fire clock. The first read soil and liquid directly into fresh arrays when the sites matched. The second also reused immutable safety views across uninterrupted rests. Each row covers 144 fire steps in 240 native ticks, including the opening step.
+
+| Build | Environment median (ms) | Completion callbacks median (ms) | Step frame median (ms) | Step frames ≥100 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Earlier terrain, soil and ash changes | 11.43 | 6.005 | 80.83 | 10 |
+| Direct live readings | 6.32 | 6.055 | 78.14 | 18 |
+| Direct readings and safety view reuse | 6.12 | 0.013 | 67.46 | 10 |
+
+The combined run had 118 rests. All 144 step frames still exceeded 50 ms. The longest took 333 ms and the run included one collection. Native body checks remained expensive at 22.22 ms median. Completion callbacks include construction safety and other listeners. These runs show lower typical cost and no clear improvement in the longest stalls. They do not measure the cost of fighting a fire.
+
 ## First update
 
 Run two short trials to isolate loading from the first scheduled fire step. Each stops at 30 native ticks. The second compiles an extra check into the disposable build. It prepares the layout before publishing a new fire world, rejects any requested material edits and leaves the normal first step responsible for reading the live colony. Neither trial requests an ignition. Check both the added load work and intervals after the first step before considering any change to normal builds.
