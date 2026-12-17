@@ -101,6 +101,10 @@ if (arm !== undefined) {
   writeFileSync(join(path, "warden-pair"), arm);
 }
 const foam = arm === "primed" ? "1" : Bun.env.WILDFIRE_WARDEN_FOAM;
+if (Bun.env.WILDFIRE_FOAM_PANEL === "1") {
+  if (foam !== "1" || arm !== undefined) throw new Error("The Warden panel check needs one cartridge in a fresh grove");
+  writeFileSync(join(path, "foam-panel"), "1");
+}
 if (foam === "1" || foam === "batch") {
   if (mode !== "stocked-standard" || Bun.env.WILDFIRE_WARDEN_HAZE === "1")
     throw new Error("Foam needs a fresh stocked-standard trial without artificial smoke");

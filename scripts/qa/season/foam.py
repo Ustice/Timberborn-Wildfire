@@ -5,7 +5,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from check import Reading, check_archive, digest, require
+from check import Reading, check_archive, digest, observed_steps, require
 from ironfire import audit_day
 
 
@@ -41,11 +41,12 @@ def receipts(log):
     return re.findall(r'^wildfire_warden beaver=(\S+) phase=(Returning|Retargeting) cell=(\d+) status="(Foam|Water) applied"$', log, re.M)
 
 
-def check_trip(log, actor, first, remaining, *, primed):
+def check_trip(log, actor, first, remaining, *, primed, ticks=None):
     sprays = receipts(log)
     # In-place follow-up can leave Retargeting before the panel refreshes.
     # Count the commitments, then check the loaded worker between them.
-    ticks = committed_ticks(log)
+    if ticks is None:
+        ticks = committed_ticks(log)
     require(len(sprays) == len(remaining) == len(ticks) == len(set(ticks)), "Wrong discharge count")
     require(sorted(int(s[2]) for s in sprays) == sorted(remaining), "Missed or repeated oak")
     require(all(s[0] == actor for s in sprays), "Worker changed")
@@ -78,8 +79,19 @@ def audit_fresh(folder, log):
     actor, target = active(first, True)
     next_actor, next_target = active(second, False)
     require(actor == next_actor and reserve(first, 5) == reserve(second, 5) == 4, "Equipment changed")
-    sites = check_trip(log, actor, target, SITES, primed=True)
-    verify_impacts(folder, log, committed_ticks(log), sites)
+    if (folder / "foam-panel").exists():
+        panels = re.findall(r"^FOAM_PANEL worker=(\S+) shots=(\d+) duty=(.+)$", log, re.M)
+        require(panels == [(actor, "2", "Warden tank · 2 sprays with foam"),
+                           (actor, "1", "Warden tank · 1 spray"),
+                           (actor, "0", "Warden tank · Empty")], "Wrong selected Warden tank readings")
+        first_shot = log.index('status="Foam applied"')
+        second_shot = log.index('status="Water applied"')
+        two, one, empty = [log.index(f"FOAM_PANEL worker={actor} shots={n} ") for n in (2, 1, 0)]
+        require(two < first_shot < one < second_shot < empty, "Panel changed on the wrong discharge")
+        require(all((folder / f"tank-{n}.png").stat().st_size for n in range(3)), "Missing Warden panel images")
+    ticks = trip_ticks(folder, log)
+    sites = check_trip(log, actor, target, SITES, primed=True, ticks=ticks)
+    verify_impacts(folder, log, ticks, sites)
     require(sites[1] == next_target, "Follow-up target changed")
     before, after = Reading(first, 128), Reading(second, 128)
     require(before.cells[target] >> 13 and not after.cells[target] >> 13 and
@@ -110,16 +122,32 @@ def batch_stock(path):
     return workshop, total, machine["Manufactory"]
 
 
-def committed_ticks(log):
+def trip_ticks(folder, log):
+    if not (folder / "player-package.json").exists():
+        return committed_ticks(log)
+    return committed_ticks(log, player_steps={tick for _, tick in observed_steps(folder, log)})
+
+
+def committed_ticks(log, *, player_steps=None):
     # Retargeting can finish in the very same rendered frame. Use the
     # completed dispatch containing the commitment, independent of panel updates.
     ticks = []
     pending = False
+    previous = None
     for line in log.splitlines():
         if line.startswith("wildfire_warden beaver=") and line.endswith(' applied"'):
             require(not pending, "Two commitments in one Warden step")
             pending = True
-        if pending and line.startswith("wildfire_timberborn_runtime_dispatched "):
+        # Packaged builds omit per-step logging. Only attribute a receipt
+        # between two adjacent field samples on the audited player clock.
+        if player_steps is not None and line.startswith("INCIDENT tick="):
+            current = int(line.split()[1].split("=")[1])
+            if pending:
+                require(previous == current - 1 and current in player_steps, "Unconfirmed player discharge")
+                ticks.append(current)
+                pending = False
+            previous = current
+        if pending and player_steps is None and line.startswith("wildfire_timberborn_runtime_dispatched "):
             ticks.append(int(re.search(r" tick=(\d+) ", line)[1]))
             pending = False
     require(not pending, "Orphaned discharge")
@@ -240,8 +268,9 @@ def reload(folder, previous):
             "Repeated preparation or unfinished burn")
     remaining = [i for i in SITES if before.cells[i] >> 13]
     require(len(remaining) == (5 if stage == "primed" else 4), "Unexpected fires at load")
-    sites = check_trip(log, actor, target, remaining, primed=stage == "primed")
-    verify_impacts(folder, log, committed_ticks(log), sites)
+    ticks = trip_ticks(folder, log)
+    sites = check_trip(log, actor, target, remaining, primed=stage == "primed", ticks=ticks)
+    verify_impacts(folder, log, ticks, sites)
     print("Reloaded", stage, "native tick offset", after.time-before.time, "verified wet impacts", sites)
     complete(folder)
 

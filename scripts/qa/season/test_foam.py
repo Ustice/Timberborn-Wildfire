@@ -36,6 +36,21 @@ def trial(cancel=False):
     return "\n".join(log)
 
 
+class PlayerReceipts(unittest.TestCase):
+    def test_requires_adjacent_samples_and_a_completed_dispatch(self):
+        shot = 'wildfire_warden beaver=one phase=Returning cell=8 status="Water applied"'
+        log = f"INCIDENT tick=3 flames=1\n{shot}\nINCIDENT tick=4 flames=0"
+        self.assertEqual(committed_ticks(log, player_steps={4}), [4])
+        for bad in (log.replace("tick=3", "tick=2"), log.replace(shot, shot + "\n" + shot),
+                    log.split("\n", 1)[1], log.rsplit("\n", 1)[0]):
+            with self.assertRaises(ValueError):
+                committed_ticks(bad, player_steps={4})
+        with self.assertRaises(ValueError):
+            committed_ticks(log, player_steps={3})
+        with self.assertRaises(ValueError):
+            committed_ticks(log)
+
+
 class TankTest(unittest.TestCase):
     def check(self, log):
         verify_tanks(log, receipts(log), committed_ticks(log))

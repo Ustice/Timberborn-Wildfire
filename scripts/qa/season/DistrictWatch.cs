@@ -47,7 +47,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     internal void SaveWaterLedger(string path) => waterLedger?.Save(path);
     private WardenStation station;
     private readonly FoamWatch foam = File.Exists(Path.Combine(GroveDrill.Directory, "warden-foam")) ? new() : null;
-    public void ObserveFoam(Action<string> save) => foam?.Observe(station, save);
+    public void ObserveFoam(Action<string> save) => foam?.Observe(station, save, selection);
     private FireBrigadeWorkplace[] donors;
     private string previous;
     private bool initialized;
@@ -387,6 +387,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
                 return;
             }
             if (slider.Value != 1) throw new InvalidDataException("Unexpected default reserve");
+            foam?.Attach(slider.panel.visualTree);
             int requested = int.Parse(File.ReadAllText(Path.Combine(GroveDrill.Directory, "reserve")));
             slider.Q<Slider>().value = requested;
             if (station.ReserveTarget != requested) throw new InvalidDataException("Reserve slider failed");

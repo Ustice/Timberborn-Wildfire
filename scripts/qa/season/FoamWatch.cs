@@ -10,7 +10,9 @@ using Timberborn.WorkSystem;
 using Wildfire.Timberborn.Ash;
 using Timberborn.TemplateSystem;
 using Timberborn.Workshops;
+using Timberborn.SelectionSystem;
 using UnityEngine;
+using UnityEngine.UIElements;
 using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Research;
@@ -53,7 +55,49 @@ internal sealed class FoamWatch
         Debug.Log("FOAM supplied=1");
     }
 
-    internal void Observe(WardenStation station, Action<string> save)
+    private VisualElement interfaceRoot;
+    private int remaining = 3;
+    private int stable;
+
+    internal void Attach(VisualElement root)
+    {
+        if (File.Exists(Path.Combine(GroveDrill.Directory, "foam-panel"))) interfaceRoot = root;
+    }
+
+    // Select once, then follow the same worker across both commitments.
+    // Wait for the native panel to update before reading either label.
+    private void ObservePanel(EntitySelectionService selection, WardenEquipment equipment, WardenPhase phase)
+    {
+        if (remaining == -1)
+        {
+            selection.Unselect();
+            interfaceRoot = null;
+            return;
+        }
+        bool fitted = (bool)primed.GetValue(equipment);
+        if (remaining == 3)
+        {
+            if (!fitted || phase != WardenPhase.Approaching) return;
+            selection.Select(equipment.GetComponent<EntityComponent>());
+            remaining = 2;
+            return;
+        }
+        if (selection.SelectedObject?.GetComponent<WardenEquipment>() != equipment)
+            throw new InvalidDataException("Lost the selected Warden");
+        int shots = !equipment.Loaded ? 0 : fitted ? 2 : 1;
+        if (shots != remaining || ++stable < 4) return;
+        var duty = interfaceRoot.Q<Label>("WildfireBrigadeDuty");
+        var cargo = interfaceRoot.Q<Label>("GoodCarrierFragment");
+        if (duty?.panel == null || duty.worldBound.width <= 0 || duty.parent.resolvedStyle.display != DisplayStyle.Flex ||
+            cargo == null || cargo.resolvedStyle.visibility != Visibility.Hidden || cargo.resolvedStyle.position != Position.Absolute)
+            throw new InvalidDataException("Warden tank or cargo line is out of sync");
+        Debug.Log($"FOAM_PANEL worker={equipment.GetComponent<EntityComponent>().EntityId} shots={shots} duty={duty.text}");
+        FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"tank-{shots}.png"));
+        remaining--;
+        stable = 0;
+    }
+
+    internal void Observe(WardenStation station, Action<string> save, EntitySelectionService selection)
     {
         if (machine)
         {
@@ -71,6 +115,7 @@ internal sealed class FoamWatch
         if (!worker) return;
         var equipment = worker.GetComponent<WardenEquipment>();
         var executor = worker.GetComponent<WardenExecutor>();
+        if (interfaceRoot != null) ObservePanel(selection, equipment, executor.Phase);
         if (!filled && executor.Phase == WardenPhase.Approaching && (bool)primed.GetValue(equipment))
         {
             filled = true;
