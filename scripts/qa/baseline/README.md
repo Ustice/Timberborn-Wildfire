@@ -303,3 +303,21 @@ frames still reached 50 ms. The cheaper capture does not resolve skipping.
 An independent 195-tick projection audit of this district checked 117
 dispatches, including 20 rebuilt projections. The normal player build has
 neither the timing switch nor the independent audit.
+
+### Crop and berry checks alongside the game thread
+
+A 520-tick Folktails replay at 3× alternated the 0.1.0.37 and revised checks
+in ABBA order. Of 156 dispatches per setting, 134 earlier and 136 revised
+frames had one dispatch, no collection and a reused layout. The revised
+path accepted a median of 1,041 of 1,045 field candidates.
+
+| Median time | Earlier | Revised |
+| --- | ---: | ---: |
+| Native body capture | 8.45 ms | 7.89 ms |
+| Entire capture | 9.64 ms | 9.15 ms |
+| Simulation advance | 12.49 ms | 11.85 ms |
+| Frame | 33.65 ms | 33.65 ms |
+
+This saved capture time without a measurable change to typical frame time.
+A separate 195-tick verification run checked 118 projections against serial
+reads, including 20 rebuilds. Both runs used private diagnostic builds.

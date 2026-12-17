@@ -55,8 +55,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 int index = projection.ReadOrder[i];
                 var check = projection.Bodies[index];
                 if (StandingPlant(check) is not { } plant) continue;
-                result.Managed[index] = ManagedPlantMatches(check, plant) &&
-                    (!CanCheckTree(check, plant) || TreeLinksMatch(check, plant));
+                result.Managed[index] = ManagedPlantMatches(check, plant) && ManagedLinksMatch(check, plant);
                 inspected++;
             }
             return inspected;
@@ -104,12 +103,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         check.Facts.Body.Shape == TimberbornInitialBodyShape.Tree && !plant.HasDeathRemoval && plant.Life is not null &&
         plant.Links is { Tree: not null, Cut: not null, ExpectedName: not null };
 
-    private static bool TreeLinksMatch(BodyCheck check, PlantBindings plant)
+    // All standing plants have the same yield and harvest-stack checks.
+    // Only the tree path also stages lifecycle state before the workers join.
+    private static bool ManagedLinksMatch(BodyCheck check, PlantBindings plant)
     {
         var owner = check.PlantCache;
-        if (!owner.Owns(plant.Life!) ||
-            plant.Growth is { } growth && !owner.Owns(growth) ||
-            !plant.Links.Supports(owner) || !SameYieldOwners(owner, plant.Yielders)) return false;
+        if (CanCheckTree(check, plant) &&
+            (!owner.Owns(plant.Life!) || plant.Growth is { } growth && !owner.Owns(growth) ||
+             !plant.Links.Supports(owner))) return false;
+        if (!SameYieldOwners(owner, plant.Yielders)) return false;
         if (plant.Stack is not { } stack) return true;
         var binding = check.Facts.Inventories[0];
         return owner.Owns(stack) && ReferenceEquals(stack.Inventory, binding.Inventory) &&
@@ -135,12 +137,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // The native type index is populated from the ordered component list.
         // With the same list (checked by the worker) and the original shared
         // cache on both components, both lookups still resolve the same pair.
-        bool bound = tree
-            ? check.Entity.EntityId == check.Identity.Id &&
-                check.PlantCache.Owns(check.Entity) && check.PlantCache.Owns(check.Block)
-            : check.Identity.SameOwner();
-        return bound && check.Identity.Finished &&
-            facts.Geometry.MatchesPlacement(check.Block.Blocks, check.Block.Placement) &&
-            (tree || plant.MatchesLinks(check.Entity, facts)) && plant.Template!.Matches(plant);
+        if (!tree && plant.Stack is { } stack && (!stack || !facts.Inventories[0].Inventory)) return false;
+        return check.Entity.EntityId == check.Identity.Id &&
+            check.PlantCache.Owns(check.Entity) && check.PlantCache.Owns(check.Block) &&
+            check.Identity.Finished && facts.Geometry.MatchesPlacement(check.Block.Blocks, check.Block.Placement) &&
+            plant.Template!.Matches(plant);
     }
 }
