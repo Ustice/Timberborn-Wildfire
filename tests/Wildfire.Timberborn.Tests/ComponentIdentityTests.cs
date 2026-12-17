@@ -31,6 +31,27 @@ public sealed class ComponentIdentityTests
     }
 
     [Fact]
+    public void AppendRequiresEveryPriorReferenceAtItsOriginalIndex()
+    {
+        var first = new Component(1);
+        var second = new Component(1);
+        var items = new List<Component> { first, second };
+        var view = items.AsReadOnlyList();
+        var snapshot = new NativeListSnapshot<Component>(view);
+        Assert.False(snapshot.IsStrictPrefixOf(view));
+        items.Add(new Component(2));
+        Assert.True(snapshot.IsStrictPrefixOf(view));
+        Assert.False(snapshot.Matches(view));
+        items[1] = new Component(1);
+        Assert.False(snapshot.IsStrictPrefixOf(view));
+        items[1] = second;
+        items.Reverse(0, 2);
+        Assert.False(snapshot.IsStrictPrefixOf(view));
+        items.RemoveRange(0, 2);
+        Assert.False(snapshot.IsStrictPrefixOf(view));
+    }
+
+    [Fact]
     public void EqualButReorderedObjectsAreDetectedAcrossRepeatedCaptures()
     {
         var items = Enumerable.Range(0, 64).Select(_ => new Component(1)).ToList();

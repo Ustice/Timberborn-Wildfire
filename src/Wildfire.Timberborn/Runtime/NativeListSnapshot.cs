@@ -42,6 +42,9 @@ internal sealed class NativeListSnapshot<T> where T : class
     internal static long VerifiedHits => Interlocked.Read(ref _verifiedHits);
 #endif
 
+    internal bool IsStrictPrefixOf(ReadOnlyList<T> current) =>
+        Items.Length < current.Count && SameReferences(current);
+
     private bool SameReferences(ReadOnlyList<T> current)
     {
         for (int i = 0; i < Items.Length; i++)

@@ -88,7 +88,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         // Only for a matched tree with checked lifecycle and yield owners,
         // no death removal and no harvest remnant. Read the clock here.
-        internal void ReadStandingTree(TimberbornBodyInventoryDeclarations declarations, PlantReadToken token) =>
+        internal TimberbornRetainedBodyObservation ReadStandingTree(
+            TimberbornBodyInventoryDeclarations declarations, PlantReadToken? token = null) =>
             Publish(new NativePlantState(null, Life!.IsDead, Tree: true, Growth?.GrowthProgress,
                 FieldPlant: false, Empty: false, Harvested: false), declarations, token);
 

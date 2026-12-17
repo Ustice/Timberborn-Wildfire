@@ -211,6 +211,20 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private BodyCheck[] _bodies;
         private int _count;
         private bool[]? _resolved;
+        private PlantChecks? _priorPlants;
+
+        internal void CheckBeforeAppend(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection)
+        {
+            if (projection.Entities.IsStrictPrefixOf(provider._entities.Entities))
+                _priorPlants = provider.CheckPlantBindings(projection);
+        }
+
+        // Plant results are keyed by the old Guid order. An appended tree can
+        // sort anywhere in the rebuilt projection. Resolve by native slot first.
+        internal bool MatchedTree(BodyCheck check) =>
+            _priorPlants is not null && Resolved(check) &&
+            ReferenceEquals(_bodies[_order[check.NativeIndex]].Facts, check.Facts) &&
+            _priorPlants.Accepted(_order[check.NativeIndex]) == PlantMatch.StandingTree;
 
         // Native indexes survive the sort into Guid order. This evidence is
         // local to one synchronous fallback and never enters the next projection.
@@ -301,7 +315,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private bool Recheck(TimberbornInitialWorldProjectionProvider provider, BodyCheck prior, int index)
         {
 #if !WILDFIRE_STREAM_PLANTS
-            if (MatchesStandingPlant(provider, prior)) return true;
+            var match = _priorPlants?.Accepted(index) ?? PlantMatch.None;
+            if (MatchesStandingPlant(provider, prior, match != PlantMatch.None))
+            {
+                if (match == PlantMatch.StandingTree) CheckedTrees++;
+                return true;
+            }
 #endif
             return prior.Identity.Matches(provider._entities, out var specId, this, prior.Facts.Body.SpecId) &&
                 provider.MatchesRetainedBody(prior, index, specId, rechecking: true);
@@ -352,7 +371,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private NativeProjection? ValidateProjection(NativeProjection projection, bool allowRefresh, out int refreshed, CheckedBodies? prefix = null)
     {
         refreshed = 0;
-        if (!SameMembers(projection)) return null;
+        if (!SameMembers(projection))
+        {
+            // Still rebuild membership and admit every addition independently.
+            prefix?.CheckBeforeAppend(this, projection);
+            return null;
+        }
         foreach (var check in projection.Checks)
             if (!check()) return null;
 

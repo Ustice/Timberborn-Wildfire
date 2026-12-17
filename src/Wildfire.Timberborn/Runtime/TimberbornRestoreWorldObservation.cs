@@ -81,8 +81,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
                 throw new InvalidOperationException("Body identity differs from the native registry.");
             if (check.Facts.Plant is { } plant && (!validated.Mixed || check.MatchedAtCapture))
-                return validated.Pairing is { } token ? plant.PairedState(token) :
-                    plant.ReadState(check.Entity, body, declarations, check.Reason);
+            {
+                if (validated.Pairing is { } token) return plant.PairedState(token);
+                if (validated.Walk?.MatchedTree(check) == true) return plant.ReadStandingTree(declarations);
+                return plant.ReadState(check.Entity, body, declarations, check.Reason);
+            }
             if (check.Facts.Simple is { } simple && (!validated.Mixed || check.MatchedAtCapture))
                 return simple.ReadState(check, declarations);
             return ReadState(check.Entity, body, declarations, check.Reason);
