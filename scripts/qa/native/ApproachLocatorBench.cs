@@ -1,3 +1,4 @@
+using Timberborn.Common;
 using Timberborn.CameraSystem;
 using Timberborn.InventorySystem;
 using Timberborn.EnterableSystem;
@@ -28,6 +29,7 @@ internal static class ApproachLocatorBench
         {
             ["Wildfire.FireBell.AllowTank"] = "Use backup",
             ["Wildfire.FireBell.TankHelp"] = "Keep half",
+            ["Wildfire.FireBell.NoTankSurplus"] = "No spare water",
             ["Wildfire.FireBell.Volunteers"] = "Volunteers",
             ["Wildfire.FireBell.Keepers"] = "Keepers {0}/{1}",
             ["Wildfire.FireBell.NoApproach"] = "Need safe path",
@@ -173,11 +175,15 @@ internal static class ApproachLocatorBench
             Set(status, "_damage", StatusToggle.CreatePriorityStatus("Damage", "Damage"));
             var gate = Empty<Enterable>();
             var district = Empty<DistrictBuilding>();
+            var center = Empty<DistrictCenter>();
+            var stores = Empty<DistrictInventoryRegistry>();
+            var type = typeof(Inventory).Assembly.GetType("Timberborn.InventorySystem.InventoryRegistry", true);
+            Set(stores, "_publicInventoryRegistry", Activator.CreateInstance(type, new List<string> { "Water" }.AsReadOnlyList()));
             station.Returns = Empty<Inventory>();
             BindWithLookups(host, new[] { typeof(FireBrigadeWorkplace) }, station, workplace, Empty<PausableBuilding>(),
-                status, gate, district, station.Returns, new Inventories(), Empty<global::Timberborn.EntitySystem.EntityComponent>());
+                status, gate, district, center, stores, station.Returns, new Inventories(), Empty<global::Timberborn.EntitySystem.EntityComponent>());
             ConfigureStorage(station.Returns, Goods("Water"), "Water", "Wildfire.BucketReturns", FireBellStation.BrigadeLimit);
-            Set(district, "<District>k__BackingField", Empty<DistrictCenter>());
+            Set(district, "<District>k__BackingField", center);
             var worker = Empty<Worker>();
             var entry = Empty<Enterer>();
             var shift = Empty<WorkerWorkingHours>();
@@ -233,13 +239,18 @@ internal static class ApproachLocatorBench
             Require(panel.Query<Label>().ToList().Any(l => l.text == "Keep half" &&
                 l.style.display == DisplayStyle.Flex), "Backup policy was hidden before consent");
             tank.value = true;
-            Require(station.AllowTankWater, "Could not enable backup supply");
+            var help = panel.Q<Label>("WildfireTankHelp");
+            Require(station.AllowTankWater && help.text == "No spare water", "Empty district did not explain the reserve");
+            status.Apply(false, true);
+            fragment.UpdateFragment();
+            Require(help.text == "Keep half", "Closed bell kept an active backup report");
+            status.Apply(false, false);
             fragment.ClearFragment();
             Require(fire.style.display == DisplayStyle.None, "Held a stale fire on deselection");
             fragment.ShowFragment(station);
-            Require(tank.value, "Changing selection reset tank permission");
+            Require(tank.value && help.text == "No spare water", "Reselection lost the current supply");
             tank.value = false;
-            Require(!station.AllowTankWater, "Could not revoke tank permission");
+            Require(!station.AllowTankWater && help.text == "Keep half", "Revoked backup still showed a supply");
             var show = panel.Q<Button>("WildfireBlockedApproach");
             Require(show.style.display == DisplayStyle.Flex && show.text == "Tainted 2", "Bell did not offer a location");
             using var click = EventBase<NavigationSubmitEvent>.GetPooled();

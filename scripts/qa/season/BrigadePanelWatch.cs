@@ -13,13 +13,14 @@ using Wildfire.Timberborn.FireResponse.Presentation;
 
 namespace Wildfire.Research;
 
-// Reopen an actual three-worker response. Only selection, camera and speed change.
+// Reopen an actual three-worker response. The reserve trial toggles backup on and off while paused.
 public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("brigade-panel"));
     private readonly string mode = File.Exists(FileAt("brigade-panel")) ? File.ReadAllText(FileAt("brigade-panel")) : "";
-    private bool Find => mode is "find" or "markers";
+    private bool InspectPins => mode is "markers" or "reserve";
+    private bool Find => mode == "find" || InspectPins;
     private const string Delivery = "447cfe69-2f49-4b6e-b971-7ca167fc32b2";
     private int frame;
     private BorrowedDutyExecutor selected;
@@ -156,12 +157,27 @@ public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionSe
             case 23: Select("80f91d47-7469-491f-a133-3396f26d106f"); break;
             case 40: Check("fetch", panel); break;
             case 46: Select(Find ? "c0648602-40e4-47c3-a1e4-a1929238ce75" : Delivery); break;
-            case 48 when mode == "markers":
+            case 48 when InspectPins:
                 camera.RestoreState(new CameraState(new Vector3(35, 4, 26), -2.8f, 8, 50));
                 break;
+            case 54 when mode == "reserve":
+                var supply = Section(panel).Q<Toggle>("Wildfire.FireBell.AllowTank");
+                if (supply.value) throw new InvalidDataException("Expected shore-only bell on reload");
+                supply.value = true;
+                break;
             case 63 when Find:
+                if (mode == "reserve")
+                {
+                    var help = Section(panel).Q<Label>("WildfireTankHelp");
+                    if (help.resolvedStyle.display != DisplayStyle.Flex || help.worldBound.width <= 0)
+                        throw new InvalidDataException("Missing backup supply label");
+                    Debug.Log($"BRIGADE reserve={help.text}");
+                }
                 Markers("bell", panel);
                 FrameWatch.Screenshot(FileAt("duty-bell.png"));
+                break;
+            case 65 when mode == "reserve":
+                Section(panel).Q<Toggle>("Wildfire.FireBell.AllowTank").value = false;
                 break;
             case 67 when Find: FindVolunteer(panel); break;
             case 89:
@@ -169,7 +185,7 @@ public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionSe
                 {
                     selected = selection.SelectedObject?.GetComponent<BorrowedDutyExecutor>();
                     if (!selected || selected.EntityId != Guid.Parse(Delivery) ||
-                        Vector3.Distance(camera.Target, mode == "markers"
+                        Vector3.Distance(camera.Target, InspectPins
                             ? selected.GetComponent<CharacterModel>().Position : selected.GameObject.transform.position) > .1f)
                         throw new InvalidDataException("Expected selection and camera on the loaded volunteer");
                     Debug.Log($"BRIGADE found={selected.EntityId}");

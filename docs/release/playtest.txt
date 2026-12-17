@@ -61,7 +61,8 @@ to find a runner. Can you tell when they fill the bucket, throw the
 water or bring it back? If unsafe heat closes the bell, check Heat view.
 
 For a second trial, fill a nearby tank with Water. Enable “Allow tank
-water as backup” on the bell.
+water as backup” on the bell. Check the count of open district tanks
+with spare water. A tank closed by heat should drop out of the count.
 If nobody can make a shore trip, one volunteer can fetch drinking
 water instead. Each pickup leaves at least half a tank of unreserved
 water. A full tank works too. The setting starts off at each bell.

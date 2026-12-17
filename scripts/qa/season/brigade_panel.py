@@ -13,7 +13,7 @@ def audit(folder, source):
     check_package(folder, "SeasonObserver")
     require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Wrong source")
     mode = (folder / "brigade-panel").read_text()
-    require(mode in ("before", "after", "find", "markers"), "Unknown replay")
+    require(mode in ("before", "after", "find", "markers", "reserve"), "Unknown replay")
     trips, _, _, staff, _ = crew(folder / "opening.timber")
     require(trips == crew(source)[0], "Active buckets changed on reload")
     require(staff == ["96302ec6-7c0e-4511-9a95-a77365ade10c"], "Wrong keeper")
@@ -32,10 +32,17 @@ def audit(folder, source):
             require(not goods and not trip.get("Phase"), "Equipment still in use after release")
     log = (folder / "game.log").read_text()
     require("Exception:" not in log and "wildfire_brigade_bucket status=unavailable" not in log, "Runtime failure")
-    if mode in ("find", "markers"):
+    if mode in ("find", "markers", "reserve"):
         require(f"BRIGADE found={actor}" in log.splitlines(), "Bell did not select the loaded volunteer")
         require((folder / "duty-bell.png").stat().st_size > 0, "Missing bell panel")
-    if mode == "markers":
+    if mode == "reserve":
+        for checkpoint in ("opening", "return", "end"):
+            entities = world(folder / (checkpoint + ".timber"))["Entities"]
+            bell, = [e["Components"]["Wildfire.FireBell"] for e in entities if e["Template"] == "Wildfire.FireBell.Folktails"]
+            require(not bell["AllowTankWater"], "The panel trial changed the backup policy")
+        require("BRIGADE reserve=District tanks with spare water · 4" in log.splitlines(),
+                "Unexpected tank survey")
+    if mode in ("markers", "reserve"):
         check_markers(log, {"keeper": (0, 0), "fetch": (1, 0), "bell": (2, 1),
                             "loaded": (0, 1), "return": (0, 1), "idle": (0, 0)})
     expected = [

@@ -26,17 +26,24 @@ def check_call(log, expected, rows, pours, *, prepared=False):
     require(panels and len(panels) == len(re.findall("^BELL_PANEL ", log, re.M)), "Unreadable bell panel")
     require(all(0 <= int(age) <= 100 and updates[int(age)] <= int(update) <= updates[int(age)] + 1
                 for age, update, _ in panels), "Panel outside observed step")
-    participant = f"Workplaces allowing brigade duty in this district · {expected} /"
+    # Archived kits used the longer workplace caption.
+    def participating(message):
+        return any(f"{caption} · {expected} /" in message for caption in
+                   ("Participating workplaces in district", "Workplaces allowing brigade duty in this district"))
+
+    def fetching(message):
+        return "collecting water" in message.lower() or re.search(r"Fetching [1-3] ·", message)
+
     if not expected:
-        require(any(age == "0" and participant in message and "Enable fire brigade duty" in message
+        require(any(age == "0" and participating(message) and "Enable fire brigade duty" in message
                     for age, _, message in panels), "Missing consent warning on the selected bell")
         return
     first = next((int(tick) - PINE.hit for tick, _, phase, *_ in rows if phase == "FetchingWater"), None)
     require(first is not None and 0 <= first <= 100, "No early departure")
-    require(any(int(age) <= first and participant in message and "Calling volunteers" in message
+    require(any(int(age) <= first and participating(message) and "Calling volunteers" in message
                 for age, _, message in panels), "Missing participation count or call before departure")
     panel_update = next((int(update) for _, update, message in panels
-                         if participant in message and "collecting water" in message.lower()), None)
+                         if participating(message) and fetching(message)), None)
     require(panel_update is not None, "Missing pickup status")
     aborts = Counter(reason for step, _, reason, first_turn in loaded_returns(rows)
                      if first_turn and step <= 100)

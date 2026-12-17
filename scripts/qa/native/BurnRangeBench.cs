@@ -1,4 +1,5 @@
 using Timberborn.BlockSystem;
+using Timberborn.BlockingSystem;
 using Timberborn.Buildings;
 using Timberborn.Common;
 using Timberborn.Goods;
@@ -53,7 +54,7 @@ internal static class BurnRangeBench
             var validator = Empty<Emptiable>();
             BindWithLookups(bellHost, new[] { typeof(IInventoryValidator) }, local, gate, bell, bellRange,
                 status, bellPause, bellJobs, bellEntity, Empty<BlockObject>(), Empty<BuildingAccessible>(), new global::Timberborn.TemplateSystem.TemplateSpec { TemplateName = "Wildfire.FireBell.Folktails" }, validator,
-                bell.Returns, new Inventories());
+                bell.Returns, new Inventories(), new BlockableObject());
             validator.EnableComponent();
             ConfigureStorage(bell.Returns, Goods("Water"), StorableGood.CreateGiveableAndTakeable("Water"),
                 "Wildfire.BucketReturns", FireBellStation.BrigadeLimit);
@@ -140,7 +141,10 @@ internal static class BurnRangeBench
             var membership = Empty<DistrictBuilding>();
             var stores = Empty<DistrictInventoryRegistry>();
             var depot = Empty<Inventory>();
-            Bind(donorHost, donor, membership, district, stores, depot, new Inventories(), Empty<EntityComponent>());
+            var input = Empty<Emptiable>();
+            BindWithLookups(donorHost, new[] { typeof(IInventoryValidator) }, donor, membership, district, stores,
+                depot, new Inventories(), Empty<EntityComponent>(), new BlockableObject(), input);
+            input.EnableComponent();
             var type = typeof(Inventory).Assembly.GetType("Timberborn.InventorySystem.InventoryRegistry", true);
             Set(stores, "_publicInventoryRegistry", Activator.CreateInstance(type, new List<string> { "Water" }.AsReadOnlyList()));
             roster.Workplaces.Register(Guid.NewGuid(), donor);

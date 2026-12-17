@@ -141,13 +141,16 @@ public sealed partial class BorrowedDutyExecutor
     private bool AtReturnStorage(Inventory inventory) =>
         _returnRoute.IsFinalAccess(ReturnAccesses(inventory)) && _field.AtSafeEndpoint(ResponseOrigin, _returnRoute.End);
 
+    internal static bool OpenInDistrict(Inventory inventory, DistrictCenter district) =>
+        inventory && inventory.Enabled && inventory.GetComponent<DistrictBuilding>() is { } building &&
+        ReferenceEquals(building.District, district) &&
+        inventory.GetComponent<IInventoryValidator>() is { ValidInventory: true } &&
+        inventory.GetComponent<BlockableObject>() is { IsUnblocked: true };
+
     private bool UsableReturnInventory(Inventory inventory, bool requireCapacity)
     {
-        if (!inventory || !inventory.Enabled || ReferenceEquals(inventory, _equipment.Inventory) ||
-            inventory.GetComponent<DistrictBuilding>() is not { } building ||
-            !ReferenceEquals(building.District, _citizen.AssignedDistrict) ||
-            inventory.GetComponent<IInventoryValidator>() is not { ValidInventory: true } ||
-            inventory.GetComponent<BlockableObject>() is not { IsUnblocked: true }) return false;
+        if (ReferenceEquals(inventory, _equipment.Inventory) || !OpenInDistrict(inventory, _citizen.AssignedDistrict))
+            return false;
         // The rack deliberately has no public input, so it cannot appear in
         // ActiveInventoriesWithCapacity. Require the exact live inventory.
         if (inventory.GetComponent<FireBellStation>() is { } bell && ReferenceEquals(inventory, bell.Returns))

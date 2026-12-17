@@ -60,6 +60,13 @@ class BellWatchTests(unittest.TestCase):
         with redirect_stdout(StringIO()) as report:
             check_call(log, 13, rows, [])
         self.assertIn("updates until panel shows collection 1 ", report.getvalue())
+        current = log.replace("Workplaces allowing brigade duty in this district", "Participating workplaces in district")
+        current = current.replace("A volunteer is collecting water", "Fetching 2 · Delivering 1 · Returning 0")
+        self.assertIn("Fetching 2", current)
+        with redirect_stdout(StringIO()):
+            check_call(current, 13, rows, [])
+        with self.assertRaises(ValueError):
+            check_call(current.replace("Fetching 2", "Fetching 0"), 13, rows, [])
 
     def test_resuming_a_deposit_does_not_count_another_failed_delivery(self):
         phases = ["ApproachingFire", "Returning", "Idle", "Returning", "ApproachingFire", "Returning"]

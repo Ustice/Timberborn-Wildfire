@@ -252,15 +252,16 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     {
         var district = bell.GetComponent<DistrictBuilding>()?.District;
         if (district is null) return false;
-        if (bell.Returns && bell.Returns.Enabled && bell.Returns.HasUnreservedCapacity(WardenEquipment.Bucket) &&
-            bell.GetComponent<IInventoryValidator>() is { ValidInventory: true }) return true;
+        if (BorrowedDutyExecutor.OpenInDistrict(bell.Returns, district) &&
+            bell.Returns.HasUnreservedCapacity(WardenEquipment.Bucket)) return true;
         var registry = district.GetComponent<DistrictInventoryRegistry>();
         foreach (var tank in registry.ActiveInventoriesWithCapacity(WardenEquipment.WaterId))
-            if (tank && tank.Enabled && tank.HasUnreservedCapacity(WardenEquipment.Bucket))
+            if (BorrowedDutyExecutor.OpenInDistrict(tank, district) && tank.HasUnreservedCapacity(WardenEquipment.Bucket))
                 return true;
         foreach (var tank in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
-            if (BorrowedDutyExecutor.CanHoldReturns(tank) ||
-                bell.AllowTankWater && BorrowedDutyExecutor.HasSpareWater(tank, 0)) return true;
+            if (BorrowedDutyExecutor.OpenInDistrict(tank, district) &&
+                (BorrowedDutyExecutor.CanHoldReturns(tank) ||
+                 bell.AllowTankWater && BorrowedDutyExecutor.HasSpareWater(tank, 0))) return true;
         return false;
     }
 
