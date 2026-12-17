@@ -47,7 +47,7 @@ public sealed class InitialEnvironmentProjectionTests
         Assert.Equal((double)float.Epsilon, contact.OverlapDepth);
         Assert.Equal(4, contact.CellIndex);
         Assert.Equal(FireSimBaselineDefinition.Badwater, result.MaterialBaseline.GetCell(4));
-        Assert.Equal(new(3, 0), result.InitialFields[4]);
+        Assert.Equal(new(0, 0), result.InitialFields[4]);
         Assert.Equal(FireSimBaselineDefinition.Empty, result.MaterialBaseline.GetCell(5));
     }
 

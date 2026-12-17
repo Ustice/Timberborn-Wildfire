@@ -47,7 +47,8 @@ public sealed class TimberbornInitialEnvironmentProjection
         {
             int cell = contact.CellIndex;
             contacts.Add(contact);
-            fields[cell] = fields[cell] with { Wetness = FloodContact.Saturated };
+            byte uptake = FloodContact.Uptake(contact.OverlapDepth);
+            if (uptake > fields[cell].Wetness) fields[cell] = fields[cell] with { Wetness = uptake };
         }
 
         return new(capture, baseline, fields,

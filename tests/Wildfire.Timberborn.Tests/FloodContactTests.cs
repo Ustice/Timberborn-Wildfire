@@ -15,11 +15,39 @@ public sealed class FloodContactTests
         var sim = Snapshot(capture.Grid, [Fuel, Fuel, Fuel, Fuel, 0, Fuel], [1, 2, 3, 0, 4, 5]);
         List<FireSimChange> changes = [];
         TimberbornFloodContact.Append(changes, capture, sim, null);
-        Assert.Equal(new FireSimChange[] { new(0, SetWater: 3), new(2, SetWater: 3) }, changes);
+        Assert.Equal(new FireSimChange[] { new(0, SetWater: 1), new(2, SetWater: 3) }, changes);
         changes.Clear();
         var drained = new TimberbornInitialEnvironmentCapture(capture.Grid, [], [], [new(0, 0, 0, 6, 0, 0, 20)]);
         TimberbornFloodContact.Append(changes, drained, sim, null);
         Assert.Empty(changes);
+    }
+
+    [Fact]
+    public void ShallowCrestWetsEachLayerWithoutReducingPendingBucketOrSoilMoisture()
+    {
+        var capture = new TimberbornInitialEnvironmentCapture(new(2, 1, 3), [1], [new(3, 12, 0, true, false)],
+            [new(0, 0, 0, 3, 1.01f, 0, 0), new(1, 0, 1, 3, .05f, 0, 0)]);
+        var initial = TimberbornInitialEnvironmentProjection.Project(capture);
+        Assert.Equal(new byte[] { 3, 0, 1, 3, 0, 0 }, initial.InitialFields.Select(f => f.Wetness));
+        var sim = Snapshot(capture.Grid, [Fuel, 0, Fuel, Fuel, Fuel, Fuel], [1, 0, 1, 2, 1, 2])
+            with { PendingChanges = [new(2, AddWater: 3)] };
+        List<FireSimChange> changes = [];
+        TimberbornFloodContact.Append(changes, capture, sim, null);
+        Assert.Equal(new FireSimChange[] { new(0, SetWater: 3), new(2, AddWater: 1), new(3, SetWater: 2) }, changes);
+    }
+
+    [Fact]
+    public void ResidualFilmDoesNotPreventNormalDryingOrRootUptake()
+    {
+        var capture = new TimberbornInitialEnvironmentCapture(new(2, 1, 2), [0, 1],
+            [new(2, 0, 0, false, false), new(3, 12, 0, true, false)],
+            [new(0, 0, 1, 2, .003f, 0, 0), new(1, 0, 1, 2, .003f, 0, 0)]);
+        var sim = Snapshot(capture.Grid, [0, 0, PackedCell.SetWater(Fuel, 3), Fuel], [0, 0, 1, 2]);
+        sim.CompanionFields[3] = (uint)WildfireMaterialClass.Tree;
+        List<FireSimChange> changes = [];
+        TimberbornFloodContact.Append(changes, capture, sim with { Tick = 2 }, null);
+        TimberbornFloodContact.Append(changes, capture, sim with { Tick = 3 }, null);
+        Assert.Equal(new FireSimChange[] { new(2, SetWater: 2), new(3, SetWater: 1) }, changes);
     }
 
     [Theory]

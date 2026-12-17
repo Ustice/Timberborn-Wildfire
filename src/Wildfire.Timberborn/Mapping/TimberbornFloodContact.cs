@@ -14,6 +14,8 @@ internal static class TimberbornFloodContact
         foreach (var contact in environment.ReadContacts())
         {
             int index = contact.CellIndex;
+            byte uptake = FloodContact.Uptake(contact.OverlapDepth);
+            if (uptake == 0) continue;
             passive?.Remove(index); // Even a saturated cell needs its contact respected.
             ushort cell = simulation.Cells[index];
             if (arrivals != null && arrivals.TryGetValue(index, out var request))
@@ -31,7 +33,8 @@ internal static class TimberbornFloodContact
             }
             else if (simulation.TargetIds[index] == 0) continue;
 
-            if (FloodContact.WetFuel(index, cell) is { } change) changes.Add(change);
+            if (FloodContact.WetFuel(index, cell, uptake, simulation.PendingChanges) is { } change)
+                changes.Add(change);
         }
 
         if (passive is null) return;

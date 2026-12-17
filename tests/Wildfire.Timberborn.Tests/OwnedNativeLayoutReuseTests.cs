@@ -528,7 +528,7 @@ public sealed class OwnedMaterialBaselineReuseTests
         var projection = TimberbornInitialEnvironmentProjection.Project(wet);
         Assert.Equal(.8f, Assert.Single(projection.LiquidContacts).Contamination);
         Assert.Equal(FireSimBaselineDefinition.OpenSoil, projection.MaterialBaseline.GetCell(1));
-        Assert.Equal(FloodContact.Saturated, projection.InitialFields[1].Wetness);
+        Assert.Equal(0, projection.InitialFields[1].Wetness);
     }
 
     [Fact]
