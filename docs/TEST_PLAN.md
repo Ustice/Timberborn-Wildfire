@@ -637,7 +637,7 @@ will reach the fire.
 
 The 0.85 m case is a balance check worth keeping. At step 7 only
 0.00068 m had reached the entrance, compared with 0.091 m in the
-fully open case. Direct contact currently saturates the fuel cell at
+fully open case. That version saturated the fuel cell at
 either depth. By step 9 the shallower release had delivered 0.102 m
 at the entrance. This trial cannot establish whether an isolated
 trickle would protect a larger fire.
@@ -650,6 +650,29 @@ stored goods. All 244 remaining dispatches matched the uninterrupted
 run for active field cells, heat readings, gate signals and water
 contact at the entrance. The largest difference in sampled water
 depth across the four tiles was below 0.000001 m.
+
+#### How much water reaches the fire?
+
+Three disposable copies of the same day 452 district used the extracted
+0.1.0.33 Mac kit (`9bfb7bcc0467`). All held the wind constant and opened
+the same gate fully on the first high signal at step 5. The observer
+charged the one-tile pond directly. The 100 residents went about their
+normal jobs. The warehouse held 745 paper at ignition.
+
+| Starting depth | Furthest observed contact | Peak burning tiles | Damage records at dawn |
+| --- | --- | ---: | ---: |
+| 0.05 m | Pond only | 92 | 106 |
+| 0.20 m | Road at step 7 | 92 | 106 |
+| 0.40 m | Warehouse at step 7 | 1 | 0 |
+
+The first two runs both reached 274 distinct horizontal tiles. Their
+fields differed starting at step 9. In the last run the entrance
+was only 0.0031 m deep at step 7, yet that extinguished the fire
+immediately. The water rose to 0.0447 m at step 8 and peaked at
+0.0558 m at step 9. These observations motivated depth-dependent
+wetting. Repeat the [gate comparison](../scripts/qa/season/README.md#warehouse-floodgate)
+after changes. Check when heat and flame disappear separately from the
+first positive depth. The volumes depend on the road and terrain.
 
 ### Reopen the warehouse district
 

@@ -16,6 +16,10 @@ Irrigation, forestry, spacing, paths, water access and vertical construction all
 
 Keep the same spark rule across difficulties for now. A [drought comparison](TEST_PLAN.md#drought-exposure) shows how longer dry seasons already increase the chance of a spark. Measure how long real settlements keep fuel wet before adjusting accident frequency. Give an ordinary prepared settlement enough time to respond. Tune against real travel and work times, keeping development acceleration separate.
 
+**Check where the water lands.** A sensor can open a floodgate while the water stops in the street. Test the route before an emergency. A trace of water under 0.01 m deep has no direct effect on fire. A shallow flow wets fuel gradually and 0.10 m soaks it in a single fire step. Water above a solid floor protects only the level it reaches. A bucket still gives its target a full soaking.
+
+Select a building to check the result. **Partly wet base** means some of the remaining fuel on that floor is still dry. A workshop can throw a spark from a dry tile even if another part of the floor is wet. Check above the floor for burning upper levels.
+
 **Where a fire can start.** Select a dead plant, Grill, Bakery or Smelter to see what can start a fire there. A dry dead plant with fuel can start one even at zero heat. Clear it or irrigate the root layer. A fueled workshop needs staff and room to work before it can throw sparks. Pause production or wet its floor. Nearby fires can still spread to an idle building. These hints describe local conditions. The settlement gets a single rare chance at an accident, with greater odds in drought.
 
 **Find spark risks.** Open the Heat tab and choose **Dead plants** or **Workshops**. Each click selects the next possible source on visible levels and centers the camera there. It works while paused. Lower the cutaway to check a lower farm. Raising it brings the upper floors back into the search. A search never rolls for a fire or issues orders.
