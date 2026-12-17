@@ -97,19 +97,49 @@ def check_survey(log):
     return reports
 
 
+def check_ordinary(folder, start, end, log):
+    # Depending on farm timing a kohlrabi can be harvested before the
+    # gatherer returns, exposing another unit until the farmer replants.
+    def index(x, y, z):
+        return x + 128 * (y + 128 * z)
+
+    changes = {i: ((a >> 9) & 7) - ((b >> 9) & 7)
+               for i, (a, b) in enumerate(zip(start.air, end.air)) if (a ^ b) & (63 << 9)}
+    loose, crop = index(66, 51, 16), index(67, 52, 16)
+    require(changes in ({loose: 1}, {loose: 1, crop: 1}), "Unexpected loss or change to protected ash")
+    if crop in changes:
+        at(world(folder / "settled.timber")[1], "Kohlrabi", 67, 52, 16)
+        delivered = world(folder / "delivered.timber")[1]
+        require(not any(e["Components"].get("BlockObject", {}).get("Coordinates") ==
+                        {"X": 67, "Y": 52, "Z": 16} for e in delivered.values()),
+                "Second site was not clear at the first delivery")
+    require(log.count("ASH phase=Returning") == len(changes) == stock(world(folder / "end.timber")[1]),
+            "Unpaid or missing ordinary trip")
+    print("Automatic deposits", len(changes), "remaining on ground", field(end))
+
+
 def audit(folder, source, *, blocked=False):
     check_archive(folder)
     require(digest(folder / "copy" / (folder.name + ".timber")) == digest(source), "Input changed")
     log = (folder / "game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
     mode = (folder / "collect-ash").read_text()
-    if mode in ("survey", "berries", "survey-return"):
+    ordinary = mode in ("ordinary", "ordinary-before", "ordinary-return")
+    if ordinary:
+        require("ASH priority=none" in log, "Expected the unchanged default priority")
+        for name in ("opening", "delivered", "end"):
+            save = folder / (name + ".timber")
+            if save.exists():
+                flag = at(world(save)[1], "GathererFlag.IronTeeth", 59, 65, 16)
+                require(not flag["Components"].get("GatherablePrioritizer", {}).get("PrioritizedGatherable"),
+                        "Default gathering changed the flag priority")
+    if ordinary or mode in ("survey", "berries", "survey-return"):
         check_package(folder, "SeasonObserver")
-    if mode == "survey-return":
+    if mode in ("survey-return", "ordinary-return"):
         require(check_package(folder, "SeasonObserver") == check_package(source.parent, "SeasonObserver"),
                 "Changed player package across pickup")
-    if mode in ("return", "survey-return"):
-        return check_return(folder, log, source, 39 if mode == "survey-return" else 40)
+    if mode in ("return", "survey-return", "ordinary-return"):
+        return check_return(folder, log, source, 40 if mode == "return" else 39)
     observed, marker, _ = log.partition("SEASON finished day=219")
     require(marker, "Incomplete watch")
     require("ASH selected workers=18 stored=0" in observed, "Unexpected gatherer")
@@ -128,9 +158,17 @@ def audit(folder, source, *, blocked=False):
         if file.exists():
             state = Reading(file, 128)
             print(tag, state.tick, "field", field(state), "flag", stock(world(file)[1]))
-    if mode in ("survey", "berries"):
+    if ordinary or mode in ("survey", "berries"):
         reports = check_survey(observed)
         start = check_settling(folder, start)
+        if ordinary:
+            produce = re.findall(r"^ASH_BERRIES amount=([1-9]\d*) stock=[1-9]\d* type=Produced$", observed, re.M)
+            require(produce, "Expected native berry gathering alongside the ash opportunity")
+            print("Berries produced", sum(map(int, produce)))
+            if mode == "ordinary-before":
+                require("ASH phase=" not in observed and same_ash(end, start) and stock(world(folder/"end.timber")[1]) == 0,
+                        "Pre-fix baseline unexpectedly collected ash")
+                return
         if mode == "berries":
             flag = at(world(folder / "end.timber")[1], "GathererFlag.IronTeeth", 59, 65, 16)
             require(flag["Components"]["GatherablePrioritizer"]["PrioritizedGatherable"] == "ContaminatedAshField"
@@ -140,7 +178,8 @@ def audit(folder, source, *, blocked=False):
                     same_ash(end, start) and stock(world(folder/"end.timber")[1]) == 0,
                     "Gatherer took an unrequested deposit")
             return
-        require(any("Separate ash storage 1/20" in row and "No loose fertile ash" in row for row in reports),
+        require(any("Separate ash storage 1/20" in row and
+                    ("No loose ash" if ordinary else "No loose fertile ash") in row for row in reports),
                 "First delivery did not reach the panel")
     if blocked:
         require("reason=unsafe_route" in observed and "ASH phase=" not in observed and
@@ -149,6 +188,8 @@ def audit(folder, source, *, blocked=False):
         print("No trip. Route rejected.")
         return
     check_first_delivery(folder, start, before)
+    if ordinary:
+        return check_ordinary(folder, start, end, observed)
     require(field(end) == field(start) - 1 and stock(world(folder / "end.timber")[1]) == 1, "Unexpected final ash balance")
 
 

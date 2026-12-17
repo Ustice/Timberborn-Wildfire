@@ -76,6 +76,16 @@ internal static class WorkBench
             Check("field");
             field.Accept = false;
             Check("field", "idle");
+            // A plant priority gives native gathering first refusal. If both
+            // native offers decline, the flag can still pick up loose ash.
+            field.Accept = true;
+            bell.Accept = false;
+            TimberbornWorkplaceBehaviors.PrioritizeRoutine(workplace, field, nativeFirst: true);
+            Check("idle");
+            idle.Accept = false;
+            Check("idle", "bell", "field");
+            TimberbornWorkplaceBehaviors.PrioritizeRoutine(workplace, field);
+            Check("field");
             Debug.Log("BENCH native worker accepted bell, fell through on refusal and restored normal order");
         }
         finally { UnityEngine.Object.DestroyImmediate(host); }

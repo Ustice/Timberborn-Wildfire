@@ -52,18 +52,19 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
                 b.Coordinates == new Vector3Int(59, 65, 16));
         if (flag.GetComponent<PausableBuilding>().Paused) throw new InvalidDataException("Flag paused");
         var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "collect-ash"));
-        Survey = mode is "survey" or "berries";
+        bool defaults = mode is "ordinary" or "ordinary-before" or "ordinary-return";
+        Survey = mode is "survey" or "berries" or "ordinary" or "ordinary-before";
         filling = mode == "cleanup-range";
         bool cleanup = filling || mode is "cleanup" or "cleanup-return" or "berries";
         if (cleanup) good = "ContaminatedAsh";
         var ash = templates.GetTemplate(cleanup ? "ContaminatedAshField" : TimberbornFireRuntime.FertileAshFieldGatherableTemplateName)
             .Blueprint.Specs.OfType<GatherableSpec>().Single();
         var choice = flag.GetComponent<GatherablePrioritizer>();
-        restart = mode is "return" or "cleanup-return" or "survey-return";
-        if (!restart && !filling && !mode.StartsWith("pair-")) choice.PrioritizeGatherable(ash);
-        if (choice.PrioritizedGatherable != ash) throw new InvalidDataException("Ash priority unavailable");
+        restart = mode is "return" or "cleanup-return" or "survey-return" or "ordinary-return";
+        if (!defaults && !restart && !filling && !mode.StartsWith("pair-")) choice.PrioritizeGatherable(ash);
+        if (choice.PrioritizedGatherable != (defaults ? null : ash)) throw new InvalidDataException("Unexpected gatherer priority");
         output = flag.GetComponent<FertileAshOutput>();
-        if (mode == "berries")
+        if (defaults || mode == "berries")
         {
             ordinary = flag.GetComponent<SimpleOutputInventory>().Inventory;
             ordinary.InventoryStockChanged += OnGathered;
@@ -73,7 +74,7 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
             team = new AshTeamWatch(entities, flag, ash, workers, mode != "pair");
         camera.RestoreState(new CameraState(new Vector3(59.5f, 16, 65.5f), .4f, 8, 60));
         selection.Select(flag);
-        Debug.Log($"ASH priority={good}");
+        Debug.Log(defaults ? "ASH priority=none" : $"ASH priority={good}");
         Debug.Log($"ASH selected workers={workers.Length} stored={output.Inventory.AmountInStock(good)}");
     }
 

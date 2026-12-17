@@ -26,18 +26,20 @@ public sealed partial class TimberbornFireRuntime
         return survey;
     }
 
-    internal bool TryFindAshHarvestTarget(Vector3Int center, WildfireAshQuality quality,
+    internal bool HasAshDeposits => _ashFieldService.Entries.Count != 0;
+
+    internal bool TryFindAshHarvestTarget(Vector3Int center, AshCandidates candidates,
         AshRouteFailures failedRoutes, out AshHarvestTarget target)
     {
         target = default;
         if (GatheringArea(center) is not { } area) return false;
-        failedRoutes.SearchFrom(center.x, center.y, center.z, quality);
+        failedRoutes.SearchFrom(center.x, center.y, center.z, candidates.Priority);
         NearbyAsh? best = null;
         AshTripSurvey? trips = null;
         long revision = FireObservationRevision;
         foreach (var candidate in _ashFieldService.Entries.Values)
         {
-            if (candidate.Quality != quality || area.Read(candidate) is not { } deposit) continue;
+            if (!candidates.Accepts(candidate.Quality) || area.Read(candidate) is not { } deposit) continue;
             if (!failedRoutes.Prefer(deposit, best, revision)) continue;
             var (x, y, z) = area.Grid.FromIndex(deposit.Index);
             if (ProtectedFertilizer(x, y, z, deposit.Contamination)) continue;

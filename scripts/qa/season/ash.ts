@@ -6,7 +6,7 @@ import { watchRecovery } from "./recovery";
 
 const [parent, mode = "flag", ...extra] = Bun.argv.slice(2);
 const team = ["pair", "pair-outbound", "pair-pending"].includes(mode);
-const survey = mode === "survey" || mode === "survey-return" || mode === "berries";
+const survey = ["survey", "survey-return", "berries", "ordinary-before", "ordinary", "ordinary-return"].includes(mode);
 if ((team || survey) && !Bun.env.WILDFIRE_QA_PACKAGE) throw new Error("Use a pinned Mac player package");
 const cleanup = ["cleanup", "cleanup-control", "cleanup-return", "cleanup-range"].includes(mode);
 if ((!team && !cleanup && !survey && !["flag", "return"].includes(mode)) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
@@ -15,7 +15,7 @@ const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 const dawn = "6e41746b6a629a37c769a5d6ca4cee2bfba15703c41d9591aa640861fb062e45";
 const carried = "645a2c71755979156318fb138009f8932b0e75eaed8ae50a2481c4e5c1343f1a";
-const returning = mode === "return" || mode === "cleanup-return" || mode === "survey-return";
+const returning = mode === "return" || mode === "cleanup-return" || mode === "survey-return" || mode === "ordinary-return";
 const file = join(previous, returning ? "carrying.timber" : "end.timber");
 if (team) {
   const first = mode === "pair";
@@ -24,7 +24,7 @@ if (team) {
   const save = first ? file : join(previous, mode.slice(5) + ".timber");
   await watchRecovery(previous, save, first ? dawn : checksum(save), "collect-ash", mode, 219, "ash_team.py");
 } else if (survey) {
-  if (returning && readFileSync(join(previous, "collect-ash"), "utf8") !== "survey")
+  if (returning && readFileSync(join(previous, "collect-ash"), "utf8") !== mode.slice(0, -7))
     throw new Error("Expected an archived survey with a paid pickup");
   await watchRecovery(previous, file, returning ? checksum(file) : dawn, "collect-ash", mode, 219, "ash.py");
 } else if (cleanup) {
