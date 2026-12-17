@@ -23,6 +23,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         var listener = new WetnessListener();
         using var subscription = step.Subscribe(listener);
         step.StageSettledField(backend, 1);
+        Assert.True(step.TryObserveSettledField(backend, out var original, out var air));
         var key = step.PlanSettledField(backend, _ => step.PlanningSequence);
         step.RegisterChange(new(1, SetWater: 1));
         step.RegisterChange(new(0, SetWater: 3));
@@ -37,6 +38,11 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Equal(0, step.PendingChangeCount);
         Assert.Equal(2, backend.Applied.Length);
         Assert.Empty(step.StageSettledField(backend, 1));
+        Assert.True(step.TryObserveSettledField(backend, out var flooded, out var unchangedAir));
+        Assert.NotSame(original, flooded);
+        Assert.Equal(source.Cells, original);
+        Assert.Equal([wet, dry], flooded);
+        Assert.Same(air, unchangedAir);
         step.PlanSettledField(backend, state =>
         {
             Assert.NotNull(step.PlanningSequence);
@@ -46,6 +52,10 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         });
         Assert.Empty(step.Tick(backend).Deltas);
         Assert.Equal(6u, Assert.Single(backend.Rested));
+        step.StageSettledField(backend, 1);
+        Assert.True(step.TryObserveSettledField(backend, out var resting, out var restingAir));
+        Assert.Same(flooded, resting);
+        Assert.Same(air, restingAir);
         Assert.Equal(1, backend.Captures);
     }
 

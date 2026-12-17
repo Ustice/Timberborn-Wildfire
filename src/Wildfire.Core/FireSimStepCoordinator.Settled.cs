@@ -154,8 +154,8 @@ public sealed partial class FireSimStepCoordinator
             transport = Array.Empty<uint>();
             return false;
         }
-        cells = _observedCells.Observe(_settled!.Cells, _stationary is not null);
-        transport = _observedTransport.Observe(_settled.TransportFields, _stationary is not null);
+        cells = _observedCells.Observe(_settled!.Cells, _stationary);
+        transport = _observedTransport.Observe(_settled.TransportFields, _stationary);
         return true;
     }
 
@@ -166,13 +166,19 @@ public sealed partial class FireSimStepCoordinator
         private T[] _last = Array.Empty<T>();
         private IReadOnlyList<T> _view = Array.Empty<T>();
 
-        public IReadOnlyList<T> Observe(T[] source, bool stationary)
+        private StationarySequence? _publishedSequence;
+
+        public IReadOnlyList<T> Observe(T[] source, StationarySequence? sequence)
         {
+            // Only a completed rest can carry the same sequence across ticks.
+            // Even a cold water edit starts a new one. Active fields have no key.
+            if (sequence is not null && ReferenceEquals(sequence, _publishedSequence)) return _view;
             if (!MemoryMarshal.AsBytes(source.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(_last.AsSpan())))
             {
                 _last = (T[])source.Clone();
-                _view = new PublishedPlane<T>(_last, stationary);
+                _view = new PublishedPlane<T>(_last, sequence is not null);
             }
+            _publishedSequence = sequence;
             return _view;
         }
     }
