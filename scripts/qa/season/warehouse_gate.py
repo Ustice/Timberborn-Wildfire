@@ -6,7 +6,7 @@ from cooling import projection
 from factory import read_world
 from warehouse_bell import building_damage
 
-GATE_MODES = ("paper-closed", "paper-gate", "paper-sill", "paper-flow")
+GATE_MODES = ("paper-closed", "paper-gate", "paper-sill", "paper-flow", "paper-trickle", "paper-unit", "paper-double")
 
 
 def layout(entities):
@@ -46,6 +46,7 @@ def check_setup(opening, setup, mode):
 def check_flow(rows, mode, peaks):
     connected = mode != "paper-closed"
     require([int(r["step"]) for r in rows] == list(range(len(peaks))), "Incomplete circuit observations")
+    fill = {"paper-trickle": .05, "paper-unit": .2, "paper-double": .4}.get(mode, .9)
     first_signal = None
     arrivals = {}
     for step, row in enumerate(rows):
@@ -60,17 +61,21 @@ def check_flow(rows, mode, peaks):
         if signal and first_signal is None:
             first_signal = step
         depth = {key: float(row[key]) for key in ("pond", "outlet", "road", "paper")}
-        require(all(0 <= d <= .9 for d in depth.values()), "Unexpected water depth")
+        require(all(0 <= d <= fill + 1e-7 for d in depth.values()), "Unexpected water depth")
         require(row["wet"] == str(depth["paper"] > 0), "Warehouse water contact mismatch")
         for key in ("outlet", "road", "paper"):
             if depth[key] > 0:
                 arrivals.setdefault(key, step)
-    require(first_signal and .895 < float(rows[1]["pond"]) <= .9, "Missing alarm or reservoir charge")
-    if connected:
+    require(first_signal and fill - .005 < float(rows[1]["pond"]) <= fill + 1e-7, "Missing alarm or reservoir charge")
+    if mode == "paper-trickle":
+        require(not arrivals and float(rows[-1]["pond"]) == 0, "Expected the shallow charge to disappear in place")
+    elif connected:
         require("outlet" in arrivals and first_signal <= arrivals["outlet"], "No release after alarm")
-        require("road" in arrivals and "paper" in arrivals, "Release missed warehouse")
-        require(arrivals["outlet"] <= arrivals["road"] <= arrivals["paper"],
-                "Water bypassed the road")
+        require("road" in arrivals and arrivals["outlet"] <= arrivals["road"], "Water bypassed the road")
+        if mode == "paper-unit":
+            require("paper" not in arrivals, "Expected the single unit to stop at the road")
+        else:
+            require("paper" in arrivals and arrivals["road"] <= arrivals["paper"], "Release missed warehouse")
     else:
         require(not arrivals, "Unwired gate leaked")
     return first_signal, arrivals
@@ -93,7 +98,7 @@ def audit_gate(folder, log, mode, start, opening, fields, final):
           "reservoir after first pulse", next((r["pond"] for r in rows[alarm:] if r["signal"] == "Off"), None))
     damage = building_damage(final)
     print("Damaged structures and stockpiles at dawn", len(damage))
-    if mode != "paper-closed":
+    if mode not in ("paper-closed", "paper-trickle", "paper-unit"):
         require(not fields[max(fields)] and not damage, "Connected warehouse did not recover by dawn")
     if mode == "paper-flow":
         flowing = Reading(folder / "flowing.timber", 128)

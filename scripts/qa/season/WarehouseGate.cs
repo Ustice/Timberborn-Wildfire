@@ -26,7 +26,8 @@ public sealed class WarehouseGate(IThreadSafeWaterMap water, IWaterService liqui
     private Action<string> saveFlow;
     private bool release;
 
-    internal static bool Enabled(string mode) => mode is "paper-gate" or "paper-closed" or "paper-sill" or "paper-flow";
+    internal static bool Enabled(string mode) => mode is "paper-gate" or "paper-closed" or "paper-sill" or "paper-flow"
+        or "paper-trickle" or "paper-unit" or "paper-double";
 
     internal void Prepare(string mode, Action<string> save)
     {
@@ -42,7 +43,13 @@ public sealed class WarehouseGate(IThreadSafeWaterMap water, IWaterService liqui
         sensor = Build("Wildfire.HeatSensor", Outlet + Vector3Int.left * 2).GetComponent<HeatSensor>();
         gate.SetAutomationHeightAndSynchronize(mode == "paper-sill" ? .85f : 0f);
         if (mode != "paper-closed") gate.GetComponent<Automatable>().SetInput(sensor.GetComponent<Automator>());
-        liquid.AddCleanWater(Pond, .9f);
+        liquid.AddCleanWater(Pond, mode switch
+        {
+            "paper-trickle" => .05f,
+            "paper-unit" => .2f,
+            "paper-double" => .4f,
+            _ => .9f
+        });
         Observe(0);
     }
 

@@ -882,15 +882,19 @@ for timing comparisons because the panel run moves the camera.
 ### Warehouse floodgate
 
 With the same pinned kit and original day 452 archive, use the warehouse
-`factory.ts` command above with each of these modes. All three preserve
+`factory.ts` command above with each of these modes. All preserve
 the entrance road, build the same three levees, single floodgate and Heat
-Sensor, and queue a one-time 0.9 m fill in a one-tile reservoir. The
+Sensor, and fill a one-tile reservoir once. The default fill is 0.9 m. The
 default exposed heat threshold is 6. There is no Fire Bell or manual
 intervention after ignition.
 
 - `paper-closed` leaves the output disconnected.
 - `paper-gate` connects the output to lower the gate from 1 m to zero.
 - `paper-sill` sets the connected height to 0.85 m instead.
+- `paper-trickle`, `paper-unit` and `paper-double` use the same connected
+  gate as `paper-gate` but start with 0.05, 0.2 and 0.4 m respectively.
+  Check where each pulse stops and whether the first wet sample coincides
+  with the end of the fire. These are test fills. No tank pays for them.
 
 Compare pairs with `python3 -B scripts/qa/season/district_weather.py LEFT_FOLDER RIGHT_FOLDER`.
 Read the water depths separately from the signal. A command alone cannot

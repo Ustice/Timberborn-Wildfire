@@ -18,6 +18,24 @@ class GateTest(TestCase):
         self.assertEqual(check_flow(self.rows, "paper-gate", self.peaks),
                          (1, {"outlet": 2, "road": 2, "paper": 3}))
 
+    def test_shallow_pond_must_be_charged_and_never_reach_the_outlet(self):
+        for row, depth in zip(self.rows, (0, .05, .025, 0)):
+            row.update(pond=depth, outlet=0, road=0, paper=0, wet="False")
+        self.assertEqual(check_flow(self.rows, "paper-trickle", self.peaks), (1, {}))
+        self.rows[2]["outlet"] = .001
+        with self.assertRaisesRegex(ValueError, "disappear in place"):
+            check_flow(self.rows, "paper-trickle", self.peaks)
+
+    def test_small_release_rejects_full_reservoir(self):
+        with self.assertRaisesRegex(ValueError, "Unexpected water depth"):
+            check_flow(self.rows, "paper-unit", self.peaks)
+        self.rows[1]["pond"] = .2
+        self.rows[2].update(pond=.1, outlet=.05)
+        with self.assertRaisesRegex(ValueError, "stop at the road"):
+            check_flow(self.rows, "paper-unit", self.peaks)
+        self.rows[3].update(paper=0, wet="False")
+        self.assertEqual(check_flow(self.rows, "paper-unit", self.peaks)[1], {"outlet": 2, "road": 2})
+
     def test_open_command_does_not_prove_flow(self):
         self.rows[2]["outlet"] = 0
         with self.assertRaisesRegex(ValueError, "No release"):
