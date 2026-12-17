@@ -1,4 +1,7 @@
 using Timberborn.CameraSystem;
+using Timberborn.EnterableSystem;
+using Timberborn.GameDistricts;
+using Timberborn.StatusSystem;
 using Timberborn.Navigation;
 using Timberborn.MapStateSystem;
 using Timberborn.WorkSystem;
@@ -27,6 +30,10 @@ internal static class ApproachLocatorBench
             ["Wildfire.FireBell.Volunteers"] = "Volunteers",
             ["Wildfire.FireBell.Keepers"] = "Keepers {0}/{1}",
             ["Wildfire.FireBell.NoApproach"] = "Need safe path",
+            ["Wildfire.FireBell.Hot"] = "Unsafe heat",
+            ["Wildfire.FireBell.Damaged"] = "Fire damage",
+            ["Wildfire.FireBell.NoKeeper"] = "Vacant",
+            ["Wildfire.FireBell.AwaitingKeeper"] = "On the way",
             ["Wildfire.FireBell.NoShore"] = "Need water",
             ["Wildfire.FireBell.Participants"] = "Participants {0}",
             ["Wildfire.FireBell.Coverage"] = "Range {0} crew {1}",
@@ -150,6 +157,7 @@ internal static class ApproachLocatorBench
         var crew = new FireBellMobilization(null, field, targets, null, null,
             new NativeResourceCoordinator());
         var host = new GameObject("Bell panel");
+        var keeper = new GameObject("Bell keeper");
         var fragment = new FireBellPreparationFragment(loc, crew, field, camera, targets);
         var panel = fragment.InitializeFragment();
         root.Add(panel);
@@ -157,8 +165,23 @@ internal static class ApproachLocatorBench
         {
             var station = new FireBellStation(crew) { Standby = BellStandby.NoApproach, Obstruction = report };
             var workplace = Empty<Workplace>();
-            BindWithLookups(host, new[] { typeof(FireBrigadeWorkplace) }, station, workplace, Empty<PausableBuilding>());
-            Set(workplace, "_assignedWorkers", new List<Worker> { Empty<Worker>() });
+            var status = Empty<OwnedStructureFireStatus>();
+            Set(status, "_danger", StatusToggle.CreatePriorityStatus("Hot", "Hot"));
+            Set(status, "_damage", StatusToggle.CreatePriorityStatus("Damage", "Damage"));
+            var gate = Empty<Enterable>();
+            var district = Empty<DistrictBuilding>();
+            BindWithLookups(host, new[] { typeof(FireBrigadeWorkplace) }, station, workplace, Empty<PausableBuilding>(),
+                status, gate, district);
+            Set(district, "<District>k__BackingField", Empty<DistrictCenter>());
+            var worker = Empty<Worker>();
+            var entry = Empty<Enterer>();
+            var shift = Empty<WorkerWorkingHours>();
+            Bind(keeper, worker, entry, shift);
+            Set(shift, "_ignoreWorkingHours", true);
+            Set(worker, "<Workplace>k__BackingField", workplace);
+            worker.EnableComponent();
+            var staff = new List<Worker>();
+            Set(workplace, "_assignedWorkers", staff);
             Set(workplace, "_workplaceSpec", new WorkplaceSpec { MaxWorkers = 1 });
             var access = Empty<Accessible>();
             Set(access, "_accesses", new List<Vector3> { new(.5f, 1, 4.5f) });
@@ -167,6 +190,24 @@ internal static class ApproachLocatorBench
             Set(station, "<Finished>k__BackingField", true);
             workplace.EnableComponent();
             fragment.ShowFragment(station);
+            void Expect(string text)
+            {
+                fragment.UpdateFragment();
+                Require(panel.Query<Label>().ToList().Any(l => l.text.Contains(text)), "Missing bell state: " + text);
+            }
+            Expect("Keepers 0/1\nVacant");
+            staff.Add(worker);
+            Expect("Keepers 1/1\nOn the way");
+            staff.Clear();
+            status.Apply(true, true);
+            Expect("Unsafe heat");
+            status.Apply(true, false);
+            Expect("Fire damage");
+            status.Apply(false, false);
+            Expect("Keepers 0/1\nVacant");
+            staff.Add(worker);
+            Set(entry, "<CurrentBuilding>k__BackingField", gate);
+            Expect("Keepers 1/1\nNeed safe path");
             var fire = panel.Q<Button>("WildfireShowFire");
             Require(fire.style.display == DisplayStyle.Flex && fire.text == "Show fire · 1 tile burning", "No local fire at bell");
             using var focus = EventBase<NavigationSubmitEvent>.GetPooled();
@@ -207,6 +248,7 @@ internal static class ApproachLocatorBench
         finally
         {
             panel.RemoveFromHierarchy();
+            UnityEngine.Object.DestroyImmediate(keeper);
             UnityEngine.Object.DestroyImmediate(host);
         }
     }
