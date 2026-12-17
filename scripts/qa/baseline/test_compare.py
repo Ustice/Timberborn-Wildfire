@@ -11,6 +11,16 @@ def trace(points):
 
 
 class FrameTests(unittest.TestCase):
+    def test_projection_audit_cannot_be_used_as_a_frame_baseline(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from compare import audit
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "local-verify").touch()
+            with self.assertRaisesRegex(ValueError, "Projection audit"):
+                audit(folder, "wildfire")
+
     def test_player_run_requires_finished_simulation_without_fire_alerts(self):
         from compare import verify_player_run
         ready = ("wildfire_timberborn_runtime_initialize_completed status=ready width=256\n"

@@ -35,6 +35,8 @@ The local comparison runs for 240 native ticks at speed 1. It checks identical s
 
 For a separate diagnostic run, use `bun scripts/qa/baseline/play.ts wildfire local-trace`. This records stage times, net heap changes, and the families entering or leaving the observed set. It compares native create and delete notifications to the two settled observations. It leaves plant streaming disabled. The report includes median stage times for all steps and net managed heap changes for single-step intervals without a reported collection. The heap estimate is process-wide, can be negative, and does not count allocations. Keep these measurements separate from normal runs because tracing adds work.
 
+To audit the same settlement against fresh projections, run `bun scripts/qa/baseline/play.ts wildfire local-verify`. This checks 30 native ticks at speed 1 and requires independently verified layout reuse. It includes extra native reads and GPU synchronization. Never use its frames for a performance comparison.
+
 ## All three speeds with a released Mac build
 
 Start a new Folktails settlement on Plains at Easy difficulty without gameplay mods or tutorial. Save before unpausing. Pin that private save with the same two environment variables as above. Verify the playtest ZIP against its published SHA-256 and set `WILDFIRE_QA_PACKAGE` to the extracted Wildfire directory containing `manifest.json`.
@@ -110,6 +112,18 @@ Two more speed 1 replays of the same opening measured the CPU work spread over r
 These totals cover 240 native ticks and 144 fire steps with no ignitions in each run. The saving is mostly between steps. The mod still spends time reading native entities and reconciling the world on step frames.
 
 A third replay also suspended the fire renderer. The diagnostic recorded one `wildfire_visuals_idle` and no resumption through 240 ticks. The step frame median remained 66.84 ms. Frames without native ticks stayed near the display interval in both runs. Skipping two full-grid shader dispatches on a quiet map reduces submitted work. This comparison shows no measurable gain in typical frame time on this Mac.
+
+### Checking retained bodies and bushes
+
+Three diagnostic replays of the same opening used 240 native ticks, 144 fire steps and no ignitions. Times are medians in milliseconds.
+
+| Change | Membership | Plan | Advance | Step frame | Step frames ≥50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Quiet renderer | 4.50 | 3.44 | 46.25 | 66.84 | 141 |
+| Reuse verified material support | 1.93 | 0.73 | 39.63 | 66.65 | 138 |
+| Also pair bush observations | 1.93 | 0.64 | 39.37 | 66.68 | 114 |
+
+The last replay paired 4,658 plant checks per step at the median, up from 4,338. The slowest frame still took 350 ms. These single runs show less work during membership and planning but do not establish a separate speedup from bushes. An independent 30-tick replay checked 16 reused layouts, 17 reused native projections and three incremental updates across 18 fire steps.
 
 ## First update
 

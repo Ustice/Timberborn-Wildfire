@@ -7,7 +7,8 @@ import { validateTimberbornModArtifact } from "../../release-package-validation"
 import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [mode, trial, ...extra] = Bun.argv.slice(2);
-const trace = mode === "wildfire" && trial === "local-trace";
+const verify = mode === "wildfire" && trial === "local-verify";
+const trace = mode === "wildfire" && (trial === "local-trace" || verify);
 const sweep = trial === "speeds";
 const local = trial === "local" || trace || sweep;
 const slices = trial === "slices" || trial === "paired";
@@ -15,7 +16,7 @@ const watch = trial === "watch";
 const startup = local || slices || watch ? undefined : trial;
 if ((mode !== "control" && mode !== "wildfire") || extra.length ||
     (trial !== undefined && !local && (mode !== "wildfire" || !["cold", "prime", "slices", "paired", "watch"].includes(trial))))
-  throw new Error("Expected control speeds, wildfire speeds, control, control local, wildfire local, wildfire local-trace, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
+  throw new Error("Expected control speeds, wildfire speeds, control, control local, wildfire local, wildfire local-trace, wildfire local-verify, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
 const name = newTrial();
 const path = join(layout.runs, name);
 const source = local ? Bun.env.WILDFIRE_BASELINE_SOURCE : join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
@@ -35,6 +36,7 @@ writeFileSync(join(path, "baseline"), mode);
 if (sweep) writeFileSync(join(path, "speed-sweep"), "96");
 if (local) writeFileSync(join(path, "local-source"), seal);
 if (trial === "paired") writeFileSync(join(path, "paired-ticks"), "1200");
+if (verify) writeFileSync(join(path, "local-verify"), "trial");
 if (trace) writeFileSync(join(path, "local-trace"), "trial");
 if (watch) writeFileSync(join(path, "watch-members"), "trial");
 if (slices) writeFileSync(join(path, "slices"), "512");
@@ -63,7 +65,7 @@ if (mode === "control") {
   writeFileSync(join(path, "player-package.json"), JSON.stringify(files));
 } else {
   build(join(root, "src/Wildfire.Timberborn/Wildfire.Timberborn.csproj"),
-    "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=", "-p:WildfireVerifyProjection=false",
+    "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=", "-p:WildfireVerifyProjection=" + verify,
     "-p:WildfireLocalTrace=" + (trace ? path : ""),
     "-p:WildfireWatchTrial=" + (watch ? path : ""),
     "-p:WildfireRegistryTrial=" + (slices ? path : ""),
@@ -72,6 +74,7 @@ if (mode === "control") {
 }
 renameSync(join(path, "build/FrameRecorder.dll"), join(probe, "Scripts/FrameRecorder.dll"));
 
+if (verify) Bun.env.WildfireVerifyProjection = "true";
 await launch(name, "Following native ticks in a disposable colony.", () => isolateRecorder(path));
 requireArchivedProbe(path);
 if (!existsSync(copy) || checksum(copy) !== seal || checksum(source) !== seal) throw new Error("Source or copy changed");

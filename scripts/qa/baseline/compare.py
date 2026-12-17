@@ -119,6 +119,7 @@ def day_profile(rows):
 
 
 def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False):
+    require(not (folder / "local-verify").exists(), "Projection audit cannot provide frame timings")
     verify = Path(__file__).resolve().parents[1] / "season/verify-archive.ts"
     subprocess.run(["bun", str(verify), str(folder)], check=True)
     require((folder / "baseline").read_text() == mode, "Wrong comparison side")

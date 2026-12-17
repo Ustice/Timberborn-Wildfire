@@ -28,7 +28,9 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
     private readonly bool _sweep = File.Exists(Path.Combine(GroveDrill.Directory, "speed-sweep"));
     private int _requested;
     private readonly bool _local = File.Exists(Path.Combine(GroveDrill.Directory, "local-source"));
-    private readonly int _end = File.Exists(Path.Combine(GroveDrill.Directory, "startup")) ? 30 : 1185;
+    private readonly int _end = File.Exists(Path.Combine(GroveDrill.Directory, "startup")) ||
+        File.Exists(Path.Combine(GroveDrill.Directory, "local-verify")) ? 30 :
+        File.Exists(Path.Combine(GroveDrill.Directory, "local-source")) ? 240 : 1185;
     private int _origin = 452 * 768 + 351;
     private int _frames, _count, _ticks;
     private bool _done;
@@ -68,7 +70,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
                     return;
                 }
             }
-            else if (_ticks < (_local ? 240 : _end)) return;
+            else if (_ticks < _end) return;
             _done = true;
             speed.ChangeSpeed(0);
             Write();
