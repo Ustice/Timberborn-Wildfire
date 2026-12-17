@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { hash, kitFiles, root } from "../scripts/playtest/build";
 import { branch, channel, missingAssets, owner, playerZip, requireGreen, zipName } from "../scripts/playtest/channel";
-import { page } from "../scripts/playtest/page";
+import { notes, page } from "../scripts/playtest/page";
 import { playtestVersion } from "../scripts/release-manifest";
 
 const head = "a".repeat(40);
@@ -55,6 +55,18 @@ test("a published link uses the exact immutable ZIP, matching guide and checksum
   expect(() => page({...release, assets: assets.slice(0,2)})).toThrow();
   expect(() => page({...release, tag_name: 'x" onclick="alert(1)'})).toThrow();
   expect(() => playerZip({...release, assets: assets.map(asset => ({...asset,digest:"sha256:"+"a".repeat(64)}))})).toThrow();
+});
+
+test("the download page and release notes warn about saves from the first Fire Bell inventory build onward", () => {
+  for (const build of [9, 10, 26]) {
+    const tag = playtestVersion(String(build));
+    const zip = { ...assets[0], name: zipName(tag, digest) };
+    const html = page({ ...release, tag_name: tag, assets: [zip, ...assets.slice(1)] });
+    for (const text of [html, notes(tag, playtestVersion(String(build - 1)))]) {
+      expect(text.includes("before 0.1.0.10")).toBe(build >= 10);
+      expect(text).toContain("exhausted-plant");
+    }
+  }
 });
 
 test("the upload directory admits exactly the identified download, checksum and committed guide", () => {

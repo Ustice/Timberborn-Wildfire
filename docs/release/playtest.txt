@@ -10,9 +10,9 @@ prefer an existing Experimental save, use a separate copy and keep its
 required mods enabled. Keep your original safe. Fire can destroy buildings
 and goods. A save made with Wildfire may need this build to load again.
 
-Fire Bells in older saves start with room for three unused buckets.
-Earlier builds cannot read the new bell inventory. If you go back to
-an older build, load your untouched copy from before this update.
+Updating from before 0.1.0.10? Existing Fire Bells start empty.
+Earlier builds cannot read the new Fire Bell inventory. If you go
+back, load your untouched copy from before the update.
 
 Updating from 0.1.0.1? Keep a copy of your save from before the update.
 An exhausted plant can write new data that the first playtest cannot read.
@@ -36,6 +36,11 @@ Install
 
 Before a fire starts
 
+On a fresh Folktails settlement on Plains, try Easy difficulty at
+each speed before lighting anything. Watch a walking beaver. If the
+movement skips, does it happen regularly, only at shift changes or
+when a plant appears? Include the speed in your report.
+
 Pause and open Heat view. On the Heat tab, choose “Dead plants” or
 “Workshops” under “Spark risks”. Click again to visit the next risk.
 Try lowering the cutaway to check the floors below. Can you tell how
@@ -43,12 +48,19 @@ to prevent a spark from the selected plant or workshop?
 
 Try a small fire
 
-As Folktails, staff a Fire Bell. Select a nearby staffed workplace and
-turn on “Allow fire brigade duty”. Give volunteers a short path to a
-clean shore with a little over 0.2 m of water. Keep a reachable tank set to
-Water for returns. A full tank can work if room opens later.
+As Folktails, staff a Fire Bell. Wait for the keeper to arrive during
+working hours. The keeper stays at the bell. Select a staffed workplace
+in the same district and turn on “Allow fire brigade duty”. Give those
+workers a short path to a clean shore with a little over 0.2 m of water.
 
-For a second trial, enable “Allow tank water as backup” on the bell.
+Try this without a tank. The bell can hold three unused buckets. If it
+fills up, let the district use the water or add a tank set to Water.
+During the fire, select a volunteer carrying a yellow bucket with a dark
+zigzag. Can you tell when the beaver fills it, throws the water or brings
+it back? If the bell closes for unsafe heat, check Heat view.
+
+For a second trial, fill a nearby tank with Water. Enable “Allow tank
+water as backup” on the bell.
 If nobody can make a shore trip, one volunteer can fetch drinking
 water instead. Each pickup leaves at least half a tank of unreserved
 water. A full tank works too. The setting starts off at each bell.

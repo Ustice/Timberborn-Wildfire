@@ -1,5 +1,22 @@
 import { github, playerZip, type Release } from "./channel";
 
+const highlights = new Map([
+  ["0.1.0.2", "This build addresses a crash during plant harvesting, volunteers circling corners and interrupted return walks. It also adds clearer burn warnings and Heat view controls."],
+  ["0.1.0.3", "Fixes a reload failure when a gatherer was carrying ash and the flag was demolished. If no safe storage is available, look for a recovered goods pile near the worker."],
+  ["0.1.0.4", "Gatherers now check the warehouse filter again on the way back. If you switch the warehouse to another good, they look for another destination or leave a recovered goods pile."],
+  ["0.1.0.5", "A Bakery spark now leaves time to fight the fire. Wheat flour can explode when an already burning tile runs out of fuel. Check the stock warning and get water to the burning floor."],
+  ["0.1.0.6", "Rebuild a damaged Smelter, Bakery or Grill once it cools. Make room in storage so haulers can clear it. Builders need the full construction cost. Your recipe and workplace settings carry over."],
+  ["0.1.0.7", "Look for the yellow brigade buckets with a dark zigzag. Select a beaver to tell the keeper from a volunteer and follow a bucket from pickup to return. The Fire Bell now distinguishes a heat closure from a missing keeper."],
+  ["0.1.0.8", "Gatherers collect loose ash without a flag priority. Pick a grade to restrict ash pickups or prioritize a plant to put ordinary gathering first. Fertile ash stays beneath living plants."],
+  ["0.1.0.26", "Wildfire checks existing trees in parallel when new plants appear on large maps. Try Plains at each speed before the first fire and report any pauses."],
+]);
+
+function saveWarning(version: string) {
+  const plant = "Version 0.1.0.1 cannot reload saves containing exhausted-plant data.";
+  if (!version.startsWith("0.1.0.") || Number(version.split(".")[3]) < 10) return plant;
+  return "Builds before 0.1.0.10 cannot read the Fire Bell inventory. Use your untouched save if you switch back. " + plant;
+}
+
 export function notes(version: string, previous: string) {
   const links = github + "/blob/" + version;
   return [
@@ -7,14 +24,8 @@ export function notes(version: string, previous: string) {
     "Download the Wildfire macOS ZIP under Assets. The source archives are for developers.",
     "Quit Timberborn, move your previous Wildfire folder out of Mods, and extract the new folder to " +
       "`~/Documents/Timberborn/Mods/Wildfire`. Select Experimental in Steam before starting.",
-    "**Keep a separate save before updating.** Version 0.1.0.1 cannot read the new exhausted-plant record if it is written.",
-    version === "0.1.0.2" ? "This build addresses a crash during plant harvesting, volunteers circling corners and interrupted return walks. It also adds clearer burn warnings and Heat view controls." : "",
-    version === "0.1.0.3" ? "Fixes a reload failure when a gatherer was carrying ash and the flag was demolished. If no safe storage is available, look for a recovered goods pile near the worker." : "",
-    version === "0.1.0.4" ? "Gatherers now check the warehouse filter again on the way back. If you switch the warehouse to another good, they look for another destination or leave a recovered goods pile." : "",
-    version === "0.1.0.5" ? "A Bakery spark now leaves time to fight the fire. Wheat flour can explode when an already burning tile runs out of fuel. Check the stock warning and get water to the burning floor." : "",
-    version === "0.1.0.6" ? "Rebuild a damaged Smelter, Bakery or Grill once it cools. Make room in storage so haulers can clear it. Builders need the full construction cost. Your recipe and workplace settings carry over." : "",
-    version === "0.1.0.7" ? "Look for the yellow brigade buckets with a dark zigzag. Select a beaver to tell the keeper from a volunteer and follow a bucket from pickup to return. The Fire Bell now distinguishes a heat closure from a missing keeper." : "",
-    version === "0.1.0.8" ? "Gatherers collect loose ash without a flag priority. Pick a grade to restrict ash pickups or prioritize a plant to put ordinary gathering first. Fertile ash stays beneath living plants." : "",
+    "**Keep a separate save before updating.** " + saveWarning(version),
+    highlights.get(version),
     "[Install and test](" + links + "/docs/release/playtest.txt) · [Firefighting guide](" + links + "/docs/firefighting.md) · [Compare with " + previous + "](" + github + "/compare/" + previous + "..." + version + ")",
     "[Report an issue](" + github + "/issues/new) with the ZIP filename, game branch and faction. Keep saves and logs private.",
   ].filter(Boolean).join("\n\n");
@@ -60,7 +71,7 @@ footer{margin-top:24px;border-top:1px solid #435655;padding-top:16px;font-size:1
 <li>Move the extracted Wildfire folder there. Look for <code>Mods/Wildfire/manifest.json</code>.</li>
 <li>Launch the game, enable Wildfire and restart if prompted. Look for Heat view in your settlement.</li>
 </ol>
-<p><strong>Keep a separate save.</strong> Try a new settlement or a copy. Fire can destroy buildings and supplies. The first playtest cannot reload saves containing the new exhausted-plant data.</p>
+<p><strong>Keep a separate save.</strong> Try a new settlement or a copy. Fire can destroy buildings and supplies. ${saveWarning(version)}</p>
 <p><a href="${docs}/release/playtest.txt">What to test</a> · <a href="${docs}/firefighting.md">Firefighting guide</a> · <a href="${github}/releases/tag/${version}">Release notes</a></p>
 <footer><a href="${github}/issues/new">Report a bug</a> with build ${version} (${hash.slice(0,12)}), your faction and game branch. Issues are public. Keep saves and logs private.
 <p><a href="${github}/releases">All downloads</a></p></footer>
