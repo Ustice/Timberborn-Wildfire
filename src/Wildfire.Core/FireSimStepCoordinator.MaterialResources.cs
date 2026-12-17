@@ -4,21 +4,50 @@ public sealed partial class FireSimStepCoordinator
 {
     // Reading a receipt and committing the transfer are distinct. Changed-field
     // reconstruction needs the receipt before decoding the simulation deltas.
-    // Material authority and host callbacks still commit only after the swap.
+    // Material authority and host callbacks commit only after the swap or
+    // the complete in-place write to a stationary field.
     private sealed record MaterialTransfer(IFireSimMaterialHandoffBackend Backend, FireSimMaterialHandoffBatch Batch)
     {
         private FireSimMaterialHandoffReceipt? _receipt;
         public FireSimMaterialHandoffReceipt Receipt => _receipt ??= FireSimMaterialHandoffProtocol.DecodeReceipt(
             Batch, Backend.ReadMaterialHandoffHeader(), Backend.ReadMaterialHandoffReceipts(Batch.Requests.Count));
 
-        public void Prepare(FireSimMaterialHandoffSession material, int commands)
+        public Action? Prepare(FireSimMaterialHandoffSession material, int commands, ColdEdit? cold)
         {
             material.BeginAttempt(Batch.Token);
+            if (commands == 1 && cold is not null && Backend is IFireSimInitialMaterialWriter writer &&
+                Batch.Requests.Count <= writer.InitializationLimit && IsFirstUpload(cold.Field))
+                return () => Initialize(writer, cold.Field);
             Backend.PrepareMaterialHandoff(Batch, commands);
+            return null;
+        }
+
+        // Session admission already checked the identities, history and
+        // capacity. Require a bare baseline on every plane as well. There
+        // can be no outgoing slot, ambient data to merge or ash to move.
+        private bool IsFirstUpload(FireSimSnapshot field)
+        {
+            foreach (var request in Batch.Requests)
+            {
+                int i = request.CellIndex;
+                if (request.Mode != FireSimMaterialHandoffMode.Fresh || request.Expected.IsOwned ||
+                    field.Cells[i] != 0 || field.TransportFields[i] != 0 ||
+                    field.TargetIds[i] != 0 || field.SlotIds[i] != 0) return false;
+                uint prior = field.CompanionFields[i];
+                if (prior != FireSimBaselineDefinition.Empty.CompanionMaterial &&
+                    prior != FireSimBaselineDefinition.OpenSoil.CompanionMaterial) return false;
+            }
+            return true;
+        }
+
+        private void Initialize(IFireSimInitialMaterialWriter writer, FireSimSnapshot field)
+        {
+            writer.UploadInitialMaterial(Batch);
+            _receipt = FireSimMaterialHandoffProtocol.InitialReceipt(Batch, field);
         }
     }
 
-    // DecodeReceipt already checked the material masks, transfer sources,
+    // Both receipt paths already checked the material masks, transfer sources,
     // transaction status and identities. Its prior values must now match
     // the settled planes including any wetness edits earlier in this batch.
     internal static void ApplyMaterial(FireSimSnapshot field, FireSimMaterialHandoffReceipt receipt, bool stationary)

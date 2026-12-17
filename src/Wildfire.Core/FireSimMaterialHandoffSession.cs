@@ -172,7 +172,7 @@ internal sealed class FireSimMaterialHandoffSession
                     throw new InvalidOperationException("Rejected material receipt exposes divergent GPU ownership; reconcile before further simulation.");
             return; // Ordinary inputs and simulation still completed under the unchanged material map.
         }
-        // DecodeReceipt verified every prior and applied identity before we got
+        // Both receipt paths verified every prior and applied identity before we got
         // here. No listener or host callback runs until this entire edit finishes.
         if (!batch.ChangesOwnership) return;
         _orderedAuthority = null;

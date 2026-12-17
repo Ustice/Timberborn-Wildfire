@@ -9,7 +9,7 @@ internal interface IPlanningSnapshotSource
 }
 
 public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator,
-    IFireSimColdEditBackend, IFireSimSnapshotInspector, IFireSimSnapshotWriter, IPlanningSnapshotSource
+    IFireSimInitialMaterialWriter, IFireSimSnapshotInspector, IFireSimSnapshotWriter, IPlanningSnapshotSource
 {
     private uint[]? _cellWords;
 #if WILDFIRE_STAGE_TRACE
@@ -88,9 +88,34 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
 #endif
     }
 
+    // Four small buffer writes per new cell. Keep large batches on the
+    // compute path and enable partial uploads only on the tested player.
+    int IFireSimInitialMaterialWriter.InitializationLimit => Application.platform == RuntimePlatform.OSXPlayer ? 4 : 0;
+
+    void IFireSimInitialMaterialWriter.UploadInitialMaterial(FireSimMaterialHandoffBatch batch)
+    {
+        _step.InvalidateSettledField();
+        var word = new uint[1];
+        foreach (var request in batch.Requests)
+        {
+            int index = request.CellIndex;
+            word[0] = request.PackedMaterial;
+            _readCells.SetData(word, 0, index, 1);
+            word[0] = request.CompanionMaterial;
+            _materialFields.SetData(word, 0, index, 1);
+            word[0] = request.Incoming.TargetId;
+            _materialTargetIds.SetData(word, 0, index, 1);
+            word[0] = request.Incoming.SlotId;
+            _materialHandoff!.Slots.SetData(word, 0, index, 1);
+        }
+#if WILDFIRE_STAGE_TRACE
+        _logSink.Info($"wildfire_initial_upload tick={_step.CurrentTick + 1} count={batch.Requests.Count}");
+#endif
+    }
+
     void IFireSimColdEditBackend.CompleteColdEdit(uint tick, int count, int materials)
     {
-        // ApplyExternalChanges wrote the current buffer and emitted the deltas.
+        // Cold edits write the current buffers in place.
         // Water alone has no visual channel while heat is zero.
         _visualFieldBindingLifecycle?.MarkUpdated(tick);
 #if WILDFIRE_STAGE_TRACE

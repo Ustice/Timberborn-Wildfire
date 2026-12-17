@@ -209,15 +209,16 @@ public sealed partial class FireSimStepCoordinator
         FireSimStepInputOutcome outcome = FireSimStepInputOutcome.NotApplied;
         try
         {
-            transfer?.Prepare(_material, changes.Length);
+            var uploadInitialMaterial = transfer?.Prepare(_material, changes.Length, cold);
             LastIgnoredChangeCount = batch.IgnoredCount;
             LastUploadedChangeCount = changes.Length;
             uint dispatchTick = CurrentTick + 1;
-            if (rest is null) backend.ResetDeltaCounter(dispatchTick);
+            if (rest is null && uploadInitialMaterial is null) backend.ResetDeltaCounter(dispatchTick);
             if (changes.Length > 0)
             {
                 outcome = FireSimStepInputOutcome.Indeterminate;
-                backend.ApplyExternalChanges(dispatchTick, changes);
+                if (uploadInitialMaterial is null) backend.ApplyExternalChanges(dispatchTick, changes);
+                else uploadInitialMaterial();
             }
 
             // The one-step input never enters this queue, even if apply throws.
@@ -228,7 +229,7 @@ public sealed partial class FireSimStepCoordinator
             CellDelta[] deltas;
             if (cold is not null)
             {
-                deltas = backend.ReadDeltas(dispatchTick);
+                deltas = uploadInitialMaterial is null ? backend.ReadDeltas(dispatchTick) : Array.Empty<CellDelta>();
                 cold.AcceptWetness(deltas);
                 // A material edit publishes only after checking the handoff receipt.
                 if (commitInput is null) CompleteColdEdit(cold, Array.Empty<FireSimMaterialCellReceipt>());

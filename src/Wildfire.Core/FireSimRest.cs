@@ -17,6 +17,16 @@ public interface IFireSimColdEditBackend : IFireSimRestBackend
     void CompleteColdEdit(uint tick, int count, int materials);
 }
 
+/// <summary>Optional direct initialization of previously unowned, dry cells.
+/// Upload every requested material, companion, target and slot word to the
+/// current planes in order, or throw. No simulation, deltas or swap. The
+/// coordinator treats a partial upload as indeterminate.</summary>
+public interface IFireSimInitialMaterialWriter : IFireSimColdEditBackend
+{
+    int InitializationLimit { get; }
+    void UploadInitialMaterial(FireSimMaterialHandoffBatch batch);
+}
+
 public static class FireSimRest
 {
     // The input field must already be stationary. Wetness alone cannot start

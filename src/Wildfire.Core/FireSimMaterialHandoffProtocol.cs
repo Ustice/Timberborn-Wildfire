@@ -81,6 +81,23 @@ public static class FireSimMaterialHandoffProtocol
         return new(batch.Token, header[1] == Accepted, Array.AsReadOnly(receipts));
     }
 
+    // Initial uploads use the same four words as world creation. There is
+    // no outgoing material to capture. Record the host write only after all
+    // uploads return, checking the same transition rules as a shader receipt.
+    internal static FireSimMaterialHandoffReceipt InitialReceipt(FireSimMaterialHandoffBatch batch, FireSimSnapshot field)
+    {
+        var rows = new FireSimMaterialCellReceipt[batch.Requests.Count];
+        for (int i = 0; i < rows.Length; i++)
+        {
+            var request = batch.Requests[i];
+            int index = request.CellIndex;
+            rows[i] = new(index, default, field.Cells[index], field.CompanionFields[index],
+                request.Incoming, request.PackedMaterial, request.CompanionMaterial, Accepted);
+            ValidateAccepted(batch, request, rows[i], rows);
+        }
+        return new(batch.Token, true, Array.AsReadOnly(rows));
+    }
+
     private static void ValidateAccepted(FireSimMaterialHandoffBatch batch, FireSimMaterialHandoffRequest request,
         FireSimMaterialCellReceipt receipt, IReadOnlyList<FireSimMaterialCellReceipt> receipts)
     {
