@@ -181,6 +181,14 @@ internal sealed class NativeReservationFixture : IDisposable
         Resources = Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
     }
 
+    internal object SingleGoodFilter(string good)
+    {
+        var filter = Make(Inventory.GetType().Assembly.GetType("Timberborn.InventorySystem.SingleGoodAllower")!);
+        Call(filter, "Initialize", Inventory);
+        Call(filter, "Allow", good);
+        Set(Inventory, "_goodDisallower", filter);
+        return filter;
+    }
     internal object CreateAshCargo(int contamination = 0) => CreateAshCargo(out _, out _, contamination);
     internal object CreateAshCargo(out object carrier, out object cycle, int contamination)
     {

@@ -20,7 +20,17 @@ internal sealed class AshHarvestCargo
     internal Inventory? Destination => _reserver.HasReservedCapacity ? _reserver.CapacityReservation.Inventory : null;
     internal bool Empty => !_carrier.IsCarrying;
     internal bool HasAnyReservation => _reserver.CapacityReservation.Inventory is not null || _reserver.StockReservation.Inventory is not null;
-    internal bool HasExactReservation => _reserver.HasReservedCapacity && IsUnit(_reserver.CapacityReservation.GoodAmount);
+    internal bool HasExactReservation => _reserver.HasReservedCapacity &&
+        IsUnit(_reserver.CapacityReservation.GoodAmount) && AcceptsReservedUnit(_reserver.CapacityReservation.Inventory);
+
+    // Changing a warehouse filter leaves the native reservation enabled.
+    // Count our own slot even when no unreserved capacity remains.
+    internal bool AcceptsReservedUnit(Inventory inventory)
+    {
+        var id = Unit.GoodId;
+        return inventory.LimitedAmount(id) > inventory.AmountInStock(id);
+    }
+
     internal bool IsOwnedUnit => _carrier.IsCarrying && _carrier.CarriedGood.Type == CarriedGoodType.Uncountable && IsUnit(_carrier.CarriedGood.GoodAmount);
     // Observe an actual native load, never reconstruct goods from phase.
     // A carrier with no surviving destination is normally emptied by
@@ -97,20 +107,25 @@ internal sealed class AshHarvestCargo
         else if (collected == 0) ReleaseReservation();
         _cycle.Received(collected);
     }
-    internal void Deposit()
+    internal bool TryDeposit()
     {
         Validate();
         var destination = Destination;
         if (!IsOwnedUnit || !HasExactReservation || destination is null || !destination || !destination.Enabled)
             throw new InvalidOperationException("Ash deposit requires live exact native ownership.");
+        bool deposited = false;
         _resources.TransferInventory(() =>
         {
             var goods = _carrier.CarriedGood.GoodAmount;
             _reserver.UnreserveCapacity();
+            // A capacity-change listener can withdraw the slot on release.
+            if (!destination || !destination.Enabled || !destination.HasUnreservedCapacity(goods)) return;
             TimberbornInventoryMutations.DepositHarvest(destination, goods);
             _carrier.EmptyHands();
             _cycle.Finish();
+            deposited = true;
         });
+        return deposited;
     }
     private bool IsUnit(GoodAmount amount) => amount.GoodId == Unit.GoodId && amount.Amount == 1;
 }

@@ -3,6 +3,26 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class AshHarvestRecoveryTests
 {
     [Theory]
+    [InlineData("FertileAsh", 0)]
+    [InlineData("ContaminatedAsh", 7)]
+    public void AReservedLastSlotSurvivesUntilTheWarehouseChangesItsFilter(string good, int grade)
+    {
+        using var f = new NativeReservationFixture(good);
+        var filter = f.SingleGoodFilter(good);
+        var cargo = f.CreateAshCargo(grade);
+        f.Reserve(capacity: true);
+        Assert.Equal(false, f.Call(f.Inventory, "HasUnreservedCapacity", f.Amount));
+        Assert.Equal(true, f.Call(cargo, "AcceptsReservedUnit", f.Inventory));
+        f.Call(filter, "Allow", "Kohlrabi");
+        Assert.Equal(1, f.Reserved(stock: false));
+        Assert.Equal(false, f.Call(cargo, "AcceptsReservedUnit", f.Inventory));
+        f.Call(f.Inventory, "UnreserveCapacity", f.Amount);
+        Assert.Equal(false, f.Call(f.Inventory, "HasUnreservedCapacity", f.Amount));
+        f.Call(filter, "Allow", good);
+        Assert.Equal(true, f.Call(f.Inventory, "HasUnreservedCapacity", f.Amount));
+    }
+
+    [Theory]
     [InlineData("FertileAsh", 0, true)]
     [InlineData("ContaminatedAsh", 5, false)]
     public void LostCapacityPreservesTheExactNativeUnitOnce(string good, int grade, bool carrierFirst)

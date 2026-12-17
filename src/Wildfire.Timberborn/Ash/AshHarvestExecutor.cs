@@ -282,7 +282,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
             !_field.AtSafeEndpoint(_navigator.CurrentAccessOrPosition(), _route.End))
             return Hold("Wildfire.Ash.Holding");
         _ownedWalk.Stop();
-        _cargo.Deposit();
+        if (!_cargo.TryDeposit()) return Hold("Wildfire.Ash.Holding");
         _ownedWalk.ReleasePause();
         StatusKey = "Wildfire.Ash.Ready";
         return ExecutorStatus.Success;

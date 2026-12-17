@@ -25,6 +25,14 @@ living worker can recover that unit once if its hands and reservations
 are now empty. An executor phase alone cannot authorize recovery. Native
 singleton post-load ran too early in the copied colony.
 
+Changing a warehouse filter can leave a live capacity reservation for
+a good whose limit has dropped to zero. While returning, compare the
+current grade limit with the amount already stored. A worker may own
+the last slot even if no new reservation would fit. On arrival, release
+that slot inside the guarded transfer and check unreserved capacity
+again before giving the goods. If a listener claimed the last slot,
+keep the cargo and resume the search.
+
 After failed routing the worker keeps the goods until a frame update.
 The update checks ownership again and uses the game's recovered stack
 finder and factory or adds to a pile underfoot. It verifies a one-unit

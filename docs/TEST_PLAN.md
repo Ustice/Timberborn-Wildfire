@@ -732,3 +732,23 @@ same candidate recovered the stranded 0.1.0.2 save, preserved the unit
 in a paused save and put it down by the fifth fire step. The pile and
 its unit survived another reload. No trial charged the ash field twice.
 These checks cover fertile ash and a valid pile site.
+
+On day 217 the Iron Teeth gatherer carried one contaminated unit from
+an oak burn. In 0.1.0.3, saving immediately after demolition retained
+the obsolete workplace reference. Reload removed that reference and
+preserved the ash. The worker left one unit in a recovered goods pile.
+
+With an empty warehouse accepting contaminated ash, the worker instead
+reserved a space there. At fire revision 3 we switched that warehouse
+back to kohlrabi. The game still reported reserved capacity with an ash
+limit of zero. At revision 10 the worker in 0.1.0.3 was still returning
+to that warehouse. The trial stopped before arrival. This reproduces
+the stale reservation, without establishing a player crash.
+
+The local candidate with adapter hash `f493f11aa181` used the 0.1.0.3
+bundles. The same switch left exactly one contaminated unit in a pile
+by revision 10. Reloading the original save at the switch also preserved
+the unit through a paused save and recovery. With the filter unchanged,
+the empty warehouse received it. With 106 kohlrabis still inside, the
+warehouse could not accept ash and the gatherer left a pile. All four
+trials preserved every field cell’s ash quantity and grade.
