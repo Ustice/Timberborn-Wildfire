@@ -24,6 +24,9 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
 {
     private readonly (int Frame, long Time, int Ticks, int Clock, bool Work, int Gc)[] _samples =
         new (int, long, int, int, bool, int)[60000];
+    private const int Segment = 96;
+    private readonly bool _sweep = File.Exists(Path.Combine(GroveDrill.Directory, "speed-sweep"));
+    private int _requested;
     private readonly bool _local = File.Exists(Path.Combine(GroveDrill.Directory, "local-source"));
     private readonly int _end = File.Exists(Path.Combine(GroveDrill.Directory, "startup")) ? 30 : 1185;
     private int _origin = 452 * 768 + 351;
@@ -47,13 +50,25 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
                 if (time != 0 || _ticks != 0) throw new InvalidDataException("Unexpected opening tick");
                 Debug.Log($"BASELINE start {Screen.width}x{Screen.height} vsync={QualitySettings.vSyncCount}");
                 if (_local) Debug.Log($"BASELINE local origin={_origin} speed=1");
-                speed.ChangeSpeed(_local ? 1 : 3);
+                _requested = _local ? 1 : 3;
+                speed.ChangeSpeed(_requested);
                 now = Stopwatch.GetTimestamp();
             }
             if (_count == _samples.Length || now - _samples[0].Time > 720L * Stopwatch.Frequency && _count > 0)
                 throw new TimeoutException("Frame trial stalled");
             _samples[_count++] = (Time.frameCount, now, _ticks, time, hours.AreWorkingHours, GC.CollectionCount(GC.MaxGeneration));
-            if (_ticks < (_local ? 240 : _end)) return;
+            if (_sweep)
+            {
+                if (_count > 1 && speed.CurrentSpeed != _requested)
+                    throw new InvalidDataException("Unexpected active game speed");
+                if (_ticks < Segment * _requested) return;
+                if (_requested < 3)
+                {
+                    speed.ChangeSpeed(++_requested);
+                    return;
+                }
+            }
+            else if (_ticks < (_local ? 240 : _end)) return;
             _done = true;
             speed.ChangeSpeed(0);
             Write();

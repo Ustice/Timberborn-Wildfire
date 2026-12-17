@@ -1,19 +1,21 @@
 import { isolateRecorder } from "./isolate";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stageWildfire } from "../field/response";
 import { layout, launch, newTrial, root } from "../forest/launch";
+import { validateTimberbornModArtifact } from "../../release-package-validation";
 import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [mode, trial, ...extra] = Bun.argv.slice(2);
 const trace = mode === "wildfire" && trial === "local-trace";
-const local = trial === "local" || trace;
+const sweep = trial === "speeds";
+const local = trial === "local" || trace || sweep;
 const slices = trial === "slices" || trial === "paired";
 const watch = trial === "watch";
 const startup = local || slices || watch ? undefined : trial;
 if ((mode !== "control" && mode !== "wildfire") || extra.length ||
     (trial !== undefined && !local && (mode !== "wildfire" || !["cold", "prime", "slices", "paired", "watch"].includes(trial))))
-  throw new Error("Expected control, control local, wildfire local, wildfire local-trace, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
+  throw new Error("Expected control speeds, wildfire speeds, control, control local, wildfire local, wildfire local-trace, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
 const name = newTrial();
 const path = join(layout.runs, name);
 const source = local ? Bun.env.WILDFIRE_BASELINE_SOURCE : join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
@@ -30,6 +32,7 @@ copyFileSync(source, copy);
 if (checksum(copy) !== seal) throw new Error("Copy changed");
 writeFileSync(join(path, "season"), "454");
 writeFileSync(join(path, "baseline"), mode);
+if (sweep) writeFileSync(join(path, "speed-sweep"), "96");
 if (local) writeFileSync(join(path, "local-source"), seal);
 if (trial === "paired") writeFileSync(join(path, "paired-ticks"), "1200");
 if (trace) writeFileSync(join(path, "local-trace"), "trial");
@@ -49,6 +52,15 @@ if (mode === "control") {
   // Keep the local mod slot, with no Wildfire content or gameplay assemblies.
   writeFileSync(join(probe, "manifest.json"), JSON.stringify({ ...manifest,
     Name: "Frame Recorder", Description: "Disposable native clock comparison." }));
+} else if (sweep) {
+  const source = Bun.env.WILDFIRE_QA_PACKAGE;
+  if (!source) throw new Error("Use an extracted macOS playtest for the speed comparison");
+  const kit = validateTimberbornModArtifact(source, "Wildfire");
+  const files = Object.fromEntries(kit.files.map(file => [file, checksum(join(source, file))]));
+  cpSync(source, probe, { recursive: true, force: false, errorOnExist: true });
+  for (const [file, digest] of Object.entries(files))
+    if (checksum(join(probe, file)) !== digest) throw new Error("Player file changed during staging");
+  writeFileSync(join(path, "player-package.json"), JSON.stringify(files));
 } else {
   build(join(root, "src/Wildfire.Timberborn/Wildfire.Timberborn.csproj"),
     "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=", "-p:WildfireVerifyProjection=false",

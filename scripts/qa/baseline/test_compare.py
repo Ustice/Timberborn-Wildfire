@@ -11,6 +11,27 @@ def trace(points):
 
 
 class FrameTests(unittest.TestCase):
+    def test_player_run_requires_finished_simulation_without_fire_alerts(self):
+        from compare import verify_player_run
+        ready = ("wildfire_timberborn_runtime_initialize_completed status=ready width=256\n"
+                 "wildfire_timberborn_runtime_ready compatibility_probe_status=compatible degraded_features=none\n")
+        log = ready + "wildfire_timberborn_gpu_simulator_disposed tick=172 queued_changes=0\n"
+        verify_player_run(ready, log, 172)
+        for invalid in (ready, log.replace("172", "171"), log + log):
+            with self.assertRaisesRegex(ValueError, "final GPU"):
+                verify_player_run(ready, invalid, 172)
+        with self.assertRaisesRegex(ValueError, "Unexpected fire"):
+            verify_player_run(ready + "wildfire_timberborn_player_fire_alert_updated fire_started=1", log, 172)
+
+    def test_speed_boundary_frame_belongs_to_the_old_speed(self):
+        from compare import speed_groups
+        groups = speed_groups([Interval(10, 0, 96, 0), Interval(30, 96, 96, 0),
+                               Interval(20, 96, 192, 0), Interval(15, 192, 288, 0)])
+        self.assertEqual([s["n"] for s in groups], [1, 2, 1])
+        self.assertEqual([s["ticks"] for s in groups], [96, 96, 96])
+        with self.assertRaisesRegex(ValueError, "Speed transition"):
+            speed_groups([Interval(10, 0, 97, 0), Interval(10, 97, 192, 0), Interval(10, 192, 288, 0)])
+
     def test_local_clock_keeps_the_save_schedule_and_requires_native_progress(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory

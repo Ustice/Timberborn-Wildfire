@@ -6,9 +6,13 @@ import math
 import re
 import statistics
 import subprocess
+import sys
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
+from player_receipt import check_package
 
 SOURCE = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b"
 DAWN, SHIFT, END = 417, 512, 1185
@@ -114,7 +118,7 @@ def day_profile(rows):
     return [summarize(group) for group in hours]
 
 
-def audit(folder, mode, end=END, period=5, *, local_source=None):
+def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False):
     verify = Path(__file__).resolve().parents[1] / "season/verify-archive.ts"
     subprocess.run(["bun", str(verify), str(folder)], check=True)
     require((folder / "baseline").read_text() == mode, "Wrong comparison side")
@@ -143,6 +147,9 @@ def audit(folder, mode, end=END, period=5, *, local_source=None):
     require(f"BASELINE complete ticks={rows[-1].last} frames={len(rows)+1}" in log, "Incomplete capture")
     if mode == "control":
         require(not re.search("^wildfire_", log, re.M), "Wildfire ran during control")
+    elif sweep:
+        check_package(folder, "FrameRecorder")
+        verify_player_run(before, log, rows[-1].step)
     else:
         steps = [(int(a), int(b)) for a, b in re.findall(
             r"^wildfire_timberborn_runtime_dispatched game_update_id=(\d+) tick=(\d+) ", before, re.M)]
@@ -378,17 +385,45 @@ def local_schedule(folder):
     return int(starts[0]), schedule
 
 
+def verify_player_run(before, log, steps):
+    require("wildfire_timberborn_runtime_initialize_completed status=ready " in before and
+            "compatibility_probe_status=compatible degraded_features=none" in before,
+            "Missing packaged Wildfire runtime")
+    finished = re.findall(r"^wildfire_timberborn_gpu_simulator_disposed tick=(\d+) ", log, re.M)
+    require(finished == [str(steps)], "Unexpected final GPU tick")
+    require(not re.search(r"^wildfire_.*(?:fire_started=[1-9]|started_burning=[1-9])", before, re.M),
+            "Unexpected fire during the pre-ignition sample")
+
+
+def speed_groups(rows):
+    # Speed changes after the frame containing each boundary tick.
+    groups = [[], [], []]
+    for row in rows:
+        groups[row.first // 96].append(row)
+    for speed, group in enumerate(groups, 1):
+        require(group and group[-1].last == speed * 96, "Speed transition crossed multiple ticks")
+    return [dict(speed=speed, over25=sum(r.ms >= 25 for r in group), **summarize(group))
+            for speed, group in enumerate(groups, 1)]
+
+
 def compare_local(control, wildfire):
     seal = (control / "local-source").read_text()
     require(re.fullmatch("[0-9a-f]{64}", seal) and (wildfire / "local-source").read_text() == seal,
             "Different local sources")
-    settings, a = audit(control, "control", 240, local_source=seal)
-    other, b = audit(wildfire, "wildfire", 240, local_source=seal)
-    require(settings == other and a[-1].last == b[-1].last == 240, "Unmatched clock, build or display")
+    sweep = (control / "speed-sweep").exists()
+    require(sweep == (wildfire / "speed-sweep").exists(), "Mixed speed protocols")
+    end = 288 if sweep else 240
+    settings, a = audit(control, "control", end, local_source=seal, sweep=sweep)
+    other, b = audit(wildfire, "wildfire", end, local_source=seal, sweep=sweep)
+    require(settings == other and a[-1].last == b[-1].last == end, "Unmatched clock, build or display")
     start, work = local_schedule(control)
     other_start, other_work = local_schedule(wildfire)
     require(start == other_start and all(work[t] == other_work[t] for t in work.keys() & other_work.keys()),
             "Different local clock or work schedule")
+
+    if sweep:
+        return dict(display=settings[0], version=settings[1], control=speed_groups(a), wildfire=speed_groups(b),
+                    paired=paired_ticks(a, b))
 
     def overview(rows):
         return dict(all=summarize(rows), ticks=summarize([r for r in rows if r.ticks]))

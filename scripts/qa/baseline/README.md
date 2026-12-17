@@ -35,6 +35,34 @@ The local comparison runs for 240 native ticks at speed 1. It checks identical s
 
 For a separate diagnostic run, use `bun scripts/qa/baseline/play.ts wildfire local-trace`. This records stage times, net heap changes, and the families entering or leaving the observed set. It compares native create and delete notifications to the two settled observations. It leaves plant streaming disabled. The report includes median stage times for all steps and net managed heap changes for single-step intervals without a reported collection. The heap estimate is process-wide, can be negative, and does not count allocations. Keep these measurements separate from normal runs because tracing adds work.
 
+## All three speeds with a released Mac build
+
+Start a new Folktails settlement on Plains at Easy difficulty without gameplay mods or tutorial. Save before unpausing. Pin that private save with the same two environment variables as above. Verify the playtest ZIP against its published SHA-256 and set `WILDFIRE_QA_PACKAGE` to the extracted Wildfire directory containing `manifest.json`.
+
+```sh
+bun scripts/qa/baseline/play.ts control speeds
+bun scripts/qa/baseline/play.ts wildfire speeds
+python3 -B scripts/qa/baseline/compare.py CONTROL_TRIAL WILDFIRE_TRIAL
+```
+
+Leave the camera and controls alone. The recorder runs the first 96 native ticks at the first speed, the next 96 at the second, and the final 96 at the third. Each interval ending on a transition counts toward the previous speed. A missed transition invalidates the pair. Compare the same segment across runs since the three segments cover different parts of the day. This measures the opening minutes after loading a save with a stationary camera. It cannot establish how motion looks during camera pans or in a developed colony.
+
+The treatment copies the player package and adds the same recorder used in the control. The audit verifies all player file hashes against the local package receipt. Release builds omit detailed dispatch logging, so this comparison uses the runtime and GPU summaries.
+
+### Opening comparison on macOS Experimental 1.1.2.9
+
+One paired run of 0.1.0.8 on an M2 Pro at 1920×1080 with VSync, 13 residents and no fire alerts. Each row covers 96 native ticks. Counts include the opening tick. Frame times measure intervals between Unity updates.
+
+| Speed | Control p99 (ms) | Wildfire p99 (ms) | Control ≥50 ms | Wildfire ≥50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 26.32 | 117.02 | 1 | 58 |
+| 2 | 26.29 | 116.81 | 0 | 58 |
+| 3 | 26.12 | 127.39 | 0 | 57 |
+
+All 172 intervals due for a fire step exceeded 50 ms with Wildfire. The median was 116.38 ms against 24.41 ms at those same ticks in the control. One collection was recorded, during a 365.71 ms interval. The roughly 16.7 ms median at each speed conceals the recurring stalls. Use the paired tick counts, p99 and slow frames to check fixes. Repeat on other hardware before generalizing.
+
+A separate normal-speed diagnostic replay of the same opening had zero ignitions. All 144 fire-step frames took at least 50 ms, including 139 with a reused layout. Median dispatch time was 66.28 ms within a median step frame of 117.16 ms. Native environment reads took 19.70 ms, body checks 19.19 ms and terrain verification 10.16 ms. These are individual medians. The remaining frame time includes work outside the dispatch timer and cannot be assigned to a specific subsystem from this trace.
+
 ## First update
 
 Run two short trials to isolate loading from the first scheduled fire step. Each stops at 30 native ticks. The second compiles an extra check into the disposable build. It prepares the layout before publishing a new fire world, rejects any requested material edits and leaves the normal first step responsible for reading the live colony. Neither trial requests an ignition. Check both the added load work and intervals after the first step before considering any change to normal builds.
