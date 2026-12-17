@@ -161,19 +161,44 @@ public sealed partial class TimberbornNativeMaterialRegistry
             _entries = _entries,
             _nextTargetId = _nextTargetId
         };
-        var active = new HashSet<Guid>(projections.Count);
+        // The native plan and the durable bindings are both in Guid order.
+        // Merge them directly. Older retired slots stay bound but inactive.
+        var prior = CaptureBindings().Entities;
         var changed = new List<TimberbornMaterialProjection>();
-        foreach (var projection in projections)
+        var removed = new List<Guid>();
+        int cursor = 0;
+        var ordered = InOwnerOrder(projections);
+        for (int i = 0; i < ordered.Count; i++)
         {
-            if (!active.Add(projection.EntityId))
+            var projection = ordered[i];
+            var id = projection.EntityId;
+            if (i > 0 && ordered[i - 1].EntityId == id)
                 throw new ArgumentException("Each native entity must have one projection.", nameof(projections));
-            if (!_entries.TryGetValue(projection.EntityId, out var entry) || !ReferenceEquals(entry.Projection, projection))
-                changed.Add(projection);
+            while (cursor < prior.Count && prior[cursor].EntityId.CompareTo(id) < 0)
+                RemoveIfActive(prior[cursor++].EntityId);
+            if (cursor < prior.Count && prior[cursor].EntityId == id)
+            {
+                cursor++;
+                if (ReferenceEquals(_entries[id].Projection, projection)) continue;
+            }
+            changed.Add(projection);
         }
-        var removed = _entries.Where(pair => pair.Value.Projection is not null && !active.Contains(pair.Key))
-            .Select(pair => pair.Key);
+        while (cursor < prior.Count) RemoveIfActive(prior[cursor++].EntityId);
         next.ApplyChanges(changed, removed, this);
         return next;
+
+        void RemoveIfActive(Guid id)
+        {
+            if (_entries[id].Projection is not null) removed.Add(id);
+        }
+    }
+
+    private static IReadOnlyList<TimberbornMaterialProjection> InOwnerOrder(IReadOnlyList<TimberbornMaterialProjection> rows)
+    {
+        for (int i = 1; i < rows.Count; i++)
+            if (rows[i - 1].EntityId.CompareTo(rows[i].EntityId) > 0)
+                return rows.OrderBy(row => row.EntityId).ToArray();
+        return rows;
     }
 
     public void Reconcile(IEnumerable<TimberbornMaterialProjection> projections, IEnumerable<Guid> removals)
