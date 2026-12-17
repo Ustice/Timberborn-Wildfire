@@ -7,7 +7,7 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 ## [Unreleased]
 
 - Folktails can fight fires from shore without a water tank. The Fire Bell holds up to three unused buckets. Select it to see how much water has been returned. Drawing water from tanks still requires your permission.
-- Keep a backup before updating. Older builds do not have the new Fire Bell inventory and can lose returned water if you go back.
+- Keep a backup before updating. Existing Fire Bells start empty. Older builds cannot read the new Fire Bell inventory. Use your untouched save if you go back.
 
 ## [0.1.0.2] - 2026-12-16
 

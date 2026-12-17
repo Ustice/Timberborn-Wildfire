@@ -10,6 +10,10 @@ prefer an existing Experimental save, use a separate copy and keep its
 required mods enabled. Keep your original safe. Fire can destroy buildings
 and goods. A save made with Wildfire may need this build to load again.
 
+Fire Bells in older saves start with room for three unused buckets.
+Earlier builds cannot read the new bell inventory. If you go back to
+an older build, load your untouched copy from before this update.
+
 Updating from 0.1.0.1? Keep a copy of your save from before the update.
 An exhausted plant can write new data that the first playtest cannot read.
 Use that untouched copy if you go back to the older build.
