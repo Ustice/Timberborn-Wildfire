@@ -333,6 +333,34 @@ Wildfire state. All four accepted sessions passed ten probes apiece.
 Two earlier Iron Teeth reloads with extra empty directories were excluded.
 Stable remains untested on this ZIP.
 
+### Mac playtest 0.1.0.2
+
+The [published ZIP](https://github.com/Ustice/Timberborn-Wildfire/releases/tag/0.1.0.2)
+from `06d11f92` has SHA-256 prefix `fd58717c7dda`. The public ZIP, guide
+and checksum matched the verified kit byte for byte. Push CI, 2,832
+managed adapter tests and the Unity bench passed. The bench covered
+61,813 movement ticks across 114 runs. The following settlement checks
+used the extracted kit with a private observer on macOS Experimental
+1.1.2.9 (Steam build 26732583).
+
+- The [delayed Fire Bell crossing](../scripts/qa/season/README.md#walking-through-a-turn-while-the-fire-changes)
+  matched all 82,500 packed fire cells on every one of 432 observations
+  from the earlier `5a3e907f2e9b` run despite the rebuilt compute bundle.
+  Ten shore fills produced seven throws and three returns. The only
+  differences among 73 crew transitions were four empty retreats that
+  now released their storage assignment immediately.
+- The Iron Teeth Waterfalls spread replay preserved the paused field
+  and matched the earlier manual continuation at step 58, including
+  smoke. The fire peaked at 271 fueled cells and the map cooled by dawn.
+  A second Iron Teeth replay matched the manual continuation at step 85
+  and stayed clear of fire, heat and smoke through dawn after step 102.
+  Both older saves came from development builds labeled 0.1.0.1.
+  Compatibility with every public 0.1.0.1 save remains unproven.
+
+These checks cover this Mac package only. The stable game branch and
+Windows remain unverified. A tester should keep the original save
+before upgrading, especially when a harvest has been interrupted.
+
 ### Waterfalls cooling after reload
 
 On 2026-12-16 the [private observer](../scripts/qa/season/README.md#follow-a-player-burn-through-dawn)

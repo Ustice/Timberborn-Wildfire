@@ -24,6 +24,16 @@ the threshold was already met. Flashes on spent fuel do not count.
 Each replay must finish with ash and at least 60 consecutive steps clear of flames, heat
 and smoke.
 
+### Replaying an older build’s save
+
+After running a settlement on the new package, use
+`bun scripts/qa/season/cooling.ts OLD_TRIAL it-spread --upgrade NEW_TRIAL`.
+Use the archived trial names. The older trial supplies the opening and
+manual continuation. The newer trial pins the rebuilt compute bundle
+and all player file hashes. A fresh private observer watches the replay.
+This mode also works with `it` or `ft-spread`. Keep the map unchanged
+so the active field can be compared with the earlier manual save.
+
 ### How much forest did the Warden save?
 
 Run the same `it-spread` command with one additional argument, first
